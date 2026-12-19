@@ -1360,10 +1360,10 @@ conditions; every number is a delta from the clone's own start values unless it 
 | 2 `db upgrade --plane player` | head `corpus_0038_documents_retired`; `schema_history` +1; `corpus_revision` +0 | head 0038; 38 rows (+1); revision 2,239 (+0); `shared`, plane and `identity` "applied: nothing"; `schema_history` 15 ms for corpus_0038 (corpus_0037 took 1,053 ms on its own run); the command 2 s end to end; PEAK 0 in 9 samples (the DB window is shorter than the 0.2 s sample) (`step2_upgrade.log`, `step2_snap_after_upgrade.log`) | equal |
 | 2 readiness | not predicted | `corpus_ro_engine()` refuses to start before the head: `DatabaseNotReady: schema 'corpus' is at revision corpus_0037_segments_commercial, behind head corpus_0038_documents_retired` (`spot_a_before.log`'s first attempt, overwritten by the run after the upgrade) | observed |
 | 3 gate (`rows.gate_report`, rolled back) | class full; `rows_changed_by_table` {documents 36, documents_retired 36, segments 3,731}; verify ok | class full; {segments 3,731, documents 36, documents_retired 36}; verify "36 listed item(s) have no cleaned transcript document, keep their raw and adfree ones, 36 document and 3731 segment receipt(s), 36 series retired"; the clone's state unchanged after it (True); 28 s; PEAK 1 (`step3_gate.log`) | equal |
-| 3 dry run | 3,803 receipts, 36 items, `corpus_revision` +0 | run 81, `dry_run`, ok, 3,803 receipts, 36 items; PEAK 1; the revision read 2,240 after the apply, so the dry run moved 0 | equal |
+| 3 dry run | 3,803 receipts, 36 items, `corpus_revision` +0 | run 81, `dry_run`, ok, 3,803 receipts, 36 items; PEAK 1; the revision read 2,240 after the apply, so the dry run moved 0 (inferred, not read: no revision was read between the dry run and the apply; 2,239 after the upgrade, 2,240 after the apply) | equal |
 | 3 apply | receipts 3,803 (segments 3,731, documents 36, documents_retired 36); markers 36; revision +1; per item segments + 2 | run 82, `apply`, ok, 3,803 receipts, 36 items, verify ok; by table {segments 3,731, documents_retired 36, documents 36}; markers 36; revision 2,239 to 2,240 (+1); per item segments + 2 in 36 of 36 (`6e09d5ae` 5, `aebd96be` 185); each item's receipts in the order segments, document, marker (36 of 36); the 36 marker receipts' before-image JSON null (36 of 36); PEAK 1 (`step3_apply.log`, `step3_receipts.log`) | equal |
 | 3 what moved | cleaned documents and segments of the 36 only | cleaned transcript documents 3,960 to 3,924 (-36), segments 478,617 to 474,886 (-3,731), `documents` 19,547 to 19,511; of 18 digests 13 equal and 5 differ: `documents_cleaned_of_36` and `segments_cleaned_of_36` to `0:0`, `receipts_0084` 0 to 3,803, `revision`, `status`; the 6 items: documents 3 to 2, segments down by 131, 98, 128, 63, 91 and 147 (658), their `content_items` columns, `updated_at`, ad maps and word timings equal (`six_start_vs_reapply.log`) | equal |
-| 4 undo (dry run, then run) | markers 0; revision +1; digests equal to before | run 84 dry, run 85 `undo`, 3,803 receipts, 36 items; markers 0; revision 2,240 to 2,241 (+1); 15 of 18 digests equal to the start's, the 3 that differ are `receipts_0084`, `revision` and `status` (`undone`); restored rows against the receipts' before-images by sha256: segments 3,731 of 3,731, documents 36 of 36 | equal |
+| 4 undo (dry run, then run) | markers 0; revision +1; digests equal to before | run 84 dry, run 85 `undo`, 3,803 receipts, 36 items; the dry run's +0 is inferred, not read (revision 2,240 before the dry run and 2,241 after the undo, none between); markers 0; revision 2,240 to 2,241 (+1); 15 of 18 digests equal to the start's, the 3 that differ are `receipts_0084`, `revision` and `status` (`undone`); restored rows against the receipts' before-images by sha256: segments 3,731 of 3,731, documents 36 of 36 | equal |
 | 4 re-apply | markers 36; revision +1 | run 86, ok, 3,803 receipts; markers 36; revision 2,241 to 2,242 (+1); state equal to the first apply's but `receipts_0084` 3,803 to 7,606 (cumulative over two applies) and the revision | equal |
 | 5 `check-corpus` | 36 checks; 1 FAIL, `natural_id_refs` 363; the failing set equal before and after | 36 checks, 35 PASS, 1 FAIL: `natural_id_refs` **377**, exit 1, with rhx's registry; the same 377 after the upgrade, the apply, the undo and the re-apply (36 of 36 equal in each comparison); `cleaned_documents_stay_deleted` 0 and `retired_series_have_no_document` 0 in each | MISSED (absolute 363 vs 377, delta 0 holds) |
 | 5 example registry | refuses | `db check-corpus` without `PODCAST_PUBLISHERS_FILE` prints the `news_publisher_ids` refusal and exits 1 | equal |
@@ -1381,7 +1381,8 @@ the clone, whose id list I did not read during the copy window; `closelistening`
 orphans; query `b/natural_id_refs_14.sql`): each of the 14 orphan `embeddings` rows (7 quote, 5
 insight, 2 transcript) has an `after` = JSON null delete receipt of `0082_adfree_cut_on_rows`
 (migration_id 58) for the evidence, insight or search chunk it names, and the other 363 are
-0074's, as before. The 14: evidence receipts at seq 54848, 54849, 54850, 54851, 54852, 140377,
+0074's (printed on `closelistening`: `quote|0074_quotes_inside_one_turn|evidence|363`, from
+`b/natural_id_refs_14.sql`'s first run; on the clone not printed, see below). The 14: evidence receipts at seq 54848, 54849, 54850, 54851, 54852, 140377,
 280110 (`quote:da2981ca...`, `39cef625...`, `d0a0c666...`, `7158da48...`, `bdec6774...`,
 `ce4e83fb...`, `217a323c...`); insights at 54845, 54846, 54847, 140376, 280109
 (`insight:42801da5...`, `1c844ecf...`, `05b56424...`, `7660c305...`, `fc54e542...`); search chunks
@@ -1442,10 +1443,29 @@ drill). Outputs in `~/.cache/ptg/m/0084/rhx/b/` (`step6_*` to `step10_*`, `iso_r
 | 10 (k) | the recreated and regression classes are code, read-only | on the clone after drills (i) and (l): `classify_returned` recreated 0, regression 0; on `_iso` (applied, rolled back transaction): a cleaned document with the listed sha, version 1, `created`: recreated 1, regression 0; another sha: recreated 0, regression 1; nothing left (cleaned documents of the item 0). The sync cannot re-create a document under a marker, so the old path to this state (§7's drill) is closed by the markers, not by `classify_returned` | equal |
 | 10 (l) | as drill (l) | as the drill (l) row | equal |
 
+Corrections from the step-8 review (2026-12-19):
+
+- The sampler's PEAK lines in `b/*.log` for the steps from `check-corpus` on print 0 (the
+  `backend_type` filter); the `n=` lines in `b/migrator_peak2.log` (a copy of
+  `~/.cache/ptg/t/migrator_peak2.log`) are the evidence. The steps 1 to 5 PEAK lines used the first
+  sampler (`usename = 'migrator'`) and stand.
+- (k): the first run crashed with `InvalidRequestError` (a `conn.begin()` after an autobegun read);
+  the re-run after the fix is the one recorded (`b/step10_k.log` holds both).
+- (b): the sixth case (a transcript `embeddings` row on a chunk of the cleaned document) was not
+  re-run in steps 6 to 10; the five cases above were.
+- (e): re-compared by digest only (the counts and state digests of `m84cmp.py`), not by running
+  `cleaned_per_item.sql` and `keyed_rows.sql`.
+- Drill (l) cannot reach the marker: the raw-transcript guard ("its raw transcript would be
+  replaced while its GI rows are kept") refuses the 35 files first, so (l)'s 0 for
+  `retired_document` is that guard's, not the marker's.
+- The isolating row, the controls and (k) ran on `_iso`, the same copy, in that order.
+
 The clone's own `natural_id_refs` ids (`step10_nid_clone.log`): the 14 are the same 14 as on
 `closelistening`, each tied to 0082's `after` = JSON null delete receipt at the same seq and key (5
 insights 5 of 5, 2 chunks 2 of 2, quotes 370 of which 7 are 0082's and the other 363 are not tied
-to 0082, as the 0074 count). The cause stands for the clone.
+to 0082, as the 0074 count). That the 363 are 0074's is inferred on the clone from that filter (no
+0082 receipt, and the number equals the earlier 363), not printed there. The cause stands for the
+14.
 
 PEAK per run, migrator rows in `pg_stat_activity` read as `corpus_ro`, counted from
 `migrator_peak2.log` (the PEAK line the sampler printed is wrong for these runs: it counted only
@@ -1453,7 +1473,7 @@ PEAK per run, migrator rows in `pg_stat_activity` read as `corpus_ro`, counted f
 another role's sessions, so it printed 0; the sampler now counts every migrator row): the chain
 runs and drills 1 each (isolating row 1, drill files 1, drill (i) 1, drill (l) 1, snaps 1, undo 1,
 re-apply 1, `m84b.py controls` 3), `db check-corpus` 4, all named `podcast-pipeline` on
-`rhx_clone_m0084b` for the check-corpus run (38 log lines), none on another database. So migrator rows
+`rhx_clone_m0084b` for the check-corpus run (`[cc2]` has 22 log lines, 18 with migrator rows, as `b/migrator_peak2.log` shows; an earlier draft said 38 log lines, which does not reproduce), none on another database. So migrator rows
 exceeded `rolconnlimit` 2 twice (check-corpus 4, controls 3). Whether the extra rows are parallel
 workers (which would carry the leader's role and not count against the limit) I could not read:
 `backend_type` is NULL to `corpus_ro`. Circumstantial: `m84b.py` already sets
@@ -1464,14 +1484,38 @@ here; an `EXPLAIN` of one orphan query as migrator shows a merge anti join with 
 State at the end: `rhx_clone_m0084b` 0084 `applied` (run 86), `corpus_revision` 2,248 (2,242 plus
 the 6 drill-(i) stamps), 36 markers, the 6 items' `updated_at` and `type_attrs` and `has_moments`
 moved by the drill; `rhx_clone_m0084b_iso`: 0084 `applied` (re-applied for (k)), 0 left-over
-control rows, the 6 items stamped by the isolating row; `_iso` can be dropped. Not run: the
+control rows, the 6 items stamped by the isolating row. `_iso` was reused after the isolating row
+for the controls, (g) and (k) and was not dropped right after the row, as revision 7 said; Infra
+drops it now. Not run: the
 corpus_0037 control on a database, the same-clone `sync_rows` with real stale prod files (the
 files are a construction, see §7), a migrator-filtered re-sample of the chain runs under a working
 sampler (the rows above are counted from the log, not from a PEAK line).
 
 ## 8. Verdict
 
-_TODO_
+The step-8 reviewer's verdict reached me through the coordinator's message, not as a file; what is
+quoted is that message's words.
+
+**Verdict: "GO WITH CONDITIONS".**
+
+1. The gate report committed (the coordinator's wording: "Commit the gate report as
+   `docs/wip/changes/0084_cleaned_documents_deleted.gate.json`, with its inputs file if peers
+   commit one"). Done: the file is `docs/wip/changes/0084_cleaned_documents_deleted.gate.json`,
+   copied byte for byte from `~/.cache/ptg/m/0084/rhx/b/`. Its `code_digest` is
+   `60d9c83de5171568d16a1da9ce005cd2aea20d2174e38cade4a12ffed00a8535`, measured at `91c8a289f`;
+   computed again over the tree at this commit's parent by `outcome_hook.migration_digest` on
+   `CleanedDocumentsDeletedMigration()` (the function the outcome hook uses), it prints
+   `60d9c83de5171568d16a1da9ce005cd2aea20d2174e38cade4a12ffed00a8535`: equal. No peer commits a
+   separate inputs file (0081's directory holds `measure_0081.json`, `.out`, `prep_0081.py` and
+   `rev1_0081.out`, as this record's directory holds its scripts), so none is added.
+2. "0068 digest, gates green": not mine to do here. Condition 2 is the lock's outcome rebuild
+   (the coordinator's wording); until then the one red gate is
+   `test_every_registered_migration_under_the_regime_is_allowed_to_land` (0068's stale digest),
+   named in each commit message of this branch.
+3. "measure 0084 after 0083": database's to rule (the coordinator's wording). Not done: 0083 is
+   not merged and no clone here has it.
+
+The review's corrections are in §7 ("Corrections from the step-8 review") and in "Not covered".
 
 ## 9. Operator review
 
@@ -1511,9 +1555,13 @@ _TODO_
   `.cleaned.txt` name gets 404 after the change.
 - **A running server.** The 404 and the unchanged `.txt` and `.adfree.txt` bodies are read from
   code (`rows_transcript_files.py`, `corpus_text_file.py`), not from a request. Spot check (a).
-- **`check-corpus`, the gate report, the full-clone undo, the per-episode plan and the
-  derived-surface census (D17).** None run: steps 6 to 8.
-- **The apply, the undo and the receipts' behaviour for a 3,731-row delete.** `Rows.delete`,
+- **The per-episode plan and the derived-surface census (D17).** Not run. `check-corpus`, the gate
+  report, the full-clone apply, undo and re-apply, spot checks (a), (b) (five of six), (c), (g),
+  (i), (k), (l) and the isolating row ran in steps 3 to 10 of §7's "Revision 3 re-measured"; (e)
+  by digest only; the corpus_0037 control and the embeddings case of (b) were not run.
+- **The apply, the undo and the receipts' behaviour for a 3,731-row delete.** (Run since on the
+  clone, §7 revision 3 re-measured: 3,803 receipts, apply, undo and re-apply; the text below is
+  the earlier statement.) `Rows.delete`,
   `_refuse_dependents` and `_restore` were read, not run; `_restore` of a deleted `segments` row
   into a partitioned table, the receipt size and the time of 3,731 single-row deletes with their
   dependents counts are not measured. 0072, 0073 and 0080 wrote `documents` rows through
@@ -1539,8 +1587,8 @@ _TODO_
   other 16 are fixed, absent from c_rc_walk's rows, or in a form the line-start pattern misses is
   not known. Its cases B to D (quote spans, partial labels) are not touched by 0084.
 - **The guard measure (§3) is a hash comparison on the rehearsal snapshot's files, not a
-  `sync_rows` run.** Which of the 36 a real sync writes back is spot checks (i) and (l), not run;
-  prod's files (a different tree, at 0066) were not read.
+  `sync_rows` run.** Which of the 36 a real sync writes back was run as drills (i) and (l) on the
+  clone with constructed files (§7, steps 8 and 9), not prod's; prod's files (a different tree, at 0066) were not read.
 - **The stamp, the index-staleness number and the caches.** The stamp is the operator's call;
   `index_staleness` was read, not run; whether any cache or client keys on `updated_at` for these
   requests is not traced.
