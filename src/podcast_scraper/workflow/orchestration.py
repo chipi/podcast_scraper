@@ -2564,6 +2564,7 @@ def _process_episodes_with_threading(
         transcription_resources,
         host_detection_result,
         pipeline_metrics,
+        feed_authors=list(getattr(feed, "authors", None) or []),
     )
     pipeline_metrics.record_stage("normalizing", time.time() - normalizing_start)
 

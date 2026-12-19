@@ -943,6 +943,8 @@ def prepare_episode_download_args(
     transcription_resources: TranscriptionResources,
     host_detection_result: HostDetectionResult,
     pipeline_metrics: metrics.Metrics,
+    *,
+    feed_authors: Optional[List[str]] = None,
 ) -> List[Tuple]:
     """Prepare download arguments for each episode with speaker detection.
 
@@ -959,6 +961,7 @@ def prepare_episode_download_args(
         transcription_resources: Transcription resources (Whisper model, temp dir, job queue)
         host_detection_result: Previously detected hosts and heuristics from feed metadata
         pipeline_metrics: Metrics collector for tracking speaker extraction timing
+        feed_authors: The feed's ``itunes:author`` names, carried to the download path's roster
 
     Returns:
         List[Tuple]: List of argument tuples, each containing:
@@ -1045,6 +1048,9 @@ def prepare_episode_download_args(
                 # the TranscriptionJob for the ASR path; this is the download path's copy, and the
                 # only point before transcription where it exists.
                 sorted(host_detection_result.cached_hosts or []),
+                # The feed's authors, for the same roster (P9-FAP): where the episode's own host
+                # list is empty, the speaker stage reads a stated host from them.
+                list(feed_authors or []),
             )
         )
 

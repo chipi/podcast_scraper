@@ -5637,6 +5637,7 @@ def process_transcript_download(
     feed_hosts: Optional[List[str]] = None,
     speaker_detection_ran: Optional[bool] = None,
     pipeline_metrics: Any = None,
+    feed_authors: Optional[List[str]] = None,
 ) -> tuple[bool, Optional[str], Optional[str], int]:
     """Download and save a transcript file.
 
@@ -5827,6 +5828,7 @@ def process_transcript_download(
                 detected_speaker_names=detected_speaker_names,
                 metadata_named=metadata_named,
                 feed_hosts=feed_hosts,
+                feed_authors=feed_authors,
                 unbindable_hosts=getattr(episode, "unbindable_hosts", None),
                 detection_ran=speaker_detection_ran,
                 episode_title=getattr(episode, "title", None),
@@ -5967,6 +5969,7 @@ def process_episode_download(
     detected_speaker_names: Optional[List[str]] = None,
     metadata_named: Optional[List[str]] = None,
     feed_hosts: Optional[List[str]] = None,
+    feed_authors: Optional[List[str]] = None,
     pipeline_metrics=None,
 ) -> tuple[bool, Optional[str], Optional[str], int]:
     """Process a single episode: download transcript or prepare for Whisper transcription.
@@ -6038,6 +6041,7 @@ def process_episode_download(
             detected_speaker_names=detected_speaker_names,
             metadata_named=metadata_named,
             feed_hosts=feed_hosts,
+            feed_authors=feed_authors,
             speaker_detection_ran=detection_ran,
             pipeline_metrics=pipeline_metrics,
         )
@@ -6071,6 +6075,7 @@ def process_episode_download(
                     detected_speaker_names=detected_speaker_names,
                     metadata_named=metadata_named,
                     feed_hosts=feed_hosts,
+                    feed_authors=feed_authors,
                     speaker_detection_ran=detection_ran,
                     pipeline_metrics=pipeline_metrics,
                 )

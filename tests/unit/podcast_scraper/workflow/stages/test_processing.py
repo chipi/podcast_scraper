@@ -155,6 +155,9 @@ class TestPrepareEpisodeDownloadArgsAppendResume(unittest.TestCase):
         where they exist. Safe because every consumer reads by INDEX (`args[0]`, `args[7]`) rather
         than unpacking; summarization says so in a comment at its read site. The unpack below is
         the test's own and must track the producer.
+
+        Grown 10 -> 11 (P9-FAP): index 10 is the feed's authors, for the same download-path roster,
+        which reads a stated host from them when the episode's own host list is empty.
         """
         ep = self._episode(1, "g1", "ep")
         m = workflow_metrics.Metrics()
@@ -162,8 +165,9 @@ class TestPrepareEpisodeDownloadArgsAppendResume(unittest.TestCase):
 
         self.assertEqual(len(args_list), 1)
         args = args_list[0]
-        self.assertEqual(len(args), 10, f"download_args arity drifted: {len(args)} != 10")
-        episode_obj, _, _, _, _, _, _, detected_names, stated, feed_hosts = args
+        self.assertEqual(len(args), 11, f"download_args arity drifted: {len(args)} != 11")
+        episode_obj, _, _, _, _, _, _, detected_names, stated, feed_hosts, feed_authors = args
+        self.assertIsInstance(feed_authors, list, f"feed_authors must be a list: {feed_authors!r}")
         self.assertIs(episode_obj, ep)
         # transcription reads args[7]; it must be addressable (guests, or None)
         self.assertEqual(args[7], detected_names)
