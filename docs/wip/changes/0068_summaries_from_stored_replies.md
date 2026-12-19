@@ -400,6 +400,7 @@ Dated: 2026-12-19T10:08Z
 
 A fresh reader (sonnet reviewer, `Review budget: 6 minutes`), given revision 4, the registry, the
 runner, the ten modules and the landing check: "RESULT: accept".
+
 - It confirmed each id and `to_version` against its module, with line numbers.
 - It confirmed the runner claim (`cli_handlers.py:530-534`, `:600-603`; `registry.py:174-179`).
 - It confirmed the landing count: 11, all ten records are class full with no shipped outcome
@@ -685,6 +686,7 @@ Verdict: GO WITH CONDITIONS
 `rehearsal/batch-3-lock` 188ca3b00 (revision 4; clean tree; 10:16:51Z; rolled back). rhx is a
 restore of prod's 2026-12-18 dump, taken to corpus_0037 by the chain's step 0. The reply snapshot
 was the one of section 7.
+
 - Class `full`, `rows_changed` 54 (all `content_items`).
 - `plan_sha256` `1b28d432…`: written 54 (26 podcast, 28 news), bullets 26, short 6, text 6, news
   summary 28, already_new 0. Every integer equals section 7 and the run sheet's §3.1.
@@ -693,6 +695,7 @@ was the one of section 7.
 
 A fresh reader (sonnet reviewer, launched by Public) read the record, the gate report and
 188ca3b00.
+
 - Revision 4's spot checks, its findings:
   - the `registry.py` diff is +26 lines, with no deletions;
   - no migration module or outcome changed;
