@@ -84,6 +84,18 @@ test.describe('Configuration › Feeds list: edit and delete rows', () => {
     requireSerialCorpusAccess(testInfo)
     const corpusPath = await openFeedsList(page, [FEED_A, FEED_B, FEED_C])
 
+    // Delete asks first (operator's ruling, 2026-12-19); Cancel leaves the list and the file.
+    let asked = ''
+    page.once('dialog', async (d) => {
+      asked = d.message()
+      await d.dismiss()
+    })
+    await page.getByTestId('sources-dialog-feeds-row-delete-1').click()
+    await expect(page.getByTestId('sources-dialog-feeds-row-2')).toContainText(FEED_C)
+    expect(asked).toContain(FEED_B)
+    expect(await readFeeds(page, corpusPath)).toEqual([pub(FEED_A), pub(FEED_B), pub(FEED_C)])
+
+    page.once('dialog', (d) => d.accept())
     await page.getByTestId('sources-dialog-feeds-row-delete-1').click()
     await expect(page.getByTestId('sources-dialog-feeds-row-1')).toContainText(FEED_C)
     await expect(page.getByTestId('sources-dialog-feeds-row-2')).toHaveCount(0)

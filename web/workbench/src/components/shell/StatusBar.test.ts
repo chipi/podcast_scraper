@@ -451,6 +451,39 @@ describe('StatusBar', () => {
     if (typeof entry !== 'string') expect(written).toMatchObject({ timeout: 30 })
   })
 
+  it.each([
+    [false, 0],
+    [true, 1],
+  ])(
+    'a feed row is deleted only once its Delete is confirmed (confirmed: %s)',
+    async (confirmed, writes) => {
+      getFeeds.mockResolvedValue({
+        path: '/corpus',
+        file_relpath: 'feeds.spec.yaml',
+        feeds: ['https://a.example/feed.xml', 'https://b.example/feed.xml'],
+      })
+      putFeeds.mockResolvedValue({ path: '/corpus', file_relpath: 'feeds.spec.yaml', feeds: [] })
+      const ask = vi.fn(() => confirmed)
+      vi.stubGlobal('confirm', ask)
+      const w = mountBar()
+      const shell = useShellStore()
+      shell.healthStatus = 'ok'
+      shell.corpusPath = '/corpus'
+      shell.feedsApiAvailable = true
+      await w.vm.$nextTick()
+      await w.get(SOURCES_TRIGGER).trigger('click')
+      await flushPromises()
+      await w.get('[data-testid="sources-dialog-feeds-row-delete-0"]').trigger('click')
+      await flushPromises()
+      expect(ask).toHaveBeenCalledTimes(1)
+      expect(String((ask.mock.calls[0] as unknown[])[0])).toContain('https://a.example/feed.xml')
+      expect(putFeeds).toHaveBeenCalledTimes(writes)
+      expect(w.find('[data-testid="sources-dialog-feeds-row-1"]').exists()).toBe(!confirmed)
+      if (confirmed) expect(putFeeds.mock.calls[0][1]).toEqual(['https://b.example/feed.xml'])
+      vi.unstubAllGlobals()
+    },
+  )
+
   it('an edit that keeps the URL leaves an unstated entry unstated', async () => {
     getFeeds.mockResolvedValue({
       path: '/corpus',
