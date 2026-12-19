@@ -13,6 +13,10 @@ Two modes, one rule (``podcast_scraper.quality.change_gate.check_edit``):
   and every ``Dated:`` stamp the staged records add: zoned, and no later than now.
 - ``--range A..B``: every ``Dated:`` stamp the range adds, read as one diff from A to B (what
   lands, not each commit's history), against B's author time (``change_gate.stamp_problems``).
+- ``--diff BASE`` (CI) and ``--files PATH...`` (gates-changed, last on the line): every content-code
+  file changed from BASE to HEAD, or named, has an open record listing it
+  (``change_gate.unrecorded``). Neither hook above sees a script that writes the file itself, and
+  the pre-commit hook is only where it was installed (database, 2026-12-19).
 
 Stdlib only. A call that writes no guarded file is never touched. A gate that errors on a call
 that does write one DENIES it (fails closed): a guard that silently stops guarding is the failure
@@ -244,6 +248,28 @@ def main() -> int:
     root = Path(sys.argv[sys.argv.index("--root") + 1]) if "--root" in sys.argv else REPO
     if "--range" in sys.argv:
         problems = _range_problems(root, sys.argv[sys.argv.index("--range") + 1])
+        for p in problems:
+            print(f"corpus change gate: {p}", file=sys.stderr)
+        return 1 if problems else 0
+    if "--diff" in sys.argv or "--files" in sys.argv:
+        if "--diff" in sys.argv:
+            names = subprocess.run(
+                [
+                    "git",
+                    "diff",
+                    "--name-only",
+                    "--diff-filter=ACMR",
+                    sys.argv[sys.argv.index("--diff") + 1],
+                    "HEAD",
+                ],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.split()
+        else:
+            names = sys.argv[sys.argv.index("--files") + 1 :]
+        problems = _gate(root).unrecorded(root, names)
         for p in problems:
             print(f"corpus change gate: {p}", file=sys.stderr)
         return 1 if problems else 0

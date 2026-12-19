@@ -387,6 +387,8 @@ jobs:
     timeout-minutes: 10  # Fast checks: format, lint, markdown, type
     steps:
     - uses: actions/checkout@v7
+      with:
+        fetch-depth: 2  # a PR's merge commit and its base, for the change-record step
     - name: Set up Python
       uses: actions/setup-python@v7
       with:
@@ -434,6 +436,25 @@ jobs:
         actionlint .github/workflows/*.yml
     - name: Test policy
       run: make check-test-policy
+    - name: Content code changed under a change record
+      # The edit hook does not see a script that writes a file, and the pre-commit hook runs only
+      # where it was installed: content code changed with no open record listing it fails here
+      # (d2005461b, 2026-12-19). A PR is diffed against its base (the merge commit's first parent),
+      # a push against the commit before it; a dispatch or a new branch has no base to diff.
+      env:
+        EVENT: ${{ github.event_name }}
+        BEFORE: ${{ github.event.before }}
+      run: |
+        if [ "$EVENT" = pull_request ]; then
+          base=HEAD^1
+        elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+          git fetch --no-tags --depth=1 origin "$BEFORE"
+          base=$BEFORE
+        else
+          echo "no base to diff for a $EVENT event"
+          exit 0
+        fi
+        python3 scripts/hooks/corpus_change_gate_hook.py --diff "$base"
 
   # Security and quality checks - gated by lint/build, runs independently to coverage-unified (does not gate tests)
   security-quality:
