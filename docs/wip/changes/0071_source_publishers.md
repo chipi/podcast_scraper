@@ -259,17 +259,46 @@ The step-8 spot checks are both readers', listed in section 4.
 
 ## 7. Measure
 
-On the lock's dress rehearsal (a TEMPLATE clone of m0068_measure, the chain in registry order),
-with the prod registry copy of §4: the integers are added there, against §4's prediction (sources
-100; set 20; cleared 0; unchanged 80; receipts 20).
+**Batch 3's lock rehearsal on rhx (2026-12-19).** rhx is a restore of prod's 2026-12-18 dump,
+brought to corpus_0037, with 0068 and 0070 applied in registry order. Its host registry
+`/work/infra/rhx/corpus/publishers.yaml` has sha256 `4173d9aa…aef2`, prod's file of §4.
+
+- The gate report, `0071_source_publishers.gate.json`, was measured 11:10:14Z at
+  `rehearsal/batch-3-lock` 0c89a7366 on a clean tree, in a transaction rolled back on rhx itself.
+  - sources 100, named by the registry 20, set 20, cleared 0, unchanged 80, no entity row 0.
+  - `rows_changed` 20, all `sources`; verify ok, "20 source(s) hold their publisher, 80 NULL".
+  - `applied_before`: 0055, 0063, 0066, 0068, 0070.
+- Every integer equals §4's prediction and run sheet §3.3.
 
 ## 8. Verdict
 
-_TODO_
+A fresh reader (sonnet reviewer, launched by Public, about 3 minutes, 65k tokens) read this
+record, the migration, its tests, the gate report above, the registry files and run sheet §3.3.
+
+- Its findings:
+  - all seven counts equal the prediction and §3.3;
+  - `applied_before` is right;
+  - `6 passed` on the module's tests;
+  - the run reads the registry only through `for_source(...).publisher.id`, so 9b's file (one
+    comment line differs from prod's, Common b304ec21) writes the same entities;
+  - a wrong registry that still names some sources is not caught by the guard; only the sha check
+    catches it.
+- Undo and a second apply are tested on synthetic data only, not run on rhx.
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** At the lock, the host file's sha256 is checked before the dry run, and the dry run's
+  message shows `/app/output/publishers.yaml` with the same sha (met: §10 steps 2 and 3).
+- **C2** This record filled and the gate report committed (met: this commit).
+- **C3** §10 states what a missing or unreadable registry does (met: §10 step 3).
+
+**Outcome (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
+0071_source_publishers` on the gate report of §7. `upgrade/outcomes/0071_source_publishers.json`,
+outcome e152dd3c58953fd6cca7c3f2460f86661ba07a7cb9024eb4436832b750c083c2. It is rebuilt at the lock from the gate on the fresh prod dump.
 
 ## 9. Operator review
 
-_TODO_
+Not started.
 
 ## 10. Before apply / deploy
 
@@ -290,9 +319,12 @@ The runbook, at the lock, after 0070 (registry order) and before 9b:
    `4173d9aae1a082eae2e6057d640e12ab39f3d329c45cba8c39d1ed486639aef2` (§4). Different: stop; the
    prediction is for that file.
 3. **Dry run:** `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database --dry-run`.
-   Expected: set 20, cleared 0, unchanged 80, receipts 20; its message names the registry's sha.
-   A refusal "names none of the stored sources" means the run read the image's sample, not the
-   host file: stop and check step 1.
+   Expected: set 20, cleared 0, unchanged 80, receipts 20; its message names
+   `/app/output/publishers.yaml` and the sha of step 2 (different path or sha: stop).
+   A refusal "names none of the stored sources" means the run read the image's sample or no file
+   (a missing file loads as an empty registry, `publishers.py:138-139`): stop and check step 1.
+   An unreadable file raises from `read_text` (`publishers.py:140`) and the run fails; that path
+   has no test.
 4. **Apply:** the same without `--dry-run`. Its verify: every source holds the publisher the
    registry names, every other source NULL.
 5. **Spot checks** (§4, step 8): both BBC sources hold the same entity; `count(publisher_id)` on
@@ -307,12 +339,19 @@ The runbook, at the lock, after 0070 (registry order) and before 9b:
 
 ## 11. After apply / deploy
 
-_TODO_
+Not started.
 
 ## 12. Retrospective
 
-_TODO_
+Not started.
 
 ## Not covered
 
-_TODO_
+- The guard refuses a registry naming none of the stored sources. A wrong registry that names
+  some is caught only by §10 step 2's sha check, by hand.
+- A missing registry has no test of its own; it reaches the tested "names none" refusal through
+  `load_registry`. An unreadable one is not tested.
+- Undo and a second apply ran in tests on synthetic data, not on rhx.
+- The 20 `(source, entity)` pairs of the gate's plan were not checked one by one against §4's
+  identity table; the plan carries source ids only.
+- Prod's file at the lock is not seen here: rhx has the 2026-12-15 read (`4173d9aa…aef2`).
