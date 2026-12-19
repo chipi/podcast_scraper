@@ -98,6 +98,13 @@ were not cut. No other loss is in scope: the ad bodies the detector leaves outsi
 
 Dated: 2026-12-18T23:45Z (UTC), before any code.
 
+Corrected 2026-12-19, still before any code: the first prediction counted 92 `turns` rows
+rewritten, from 0030's file plan. On rows every `turns` sidecar of the 150 describes the raw
+transcript (149 of 149 name a raw `source.transcript_ref`; `predict30.out`
+`sidecar_turns_row_describes_adfree` 0), which the cut does not touch. 0030's 92 were
+`.adfree.turns.json` files, which rows do not hold. So 0082 writes 0 `turns` rows, and the total
+falls by 92.
+
 From `predict30.py` on `c_rc_walk`, `predict30.out`. The cut is 0030's fixed file plan per item
 (`drops30.py`, `drops30b.py`: the dropped segment indices). Kept segments are re-rendered as rows
 hold the screenplay: the first segment is `Label: body`, a same-label continuation is a space then the body, a new
@@ -136,14 +143,14 @@ The predictor checks itself against 0030's own plan:
 | `search_chunks` moved only (seq or offset), not spanning a cut | 3,486 |
 | `search_chunks` updated (350 + 3,486) | 3,836 |
 | `podcast_ad_maps` rewritten | 150 |
-| `item_sidecars` `turns` / `context` / `bridge` rewritten | 92 / 22 / 27 |
-| `item_sidecars` of those kinds in the 150, not rewritten | 57 / 128 / 123 (of 149 / 150 / 150) |
+| `item_sidecars` `turns` / `context` / `bridge` rewritten | 0 / 22 / 27 |
+| `item_sidecars` of those kinds in the 150, not rewritten | 149 / 128 / 123 (of 149 / 150 / 150) |
 | `item_nodes` / `item_entities` deleted (entities found only in the cut text: 30 Organization, 7 Object, 2 Person; each one `mentions` edge) | 39 / 39 |
 | `content_items.updated_at` stamped (readers key caches on it, as 0072) | 150 |
 | `content_items` count fields (the file plan rewrites `metadata.json` counts on 27 episodes; `content_items` has no count column) | 0 |
-| **`rows_changed_by_table` total**: segments 109,095, evidence 10,178, search_chunks 3,837, documents 150, podcast_ad_maps 150, item_sidecars 141, item_nodes 39, item_entities 39, content_items 150 | 123,779 |
+| **`rows_changed_by_table` total**: segments 109,095, evidence 10,178, search_chunks 3,837, documents 150, podcast_ad_maps 150, item_sidecars 49, item_nodes 39, item_entities 39, content_items 150 | 123,687 |
 
-Standing after the apply, on the clone: a second apply writes 0. The undo restores 123,779 rows from
+Standing after the apply, on the clone: a second apply writes 0. The undo restores 123,687 rows from
 receipts and refuses 0, after which the rows are the snapshot's. 0030's file verify recognises 150
 of 150 as closed by the receipts.
 
@@ -165,8 +172,8 @@ What must not move:
 - every insight's text, `grounded`, `visible` and support;
 - `entities`, `person_roles`, `insight_mentions`, and every `item_nodes` and `item_entities` row
   other than the 39 pairs;
-- every `item_sidecars` row of another kind (`speaker_diagnostics` and the rest), and the 308
-  `turns`, `context` and `bridge` rows not rewritten;
+- every `item_sidecars` row of another kind (`speaker_diagnostics` and the rest), and the 400
+  `turns`, `context` and `bridge` rows not rewritten (all 149 `turns` rows among them);
 - `content_items` other than `updated_at`: `served` (1 on all 150), `withheld` and `unusable`
   (false on all 150), `audience` (public on all 150), `type_attrs`.
 
@@ -204,12 +211,12 @@ All 11 are now in §4, each with an integer from `predict30.py`:
    3 GI quotes with no evidence row are stated.
 7. KG: each of the 39 `item_entities` rows is the one `mentions` edge, so 39 edges. `entities`,
    `person_roles` and the other nodes must not move.
-8. Sidecars not rewritten: 57 / 128 / 123.
+8. Sidecars not rewritten: 149 / 128 / 123 (57 for `turns` before the correction above).
 9. Voices left with no ad-free segment: 51. The raw variant keeps them, and `person_roles` must not
    move.
-10. Standing: a second apply writes 0, the undo restores 123,779 rows and refuses 0, and 0030's
+10. Standing: a second apply writes 0, the undo restores 123,687 rows and refuses 0, and 0030's
     verify reads 150 of 150.
-11. `rows_changed_by_table`: 123,779, by table.
+11. `rows_changed_by_table`: 123,687, by table (123,779 before the correction above).
 
 Step-8 spot checks, from the review:
 
