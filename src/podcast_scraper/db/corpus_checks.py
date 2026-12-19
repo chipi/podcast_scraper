@@ -374,6 +374,16 @@ CHECKS: tuple[Check, ...] = (
         """,
     ),
     Check(
+        "gi_labelled_segments_unnamed_for_a_shared_canonical",
+        "a labelled segment with no speaker and no voice type is not the voice of one person the "
+        "item's evidence names under two ids: when two or more evidence speakers of the item "
+        "answer to the segment's label (stored label or id slug, compared by `db.labels`, the GI "
+        "writer's own rule) and they share one canonical, the segment is that person's (a fresh "
+        "twin the GI write could not name before the identity publish)",
+        "",
+        offenders=lambda conn: _twin_label_offenders(conn),
+    ),
+    Check(
         "served_vs_flags",
         "content_items.served is 1 exactly when the item is not unusable, not withheld and its "
         "text is kept (the rule corpus_0027's CHECK holds)",
@@ -682,6 +692,39 @@ def _canonical_member_offenders(conn: Connection) -> list[str]:
         .where(not_(insight_shown(i, viewer=Viewer.ADMIN)))
     ).scalars()
     return [str(n) for n in found]
+
+
+def _twin_label_offenders(conn: Connection) -> list[str]:
+    """``<item natural id> <label>`` of each unnamed labelled segment group a shared canonical
+    names (see ``gi_labelled_segments_unnamed_for_a_shared_canonical``): the labels and the
+    evidence speakers are read, and compared in Python by ``db.labels.twin_canonical``."""
+    from podcast_scraper.db.labels import twin_canonical
+
+    unnamed = conn.execute(
+        text(
+            "SELECT DISTINCT g.item_id, i.natural_id, g.speaker_label FROM corpus.segments g "
+            "JOIN corpus.content_items i ON i.item_id = g.item_id "
+            "WHERE g.speaker_id IS NULL AND g.voice_type IS NULL AND g.speaker_label IS NOT NULL"
+        )
+    ).all()
+    if not unnamed:
+        return []
+    items = sorted({r.item_id for r in unnamed})
+    speakers: dict[int, list[tuple[int, str, str, int]]] = {}
+    for item_id, entity_id, natural_id, label, canonical in conn.execute(
+        text(
+            "SELECT DISTINCT v.item_id, e.entity_id, e.natural_id, e.label, e.canonical_id "
+            "FROM corpus.evidence v JOIN corpus.entities e ON e.entity_id = v.speaker_id "
+            "WHERE v.item_id = ANY(:items)"
+        ),
+        {"items": items},
+    ):
+        speakers.setdefault(item_id, []).append((entity_id, natural_id, label, canonical))
+    return [
+        f"{r.natural_id} {r.speaker_label}"
+        for r in unnamed
+        if twin_canonical(r.speaker_label, speakers.get(r.item_id, ())) is not None
+    ]
 
 
 def _item_flag_offenders(conn: Connection) -> list[str]:

@@ -19,6 +19,7 @@ from podcast_scraper.db.schema import (
     corpus_metadata,
     corpus_revision,
     embeddings,
+    entities,
     search_chunks,
     segments,
     sources,
@@ -389,3 +390,54 @@ def test_a_metadata_file_linked_from_outside_the_corpus_is_refused_not_raised(
     meta.symlink_to(outside)
     assert import_search_chunks(conn, root) == {"refused": 1}
     conn.rollback()
+
+
+def _name_segments(db: Any, item_id: int, upto: int) -> int:
+    """A person who speaks the item's segments ``0..upto``."""
+    from podcast_scraper.db.corpus_entities import entity_row
+
+    with db.begin() as c:
+        person = c.execute(
+            insert(entities)
+            .values(**entity_row("person:jane", "Jane"))
+            .returning(entities.c.entity_id)
+        ).scalar_one()
+        c.execute(
+            segments.update()
+            .where(segments.c.item_id == item_id, segments.c.seq <= upto)
+            .values(speaker_id=person)
+        )
+    return int(person)
+
+
+def test_the_speakers_of_the_chunks_follow_the_segments_in_place(
+    db: Any, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """``refresh_item_chunk_speakers`` derives a chunk's speakers as the writer does (the sorted
+    distinct non-NULL speaker over its seq range) and writes them on the stored row, so the row
+    keeps its ``chunk_id`` (migration receipts and anything else key on it); a second call
+    changes nothing."""
+    run, meta, doc = _episode(tmp_path)
+    item_id = _item_with_documents(db, run, doc)
+    rows, _ = _chunks(run, meta, doc)
+    assert sync_episode_chunks(doc, chunked_bodies(run, meta, doc, rows), "en") == "written"
+    before = {
+        r.natural_id: r.chunk_id
+        for r in conn.execute(select(search_chunks).where(search_chunks.c.item_id == item_id))
+    }
+    conn.rollback()
+    person = _name_segments(db, item_id, 1)
+    with db.begin() as c:
+        changed = search_chunks_writer.refresh_item_chunk_speakers(c, item_id)
+        assert search_chunks_writer.refresh_item_chunk_speakers(c, item_id) == 0
+    stored = conn.execute(select(search_chunks).where(search_chunks.c.item_id == item_id)).all()
+    assert {r.natural_id: r.chunk_id for r in stored} == before
+    named = [r for r in stored if r.start_seq <= 1]
+    assert changed == len(named) >= 1
+    assert all(list(r.speakers) == [person] for r in named)
+    assert all(r.speakers == [] for r in stored if r.start_seq > 1)
+
+
+def test_the_range_speakers_are_the_sorted_distinct_non_null_ids() -> None:
+    assert search_chunks_writer.range_speakers({0: 9, 1: None, 2: 4, 3: 9, 5: 1}, 0, 3) == [4, 9]
+    assert search_chunks_writer.range_speakers({0: None}, 0, 4) == []

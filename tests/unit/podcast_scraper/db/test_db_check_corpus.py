@@ -600,6 +600,19 @@ BROKEN: list[tuple[str, list[str]]] = [
         ],
     ),
     (
+        "gi_labelled_segments_unnamed_for_a_shared_canonical",
+        [
+            # quote:2 is spoken by the person and quote:3 by its alias: one person, two ids, and
+            # the segment saying "Jane Doe" names neither.
+            "INSERT INTO corpus.evidence (natural_id, item_id, document_id, start_seq,"
+            " start_offset, end_seq, end_offset, start_ms, end_ms, text, speaker_id) VALUES"
+            " ('quote:3', :item, :document, 0, 0, 0, 5, 1000, 2000, 'Hello', :alias)",
+            "UPDATE corpus.entities SET label = (SELECT label FROM corpus.entities WHERE"
+            " entity_id = :person) WHERE entity_id = :alias",
+            "UPDATE corpus.segments SET speaker_label = 'Jane Doe'",
+        ],
+    ),
+    (
         "served_vs_flags",
         [
             # corpus_0027's CHECK refuses this row at write time; the check stays for a database
@@ -960,7 +973,7 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 34
+    assert len(set(NAMES)) == len(NAMES) == 35
     assert all(c.why for c in CHECKS)
     assert all(
         c.offenders is not None or ("corpus." in c.sql and " AS id" in c.sql) for c in CHECKS
@@ -1073,3 +1086,97 @@ def test_a_bridge_names_folded_ids_in_its_aliases_and_fuzzy_merges_and_passes(
         dict(i=corpus.item, b=body),
     )
     assert "json_entity_ids" not in _failed(conn)
+
+
+#: Both ids of the twin answer to the label: the alias is stored as the person is (a label that
+#: one id alone answers is the GI write's to name, not the check's).
+_ALIAS_LABELLED_LIKE_PERSON = (
+    "UPDATE corpus.entities SET label = (SELECT label FROM corpus.entities WHERE entity_id ="
+    " :person) WHERE entity_id = :alias"
+)
+
+#: A quote of ep-1 that supports no insight, named ``:nid`` and spoken by the entity ``:spk``.
+_SPOKEN = (
+    "INSERT INTO corpus.evidence (natural_id, item_id, document_id, start_seq, start_offset,"
+    " end_seq, end_offset, start_ms, end_ms, text, speaker_id) VALUES"
+    " (:nid, :item, :document, 0, 0, 0, 5, 1000, 2000, 'Hello', :spk)"
+)
+
+
+def test_the_shared_canonical_check_compares_labels_as_the_writer_does(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    """The writer compares labels NFKC-folded (``db_write._comparable``): a segment labelled in
+    full-width letters is the stored "Jane Doe", so the check must flag it too."""
+    check = next(
+        c for c in CHECKS if c.name == "gi_labelled_segments_unnamed_for_a_shared_canonical"
+    )
+    conn.execute(text(_SPOKEN), {**vars(corpus), "nid": "quote:3", "spk": vars(corpus)["alias"]})
+    conn.execute(text(_ALIAS_LABELLED_LIKE_PERSON), vars(corpus))
+    conn.execute(
+        text("UPDATE corpus.segments SET speaker_label = :label"), {"label": "ＪＡＮＥ　ＤＯＥ"}
+    )
+    assert run_check(conn, check).count == 1
+
+
+def test_the_shared_canonical_check_folds_case_as_the_writer_does(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    """``casefold`` is not ``lower``: "Straße" and "STRASSE" are one name to the writer, so a
+    segment labelled "STRASSE" of the person stored as "Straße" is flagged."""
+    check = next(
+        c for c in CHECKS if c.name == "gi_labelled_segments_unnamed_for_a_shared_canonical"
+    )
+    conn.execute(text(_SPOKEN), {**vars(corpus), "nid": "quote:3", "spk": vars(corpus)["alias"]})
+    conn.execute(text(_ALIAS_LABELLED_LIKE_PERSON), vars(corpus))
+    conn.execute(
+        text("UPDATE corpus.entities SET label = 'Straße' WHERE entity_id IN (:person, :alias)"),
+        vars(corpus),
+    )
+    conn.execute(text("UPDATE corpus.segments SET speaker_label = 'STRASSE'"))
+    assert run_check(conn, check).count == 1
+
+
+def test_a_label_only_one_id_of_the_canonical_answers_to_is_not_flagged(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    check = next(
+        c for c in CHECKS if c.name == "gi_labelled_segments_unnamed_for_a_shared_canonical"
+    )
+    conn.execute(text(_SPOKEN), {**vars(corpus), "nid": "quote:3", "spk": vars(corpus)["alias"]})
+    conn.execute(text("UPDATE corpus.segments SET speaker_label = 'Jane Doe'"))
+    conn.execute(
+        text("UPDATE corpus.entities SET label = 'Someone Else' WHERE entity_id = :alias"),
+        vars(corpus),
+    )
+    assert run_check(conn, check).passed
+
+
+def test_a_labelled_segment_of_a_shared_canonical_is_flagged_only_while_it_is_unnamed(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    """Two evidence speakers of one canonical (the person and its alias), both stored with the
+    segment's label: the segment is that person's, so a NULL speaker is the defect (a fresh
+    twin the GI write could not name); named, voiced, spoken by one id only, or with the label
+    also held by another person, it is not."""
+    check = next(
+        c for c in CHECKS if c.name == "gi_labelled_segments_unnamed_for_a_shared_canonical"
+    )
+    binds = vars(corpus)
+    assert run_check(conn, check).passed
+    conn.execute(text(_SPOKEN), {**binds, "nid": "quote:3", "spk": binds["alias"]})
+    conn.execute(text(_ALIAS_LABELLED_LIKE_PERSON), binds)
+    conn.execute(text("UPDATE corpus.segments SET speaker_label = 'jane  DOE'"))
+    flagged = run_check(conn, check)
+    assert (flagged.count, flagged.examples) == (1, ("ep-1 jane  DOE",))
+    conn.execute(text("UPDATE corpus.segments SET voice_type = 'commercial'"))
+    assert run_check(conn, check).passed
+    conn.execute(text("UPDATE corpus.segments SET voice_type = NULL, speaker_id = :person"), binds)
+    assert run_check(conn, check).passed
+    conn.execute(text("UPDATE corpus.segments SET speaker_id = NULL"))
+    assert run_check(conn, check).count == 1
+    other = _entity(conn, "person:jane-doe-2", "Jane Doe")
+    conn.execute(text(_SPOKEN), {**binds, "nid": "quote:4", "spk": other})
+    assert run_check(conn, check).passed
+    conn.execute(text("DELETE FROM corpus.evidence WHERE natural_id IN ('quote:3', 'quote:4')"))
+    assert run_check(conn, check).passed
