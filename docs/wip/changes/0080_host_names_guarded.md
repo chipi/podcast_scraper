@@ -1174,6 +1174,17 @@ Verdict: GO WITH CONDITIONS
   met: §7, `2 failed, 21 passed`).
 - **C5** The lock's gate equals Revision 3 in every count (met: §7, rhx, 2026-12-19, 87,919).
 
+**Outcome (2026-12-19, the lock's outcome rebuild, run sheet §2):** the gate on
+`rhx_clone_rebuild` (prod's 2026-12-18 dump, encrypted file sha256 `2661f7e2…`, at corpus_0038,
+0068 and 0070-0079 applied), through Common's gate wrapper (`rehearsal/batch-3-common` 1e88f985,
+clean; it loads Common's three extensions, so the hook is registered as prod's entry point
+registers it) from the lock at b73a27893 (clean tree, the stamped `code.sha`), 23:58:14Z, rolled
+back: class `full`, `rows_changed` 87,919, `plan_sha256` `8cc76cb8…` and verify, every key equal
+to §7's report but the code, digest, time, clone and snapshot; `code_digest` `ac154a04…`.
+`upgrade/outcomes/0080_host_names_guarded.json`, outcome
+2975495edac7d829e013de780ddca68636ee94ffac7efeeaca8375319929ac1f. It replaces outcome 35ad93e1,
+which this step never named.
+
 ## 9. Operator review
 
 _TODO_

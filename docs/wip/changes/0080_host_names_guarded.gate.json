@@ -69,18 +69,18 @@
     "voices_written": 81
   },
   "apply_message": "81 voice(s) in 58 episode(s) named as revision 3.2.2 reads them; 0 already as listed; 2640 cleaned prefix(es) rewritten (rewritten_aligned 2439, rewritten_by_label 201, left_already_target 8, left_names_another 34, left_unlisted 1611, left_swap_below_guard 30, left_unaligned_swap 266, left_unaligned_unchanged 246, left_unguarded_disagrees 1); turns updated 57, unchanged 0, inserted 0; turns left [2312] of turns_left [2312]; 40 known host(s) kept; 18352 segment label(s) set to the voice id; 35 diagnostics voice(s) agreed; list 0080_host_names_guarded.json sha256 56c087a668c8b5d9a824cc796129754f9a37716427ac469e04a0509be3ddfdd6",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/closelistening",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild?application_name=public-rhxgate",
   "code": {
     "dirty": false,
-    "sha": "1fc725246040721e0b85bee76e1e27ad66c6713e"
+    "sha": "b73a278936e7ce425c9bd0b3ef544533e3f5d55a"
   },
-  "code_digest": "23d5efcd5d883b5edd4d30b640484c0f72c4125af633590164914f0739498a4d",
+  "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-19T14:05:07Z",
+  "measured_at": "2026-12-19T23:58:14Z",
   "migration": "0080_host_names_guarded",
   "plan": [
     {
@@ -979,7 +979,7 @@
   },
   "scoreboard_after": {},
   "scoreboard_before": {},
-  "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037, 0068 and 0070-0079 applied, publishers.yaml 9719f820 after 9b; feeds/ operations files from snapshot-prod-20261218-143259 (lock rehearsal)",
+  "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
   "verdicts_sha256": null,
   "verify": {
     "message": "81 voice(s) in 58 item(s) as listed; the remaining duplicate name(s) ['Michael Barbaro'] as expected",
