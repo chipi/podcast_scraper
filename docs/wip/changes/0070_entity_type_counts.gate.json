@@ -13,18 +13,18 @@
     "unchanged": 117421
   },
   "apply_message": "build 24: 0 per-type row(s) inserted, 117421 already there, for 112440 entities",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/closelistening",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild?application_name=public-rhxgate",
   "code": {
     "dirty": false,
-    "sha": "8401d35b4bf9853b8a1afd12d5f3b0f16f5b2849"
+    "sha": "47eb0887f1c7772f4350498755b8b9c5963faf4e"
   },
-  "code_digest": "2caccc7bea59f62993780d501ae884e81aea3c87f4511f5d89f178462e21f174",
+  "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
   "computed_class": "light",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-19T11:04:28Z",
+  "measured_at": "2026-12-19T23:20:13Z",
   "migration": "0070_entity_type_counts",
   "plan": [],
   "plan_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
@@ -32,7 +32,7 @@
   "rows_changed_by_table": {},
   "scoreboard_after": {},
   "scoreboard_before": {},
-  "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037, 0068 applied, projection build 24 (lock rehearsal)",
+  "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
   "verdicts_sha256": null,
   "verify": {
     "message": "build 24: 112419 entity(ies) with items and 117421 type row(s); every entity's types sum to its counts row",

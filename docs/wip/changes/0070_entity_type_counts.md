@@ -262,7 +262,15 @@ Verdict: GO WITH CONDITIONS
 - **C4** This record filled, the gate report committed, the outcome built, and §10 and §3.2 on the
   measured numbers (this commit).
 
-**Outcome (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
+**Outcome (2026-12-19, the lock's outcome rebuild, run sheet §2):** the gate on
+`rhx_clone_rebuild` (prod's 2026-12-18 dump, encrypted file sha256 `2661f7e2…`, at corpus_0038,
+0068 applied, then projection build 24 published with `analyzed 7`) from the lock at 47eb0887f
+(clean tree), 23:20:13Z, rolled back: class `light`, `rows_changed` 0, `plan_sha256` `4f53cda1…`
+and verify ("build 24: 112419 entity(ies) with items and 117421 type row(s)") all equal to §7;
+`code_digest` `ac154a04…`. `upgrade/outcomes/0070_entity_type_counts.json`, outcome
+9dfd875e132bce12e6811bee10ae426a78f0795b0e09aa93c659736548126d24. It replaces outcome ce81fd60.
+
+**Outcome, superseded (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
 0070_entity_type_counts` on the gate report of §7.
 `upgrade/outcomes/0070_entity_type_counts.json`, outcome
 ce81fd602c0bffd004538b329d034de9bbdf43801acfc2a7b43c9ee2fe991e45. It is rebuilt at the lock from

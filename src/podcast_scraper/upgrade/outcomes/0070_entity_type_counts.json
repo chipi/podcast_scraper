@@ -5,9 +5,9 @@
   "0066_topic_ids_one_per_label",
   "0068_summaries_from_stored_replies"
  ],
- "code_digest": "2caccc7bea59f62993780d501ae884e81aea3c87f4511f5d89f178462e21f174",
+ "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
  "code_dirty": false,
- "code_sha": "8401d35b4bf9853b8a1afd12d5f3b0f16f5b2849",
+ "code_sha": "47eb0887f1c7772f4350498755b8b9c5963faf4e",
  "computed_class": "light",
  "conditions": [
   "- **C1** An ANALYZE between the build and 0070 in run sheet \u00a73.2 (met 2026-12-19: the build's own",
@@ -21,7 +21,7 @@
  "plan_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
  "scoreboard_after": {},
  "scoreboard_before": {},
- "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037, 0068 applied, projection build 24 (lock rehearsal)",
+ "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
  "verdict": "GO WITH CONDITIONS",
  "verdicts_sha256": null
 }
