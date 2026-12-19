@@ -794,9 +794,11 @@ It does nothing for the identity and cluster builds or the row writes above.
   the cleaned prefixes follow their voices turn by turn, and the override holds.
 - **Undo:** `upgrade undo --migration 0080_host_names_guarded`. On c0080_dry: "UNDO EXACT: 12 of
   12 tables equal".
-- **Expected, on c_mv_b (0068-0077 applied, not 0078 or 0079):** 88,190 receipts (segments 78,858,
-  evidence 4,522, insight_attribution 1,961, search_chunks 1,943, insights 544, documents 174,
-  item_sidecars 92, content_items 58, person_roles 17, item_entities 12, item_nodes 9). Not prod's:
+- **Expected, on c_mv_b (0068-0077 applied, not 0078 or 0079), Revision 3 (record §7):** 87,919
+  receipts (segments 78,530, evidence 4,522, insight_attribution 1,961, search_chunks 1,943,
+  insights 544, documents 174, item_sidecars 149, content_items 58, person_roles 17, item_entities
+  12, item_nodes 9). The same on rhx (prod's 2026-12-18 dump, 0068-0079 applied, 2026-12-19). The
+  88,190 this line gave until 2026-12-19 was the measure from before Revision 2. Not prod's:
   prod's dry run is diffed against the record's before the apply. A refusal naming a voice "in
   another state" means prod moved: stop and report.
 - **Derived surfaces,** each with the step that refreshes it:

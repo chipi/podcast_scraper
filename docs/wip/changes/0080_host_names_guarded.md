@@ -1086,6 +1086,27 @@ browser runs), so the seconds below are wall times under that load, not a benchm
 - **Against §4 Revision 3:** every row is as predicted.
 - **Not measured:** an apply and undo (the writes are unchanged); prod's list bytes.
 
+### Batch 3's lock rehearsal on rhx (2026-12-19)
+
+rhx is a restore of prod's 2026-12-18 dump, brought to corpus_0037, with 0068 and 0070-0079
+applied in registry order.
+
+- The gate report, `0080_host_names_guarded.gate.json`, was measured 14:05:07Z at
+  `rehearsal/batch-3-lock` 1fc725246 (code digest 23d5efcd, after #2791 and the turn-prefix fix),
+  clean tree, in a transaction rolled back on rhx itself. The turns hook was found as in the clone
+  re-measure: Common's own `entry_point_shims` (`scripts/run_tests.py:62`) written for Common
+  fcd1131a into a scratch directory on `PYTHONPATH`, nothing installed. Without it the run refuses
+  ("no stage provides turns_document_from_rows"), as designed.
+- 87,919 rows: segments 78,530, evidence 4,522, insight_attribution 1,961, search_chunks 1,943,
+  insights 544, documents 174, item_sidecars 149, content_items 58, person_roles 17, item_entities
+  12, item_nodes 9; verify ok, "81 voice(s) in 58 item(s) as listed; the remaining duplicate
+  name(s) ['Michael Barbaro'] as expected".
+- Every one of the 62 counts the gate and Revision 3's dry run (`dry_run_r3.out`) both report is
+  equal, receipts 87,919 included. No number moved, so the step-8 GO stands without a new reader
+  (database's ruling for a record with a GO).
+- Run sheet §3.12's "Expected" (88,190, segments 78,858, item_sidecars 92) was the 2026-12-13
+  measure from before Revision 2; it now gives Revision 3's.
+
 ## 8. Verdict
 
 **First reader** (a fresh sonnet reviewer, 2026-12-13, on module sha `e4eb9307…`): GO WITH
@@ -1138,6 +1159,20 @@ were confirmed met against the code. Its two conditions and five notes, and what
 5. `known_hosts.out` predated its scripts' edits. Regenerated from the shipped scripts: identical.
 6. The 1641 spot check shows no direction. Reworded in §7 to cite verify's exact check.
 7. The false-kill story has no output. Marked as a process note in §6.
+
+**The verdict line** (added 2026-12-19 for the outcome builder, `scripts/measure/build_outcome.py`,
+which reads the record's last `Verdict:` line; it restates the verdicts above, it is not a new
+read). The second reader's verdict on the final module, Revision 3's step-8 read by database's
+reader (§7, SOUND WITH CONDITIONS), and the rhx gate of §7, where no number moved:
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** §7's fingerprint claim reworded (the second reader's condition 1; met).
+- **C2** §1 and §2 rewritten after the ruling (the second reader's condition 2; met).
+- **C3** Revision 3's module sha256 recorded (step-8 condition 1; met: §7, `f00176c3…`).
+- **C4** Red evidence for the UTF-8 refusals by the mutant `json.loads(raw)` (step-8 condition 2;
+  met: §7, `2 failed, 21 passed`).
+- **C5** The lock's gate equals Revision 3 in every count (met: §7, rhx, 2026-12-19, 87,919).
 
 ## 9. Operator review
 
