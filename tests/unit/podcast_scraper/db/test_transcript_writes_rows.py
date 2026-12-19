@@ -12,7 +12,7 @@ import hashlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Iterator, Optional
+from typing import cast, Iterator, Optional
 from unittest.mock import Mock
 
 import pytest
@@ -25,6 +25,7 @@ from podcast_scraper.db import corpus_writer, leases
 from podcast_scraper.db.corpus_writer import sync_episode
 from podcast_scraper.db.importers.corpus_documents import served_document, TRANSCRIPT
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS, normalize_url
+from podcast_scraper.models.entities import TranscriptionJob
 from podcast_scraper.translation.artifacts import _swap_in_translation
 from podcast_scraper.workflow import episode_processor as ep, metadata_generation, transcript_writes
 from tests.unit.podcast_scraper.db import test_corpus_writer as writer_tests, test_db_corpus
@@ -113,11 +114,11 @@ def test_retranscript_reaches_the_rows_and_a_cleaned_file_it_did_not_write_does_
         on_disk_transcript_urls=[{"url": "https://ex.com/t.vtt", "type": "text/vtt"}],
         title="Episode",
     )
-    job = SimpleNamespace(idx=1, episode=episode)
+    # Stand-ins carrying only what the retranscript path reads, as its own tests pass them.
+    job = cast(TranscriptionJob, SimpleNamespace(idx=1, episode=episode))
+    cfg = cast(config.Config, SimpleNamespace())
 
-    done = ep._refetch_and_reparse_transcript(
-        job, SimpleNamespace(), None, str(tmp_path), None, None
-    )
+    done = ep._refetch_and_reparse_transcript(job, cfg, None, str(tmp_path), None, None)
     assert done == (True, "p", 2)
     new_body = txt.read_text(encoding="utf-8")
     assert new_body != "old text\n"
@@ -217,7 +218,7 @@ def test_cleaning_reaches_the_rows_and_a_raw_file_it_did_not_write_does_not(
     meta, txt = _stored(conn, tmp_path, {".txt": spoken, ".cleaned.txt": "cleaned v1\n"})
     _plain(txt, spoken + "A line added to the file only.\n")
     cfg = config.Config(
-        rss_url="https://example.com/feed.xml",
+        rss="https://example.com/feed.xml",
         generate_summaries=True,
         generate_metadata=True,
         summary_provider="transformers",

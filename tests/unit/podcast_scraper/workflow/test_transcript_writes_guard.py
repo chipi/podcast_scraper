@@ -20,7 +20,7 @@ from __future__ import annotations
 import ast
 import re
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple, Union
 
 import pytest
 
@@ -239,7 +239,7 @@ def _assignments(nodes: List[ast.AST]) -> Dict[str, List[ast.AST]]:
     return assigned
 
 
-def _functions(tree: ast.AST) -> List[ast.FunctionDef]:
+def _functions(tree: ast.AST) -> List[Union[ast.FunctionDef, ast.AsyncFunctionDef]]:
     return [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
 
 
