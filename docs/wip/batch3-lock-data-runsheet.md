@@ -607,7 +607,8 @@ It does nothing for the identity and cluster builds or the row writes above.
 
 ### 3.5 `0073_voice_records_agree` (Public, 2.8.23)
 
-- **Record:** §1-§6; §7 and §8 are `_TODO_`.
+- **Record:** §1-§8 filled (§7, the rhx rehearsal's gate; §8, the step-8 verdict of
+  2026-12-19).
 - **Command:** `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database [--dry-run]`.
 - **Verify:** no served segment keeps a null label on a voice; diagnostics voices agree; the 7
   listed voices hold their new state; evidence slices.
@@ -624,7 +625,9 @@ It does nothing for the identity and cluster builds or the row writes above.
   - 0073 leaves 43 bodies out of step with their segments. It relabels one of two voices that
     shared a name without adding the turn break (0076 record §6).
   - Whether that shows in the transcript view, snippets or evidence offsets is with Public
-    (database, 2026-12-12).
+    (database, 2026-12-12). Owner and date (0073 step 8, C4): Public reads the 43 items' served
+    transcript view and segment labels on rhx right after 0076 applies in the rehearsal
+    (2026-12-19).
 
 ### 3.6 `0074_quotes_inside_one_turn` (Common, 2.8.24)
 
@@ -995,9 +998,10 @@ Approved by database, 2026-12-12. In this order, after 0080 (the chain's last mi
      0070-0080), 287 served podcast items change their index fingerprint and 2,912 texts have no
      stored vector (§6.2, measured 2026-12-16). A nightly walks every item and took 580-896 s for
      3,400-3,700 new texts (12-10 to 12-12).
-   - It covers 0068 (36 docs), 0072 (1,457 chunks, 2 quotes), 0074 (363 orphan quote embeddings
-     swept, 331 re-embedded) and 0077 (item 481). One full walk skips unchanged items by
-     fingerprint (0077 record §10).
+   - It covers 0068 (36 docs), 0072 (1,457 chunks, 2 quotes), 0073 (5 items whose adfree text
+     changes: 35, 1148, 2863, 2893, 3481, none of 0072's 46; chunk count not measured), 0074
+     (363 orphan quote embeddings swept, 331 re-embedded) and 0077 (item 481). One full walk
+     skips unchanged items by fingerprint (0077 record §10).
    - **Lock-time check, 0072's condition** (database, 2026-12-16): the index re-embeds exactly
      0072's 1,457 chunks and 2 quotes, nothing else of its items.
      - Not shown before the lock: a copy with only 0068 and 0070-0072 applied is not at hand

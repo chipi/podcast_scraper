@@ -258,9 +258,90 @@ voices' diagnostics, and have not run the check.
 On `c0073_dry` after 0072: run 25 above (203,281 receipts, verify ok). The undo of run 25 and the
 measurement on the fresh dump are not done here; the lock's rehearsal runs the chain in order.
 
+**Batch 3's lock rehearsal on rhx (2026-12-19).** rhx is a restore of prod's 2026-12-18 dump,
+brought to corpus_0037, with 0068, 0070, 0071 and 0072 applied in registry order.
+
+- The gate report, `0073_voice_records_agree.gate.json`, was measured 11:31:26Z at
+  `rehearsal/batch-3-lock` 08edd17c0 on a clean tree, in a transaction rolled back on rhx itself.
+  - `rows_changed` 203,281; verify ok, "the rule holds on every served episode; 7 listed
+    voice(s) as listed".
+  - `applied_before`: 0055, 0063, 0066, 0068, 0070, 0071, 0072.
+- Receipts by table equal run 25 and run sheet §3.5 table by table: `segments` 202,055,
+  `item_sidecars` 877, `evidence` 217, `search_chunks` 46, `insights` 30,
+  `insight_attribution` 30, `documents` 12, `content_items` 7, `person_roles` 3,
+  `item_entities` 2, `item_nodes` 1, `entities` 1.
+- Counts: 7 listed voices, 1 entity minted, 190,651 labels set to the voice id, 10,375 typed
+  `unknown`; segments changed 1,029, text rewritten 90; diagnostics voices agreed 1,062 in 872
+  files, 5 changed; documents corrected 12; evidence offsets moved 189, speaker changed 28;
+  insights changed 30, attribution changed 15.
+- prod's 2026-12-18 data gives the same integers as c0073_dry (prod's 2026-12-11 rows): no
+  served episode those rules read changed between the two dumps, as far as these counts show.
+- **The 43 more diagnostics voices and 37 more files than §4** (1,062 / 872 against 1,019 /
+  835), split 2026-12-19 from the gate's plan (one entry per item, by natural id) against §4's
+  `diagnostics_voices.tsv` (835 items) and 0072's gate plan (46 items), with rhx's
+  `content_items` for the id map:
+  - all 835 predicted items are among the gate's 872;
+  - the 37 more are 37 of 0072's 46 items, and none is outside them. 0072 sets the unnamed
+    voices' labels to NULL (Cross-change below), so their diagnostics disagree with the rule
+    only after 0072, and §4 was predicted before it;
+  - the 43 voices are in those 37 items if the 835 still give §4's 1,019; the plan carries no
+    per-voice count, so that is not shown.
+- **Receipts against §4's change counts:** `person_roles` 3 for 1 person added (1 insert) and 1
+  demoted (a delete and an insert); `insight_attribution` 30 for 15 rows changed (a delete and
+  an insert each).
+- **The search index:** 0073's five items whose adfree text changes (35, 1148, 2863, 2893,
+  3481: `1_2766026`, `6eb845ef…`, `cf679038…`, `https://iono.fm/e/1727757`,
+  `urn:bbc:podcast:m0032qlc`) are none of 0072's 46, so the lock-time check of 0072's re-embeds
+  (run sheet §4 step 1) does not count them. Their chunk count is not measured.
+
 ## 8. Verdict
 
-_TODO_
+A fresh reader (sonnet reviewer, launched by Public, 3 minutes, 95k tokens) read this record,
+the gate report of §7, the migration from line 95, the registry, run sheet §3.5 to §3.8, §4
+and §5, and the method's step 8.
+
+- Its findings:
+  - receipts by table sum to 203,281 and equal run 25 and §3.5 table by table;
+  - the labels (+15,668) and chunks (+16) against §4 are explained in §6; the 43 voices and 37
+    files were not (split above);
+  - `applied_before` is a prefix of the registry order;
+  - `13 passed` on the module's 5 unit and 8 integration tests;
+  - no test drives a verify failure in any of its five branches, a voice listed twice, or an
+    item not served;
+  - undo and a second apply are not recorded on prod's data;
+  - the 43 bodies 0073 leaves out of step had no owner or date ("with Public", in Public's own
+    record);
+  - its after-state read of changed voices was 0: it had no database access.
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** The 43 voices and 37 files split (met in part, §7: the 37 files are 37 of 0072's
+  items; the 43 voices' split by item is not shown).
+- **C2** Undo and a second apply recorded on rhx (met 2026-12-19, image
+  `rhx-lock-common:c5dfd64-a68ea65`, the outcome below):
+  - dry run 33 and apply 34: ok, 203,281 receipts, 1,032 items, verify ok;
+  - a second `upgrade run` reaches the next pending migration, not 0073, and is refused there
+    (exit 3, "0074_quotes_inside_one_turn: no shipped outcome"); no run is written (the last run
+    stays 34). The CLI has no way to name an applied migration; the "applied already" refusal
+    is the integration test's;
+  - undo, run 35: ok, 203,281 receipts;
+  - apply again, run 36: ok, 203,281 receipts, verify ok;
+  - runs 34 and 36 compared table by table as multisets of `(table, key, before, after)` on rhx:
+    all 12 tables equal once the minted entity's id (`person:chris-odinet`, 1380683 in run 34,
+    1380684 in run 36: the undo deletes it and the apply mints it again) and today's `*_at`
+    write times are masked. The `before` values being equal shows the undo restored every
+    touched row to its state before run 34.
+  - A first comparison ordered by key alone differed: 0073 writes some segments twice in a run
+    (receipt seq 2 and 2018 for one key), so that ordering paired them arbitrarily.
+- **C3** 0073's index items in run sheet §4 step 1 and compared with 0072's 46 (met: §7 and the
+  run sheet; disjoint).
+- **C4** An owner and a date for the 43 out-of-step bodies (met: Public reads them on rhx right
+  after 0076 applies in this rehearsal, 2026-12-19: the served transcript view and segment
+  labels of each; run sheet §3.5).
+
+**Outcome (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
+0073_voice_records_agree` on the gate report of §7. `upgrade/outcomes/0073_voice_records_agree.json`,
+outcome 192a923bfb0570fbf1221ea5888abea1160a1f24cd52bf6ae1a8c49f6a782f8f. It is rebuilt at the lock from the gate on the fresh prod dump.
 
 ## Derived surfaces
 
