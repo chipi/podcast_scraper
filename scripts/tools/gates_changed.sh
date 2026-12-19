@@ -127,6 +127,12 @@ if [ -n "$py" ]; then
     gate mypy env MYPYPATH="$PWD/src" PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}" \
       "$PY" -m mypy --config-file pyproject.toml $mypy_py
   fi
+  # Content code changed with no open change record listing it: the edit hook does not see a
+  # script that writes the file, so it is checked here and in CI's lint job too (2026-12-19).
+  if [ -n "$src_py" ]; then
+    # shellcheck disable=SC2086
+    gate change-record python3 scripts/hooks/corpus_change_gate_hook.py --files $src_py
+  fi
   # The flags of `make security-bandit`, which CI runs over the whole tree.
   # shellcheck disable=SC2086
   gate bandit "$PY" -m bandit -q --skip B113,B108,B110,B310 --severity-level medium $py
