@@ -321,10 +321,10 @@ The kept ids are exactly the six. The snapshot omitted 3,788: "row holds a summa
 (`item:news_article:3a1bb78adf825d5d76af`, section 4). The generations name 3,794 item ids, not the
 3,793 of the database's note; the one more is that id or the `None`.
 
-Not measured here: the full-clone apply and undo on a clone (the tests cover them on fixtures); the
-per-voice before/after excerpts; the gate report (`0077_summaries_from_unparsed_replies.gate.json`,
-`scripts/measure/corpus_change_gate.py`); the plan-input comparison of the outcome hook. The
-builder's GO is not given: the gate report and the review are the next steps.
+Not measured on c0069_base: the full-clone apply and undo (the tests cover them on fixtures); the
+per-voice before/after excerpts; the gate report; the plan-input comparison of the outcome hook.
+(Superseded 2026-12-19: the gate report and its plan inputs are rhx's, below. The apply, undo and
+excerpts on a full clone are still not measured.)
 
 Lint and tests (Public worktree, the batch-3 venv): `black --check`: 2 files unchanged; `isort
 --check-only`: exit 0 (after one `isort` fix to the test file); `flake8 --config .flake8`: exit 0;
@@ -335,9 +335,56 @@ Lint and tests (Public worktree, the batch-3 venv): `black --check`: 2 files unc
 the outcome is stale: measured on code digest 50e5f0194a8d, the tree's is ef5d7ecc5b40", the known
 one on batch-3/public.
 
+**Batch 3's lock rehearsal on rhx (2026-12-19).** rhx is a restore of prod's 2026-12-18 dump,
+brought to corpus_0037, with 0068 and 0070-0076 applied in registry order.
+
+- The snapshot, §10 step 1, by the module command in the lock's Common image as `corpus_ro`,
+  from Ingestion's file (`~/.local/share/closelistening/item30/generations.jsonl`, sha256
+  `7dfcdc32…b676bf`, equal to §10's): `replies_sha256` equal; `kept` the six ids of §1;
+  omitted "row holds a summary" 3,771, "no row" 16, "parse not valid" 1, equal to c0069_base and
+  c0073_dry.
+- The gate report, `0077_summaries_from_unparsed_replies.gate.json`, was measured 12:55:06Z at
+  `rehearsal/batch-3-lock` 7e29b2494 on a clean tree, with that snapshot, in a transaction rolled
+  back on rhx itself: `rows_changed` 6, all `content_items`; written 6 (podcast 1, news 5),
+  `already_new` 0; verify ok, "6 row(s) hold the written summary, other keys unchanged";
+  `applied_before` 0055, 0063, 0066, 0068, 0070-0076.
+- Every number equals the table above and run sheet §3.9.
+
 ## 8. Verdict
 
-Not started.
+A fresh reader (sonnet reviewer, launched by Public, 3 minutes, tokens not measurable, 2026-12-19)
+read this record, the gate report of §7, the reply snapshot's manifest and files, the registry,
+run sheet §3.9 and §4, and the method's step 8.
+
+- Its findings:
+  - every gate count equals §4, §7's c0069_base dry run and §3.9;
+  - the snapshot keeps exactly §1's six ids; the six files' sha256 equal the manifest's;
+    `replies_sha256` equals §10's and the file's;
+  - `applied_before` equals the sorted registry with Common's 0066, 0074 and 0076;
+  - `21 passed, 1 warning in 4.75s` on the module's 16 integration tests and the import test;
+  - refusal, verify failure, undo and a second apply are tested on fixtures, not run on rhx;
+  - the class `full` fields are present and the tree was clean.
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** §7's "not measured" sentence and the first "Not covered" bullet contradicted the rhx gate
+  (met: this commit; dated, not deleted).
+- **C2** The gate's plan `inputs_sha256` equal the hashes of the per-key map beside it (met:
+  recomputed with `rows._sha` over `0077_summaries_from_unparsed_replies.gate.inputs.json`, the
+  git-ignored map the same gate run wrote at 12:55:06Z: "plan rows 6 map keys 6, inputs_sha256
+  equal: True"). Prod's plan is compared with it by the outcome hook at the apply.
+- **C3** The index effect on 481 is read at the lock (met: run sheet §4 step 1, "Lock-time check,
+  0077's condition"; rhx before 0077 reads 29 outside `transcript`). It is still unmeasured: the
+  index step was not rehearsable on rhx.
+- **C4** The checks log for the committed tree: changed-file gates (`make gates-changed`) and the
+  module's tests, quoted in the commit; the whole-repo `make ci-fast` is not run on this machine
+  (the X3 rule: changed-file gates only) and is left to CI.
+
+**Outcome (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
+0077_summaries_from_unparsed_replies` on the gate report of §7.
+`upgrade/outcomes/0077_summaries_from_unparsed_replies.json`, outcome
+ebe962893b1fae42af5cb84ac2742793552f0e6c7e099928626def755071abb6. It is rebuilt at the lock from
+the gate on the fresh prod dump.
 
 ## 9. Operator review
 
@@ -410,10 +457,9 @@ Not started.
 
 ## Not covered
 
-- No gate report (`0077_summaries_from_unparsed_replies.gate.json`), no outcome file, no plan-input
-  comparison, no full-clone apply and undo: only the dry run's counts, and fixtures for apply and
-  undo.
-- No fresh-agent review of the built change (section 8), no operator review (section 9).
+- No full-clone apply and undo before the gate: fixtures only. (The gate report, its plan inputs
+  and the outcome are rhx's, 2026-12-19, §7 and §8; the apply on rhx is the rehearsal's.)
+- No operator review (section 9): the operator sees the verdicts at step 9, before the prod apply.
 - The registration: `upgrade/registry.py` is not edited here; "registered at the lock, after 0076"
   is a statement of where it goes, and no test shows the lock's order with 0077 in it.
   `test_registry_consistency.py` passes without 0077 registered.

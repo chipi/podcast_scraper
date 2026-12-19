@@ -1,0 +1,83 @@
+{
+ "applied_before": [
+  "0055_seed_embeddings_from_lance",
+  "0063_podcasting_tags",
+  "0066_topic_ids_one_per_label",
+  "0068_summaries_from_stored_replies",
+  "0070_entity_type_counts",
+  "0071_source_publishers",
+  "0072_published_names_completed",
+  "0073_voice_records_agree",
+  "0074_quotes_inside_one_turn",
+  "0075_insight_voice_flags",
+  "0076_turns_from_rows"
+ ],
+ "code_digest": "2caccc7bea59f62993780d501ae884e81aea3c87f4511f5d89f178462e21f174",
+ "code_dirty": false,
+ "code_sha": "7e29b2494ab437270911608694ae3dd72a8a51db",
+ "computed_class": "full",
+ "conditions": [
+  "- **C1** \u00a77's \"not measured\" sentence and the first \"Not covered\" bullet contradicted the rhx gate",
+  "- **C2** The gate's plan `inputs_sha256` equal the hashes of the per-key map beside it (met:",
+  "- **C3** The index effect on 481 is read at the lock (met: run sheet \u00a74 step 1, \"Lock-time check,",
+  "- **C4** The checks log for the committed tree: changed-file gates (`make gates-changed`) and the"
+ ],
+ "episode_deltas": {},
+ "migration": "0077_summaries_from_unparsed_replies",
+ "plan": [
+  {
+   "counts": {
+    "content_items": 1
+   },
+   "inputs_sha256": "1d983822f493411a80c57e27eeaa498fbf53a24d75f24ec7bf7f3f707b5ac16d",
+   "meta": "468e99b6-7c28-4fc4-86d7-b4f8016f319d",
+   "written_sha256": "26e7ecc8b3fb9f2e56a982809f4ae6b97f2be05205558bd3aeef5bbcb7b3302f"
+  },
+  {
+   "counts": {
+    "content_items": 1
+   },
+   "inputs_sha256": "5191c4086b9870403f5cf47624f2f044f4fdbcee6250b10dfe4dd9fa9da44a49",
+   "meta": "item:news_article:04c755c965b502edd7b0",
+   "written_sha256": "1d98f50883a5f0e2faf4b2e7cc87dd89d74c8dce7ac69866190bd968e46bffdb"
+  },
+  {
+   "counts": {
+    "content_items": 1
+   },
+   "inputs_sha256": "3438b8a784eee1df398f4f8738ff9f59600eaee73ee527f5847f986d70281e1a",
+   "meta": "item:news_article:12a657cf5df3b797e2ac",
+   "written_sha256": "97e9bdab296f307683ee17de079350525f0786e60f794795d0052999fc4c689c"
+  },
+  {
+   "counts": {
+    "content_items": 1
+   },
+   "inputs_sha256": "08b2927364dbb6bc5be2ac1d9c49eaade6c5393a03337a02f781d1509aef1e6d",
+   "meta": "item:news_article:1bff5dc5be937b09e957",
+   "written_sha256": "f8558b5d740665667f864e25d0f9bec76ddd7fbd34f463c9febb29eab5c82c00"
+  },
+  {
+   "counts": {
+    "content_items": 1
+   },
+   "inputs_sha256": "d2fd37233721f67fe46b85ffa510a3e5898e9ebbfe8583f8dbe98c7fda73a383",
+   "meta": "item:news_article:b67107937e4050534325",
+   "written_sha256": "94ba5be077fbfa443b906025ac46acd246c040a61394f635e0fc508a34999e6f"
+  },
+  {
+   "counts": {
+    "content_items": 1
+   },
+   "inputs_sha256": "23b0f56ef11365a07dc7c172905b7b7b97a170d31c38e9ea0b5e1f12181d0956",
+   "meta": "item:news_article:d347a9283d9ad02ee1f7",
+   "written_sha256": "31c008fe24ee734445eb594ba8798465689515e7af49512426bd82be1d4c56c4"
+  }
+ ],
+ "plan_sha256": "0123010572fcc90b4180ff6e2bf757b698731809523df1b021caf7e28dd9c8ea",
+ "scoreboard_after": {},
+ "scoreboard_before": {},
+ "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037, 0068 and 0070-0076 applied, publishers.yaml 9719f820 after 9b (lock rehearsal)",
+ "verdict": "GO WITH CONDITIONS",
+ "verdicts_sha256": null
+}

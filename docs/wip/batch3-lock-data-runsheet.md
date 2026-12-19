@@ -1024,6 +1024,17 @@ Approved by database, 2026-12-12. In this order, after 0080 (the chain's last mi
        on `text_hash` could leave the old time and under-count). The query has not been run on
        a copy with the index step done, and it does not see those items' other kinds (insights,
        summaries), which the condition's "nothing else" also covers.
+   - **Lock-time check, 0077's condition** (0077 step 8, C3, 2026-12-19): Public reads, read-only,
+     after step 1: `select kind, count(*) from corpus.embeddings where object_id like
+     '%468e99b6-7c28-4fc4-86d7-b4f8016f319d%' group by kind` (item 481).
+     - Expected: `episode_title` 1, `episode_description` 1, `kg_entity` 17, `kg_topic` 10, and new
+       `summary_short` 1 and `summary` 8: 29 to 38 outside `transcript`. `transcript` stays 25.
+     - Read on rhx after 0076, before 0077 (2026-12-19): 1, 1, 17, 10 and `transcript` 25.
+     - Also: 481's `index_fingerprints` row changed. The record's corpus totals (`summary_short`
+       3,841 to 3,842) are c0069_base's and do not carry over: rhx after 0076 holds `summary_short`
+       3,957 and `summary` 31,794, and the same step also embeds 0068's 36 summaries, so a corpus
+       total cannot isolate 0077. 481's own rows are the check.
+     - **Stop rule:** as 0072's.
    - `--output-dir /app/output` is the corpus mount (§0.1). The records give `DIR`.
    - **`check-corpus` is not run between 0074 and this step:** its `natural_id_refs` check fails
      until the index sweeps the orphans (0074 record §10).
