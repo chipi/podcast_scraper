@@ -125,6 +125,23 @@ and index, not the document's text, so it is kept. Undo replays the receipts in 
 (`rows.py:1308`, `order_by(seq.desc())`), so each insert is removed before its delete is
 restored.
 
+The second re-read (fresh sonnet reader, 2026-12-19T00:29Z) asked for six rows, all here:
+
+- A re-inserted segment is its stored full row with only `seq`, and `text` where it changes,
+  replaced. `segments` has no serial or generated column, so the insert is exact.
+- The framework's own guard makes the no-cascade finding binding at run time: `ctx.rows.delete`
+  calls `_refuse_dependents`, which refuses a delete that a foreign key would carry to other rows.
+- The 2,058 cut segments of a document are deleted before any insert, and the kept ones are
+  processed in ascending old seq within each (`item_id`, `document_id`). A kept segment's new seq
+  is its rank among the kept ones, never above its old seq, so the target key is always free.
+  Descending order would collide.
+- The 14 in-place text updates keep their seq: they are kept segments at their own rank, a key no
+  delete or insert of this run touches.
+- Evidence written: 10,178, now counted as any row whose seq, character offsets or in-segment
+  offsets move (`predict30.out` `evidence_written` 10,178; `evidence_written_offsets_only` 0).
+- No foreign key links `embeddings` to chunks or quotes; it keys on `object_id`. The 1 deleted
+  chunk's embedding row stays until the next index build, which drops it.
+
 From `predict30.py` on `c_rc_walk`, `predict30.out`. The cut is 0030's fixed file plan per item
 (`drops30.py`, `drops30b.py`: the dropped segment indices). Kept segments are re-rendered as rows
 hold the screenplay: the first segment is `Label: body`, a same-label continuation is a space then the body, a new
@@ -297,7 +314,11 @@ _TODO_
 
 ## 10. Before apply / deploy
 
-_TODO_
+- The `migrator` role holds `MAINTAIN` on `corpus.segments`: `ctx.rows.insert` runs `ANALYZE` as the
+  table grows (at the 1,000th and 16,000th insert of this run). Without it the run refuses and
+  rolls back, writing nothing.
+- The Common release carrying the `adfree_cut_from_rows` owner is deployed; without an owner the
+  apply refuses.
 
 ## 11. After apply / deploy
 
