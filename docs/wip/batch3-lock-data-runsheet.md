@@ -373,6 +373,13 @@ It does nothing for the identity and cluster builds or the row writes above.
 3. **Outcomes, at the lock** (ruling 2). The lock's measurement runs on a fresh prod dump, on one
    clone, in registry order. Each outcome is built there, its `applied_before` chaining to the
    last.
+   - **How the gates run** (database, 2026-12-19, from the rhx rehearsal): each gate report is
+     measured on the target database itself, in a transaction that is rolled back
+     (`corpus_change_gate.py --database-url`, `rows.gate_report`), just before that migration's
+     apply. No TEMPLATE clone is needed: prod's migrator has no CREATEDB (`migrator|f|f` on rhx
+     as on prod).
+   - The gate stamps the checkout's git commit, so it runs from a clean checkout of the lock
+     branch. The apply runs in the image built from the same commit, so the code digests match.
    - The clone is brought to schema head first. The chain clones used so far are at
      corpus_0034 (§0.3).
    - Any code change inside a migration's import closure after its outcome is built stales that
@@ -472,6 +479,15 @@ It does nothing for the identity and cluster builds or the row writes above.
 - **Commands:**
   1. As pipeline_rw: `"${CUT[@]}" python -m podcast_scraper.cli db build-projections`. It takes
      its own leases (`db/cli_handlers.py:50-52`).
+     - **Check its printed stats show `analyzed 7` before step 2.** The build ANALYZEs its seven
+       tables in its own transaction before it publishes (#2793, 2026-12-19). It refuses before
+       writing anything when pipeline_rw lacks MAINTAIN on one of them.
+     - Why: on rhx, 0070's gate started seconds after build 24 published, before autoanalyze. Its
+       verify query ran 15 min on CPU and was cancelled. The same query took 0.13 s once the
+       statistics existed, and the re-run gate took 6 s. The stale plan is the believed cause; it
+       was not proven, because the cancelled session's plan cannot be read.
+     - With code before #2793, run `ANALYZE corpus.entity_item_counts, corpus.entity_type_counts`
+       as the migrator between steps 1 and 2.
   2. Immediately after: `"${CUT[@]}" python -m podcast_scraper.cli upgrade run --database
      [--dry-run]`.
   - The record states only the order (§10). The command lines are read from the code.
