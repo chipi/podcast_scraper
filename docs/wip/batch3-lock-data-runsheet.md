@@ -69,6 +69,10 @@ Every command below is `"${CUT[@]}" …` unless it says otherwise.
   and `corpus_0037_segments_commercial`, so step 0's expected head is corpus_0037.
   *Corrected 2026-12-13:* this said corpus_0035; corpus_0036 (item 46) and corpus_0037 (the
   commercial segments' index, database's ruling 2026-12-13) came after it.
+  *Corrected 2026-12-19:* the head becomes `corpus_0038_documents_retired`, the marker table
+  0084 writes and the document writers read (database's ruling, 2026-12-19, 0084 record). It is
+  in the 0084 branch, not yet on the lock. Until it lands there, corpus_0037 stays the
+  measured head, and the pins below must carry corpus_0038 once it does.
 - **Images.** Either Player's or operator's `db-migrate` may run first:
   - Player's runs `CL_IMAGE_PLAYER_API`;
   - operator's runs the Common API image.
@@ -959,6 +963,33 @@ on 12-17, 12-18 and 12-19 (database, from prod's logs), so prod's ledger is stil
     `~/.cache/ptg/m/0081/` (`run_regen81.sh`, `regen_gate81.py`, `regen/gate_regen.json`); the
     copy was dropped. So at the lock: land the held commits, regenerate the gate, then step 10.
 - **Owner:** Public.
+
+### 3.12b `0082_adfree_cut_on_rows` (Public, 2.8.32)
+
+- **What it does.** It cuts the served ad-free transcript of 263 items to today's detector, and
+  deletes the 7 reviewed ad-copy evidence rows, their 5 insights and dependents (record
+  `docs/wip/changes/0082_adfree_cut_on_rows.md`, §4 Revision 3).
+- **Rehearsed on rhx, 2026-12-19:** run 76 apply, run 77 undo (369,933 restored, 0 kept), run 78
+  re-apply, each 369,933 receipts. S1-S12 and the digests are in the record's §10.
+- **Before prod (step-8 condition C5):** diff the list's `reviewed` block against prod's rows. It
+  must find 7 evidence, 5 insights, 6 `cluster_members`, 6 `clusters`, and
+  `chunks_start_in_removed_prefix` 0. Any other count is NO-GO. The `nli_scores` rows of the 5
+  insights must be 0, as on rhx; any other count is a module change before prod.
+- **Owner:** Public.
+
+### 3.12c The identity build's write time (not a migration; database, 2026-12-19)
+
+Prod's nightly identity build failed with `LeaseLost` on 12-17, 12-18 and 12-19. Its
+`write_plan` passed the 10-minute lease: build times rose from 11.4 to 15.0 minutes, and
+`WITH renamed AS` ran 538 to 609 s (prod's Postgres log, read by the prod session). Batch 3
+carries Common 33c7bbd5 (ANALYZE of the inserted build), c3a5b29f (the scalar-subquery stamp),
+5df2785b (300 s per statement) and #189 (keep-alive).
+
+- **At the lock:** on the clone with batch 3's code, measure `write_plan`'s time and the build's
+  total. The pass bar is `write_plan` under 300 s. State the total beside it. On rhx's clone
+  after 0081: `write_plan` 52.9 s, total 238 s (`~/.cache/ptg/m/lease/measure_beats.json`).
+- **Order** (§0.4): after the chain 0082 to 0084, the deliberate identity step, then the
+  reviewed-list join, then the twin migration.
 
 ### 3.13 0069 through the first nightly (not a migration)
 
