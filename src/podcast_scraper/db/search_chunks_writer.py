@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
 
-from sqlalchemy import and_, delete, insert, select
+from sqlalchemy import and_, delete, insert, select, update
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import leases
@@ -108,6 +108,52 @@ def _cuts(conn: Connection, item_id: int, document_id: int) -> tuple[list[Cut], 
     return cuts, {r[0]: r[2] for r in rows}
 
 
+def range_speakers(speaker_by_seq: Mapping[int, Any], start_seq: int, end_seq: int) -> list[int]:
+    """A chunk's ``speakers``: the sorted distinct non-NULL ``segments.speaker_id`` over its seq
+    range ``start_seq..end_seq`` (``speaker_by_seq`` is the document's)."""
+    return sorted(
+        {
+            speaker_by_seq[seq]
+            for seq in range(start_seq, end_seq + 1)
+            if speaker_by_seq.get(seq) is not None
+        }
+    )
+
+
+def refresh_item_chunk_speakers(conn: Connection, item_id: int) -> int:
+    """Set each stored chunk's ``speakers`` of the item to what its segments say now
+    (:func:`range_speakers`), on the stored row; returns how many rows changed.
+
+    For a writer of ``segments.speaker_id`` after the chunks were cut (the GI re-sync after an
+    identity publish). It updates in place and never deletes: a chunk keeps its ``chunk_id``, which
+    a migration's receipts key the row by, and its vectors, which are keyed by ``natural_id``."""
+    stored = conn.execute(
+        select(
+            search_chunks.c.chunk_id,
+            search_chunks.c.document_id,
+            search_chunks.c.start_seq,
+            search_chunks.c.end_seq,
+            search_chunks.c.speakers,
+        )
+        .where(search_chunks.c.item_id == item_id)
+        .order_by(search_chunks.c.chunk_id)
+    ).all()
+    by_document: dict[int, dict[int, Any]] = {}
+    changed = 0
+    for chunk_id, document_id, start_seq, end_seq, speakers in stored:
+        if document_id not in by_document:
+            by_document[document_id] = _cuts(conn, item_id, document_id)[1]
+        want = range_speakers(by_document[document_id], start_seq, end_seq)
+        if list(speakers) != want:
+            conn.execute(
+                update(search_chunks)
+                .where(search_chunks.c.chunk_id == chunk_id)
+                .values(speakers=want)
+            )
+            changed += 1
+    return changed
+
+
 def chunk_rows(
     conn: Connection, item_id: int, bodies: Sequence[ChunkedBody], language: Optional[str]
 ) -> tuple[list[dict[str, Any]], int]:
@@ -137,13 +183,7 @@ def document_chunk_rows(
     rows: list[dict[str, Any]] = []
     for span in spans:
         found = cut_range(cuts, span.char_start, span.char_end)
-        speakers = sorted(
-            {
-                speaker_by_seq[seq]
-                for seq in range(found.start_seq, found.end_seq + 1)
-                if speaker_by_seq.get(seq) is not None
-            }
-        )
+        speakers = range_speakers(speaker_by_seq, found.start_seq, found.end_seq)
         rows.append(
             {
                 "natural_id": span.natural_id,
