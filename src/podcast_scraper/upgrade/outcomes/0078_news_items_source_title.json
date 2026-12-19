@@ -13,9 +13,9 @@
   "0076_turns_from_rows",
   "0077_summaries_from_unparsed_replies"
  ],
- "code_digest": "2caccc7bea59f62993780d501ae884e81aea3c87f4511f5d89f178462e21f174",
+ "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
  "code_dirty": false,
- "code_sha": "f9989f79741ccb69922d78e910cb1dade933a8b9",
+ "code_sha": "b57cbc30575c7969164123855995333a20d29c9d",
  "computed_class": "full",
  "conditions": [
   "- **C1** A test per `verify_rows` failure branch (met:",
@@ -2678,7 +2678,7 @@
  "plan_sha256": "2f33878c0a1c88b8d1bc41023096c34756ceaddfe3bf5ae8385c4e4789fe0874",
  "scoreboard_after": {},
  "scoreboard_before": {},
- "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037, 0068 and 0070-0077 applied, publishers.yaml 9719f820 after 9b (lock rehearsal)",
+ "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
  "verdict": "GO WITH CONDITIONS",
  "verdicts_sha256": null
 }
