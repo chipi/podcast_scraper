@@ -249,9 +249,11 @@ It does nothing for the identity and cluster builds or the row writes above.
 4. After §4 step 2, set the entries back to `enabled: true`.
 
 **No unreviewed build mid-lock** (database, 2026-12-19). The freeze is set before the lock's
-first step, and it holds through the deliberate identity step after 0081 (the replan the first
-build after the chain makes: on a clone of rhx after 0081, 119 canonical moves and 110,062 to
-113,597 clusters, its own record) and through §4's index step. It is lifted only after both. The
+first step, and it holds through the deliberate identity step (the replan the first build after the
+chain makes: on a clone of rhx after 0081, 119 canonical moves and 110,062 to 113,597 clusters,
+its own record, database's) and through §4's index step. The order (database, 2026-12-19): the
+whole chain 0082 to 0084, then the deliberate identity step, then the reviewed-list identity
+join, then the twin migration, then §4. It is lifted only after both. The
 nightly runs every night at 00:00 UTC (infra); the first one after the operator's go is the one
 to stop. The prod action (the Configuration tab PUT above) is the operator's, at the lock's
 deploy step. The reason it matters now: prod's nightly identity build has failed with `LeaseLost`
