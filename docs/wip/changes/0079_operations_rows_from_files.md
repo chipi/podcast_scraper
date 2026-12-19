@@ -473,6 +473,20 @@ tests, quoted in the commit; the whole-repo `make ci-fast` is left to CI (the X3
 
 ## 11. After apply / deploy
 
+**Batch 3's lock rehearsal on rhx (2026-12-19), step 8's C2.** The image
+`rhx-lock-common:502cdbd-fcd1131` (Public 502cdbd9c, Common fcd1131a), `--corpus-dir /app/output`
+(the laid files), outcome 33c18102:
+
+- dry run, ledger run 59: ok, 26,910 receipts, the counts equal to the gate's, `live_rows_before`
+  0 and every cutoff count 0 (run sheet §3.11 step 4);
+- apply, run 60: ok, 26,910 receipts, verify ok; `projection_builds` held build 25 (1 row);
+- undo, run 61: ok, 26,910 receipts restored, 5,599 items; the five tables 0; `projection_builds`
+  1 row, build 26 (the undo deleted build 25 and built 26, as 2ec3990b5 does);
+- a second apply, run 62: ok, 26,910 receipts, verify ok; the tables 538, 2, 9,081, 7,916, 9,373,
+  equal to the first.
+- Not run on rhx: an apply while 0079 is applied (refused "applied already" in the fixture test):
+  with 0079 applied, `upgrade run` takes 0080 next.
+
 ## 12. Retrospective
 
 ## Not covered
