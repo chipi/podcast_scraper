@@ -1227,6 +1227,39 @@ Conditions for the chain and step 8:
 Not accepted by this reader: the code, the tests, the prod state, the merge itself beyond (a) to
 (c), and any statement the record labels "not re-verified here".
 
+### Acceptance of revision 10 (check-corpus' failing set per chain step)
+
+Dated: 2026-12-19T22:18Z
+
+Read 2026-12-19 by the same fresh, blind agent as revisions 3 to 9 (a reviewer subagent on the
+sonnet tier, never the builder, resumed for this round). Its blind scope was the same: this
+record (the lock worktree's copy), `docs/guides/CORPUS_CHANGE_METHOD.md`, and only the
+`_DATED_AT` pattern of `src/podcast_scraper/quality/change_gate.py`. It read no other src, no
+tests, no git diff or log, and no database, and it produced no numbers. Verdict: ACCEPT.
+
+Revision 10 (Dated 2026-12-19T22:16Z) was written after a MISS on the merged-tree measure. It
+supersedes condition 2 of the acceptance of revisions 8 and 9, and revision 8's check-corpus
+paragraph.
+
+Condition: check-corpus (37 checks) fails exactly these sets, with 0084's two checks at 0:
+
+- before 0083: {`natural_id_refs` 377, `gi_labelled_segments_unnamed_for_a_shared_canonical` 3};
+- after 0083: {`natural_id_refs` 377};
+- after 0084: {`natural_id_refs` 377}.
+
+A failing set other than the stated one stops the chain before the next step and reopens §4. The
+twin check's 3 and 0 are database's reading of the twin record, not a number that record states.
+The 0 after 0083 is tested only by the chain's run. No 0084 count, refusal shape or receipt total
+changes.
+
+The reader's caveats:
+
+- Step 1's set is predicted for rhx `closelistening` from the clone `rhx_clone_m0084b`. They are
+  the same state (rhx after 0082), but they were not compared.
+- The step-2 zero is not checked against 0083's list in this record. Checked by the coordinator
+  after the read: 0083's list labels include "Yushan", "Amanda Aronczyk" and "Jeff Guo" (`jq -r
+  '.entries[].label'` on the lock's list), the three twins.
+
 ## 6. Build
 
 Revision 3 (the retired marker), built 2026-12-19, tests first:
