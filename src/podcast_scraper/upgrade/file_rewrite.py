@@ -16,6 +16,7 @@ import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from ..workflow.transcript_writes import is_transcript_name
 from .ownership import created_dirs, match_corpus_owner
 from .role_ledger import file_sha
 
@@ -155,6 +156,10 @@ def undo_from_receipts(
     restored, refused = 0, []
     for row in last.values():
         target = root / row["relpath"]
+        if is_transcript_name(target.name):
+            # A transcript restored here would bypass the register and never reach the rows.
+            refused.append(f"{row['relpath']}: a transcript file; not restored by a file undo")
+            continue
         backup = backup_dir(root, tag) / row["relpath"]
         current = file_sha(target)
         if row.get("sha_before") and current == row["sha_before"]:

@@ -614,6 +614,12 @@ ALLOWED_BY_CATEGORY: Dict[str, Dict[Tuple[str, str], str]] = {
             "writes `<data_dir>/users/<user_id>/avatar.<ext>` through `.avatar.<ext>.tmp`; "
             "the extension is one of the image types in _ALLOWED."
         ),
+        ("server/routes/corpus_rollback.py", "_move_to_trash"): (
+            "moves a rolled-back run dir, or every `NNNN - *` file of a rolled-back episode "
+            "(transcript variants among them), into `<corpus>/.trash/<stamp>/<relpath>`. No "
+            "transcript path is written; the server process holds no pipeline run's register, "
+            "so there is no mark to discard (database's ruling, 2026-12-19)."
+        ),
         ("server/scheduler.py", "SchedulerService._save_state"): (
             "writes `<corpus_root>/<SCHEDULER_STATE_RELPATH>` through a "
             "`.scheduler_state.*` temp."
@@ -692,6 +698,11 @@ ALLOWED_BY_CATEGORY: Dict[str, Dict[Tuple[str, str], str]] = {
         ("upgrade/file_rewrite.py", "append_receipts"): (
             "appends to `<root>/<receipts_file>`, a receipts JSONL named by the migration."
         ),
+        ("upgrade/file_rewrite.py", "undo_from_receipts"): (
+            "copies a backup back onto `<root>/<relpath>` from the receipts through a "
+            "`<name>.tmp`; it refuses any transcript name (is_transcript_name) before the copy, "
+            "so a transcript is never restored here."
+        ),
         ("upgrade/file_rewrite.py", "write_with_backup"): (
             "rewrites `path` with a JSON payload through `<name>.tmp`; src callers are "
             "m0021 (episode metadata), m0027 (metadata) and m0051 (`.kg.json`)."
@@ -767,26 +778,6 @@ ALLOWED_BY_CATEGORY: Dict[str, Dict[Tuple[str, str], str]] = {
         ),
         ("upgrade/state.py", "FilesystemStateStore.record_reverted"): (
             "opens `<ledger path>.lock` for writing to take a flock; the ledger's lock " "file."
-        ),
-    },
-    "UNSURE": {
-        ("server/routes/corpus_rollback.py", "_move_to_trash"): (
-            "moves each of `targets` to `<corpus>/.trash/<stamp>/<relpath>` with "
-            "shutil.move. The targets are a run dir or, for an episode rollback, every "
-            "`NNNN - *` file of the episode under the run's subdirectories "
-            "(`_episode_files`), the transcript variants among them. The destination is "
-            "under `.trash`, not the transcript's own path, but the move takes a transcript "
-            "away through no transcript_writes call (no discard) and the destination holds "
-            "a variant-named file. I could not tell whether a rollback should call "
-            "transcript_writes; I did not guess."
-        ),
-        ("upgrade/file_rewrite.py", "undo_from_receipts"): (
-            "copies the backup of each file named in the receipts file back onto "
-            "`<root>/<relpath>` through a `<name>.tmp`. The relpath comes from the receipts "
-            "data; src callers of write_with_backup (m0021, m0027, m0051) record metadata "
-            "and kg JSON, but the function itself takes any recorded path and a migration "
-            "that rewrote a transcript variant through write_with_backup would be restored "
-            "here without the register."
         ),
     },
 }

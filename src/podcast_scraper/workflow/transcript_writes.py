@@ -186,6 +186,13 @@ _VARIANT_TAILS = frozenset(
 _LANGUAGE_TAIL = re.compile(r"\.[a-z]{2,3}\.(?:txt|segments\.json)")
 
 
+def is_transcript_name(name: str) -> bool:
+    """Whether a file name could be one of an episode's transcript files, whatever its base: every
+    variant ends in ``.txt``, ``.segments.json`` or ``.admap.json``. Broader than the variants (any
+    ``.txt``), so a caller that refuses these refuses every transcript."""
+    return name.endswith((".txt", ".segments.json", ".admap.json"))
+
+
 def written_transcripts(transcript_path: Path) -> List[Path]:
     """The files of the episode ``transcript_path`` belongs to that were written through this
     module and not yet taken by a sync, as paths beside ``transcript_path`` (the form the sync

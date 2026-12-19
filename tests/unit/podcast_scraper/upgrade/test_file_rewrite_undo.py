@@ -131,3 +131,32 @@ def test_a_truncated_state_backup_is_rewritten_not_trusted(tmp_path: Path) -> No
     restored, refused = undo_from_receipts(root, RECEIPTS, TAG, MID)
     assert refused == []
     assert (root / "feeds/a.json").read_text(encoding="utf-8") == '{"v": 2}'
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "0001 - x.txt",
+        "0001 - x.cleaned.txt",
+        "0001 - x.adfree.txt",
+        "0001 - x.de.txt",
+        "0001 - x.segments.json",
+        "0001 - x.adfree.segments.json",
+        "0001 - x.adfree.admap.json",
+    ],
+)
+def test_a_transcript_file_in_the_receipts_is_refused_not_restored(
+    tmp_path: Path, name: str
+) -> None:
+    """A transcript restored here would bypass ``workflow.transcript_writes``, and the corpus rows
+    would never hear of it (database's ruling, 2026-12-19): the undo refuses it and leaves it."""
+    root = _corpus(tmp_path)
+    target = root / "feeds" / name
+    target.write_text('{"v": 0}', encoding="utf-8")
+    append_receipts(
+        root, RECEIPTS, {"migration": MID}, [write_with_backup(root, TAG, target, {"v": 1})]
+    )
+    after = target.read_bytes()
+    restored, refused = undo_from_receipts(root, RECEIPTS, TAG, MID)
+    assert restored == 0 and len(refused) == 1 and "transcript" in refused[0]
+    assert target.read_bytes() == after
