@@ -69,6 +69,7 @@ from ..schemas.summary_schema import parse_summary_output, ParseResult
 from ..utils import filesystem, llm_call_fuse
 from ..utils.log_redaction import format_exception_for_log, redact_for_log
 from ..utils.utc import utc_iso, utc_now
+from . import transcript_writes
 from .transcript_resolution import resolve_text_path, TranscriptPurpose
 from .worklist_report import mark_worklist_completed, rss_guid
 
@@ -2907,8 +2908,7 @@ def _generate_episode_summary(  # noqa: C901
                             cleaned_path = transcript_path_obj.parent / (
                                 transcript_path_obj.stem + ".cleaned" + transcript_path_obj.suffix
                             )
-                            with open(cleaned_path, "w", encoding="utf-8") as f:
-                                f.write(cleaned_for_file)
+                            transcript_writes.write_transcript_text(cleaned_path, cleaned_for_file)
                             logger.debug(
                                 "[%s] Saved cleaned transcript to: %s",
                                 episode_idx,
@@ -2985,8 +2985,7 @@ def _generate_episode_summary(  # noqa: C901
                         cleaned_path = transcript_path_obj.parent / (
                             transcript_path_obj.stem + ".cleaned" + transcript_path_obj.suffix
                         )
-                        with open(cleaned_path, "w", encoding="utf-8") as f:
-                            f.write(cleaned_text)
+                        transcript_writes.write_transcript_text(cleaned_path, cleaned_text)
                         logger.debug(
                             "[%s] Saved cleaned transcript to: %s",
                             episode_idx,
@@ -4518,16 +4517,23 @@ def _sync_corpus_rows(
     path is relative to ``output_dir`` or absolute (``/app/output/...``). A later transcript
     version records the change the run's ``pipeline_stage`` makes (``change_kind_for``).
     ``written`` (:func:`files_written`) is what the sync may replace an existing item's rows from
-    under rows (``corpus_writer.sync_episode``)."""
+    under rows (``corpus_writer.sync_episode``); the transcript files the episode's run wrote
+    through ``transcript_writes`` join it, and are cleared once the sync has taken them (a
+    deferred sync keeps them in its entry)."""
     from ..db.corpus_writer import change_kind_for, sync_episode
 
     transcript = Path(output_dir) / transcript_relpath if transcript_relpath else None
-    return sync_episode(
-        Path(metadata_path),
-        transcript,
-        change_kind=change_kind_for(pipeline_stage),
-        written=written,
-    )
+    transcripts = transcript_writes.written_transcripts(transcript) if transcript else []
+    try:
+        return sync_episode(
+            Path(metadata_path),
+            transcript,
+            change_kind=change_kind_for(pipeline_stage),
+            written=[*written, *transcripts],
+        )
+    finally:
+        if transcript:
+            transcript_writes.forget(transcript)
 
 
 def generate_episode_metadata(  # noqa: C901

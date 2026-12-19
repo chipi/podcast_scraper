@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.upgrade.file_rewrite import (
     append_receipts,
     undo_from_receipts,
@@ -131,3 +132,52 @@ def test_a_truncated_state_backup_is_rewritten_not_trusted(tmp_path: Path) -> No
     restored, refused = undo_from_receipts(root, RECEIPTS, TAG, MID)
     assert refused == []
     assert (root / "feeds/a.json").read_text(encoding="utf-8") == '{"v": 2}'
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "0001 - x.txt",
+        "0001 - x.cleaned.txt",
+        "0001 - x.adfree.txt",
+        "0001 - x.de.txt",
+        "0001 - x.segments.json",
+        "0001 - x.adfree.segments.json",
+        "0001 - x.adfree.admap.json",
+    ],
+)
+def test_a_transcript_file_in_the_receipts_is_refused_once_the_corpus_is_served_from_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """Over rows a transcript restored here would bypass ``workflow.transcript_writes``, and the
+    corpus rows would never hear of it (database's ruling, 2026-12-19): the undo refuses it and
+    leaves it."""
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    root = _corpus(tmp_path)
+    target = root / "feeds" / name
+    target.write_text('{"v": 0}', encoding="utf-8")
+    append_receipts(
+        root, RECEIPTS, {"migration": MID}, [write_with_backup(root, TAG, target, {"v": 1})]
+    )
+    after = target.read_bytes()
+    restored, refused = undo_from_receipts(root, RECEIPTS, TAG, MID)
+    assert restored == 0 and len(refused) == 1 and "transcript" in refused[0]
+    assert target.read_bytes() == after
+
+
+@pytest.mark.parametrize("name", ["0001 - x.txt", "0001 - x.segments.json"])
+def test_a_transcript_file_in_the_receipts_is_restored_before_the_cut_over(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """Before the cut-over the files are the corpus, and the file migrations that rewrite
+    transcripts (Common's m0012 to m0057, respell) undo through here (database's ruling (i))."""
+    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
+    root = _corpus(tmp_path)
+    target = root / "feeds" / name
+    target.write_text('{"v": 0}', encoding="utf-8")
+    before = target.read_bytes()
+    append_receipts(
+        root, RECEIPTS, {"migration": MID}, [write_with_backup(root, TAG, target, {"v": 1})]
+    )
+    assert undo_from_receipts(root, RECEIPTS, TAG, MID) == (1, [])
+    assert target.read_bytes() == before

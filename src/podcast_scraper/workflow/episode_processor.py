@@ -53,7 +53,7 @@ from ..utils import audio_fingerprint, filesystem
 from ..utils.audio_payload_limits import is_provider_audio_payload_limit_error
 from ..utils.corpus_incidents import append_corpus_incident
 from ..utils.log_redaction import format_exception_for_log, redact_for_log
-from . import episode_park, run_index
+from . import episode_park, run_index, transcript_writes
 
 logger = logging.getLogger(__name__)
 
@@ -815,7 +815,9 @@ def _save_transcript_file(
         job.idx, job.ep_title_safe, run_suffix, effective_output_dir
     )
     # write_file() now logs detailed I/O metrics: file path, bytes, elapsed time
-    filesystem.write_file(out_path, text.encode("utf-8"), pipeline_metrics=pipeline_metrics)
+    transcript_writes.write_transcript_bytes(
+        out_path, text.encode("utf-8"), pipeline_metrics=pipeline_metrics
+    )
     rel_path = os.path.relpath(out_path, effective_output_dir)
     return rel_path
 
@@ -842,8 +844,7 @@ def _save_transcript_segments_file(
     base, _ = os.path.splitext(full_path)
     segments_path = base + ".segments.json"
     try:
-        with open(segments_path, "w", encoding="utf-8") as f:
-            json.dump(segments, f, indent=0, allow_nan=False)
+        transcript_writes.write_transcript_json(segments_path, segments, indent=0, allow_nan=False)
         logger.debug("Saved transcription segments for GIL timestamps: %s", segments_path)
     except OSError as e:
         # WARNING, not debug: a missing .segments.json silently zeroes GI quote
@@ -1495,9 +1496,9 @@ def _invalidate_translation(
                 continue
             if _os.path.isfile(canon_abs):
                 stale = f"{canon_abs}.stale.tmp"
-                _os.replace(canon_abs, stale)
+                transcript_writes.replace_transcript(canon_abs, stale)
                 stashed.append(stale)
-            _os.replace(src_abs, canon_abs)
+            transcript_writes.replace_transcript(src_abs, canon_abs)
             moved.append((canon_abs, src_abs))
     except OSError as exc:
         logger.warning(
@@ -1508,12 +1509,12 @@ def _invalidate_translation(
         )
         for canon_abs, src_abs in reversed(moved):
             try:
-                _os.replace(canon_abs, src_abs)
+                transcript_writes.restore_transcript(canon_abs, src_abs)
             except OSError:
                 logger.warning("    rollback failed for %s", canon_abs, exc_info=True)
         for stale in reversed(stashed):
             try:
-                _os.replace(stale, stale[: -len(".stale.tmp")])
+                transcript_writes.restore_transcript(stale, stale[: -len(".stale.tmp")])
             except OSError:
                 logger.warning("    could not restore %s", stale, exc_info=True)
         return
@@ -1521,6 +1522,7 @@ def _invalidate_translation(
     for stale in stashed:
         try:
             _os.remove(stale)
+            transcript_writes.discard(stale)
         except OSError:
             logger.warning("    stale translation left behind at %s", stale)
     logger.info(
@@ -3405,9 +3407,10 @@ def _relabel_cleaned_transcript(
         return  # no speaker labels at all — nothing names anyone
     try:
         if exact:
-            cleaned.write_text("\n".join(out), encoding="utf-8")
+            transcript_writes.write_transcript_text(cleaned, "\n".join(out))
         else:
             cleaned.unlink()
+            transcript_writes.discard(cleaned)
             logger.info(
                 "[%s] relabel: removed %s — its speaker labels no longer map onto the transcript",
                 idx,
@@ -3533,8 +3536,6 @@ def _refetch_and_reparse_transcript(
     from the type would pick wrong; parsing each candidate and keeping the first that yields two or
     more distinct speakers cannot.
     """
-    import json as _json
-
     from ..transcript_formats import parse_srt, parse_webvtt
 
     txt_path = _existing_transcript_for(job, effective_output_dir, "retranscript_only")
@@ -3626,8 +3627,8 @@ def _refetch_and_reparse_transcript(
         return False, None, 0
 
     seg_path = txt_path.with_name(txt_path.name[: -len(".txt")] + ".segments.json")
-    txt_path.write_text(plain, encoding="utf-8")
-    seg_path.write_text(_json.dumps(segments, ensure_ascii=False), encoding="utf-8")
+    transcript_writes.write_transcript_text(txt_path, plain)
+    transcript_writes.write_transcript_json(seg_path, segments, ensure_ascii=False)
     logger.info(
         "[%s] retranscript_only: rewrote %s with %d speaker(s); relabelling",
         job.idx,
@@ -4083,7 +4084,9 @@ def _remove_stale_derivatives(txt_path: Path) -> None:
         ".adfree.turns.json",
     ):
         try:
-            txt_path.with_name(stem + suffix).unlink(missing_ok=True)
+            stale = txt_path.with_name(stem + suffix)
+            stale.unlink(missing_ok=True)
+            transcript_writes.discard(stale)
         except OSError as exc:
             logger.warning("repunctuate_only: could not remove stale %s%s: %s", stem, suffix, exc)
 
@@ -4124,18 +4127,22 @@ def _commit_repunctuated_transcript(
         _save_transcript_segments_file(segments, stage_rel, root)
         if not staged_segments.is_file():
             raise OSError(f"could not stage {staged_segments.name}")
-        staged_text.write_text(text, encoding="utf-8")
+        transcript_writes.write_transcript_text(staged_text, text)
         if language and primary_language(language) != "en":
             _invalidate_translation(rel, root, language)
-        os.replace(staged_segments, canonical_segments)
+        transcript_writes.replace_transcript(staged_segments, canonical_segments)
         try:
-            os.replace(staged_text, txt_path)
+            transcript_writes.replace_transcript(staged_text, txt_path)
         except OSError:
-            canonical_segments.write_bytes(source.raw)
+            # The old segments go back; the text never moved, so nothing of this run's is left.
+            transcript_writes.write_transcript_bytes(canonical_segments, source.raw)
+            transcript_writes.discard(canonical_segments)
             raise
     finally:
         staged_segments.unlink(missing_ok=True)
+        transcript_writes.discard(staged_segments)
         staged_text.unlink(missing_ok=True)
+        transcript_writes.discard(staged_text)
 
 
 def _patch_asr_provenance(
@@ -5572,8 +5579,8 @@ def _write_transcript_file(
 
     try:
         # Note: pipeline_metrics not available in this function,
-        # but write_file will still log I/O time
-        filesystem.write_file(out_path, data, pipeline_metrics=None)
+        # but write_transcript_bytes will still log I/O time
+        transcript_writes.write_transcript_bytes(out_path, data, pipeline_metrics=None)
         logger.info(f"    saved: {out_path}")
         # Return relative path from output_dir
         rel_path = os.path.relpath(out_path, effective_output_dir)

@@ -579,6 +579,9 @@ def _swap_in_translation(
 
     Returns the canonical relpath on success, ``None`` on failure with the episode untouched.
     """
+    # In the function: the workflow package imports this module, so a top-level import is circular.
+    from ..workflow import transcript_writes
+
     normalized = primary_language(source_language)
     if not normalized or normalized == "en":
         logger.warning(
@@ -623,8 +626,15 @@ def _swap_in_translation(
             canon_text,
             ", ".join(os.path.basename(p) for p in incomplete),
         )
-        _atomic_write_text(abs_canon_text, target_text)
-        _atomic_write_json(abs_canon_seg, target_segments, indent=0)
+        transcript_writes.write_transcript_text_atomic(abs_canon_text, target_text)
+        transcript_writes.write_transcript_json(
+            abs_canon_seg,
+            target_segments,
+            indent=0,
+            allow_nan=False,
+            ensure_ascii=False,
+            atomic=True,
+        )
         for leftover in (staged_text, staged_seg):
             if os.path.exists(leftover):
                 try:
@@ -635,19 +645,26 @@ def _swap_in_translation(
 
     done: List[tuple] = []  # (kind, args) for rollback, newest last
     try:
-        _atomic_write_text(staged_text, target_text)
+        transcript_writes.write_transcript_text_atomic(staged_text, target_text)
         done.append(("unlink", staged_text))
-        _atomic_write_json(staged_seg, target_segments, indent=0)
+        transcript_writes.write_transcript_json(
+            staged_seg,
+            target_segments,
+            indent=0,
+            allow_nan=False,
+            ensure_ascii=False,
+            atomic=True,
+        )
         done.append(("unlink", staged_seg))
 
-        os.replace(abs_canon_text, abs_src_text)
+        transcript_writes.replace_transcript(abs_canon_text, abs_src_text)
         done.append(("move_back", abs_src_text, abs_canon_text))
         if os.path.exists(abs_canon_seg):
-            os.replace(abs_canon_seg, abs_src_seg)
+            transcript_writes.replace_transcript(abs_canon_seg, abs_src_seg)
             done.append(("move_back", abs_src_seg, abs_canon_seg))
 
-        os.replace(staged_text, abs_canon_text)
-        os.replace(staged_seg, abs_canon_seg)
+        transcript_writes.replace_transcript(staged_text, abs_canon_text)
+        transcript_writes.replace_transcript(staged_seg, abs_canon_seg)
     except OSError as exc:
         logger.warning(
             "translation: the swap failed for %s (%s) — rolling back, the episode is unchanged "
@@ -660,9 +677,10 @@ def _swap_in_translation(
                 if entry[0] == "unlink":
                     if os.path.exists(entry[1]):
                         os.remove(entry[1])
+                    transcript_writes.discard(entry[1])
                 else:
                     if os.path.exists(entry[1]):
-                        os.replace(entry[1], entry[2])
+                        transcript_writes.restore_transcript(entry[1], entry[2])
             except OSError:
                 logger.warning("translation: rollback step %s failed", entry, exc_info=True)
         return None
