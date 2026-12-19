@@ -232,6 +232,11 @@ def count_evidence(
         start_new, end_new = cut.offsets(ss, so, es, eo)
         moved = (cut.new_seq[ss], cut.new_seq[es], start_new, end_new) != (ss, es, cs, ce)
         t["evidence_moved"] += moved
+        # The in-segment offsets move by their segment's prefix change, which can leave seq and
+        # character offsets as they were: the row is still written (the step-5 re-read, row 4).
+        offsets_move = (so + cut.delta_of(ss), eo + cut.delta_of(es)) != (so, eo)
+        t["evidence_written"] += moved or offsets_move
+        t["evidence_written_offsets_only"] += offsets_move and not moved
         t["evidence_text_not_its_new_slice"] += cut.joined[start_new:end_new] != text
         q = quotes.get(nat)
         if q is None:

@@ -14,6 +14,8 @@
  "documents_corrected": 150,
  "evidence_moved": 10178,
  "evidence_text_not_its_new_slice": 0,
+ "evidence_written": 10178,
+ "evidence_written_offsets_only": 0,
  "insights_losing_all_support": 0,
  "item_entities_rows": 39,
  "item_nodes_rows": 39,
