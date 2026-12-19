@@ -1147,6 +1147,56 @@ from the clone's own start values, which the measure reads first. Wherever condi
 after 0081", read "rhx after 0081 and 0082". The old `rhx_clone_m0084` (the §7 clone) was
 dropped on the operator's go, 2026-12-19.
 
+### Acceptance of revisions 8 and 9 (the lock chain on rhx)
+
+Dated: 2026-12-19T21:53Z
+
+Read 2026-12-19 by the same fresh, blind agent as revisions 3 to 7 (a reviewer subagent on the
+sonnet tier, never the builder, resumed for each round), twice: on revision 8, then on revision
+9. Blind scope each time: this record, `docs/guides/CORPUS_CHANGE_METHOD.md` and only the
+`_DATED_AT` pattern of `src/podcast_scraper/quality/change_gate.py`. It opened no other src, no
+tests, no git diff or log, no migration module, no other record and no database, and it produced
+no numbers.
+
+Accepted:
+
+- revision 8 (Dated 2026-12-19T21:49Z), the prediction for 0084 in the chain 0082 (applied), 0083,
+  0084. It was written after the step-7 gate report (`measured_at` 2026-12-19T20:16:46Z) and before
+  the apply there;
+- revision 9 (Dated 2026-12-19T21:52Z), where it differs from revision 8.
+
+The reader's verdict on revision 8 was ACCEPT WITH CHANGES (five changes); on revision 9, ACCEPT,
+with condition 6.
+
+Conditions for the chain and step 8:
+
+1. 0084 in the chain, as deltas from the state 0083 leaves: receipts 3,803 (segments 3,731,
+   documents 36, documents_retired 36), per item segments + 2; markers 0 to 36; `corpus_revision`
+   +1; `rows_changed_by_table` {segments 3,731, documents 36, documents_retired 36}; verify ok;
+   head `corpus_0038_documents_retired` before 0084 runs.
+2. check-corpus has 37 checks (34 base, 1 twin, 2 of 0084's). After 0082, 0083 and 0084 the
+   failing set is `natural_id_refs` 377 (363 of 0074's, 14 of 0082's), with
+   `cleaned_documents_stay_deleted` and `retired_series_have_no_document` at 0.
+3. 0083's step is judged by its own record: segments 4,866, search_chunks 240, content_items 8,
+   5,114 receipts, `corpus_revision` +1.
+4. The undo, if the chain undoes 0084: 3,803 receipts restored and 0 kept, markers 36 to 0,
+   `corpus_revision` +1, `projection_builds` 1 row to 1 row with a new id, the failing set back to
+   the one after 0083.
+5. The undo-order measurements (a), (b) and (c) of revision 9 run on `rhx_clone_m0084b` and on the
+   dev database before the chain, with the lock's merged code. The code digest of 0084 equals the
+   gate report's `code_digest` (`60d9c83d…a8535`).
+6. Measurement (a) cannot tell the two undo orders apart by committed rows: the undo's transaction
+   rolls back either way. The order claim is therefore carried by (c). It must be recorded as run
+   red against the pre-merge order (or the merge with the two steps swapped) and green against the
+   merged order. Without that record the order claim is unmeasured, and the chain does not run on
+   its strength. A statement-level log of the colliding undo, showing no delete of
+   `projection_builds` before `UndoRefused`, is an acceptable second evidence.
+7. Any difference from these numbers stops the chain before the next step and reopens §4. A
+   difference is a MISS, not a pass.
+
+Not accepted by this reader: the code, the tests, the prod state, the merge itself beyond (a) to
+(c), and any statement the record labels "not re-verified here".
+
 ## 6. Build
 
 Revision 3 (the retired marker), built 2026-12-19, tests first:
