@@ -161,6 +161,13 @@ def corpus_text_file(
         ...,
         description="File path relative to corpus root (POSIX). Must end with a text suffix.",
     ),
+    shown: bool = Query(
+        default=False,
+        description=(
+            "A transcript body with each turn label written as its speaker is shown (the plain "
+            "tab). Default: the stored body, whose offsets quote highlights are measured on."
+        ),
+    ),
     viewer: Viewer = Depends(operator_viewer),
 ) -> Response:
     """Return a small text-oriented file for browser viewing (transcript, captions, notes)."""
@@ -179,7 +186,7 @@ def corpus_text_file(
     if not norm:
         raise HTTPException(status_code=400, detail="relpath is required.")
     if corpus_served_from_rows():
-        served = rows_text_file(root, norm, viewer=viewer)
+        served = rows_text_file(root, norm, viewer=viewer, shown=shown)
         if served is None:
             raise HTTPException(status_code=404, detail="File not found.")
         content, media_type = served

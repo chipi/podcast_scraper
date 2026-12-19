@@ -151,6 +151,7 @@ from podcast_scraper.db.schema import (
     topic_speakers,
 )
 from podcast_scraper.db.viewer import Viewer
+from podcast_scraper.document_cut import show_turn_label
 from podcast_scraper.graph_id_utils import is_raw_speaker_label
 
 #: The most keys one by-key call takes (AP-01: rails, favourites and world sets reach hundreds).
@@ -281,9 +282,20 @@ def _chunks_statement(keys: list[str]) -> Any:
         (last, func.substr(s.c.text, 1, sc.c.end_offset)),
         else_=s.c.text,
     )
+    # Each segment's own piece, label and decided speaker display (the one expression of
+    # :func:`shown_speakers`), so a line-start label reads as its speaker is shown.
+    speaker = entities.alias("ss")
+    display = (
+        select(_display_name(speaker.c.canonical_id))
+        .where(speaker.c.entity_id == s.c.speaker_id)
+        .scalar_subquery()
+    )
     seg = (
         select(
             func.string_agg(piece, aggregate_order_by(literal(""), s.c.seq)).label("text"),
+            func.array_agg(aggregate_order_by(piece, s.c.seq)).label("pieces"),
+            func.array_agg(aggregate_order_by(s.c.speaker_label, s.c.seq)).label("labels"),
+            func.array_agg(aggregate_order_by(display, s.c.seq)).label("displays"),
             func.min(s.c.start_ms).label("start_ms"),
             func.max(s.c.end_ms).label("end_ms"),
         )
@@ -298,7 +310,8 @@ def _chunks_statement(keys: list[str]) -> Any:
         select(
             func.array_agg(aggregate_order_by(k.c.natural_id, k.c.natural_id.collate("C"))).label(
                 "speakers"
-            )
+            ),
+            func.jsonb_object_agg(k.c.natural_id, _shown_label_of(k)).label("speaker_names"),
         )
         .select_from(e.join(k, k.c.entity_id == e.c.canonical_id))
         .where(e.c.entity_id == any_(sc.c.speakers))
@@ -322,9 +335,13 @@ def _chunks_statement(keys: list[str]) -> Any:
             sc.c.end_seq,
             sc.c.end_offset,
             seg.c.text,
+            seg.c.pieces,
+            seg.c.labels,
+            seg.c.displays,
             seg.c.start_ms,
             seg.c.end_ms,
             spk.c.speakers,
+            spk.c.speaker_names,
         )
         .select_from(
             sc.join(content_items, content_items.c.item_id == sc.c.item_id)
@@ -351,7 +368,32 @@ def chunks_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> list[
     for row in rows:
         # Two members of one canonical person in one range name it once.
         row["speakers"] = list(dict.fromkeys(row["speakers"] or []))
+        row["speaker_names"] = row["speaker_names"] or {}
+        pieces, labels, displays = row.pop("pieces"), row.pop("labels"), row.pop("displays")
+        if pieces is not None and any(
+            d is not None and label != d for label, d in zip(labels, displays)
+        ):
+            row["text"] = _shown_slice(pieces, labels, displays, whole=row["start_offset"] == 0)
     return rows
+
+
+def _shown_slice(
+    pieces: Sequence[str],
+    labels: Sequence[Optional[str]],
+    displays: Sequence[Optional[str]],
+    *,
+    whole: bool,
+) -> str:
+    """A chunk's text from its segments' pieces, each line-start label of its own segment written
+    as its speaker's decided display (:func:`show_turn_label`). The first piece starts a line
+    only when the chunk starts at its segment's start (``whole``); a later one when the piece
+    before it ended a line."""
+    out: list[str] = []
+    at_line_start = whole
+    for piece, label, shown in zip(pieces, labels, displays):
+        out.append(show_turn_label(piece, label, shown, at_line_start=at_line_start))
+        at_line_start = piece.endswith("\n")
+    return "".join(out)
 
 
 def english_passages(
@@ -888,6 +930,25 @@ def shown_label(conn: Connection, entity_ids: Collection[int]) -> dict[int, str]
         .where(entities.c.entity_id.in_(keys))
     )
     return {entity_id: label for entity_id, label in conn.execute(statement).all()}
+
+
+def shown_speakers(conn: Connection, entity_ids: Collection[int]) -> dict[int, str]:
+    """The name a transcript shows for a segment's speaker (``segments.speaker_id``): the
+    published identity build's ``display_name`` of the entity's canonical where its
+    ``display_evidence`` is decided (:func:`shown_label`'s expression, not a second definition),
+    and nothing for an entity whose display is undecided or absent, or an id not in ``entities``:
+    the segment keeps its stored ``speaker_label``. A read-time fix; no stored row or file is
+    written. One statement, none for no ids."""
+    keys = _keys(sorted(set(entity_ids)), "entity ids")
+    if not keys:
+        return {}
+    display = _display_name(entities.c.canonical_id)
+    statement = (
+        select(entities.c.entity_id, display)
+        .where(entities.c.entity_id.in_(keys))
+        .where(display.is_not(None))
+    )
+    return {entity_id: name for entity_id, name in conn.execute(statement).all()}
 
 
 def shown_labels_by_type(conn: Connection, types: Collection[str]) -> dict[str, str]:

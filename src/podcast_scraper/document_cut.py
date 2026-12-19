@@ -160,6 +160,27 @@ def turn_text(text: str, speaker_label: Optional[str]) -> str:
     return spoken.strip()
 
 
+def show_turn_label(
+    text: str, label: Optional[str], shown: Optional[str], *, at_line_start: bool = True
+) -> str:
+    """``text`` with each line-start ``<label>:`` written ``<shown>:``: a read-time respelling of
+    one segment's own turn label to the name every surface shows for its speaker. Text elsewhere
+    in a line, and any other speaker's label, is left as it is. ``at_line_start`` is false when
+    the text begins mid-line (a slice, or a cut that follows an unfinished line): its first line
+    is then not a turn start."""
+    if not label or not shown or shown == label:
+        return text
+    pattern = re.compile("^" + re.escape(label) + ":", re.MULTILINE)
+
+    def respell(piece: str) -> str:
+        return pattern.sub(lambda _: shown + ":", piece)
+
+    if at_line_start:
+        return respell(text)
+    head, newline, rest = text.partition("\n")
+    return head + newline + respell(rest)
+
+
 def _past_label(body: str, pos: int, label: str) -> int:
     """``pos`` moved past a turn's ``<label>: `` when the body has one there, else ``pos``.
 

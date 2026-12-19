@@ -51,6 +51,7 @@ def _chunk(natural_id: str, **fields: Any) -> Dict[str, Any]:
         "title": "Row title",
         "source_title": "Row show",
         "speakers": ["person:ann"],
+        "speaker_names": {"person:ann": "Ann"},
         **fields,
     }
 
@@ -76,6 +77,7 @@ def test_a_transcript_hit_takes_its_rows_and_other_hits_are_untouched() -> None:
         "episode_title": "Row title",
         "feed_title": "Row show",
         "speakers": ["person:ann"],
+        "speaker_names": {"person:ann": "Ann"},
     }
     # An untimed end: no end time rather than the index's 0.
     assert "timestamp_end_ms" not in out[2]["metadata"]

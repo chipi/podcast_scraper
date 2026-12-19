@@ -520,11 +520,13 @@ def _hydrate_transcript_hits(
     english_bodies: Optional[Callable[[List[int]], Dict[int, str]]] = None,
 ) -> List[Dict[str, Any]]:
     """Transcript hits read from the corpus rows (``search_chunks`` cut from ``segments``, r-search
-    slice 3): the text, times, titles and canonical speakers. Rows only, no file fallback
-    (database, 2026-11-27): a hit with no row (its body changed since the index cut it, or no
-    build has written its rows yet), an item not served, a withheld one, or one of a show in
-    review when the viewer does not see review (RFC-138; the index is built over every audience)
-    is dropped. An untimed range has no ``timestamp_*_ms``; the index gave such a chunk 0.
+    slice 3): the text, times, titles and canonical speakers (``speakers``, their natural ids, and
+    ``speaker_names``, id to the name every surface shows, so a client resolves none itself).
+    Rows only, no file fallback (database, 2026-11-27): a hit with no row (its body changed since
+    the index cut it, or no build has written its rows yet), an item not served, a withheld one, or
+    one of a show in review when the viewer does not see review (RFC-138; the index is built over
+    every audience) is dropped. An untimed range has no ``timestamp_*_ms``; the index gave such a
+    chunk 0.
 
     A hit of a translated episode's source layer (``index_layer`` ``source``: a query matched the
     text as spoken) follows the query's language (the operator, 2026-12-12: "if we search in
@@ -577,6 +579,7 @@ def _hydrate_transcript_hits(
         if chunk["source_title"]:
             meta["feed_title"] = chunk["source_title"]
         meta["speakers"] = chunk["speakers"]
+        meta["speaker_names"] = chunk["speaker_names"]
         out.append(row)
     out = _english_for_source_layer(
         out, chunks, english or _english_passages, query, english_bodies or _english_bodies

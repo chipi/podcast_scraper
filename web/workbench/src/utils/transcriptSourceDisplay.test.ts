@@ -6,6 +6,12 @@ import {
 } from './transcriptSourceDisplay'
 
 describe('corpusTextFileViewUrl', () => {
+  it('asks for the shown body only when told to', () => {
+    expect(corpusTextFileViewUrl('/r', 'a.txt')).not.toContain('shown')
+    const u = corpusTextFileViewUrl('/r', 'a.txt', { shown: true })
+    expect(new URL(u, 'http://x.test').searchParams.get('shown')).toBe('1')
+  })
+
   it('builds encoded query string (percent-encoding; avoids +/space ambiguity in query)', () => {
     const u = corpusTextFileViewUrl('/my root', 'feeds/x/transcript.txt')
     expect(u.startsWith('/api/corpus/text-file?')).toBe(true)
