@@ -1017,6 +1017,22 @@ Conditions for step 8, each checked against the gate report and the clone runs b
 Not accepted by this reader: anything about the code, the tests, prod, or the lock order of
 corpus_0038 against 0082 and 0083.
 
+### The fresh clone's state (database's ruling, 2026-12-19)
+
+Dated: 2026-12-19T19:45Z
+
+"rhx after 0081" no longer exists: 0082 was applied to rhx's `closelistening` on 2026-12-19
+(runs 76 to 78). Database ruled the fresh clone is taken from rhx as it is, after 0081 and 0082,
+which is the lock's order. Infra copied it as `rhx_clone_m0084b` (TEMPLATE of `closelistening`,
+7,118 MB, 166 s, compose-api stopped for the copy window). Read on it before any write:
+`corpus_revision` 2239, `corpus.alembic_version` `corpus_0037_segments_commercial`, the last two
+ledger rows `0082_adfree_cut_on_rows` and `0081_bridge_ids_on_their_rows`, both `applied`, and
+no sync of the 6 drill items. 0082's 263 items and 0084's 36 are disjoint (§4, the overlap grep,
+0 of 36). No count, refusal shape or receipt total changes: every condition above is a delta
+from the clone's own start values, which the measure reads first. Wherever condition 2 says "rhx
+after 0081", read "rhx after 0081 and 0082". The old `rhx_clone_m0084` (the §7 clone) was
+dropped on the operator's go, 2026-12-19.
+
 ## 6. Build
 
 Revision 3 (the retired marker), built 2026-12-19, tests first:
