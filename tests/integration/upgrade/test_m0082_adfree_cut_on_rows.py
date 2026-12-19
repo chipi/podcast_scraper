@@ -18,6 +18,9 @@ from sqlalchemy.engine import Engine
 from podcast_scraper import stage_hooks
 from podcast_scraper.db.corpus_writer import ensure_source
 from podcast_scraper.db.schema import (
+    canonical_insight_ids,
+    canonical_insight_members,
+    canonical_insights,
     cluster_builds,
     cluster_ids,
     cluster_members,
@@ -1253,3 +1256,106 @@ def test_verify_fails_when_a_deleted_row_is_put_back(
     with pytest.raises(VerifyFailed, match=f"a deleted {table} row is back"):
         _run(migrator, _reviewed_migration(w))
     assert _snapshot(engine) == before
+
+
+def test_a_reviewed_block_naming_an_unlisted_item_refuses(
+    engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w, _ids = _seed_reviewed(engine, tmp_path)
+    _hooks(monkeypatch, _cut(AD))
+    doc = json.loads(w.list_path.read_text(encoding="utf-8"))
+    doc["reviewed"]["insights"].append({"item": "ep-not-listed", "natural_id": "ep-not-listed:x"})
+    w.list_path.write_text(json.dumps(doc), encoding="utf-8")
+    _refused(engine, migrator, _reviewed_migration(w), "not listed")
+
+
+def test_a_reviewed_evidence_row_listed_twice_refuses(
+    engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w, ids = _seed_reviewed(engine, tmp_path)
+    _hooks(monkeypatch, _cut(AD))
+    review(
+        w,
+        evidence_rows=[("ad1", ids["ad1"]), ("ad1", ids["ad1"]), ("ad2", ids["ad2"])],
+        insight_names=["ad", "ad-tail"],
+    )
+    _refused(engine, migrator, _reviewed_migration(w), "is listed twice")
+
+
+def test_a_reviewed_insight_with_no_reviewed_evidence_refuses(
+    engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w = _seed(engine, tmp_path)
+    _hooks(monkeypatch, _cut(AD))
+    review(w, evidence_rows=[], insight_names=["ad"])
+    _refused(engine, migrator, _migration(w), "no reviewed evidence")
+
+
+@pytest.mark.parametrize("kind", ["representative", "member"])
+def test_a_canonical_insight_naming_a_deleted_insight_refuses(
+    engine: Engine,
+    migrator: Engine,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+) -> None:
+    w, ids = _seed_reviewed(engine, tmp_path)
+    _hooks(monkeypatch, _cut(AD))
+    with engine.begin() as c:
+        canonical = c.execute(
+            insert(canonical_insight_ids)
+            .values(natural_id="00000000-0000-4000-8000-000000000001")
+            .returning(canonical_insight_ids.c.canonical_insight_id)
+        ).scalar_one()
+        c.execute(
+            insert(canonical_insights).values(
+                build_id=ids["build"],
+                canonical_insight_id=canonical,
+                representative_insight_id=ids["ad"] if kind == "representative" else ids["talk"],
+                member_count=2,
+                item_count=1,
+                speaker_count=1,
+                publisher_count=1,
+            )
+        )
+        if kind == "member":
+            c.execute(
+                insert(canonical_insight_members).values(
+                    build_id=ids["build"], insight_id=ids["ad"], canonical_insight_id=canonical
+                )
+            )
+    _refused(
+        engine,
+        migrator,
+        _reviewed_migration(w),
+        "canonical_insights" if kind == "representative" else "canonical_insight_members",
+    )
+
+
+def test_a_cluster_whose_count_is_not_its_members_refuses(
+    engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w, ids = _seed_reviewed(engine, tmp_path)
+    _hooks(monkeypatch, _cut(AD))
+    with engine.begin() as c:
+        c.execute(
+            clusters.update()
+            .where(clusters.c.build_id == ids["build"], clusters.c.cluster_id == ids["cluster"])
+            .values(member_count=3)
+        )
+    _refused(engine, migrator, _reviewed_migration(w), "has member_count 3 for 2")
+
+
+def test_a_cluster_that_would_lose_all_its_members_refuses(
+    engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w, ids = _seed_reviewed(engine, tmp_path)
+    _hooks(monkeypatch, _cut(AD))
+    with engine.begin() as c:
+        c.execute(cluster_members.delete().where(cluster_members.c.insight_id == ids["talk"]))
+        c.execute(
+            clusters.update()
+            .where(clusters.c.build_id == ids["build"], clusters.c.cluster_id == ids["cluster"])
+            .values(member_count=1)
+        )
+    _refused(engine, migrator, _reviewed_migration(w), "has member_count 1 for 1")

@@ -852,6 +852,20 @@ The open calls, decided before code:
   listed ones, a wrong ad-free sha, an unknown item, no raw document, evidence over a dropped
   segment, a KG pair with no `item_nodes` row), and `VerifyFailed` on wrong constants or a wrong
   body sha.
+- **Tests for the 263's code** (the module, its list and the tests, as committed after the
+  reviewed rule and the `verify_rows` fix), run in the foreground against the dev test database:
+  `env -u NODE_OPTIONS PODCAST_TEST_DATABASE_URL=postgresql://podcast:podcast@127.0.0.1:32825/postgres
+  TMPDIR=<scratch> PYTHONPATH=src:. python -m pytest -q -o addopts="" -p no:cacheprovider -n0
+  tests/integration/upgrade/test_m0082_adfree_cut_on_rows.py
+  tests/integration/upgrade/test_m0082_list_from_rows.py` gives `42 passed, 1 skipped, 1
+  warning in 9.87s` (the skip is the builder's in-memory test, which needs `M0082_COMMON`). They
+  include the reviewed rule's write path and order, its undo, its refusals (unlisted evidence
+  over a dropped segment, reviewed evidence not over one, a kept insight's support on deleted
+  evidence, an unreviewed insight that loses all support, a reviewed block naming an unlisted
+  item, a duplicate reviewed evidence row, a reviewed insight with no reviewed evidence, a
+  canonical representative or member, a cluster count off or one that would empty), and a
+  failing `verify_rows` for each of its two new checks. The refusal for an insight of another
+  item (`m:680`) has no test.
 - **Code:** `src/podcast_scraper/upgrade/migrations/m0082_adfree_cut_on_rows.py` and the list
   `src/podcast_scraper/upgrade/lists/0082_adfree_cut_on_rows.json` (ids, shas and seqs only;
   sha256 3f5c022f…8632 for the first list, **superseded**: the shipped list is the 263 with its
@@ -1009,6 +1023,14 @@ digests of other items (§7's first list did them on a clone), `verify_rows` run
 failure on `rhx`'s data (the fixture tests make each new check fail), and the 5 `embeddings`
 rows (§10).
 
+**A defect `verify_rows` had, found by its test.** The deleted-row check read the receipts of
+deleted rows with SQL `after IS NULL`. The column is JSONB and `_write_receipt` writes `None` as
+a JSON null, which `IS NULL` never matches, so the check saw no deleted rows and could not fail.
+It now reads `after` in Python (`after is None`), and each deleted insight or evidence row put
+back is a `VerifyFailed` in the tests. The same defect is in
+`docs/wip/item20-census-0058-0061/census_0061_detail.sql:25` (`r.after is null`), which would
+read every row as "natural_id changed": a local follow-up for the coordinator, outside 0082.
+
 ## 8. Verdict
 
 **This section is the first list's (150 items), superseded by the redo with the 263 (§1 Revision
@@ -1045,6 +1067,67 @@ Conditions, and where each stands:
 4. **Prod's own plan diffed, with `chunks_start_in_removed_prefix` 0.** In §10.
 5. **`reapply_check.py` and its output beside the record.** Done.
 6. **The operator told that the 27 `metadata.json` counts will not match the rows.** In §10.
+
+### The 263: the step-8 review (§4 Revision 3)
+
+Fresh reviewer (sonnet, read-only; ran no tests and opened no database), 2026-12-19, worktree at
+`789fcda01`, diff `5ff87d482...HEAD`: **GO WITH CONDITIONS**, no blocker. It found the code
+equal to the accepted §4 Revision 3 draft (the body rule, the reviewed rule, the delete order,
+the `member_count` rule), the constants right (list sha256, 263 items, 76 pairs, 2,796 seqs,
+`EXPECTED_RECEIPTS` summing to 369,933 and equal to the gate's `rows_changed_by_table` for all 15
+tables), the gate sound with limits (no regime, so `_check_plan` is skipped; no lease; no
+table-level digest in the rollback proof), `verify_rows`' fix correct, and the secrets scan over
+the range PASS. Its findings:
+
+- **MAJOR 1:** no run of the tests was recorded for the final code. Answered in §6 (`42 passed,
+  1 skipped`).
+- **MAJOR 2:** undo, re-apply and "must not move" are unmeasured for the 263. Open: they are the
+  rehearsal apply's (condition 2).
+- **MINOR 3:** refusals with no test. Answered for `m:326`, `m:652`, `m:701`, `m:722` and the
+  duplicate evidence row (`m:123`); `m:680` (an insight of another item) is still untested, as
+  are the first list's (`m:548`, `m:203`, `m:217`, `m:626`, `m:636`, `m:805`, `m:818`, and
+  `parse_list`'s duplicates `m:94`, `m:104`); each is 0 on `rhx` by the predictor and the gate.
+- **MINOR 4:** the module adds refusals beyond the draft (`m:325-326`, `m:651-652`,
+  `m:679-682`, the evidence_id mismatch, and `verify_rows`' deleted-row check) with no predicted
+  integer; each fires 0 times on `rhx` (the gate ran all 263 items to the end).
+- **MINOR 5 and 6:** the `after IS NULL` defect, now in §7, and `census_0061_detail.sql:25`.
+- **MINOR 7:** two "measured" claims are not reproducible (the predictor's equality with the
+  apply on two fixtures was a throwaway test; two builder outputs were transcribed), both
+  disclosed in §4 and §3.
+- **MINOR 8:** `nli_scores` (keyed by insight natural id, no foreign key) was not searched; its
+  check is S12. `insights.rank` and `cluster_members.position` keep gaps; whether a reader
+  assumes contiguity was not checked.
+- **MINOR 9 and 10:** the builder's in-memory test skips without `M0082_COMMON` (never in CI), a
+  test compares a function with itself, `insights_kept_with_other_support` is a vestigial
+  counter, and the list's `reviewed.rule` reads "refuses.Evidence" with no space (hashed into
+  `LIST_SHA256`; the fix is held: the change gate refuses the constant's edit until a prediction and an acceptance are dated after 2026-12-19T16:28Z).
+
+Conditions, and where each stands:
+
+1. **Tests against a dev engine, the command and `N passed` in §6.** Done (§6).
+2. **At the `rhx` rehearsal apply:** before and after digests of the touched tables for the
+   items outside the 263, the undo (369,933 restored, 0 refused, digests equal) and the re-apply;
+   first confirm no other `migrator` session is open. Open.
+3. **S1 to S12 after the apply, outputs pasted; any mismatch is NO-GO.** The queries and their
+   expected values are in
+   [step10_checks.sql](0082_adfree_cut_on_rows/step10_checks.sql); S14's twin runs S1 to S3
+   before the apply. S13 (a seeded clone) and S15 (a writable clone's undo) are not SQL. Open
+   until the apply.
+4. **One line on the `after IS NULL` fix, and `census_0061_detail.sql:25` a local task.** Done
+   (§7).
+5. **Before prod (§10):** diff the list's `reviewed` block against prod's rows: 7 evidence, 5
+   insights, 6 `cluster_members`, 6 `clusters`, `chunks_start_in_removed_prefix` 0; any other
+   count is NO-GO. Open.
+
+The spot checks, with expected results: S1 evidence and its supports gone (0, 0); S2 the 5
+insights and their supports, attributions, mentions and seats gone (all 0); S3 the six cluster
+rows 2/2, 1/1, 1/1 in builds 22 and 23, and 20,834 clusters with 0 whose count is not their
+members; S4 receipts by kind (deletes 173,284 segments, 7 evidence, 5 insights, ...; inserts
+170,488 segments; `after IS NULL` 0 everywhere); S5 the deleted keys; S6 263 documents bumped,
+sha-equal and dense; S7 226,600 segments and 9,916 chunks; S8 every evidence row slices to its
+text; S9 no receipt outside the 263; S10 `applied`, revision 2237; S11 the builder lists 0 and a
+second apply is refused; S12 5 embeddings stay, the `nli_scores` count recorded; S14 the twin
+before the apply (7|7, 5 insights with 7 supports, clusters 2, 2, 3).
 
 ## 9. Operator review
 
