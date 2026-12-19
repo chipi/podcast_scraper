@@ -1100,7 +1100,7 @@ the range PASS. Its findings:
 - **MINOR 9 and 10:** the builder's in-memory test skips without `M0082_COMMON` (never in CI), a
   test compares a function with itself, `insights_kept_with_other_support` is a vestigial
   counter, and the list's `reviewed.rule` reads "refuses.Evidence" with no space (hashed into
-  `LIST_SHA256`; the fix is held: the change gate refuses the constant's edit until a prediction and an acceptance are dated after 2026-12-19T16:28Z).
+  `LIST_SHA256`): kept: cosmetic, hashed; changing it would invalidate the gate.
 
 Conditions, and where each stands:
 
