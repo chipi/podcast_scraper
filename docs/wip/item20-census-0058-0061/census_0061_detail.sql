@@ -22,7 +22,8 @@ with orphan as (
     where e.kind = 'quote' and q.evidence_id is null
 )
 select 'a. by migration' as what, m.natural_id as migration,
-       case when r.after is null then 'row removed' else 'natural_id changed' end as how,
+       -- A delete's receipt stores after as a JSON null, which SQL "is null" never matches.
+       case when jsonb_typeof(r.after) = 'null' then 'row removed' else 'natural_id changed' end as how,
        count(distinct o.object_id) as quotes
 from orphan o
 join corpus.migration_receipts r
