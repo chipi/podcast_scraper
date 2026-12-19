@@ -1119,6 +1119,18 @@ Conditions, and where each stands:
    insights, 6 `cluster_members`, 6 `clusters`, `chunks_start_in_removed_prefix` 0; any other
    count is NO-GO. Open.
 
+**The verdict line** (added 2026-12-19 for the outcome builder, which reads the last `Verdict:`
+line; it restates the step-8 reviewer's GO WITH CONDITIONS above, it is not a new read):
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** Tests against a dev engine, in §6 (met: 42 passed).
+- **C2** At the `rhx` apply: before and after digests outside the 263, the undo (369,933
+  restored, 0 refused, digests equal) and the re-apply (§10).
+- **C3** S1 to S12 after the apply, outputs pasted; any mismatch is NO-GO (§10).
+- **C4** The `after IS NULL` line and `census_0061_detail.sql:25` (met: §7).
+- **C5** Before prod: the list's `reviewed` block against prod's rows (§10).
+
 The spot checks, with expected results: S1 evidence and its supports gone (0, 0); S2 the 5
 insights and their supports, attributions, mentions and seats gone (all 0); S3 the six cluster
 rows 2/2, 1/1, 1/1 in builds 22 and 23, and 20,834 clusters with 0 whose count is not their
