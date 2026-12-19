@@ -172,12 +172,34 @@ def _rows(engine: Engine, table: Any, *order: Any) -> List[Tuple[Any, ...]]:
         return [tuple(r) for r in c.execute(select(table).order_by(*order)).all()]
 
 
+def _marker() -> Any:
+    """``documents_retired``, looked up when a test runs: the table is corpus_0038's."""
+    return corpus_metadata.tables["corpus.documents_retired"]
+
+
+def _retired(engine: Engine) -> List[Tuple[Any, ...]]:
+    """The marker rows without ``retired_at``, which a second apply sets again."""
+    with engine.connect() as c:
+        return [
+            tuple(r)
+            for r in c.execute(
+                select(
+                    _marker().c.item_id,
+                    _marker().c.kind,
+                    _marker().c.variant,
+                    _marker().c.migration_id,
+                ).order_by(_marker().c.item_id)
+            ).all()
+        ]
+
+
 def _digest(engine: Engine) -> str:
     """One hash over every row of the three tables a delete or a stamp could touch."""
     parts = [
         _rows(engine, segments, segments.c.item_id, segments.c.document_id, segments.c.seq),
         _rows(engine, documents, documents.c.document_id),
         _rows(engine, content_items, content_items.c.item_id),
+        _retired(engine),
     ]
     return hashlib.sha256(repr(parts).encode("utf-8")).hexdigest()
 
@@ -235,6 +257,7 @@ def test_apply_deletes_exactly_the_listed_cleaned_documents_and_their_segments(
     assert _receipts_by_table(engine) == {
         "segments": len(LISTED) * SEGMENTS,
         "documents": len(LISTED),
+        "documents_retired": len(LISTED),
     }
     counts = outcome.result["counts"]
     assert (counts["entries"], counts["documents"], counts["segments"], counts["refused"]) == (
@@ -466,9 +489,14 @@ def test_a_second_apply_is_refused_and_undo_restores_every_row_then_apply_writes
     assert applied != before
     with pytest.raises(RowsRefused, match="applied already"):
         _run(migrator, path)
-    assert _receipts_by_table(engine) == {"segments": 12, "documents": 3}
+    assert _receipts_by_table(engine) == {
+        "segments": 12,
+        "documents": 3,
+        "documents_retired": 3,
+    }
     undo = undo_migration(migrator, m.MIGRATION_ID)
-    assert undo.receipts == 15
+    assert undo.receipts == 18
+    assert _retired(engine) == []
     assert _digest(engine) == before
     for key in LISTED:
         assert _variants(engine, w, key) == ["adfree", "cleaned", "raw"]
@@ -577,6 +605,116 @@ def test_the_unlisted_items_cleaned_document_is_not_classified(
     assert _classify(migrator, path) == {"recreated": [], "regression": []}
 
 
+def _migration_id(engine: Engine) -> int:
+    with engine.connect() as c:
+        return int(
+            c.execute(
+                select(corpus_migrations.c.migration_id).where(
+                    corpus_migrations.c.natural_id == m.MIGRATION_ID
+                )
+            ).scalar_one()
+        )
+
+
+def test_apply_retires_each_listed_series_and_only_those(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    w = _seed(engine)
+    assert _retired(engine) == []
+    _run(migrator, _list(tmp_path, _entries(w)))
+    mid = _migration_id(engine)
+    assert _retired(engine) == [
+        (w.item_ids[k], "transcript", "cleaned", mid)
+        for k in sorted(LISTED, key=lambda key: w.item_ids[key])
+    ]
+
+
+def test_the_markers_receipt_is_an_insert_and_the_undo_removes_it_before_the_document_returns(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    w = _seed(engine)
+    _run(migrator, _list(tmp_path, _entries(w)))
+    with engine.connect() as c:
+        rows = c.execute(
+            select(
+                migration_receipts.c.seq,
+                migration_receipts.c.target_table,
+                migration_receipts.c.before,
+                migration_receipts.c.after,
+            )
+            .join(
+                corpus_migrations,
+                corpus_migrations.c.migration_id == migration_receipts.c.migration_id,
+            )
+            .where(corpus_migrations.c.natural_id == m.MIGRATION_ID)
+            .order_by(migration_receipts.c.seq)
+        ).all()
+    marks = [r for r in rows if r.target_table == "documents_retired"]
+    assert len(marks) == len(LISTED) and all(r.before is None and r.after for r in marks)
+    tables = [r.target_table for r in rows]
+    # Per item: its segments, its document, its marker; the undo walks them backwards.
+    assert tables == (["segments"] * SEGMENTS + ["documents", "documents_retired"]) * len(LISTED)
+    undo_migration(migrator, m.MIGRATION_ID)
+    assert _retired(engine) == []
+    for key in LISTED:
+        assert _variants(engine, w, key) == ["adfree", "cleaned", "raw"]
+
+
+def test_a_re_apply_after_the_undo_retires_the_same_series_again(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    w = _seed(engine)
+    path = _list(tmp_path, _entries(w))
+    _run(migrator, path)
+    first = _retired(engine)
+    undo_migration(migrator, m.MIGRATION_ID)
+    assert _retired(engine) == []
+    _run(migrator, path)
+    assert _retired(engine) == first and len(first) == len(LISTED)
+
+
+def test_verify_refuses_an_apply_whose_marker_is_missing(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    w = _seed(engine)
+    path = _list(tmp_path, _entries(w))
+    _run(migrator, path)
+    migration = m.CleanedDocumentsDeletedMigration()
+    migration.expected = _expected_of(path)
+    with engine.begin() as c:
+        c.execute(_marker().delete().where(_marker().c.item_id == w.item_ids["a"]))
+    with migrator.connect() as c:
+        ok, message = migration.verify_rows(c)
+    assert ok is False and w.items["a"] in message and "retired" in message
+
+
+def _write_transcripts(directory: Path, key: str, cleaned: str) -> List[Any]:
+    from podcast_scraper.db.importers.corpus_documents import transcript_files
+
+    stem = "0001 - An episode_abc"
+    (directory / f"{stem}.txt").write_bytes("".join(_texts(key, "raw")).encode("utf-8"))
+    (directory / f"{stem}.cleaned.txt").write_bytes(cleaned.encode("utf-8"))
+    return list(transcript_files(directory, stem, "en"))
+
+
+def test_a_sync_after_the_apply_does_not_write_the_cleaned_document_back(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    """Drill (i)'s shape: a listed item whose stale ``.cleaned.txt`` equals the deleted body."""
+    from podcast_scraper.db.corpus_writer import OUTCOMES, RETRANSCRIBED, sync_documents
+
+    w = _seed(engine)
+    _run(migrator, _list(tmp_path, _entries(w)))
+    files = _write_transcripts(tmp_path, "a", "".join(_texts("a", "cleaned")))
+    before = _digest(engine)
+    OUTCOMES.clear()
+    with migrator.begin() as c:
+        synced = sync_documents(c, w.item_ids["a"], files, change_kind=RETRANSCRIBED)
+    assert [d.variant for d in synced] == ["raw"] and OUTCOMES["retired_document"] == 1
+    assert _variants(engine, w, "a") == ["adfree", "raw"]
+    assert _digest(engine) == before
+
+
 def test_the_unlisted_items_cleaned_document_is_untouched(
     engine: Engine, migrator: Engine, tmp_path: Path
 ) -> None:
@@ -624,6 +762,9 @@ def test_verify_fails_and_nothing_lands_when_the_apply_leaves_a_document(
 
         def delete(self, table: str, key: Any, **kw: Any) -> bool:
             return False if table == "documents" else bool(self._rows.delete(table, key, **kw))
+
+        def insert(self, table: str, values: Any, **kw: Any) -> Any:
+            return self._rows.insert(table, values, **kw)
 
     original = m.CleanedDocumentsDeletedMigration.apply_rows
 
@@ -750,3 +891,90 @@ def test_the_shipped_list_is_the_records_36_items() -> None:
     assert listed["1_2721875"] == "8ae8d82954f24fcd488f307f1650397911273182b616b84b5052c99868e8cd24"
     assert m.EXPECTED["6e09d5ae-4028-499d-9606-734aadb982d4"].segments == 3
     assert json.loads(m.LIST_FILE.read_text(encoding="utf-8"))["migration"] == m.MIGRATION_ID
+
+
+def test_a_marker_already_there_fails_the_apply_on_the_key_and_rolls_it_back(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    """Control: another migration retired one of the series. The insert fails on
+    ``documents_retired_pkey``: 0 receipts, the revision and the rows as they were, the one marker
+    left."""
+    w = _seed(engine)
+    with engine.begin() as c:
+        other = c.execute(
+            insert(corpus_migrations)
+            .values(natural_id="0099_other", status="applied")
+            .returning(corpus_migrations.c.migration_id)
+        ).scalar_one()
+        c.execute(
+            _marker()
+            .insert()
+            .values(
+                item_id=w.item_ids["b"], kind="transcript", variant="cleaned", migration_id=other
+            )
+        )
+    before, revision, marks = _digest(engine), _revision(engine), _retired(engine)
+    with pytest.raises(IntegrityError, match="documents_retired_pkey"):
+        _run(migrator, _list(tmp_path, _entries(w)))
+    assert _receipts_by_table(engine) == {}
+    assert (_digest(engine), _revision(engine), _retired(engine)) == (before, revision, marks)
+    assert len(marks) == 1
+
+
+def test_the_apply_on_a_database_at_corpus_0037_fails_with_a_raw_error_and_rolls_back(
+    url: str, tmp_path: Path
+) -> None:
+    """Control: no ``documents_retired`` yet. The first marker insert raises ``UndefinedTable``
+    (accepted shape, no precheck): 0 receipts, the revision and the rows as they were."""
+    import os
+
+    from alembic import command
+    from sqlalchemy import text
+    from sqlalchemy.engine import make_url
+    from sqlalchemy.exc import ProgrammingError
+
+    from podcast_scraper.db import migrate
+
+    name = f"m84_at_0037_{os.getpid()}"
+    admin = create_engine(normalize_url(url), isolation_level="AUTOCOMMIT")
+    with admin.connect() as c:
+        c.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        c.execute(text(f'CREATE DATABASE "{name}"'))
+    scratch_url = (
+        make_url(normalize_url(url)).set(database=name).render_as_string(hide_password=False)
+    )
+    try:
+        scratch = create_engine(scratch_url)
+        with scratch.begin() as c:
+            for schema in ("player", "shared", "corpus"):
+                c.execute(text(f"CREATE SCHEMA IF NOT EXISTS {schema}"))
+            c.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
+        migrate.upgrade_corpus(scratch_url)
+        with scratch.connect() as conn:
+            command.downgrade(migrate._config("corpus", conn), "corpus_0037_segments_commercial")
+            conn.commit()
+        assert migrate.corpus_status(scratch_url)[0] == "corpus_0037_segments_commercial"
+        w = _seed(scratch)
+        before, revision = _digest_without_markers(scratch), _revision(scratch)
+        made = migrator_engine(scratch_url)
+        try:
+            with pytest.raises(ProgrammingError, match="documents_retired"):
+                _run(made, _list(tmp_path, _entries(w)))
+        finally:
+            made.dispose()
+        assert _receipts_by_table(scratch) == {}
+        assert (_digest_without_markers(scratch), _revision(scratch)) == (before, revision)
+        scratch.dispose()
+    finally:
+        with admin.connect() as c:
+            c.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        admin.dispose()
+
+
+def _digest_without_markers(engine: Engine) -> str:
+    parts = [
+        _rows(engine, segments, segments.c.item_id, segments.c.document_id, segments.c.seq),
+        _rows(engine, documents, documents.c.document_id),
+        _rows(engine, content_items, content_items.c.item_id),
+    ]
+    return hashlib.sha256(repr(parts).encode("utf-8")).hexdigest()

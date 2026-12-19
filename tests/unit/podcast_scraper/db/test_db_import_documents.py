@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from podcast_scraper.db.importers import corpus_documents as _documents
 from podcast_scraper.db.importers.corpus_documents import (
     ARTICLE,
     DocumentRefused,
@@ -122,6 +123,118 @@ def test_what_cannot_be_named_one_way_is_refused(
         _write(tmp_path, BASE + suffix, SWAPPED_LEDGER if suffix == ".translation.json" else "x\n")
     with pytest.raises(DocumentRefused, match=refusal):
         transcript_files(tmp_path, BASE, language)
+
+
+def test_the_importer_skips_a_retired_variant_only_and_logs_it(
+    conn: Connection, tmp_path: Path, caplog: pytest.LogCaptureFixture  # noqa: F811
+) -> None:
+    _write(tmp_path, BASE + ".txt", "Welcome back.\n")
+    _write(tmp_path, BASE + ".cleaned.txt", "Welcome.\n")
+    item = _item(conn, _source(conn))
+    migration = conn.execute(
+        text(
+            "INSERT INTO corpus.corpus_migrations (natural_id, status) VALUES "
+            "('0084_t', 'applied') RETURNING migration_id"
+        )
+    ).scalar_one()
+    conn.execute(
+        text(
+            "INSERT INTO corpus.documents_retired (item_id, kind, variant, migration_id) "
+            "VALUES (:i, 'transcript', 'cleaned', :m)"
+        ),
+        {"i": item, "m": migration},
+    )
+    _documents.IMPORT_OUTCOMES.clear()
+    with caplog.at_level("WARNING", logger="podcast_scraper.db.importers.corpus_documents"):
+        imported = import_documents(conn, item, transcript_files(tmp_path, BASE, "en"))
+    assert [(d.variant, d.inserted) for d in imported] == [("raw", True)]
+    assert (
+        conn.execute(
+            text(
+                "SELECT count(*) FROM corpus.documents WHERE item_id = :i AND variant = 'cleaned'"
+            ),
+            {"i": item},
+        ).scalar_one()
+        == 0
+    )
+    assert any(
+        f"item {item}" in r.getMessage() and "cleaned" in r.getMessage() for r in caplog.records
+    )
+    assert _documents.IMPORT_OUTCOMES["retired_document"] == 1
+    conn.rollback()
+
+
+def test_the_importer_with_three_files_skips_the_retired_one_and_writes_the_rest(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """A listed item: raw and adfree written, cleaned skipped (counter 1); an unlisted item with
+    the same three files writes all three (counter still 1)."""
+    for suffix in (".txt", ".cleaned.txt", ".adfree.txt"):
+        _write(tmp_path, BASE + suffix, f"Body {suffix}.\n")
+    source = _source(conn)
+    listed, free = _item(conn, source, "1"), _item(conn, source, "2")
+    migration = conn.execute(
+        text(
+            "INSERT INTO corpus.corpus_migrations (natural_id, status) VALUES "
+            "('0084_t', 'applied') RETURNING migration_id"
+        )
+    ).scalar_one()
+    conn.execute(
+        text(
+            "INSERT INTO corpus.documents_retired (item_id, kind, variant, migration_id) "
+            "VALUES (:i, 'transcript', 'cleaned', :m)"
+        ),
+        {"i": listed, "m": migration},
+    )
+    _documents.IMPORT_OUTCOMES.clear()
+    files = transcript_files(tmp_path, BASE, "en")
+    assert [d.variant for d in import_documents(conn, listed, files)] == ["raw", "adfree"]
+    assert _documents.IMPORT_OUTCOMES["retired_document"] == 1
+    assert [d.variant for d in import_documents(conn, free, files)] == ["raw", "cleaned", "adfree"]
+    assert _documents.IMPORT_OUTCOMES["retired_document"] == 1
+    conn.rollback()
+
+
+def test_the_importer_keeps_the_ad_map_with_the_adfree_document_when_a_variant_is_retired(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """``_write_documents`` pairs files and documents by position (``import_podcast_modules``)."""
+    from podcast_scraper.db.importers.corpus_items import _Member, _write_documents
+
+    run = tmp_path / "feeds" / "f" / "run_1"
+    (run / "metadata").mkdir(parents=True)
+    transcripts = run / "transcripts"
+    transcripts.mkdir()
+    _write(transcripts, BASE + ".txt", "Raw one.\n")
+    _write(transcripts, BASE + ".cleaned.txt", "Cleaned one.\n")
+    _write(transcripts, BASE + ".adfree.txt", "Free one.\n")
+    (transcripts / (BASE + ".adfree.admap.json")).write_text('{"cuts": [[0, 1]]}', encoding="utf-8")
+    item = _item(conn, _source(conn))
+    migration = conn.execute(
+        text(
+            "INSERT INTO corpus.corpus_migrations (natural_id, status) VALUES "
+            "('0084_t', 'applied') RETURNING migration_id"
+        )
+    ).scalar_one()
+    conn.execute(
+        text(
+            "INSERT INTO corpus.documents_retired (item_id, kind, variant, migration_id) "
+            "VALUES (:i, 'transcript', 'cleaned', :m)"
+        ),
+        {"i": item, "m": migration},
+    )
+    doc = {
+        "feed": {"feed_id": "sha256:" + "ab" * 32, "title": "A show", "language": "en"},
+        "episode": {"episode_id": "item:1", "title": "E", "language": "en"},
+    }
+    meta = run / "metadata" / (BASE + ".metadata.json")
+    written, _kind, modules = _write_documents(conn, item, _Member("r", meta, doc))
+    assert [d.variant for d in written] == ["raw", "adfree"]
+    assert modules[1] == 1
+    assert conn.execute(
+        text("SELECT document_id FROM corpus.podcast_ad_maps WHERE item_id = :i"), {"i": item}
+    ).all() == [(written[1].document_id,)]
+    conn.rollback()
 
 
 def test_a_body_becomes_segments_that_join_back_byte_for_byte(

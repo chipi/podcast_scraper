@@ -483,6 +483,18 @@ _LEDGER_0084 = (
 )
 _CLEANED_BACK = [_ITEM_OF_0084, _CLEANED_OF_0084, _LEDGER_0084.format(status="applied")]
 
+_MIGRATION_OF_RETIRED = (
+    "INSERT INTO corpus.corpus_migrations (natural_id, status) VALUES ('0099_retiring', 'applied')"
+)
+#: A marker for the series of a document the fixture item has: the retiring migration's rows
+#: are gone and a writer wrote the series again.
+_RETIRED_WITH_DOCUMENT = (
+    "INSERT INTO corpus.documents_retired (item_id, kind, variant, migration_id) "
+    "SELECT d.item_id, d.kind, d.variant, m.migration_id FROM corpus.documents d, "
+    "corpus.corpus_migrations m WHERE d.item_id = :item AND m.natural_id = '0099_retiring' "
+    "LIMIT 1"
+)
+
 _HAS_BRIDGE = """type_attrs = type_attrs || '{"has_bridge": true}'"""
 _ENTITY_COLUMNS = "natural_id, type, label, normalized_label, canonical_id"
 
@@ -862,6 +874,7 @@ BROKEN: list[tuple[str, list[str]]] = [
         [_update("segments", "speaker_label = 'Jane Doe', source_segment_id = '0'")],
     ),
     ("cleaned_documents_stay_deleted", _CLEANED_BACK),
+    ("retired_series_have_no_document", [_MIGRATION_OF_RETIRED, _RETIRED_WITH_DOCUMENT]),
     (
         "served_bridge_has_its_sidecar",
         [
@@ -964,6 +977,28 @@ def test_a_listed_item_without_its_cleaned_document_passes_with_0084_applied(
     assert _cleaned_back(conn).passed
 
 
+def test_a_retired_series_with_no_document_passes_and_one_with_a_document_names_the_item(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    check = next(c for c in CHECKS if c.name == "retired_series_have_no_document")
+    conn.execute(text(_MIGRATION_OF_RETIRED))
+    conn.execute(
+        text(
+            "INSERT INTO corpus.documents_retired (item_id, kind, variant, migration_id) "
+            "SELECT :item, 'article', 'en', migration_id FROM corpus.corpus_migrations "
+            "WHERE natural_id = '0099_retiring'"
+        ),
+        {"item": corpus.item},
+    )
+    assert run_check(conn, check).passed
+    conn.execute(
+        text(_RETIRED_WITH_DOCUMENT.replace("LIMIT 1", "ON CONFLICT DO NOTHING")),
+        {"item": corpus.item},
+    )
+    result = run_check(conn, check)
+    assert result.count >= 1 and all(" " in e for e in result.examples)
+
+
 def test_a_cut_label_topic_is_filler_by_its_stored_slug_and_the_check_agrees(
     conn: Connection, corpus: SimpleNamespace
 ) -> None:
@@ -1037,7 +1072,7 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 35
+    assert len(set(NAMES)) == len(NAMES) == 36
     assert all(c.why for c in CHECKS)
     assert all(
         c.offenders is not None or ("corpus." in c.sql and " AS id" in c.sql) for c in CHECKS
