@@ -207,7 +207,8 @@ the GI artifact restated from rows (`artifacts_from_rows.py:354-359`, which foll
   the flags plus `route_and_tag`'s routing and salience for an insight with a tier), `differs` (salience to 4 places: the column is
   REAL); `InsightVoiceFlagsMigration.apply_rows` restamps each served podcast insight that differs,
   one receipt per row; `verify_rows` re-reads every served insight and fails on any that differs.
-  Not registered yet: registration is step 7 at the lock, as for 0071 to 0073.
+  Registered in `registry.py` after 0073 at the lock (rehearsal/batch-3-lock 188ca3b00; this line
+  said "not registered yet" until 2026-12-19).
 - Tests first: `tests/unit/podcast_scraper/upgrade/test_m0075_insight_voice_flags.py` (7: the rule
   per segment shape, no quote left as stored, routing and salience, the 4-place comparison) and
   `tests/integration/upgrade/test_m0075_insight_voice_flags.py` (3: each class takes the writer's
@@ -238,8 +239,54 @@ rows, undo 825 of 825):
 Not measured: a prod dump newer than 2026-12-11 (the lock's measurement re-runs the chain on the
 fresh dump).
 
+**Batch 3's lock rehearsal on rhx (2026-12-19).** rhx is a restore of prod's 2026-12-18 dump,
+brought to corpus_0037, with 0068 and 0070-0074 applied in registry order (0074 is Common's).
+
+- The gate report, `0075_insight_voice_flags.gate.json`, was measured 12:25:58Z at
+  `rehearsal/batch-3-lock` a4859fc8c on a clean tree, in a transaction rolled back on rhx itself.
+  - `rows_changed` 728, all `insights`; `insights_changed` 728, `type_changed` 728,
+    `surfaceable_changed` 702, `insights_read` 177,084; verify ok, "every served insight's flags
+    follow its first quote".
+  - `applied_before`: 0055, 0063, 0066, 0068, 0070, 0071, 0072, 0073, 0074.
+- Equal to the chain clone's apply above and to run sheet §3.7 (728 receipts; 702 surfaceable).
+  The gate's plan has 116 entries (items); it does not report the 649 / 53 split of the 702, and
+  the 96-row census after the apply was not re-run on rhx.
+- `insights_read` is 177,084 against §4's 171,691 (+5,393): rhx is prod's 2026-12-18 dump, the
+  prediction ran on 2026-12-11's. The changed counts are identical: none of the week's new
+  insights differs from the rule. Why (the writer setting the same flags) is inferred from §3,
+  not checked on rhx.
+
 ## 8. Verdict
 
 Built and measured under the operator's C1 and C2: every predicted integer matched, verify passed,
 and undo was exact. Ready for step 7 at the lock: registration (`registry.py`) after 0074, and the
 measurement on the fresh dump with the chain applied first.
+
+A fresh reader (sonnet reviewer, launched by Public, 2 minutes, 71k tokens, 2026-12-19) read
+this record, the gate report of §7, the work files, the migration, the registry, run sheet §3.7
+and §4, and the method's step 8.
+
+- Its findings:
+  - every gate count equals §4, §7's clone apply and §3.7, but `insights_read` (+5,393, not
+    explained in §7 then);
+  - `applied_before` equals the sorted registry with Common's 0066 and 0074;
+  - `10 passed` on the module's 7 unit and 3 integration tests;
+  - undo and a second apply are tested and were run on the clone, not on rhx;
+  - no test drove `verify_rows` to False;
+  - §8 had no `Verdict:` line, and §6 still said "not registered yet".
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** A `Verdict:` line here and §6's registration sentence fixed (met: this commit).
+- **C2** §7 says why `insights_read` is 177,084 (met: a newer dump, identical changed counts).
+- **C3** A test for a failing verify (met:
+  `test_verify_fails_and_names_the_insights_whose_flags_differ`; `11 passed, 1 warning in 1.53s`
+  with the test DB). It was not shown failing against a mutant: the change gate refuses an edit
+  of the measured module, so the mutant was not made.
+- **C4** The checks log for the committed tree: changed-file gates (`make gates-changed`) and the
+  module's tests, quoted in the commit; the whole-repo `make ci-fast` is not run on this machine
+  (the X3 rule: changed-file gates only) and is left to CI.
+
+**Outcome (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
+0075_insight_voice_flags` on the gate report of §7. `upgrade/outcomes/0075_insight_voice_flags.json`,
+outcome c53f9b605ece9ed31bfa6c8ebecf67a67e10c91866d430c03c5eb913aa2d1fcf. It is rebuilt at the lock from the gate on the fresh prod dump.

@@ -213,6 +213,19 @@ def test_after_the_apply_the_rule_holds_and_a_second_apply_is_refused(
     assert _insights_json(engine) == after
 
 
+def test_verify_fails_and_names_the_insights_whose_flags_differ(
+    engine: Engine, world: Dict[str, int]
+) -> None:
+    """Before the apply, the two insights the rule changes are the ones verify reports (step 8
+    reviewer, 2026-12-19: no test drove verify to False)."""
+    with engine.connect() as c:
+        ok, message = m.InsightVoiceFlagsMigration().verify_rows(c)
+    assert ok is False
+    assert message.startswith("2 insight(s) differ from the rule")
+    assert str(world["hidden"]) in message and str(world["shown"]) in message
+    assert str(world["right"]) not in message.split("e.g.")[1]
+
+
 def test_a_dry_run_writes_nothing_and_undo_restores_every_insight(
     engine: Engine, migrator: Engine, world: Dict[str, int]
 ) -> None:
