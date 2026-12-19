@@ -103,6 +103,7 @@ from podcast_scraper.db.importers.corpus_documents import (
     joined_body,
     read_body,
     read_segments,
+    refuse_retired,
     served_document,
     TRANSCRIPT,
     transcript_files,
@@ -842,12 +843,19 @@ def sync_documents(
     caller's transaction. ``change_kind`` names why a later version exists; version 1 is
     ``created``. An ``article`` is cut into paragraphs (``paragraph_cuts``) and carries
     ``fetched_at``, ``extraction`` and ``extractor_version`` (G9), and its ``raw`` body must hash
-    to the metadata's ``body_sha256`` when one is given, as the importer writes it."""
+    to the metadata's ``body_sha256`` when one is given, as the importer writes it.
+
+    A file of a retired series (``documents_retired``: a migration deleted it for good) is not
+    written, whatever it holds: it is logged, counted in ``OUTCOMES['retired_document']`` and
+    left out of the result, and the item's other files sync. It is not an error."""
     if change_kind not in CHANGE_KINDS:
         raise ValueError(f"change_kind {change_kind!r} is not one of {CHANGE_KINDS}")
     versioned = keeps_versions(conn, item_id)
     synced: list[SyncedDocument] = []
     for file in files:
+        if refuse_retired(conn, item_id, kind, file):
+            OUTCOMES["retired_document"] += 1
+            continue
         body = read_body(file.path)
         digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
         if body_sha256 and file.variant == "raw" and digest != body_sha256:
@@ -1196,8 +1204,10 @@ def sync_rows(
                         if root is not None and relpath is not None
                         else None
                     )
+                    # Pairs of file and document: a retired variant has neither.
+                    live = [f for f in files if f.variant in {d.variant for d in synced}]
                     carded |= write_modules(
-                        conn, item_id, files, synced, transcript_path, metadata_path, time_map
+                        conn, item_id, live, synced, transcript_path, metadata_path, time_map
                     )
             # Every item's KG, a news item's as an episode's (plan row 24, item 11: row 22 wrote
             # it for episodes only). Before the flags, which read the rows it writes.

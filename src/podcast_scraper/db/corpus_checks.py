@@ -39,6 +39,13 @@ class Check:
     params: Optional[Callable[[], Mapping[str, Any]]] = None
     #: The offending ids, for a rule that is a Python predicate, not a query.
     offenders: Optional[Callable[[Connection], Iterable[str]]] = None
+    #: Run first on the connection: raises :class:`CheckRefused` when the check cannot give a
+    #: meaningful answer here (a fact it reads from code is the wrong one for these rows).
+    guard: Optional[Callable[[Connection], None]] = None
+
+
+class CheckRefused(RuntimeError):
+    """A check that refuses to run, with the reason; the CLI prints it and exits 1."""
 
 
 @dataclass(frozen=True)
@@ -443,6 +450,7 @@ CHECKS: tuple[Check, ...] = (
           AND NOT ((x.type_attrs->>'publisher_id') = ANY(CAST(:publisher_ids AS text[])))
         """,
         params=lambda: {"publisher_ids": _registry_ids()},
+        guard=lambda conn: _refuse_example_registry(conn),
     ),
     Check(
         "cluster_member_positions",
@@ -621,6 +629,28 @@ CHECKS: tuple[Check, ...] = (
           )
         """,
     ),
+    Check(
+        "cleaned_documents_stay_deleted",
+        "once migration 0084 is applied, none of its listed items has a cleaned transcript "
+        "document: a sync or an import from an old file writes one back, naming labels the "
+        "migration deleted the document for",
+        "",
+        offenders=lambda conn: _cleaned_documents_back(conn),
+    ),
+    Check(
+        "retired_series_have_no_document",
+        "a series a migration retired (``documents_retired``) has no document: a writer that "
+        "skips the marker, or a row written around it, brings back what the migration deleted",
+        """
+        SELECT i.natural_id || ' ' || r.kind || ' ' || r.variant AS id
+        FROM corpus.documents_retired r
+        JOIN corpus.content_items i ON i.item_id = r.item_id
+        WHERE EXISTS (
+          SELECT 1 FROM corpus.documents d
+          WHERE d.item_id = r.item_id AND d.kind = r.kind AND d.variant = r.variant
+        )
+        """,
+    ),
 )
 
 #: A JSON path to every string shaped like an entity's written id, at any depth.
@@ -639,6 +669,60 @@ def _registry_ids() -> list[str]:
     from podcast_scraper.publishers import load_registry
 
     return [p.id for p in load_registry().publishers]
+
+
+def _refuse_example_registry(conn: Connection) -> None:
+    """Refuse ``news_publisher_ids`` when the registry loaded is the shipped example one (or empty)
+    and the corpus has news items with a publisher id: every real item would fail against made-up
+    ``org:example-*`` publishers, thousands of false findings for a missing environment variable."""
+    from podcast_scraper.publishers import ENV_PATH, registry_path
+
+    ids = _registry_ids()
+    if ids and not all(i.startswith("org:example-") for i in ids):
+        return
+    found = conn.execute(
+        text(
+            "SELECT EXISTS (SELECT 1 FROM corpus.content_items "
+            "WHERE content_type = 'news_article' AND type_attrs ? 'publisher_id')"
+        )
+    ).scalar_one()
+    if found:
+        raise CheckRefused(
+            f"news_publisher_ids: the publisher registry loaded ({registry_path()}) holds "
+            f"{len(ids)} publisher(s), none of them a real one (the shipped example registry), "
+            f"and the corpus has news items with a publisher_id. Set {ENV_PATH} to the registry "
+            "the corpus is served with and run the check again."
+        )
+
+
+def _cleaned_documents_back(conn: Connection) -> list[str]:
+    """``<natural id> cleaned`` of each item migration 0084 lists that has a cleaned transcript
+    document, while 0084 reads ``applied``; nothing before the apply (the documents are there by
+    design) and nothing after an undo (it restored them). The list is the migration's shipped
+    one."""
+    from podcast_scraper.upgrade.migrations.m0084_cleaned_documents_deleted import (
+        load_list,
+        MIGRATION_ID,
+    )
+
+    applied = conn.execute(
+        text("SELECT 1 FROM corpus.corpus_migrations WHERE natural_id = :m AND status = 'applied'"),
+        {"m": MIGRATION_ID},
+    ).first()
+    if applied is None:
+        return []
+    return [
+        f"{row.natural_id} cleaned"
+        for row in conn.execute(
+            text(
+                "SELECT DISTINCT i.natural_id FROM corpus.content_items i "
+                "JOIN corpus.documents d ON d.item_id = i.item_id "
+                "AND d.kind = 'transcript' AND d.variant = 'cleaned' "
+                "WHERE i.natural_id = ANY(:items)"
+            ),
+            {"items": sorted(load_list())},
+        )
+    ]
 
 
 def _attribution_offenders(conn: Connection) -> list[str]:
@@ -800,6 +884,8 @@ def run_check(conn: Connection, check: Check) -> CheckResult:
     """Run one check's query on ``conn``: how many rows violate it, the first ``EXAMPLES`` of
     their ids by id, and the seconds it took."""
     started = time.monotonic()
+    if check.guard is not None:
+        check.guard(conn)
     if check.offenders is not None:
         ids = sorted(set(check.offenders(conn)))
         return CheckResult(check.name, len(ids), tuple(ids[:EXAMPLES]), time.monotonic() - started)

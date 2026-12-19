@@ -84,6 +84,188 @@ def test_a_first_sync_writes_version_one_and_its_segments(
     conn.rollback()
 
 
+def _retire(db: Connection, item: int, variant: str = "cleaned", kind: str = "transcript") -> None:
+    """The marker a migration leaves (0084): the item's (kind, variant) is not written again."""
+    migration = db.execute(
+        text(
+            "INSERT INTO corpus.corpus_migrations (natural_id, status) VALUES "
+            "('0084_t', 'applied') ON CONFLICT (natural_id) DO UPDATE SET status = 'applied' "
+            "RETURNING migration_id"
+        )
+    ).scalar_one()
+    db.execute(
+        text(
+            "INSERT INTO corpus.documents_retired (item_id, kind, variant, migration_id) "
+            "VALUES (:i, :k, :v, :m)"
+        ),
+        {"i": item, "k": kind, "v": variant, "m": migration},
+    )
+
+
+def test_a_retired_variant_is_not_written_and_the_item_s_other_documents_are(
+    conn: Connection, tmp_path: Path, caplog: pytest.LogCaptureFixture  # noqa: F811
+) -> None:
+    _write(tmp_path, BASE + ".txt", "Raw one.\nRaw two.\n")
+    _write(tmp_path, BASE + ".cleaned.txt", "Cleaned one.\n")
+    _write(tmp_path, BASE + ".adfree.txt", "Adfree one.\n")
+    item = _item(conn, _source(conn))
+    _retire(conn, item)
+    OUTCOMES.clear()
+    with caplog.at_level("WARNING", logger=corpus_writer.__name__):
+        synced = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
+    assert sorted((d.variant, d.written) for d in synced) == [("adfree", True), ("raw", True)]
+    assert _versions(conn, item, "cleaned") == []
+    assert OUTCOMES["retired_document"] == 1
+    [message] = [r.getMessage() for r in caplog.records if "retired" in r.getMessage()]
+    assert f"item {item}" in message and "transcript" in message and "cleaned" in message
+    conn.rollback()
+
+
+def test_a_retired_variant_stays_out_whatever_the_file_holds_and_another_item_is_free(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    _write(tmp_path, BASE + ".cleaned.txt", "Cleaned one.\n")
+    source = _source(conn)
+    retired, free = _item(conn, source, "1"), _item(conn, source, "2")
+    _retire(conn, retired)
+    _retire(conn, free, variant="adfree")
+    assert sync_documents(conn, retired, _files(tmp_path), change_kind=RETRANSCRIBED) == []
+    [kept] = sync_documents(conn, free, _files(tmp_path), change_kind=RETRANSCRIBED)
+    assert (kept.variant, kept.written) == ("cleaned", True)
+    _write(tmp_path, BASE + ".cleaned.txt", "A later body.\n")
+    assert sync_documents(conn, retired, _files(tmp_path), change_kind=RETRANSCRIBED) == []
+    assert _versions(conn, retired, "cleaned") == []
+    conn.rollback()
+
+
+def test_a_news_item_with_a_cleaned_file_writes_both_while_another_item_is_retired(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Spot check 1: the marker of one item does not touch a news item's article documents."""
+    from podcast_scraper.db.corpus_writer import UPDATED
+
+    _write(tmp_path, BASE + ".txt", "Article one.\n\nArticle two.\n")
+    _write(tmp_path, BASE + ".cleaned.txt", "Article.\n")
+    source = _source(conn)
+    other, news = _item(conn, source, "1"), _item(conn, source, "2")
+    _retire(conn, other)
+    OUTCOMES.clear()
+    synced = sync_documents(conn, news, _files(tmp_path), change_kind=UPDATED, kind="article")
+    assert sorted((d.variant, d.written) for d in synced) == [("cleaned", True), ("raw", True)]
+    assert OUTCOMES["retired_document"] == 0
+    conn.rollback()
+
+
+def test_a_transcript_marker_does_not_block_the_article_series_of_the_same_variant(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Spot check 2: the marker's key holds the kind, so (transcript, cleaned) is not
+    (article, cleaned)."""
+    from podcast_scraper.db.corpus_writer import UPDATED
+
+    _write(tmp_path, BASE + ".cleaned.txt", "Article.\n")
+    item = _item(conn, _source(conn))
+    _retire(conn, item)
+    OUTCOMES.clear()
+    [synced] = sync_documents(conn, item, _files(tmp_path), change_kind=UPDATED, kind="article")
+    assert (synced.variant, synced.written) == ("cleaned", True)
+    assert OUTCOMES["retired_document"] == 0
+    conn.rollback()
+
+
+def test_a_new_raw_body_of_a_listed_item_is_written_and_its_cleaned_file_is_skipped(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Spot check 3: one raw document written (a new body), the cleaned file skipped and counted."""
+    raw = _write(tmp_path, BASE + ".txt", "First body.\n")
+    item = _item(conn, _source(conn))
+    sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
+    _retire(conn, item)
+    raw.write_bytes(b"Second body.\n")
+    _write(tmp_path, BASE + ".cleaned.txt", "Cleaned.\n")
+    OUTCOMES.clear()
+    synced = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
+    assert [(d.variant, d.written) for d in synced] == [("raw", True)]
+    assert OUTCOMES["retired_document"] == 1
+    assert _versions(conn, item, "cleaned") == []
+    conn.rollback()
+
+
+def test_a_retired_document_is_logged_counted_and_never_raised_through_the_episode_sync(
+    pipeline_db: None,
+    url: str,  # noqa: F811
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Under the strict setting too: a refused document does not fail the episode or defer it."""
+    transcript = _write(tmp_path, BASE + ".txt", "Raw one.\n")
+    meta = _metadata(tmp_path, "item:z")
+    assert sync_episode(meta, transcript) == "written"
+    engine = create_engine(normalize_url(url))
+    with engine.begin() as db:
+        item = db.execute(
+            text("SELECT item_id FROM corpus.content_items WHERE natural_id = 'item:z'")
+        ).scalar_one()
+        _retire(db, item)
+    engine.dispose()
+    _write(tmp_path, BASE + ".cleaned.txt", "Cleaned one.\n")
+    monkeypatch.setenv(ENV_STRICT, "1")
+    OUTCOMES.clear()
+    stamp = "SELECT updated_at FROM corpus.content_items WHERE item_id = :i"
+    revision = "SELECT revision FROM corpus.corpus_revision"
+    before = (
+        conn.execute(text(stamp), {"i": item}).scalar_one(),
+        conn.execute(text(revision)).one(),
+    )
+    with caplog.at_level("WARNING", logger=corpus_writer.__name__):
+        assert sync_episode(meta, transcript) == "unchanged"
+    # The refusal itself writes nothing: no stamp, no revision bump (sync_documents stamps only
+    # for a document it wrote, bump_revision looks for a write of this transaction).
+    after = (
+        conn.execute(text(stamp), {"i": item}).scalar_one(),
+        conn.execute(text(revision)).one(),
+    )
+    assert after == before
+    assert OUTCOMES["retired_document"] == 1 and OUTCOMES["unchanged"] == 1
+    assert corpus_writer._DEFERRED == {}
+    assert any("retired" in r.getMessage() for r in caplog.records)
+    assert _versions(conn, item, "cleaned") == []
+
+
+def test_a_retired_variant_does_not_pair_the_ad_map_with_another_document(
+    pipeline_db: None,
+    url: str,  # noqa: F811
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    """Files and documents are paired by position (``write_modules``): raw, cleaned (retired) and
+    adfree files give two documents, and the ad map must stay with the adfree one."""
+    transcript = _write(tmp_path, BASE + ".txt", "Raw one.\n")
+    meta = _metadata(tmp_path, "item:p")
+    assert sync_episode(meta, transcript) == "written"
+    engine = create_engine(normalize_url(url))
+    with engine.begin() as db:
+        item = db.execute(
+            text("SELECT item_id FROM corpus.content_items WHERE natural_id = 'item:p'")
+        ).scalar_one()
+        _retire(db, item)
+    engine.dispose()
+    _write(tmp_path, BASE + ".cleaned.txt", "Cleaned one.\n")
+    _write(tmp_path, BASE + ".adfree.txt", "Free one.\n")
+    (tmp_path / (BASE + ".adfree.admap.json")).write_text('{"cuts": [[0, 1]]}', encoding="utf-8")
+    assert sync_episode(meta, transcript) == "written"
+    adfree = conn.execute(
+        text("SELECT document_id FROM corpus.documents WHERE item_id = :i AND variant = 'adfree'"),
+        {"i": item},
+    ).scalar_one()
+    assert conn.execute(
+        text("SELECT document_id FROM corpus.podcast_ad_maps WHERE item_id = :i"), {"i": item}
+    ).all() == [(adfree,)]
+    assert _versions(conn, item, "cleaned") == []
+
+
 def test_a_synced_segment_stores_its_speaker_fields_as_the_importer_does(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:

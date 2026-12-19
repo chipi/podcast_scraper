@@ -28,8 +28,10 @@ Version 1 is written with ``change_kind`` ``created``, as the writer writes it.
 
 from __future__ import annotations
 
+import collections
 import hashlib
 import json
+import logging
 import re
 from dataclasses import dataclass
 from datetime import datetime
@@ -40,7 +42,7 @@ from sqlalchemy import and_, func, insert, select
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.graph import not_superseded
-from podcast_scraper.db.schema import documents, segments
+from podcast_scraper.db.schema import corpus_migrations, documents, documents_retired, segments
 from podcast_scraper.document_cut import cut_body, DocumentCutError, paragraph_cuts
 from podcast_scraper.kg.as_v3 import document_variant
 from podcast_scraper.languages import TARGET_LANGUAGE
@@ -202,6 +204,50 @@ def read_segments(path: Optional[Path]) -> Optional[Sequence[Any]]:
     return found if isinstance(found, list) else None
 
 
+logger = logging.getLogger(__name__)
+
+#: What an import skipped, as ``corpus_writer.OUTCOMES`` counts a sync's: ``retired_document``
+#: is a file whose series ``documents_retired`` holds.
+IMPORT_OUTCOMES: collections.Counter[str] = collections.Counter()
+
+
+def retired_by(conn: Connection, item_id: int, kind: str, variant: str) -> Optional[str]:
+    """The natural id of the migration that retired this (item, kind, variant), or ``None``: a
+    migration took the series away for good (``documents_retired``, corpus_0038) and no writer
+    may write it again. One lookup by the table's primary key per document written; the
+    migration's name is read only for a series that is retired."""
+    row = conn.execute(
+        select(documents_retired.c.migration_id).where(
+            documents_retired.c.item_id == item_id,
+            documents_retired.c.kind == kind,
+            documents_retired.c.variant == variant,
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        return None
+    name: str = conn.execute(
+        select(corpus_migrations.c.natural_id).where(corpus_migrations.c.migration_id == row)
+    ).scalar_one()
+    return name
+
+
+def refuse_retired(conn: Connection, item_id: int, kind: str, file: TranscriptFile) -> bool:
+    """Whether ``file``'s series is retired; logs it (item, kind, variant, migration) and says so,
+    and the caller skips that document only. Never raises: a stale file is not a failed episode."""
+    migration = retired_by(conn, item_id, kind, file.variant)
+    if migration is None:
+        return False
+    logger.warning(
+        "document retired: item %s %s %s is not written (%s retired it); %s left as it is",
+        item_id,
+        kind,
+        file.variant,
+        migration,
+        file.path.name,
+    )
+    return True
+
+
 def served_document(
     conn: Connection, item_id: int, kind: str, variant: str
 ) -> Optional[tuple[int, int, Optional[str]]]:
@@ -255,6 +301,9 @@ def import_documents(
     """
     imported: list[ImportedDocument] = []
     for file in files:
+        if refuse_retired(conn, item_id, kind, file):
+            IMPORT_OUTCOMES["retired_document"] += 1
+            continue
         body = read_body(file.path)
         digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
         if body_sha256 and file.variant == "raw" and digest != body_sha256:

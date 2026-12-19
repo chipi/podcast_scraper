@@ -1,0 +1,420 @@
+{
+  "applied_before": [
+    "0055_seed_embeddings_from_lance",
+    "0063_podcasting_tags",
+    "0066_topic_ids_one_per_label",
+    "0068_summaries_from_stored_replies",
+    "0070_entity_type_counts",
+    "0071_source_publishers",
+    "0072_published_names_completed",
+    "0073_voice_records_agree",
+    "0074_quotes_inside_one_turn",
+    "0075_insight_voice_flags",
+    "0076_turns_from_rows",
+    "0077_summaries_from_unparsed_replies",
+    "0078_news_items_source_title",
+    "0079_operations_rows_from_files",
+    "0080_host_names_guarded",
+    "0081_bridge_ids_on_their_rows",
+    "0082_adfree_cut_on_rows"
+  ],
+  "apply_counts": {
+    "documents": 36,
+    "entries": 36,
+    "refused": 0,
+    "retired": 36,
+    "segments": 3731
+  },
+  "apply_message": "36 cleaned transcript document(s) and 3731 segment(s) of 36 listed item(s) deleted and 36 series retired, as listed in 0084_cleaned_documents_deleted.json sha256 d075398819b003eb12916d3aa633dbe1af7d97351aaaf0607b517d908d9641ca",
+  "code_digest": "60d9c83de5171568d16a1da9ce005cd2aea20d2174e38cade4a12ffed00a8535",
+  "computed_class": "full",
+  "episode_deltas": {},
+  "gating_metrics": [],
+  "gating_moves": {},
+  "kind": "rows",
+  "measured_at": "2026-12-19T20:16:46Z",
+  "migration": "0084_cleaned_documents_deleted",
+  "plan": [
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 76
+      },
+      "inputs_sha256": "59355b21ff1b1b639353764865aa244c5973f52c4cc4f9a657a362f4874641fb",
+      "meta": "08d037ad-6238-44db-b44e-3e0667902a9b",
+      "written_sha256": "426235ab5de4e6e253e0bf53bdebbabda8df2cdcbcecbd6b2437b5c98571f2e6"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 116
+      },
+      "inputs_sha256": "33a067343e3f5f38f2954da178d7c89f3b390a09fc829a752453ea2abb1da936",
+      "meta": "0abbdc7e-4cb3-11f1-bb0f-9b67bad2c789",
+      "written_sha256": "675c4e47d4f91ba0c17e978739d14e6d03a86bbfd24cca845b948b1b174eeece"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 179
+      },
+      "inputs_sha256": "0514041fda02caadae7efafba3241899edb0b6879d87d0f9b88f8b0970467722",
+      "meta": "1294ea90-59b0-4b49-b54d-e93d748b53c5",
+      "written_sha256": "b5baf95c2537d42ad8f9b240e54fd784555a8723d814aa6f9f76447342d77f9e"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 71
+      },
+      "inputs_sha256": "79030cadbc7a79865c0cf9f7461a3fdf358bfd8473c0c117ea72f196ae8b8205",
+      "meta": "1_2721875",
+      "written_sha256": "bcb25986d056d32f5b24a49f0c1ab5e5b071c5172869d6a6491b10c4196ac2e0"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 79
+      },
+      "inputs_sha256": "80cdb760de8c2f6e7db92d13a3e94cc2f75debab961e34854190b19c5796b595",
+      "meta": "2db7a0b3-2dba-4ae5-b9a3-f7ca66dd90ff",
+      "written_sha256": "92e40c7e2b73bd98e1d0101e493bac962a1db16c08438148ff6105ffcf314282"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 107
+      },
+      "inputs_sha256": "2f74789ba586a989b0f6acede79730c974dd3e4c73cc18c4d6afe07b87ba444d",
+      "meta": "3657644a-8430-4141-a2a8-fea14b7ea956",
+      "written_sha256": "a35c0ba8d67a0a95d53f1391714ae4bfab1d7ccf6e7a8ce76a61a94a21fdda40"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 180
+      },
+      "inputs_sha256": "1a14ac46f5a96e1420732e2ba2ac4c71b3ccf2328cd49db60490acfb5b116791",
+      "meta": "3d7a255c-b75d-11f1-82d0-eb0132a6fe0b",
+      "written_sha256": "2dbf1c71455c0760df968c55ef23c7a3ca398ac9631328d164ee1b53c6c1f0e7"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 131
+      },
+      "inputs_sha256": "e493e9b8f5c04bc3278d2438cf1cd41544bbe36f943e1961c7878c4cd9ec2480",
+      "meta": "3e537123-f463-4ed2-bbea-daf5665ea07f",
+      "written_sha256": "d188824285ac75eab49860b8baa9d60aa69442a20f48c6f9ec7026eb61de53b9"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 98
+      },
+      "inputs_sha256": "85a9598d39b1e5a42ecf3d51ad68a5e38ef6120b61f3ed05d66cf7dfecdf3c8a",
+      "meta": "4f95e928-160b-11f0-aa3f-274526c9c1b6",
+      "written_sha256": "7231927eeed3013fdadb4765c929bb2f8dfdcdce5b5b21a7ef7d85c58c7936d6"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 128
+      },
+      "inputs_sha256": "5153458d952091f5b84714002120ace4ecb6db8b32cb1b4005f7053b10f369a1",
+      "meta": "5e9b28ec-515c-11f1-9c25-0f0b6a95800b",
+      "written_sha256": "511e5c622da282989b5db1ff1b534eed89f73d55bbd59e509485eb513f548568"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 139
+      },
+      "inputs_sha256": "761f507098dcf66eb6d6440012de1b6a0b811cc01b6d8a2d84a962f8c90aa43d",
+      "meta": "6c7b60ec-d660-4c3f-8ad5-d5dd5619e159",
+      "written_sha256": "bbe0bfb9a64018f2af276c22586accd20d7310cbe93f465ad87477c182adc59a"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 3
+      },
+      "inputs_sha256": "43d092685777f2ff37536026f92dda74ecae091790897bfcc444cfb748ce69f0",
+      "meta": "6e09d5ae-4028-499d-9606-734aadb982d4",
+      "written_sha256": "4bf1e7c5ffd9898a9a8d37df46377bec8deb28e595eb95568974a6b4931fe3c2"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 63
+      },
+      "inputs_sha256": "3b1c86df61a26d43bd11c5283f2cfdf07385db4c9575073e1544224b5ab690f5",
+      "meta": "6e2afd94-9f0c-11f0-92e7-6bdf4b704a3b",
+      "written_sha256": "5b503f6d4463e3aeb323055620d09a026dad2dbbb4cee2c494b47972d0035948"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 89
+      },
+      "inputs_sha256": "1292b417c7702ee28d8fa413f34e6a2e2e1aa6455e6e41152bf4c6007aff0cef",
+      "meta": "7cada47a-7f40-497a-ae75-5ffcac63a634",
+      "written_sha256": "901816c1c485fa387c0bf98181c6ef5f268e6235d783c2a5c116e23262dfb35e"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 167
+      },
+      "inputs_sha256": "1b784cf89fbfb661d1587fdd7ec2dccffc904043a192304e497bea6a86a1947d",
+      "meta": "7ce140c9-7e6e-4311-93e3-0ada83baecc2",
+      "written_sha256": "765257899d42c13aca1e251bb38a9841944cc9042b1ff8e6e71fb726cd01fa6c"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 91
+      },
+      "inputs_sha256": "36ec4e2d44ef25a49c8ba865d356dcd0b4d829767d8786ac35c78ad0014b921f",
+      "meta": "8476d0dc-a726-11f1-86e6-bbc25e1787ef",
+      "written_sha256": "ccf0791bae3433517314366b832381aa5d0daf43b6782871ab8002fd590815d8"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 66
+      },
+      "inputs_sha256": "f88f2cb9f85a422e1ef76bb79dbdf1905979503c7f93730a62da6b276177b634",
+      "meta": "893b7961-1ef9-48a1-9f99-060cfcf41a04",
+      "written_sha256": "a6d7c129d6bc9be0debd0294c3c98393d89913d715aed1fe7181d412dcfa0204"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 29
+      },
+      "inputs_sha256": "d18d6bf55d88e47740c585048408c5bcaed0d0d61acfda5f272323ca2c3ddbce",
+      "meta": "8b2dad70-e056-4c97-8148-bd268403a413",
+      "written_sha256": "db0fca6d6b546ca4145c6556ce822839b8c4efc0fe71bb78196268a0f1bb011d"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 147
+      },
+      "inputs_sha256": "76abf7a8d77675cf3186e8347f4d10f696f5d88fa56cbb8fc60be8c483255150",
+      "meta": "994123ec-c395-11f1-b01e-fff03490a570",
+      "written_sha256": "33f93e4e0032a41900a6a41eee3c6304fd5036667819e40499065d213e327639"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 34
+      },
+      "inputs_sha256": "cca2016d51de29ea69b686bce64d2af0306f17f54b1e840b105e6452979d7839",
+      "meta": "a17b5dc0-ec22-11f0-b110-bf9afc804d86",
+      "written_sha256": "79e84c7d40c6ecd30b9a2c03cc2d46f66fd8092f0ce4a9b73bcb5fb2b274cdfa"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 183
+      },
+      "inputs_sha256": "f5af61a83d61d63c015b1594a861293270832ab42bb28442f137c72b3f870cb8",
+      "meta": "aebd96be-c44a-11f1-80a0-ef65a15b8484",
+      "written_sha256": "05089bc14d564cf7b30192d8531e79807a6b7021dc0d7913036e777caf16ecf9"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 131
+      },
+      "inputs_sha256": "c12b7e3ad94832e8c2ac7c3bef7e451dbd3611ca9e0a8116f1257e3ee92087eb",
+      "meta": "b7fc46a8-85fc-11f1-93fb-87bf05fbd91c",
+      "written_sha256": "67c9d98ae06c86e141350c4e9286da31c937558391facb037d1f95b69c6c9a2b"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 69
+      },
+      "inputs_sha256": "cc07e4bc59d62d44dc58a3c0303de83c9880819cd36754db32a0fa94c6827b35",
+      "meta": "c89d8533-9397-49b1-9849-0bc560b5a443",
+      "written_sha256": "2125d82405bcb6f0639f30e2b35ce74e856c7a52f0d19011c13767fbb7a5a7e5"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 112
+      },
+      "inputs_sha256": "4d649a1d5f1e612c338001474919fd1f47d6087335425c63b88101e93e880396",
+      "meta": "e43e3788-5d55-4e10-94a9-e5df4c166a68",
+      "written_sha256": "a46e992ae9e6bfb878bdcd93aafddd5bedc47a56f0018ce6cec2c9521eb05bdd"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 26
+      },
+      "inputs_sha256": "eed66b489da2a1b17f4915627c10d1a4d7c905fbb9fad3ef4146fecc0361e44c",
+      "meta": "e5b7caa6-7e5e-44a1-a1a6-ff97ff75bd4f",
+      "written_sha256": "a84fa8870631f2184de53f444601836cba459e6e5fbc8fcacf8accd58494a1cb"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 107
+      },
+      "inputs_sha256": "54c9b109cbdc5ccf00abe29c78edb047ae1d230c9c7d8a9d0f2340e6312fc691",
+      "meta": "e621b736-97e3-11f1-8a28-2368c4b59a1d",
+      "written_sha256": "25b62f60f26f4bd28928b0e3aea64dbdec15eaaf55ff159ffe8a6e5195f65f57"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 90
+      },
+      "inputs_sha256": "17e17fc635804f6599ecdd3c0fa647f4665c7c6e05d3e7e06aa3d6acfdc968aa",
+      "meta": "e74f9244-8901-47fb-a189-dcaeb92c0547",
+      "written_sha256": "596927f27393ade50d03f3eba882318612b09f47aea280608c535b9c96c798e5"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 116
+      },
+      "inputs_sha256": "8cf83e85f9bc80f62cc01fe10e7d7e7913643adc972ae5d099ca7b727c3ccf1a",
+      "meta": "e8457907-7885-4f02-bcb4-f2a213d743cf",
+      "written_sha256": "ef5590c71bedd3266fd03f25fdc4fd7c12f25d28bd50afd723edca4a689a08fd"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 107
+      },
+      "inputs_sha256": "75f0484a68ddcf1facc9492f5bb7da9c34748f6f4c1501a6b4f0070b96c8cbee",
+      "meta": "e8c277d7-54d2-4aba-9ac6-e923037c4b61",
+      "written_sha256": "a2e0676764f5e9a7c5aff1a35cce2101ce3f9eec774ab0c7f75833c9f09aa6bb"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 133
+      },
+      "inputs_sha256": "8d7e829a36620957b179605cf4c6df0434c636daa00cc77a7fd90f0656ae6161",
+      "meta": "substack:post:167052986",
+      "written_sha256": "6d61130576536c4073d90258af5b3951f24ccd2b20be5fd85cbc0d312f6b2a8f"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 161
+      },
+      "inputs_sha256": "9616e9b83a3c13efb2d4922d3aea7768f4fd9c0dbc7d8c33ad503213d422b9e0",
+      "meta": "substack:post:212802973",
+      "written_sha256": "e413ea2a0a4a31221db15f22b23661a32e476ec4768bb9ee2bcc69b4ce29a7b2"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 89
+      },
+      "inputs_sha256": "15a8e6c389d2277578f65ff2c56224ad387834a73b0a9ef2c6e465f179ee8760",
+      "meta": "tag:soundcloud,2010:tracks/2178767775",
+      "written_sha256": "468545461bc22064a073cfc6364a56a661dcfe8b9baa094cbdbd0ed794bb9276"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 95
+      },
+      "inputs_sha256": "7a5f1615137a93f74845aba67b0492e52ad141c009567f971c2d839bc3c48547",
+      "meta": "urn:bbc:podcast:m002qth3",
+      "written_sha256": "3e7e5221c56922e371026a2231dc48228956a2ab818648b4c369c689c4790c2f"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 147
+      },
+      "inputs_sha256": "758df30bd0c48bc0fef2cf2b09fe28566bc75764868c29c787dd31cedc397302",
+      "meta": "urn:bbc:podcast:m002v19c",
+      "written_sha256": "9f380f7041b49f392f97b020c654c1ece9b6bc6b392f255d934a8d7a5d0b5da1"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 73
+      },
+      "inputs_sha256": "fbd62f2f1f371fa29c0fc09bdcbd0ed9be7715892ccfd6da0898d62540c715d4",
+      "meta": "urn:bbc:podcast:m002wkhq",
+      "written_sha256": "7f6691609471c3bdcfad9e21ff79551a59efd85af34245c6f437736e767298a3"
+    },
+    {
+      "counts": {
+        "documents": 1,
+        "documents_retired": 1,
+        "segments": 99
+      },
+      "inputs_sha256": "be89408e43105681ce1b93b4e523c7d9d298cf339d9672bcfaa9c519373371d0",
+      "meta": "urn:bbc:podcast:m002xgz1",
+      "written_sha256": "f1d4262c9e3d428ab84db3b557a32e934c331b26b1c5d6cd28dfdeadbde80996"
+    }
+  ],
+  "plan_sha256": "888523f87c38caeabd67552681ae6a0e4ec97f2b7feb4195823a252bde01814a",
+  "rows_changed": 3803,
+  "rows_changed_by_table": {
+    "documents": 36,
+    "documents_retired": 36,
+    "segments": 3731
+  },
+  "scoreboard_after": {},
+  "scoreboard_before": {},
+  "snapshot": "rhx_clone_m0084b (rhx after 0081 and 0082)",
+  "verdicts_sha256": null,
+  "verify": {
+    "message": "36 listed item(s) have no cleaned transcript document, keep their raw and adfree ones, 36 document and 3731 segment receipt(s), 36 series retired",
+    "ok": true
+  },
+  "why": [
+    "36 row(s) of documents written",
+    "36 row(s) of documents_retired written",
+    "3731 row(s) of segments written",
+    "no row scoreboard registered: gated on the plan only"
+  ]
+}

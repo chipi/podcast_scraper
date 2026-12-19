@@ -35,6 +35,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     func,
     insert,
+    or_,
     select,
     Table,
     text,
@@ -1308,6 +1309,44 @@ def _restore(
     )
 
 
+def _restore_collision(conn: Connection, table: Table, before: dict[str, Any]) -> Optional[str]:
+    """What stops a deleted ``documents`` row from being inserted again, or ``None``: another row
+    of the same item, kind and variant that holds the unique key its restore needs
+    (``documents_item_kind_variant_version_key``: the same version; ``documents_series_root_key``:
+    both are series roots). A writer made that row after the apply (a sync of the item's files);
+    the insert would raise a database error mid-undo, so the undo names it and refuses first."""
+    if table.name != "documents":
+        return None
+    d, items = table.alias("d"), _table("content_items")
+    same_series = (
+        d.c.item_id == before["item_id"],
+        d.c.kind == before["kind"],
+        d.c.variant == before["variant"],
+        d.c.document_id != before["document_id"],
+    )
+    held_key = d.c.version == before["version"]
+    if before.get("supersedes_id") is None:
+        held_key = or_(held_key, d.c.supersedes_id.is_(None))
+    found = conn.execute(
+        select(d.c.document_id, d.c.version, d.c.supersedes_id, items.c.natural_id)
+        .join(items, items.c.item_id == d.c.item_id)
+        .where(*same_series, held_key)
+        .limit(1)
+    ).first()
+    if found is None:
+        return None
+    key = (
+        "documents_item_kind_variant_version_key"
+        if found.version == before["version"]
+        else "documents_series_root_key"
+    )
+    return (
+        f"item {found.natural_id}: {before['variant']} {before['kind']} document "
+        f"{before['document_id']} cannot be restored, document {found.document_id} (version "
+        f"{found.version}) holds {key}"
+    )
+
+
 def undo_migration(engine: Engine, natural_id: str, *, dry_run: bool = False) -> RunOutcome:
     """Restore the last apply of ``natural_id`` from its receipts, all or nothing (RFC-135 §4).
 
@@ -1332,6 +1371,19 @@ def undo_migration(engine: Engine, natural_id: str, *, dry_run: bool = False) ->
                     .where(migration_receipts.c.run_id == row.last_run_id)
                     .order_by(migration_receipts.c.seq.desc())
                 ).all()
+                # Before any write: a deleted row whose insert would collide on a unique key.
+                collisions: list[str] = []
+                for r in receipts:
+                    if not isinstance(r.before, dict) or r.after is not None:
+                        continue
+                    table = _table(r.target_table)
+                    key = dict(zip(_pk(table), json.loads(r.target_key)))
+                    if _state(conn, table, key) is None:
+                        found = _restore_collision(conn, table, r.before)
+                        if found is not None:
+                            collisions.append(found)
+                if collisions:
+                    raise UndoRefused(collisions)
                 dropped = _drop_projection_builds(conn, receipts)
                 refused: list[str] = []
                 restored = 0
