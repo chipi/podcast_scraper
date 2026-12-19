@@ -36,6 +36,7 @@
  "sidecar_context_row_exists": 22,
  "sidecar_context_rows_in_the_150": 150,
  "sidecar_turns_file_plan": 92,
+ "sidecar_turns_row_describes_adfree": 0,
  "sidecar_turns_row_exists": 92,
  "sidecar_turns_rows_in_the_150": 149,
  "voices_wholly_cut": 51

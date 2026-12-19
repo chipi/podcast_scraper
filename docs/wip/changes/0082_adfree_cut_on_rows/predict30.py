@@ -130,6 +130,17 @@ class Rows:
                 conn, "select item_id, kind from corpus.item_sidecars where item_id = any(%s)", ids
             )
         }
+        # A turns row describes the transcript its source names; on rows that is the raw one, which
+        # the cut does not touch.
+        self.adfree_turns = {
+            r[0]
+            for r in fetch(
+                conn,
+                "select item_id from corpus.item_sidecars where item_id = any(%s)"
+                " and kind = 'turns' and body->'source'->>'transcript_ref' like '%%.adfree.%%'",
+                ids,
+            )
+        }
 
 
 class Cut:
@@ -213,21 +224,21 @@ def count_evidence(
             removed.add(eid)
             t["evidence_removed"] += 1
             continue
-        ncs, nce = cut.offsets(ss, so, es, eo)
-        moved = (cut.new_seq[ss], cut.new_seq[es], ncs, nce) != (ss, es, cs, ce)
+        start_new, end_new = cut.offsets(ss, so, es, eo)
+        moved = (cut.new_seq[ss], cut.new_seq[es], start_new, end_new) != (ss, es, cs, ce)
         t["evidence_moved"] += moved
-        t["evidence_text_not_its_new_slice"] += cut.joined[ncs:nce] != text
+        t["evidence_text_not_its_new_slice"] += cut.joined[start_new:end_new] != text
         q = quotes.get(nat)
         if q is None:
             t["_quotes_no_plan"] += 1
             t["no_plan_quote_but_moved"] += moved
-        elif (q[0], q[1]) == (ncs, nce):
+        elif (q[0], q[1]) == (start_new, end_new):
             t["_quotes_equal"] += 1
             t["plan_quote_text_differs_from_row_text"] += q[2] != text
         else:
             t["_quotes_differ"] += 1
             t[f"quote_offset_differs_item_{item}"] += 1
-            t[f"differs_pred_slices_to_text_item_{item}"] += cut.joined[ncs:nce] == text
+            t[f"differs_pred_slices_to_text_item_{item}"] += cut.joined[start_new:end_new] == text
             t[f"differs_plan_slices_to_text_item_{item}"] += cut.joined[q[0] : q[1]] == text
 
 
@@ -318,6 +329,8 @@ def main() -> None:
             if any(w.endswith(f"{kind}.json") for w in p["writes"]):
                 t[f"sidecar_{kind}_file_plan"] += 1
                 t[f"sidecar_{kind}_row_exists"] += (item, kind) in rows.sidecars
+                if kind == "turns":
+                    t["sidecar_turns_row_describes_adfree"] += item in rows.adfree_turns
     t["insights_losing_all_support"] = sum(
         1 for es in rows.support.values() if es and es <= removed
     )
