@@ -6,6 +6,9 @@ issue: none (database's ruling (2), 2026-12-19; the "Not covered" of 0072)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0084_cleaned_documents_deleted.py
   - src/podcast_scraper/upgrade/lists/0084_cleaned_documents_deleted.json
+  - src/podcast_scraper/db/corpus_writer.py
+  - src/podcast_scraper/db/importers/corpus_documents.py
+  - src/podcast_scraper/db/importers/corpus_items.py
 ---
 
 # 0084: the cleaned transcript of 36 items that still names an old speaker label is deleted
@@ -19,8 +22,10 @@ tables (§4, "The change gate"), of 36 served items. What a listener or reader i
 one place only: a request for `<stem>.cleaned.txt` or `<stem>.cleaned.segments.json` of those
 items stops answering (§3). The gate report decides the class at step 7.
 
-Steps 1 to 4 are filled (builder, 2026-12-19). Step 5 (the fresh reader) has not run; no
-migration, no list file and no branch with code exists.
+Steps 1 to 4 are filled (builder, 2026-12-19), in three revisions (§4). The migration, its list
+file, `corpus_0038_documents_retired` and the tests are on the branch (commits `63f893544`,
+`44d92bb4d`, `35ec5740f` and the one that carries this line); steps 7 to 8 for revision 3 have
+not run. Step 5's acceptance is database's to write; this record does not.
 
 ## 1. Intake
 
@@ -249,7 +254,7 @@ the sibling checkouts.
 | `item_segments(variant=...)` | `db/intents.py:1708` (`VARIANTS`), `:1771`, `:1789-1790`, `:1795-1803` | Only for an explicit `variant="cleaned"`; no caller in `src` passes it (`git grep "item_segments("`: `search/news_index.py:186`, `kind=ARTICLE`, and the definition) | An explicit `cleaned` read of these items returns `[]` (no document); no caller does it |
 | `served_variants_of` | `db/intents.py:1726-1756` | Returns every served variant, so `cleaned` is a key for 3,844 items today | Absent for the 36; every consumer picks through `variant_for`, which ignores it |
 | search index build | `search/rows_source.py:119-141`, `:128-142` `_chunked_documents`; `db/search_chunks_writer.py:84-100` | No: analysis is adfree (else en, raw). 0 chunks, 0 embeddings sit on a cleaned document | Nothing. The per-episode fingerprint hashes the analysis `(doc_id, text)` pairs (`rows_source.py:1-8`), which are unchanged, so no episode re-embeds; no full index rebuild |
-| `check-corpus` (40 checks, `db/corpus_checks.py`) | `one_served_document` :82-95; `item_flags` :322 and `_item_flag_offenders` :687 (`has_transcript` = a transcript document exists: raw and adfree stay); `transcript_has_chunks` :366-374 (chunks of the adfree); `evidence_ms` :388 (evidence, 0 on cleaned); `segment_voice_ids` :594-612 (served transcripts' labelled segments: the 3,731 have no label) | Document tables only; none keys on a cleaned document | The failing set should equal the before set; **not run** (step 7). No check requires a cleaned document |
+| `check-corpus` (36 checks, `db/corpus_checks.py`) | `one_served_document` :82-95; `item_flags` :322 and `_item_flag_offenders` :687 (`has_transcript` = a transcript document exists: raw and adfree stay); `transcript_has_chunks` :366-374 (chunks of the adfree); `evidence_ms` :388 (evidence, 0 on cleaned); `segment_voice_ids` :594-612 (served transcripts' labelled segments: the 3,731 have no label) | Document tables only; none keys on a cleaned document | The failing set should equal the before set; **not run** (step 7). No check requires a cleaned document |
 | enrichment, GI, KG, bridge, `turns`, `context`, `asr`, `speaker_diagnostics` | `grep cleaned` over `enrichment/`, `gi/`, `kg/` (`kg/as_v3.py:49` names the file suffix for the file-era variant), sidecar bodies (`rows_naming_cleaned.sql`) | No | Nothing |
 | `m0072_published_names_completed.py:546-547` | | Refuses evidence or a chunk on a cleaned document | Consistent: there are none |
 | Player (`wt-player-b3` at `f816c449`), Studio (`wt-studio-b3` at `07a3d14`), Common (`wt-common-b3` at `84647620`) | Player: `episode_rows.py:84-86` (`variant_for(READING)`), a test inserting an `article`/`cleaned` row (`tests/integration/server/test_app_board_article.py:214`); Studio: `web/src/utils/giV4.test.ts:36,93-94,152` (a fixture's `document_ref` and `variant: 'cleaned'`); Common: `gi_as_v4.py:61` (`_SPOKEN_VARIANTS` includes `cleaned`: a quote-origin rule), `m0023`/`m0024`/`m0057`/`m0062` (file-era text migrations) | None reads a podcast transcript's cleaned document from rows | Nothing |
@@ -317,6 +322,18 @@ the sibling checkouts.
   `.cleaned.txt` from the then-current labels (`episode_processor.py:3359-3372`, the docstring's
   words), and a later sync would then write a new cleaned document. Not verified: whether that
   path is live on rows.
+
+### Prod's files (read by the prod session, on the operator's go, 2026-12-19)
+
+- All 41 metadata files that name the 36 items exist on prod.
+- `<stem>.cleaned.txt`, `<stem>.txt` and `<stem>.adfree.txt` exist for 39 of the 41 paths, covering
+  all 36 items on at least one run. The 2 run dirs without them are `0abbdc7e…`
+  `run_20260805-172711_7a69fc41` and `2db7a0b3…` `run_20260805-180032_7a69fc41`, whose
+  `transcripts/` hold no file with that stem.
+- No `corpus_sync_deferred*` file exists under `/srv/podcast-scraper` (assets excluded).
+- So a forced reprocess, a relabel or a backfill of any of the 36 would write its cleaned document
+  back today; the nightly's GUID skip does not reach them. That is what `documents_retired`
+  (revision 3, §4) stops.
 
 ### Undo, and what the delete is for the framework
 
@@ -418,8 +435,9 @@ The rule (migration `0084_cleaned_documents_deleted`, to be written at step 6):
   transcript document; no segment is left on a document that does not exist (no orphan: the keys
   make that impossible, checked by count); each item keeps its raw and adfree document and their
   segment counts; each item keeps `has_transcript` true and `served` 1; the receipts are
-  `segments` and `documents` (and `content_items` in the with-stamp variant) only, with the counts
-  of the table below; each `documents` receipt's before-image has the listed sha.
+  `segments`, `documents` and (revision 3) `documents_retired` only, with the counts of the
+  table below (revision 2: `segments` and `documents`, and `content_items` in the with-stamp
+  variant); each `documents` receipt's before-image has the listed sha.
   **A re-created cleaned document (step 5; the rule, no code yet).** `verify_rows` is called only
   inside the apply's transaction (`rows.py:1066`, the one caller), where any cleaned transcript
   document of an expected item is a hard failure (`VerifyFailed`, the apply rolls back): nothing
@@ -437,8 +455,9 @@ The rule (migration `0084_cleaned_documents_deleted`, to be written at step 6):
   expected item (another sha, an earlier `created_at`, a reused id) is `REGRESSION`, named the same
   way, and not ok. Items whose document is `RECREATED` are also listed by the later undo's
   refusal message (path A, §3). Spot check (k) exercises both classes.
-- **Undo** (`upgrade undo`) restores the 3,803 (with stamp) or 3,767 (without) rows from the
-  receipts, newest first (stamp, document, segments), refusing, with nothing restored, if a row is
+- **Undo** (`upgrade undo`) restores ~~the 3,803 (with stamp) or 3,767 (without)~~ (struck:
+  revision 2's counts; revision 3 restores 3,803 receipts, variant S would be 3,839) rows from
+  the receipts, newest first (marker, document, segments; revision 2: stamp, document, segments), refusing, with nothing restored, if a row is
   not in its receipt's state. Restored rows equal their before-images, and the migration reads
   pending again. Two ways it cannot run are in §3 (paths A and B).
 - **`corpus_revision`** is advanced by 1 on the apply (`rows.py:1070`, once, if the run wrote
@@ -457,12 +476,17 @@ Integers on c_rc_walk (the rehearsal-final import plus the rows migrations to 00
 | documents deleted (the 36 cleaned transcripts) | | 36 (`documents` receipts), either variant |
 | `segments` deleted | | 3,731 (`segments` receipts), either variant |
 | **Variant S, with the stamp** (revision 1's rule): items stamped (`content_items.updated_at`) | | 36 |
-| Variant S: receipts | 0 | 3,803 = `segments` 3,731 + `documents` 36 + `content_items` 36 |
-| Variant S: receipts per item | | the item's segments + 2 (e.g. `6e09d5ae`: 5; `aebd96be`: 185) |
+| ~~Revision 2, variant S: receipts~~ struck: superseded by revision 3 (with its 36 marker rows variant S would total 3,839, and variant N was ruled) | ~~0~~ | ~~3,803 = `segments` 3,731 + `documents` 36 + `content_items` 36~~ |
+| ~~Revision 2, variant S: receipts per item~~ struck | | ~~the item's segments + 2 (e.g. `6e09d5ae`: 5; `aebd96be`: 185)~~ |
 | **Variant N, without the stamp**: items stamped | | 0 |
-| Variant N: receipts | 0 | 3,767 = `segments` 3,731 + `documents` 36 (3,803 minus the 36 stamps) |
-| Variant N: receipts per item | | the item's segments + 1 (e.g. `6e09d5ae`: 4; `aebd96be`: 184) |
-| rows changed in any table other than `segments`, `documents` (and `content_items` in S) | | 0 (the framework's own tables aside, and `corpus_revision`, below) |
+| ~~Revision 2, variant N: receipts~~ struck: superseded by revision 3's 3,803 (this 3,767 + 36 `documents_retired`) | ~~0~~ | ~~3,767 = `segments` 3,731 + `documents` 36 (3,803 minus the 36 stamps)~~ |
+| ~~Revision 2, variant N: receipts per item~~ struck: revision 3 is segments + 2 | | ~~the item's segments + 1 (e.g. `6e09d5ae`: 4; `aebd96be`: 184)~~ |
+| rows changed in any table other than `segments` (3,731 deleted), `documents` (36 deleted) and `documents_retired` (36 inserted) | | 0 (the framework's own tables aside, and `corpus_revision`, below) |
+| `documents_retired` rows (revision 3) | 0 | 36 after the apply; 0 after the undo; 36 after a re-apply (rows by any other migration: 0 throughout) |
+| receipts by table (revision 3) | 0 | 3,803: `segments` 3,731, `documents` 36, `documents_retired` 36; none on any other table; per item the item's segments + 2 (`6e09d5ae` 5, `aebd96be` 185) |
+| Alembic head; `schema_history` rows (revision 3) | `corpus_0037_segments_commercial`; 37 | `corpus_0038_documents_retired`; 38 (+1) |
+| `corpus_revision`, revision 3 | N | the corpus_0038 upgrade itself +0 (no `bump_corpus_revision` call in the revision or `migrate.py`); apply +1, undo +1, re-apply +1 (N+1, N+2, N+3) |
+| `check-corpus` checks (revision 3) | 35 | 36 (`retired_series_have_no_document`, passes 0 offenders) |
 | `corpus_revision.revision` | 729 | 730 after the apply (+1, `rows.py:1070`); 731 after an undo (+1, `:1361`), either variant (`must_not_move.sql`) |
 | index staleness input, `intents.index_source_state` `newest` (the newest `updated_at` among the 3,842 served podcast items; 12 items carry it today; the newest of the 36 is 2026-12-18 19:13:49 UTC) | 2026-12-18 19:38:55 UTC | S: the apply's instant, so 36 items are newer than today's newest and the "artifacts newer" reason can recommend a reindex (`index_staleness.py:109-117`, a 1.0 s margin, `:18`); N: unchanged, 0 items newer (`must_not_move.sql`) |
 | what a reindex would re-embed because of this change | | 0 episodes either way (the fingerprint hashes the analysis documents' `(doc_id, text)`, `rows_source.py:1-8`, which do not change) |
@@ -550,7 +574,7 @@ Spot checks (each can fail; on a snapshot clone unless it says otherwise):
   36 rows with no document; the corpus-wide counts of §4's table (3,808; 461,310; search_chunks
   132,005; embeddings 769,483); `keyed_rows.sql`'s counterpart returns 0 documents and 0 segments
   for the 36 items' cleaned variant.
-- (f) The full `check-corpus` result set, 40 checks, equals the before set.
+- (f) The full `check-corpus` result set, 36 checks, equals the before set.
 - (g) Negative controls, each refusing with 0 receipts: a cleaned document with a segment text
   edited (stored sha equal, recomputed not); a segment given a `speaker_id`; a listed item with
   no adfree document; a listed item with a second cleaned row, one superseding the other; a
@@ -589,6 +613,299 @@ that differs reopens this record; so does an item that gains a row keyed to its 
 a change to how 0072's or 0080's rule decides a cleaned prefix, or any decision that the cleaned
 variant is served again.
 
+### Revision 3: the retired marker (database's ruling on drill (i), option 1)
+
+Dated: 2026-12-19T18:16Z
+
+Written before any code of this revision. Drill (i) on `rhx_clone_m0084` wrote 6 cleaned documents
+back from their stale `.cleaned.txt` files, so a sync of an old item reverses the migration. The
+ruling: a small marker table the writers read. Nothing above is removed; the rows below are added.
+
+- **Schema.** Revision `corpus_0038_documents_retired` after `corpus_0037_segments_commercial`
+  (the head moves from 0037 to 0038; the run sheet's step 0 and both pins carry it). One new
+  table `corpus.documents_retired (item_id, kind, variant, migration_id, retired_at)`; primary key
+  `(item_id, kind, variant)`; `item_id` references `content_items` (on delete cascade, as
+  `documents` does); `migration_id` references `corpus_migrations`; `kind` and `variant` carry
+  `documents`' check lists. Expand-only: no existing table, row or index is touched; the table is
+  empty on creation. Grants come from the corpus schema's default privileges
+  (`compose/postgres/stack-roles.sql`, and prod's `roles.sql`), as for corpus_0035's table: the
+  writer role gets DML and the reader SELECT, with no grant written in the revision.
+  Prod's answer (read by the prod session, relayed by database, 2026-12-19): no explicit GRANT is
+  needed. The default ACL for tables the migrator creates in `corpus` gives `pipeline_rw` `arwdm`
+  (MAINTAIN included) and `corpus_ro` `r`, and for sequences `pipeline_rw` `rwU`;
+  `corpus.documents` is owned by migrator with `corpus_ro` SELECT and `pipeline_rw` DELETE,
+  INSERT, SELECT, UPDATE; none of migrator, `pipeline_rw` and `corpus_ro` is a member of another.
+  Not covered: a test that reads and writes the new table as `pipeline_rw` and reads it as
+  `corpus_ro`.
+- **0084 writes the marker.** Per entry, after the segments and the document, one
+  `ctx.rows.insert("documents_retired", {item_id, kind: transcript, variant: cleaned,
+  migration_id})`, receipted (an insert's before is JSON null). Receipts, variant N: 3,803 =
+  `segments` 3,731 + `documents` 36 + `documents_retired` 36 (the 3,767 of revision 2 plus 36).
+  Per item: its segments, its document, its marker row, in `seq` order. The undo walks them newest
+  first, so the marker goes before the document returns; undo restores 3,803 receipts' rows and
+  leaves `documents_retired` empty. `corpus_revision` is +1 on the apply and +1 on the undo, as
+  before. Verify adds: the 36 marker rows exist, one per listed item, `migration_id` this
+  migration's, `(transcript, cleaned)`; no marker names another item. A second apply after an undo
+  writes the same 36 marker rows again.
+- **The writers.** `sync_documents` and the importer's `import_documents` look up each file's
+  `(item_id, kind, variant)` in `documents_retired` by its primary key, one lookup per document
+  write, and skip that file only: the item's other documents sync, `stamp_item` runs for them,
+  and the skip is a logged warning naming item, kind and variant, counted in
+  `corpus_writer.OUTCOMES["retired_document"]`. It is not an exception and does not fail the
+  episode or defer it. Predictions: (i) the drill's 6 items, with their equal `.cleaned.txt`
+  on disk, write 0 documents, count 6 retired, and `sync_rows` returns `unchanged` for each (raw and
+  adfree match their rows); (l)'s other 30 items are as before (refused by `RowRefused` or
+  `unchanged`, none written); `check-corpus` `cleaned_documents_stay_deleted` stays 0 after both;
+  a retired variant with a different body is also not written. An item not listed, with a cleaned
+  file, still writes its cleaned document.
+- **Cost.** One primary-key lookup on an empty-but-36-row table per document written or compared;
+  measured on the dev database, not predicted here (§7).
+- **What it does not do.** A relabel (`_relabel_cleaned_transcript`) still rewrites or removes the
+  `.cleaned.txt` file; the marker stops the file reaching the rows. No file is touched. The marker
+  has no way out except the undo (or a later migration that deletes the row through `ctx.rows`).
+- **0068's digest** moves again with `db/schema.py` and `rows.py` in its import closure; it is
+  re-measured at the lock (database's ruling).
+
+Dated: 2026-12-19T18:50Z
+
+This addition was written after the code: revision 3's code is commit `35ec5740f` (2026-12-19
+18:41Z), 25 minutes before it; only the block above this line, dated 18:16Z, was written before
+any code. It folds in the step-5 reader's conditions. Revision 3's counts, refusal shape and
+receipt total above are not changed by anything below.
+
+- **Reached.** Every document write by `sync_documents` (`sync_rows`, `corpus_writer.py` news and
+  podcast calls, 2 call sites) and by `import_documents` (`importers/corpus_items.py`, 2 call
+  sites): 4 call sites, one primary-key lookup per file each time. The pairing callers
+  (`write_modules`, `import_podcast_modules`) are handed the files that have a document, so an
+  adfree document keeps its ad map and a raw one its word timings when a variant between them is
+  skipped.
+- **Refused.** Exactly the 36 `(item, 'transcript', 'cleaned')` series. Any other (item, kind,
+  variant) refused: 0, an article's `cleaned` included (the marker's `kind` is part of its key,
+  and no marker names an article). `documents_retired` rows: 0 before the apply, 36 after it, 0
+  after the undo, 36 again after a re-apply; rows by any migration other than 0084: 0.
+- **Not reached.** The item's other transcript variants, KG, flags, bridge, sidecars, the GI hooks
+  and the search index: none changes. Common's stage code was not read for another documents
+  writer.
+- **Receipts per item** are the item's segments + 2 (the document and its marker): `6e09d5ae` 5
+  (3 segments), `aebd96be` 185 (183 segments); total 3,803.
+- **History and head.** `schema_history` gains 1 row (`corpus_0038_documents_retired`) on the
+  upgrade; the Alembic head goes from `corpus_0037_segments_commercial` to
+  `corpus_0038_documents_retired`; the revision count goes from 37 to 38.
+- **`content_items.updated_at` and `corpus_revision` on a sync of a retired item.** Traced in
+  `corpus_writer.py`: the refusal writes nothing and stamps nothing. `sync_documents` stamps only
+  when it wrote a document (`stamp_item` after the loop); `upsert_item` sets `updated_at` only when
+  a column differs from the stored row; `mark_has_transcript` only when `has_transcript` changes;
+  `write_flags` only when a flag changes; `bump_revision` bumps only for a written document, a
+  card, or an `updated_at` this transaction set to `now()`. So a retired-series sync of an item
+  whose rows equal its metadata moves neither: the unit test
+  `test_a_retired_document_is_logged_counted_and_never_raised_through_the_episode_sync` reads both
+  before and after and finds them equal. §7 saw a file-less sync move both (+1 revision per call,
+  the items' digest, 41 of 41 calls): that came from a write other than a document (the stored rows
+  differ from the metadata files, which 0072 and later rows migrations changed on the rows only),
+  and I have not isolated which write. ~~Predicted for the drill on the clone: the 6 syncs of (i)
+  write 0 documents and move `corpus_revision` and the items' `updated_at` exactly as §7's file-less
+  drill did (+1 per call) if the same non-document write recurs; that part is carried over from §7,
+  not derived.~~ Struck: replaced by revision 5's binary prediction.
+- **The importer counts its skip** in `corpus_documents.IMPORT_OUTCOMES["retired_document"]`, as the
+  sync counts it in `OUTCOMES`.
+- **A new check, `retired_series_have_no_document`** (`check-corpus`, 36 checks, was 35): a
+  `documents_retired` row with a document of the same (item, kind, variant). Predicted 0 on the
+  clone after the apply, after drill (i) and (l), and after the undo.
+- **A marker already there.** If `documents_retired` already holds a row for one of the 36 series
+  (another migration retired it), the apply's insert fails on `documents_retired_pkey` and the whole
+  apply rolls back, with 0 receipts (database accepted this; no rule of its own checks for it).
+
+### Revision 4: the blind reader's changes (record only; no code or test touched)
+
+Dated: 2026-12-19T19:01Z
+
+Written after the code (`35ec5740f`, `9d7b75518`). The numbers below are predictions for a run of
+the revision 3 code on `rhx_clone_m0084`, or of tests, and none has run on the clone. Revision 3's
+counts, refusal shape and receipt total are as above.
+
+- **Drill (i) on the clone: `corpus_revision` and the 6 items' `updated_at`.** Struck as a
+  prediction: the "0 to 6" bound is withdrawn, and revision 5's binary one stands in its place.
+  Derived from the code: `bump_corpus_revision` is called at most once per `sync_rows`
+  (`corpus_writer.py`, `bump_revision`), so each call moves `corpus_revision` by 0 or 1, and
+  an item's `updated_at` moves or not. The refusal itself writes nothing (§4, revision 3,
+  and the unit test that reads both before and after a refused-cleaned sync on rows equal to their
+  metadata: equal). What I cannot derive is whether a non-document write recurs on the clone's
+  items: §7's file-less drill moved the revision by 41 over 41 calls (2,245 to 2,286) and the 36
+  items' digest, with no document written, and the cause was not isolated. If it recurs: delta 6
+  for the revision and 6 of 6 items stamped. If not: 0 and 0. The start value is the clone's
+  revision when the drill begins, read then. The measurement that isolates it: before the drill,
+  `sync_rows` on one listed item with no files (`no_files`), reading its `content_items` row
+  column by column (`updated_at`, `has_*`, `type_attrs`, `source_attrs`), `sources.updated_at` and
+  `corpus_revision` before and after, and the `changes` dict `upsert_item` computes. Line
+  "`sync_rows` returns `unchanged` for each" in revision 3 is about documents: `_outcome` reads the
+  documents written, so `unchanged` holds whether or not an `updated_at` or the revision moves.
+- **Revision 3's integers in the table above** (rows added, lines corrected): `documents_retired`
+  0, 36, 0, 36; receipts 3,803 by table; head 0037 to 0038, history +1 (37 to 38); the
+  corpus_0038 upgrade itself moves `corpus_revision` by 0 and the re-apply by +1 (N+1 after the
+  apply, N+2 after the undo, N+3 after the re-apply).
+- **Counters, per call and per file.** `OUTCOMES["retired_document"]` is +1 for each file refused
+  in each call of `sync_documents`; `IMPORT_OUTCOMES["retired_document"]` the same for
+  `import_documents`. A retried or repeated call counts again; an item with two metadata files
+  (5 of the 36: `0abbdc7e`, `2db7a0b3`, `6e2afd94`, `c89d8533`, `e621b736`) counts once per call,
+  so the 41 metadata files are 41 calls for 36 items. Drill (i), 6 calls, one equal `.cleaned.txt`
+  each: `OUTCOMES["retired_document"]` 6, `IMPORT_OUTCOMES` 0. Drill (l), 35 calls: 0 and 0, since
+  `RowRefused` (`corpus_writer.py:1127-1135`) is raised before `sync_documents` is reached, so a
+  refused call counts nothing. Together, 41 calls: 6 and 0.
+- **Spot checks, each with an integer for no refusal elsewhere** (predicted; only 4 and the raw-and-cleaned part of 5 are
+  already held by the dev-database unit tests named, the rest are to run):
+  1. a news item (kind `article`) with `.txt` and a `.cleaned.txt` and no marker: written 2,
+     refused 0, `OUTCOMES["retired_document"]` 0;
+  2. `article`/`cleaned`: an item with a `(transcript, cleaned)` marker syncs a kind `article`
+     document of variant `cleaned`: written 1, refused 0 (the marker's key holds the kind);
+  3. a raw or adfree write of one of the 36: a listed item's `.txt` with another body, with its
+     `.cleaned.txt`, through `sync_documents`: raw written 1 (a new version, or replaced in place
+     where the type keeps no versions), cleaned skipped 1, `OUTCOMES["retired_document"]` 1, 0
+     other documents refused. Through `sync_rows` on the clone the `RowRefused` guard refuses it
+     first, as in (l);
+  4. an unlisted item with a cleaned file: cleaned written 1, refused 0 (held by
+     `test_a_retired_variant_stays_out_whatever_the_file_holds_and_another_item_is_free`); the two
+     unlisted items with cleaned prefixes (`38c1d164-cc01-11f1-b260-1f602f3533d5`,
+     `substack:post:174609513`): 0 refused;
+  5. the importer: a listed item with `.txt`, `.cleaned.txt` and `.adfree.txt`: written 2, skipped
+     1, `IMPORT_OUTCOMES["retired_document"]` 1 (held by
+     `test_the_importer_skips_a_retired_variant_only_and_logs_it` for raw and cleaned); an unlisted
+     item: written 3, skipped 0.
+- **Drill (i): what must not move.** Documents written 0 and segments written 0 (revision 2's (i)
+  wrote 6 documents and 658 segments); the 6 items' `podcast_ad_maps` and `podcast_word_timings`
+  rows unchanged (delta 0 in each table, the counts per item read from the clone before the drill by
+  a `must_not_move.sql` query); `documents` and `segments` row counts unchanged (delta 0);
+  `check-corpus` `cleaned_documents_stay_deleted` 0 and `retired_series_have_no_document` 0.
+- **A pre-existing marker (control).** With one `documents_retired` row already present for one
+  of the 36 series (the clone, as the migrator): the apply raises on `documents_retired_pkey`
+  at that item's insert, the transaction rolls back, 0 receipts (`migration_receipts` for 0084:
+  0 rows), `corpus_revision` +0, `documents_retired` still holds the 1 row, the `segments` and
+  `documents` digests equal before and after; the ledger run is recorded `failed`
+  (`migration_runs` +1). No test of this exists yet; database accepted the behaviour.
+- **`corpus_revision` for the schema upgrade and the re-apply:** the corpus_0038 upgrade +0; the
+  re-apply +1 (once per apply, `rows.py`), as in §7's run 75, 79, 102 (2,237, 2,238, 2,239).
+- **One check count: 36** (35 and `retired_series_have_no_document`). §7's "35 checks" and "33 PASS,
+  2 FAIL" are what the tree held when they were measured; with 36 checks and rhx's registry the
+  failing set is `natural_id_refs` 363 alone (1 FAIL, 35 PASS). With the tree's example registry
+  `news_publisher_ids` measured 3,897 (2 FAIL, 33 PASS of 35) before the example-registry guard of
+  this branch; with the guard, `db check-corpus` on the example registry refuses (`CheckRefused`, exit 1,
+  no result set) and so has no failing count.
+- **D17, the readers of `documents_retired`** (`git grep documents_retired -- src`, apart from its
+  definition in `db/schema.py` and `corpus_0038`): `db/importers/corpus_documents.py`
+  (`retired_by`, read through `refuse_retired` by `corpus_writer.sync_documents` and
+  `import_documents`), `db/corpus_checks.py` (`retired_series_have_no_document`),
+  `upgrade/migrations/m0084_cleaned_documents_deleted.py` (verify's read; the apply's write).
+  Four, counting `retired_by`, the check, verify's read and the apply's write separately (three
+  files, the migration's being both reader and writer); 0 in the search index, the API, the
+  projections or the views.
+- **Lock order.** The lock sheet's step 0 brings prod to `corpus_0038_documents_retired` before the
+  0084 apply: the migration inserts into `documents_retired`, so without the table the apply raises
+  and rolls back.
+
+### Revision 5: the blind reader's second round (record only; no code, test or database touched)
+
+Dated: 2026-12-19T19:05Z
+
+Written after the code (`35ec5740f`, `9d7b75518`). Predictions for a run of the revision 3 code,
+none run.
+
+- **Drill (i) is binary.** Either `corpus_revision` +6 and 6 of 6 items' `updated_at` moved, or
+  `corpus_revision` +0 and 0 of 6. A delta of 1 to 5, or a split among the 6, is a MISS and reopens
+  this record. (Revision 4's "0 to 6" bound is withdrawn; so is revision 3's carried-over
+  sentence, struck above.) The clone's start values are read when the drill begins.
+- **The isolating measurement, a row of its own, run before the drill:** `sync_rows` of one listed
+  item with no files (`no_files`), reading `content_items` column by column, `sources.updated_at`
+  and `corpus_revision` before and after, and the `changes` dict of `upsert_item`
+  (`corpus_writer.py`). Predicted, if §7's cause is a non-document write: `corpus_revision` +1,
+  that item's `updated_at` moved, the `changes` dict non-empty and naming the columns whose stored
+  value differs from the metadata file (the columns the rows migrations changed on the rows
+  only); the outcome is `no_files`. If instead `changes` is empty and no column moves, the
+  prediction is wrong: the cause is another writer (`write_kg`, `write_flags`, `write_bridge`,
+  `merge_source` or the sidecars), and drill (i) is read from that. Binary again: this row either
+  holds or it does not.
+- **Check count.** The two "40 checks" lines, §3's reader table and §4's spot check (f), now read 36.
+  §7's quotation of the missed "40 checks" prediction is left as measured history.
+- **D17 census, by grep over `src/`, `scripts/`, `Makefile` and `compose/` of this repository.**
+  `infra` is a separate repository (`/work/infra`), not read here.
+  1. Backup, restore and snapshot tooling that lists corpus tables: ticked, none found. `git grep
+     -ln "podcast_word_timings\|item_sidecars" -- scripts compose Makefile` returns only
+     `scripts/ops/cut_w2/cw2_backfill.sql` and `cw2_undo.sql` (the cut-over W2 context-row
+     backfill, which does not name `documents`: 0 hits), so it is unaffected; `pg_dump` and
+     `pg_restore` appear in `src/podcast_scraper/upgrade/cli_handlers.py:97` only, a docstring
+     about the whole-database dump before the one-shot, with no table list.
+  2. The `rows_changed_by_table` gate census: ticked, generic. It is `result["receipts_by_table"]`
+     (`upgrade/rows.py`, `gate_report`), built from the run's receipts with no list of tables, so
+     the table appears by itself: predicted `{"documents": 36, "documents_retired": 36,
+     "segments": 3,731}` (3,803 rows) in the gate report; `scripts/measure/corpus_change_gate.py`
+     only calls it.
+  3. `rows.py`'s receipt and dependents handling: ticked. `_DEPENDENTS` reads foreign keys from
+     `pg_constraint` and refuses a `ctx.rows.delete` that would cascade to a child with no receipt:
+     `documents_retired` has no foreign key to `documents` (its two reference `content_items` and
+     `corpus_migrations`), so the 36 document deletes are not refused by it; a later migration
+     that deletes a `content_items` row would be, and would have to delete the marker through
+     `ctx.rows` first. `PROJECTED_RECEIPTS` holds `embeddings` only, so the marker's receipts keep
+     the whole row (`retired_at` included); the undo of an insert deletes by key.
+- **A control: 0084 applied on a database at corpus_0037** (no `documents_retired`). Predicted: the
+  apply raises at the first `ctx.rows.insert("documents_retired", ...)` (the table does not
+  exist), the transaction rolls back, 0 receipts, `corpus_revision` +0, 0 markers (the table is
+  absent), `documents` and `segments` digests equal before and after; the run is recorded `failed`.
+- **Spot checks, evidence of each.** None is clone-measured; the clone's drills are (i) and (l)
+  only. All five are dev-database unit tests, and 4 and the raw-and-cleaned part of 5 are tests
+  that exist today:
+  1. a news item with a cleaned file: unit test only, not yet written;
+  2. `article`/`cleaned` with a `(transcript, cleaned)` marker: unit test only, not yet written;
+  3. the raw write of a listed item through `sync_documents`: the integer is 1 (raw documents
+     written); the cleaned skip (1) and the counter (1) are as in revision 4; unit test only, not
+     yet written (through `sync_rows` on the clone the `RowRefused` guard refuses first, which is
+     drill (l));
+  4. an unlisted item with a cleaned file: unit test only, exists
+     (`test_a_retired_variant_stays_out_whatever_the_file_holds_and_another_item_is_free`);
+  5. the importer: unit test only, exists for raw and cleaned
+     (`test_the_importer_skips_a_retired_variant_only_and_logs_it`), the three-file case not yet
+     written.
+
+### Revision 6: the blind reader's third round (record only; no code, test or database touched)
+
+Dated: 2026-12-19T19:06Z
+
+Written after the code (`35ec5740f`, `9d7b75518`). Predictions, none run.
+
+- **The isolating row runs on all 6 drill-(i) items, before the drill, and decides it.** For each
+  of the 6 (`3e537123`, `4f95e928`, `5e9b28ec`, `8476d0dc`, `994123ec`, `6e2afd94`'s second
+  metadata file): a `no_files` `sync_rows`, reading the item's `content_items` columns, the
+  source's `updated_at` and `corpus_revision` before and after, and `upsert_item`'s `changes`
+  dict. The row holds for an item when `corpus_revision` is +1, its `updated_at` moved and
+  `changes` is non-empty. If it holds on all 6, drill (i) is +6 and 6 of 6. If it holds on none,
+  drill (i) is +0 and 0 of 6. A split is a MISS and names the items on each side. If the row fails
+  for an item with `changes` empty but a column or the revision moving, the record names the other
+  writer (`write_kg`, `write_flags`, `write_bridge`, `merge_source` or the sidecars) from that
+  measurement, and the record reopens before the drill is run: nothing is read from a drill that
+  follows an unexplained row.
+- **§7's "Predicted (§4)" cell** for the `check-corpus` result set reads "40 checks"; it now says
+  so, with "§4 read 40 then; corrected to 36 in revision 5". The MISSED line is unchanged.
+- **The corpus_0037 control's failure shape is a raw database error, accepted.** Applying 0084 on
+  a database at corpus_0037 raises `UndefinedTable` from the first marker insert, not a named
+  refusal, and the transaction rolls back; it is the same class as the pre-existing-marker case
+  (`IntegrityError` on `documents_retired_pkey`), whose shape database accepted. No precheck is
+  added. Step 0 of the lock sheet (revision 4, "Lock order") is what prevents it.
+
+### Revision 7: the isolating row runs on its own copy (record only)
+
+Dated: 2026-12-19T19:09Z
+
+Corrected 19:09Z: the 19:08Z text said drill (i) runs on `rhx_clone_m0084`, "whose 6 items no
+isolating sync has touched". That was false: §7 had already synced them there.
+
+The isolating row is a sync that writes: after it, an item's stored columns equal its metadata,
+so a drill (i) on the same rows would move nothing and read +0 even when the cause is the
+non-document write. The §7 clone cannot serve: its 41-call no-file drill and its drill (i)
+already synced these items (§7, revision 2 to 2,292). So the step-7 re-measure of revision 3
+runs on a clone freshly made from rhx (after 0081), brought to corpus_0038, with the 0084 apply
+of the revision 3 code and no sync of any of the 6 items. The isolating row runs on its own
+`CREATE DATABASE … TEMPLATE` copy of that fresh clone, made after the apply and before any
+drill, and dropped after the row is read. Drill (i) runs on the fresh clone itself. Revision 6's
+tie holds unchanged: all 6 hold means drill (i) is +6 and 6 of 6; none means +0 and 0 of 6; a
+split is a MISS.
+
 ## 5. Acceptance
 
 A fresh reader (2026-12-19, read-only on c_rc_walk and the snapshot files) read revision 1 of §1 to
@@ -617,7 +934,9 @@ what revision 2 did with each; none removed:
 9. Spot check (a) adds the two unlisted items. Done.
 10. A `sync_rows` drill for each of the 6 and for all 36. Done: (i) and (l).
 
-**The stamp question (open; the operator rules it).** Variant S writes `content_items.updated_at`
+**The stamp question (ruled: variant N, database's ruling, 2026-12-19, quoted in the migration
+module's docstring as "No stamp: `content_items.updated_at` is not written"; what follows is the
+question as it stood at revision 2).** Variant S writes `content_items.updated_at`
 of the 36 items (the pattern of 0072, 0073, 0080, 0081, 0082 and 0083); variant N does not.
 The reader recommends **N**, for two reasons, both checked in code by the builder:
 
@@ -642,9 +961,90 @@ The builder adds to this reader's rows from its own reading: the tracker (#2294,
 four conditions and the importer's lack of one (§3), path A and path B (§3), and 0082 as the
 precedent for the segments half only (§3).
 
+### Acceptance of revisions 3 to 7
+
+Dated: 2026-12-19T19:09Z
+
+Read 2026-12-19 by a fresh, blind agent (a reviewer subagent on the sonnet tier, never the
+builder), one reader resumed across five rounds: on revision 3, then after revisions 4, 5, 6 and
+7. Blind scope each time: this record, `docs/guides/CORPUS_CHANGE_METHOD.md`, and only the
+`_DATED_AT` pattern of `src/podcast_scraper/quality/change_gate.py`. It opened no other src, no
+tests, no git diff or log, no migration module, no other record and no database, and it produced
+no numbers. An earlier reader of revision 3 had read the code before the blind rule reached it;
+its prediction verdict was not counted. Revisions accepted: 3 (the `documents_retired` marker,
+corpus_0038, the marker writes and the writer refusal; Dated 18:16Z, with the 18:50Z addition), 4
+(19:01Z), 5 (19:05Z), 6 (19:06Z) and 7 (19:09Z). The reader's verdict after revision 7: ACCEPT.
+Revisions 3 to 7 were written after the code of revision 3 (commits `35ec5740f` and `9d7b75518`),
+except the 18:16Z block; the reader judged them as predictions of runs not yet made.
+
+MISSED: step 5's acceptance of revision 3 came after its module edit. The coordinator's
+instruction to the builder was ambiguous ("implement it" beside "write the prediction first"),
+and the change-gate hook did not stop the edit because no gate report existed yet. Database's
+ruling, 2026-12-19: additions to a prediction count as changes, so the code was written against
+an incomplete prediction. The code is set aside on local branch
+`saved/m0084-code-before-acceptance` (`35ec5740f`, `9d7b75518`), and the module edit is redone
+from `44d92bb4d` after this acceptance, the tests first and red against the pre-change code. This
+line goes to the operator in database's report.
+
+Conditions for step 8, each checked against the gate report and the clone runs by integer:
+
+1. Receipts 3,803 (segments 3,731, documents 36, documents_retired 36), per item segments + 2.
+   documents_retired rows 0, 36, 0, 36 across the apply, the undo and the re-apply.
+   `corpus_revision` +1 on the apply, the undo and the re-apply, and +0 on the corpus_0038
+   upgrade, a dry run, a refused run, the pre-existing-marker control and the corpus_0037
+   control. Alembic head and `schema_history` 37 to 38. check-corpus 36 checks, with rhx's
+   registry 1 FAIL (`natural_id_refs` 363). The gate report's `rows_changed_by_table` equals
+   {documents 36, documents_retired 36, segments 3,731}.
+2. Drill (i) is binary: +6 and 6 of 6 items stamped, or +0 and 0 of 6. A delta of 1 to 5, or a
+   split among the 6, is a MISS that reopens the record. The step-7 re-measure runs on a clone
+   freshly made from rhx after 0081, brought to corpus_0038, with the 0084 apply of the revision
+   3 code and no sync of any of the 6 items. The isolating row runs first on all 6 items, on its
+   own `CREATE DATABASE … TEMPLATE` copy of that clone, made after the apply and before any drill
+   and dropped after it is read; its result decides which side drill (i) must land on. Drill (i)
+   runs on the fresh clone itself. Drill (i) writes 0 documents and 0 segments,
+   `OUTCOMES["retired_document"]` is 6 and `IMPORT_OUTCOMES` 0, drill (l) is 0 and 0, and the ad
+   maps and word timings of the 6 items are unchanged.
+3. The refusal-shape checks (a news item, article/cleaned, the raw write of a listed item,
+   unlisted items, the importer) are dev-database unit tests; those recorded as not yet written
+   exist and pass before step 8. The pre-existing-marker control (0 receipts, revision +0, 1
+   marker row left) and the corpus_0037 control (raw `UndefinedTable` accepted, 0 receipts,
+   revision +0, 0 markers) are run with the integers stated.
+4. Spot checks (a) to (l) of §4 run as written, each able to fail.
+5. §7's measured numbers are revision 2's (3,767 receipts, 35 checks, the §7 clone's drills) and
+   are re-measured under revision 3's code on the fresh clone before step 8. They are not
+   evidence for revision 3's totals.
+
+Not accepted by this reader: anything about the code, the tests, prod, or the lock order of
+corpus_0038 against 0082 and 0083.
+
 ## 6. Build
 
-_TODO_
+Revision 3 (the retired marker), built 2026-12-19, tests first:
+
+- `corpus_0038_documents_retired` (`db/migrations_corpus/versions/`, `schema.py`
+  `documents_retired`), expand-only. Like corpus_0035 to 0037 it has no record of its own: those
+  were recorded by their commit message and the run sheet's step 0 (checked: `git show 93e005008`).
+  Its shape is in `test_db_corpus.py` (columns, key, the two foreign keys, the checks, empty).
+- `sync_documents` and `import_documents` skip a retired (item, kind, variant) and no other
+  document (`importers/corpus_documents.py` `refuse_retired`: a warning naming item, kind, variant
+  and the migration, no exception); `sync_documents` counts it in `OUTCOMES["retired_document"]`.
+  The callers that pair files with documents (`write_modules`, `import_podcast_modules`) now get
+  the files that have one.
+- 0084 inserts the marker through `ctx.rows.insert` after each document delete, and verify reads
+  the marker rows and their receipts.
+- Red first: 10 new tests (5 integration: the marker's apply, receipts and order, re-apply, verify, the sync after the apply; 4 unit: the sync and importer
+  skips, the strict-mode episode sync; 1 shape) and the updated head, history, table and receipt-count tests, failing for the missing table
+  or marker, then green.
+
+Timing, on an empty fixture database (the dev engine, a database made for the run and dropped
+after; script `~/.cache/ptg/m/0084/rhx/timing_0038.py`, output
+`~/.cache/ptg/m/0084/rhx/timing_0038.log`, the second of two runs, saved): the whole corpus history
+to 0038 in 0.21 s; `schema_history` for corpus_0038 2 ms (corpus_0037 3 ms). The lookup, with 36
+rows: the planner chose a sequential scan of the one page (`Execution Time: 0.007 ms`, 1 buffer);
+0.045 ms per lookup round trip on a local connection, 20,000 lookups. The first run (not saved)
+read 0.238 s, 4 ms, 0.009 ms and 0.054 ms, so the figures vary by about a factor of two between
+runs. At 36 rows the primary key is not what runs; the key is what an enlarged table would use.
+Not measured on prod's size.
 
 ## 7. Measure
 
@@ -693,7 +1093,7 @@ and `_print_rows_outcome`): the way 0083's record ran. `check-corpus` is the CLI
 | list entries | 36 | 36 | equal |
 | `documents` deleted | 36 | 36 (36 receipts) | equal |
 | `segments` deleted | 3,731 | 3,731 (3,731 receipts) | equal |
-| receipts | 3,767 | 3,767 (run 75 and run 102 each; `segments` 3,731 + `documents` 36; none on any other table) | equal |
+| receipts | ~~3,767~~ (struck: revision 2's prediction, superseded by revision 3's 3,803) | 3,767 (run 75 and run 102 each; `segments` 3,731 + `documents` 36; none on any other table) | equal |
 | receipts per item | the item's segments + 1 | 36 of 36 items; `6e09d5ae` 4, `aebd96be` 184 | equal |
 | items stamped (`content_items.updated_at`) | 0 | 0 (the 36 items' `content_items` digest is equal before and after) | equal |
 | rows changed in any table other than `segments`, `documents` | 0 | 0: digests of `content_items` (36 and the other 8,150), `documents` and `segments` of every other item, the 36 items' raw and adfree documents and segments, `search_chunks`, `evidence`, `insights`, `item_sidecars`, `embeddings` are equal before and after | equal |
@@ -716,7 +1116,7 @@ and `_print_rows_outcome`): the way 0083's record ran. `check-corpus` is the CLI
 | the same two names for the two unlisted items | "still answer", 4 requests | 2 of 4 answer (`.cleaned.txt`), before and after; `.cleaned.segments.json` answers `None` for both, before and after | MISSED |
 | the 36 items' six names, before | 6 of 6 answer | 5 of 6: 36 of 36 `.cleaned.txt` answer, 0 of 36 `.cleaned.segments.json` (it answers `None` before the apply too) | MISSED |
 | the other four names, 36 items and 2 unlisted | byte-identical | 144 of 144 and 8 of 8 have the same sha256 and length before and after | equal |
-| `check-corpus` result set | equals the before set, "40 checks" | 35 checks in this tree (with `cleaned_documents_stay_deleted`); failing before, after the apply and after the re-apply: `natural_id_refs` 363 and `news_publisher_ids` 3,897 (the example registry; passes with rhx's); the new check passes in each | set equal; MISSED (count of checks) |
+| `check-corpus` result set | equals the before set, "40 checks" (§4 read 40 then; corrected to 36 in revision 5) | 35 checks in this tree (with `cleaned_documents_stay_deleted`); failing before, after the apply and after the re-apply: `natural_id_refs` 363 and `news_publisher_ids` 3,897 (the example registry; passes with rhx's); the new check passes in each | set equal; MISSED (count of checks) |
 
 MISSED: the absolute corpus-wide counts of §4 (cleaned transcript documents 3,844 to 3,808,
 segments 465,041 to 461,310, items 3,844 to 3,808, cleaned article 2,501 / 75,413, `content_items`
@@ -885,7 +1285,9 @@ stale prod files, which are not on this machine.
   them in its examples (it prints the first five; the log line is `6 [...]`). So the sync can
   recreate the cleaned document of these six, and the check that reports it is what stands
   between that and an unnoticed return; the lock-sheet rule (database's ruling (a): no `sync_rows`
-  or import of the 36 items after 0084) is the rule that prevents it.
+  or import of the 36 items after 0084) was the rule that prevented it. Superseded by revision 3:
+  the `documents_retired` marker stops the writers, so the rule no longer stands between the
+  stale file and the rows.
 - **(k), the undo after (i)** (`drill_k.log`, `undo --dry-run`): not the clean `UndoRefused` of
   §3 path A. The undo raised an unhandled `IntegrityError`, `UniqueViolation` on
   `documents_item_kind_variant_version_key`, key `(204, transcript, cleaned, 1)` already exists,
@@ -977,8 +1379,9 @@ _TODO_
   dependents counts are not measured. 0072, 0073 and 0080 wrote `documents` rows through
   `ctx.rows`; no migration has deleted a `documents` or `segments` row (receipts: `documents`
   receipts by 0072, 0073, 0080 only), so this is the framework's first delete of either table.
-- **The unique-index case in the undo** (a re-created document under a new id): read from
-  `schema.py:670-677`, not run.
+- **The unique-index case in the undo** (a re-created document under a new id): now tested on the
+  dev database (4 cases, `UndoRefused` before any write, dry run included); not run on a clone
+  with real files.
 - **Prod.** Prod is at 0066 (rhx). Nothing here was read on rhx: its 36 items, shas, segment
   counts, version numbers and prefix counts, and whether prod's cleaned documents are the same
   documents, are not measured.
@@ -1001,8 +1404,10 @@ _TODO_
 - **The stamp, the index-staleness number and the caches.** The stamp is the operator's call;
   `index_staleness` was read, not run; whether any cache or client keys on `updated_at` for these
   requests is not traced.
-- **Verify's `RECREATED` rule** is a proposal: no code, and no framework call re-runs `verify_rows`
-  after the apply (`rows.py:1066` is its one caller), so the post-apply classification needs a
-  new read-only entry point that does not exist yet.
+- **The `RECREATED` / `REGRESSION` classification** is code now (`classify_returned`, read-only,
+  tested on the dev database), but nothing calls it: `verify_rows` runs only inside the apply
+  (`rows.py:1066`), the undo's refusal names items and keys without the class, and `check-corpus`
+  reports through its own check. With the marker, a re-created cleaned document of a listed item
+  should not occur; the class is for the case the marker misses.
 - **0082 and 0083 are unmerged**: their lists were compared by natural id on their branches; their
   applied behaviour on prod is not read, and a 0084 apply order on prod is a plan until they merge.
