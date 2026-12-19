@@ -1,0 +1,988 @@
+---
+id: 0084_cleaned_documents_deleted
+class: full
+status: open
+issue: none (database's ruling (2), 2026-12-19; the "Not covered" of 0072)
+touches:
+  - src/podcast_scraper/upgrade/migrations/m0084_cleaned_documents_deleted.py
+  - src/podcast_scraper/upgrade/lists/0084_cleaned_documents_deleted.json
+---
+
+# 0084: the cleaned transcript of 36 items that still names an old speaker label is deleted
+
+Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4. Every section is filled
+before the step after it starts. A skipped step is written `MISSED: <what and why>`, and it counts
+only once this record has a line `Operator accepted: YYYY-MM-DD <what>`.
+
+Class: full. The change deletes `documents` and `segments` rows, two of the method's content
+tables (§4, "The change gate"), of 36 served items. What a listener or reader is shown changes in
+one place only: a request for `<stem>.cleaned.txt` or `<stem>.cleaned.segments.json` of those
+items stops answering (§3). The gate report decides the class at step 7.
+
+Steps 1 to 4 are filled (builder, 2026-12-19). Step 5 (the fresh reader) has not run; no
+migration, no list file and no branch with code exists.
+
+## 1. Intake
+
+- The defect. 0072 renamed 52 voices in 46 episodes and rewrote the cleaned transcript's
+  `<label>:` turn prefixes only where it could tell which voice a prefix belongs to. Where the
+  cleaned turns do not align with the raw ones and another voice keeps the label, it left them:
+  690 prefixes in 36 items (`0072_published_names_completed.md` §4 table, "cleaned turn prefixes
+  left naming an old label"; per item in `0072_published_names_completed/cleaned_left.tsv`; and
+  its "Not covered", first bullet). Some are the kept voice's own lines (right), the rest the
+  listed voice's (wrong); "stored evidence cannot tell which".
+- Database's ruling (2), 2026-12-19: delete, as a rows change, the current `cleaned` transcript
+  document of each of those 36 items, with its segments, each delete receipted so undo restores
+  them. Not a rewrite, not a relabel, not a rederive (the prod-corpus rule: stored evidence, no
+  DGX).
+- The pipeline's own answer to a cleaned file whose labels do not map is to delete it. Found:
+  - `workflow/episode_processor.py:3356` `_relabel_cleaned_transcript` (#2075, commit
+    `11213135c`): rewrites `<stem>.cleaned.txt` only when every label maps to one new label, "or
+    REMOVED: a derivative with wrong names is worse than none; the server falls back to the raw
+    transcript and the next summary run rewrites it" (docstring :3359-3372); the delete is
+    `cleaned.unlink()` at :3410. `git grep` over `src`, `tests` and `scripts` on this branch finds
+    no caller of the function: the rule is written, not wired here.
+  - `workflow/episode_processor.py:4066` `_remove_stale_derivatives` (called at :4430,
+    `repunctuate_only`) deletes `.cleaned.txt` unconditionally ("rewritten by the next summary");
+    `docs/guides/CORPUS_REPROCESSING.md:162` says the same.
+  - The other answer, Common's `m0023_transcript_speaker_prefixes_resynced.py` `_cleaned`
+    (`wt-common-b3` at `84647620`): an unambiguous map rewrites the prefixes, an ambiguous one is
+    counted `cleaned_ambiguous` and the file is left untouched. So the repositories hold two
+    answers to an ambiguous cleaned file (delete, leave); the ruling takes the first.
+- Tracker (step 1's "every open issue on the topic"; the first draft of this record did not read
+  it). `chipi/podcast_scraper#2294`, "Transcript text still names 3 removed speakers on 17
+  episodes (shared-voice / quote-span cases m0023 refused)", OPEN, read 2026-12-19 with
+  `gh issue view 2294 --repo chipi/podcast_scraper --json title,body,state,comments` (the plain
+  `--comments` form printed nothing here; the JSON has 0 comments). It is a prod, files-era
+  measure (2026-10-07, sha-d6b7c02, corpus 2.7.17) of 17 served episodes whose `.txt`,
+  `.adfree.txt` or `.cleaned.txt` prefixes still name one of three removed names: "Machine
+  Learning Street" (5 episodes), "Norman Conquest" (6), "Andreessen Horowitz" (6). Its case A is
+  the cleaned-only case: "one name on two voices, `.cleaned.txt` only (7 eps)", where the cleaned
+  file has no voice ids so which host a line belongs to is unknowable. Its proposed fix (not
+  applied, "operator wants to think it over") is a neutral label `SPEAKER` for a name that sat on
+  two or more voices. So the options on an ambiguous cleaned file are three: **delete** (the
+  pipeline's `_relabel_cleaned_transcript`; the operator's ruling (2) for 0084), **leave** (Common's
+  `m0023`), and **relabel neutrally** (#2294's proposal). The operator ruled delete for these 36;
+  the neutral label is recorded here as the answer not taken, and it is #2294's, not 0084's.
+  - Overlap with the 36: none found. The issue body lists no episode ids (it says the evidence is
+    "per episode" but holds none), so which 17 it means cannot be read from it. On c_rc_walk's rows
+    the three names as a line-start prefix exist in 1 item only, in its cleaned document, 1
+    segment (`9bf253f6-43cd-11f1-8dd5-7794b75c8042`; 0 in any raw or adfree document); it is not
+    one of the 36 (`issue_2294_names.sql`: `cleaned|1|1|0`, the last column the count among the
+    36). None of the three names is an old label in 0072's list (`jq` over its 610 voices: 0).
+    So 0 of the 36 are #2294 episodes by name; the other 16 of its 17 are not visible in the rows
+    as prefixes at all, which is not the same as being fixed (those rows may differ from prod's).
+    0084 does not close #2294, and I did not comment on or edit it.
+- The line-by-line check of the list (`~/.cache/ptg/fix/0084/`, scripts `a_list.py` to `h_sub.py`):
+  the list is exactly the tsv's 36 items, one current cleaned document each. `38c1d164-cc01-11f1-b260-1f602f3533d5`
+  and `substack:post:174609513` are not in it because every old-label prefix there names a kept
+  voice still named that way; `1294ea90-59b0-4b49-b54d-e93d748b53c5` and
+  `7cada47a-7f40-497a-ae75-5ffcac63a634` are in it with 10 and 9 prefixes now because 0080 rewrote
+  35 and 13 after 0072. Re-run for this record: `g_all.py` on c_rc_walk with 0072's list file and
+  the tsv prints `sums: rule-at-start 690 tsv 690 census-now 656`, `items: rule-at-start 36 tsv 36
+  census-now 38`, and `items with tsv>0 equal rule-at-start: True`. The two extra items with a
+  census hit (13 and 1 prefixes) have `predictor-rule-at-start=0`. I did not re-read those two
+  items' prefixes line by line; the "kept voice" reading is the check's conclusion.
+- The reading list: `docs/guides/CORPUS_CHANGE_METHOD.md` §4 to §6; the model record
+  `0083_segment_speakers_by_stored_label.md` (§1 to §4: its shape); `upgrade/rows.py` (`Rows.delete`
+  :603, `_refuse_dependents` :615, `undo_migration` :1286, `_restore` :1252);
+  `upgrade/migrations/m0081_bridge_ids_on_their_rows.py` (a shipped list, `EXPECTED`, the stamp);
+  `m0072_published_names_completed.py:546-547` (it already refuses evidence or a chunk on a cleaned
+  document).
+- Not an open GitHub issue; none is opened.
+
+## 2. Outcome and baseline
+
+The change's own outcome: the 36 items have no `cleaned` transcript document, and nothing else
+moved. Baseline: c_rc_walk (the rehearsal-final import plus the rows migrations to 0081; migration
+ledger max id 27 = `0081_bridge_ids_on_their_rows`, applied), read-only,
+`psql postgresql://podcast:podcast@127.0.0.1:32784/c_rc_walk -c "SET default_transaction_read_only = on" -f FILE`,
+2026-12-19. Each SQL file is in `0084_cleaned_documents_deleted/`; the 36 natural ids are the first
+column of `0072_published_names_completed/cleaned_left.tsv`.
+
+A document is current when no row supersedes it: `graph.not_superseded` (`db/graph.py:343-346`:
+`NOT EXISTS` a document of the same item whose `supersedes_id` is this `document_id`), which
+`served_document` uses (`corpus_documents.py:205-223`); `intents.served_variants_of` holds the same
+predicate inline (`intents.py:1743-1745`). (An earlier draft cited `corpus_writer.py:246`: that is
+the withdrawal check, not this predicate.)
+
+### The 36 items and their cleaned documents (`cleaned_per_item.sql`)
+
+All 36 items exist, all have `served = 1`, each has exactly one cleaned transcript document, and
+none is superseded. 4 of the 36 documents are at version 2, `change_kind` `corrected` (the others:
+version 1, `created`): `1294ea90` and `7cada47a` by 0080, `aebd96be` and the SoundCloud track by
+0072 (`prior_receipts_on_cleaned.sql`). Prefix counts: `cleaned_left.tsv` (at 0072's apply) and
+the census on today's rows (`g_all.py`; equal to the tsv except where noted).
+
+| `natural_id` | `item_id` | cleaned `document_id` | version | segments | prefixes (0072 tsv) | prefixes now |
+| --- | --- | --- | --- | --- | --- | --- |
+| `08d037ad-6238-44db-b44e-3e0667902a9b` | 969 | 2906 | 1 | 76 | 16 | 16 |
+| `0abbdc7e-4cb3-11f1-bb0f-9b67bad2c789` | 181 | 542 | 1 | 116 | 9 | 9 |
+| `1_2721875` | 2569 | 7706 | 1 | 71 | 19 | 19 |
+| `1294ea90-59b0-4b49-b54d-e93d748b53c5` | 1640 | 4919 | 2 | 179 | 45 | 10 |
+| `2db7a0b3-2dba-4ae5-b9a3-f7ca66dd90ff` | 2244 | 6731 | 1 | 79 | 19 | 19 |
+| `3657644a-8430-4141-a2a8-fea14b7ea956` | 934 | 2801 | 1 | 107 | 14 | 14 |
+| `3d7a255c-b75d-11f1-82d0-eb0132a6fe0b` | 782 | 2345 | 1 | 180 | 25 | 25 |
+| `3e537123-f463-4ed2-bbea-daf5665ea07f` | 2328 | 6983 | 1 | 131 | 30 | 30 |
+| `4f95e928-160b-11f0-aa3f-274526c9c1b6` | 222 | 665 | 1 | 98 | 16 | 16 |
+| `5e9b28ec-515c-11f1-9c25-0f0b6a95800b` | 2011 | 6032 | 1 | 128 | 20 | 20 |
+| `6c7b60ec-d660-4c3f-8ad5-d5dd5619e159` | 1653 | 4958 | 1 | 139 | 19 | 19 |
+| `6e09d5ae-4028-499d-9606-734aadb982d4` | 2152 | 6455 | 1 | 3 | 1 | 1 |
+| `6e2afd94-9f0c-11f0-92e7-6bdf4b704a3b` | 167 | 500 | 1 | 63 | 11 | 11 |
+| `7cada47a-7f40-497a-ae75-5ffcac63a634` | 966 | 2897 | 2 | 89 | 22 | 9 |
+| `7ce140c9-7e6e-4311-93e3-0ada83baecc2` | 1668 | 5003 | 1 | 167 | 29 | 29 |
+| `8476d0dc-a726-11f1-86e6-bbc25e1787ef` | 234 | 701 | 1 | 91 | 10 | 10 |
+| `893b7961-1ef9-48a1-9f99-060cfcf41a04` | 967 | 2900 | 1 | 66 | 16 | 16 |
+| `8b2dad70-e056-4c97-8148-bd268403a413` | 74 | 221 | 1 | 29 | 2 | 2 |
+| `994123ec-c395-11f1-b01e-fff03490a570` | 204 | 611 | 1 | 147 | 30 | 30 |
+| `a17b5dc0-ec22-11f0-b110-bf9afc804d86` | 194 | 581 | 1 | 34 | 18 | 18 |
+| `aebd96be-c44a-11f1-80a0-ef65a15b8484` | 708 | 2123 | 2 | 183 | 32 | 32 |
+| `b7fc46a8-85fc-11f1-93fb-87bf05fbd91c` | 714 | 2141 | 1 | 131 | 28 | 28 |
+| `c89d8533-9397-49b1-9849-0bc560b5a443` | 2355 | 7064 | 1 | 69 | 20 | 20 |
+| `e43e3788-5d55-4e10-94a9-e5df4c166a68` | 2120 | 6359 | 1 | 112 | 4 | 4 |
+| `e5b7caa6-7e5e-44a1-a1a6-ff97ff75bd4f` | 1908 | 5723 | 1 | 26 | 4 | 4 |
+| `e621b736-97e3-11f1-8a28-2368c4b59a1d` | 761 | 2282 | 1 | 107 | 5 | 5 |
+| `e74f9244-8901-47fb-a189-dcaeb92c0547` | 960 | 2879 | 1 | 90 | 18 | 18 |
+| `e8457907-7885-4f02-bcb4-f2a213d743cf` | 2384 | 7151 | 1 | 116 | 39 | 39 |
+| `e8c277d7-54d2-4aba-9ac6-e923037c4b61` | 1902 | 5705 | 1 | 107 | 8 | 8 |
+| `substack:post:167052986` | 2692 | 8075 | 1 | 133 | 2 | 2 |
+| `substack:post:212802973` | 3750 | 11249 | 1 | 161 | 20 | 20 |
+| `tag:soundcloud,2010:tracks/2178767775` | 1576 | 4727 | 2 | 89 | 24 | 24 |
+| `urn:bbc:podcast:m002qth3` | 2987 | 8960 | 1 | 95 | 25 | 25 |
+| `urn:bbc:podcast:m002v19c` | 2976 | 8927 | 1 | 147 | 38 | 38 |
+| `urn:bbc:podcast:m002wkhq` | 2974 | 8921 | 1 | 73 | 21 | 21 |
+| `urn:bbc:podcast:m002xgz1` | 2993 | 8978 | 1 | 99 | 31 | 31 |
+| Total | 36 items | 36 documents | 4 at v2 | 3,731 | 690 | 642 |
+
+The totals: 36 documents and 3,731 segments (`cleaned_per_item.sql`, `keyed_rows.sql`); 690 at
+0072's apply (tsv); 642 now (656 over the 38 items of the census, minus 14 on the two items not
+listed). The prefix counts are context: the delete does not read them.
+
+The listed document's body sha256 (`documents.body_sha256`) is the key the list will carry with
+the item's natural id (a document has no natural id of its own). All 36 stored shas equal the
+sha256 of the document's segments joined in `seq` order, recomputed in SQL
+(`sha_matches_segments.sql`: `36|36|0`). The 36 values are the column `body_sha256` of
+`cleaned_per_item.sql`'s output; they are written into the list file at step 6, not here.
+
+### Other document rows of these items (`other_documents.sql`)
+
+- Each of the 36 items has 3 transcript documents (`transcript|raw|36`, `|adfree|36`,
+  `|cleaned|36`) and no article document (the query lists no `article` row); versions: raw 1 to 3,
+  adfree 1 to 3, cleaned 1 to 2.
+- No document of these items has `supersedes_id` set, and none is superseded. Corpus-wide
+  `supersedes_id` is set on 0 of 11,532 transcript and 5,533 article rows (`0|0`; the query's
+  second output). A version change on rows replaces in place (`corpus_writer.py:871-886`,
+  `keeps_versions`), so no older version of a cleaned document exists as a row. Answer to the
+  question "older versions the current one supersedes: kept, deleted, or must go too": there are
+  none; nothing else has to go.
+
+### Rows keyed to a listed cleaned document (`keyed_rows.sql`)
+
+Every foreign key to `corpus.documents` in the live schema (`pg_constraint`, `confrelid =
+corpus.documents`): `segments` (partitioned, `segments_p00` to `p15`), `evidence`, `insights`,
+`podcast_ad_maps`, `podcast_word_timings`, `search_chunks` (all `ON DELETE CASCADE`) and
+`documents.supersedes_id` (`NO ACTION`). No foreign key points at `segments`; no trigger exists on
+`documents` or `segments`. `db/schema.py` names the same: `:883`, `:926`, `:1153`, `:1199`,
+`:1455` (`["documents.item_id", "documents.document_id"]`) and the self key `:651-659`.
+
+| Table keyed to the 36 documents | Rows |
+| --- | --- |
+| `documents` | 36 |
+| `segments` | 3,731 (0 with a `speaker_id`, 0 with a `speaker_label`, 0 with a `voice_id`) |
+| `documents.supersedes_id` pointing at one | 0 |
+| `evidence` | 0 |
+| `insights` | 0 |
+| `search_chunks` | 0 |
+| `podcast_ad_maps` | 0 |
+| `podcast_word_timings` | 0 |
+| `embeddings` (kind `transcript`, joined by chunk natural id) | 0 |
+
+`embeddings` has no foreign key: a transcript embedding's `object_id` is a chunk's `natural_id`.
+Proven a second way, `chunks_and_embeddings_by_variant.sql`: the 36 items' chunks are 1,325 on
+their adfree documents, 0 on raw and 0 on cleaned; the transcript embeddings whose object id names
+one of the 36 items are 1,325, each with a chunk row, 0 on a cleaned document.
+The other stored forms: no `item_sidecars` body of the 36 items (5 kinds, 36 each) names
+`cleaned`, nor does any `content_items.type_attrs` or `source_attrs`
+(`rows_naming_cleaned.sql`: 0 of 36 for each kind, 0 attrs). Of those items' evidence (3,356 rows)
+and insights (1,790), every row sits on an adfree document.
+
+### Corpus-wide context (`cleaned_corpus_wide.sql`, `kept_documents.sql`)
+
+- Cleaned documents: 3,844 transcript (465,041 segments) and 2,501 article (75,413 segments, not
+  touched). Every one of the 3,844 podcast items has a cleaned document.
+- Rows keyed to any cleaned document corpus-wide: evidence 0, insights 0, search_chunks 0,
+  podcast_ad_maps 0, podcast_word_timings 0.
+- The 36 items' other documents: adfree 36 documents with 24,598 segments, raw 36 with 24,608
+  (`kept_documents.sql`). Corpus-wide: adfree 3,844 / 2,767,851, raw 3,844 / 2,778,456.
+- Corpus totals the change must leave: `content_items` 6,876, `search_chunks` 132,005, `evidence`
+  333,882, `insights` 171,691, `embeddings` 769,483.
+- 0072 and 0080 wrote these documents: receipts on the 36 cleaned documents are 0072 documents 2,
+  segments 24; 0080 documents 2, segments 93 (`prior_receipts_on_cleaned.sql`). 0073 wrote none.
+  Migrations that have written `documents` rows at all: 0072 (88 receipts), 0073 (12), 0080 (174):
+  a document write is not new to the framework; a document **delete** is (see §3, undo).
+- The 690 and 656. 690 is 0072's count at its apply, 36 items; 656 is today's census over the
+  38 items of `g_all.py` (36 listed with 642, plus 14 on `38c1d164` and `substack:post:174609513`).
+
+## 3. Diagnosis by loss
+
+One cause, the one 0072 named: the cleaned transcript carries its speaker names only as text, in
+turn prefixes (`segments.speaker_label`, `speaker_id` and `voice_id` are NULL on all 3,731 of these
+segments), so a rename cannot reach it by id; 0072 and 0080 rewrote what stored evidence decided,
+and 642 prefixes remain, some right and some wrong, that evidence cannot tell apart. The loss is a document that, where read, can
+name the wrong person. Ranked by outcome lost (prefixes now): `e8457907` 39, `urn:bbc:podcast:m002v19c`
+38, `urn:bbc:podcast:m002xgz1` 31, `3e537123` 30, `994123ec` 30; the whole list in §2's table.
+Script: `~/.cache/ptg/fix/0084/g_all.py` (counts and ids only), output quoted in §1.
+
+### Who reads a cleaned document on rows, and what it serves after the delete
+
+Found by `git grep -n cleaned` over `src/podcast_scraper/{db,server,search,enrichment,gi,kg}` and
+`upgrade/*.py`, then `git grep` for every caller of `variant_for`, `served_variants_of`,
+`served_variant`, `item_segments` and `raw_segments`, on this branch (`5df13690a`), and a grep of
+the sibling checkouts.
+
+| Surface | file:line | Reads a cleaned document? | After the delete |
+| --- | --- | --- | --- |
+| `GET /api/corpus/text-file` for `<stem>.cleaned.txt` | `server/routes/corpus_text_file.py:181-184` (rows branch), `server/rows_transcript_files.py:54-56` (`_candidates`: a `.cleaned` name means variant `cleaned` only), `:118-125`, `db/importers/corpus_documents.py:205` `served_document` | Yes: the only reader that names it | `served_document(..., "cleaned")` returns None, `rows_text_file` returns None, the route raises `HTTPException(404, "File not found.")`. **No fallback to the raw text on rows** (`_candidates` gives one variant for a `.cleaned` name; the `.cleaned.txt` to `.txt` fallback, `corpus_text_file.py:68-77` and `:137-147`, runs only in file mode, past the rows branch) |
+| the same for `<stem>.cleaned.segments.json` | `rows_transcript_files.py:105-106`, `:117-119`, `db/transcript_segments.py:51-61` `raw_segments` | Yes | `raw_segments` returns None, 404 as above |
+| which paths a rows client is handed | `rows_transcript_files.py:42-47` `derived_transcript_relpath`; `server/content_source.py:150-162`; `server/routes/corpus_library.py:737` | No | Hands out `<stem>.txt` only; a quote's `document_ref` is not rebuilt on rows (`db/artifacts_from_rows.py:41`), so no rows read tells a client a `.cleaned.txt` name. The workbench's `web/workbench/src/utils/transcriptViewerModel.ts:30` is a path helper (maps `.cleaned.txt` to `.cleaned.segments.json`) that is given a path, never one from rows; `TranscriptViewerDialog.vue:466` is a comment |
+| `variant_for(purpose, ...)` | `db/importers/corpus_documents.py:120-150` | Never picks `cleaned` for `analysis` (:134-141: adfree, else en, else raw), `playback` (raw) or `reading` (en, raw, adfree) | Unchanged. Callers: `db/intents.py:1768` (`served_variant`), `:1810` (`item_segments`), `search/rows_source.py:141` (`_chunked_documents`), `server/app_episode_search.py:320` and `:347`, Player `closelistening_player/server/episode_rows.py:84-86` |
+| `item_segments(variant=...)` | `db/intents.py:1708` (`VARIANTS`), `:1771`, `:1789-1790`, `:1795-1803` | Only for an explicit `variant="cleaned"`; no caller in `src` passes it (`git grep "item_segments("`: `search/news_index.py:186`, `kind=ARTICLE`, and the definition) | An explicit `cleaned` read of these items returns `[]` (no document); no caller does it |
+| `served_variants_of` | `db/intents.py:1726-1756` | Returns every served variant, so `cleaned` is a key for 3,844 items today | Absent for the 36; every consumer picks through `variant_for`, which ignores it |
+| search index build | `search/rows_source.py:119-141`, `:128-142` `_chunked_documents`; `db/search_chunks_writer.py:84-100` | No: analysis is adfree (else en, raw). 0 chunks, 0 embeddings sit on a cleaned document | Nothing. The per-episode fingerprint hashes the analysis `(doc_id, text)` pairs (`rows_source.py:1-8`), which are unchanged, so no episode re-embeds; no full index rebuild |
+| `check-corpus` (40 checks, `db/corpus_checks.py`) | `one_served_document` :82-95; `item_flags` :322 and `_item_flag_offenders` :687 (`has_transcript` = a transcript document exists: raw and adfree stay); `transcript_has_chunks` :366-374 (chunks of the adfree); `evidence_ms` :388 (evidence, 0 on cleaned); `segment_voice_ids` :594-612 (served transcripts' labelled segments: the 3,731 have no label) | Document tables only; none keys on a cleaned document | The failing set should equal the before set; **not run** (step 7). No check requires a cleaned document |
+| enrichment, GI, KG, bridge, `turns`, `context`, `asr`, `speaker_diagnostics` | `grep cleaned` over `enrichment/`, `gi/`, `kg/` (`kg/as_v3.py:49` names the file suffix for the file-era variant), sidecar bodies (`rows_naming_cleaned.sql`) | No | Nothing |
+| `m0072_published_names_completed.py:546-547` | | Refuses evidence or a chunk on a cleaned document | Consistent: there are none |
+| Player (`wt-player-b3` at `f816c449`), Studio (`wt-studio-b3` at `07a3d14`), Common (`wt-common-b3` at `84647620`) | Player: `episode_rows.py:84-86` (`variant_for(READING)`), a test inserting an `article`/`cleaned` row (`tests/integration/server/test_app_board_article.py:214`); Studio: `web/src/utils/giV4.test.ts:36,93-94,152` (a fixture's `document_ref` and `variant: 'cleaned'`); Common: `gi_as_v4.py:61` (`_SPOKEN_VARIANTS` includes `cleaned`: a quote-origin rule), `m0023`/`m0024`/`m0057`/`m0062` (file-era text migrations) | None reads a podcast transcript's cleaned document from rows | Nothing |
+
+### A re-import recreates the document: what files exist, and what that means at the lock
+
+- Writers: `db/corpus_writer.py:836-911` `sync_documents` writes a document for each transcript
+  file whose body differs from "its variant's served version" and, where there is no served
+  version (`newest is None`), inserts version 1, `change_kind` `created` (:857-897). So a sync or
+  import of one of these items whose `.cleaned.txt` is on disk recreates a cleaned document.
+  Callers: the per-episode sync `sync_rows` (:1035, document write at :1163), the one-shot
+  importer `db/importers/corpus_items.py:283,296`.
+- Files. On `/work/closelistening/snapshots/rehearsal-final/corpus` (the import source of
+  c_rc_walk; files from before 0072, 0073 and 0080), found by a fixed-string search of each
+  natural id in `feeds/*/*/metadata/*.metadata.json` and a test for `<stem>.txt`,
+  `<stem>.cleaned.txt` and `<stem>.adfree.txt` in the sibling `transcripts/` (a script in the
+  session scratchpad, `m0084_files.sh`; existence only): 36 of 36 items have a
+  metadata file with all three transcript files beside it. 5 items are named by two metadata
+  files (`0abbdc7e`, `2db7a0b3`: the three files beside one of them only; `6e2afd94`, `c89d8533`,
+  `e621b736`: beside both). The match is on the quoted id anywhere in a metadata file, so a second
+  file could be a mention and not a copy; not checked. Those files hold the pre-0072 prefixes: the
+  files that exist are the stale ones.
+- A guard stops one path, under conditions. In `sync_rows` the guard (`corpus_writer.py:1127-1135`,
+  `RowRefused`) fires only when all of these hold:
+  1. the process is served from rows: `PODCAST_CORPUS_SERVED_FROM_ROWS` is `1`/`true`/`yes`
+     (`db/settings.py:25`, `:118`; `stored` at `corpus_writer.py:1112` also needs the item to be
+     stored);
+  2. the item has `insights` rows (`_kept_kinds`, :1003-1016: `GI` is kept when rows exist and
+     the item's `.gi.json` is not among this run's written files);
+  3. this run wrote no GI file for the item (`done`, the `written` files);
+  4. `_replaced_in_place` (:1019-1032) names at least one variant: a file whose sha256 differs from
+     the served document's `body_sha256` (podcast episodes keep no versions, `DOCUMENT_VERSIONS`
+     :784, so the replacement is in place).
+  Without any one of them the sync goes on to `sync_documents`, which writes the missing cleaned
+  document back (:857-897). The importer does not have the guard: `corpus_items.py:283-296`
+  (`_write_documents`, `import_documents`) raises `DocumentRefused` for a body that differs from the
+  stored one (`corpus_documents.py` docstring, "an existing document ... whose newest version has
+  another body") and has no `RowRefused` and no GI-kept check; a cleaned document that is simply
+  missing is written. Its `_upsert_item` (:302-316) refuses an item already stored with other
+  column values, so a re-import of a stored item stops there unless the metadata is identical.
+  - Measured (step 5, re-derived): for each metadata file naming a listed item on
+    `/work/closelistening/snapshots/rehearsal-final/corpus`, `sha256sum` of `<stem>.txt`,
+    `.cleaned.txt` and `.adfree.txt` against `documents.body_sha256` of that item's raw, cleaned
+    and adfree rows (`m0084_shacmp.sh`, with `m0084_stored.txt` from one `SELECT`; the three files'
+    contents were hashed, not read). 41 metadata files for 36 items (5 items have two), 39 with
+    all three files present (2 with none). The cleaned file equals the stored cleaned body for 32
+    of the 39 and differs for 7: `1294ea90`, `7cada47a`, `aebd96be`, the SoundCloud track (0072
+    and 0080 corrected their cleaned documents) and `c89d8533`, `e621b736` and `6e2afd94` (one
+    copy each). Raw and adfree both equal their files in **6 files of 6 items**: `3e537123`,
+    `4f95e928`, `5e9b28ec`, `8476d0dc`, `994123ec` and `6e2afd94` (its second metadata file only;
+    its first differs on all three). For those six the guard's condition 4 is false, so a sync
+    writes the cleaned document back, with the listed sha (the file equals the stored cleaned
+    body). For the other 30 items a raw or adfree file differs from its row (no file equals it
+    where 0072 or 0080 moved the text), so condition 4 is true and a sync is refused while the
+    conditions 1 to 3 hold. The reader's own comparison (`r84_cmp.txt`) gives the same six.
+  - What the guard does not cover: a prod sync with condition 1, 2 or 3 false (for example a run
+    that writes the item's GI file: then `GI` is not kept and nothing refuses; that run also
+    rewrites the evidence). I did not trace that path to a write of a cleaned document.
+- At the lock. Prod is at 0066 (rhx). After the lock the rows are the corpus (ADR-169); whether
+  the prod file tree is read again by a sync or import is not verified here. The change is not
+  stable against a re-import of these items from their old files: it is stable against everything
+  that reads rows. That is a reason to state the lock order in §10: 0084 applies after 0072 and
+  0080 on prod, and no import of these 36 items from the old files runs after it.
+- What the pipeline writes later is not stale: the next summary run on an item rewrites its
+  `.cleaned.txt` from the then-current labels (`episode_processor.py:3359-3372`, the docstring's
+  words), and a later sync would then write a new cleaned document. Not verified: whether that
+  path is live on rows.
+
+### Undo, and what the delete is for the framework
+
+- `Rows.delete` (`rows.py:603-613`) reads the row, calls `_refuse_dependents` (:615-635: refuses
+  a delete that would cascade to a row with no receipt), deletes, and writes a receipt whose
+  `before` is the whole row (`segments` and `documents` are not in `PROJECTED_RECEIPTS`, :463).
+  So the segments must be deleted through `ctx.rows.delete` before their document, else the
+  document's delete is refused (the six cascading keys above). Undo walks the receipts newest
+  first (`rows.py:1308`), so the document is re-inserted before its segments, as the foreign
+  key needs; the stamp (a `content_items` update) is undone before both.
+- A delete's undo is `_restore(..., exists=False)`, an `INSERT ... FROM jsonb_populate_record`
+  (:1252-1283). `undo_migration` refuses (`UndoRefused`, nothing restored) a row whose state is
+  neither its receipt's before nor after; for a delete the after is None, so a document or segment
+  re-created since under its old key is refused, but one re-created under a **new** `document_id`
+  (an identity column, a re-import's insert) is not seen as a refusal: the restore insert would
+  hit `documents_series_root_key` (`schema.py:670-677`, one row per item, kind, variant with
+  `supersedes_id IS NULL`) and fail as an exception, the transaction rolling back. Not run.
+- Two ways an undo does not run, by code (neither run on a clone):
+  - Path A, no stamp (or with): a cleaned document re-created after the apply under a new
+    `document_id` (the six items of §3's guard measure; any item where the guard is off). The
+    undo's restore insert violates `documents_series_root_key` (one row per item, kind, variant
+    with `supersedes_id IS NULL`), the error is generic (`IntegrityError`, recorded as a failed
+    undo by `undo_migration`'s `except Exception`), and the whole undo rolls back: nothing is
+    restored, for any of the 36. Way out: stop the re-sync, delete the re-created document and its
+    segments (through a rows change with receipts, as 0084 deletes them), then undo.
+    A second **apply** is not a way out while 0084 reads `applied`: `rows.py:1029-1030` refuses
+    ("applied already"). Only when 0084 reads `undone` does an apply run again, and then a
+    re-created document with the listed sha passes rule 1 and is deleted again (the six items);
+    one that was re-created from a different body is refused by rule 2.
+  - Path B, with the stamp: the undo compares each row with its receipt's after-image
+    (`rows.py:1329-1338`, `UndoRefused` at :1346), and the stamp's after-image holds `updated_at = now()` of the apply. Any
+    later write to one of the 36 items that stamps it (a sync's `stamp_item`,
+    `corpus_writer.py:912-913`, which writes no receipt; a later migration's stamp) leaves
+    `content_items` unequal to both images, so `UndoRefused` names the item and nothing is
+    restored, for all 36. Way out: undo the later migration first (its receipts), or, for a sync's
+    stamp, an operator update of `updated_at` back to the receipt's value, then undo.
+  - Without the stamp path B does not exist; path A remains. This is the reader's reason for
+    recommending no stamp (§5).
+- Precedent. `feat/m0082-adfree-cut-on-rows` (record `docs/wip/changes/0082_adfree_cut_on_rows.md`,
+  migration `m0082_adfree_cut_on_rows.py:585-593`) deletes and re-inserts segments rows through
+  `rows.delete` and `rows.insert`: 2,058 segments deleted and 107,023 deleted and re-inserted at
+  a new seq, 230,710 receipts, "undo restores 230,710 rows and refuses 0" on a clone (its §4, §7).
+  It applies to the segments half of 0084: the cascade finding (a segment delete carries nothing
+  with it; no foreign key points at `segments`), the order (deletes before inserts; undo replays
+  newest first, `rows.py:1308`), and the receipt volume (0084's 3,731 is 1.6 % of 0082's). It does
+  not apply to the document half: 0082 says "no document is deleted" and writes `documents` only
+  as an update, so deleting a `documents` row (six cascading keys, the root-key index on restore)
+  has no precedent in a migration. It also stamps (`m0082:425`, `content_items.updated_at`), so the
+  stamp itself has precedent in 0082, 0081 and 0083. 0082's list shares no item with the 36 (0
+  of 36 natural ids appear in `upgrade/lists/0082_adfree_cut_on_rows.json`, 3,122 lines) and
+  neither does 0083's (0 of 36 in `0083_segment_speakers_by_stored_label.json`, 56 lines).
+- Receipt size: the 3,731 segment before-images hold 1,462,064 bytes of text (largest segment
+  31,421 bytes) (`receipt_size.sql`).
+- Order against other migrations' undo: 0072 and 0080 receipts name these documents and segments,
+  and their after-images will not match once 0084 deleted them: 0084 must be undone before either.
+
+## 4. Prediction
+
+Dated: 2026-12-19T08:58Z (revision 2: the step-5 reader's rows, folded in; the integers below are
+measured again on c_rc_walk. Revision 1, 2026-12-19T08:43Z, held the stamp as settled and none of
+the rows marked "step 5" below. Nothing was removed from revision 1; its stamp row is now two
+variants until the stamp is ruled.)
+
+The rule (migration `0084_cleaned_documents_deleted`, to be written at step 6):
+
+- **The selection** is the shipped list `upgrade/lists/0084_cleaned_documents_deleted.json`:
+  36 entries `{item, sha256}`, an item's natural id and the `body_sha256` of its current cleaned
+  transcript document, the values of `cleaned_per_item.sql`. Items are named by natural ids, never
+  by the dump's integer ids (§2's `item_id` column is the clone's). `EXPECTED` in the code holds
+  the same 36 natural ids with each document's segment count (3,731 in all) for verify, written
+  in the code and not read from the list file (0081's shape).
+- **One transaction, every check before the first write.** Apply checks every entry first and
+  refuses the whole run, naming the item and why, unless every entry holds all of these:
+  1. the item exists, and has exactly one transcript document of variant `cleaned`, and no row
+     supersedes it and it supersedes none (`supersedes_id IS NULL`, so the series is that one
+     row);
+  2. that document's stored `body_sha256` equals the listed sha **and** equals the sha256 of its
+     segments joined in `seq` order (`sha_matches_segments.sql`: 36 of 36 today), so an edited
+     segment refuses;
+  3. 0 `evidence`, 0 `insights`, 0 `search_chunks`, 0 `podcast_ad_maps`, 0 `podcast_word_timings`
+     rows on the document, 0 transcript `embeddings` whose chunk is on it, 0 rows keyed to it in
+     any other table (the check reads the foreign keys from `pg_constraint`, as `rows.py`'s
+     `_DEPENDENTS` does, not a hard-coded list), and every one of its segments has `speaker_id`,
+     `speaker_label` and `voice_id` NULL (a segment that names a speaker is not what the ruling
+     deletes);
+  4. the item keeps a `raw` and an `adfree` transcript document, so it still has a transcript
+     (`has_transcript`);
+  5. the selection is exactly the list: the 36 entries, no more, no fewer, no item twice.
+- **The write.** Per entry, in this order: each segment of the document through
+  `ctx.rows.delete("segments", {item_id, document_id, seq})`, then the document through
+  `ctx.rows.delete("documents", {document_id})`, then, **in the with-stamp variant only**, the item
+  stamped through `ctx.rows.update("content_items", {"item_id": ...}, {"updated_at": func.now()})`
+  (the stamp 0072, 0073, 0080, 0081, 0082 and 0083 write, so a reader that keys a cache on it
+  sees the change; `corpus_writer.sync_documents` stamps on a write too, :912-913). Which variant
+  ships is the stamp call, open until the operator rules it (§5 records the question and the
+  reader's recommendation, no stamp). No `search_chunks`, `evidence`, `embeddings`, nor any index
+  row is written.
+- **Verify** reads `EXPECTED` and the rows, not the list file: each expected item has no cleaned
+  transcript document; no segment is left on a document that does not exist (no orphan: the keys
+  make that impossible, checked by count); each item keeps its raw and adfree document and their
+  segment counts; each item keeps `has_transcript` true and `served` 1; the receipts are
+  `segments` and `documents` (and `content_items` in the with-stamp variant) only, with the counts
+  of the table below; each `documents` receipt's before-image has the listed sha.
+  **A re-created cleaned document (step 5; the rule, no code yet).** `verify_rows` is called only
+  inside the apply's transaction (`rows.py:1066`, the one caller), where any cleaned transcript
+  document of an expected item is a hard failure (`VerifyFailed`, the apply rolls back): nothing
+  can be re-created inside it. Afterwards no framework call re-runs it, so the same classification
+  is a read-only function of the migration module (the same code `verify_rows` calls), run by the
+  step-11 re-measure and named in an undo refusal. It classifies a cleaned document that is back,
+  and does not fold it into a pass or a silent failure. It is `RECREATED` (a known re-sync) when
+  all of: its `document_id` is not one
+  of this run's `documents` receipts' ids; its `created_at` is after the apply run's
+  `finished_at`; its stored `body_sha256` equals the listed sha (the stale file's body, §3: the six
+  items); its `change_kind` is `created` and its version 1. Verify then returns the message
+  `recreated by a re-sync after the apply: <natural id>, ...` naming each item, and the result's
+  `recreated` list carries the same ids, with the pass/fail decided by the operator's ruling
+  (default: not ok, so a re-sync never passes unnoticed). Any other cleaned document of an
+  expected item (another sha, an earlier `created_at`, a reused id) is `REGRESSION`, named the same
+  way, and not ok. Items whose document is `RECREATED` are also listed by the later undo's
+  refusal message (path A, §3). Spot check (k) exercises both classes.
+- **Undo** (`upgrade undo`) restores the 3,803 (with stamp) or 3,767 (without) rows from the
+  receipts, newest first (stamp, document, segments), refusing, with nothing restored, if a row is
+  not in its receipt's state. Restored rows equal their before-images, and the migration reads
+  pending again. Two ways it cannot run are in §3 (paths A and B).
+- **`corpus_revision`** is advanced by 1 on the apply (`rows.py:1070`, once, if the run wrote
+  receipts) and by 1 on the undo (`:1361`): 729 today (`must_not_move.sql`), 730 after the apply,
+  731 after the undo. A dry run is rolled back, so it does not advance it.
+- **A second apply** finds no cleaned document to delete for any entry and refuses by rule 1
+  (the item has no cleaned transcript document), writing 0 receipts, as 0081's and 0083's second
+  runs do.
+
+Integers on c_rc_walk (the rehearsal-final import plus the rows migrations to 0081), read-only,
+2026-12-19:
+
+| Number | Before | After |
+| --- | --- | --- |
+| list entries | | 36 |
+| documents deleted (the 36 cleaned transcripts) | | 36 (`documents` receipts), either variant |
+| `segments` deleted | | 3,731 (`segments` receipts), either variant |
+| **Variant S, with the stamp** (revision 1's rule): items stamped (`content_items.updated_at`) | | 36 |
+| Variant S: receipts | 0 | 3,803 = `segments` 3,731 + `documents` 36 + `content_items` 36 |
+| Variant S: receipts per item | | the item's segments + 2 (e.g. `6e09d5ae`: 5; `aebd96be`: 185) |
+| **Variant N, without the stamp**: items stamped | | 0 |
+| Variant N: receipts | 0 | 3,767 = `segments` 3,731 + `documents` 36 (3,803 minus the 36 stamps) |
+| Variant N: receipts per item | | the item's segments + 1 (e.g. `6e09d5ae`: 4; `aebd96be`: 184) |
+| rows changed in any table other than `segments`, `documents` (and `content_items` in S) | | 0 (the framework's own tables aside, and `corpus_revision`, below) |
+| `corpus_revision.revision` | 729 | 730 after the apply (+1, `rows.py:1070`); 731 after an undo (+1, `:1361`), either variant (`must_not_move.sql`) |
+| index staleness input, `intents.index_source_state` `newest` (the newest `updated_at` among the 3,842 served podcast items; 12 items carry it today; the newest of the 36 is 2026-12-18 19:13:49 UTC) | 2026-12-18 19:38:55 UTC | S: the apply's instant, so 36 items are newer than today's newest and the "artifacts newer" reason can recommend a reindex (`index_staleness.py:109-117`, a 1.0 s margin, `:18`); N: unchanged, 0 items newer (`must_not_move.sql`) |
+| what a reindex would re-embed because of this change | | 0 episodes either way (the fingerprint hashes the analysis documents' `(doc_id, text)`, `rows_source.py:1-8`, which do not change) |
+| the 36 items' `has_transcript`; `served` | 36 of 36 true; 36 of 36 = 1 | unchanged (`must_not_move.sql`: items 36, has_transcript 36, served 36, withheld 0, unusable 0, raw and adfree stay) |
+| the two unlisted items with cleaned prefixes: `38c1d164-cc01-11f1-b260-1f602f3533d5` (item 695, cleaned document 2084, version 2, 43 segments) and `substack:post:174609513` (item 3287, document 9860, version 1, 1 segment) | both `updated_at` 2026-12-12 07:51:11.551582 UTC | unchanged: the same document ids, versions, segment counts and `updated_at` |
+| rows deleted from `evidence`, `insights`, `search_chunks`, `podcast_ad_maps`, `podcast_word_timings`, `embeddings` | | 0 each (there are none on these documents) |
+| cleaned transcript documents, corpus-wide | 3,844 | 3,808 |
+| cleaned transcript segments, corpus-wide | 465,041 | 461,310 |
+| cleaned article documents / segments | 2,501 / 75,413 | 2,501 / 75,413 |
+| the 36 items' raw / adfree documents; segments | 36 / 36; 24,608 / 24,598 | 36 / 36; 24,608 / 24,598 |
+| items with a cleaned transcript document, of the 3,844 | 3,844 | 3,808 |
+| `content_items`, `search_chunks`, `evidence`, `insights`, `embeddings` | 6,876; 132,005; 333,882; 171,691; 769,483 | the same |
+| text bytes held by the delete receipts | 0 | 1,462,064 |
+| entries refused | | 0 |
+| a second apply | | refused by rule 1, 0 receipts |
+| a `<stem>.cleaned.txt` or `<stem>.cleaned.segments.json` request, rows mode, the 36 items | the text / the segment entries | 404 `File not found.` (72 requests, 36 of each form) |
+| the same two requests for the two unlisted items | answer | still answer (4 requests, 2 of each form) |
+
+Population reached: 36 items (all served), 36 documents, 3,731 segments. Not reached: the other
+6,840 items (3,808 podcast items and 3,032 news items; 6,876 minus 36). Their cleaned documents are
+not read or changed.
+
+Must not move:
+
+- every gating scoreboard number: the migration writes no `evidence`, `insights`,
+  `insight_support`, `insight_mentions`, `entities`, `item_entities`, `identity_*`, `cluster_*` or
+  projection row (0 evidence and 0 insights sit on these documents; §2);
+- the 36 items' raw and adfree documents and segments: ids, versions, `body_sha256`, every
+  segment's text, labels, ids and times (an aggregate hash before and after, spot check (d));
+- the served `<stem>.txt`, `<stem>.adfree.txt` and their `.segments.json` of the 36 items
+  (byte-identical bodies, spot check (a));
+- every `search_chunks` row, `evidence` row, embedding and index fingerprint; the search index
+  (no re-embed, no rebuild);
+- `content_items` columns of the 36 items other than `updated_at`; every column of the other
+  6,840 items;
+- the other 3,808 cleaned transcript documents and the 2,501 article ones;
+- `item_sidecars` (`turns`, `context`, `asr`, `speaker_diagnostics`, `bridge`) of every item;
+- `check-corpus`: the set of failing checks equals the before set;
+- (step 5) the 36 items keep `has_transcript` true and `served` = 1 (36 of 36 each today;
+  `withheld` and `unusable` 0), so every served listing and the `item_flags` check read them as
+  before;
+- (step 5) the two unlisted items, `38c1d164-cc01-11f1-b260-1f602f3533d5` and
+  `substack:post:174609513`, keep their cleaned document (ids 2084 and 9860, with their versions
+  and 43 and 1 segments) and their `updated_at`;
+- (step 5) `corpus_revision` moves by exactly +1 on the apply and +1 on an undo, and by 0 on a dry
+  run or a refused run.
+
+Lock order (step 5; the lists share no item with the 36: 0 of 36 natural ids appear in either
+file, `grep -c -F -f` of the 36 over `0082_adfree_cut_on_rows.json` and
+`0083_segment_speakers_by_stored_label.json` on their unmerged branches
+`feat/m0082-adfree-cut-on-rows` and `feat/m0083-segment-speakers-by-stored-label`): on prod, after
+0066 and its successors (0070 to 0081) and **0082, then 0083, then 0084**. The re-measure of §2
+(spot check (h)) runs after 0082 and 0083 apply, so the segment counts of the 36 items' raw and
+adfree documents it quotes are the ones the lock will see. The undo order is the reverse: 0084
+before 0083, 0082, and before 0072 and 0080 (their receipts name these documents and segments,
+§3).
+
+Trade-rule moves by identity: none to a voice's name, role, type or an insight. The one change a
+reader sees: the cleaned transcript of 36 named items stops being served. The 642 prefixes in it
+that still name an old label, among them lines that are right (a kept voice's own), go with it;
+a prefix is not judged one by one (§1).
+
+Spot checks (each can fail; on a snapshot clone unless it says otherwise):
+
+- (a) Serve `GET /api/corpus/text-file` from the clone's rows for each of the 36 items, six
+  names: `<stem>.cleaned.txt`, `.cleaned.segments.json`, `.txt`, `.adfree.txt`, `.segments.json`,
+  `.adfree.segments.json`. Before: 6 of 6 answer. After: the two cleaned names 404 with `File not
+  found.`, and the other four are byte-identical (sha256 of the response body) to before. The
+  same two cleaned names for `38c1d164-cc01-11f1-b260-1f602f3533d5` and
+  `substack:post:174609513` (the unlisted items) must still answer, with the same body sha256 as
+  before (4 requests).
+- (b) Negative control, a clone: add an `evidence` row on one cleaned document (and, in a second
+  run, a `search_chunks` row, an `insights` row, a `podcast_ad_maps` row, a `podcast_word_timings`
+  row, a transcript `embeddings` row whose chunk is on it): apply refuses, names the item and the
+  table, and writes 0 receipts.
+- (c) Negative control for the list: remove an entry, add a 37th (the cleaned document of an item
+  not listed, e.g. `38c1d164-cc01-11f1-b260-1f602f3533d5`), repeat an entry, change one listed
+  sha by one character: each refuses with 0 receipts.
+- (d) The apply-undo-apply drill: an aggregate hash of the `documents`, `segments` and
+  `content_items` rows of the 36 items before; after the undo it equals the before hash, the
+  migration reads pending and the restored rows equal their receipts' before-images; a second
+  apply gives the same after-state as the first. A second hash of all 3,844 items' raw and
+  adfree documents and segments is equal before and after the apply.
+- (e) After the apply, SQL that shares nothing with the migration: `cleaned_per_item.sql` returns
+  36 rows with no document; the corpus-wide counts of §4's table (3,808; 461,310; search_chunks
+  132,005; embeddings 769,483); `keyed_rows.sql`'s counterpart returns 0 documents and 0 segments
+  for the 36 items' cleaned variant.
+- (f) The full `check-corpus` result set, 40 checks, equals the before set.
+- (g) Negative controls, each refusing with 0 receipts: a cleaned document with a segment text
+  edited (stored sha equal, recomputed not); a segment given a `speaker_id`; a listed item with
+  no adfree document; a listed item with a second cleaned row, one superseding the other; a
+  listed document superseded by a newer row.
+- (h) At step 10, on prod's restore, the SELECTs of §2 run before the apply: a different item, a
+  different `body_sha256`, a segment count off by one, or any row in `keyed_rows.sql`'s other
+  tables reopens this section.
+- (i) A sync drill on a clone, to settle §3's re-import question, with the clone served from rows
+  (`PODCAST_CORPUS_SERVED_FROM_ROWS=1`) and no GI file in the run. After the apply, run
+  `sync_rows` for each of the **6 items where the guard does not fire**, their raw, cleaned and
+  adfree files equal to the rows (re-derived by `sha256sum` against `documents.body_sha256`,
+  `m0084_shacmp.out`): `8476d0dc-a726-11f1-86e6-bbc25e1787ef`,
+  `6e2afd94-9f0c-11f0-92e7-6bdf4b704a3b` (its second metadata file), `5e9b28ec-515c-11f1-9c25-0f0b6a95800b`,
+  `994123ec-c395-11f1-b01e-fff03490a570`, `4f95e928-160b-11f0-aa3f-274526c9c1b6`,
+  `3e537123-f463-4ed2-bbea-daf5665ea07f`. Expected: each writes a cleaned document back (version
+  1, `created`, the listed sha, new `document_id`), `RowRefused` does not fire. Record what is
+  written, and what the §4 verify classification says (`RECREATED`, spot check (k)).
+- (l) The same drill for all 36 items, each against the metadata file(s) naming it: expected,
+  the other 30 refused by `RowRefused` (`corpus_writer.py:1127-1135`) with 0 rows written, and the
+  6 above not. A count that differs (a 7th item written back, or one of the 6 refused) reopens
+  §3's guard measure.
+- (k) A re-created document, both classes, on a clone: after the (i) drill, the classification
+  returns `RECREATED` for each of the 6 and the undo then fails as path A (§3), naming the
+  `documents_series_root_key` violation, with nothing restored; a cleaned document inserted with
+  another sha is `REGRESSION`.
+- (j) After the apply, per item the receipts' `seq` order is its segments, then its document,
+  then (variant S) its stamp (`select ... order by seq`), so the undo's newest-first walk re-inserts the
+  document before its segments.
+
+Prod is at 0066 (rhx), not at c_rc_walk's 0081. 0072, 0073, 0080 and the rest apply there before
+the lock, and 0072 and 0080 rewrite cleaned text and bump documents (0072 corrects 10 cleaned
+documents by its record, and 0080 wrote 174 `documents` receipts), so the 36 shas, the 3,731 segments, the 4 at version 2 and the 642
+prefixes are measured on c_rc_walk and **must be re-measured on rhx after 0072 and 0080 apply
+there, at the lock**, by the §2 SELECTs. Prod's list may differ in items and shas. A re-measure
+that differs reopens this record; so does an item that gains a row keyed to its cleaned document,
+a change to how 0072's or 0080's rule decides a cleaned prefix, or any decision that the cleaned
+variant is served again.
+
+## 5. Acceptance
+
+A fresh reader (2026-12-19, read-only on c_rc_walk and the snapshot files) read revision 1 of §1 to
+§4. Its evidence files are `r84_cmp.txt` (per metadata file and variant, SAME or DIFF of the
+snapshot file's sha256 against the row's) and `r84_rows.txt` (the rows' shas); its verdict text
+reached the builder through the coordinator's message, not as a file, so what is quoted here is
+that message's content, and every number it carried was derived again by the builder (the
+`sha256sum` comparison, the lists' overlap, `corpus_revision`, the issue). The reader's rows, and
+what revision 2 did with each; none removed:
+
+1. Two variants of the prediction until the stamp is ruled. Done: §4's table, Variant S 3,803
+   receipts, 36 stamped, segments + 2 per item; Variant N 3,767, 0, segments + 1.
+2. The 36 keep `has_transcript` and `served`. Done: §4 must not move; `must_not_move.sql`.
+3. The two unlisted items keep their cleaned document and `updated_at`. Done.
+4. `corpus_revision` +1 on the apply and +1 on the undo (`rows.py:1070`, `:1361`). Done: 729, 730,
+   731.
+5. The index staleness as a number under each variant. Done: S moves `newest` and puts 36 items
+   past today's newest; N moves nothing; a reindex re-embeds 0 episodes either way.
+6. Lock order 0082, 0083, then 0084; undo order 0084 before 0072 and 0080. Done; the overlap grep
+   is 0 of 36 for both lists.
+7. A verify rule for a re-created cleaned document. Done: §4, `RECREATED` and `REGRESSION`; no
+   code.
+8. Spot check (i) names the 6 items where the re-sync guard does not fire. Done, and the 6 are
+   re-derived: `3e537123`, `4f95e928`, `5e9b28ec`, `8476d0dc`, `994123ec`, `6e2afd94` (second
+   metadata file).
+9. Spot check (a) adds the two unlisted items. Done.
+10. A `sync_rows` drill for each of the 6 and for all 36. Done: (i) and (l).
+
+**The stamp question (open; the operator rules it).** Variant S writes `content_items.updated_at`
+of the 36 items (the pattern of 0072, 0073, 0080, 0081, 0082 and 0083); variant N does not.
+The reader recommends **N**, for two reasons, both checked in code by the builder:
+
+- the stamp moves the search index's staleness input (`intents.index_source_state` `newest`), so
+  `index_staleness` can set `reindex_recommended` (36 items past today's newest) for a change
+  that re-embeds 0 episodes: a recommendation to rebuild an index that nothing in it changed
+  (§4, row "index staleness input");
+- the stamp is a receipted row whose after-image holds the apply's `updated_at`, so any later
+  restamp of one of the 36 items (a sync's `stamp_item`, which writes no receipt, or a later
+  migration) makes the undo refuse for all 36 (`UndoRefused`, path B, §3). Without it the undo
+  of N has one way not to run (path A), with it two.
+
+Against N, as the builder reads it: a reader that keys a cache on `updated_at` does not see the
+36 items change. The only served change is a `.cleaned.txt` request that now 404s; the catalog row
+and `has_transcript` do not change. I did not trace whether any cache (the server's
+`catalog_cache`, Player, Studio) is keyed on `updated_at` for a response that includes the
+cleaned text, so N may lose a cache signal I did not look for; the only request class that
+changes is the `.cleaned.*` one, which §3 found no client asking for. My call is N; the ruling
+is the operator's.
+
+The builder adds to this reader's rows from its own reading: the tracker (#2294, §1), the guard's
+four conditions and the importer's lack of one (§3), path A and path B (§3), and 0082 as the
+precedent for the segments half only (§3).
+
+## 6. Build
+
+_TODO_
+
+## 7. Measure
+
+Measured 2026-12-19 on `rhx_clone_m0084`: a TEMPLATE copy of rhx's `closelistening` after 0081
+(prod restore 2026-12-19T07:24Z of prod 2026-12-18; 0068 and 0070-0081 applied), as migrator.
+The apply, undo and re-apply ran on the clone only. Outputs are under
+`~/.cache/ptg/m/0084/rhx/` (not in the repository). The list's 36 cleaned documents were read on
+this base before the run: `listed 36, sha_equal 36, no_cleaned 0` (the coordinator's read-only
+check, 2026-12-19), so the list's `measured_on` now names rhx after 0081, not `c_rc_walk`.
+
+The prediction in §4 is **not changed**. It was written on `c_rc_walk`, whose absolute numbers
+differ from rhx's (8,186 items, not 6,876), so each absolute number of §4 that is a corpus-wide
+count carries a `MISSED:` line below with its measured value and the delta, which is the
+prediction's content and held.
+
+**How 0084 ran alone.** It is not in the registry (batch 3 registers at the lock, as 0081 and
+0083), so `upgrade run --database` answered `Up to date — no pending migration on rows.`, exit 0.
+Selecting it needs a registry edit, and `prepare_regime` refuses it before this measure because
+the outcome file it reads is written after step 7 (`OUTCOME HOOK: no shipped outcome`, exit 3,
+`dry_attempt1_with_regime.log`). The runs below call the CLI's own functions for the one
+migration, as `_cmd_run_rows` and `_cmd_undo` do with `pending` fixed to `[0084]`
+(`run_migration(..., regime=None)`, `undo_migration`, the CLI's `_rows_call` for the exit codes
+and `_print_rows_outcome`): the way 0083's record ran. `check-corpus` is the CLI itself
+(`python -m podcast_scraper.cli db check-corpus`). No code changed for the measure.
+
+**Commands and exits** (run ids are the ledger's):
+
+| Step | Result |
+| --- | --- |
+| gate report (`rows.gate_report`, rolled back) | `computed_class: full`, `segments` 3,731 and `documents` 36 written, verify ok; the clone's state unchanged |
+| dry run | run 74, `dry_run`, ok, 3,767 receipts, 36 items, exit 0; state, revision (2,236), ledger and the 35 check results unchanged |
+| apply | run 75, `apply`, ok, 3,767 receipts, 36 items, verify ok, exit 0; revision 2,237 |
+| `db check-corpus` after the apply | 33 PASS, 2 FAIL (`natural_id_refs` 363, `news_publisher_ids` 3,897 with the tree's example registry; that one passes with rhx's, see "check-corpus, traced"), exit 1; the same two, with the same counts, fail before the apply |
+| second apply | the CLI answers `Up to date`, exit 0; `run_migration` on the applied ledger: `Refused: 0084_cleaned_documents_deleted is applied already`, exit 1, receipts 3,767 and revision 2,237 unchanged |
+| undo dry run | run 78, ok, 3,767 receipts, 36 items, exit 0; state unchanged |
+| undo | run 79, `undo`, ok, 3,767 receipts, 36 items, exit 0; revision 2,238, ledger `undone` |
+| negative controls, on the undone clone | 12 of 12 refused or parser-refused with 0 rows written, each restored (table below) |
+| re-apply | run 102, ok, 3,767 receipts, 36 items, verify ok, exit 0; revision 2,239 |
+| second apply after the re-apply | `Refused: ... is applied already`, exit 1 |
+| `db check-corpus`, final state | 33 PASS, 2 FAIL (the same two), exit 1 |
+
+**Predicted against measured** (variant N, the ruling; variant S is not chosen and was not run):
+
+| Number | Predicted (§4) | Measured | |
+| --- | --- | --- | --- |
+| list entries | 36 | 36 | equal |
+| `documents` deleted | 36 | 36 (36 receipts) | equal |
+| `segments` deleted | 3,731 | 3,731 (3,731 receipts) | equal |
+| receipts | 3,767 | 3,767 (run 75 and run 102 each; `segments` 3,731 + `documents` 36; none on any other table) | equal |
+| receipts per item | the item's segments + 1 | 36 of 36 items; `6e09d5ae` 4, `aebd96be` 184 | equal |
+| items stamped (`content_items.updated_at`) | 0 | 0 (the 36 items' `content_items` digest is equal before and after) | equal |
+| rows changed in any table other than `segments`, `documents` | 0 | 0: digests of `content_items` (36 and the other 8,150), `documents` and `segments` of every other item, the 36 items' raw and adfree documents and segments, `search_chunks`, `evidence`, `insights`, `item_sidecars`, `embeddings` are equal before and after | equal |
+| rows deleted from `evidence`, `insights`, `search_chunks`, `podcast_ad_maps`, `podcast_word_timings`, `embeddings` | 0 each | 0 each (`keyed_rows.sql` after the apply: 0 on every table) | equal |
+| entries refused | 0 | 0 | equal |
+| text bytes held by the delete receipts | 1,462,064 | 1,462,064 (`octet_length`; 1,455,453 characters) | equal |
+| the 36 items' raw / adfree documents; segments | 36 / 36; 24,608 / 24,598 | 36 / 36; 24,608 / 24,598, before and after | equal |
+| the 36 items' `has_transcript`; `served` | 36 of 36; 36 of 36 | 36 of 36 and 36 of 36, `withheld` 0, `unusable` 0, before and after | equal |
+| the two unlisted items: document ids, versions, segments | 2084 v2 43; 9860 v1 1 | 2084 v2 43; 9860 v1 1, before and after | equal |
+| cleaned transcript documents, corpus-wide | 3,844 to 3,808 | 3,960 to 3,924 | delta -36 equal; MISSED (absolute) |
+| cleaned transcript segments, corpus-wide | 465,041 to 461,310 | 478,617 to 474,886 | delta -3,731 equal; MISSED (absolute) |
+| items with a cleaned transcript document | 3,844 to 3,808 | 3,960 to 3,924 | delta -36 equal; MISSED (absolute) |
+| cleaned article documents / segments | 2,501 / 75,413, unchanged | 3,441 / 105,648, unchanged | MISSED (absolute) |
+| `content_items`; `search_chunks`; `evidence`; `insights`; `embeddings` | 6,876; 132,005; 333,882; 171,691; 769,483, unchanged | 8,186; 135,557; 344,580; 177,084; 793,649, unchanged | MISSED (absolute) |
+| `corpus_revision` | 729; 730 after the apply; 731 after an undo | 2,236; 2,237; 2,238 (2,239 after the re-apply); a dry run, a refused run and 12 controls moved it 0 | +1 and +1 equal; MISSED (absolute) |
+| index staleness input `newest` | 2026-12-18 19:38:55 UTC, 12 items carry it; N: unchanged | 2026-12-19 14:09:22.529859 UTC, 58 of 3,958 served podcast items carry it; unchanged by the apply (the counts are equal) | unchanged equal; MISSED (absolute) |
+| the two unlisted items' `updated_at` | 2026-12-12 07:51:11.551582 UTC, unchanged | 2026-12-19 12:20:59.050625 UTC, unchanged | unchanged equal; MISSED (absolute) |
+| a second apply | refused by rule 1, 0 receipts | refused by the ledger (`applied already`) before any rule ran, 0 receipts | MISSED (reason) |
+| `.cleaned.txt` and `.cleaned.segments.json`, the 36 items, after | 404 `File not found.`, 72 requests | `rows_text_file` answers `None` for 72 of 72 | equal |
+| the same two names for the two unlisted items | "still answer", 4 requests | 2 of 4 answer (`.cleaned.txt`), before and after; `.cleaned.segments.json` answers `None` for both, before and after | MISSED |
+| the 36 items' six names, before | 6 of 6 answer | 5 of 6: 36 of 36 `.cleaned.txt` answer, 0 of 36 `.cleaned.segments.json` (it answers `None` before the apply too) | MISSED |
+| the other four names, 36 items and 2 unlisted | byte-identical | 144 of 144 and 8 of 8 have the same sha256 and length before and after | equal |
+| `check-corpus` result set | equals the before set, "40 checks" | 35 checks in this tree (with `cleaned_documents_stay_deleted`); failing before, after the apply and after the re-apply: `natural_id_refs` 363 and `news_publisher_ids` 3,897 (the example registry; passes with rhx's); the new check passes in each | set equal; MISSED (count of checks) |
+
+MISSED: the absolute corpus-wide counts of §4 (cleaned transcript documents 3,844 to 3,808,
+segments 465,041 to 461,310, items 3,844 to 3,808, cleaned article 2,501 / 75,413, `content_items`
+6,876, `search_chunks` 132,005, `evidence` 333,882, `insights` 171,691, `embeddings` 769,483). The
+base is rhx, not `c_rc_walk`; measured 3,960 to 3,924, 478,617 to 474,886, 3,960 to 3,924,
+3,441 / 105,648, 8,186, 135,557, 344,580, 177,084, 793,649. The changes (-36, -3,731, 0 elsewhere)
+are as predicted.
+
+MISSED: `corpus_revision` 729, 730, 731. Measured 2,236, 2,237, 2,238 on rhx; +1 on the apply and
++1 on the undo as predicted.
+
+MISSED: the index staleness input (2026-12-18 19:38:55 UTC, 12 items) and the two unlisted items'
+`updated_at` (2026-12-12 07:51:11.551582 UTC). Measured 2026-12-19 14:09:22.529859 UTC (58 items)
+and 2026-12-19 12:20:59.050625 UTC, on rhx's base; none moved by 0084 (equal before and after).
+
+MISSED: "a second apply is refused by rule 1". The framework refuses it first, on the ledger
+(`applied already`, exit 1), so rule 1 (no cleaned document for the item) is not what stops it on
+an applied migration. Rule 1 on a missing cleaned document is exercised by no control here.
+
+MISSED: "the 36 items' six names answer 6 of 6 before". `rows_text_file` answers `None` for
+`<stem>.cleaned.segments.json` before the apply too (0 of 36; and for the two unlisted items), so
+5 of 6 answered before, and the two unlisted items answer 2 of 4 names, not 4 of 4, before and
+after. The after-state (72 of 72 `None` for the 36) and the unchanged four other names are as
+predicted.
+
+MISSED: "40 checks". `check-corpus` has 35 checks in this tree. The failing set is equal in every
+state; the CLI exits 1 in all of them because two checks fail before 0084: `natural_id_refs` (real, traced to 0074) and `news_publisher_ids` (the example registry).
+
+**Scripts.** The digests, counts, receipts shape, gate report and negative controls are this
+directory's `measure_0084.py` functions, run one mode at a time (`snap`, `gate`, `receipts`,
+`controls`) from a copy in `~/.cache/ptg/t` with the clone's URL passed by a wrapper that never
+prints it; the apply, undo and re-apply are `m84drive.py` there (the CLI functions named above);
+spot check (a) is `spot_a_0084.py` unchanged but for a type annotation. The interpreter used
+Common at `84647620` (the commit before `3c25ce42`, "Common answers public's adfree_cut_from_rows
+hook"), because the rehearsal Common (`17beabf9`) builds `PipelineHooks(adfree_cut_from_rows=...)`
+and this tree's `PipelineHooks` has no such field: `check-corpus` and `rows_text_file` load the
+installed extensions and failed with `TypeError` on it.
+
+**Must not move** (digests: order-free sum of `hashtextextended` over each
+row's text, per scope; before, after the apply, after the undo, after the re-apply): equal before
+and after the apply for `documents_kept_of_36` (72 rows), `segments_kept_of_36` (49,206),
+`content_items_36` (36), `content_items_other` (8,150), `documents_other` (19,439),
+`segments_other` (6,346,457), `search_chunks`, `evidence`, `insights`, `item_sidecars` (23,810),
+`embeddings`, and the two unlisted items' rows; the 36 items' cleaned documents and segments go
+from `36:...` and `3,731:...` to `0:0`. After the undo every digest is equal to the before-state
+(18 state keys: 15 equal, 3 differ: the ledger status, the receipt count and `corpus_revision`),
+and after the re-apply every key but the receipt count and the revision equals the first apply's.
+
+**Receipts.** Per run (75 and 102): `segments` 3,731 and `documents` 36, no other table; per item
+`seq` order is its segments, then its document (36 of 36, `segments_before_document_in_seq`);
+one `documents` receipt per item (36 of 36). The undo restored, by sha256 of each row's jsonb
+against its receipt's before-image: `segments` 3,731 of 3,731 and `documents` 36 of 36, and the
+state equals the before-state.
+
+**After the apply, SQL that shares nothing with the migration** (`cleaned_per_item.sql`,
+`keyed_rows.sql`, `must_not_move.sql`): `cleaned_per_item.sql` returns 36 rows, none with a
+document; `keyed_rows.sql` returns 0 documents, 0 segments and 0 in every keyed table for the 36;
+`must_not_move.sql` returns 36 / 36 / 36 / 0 / 0 for the 36 items and the two unlisted items'
+documents 2084 (v2, 43 segments) and 9860 (v1, 1 segment).
+
+**Negative controls** (on the undone clone, each applied through `run_migration`, each break put
+back, the state digests equal afterwards, `corpus_revision` 2,238 before and after, 0 rows
+written): (b) an `evidence`, `insights`, `search_chunks`, `podcast_ad_maps` or
+`podcast_word_timings` row on `08d037ad` refused naming the item and table (5 of 5); (c) an entry
+removed, a 37th entry (`38c1d164`), one sha changed by one character refused as "not the shipped
+list" (3 of 3), an entry repeated refused by the list parser; (g) a segment text edited (the
+joined sha differs), a segment given a `speaker_id`, a second cleaned row superseding the listed
+one (refused: "2 cleaned transcript documents, not exactly one") (3 of 3).
+
+**Lock order** (§4): the 36 items share no natural id with 0082's shipped list (150 entries,
+`feat/m0082-adfree-cut-on-rows`), with 0082's redo list for rhx (264 entries,
+`~/.cache/ptg/t/0082_list_rhx.json`) or with 0083's (8 entries): 0 shared in each
+(`overlap.log`). 0082 writes `segments` (delete, insert and update of the ad-free documents'
+segments), `search_chunks`, `evidence`, `podcast_ad_maps`, `item_nodes`, `item_entities` and
+`content_items.updated_at` of its items. 0083 writes `segments.speaker_id`,
+`search_chunks.speakers` and `content_items.updated_at` of its 8 items. 0084 writes the cleaned
+`documents` and their `segments` of its 36 items. No row of 0084 can be a row of either, and
+0084's rules read only an item's cleaned document, its raw and adfree documents' presence, and
+rows keyed to the cleaned document, none of which 0082 or 0083 writes for another item. 0082 and
+0083 were not applied on the clone, so this is read from the lists and the migrations' code, not
+from a run of the three in order.
+
+**Three more controls** (second round, run by this directory's edited `measure_0084.py` in its
+`undo` mode on the undone clone; 15 controls in all, each refused with 0 rows written, each break
+put back, `state after the controls equals before: True`, revision 2,240 before and after;
+`undo_mode/undo_mode.log`):
+
+- (b) a transcript `embeddings` row: a `search_chunks` row and the `embeddings` row of its chunk on
+  `08d037ad`'s cleaned document, refused as "1 search_chunks row(s) are on its cleaned document".
+  The migration has no `embeddings` rule of its own (the table has no key to `documents`); an
+  embedding of a chunk on the document implies the chunk row, which the `search_chunks` rule
+  refuses. §4's "0 transcript `embeddings` whose chunk is on it" is held through that rule.
+- (g) a listed item with no adfree document (its adfree document set to variant `en`, then set
+  back): refused, "no adfree transcript document would be left".
+- (g) a listed document superseded by a newer row **cannot be built** so that the count rule does
+  not fire first. `documents_supersedes_fkey` is `(item_id, kind, variant, supersedes_id)`, so a
+  row that supersedes the cleaned document is itself a cleaned transcript document of the item,
+  and `_why_not` refuses at `len(cleaned) != 1` first ("2 cleaned transcript documents, not
+  exactly one"). The two supersession branches after it were unreachable, and are removed from
+  the module (a comment there says why); rule 1 is held by the count alone. The guarantee is
+  tested where it lives: `test_the_documents_key_refuses_a_row_that_supersedes_a_cleaned_transcript_and_is_not_one`
+  (a raw, an adfree and an article row superseding the cleaned document are each refused by
+  `documents_supersedes_fkey`; the same row as a cleaned transcript is accepted and makes the
+  count 2). The module edit was the coordinator's (the change-gate hook refused mine); the
+  integration file has 33 tests passing. The control I ran is "a second cleaned row superseding
+  the listed one".
+
+**check-corpus, traced.**
+
+- `natural_id_refs` 363: `orphans74.sql` on the clone returns `363|363|363` (quote embeddings
+  with no evidence row; of those, deleted by 0074; evidence deleted by 0074, whose receipts store a
+  delete as `after` = JSON null). The 363 orphans are exactly the evidence 0074 deleted. The run
+  sheet's index step sweeps them (§4 step 1; 0074's record §10). 0084 does not touch them
+  (`orphans74.log`).
+- `news_publisher_ids` 3,897 comes from the registry source, not from the data. The check
+  compares each news item's `publisher_id` with `publishers.load_registry()`, and the host run
+  loaded `config/publishers.yaml` of this tree (`PODCAST_PUBLISHERS_FILE` unset, so
+  `registry_path()` is `DEFAULT_PATH`): 4 example publishers (`org:example-*`). rhx serves
+  `/work/infra/rhx/corpus/publishers.yaml`, 21 publishers. With
+  `PODCAST_PUBLISHERS_FILE=/work/infra/rhx/corpus/publishers.yaml`, `db check-corpus --only
+  news_publisher_ids` prints `PASS news_publisher_ids` / `CHECK-CORPUS: PASS`, exit 0, on the
+  re-applied clone (`news_publisher_ids_rhx_registry.log`; the first lines of that file are an
+  attempt that failed on the `migrator` role's connection limit). The 3,897 in every table above
+  is the example registry's count; with rhx's registry the failing set is `natural_id_refs` 363
+  alone (`measure_0084_snap_final_reapplied.json`), the same before and after 0084.
+
+**The check refuses the example registry.** `db check-corpus` is run with the registry the corpus
+is served with (`PODCAST_PUBLISHERS_FILE`; for rhx `/work/infra/rhx/corpus/publishers.yaml`).
+`news_publisher_ids` now refuses to run, with `CheckRefused` naming `PODCAST_PUBLISHERS_FILE` and
+the file it loaded (exit 1, no traceback), when the registry is the shipped example one (empty, or
+only `org:example-*` ids) and the corpus has news items with a `publisher_id`. Tests
+(`test_db_check_corpus.py`, red first on the missing `CheckRefused`): the shipped registry with a
+news item refuses; a registry of only example ids refuses and names its path; the example registry
+with no news item runs; a real registry passes a known id and fails an unknown one; the CLI exits 1
+with the message; the broken-row test now runs with a real registry.
+
+**The `sync_rows` drills (i), (k), (l).** First attempt, on rhx's file-less corpus: a scratch copy
+of rhx's corpus (`cp -a /work/infra/rhx/corpus ~/.cache/ptg/m/0084/corpus-copy`, 214 MB;
+`sync_rows` was pointed at the copy only) holds no transcript text file (0 `.txt` among 28,657
+json, 9,033 jsonl and 3 yaml). 41 of 41 calls returned `no_files` and wrote no document, but they
+did write: `corpus_revision` 2,245 to 2,286 (+1 per call) and the 36 items' `content_items`
+digest moved, with no receipt (`measure_0084_snap_after_drills.json` against
+`measure_0084_snap_final_reapplied.json`): a sync of an item with no file still stamps the item and
+advances the revision.
+
+Second attempt, with files (operator's go for `drill_files_0084.py` on `rhx_clone_m0084` and the
+copy only): `drill_files_0084.py` wrote, beside each of the 41 metadata files, `<stem>.txt`,
+`<stem>.adfree.txt` and `<stem>.cleaned.txt` from the rows (the cleaned body joined from the
+apply's segment receipts): `.adfree` 41 of 41 and `.cleaned` 41 of 41 equal the rows' sha256
+(`drill_files.log`). **The stale files are a construction, not the real pre-0072 files**: the six
+files of (i) hold the rows' bodies byte for byte, and each of the other 35 has its raw body ended
+by one more newline. So (l) shows the guard on a body that differs from its row, not on real
+stale prod files, which are not on this machine.
+
+- **(l), the 35 files of the 30 other items** (`drill_l.log`): 35 of 35 `refused` by `RowRefused`
+  ("its raw transcript would be replaced while its GI rows are kept (no GI file of this run's):
+  its insights would lose their evidence", `corpus_writer.py:1127-1135`), 0 cleaned documents
+  written, `cleaned_documents_stay_deleted` 0. The clone's state digests, counts and revision
+  are equal before and after (`measure_0084_snap_after_drills.json` against
+  `measure_0084_snap_after_drill_l.json`: 0 keys differ): the refusals wrote 0 rows.
+- **(i), the six files** (`drill_i.log`): the guard does **not** refuse. 6 of 6 `written`: each
+  of `3e537123`, `4f95e928`, `5e9b28ec`, `6e2afd94`, `8476d0dc`, `994123ec` has a cleaned
+  transcript document again (version 1, `created`, the listed sha, a new `document_id`). The
+  clone moved: revision 2,286 to 2,292, 6 cleaned documents and 658 segments back, the 36 items'
+  `content_items` digest. `check-corpus` `cleaned_documents_stay_deleted` reports 6, naming 5 of
+  them in its examples (it prints the first five; the log line is `6 [...]`). So the sync can
+  recreate the cleaned document of these six, and the check that reports it is what stands
+  between that and an unnoticed return; the lock-sheet rule (database's ruling (a): no `sync_rows`
+  or import of the 36 items after 0084) is the rule that prevents it.
+- **(k), the undo after (i)** (`drill_k.log`, `undo --dry-run`): not the clean `UndoRefused` of
+  §3 path A. The undo raised an unhandled `IntegrityError`, `UniqueViolation` on
+  `documents_item_kind_variant_version_key`, key `(204, transcript, cleaned, 1)` already exists,
+  from `_restore` (`rows.py:1271`, called at `:1340`), and the traceback ends the command. It is
+  a dry run, so nothing was restored; the undo cannot run while a cleaned document is back, and it
+  fails by a database error, not by a refusal that names the items. The `REGRESSION` /
+  `RECREATED` classification of §4 does not exist in code.
+
+**Lock order, 0082 and 0083.** "0082 and 0083 applied first is covered at C1, the in-order apply
+on rhx": the read above is from the lists and the code, and the run of the three in order is C1's.
+
+**Spot checks.** (a), (b) (all six cases, including the embeddings one), (c), (d), (e), (f), (g)
+(all four cases that can be built), (j), and the drills (i), (k) and (l) ran as stated above; (h)
+is prod's lock re-measure.
+
+**State of the clone at the end.** After the second round it was re-applied (run 135, revision
+2,245, `check-corpus` with rhx's registry failing `natural_id_refs` only; digest in
+`measure_0084_snap_final_reapplied.json`); the drills then moved it (no-file drill: revision 2,286;
+drill (i): 2,292, six cleaned documents back; 0084 still reads `applied`). It is a throwaway; the
+apply, undo and re-apply evidence is from before the drills.
+
+## 8. Verdict
+
+_TODO_
+
+## 9. Operator review
+
+_TODO_
+
+## 10. Before apply / deploy
+
+_TODO_
+
+## 11. After apply / deploy
+
+_TODO_
+
+## 12. Retrospective
+
+_TODO_
+
+## Not covered
+
+- **Whether the 642 prefixes are right or wrong, one by one.** Not measured, by the ruling and by
+  0072's own account (stored evidence cannot tell). The delete removes the whole cleaned document:
+  3,731 segments of cleaned text, including every line whose prefix is right and every line
+  with no prefix. That text is recoverable only by undo (receipts, 1,462,064 bytes of text) or, on
+  the file side, from the stale `.cleaned.txt` files, which hold the pre-0072 prefixes.
+- **The two items not listed** (`38c1d164-cc01-11f1-b260-1f602f3533d5`, 13 prefixes now;
+  `substack:post:174609513`, 1): their reading ("a kept voice still named that way") is the check's
+  conclusion in `~/.cache/ptg/fix/0084/`; I re-ran its counts (`rule-at-start 0` for both) and did
+  not re-read those prefixes. They keep their cleaned documents.
+- **The other 3,808 podcast items' cleaned documents and the 2,501 article ones.** Not examined
+  for stale or wrong prefixes from any earlier rename (0049 and others), in a rows or a text
+  sense. Whether the same delete is wanted for them is not asked or answered here.
+- **Every reader outside the four checkouts.** `public`, Player, Studio and Common were grepped;
+  the `database`, `ingestion`, `infra` and `main` checkouts under `/work/closelistening` were
+  grepped for `cleaned.txt` and `'cleaned'` and hold only older copies of this repository's docs
+  and configuration. Not examined: the Close Listening MCP tools' own server code and any client
+  of `GET /api/corpus/text-file` that is not in a repository here. A client that asks for a
+  `.cleaned.txt` name gets 404 after the change.
+- **A running server.** The 404 and the unchanged `.txt` and `.adfree.txt` bodies are read from
+  code (`rows_transcript_files.py`, `corpus_text_file.py`), not from a request. Spot check (a).
+- **`check-corpus`, the gate report, the full-clone undo, the per-episode plan and the
+  derived-surface census (D17).** None run: steps 6 to 8.
+- **The apply, the undo and the receipts' behaviour for a 3,731-row delete.** `Rows.delete`,
+  `_refuse_dependents` and `_restore` were read, not run; `_restore` of a deleted `segments` row
+  into a partitioned table, the receipt size and the time of 3,731 single-row deletes with their
+  dependents counts are not measured. 0072, 0073 and 0080 wrote `documents` rows through
+  `ctx.rows`; no migration has deleted a `documents` or `segments` row (receipts: `documents`
+  receipts by 0072, 0073, 0080 only), so this is the framework's first delete of either table.
+- **The unique-index case in the undo** (a re-created document under a new id): read from
+  `schema.py:670-677`, not run.
+- **Prod.** Prod is at 0066 (rhx). Nothing here was read on rhx: its 36 items, shas, segment
+  counts, version numbers and prefix counts, and whether prod's cleaned documents are the same
+  documents, are not measured.
+- **Whether anything on rows or on the lock's path writes a cleaned document again** (the
+  nightly sync, a summary run, an import of the stale files). The writers exist (§3);
+  whether they run on these items after the lock is not verified.
+- **The two pipeline answers disagree** (delete in `episode_processor.py`, leave in Common's
+  `m0023`), and `_relabel_cleaned_transcript` has no caller on this branch; I did not look for
+  its caller in other branches or in the file-era runs that the pipeline made on prod.
+- **Line numbers** are for this branch (`5df13690a`) and the sibling commits named; file:line
+  of `intents.py` differ from 0072's record (`:1576`) and from the task's (`~1828`), which are
+  stale.
+- **#2294's 17 episodes.** Which 17 it means is not in the issue; only "0 of the 36 by name" and
+  "1 other item on c_rc_walk shows its three names as a prefix" are measured (§1). Whether the
+  other 16 are fixed, absent from c_rc_walk's rows, or in a form the line-start pattern misses is
+  not known. Its cases B to D (quote spans, partial labels) are not touched by 0084.
+- **The guard measure (§3) is a hash comparison on the rehearsal snapshot's files, not a
+  `sync_rows` run.** Which of the 36 a real sync writes back is spot checks (i) and (l), not run;
+  prod's files (a different tree, at 0066) were not read.
+- **The stamp, the index-staleness number and the caches.** The stamp is the operator's call;
+  `index_staleness` was read, not run; whether any cache or client keys on `updated_at` for these
+  requests is not traced.
+- **Verify's `RECREATED` rule** is a proposal: no code, and no framework call re-runs `verify_rows`
+  after the apply (`rows.py:1066` is its one caller), so the post-apply classification needs a
+  new read-only entry point that does not exist yet.
+- **0082 and 0083 are unmerged**: their lists were compared by natural id on their branches; their
+  applied behaviour on prod is not read, and a 0084 apply order on prod is a plan until they merge.

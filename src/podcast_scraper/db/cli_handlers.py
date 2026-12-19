@@ -546,7 +546,12 @@ def _check_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
         log.error("check-corpus: %s", exc)
         print(f"check-corpus: {exc}", file=sys.stderr)
         return 1
-    results = corpus_checks.run_on_corpus_db(selected)
+    try:
+        results = corpus_checks.run_on_corpus_db(selected)
+    except corpus_checks.CheckRefused as exc:
+        log.error("check-corpus: %s", exc)
+        print(f"check-corpus: {exc}", file=sys.stderr)
+        return 1
     for r in results:
         if r.passed:
             print(f"PASS {r.name}")
