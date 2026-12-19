@@ -75,6 +75,18 @@ Every command below is `"${CUT[@]}" …` unless it says otherwise.
 
   So both Player's Public pin and Common's `PUBLIC_REF` must carry corpus_0034 to corpus_0037.
   Both pins are database's at the lock (ruling).
+- **Step 0 runs only inside the release deploy** (database's finding on rhx, 2026-12-19). A plane
+  still on the old image cannot start once the schema is past its code: on rhx, after step 0,
+  Player's and operator's `db-migrate` at 0f6f37c stopped with "Can't locate revision identified
+  by 'corpus_0037_segments_commercial'" (infra), and those planes stayed down. So step 0 is never
+  applied by hand ahead of the deploy. The new release's own `db-migrate` applies it, and every
+  plane that restarts after it runs code that knows corpus_0037.
+  - **The window left:** from the first plane's `db-migrate` to the last plane's deploy (they
+    deploy in parallel, minutes). A plane of the old release that restarts inside it (OOM, a host
+    reboot) fails its `db-migrate` and stays down.
+  - **Recovery:** deploy the new release to that plane. Never downgrade the schema.
+  - Why not the other way (step 0 ahead, then a held window): it leaves every old plane one
+    restart from down for as long as the hold lasts, and the release deploy is the recovery anyway.
 - **How long, and what it locks** (measured 2026-12-12, `dumpcmp/time_upgrade.py` in
   ingestion's scratchpad):
   - The copy: a TEMPLATE copy of c0069_base (prod's 12-11 state, §0.3), taken down to corpus_0033
