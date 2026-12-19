@@ -950,6 +950,76 @@ the clone), then the projections are dropped and rebuilt, then 3,803 receipts re
 **The stop rule.** Any difference from these numbers, in 0083's step or 0084's, stops the chain
 before the next step and reopens this §4. A difference is a MISS, not a pass.
 
+### Revision 9: the blind reader's changes to revision 8
+
+Dated: 2026-12-19T21:52Z
+
+Written after revision 8 and before any run of the merged code. Where it and revision 8 differ,
+this one holds.
+
+**1. The undo-order change, measured before the chain, on `rhx_clone_m0084b`** (0084 applied,
+`corpus_revision` 2248, 36 markers; one projections build, id 27, published, read as corpus_ro
+2026-12-19), with the lock's merged code (the lock tree with 0084 merged, the conflict resolved
+as revision 8 says). 0 migrator sessions are checked before each step.
+
+- (a) A colliding undo. First a cleaned transcript document is inserted for one listed item, the
+  first in the list's order, with the listed sha, so the undo's restore of its deleted series
+  root would collide. Its marker row is removed for this, in the same committed setup, and both
+  are put back after. Then `upgrade undo --migration 0084_cleaned_documents_deleted` runs.
+  Predicted: `UndoRefused` naming that item. 0 rows written by the undo: receipts, markers,
+  `corpus_revision` and the segments and documents digests equal before and after the undo.
+  `projection_builds` stays 1 row, id 27, published. On the lock's code before the merge the
+  projections build would have been dropped before the refusal, inside the undo's transaction.
+  That transaction rolls back either way, so the difference is not visible in committed rows, and
+  this measurement cannot tell the two orders apart by rows alone. What it can fail on is any
+  committed write.
+- (b) A non-colliding undo, after (a)'s setup is removed: receipts restored 3,803 (segments 3,731,
+  documents 36, documents_retired 36), 0 kept; markers 36 to 0; `corpus_revision` +1 (2248 to
+  2249). `projection_builds` goes from 1 row (id 27) to 1 row with a new id, published; the undo's
+  result names `"projections": {"dropped": [27], "built": <new id>}`. Then a re-apply: 3,803
+  receipts, markers 36, `corpus_revision` +1. The segments and documents digests after the undo
+  equal the clone's start of step 3 (before run 82's apply).
+- (c) A test on the dev database, in the merged tree's undo test files: a colliding undo with a
+  projections build present raises `UndoRefused`, and the build's row is still there after
+  (`projection_builds` count 1 before and after). It fails on the lock's pre-merge order only if
+  the drop is visible to the test's read, which it is when the test reads inside the same
+  connection before the rollback. Red against the pre-merge order is the evidence that it can
+  fail; if it cannot be made red, the record says so.
+
+**Which undos go through the changed order:** every rows migration's undo. `undo_migration` is
+shared. It changes the outcome only for an undo whose receipts hold a deleted row (`after` JSON
+null) whose restore would collide on a unique key. For every other undo the pre-check finds
+nothing and the projections drop runs as before.
+
+**2. The undo's integers in the chain**, if the chain undoes 0084: receipts restored 3,803, 0
+kept; markers 36 to 0; `corpus_revision` +1; `projection_builds` 1 row to 1 row with a new id;
+check-corpus' failing set back to the one after 0083.
+
+**3. `natural_id_refs` 377.** An observed state on rhx after 0082. Its 363 are 0074's and its 14
+are 0082's deletes, each tied to one 0082 receipt: §7, "Revision 3 re-measured on
+`rhx_clone_m0084b`", and the query `~/.cache/ptg/m/0084/rhx/b/natural_id_refs_14.sql`. "Cause
+traced in §7" in revision 8 means that section, not the earlier 363 one.
+
+**4. Statements revision 8 took from outside this record:**
+
+- 0083's gate after 0082: file `~/.cache/ptg/m/0083/rhx/0083.gate.rhx.json`, output
+  `"rows_changed_by_table": {"content_items": 8, "search_chunks": 240, "segments": 4866}`,
+  `"refused": 0`, verify ok. Not re-verified here.
+- "share none by name": `comm -12` of the two lists' items on the lock tree. 0083 vs 0084 printed
+  nothing; 0082 vs 0083 printed `ad9a591b-…`. Not re-verified here.
+- "no cleaned document of the 36 is re-created on rhx": not verified on rhx. The chain's
+  check-corpus check `retired_series_have_no_document` (0 required) is what tests it.
+- The digest: `60d9c83de5171568d16a1da9ce005cd2aea20d2174e38cade4a12ffed00a8535`, from
+  `outcome_hook.migration_digest(CleanedDocumentsDeletedMigration())` on the merged tree, to be
+  computed before the merge commit. It must equal the gate report's `code_digest`.
+
+**5. Terms.** "The twin" is the twin repair: Common `fix/fresh-twin-named-after-publish` and
+Public `fix/fresh-twin-public-redo`, accepted by the operator into batch 3. Its Public half adds
+one check-corpus check. 0083's step is judged by 0083's own record
+(`docs/wip/changes/0083_segment_speakers_by_stored_label.md`, §4 and §7): segments 4,866,
+search_chunks 240, content_items 8, 5,114 receipts, per item 733, 435, 1,490, 287, 1,263, 349,
+406, 151; `corpus_revision` +1.
+
 ## 5. Acceptance
 
 A fresh reader (2026-12-19, read-only on c_rc_walk and the snapshot files) read revision 1 of §1 to
