@@ -91,6 +91,12 @@ InsightGroundingFromRows = Callable[
 TurnsDocumentFromRows = Callable[
     [Sequence[Any], Optional[str], Optional[str]], Tuple[Optional[Dict[str, Any]], str]
 ]
+#: The ad cut today's pipeline makes, on a raw transcript held as rows: the raw document's segment
+#: rows in seq order (``seq, text, start_ms, end_ms, voice_id, speaker_label``) give the raw seqs
+#: the cut keeps and its ad map, or None when there is nothing to cut. Read-only. The cut is
+#: private (ADR-170), so a rows migration that re-cuts a served ad-free document (0082) reaches it
+#: only through this hook, and its ad map, which holds the cut text, is never shipped.
+AdfreeCutFromRows = Callable[[Sequence[Any]], Optional[Tuple[List[int], Dict[str, Any]]]]
 #: ``(cfg, output_dir)``. After every episode of the run is finalized and on disk, before the
 #: run is marked done. Must not raise.
 RunCompletedHook = Callable[[Any, str], None]
@@ -281,6 +287,7 @@ class PipelineHooks:
     index_rows_from_rows: Sequence[IndexRowsFromRowsHook] = field(default_factory=tuple)
     insight_grounding_from_rows: Optional[InsightGroundingFromRows] = None
     turns_document_from_rows: Optional[TurnsDocumentFromRows] = None
+    adfree_cut_from_rows: Optional[AdfreeCutFromRows] = None
     corpus_rows_imported: Sequence[CorpusRowsImportedHook] = field(default_factory=tuple)
     enrich_edges: Optional[EnrichEdges] = None
     artifact_kinds: Sequence[ArtifactKind] = field(default_factory=tuple)
@@ -522,6 +529,20 @@ def turns_document_from_rows(
         if hooks.turns_document_from_rows is not None:
             return hooks.turns_document_from_rows(rows, language, transcript_path)
     return None, "no_turns_hook"
+
+
+def provides_adfree_cut_from_rows() -> bool:
+    """Whether any loaded stage, built-in or an extension's, cuts ads from a raw document's rows."""
+    return any(hooks.adfree_cut_from_rows is not None for hooks in _all())
+
+
+def adfree_cut_from_rows(rows: Sequence[Any]) -> Optional[Tuple[List[int], Dict[str, Any]]]:
+    """The raw seqs today's ad cut keeps and its ad map: the first owner that sets the hook
+    answers; without one, None (a caller that must cut refuses)."""
+    for hooks in _all():
+        if hooks.adfree_cut_from_rows is not None:
+            return hooks.adfree_cut_from_rows(rows)
+    return None
 
 
 def corpus_rows_imported(conn: Any, corpus_root: Path) -> None:
@@ -1061,6 +1082,7 @@ def kg_graph_passes(
 __all__ = [
     "AnonTranscript",
     "AdfreeBase",
+    "AdfreeCutFromRows",
     "EpisodeHosts",
     "EpisodeInsights",
     "EpisodeSpeakers",
@@ -1106,6 +1128,7 @@ __all__ = [
     "RunFinalizedHook",
     "RunStartedHook",
     "adfree_base",
+    "adfree_cut_from_rows",
     "anon_transcript",
     "artifact_kinds",
     "batch_finalized",
