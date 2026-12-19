@@ -1,0 +1,2 @@
+extensions: ['mcp', 'intelligence', 'stages']
+{"dropped_segments": 2796, "kg_removed": 76, "listed": 263, "no_cut": 0, "no_documents": 0, "served": 3958, "sha_not_segments": 0, "unchanged": 3695}

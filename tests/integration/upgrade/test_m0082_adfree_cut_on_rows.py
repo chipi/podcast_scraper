@@ -8,6 +8,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from typing import AbstractSet, Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
 
 import pytest
@@ -17,12 +18,20 @@ from sqlalchemy.engine import Engine
 from podcast_scraper import stage_hooks
 from podcast_scraper.db.corpus_writer import ensure_source
 from podcast_scraper.db.schema import (
+    cluster_builds,
+    cluster_ids,
+    cluster_members,
+    clusters,
     content_items,
     corpus_metadata,
     corpus_revision,
     documents,
     entities,
     evidence,
+    insight_attribution,
+    insight_mentions,
+    insight_support,
+    insights,
     item_entities,
     item_nodes,
     item_sidecars,
@@ -49,6 +58,15 @@ pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
 EP = "ep-a"
 EP_B = "ep-b"
 PUBLISHED = dt.datetime(2026, 3, 1, 12, 0, tzinfo=dt.timezone.utc)
+#: What the reviewed rule writes besides evidence, in the order it writes it.
+REVIEWED_TABLES = (
+    "cluster_members",
+    "clusters",
+    "insight_mentions",
+    "insight_attribution",
+    "insight_support",
+    "insights",
+)
 TOUCHED = (
     "segments",
     "documents",
@@ -60,6 +78,7 @@ TOUCHED = (
     "item_sidecars",
     "content_items",
     "entities",
+    *REVIEWED_TABLES,
 )
 
 # (voice, text): a turn after the first starts with its newline; seq 3 is an ad in the middle, and
@@ -604,6 +623,13 @@ def test_apply_writes_exactly_the_cut_rows_and_nothing_else(
         "item_entities": 2,
         "context": 1,
         "bridge": 1,
+        "evidence_deleted": 0,
+        "insights_deleted": 0,
+        "insight_support": 0,
+        "insight_attribution": 0,
+        "insight_mentions": 0,
+        "cluster_members": 0,
+        "clusters_lowered": 0,
     }
     assert outcome.result["receipts_by_table"] == _migration(w).expected_receipts
     assert hashlib.sha256(w.list_path.read_bytes()).hexdigest() in outcome.result["message"]
@@ -655,7 +681,7 @@ def test_undo_restores_every_row_of_every_touched_table(
     outcome = _run(migrator, _migration(w))
     applied = _snapshot(engine)
     changed = {t for t in TOUCHED if applied[t] != before[t]}
-    assert changed == set(TOUCHED) - {"entities"}
+    assert changed == set(TOUCHED) - {"entities"} - set(REVIEWED_TABLES)
     undo = undo_migration(migrator, m.MIGRATION_ID)
     assert undo.receipts == outcome.receipts
     restored = _snapshot(engine)
@@ -823,7 +849,354 @@ def test_the_shipped_constants_are_the_shipped_list() -> None:
     raw = m.LIST_FILE.read_bytes()
     assert hashlib.sha256(raw).hexdigest() == m.LIST_SHA256
     items, kg = m.parse_list(raw)
-    assert len(items) == m.EXPECTED_ITEMS == 150
-    assert len(kg) == 39
-    assert m.EXPECTED_RECEIPTS["item_nodes"] == m.EXPECTED_RECEIPTS["item_entities"] == len(kg)
-    assert sum(m.EXPECTED_RECEIPTS.values()) == 230_710
+    assert len(items) == m.EXPECTED_ITEMS == 263
+    assert len(kg) == 76
+    receipts = m.EXPECTED_RECEIPTS
+    assert receipts["item_nodes"] == receipts["item_entities"] == len(kg)
+    assert receipts["documents"] == receipts["podcast_ad_maps"] == receipts["content_items"] == 263
+    evidence_rows, insight_names = m.parse_reviewed(raw)
+    assert len(evidence_rows) == 7
+    assert sum(len(v) for v in insight_names.values()) == 5
+    # Every reviewed evidence row is deleted (7), on top of the ones moved; its support and its
+    # insights go with it; the 6 member rows are those of the 3 clusters in two builds.
+    assert receipts["insights"] == 5 and receipts["insight_support"] == 7
+    assert receipts["cluster_members"] == receipts["clusters"] == 6
+    assert sum(receipts.values()) == 369_933
+    block = json.loads(raw.decode("utf-8"))["reviewed"]
+    assert sorted(i["class"] for i in block["insights"]) == ["ad-derived"] * 4 + [
+        "mis-grounded talk insight"
+    ]
+
+
+def _row(seq: int, body: str, label: str) -> SimpleNamespace:
+    return SimpleNamespace(
+        seq=seq,
+        text=body,
+        start_ms=seq * 1000,
+        end_ms=seq * 1000 + 900,
+        speaker_label=label,
+        voice_id=label,
+    )
+
+
+#: Raw: a turn of SPEAKER_04, an ad turn of SPEAKER_02, then SPEAKER_00 opens a turn.
+_RAW = [
+    _row(0, "SPEAKER_04: Come back after.", "SPEAKER_04"),
+    _row(1, "\nSPEAKER_02: This episode is sponsored.", "SPEAKER_02"),
+    _row(2, "\nSPEAKER_00: When we talk about it.", "SPEAKER_00"),
+    _row(3, " And that goes on.", "SPEAKER_00"),
+]
+
+
+def _adfree_after_the_ad(label_of_the_segment: str) -> List[Dict[str, Any]]:
+    """The ad-free rows: the ad turn is gone and the segment after it is stored as a continuation
+    that carries ``SPEAKER_00`` inline, as prod's item 305 seq 615 does."""
+    rows = [
+        _row(0, "SPEAKER_04: Come back after.", "SPEAKER_04"),
+        _row(1, " SPEAKER_00: When we talk about it.", label_of_the_segment),
+        _row(2, " And that goes on.", "SPEAKER_00"),
+    ]
+    for row, raw in zip(rows, (_RAW[0], _RAW[2], _RAW[3])):
+        row.start_ms, row.end_ms = raw.start_ms, raw.end_ms
+    return [dict(vars(r)) for r in rows]
+
+
+def test_a_continuation_with_its_own_label_inline_is_not_a_dropped_segment() -> None:
+    ns: Any = SimpleNamespace(raw_rows=_RAW, segs=_adfree_after_the_ad("SPEAKER_00"))
+    assert m._ItemCut._dropped(ns, [0, 2, 3]) == []
+
+
+def test_a_continuation_with_another_voices_label_inline_is_still_dropped() -> None:
+    ns: Any = SimpleNamespace(raw_rows=_RAW, segs=_adfree_after_the_ad("SPEAKER_04"))
+    assert m._ItemCut._dropped(ns, [0, 2, 3]) == [1]
+
+
+# -- the reviewed rule: evidence read as ad copy goes with the cut, and what hangs on it
+
+REVIEWED_ORDER = [*REVIEWED_TABLES, "evidence"]
+
+
+def _quote(c: Any, w: World, name: str, seq: int, first: str, last: str) -> int:
+    s = _span(OLD_TEXTS, seq, first, seq, last)
+    return int(
+        c.execute(
+            insert(evidence)
+            .values(
+                natural_id=f"{EP}:{name}",
+                item_id=w.item,
+                document_id=w.docs["adfree"],
+                speaker_id=w.ent["sponsor"],
+                start_seq=s.start_seq,
+                start_offset=s.start_offset,
+                end_seq=s.end_seq,
+                end_offset=s.end_offset,
+                char_start=s.char_start,
+                char_end=s.char_end,
+                text=s.text,
+            )
+            .returning(evidence.c.evidence_id)
+        ).scalar_one()
+    )
+
+
+def _insight(c: Any, w: World, name: str, rank: int, supports: Sequence[int]) -> int:
+    got = int(
+        c.execute(
+            insert(insights)
+            .values(
+                natural_id=f"{EP}:{name}",
+                item_id=w.item,
+                document_id=w.docs["adfree"],
+                insight_type="claim",
+                rank=rank,
+                routing_tag="surface",
+                text_origin="authored",
+                text=f"An insight, {name}.",
+            )
+            .returning(insights.c.insight_id)
+        ).scalar_one()
+    )
+    for ord_, evidence_id in enumerate(supports):
+        c.execute(insert(insight_support).values(insight_id=got, evidence_id=evidence_id, ord=ord_))
+    return got
+
+
+def _seed_reviewed(engine: Engine, tmp_path: Path) -> Tuple[World, Dict[str, int]]:
+    """Item A, and over its two cut segments two evidence rows ``ad1`` and ``ad2``, each the only
+    support of an insight (``ad`` and ``ad_tail``); ``ad`` also has an attribution, a mention and a
+    seat in a cluster of two, whose other seat is ``talk``, an insight on a quote that is kept. The
+    list names the two evidence rows and the two insights as reviewed."""
+    w = _seed(engine, tmp_path)
+    ids: Dict[str, int] = {}
+    with engine.begin() as c:
+        ids["ad1"] = _quote(c, w, "ad1", 3, "Buy", "today.")
+        ids["ad2"] = _quote(c, w, "ad2", 6, "Visit", "com.")
+        kept = c.execute(
+            select(evidence.c.evidence_id).where(evidence.c.natural_id == f"{EP}:before")
+        ).scalar_one()
+        ids["ad"] = _insight(c, w, "ad", 0, [ids["ad1"]])
+        ids["ad_tail"] = _insight(c, w, "ad-tail", 1, [ids["ad2"]])
+        ids["talk"] = _insight(c, w, "talk", 2, [int(kept)])
+        ids["kept_quote"] = int(kept)
+        c.execute(
+            insert(insight_attribution).values(
+                insight_id=ids["ad"], person_id=w.ent["host"], item_id=w.item
+            )
+        )
+        c.execute(
+            insert(insight_mentions).values(
+                insight_id=ids["ad"], entity_id=w.ent["acme"], kind="ABOUT", item_id=w.item, rank=0
+            )
+        )
+        build = c.execute(
+            insert(cluster_builds)
+            .values(rule_version="t", state="built")
+            .returning(cluster_builds.c.build_id)
+        ).scalar_one()
+        cluster = c.execute(
+            insert(cluster_ids)
+            .values(kind="insight", natural_id="c-ad")
+            .returning(cluster_ids.c.cluster_id)
+        ).scalar_one()
+        c.execute(
+            insert(clusters).values(
+                build_id=build,
+                cluster_id=cluster,
+                kind="insight",
+                label="Ad",
+                position=0,
+                member_count=2,
+            )
+        )
+        for insight_id in (ids["ad"], ids["talk"]):
+            c.execute(
+                insert(cluster_members).values(
+                    build_id=build, cluster_id=cluster, insight_id=insight_id
+                )
+            )
+        ids["build"], ids["cluster"] = int(build), int(cluster)
+    review(
+        w,
+        evidence_rows=[("ad1", ids["ad1"]), ("ad2", ids["ad2"])],
+        insight_names=["ad", "ad-tail"],
+    )
+    return w, ids
+
+
+def review(
+    w: World, evidence_rows: Sequence[Tuple[str, int]], insight_names: Sequence[str]
+) -> None:
+    """Write the world's list with its ``reviewed`` block."""
+    doc = json.loads(w.list_path.read_text(encoding="utf-8"))
+    doc["reviewed"] = {
+        "evidence": [
+            {"item": EP, "evidence_id": i, "natural_id": f"{EP}:{n}"} for n, i in evidence_rows
+        ],
+        "insights": [{"item": EP, "natural_id": f"{EP}:{n}"} for n in insight_names],
+    }
+    w.list_path.write_text(json.dumps(doc), encoding="utf-8")
+
+
+def _reviewed_migration(w: World) -> m.AdfreeCutOnRowsMigration:
+    base = _migration(w).expected_receipts
+    return _migration(
+        w,
+        expected_receipts={
+            **base,
+            "evidence": base["evidence"] + 2,
+            "insights": 2,
+            "insight_support": 2,
+            "insight_attribution": 1,
+            "insight_mentions": 1,
+            "cluster_members": 1,
+            "clusters": 1,
+        },
+    )
+
+
+def test_reviewed_evidence_goes_with_the_cut_and_so_does_what_hangs_on_it(
+    engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w, ids = _seed_reviewed(engine, tmp_path)
+    _hooks(monkeypatch, _cut(AD))
+    outcome = _run(migrator, _reviewed_migration(w))
+    assert outcome.result["verify"]["ok"] is True
+
+    def count(sql: str, **kw: Any) -> int:
+        return int(_rows(engine, sql, **kw)[0][0])
+
+    gone = [ids["ad1"], ids["ad2"]]
+    assert count("select count(*) from corpus.evidence where evidence_id = any(:g)", g=gone) == 0
+    assert (
+        count(
+            "select count(*) from corpus.insights where insight_id = any(:g)",
+            g=[ids["ad"], ids["ad_tail"]],
+        )
+        == 0
+    )
+    assert (
+        count("select count(*) from corpus.insight_support where evidence_id = any(:g)", g=gone)
+        == 0
+    )
+    assert (
+        count("select count(*) from corpus.insight_attribution where insight_id = :i", i=ids["ad"])
+        == 0
+    )
+    assert (
+        count("select count(*) from corpus.insight_mentions where insight_id = :i", i=ids["ad"])
+        == 0
+    )
+    # The insight on a kept quote, and that quote, are untouched.
+    assert count("select count(*) from corpus.insights where insight_id = :i", i=ids["talk"]) == 1
+    assert (
+        count("select count(*) from corpus.insight_support where insight_id = :i", i=ids["talk"])
+        == 1
+    )
+    # The cluster's count is its members: it held the deleted insight and the kept one.
+    seats = count(
+        "select count(*) from corpus.cluster_members where build_id = :b and cluster_id = :c",
+        b=ids["build"],
+        c=ids["cluster"],
+    )
+    assert (
+        seats
+        == 1
+        == count(
+            "select member_count from corpus.clusters where build_id = :b and cluster_id = :c",
+            b=ids["build"],
+            c=ids["cluster"],
+        )
+    )
+    counts = outcome.result["counts"]
+    assert {
+        k: counts[k]
+        for k in (
+            "evidence_deleted",
+            "insights_deleted",
+            "insight_support",
+            "insight_attribution",
+            "insight_mentions",
+            "cluster_members",
+            "clusters_lowered",
+        )
+    } == {
+        "evidence_deleted": 2,
+        "insights_deleted": 2,
+        "insight_support": 2,
+        "insight_attribution": 1,
+        "insight_mentions": 1,
+        "cluster_members": 1,
+        "clusters_lowered": 1,
+    }
+    assert outcome.result["receipts_by_table"] == _reviewed_migration(w).expected_receipts
+
+    # Receipted, and in cascade-safe order: dependents before the insight, the insight before its
+    # evidence (evidence rows moved earlier are updates, before this phase).
+    written = [
+        r[0]
+        for r in _rows(
+            engine,
+            "select target_table from corpus.migration_receipts where target_table = any(:t)"
+            " order by seq",
+            t=REVIEWED_ORDER,
+        )
+    ]
+    collapsed = [t for i, t in enumerate(written) if i == 0 or written[i - 1] != t]
+    assert collapsed[-len(REVIEWED_ORDER) :] == REVIEWED_ORDER
+
+
+def test_undo_restores_the_reviewed_rows_byte_equal(
+    engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w, _ids = _seed_reviewed(engine, tmp_path)
+    _hooks(monkeypatch, _cut(AD))
+    before = _snapshot(engine)
+    outcome = _run(migrator, _reviewed_migration(w))
+    assert _snapshot(engine) != before
+    undo = undo_migration(migrator, m.MIGRATION_ID)
+    assert undo.receipts == outcome.receipts
+    restored = _snapshot(engine)
+    assert {t: restored[t] for t in TOUCHED} == {t: before[t] for t in TOUCHED}
+
+
+def test_evidence_over_a_dropped_segment_that_is_not_reviewed_still_refuses(
+    engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w, _ids = _seed_reviewed(engine, tmp_path)
+    _hooks(monkeypatch, _cut(AD))
+    with engine.begin() as c:
+        _quote(c, w, "ad-unlisted", 3, "Acme", "today.")
+    _refused(engine, migrator, _reviewed_migration(w), "includes a dropped segment")
+
+
+def test_a_reviewed_evidence_row_that_is_not_over_a_dropped_segment_refuses(
+    engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w, ids = _seed_reviewed(engine, tmp_path)
+    _hooks(monkeypatch, _cut(AD))
+    review(
+        w,
+        evidence_rows=[("ad1", ids["ad1"]), ("ad2", ids["ad2"]), ("before", ids["kept_quote"])],
+        insight_names=["ad", "ad-tail"],
+    )
+    _refused(engine, migrator, _reviewed_migration(w), "not over a dropped segment")
+
+
+def test_a_kept_insights_support_on_deleted_evidence_refuses(
+    engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w, ids = _seed_reviewed(engine, tmp_path)
+    _hooks(monkeypatch, _cut(AD))
+    with engine.begin() as c:
+        _insight(c, w, "two-supports", 3, [ids["ad1"], ids["kept_quote"]])
+    _refused(engine, migrator, _reviewed_migration(w), "keep support")
+
+
+def test_an_insight_that_loses_all_support_but_is_not_reviewed_refuses(
+    engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w, ids = _seed_reviewed(engine, tmp_path)
+    _hooks(monkeypatch, _cut(AD))
+    with engine.begin() as c:
+        _insight(c, w, "unreviewed", 3, [ids["ad2"]])
+    _refused(engine, migrator, _reviewed_migration(w), "not the reviewed ones")

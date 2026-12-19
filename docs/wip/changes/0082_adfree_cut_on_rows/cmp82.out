@@ -1,0 +1,15 @@
+== the 264-item list against the 263 (builder before and after the body-rule fix, Common 17beabf9)
+old 264 new 263 both 263 same_seqs 263
+only_old 1 only_new 0
+dropped old 2797 new 2796 new_in_only_new 0
+only_old 091927a2-68c7-11f1-88b4-437c9e7e52a7
+== pre-186 168 against pre-186 167 (Common 46140555)
+old 168 new 167 both 167 same_seqs 167
+only_old 1 only_new 0
+dropped old 2370 new 2369 new_in_only_new 0
+only_old 091927a2-68c7-11f1-88b4-437c9e7e52a7
+== the shipped 150 against the 263
+old 150 new 263 both 150 same_seqs 115
+only_old 0 only_new 113
+dropped old 2058 new 2796 new_in_only_new 615
+diff 0ef0dda2-c60e-44d1-8d24-60d48e6d64fd [469, 470, 757, 849] [0, 469, 470, 757, 849]

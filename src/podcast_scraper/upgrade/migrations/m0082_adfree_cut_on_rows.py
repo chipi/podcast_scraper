@@ -1,10 +1,11 @@
 """0082 — the ad cut 0030 measures as missing, applied to the served ad-free rows (batch 3, rows).
 
-Common's 0030 re-runs today's ad cut on each served episode's stored raw text; 150 episodes on
-``c_rc_walk`` hold ad-free text that predates the German pattern row, so their German ad reads were
-not cut. After the cut-over the corpus is served from rows, so a file rerun changes no served byte;
-this migration applies the cut to the ad-free document's rows as they are (they lead the files on
-two items, 0072 and 0080). Record: ``docs/wip/changes/0082_adfree_cut_on_rows.md``.
+Common's 0030 re-runs today's ad cut on each served episode's stored raw text. The list names the
+263 episodes whose stored ad-free rows hold a segment today's cut drops (read on rhx, prod's
+2026-12-18 dump): the German pattern row, newer prod episodes, and the ad read body cut. After the
+cut-over the corpus is served from rows, so a file rerun changes no served byte; this migration
+applies the cut to the ad-free document's rows as they are (they lead the files on two items, 0072
+and 0080). Record: ``docs/wip/changes/0082_adfree_cut_on_rows.md``.
 
 Per listed item (``upgrade/lists/0082_adfree_cut_on_rows.json``), the cut is the
 ``adfree_cut_from_rows`` stage hook's answer on the raw document's rows, which public cannot
@@ -18,7 +19,10 @@ inserted), and every surface built from them follows: the document (corrected in
 evidence and search chunks (offsets and seqs; a chunk spanning a cut keeps its id and takes the
 range of its first and last kept segment), its ad map, the KG pairs found only in the cut text, and
 the names of those entities in the ``context`` and ``bridge`` sidecars. Evidence reaching a dropped
-segment refuses the run. Undo restores the receipts.
+segment refuses the run unless the list's ``reviewed`` block names it (ad copy, read): such evidence
+is deleted with the cut, and an insight whose every support is deleted goes with its mentions,
+attribution, support and cluster membership (the clusters' counts follow). Undo restores the
+receipts.
 """
 
 from __future__ import annotations
@@ -27,7 +31,9 @@ import copy
 import hashlib
 import json
 import re
+from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 from sqlalchemy import func, select, text
@@ -48,20 +54,26 @@ MIGRATION_ID = "0082_adfree_cut_on_rows"
 LIST_FILE = Path(__file__).resolve().parents[1] / "lists" / f"{MIGRATION_ID}.json"
 
 #: What verify checks the run against, written here and not read from the apply's inputs: the
-#: sha256 of the shipped list file's bytes, its item count and the receipts per table (record §4,
-#: read on c_rc_walk).
-LIST_SHA256 = "3f5c022f11e5796e6ea4e7b88e9b4937c73c9648f5ba89ccf9ed6210639c8632"
-EXPECTED_ITEMS = 150
+#: sha256 of the shipped list file's bytes, its item count and the receipts per table (record §4
+#: Revision 3, predicted on rhx).
+LIST_SHA256 = "f5df42bd2fb488bc41b0589c754ec3d299d5175c8c54b9ec0085d7bd7c4d44c8"
+EXPECTED_ITEMS = 263
 EXPECTED_RECEIPTS: Dict[str, int] = {
-    "segments": 216118,
-    "evidence": 10178,
-    "search_chunks": 3837,
-    "documents": 150,
-    "podcast_ad_maps": 150,
-    "item_sidecars": 49,
-    "item_nodes": 39,
-    "item_entities": 39,
-    "content_items": 150,
+    "segments": 343787,
+    "evidence": 17837,
+    "search_chunks": 7181,
+    "documents": 263,
+    "podcast_ad_maps": 263,
+    "item_sidecars": 108,
+    "item_nodes": 76,
+    "item_entities": 76,
+    "content_items": 263,
+    "insights": 5,
+    "insight_support": 7,
+    "insight_attribution": 4,
+    "insight_mentions": 51,
+    "cluster_members": 6,
+    "clusters": 6,
 }
 
 PREFIX = re.compile(r"^\n?([^\n:]{1,80}): ")
@@ -96,6 +108,26 @@ def parse_list(raw: bytes) -> Tuple[List[Listed], List[Pair]]:
     return [items[n] for n in sorted(items)], sorted(pairs)
 
 
+#: ``({(item, evidence natural id): evidence_id}, {item: {insight natural ids}})``, natural ids.
+Reviewed = Tuple[Dict[Tuple[str, str], int], Dict[str, Set[str]]]
+
+
+def parse_reviewed(raw: bytes) -> Reviewed:
+    """The list's ``reviewed`` block: the evidence rows read as ad copy (each deleted with the cut
+    that drops the segments it lies over) and the insights that go with them."""
+    block = json.loads(raw.decode("utf-8")).get("reviewed") or {}
+    evidence: Dict[Tuple[str, str], int] = {}
+    for entry in block.get("evidence", []):
+        key = (str(entry["item"]), str(entry["natural_id"]))
+        if key in evidence:
+            raise RowsRefused(f"{MIGRATION_ID}: reviewed evidence {key[1]} is listed twice")
+        evidence[key] = int(entry["evidence_id"])
+    insights: Dict[str, Set[str]] = {}
+    for entry in block.get("insights", []):
+        insights.setdefault(str(entry["item"]), set()).add(str(entry["natural_id"]))
+    return evidence, insights
+
+
 def body_sha256(texts: Sequence[str]) -> str:
     """A document's ``body_sha256``: the sha256 of its joined segment text."""
     return hashlib.sha256("".join(texts).encode("utf-8")).hexdigest()
@@ -115,6 +147,39 @@ def _labels_and_bodies(texts: Sequence[str]) -> Tuple[List[Optional[str]], List[
             labels.append(labels[-1] if labels else None)
             bodies.append(t[1:] if t.startswith(" ") else t)
     return labels, bodies
+
+
+_INLINE_LABEL = re.compile(r"^ ([^\n:]{1,80}): ")
+
+
+def comparable_bodies(texts: Sequence[str], speaker_labels: Sequence[Optional[str]]) -> List[str]:
+    """Each segment's body for matching an ad-free segment to a raw one: the screenplay prefix off,
+    and the label a same-voice continuation carries inline too when it is the segment's own
+    speaker label (a cut ad between two turns of one voice leaves ``" Label: body"``)."""
+    _, bodies = _labels_and_bodies(texts)
+    out: List[str] = []
+    for text_, body, own in zip(texts, bodies, speaker_labels):
+        inline = _INLINE_LABEL.match(text_)
+        out.append(text_[inline.end() :] if inline and own and inline.group(1) == own else body)
+    return out
+
+
+def dropped_seqs(
+    raw_rows: Sequence[Any], kept_raw: Sequence[int], adfree: Sequence[Any]
+) -> List[int]:
+    """The ad-free seqs whose ``(start_ms, end_ms, body)`` no kept raw segment has: the apply's
+    rule and the list builder's, one function."""
+    raw_bodies = comparable_bodies([r.text for r in raw_rows], [r.speaker_label for r in raw_rows])
+    keep = set(kept_raw)
+    keys = {
+        (r.start_ms, r.end_ms, raw_bodies[n].strip())
+        for n, r in enumerate(raw_rows)
+        if r.seq in keep
+    }
+    bodies = comparable_bodies([s.text for s in adfree], [s.speaker_label for s in adfree])
+    return [
+        s.seq for s, body in zip(adfree, bodies) if (s.start_ms, s.end_ms, body.strip()) not in keys
+    ]
 
 
 class _Cut:
@@ -244,13 +309,29 @@ class AdfreeCutOnRowsMigration(RowMigration):
                 "item_entities",
                 "context",
                 "bridge",
+                "evidence_deleted",
+                "insights_deleted",
+                "insight_support",
+                "insight_attribution",
+                "insight_mentions",
+                "cluster_members",
+                "clusters_lowered",
             ),
             0,
         )
+        reviewed_evidence, reviewed_insights = parse_reviewed(raw)
+        listed_items = {natural for natural, _sha, _dropped in items}
+        stray = {i for i, _n in reviewed_evidence} | set(reviewed_insights)
+        if stray - listed_items:
+            raise RowsRefused(f"{self.id}: the reviewed block names an item that is not listed")
         done: Set[int] = set()
         for natural, sha, dropped in items:
             removed = [e for i, e in pairs if i == natural]
-            done.add(_ItemCut(self.id, ctx, natural, sha, dropped, removed, counts).run())
+            reviewed = _Reviewed(
+                {n: eid for (i, n), eid in reviewed_evidence.items() if i == natural},
+                reviewed_insights.get(natural, set()),
+            )
+            done.add(_ItemCut(self.id, ctx, natural, sha, dropped, removed, reviewed, counts).run())
         return RowResult(
             item_ids=done,
             message=(
@@ -309,6 +390,45 @@ class AdfreeCutOnRowsMigration(RowMigration):
                 bad.append(f"document {before.get('document_id')}: not an ad-free transcript")
                 continue
             bad.extend(_problems(conn, int(before["document_id"])))
+        for before in conn.execute(
+            select(migration_receipts.c.before).where(
+                *here, migration_receipts.c.target_table == "clusters"
+            )
+        ).scalars():
+            count, members = conn.execute(
+                text(
+                    "SELECT c.member_count, (SELECT count(*) FROM corpus.cluster_members m"
+                    " WHERE m.build_id = c.build_id AND m.cluster_id = c.cluster_id)"
+                    " FROM corpus.clusters c WHERE c.build_id = :b AND c.cluster_id = :c"
+                ),
+                {"b": before["build_id"], "c": before["cluster_id"]},
+            ).one()
+            if count != members:
+                bad.append(f"cluster {before['build_id']}/{before['cluster_id']}: count {count}")
+        for table, column, query in (
+            (
+                "insights",
+                "insight_id",
+                text("SELECT count(*) FROM corpus.insights WHERE insight_id = ANY(:g)"),
+            ),
+            (
+                "evidence",
+                "evidence_id",
+                text("SELECT count(*) FROM corpus.evidence WHERE evidence_id = ANY(:g)"),
+            ),
+        ):
+            gone = [
+                int(b[column])
+                for b in conn.execute(
+                    select(migration_receipts.c.before).where(
+                        *here,
+                        migration_receipts.c.target_table == table,
+                        migration_receipts.c.after.is_(None),
+                    )
+                ).scalars()
+            ]
+            if gone and conn.execute(query, {"g": gone}).scalar_one():
+                bad.append(f"a deleted {table} row is back")
         if bad:
             return False, f"{len(bad)} problem(s), e.g. {bad[:3]}"
         return True, f"{n_docs} document(s) hold their segments' text, evidence and chunks inside"
@@ -351,10 +471,33 @@ def _problems(conn: Connection, doc: int) -> List[str]:
     return out
 
 
+@dataclass
+class _Reviewed:
+    """One item's reviewed rows: its evidence ``{natural id: evidence_id}`` and its insights'
+    natural ids."""
+
+    evidence: Dict[str, int]
+    insights: Set[str]
+
+
+@dataclass
+class _ReviewedPlan:
+    """What deleting an item's reviewed evidence writes, in the order it is written."""
+
+    gone: List[int]
+    evidence: List[int]
+    members: List[int] = field(default_factory=list)
+    lowered: Dict[Tuple[int, int], int] = field(default_factory=dict)
+    old_count: Dict[Tuple[int, int], int] = field(default_factory=dict)
+    mentions: List[Dict[str, Any]] = field(default_factory=list)
+    attribution: List[Dict[str, Any]] = field(default_factory=list)
+    supports: List[Dict[str, Any]] = field(default_factory=list)
+
+
 class _ItemCut:
     """One item's cut: everything is read and checked first (a refusal writes nothing for the
-    item), then written in dependency order: segments, document, evidence, chunks, ad map, KG,
-    sidecars, stamp."""
+    item), then written in dependency order: segments, document, evidence, chunks, the reviewed
+    evidence and what hangs on it, ad map, KG, sidecars, stamp."""
 
     def __init__(
         self,
@@ -364,11 +507,12 @@ class _ItemCut:
         listed_sha: str,
         listed_dropped: List[int],
         removed: List[str],
+        reviewed: _Reviewed,
         counts: Dict[str, int],
     ) -> None:
         self.mid, self.ctx, self.conn, self.rows = mid, ctx, ctx.conn, ctx.rows
         self.natural, self.listed_sha, self.listed_dropped = natural, listed_sha, listed_dropped
-        self.removed, self.counts = removed, counts
+        self.removed, self.reviewed, self.counts = removed, reviewed, counts
 
     def _refuse(self, why: str) -> RowsRefused:
         return RowsRefused(f"{self.mid}: {self.natural}: {why}")
@@ -410,7 +554,8 @@ class _ItemCut:
                 f"names {len(self.listed_dropped)} {self.listed_dropped[:20]}"
             )
         self.cut = _Cut(f"{self.mid}: {self.natural}", [s["text"] for s in self.segs], set(dropped))
-        evidence_plan = self._plan_evidence()
+        evidence_plan, deleted_evidence = self._plan_evidence()
+        reviewed_plan = self._plan_reviewed(deleted_evidence)
         chunk_plan = self._plan_chunks()
         kg_plan = self._plan_kg()
         self._write_segments()
@@ -419,6 +564,8 @@ class _ItemCut:
             if self.rows.update("evidence", {"evidence_id": evidence_id}, values):
                 self.counts["evidence_moved"] += 1
         self._write_chunks(chunk_plan)
+        if reviewed_plan is not None:
+            self._write_reviewed(reviewed_plan)
         self._write_ad_map(ad_map)
         self._write_kg(kg_plan)
         self._write_sidecars(kg_plan)
@@ -449,34 +596,32 @@ class _ItemCut:
 
     def _dropped(self, kept_raw: List[int]) -> List[int]:
         """The ad-free seqs whose ``(start_ms, end_ms, body)`` no kept raw segment has."""
-        _, raw_bodies = _labels_and_bodies([r.text for r in self.raw_rows])
-        keep = set(kept_raw)
-        keys = {
-            (r.start_ms, r.end_ms, raw_bodies[n].strip())
-            for n, r in enumerate(self.raw_rows)
-            if r.seq in keep
-        }
-        _, bodies = _labels_and_bodies([s["text"] for s in self.segs])
-        return [
-            s["seq"]
-            for s, body in zip(self.segs, bodies)
-            if (s["start_ms"], s["end_ms"], body.strip()) not in keys
-        ]
+        return dropped_seqs(self.raw_rows, kept_raw, [SimpleNamespace(**s) for s in self.segs])
 
     # -- reads that decide what is written
 
-    def _plan_evidence(self) -> List[Tuple[int, Dict[str, Any]]]:
-        cut, plan = self.cut, []
+    def _plan_evidence(self) -> Tuple[List[Tuple[int, Dict[str, Any]]], List[int]]:
+        """``(moves, deletions)``: the evidence rows to move, and the reviewed ones over a dropped
+        segment, to delete. One over a dropped segment that is not reviewed refuses; so does a
+        reviewed one that is not over one."""
+        cut, plan, deleted = self.cut, [], []
         for e in self.conn.execute(
             text(
-                "SELECT evidence_id, start_seq, start_offset, end_seq, end_offset, char_start,"
-                " char_end, text FROM corpus.evidence WHERE item_id = :i AND document_id = :d"
-                " ORDER BY evidence_id"
+                "SELECT evidence_id, natural_id, start_seq, start_offset, end_seq, end_offset,"
+                " char_start, char_end, text FROM corpus.evidence"
+                " WHERE item_id = :i AND document_id = :d ORDER BY evidence_id"
             ),
             {"i": self.item, "d": self.doc},
         ):
             if any(x in cut.dropped for x in range(e.start_seq, e.end_seq + 1)):
-                raise self._refuse(f"evidence {e.evidence_id} includes a dropped segment")
+                if self.reviewed.evidence.get(e.natural_id) != e.evidence_id:
+                    raise self._refuse(f"evidence {e.evidence_id} includes a dropped segment")
+                deleted.append(int(e.evidence_id))
+                continue
+            if e.natural_id in self.reviewed.evidence:
+                raise self._refuse(
+                    f"reviewed evidence {e.evidence_id} is not over a dropped segment"
+                )
             cs, ce = cut.offsets(e.start_seq, e.start_offset, e.end_seq, e.end_offset)
             if cut.joined[cs:ce] != e.text:
                 raise self._refuse(f"evidence {e.evidence_id} does not slice to its text after")
@@ -493,6 +638,117 @@ class _ItemCut:
             values = {k: v for k, v in now.items() if v != getattr(e, k)}
             if values:
                 plan.append((int(e.evidence_id), values))
+        if len(deleted) != len(self.reviewed.evidence):
+            raise self._refuse("a reviewed evidence row is not over a dropped segment of this item")
+        return plan, deleted
+
+    def _plan_reviewed(self, deleted: List[int]) -> Optional[_ReviewedPlan]:
+        """What deleting the reviewed evidence takes with it, read and checked before any write: the
+        insights whose every support is deleted, and their rows. An insight that keeps a support
+        refuses (its support row on deleted evidence would go with no insight to explain it); so
+        does one not in the reviewed block, a reviewed one that is not deleted, a canonical
+        representative or member, and a cluster whose count is not its members or would empty."""
+        if not deleted:
+            if self.reviewed.insights:
+                raise self._refuse("a reviewed insight has no reviewed evidence to go with")
+            return None
+        supports: Dict[int, Set[int]] = {}
+        for insight_id, evidence_id in self.conn.execute(
+            text(
+                "SELECT insight_id, evidence_id FROM corpus.insight_support WHERE insight_id IN"
+                " (SELECT insight_id FROM corpus.insight_support WHERE evidence_id = ANY(:e))"
+            ),
+            {"e": deleted},
+        ):
+            supports.setdefault(int(insight_id), set()).add(int(evidence_id))
+        gone = sorted(i for i, held in supports.items() if held <= set(deleted))
+        kept = sorted(set(supports) - set(gone))
+        if kept:
+            raise self._refuse(
+                f"insight(s) {kept} keep support but hold a support row on deleted evidence"
+            )
+        named = {
+            int(r.insight_id): (str(r.natural_id), int(r.item_id))
+            for r in self.conn.execute(
+                text(
+                    "SELECT insight_id, natural_id, item_id FROM corpus.insights"
+                    " WHERE insight_id = ANY(:i)"
+                ),
+                {"i": gone},
+            )
+        }
+        if {n for n, _item in named.values()} != self.reviewed.insights or any(
+            item != self.item for _n, item in named.values()
+        ):
+            raise self._refuse("the insights that lose all support are not the reviewed ones")
+        for table, query in (
+            (
+                "canonical_insight_members",
+                text(
+                    "SELECT count(*) FROM corpus.canonical_insight_members"
+                    " WHERE insight_id = ANY(:i)"
+                ),
+            ),
+            (
+                "canonical_insights",
+                text(
+                    "SELECT count(*) FROM corpus.canonical_insights"
+                    " WHERE representative_insight_id = ANY(:i)"
+                ),
+            ),
+        ):
+            n = self.conn.execute(query, {"i": gone}).scalar_one()
+            if n:
+                raise self._refuse(f"{n} {table} row(s) name a reviewed insight")
+        plan = _ReviewedPlan(gone=gone, evidence=list(deleted))
+        for r in self.conn.execute(
+            text(
+                "SELECT member_id, build_id, cluster_id FROM corpus.cluster_members"
+                " WHERE insight_id = ANY(:i) ORDER BY member_id"
+            ),
+            {"i": gone},
+        ):
+            plan.members.append(int(r.member_id))
+            key = (int(r.build_id), int(r.cluster_id))
+            plan.lowered[key] = plan.lowered.get(key, 0) + 1
+        for build, cluster in sorted(plan.lowered):
+            count, members = self.conn.execute(
+                text(
+                    "SELECT c.member_count, (SELECT count(*) FROM corpus.cluster_members m"
+                    " WHERE m.build_id = c.build_id AND m.cluster_id = c.cluster_id)"
+                    " FROM corpus.clusters c WHERE c.build_id = :b AND c.cluster_id = :c"
+                ),
+                {"b": build, "c": cluster},
+            ).one()
+            if count != members or members - plan.lowered[(build, cluster)] < 1:
+                raise self._refuse(
+                    f"cluster {build}/{cluster} has member_count {count} for {members} member(s), "
+                    f"and loses {plan.lowered[(build, cluster)]}"
+                )
+            plan.old_count[(build, cluster)] = int(count)
+        plan.mentions = [
+            {"insight_id": r.insight_id, "kind": r.kind, "entity_id": r.entity_id}
+            for r in self.conn.execute(
+                text(
+                    "SELECT insight_id, kind, entity_id FROM corpus.insight_mentions"
+                    " WHERE insight_id = ANY(:i) ORDER BY insight_id, kind, entity_id"
+                ),
+                {"i": gone},
+            )
+        ]
+        plan.attribution = [
+            {"insight_id": r.insight_id, "person_id": r.person_id}
+            for r in self.conn.execute(
+                text(
+                    "SELECT insight_id, person_id FROM corpus.insight_attribution"
+                    " WHERE insight_id = ANY(:i) ORDER BY insight_id, person_id"
+                ),
+                {"i": gone},
+            )
+        ]
+        plan.supports = [
+            {"insight_id": i, "evidence_id": e} for i in gone for e in sorted(supports[i])
+        ]
         return plan
 
     def _plan_chunks(self) -> List[Tuple[str, int, Dict[str, Any]]]:
@@ -620,6 +876,39 @@ class _ItemCut:
                 self.counts["chunks_deleted"] += 1
             elif self.rows.update("search_chunks", key, values):
                 self.counts[f"chunks_{what}"] += 1
+
+    def _write_reviewed(self, plan: _ReviewedPlan) -> None:
+        """Cascade-safe: the foreign keys to ``insights`` and ``evidence`` cascade, and the
+        framework refuses a delete that would carry rows away, so each dependent goes first. A
+        table with no ``item_id`` is written with ``item=``."""
+        rows, item = self.rows, self.item
+        for member in plan.members:
+            if rows.delete("cluster_members", {"member_id": member}, item=item):
+                self.counts["cluster_members"] += 1
+        for (build, cluster), lowered in sorted(plan.lowered.items()):
+            key = {"build_id": build, "cluster_id": cluster}
+            if rows.update(
+                "clusters",
+                key,
+                {"member_count": plan.old_count[(build, cluster)] - lowered},
+                item=item,
+            ):
+                self.counts["clusters_lowered"] += 1
+        for key in plan.mentions:
+            if rows.delete("insight_mentions", key):
+                self.counts["insight_mentions"] += 1
+        for key in plan.attribution:
+            if rows.delete("insight_attribution", key):
+                self.counts["insight_attribution"] += 1
+        for key in plan.supports:
+            if rows.delete("insight_support", key, item=item):
+                self.counts["insight_support"] += 1
+        for insight_id in plan.gone:
+            if rows.delete("insights", {"insight_id": insight_id}):
+                self.counts["insights_deleted"] += 1
+        for evidence_id in plan.evidence:
+            if rows.delete("evidence", {"evidence_id": evidence_id}):
+                self.counts["evidence_deleted"] += 1
 
     def _write_ad_map(self, ad_map: Dict[str, Any]) -> None:
         key = {"item_id": self.item, "document_id": self.doc}
