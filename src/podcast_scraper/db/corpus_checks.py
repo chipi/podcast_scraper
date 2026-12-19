@@ -627,6 +627,20 @@ CHECKS: tuple[Check, ...] = (
         "",
         offenders=lambda conn: _cleaned_documents_back(conn),
     ),
+    Check(
+        "retired_series_have_no_document",
+        "a series a migration retired (``documents_retired``) has no document: a writer that "
+        "skips the marker, or a row written around it, brings back what the migration deleted",
+        """
+        SELECT i.natural_id || ' ' || r.kind || ' ' || r.variant AS id
+        FROM corpus.documents_retired r
+        JOIN corpus.content_items i ON i.item_id = r.item_id
+        WHERE EXISTS (
+          SELECT 1 FROM corpus.documents d
+          WHERE d.item_id = r.item_id AND d.kind = r.kind AND d.variant = r.variant
+        )
+        """,
+    ),
 )
 
 #: A JSON path to every string shaped like an entity's written id, at any depth.

@@ -48,6 +48,7 @@ from ...db.schema import (
     content_items,
     corpus_migrations,
     documents,
+    documents_retired,
     evidence,
     insights,
     migration_receipts,
@@ -336,7 +337,14 @@ class CleanedDocumentsDeletedMigration(RowMigration):
             raise RowsRefused(
                 f"{self.id}: {len(refusals)} refusal(s), nothing written: " + "; ".join(refusals)
             )
-        counts = {"entries": 0, "documents": 0, "segments": 0, "refused": 0}
+        migration_id = int(
+            ctx.conn.execute(
+                select(corpus_migrations.c.migration_id).where(
+                    corpus_migrations.c.natural_id == MIGRATION_ID
+                )
+            ).scalar_one()
+        )
+        counts = {"entries": 0, "documents": 0, "segments": 0, "retired": 0, "refused": 0}
         items: Set[int] = set()
         for natural_id in sorted(listed):
             item = int(_item_id(ctx.conn, natural_id))
@@ -351,13 +359,24 @@ class CleanedDocumentsDeletedMigration(RowMigration):
                     counts["segments"] += 1
             if ctx.rows.delete("documents", {"document_id": doc}):
                 counts["documents"] += 1
+            ctx.rows.insert(
+                "documents_retired",
+                {
+                    "item_id": item,
+                    "kind": "transcript",
+                    "variant": "cleaned",
+                    "migration_id": migration_id,
+                },
+            )
+            counts["retired"] += 1
             counts["entries"] += 1
             items.add(item)
         return RowResult(
             item_ids=items,
             message=(
                 f"{counts['documents']} cleaned transcript document(s) and {counts['segments']} "
-                f"segment(s) of {counts['entries']} listed item(s) deleted, as listed in "
+                f"segment(s) of {counts['entries']} listed item(s) deleted and "
+                f"{counts['retired']} series retired, as listed in "
                 f"{self.list_file.name} sha256 {hashlib.sha256(raw).hexdigest()}"
             ),
             counts=counts,
@@ -445,7 +464,7 @@ class CleanedDocumentsDeletedMigration(RowMigration):
                 return False, f"{natural_id}: {orphans} segment(s) of a document that is gone"
         receipts = _this_run(conn)
         tables = {r[0] for r in receipts}
-        if not tables <= {"segments", "documents"}:
+        if not tables <= {"segments", "documents", "documents_retired"}:
             return False, f"receipts on other tables: {sorted(tables)}"
         doc_of: Dict[int, int] = {}
         for table, before in receipts:
@@ -477,10 +496,35 @@ class CleanedDocumentsDeletedMigration(RowMigration):
                     f"{natural_id}: {per_item.get(item, 0)} segment receipt(s), "
                     f"{self.expected[natural_id].segments} expected"
                 )
+        retired = {
+            tuple(r)
+            for r in conn.execute(
+                select(
+                    documents_retired.c.item_id,
+                    documents_retired.c.kind,
+                    documents_retired.c.variant,
+                ).where(
+                    documents_retired.c.migration_id
+                    == select(corpus_migrations.c.migration_id)
+                    .where(corpus_migrations.c.natural_id == MIGRATION_ID)
+                    .scalar_subquery()
+                )
+            ).all()
+        }
+        wanted = {(item, "transcript", "cleaned") for item in by_item}
+        if retired != wanted:
+            missing = sorted(by_item[i] for i, _k, _v in wanted - retired)
+            return False, (
+                f"the retired marker rows are not the {len(by_item)} expected "
+                f"(found {len(retired)}; no marker for {missing[:3]})"
+            )
+        marks = sum(1 for table, _before in receipts if table == "documents_retired")
+        if marks != len(by_item):
+            return False, f"{marks} retired marker receipt(s), {len(by_item)} expected"
         return True, (
             f"{len(by_item)} listed item(s) have no cleaned transcript document, keep their raw "
             f"and adfree ones, {len(doc_of)} document and {sum(per_item.values())} segment "
-            "receipt(s)"
+            f"receipt(s), {marks} series retired"
         )
 
 

@@ -294,7 +294,8 @@ def _write_documents(
     else:
         files = transcript_files(directory, base, episode_language(dict(member.doc)))
         written = import_documents(conn, item_id, files)
-        modules = import_podcast_modules(conn, item_id, files, written)
+        live = [f for f in files if f.variant in {d.variant for d in written}]
+        modules = import_podcast_modules(conn, item_id, live, written)
         kind = TRANSCRIPT
     return written, kind, modules
 

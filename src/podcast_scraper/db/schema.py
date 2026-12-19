@@ -678,6 +678,36 @@ documents = Table(
     Index("documents_supersedes_idx", "item_id", "kind", "variant", "supersedes_id"),
 )
 
+# An (item, kind, variant) a migration took away and no writer may write again (corpus_0038):
+# the writers read it by its key before they write a document, so a stale file of the item cannot
+# bring back what the migration deleted. One row per series; it follows its item.
+documents_retired = Table(
+    "documents_retired",
+    corpus_metadata,
+    Column("item_id", BigInteger, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("variant", Text, nullable=False),
+    Column("migration_id", BigInteger, nullable=False),
+    Column("retired_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    PrimaryKeyConstraint("item_id", "kind", "variant", name="documents_retired_pkey"),
+    ForeignKeyConstraint(
+        ["item_id"],
+        ["content_items.item_id"],
+        name="documents_retired_item_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["migration_id"],
+        ["corpus_migrations.migration_id"],
+        name="documents_retired_migration_fkey",
+    ),
+    CheckConstraint("kind IN ('transcript', 'article')", name="documents_retired_kind_check"),
+    CheckConstraint(
+        "variant IN ('raw', 'cleaned', 'adfree', 'en')", name="documents_retired_variant_check"
+    ),
+    Index("documents_retired_migration_idx", "migration_id"),
+)
+
 _SCOPES = "'person', 'organisation', 'topic', 'object'"
 
 # CRFC-005 section 6's autovacuum settings: on the edge tables since corpus_0009, and since
