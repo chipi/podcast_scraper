@@ -157,9 +157,14 @@ def undo_from_receipts(
     for row in last.values():
         target = root / row["relpath"]
         if is_transcript_name(target.name):
-            # A transcript restored here would bypass the register and never reach the rows.
-            refused.append(f"{row['relpath']}: a transcript file; not restored by a file undo")
-            continue
+            # Over rows a transcript restored here would bypass the register and never reach the
+            # rows; before the cut-over the files are the corpus. Imported here: the db package
+            # loads sqlalchemy, which no other undo needs.
+            from ..db.settings import corpus_served_from_rows
+
+            if corpus_served_from_rows():
+                refused.append(f"{row['relpath']}: a transcript file; not restored by a file undo")
+                continue
         backup = backup_dir(root, tag) / row["relpath"]
         current = file_sha(target)
         if row.get("sha_before") and current == row["sha_before"]:
