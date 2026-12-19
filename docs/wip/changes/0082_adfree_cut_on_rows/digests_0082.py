@@ -98,7 +98,8 @@ with engine.connect() as conn:
             print(table, out[f"{table}_in"][0], out[f"{table}_out"][0], flush=True)
             continue
         if kind == "members":
-            ins, outs = "insight_id = ANY(:g)", "NOT (insight_id = ANY(:g))"
+            ins = "coalesce(insight_id = ANY(:g), false)"
+            outs = "NOT coalesce(insight_id = ANY(:g), false)"
             p: Dict[str, Any] = {"g": insight_ids}
         elif kind == "clusters":
             ins, outs = "cluster_id = ANY(:c)", "NOT (cluster_id = ANY(:c))"

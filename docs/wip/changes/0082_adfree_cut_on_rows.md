@@ -1162,6 +1162,72 @@ _TODO_
   The prod run diffs the list's `reviewed` block against its own rows: 7 evidence, 5 insights, 6
   `cluster_members`, 6 `clusters`; any other count is NO-GO.
 
+### The rehearsal on `rhx` (batch 3's lock rehearsal, 2026-12-19; rhx is not prod)
+
+Code: `rehearsal/batch-3-lock` at `3dc2461c9` (0082 registered alone: 0068 revision 5 and a
+revision in 0070, 0071, 0072, 0073 and 0075), the image `rhx-lock-common:3dc2461-f19e468`
+(Public `3dc2461c9`, Common `f19e468f`), run through `rhxrun.py` as the `corpus-cutover` service
+(`upgrade run --database --yes`, first pending, the outcome hook on). The outcome is the shipped
+`0082_adfree_cut_on_rows.json`, built from the gate on `rhx_clone_twin` (369,933 rows changed, class
+full; that clone's ledger ended on `0081 applied` and its `corpus_revision` was 2236, rhx's).
+Later lock commits are run-sheet text only, outside the code closure.
+
+Outcome sha256: `f9d237aacdfa6fedfbcafd63a9ef0179532face54d1e1981bed66f2a75fe0004`
+
+| Step | Ledger run | Result |
+| --- | --- | --- |
+| dry run | 75 | ok, 369,933 receipts, 263 items; four failed lease beats (below) |
+| apply | 76 | ok, 369,933 receipts, 263 items; `corpus_revision` 2236 to 2237 |
+| undo | 77 | ok, receipts 369,933, restored 369,933, kept 0; status `undone`, revision 2238 |
+| apply again | 78 | ok, 369,933 receipts, 263 items; revision 2239 |
+
+- **Before the apply (S14):** S1 `7|7`; S2 `5|7|4|51|6`; S3 the six cluster rows 3/3, 2/2, 2/2 in
+  builds 22 and 23; all 20,834 clusters have `member_count` equal to their members. Digests of every
+  table 0082 touches, per table inside and outside the 263 items (`digests_0082.py`,
+  `rhx_rehearsal/digests_before.json`), taken read-only as `corpus_ro` in batches of 25 items.
+- **After the apply (run 76), S1 to S12:**
+  - S1 `0|0`. S2 `0|0|0|0|0`. S3 clusters 22140 and 26678 `1/1`, 4846 `2/2` in both builds;
+    20,834 clusters, 0 with a count other than their members.
+  - S4 receipts by table equal the 15 expected, deletes: segments 173,284, evidence 7, insights 5,
+    insight_support 7, insight_attribution 4, insight_mentions 51, cluster_members 6, item_nodes 76,
+    item_entities 76, search_chunks 2; inserts: segments 170,488; `after IS NULL` 0 in every table.
+  - S5 deleted evidence `{46768,86302,98271,98272,98273,98274,98275}`, insights
+    `{23767,44153,50115,50116,50117}`.
+  - S6 263 documents, 263 bumped to `corrected`, 263 sha equal to the joined segments, 263 dense.
+  - S7 226,600 segments and 9,916 chunks.
+  - S8 (the one-query form passed the read-only role's statement timeout, so per document in
+    `after_checks_0082.py`): 24,633 evidence rows, 0 not slicing to their text, 0 out of range; 9,916
+    chunks, 0 out of range; 0 documents with seqs not contiguous or a body sha not the joined text.
+  - S9 0 receipts outside the 263's documents; 0 other documents updated since the run began.
+  - S10 status `applied`, `corpus_revision` 2237.
+  - S11 the builder (`list_from_rows.py`, read-only) lists 0: `served 3958, unchanged 3958`.
+  - S12 5 `embeddings` rows stay; `nli_scores` rows for the 5 insights: 0.
+- **Digests after the apply:** every table's rows outside the 263 equal before, for 15 of the 16 tables
+  digested by item. The first `cluster_members` outside digest was wrong: its predicate
+  `NOT (insight_id = ANY(...))` drops the rows whose `insight_id` is null (20,232 theme and
+  storyline members), so before and after were not comparable. The script is fixed
+  (`coalesce`); the before-state of that one digest is shown through the undo instead (below).
+- **Undo (run 77):** 369,933 restored, 0 kept, no refusal. Every digest, inside and outside the 263,
+  equal to before for the other 15 tables; `cluster_members` inside the reviewed insights equals before
+  (`01660db2…`, 6 rows) and its fixed outside digest equals the one after the apply (49,354 rows).
+  S1 and S2's counts are back at `7|7` and `5|6`.
+- **Apply again (run 78):** the same receipts by table, S1 to S12 as above, `after_checks` equal to
+  the first apply's, and every digest equal to the first apply's except `documents`, `item_sidecars`
+  and `content_items` inside the 263 (and the revision): the first run's measure showed those
+  differ between two applies only in their `updated_at` stamps (`reapply_check.py`); I did not
+  repeat that comparison here.
+- **Migrator connections, sampled** (`migrator_peak.py`, as `corpus_ro`, every 0.2 s; the lines are
+  in `rhx_rehearsal/migrator_peak.log`): apply PEAK 2 (`corpus-cutover`, `corpus-cutover`: the
+  chain's connection and a heartbeat's), undo PEAK 2 (the same pair), apply again PEAK 2 (the same
+  pair). The apply also showed `public-rhxpsql` as a second session once (another session's
+  default-role query, not the chain's). No run showed 3. The sampler is a lower bound: a connection
+  open for milliseconds can fall between samples. The dry run (run 75) ran without a sampler, and
+  its four tracebacks were a heartbeat refused because another session (`public-rhxcli-m0084`) held
+  the second slot; the apply and the re-apply logged no failed beat.
+- **Not run:** a second apply of 0082 itself is refused only in the fixture test (`upgrade run`
+  takes the next pending migration, and none is registered after 0082 here); the full `upgrade
+  verify`; the prod diff of the `reviewed` block against prod's rows (above, C5).
+
 ## 11. After apply / deploy
 
 _TODO_
