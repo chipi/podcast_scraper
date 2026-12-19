@@ -95,7 +95,7 @@ from sqlalchemy.dialects.postgresql import (
 from sqlalchemy.engine import Connection, Engine
 
 from podcast_scraper.content_types import PODCAST_ONLY
-from podcast_scraper.db import leases
+from podcast_scraper.db import analyze, leases
 from podcast_scraper.db.graph import _served, _shown, first_speaker, insight_shown
 from podcast_scraper.db.schema import (
     cluster_builds,
@@ -132,6 +132,18 @@ RESOURCE = leases.build_resource("projections")
 WORK_MEM = "64MB"
 #: Builds kept: the published one and the one before it.
 KEEP = 2
+#: The tables a build writes, analyzed before it publishes: autoanalyze has not seen a new
+#: ``build_id``'s rows when a reader first queries them, and the planner then estimates one row
+#: (0070's verify spent 15 minutes on that plan on prod, 0.13 s with statistics).
+BUILT_TABLES = (
+    "entity_item_counts",
+    "entity_type_counts",
+    "entity_weeks",
+    "cluster_reach",
+    "person_rankings",
+    "topic_relations",
+    "topic_speakers",
+)
 #: The related topics kept per topic: the related-topics route's ``k`` maximum.
 RELATED_PER_TOPIC = 200
 #: ``topic_relations.kind`` for two topics ABOUT the same insight.
@@ -688,6 +700,8 @@ def build_in(
         ).first()
         if published is not None and published.inputs == inputs:
             return Build(build_id=int(published.build_id), stats={}, unchanged=True)
+    # Before anything is written: ANALYZE only warns and skips a table the role may not analyze.
+    analyze.require_maintain(conn, BUILT_TABLES)
     build_id = int(
         conn.execute(
             insert(projection_builds)
@@ -704,6 +718,9 @@ def build_in(
         "topic_relations": _write_topic_relations(conn, build_id, viewer=Viewer.PUBLIC),
         "topic_speakers": _write_topic_speakers(conn, build_id, viewer=Viewer.PUBLIC),
     }
+    # In this transaction (ANALYZE counts its own inserted rows), so the statistics commit with
+    # the build and no reader sees the published build without them.
+    stats["analyzed"] = analyze.analyze(conn, BUILT_TABLES)
     stats["builds_deleted"] = len(_publish(conn, build_id, at))
     conn.execute(
         update(projection_builds)
