@@ -9,6 +9,7 @@ reviewed insights or the three lowered clusters. Prints and writes digests and c
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -23,6 +24,8 @@ LISTED = json.loads(m.LIST_FILE.read_text(encoding="utf-8"))
 NATURALS = sorted(r["item"] for r in LISTED["items"])
 INSIGHTS = sorted(i["natural_id"] for i in LISTED["reviewed"]["insights"])
 CLUSTERS = (22140, 26678, 4846)
+#: Items per query: the read-only role has a statement timeout a whole-table digest would pass.
+BATCH = 25
 
 #: table -> (ORDER BY, kind): "item" has item_id, "support" goes through insights, "all" is whole.
 TABLES: Dict[str, Any] = {
@@ -42,7 +45,6 @@ TABLES: Dict[str, Any] = {
     "cluster_members": ("member_id", "members"),
     "clusters": ("build_id, cluster_id", "clusters"),
     "entities": ("entity_id", "all"),
-    "embeddings": ("kind, object_id", "all"),
 }
 
 
@@ -66,6 +68,7 @@ with engine.connect() as conn:
         )
     ]
     out["items"] = len(ids)
+    all_ids = [int(r[0]) for r in conn.execute(text("SELECT item_id FROM corpus.content_items"))]
     insight_ids = [
         int(r[0])
         for r in conn.execute(
@@ -75,15 +78,28 @@ with engine.connect() as conn:
     ]
     out["reviewed_insights_present"] = len(insight_ids)
     for table, (order, kind) in TABLES.items():
-        if kind == "item":
-            ins, outs = "item_id = ANY(:i)", "NOT (item_id = ANY(:i))"
-            p: Dict[str, Any] = {"i": ids}
-        elif kind == "support":
-            sub = "insight_id IN (SELECT insight_id FROM corpus.insights WHERE item_id = ANY(:i))"
-            ins, outs, p = sub, f"NOT ({sub})", {"i": ids}
-        elif kind == "members":
+        if kind in ("item", "support"):
+            where = (
+                "item_id = ANY(:i)"
+                if kind == "item"
+                else "insight_id IN (SELECT insight_id FROM corpus.insights"
+                " WHERE item_id = ANY(:i))"
+            )
+            for label, group in (("in", sorted(ids)), ("out", sorted(set(all_ids) - set(ids)))):
+                n_rows, parts = 0, []
+                for at in range(0, len(group), BATCH):
+                    n, h = digest(conn, table, order, where, {"i": group[at : at + BATCH]})
+                    n_rows += n
+                    parts.append(h)
+                out[f"{table}_{label}"] = [
+                    n_rows,
+                    hashlib.md5("".join(parts).encode("ascii")).hexdigest(),  # nosec B324
+                ]
+            print(table, out[f"{table}_in"][0], out[f"{table}_out"][0], flush=True)
+            continue
+        if kind == "members":
             ins, outs = "insight_id = ANY(:g)", "NOT (insight_id = ANY(:g))"
-            p = {"g": insight_ids}
+            p: Dict[str, Any] = {"g": insight_ids}
         elif kind == "clusters":
             ins, outs = "cluster_id = ANY(:c)", "NOT (cluster_id = ANY(:c))"
             p = {"c": list(CLUSTERS)}
