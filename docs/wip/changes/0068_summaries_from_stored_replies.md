@@ -359,6 +359,37 @@ It is made first on `rehearsal/batch-3-lock`, the lock's own procedure run once 
   it. `test_extension_corpus_migrations.py:34-40` compares against `registry._MIGRATIONS`, so it
   follows the list by construction. Both stay green.
 
+### Revision 5: `registry.py` registers 0082
+
+Dated: 2026-12-19T17:07Z
+
+Revision 4 left 0082 out ("0082 waits on the ad rule's review"). That review is done (0082's
+record §5 and §8 for the 263) and database gave the go for 0082's chain on `rhx`, so it registers
+now, on `rehearsal/batch-3-lock` (the lock's own procedure run early on `rhx`).
+
+- **The change.** One import, `from .migrations.m0082_adfree_cut_on_rows import
+  AdfreeCutOnRowsMigration`, and one entry `AdfreeCutOnRowsMigration()` after
+  `BridgeIdsOnTheirRowsMigration()`. No other line of `registry.py`. 0083 and 0084 are not in it.
+- **The order, integers.** With no extension, the row migrations from 0068 on are 12 ids: the
+  eleven of revision 4, then 0082 at `to_version` 2.8.32 (`m0082_adfree_cut_on_rows.py:281`),
+  strictly above 0081's 2.8.31. With the two stand-ins for Common's 0074 and 0076 the list is 14
+  ids, versions still strictly increasing. `tests/unit/upgrade/test_batch3_registry_order.py`
+  gains the 0082 row in `PUBLIC`; its two tests stay two.
+- **The landing test.** `test_every_registered_migration_under_the_regime_is_allowed_to_land`
+  lists 12 ids today (run on this tree before the edit); after it, 0082 (a record and a gate
+  report but no shipped outcome until it is built on the chain) and 0079, 0080 and 0081 (their
+  outcomes go stale) join the stale ones. The count after the edit is in the commit's gates. Still
+  the known state (run sheet §2 item 2), not a new failure.
+- **Code digests move.** `upgrade.registry` is in every migration's import closure (597 modules,
+  one shared digest `23d5efcd5d88` for 0068 and 0070 to 0081), so every shipped outcome is stale
+  after this edit. 0068's and those of 0070 to 0078 already were (digests `4937406f…` and
+  `2caccc7b…`); the outcomes of 0079, 0080 and 0081 are at `23d5efcd…` and go stale with it. All
+  are rebuilt on the chain at the lock (§2 item 3). The records of 0070, 0071, 0072, 0073 and 0075 list `registry.py` and
+  each carry a revision saying so.
+- **Must not move:** no migration module, no outcome file, no other registry entry,
+  `test_registry_consistency.py`, `test_extension_corpus_migrations.py` (at
+  `tests/unit/podcast_scraper/upgrade/`; revision 4 cited a `quality/` path that does not exist).
+
 ## 5. Acceptance
 
 Dated: 2026-12-11T07:37
@@ -417,6 +448,19 @@ runner, the ten modules and the landing check: "RESULT: accept".
   - `upgrade list` shows the row migrations in order.
 - It read only the first 80 lines of `test_registry_consistency.py`, and did not re-derive 0068's
   staleness.
+
+### Revision 5's acceptance
+
+Dated: 2026-12-19T17:10Z
+
+One fresh reader (sonnet reviewer, `Review budget: 8 minutes`) read revision 5 and the five other
+revisions for this registration in one pass: "RECORD 0068: accept". It confirmed the class
+(`m0082_adfree_cut_on_rows.py:276`), the id (`:53`), `to_version` 2.8.32 (`:281`) above 0081's
+2.8.31, the 12 ids (14 with the stand-ins) from `PUBLIC`'s 11 rows plus 0082, and 0068's stored
+digest `4937406f`. Its notes: the count "12 ids today" for the landing test was not run by it (it
+is the count printed on this tree before the edit); and the digest claim depends on
+`upgrade/__init__.py:30`, a `TYPE_CHECKING` import that `outcome_hook._imports` counts (it walks
+the AST), so it is true and fragile.
 
 ## 6. Build
 

@@ -151,6 +151,25 @@ quoted served insights on the chain clone (`quoted_no_segment_chain0074.out`). A
 the C1 revision (2026-12-12) found this and the stale text fixed here; its verdict was ACCEPT WITH
 CONDITIONS, each closed in this revision.
 
+### Revision: `registry.py` registers 0082
+
+Dated: 2026-12-19T17:07Z
+
+`upgrade/registry.py` is a path this record lists, so registering 0082 is a revision of it (0068's
+record, revision 5, carries the change). `registry.py` gains the import
+`m0082_adfree_cut_on_rows.AdfreeCutOnRowsMigration` and one entry after
+`BridgeIdsOnTheirRowsMigration()`; no other line.
+
+- **This migration's module, list and plan do not change:** no line of its file, its list or its
+  plan inputs is touched, and its behaviour is not (the registry only names classes).
+- **Its code digest does change.** `upgrade.registry` is in every migration's import closure here
+  (`outcome_hook.module_closure`: 597 modules, `podcast_scraper.upgrade.registry` among them), so
+  any edit to `registry.py` moves the one digest they share (now `23d5efcd5d88`, the same for
+  0068 and 0070 to 0081). Its shipped outcome (code digest `2caccc7b…`) is already stale against
+  the tree (`23d5efcd5d88`) and stays so; it is rebuilt on the chain
+  at the lock (run sheet §2 item 3), as revision 4 of 0068's record already says.
+- **Must not move:** this record's gate integers, the order of the registered ids.
+
 ## 5. Acceptance
 
 Dated: 2026-12-12T01:25
@@ -198,6 +217,16 @@ insights hidden (the rule change: an insight with no quote keeps its stored flag
 
 Not covered here: search-index rows (`search_chunks` carry no flag), ranks (0075 writes none),
 the GI artifact restated from rows (`artifacts_from_rows.py:354-359`, which follows the columns).
+
+### Acceptance of the `registry.py` revision
+
+Dated: 2026-12-19T17:10Z
+
+One fresh reader (sonnet reviewer, `Review budget: 8 minutes`) read this revision and 0068's,
+0070's, 0071's, 0072's and 0073's in one pass: "RECORD 0075: accept". It confirmed the stored
+outcome's digest `2caccc7b` and the closure claim (the parent package's `__init__.py:30`, a
+`TYPE_CHECKING` import that `outcome_hook._imports` counts). Its note: line 281 ("registration
+after 0074 at the lock") is earlier history; line 229 was already updated.
 
 ## 6. Build
 

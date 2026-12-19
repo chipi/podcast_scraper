@@ -218,6 +218,25 @@ The second reader's checks, added to the first's below:
   shipped sample registry has 4 `org:example-*` publishers and names 0 of the 100 (measured with
   the same script), so it is refused.
 
+### Revision: `registry.py` registers 0082
+
+Dated: 2026-12-19T17:07Z
+
+`upgrade/registry.py` is a path this record lists, so registering 0082 is a revision of it (0068's
+record, revision 5, carries the change). `registry.py` gains the import
+`m0082_adfree_cut_on_rows.AdfreeCutOnRowsMigration` and one entry after
+`BridgeIdsOnTheirRowsMigration()`; no other line.
+
+- **This migration's module, list and plan do not change:** no line of its file, its list or its
+  plan inputs is touched, and its behaviour is not (the registry only names classes).
+- **Its code digest does change.** `upgrade.registry` is in every migration's import closure here
+  (`outcome_hook.module_closure`: 597 modules, `podcast_scraper.upgrade.registry` among them), so
+  any edit to `registry.py` moves the one digest they share (now `23d5efcd5d88`, the same for
+  0068 and 0070 to 0081). Its shipped outcome (code digest `2caccc7b…`) is already stale against
+  the tree (`23d5efcd5d88`) and stays so; it is rebuilt on the chain
+  at the lock (run sheet §2 item 3), as revision 4 of 0068's record already says.
+- **Must not move:** this record's gate integers, the order of the registered ids.
+
 ## 5. Acceptance
 
 Dated: 2026-12-11
@@ -241,6 +260,16 @@ and the code named there:
    plus 0 merged orgs, and receipts by table. Each is added in section 4.
 
 The step-8 spot checks are both readers', listed in section 4.
+
+### Acceptance of the `registry.py` revision
+
+Dated: 2026-12-19T17:10Z
+
+One fresh reader (sonnet reviewer, `Review budget: 8 minutes`) read this revision and 0068's,
+0070's, 0072's, 0073's and 0075's in one pass: "RECORD 0071: accept". It confirmed the stored
+outcome's digest `2caccc7b` and that `upgrade.registry` is in the closure (via the parent
+package's `__init__.py:30`, a `TYPE_CHECKING` import that `outcome_hook._imports` counts). No
+contradiction in this record.
 
 ## 6. Build
 

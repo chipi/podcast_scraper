@@ -41,6 +41,7 @@ from .migrations.m0078_news_items_source_title import NewsItemsSourceTitleMigrat
 from .migrations.m0079_operations_rows_from_files import OperationsRowsFromFilesMigration
 from .migrations.m0080_host_names_guarded import HostNamesGuardedMigration
 from .migrations.m0081_bridge_ids_on_their_rows import BridgeIdsOnTheirRowsMigration
+from .migrations.m0082_adfree_cut_on_rows import AdfreeCutOnRowsMigration
 
 # Source of truth, declared in intended apply order. 0001 migrates from FAISS when
 # present; 0002 builds natively only when 0001 left no index — together they
@@ -150,6 +151,7 @@ _MIGRATIONS: List[Migration] = [
     OperationsRowsFromFilesMigration(),
     HostNamesGuardedMigration(),
     BridgeIdsOnTheirRowsMigration(),
+    AdfreeCutOnRowsMigration(),
 ]
 
 

@@ -238,6 +238,25 @@ Spot checks for the step-8 reader, each read from the rows after the apply:
    with prefixes left matches its `cleaned_left.tsv` count.
 6. 26e8d56c SPEAKER_00 ("Hannah Fry", the voice the verdict says is Demis Hassabis) is unnamed.
 
+### Revision: `registry.py` registers 0082
+
+Dated: 2026-12-19T17:07Z
+
+`upgrade/registry.py` is a path this record lists, so registering 0082 is a revision of it (0068's
+record, revision 5, carries the change). `registry.py` gains the import
+`m0082_adfree_cut_on_rows.AdfreeCutOnRowsMigration` and one entry after
+`BridgeIdsOnTheirRowsMigration()`; no other line.
+
+- **This migration's module, list and plan do not change:** no line of its file, its list or its
+  plan inputs is touched, and its behaviour is not (the registry only names classes).
+- **Its code digest does change.** `upgrade.registry` is in every migration's import closure here
+  (`outcome_hook.module_closure`: 597 modules, `podcast_scraper.upgrade.registry` among them), so
+  any edit to `registry.py` moves the one digest they share (now `23d5efcd5d88`, the same for
+  0068 and 0070 to 0081). Its shipped outcome (code digest `2caccc7b…`) is already stale against
+  the tree (`23d5efcd5d88`) and stays so; it is rebuilt on the chain
+  at the lock (run sheet §2 item 3), as revision 4 of 0068's record already says.
+- **Must not move:** this record's gate integers, the order of the registered ids.
+
 ## 5. Acceptance
 
 Reviewed by fresh readers (Sonnet), each reading cold: REVISE at the third, fourth and fifth
@@ -254,6 +273,17 @@ revision note's wording, the swap-link count), fixed; then ACCEPT (2026-12-11, 2
   transcript chunks of the 39 items whose adfree text changes and the 2 quotes, and nothing else
   (fingerprints changed for exactly those natural ids).
 - The projections build after the commit records the corpus revision 0072 bumped.
+
+### Acceptance of the `registry.py` revision
+
+Dated: 2026-12-19T17:10Z
+
+One fresh reader (sonnet reviewer, `Review budget: 8 minutes`) read this revision and 0068's,
+0070's, 0071's, 0073's and 0075's in one pass: "RECORD 0072: accept". It confirmed the stored
+outcome's digest `2caccc7b` and the closure claim (the parent package's `__init__.py:30`, a
+`TYPE_CHECKING` import that `outcome_hook._imports` counts). Its note: lines 20 and 284 of this
+record still say "Not registered" and that it waits for 0068; that is the earlier history and
+revision 4 of 0068's record, not a contradiction.
 
 ## 6. Build
 
