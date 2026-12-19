@@ -1496,7 +1496,7 @@ def _invalidate_translation(
                 continue
             if _os.path.isfile(canon_abs):
                 stale = f"{canon_abs}.stale.tmp"
-                _os.replace(canon_abs, stale)
+                transcript_writes.replace_transcript(canon_abs, stale)
                 stashed.append(stale)
             transcript_writes.replace_transcript(src_abs, canon_abs)
             moved.append((canon_abs, src_abs))
@@ -1514,7 +1514,7 @@ def _invalidate_translation(
                 logger.warning("    rollback failed for %s", canon_abs, exc_info=True)
         for stale in reversed(stashed):
             try:
-                _os.replace(stale, stale[: -len(".stale.tmp")])
+                transcript_writes.restore_transcript(stale, stale[: -len(".stale.tmp")])
             except OSError:
                 logger.warning("    could not restore %s", stale, exc_info=True)
         return
@@ -1522,6 +1522,7 @@ def _invalidate_translation(
     for stale in stashed:
         try:
             _os.remove(stale)
+            transcript_writes.discard(stale)
         except OSError:
             logger.warning("    stale translation left behind at %s", stale)
     logger.info(
