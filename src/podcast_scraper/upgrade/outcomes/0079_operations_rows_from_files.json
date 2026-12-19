@@ -14,9 +14,9 @@
   "0077_summaries_from_unparsed_replies",
   "0078_news_items_source_title"
  ],
- "code_digest": "23d5efcd5d883b5edd4d30b640484c0f72c4125af633590164914f0739498a4d",
+ "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
  "code_dirty": false,
- "code_sha": "8dc49f9b3f754e1077de8da759f625628d64204d",
+ "code_sha": "9f8ddda74884105554cb4b13057d1b81c21c17d5",
  "computed_class": "full",
  "conditions": [
   "- **C1** The news runs counted and \u00a71-\u00a72's sentence corrected (met: \u00a77, this commit).",
@@ -196561,7 +196561,7 @@
  "plan_sha256": "765216d4bed80dc9ee268ef2cc59d5dc00e5dcf55c087c190f335801f0e6da06",
  "scoreboard_after": {},
  "scoreboard_before": {},
- "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037, 0068 and 0070-0078 applied, publishers.yaml 9719f820 after 9b; feeds/ operations files from snapshot-prod-20261218-143259 (37,654 members, Infra) (lock rehearsal)",
+ "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
  "verdict": "GO WITH CONDITIONS",
  "verdicts_sha256": null
 }

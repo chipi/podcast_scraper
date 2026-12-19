@@ -36,18 +36,18 @@
     "source_events": 9373
   },
   "apply_message": "538 corpus_incidents, 2 parked_items, 9081 processing_manifests, 7916 run_item_outcomes, 9373 source_events copied from the files under /work/infra/rhx/corpus, around 0 live row(s)",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/closelistening",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild?application_name=public-rhxgate",
   "code": {
     "dirty": false,
-    "sha": "8dc49f9b3f754e1077de8da759f625628d64204d"
+    "sha": "9f8ddda74884105554cb4b13057d1b81c21c17d5"
   },
-  "code_digest": "23d5efcd5d883b5edd4d30b640484c0f72c4125af633590164914f0739498a4d",
+  "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-19T13:38:21Z",
+  "measured_at": "2026-12-19T23:54:14Z",
   "migration": "0079_operations_rows_from_files",
   "plan": [
     {
@@ -196590,7 +196590,7 @@
   },
   "scoreboard_after": {},
   "scoreboard_before": {},
-  "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037, 0068 and 0070-0078 applied, publishers.yaml 9719f820 after 9b; feeds/ operations files from snapshot-prod-20261218-143259 (37,654 members, Infra) (lock rehearsal)",
+  "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
   "verdicts_sha256": null,
   "verify": {
     "message": "26910 row(s) written around 0 live row(s), the live rows unchanged; 2152 run(s)' failed rows match their summaries; the readers read 2 parked, 2 refusal(s), 9081 manifest(s) and 80 source(s)' events as the files and the live rows hold them",

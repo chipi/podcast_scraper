@@ -451,6 +451,16 @@ Verdict: GO WITH CONDITIONS
 The checks log for the committed tree: changed-file gates (`make gates-changed`) and the module's
 tests, quoted in the commit; the whole-repo `make ci-fast` is left to CI (the X3 rule).
 
+**Outcome (2026-12-19, the lock's outcome rebuild, run sheet §2):** the gate on
+`rhx_clone_rebuild` (prod's 2026-12-18 dump, encrypted file sha256 `2661f7e2…`, at corpus_0038,
+0068 and 0070-0078 applied) from the lock at 9f8ddda74 (clean tree), with `--corpus-dir
+/work/infra/rhx/corpus` (the files of §7's gate), 23:54:14Z, rolled back: class `full`,
+`rows_changed` 26,910, `plan_sha256` `765216d4…` and verify, every key equal to §7's report but
+the code, digest, time, clone and snapshot; `code_digest` `ac154a04…`.
+`upgrade/outcomes/0079_operations_rows_from_files.json`, outcome
+37e547c8a86b9d8b3725894363e6c98ff432ed400d08467edc1b7cdeff0b9acb. It replaces outcome 33c18102,
+which this step never named.
+
 ## 9. Operator review
 
 ## 10. Before apply / deploy
