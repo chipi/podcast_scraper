@@ -51,6 +51,7 @@ from ...db.schema import (
     evidence,
     insights,
     migration_receipts,
+    migration_runs,
     podcast_ad_maps,
     podcast_word_timings,
     search_chunks,
@@ -361,6 +362,59 @@ class CleanedDocumentsDeletedMigration(RowMigration):
             ),
             counts=counts,
         )
+
+    def classify_returned(self, conn: Connection) -> Dict[str, List[str]]:
+        """Read-only, after the apply: the expected items that have a cleaned transcript document
+        again, by natural id. ``recreated`` is a known re-sync: the document is not one this run
+        deleted, was created after the run finished, holds the listed body, is version 1 and
+        ``created`` (the stale file's body written back). ``regression`` is any other cleaned
+        document of an expected item. Nothing is reported while 0084 is not applied (the
+        documents are then expected) and ``verify_rows``, which only runs inside the apply's
+        transaction, still fails on any of them."""
+        found: Dict[str, List[str]] = {"recreated": [], "regression": []}
+        ledger = conn.execute(
+            select(corpus_migrations.c.status, corpus_migrations.c.last_run_id).where(
+                corpus_migrations.c.natural_id == MIGRATION_ID
+            )
+        ).first()
+        if ledger is None or ledger.status != "applied":
+            return found
+        finished = conn.execute(
+            select(migration_runs.c.finished_at).where(
+                migration_runs.c.run_id == ledger.last_run_id
+            )
+        ).scalar_one_or_none()
+        deleted = {
+            int(before["document_id"]) for table, before in _this_run(conn) if table == "documents"
+        }
+        for natural_id, exp in sorted(self.expected.items()):
+            item = _item_id(conn, natural_id)
+            if item is None:
+                continue
+            rows = conn.execute(
+                select(
+                    documents.c.document_id,
+                    documents.c.body_sha256,
+                    documents.c.version,
+                    documents.c.change_kind,
+                    documents.c.created_at,
+                ).where(
+                    documents.c.item_id == item,
+                    documents.c.kind == "transcript",
+                    documents.c.variant == "cleaned",
+                )
+            ).all()
+            for row in rows:
+                known = (
+                    row.document_id not in deleted
+                    and finished is not None
+                    and row.created_at > finished
+                    and row.body_sha256 == exp.sha256
+                    and row.version == 1
+                    and row.change_kind == "created"
+                )
+                found["recreated" if known else "regression"].append(natural_id)
+        return found
 
     def verify_rows(self, conn: Connection) -> Tuple[bool, str]:
         """In the apply's transaction, from this run's receipts, the rows and :data:`EXPECTED` (not

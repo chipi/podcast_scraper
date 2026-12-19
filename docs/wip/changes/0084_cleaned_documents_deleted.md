@@ -245,7 +245,7 @@ the sibling checkouts.
 | `GET /api/corpus/text-file` for `<stem>.cleaned.txt` | `server/routes/corpus_text_file.py:181-184` (rows branch), `server/rows_transcript_files.py:54-56` (`_candidates`: a `.cleaned` name means variant `cleaned` only), `:118-125`, `db/importers/corpus_documents.py:205` `served_document` | Yes: the only reader that names it | `served_document(..., "cleaned")` returns None, `rows_text_file` returns None, the route raises `HTTPException(404, "File not found.")`. **No fallback to the raw text on rows** (`_candidates` gives one variant for a `.cleaned` name; the `.cleaned.txt` to `.txt` fallback, `corpus_text_file.py:68-77` and `:137-147`, runs only in file mode, past the rows branch) |
 | the same for `<stem>.cleaned.segments.json` | `rows_transcript_files.py:105-106`, `:117-119`, `db/transcript_segments.py:51-61` `raw_segments` | Yes | `raw_segments` returns None, 404 as above |
 | which paths a rows client is handed | `rows_transcript_files.py:42-47` `derived_transcript_relpath`; `server/content_source.py:150-162`; `server/routes/corpus_library.py:737` | No | Hands out `<stem>.txt` only; a quote's `document_ref` is not rebuilt on rows (`db/artifacts_from_rows.py:41`), so no rows read tells a client a `.cleaned.txt` name. The workbench's `web/workbench/src/utils/transcriptViewerModel.ts:30` is a path helper (maps `.cleaned.txt` to `.cleaned.segments.json`) that is given a path, never one from rows; `TranscriptViewerDialog.vue:466` is a comment |
-| `variant_for(purpose, ...)` | `db/importers/corpus_documents.py:120-150` | Never picks `cleaned` for `analysis` (:134-141: adfree, else en, else raw), `playback` (raw) or `reading` (en, raw, adfree) | Unchanged. Callers: `db/intents.py:1768` (`served_variant`), `:1810` (`item_segments`), `search/rows_source.py:141` (`_chunked_documents`), `server/app_episode_search.py:320` and `:347`, Player `closelistening_player/server/episode_rows.py:84-86` |
+| `variant_for(purpose, ...)` | `db/importers/corpus_documents.py:120-150` | Never picks `cleaned` for `analysis` (:134-141: adfree, else en, else raw), `playback` (raw) or `reading` (en, raw, adfree) | Unchanged. Callers: `db/intents.py:1768` (`served_variant`), `:1810` (`item_segments`), `search/rows_source.py:141` (`_chunked_documents`), `server/app_episode_search.py:320` and `:347`, the Player's `server/episode_rows.py:84-86` |
 | `item_segments(variant=...)` | `db/intents.py:1708` (`VARIANTS`), `:1771`, `:1789-1790`, `:1795-1803` | Only for an explicit `variant="cleaned"`; no caller in `src` passes it (`git grep "item_segments("`: `search/news_index.py:186`, `kind=ARTICLE`, and the definition) | An explicit `cleaned` read of these items returns `[]` (no document); no caller does it |
 | `served_variants_of` | `db/intents.py:1726-1756` | Returns every served variant, so `cleaned` is a key for 3,844 items today | Absent for the 36; every consumer picks through `variant_for`, which ignores it |
 | search index build | `search/rows_source.py:119-141`, `:128-142` `_chunked_documents`; `db/search_chunks_writer.py:84-100` | No: analysis is adfree (else en, raw). 0 chunks, 0 embeddings sit on a cleaned document | Nothing. The per-episode fingerprint hashes the analysis `(doc_id, text)` pairs (`rows_source.py:1-8`), which are unchanged, so no episode re-embeds; no full index rebuild |
@@ -893,6 +893,26 @@ stale prod files, which are not on this machine.
   a dry run, so nothing was restored; the undo cannot run while a cleaned document is back, and it
   fails by a database error, not by a refusal that names the items. The `REGRESSION` /
   `RECREATED` classification of §4 does not exist in code.
+
+**The undo refuses a restore that cannot land (fix for drill (k)).** `undo_migration` now checks,
+before it writes (the dry run too), every deleted `documents` row against the rows that exist: a
+row of the same item, kind and variant that holds `documents_item_kind_variant_version_key` (the
+same version) or `documents_series_root_key` (both series roots) refuses the whole undo with
+`UndoRefused`, one line per document naming the item (`rows.py`, `_restore_collision`). Tests, red
+first on the raw `IntegrityError` the drill showed: a cleaned document back at the same version
+and at version 2, each through `undo` and `undo --dry-run`, refuse naming the item and the key,
+with the digest, receipts and revision unchanged (4 cases).
+
+**`RECREATED` / `REGRESSION` (§4), in code.** `CleanedDocumentsDeletedMigration.classify_returned(conn)`
+is read-only and silent until 0084 reads `applied`. For each expected item's cleaned transcript
+document it answers `recreated` when the document is not one of the run's deleted documents,
+was created after the run finished, holds the listed body, is version 1 and `created`; any other
+cleaned document of an expected item is `regression`. `verify_rows` is unchanged (it runs only
+inside the apply, where any such document fails). Tests, red first on the missing method: back
+with the listed body is recreated; another body, version 2 and another change kind are each a
+regression; the unlisted item's cleaned document is not classified; nothing before the apply or
+right after it. It is not wired to `check-corpus` or to the undo's message (the undo refusal above
+names the item and key).
 
 **Lock order, 0082 and 0083.** "0082 and 0083 applied first is covered at C1, the in-order apply
 on rhx": the read above is from the lists and the code, and the run of the three in order is C1's.

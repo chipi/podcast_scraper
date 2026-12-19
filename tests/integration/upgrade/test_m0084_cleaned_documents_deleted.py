@@ -36,6 +36,7 @@ from podcast_scraper.upgrade.rows import (
     RowsRefused,
     run_migration,
     undo_migration,
+    UndoRefused,
     VerifyFailed,
 )
 from tests._database import worker_database_url
@@ -473,6 +474,107 @@ def test_a_second_apply_is_refused_and_undo_restores_every_row_then_apply_writes
         assert _variants(engine, w, key) == ["adfree", "cleaned", "raw"]
     _run(migrator, path)
     assert _digest(engine) == applied
+
+
+@pytest.mark.parametrize(
+    "back,key",
+    [
+        ({"version": 1}, "documents_item_kind_variant_version_key"),
+        ({"version": 2}, "documents_series_root_key"),
+    ],
+    ids=["same_version", "same_series_root"],
+)
+@pytest.mark.parametrize("dry_run", [False, True], ids=["undo", "dry_run"])
+def test_the_undo_is_refused_naming_the_item_when_a_cleaned_document_is_back(
+    engine: Engine,
+    migrator: Engine,
+    tmp_path: Path,
+    back: Dict[str, int],
+    key: str,
+    dry_run: bool,
+) -> None:
+    """A sync that wrote the cleaned document of a listed item again leaves the undo's restore
+    nowhere to go: its insert would collide on a unique key. The undo says so, before it writes,
+    naming the item, and (dry run or not) changes nothing."""
+    w = _seed(engine)
+    _run(migrator, _list(tmp_path, _entries(w)))
+    with engine.begin() as c:
+        c.execute(
+            insert(documents).values(
+                item_id=w.item_ids["a"],
+                kind="transcript",
+                variant="cleaned",
+                body_sha256=_sha("a", "cleaned"),
+                **back,
+            )
+        )
+    digest, receipts, revision = _digest(engine), _receipts_by_table(engine), _revision(engine)
+    with pytest.raises(UndoRefused) as raised:
+        undo_migration(migrator, m.MIGRATION_ID, dry_run=dry_run)
+    assert any(w.items["a"] in name and key in name for name in raised.value.refused)
+    assert _digest(engine) == digest and _revision(engine) == revision
+    assert _receipts_by_table(engine) == receipts
+
+
+def _classify(migrator: Engine, path: Path) -> Dict[str, List[str]]:
+    migration = m.CleanedDocumentsDeletedMigration()
+    migration.expected = _expected_of(path)
+    with migrator.connect() as c:
+        return migration.classify_returned(c)
+
+
+def _cleaned_back(engine: Engine, w: World, key: str, **values: Any) -> None:
+    row: Dict[str, Any] = {
+        "item_id": w.item_ids[key],
+        "kind": "transcript",
+        "variant": "cleaned",
+        "body_sha256": _sha(key, "cleaned"),
+        "change_kind": "created",
+        **values,
+    }
+    with engine.begin() as c:
+        c.execute(insert(documents).values(**row))
+
+
+def test_a_cleaned_document_back_with_the_listed_body_is_recreated(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    w = _seed(engine)
+    path = _list(tmp_path, _entries(w))
+    assert _classify(migrator, path) == {"recreated": [], "regression": []}
+    _run(migrator, path)
+    assert _classify(migrator, path) == {"recreated": [], "regression": []}
+    _cleaned_back(engine, w, "a")
+    assert _classify(migrator, path) == {"recreated": [w.items["a"]], "regression": []}
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"body_sha256": "f" * 64},
+        {"version": 2},
+        {"change_kind": "retranscribed"},
+    ],
+    ids=["another_body", "another_version", "another_change_kind"],
+)
+def test_any_other_cleaned_document_back_is_a_regression(
+    engine: Engine, migrator: Engine, tmp_path: Path, values: Dict[str, Any]
+) -> None:
+    w = _seed(engine)
+    path = _list(tmp_path, _entries(w))
+    _run(migrator, path)
+    _cleaned_back(engine, w, "b", **values)
+    assert _classify(migrator, path) == {"recreated": [], "regression": [w.items["b"]]}
+
+
+def test_the_unlisted_items_cleaned_document_is_not_classified(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    w = _seed(engine)
+    path = _list(tmp_path, _entries(w))
+    _run(migrator, path)
+    assert "d" not in LISTED and _variants(engine, w, "d").count("cleaned") == 1
+    assert _classify(migrator, path) == {"recreated": [], "regression": []}
 
 
 def test_the_unlisted_items_cleaned_document_is_untouched(
