@@ -144,6 +144,9 @@ Every command below is `"${CUT[@]}" …` unless it says otherwise.
     `migrate._upgrade_schema`, warm cache): the partial index on `segments` builds in
     0.29-0.31 s under a SHARE lock on `segments` and its 16 partitions. An insert loop beside it
     waited at most 0.278 s; a read loop never waited (worst 0.001 s). corpus_0036 was not timed.
+    c_ci88's segment count is not recorded beside the timing, and c_ci88 no longer exists, so
+    it is unknown. Prod holds 6.44M segments; its build time, and so its SHARE window, are
+    unmeasured (database, 2026-12-19).
   - **corpus_0037 and a running nightly** (from the code, not observed; the fable review's
     question, database's ruling 2026-12-14). The nightly and enrich need not stop for step 0:
     1. Prod is at corpus_0033, so 0034 to 0037 run in one transaction. 0034's `ADD COLUMN` takes
@@ -990,6 +993,27 @@ carries Common 33c7bbd5 (ANALYZE of the inserted build), c3a5b29f (the scalar-su
   after 0081: `write_plan` 52.9 s, total 238 s (`~/.cache/ptg/m/lease/measure_beats.json`).
 - **Order** (§0.4): after the chain 0082 to 0084, the deliberate identity step, then the
   reviewed-list join, then the twin migration.
+- **The reviewed-list join** (Common `fix/identity-asr-host-spellings-joined`: 994c9185, c7a924be,
+  2e163f19 and its docs commit; rule /3, PREVIOUS stays /1; 419 groups, 94 aparts). It runs after
+  0082 to 0084, with this Common. On rhx_clone_twin its dry build made 116 moves, none of the
+  base's 18 DIFFERENT pairs, with the 3 UNSURE pairs held (independent review GO WITH
+  CONDITIONS, each met in its record). Its condition 4 at the lock:
+  1. the dry build on the lock clone first, rolled back;
+  2. the held pairs it lists are read, by name, before anything is written;
+  3. then the write.
+
+### 3.12d Canonical insights' ad flag after the deploy (deploy-verify; database, 2026-12-19)
+
+Batch 3's ad-flag query (form b, with corpus_0037's partial index on `segments`) replaces form a,
+which matched evidence on `transcript/adfree` to a commercial segment of `transcript/raw` at the
+same `seq`, although `seq` is per document. On rhx_clone_twin form a flags 339 and form b 17,
+with b inside a; prod's form a flagged 355 and form b 18. Form b ran in 113.7 ms on rhx; form a
+took 2.4 to 4.8 s on prod against corpus_ro's 5 s statement timeout.
+
+- **Deploy-verify:** the first nightly after the lock finishes its canonical-insights run with no
+  statement timeout, and its ad-flagged count falls from about 355 to about 18. **That fall is
+  the fix, not data loss:** the 337 or so no longer flagged were never ad copy.
+- **Owner:** Public reads it from the nightly's log; the prod session reads prod.
 
 ### 3.13 0069 through the first nightly (not a migration)
 
