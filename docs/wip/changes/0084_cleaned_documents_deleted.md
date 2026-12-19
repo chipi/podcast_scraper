@@ -1519,7 +1519,25 @@ Its conditions, and what was done for each:
 3. > Run 0084 once, with 0082 and then 0083 applied, on a clone. The measured clone has 0082 but
    > not 0083, and the 0083 lists only overlap 0 of 36 by name.
 
-   Not done: database's to rule. 0083 is not merged and no clone has it.
+   Ruled by database (2026-12-19): the lock rehearsal's chain on rhx `closelistening` serves,
+   with no extra copy. The order there is 0082 (applied 2026-12-19, runs 76 to 78), then 0083,
+   then 0084. 0083's gate on that state after 0082 reproduced every one of its integers (rolled
+   back, `~/.cache/ptg/m/0083/rhx/0083.gate.rhx.json`).
+
+   Dated: 2026-12-19T21:45Z
+
+   Predicted for 0084's apply in that chain, from the rhx_clone_m0084b measure (0083's 8 items and
+   0084's 36 share none):
+   - receipts 3,803: segments 3,731, documents 36, documents_retired 36, per item segments + 2;
+   - markers 0 before, 36 after;
+   - `corpus_revision` +1 on the apply;
+   - `rows_changed_by_table` {segments 3,731, documents 36, documents_retired 36};
+   - verify ok.
+
+   check-corpus runs after each step of the chain: after 0083, then after 0084. Its failing set
+   must equal the one before the step (`natural_id_refs` 377 on rhx after 0082, the cause traced
+   in §7). Any difference from these numbers, in 0083's or 0084's step, stops the chain before
+   the next step and reopens 0084's §4. A difference is a MISS, not a pass.
 4. > Fix the stale Not-covered lines, and state the dry-run revision readings as inferred.
 
    Done: §"Not covered" now says what ran (steps 3 to 10 of §7's re-measure) and what did not; the
