@@ -321,7 +321,16 @@ Verdict: GO WITH CONDITIONS
 - **C2** This record filled and the gate report committed (met: this commit).
 - **C3** §10 states what a missing or unreadable registry does (met: §10 step 3).
 
-**Outcome (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
+**Outcome (2026-12-19, the lock's outcome rebuild, run sheet §2):** the gate on
+`rhx_clone_rebuild` (prod's 2026-12-18 dump, encrypted file sha256 `2661f7e2…`, at corpus_0038,
+0068 and 0070 applied) from the lock at 28a7d59f2 (clean tree), with prod's registry sha256
+`4173d9aa…aef2` (rhx's `publishers.yaml.bak-20261219-9b`), 23:22:05Z, rolled back: class `full`,
+`rows_changed` 20, `plan_sha256` `3da369e6…` and verify ("20 source(s) hold their publisher, 80
+NULL") all equal to §7; `code_digest` `ac154a04…`.
+`upgrade/outcomes/0071_source_publishers.json`, outcome
+5dac655c481ad7f769fa8dc6ab006d50466882e79c1abf297052e35aba9dd470. It replaces outcome e152dd3c.
+
+**Outcome, superseded (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
 0071_source_publishers` on the gate report of §7. `upgrade/outcomes/0071_source_publishers.json`,
 outcome e152dd3c58953fd6cca7c3f2460f86661ba07a7cb9024eb4436832b750c083c2. It is rebuilt at the lock from the gate on the fresh prod dump.
 

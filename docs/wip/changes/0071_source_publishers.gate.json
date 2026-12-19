@@ -14,19 +14,19 @@
     "sources": 100,
     "unchanged": 80
   },
-  "apply_message": "20 source(s) given their publisher, 0 cleared, from /work/infra/rhx/corpus/publishers.yaml (sha256 4173d9aae1a082eae2e6057d640e12ab39f3d329c45cba8c39d1ed486639aef2)",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/closelistening",
+  "apply_message": "20 source(s) given their publisher, 0 cleared, from /home/marko/.cache/ptg/m/rebuild/publishers.4173d9aa.yaml (sha256 4173d9aae1a082eae2e6057d640e12ab39f3d329c45cba8c39d1ed486639aef2)",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild?application_name=public-rhxgate",
   "code": {
     "dirty": false,
-    "sha": "0c89a736686f4a6c1a36c5b080256f8a5760b82b"
+    "sha": "28a7d59f265a84caf2841b42c83cb8760eca17d3"
   },
-  "code_digest": "2caccc7bea59f62993780d501ae884e81aea3c87f4511f5d89f178462e21f174",
+  "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-19T11:10:14Z",
+  "measured_at": "2026-12-19T23:22:05Z",
   "migration": "0071_source_publishers",
   "plan": [
     {
@@ -197,7 +197,7 @@
   },
   "scoreboard_after": {},
   "scoreboard_before": {},
-  "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037, 0068 and 0070 applied, publishers.yaml 4173d9aa (lock rehearsal)",
+  "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
   "verdicts_sha256": null,
   "verify": {
     "message": "20 source(s) hold their publisher, 80 NULL",

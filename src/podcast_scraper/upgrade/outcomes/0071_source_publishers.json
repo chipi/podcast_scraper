@@ -6,9 +6,9 @@
   "0068_summaries_from_stored_replies",
   "0070_entity_type_counts"
  ],
- "code_digest": "2caccc7bea59f62993780d501ae884e81aea3c87f4511f5d89f178462e21f174",
+ "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
  "code_dirty": false,
- "code_sha": "0c89a736686f4a6c1a36c5b080256f8a5760b82b",
+ "code_sha": "28a7d59f265a84caf2841b42c83cb8760eca17d3",
  "computed_class": "full",
  "conditions": [
   "- **C1** At the lock, the host file's sha256 is checked before the dry run, and the dry run's",
@@ -182,7 +182,7 @@
  "plan_sha256": "3da369e614be4556baadbcbeb56c32576a33d1fea8abf1abe1aec1fd99a4ad7c",
  "scoreboard_after": {},
  "scoreboard_before": {},
- "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037, 0068 and 0070 applied, publishers.yaml 4173d9aa (lock rehearsal)",
+ "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
  "verdict": "GO WITH CONDITIONS",
  "verdicts_sha256": null
 }
