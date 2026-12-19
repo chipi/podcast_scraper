@@ -1,0 +1,4 @@
+{
+ "run": "reapply_check.py on c_m0082, 2026-12-19, long-job m0082-reapply, EXIT=0",
+ "equal_without_updated_at": {"documents": true, "item_sidecars": true, "segments": true}
+}
