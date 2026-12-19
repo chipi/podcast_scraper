@@ -84,6 +84,7 @@ def _items(conn: Connection) -> List[int]:
 def _md5(conn: Connection, table: str, ids: List[int], inside: bool) -> str:
     if table == "entities" and not inside:
         return "-"
+    where: sql.Composable
     if table == "entities":
         where = sql.SQL("true")
     elif table == "insight_support":
