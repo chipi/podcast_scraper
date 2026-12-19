@@ -85,6 +85,24 @@ Every command below is `"${CUT[@]}" …` unless it says otherwise.
     deploy in parallel, minutes). A plane of the old release that restarts inside it (OOM, a host
     reboot) fails its `db-migrate` and stays down.
   - **Recovery:** deploy the new release to that plane. Never downgrade the schema.
+  - **Migrator connections in step 0** (from the code and chipi/infra at 623bb9e, not
+    observed). Prod's migrator limit is 2.
+    - Player's and operator's `db-migrate` each run `db upgrade` as the migrator
+      (`docker-compose.player-db.yml:17-28`, `docker-compose.operator-db.yml:16-27`). That is
+      one engine, used one connection at a time: `migrate.py:275-276`, `:345`. The lock-wait
+      message at `:317` reuses the pooled connection after the failed attempt's has closed. No
+      lease, so no keep-alive thread.
+    - After each plane's `db-migrate` completes, its `db-grants` (psql) connects once as the
+      migrator (`depends_on: service_completed_successfully`).
+    - Run in parallel, the most at once is 2: both `db-migrate`, or one `db-migrate` and the
+      other plane's `db-grants`, or both `db-grants`. That fits only with nothing else connected
+      as the migrator. The second `db-migrate` waits on the schema's advisory lock while
+      holding its connection, which is still 2.
+    - The control plane never migrates. No other compose service carries the migrator secret
+      (grep of `podcast_database_url_migrator` in that compose directory).
+    - **Before the release deploy:** `pg_stat_activity` shows no `migrator` session. A third
+      session makes one plane's `db-migrate` fail to connect, so that plane stays down until it
+      is run again (the recovery above).
   - Why not the other way (step 0 ahead, then a held window): it leaves every old plane one
     restart from down for as long as the hold lasts, and the release deploy is the recovery anyway.
 - **How long, and what it locks** (measured 2026-12-12, `dumpcmp/time_upgrade.py` in
@@ -267,6 +285,9 @@ on 12-17, 12-18 and 12-19 (database, from prod's logs), so prod's ledger is stil
     `enrichment` job with `enabled: false` and `next_run_at` null, and `scheduler_running`
     either way.
   - `GET /api/jobs` lists none running or queued.
+  - As `corpus_ro`, `select count(*) from pg_stat_activity where usename = 'migrator'` is 0:
+    the chain needs both of the role's 2 connections (§1, "Both migrator connections"). The same
+    check runs before every `upgrade run` and every undo of the chain.
 - **Before each undo, and at the start of §4 step 2,** as `corpus_ro`. `T0` is the start of the
   lock's first apply:
   `select min(started_at) from corpus.migration_runs where natural_id = '0068_summaries_from_stored_replies' and kind = 'apply'`.
