@@ -745,6 +745,11 @@ async function deleteFeedAt(index: number): Promise<void> {
   if (index < 0 || index >= feedsCrudList.value.length) {
     return
   }
+  // One click wrote the feeds file at once (operator's ruling, 2026-12-19): ask first.
+  const url = feedEntryDisplayUrl(feedsCrudList.value[index])
+  if (!window.confirm(`Delete the feed ${url}? Its show stops being fetched.`)) {
+    return
+  }
   const next = feedsCrudList.value.filter((_, i) => i !== index)
   feedsCrudList.value = next
   if (feedsEditingIndex.value === index) {
