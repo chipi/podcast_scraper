@@ -53,7 +53,7 @@ from ..models import Episode, RssFeed
 from ..utils import filesystem
 from ..utils.corpus_incidents import append_corpus_incident
 from ..utils.corpus_walk import corpus_rglob, SOURCES_DIR
-from . import episode_park
+from . import episode_park, transcript_writes
 from .run_key import bound_run_key
 from .types import FeedMetadata, HostDetectionResult, ProcessingJob
 
@@ -430,7 +430,7 @@ def _jobs_for_items(
         )
         body = Path(effective_output_dir) / rel
         body.parent.mkdir(parents=True, exist_ok=True)
-        body.write_text(item.text, encoding="utf-8")
+        transcript_writes.write_transcript_text(body, item.text)
         if item.raw is not None:
             raw = os.path.splitext(str(body))[0] + ".raw" + item.raw_suffix
             Path(raw).write_text(item.raw, encoding="utf-8")
