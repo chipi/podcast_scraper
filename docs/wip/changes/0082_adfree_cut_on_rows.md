@@ -388,6 +388,12 @@ public `feat/m0082-adfree-cut-on-rows` 94c96c748 with Common `feat/adfree-cut-fr
 - **0030's file verify is not built.** §4 says it counts the 150 as closed by 0082's receipts.
   Neither Common's `m0030_adfree_cut_resynced.py` nor public's `src` holds such a rule (grep for
   `0082` and for receipts read from rows: none). Asked of database (§8 condition 2).
+- **Re-run from the committed scripts**, 2026-12-19, after their queries were rebuilt with
+  psycopg's `sql` composition (bandit B608 on the f-string queries; no suppression): undo, then
+  `measure_0082.py`, then `reapply_check.py` on `c_m0082`. The gate report and every count equal
+  the first run's; the outputs beside this record are the re-run's. Only the after-digests of
+  `content_items`, `documents` and `item_sidecars`, which include `updated_at`, differ, as the
+  reapply check shows they do between any two applies.
 - **Run time on the X3:** 655 s for the whole measure (digests, gate, apply, checks, undo, reapply); the apply alone was not timed.
 
 The builder's verdict: **GO**. Every §4 number is met exactly; the deciding one is the run-time

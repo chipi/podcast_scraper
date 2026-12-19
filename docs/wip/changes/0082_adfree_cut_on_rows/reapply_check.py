@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "0081_bridge_ids_on
 import shim  # noqa: E402
 
 print("extensions:", shim.load(sys.argv[2]), flush=True)
+from psycopg import sql  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
 
 from podcast_scraper.upgrade import rows  # noqa: E402
@@ -18,9 +19,9 @@ from podcast_scraper.upgrade.migrations import m0082_adfree_cut_on_rows as m  # 
 eng = create_engine(sys.argv[1])
 NATURALS = sorted(r["item"] for r in json.loads(m.LIST_FILE.read_text())["items"])
 ORDER = {
-    "documents": "document_id",
-    "item_sidecars": "item_id, kind",
-    "segments": "item_id, document_id, seq",
+    "documents": ("document_id",),
+    "item_sidecars": ("item_id", "kind"),
+    "segments": ("item_id", "document_id", "seq"),
 }
 
 
@@ -35,14 +36,13 @@ def digest() -> dict:
             )
         ]
         for t, o in ORDER.items():
-            out[t] = c.execute(
-                text(
-                    "SELECT md5(coalesce(string_agg("
-                    f"md5((to_jsonb(t) - 'updated_at')::text), '' ORDER BY {o}), ''))"
-                    f" FROM corpus.{t} t WHERE item_id = ANY(:i)"
-                ),
-                {"i": ids},
-            ).scalar_one()
+            statement = sql.SQL(
+                "SELECT md5(coalesce(string_agg("
+                "md5((to_jsonb(t) - 'updated_at')::text), '' ORDER BY {}), ''))"
+                " FROM {} t WHERE item_id = ANY(:i)"
+            ).format(sql.SQL(", ").join(map(sql.Identifier, o)), sql.Identifier("corpus", t))
+            raw = c.connection.driver_connection
+            out[t] = c.execute(text(statement.as_string(raw)), {"i": ids}).scalar_one()
     return out
 
 
