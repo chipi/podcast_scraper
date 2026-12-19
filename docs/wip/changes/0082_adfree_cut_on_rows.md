@@ -964,6 +964,51 @@ public `feat/m0082-adfree-cut-on-rows` 94c96c748 with Common `feat/adfree-cut-fr
 The builder's verdict: **GO**. Every §4 number is met exactly; the deciding one is the run-time
 cut's drops equal to the list on 150 of 150, which the apply enforces.
 
+### The 263: the gate on `rhx` (§4 Revision 3)
+
+Run 2026-12-19 on `rhx`'s `closelistening` as the migrator, through `rhxgate.py` (the URL is read
+inside the process, never in argv), with `gate_0082_rhx.py` beside this record: it calls the
+`rows.gate_report` that `corpus_change_gate.py` calls (the migration is not registered until batch
+3's registration PR, so that script cannot name it). The apply runs in a transaction that is
+rolled back. Code: public `feat/m0082-adfree-cut-on-rows` rebased onto `5ff87d482` (the rebase
+brought in `workflow/transcript_writes.py`, which Common `17beabf9` imports; the first try, on
+the old base, died at that import before any row was read), Common `17beabf9`
+(`extensions: ['mcp', 'intelligence', 'stages']`, `provides_hook: True`). The report is
+`0082_adfree_cut_on_rows.gate.json` (code digest `ada8faa3…4b51`, `plan_sha256` `b850dc3f…a41b`,
+list sha256 `f5df42bd…44c8`); it replaces the first list's report, which is in git history. It
+holds no transcript text.
+
+| Number | Predicted (§4 Revision 3) | Gate |
+| --- | --- | --- |
+| class; verify | full; ok | full; ok ("263 document(s) hold their segments' text, evidence and chunks inside") |
+| items cut | 263 | 263 (`documents_corrected`, `admaps`) |
+| refusals | 0 | 0 (the apply ran to the end) |
+| `segments` | 343,787 (2,796 deleted; 170,488 re-inserted; 15 updated) | 343,787 (2,796 / 170,488 / 15) |
+| `evidence` | 17,837 (17,830 moved, 7 deleted) | 17,837 (17,830 / 7) |
+| `search_chunks` | 7,181 (539 re-bounded, 6,640 moved, 2 deleted) | 7,181 (539 / 6,640 / 2) |
+| `documents`, `podcast_ad_maps`, `content_items` | 263 each | 263 each |
+| `item_nodes` / `item_entities` | 76 / 76 | 76 / 76 |
+| `item_sidecars` (context 49, bridge 59) | 108 | 108 (49 / 59) |
+| `insights`, `insight_support` | 5, 7 | 5, 7 |
+| `insight_attribution`, `insight_mentions` | 4, 51 | 4, 51 |
+| `cluster_members`; `clusters` lowered | 6; 6 | 6; 6 |
+| `rows_changed_by_table` total | 369,933 | 369,933 |
+| chunks starting in a removed prefix | 0 | 0 |
+
+Every integer equals §4 Revision 3's; no `MISSED:` line.
+
+**Rolled back, proved from `rhx` with the read-only role after the gate:** `corpus_revision` 2236
+before and after; `corpus_migrations` has 0 rows for `0082` and its last row is still
+`0081_bridge_ids_on_their_rows` `applied`; `migration_runs` 37 rows, last `run_id` 71 before and
+after; `migration_receipts` 1,253,786 before and after; no `migrator` session left open.
+Migrator sessions open before the first try: 1 (`application_name` `rhx_clone_twin`, not mine);
+before the run reported: 0.
+
+**Not measured by the gate:** the undo and the re-apply (a gate does not write), the after-state
+digests of other items (§7's first list did them on a clone), `verify_rows` run against a
+failure on `rhx`'s data (the fixture tests make each new check fail), and the 5 `embeddings`
+rows (§10).
+
 ## 8. Verdict
 
 **This section is the first list's (150 items), superseded by the redo with the 263 (§1 Revision
