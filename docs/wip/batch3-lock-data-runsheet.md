@@ -278,7 +278,8 @@ first step, and it holds through the deliberate identity step (the replan the fi
 chain makes: on a clone of rhx after 0081, 119 canonical moves and 110,062 to 113,597 clusters,
 its own record, database's) and through §4's index step. The order (database, 2026-12-19): the
 whole chain 0082 to 0084, then the deliberate identity step, then the reviewed-list identity
-join, then the twin migration, then §4. It is lifted only after both. The
+join, then §4. There is no twin migration (no 0085, by the operator's ruling): the twin repair
+runs inside the identity step (§3.12c). It is lifted only after both. The
 nightly runs every night at 00:00 UTC (infra); the first one after the operator's go is the one
 to stop. The prod action (the Configuration tab PUT above) is the operator's, at the lock's
 deploy step. The reason it matters now: prod's nightly identity build has failed with `LeaseLost`
@@ -1001,7 +1002,17 @@ carries Common 33c7bbd5 (ANALYZE of the inserted build), c3a5b29f (the scalar-su
   total. The pass bar is `write_plan` under 300 s. State the total beside it. On rhx's clone
   after 0081: `write_plan` 52.9 s, total 238 s (`~/.cache/ptg/m/lease/measure_beats.json`).
 - **Order** (§0.4): after the chain 0082 to 0084, the deliberate identity step, then the
-  reviewed-list join, then the twin migration.
+  reviewed-list join. No twin migration exists (no 0085, operator's ruling).
+- **The twin repair runs inside the identity step** (database, 2026-12-19). Run the identity
+  step through `refresh_identity_rows`, which calls `_repair_twins` after the build, not through
+  `run_identity_build` alone, and log its "GI twin repair" line. Predicted, from the twin record's
+  §7 on rhx_clone_twin_m (the same identity state, without 0082 and 0083):
+  - the repair selects 0 items and writes 0 segments and 0 chunks;
+  - check-corpus' `gi_labelled_segments_unnamed_for_a_shared_canonical` reads 0, because 0083
+    named the 3 known twins before it.
+
+  rhx `closelistening` also has 0082, which the measured copy did not. Any selected item, any
+  write, or `failed` above 0 is a MISS: stop and bring it to database before the next step.
 - **The reviewed-list join** (Common `fix/identity-asr-host-spellings-joined`: 994c9185, c7a924be,
   2e163f19 and its docs commit; rule /3, PREVIOUS stays /1; 419 groups, 94 aparts). It runs after
   0082 to 0084, with this Common. On rhx_clone_twin its dry build made 116 moves, none of the
