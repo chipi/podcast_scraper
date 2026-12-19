@@ -334,8 +334,11 @@ public `feat/m0082-adfree-cut-on-rows` 94c96c748 with Common `feat/adfree-cut-fr
 - **Beside this record:** the gate report `0082_adfree_cut_on_rows.gate.json` (code digest
   86b4e4ee…d07a, `plan_sha256` 8a4e5b51…55bd) and `0082_adfree_cut_on_rows/measure_0082.json`.
   Neither holds transcript text.
-- **Not in the repo:** `measure_0082.py`, `run_0082.sh`, `reapply_check.py` and `shim.py`, in
-  `~/.cache/ptg/m/0082/` (they load Common, which ADR-170's guard refuses in a public file).
+- **The scripts, beside this record** in `0082_adfree_cut_on_rows/`: `measure_0082.py`,
+  `reapply_check.py` (output `reapply_check.json`) and `after82.py` (output `after82.json`).
+  `measure_0082.py` and `reapply_check.py` load Common through 0081's `shim.py`; none names
+  Common's package (ADR-170's guard: `5 passed`). The driver, which holds workstation paths, and
+  `after82.py`'s excerpts, which hold transcript text, stay in `~/.cache/ptg/m/0082/`.
 - **One run before the one reported** failed in the measure script's own before-state digest (a
   1 GB string limit on 6.2 million segment rows), before any write; the clone still read
   `0081_bridge_ids_on_their_rows` as its last migration.
@@ -374,6 +377,17 @@ public `feat/m0082-adfree-cut-on-rows` 94c96c748 with Common `feat/adfree-cut-fr
   rows first differed from the first apply's; `reapply_check.py` (undo, apply, digest, twice)
   shows them equal with `updated_at` left out (`documents`, `item_sidecars`, `segments` all
   True), so the difference is the `now()` stamps only.
+- **§4's integers the measure did not print**, from `after82.py` (`c_rc_walk` against
+  `c_m0082`, `after82.json`), each equal to §4: voices left with no ad-free segment 51; kept
+  segments whose text changed 160, of them prefix changes 89 and final newlines handed on 71;
+  chunks whose `speakers` change 3; re-bounded chunks with kept segments on both sides of a cut
+  171; chunks after 4,953, of them with new text (re-embedded) 352.
+- **Not run:** the full `upgrade verify` (`verify_all`), because 0082, like 0072 to 0081, is not
+  registered until batch 3's one registration PR (0081's record says the same); `make ci-fast`,
+  which the X3 may not run: CI on the PR is that check.
+- **0030's file verify is not built.** §4 says it counts the 150 as closed by 0082's receipts.
+  Neither Common's `m0030_adfree_cut_resynced.py` nor public's `src` holds such a rule (grep for
+  `0082` and for receipts read from rows: none). Asked of database (§8 condition 2).
 - **Run time on the X3:** 655 s for the whole measure (digests, gate, apply, checks, undo, reapply); the apply alone was not timed.
 
 The builder's verdict: **GO**. Every §4 number is met exactly; the deciding one is the run-time
@@ -381,7 +395,37 @@ cut's drops equal to the list on 150 of 150, which the apply enforces.
 
 ## 8. Verdict
 
-_TODO_
+Fresh reviewer (sonnet), 2026-12-19, commit d7adc39d2 (`git diff 94c96c748 HEAD -- src` empty),
+minutes 7, tokens about 38k of 40k: **GO WITH CONDITIONS**. Prediction against gate: 15 rows, 15
+equal. `verify_rows` is independent of the cut's code but does not check which seqs were dropped,
+chunk offsets or `speakers`: the cut's correctness rests on the apply's run-time check against the
+list and on the tests. The open calls (chunk re-bounding, the start-in-removed-prefix rule, items
+282 and 2113 cut from rows, metadata counts 0) accepted. The list holds ids, shas and integers only.
+
+Conditions, and where each stands:
+
+1. **Excerpts read by a fresh reader** (282, 2113, a final-newline document, a turn start, the
+   wholly cut chunk, a re-bounded chunk, a surviving `entities` row). Written privately by
+   `after82.py` (six excerpts, kept out of the repo) and read by a fresh agent (sonnet, read-only),
+   2026-12-19, minutes 1, tokens about 9k: **READ VERDICT: CLEAN**.
+   - Item 1654: seqs renumbered by rank, and the final newline handed to the new last segment.
+   - Item 1654's chunk 182610: re-bounded from 0..18 to 0..17.
+   - Item 282: renumbered by rank, no newline to hand on. The reader could not check one thing:
+     the excerpt does not show the label of the turn before the kept `\nSPEAKER_01:` start, so
+     whether that turn start is right was not read. The dropped turn was another voice's.
+   - Item 578's chunk 146968: 352..367, wholly inside the dropped seqs, deleted.
+   - Item 2113: renumbered, the final newline handed on.
+   - `org:wistaprint`: its `entities` row is still there, with no `item_entities` rows left
+     anywhere.
+
+   Not excerpted: a same-label join, where a cut ad between two turns of one voice turns the
+   second into a continuation. The scenario tests cover it; no prod item was read for it.
+2. **0030's file verify, the full `upgrade verify`, `make ci-fast`.** Open: 0030's file verify
+   is not built (§7); `verify_all` waits for registration; ci-fast is CI on the PR.
+3. **§4's unmeasured integers.** Met: all seven equal §4 (§7, `after82.json`).
+4. **Prod's own plan diffed, with `chunks_start_in_removed_prefix` 0.** In §10.
+5. **`reapply_check.py` and its output beside the record.** Done.
+6. **The operator told that the 27 `metadata.json` counts will not match the rows.** In §10.
 
 ## 9. Operator review
 
@@ -394,6 +438,11 @@ _TODO_
   rolls back, writing nothing.
 - The Common release carrying the `adfree_cut_from_rows` owner is deployed; without an owner the
   apply refuses.
+- Prod's own per-item plan is diffed against this clone's. `chunks_start_in_removed_prefix` must
+  be 0 on prod as here; a non-zero count or any refusal is NO-GO for that run.
+- **For the operator:** the file plan rewrites `metadata.json` counts on 27 episodes; on rows
+  nothing holds those counts, so nothing is written. Wherever a file still carries one of those
+  counts, it will not match the rows.
 
 ## 11. After apply / deploy
 
