@@ -1386,8 +1386,9 @@ insight, 2 transcript) has an `after` = JSON null delete receipt of `0082_adfree
 `ce4e83fb...`, `217a323c...`); insights at 54845, 54846, 54847, 140376, 280109
 (`insight:42801da5...`, `1c844ecf...`, `05b56424...`, `7660c305...`, `fc54e542...`); search chunks
 at 16291 and 50937 (chunk ids 146968 and 255442). Each key has two receipt rows, runs 76 and 78 of
-the same migration (for example evidence key 98271: receipts 3453567 and 3823500); I did not read
-what runs 76 and 78 were. So 0082's deletes leave the 14 orphan embeddings that 0084 does not
+the same migration (for example evidence key 98271: receipts 3453567 and 3823500). Per the
+coordinator, runs 76 and 78 were the 0082 apply and re-apply on rhx `closelistening` that day, with
+run 77 the undo between them, so two delete receipts per key is expected (not read by me). So 0082's deletes leave the 14 orphan embeddings that 0084 does not
 touch; the count of 363 predates 0082.
 
 PEAK per run (the sampler reads `pg_stat_activity` as `corpus_ro` every 0.2 s; a heartbeat
