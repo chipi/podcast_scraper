@@ -631,7 +631,17 @@ _TODO_
 
 ## 11. After apply / deploy
 
-_TODO_
+**Batch 3's lock rehearsal on rhx (2026-12-19), step 8's condition 3.** The image
+`rhx-lock-common:502cdbd-fcd1131`, outcome 6775e325: dry run, ledger run 70, ok, 4 receipts, 2
+items; apply, run 71, ok, 4 receipts, verify ok. After it, read-only:
+
+- `orphan_ids5.sql`: no entry with no row (its first query returns 0 rows); 8,177 bridge
+  sidecars;
+- `db check-corpus`: `json_entity_ids` PASS (FAIL 2 before); every other line equal to before,
+  `natural_id_refs` 363 included (0074's orphans, for the index step);
+- the md5 of the other 23,808 sidecars equals before (03b449b0…).
+- Not run on rhx: the undo (the receipts' bodies are the old ones; tested on fixtures and on
+  c_mv_81).
 
 ## 12. Retrospective
 
