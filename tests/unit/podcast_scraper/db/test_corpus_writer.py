@@ -2405,14 +2405,14 @@ def test_under_rows_replacing_a_transcript_while_gi_rows_are_kept_refuses_the_it
     corpus_writer.OUTCOMES.clear()
     changed = _write(tmp_path, BASE + ".txt", "Hello, renamed.\n")
     with caplog.at_level("WARNING", logger=corpus_writer.logger.name):
-        assert sync_episode(meta, changed) == "refused"
+        assert sync_episode(meta, changed, written=[changed]) == "refused"
     assert corpus_writer.OUTCOMES["refused"] == 1
     assert any("insights would lose their evidence" in r.getMessage() for r in caplog.records)
     assert _evidence_state(conn) == before
     conn.rollback()
     monkeypatch.setenv(corpus_writer.ENV_STRICT, "1")
     with pytest.raises(corpus_writer.SyncFailed, match="insights would lose their evidence"):
-        sync_episode(meta, changed)
+        sync_episode(meta, changed, written=[changed])
 
 
 def test_under_rows_replacing_a_transcript_with_a_gi_file_of_this_runs_replaces_it(
@@ -2433,7 +2433,7 @@ def test_under_rows_replacing_a_transcript_with_a_gi_file_of_this_runs_replaces_
     monkeypatch.setattr(stage_hooks, "artifact_rows", hooks)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     changed = _write(tmp_path, BASE + ".txt", "Hello, renamed.\n")
-    assert sync_episode(meta, changed, written=[gi]) == "replaced"
+    assert sync_episode(meta, changed, written=[gi, changed]) == "replaced"
     assert seen == [gi]
 
 
@@ -2470,6 +2470,61 @@ def test_under_rows_a_deferred_entry_whose_run_wrote_gi_gives_the_hooks_its_file
     )
     assert corpus_writer.retry_deferred(str(tmp_path)) == 0
     assert seen == [gi]
+
+
+def _gi_hooks(monkeypatch: pytest.MonkeyPatch) -> None:
+    from podcast_scraper import stage_hooks
+
+    monkeypatch.setattr(stage_hooks, "artifact_rows", lambda meta, gi, kg: ["written"])
+
+
+def test_under_rows_a_transcript_file_this_run_did_not_write_never_replaces_the_stored_rows(
+    pipeline_db: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    """A rows migration changes a stored item's transcript rows and leaves its files as they were
+    (0082 cuts ads from rows only). A later run that rewrites the item's GI and none of its
+    transcripts must not rebuild the rows from those older files: that would undo the migration."""
+    meta, gi = _item_with_evidence(conn, tmp_path)
+    stale = _write(tmp_path, BASE + ".txt", "Hello, before the migration.\n")
+    before = _evidence_state(conn)
+    conn.rollback()
+    _gi_hooks(monkeypatch)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    assert sync_episode(meta, stale, written=[gi]) != "replaced"
+    assert _evidence_state(conn) == before
+
+
+def test_under_rows_a_deferred_entry_that_wrote_no_transcript_never_replaces_the_stored_rows(
+    pipeline_db: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    meta, gi = _item_with_evidence(conn, tmp_path)
+    stale = _write(tmp_path, BASE + ".txt", "Hello, before the migration.\n")
+    before = _evidence_state(conn)
+    conn.rollback()
+    _gi_hooks(monkeypatch)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    run = tmp_path / "run_1"
+    run.mkdir()
+    (run / corpus_writer.DEFERRED_FILE).write_text(
+        json.dumps(
+            {
+                "metadata": str(meta),
+                "transcript": str(stale),
+                "change_kind": RETRANSCRIBED,
+                "written": [str(gi)],
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    corpus_writer.retry_deferred(str(tmp_path))
+    assert _evidence_state(conn) == before
 
 
 def test_under_rows_a_news_items_mineable_false_clears_when_its_metadata_stops_stating_it(

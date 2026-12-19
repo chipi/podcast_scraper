@@ -1016,6 +1016,32 @@ def _kept_kinds(
     }
 
 
+def _transcripts_of_this_run(
+    conn: Connection,
+    item_id: int,
+    files: Sequence[TranscriptFile],
+    written: frozenset[Path],
+    keeping: set[str],
+) -> list[TranscriptFile]:
+    """The transcript files an existing item's rows may take: those this run wrote, and those
+    whose body the served document already holds. A rows migration changes the rows and leaves the
+    files (0082 cuts ads from rows only; 0084 deletes a variant's document), so an older file would
+    undo it, a variant with no document included; a document kept so puts :data:`TRANSCRIPT` in
+    ``keeping``."""
+    out: list[TranscriptFile] = []
+    for file in files:
+        if file.path in written:
+            out.append(file)
+            continue
+        newest = served_document(conn, item_id, TRANSCRIPT, file.variant)
+        digest = hashlib.sha256(read_body(file.path).encode("utf-8")).hexdigest()
+        if newest is not None and newest[2] == digest:
+            out.append(file)
+        else:
+            keeping.add(TRANSCRIPT)
+    return out
+
+
 def _replaced_in_place(
     conn: Connection, item_id: int, files: Sequence[TranscriptFile], kind: str = TRANSCRIPT
 ) -> list[str]:
@@ -1124,6 +1150,8 @@ def sync_rows(
             )
             if stored:
                 keeping.update(_kept_kinds(conn, item_id, metadata_path, done))
+                if not news:
+                    files = _transcripts_of_this_run(conn, item_id, files, done, keeping)
                 replaced = _replaced_in_place(conn, item_id, files) if GI in keeping else []
                 if replaced:
                     # Replacing the document clears the evidence cut from it (_clear_cut_rows),
