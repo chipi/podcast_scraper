@@ -105,6 +105,26 @@ transcript (149 of 149 name a raw `source.transcript_ref`; `predict30.out`
 `.adfree.turns.json` files, which rows do not hold. So 0082 writes 0 `turns` rows, and the total
 falls by 92.
 
+Corrected again 2026-12-19, still before the segment code: a new `seq` is a new primary key
+(`segments` is keyed on `item_id`, `document_id`, `seq`), and `ctx.rows.update` refuses to change
+a primary key (`upgrade/rows.py:580`). Database ruled (A): each renumbered segment is deleted and
+inserted at its new seq, in ascending seq order after the 2,058 cut ones are deleted, so no key
+collides and the rows end as a re-import of the cut files would leave them (seq 0..n-1). A
+text-only change stays an update. `segments` writes rise from 109,095 to 216,118, and the total
+from 123,687 to 230,710 (`predict30.out` `segment_writes_*`).
+
+What a segment delete does to the rows that point at it, read on `c_rc_walk`: nothing. No
+foreign key references `segments` or any of its partitions, and no trigger is set on `segments`,
+`evidence`, `search_chunks`, `documents`, `podcast_ad_maps`, `item_sidecars`, `item_nodes` or
+`item_entities` (`pg_constraint` by `confrelid`, `pg_trigger`). `evidence` and `search_chunks`
+reference only `documents` (`ON DELETE CASCADE`, and no document is deleted). They hold
+`start_seq` and `end_seq` as plain integers, checked by `CHECK` span constraints only, so the
+apply updates them to the new seqs in the same transaction, keyed by `evidence_id` and
+`chunk_id`. Nothing is cascaded away or refused mid-run. A chunk's `natural_id` names its scope
+and index, not the document's text, so it is kept. Undo replays the receipts in reverse
+(`rows.py:1308`, `order_by(seq.desc())`), so each insert is removed before its delete is
+restored.
+
 From `predict30.py` on `c_rc_walk`, `predict30.out`. The cut is 0030's fixed file plan per item
 (`drops30.py`, `drops30b.py`: the dropped segment indices). Kept segments are re-rendered as rows
 hold the screenplay: the first segment is `Label: body`, a same-label continuation is a space then the body, a new
@@ -124,9 +144,10 @@ The predictor checks itself against 0030's own plan:
 | `segments` in the 150 ad-free documents, before | 131,630 |
 | `segments` deleted | 2,058 |
 | `segments` kept unchanged (seq and text; 129,572 kept = 22,535 unchanged + 107,037 updated) | 22,535 |
-| `segments` kept, renumbered | 107,023 |
+| `segments` kept, renumbered: deleted, then inserted at the new seq (2 writes each) | 107,023 |
 | `segments` kept, text changed (a turn prefix joined or split at a cut: 89; the final newline handed on: 71) | 160 |
-| `segments` updated (renumbered or text changed; 14 change text only) | 107,037 |
+| `segments` updated in place (text changed, seq kept) | 14 |
+| `segments` kept whose seq or text moves (107,023 re-inserted + 14 updated) | 107,037 |
 | voices (`voice_id`) left with no ad-free segment, all on the raw variant still | 51 |
 | `documents` corrected in place (version + 1, `change_kind` `corrected`) | 150 |
 | `documents.body_sha256` equal to the sha256 of the joined kept segments | 150 of 150 |
@@ -149,9 +170,9 @@ The predictor checks itself against 0030's own plan:
 | `item_nodes` / `item_entities` deleted (entities found only in the cut text: 30 Organization, 7 Object, 2 Person; each one `mentions` edge) | 39 / 39 |
 | `content_items.updated_at` stamped (readers key caches on it, as 0072) | 150 |
 | `content_items` count fields (the file plan rewrites `metadata.json` counts on 27 episodes; `content_items` has no count column) | 0 |
-| **`rows_changed_by_table` total**: segments 109,095, evidence 10,178, search_chunks 3,837, documents 150, podcast_ad_maps 150, item_sidecars 49, item_nodes 39, item_entities 39, content_items 150 | 123,687 |
+| **`rows_changed_by_table` total**: segments 216,118 (2,058 deleted + 107,023 deleted and 107,023 inserted + 14 updated), evidence 10,178, search_chunks 3,837, documents 150, podcast_ad_maps 150, item_sidecars 49, item_nodes 39, item_entities 39, content_items 150 | 230,710 |
 
-Standing after the apply, on the clone: a second apply writes 0. The undo restores 123,687 rows from
+Standing after the apply, on the clone: a second apply writes 0. The undo restores 230,710 rows from
 receipts and refuses 0, after which the rows are the snapshot's. 0030's file verify recognises 150
 of 150 as closed by the receipts.
 
@@ -215,9 +236,9 @@ All 11 are now in §4, each with an integer from `predict30.py`:
 8. Sidecars not rewritten: 149 / 128 / 123 (57 for `turns` before the correction above).
 9. Voices left with no ad-free segment: 51. The raw variant keeps them, and `person_roles` must not
    move.
-10. Standing: a second apply writes 0, the undo restores 123,687 rows and refuses 0, and 0030's
+10. Standing: a second apply writes 0, the undo restores 230,710 rows and refuses 0, and 0030's
     verify reads 150 of 150.
-11. `rows_changed_by_table`: 123,687, by table (123,779 before the correction above).
+11. `rows_changed_by_table`: 230,710, by table (123,779, then 123,687, before the corrections above).
 
 Revised §4 re-read by a fresh agent (sonnet, read-only), 2026-12-19T00:05Z, minutes 3:
 `ACCEPTANCE: rows to add (1)`, the context rule, now in §4. It confirmed the sums, the 0 of 149
@@ -237,7 +258,7 @@ Step-8 spot checks, from the review:
    and none where it joins.
 5. One deleted `item_entities` pair is gone, while its `entities` row stays (29 of the 39 appear in
    other items).
-6. The undo on the clone returns 2,058 segments, restores seq on 107,023, and returns the 150
+6. The undo on the clone returns 2,058 segments, returns the 107,023 re-inserted ones to their old seq byte-equal, and returns the 150
    documents to their prior version.
 
 The open calls, decided before code:
