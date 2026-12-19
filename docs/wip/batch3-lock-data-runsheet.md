@@ -248,6 +248,16 @@ It does nothing for the identity and cluster builds or the row writes above.
    enforces it.
 4. After §4 step 2, set the entries back to `enabled: true`.
 
+**No unreviewed build mid-lock** (database, 2026-12-19). The freeze is set before the lock's
+first step, and it holds through the deliberate identity step after 0081 (the replan the first
+build after the chain makes: on a clone of rhx after 0081, 119 canonical moves and 110,062 to
+113,597 clusters, its own record) and through §4's index step. It is lifted only after both. The
+nightly runs every night at 00:00 UTC (infra); the first one after the operator's go is the one
+to stop. The prod action (the Configuration tab PUT above) is the operator's, at the lock's
+deploy step. The reason it matters now: prod's nightly identity build has failed with `LeaseLost`
+on 12-17, 12-18 and 12-19 (database, from prod's logs), so prod's ledger is still build 8 of
+12-16. Under batch 3's fix, the first nightly would otherwise publish that replan unreviewed.
+
 **The check that it holds:**
 
 - **Before §3.1:**
