@@ -1,0 +1,20 @@
+{
+ "reviewed_on": "2026-12-19",
+ "rule": "An evidence row on this list that lies over a dropped segment is deleted with the cut. An insight is deleted only if every one of its supports is on this list, with its insight_support, insight_attribution, insight_mentions and cluster_members rows and the member_count of the clusters it was in. An insight with other support is kept. Evidence over a dropped segment that is not on this list refuses the run.",
+ "evidence": [
+  {"item": "3214407a-b7e5-11f1-a48a-3f6aff694931", "evidence_id": 98271, "natural_id": "quote:da2981ca244ba091", "start_seq": 64, "end_seq": 65, "basis": "ad copy, read 2026-12-19"},
+  {"item": "3214407a-b7e5-11f1-a48a-3f6aff694931", "evidence_id": 98272, "natural_id": "quote:39cef6252786e80f", "start_seq": 64, "end_seq": 65, "basis": "ad copy, read 2026-12-19"},
+  {"item": "3214407a-b7e5-11f1-a48a-3f6aff694931", "evidence_id": 98273, "natural_id": "quote:d0a0c666e0f74af3", "start_seq": 66, "end_seq": 66, "basis": "ad copy, read 2026-12-19"},
+  {"item": "3214407a-b7e5-11f1-a48a-3f6aff694931", "evidence_id": 98274, "natural_id": "quote:7158da48f9eacf8a", "start_seq": 64, "end_seq": 65, "basis": "ad copy, read 2026-12-19"},
+  {"item": "3214407a-b7e5-11f1-a48a-3f6aff694931", "evidence_id": 98275, "natural_id": "quote:bdec67741b252dee", "start_seq": 64, "end_seq": 65, "basis": "ad copy, read 2026-12-19"},
+  {"item": "8d466670-1755-11f1-baf2-dfb3d97a3978", "evidence_id": 86302, "natural_id": "quote:ce4e83fb3cb69620", "start_seq": 608, "end_seq": 610, "basis": "ad copy, read 2026-12-19"},
+  {"item": "substack:post:184167026", "evidence_id": 46768, "natural_id": "quote:217a323c67a42928", "start_seq": 8, "end_seq": 8, "basis": "ad copy, read 2026-12-19"}
+ ],
+ "insights": [
+  {"item": "3214407a-b7e5-11f1-a48a-3f6aff694931", "insight_id": 50115, "natural_id": "insight:42801da59b200c7f", "class": "ad-derived", "supports": [98271, 98272]},
+  {"item": "3214407a-b7e5-11f1-a48a-3f6aff694931", "insight_id": 50116, "natural_id": "insight:1c844ecf98505f35", "class": "ad-derived", "supports": [98273]},
+  {"item": "3214407a-b7e5-11f1-a48a-3f6aff694931", "insight_id": 50117, "natural_id": "insight:05b5642414f70c3d", "class": "ad-derived", "supports": [98274, 98275]},
+  {"item": "8d466670-1755-11f1-baf2-dfb3d97a3978", "insight_id": 44153, "natural_id": "insight:7660c30528d544fd", "class": "ad-derived", "supports": [86302]},
+  {"item": "substack:post:184167026", "insight_id": 23767, "natural_id": "insight:fc54e5425257c6a7", "class": "mis-grounded talk insight", "supports": [46768], "basis": "its only quote is the tenweb read; re-grounding needs a judgment stored evidence cannot make"}
+ ]
+}
