@@ -298,11 +298,86 @@ The open calls, decided before code:
 
 ## 6. Build
 
-_TODO_
+- **Public hook type:** `stage_hooks.AdfreeCutFromRows`, `adfree_cut_from_rows`, held in
+  `rc/batch-3-public` (8fb7cf75c; it moves 0068's code digest, re-measured once at the lock).
+- **Common owner:** `stage_owners._adfree_cut_from_rows`, Common PR 173, held, light record
+  `adfree_cut_from_rows_owner`; `PUBLIC_REF` 8fb7cf75c. CI: `VERDICT GREEN — success 3`.
+  Prod needs the Common release carrying it before 0082 can run (§10).
+- **Tests first:** `tests/integration/upgrade/test_m0082_adfree_cut_on_rows.py`. Red: `ImportError:
+  cannot import name 'm0082_adfree_cut_on_rows'`. Green: `19 passed`. They cover the exact rows
+  written, a dry run, undo equal to a snapshot of every touched table, a second apply refused,
+  every refusal with nothing written (no hook owner, a hook answering None, dropped seqs not the
+  listed ones, a wrong ad-free sha, an unknown item, no raw document, evidence over a dropped
+  segment, a KG pair with no `item_nodes` row), and `VerifyFailed` on wrong constants or a wrong
+  body sha.
+- **Code:** `src/podcast_scraper/upgrade/migrations/m0082_adfree_cut_on_rows.py` and the list
+  `src/podcast_scraper/upgrade/lists/0082_adfree_cut_on_rows.json` (ids, shas and seqs only;
+  sha256 3f5c022f…8632, the constant `LIST_SHA256`). Not registered: batch 3's migrations register
+  in one PR at the end, as 0081's record says.
+- **Rules the build added to §4, each tested or counted:**
+  - a chunk that began inside a turn prefix the cut removed starts at its segment's start, counted
+    as `chunks_start_in_removed_prefix`; one that would end inside one refuses the run;
+  - evidence whose shifted in-segment offset would go negative refuses the run;
+  - a kept segment with no turn label refuses the run;
+  - every refusal of an item is checked before that item's first write; a refusal rolls the whole
+    run back.
+- The build was written by a sonnet implementer from a written spec and reviewed here; the review
+  replaced its silent clamping of chunk offsets with the counted rule above.
 
 ## 7. Measure
 
-_TODO_
+Measured 2026-12-19 on `c_m0082`, a TEMPLATE copy of `c_rc_walk` (0078 to 0081 applied). Code:
+public `feat/m0082-adfree-cut-on-rows` 94c96c748 with Common `feat/adfree-cut-from-rows-owner`
+3c25ce42d, loaded through Common's entry-point shim (`extensions: ['mcp', 'intelligence',
+'stages']`, `provides_hook: True`).
+
+- **Beside this record:** the gate report `0082_adfree_cut_on_rows.gate.json` (code digest
+  86b4e4ee…d07a, `plan_sha256` 8a4e5b51…55bd) and `0082_adfree_cut_on_rows/measure_0082.json`.
+  Neither holds transcript text.
+- **Not in the repo:** `measure_0082.py`, `run_0082.sh`, `reapply_check.py` and `shim.py`, in
+  `~/.cache/ptg/m/0082/` (they load Common, which ADR-170's guard refuses in a public file).
+- **One run before the one reported** failed in the measure script's own before-state digest (a
+  1 GB string limit on 6.2 million segment rows), before any write; the clone still read
+  `0081_bridge_ids_on_their_rows` as its last migration.
+
+| Number | Predicted (§4) | Measured |
+| --- | --- | --- |
+| run-time cut drops the listed seqs | 150 of 150 | 150 of 150 (the apply refuses otherwise) |
+| `segments` deleted / re-inserted / text updated | 2,058 / 107,023 / 14 | 2,058 / 107,023 / 14 |
+| `documents` corrected | 150 | 150 |
+| `evidence` written | 10,178 | 10,178 |
+| `search_chunks` re-bounded / moved / deleted | 350 / 3,486 / 1 | 350 / 3,486 / 1 |
+| chunks starting in a removed prefix | (not predicted) | 0 |
+| `podcast_ad_maps` | 150 | 150 |
+| `item_nodes` / `item_entities` | 39 / 39 | 39 / 39 |
+| `item_sidecars` context / bridge / turns | 22 / 27 / 0 | 22 / 27 / 0 |
+| `content_items` stamped | 150 | 150 |
+| `rows_changed_by_table` total | 230,710 | 230,710 (gate and apply) |
+| segments after, in the 150 | 129,572 | 129,572 |
+| chunks after, in the 150 | 4,953 | 4,953 |
+| documents with seqs 0..n-1 / sha equal to joined segments | 150 / 150 | 150 / 150 |
+| evidence slicing to its text / out of its document's range | 13,244 / 0 | 13,244 / 0 |
+| chunks out of their document's range | 0 | 0 |
+
+- **The gate** (`rows.gate_report`, rolled back): class full; "no row scoreboard registered: gated
+  on the plan only", so no gating number was measured, as for every rows migration here; verify
+  ok; the clone after it equal to before (every digest).
+- **What must not move:** every other item's rows in all twelve tables digested (`segments`,
+  `documents`, `evidence`, `search_chunks`, `podcast_ad_maps`, `item_nodes`, `item_entities`,
+  `item_sidecars`, `content_items`, `insights`, `insight_support`; `entities` whole) equal before
+  and after; the 150 items' `insights` and `insight_support`, and `entities`, equal too.
+- **A second apply:** refused, "0082_adfree_cut_on_rows is applied already".
+- **The undo:** 230,710 receipts, 230,710 restored, 0 kept; every digest equal to the
+  before-state, so every segment is back byte-equal at its original key with the evidence and
+  chunks that point at it; the migration reads `undone`.
+- **The apply again:** the same receipts by table, verify ok. Its `documents` and `item_sidecars`
+  rows first differed from the first apply's; `reapply_check.py` (undo, apply, digest, twice)
+  shows them equal with `updated_at` left out (`documents`, `item_sidecars`, `segments` all
+  True), so the difference is the `now()` stamps only.
+- **Run time on the X3:** 655 s for the whole measure (digests, gate, apply, checks, undo, reapply); the apply alone was not timed.
+
+The builder's verdict: **GO**. Every §4 number is met exactly; the deciding one is the run-time
+cut's drops equal to the list on 150 of 150, which the apply enforces.
 
 ## 8. Verdict
 
