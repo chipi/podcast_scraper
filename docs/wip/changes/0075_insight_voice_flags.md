@@ -316,6 +316,14 @@ Verdict: GO WITH CONDITIONS
   module's tests, quoted in the commit; the whole-repo `make ci-fast` is not run on this machine
   (the X3 rule: changed-file gates only) and is left to CI.
 
-**Outcome (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
+**Outcome (2026-12-19, the lock's outcome rebuild, run sheet §2):** the gate on
+`rhx_clone_rebuild` (prod's 2026-12-18 dump, encrypted file sha256 `2661f7e2…`, at corpus_0038,
+0068 and 0070-0074 applied, 0074 from Common 24c327ba) from the lock at dfc029f00 (clean tree),
+23:42:33Z, rolled back: class `full`, `rows_changed` 728, `plan_sha256` `19623a10…` and verify,
+every key equal to §7's report but the code, digest, time, clone and snapshot; `code_digest`
+`ac154a04…`. `upgrade/outcomes/0075_insight_voice_flags.json`, outcome
+d346183af8bb66c8de3447063604fedc94da5f5d271b54cede81cbe48a62ca05. It replaces outcome c53f9b60.
+
+**Outcome, superseded (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
 0075_insight_voice_flags` on the gate report of §7. `upgrade/outcomes/0075_insight_voice_flags.json`,
 outcome c53f9b605ece9ed31bfa6c8ebecf67a67e10c91866d430c03c5eb913aa2d1fcf. It is rebuilt at the lock from the gate on the fresh prod dump.
