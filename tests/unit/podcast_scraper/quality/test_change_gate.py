@@ -700,3 +700,77 @@ def test_measured_at_falls_back_to_the_gate_file_time_in_utc(tmp_path: Path) -> 
     got = cg._measured_at(cg.Record(path=record, meta={}))
     assert got == datetime.fromtimestamp(1763380000, timezone.utc)
     assert got is not None and got.tzinfo is not None
+
+
+def test_a_written_change_needs_only_an_open_record_listing_it(tmp_path: Path) -> None:
+    """What CI and gates-changed check over a diff: a record, not its readiness. A migration
+    measured after its code was written must not fail for that code; a landed record no longer
+    opens the path to a new change."""
+    root = _repo(tmp_path)
+    assert cg.unrecorded(root, ["src/podcast_scraper/server/app_cache_warm.py"]) == []
+    [why] = cg.unrecorded(root, [MIG])
+    assert "no open change record" in why
+    _record(root, "0099_x", "full", {s: cg.TODO for s in cg.PRE_BUILD_STEPS})
+    assert cg.unrecorded(root, [MIG]) == []
+    gate = root / "docs/wip/changes/0099_x.gate.json"
+    gate.write_text(json.dumps({"computed_class": "full", "measured_at": "2026-10-18T08:00:00"}))
+    assert cg.check_edit(root, [MIG]) and cg.unrecorded(root, [MIG]) == []
+    _record(root, "0099_x", "full", DONE, status="landed")
+    assert len(cg.unrecorded(root, [MIG])) == 1
+
+
+def _git(root: Path, *args: str) -> None:
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+        cwd=root,
+        check=True,
+        capture_output=True,
+    )
+
+
+def test_the_hook_fails_a_diff_that_changes_content_code_with_no_record(tmp_path: Path) -> None:
+    """d2005461b (2026-12-19): a script wrote ``upgrade/file_rewrite.py``, which neither the edit
+    hook nor an uninstalled pre-commit hook saw. ``--diff`` (CI) and ``--files`` (gates-changed)
+    catch it from the change itself."""
+    root = _repo(tmp_path)
+    _git(root, "init", "-q")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "base")
+    (root / MIG).parent.mkdir(parents=True)
+    (root / MIG).write_text("x = 1\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "an unrecorded change")
+    hook = [sys.executable, str(REPO / "scripts/hooks/corpus_change_gate_hook.py"), "--root"]
+    red = subprocess.run([*hook, str(root), "--diff", "HEAD^1"], capture_output=True, text=True)
+    assert red.returncode == 1 and f"{MIG} is content code" in red.stderr
+    named = subprocess.run([*hook, str(root), "--files", MIG], capture_output=True, text=True)
+    assert named.returncode == 1
+    _record(root, "0099_x", "light", {"0": "why light"})
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "its record")
+    green = subprocess.run([*hook, str(root), "--diff", "HEAD~2"], capture_output=True, text=True)
+    assert green.returncode == 0, green.stderr
+
+
+def test_a_push_is_judged_over_every_commit_it_brings(tmp_path: Path) -> None:
+    """CI diffs a push from the branch's tip before it (``github.event.before``), not from the last
+    commit's parent: an unrecorded change in the first of two pushed commits still fails."""
+    root = _repo(tmp_path)
+    _git(root, "init", "-q")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "the tip before the push")
+    before = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    (root / MIG).parent.mkdir(parents=True)
+    (root / MIG).write_text("x = 1\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "pushed 1: an unrecorded change")
+    (root / "README.md").write_text("a later commit\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "pushed 2: nothing guarded")
+    hook = [sys.executable, str(REPO / "scripts/hooks/corpus_change_gate_hook.py"), "--root"]
+    push = subprocess.run([*hook, str(root), "--diff", before], capture_output=True, text=True)
+    assert push.returncode == 1 and f"{MIG} is content code" in push.stderr
+    last_only = subprocess.run([*hook, str(root), "--diff", "HEAD^1"], capture_output=True)
+    assert last_only.returncode == 0  # what a last-commit diff would have let through

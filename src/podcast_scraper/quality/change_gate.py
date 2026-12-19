@@ -324,6 +324,29 @@ def check_build_ready(rec: Record) -> List[str]:
     return problems + _revision_problems(rec)
 
 
+def _unrecorded_reason(rel: str, config: Dict[str, Any]) -> str:
+    return (
+        f"{rel} is content code and no open change record lists it under 'touches'. "
+        f"Start one from {config['records_dir']}/TEMPLATE.md "
+        "(docs/guides/CORPUS_CHANGE_METHOD.md §4) before writing code."
+    )
+
+
+def unrecorded(repo_root: Path, rel_paths: Iterable[str]) -> List[str]:
+    """Reasons for each content-code path that no open record lists: the part of ``check_edit``
+    that holds for a change already written. A shell or script write gets past the edit hook, so
+    gates-changed and CI run this over the diff (database, 2026-12-19, after d2005461b changed
+    ``upgrade/file_rewrite.py`` through a script with no record). The readiness half does not apply
+    there: a migration measured after its code was written must not fail for that code."""
+    config = load_config(repo_root)
+    recs = [r for r in records(repo_root, config) if r.is_open]
+    return [
+        _unrecorded_reason(rel, config)
+        for rel in sorted(set(rel_paths))
+        if is_content_code(rel, config) and not any(r.touches(rel) for r in recs)
+    ]
+
+
 def check_edit(repo_root: Path, rel_paths: Iterable[str]) -> List[str]:
     """Refusal reasons for writing ``rel_paths`` now; empty when every write is allowed."""
     config = load_config(repo_root)
@@ -334,11 +357,7 @@ def check_edit(repo_root: Path, rel_paths: Iterable[str]) -> List[str]:
             continue
         mine = [r for r in recs if r.touches(rel)]
         if not mine:
-            problems.append(
-                f"{rel} is content code and no open change record lists it under 'touches'. "
-                f"Start one from {config['records_dir']}/TEMPLATE.md "
-                "(docs/guides/CORPUS_CHANGE_METHOD.md §4) before writing code."
-            )
+            problems.append(_unrecorded_reason(rel, config))
             continue
         ready = [r for r in mine if not check_build_ready(r)]
         # A change already MEASURED guards its paths against edits made under another record:
