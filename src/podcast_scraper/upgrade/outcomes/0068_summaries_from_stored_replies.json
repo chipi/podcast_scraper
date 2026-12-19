@@ -4,14 +4,14 @@
   "0063_podcasting_tags",
   "0066_topic_ids_one_per_label"
  ],
- "code_digest": "077555c8db8a86bfd3334bc6244fc033544d01a932b3306da8fa85d11095fa48",
+ "code_digest": "4937406f2ae5ac3513c466959d9c6d41b1439f0bb8bab9e4e577392020b951db",
  "code_dirty": false,
- "code_sha": "2b98d1a0411a8dddd9e8b62a643dc299c142aa22",
+ "code_sha": "188ca3b000773f91e04c2c570397b7e59847a13a",
  "computed_class": "full",
  "conditions": [
-  "- **Condition 1:** the reply snapshot re-made from Langfuse right before the prod apply, and the",
-  "- **Condition 2:** section 11's search check, 36 of 36, after the first nightly following the",
-  "- **Condition 3:** `item:news_article:00d1f2e9bc809acf5907` stays raw JSON, the operator's call."
+  "- **C1** 0068's 15 database-backed tests pass before the lock PR merges (met 2026-12-19:",
+  "- **C2** The outcome is rebuilt at the real lock from the gate on the fresh prod dump (run sheet",
+  "- **C3** The reply snapshot is re-made at the real lock and the outcome hook's plan diff read"
  ],
  "episode_deltas": {},
  "migration": "0068_summaries_from_stored_replies",
@@ -452,7 +452,7 @@
  "plan_sha256": "1b28d43274282309f15f6a997b040e58bffbc2ff7011c051d6a58884efa809b7",
  "scoreboard_after": {},
  "scoreboard_before": {},
- "snapshot": "prod-corpus-20261211-603528847e",
+ "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037 (lock rehearsal)",
  "verdict": "GO WITH CONDITIONS",
  "verdicts_sha256": null
 }

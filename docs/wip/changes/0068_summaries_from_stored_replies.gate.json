@@ -17,18 +17,18 @@
     "written": 54
   },
   "apply_message": "54 summary row(s) rebuilt, 0 already whole, from /home/marko/.local/share/closelistening/0068-reply-snapshot",
-  "clone": "postgresql+psycopg://podcast:***@127.0.0.1:32784/m0068_m3",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/closelistening",
   "code": {
     "dirty": false,
-    "sha": "2b98d1a0411a8dddd9e8b62a643dc299c142aa22"
+    "sha": "188ca3b000773f91e04c2c570397b7e59847a13a"
   },
-  "code_digest": "077555c8db8a86bfd3334bc6244fc033544d01a932b3306da8fa85d11095fa48",
+  "code_digest": "4937406f2ae5ac3513c466959d9c6d41b1439f0bb8bab9e4e577392020b951db",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-15T19:46:18Z",
+  "measured_at": "2026-12-19T10:16:51Z",
   "migration": "0068_summaries_from_stored_replies",
   "plan": [
     {
@@ -471,7 +471,7 @@
   },
   "scoreboard_after": {},
   "scoreboard_before": {},
-  "snapshot": "prod-corpus-20261211-603528847e",
+  "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037 (lock rehearsal)",
   "verdicts_sha256": null,
   "verify": {
     "message": "54 row(s) hold the whole summary, other keys unchanged",

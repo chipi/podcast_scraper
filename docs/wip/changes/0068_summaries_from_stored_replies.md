@@ -681,7 +681,46 @@ Verdict: GO WITH CONDITIONS
   match the rule today. 10 of them are among 0068's 54, so after 0068 the rule hides this one
   item.
 
-**Outcome (2026-12-15, re-measured after merging b3/fable-round into batch-3/public, 2b98d1a04):**
+**Step 8, batch 3's lock rehearsal on rhx (2026-12-19).** The gate re-run on rhx at
+`rehearsal/batch-3-lock` 188ca3b00 (revision 4; clean tree; 10:16:51Z; rolled back). rhx is a
+restore of prod's 2026-12-18 dump, taken to corpus_0037 by the chain's step 0. The reply snapshot
+was the one of section 7.
+- Class `full`, `rows_changed` 54 (all `content_items`).
+- `plan_sha256` `1b28d432…`: written 54 (26 podcast, 28 news), bullets 26, short 6, text 6, news
+  summary 28, already_new 0. Every integer equals section 7 and the run sheet's §3.1.
+- `applied_before` is 0055, 0063, 0066; verify ok.
+- Code digest `4937406f2ae5…`.
+
+A fresh reader (sonnet reviewer, launched by Public) read the record, the gate report and
+188ca3b00.
+- Revision 4's spot checks, its findings:
+  - the `registry.py` diff is +26 lines, with no deletions;
+  - no migration module or outcome changed;
+  - `25 passed` over the registry, order and extension tests;
+  - `check_landing` lists exactly 11 ids.
+- 0068's unit tests: `67 passed`. Its 15 database-backed tests it could not run without a test
+  database: its condition 1. Public then ran them with 0077's on the test database
+  (`PODCAST_TEST_DATABASE_URL`, port 32825): `32 passed`, exit 0. Condition 1 is met.
+- It judged the 12-11 reply snapshot no reason to hold the rehearsal: the gate tests the code.
+  At the real lock the snapshot is re-made and the plan diff read (record condition 1).
+- Not checked by it: `upgrade list`, any database content, the ids and versions of 0070 to 0081
+  independently.
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** 0068's 15 database-backed tests pass before the lock PR merges (met 2026-12-19:
+  `32 passed` with 0077's, above).
+- **C2** The outcome is rebuilt at the real lock from the gate on the fresh prod dump (run sheet
+  §2 item 3).
+- **C3** The reply snapshot is re-made at the real lock and the outcome hook's plan diff read
+  there (record condition 1).
+
+**Outcome (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
+0068_summaries_from_stored_replies` on the rhx gate report above.
+`upgrade/outcomes/0068_summaries_from_stored_replies.json`, outcome
+b2a2ecfe22744e1d0a9ff3ece11503ecb0d16e6a15a4f2eef7b25f52f8ef1bb4. It replaces outcome 04f10964.
+
+**Outcome, superseded (2026-12-15, re-measured after merging b3/fable-round into batch-3/public, 2b98d1a04):**
 the merge (#2778) moved the code digest to
 `077555c8db8a86bfd3334bc6244fc033544d01a932b3306da8fa85d11095fa48` through 0068's import closure;
 the module itself is unchanged. Re-measured by Public as the merge's step:
