@@ -1391,6 +1391,19 @@ coordinator, runs 76 and 78 were the 0082 apply and re-apply on rhx `closelisten
 run 77 the undo between them, so two delete receipts per key is expected (not read by me). So 0082's deletes leave the 14 orphan embeddings that 0084 does not
 touch; the count of 363 predates 0082.
 
+The 14 are 0082's deletes on this clone, left for the index step: `embeddings` is insert-only for
+a migration, and 0082's record leaves its embeddings to the index step after the chain
+(database, 2026-12-19). 0082's record names 5 insight embeddings and 1 chunk's, and no quote
+embeddings; this clone shows 5 insight, 7 quote and 2 chunk. The difference is not traced here:
+the 14 come from runs 76 and 78 on rhx `closelistening`, whose state may differ from 0082's §7
+clone. For 0082's owner (Public): does the index step drop quote embeddings too? Read in code by
+the coordinator, not run: the index step's sweep (`search/two_tier_rows.py:157-187`,
+`_sweep_vectors`) deletes every vector of `BUILD_KINDS` and the build's model that no live key
+names and that was stored before the build started. `BUILD_KINDS` (:107-109) includes `quote`,
+`insight` and `transcript`. So a full index build of that model would drop all 14. The 363
+older quote orphans (0074's) are still present on rhx, so no such sweep has run since 0074 there.
+That is consistent with the code, not a test of it.
+
 PEAK per run (the sampler reads `pg_stat_activity` as `corpus_ro` every 0.2 s; a heartbeat
 connection shorter than that can be missed, and `run_migration` holds two): upgrade 0, snap 1,
 gate 1, dry run 1, apply 1, undo dry run 1, undo 1, re-apply 1, receipts 0 and 1, spot (a) 2 and 2,
