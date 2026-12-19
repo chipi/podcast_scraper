@@ -171,7 +171,7 @@ async function openTranscriptAtChunk(payload: {
   transcriptViewerRef.value?.open({
     corpusRoot: root,
     transcriptRelpath: rel,
-    rawTabUrl: corpusTextFileViewUrl(root, rel),
+    rawTabUrl: corpusTextFileViewUrl(root, rel, { shown: true }),
     subtitle: payload.episodeTitle,
     audioSeekStartMs: payload.audioSeekStartMs ?? undefined,
     audioRelativePath: source.audioRelativePath,

@@ -218,7 +218,7 @@ const transcriptUrl = computed((): string => {
   const rel = detail.value?.transcript_relative_path
   const root = shell.corpusPath.trim()
   if (!rel || !root) return ''
-  return corpusTextFileViewUrl(root, rel)
+  return corpusTextFileViewUrl(root, rel, { shown: true })
 })
 
 const transcriptViewerRef = ref<InstanceType<typeof TranscriptViewerDialog> | null>(null)

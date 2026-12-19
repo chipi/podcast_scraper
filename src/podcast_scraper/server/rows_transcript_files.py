@@ -9,7 +9,9 @@ snapshot-prod-20261129 name another).
 
 - ``<stem>.txt``: the English render, else the body in the episode's own language (as the files
   are tried); ``<stem>.<lang>.txt`` the own-language body; ``.adfree.txt`` and ``.cleaned.txt``
-  their variants. The body is the document's segments joined, byte for byte the file's.
+  their variants. The body is the document's segments joined, byte for byte the file's; with
+  ``shown`` its turn labels are written as the speakers are shown
+  (``db.transcript_segments.shown_body``), for a reader that uses no offsets.
 - the same names with ``.segments.json`` for ``.txt``: the segment entries
   (``db.transcript_segments.raw_segments``).
 - anything else (``.md``, ``.vtt``, ``.srt``, another ``.json``, a news file): not found.
@@ -87,16 +89,20 @@ def _item_id(root: Path, metadata_relpath: str, *, viewer: Viewer) -> Optional[i
     return row.item_id if row is not None else None
 
 
-def rows_text_file(root: Path, relpath: str, *, viewer: Viewer) -> Optional[Tuple[str, str]]:
+def rows_text_file(
+    root: Path, relpath: str, *, viewer: Viewer, shown: bool = False
+) -> Optional[Tuple[str, str]]:
     """``(content, media type)`` of the transcript text or segments ``relpath`` names, from rows;
-    None when it names nothing the rows hold."""
+    None when it names nothing the rows hold. The text is the stored body, whose offsets quote
+    highlights are measured on; ``shown`` writes its turn labels as the speakers are shown
+    (:func:`shown_body`), for a reader that uses no offsets."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.importers.corpus_documents import (
         joined_body,
         served_document,
         TRANSCRIPT,
     )
-    from podcast_scraper.db.transcript_segments import raw_segments
+    from podcast_scraper.db.transcript_segments import raw_segments, shown_body
 
     match = _TRANSCRIPT_PATH.match(relpath)
     if match is None:
@@ -121,5 +127,6 @@ def rows_text_file(root: Path, relpath: str, *, viewer: Viewer) -> Optional[Tupl
                 continue
             served = served_document(conn, item_id, TRANSCRIPT, variant)
             if served is not None:
-                return joined_body(conn, item_id, served[0]), "text/plain; charset=utf-8"
+                body = (shown_body if shown else joined_body)(conn, item_id, served[0])
+                return body, "text/plain; charset=utf-8"
     return None

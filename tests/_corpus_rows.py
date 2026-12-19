@@ -378,6 +378,7 @@ def every_hit_has_a_row(monkeypatch: pytest.MonkeyPatch) -> None:
                 "title": None,
                 "source_title": None,
                 "speakers": [],
+                "speaker_names": {},
             }
             for i in ids
         ]
