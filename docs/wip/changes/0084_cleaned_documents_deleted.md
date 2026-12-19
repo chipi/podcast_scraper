@@ -1375,6 +1375,21 @@ re-apply, is what §4 predicted. I did not trace the 14 extra refs, so I do not 
 the §7 clone was a different snapshot (rhx after 0081), and that is a difference, not a cause I
 have measured.
 
+Cause of the 14, traced row by row (read-only, as `corpus_ro`, on rhx `closelistening`, not on
+the clone, whose id list I did not read during the copy window; `closelistening` reads revision
+2,239 and the same 377: quote 370, insight 5, transcript 2, against the earlier 363 quote
+orphans; query `b/natural_id_refs_14.sql`): each of the 14 orphan `embeddings` rows (7 quote, 5
+insight, 2 transcript) has an `after` = JSON null delete receipt of `0082_adfree_cut_on_rows`
+(migration_id 58) for the evidence, insight or search chunk it names, and the other 363 are
+0074's, as before. The 14: evidence receipts at seq 54848, 54849, 54850, 54851, 54852, 140377,
+280110 (`quote:da2981ca...`, `39cef625...`, `d0a0c666...`, `7158da48...`, `bdec6774...`,
+`ce4e83fb...`, `217a323c...`); insights at 54845, 54846, 54847, 140376, 280109
+(`insight:42801da5...`, `1c844ecf...`, `05b56424...`, `7660c305...`, `fc54e542...`); search chunks
+at 16291 and 50937 (chunk ids 146968 and 255442). Each key has two receipt rows, runs 76 and 78 of
+the same migration (for example evidence key 98271: receipts 3453567 and 3823500); I did not read
+what runs 76 and 78 were. So 0082's deletes leave the 14 orphan embeddings that 0084 does not
+touch; the count of 363 predates 0082.
+
 PEAK per run (the sampler reads `pg_stat_activity` as `corpus_ro` every 0.2 s; a heartbeat
 connection shorter than that can be missed, and `run_migration` holds two): upgrade 0, snap 1,
 gate 1, dry run 1, apply 1, undo dry run 1, undo 1, re-apply 1, receipts 0 and 1, spot (a) 2 and 2,
