@@ -1412,12 +1412,62 @@ gate 1, dry run 1, apply 1, undo dry run 1, undo 1, re-apply 1, receipts 0 and 1
 parallel workers of one session (the migrator's limit is 2, `pg_roles`), and the twin's work on
 rhx was running in parallel, so I cannot say they were all mine.
 
-Not run: steps 6 to 10. `CREATE DATABASE rhx_clone_m0084b_iso TEMPLATE rhx_clone_m0084b` as the
+(Superseded by the next section: Infra made the copy and steps 6 to 10 ran.) Not run: steps 6 to
+10. `CREATE DATABASE rhx_clone_m0084b_iso TEMPLATE rhx_clone_m0084b` as the
 migrator: `ERROR:  permission denied to create database` (`b/step6_create_copy.log`). The copy,
 which the isolating row and the pre-existing-marker control need, has to be made by Infra. Not
 measured for that reason: the isolating row, the pre-existing-marker control, drills (i) and (l),
 and spot checks (b), (c), (g), (i), (k) and (l). The clone at the end: 0084 `applied` (run 86),
 `corpus_revision` 2,242, 36 markers, no sync of any of the 6 items, 0 migrator sessions of mine.
+
+### Revision 3 re-measured on `rhx_clone_m0084b`, steps 6 to 10
+
+Measured 2026-12-19, 20:35Z to 20:55Z, same code (`91c8a289f`), after Infra made
+`rhx_clone_m0084b_iso` (TEMPLATE of the clone at revision 2,242, after the re-apply and before any
+drill). Outputs in `~/.cache/ptg/m/0084/rhx/b/` (`step6_*` to `step10_*`, `iso_row.json`,
+`drill_i.json`, `drill_l.json`). 0 migrator sessions before every step (`migfree.sh`). The copy
+(`_iso`) took the isolating row and the controls; the clone took the drills.
+
+| Step | Predicted | Measured | |
+| --- | --- | --- | --- |
+| 6 isolating row, `_iso`, `no_files` `sync_rows` of the 6 | per item `corpus_revision` +1, `updated_at` moved, `changes` non-empty; outcome `no_files` (decides drill (i)) | 6 of 6 `no_files`; revision 2,242 to 2,248, +1 per call; each item's `updated_at` moved (12:20:59 to 20:37:08); `sources.updated_at` moved for 0; `upsert_item`'s changed columns (a wrapper diffing the stored row around the real call): `type_attrs` for each of the 6; the columns that moved by the end of the call: `has_moments`, `type_attrs`, `updated_at` (`has_moments` is not in `upsert_item`'s `changes`; it moved by another writer in the same call, which I did not name) | equal: holds 6 of 6, so drill (i) must land on +6 and 6 of 6 |
+| 8 drill (i), the clone, 6 files, `PODCAST_CORPUS_SERVED_FROM_ROWS=1` | `corpus_revision` +6 and 6 of 6 stamped; 0 documents and 0 segments written; `OUTCOMES["retired_document"]` 6; ad maps and word timings unchanged | revision 2,242 to 2,248 (+6); `updated_at` moved for 6 of 6 (no split); `documents` 19,511 to 19,511; the digests of every segment, document and `content_items` row outside the 36 equal; cleaned documents given back 0 of 6; `OUTCOMES` {"retired_document": 6, "unchanged": 6}; `IMPORT_OUTCOMES` {} ; ad maps 3,960 and word timings 2,756 before and after, and per item equal; `cleaned_documents_stay_deleted` 0; `check-corpus` 36 checks, `natural_id_refs` 377 only, equal before and after (`step8_*.log`) | equal |
+| 9 drill (l), the clone, the 35 files of the 30 other items | 35 of 35 `refused` by `RowRefused`, 0 rows written, `OUTCOMES["retired_document"]` 0, `IMPORT_OUTCOMES` 0 | 35 of 35 `refused`; `OUTCOMES` {"refused": 35}; `IMPORT_OUTCOMES` {}; revision 2,248 before and after; `state` 18 of 18 and counts 14 of 14 equal; `cleaned_documents_stay_deleted` 0 | equal |
+| 10 (b), five cases, `_iso` | each refuses, names the item and the table, 0 receipts | evidence, insights, search_chunks, podcast_ad_maps, podcast_word_timings: each "1 refusal(s), nothing written" naming `08d037ad-...` and the table; receipts 7,606 before and after (no new), revision 2,249 to 2,249, rows restored equal | equal |
+| 10 (c), `_iso` | each refuses, 0 receipts | entry removed (35 of 36), a 37th (the unlisted item), one sha changed by one character: refused with the list's message, 0 new receipts, revision +0; an entry repeated: refused by the parser | equal |
+| 10 (g), `_iso` | each refuses, 0 receipts | segment text edited, a segment given a `speaker_id`, a second cleaned row superseding the listed one (all in `step10_controls_iso.log`), and the listed item with no adfree document ("no adfree transcript document would be left", `step10_g_adfree.log`): 4 of 4 refused, 0 new receipts, revision +0; the fifth case (a listed document superseded by a newer row) cannot be built, as before | equal |
+| pre-existing marker, `_iso` | the apply fails on `documents_retired_pkey`, 0 receipts, revision +0, 1 marker row left | `IntegrityError` `UniqueViolation` on `documents_retired_pkey`; markers 1 before and 1 after the failed apply; receipts 7,606 to 7,606; revision 2,249 to 2,249; the cleaned document of the item still present (1); the marker removed by hand afterwards (`step10_marker_control.log`) | equal |
+| corpus_0037 control | `UndefinedTable`, 0 receipts, revision +0, 0 markers | not run on a database: unit test only, as the record says | not measured |
+| 10 (i) | as drill (i) | as the drill (i) row | equal |
+| 10 (k) | the recreated and regression classes are code, read-only | on the clone after drills (i) and (l): `classify_returned` recreated 0, regression 0; on `_iso` (applied, rolled back transaction): a cleaned document with the listed sha, version 1, `created`: recreated 1, regression 0; another sha: recreated 0, regression 1; nothing left (cleaned documents of the item 0). The sync cannot re-create a document under a marker, so the old path to this state (§7's drill) is closed by the markers, not by `classify_returned` | equal |
+| 10 (l) | as drill (l) | as the drill (l) row | equal |
+
+The clone's own `natural_id_refs` ids (`step10_nid_clone.log`): the 14 are the same 14 as on
+`closelistening`, each tied to 0082's `after` = JSON null delete receipt at the same seq and key (5
+insights 5 of 5, 2 chunks 2 of 2, quotes 370 of which 7 are 0082's and the other 363 are not tied
+to 0082, as the 0074 count). The cause stands for the clone.
+
+PEAK per run, migrator rows in `pg_stat_activity` read as `corpus_ro`, counted from
+`migrator_peak2.log` (the PEAK line the sampler printed is wrong for these runs: it counted only
+`backend_type = 'client backend'`, and `backend_type` and `leader_pid` read NULL to `corpus_ro` for
+another role's sessions, so it printed 0; the sampler now counts every migrator row): the chain
+runs and drills 1 each (isolating row 1, drill files 1, drill (i) 1, drill (l) 1, snaps 1, undo 1,
+re-apply 1, `m84b.py controls` 3), `db check-corpus` 4, all named `podcast-pipeline` on
+`rhx_clone_m0084b` for the check-corpus run (38 log lines), none on another database. So migrator rows
+exceeded `rolconnlimit` 2 twice (check-corpus 4, controls 3). Whether the extra rows are parallel
+workers (which would carry the leader's role and not count against the limit) I could not read:
+`backend_type` is NULL to `corpus_ro`. Circumstantial: `m84b.py` already sets
+`max_parallel_workers_per_gather=0` on its own engine because check-corpus' attribution query
+hit `DiskFull` on a parallel worker's /dev/shm segment, and `max_parallel_workers_per_gather` is 2
+here; an `EXPLAIN` of one orphan query as migrator shows a merge anti join with no Gather. Unknown.
+
+State at the end: `rhx_clone_m0084b` 0084 `applied` (run 86), `corpus_revision` 2,248 (2,242 plus
+the 6 drill-(i) stamps), 36 markers, the 6 items' `updated_at` and `type_attrs` and `has_moments`
+moved by the drill; `rhx_clone_m0084b_iso`: 0084 `applied` (re-applied for (k)), 0 left-over
+control rows, the 6 items stamped by the isolating row; `_iso` can be dropped. Not run: the
+corpus_0037 control on a database, the same-clone `sync_rows` with real stale prod files (the
+files are a construction, see §7), a migrator-filtered re-sample of the chain runs under a working
+sampler (the rows above are counted from the log, not from a PEAK line).
 
 ## 8. Verdict
 
