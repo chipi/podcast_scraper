@@ -32,6 +32,7 @@
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
+  "measured_at": "2026-12-19T20:16:46Z",
   "migration": "0084_cleaned_documents_deleted",
   "plan": [
     {

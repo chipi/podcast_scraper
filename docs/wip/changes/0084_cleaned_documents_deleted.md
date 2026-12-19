@@ -906,6 +906,50 @@ drill, and dropped after the row is read. Drill (i) runs on the fresh clone itse
 tie holds unchanged: all 6 hold means drill (i) is +6 and 6 of 6; none means +0 and 0 of 6; a
 split is a MISS.
 
+### Revision 8: the lock chain on rhx (database's ruling, step-8 condition 3)
+
+Dated: 2026-12-19T21:49Z
+
+Written after the step-7 re-measure (gate report `measured_at` 2026-12-19T20:16:46Z) and before
+0084 is merged into the lock or applied there. The lock merge re-commits 0084's code, so the
+change-gate hook treats it as a revision; this is that revision's prediction.
+
+**Where.** The lock rehearsal's chain on rhx `closelistening`. 0082 is already applied there
+(2026-12-19, runs 76 to 78; `corpus_revision` 2239). Then 0083, then 0084, each run, verified, and
+followed by `check-corpus`. 0083's 8 items and 0084's 36 share none by name. 0083's gate on that
+state reproduced every one of its integers (rolled back, `~/.cache/ptg/m/0083/rhx/0083.gate.rhx.json`).
+
+**The code that runs is not only the measured code.** The lock merge has one conflict resolved by
+hand, in the shared undo (`upgrade/rows.py`, `undo_migration`). The lock's
+`_drop_projection_builds` (it deletes every projections build, a write) and 0084's collision
+pre-check (`UndoRefused` before any write) meet at the same place. Resolved so that the pre-check
+runs first and the projection drop after it. That changes the order of the shared undo for every
+migration: an undo that would collide now refuses before the projections are dropped, where on
+the lock it would have dropped them first. On an undo that does not collide, the order changes
+nothing that is written. 0084's own code (`code_digest` 60d9c83d…8535) is unchanged by the
+merge; the undo it calls is.
+
+**Predicted for 0084 in the chain**, as deltas from the state 0083 leaves:
+
+- receipts 3,803: segments 3,731, documents 36, documents_retired 36; per item segments + 2;
+- markers 0 before, 36 after;
+- `corpus_revision` +1;
+- `rows_changed_by_table` {segments 3,731, documents 36, documents_retired 36};
+- verify ok;
+- schema head `corpus_0038_documents_retired` before 0084 runs (step 0 of the lock brings it).
+
+**check-corpus on the lock** has 37 checks, not 36: the base's 34, the twin's 1, and 0084's 2
+(`cleaned_documents_stay_deleted`, `retired_series_have_no_document`). After 0082 on rhx the
+failing set is `natural_id_refs` 377 (cause traced in §7). After 0083 and after 0084 it must
+equal that set, with 0084's two checks at 0.
+
+**The undo in the chain.** If the chain undoes 0084, the order above is what runs: the collision
+pre-check finds 0 collisions (no cleaned document of the 36 is re-created on rhx; drill (i) was on
+the clone), then the projections are dropped and rebuilt, then 3,803 receipts restore.
+
+**The stop rule.** Any difference from these numbers, in 0083's step or 0084's, stops the chain
+before the next step and reopens this §4. A difference is a MISS, not a pass.
+
 ## 5. Acceptance
 
 A fresh reader (2026-12-19, read-only on c_rc_walk and the snapshot files) read revision 1 of §1 to
@@ -1459,6 +1503,20 @@ Corrections from the step-8 review (2026-12-19):
   replaced while its GI rows are kept") refuses the 35 files first, so (l)'s 0 for
   `retired_document` is that guard's, not the marker's.
 - The isolating row, the controls and (k) ran on `_iso`, the same copy, in that order.
+- The gate report's `measured_at` (2026-12-19T20:16:46Z) was added to the committed report after
+  the run. `m84b.py`, a scratch tool outside this repository
+  (`~/.cache/ptg/t/`), calls `rows.gate_report` and writes its result without the field that
+  `rhxgate.py` adds. The time is the original report's mtime in `~/.cache/ptg/m/0084/rhx/b/`
+  (`2026-12-19T21:16:46+0100`), consistent with `b/step3_gate.log` (written 21:17:11+0100, "28 s").
+  No other byte of the report was changed. `m84b.py` is not fixed: it is not used again.
+- The migrator rows above 2 during `check-corpus` (4 at the first sampler, 3 at the second): the
+  cause is parallel workers. Measured by Infra's superuser read during one `check-corpus` run on
+  rhx_clone_m0084b, 2026-12-19, 21:44:36Z to 21:45:07Z: 1 client backend (the run's), and parallel
+  workers with `leader_pid` set to it, 2 at the peak. The total peak was 3. That parallel workers
+  do not count toward `rolconnlimit` is Infra's reading of the Postgres documentation, quoted from
+  memory, and is not tested here. Infra also saw `application_name` `podcast-pipeline` on every
+  row, not the `public-rhxcli-m0084b` the wrapper passed, so the CLI sets its own name after
+  connecting. At Infra's 1.5 to 2 s interval, a session shorter than that could be missed.
 
 The clone's own `natural_id_refs` ids (`step10_nid_clone.log`): the 14 are the same 14 as on
 `closelistening`, each tied to 0082's `after` = JSON null delete receipt at the same seq and key (5
