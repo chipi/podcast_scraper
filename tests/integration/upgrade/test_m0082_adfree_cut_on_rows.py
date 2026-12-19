@@ -8,7 +8,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import AbstractSet, Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
 
 import pytest
 from sqlalchemy import create_engine, insert, select, text, update
@@ -403,15 +403,23 @@ def _migration(w: World, **over: Any) -> m.AdfreeCutOnRowsMigration:
     return migration
 
 
-def _cut(keep_all_but: Sequence[int]) -> Callable[[Sequence[Any]], Any]:
-    def fake(rows: Sequence[Any]) -> Any:
-        fake.calls.append(  # type: ignore[attr-defined]
+class _Cut:
+    """A stand-in for Common's owner: keeps every raw seq but the given ones, and records what it
+    was handed."""
+
+    def __init__(self, keep_all_but: AbstractSet[int]) -> None:
+        self.keep_all_but = keep_all_but
+        self.calls: List[List[Tuple[Any, ...]]] = []
+
+    def __call__(self, rows: Sequence[Any]) -> Any:
+        self.calls.append(
             [(r.seq, r.text, r.start_ms, r.end_ms, r.voice_id, r.speaker_label) for r in rows]
         )
-        return [r.seq for r in rows if r.seq not in keep_all_but], copy.deepcopy(AD_MAP)
+        return [r.seq for r in rows if r.seq not in self.keep_all_but], copy.deepcopy(AD_MAP)
 
-    fake.calls = []  # type: ignore[attr-defined]
-    return fake
+
+def _cut(keep_all_but: AbstractSet[int]) -> _Cut:
+    return _Cut(keep_all_but)
 
 
 def _hooks(monkeypatch: pytest.MonkeyPatch, fake: Optional[Callable[..., Any]]) -> None:
@@ -423,9 +431,8 @@ def _snapshot(engine: Engine) -> Dict[str, List[str]]:
     out: Dict[str, List[str]] = {}
     with engine.connect() as c:
         for table in TOUCHED:
-            statement = f"SELECT to_jsonb(t) FROM corpus.{table} t"  # nosec B608
-            rows = c.execute(text(statement)).scalars().all()
-            out[table] = sorted(json.dumps(r, sort_keys=True) for r in rows)
+            found = c.execute(select(corpus_metadata.tables[f"corpus.{table}"])).mappings().all()
+            out[table] = sorted(json.dumps(dict(r), sort_keys=True, default=str) for r in found)
         out["corpus_revision"] = [str(c.execute(select(corpus_revision.c.revision)).scalar_one())]
     return out
 
@@ -459,7 +466,7 @@ def test_apply_writes_exactly_the_cut_rows_and_nothing_else(
     outcome = _run(migrator, _migration(w))
 
     # The hook got the raw document's rows, in seq order, with the fields the spec names.
-    assert fake.calls == [  # type: ignore[attr-defined]
+    assert fake.calls == [
         [(i, t, i * 1000, i * 1000 + 900, v, VOICES[v][0]) for i, (v, t) in enumerate(OLD)]
     ]
 
