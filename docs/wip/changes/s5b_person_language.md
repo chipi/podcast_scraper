@@ -2,7 +2,7 @@
 id: s5b_person_language
 class: full
 status: landed
-issue: none (the person-identity design S5, L1–L5; plan in podcast-scraper-eval-data docs/wip/NAME-CONSOLIDATION-ARC-V3-2026-10-30.md)
+issue: none (the person-identity design S5, L1–L5; plan in the private evaluation repository)
 touches:
   - src/podcast_scraper/identity/person_match.py
   - src/podcast_scraper/kg/entity_clusters.py

@@ -53,9 +53,9 @@ resolve. Production questions use `o11y-prod` and the notes below.
   is unset (`_reject_unexpanded_env_placeholders`), so a missing value fails at load, never at a
   wrong host. A deployment can still pin the gateway per job (the viewer's
   `viewer_operator.yaml`, reprocess runs via `--litellm-api-base`).
-- Two separate agent sessions have now burned hours concluding "prod calls homelab" or
-  "the env var should override the profile" by reading these files. Both were wrong; one
-  nearly shipped a cross-repo change to the homelab gateway. **If you reach either
+- Reading these config files leads to two wrong conclusions: "prod calls homelab" and "the
+  env var should override the profile". Acting on either can ship a cross-repo change to the
+  wrong gateway. **If you reach either
   conclusion you are re-deriving topology from config — STOP**, read
   ADR-142 (not in this repository) (the gateway runbook is operator
   documentation, not in this repository), then re-check your premise before acting on it.
@@ -65,22 +65,22 @@ resolve. Production questions use `o11y-prod` and the notes below.
 ## WHERE TO LOOK — load these BEFORE answering, do not re-derive
 
 When a question lands in one of these areas, **read the listed files first**. Every row below
-exists because a session burned time rediscovering something already written down.
+points at an answer that is already written down, so re-deriving it wastes time.
 
 | If the question is about… | Read, in this order | You will find |
 | --- | --- | --- |
 | **Observability — is X up? where is X?** | the operator observability runbook (not in this repository) § "Endpoint table" → § "Query crib" | every app's local port + tailnet path + health check; copy-paste log/metric/trace queries; the GlitchTip token recipe |
 | **MCP servers — which exist, are they live, how do I connect?** | `AGENTS.md` § "MCP servers — PROD vs DEV" → the operator observability runbook § "MCP servers" | that PROD content MCP is the **claude.ai connector, already available as `mcp__claude_ai_Close_Listening__*`** — no token, no setup; plus both prod URLs and the token-minting route |
-| **Deploying / running the obs MCP** | the operator observability runbook (not in this repository) § "MCP servers" | it runs on the prod host only, as the deployment's `obs` service. The homelab variant was deleted 2026-10-16; OBS-MCP-ON-VPS-PLAN (not in this repository) is history (wrong subdomain) |
+| **Deploying / running the obs MCP** | the operator observability runbook (not in this repository) § "MCP servers" | it runs on the prod host only, as the deployment's `obs` service. There is no homelab variant; OBS-MCP-ON-VPS-PLAN (not in this repository) is history (wrong subdomain) |
 | **LLM routing / gateway** | ADR-142 (not in this repository) | prod does **not** call homelab; see § "Deployment topology" above |
 | **Prod ops — deploy, health, corpus paths, secrets** | the operator cheat sheet (not in this repository) | endpoints, host paths, daily commands, incident playbook, secret inventory |
 | **Corpus / feed curation** | `config/corpus-expansion.feeds.yaml` | the vetted feed list + every rejection with its reason |
 | **Prod ops procedures — load the SKILL, don't hand-roll** | the skill (`SKILL.md` of that name, from the operator's workstation install, not in this repository) | `prod-deploy` (preflight a sha / dispatch / verify the box), `prod-batch-chain` (reprocess/backfill batches before the nightly; hold/resume), `prod-job-progress` (progress + ETA, no silent zeros), `corpus-migration` (upgrade dry-run → gated apply → verify → ownership), `session-handoff-msg` (check a message to another session), `ci-step-local` (test a workflow step / systemd unit before pushing). Job configs live in each skill's state directory on the workstation |
 
-**The failure this table prevents:** on 2026-09-05 a session spent an hour probing observability
-endpoints by guessing ports, concluded GlitchTip and Umami were down (they were healthy — wrong
-host), asked the operator for the MCP domain (documented), and asked for an MCP token for a
-server that was **already connected in-session**. Every fact needed was in the files above.
+**The failure this table prevents:** guessing observability ports, which wrongly reports
+healthy services as down (the guess hit the wrong host), and asking the operator for facts
+that are documented, such as the MCP domain or a token for a server **already connected
+in-session**. Every fact needed is in the files above.
 
 **Corollary:** if you are about to tell the operator "I can't reach X" or "X isn't documented",
 you owe a check of this table first. A grep that returns nothing is evidence about your grep.
@@ -173,7 +173,7 @@ miss it. The operator treats a violation as disqualifying.
    Not even after CI is green. The user says "push" or you don't push.
 
 2. **Never sync an open PR's branch with main unprompted.** Any push to a PR's
-   HEAD restarts ALL required CI checks — ~30 min of burned compute for
+   HEAD restarts ALL required CI checks, wasting compute on
    "avoiding a future merge conflict" the user resolves at squash-merge in
    seconds. Ask first.
 
@@ -259,9 +259,8 @@ miss it. The operator treats a violation as disqualifying.
     "needs `<workflow name>` / `tofu apply` to take effect; ready when you are."
     Never invoke it yourself, even if the prior commit was authorized.
 
-    Failure mode of record (2026-05-29): an unauthorized `gh workflow run "Infra
-    apply"` cascaded an SSH-key change into replacing the prod server → the prod host
-    was destroyed mid-session.
+    Why: an unauthorized `gh workflow run "Infra apply"` can cascade a small change
+    (an SSH key) into replacing the prod server, destroying the prod host.
 
 12. **`# forces replacement` in any plan output is a hard stop. `(sensitive
     value) # forces replacement` is doubly so.** Stateful resources (servers,
@@ -299,11 +298,11 @@ miss it. The operator treats a violation as disqualifying.
     / boundary** sections — before inferring behavior from the implementation.
     Code shows what runs; the spec shows what it was *meant* to do and
     deliberately does not. When the work spans layers, read each layer's spec
-    (and the cross-layer doc) so you know which layer owns the concern. Failure
-    mode of record (2026-05-30): assumed the cross-layer `bridge` deduplicated
-    entities because `bridge_builder` exposed a `fuzzy_reconcile`; the design doc states
-    plainly "the bridge is the seam, not a merge" — that wrong mental model
-    derailed a plan before the design doc was read.
+    (and the cross-layer doc) so you know which layer owns the concern. Why:
+    an exposed helper such as `fuzzy_reconcile` in `bridge_builder` suggests
+    the cross-layer `bridge` deduplicates entities, but the design doc states
+    plainly "the bridge is the seam, not a merge"; a plan built on the wrong
+    mental model fails.
 
 15. **Never open GitHub issues without explicit operator approval.** Follow-up
     work, scope-bounded sub-tasks, "I noticed this on the side" observations, and
@@ -326,23 +325,15 @@ miss it. The operator treats a violation as disqualifying.
     TaskCreate. If the operator decides later that it warrants an issue, they
     will say so.
 
-    Failure modes of record (each incident logged so the growing count is
-    visible on-file):
+    No issue is opened for deferred work: every follow-up is an immediate task,
+    or the work is done in place, with inline comments where truly blocked.
+    Unsolicited "to track deferred work" issues have to be deleted by the
+    operator.
 
-    - **2026-06-15** — opened three issues unprompted during a guardrails
-      design session; the operator ruled that no issue is opened from then on
-      and every follow-up is an immediate task. The same pattern had played
-      out earlier in the session with other follow-up tickets.
-    - **2026-07-20** — during a search stabilization pass, opened six
-      unsolicited follow-up issues "to track deferred work". The operator had
-      them deleted and the work done in place, with inline comments where
-      truly blocked.
-
-    Both incidents shared the same failure mode: reading the rule during earlier
-    recon in the session but not retaining it as an active constraint by the
-    time the "wouldn't it be tidy to track this" impulse fired. The fix is not
-    to add another rule; it is to check this rule before every `gh issue create`
-    call.
+    The failure is reading this rule early in a session and not holding it as
+    an active constraint when the "wouldn't it be tidy to track this" impulse
+    fires. The fix is not to add another rule; it is to check this rule before
+    every `gh issue create` call.
 
 16. **Deployment-specific words don't belong in code identifiers.** Module
     paths, function names, class names, Prometheus counter names, and any
@@ -357,9 +348,9 @@ miss it. The operator treats a violation as disqualifying.
     box. If swapping the deployment would force renaming the identifier, the
     identifier is wrong.
 
-    Examples (this codebase, as of 2026-06-15):
+    Examples of identifiers that break the rule:
 
-    | Code identifier today | Why it's wrong | Right shape |
+    | Wrong identifier | Why it's wrong | Right shape |
     | --- | --- | --- |
     | `providers/tailnet_dgx/resilience.py` | "tailnet" is a transport; "dgx" is a hardware vendor. Neither describes what the module does (universal resilience + content-shape guardrails). | `providers/resilience/` + `providers/guardrails/` |
     | `dgx_http_client(...)` | Function adds keepalive + `Connection: close` — that's HTTP-client hardening, not anything DGX-specific. | `hardened_http_client(...)` (or similar) |
@@ -370,15 +361,14 @@ miss it. The operator treats a violation as disqualifying.
     on :8002") — those explain WHERE something runs, which the operator
     wants to know. Just keep them out of identifiers.
 
-    Failure mode of record (2026-06-15): #999 landed `GuardrailViolation` +
-    helpers inside `tailnet_dgx/resilience.py`. Setting up #1003 (cloud-API
-    guardrails) would have meant cloud provider code importing from
-    `tailnet_dgx.*` — the operator flagged this immediately, and a cleanup
-    is now mandatory precursor to #1003.
+    Why: guardrail types and helpers placed inside a deployment-named module
+    (`tailnet_dgx/resilience.py`) force cloud-provider code to import from
+    `tailnet_dgx.*`. Move shared helpers into a neutral module before another
+    provider family depends on them.
 
 17. **Adding a chat-completion provider — the wiring conventions.** Every
-    cloud or self-hosted chat-completion provider added after the 2026-06-15
-    ADR-100 close-out MUST follow the same wiring pattern at EVERY call
+    cloud or self-hosted chat-completion provider added after the ADR-100
+    close-out MUST follow the same wiring pattern at EVERY call
     site that calls `_guardrails.check_chat_response` (summarize,
     summarize_bundled, generate_insights, KG extraction, clean_transcript).
     Half-applied wiring is the failure mode this rule exists to prevent.
@@ -435,12 +425,10 @@ miss it. The operator treats a violation as disqualifying.
     Reference implementations: OpenAI / Anthropic / Gemini / DeepSeek /
     Mistral / Grok / Ollama in `src/podcast_scraper/providers/*/`.
 
-    Failure mode of record (2026-06-15 batch): #999 + #1003 + close-out
-    landed across 7 providers, with the cost-emit-with-flag + circuit
-    breaker wiring + GI fail-up policy added in three separate close-out
-    rounds because earlier scope-cuts had marked them as "deferred." Hold
-    the line — finish the matrix in the same batch a new provider is
-    added.
+    Hold the line — finish the matrix in the same batch a new provider is
+    added. Deferring the cost-emit-with-flag, circuit breaker wiring or GI
+    fail-up policy to later close-out rounds leaves providers half-wired in
+    the meantime.
 
 ### FIXTURES ARE NOT EVIDENCE — conclusions come from production data only
 
@@ -450,19 +438,15 @@ the system. A number derived from a fixture is worth nothing and must never
 appear in a conclusion, a constant, a commit message, or an answer to the
 operator.
 
-This is not a style preference. It has produced wrong production behaviour:
-
-- **2026-09-13 (#2050).** The transcript budget needs a chars-per-token
-  rate. Measured against `tests/fixtures/transcripts/v2/*` via the DGX
-  tokenizer: **4.44 chars/token**. That figure "proved" the existing
-  106,905-char budget fit comfortably in a 32,768-token window, and was used
-  to revert a correct value. Production said otherwise — vLLM had rejected
-  that exact prompt **508 times in 30 days**, each time reporting 30,721
-  input tokens, i.e. **3.48 chars/token** on real transcripts. The fixtures
-  carry prod's FORMAT (speaker labels, `[00:00]` timestamps) but far simpler
-  vocabulary; real shows carry proper nouns, names and jargon, which tokenise
-  much worse. Two curl calls against VictoriaLogs settled in seconds what the
-  fixture measurement had got backwards.
+This is not a style preference. A fixture-derived measurement produces wrong
+production behaviour. Example: a chars-per-token rate measured on the
+transcript fixtures (`tests/fixtures/transcripts/v2/*`) looked comfortable for
+the transcript budget and was used to revert a correct value, while production
+rejected that exact prompt as too long. The fixtures carry prod's FORMAT
+(speaker labels, `[00:00]` timestamps) but far simpler vocabulary; real shows
+carry proper nouns, names and jargon, which tokenise much worse. The
+production logs answered in seconds what the fixture measurement had got
+backwards.
 
 **The rule.** Before any claim about how the system behaves, ask: *is this
 measured on production data?* If not, it is a hypothesis, and it is labelled
@@ -527,7 +511,7 @@ working rhythm around it.
   gates voids them.
 - **Rules generalise; never tune to the score.** Design a rule on the development set, score it once
   on a set nobody has read, and report totals only. Which naming sets are still unread is recorded
-  in the eval-data repo's `naming_speakers_v1/README.md`; check it before scoring.
+  with the evaluation data, outside this repository; check it before scoring.
 - **No DGX run without the operator's yes**, for any purpose: measurement, reprocess, eval.
 - **Delete your own leftovers** when an item is done: snapshot clones, gate working copies, scratch
   files, worktrees. Only what you made (see "Clean up after yourself").
@@ -574,7 +558,7 @@ Never ship a profile default referencing an enum value (`llm_pipeline_mode`,
 verifying a live code path reads it. Find the `Literal[...]` declaration,
 grep the literal strings in `src/`, confirm every value has a dispatch arm
 that does something different. **Half-wired features are worse than no
-feature** — see #643 Phase 3C near-miss for the canonical example.
+feature.**
 
 ### Eval-track fixtures and silvers
 
@@ -671,16 +655,15 @@ Tests alone are not a substitute. See `docs/guides/AGENT_BROWSER_LOOP_GUIDE.md`.
 | "Does this capability work?", "how does my change behave?" — against the **local corpus you are developing on** | `mcp__local-dev-content__*` / `mcp__local-dev-observability__*` |
 | **Anything about production** — is this episode repaired, what does the app serve, is prod healthy | `mcp__claude_ai_Close_Listening__*` |
 
-Never answer a prod question with the local server. **The tell you are about to get
-burned: an empty result.** The local server replies `feeds: []`, `not_found`, or
-`ImportError` for a prod entity — an answer shaped exactly like a finding. On 2026-09-24
-an agent asked it whether a repaired prod episode existed, got `not_found`, and nearly
-reported the repair as failed. `list_feeds` returning `[]` is the fastest way to tell you
+Never answer a prod question with the local server. **The tell you are on the wrong
+server: an empty result.** The local server replies `feeds: []`, `not_found`, or
+`ImportError` for a prod entity — an answer shaped exactly like a finding, so a repaired
+prod episode looks like a failed repair. `list_feeds` returning `[]` is the fastest way to tell you
 are on the local one against an unbuilt corpus.
 
 There are two Close-Listening-shaped MCP surfaces. **They look identical and
 return the same tool names — the only difference is which corpus backs them.**
-Confusing them has burned a whole session; verify before you trust a reading.
+Confusing them gives wrong readings; verify before you trust one.
 
 - **PROD** — the claude.ai **"Close Listening"** connector →
   the production MCP server (configured per install; OAuth). Tools
@@ -697,15 +680,15 @@ Confusing them has burned a whole session; verify before you trust a reading.
   deliberately kept: they are the right tool for developing a capability locally. They
   are named `local-dev-*` because the old names (`podcast-content`,
   `podcast-observability`) were indistinguishable from the prod connectors at the point
-  of use. **Do not trust an earlier version of this file that says they are DISABLED via
-  `disabledMcpjsonServers`** — that setting lives in `.claude/settings.local.json`, which
-  is GITIGNORED, and was found flipped to `enabledMcpjsonServers` on 2026-09-24. An
-  untracked file cannot be a guard; the NAMING is the guard.
+  of use. **Do not rely on `disabledMcpjsonServers` to keep them off** — that setting lives
+  in `.claude/settings.local.json`, which is GITIGNORED and can be flipped to
+  `enabledMcpjsonServers` at any time. An untracked file cannot be a guard; the NAMING is
+  the guard.
 
 **Before asking for an MCP token, check whether you already have the tools.** The
 PROD content MCP arrives as a claude.ai connector, so `mcp__claude_ai_Close_Listening__*`
-may already be in your tool list with no setup at all. On 2026-09-05 a session
-asked the operator to mint a token for a server it was already connected to.
+may already be in your tool list with no setup at all; asking the operator to mint a
+token for a server you are already connected to wastes their time.
 
 **Confirm which you're on before quoting a number:** check the URL `claude mcp list`
 prints against your deployment's production host. Cross-check a data timestamp
@@ -771,7 +754,7 @@ bash scripts/cleanup-worktree.sh --stale-loops # also sweep runaway gh-run poll 
 **`--stale-loops` (opt-in) — runaway CI-watch loops.** Agents sometimes background a
 `while true; do gh run …; sleep; done` watcher and leak it when the session dies before
 its SessionEnd reaper fires; these orphans poll the GitHub API forever (observed: loops
-surviving 8–14 days). `--stale-loops` sweeps them by FAMILY + SHAPE + AGE: a `gh run` call
+surviving for days). `--stale-loops` sweeps them by FAMILY + SHAPE + AGE: a `gh run` call
 in an unbounded `while/until` loop, older than 2h (`CLEANUP_MAX_LOOP_AGE`), whose cwd is in
 **this project's family** (the project-name prefix of the worktree: run from a
 `podcast_scraper-player` worktree it reaps `podcast_scraper*` loops, so a
@@ -860,9 +843,8 @@ pip install --upgrade -e .[dev,ml,llm,search]
 pip freeze > /tmp/freeze.after-rebase.txt   # optional: diff against CI freeze
 ```
 
-Rule of record: 2026-07-17 CI segfault was drifted native wheels
-(transformers 5.14.1 / sentencepiece 0.2.2 / torchcodec 0.15.0), not code —
-mac couldn't mirror the Linux native crash. Diff full `pip freeze` between
+A CI segfault can come from drifted native wheels, not code, and the Mac
+cannot mirror a Linux native crash. Diff full `pip freeze` between
 green-local and red-CI to spot the drifted native version.
 
 **Match CI's extras when validating pipeline/ML/search behavior.** `.[dev]`
@@ -983,7 +965,7 @@ installs `[ml]` / `[search]`).
     WIP docs are ephemeral — they get deleted once the work lands — so any ADR / RFC / PRD /
     release note / guide / `docs/api/` doc, and any code / test / README / comment / docstring
     that cites a `docs/wip/…` path becomes a dangling reference the moment the WIP doc is
-    cleaned up. This is exactly the pollution the 2026-08-02 hygiene pass had to unwind.
+    cleaned up. Every such reference is pollution a later hygiene pass has to unwind.
     - **Allowed:** a WIP doc referencing another WIP doc (a WIP set travels together); a WIP
       doc referencing a permanent artifact (that's the promotion target).
     - **Instead of citing WIP from a permanent artifact:** put the substance *inline* in the
@@ -1214,12 +1196,9 @@ ever booted on `nvcr.io/nvidia/vllm:26.05-py3` has a row recording the
 `--reasoning-parser`, and any other arch-specific flag that was needed.
 
 Sweep scripts must adopt those flags per model — **never default-flag
-a model that has a documented row**. The chunk 7 silver rebuild
-(2026-06-21) burned an evening when `/tmp/sequential_runs.sh` issued
-plain `docker run` with default flags and 5 of 8 models failed in
-ways the compendium had already solved. The Phase 2c table proves
-each of those 5 produced output at 22-30 tok/s with the documented
-flags; the sweep just bypassed them.
+a model that has a documented row**: a sweep that issues plain `docker run`
+with default flags makes models fail in ways the compendium has already
+solved, and wastes the sweep.
 
 After every sweep, **update the compendium**: add new flag discoveries
 (e.g. `--language-model-only` as a cleaner alternative for Gemma4),
@@ -1264,11 +1243,10 @@ Tailscale will hang from the laptop's perspective even though the DGX
 finished the work and returned 200 OK ages ago — the response just
 never crossed the dead connection.
 
-Symptom (the 2026-06-12 incident this rule came from):
-`elapsed=7946.8s` for an episode the server processed in 34 min and
-the harness's HTTP timeout was set to 1500s. Server-side log says
-`POST 200 OK` at minute 34; client-side blocked until the laptop woke
-up ~90 min later.
+Symptom: the logged `elapsed` for an episode far exceeds the server's
+processing time and the harness's HTTP timeout. The server-side log says
+`POST 200 OK` long before, while the client stayed blocked until the laptop
+woke up.
 
 **When to arm it**: any sweep where the wall-clock estimate exceeds
 the laptop's idle-sleep timeout (default ~10-15 min on battery, often

@@ -1,4 +1,4 @@
-# Example viewer operator for **Docker-backed** pipeline jobs (#660).
+# Example viewer operator for **Docker-backed** pipeline jobs.
 # Native ``make serve-api`` workflows do **not** require ``pipeline_install_extras``.
 #
 # When ``PODCAST_PIPELINE_EXEC_MODE=docker`` on the API container, this key is **mandatory**:

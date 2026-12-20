@@ -10,7 +10,7 @@ touches:
 # 0035 — the voice identity rung on served episodes that carry fingerprints
 
 Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md). Plan:
-podcast-scraper-eval-data `docs/wip/NAMING-GATES-2026-10-22.md`, the coding plan, item C8. A wrong
+the naming-gates coding plan in the private evaluation repository, item C8. A wrong
 name is worse than a hidden insight (operator, 2026-10-19).
 
 ## 1. Intake
@@ -253,8 +253,8 @@ Fresh-reviewer acceptance addendum for the 11:29 defect fix(es), integer bars be
   (`upgrade/verdicts/0035_voice_identity_names.tsv`, list_sha256 `9b4d929ab138…`, verdicts
   sha256 `83e3fcd2e3fc…`), the registry entry and `dry_run_report` through 0034's `plan_rows`.
 - The verdicts file carries every row, verdict and name and no transcript text. The reviewers'
-  deciding quotes are in podcast-scraper-eval-data
-  `data/eval/migrations/0035_voice_identity_names.verdicts-with-evidence.tsv` (private).
+  deciding quotes are in
+  the private evaluation repository.
 - Tests: `tests/unit/podcast_scraper/upgrade/`, 555 passed on f9f228038. The 23 mutants the
   step-8 reviewer found surviving are condition (2) of section 8: their tests are not written
   yet.
@@ -406,8 +406,8 @@ file as the template.
 **K2 Verdict coverage: PARTIAL.**
 - 163 rows, keys equal to the list's keys, verdicts only from the closed set (51 `CORRECT`, 10
   `CORRECT_MISSPELLED`, 78 + 24 = 102 `WRONG_PERSON`).
-- The shipped TSV writes "reviewer's deciding quote kept in podcast-scraper-eval-data" in every
-  evidence cell, a pointer to a sibling repo. D13 asks for the deciding evidence with the entry.
+- The shipped TSV writes, in every evidence cell, a pointer to the private evaluation
+  repository instead of the reviewer's deciding quote. D13 asks for the deciding evidence with the entry.
 - In the full-evidence file, 74 of the 78 rename rows left as they are carry the identical text
   "no evidence it is them" (the other 4 state a refutation); 4 of the 24 unnamings carry it too
   (a name removed for lack of evidence). The label `WRONG_PERSON` therefore covers both "refuted"

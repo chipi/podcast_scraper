@@ -2,7 +2,7 @@
 id: s6a_insight_spelling
 class: full
 status: landed
-issue: none (the person-identity design S6, first half; plan in podcast-scraper-eval-data docs/wip/NAME-CONSOLIDATION-ARC-V3-2026-10-30.md)
+issue: none (the person-identity design S6, first half; plan in the private evaluation repository)
 touches:
   - src/podcast_scraper/identity/display.py
   - src/podcast_scraper/identity/ledger.py
