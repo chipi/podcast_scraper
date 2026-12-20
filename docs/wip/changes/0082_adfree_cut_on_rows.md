@@ -1141,6 +1141,16 @@ text; S9 no receipt outside the 263; S10 `applied`, revision 2237; S11 the build
 second apply is refused; S12 5 embeddings stay, the `nli_scores` count recorded; S14 the twin
 before the apply (7|7, 5 insights with 7 supports, clusters 2, 2, 3).
 
+**Outcome (2026-12-20, the lock's outcome rebuild, run sheet §2):** the gate on
+`rhx_clone_rebuild` (prod's 2026-12-18 dump, encrypted file sha256 `2661f7e2…`, at corpus_0038,
+0068 and 0070-0081 applied), through Common's gate wrapper (`rehearsal/batch-3-common` 1e88f985,
+clean) from the lock at 7c80564f3 (clean tree, the stamped `code.sha`), 00:09:09Z, rolled back:
+class `full`, `rows_changed` 369,933, `plan_sha256` `b850dc3f…` and verify, every key equal to
+§7's report (list sha256 `f5df42bd…`) but the code, digest, time, clone and snapshot;
+`code_digest` `ac154a04…`. `upgrade/outcomes/0082_adfree_cut_on_rows.json`, outcome
+bf1aa7203b51153bf2097707f9368bc0276a5cd375156b4d7d6e7f71b0626b73. It replaces outcome f9d237aa,
+which this step never named.
+
 ## 9. Operator review
 
 _TODO_

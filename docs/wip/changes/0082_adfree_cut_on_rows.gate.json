@@ -41,18 +41,18 @@
     "segments_text_updated": 15
   },
   "apply_message": "263 ad-free document(s) cut, as listed in 0082_adfree_cut_on_rows.json sha256 f5df42bd2fb488bc41b0589c754ec3d299d5175c8c54b9ec0085d7bd7c4d44c8",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_twin?application_name=public-rhxgate",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild?application_name=public-rhxgate",
   "code": {
     "dirty": false,
-    "sha": "0ad9ea630722cd4ca16a8c257b2886cbacc879a7"
+    "sha": "7c80564f3b3a75ab561c4ba46337c44e40db3fcb"
   },
-  "code_digest": "e5077e200f2fbf5205118b3836b1b8ff1bf0ffec1fd81102fbafa31a7f7bc647",
+  "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-19T17:18:20Z",
+  "measured_at": "2026-12-20T00:09:09Z",
   "migration": "0082_adfree_cut_on_rows",
   "plan": [
     {
@@ -3651,7 +3651,7 @@
   },
   "scoreboard_after": {},
   "scoreboard_before": {},
-  "snapshot": "rhx_clone_twin (rhx closelistening after 0081, corpus_revision 2236), 2026-12-19; gate rolled back",
+  "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
   "verdicts_sha256": null,
   "verify": {
     "message": "263 document(s) hold their segments' text, evidence and chunks inside",
