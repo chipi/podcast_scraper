@@ -12,17 +12,30 @@ This repository is the open platform. Speaker detection and diarization, grounde
 
 ## Key Features
 
-- **Transcript Downloads** — Automatic detection and download of podcast transcripts from RSS feeds.
-- **Transcription Fallback** — Generate transcripts with local Whisper or a cloud provider (OpenAI, Gemini, Mistral, Deepgram, Groq) when none exist.
-- **Episode Summarization** — Generate concise summaries using local transformer models (BART + LED) or an LLM provider.
-- **Knowledge Graph Extraction** — Per-episode topic and entity graphs (`kg.json`, `kg` CLI).
-- **Hybrid Search** — BM25 + dense vector search over transcript chunks, summary bullets, KG entities and KG topics (`index` and `search` CLIs).
-- **Workbench** — Browser UI (Digest, Library, Search, Graph, Dashboard, Ops) over a pipeline output folder, served by `serve`.
-- **Metadata Generation** — Create database-friendly JSON/YAML metadata documents per episode.
-- **Multi-threaded Downloads** — Concurrent processing with configurable worker pools.
-- **Resumable Operations** — Skip existing files, reuse media, and handle interruptions gracefully.
-- **Configuration Files** — JSON/YAML config support for repeatable workflows.
-- **Service Mode** — Non-interactive daemon mode for automation and process managers.
+- **Transcript downloads** — Published transcripts from RSS feeds, including Podcasting 2.0 transcript tags.
+- **Transcription** — Local Whisper, a self-hosted Whisper server, OpenAI, Gemini, Mistral, Deepgram Nova-3, Groq or Moss, with an optional fallback chain and automatic chunking of oversized audio for API providers ([Audio Pipeline Guide](guides/AUDIO_PIPELINE_GUIDE.md)).
+- **Audio preprocessing** — Smaller files, silence removed and loudness normalised before transcription.
+- **Translation** — A non-English episode gets an English transcript; the original is kept as `<base>.<lang>.*` ([Multilingual ingest](architecture/MULTILINGUAL_ARC.md)).
+- **Summarization** — Local models (`transformers` BART and LED, `summllama`) or an LLM provider (`summary_provider` in [Configuration](api/CONFIGURATION.md)).
+- **Knowledge graph extraction** — Per-episode topic and entity graphs (`<episode>.kg.json`) and the `kg validate | inspect | export | entities | topics` commands ([RFC-055](rfc/RFC-055-knowledge-graph-layer-core.md)).
+- **Metadata generation** — JSON or YAML metadata per episode.
+- **Episode selection** — Newest or oldest first, a publish-date window (`--since`, `--until`), an offset and `max_episodes` for large back catalogues ([Configuration — Episode selection](api/CONFIGURATION.md#episode-selection-github-521)).
+- **Multi-feed corpus** — Many shows in one run, from `feeds` in YAML, `--feeds-spec`, or repeatable `--rss`; each feed under `<output_dir>/feeds/<stable_id>/`, one search index for the corpus, and a corpus manifest and run summary ([RFC-063](rfc/RFC-063-multi-feed-corpus-append-resume.md)). `corpus-status --output-dir <corpus>` inspects a corpus offline.
+- **Hybrid search** — Keyword (BM25) and dense-vector search fused by reciprocal rank fusion over one LanceDB index of transcript chunks, summary bullets, KG entities and KG topics ([RFC-090](rfc/RFC-090-hybrid-retrieval.md), [Semantic Search Guide](guides/SEMANTIC_SEARCH_GUIDE.md)).
+- **Enrichment** — Typed, opt-in enrichers that write structured outputs; this package registers `topic_cooccurrence_corpus` and extensions add more ([Enrichment Layer Guide](guides/ENRICHMENT_LAYER_GUIDE.md)).
+- **Database** — Postgres holds app state and the corpus; `db` commands manage the schema and import file stores and file corpora; a deployment serves the corpus from rows ([Database architecture](architecture/DATABASE.md)).
+- **Corpus upgrades** — Ledgered migrations over files or over rows, each with a dry run, receipts and an undo; a change to corpus content is measured on a copy before it ships ([Corpus upgrade framework](guides/CORPUS_UPGRADE.md), [Corpus change method](guides/CORPUS_CHANGE_METHOD.md)).
+- **Workbench** — Browser UI with Digest, Library, Search, Graph, Dashboard, Ops and Admin views; desktop only, 1024 px wide or more ([Server Guide](guides/SERVER_GUIDE.md), [UXS-001](uxs/UXS-001-workbench.md)).
+- **Resumable runs** — Skip existing files (`--skip-existing`), resume a run (`--append`), and survive interruptions.
+- **Operational hardening** — Separate HTTP retries for media and RSS, episode retries on transient errors, timeouts, `--fail-fast` / `--max-failures`, structured JSON logs, and a `failure_summary` in `run.json` ([Configuration — Download resilience](api/CONFIGURATION.md#download-resilience)).
+- **Run tracking** — Per-episode stage timings, run summaries, episode index files and download-retry counts in `metrics.json`.
+- **Live pipeline monitor** — `--monitor` shows a dashboard in a separate process and writes `.pipeline_status.json`; the `[monitor]` extra adds heap profiling (`--memray`) and flame graphs ([Live pipeline monitor](guides/LIVE_PIPELINE_MONITOR.md)).
+- **Reproducibility** — Seed control, pinned model revisions and run manifests.
+- **Security** — Path validation, a model allowlist, safetensors preferred, and `trust_remote_code=False`.
+- **Apple Silicon** — MPS exclusive mode serialises GPU work to avoid memory contention (on by default).
+- **Diagnostics** — `doctor` checks the environment and dependencies.
+- **Service mode** — A non-interactive mode for process managers and schedulers ([Service API](api/SERVICE.md)).
+- **Docker Compose stack** — The Workbench, the API, an on-demand pipeline runner and mock feeds in one stack ([Docker Compose guide](guides/DOCKER_COMPOSE_GUIDE.md)).
 
 ---
 
@@ -30,42 +43,9 @@ This repository is the open platform. Speaker detection and diarization, grounde
 
 ### Installation
 
-**Option 1: pip (from source)**
-
-```bash
-# Clone the repository
-git clone https://github.com/chipi/podcast_scraper.git
-cd podcast_scraper
-
-# Install the package in editable mode (see the README for the [ml], [llm],
-# [search] and [dev] extras; the core install has no ML or LLM SDKs)
-pip install -e ".[ml]"
-
-# For Whisper transcription, ensure ffmpeg is installed
-# macOS: brew install ffmpeg
-# Ubuntu: sudo apt install ffmpeg
-
-# (Optional) To regenerate architecture diagrams: install Graphviz, run make visualize, then commit docs/architecture/diagrams/*.svg
-# make ci / make ci-fast fail if diagrams are stale (visualize)
-# macOS: brew install graphviz
-# Ubuntu: sudo apt install graphviz
-```
-
-**Option 2: pipx (isolated environment)**
-
-```bash
-# From a local clone:
-pipx install -e "/path/to/podcast_scraper[ml]"
-```
-
-**Option 3: uv**
-
-```bash
-# With uv, from a local clone
-uv pip install -e ".[ml]"
-```
-
-**Requirements:** Python 3.12+, ffmpeg for audio processing. Run `python -m podcast_scraper.cli doctor` to verify your environment.
+The [installation guide](guides/INSTALLATION_GUIDE.md) covers the requirements (Python 3.12 or
+later, ffmpeg for local Whisper), the extras, the install steps and provider keys. To try the
+whole platform in a browser instead, use the [Docker Compose guide](guides/DOCKER_COMPOSE_GUIDE.md).
 
 ### Basic Usage
 

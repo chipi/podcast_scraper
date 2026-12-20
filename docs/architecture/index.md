@@ -14,7 +14,7 @@ vision for where the system is heading.
 | [Testing Strategy](TESTING_STRATEGY.md) | Test pyramid, patterns, decision criteria, CI integration |
 | [Agent-navigable codebases](AGENT_NAVIGABLE_CODEBASE.md) | Why the repo is documented and governed as it is — routing over restating, guarding pointers, and how to apply it to another project |
 | [Tech Debt](TECH_DEBT.md) | Recognised technical debt -- current coping strategy, options, and triggers to revisit |
-| [Database architecture](DATABASE.md) | How the platform's part of the database is put together: schemas and roles, how a process reaches its data, how the schema changes, how file stores are imported, and the traps |
+| [Database architecture](DATABASE.md) | How app state and the corpus live in Postgres: schemas and roles, how a process reaches its data, how the schema changes, imports, the corpus schema (leases, audience, projections), and the traps |
 | [Test-corpus fixture ladder](TEST_CORPUS_FIXTURE_LADDER.md) | Every failure the test-corpus fixtures actually hit; the authority on what corpus v4 must add |
 | [Viewer async stability](VIEWER_ASYNC_STABILITY.md) | HTTP timeouts, `StaleGeneration` gates, request dedupe and corpus graph load hardening for `web/workbench/` |
 | [Viewer Frontend Architecture](VIEWER_FRONTEND_ARCHITECTURE.md) | Internal architecture of the GI/KG browser viewer SPA (`web/workbench/`): stack, component tree, stores, API layer |
@@ -22,7 +22,7 @@ vision for where the system is heading.
 
 **HTTP / viewer:** Not a separate architecture doc — the FastAPI surface, `/api/*` (including Corpus Library, Corpus Digest, semantic search, and index management endpoints), and OpenAPI **`/docs`** are specified in the [Server Guide](../guides/SERVER_GUIDE.md) (see also [Architecture — Ways to run](ARCHITECTURE.md#ways-to-run-and-deploy)).
 
-**Corpus search:** **Hybrid retrieval** (BM25 + dense vector via RRF over a two-tier LanceDB index, with compound results — RFC-090) is the **default**; FAISS vector search (RFC-061) is retained as a switchable fallback. KG-proximity was evaluated and rejected as a signal (RFC-091); relational structure comes from typed edges (#874). See [Architecture — Phase 5a](ARCHITECTURE.md#phase-5a-corpus-search) and the [Server Guide](../guides/SERVER_GUIDE.md).
+**Corpus search:** **Hybrid retrieval** (BM25 + dense vector via RRF over a two-tier LanceDB index, with compound results — RFC-090) is the only search path; FAISS was retired ([ADR-099](../adr/ADR-099-lancedb-first-single-index-search.md)) and there is no fallback. KG-proximity was evaluated and rejected as a signal (RFC-091); relational structure comes from typed edges (#874). See [Architecture — Phase 5a](ARCHITECTURE.md#phase-5a-corpus-search) and the [Server Guide](../guides/SERVER_GUIDE.md).
 
 ## Arcs in flight
 
@@ -44,7 +44,9 @@ rests on, the decisions taken, and a running log. One per arc; retired when the 
 
 | Folder | Contents |
 | --- | --- |
-| [**corpus/**](corpus/ontology.md) | **Unified corpus ontology (v2)** — single source of truth for KG v2.0+ and GI v3.0+. Two-tier edge contract, `Person`/`Organization`/`Podcast` first-class, ABOUT/MENTIONS_PERSON/MENTIONS_ORG, `insight_type`+`position_hint`. ([RFC-097](../rfc/RFC-097-unified-kg-gi-ontology-v2.md)) |
+| [corpus/ontology-v3.md](corpus/ontology-v3.md) | **Unified corpus ontology v3**: KG 3.0, which every served KG file has been since the KG 3.0 corpus migration (m0051). Content types and sources as nodes ([ADR-178](../adr/ADR-178-ontology-v3-in-two-halves.md)) |
+| [corpus/news-item-1.0.md](corpus/news-item-1.0.md) | The news item contract (`news-item-1.0`): fields, layout and skip reasons of a news article |
+| [corpus/ontology.md](corpus/ontology.md) | **Unified corpus ontology (v2)**: the KG 2.x names readers still accept, and the GI contract. Two-tier edge contract, `Person`/`Organization`/`Podcast` first-class, ABOUT/MENTIONS_PERSON/MENTIONS_ORG, `insight_type`+`position_hint`. ([RFC-097](../rfc/RFC-097-unified-kg-gi-ontology-v2.md)) |
 | [gi/](gi/ontology.md) | Grounded Insight Layer (GIL) ontology — **superseded by `corpus/ontology.md` for v3.0+**; retained for v1/v2 archaeology |
 | [kg/](kg/README.md) | Knowledge Graph (KG) ontology — **superseded by `corpus/ontology.md` for v2.0+**; retained for v1 archaeology |
 

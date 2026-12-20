@@ -2,7 +2,8 @@
 
 ## Purpose
 
-`podcast_scraper` exposes **three API surfaces**, documented here:
+`podcast_scraper` exposes **two API surfaces**, documented here, and leaves a third to
+installed extensions:
 
 1. **Programmatic (library) API** — the public Python package: `run_pipeline`, `Config`,
    the data models, the CLI, and the non-interactive service interface. Importable from
@@ -10,10 +11,9 @@
 2. **HTTP / Viewer API** — the optional **FastAPI** server (`podcast serve`, all routes
    under `/api/*`) that backs the Vue 3 Workbench. **Not** part of the importable
    package surface; ships with the `[dev]` extra.
-3. **MCP / Agent tools** — the optional generic **MCP server** (`podcast mcp`) exposing
-   the platform's read capabilities (search, the relational-query layer, CIL, catalog) as
-   composable, read-only tools for agentic clients. Library-wrapped, stdio transport.
-   Usage: [Server Guide — MCP server](../guides/SERVER_GUIDE.md#mcp-server-agent-tools).
+3. **MCP / Agent tools** — this package ships no MCP server. An installed extension can add
+   the `mcp` subcommand and document its tools; see
+   [Server Guide — MCP server](../guides/SERVER_GUIDE.md#mcp-server-agent-tools).
 
 ## Programmatic (library) API
 
@@ -47,7 +47,7 @@ endpoint catalogue; the live, always-current spec is the server's own OpenAPI at
 | [RFC-094: Search-powered surfaces query layer](../rfc/RFC-094-search-powered-surfaces-query-layer.md) | `/api/relational/*` relational-query layer (#882) + `/api/corpus/query-activity` (FR6.2); consumed by the PRD-033 surfaces |
 | [Enrichment Layer API](ENRICHMENT_LAYER_API.md) | HTTP routes, MCP tools and JSONL events through which the enrichment layer (RFC-088) is exposed |
 
-**v2.6.0** ships Corpus Library routes, index rebuild, and related viewer UX; see [Release v2.6.0](../releases/RELEASE_v2.6.0.md).
+Release notes for each version, including the routes each one added, are in [Releases](../releases/index.md).
 
 ## Quick Start
 

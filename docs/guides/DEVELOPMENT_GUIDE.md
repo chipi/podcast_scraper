@@ -597,7 +597,8 @@ GIL, summaries, and transcripts. Enable with **`vector_search: true`** in config
 keys mirror `Config`: `vector_index_path`, `vector_embedding_model`,
 `vector_chunk_size_tokens`, `vector_chunk_overlap_tokens`). The pipeline runs
 embed-and-index after finalize when enabled; you can also run **`podcast index`** /
-**`podcast search`** and get **semantic `gi explore --topic`** when the index exists.
+**`podcast search`**; with an installed extension that provides GI, `gi explore --topic` is
+semantic too when the index exists.
 **Qdrant** and other platform backends are **Draft** [RFC-070](../rfc/RFC-070-semantic-corpus-search-platform-future.md).
 
 **Full guide:** [Semantic Search Guide](SEMANTIC_SEARCH_GUIDE.md).
@@ -613,8 +614,8 @@ insight (uncapped). Prompt: "Extract all short verbatim quotes." Parser handles 
 `{"quotes": [...]}` (new) and `{"quote_text": "..."}` (backward compat). ML provider uses
 `answer_candidates(top_k=3)`. Quote dedup by text prevents LLM repetition.
 
-**Cluster context expansion** (#601) adds cross-episode evidence to `gi explore` results.
-Flag: `gi explore --expand-clusters`. Loads `insight_clusters.json`, finds cluster members from
+**Cluster context expansion** (#601) adds cross-episode evidence to `gi explore` results
+(`gi` commands come from an installed extension). Flag: `gi explore --expand-clusters`. Loads `insight_clusters.json`, finds cluster members from
 other episodes, and displays their quotes alongside the matched insight.
 
 ## GI / KG browser viewer {#gi-kg-browser-viewer-local-prototype}
@@ -921,8 +922,8 @@ nothing to commit, working tree clean
 - Ensuring `make ci` passes completely
 - Fixing all failures before pushing
 
-**Note:** Use `make ci-fast` for quick feedback during development, but always run
-`make ci` before pushing to ensure full validation.
+**Note:** Run `make gates-changed` and `make ci-fast` before pushing; run `make ci` before
+merging changes that touch the pipeline, Docker or route handlers.
 
 ## What's in `.ai-coding-guidelines.md`
 
@@ -1342,27 +1343,17 @@ The GitHub Actions workflows use **intelligent path-based filtering** to run onl
 - **Python code changes:** All workflows run for full validation (~15-20 min)
 - **README changes:** Only the docs workflow runs (~3-5 min)
 
-**Python Application Workflow** (4 parallel jobs) - **Runs only when Python/config files change:**
+**Python Application Workflow** (`.github/workflows/python-app.yml`) - **Runs when Python, config, viewer, compose or workflow files change** (see the path filters in the workflow):
 
-1. **Lint Job** (2-3 min, no ML deps):
-   - Black/isort formatting checks
-   - Flake8 linting
-   - Markdownlint for docs
-   - Mypy type checking
-   - Bandit + pip-audit security scanning
-   - Code quality analysis (complexity, dead code, docstrings, spelling)
+The jobs run in five segments; the workflow's header comment is the authoritative map. In short:
 
-2. **Test Job** (10-15 min, full ML stack):
-   - Full pytest suite with coverage
-   - Integration tests (mocked)
+1. **Bootstrap** (parallel): `detect-changes`, `lint`, `build`, `preload-ml-models`.
+2. **Fast checks**: `security-quality`, `test-unit`, `test-corpus-version-compat`, `test-intent-cap`, `viewer-unit`.
+3. **Heavy Python tests**: `test-integration-fast` and `test-e2e-fast` on a pull request; the full `test-integration` and `test-e2e` on a push to `main`, a release branch or a batch branch listed in the workflow.
+4. **Fixture-driven tests**: `viewer-e2e` (Playwright), `test-acceptance-fixtures` (push to `main`).
+5. **Finalisation**: `coverage-unified`, then `docs` (MkDocs strict build).
 
-3. **Docs Job** (3-5 min):
-   - MkDocs build (strict mode)
-   - API documentation generation
-
-4. **Build Job** (2-3 min):
-   - Build source distribution
-   - Build wheel distribution
+The **Lint job** (no ML deps) runs Black and isort, Flake8, Markdownlint, Mypy, actionlint, the test policy, and the corpus change-record check: a content-code path changed with no open change record fails the step "Content code changed under a change record" (reproduce it locally with `make gates-changed`; see the [Corpus change method](CORPUS_CHANGE_METHOD.md)). Security scanning and code-quality analysis run in `security-quality`.
 
 **Documentation Deployment** (sequential) - **Runs when docs or Python files change:**
 
@@ -1399,16 +1390,18 @@ If CI fails on your PR:
 
 **CI Command Differences:**
 
-- **`make ci`**: Full CI suite
-  - Runs `test` (unit + integration + e2e tests, excludes slow/ml_models)
-  - Full validation matching GitHub Actions
-  - Use before commits/PRs
+- **`make gates-changed`**: Gates for what changed vs `origin/main`
+  - Checks only the changed files (format, lint, types, the tests naming a changed module, markdownlint, docs, actionlint, the change-record check); ends with `GATES: PASS` or `GATES: FAIL`
+  - Run it first, then `make ci-fast`
 
 - **`make ci-fast`**: Fast CI checks
   - Runs `test-fast` (unit + critical path integration + critical path e2e, no coverage)
-  - Skips `coverage-enforce` (the main difference from `make ci`)
-  - Quick feedback during development
-  - Use for rapid iteration, but always run `make ci` before pushing
+  - Skips `coverage-enforce` and the Docker stack test (the differences from `make ci`)
+  - The default gate before pushing
+
+- **`make ci`**: Full local parity with the GitHub Actions chain
+  - Everything in `ci-fast`, plus the full `test` suite, Playwright, `coverage-enforce` and `stack-test-ml-ci`
+  - Slower (about 20-30 min); run it before merge for changes that touch the pipeline, Docker or route handlers
 
 - **`make ci-clean`**: Complete CI suite (clean start)
   - Runs `clean-all format-check lint lint-markdown type security preload-ml-models test docs build`
@@ -1457,6 +1450,7 @@ Use this checklist before tagging a release (e.g. v2.6.0). For the full gate, ru
 
 - **Branch & tree**: Work from `main` (or your release branch). Ensure a clean working tree: `git status --porcelain` should be empty, or only include files you intend to commit for the release.
 - **Version**: Decide the release version using [Semantic Versioning](https://semver.org/) (see [Releases index](../releases/index.md)): major (breaking), minor (new features), patch (fixes).
+- **Corpus migrations**: A release that registers corpus migrations also follows the migration lock in [Release Playbook](RELEASE_PLAYBOOK.md) Phase 3b (outcomes rebuilt after the last registration, landing test green).
 
 #### 2. Version bump
 
@@ -1605,11 +1599,22 @@ So exit code 0 means "the run finished", not "every episode succeeded". Use the 
 | `cache` | ML model cache management (`--status`, `--clean`) |
 | `serve` | Start the FastAPI viewer server (`--output-dir`) |
 | `search` | Semantic search over a corpus index |
-| `index` | Build or rebuild the LanceDB search index |
-| `gi` | GIL subcommands (`inspect`, `show-insight`, `explore`) |
+| `index` | Build or rebuild the LanceDB search index from the corpus files (the file scan) |
+| `index-two-tier` | Build the two-tier search index from the corpus database rows |
+| `upgrade` | Corpus migrations: `status`, `list`, `run` (`--database` for rows), `verify`, `undo`, `surfaces`, `rerun` |
+| `db` | The database: `upgrade`, `status`, `check`, `import`, `import-corpus`, `build-projections`, `check-corpus` |
+| `enrich`, `enrich-edges` | Run the corpus enrichers and derive the relational edges |
+| `insight-clusters`, `cluster-corpus-topics` | Cluster insights and topics across episodes |
+| `news-recheck` | Re-check news sources |
+| `corpus-cost` | Re-aggregate a corpus's cost |
+| `verify-gil-chunk-offsets` | Verify chunk offsets in grounded-insight artifacts |
 | `kg` | KG subcommands (`inspect`) |
 | `corpus-status` | Show multi-feed corpus status |
 | `pricing-assumptions` | Display pricing model assumptions |
+| `gi` | GIL subcommands (`inspect`, `show-insight`, `explore`); only with an installed extension that provides them |
+
+The table lists the main subcommands; `python -m podcast_scraper.cli --help` and
+[CLI.md](../api/CLI.md) are complete. An installed extension adds its own subcommands.
 
 - **Startup validation:** Before the main pipeline
   runs, the CLI checks Python version (3.12+) and
@@ -1817,16 +1822,36 @@ compact package-level overview.
   chunking, corpus search/similarity, protocols,
   CLI handlers
 
+### Database, corpus upgrade and change control
+
+- **`db/`** — The database layer (ADR-169): settings,
+  engines per role, schema, the corpus writer and its
+  consistency checks (`db check-corpus`)
+- **`upgrade/`** — Corpus migrations on files and on
+  rows, the registry, receipts and undo, and the
+  migration outcome hook
+  ([Corpus Upgrade](CORPUS_UPGRADE.md))
+- **`quality/change_gate.py`** — The corpus change
+  gate: change records and the landing check
+  ([Corpus Change Method](CORPUS_CHANGE_METHOD.md))
+- **`identity/`** — Canonical identity helpers
+  (person and organisation ids, slugs)
+
 ### Server (FastAPI viewer API)
 
 - **`server/app.py`** — App factory, CORS, static
   mounting
-- **`server/routes/`** — 10 route modules (health,
-  artifacts, search, explore, index_stats,
-  index_rebuild, corpus_library, corpus_binary,
-  corpus_metrics, corpus_digest)
+- **`server/routes/`** — about 40 route modules, one
+  per route group (health, artifacts, search, graph,
+  index_stats, corpus_library, canonical_insights,
+  corpus_news, corpus_binary, corpus_metrics,
+  corpus_digest, feeds, jobs, ...)
 - **`server/corpus_catalog.py`** — Filesystem-backed
   episode catalog
+- **`server/catalog_rows.py`** — The catalog read from
+  the corpus rows; **`server/audience_filter.py`** and
+  **`server/content_source.py`** apply the audience
+  rule and choose files or rows
 - **`server/corpus_digest.py`** — Digest selection
 - **`server/index_rebuild.py`** /
   **`server/index_staleness.py`** — Background index

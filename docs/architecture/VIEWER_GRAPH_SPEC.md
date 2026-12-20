@@ -871,7 +871,7 @@ label tier switches, when nodes move and when the selection moves the priorities
 
 **Zoom-faded types** (`graphTypeTraits.zoomHidden`; Insights on the default build): below their
 `minZoom` they get `graph-node-zoom-hidden` (opacity 0, no events). Two operator decisions,
-2026-12-13, relayed by the database session, measured on the walk corpus (2334 nodes, 17,429 edges
+2026-12-13, measured on a test corpus (2334 nodes, 17,429 edges
 at first draw). The figures below were measured before edge ids came from their ends and type
 (`parsing.ts`): until then an append could leave an edge with stale ends, and 607 of the 17,429 drawn
 edges were wrong at first draw. The first draw was measured again after that fix (below); the others

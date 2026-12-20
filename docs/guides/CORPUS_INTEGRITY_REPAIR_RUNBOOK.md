@@ -8,6 +8,11 @@ For general "how do I reprocess a corpus" mode selection (`relabel_only`, `redia
 it is the specific, gated procedure for the known damage, and it exists because the obvious
 approach — "just reprocess the corpus" — was rehearsed and **does not work**.
 
+Before any reprocess, try the fix ladder in [CORPUS_CHANGE_METHOD.md](CORPUS_CHANGE_METHOD.md#2-principles):
+a read-time fix in the query or view, then a deterministic migration over stored evidence, then
+targeted search-index updates, then deterministic re-runs for the affected items. The steps
+below are the last rung, and the decision to take them is the operator's.
+
 ---
 
 ## Read this first: what "reprocess the corpus" does NOT fix
@@ -204,7 +209,9 @@ show its audience; a show it does not name refuses the import, and nothing is wr
 `--unlisted public|review` names one (RFC-138).
 
 Skipping these leaves the MCP/viewer serving stale or empty relational and search results —
-which is what `make corpus-completeness-check` exists to catch.
+which is what `make corpus-completeness-check` exists to catch. On a corpus held as files the
+check looks for missing edges and enrichments in the files; when the corpus is served from rows
+it runs the SQL invariants of `db check-corpus` and the search index's staleness instead.
 
 ### 8. Re-run the gates — they must be green
 
@@ -213,6 +220,7 @@ With the GI extension installed, its GI gate runs here too (its runbook, step 8)
 ```bash
 make corpus-preprocessing-audit   CORPUS_DIR=<corpus>   # 0 damaged, IF step 6 was run
 make corpus-completeness-check    CORPUS_DIR=<corpus>
+cli db check-corpus [--only NAME,NAME] [--list]   # rows mode: exit 0 only when every check passes
 ```
 
 Compare against the step-1/2 baselines. A count that did not move means the repair did not run —

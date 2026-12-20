@@ -19,6 +19,13 @@ hardware sizing, ML workload distribution, observability, and downstream digest 
 
 **Last updated:** 2026-04-03.
 
+> **The database sections are superseded.** This blueprint predates
+> [ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md). Its database premise (files
+> first, with a Postgres projection of them, RFC-051) and the single Alembic layout in B.16 were
+> not built: the database is the source of truth for app state and the corpus, with three
+> migration histories. The current design is in [Database architecture](DATABASE.md). The other
+> parts of this page are unchanged target state.
+
 **How to use this doc**
 
 - **Part A** — Catalog, subscriptions, reuse, Postgres tenancy, CLI vs platform constraints,

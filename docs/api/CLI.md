@@ -52,7 +52,7 @@ Merge order for `Config`: packaged **`config/profiles/<profile>.yaml`** first, t
 and CLI flags override. The **`--profile`** flag is injected into the payload even when
 **`--config`** points at a file that omits `profile:` (same effect as `profile: <name>` in YAML).
 
-Same content in the root [README.md](https://github.com/chipi/podcast_scraper/blob/main/README.md#typical-run-profile-operator-config--feed-list). See [Configuration — Multi-feed compose](CONFIGURATION.md#multi-feed-compose).
+The [installation guide](../guides/INSTALLATION_GUIDE.md#typical-run-profile-operator-config--feed-list) walks through it step by step. See [Configuration — Multi-feed compose](CONFIGURATION.md#multi-feed-compose).
 
 ## API Reference
 
@@ -89,7 +89,7 @@ Selection order: **`--episode-order`** → optional **`--since` / `--until`** �
 
 - **`--rss URL`** — Repeatable. Each occurrence adds another feed URL (merged with config `feeds` / `rss_urls` and optional `--rss-file`). Mutually exclusive with **`--feeds-spec`**.
 - **`--rss-file PATH`** — Text file with one RSS URL per line (comments and blank lines allowed); URLs are merged with other sources. Mutually exclusive with **`--feeds-spec`**.
-- **`--feeds-spec PATH`** — Structured feeds document (**YAML** or **JSON**): root object with **`feeds`** array of URL strings or objects with **`url`** plus optional per-feed overrides (same allowlist as `podcast_scraper.rss.feeds_spec`; RFC-077 / #626). Mutually exclusive with **`--rss-file`** and with explicit RSS URL arguments (**positional** / **`--rss`**). When set, **`--output-dir`** is required if the spec lists **two or more** feeds.
+- **`--feeds-spec PATH`** — Structured feeds document (**YAML** or **JSON**): root object with **`feeds`** array of URL strings or objects with **`url`** plus optional per-feed overrides (same allowlist as `podcast_scraper.rss.feeds_spec`; RFC-077 / #626). An entry's **`audience`** (`public` or `review`) says who sees the show; with a pipeline database the run copies each entry's audience onto the rows before it ingests, and a source the run inserts takes its entry's audience. Mutually exclusive with **`--rss-file`** and with explicit RSS URL arguments (**positional** / **`--rss`**). When set, **`--output-dir`** is required if the spec lists **two or more** feeds.
 - **Multi-feed** — When **two or more** distinct feed URLs are in effect, **`--output-dir` is required** (corpus parent). Outputs are written under `<output_dir>/feeds/<stable_feed_id>/` per feed. Single-feed runs do not add the `feeds/` segment.
 - **`--multi-feed-strict` / `--no-multi-feed-strict`** — Multi-feed only (GitHub #559). **Default:** lenient (exit **0** if every failed feed is a **soft** failure: RSS fetch/parse `ValueError`, FFmpeg stderr UTF-8 decode, Whisper 413 / payload size). **`--multi-feed-strict`** turns on **strict** mode for CI: exit **1** on any feed failure even when soft-classified. Hard failures (for example `RuntimeError`, invalid per-feed path) always exit **1**. Same behavior is on `Config` as **`multi_feed_strict`** for `service.run()`.
 
@@ -460,7 +460,7 @@ The CLI uses standard exit codes for automation and scripting:
 **Exit Code Policy:**
 
 - Exit code 0 is returned when the pipeline completes, even if individual episodes fail.
-- Exit code 1 is only returned for run-level failures (invalid configuration, missing dependencies, fatal errors).
+- Exit code 1 is only returned for run-level failures (invalid configuration, missing dependencies, fatal errors). A multi-feed run whose batch-end refresh fails is a run-level failure.
 - Episode-level failures are tracked in metrics and in `index.json` (per-episode `status`, `error_type`, `error_message`, `error_stage`). They do **not** change the exit code: the run still exits 0 when it finishes. Use `--fail-fast` or `--max-failures` to stop processing earlier; those flags do not make the exit code 1.
 
 **Examples:**
@@ -575,8 +575,7 @@ index plus embedding model id from **`index_meta.json`** (GitHub #506 / RFC-063 
 
 With a pipeline database configured, **`sources`** lists each source: its title, natural id, feed
 URL and `feeds/` directory (from its newest item), its newest run, that run's status, and its
-failed episodes with a sample error, read from `ingestion_runs` and `run_item_outcomes` (batch 3
-item 46). Without one, **`feeds_subdirs`** lists the `feeds/` directories with their
+failed episodes with a sample error, read from `ingestion_runs` and `run_item_outcomes`. Without one, **`feeds_subdirs`** lists the `feeds/` directories with their
 `metadata/` file counts and `index.json` failures, read at `feeds/<feed>/`; today's runs write both
 inside each run's directory, so those counts are 0.
 
@@ -592,7 +591,7 @@ An episode whose transcription fails in **`transcription_park_after_failures`** 
 released by hand. A failure counts only in a batch where some other
 episode transcribed, so an endpoint outage parks nothing; a successful transcription clears the
 count. State is the **`parked_items`** rows with a pipeline database configured (one row per
-episode, for the whole corpus; batch 3 item 46), and **`parked_episodes.json`** beside
+episode, for the whole corpus), and **`parked_episodes.json`** beside
 `corpus_incidents.jsonl` in the corpus parent without one. The file is still written either way.
 
 Each park writes an error log line starting `EPISODE_PARKED`, a GlitchTip event
@@ -652,9 +651,9 @@ for the full flag list; below is the one-line intent per command.
 | Command | Purpose | Notes |
 | --- | --- | --- |
 | `serve` | Run the Workbench HTTP API (FastAPI, uvicorn). | Requires `[dev]` extra. Flags: `--host`, `--port`, `--reload`, `--workers N`, `--no-static`, `--enable-feeds-api`, `--enable-operator-config-api`, `--enable-jobs-api`, `--config-file PATH`. Local: `make serve`. See the [Server Guide](../guides/SERVER_GUIDE.md). |
-| `enrich` | Run the RFC-088 enrichment-layer pass over a corpus. | Flags include `--only`, `--skip`, `--corpus-only`, `--force`, `--dry-run` (each staleness decision a run would take, printed per enricher; runs nothing, writes nothing), `--re-enable ID`, `--re-enable-reason "…"`, `--config` (enrichment YAML). |
-| `upgrade` | Corpus format migrations (RFC-097 chunk 9). | Sub-subcommands: `status` (pending migrations), `list` (all migrations + state), `verify` (post-migration checks), `run` (apply), `rerun` (re-apply an applied migration for named episodes only). |
-| `db` | App-state database schema (Postgres, [ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md)). | Sub-subcommands: `upgrade` (bring a plane's schema to head), `status` (current vs head revision), `import` (import file stores into the database and verify). `--plane {player,operator}`. |
+| `enrich` | Run the RFC-088 enrichment-layer pass over a corpus. | Flags include `--only`, `--skip`, `--corpus-only`, `--force`, `--dry-run` (each staleness decision a run would take, printed per enricher; runs nothing, writes nothing), `--re-enable ID`, `--re-enable-reason "…"`, `--config` (enrichment YAML), `--profile`, `--enrichers`, `--no-enrichers`, `--opt-in`, `--with-ml`, `--with-web`, `--no-identity-ledger`. Exits 4 when the identity ledger refresh or the projections build after the run fails; see [Enrichment Layer API — CLI](ENRICHMENT_LAYER_API.md#cli). |
+| `upgrade` | Corpus content migrations, on files or on rows. | Sub-subcommands: `status` (pending migrations), `list` (all migrations and their state), `verify` (post-migration checks; `--only`), `run` (apply; `--to`, `--dry-run`, `--yes`, `--snapshot-dir`, `--no-snapshot`, `--accept-plan-diff`; `--database` applies the first pending migration on rows as `migrator`, with `--search-index`, `--feed-snapshot` and `--reply-snapshot` for the migrations that read them), `rerun` (re-apply an applied migration for named episodes only), `undo` (undo a migration on rows from its receipts, all or nothing), `surfaces` (run a migration on rows' after-commit surfaces again, after an exit 6), `feed-snapshot` and `reply-snapshot` (copy the evidence some migrations read). See [Corpus upgrade framework](../guides/CORPUS_UPGRADE.md). |
+| `db` | The database: app state and the corpus (Postgres, [ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md)). | Sub-subcommands: `upgrade` (bring `shared`, `corpus` and a plane's schema to head; `--sql` prints the SQL only), `status` (current vs head revision; exits 2 when behind), `check` (exits 0 when the `corpus` schema is at head; read-only), `import` (import file stores and verify), `import-corpus` (import a file corpus: `--root`, `--dry-run`, `--feeds-spec`, `--unlisted`), `import-assets`, `seed-enrichment-inputs`, `build-projections`, `check-corpus` (`--only`, `--list`). `--plane {player,operator}`. See [Database architecture](../architecture/DATABASE.md). |
 | `cache` | Manage ML model caches (Whisper, Transformers, spaCy). | `--status`, `--clean [all\|whisper\|transformers\|spacy]`, `--delete-model NAME`, `--yes` to skip confirm. Distinct from the `--cache-info` / `--prune-cache` main-command flags above. |
 | `archive` | Cold-storage audio archive. | Sub-subcommands: `pull` (download archived episode audio to a local directory), `backfill` (fetch missing audio from publishers into the archive), `sweep` (reclaim local audio the archive holds). |
 | `corpus-cost` | Cost projection over an already-run corpus root. | Positional: `corpus_path` (parent of `feeds/`). Reads existing artifacts; no LLM calls. `--update-manifest`, `--json`. |

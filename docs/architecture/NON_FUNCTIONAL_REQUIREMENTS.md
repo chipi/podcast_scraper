@@ -67,7 +67,7 @@ The pipeline and its components must complete within bounded time and resource l
 | **Local inference** | Acceptable latency for local LLMs (e.g. &lt; 5 min per episode where specified). | Met | [RFC-052](../rfc/RFC-052-locally-hosted-llm-models-with-prompts.md), [RFC-042](../rfc/RFC-042-hybrid-summarization-pipeline.md) |
 | **CI speed** | Fast feedback on push/PR; full CI and nightly runs documented and monitored. | Met | [ADR-033](../adr/ADR-033-stratified-ci-execution.md), [CI](../ci/index.md) |
 | **Server API latency** | Viewer API endpoints (`/api/*`) respond within 500 ms for typical corpus sizes (≤ 500 episodes). Corpus search queries (LanceDB hybrid) return within 2 s including embedding. | Met | [RFC-062](../rfc/RFC-062-gi-kg-viewer-v2.md), [RFC-090](../rfc/RFC-090-hybrid-retrieval.md), [RFC-061](../rfc/RFC-061-semantic-corpus-search.md) |
-| **Vector index build** | LanceDB index build completes within 5 min for a 500-episode corpus on target hardware. Background rebuild does not block API reads. | Met | [RFC-090](../rfc/RFC-090-hybrid-retrieval.md), `server/index_rebuild.py` |
+| **Vector index build** | LanceDB index build completes within 5 min for a 500-episode corpus on target hardware. Background rebuild does not block API reads. The build reads the corpus rows, so it needs the pipeline database (`PODCAST_DATABASE_PIPELINE_RW_URL`). | Met | [RFC-090](../rfc/RFC-090-hybrid-retrieval.md), `server/index_rebuild.py` |
 | **Disk and storage** | Output and cache writes use operator-controlled paths; write failures (e.g. disk full) are reported clearly and do not corrupt existing data. Cache and output growth are operator-managed (no unbounded automatic growth). | Part | [ARCHITECTURE](ARCHITECTURE.md); cache cleanup and size guidance in operations docs to be strengthened (see [Gaps and limitations](#gaps-and-limitations)) |
 
 ### 1.3 Out of Scope (Performance)
@@ -167,7 +167,7 @@ Code and documentation must stay understandable, consistent, and measurable so t
 
 ### 6.1 Policy
 
-The system must scale to typical single-feed and multi-episode use cases without architectural rewrites; scaling beyond that (e.g. many feeds, very large episode counts) may require planned work (e.g. GIL database projection).
+The system must scale to typical single-feed and multi-episode use cases without architectural rewrites; many feeds and large episode counts are served from the corpus database ([ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md)).
 
 ### 6.2 Requirements
 
@@ -175,9 +175,9 @@ The system must scale to typical single-feed and multi-episode use cases without
 | ----------- | ----------- | ------ | ---------- |
 | **Single-feed, many episodes** | Pipeline handles many episodes per feed within resource limits (timeouts, memory); sequential ML per ADR-001. | Met | [ADR-001](../adr/ADR-001-hybrid-concurrency-strategy.md), [ARCHITECTURE](ARCHITECTURE.md) |
 | **Concurrency** | IO-bound work (downloads) uses threading; ML work is sequential to avoid GPU OOM and contention. | Met | [ADR-001](../adr/ADR-001-hybrid-concurrency-strategy.md), [ADR-046](../adr/ADR-046-mps-exclusive-mode-apple-silicon.md) |
-| **GIL / KG query scale** | File-based GIL and KG artifacts scale to moderate episode counts; database projection (PRD-018, RFC-051) is the path for fast cross-episode queries at scale. | Plan | [RFC-051](../rfc/RFC-051-database-projection-gil-kg.md) |
+| **GIL / KG query scale** | A served corpus answers cross-episode queries from the `corpus` schema, with corpus-wide counts precomputed once per batch of writes (projections). Corpus reads run on `corpus_ro` with a 5 s statement timeout (`db/settings.py`). RFC-051's read-copy projection was superseded by ADR-169. | Met | [ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md), [Database architecture](DATABASE.md) |
 | **Vector search scale** | Embedded **LanceDB** hybrid backend (BM25 + dense + RRF) is the sole search backend at v2.7+ ([RFC-090](../rfc/RFC-090-hybrid-retrieval.md)); the legacy FAISS store was retired (ADR-099 / #995); remote / multi-tenant backends ([RFC-070](../rfc/RFC-070-semantic-corpus-search-platform-future.md)) **Superseded** by RFC-090 — no longer planned. | Met (LanceDB hybrid) | [RFC-090](../rfc/RFC-090-hybrid-retrieval.md), [RFC-061](../rfc/RFC-061-semantic-corpus-search.md), [RFC-070](../rfc/RFC-070-semantic-corpus-search-platform-future.md) |
-| **Corpus Library scale** | Filesystem-backed catalog scans scale to moderate corpus sizes (≤ 1 K episodes per feed); pagination and caching mitigate larger corpora. | Met | [RFC-067](../rfc/RFC-067-corpus-library-api-viewer.md) |
+| **Corpus Library scale** | A served corpus builds the catalog from rows and caches it per process (`server/catalog_cache.py`); a local file corpus scans its metadata files, which suits moderate sizes (≤ 1 K episodes per feed). Pagination applies to both. | Met | [RFC-067](../rfc/RFC-067-corpus-library-api-viewer.md) |
 
 ### 6.3 Out of Scope (Scalability)
 

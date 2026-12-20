@@ -21,8 +21,8 @@ The API version is exposed via:
 ```python
 import podcast_scraper
 
-print(podcast_scraper.__version__)      # Package version (e.g., "2.6.0")
-print(podcast_scraper.__api_version__)  # API version (e.g., "2.6.0")
+print(podcast_scraper.__version__)      # Package version (e.g., "2.7.0.dev0")
+print(podcast_scraper.__api_version__)  # API version (e.g., "2.7.0")
 ```
 
 The **Python** public API consists of:
@@ -53,7 +53,7 @@ Everything else is considered **internal** and may change without notice:
 
 - Modules not explicitly exported in `__init__.py`.
 - Functions/classes prefixed with `_`.
-- Implementation details in submodules (e.g., `rss_parser`, `downloader`).
+- Implementation details in submodules (e.g., `rss.parser`, `rss.downloader`).
 
 ## Deprecation Policy
 

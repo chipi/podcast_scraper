@@ -8,9 +8,12 @@
 > `builtin_read_hooks.py`). Speakers and diarization, grounded insights (GIL), the identity
 > ledger, the advanced KG passes, ad cleaning and audio sync are provided by an installed
 > extension through the seams in [ADR-176](../adr/ADR-176-extension-seams-for-the-split.md); without
-> one each hook answers its plain default. Sections below that describe those stages say so. The
-> app state lives in Postgres ([ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md),
-> [Database architecture](DATABASE.md)).
+> one each hook answers its plain default. Sections below that describe those stages say so. App
+> state and the corpus live in Postgres
+> ([ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md),
+> [Database architecture](DATABASE.md)). A local run reads the corpus from its files; a deployment
+> sets `PODCAST_CORPUS_SERVED_FROM_ROWS=1` and serves it from the `corpus` schema. Where this page
+> describes a file read, the rows mode reads the same data from rows.
 
 ## Navigation
 
@@ -151,7 +154,8 @@ The system has **one pipeline** (`workflow.run_pipeline`) and **one configuratio
 **Boundaries:**
 
 - **In scope:** Build-time clustering during the index rebuild; HTTP surface to serve the JSON artifact; Workbench overlay only.
-- **Out of scope:** Replacing KG extraction, replacing the LanceDB search index, or requiring a database. No query-time external embedding APIs.
+- **Out of scope:** Replacing KG extraction or the LanceDB search index. No query-time external embedding APIs.
+- **Rows mode:** a served corpus reads themes from the published cluster build in the database (`search/groupings_rows.py`), not from `topic_clusters.json`.
 
 Current writers emit **`schema_version`: `"2"`** with distinct **`graph_compound_parent_id`** (viewer) vs **`cil_alias_target_topic_id`** (CIL).
 
@@ -258,7 +262,7 @@ multi-feed semantics, and behavioral details see the
 | `stage_hooks.py`, `read_hooks.py`, `cli_hooks.py` | The seams the pipeline, the server's read side and the CLI call by name. The `builtin_*` modules register public's own stages, read hooks and CLI verbs: none today. The GIL stage, speakers and diarization, ad cleaning, the identity ledger and the advanced KG passes come from an installed extension | [ADR-176](../adr/ADR-176-extension-seams-for-the-split.md) |
 | `extensions.py` | Installed extensions (entry points): their hooks, routers, CLI verbs, corpus migrations and database modules | [ADR-168](../adr/ADR-168-installed-extensions.md), [ADR-174](../adr/ADR-174-extension-corpus-migrations.md) |
 | `identity/` | The display seam every surface reads a person's shown name through (`identity.display`), bare-name scoping and slugs. The ledger behind the display builder comes with the extension | [ADR-176](../adr/ADR-176-extension-seams-for-the-split.md) |
-| `db/` | The database layer (ADR-169): settings, per-plane engines, kernel tables, migrations, importers | [Database architecture](DATABASE.md) |
+| `db/` | The database layer (ADR-169): settings, per-plane and corpus engines, kernel and corpus tables, the three migration histories, importers, leases, audience, projections | [Database architecture](DATABASE.md) |
 | `upgrade/` | Corpus-upgrade framework: ledger-driven, idempotent migrations (`make upgrade-corpus`) | [Corpus upgrade](../guides/CORPUS_UPGRADE.md) |
 | `net/`, `cache/`, `archive/`, `quality/` | Outbound network plumbing (proxy, TLS trust); cache directories and transcript cache; audio-archive tooling; corpus quality assessment | |
 | `kg/` | Knowledge Graph extraction (RFC-055); the advanced KG passes are an extension stage | [KG Guide](../guides/KNOWLEDGE_GRAPH_GUIDE.md) |
@@ -671,7 +675,7 @@ readers pinned to the prior version keep resolving their fragments through the r
 **Modules (implemented):**
 
 - `search/two_tier_indexer.py` — native two-tier (segment + insight + aux) LanceDB index build
-- `search/two_tier_rows.py` — the build's entry point (`build_index_from_corpus_rows`, `build_two_tier_index_from_rows`): reads each item from the corpus database in one REPEATABLE READ transaction, prunes a re-indexed item to exactly what it emitted, keeps per-item fingerprints in `corpus.index_fingerprints` and vectors in `corpus.embeddings` (reused through `db.embeddings.get_or_embed`). No file build fallback; needs `PODCAST_DATABASE_PIPELINE_RW_URL`
+- `search/two_tier_rows.py` — the build's entry point (`build_index_from_corpus_rows`, `build_two_tier_index_from_rows`): reads each item from the corpus database in one REPEATABLE READ transaction, prunes a re-indexed item to exactly what it emitted, keeps per-item fingerprints in `corpus.index_fingerprints` and vectors in `corpus.embeddings` (reused through `db.embeddings.get_or_embed`). No file build fallback; needs `PODCAST_DATABASE_PIPELINE_RW_URL`. The walk reads every item whatever its audience; a search hit is filtered by the viewer's audience when it is served. A build into an empty index directory is a fresh build
 - `search/backends/lancedb_backend.py` — LanceDB BM25 + vector backend
 - `search/retrieval.py` — `RetrievalLayer` (signals → RRF → compound dedup)
 - `search/hybrid_search.py` — live hybrid bridge (no FAISS fallback; missing index → `no_index`)
@@ -687,8 +691,9 @@ readers pinned to the prior version keep resolving their fragments through the r
 
 **Status**: **Implemented** (Phases 1–3)
 
-Filesystem-backed corpus catalog exposed via
-`/api/corpus/*` endpoints. Episode similarity via
+Corpus catalog exposed via `/api/corpus/*` endpoints: built from the metadata files on a local
+run, and from the corpus rows (`server/catalog_cache.py`, filtered by the viewer's audience) on a
+served corpus. Episode similarity via
 search handoff (Phase 3). Viewer Library tab
 documented in
 [Viewer Frontend Architecture](VIEWER_FRONTEND_ARCHITECTURE.md).

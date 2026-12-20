@@ -40,6 +40,8 @@ Provides structured outcomes for automated processing:
 - `summary: str` - Human-readable summary.
 - `success: bool` - Whether the run completed successfully.
 - `error: Optional[str]` - Error message if failed.
+- `multi_feed_summary: Optional[Dict[str, Any]]` - The run summary document of a multi-feed run.
+- `soft_failures: Optional[str]` - Soft failures of a multi-feed run that still succeeded.
 
 ## CLI API (`cli.py`)
 
@@ -52,15 +54,11 @@ The CLI module is for interactive command-line use:
 
 The following modules are **internal implementation details** and should not be imported directly:
 
-- `workflow.py` - Core pipeline logic (use `run_pipeline` from `__init__.py`).
-- `episode_processor.py` - Episode processing internals.
-- `rss_parser.py` - RSS parsing internals.
-- `downloader.py` - HTTP download internals.
-- `filesystem.py` - File system utilities.
-- `metadata.py` - Metadata generation internals.
-- `summarizer.py` - Summarization internals.
-- `whisper_integration.py` - Whisper integration internals.
-- `progress.py` - Progress reporting internals.
+- `workflow/` - Core pipeline logic (`orchestration.py`, `episode_processor.py`,
+  `metadata_generation.py`); use `run_pipeline` from `__init__.py`.
+- `rss/` - RSS parsing (`parser.py`) and HTTP downloads (`downloader.py`).
+- `utils/` - File system (`filesystem.py`), progress reporting (`progress.py`) and other helpers.
+- `db/`, `server/`, `search/` - The database layer, the HTTP server and corpus search.
 - `models/` - Internal data models (RssFeed, Episode, TranscriptionJob).
 - `providers/` - Multi-provider implementations (accessed via factories).
 
@@ -84,7 +82,7 @@ The following modules are **internal implementation details** and should not be 
 
 1. **CLI (`cli.py`)**: Handles argument parsing, formats terminal output, and manages interactive progress bars.
 2. **Service (`service.py`)**: Optimized for daemons; works with config files only, returns structured results, and has no user interaction.
-3. **Workflow (`workflow.py`)**: Core pipeline orchestration; contains business logic but is agnostic of CLI or Service interfaces.
+3. **Workflow (`workflow/`)**: Core pipeline orchestration; contains business logic but is agnostic of CLI or Service interfaces.
 
 ### Recommendations
 

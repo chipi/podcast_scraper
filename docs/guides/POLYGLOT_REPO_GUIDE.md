@@ -120,7 +120,7 @@ the registry** if the literal name isn't in `node_modules`. Reach for
 
 ## Where to read next
 
-- **First pipeline run (profile + operator YAML + feeds):** [README.md](https://github.com/chipi/podcast_scraper/blob/main/README.md#typical-run-profile-operator-config--feed-list),
+- **First pipeline run (profile + operator YAML + feeds):** [Installation guide — A typical run](INSTALLATION_GUIDE.md#typical-run-profile-operator-config--feed-list),
   [Installation Guide](INSTALLATION_GUIDE.md), [CLI.md — Quick Start](../api/CLI.md#quick-start)
 - **Contributor setup:** [CONTRIBUTING.md](https://github.com/chipi/podcast_scraper/blob/main/CONTRIBUTING.md)
 - **Daily dev patterns:** [Development Guide](DEVELOPMENT_GUIDE.md) — [Workbench (browser viewer)](DEVELOPMENT_GUIDE.md#gi-kg-browser-viewer-local-prototype)

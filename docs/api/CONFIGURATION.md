@@ -1571,7 +1571,7 @@ python -m podcast_scraper.cli \
   --feeds-spec config/examples/feeds.spec.example.yaml
 ```
 
-End-user copy of the first pattern: [README.md](https://github.com/chipi/podcast_scraper/blob/main/README.md#typical-run-profile-operator-config--feed-list); full CLI notes: [CLI.md — Quick Start](CLI.md#quick-start).
+End-user copy of the first pattern: [Installation guide — A typical run](../guides/INSTALLATION_GUIDE.md#typical-run-profile-operator-config--feed-list); full CLI notes: [CLI.md — Quick Start](CLI.md#quick-start).
 
 **Stacks** (previously illustrated by separate multi-feed example files — all derivable from profiles + this document + [RFC-044](../rfc/RFC-044-model-registry.md)):
 

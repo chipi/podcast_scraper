@@ -13,7 +13,7 @@ Pipeline jobs run as **one-shot containers** spawned by the API on demand. There
 ## Prerequisites
 
 - **Docker Desktop** (macOS / Windows) or **Docker Engine + Compose v2** (Linux). Compose plugin v2.20+ recommended.
-- **~5 GB free disk** for the airgapped/ml image (Whisper + transformers + spaCy preloaded). The cloud-thin pipeline-llm image is ~500 MB.
+- **~5 GB free disk** for the airgapped/ml image (Whisper + transformers + spaCy preloaded). The pipeline-llm image is much smaller (no Whisper, spaCy or Pegasus), but it carries CPU torch and LanceDB so cloud profiles can build the vector index.
 - **GNU make** if you want the convenience targets (optional — every step can be run as plain `docker compose ...`).
 - Optional: **`.env`** at the repo root with provider keys (only needed for cloud profiles):
 
@@ -70,7 +70,7 @@ If you plan to use cloud providers (OpenAI Whisper API, Gemini, …) also build:
 make stack-test-build-cloud
 ```
 
-This adds `podcast-scraper-stack-pipeline-llm` (~500 MB, no local ML).
+This adds `podcast-scraper-stack-pipeline-llm` (cloud APIs only: no local Whisper, spaCy or Pegasus).
 
 ### 2. Bring up the stack
 
@@ -83,7 +83,9 @@ These long-running services start:
 - **`workbench`** (Nginx serving the Vue SPA) — exposed on `http://127.0.0.1:8090`.
 - **`api`** (FastAPI on port 8000, proxied via Nginx at `/api/*`).
 - **`mock-feeds`** (an Nginx sidecar that serves a few bundled RSS fixtures plus their audio + transcripts — handy for trying the platform without configuring real feeds).
-- **`postgres`** (app state, user accounts), with a one-shot **`db-migrate`** that upgrades its schema before `api` starts.
+- **`postgres`** (app state and the corpus tables), with three one-shot services around it: **`db-roles`** creates prod's roles and schemas, **`db-migrate`** upgrades the schema as `migrator` before `api` starts, and **`db-grants`** grants the new objects to those roles once the upgrade has run.
+
+The `api` reaches the database as three roles, set in the compose environment: `PODCAST_DATABASE_URL` (`player_rw`, the app plane), `PODCAST_DATABASE_CORPUS_RO_URL` (`corpus_ro`, reads the corpus) and `PODCAST_DATABASE_PIPELINE_RW_URL` (`pipeline_rw`, writes the job registry and the search query log).
 
 The pipeline / pipeline-llm services are **not** started here — they spawn per-job.
 
@@ -151,7 +153,7 @@ A typical airgapped run on a laptop: ~60–90 s for one short episode (Whisper t
 | Item | Where it lives | What happens on `stack-test-down` |
 | ---- | -------------- | --------------------------------- |
 | Corpus artifacts (transcripts, gi/kg JSON, run logs) | named volume `compose_corpus_data` mounted at `/app/output` | preserved unless you pass `STACK_TEST_DOWN_VOLUMES=1` |
-| User accounts (Postgres, ADR-169) | named volume `compose_postgres_data` | preserved unless you pass `STACK_TEST_DOWN_VOLUMES=1` |
+| User accounts, the job registry (`corpus.jobs`) and the corpus tables (Postgres, ADR-169) | named volume `compose_postgres_data` | preserved unless you pass `STACK_TEST_DOWN_VOLUMES=1` |
 | Operator config (`viewer_operator.yaml`) + feeds (`feeds.spec.yaml`) | corpus root in `corpus_data` | preserved (same volume) |
 | Vue SPA build | baked into the `workbench` image | lost on image rebuild |
 | Pipeline job logs | `<corpus>/.viewer/jobs/<id>.log` in `corpus_data` | preserved |
@@ -204,11 +206,14 @@ make stack-test-up
 
 The named `corpus_data` volume survives the rebuild — your existing artifacts and operator config stay intact.
 
+The compose files do not set `PODCAST_CORPUS_SERVED_FROM_ROWS`, so in this stack the `api` serves the corpus from the files on `corpus_data`. Set it (`1`) in the `api` environment to serve from the rows in Postgres, as production does after its cut-over.
+
 ## Tear down
 
 ```bash
 make stack-test-down                         # stop the stack, keep the corpus
 make stack-test-down STACK_TEST_DOWN_VOLUMES=1   # also drop the corpus_data volume
+make stack-test-reap                         # after any stack-test work: tear the stack down and kill this repository's orphan build and Playwright processes
 ```
 
 ## Architecture
@@ -247,14 +252,16 @@ make stack-test-down STACK_TEST_DOWN_VOLUMES=1   # also drop the corpus_data vol
 
 - **`workbench`** — Nginx serving the prebuilt Vue SPA. Proxies `/api/*` to the API container. Internal port 80; exposed on `STACK_TEST_VIEWER_PORT` (default 8090).
 - **`api`** — FastAPI (uvicorn). Reads/writes the corpus volume directly (operator-config, feeds.spec, jobs registry). Talks to the host Docker daemon via the bind-mounted socket to spawn pipeline jobs. Internal port 8000.
-- **`postgres`** — Postgres 18 holding app state (user accounts; ADR-169), on the `postgres_data` volume, reachable only on the compose network. The default password is for local and stack-test use; set `POSTGRES_PASSWORD` for anything else.
+- **`postgres`** — Postgres 18 holding app state (user accounts) and the corpus tables, including the job registry (ADR-169), on the `postgres_data` volume, reachable only on the compose network. The default password is for local and stack-test use; set `POSTGRES_PASSWORD` for anything else.
+- **`db-roles`** — one-shot, run as the superuser before `db-migrate`: creates prod's roles (`migrator`, `player_rw`, `operator_rw`, `pipeline_rw`, `corpus_ro`, `monitor`) and schemas from `compose/postgres/stack-roles.sql`. The passwords are for local and stack-test use; a deployment sets the `PG_*_PASSWORD` variables.
+- **`db-grants`** — the same one-shot again, after `db-migrate`, to grant the objects the upgrade created. `api` waits for it.
 - **`db-migrate`** — one-shot `db upgrade --plane player` that `api` waits for (`service_completed_successfully`). **Dev and stack-test only**: the API never migrates at start, and production runs `db upgrade` as its own dedicated step with the migrating role.
 - **`mock-feeds`** — small Nginx sidecar that serves bundled RSS fixtures, audio, and transcripts at `http://mock-feeds/...` on the compose network. Lets you exercise the platform without internet access. **Remove this service in production deployments** — see [Production hints](#production-hints).
 - **`pipeline`** / **`pipeline-llm`** — ephemeral. Built into `compose/docker-compose.stack.yml` under Compose profiles `pipeline` / `pipeline-llm`. Spawned by the API factory per job; not part of `compose up`.
 
 ### Volumes
 
-- **`postgres_data`** — the database cluster (user accounts). Dropped by `STACK_TEST_DOWN_VOLUMES=1`.
+- **`postgres_data`** — the database cluster (user accounts and corpus tables). Dropped by `STACK_TEST_DOWN_VOLUMES=1`.
 - **`hf_cache`** — HuggingFace cache for the `pipeline-llm` ML enrichers; regenerable.
 - **`corpus_data`** — read-write on `api`, `pipeline`, and `pipeline-llm`. Holds operator config, feeds spec, run artifacts, transcripts, search index. The Workbench reads it indirectly through the API.
 
@@ -268,8 +275,8 @@ Two compose service profiles map to two image tiers:
 
 | Compose service | Image | Built by | Pipeline profile that uses it | Roughly |
 | --------------- | ----- | -------- | ----------------------------- | ------- |
-| `pipeline` | `podcast-scraper-stack-pipeline` (`INSTALL_EXTRAS=ml`) | `make stack-test-build` | `airgapped`, `airgapped_thin`, `local`, `dev`, `cloud_balanced`, `cloud_quality` (anything that needs local Whisper / spaCy / transformers / LanceDB) | ~5 GB image; full local pipeline. |
-| `pipeline-llm` | `podcast-scraper-stack-pipeline-llm` (`INSTALL_EXTRAS=llm`) | `make stack-test-build-cloud` | `cloud_thin` | ~500 MB image; cloud APIs only. |
+| `pipeline` | `podcast-scraper-stack-pipeline` (`INSTALL_EXTRAS=ml`) | `make stack-test-build` | `airgapped`, `airgapped_thin`, `local`, `dev`, `cloud_quality` (anything that needs local Whisper / spaCy / transformers / LanceDB) | ~5 GB image; full local pipeline. |
+| `pipeline-llm` | `podcast-scraper-stack-pipeline-llm` (`INSTALL_EXTRAS=llm`) | `make stack-test-build-cloud` | `cloud_thin`, `cloud_balanced` | Much smaller than the `ml` image; cloud APIs only, with CPU torch and LanceDB for the vector index. |
 
 The mapping happens via `pipeline_install_extras` in the operator yaml — when you save a profile in the UI, the API writes `pipeline_install_extras: ml` or `llm`, then the next job spawn picks the right service.
 
