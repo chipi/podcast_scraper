@@ -26,14 +26,15 @@ Features with meaningful **UI** may also link **[UX specifications](../uxs/index
 
 | PRD | Title | Related RFCs | Description |
 | --- | ----- | ------------ | ----------- |
-| [PRD-007](PRD-007-ai-quality-experiment-platform.md) | AI Quality & Experimentation Platform | RFC-016, 043 | **Partial** (the runner, datasets, gates and reports run in a private eval repository): unified platform for managing, measuring and driving the evolution of the pipeline: an experiment runner, modular providers, a benchmarking framework against frozen golden datasets, and proactive alerting. |
+| [PRD-007](PRD-007-ai-quality-experiment-platform.md) | AI Quality & Experimentation Platform | RFC-016, 043 | **Partial** (built here: the provider registry, nightly alerts and the enricher accuracy gate; the runner, datasets, provider gates, reports and run fingerprints run in a private eval repository): unified platform for managing, measuring and driving the evolution of the pipeline: an experiment runner, modular providers, a benchmarking framework against frozen golden datasets, and proactive alerting. |
 | [PRD-015](PRD-015-engineering-governance-productivity.md) | Engineering Governance & Productivity Platform | RFC-031, 038, 039, 018, 019, 020, 024, 030 | **Partial** (not built: AI review comments on pull requests, a per-pull-request coverage delta): review tooling, isolated worktree-based development workflow and automated quality guardrails to scale the codebase and contributor base. |
 | [PRD-016](PRD-016-operational-observability-pipeline-intelligence.md) | Operational Observability & Pipeline Intelligence | RFC-025, 026, 027, 065 | **Partial (v2.6.0–v2.7):** test metrics + GitHub Pages dashboards ([RFC-025](../rfc/RFC-025-test-metrics-and-health-tracking.md)/[026](../rfc/RFC-026-metrics-consumption-and-dashboards.md)) + **live monitor** ([RFC-065](../rfc/RFC-065-live-pipeline-monitor.md)) + **frozen perf profiles** + **compare Performance tab** + pipeline metrics infra ([RFC-027](../rfc/RFC-027-pipeline-metrics-improvements.md)) all shipped; proactive alerting now operator-side via Sentry+Grafana+Langfuse per [RFC-043](../rfc/RFC-043-automated-metrics-alerts.md). Promotion gated on remaining product gaps surfaced in [PRD-016](PRD-016-operational-observability-pipeline-intelligence.md). |
 | [PRD-020](PRD-020-audio-speaker-diarization.md) | Audio-Based Speaker Diarization & Commercial Content Cleaning | — | **Partial:** neural voice-embedding speaker attribution replacing the gap-based round-robin rotation, plus removal of host-read sponsor segments from transcripts before summarization. |
 | [PRD-027](PRD-027-enriched-search.md) | Enriched Search | RFC-088, 061, 062 | **Partial:** query-time enrichment on top of semantic search; the `QueryEnricher` protocol, the `query_topic_relatedness` enricher and `/api/search?enrich_results=true` wiring ship the query-time chain. |
-| [PRD-029](PRD-029-person-profile.md) | Person Profile | RFC-062, 069, 055, 061 | **Partial** (the landing view and the person brief built; the profile sections come from extensions): answers "what has person X talked about across this corpus?"; the data foundation (typed Person/Organization nodes and mention edges) was delivered by RFC-097 v2. |
-| [PRD-031](PRD-031-search.md) | Search product | [RFC-090](../rfc/RFC-090-hybrid-retrieval.md) | **Partial** (not built: the corpus scope bar, the contradiction badge, the per-intent layouts): product surface for corpus search over the hybrid backend. |
-| [PRD-033](PRD-033-search-powered-surfaces.md) | Search-Powered Surface Enhancements | [RFC-094](../rfc/RFC-094-search-powered-surfaces-query-layer.md), [090](../rfc/RFC-090-hybrid-retrieval.md) | **Partial** (not built: the Digest's cross-show band, edge weights): how each viewer surface consumes the shipped foundation; the shared query layer is RFC-094. |
+| [PRD-029](PRD-029-person-profile.md) | Person Profile | RFC-062, 069, 055, 061 | **Partial** (the landing view and the person brief read built; the brief route and the profile sections come from extensions; not built: the FR1.2-FR1.4 response fields, the FR3 empty states): answers "what has person X talked about across this corpus?"; the data foundation (typed Person/Organization nodes and mention edges) was delivered by RFC-097 v2. |
+| [PRD-030](PRD-030-viewer-feed-sources-and-pipeline-jobs.md) | Viewer operator surface — feeds, config, jobs | [RFC-077](../rfc/RFC-077-viewer-feeds-and-serve-pipeline-jobs.md) | **Partial** (built in v2.6.0–v2.7: feeds and operator YAML edited from the Workbench, pipeline jobs with cancel and reconcile; not built: the "Mark failed" action for a stale job): structured `feeds.spec.yaml` and operator YAML, and pipeline jobs run from `serve`. |
+| [PRD-031](PRD-031-search.md) | Search product | [RFC-090](../rfc/RFC-090-hybrid-retrieval.md) | **Partial** (not built: the `corpus_coverage` intent, the intent override, the corpus scope bar, the card's show, title and date header and confidence, the contradiction badge, the per-intent layouts): product surface for corpus search over the hybrid backend. |
+| [PRD-033](PRD-033-search-powered-surfaces.md) | Search-Powered Surface Enhancements | [RFC-094](../rfc/RFC-094-search-powered-surfaces-query-layer.md), [090](../rfc/RFC-090-hybrid-retrieval.md) | **Partial** (person and topic sections from extensions; not built: the compound insight card, the Insights/Transcript/Both toggle, the Digest's cross-show band, edge weights, search volume per topic): how each viewer surface consumes the shipped foundation; the shared query layer is RFC-094. |
 | [PRD-047](PRD-047-multilingual-ingest.md) | Multilingual Ingest (source-language capture, English-normalized intelligence) | RFC-124, 005, 106, 109 | **Partial** (RFC-124 Phases 0-3 built; Phase 4 not): transcribes and diarizes episodes in their source language, then produces an aligned English derived transcript that every existing intelligence layer reads. |
 
 ## Implemented PRDs
@@ -61,10 +62,9 @@ Features with meaningful **UI** may also link **[UX specifications](../uxs/index
 | [PRD-024](PRD-024-graph-exploration-toolkit.md) | GI/KG Graph Exploration Toolkit | v2.6.0 | RFC-069, 062 | Graph tab toolkit: zoom 100%/%, Shift+drag box zoom, minimap v1, degree bucket filter, built-in layouts, edge filters ([RFC-069](../rfc/RFC-069-graph-exploration-toolkit.md)) |
 | [PRD-025](PRD-025-corpus-intelligence-dashboard-viewer.md) | Corpus Intelligence Dashboard (Workbench) | v2.6.0 | RFC-071, 062, 063, 061, 067, 068 | **Dashboard** tab: **Pipeline** vs **Content intelligence** Chart.js panels; corpus stats, manifest, **`run.json`** scan, index/digest glance ([RFC-071](../rfc/RFC-071-corpus-intelligence-dashboard-viewer.md)) |
 | [PRD-026](PRD-026-topic-entity-view.md) | Topic Entity View | — | RFC-088, 062, 069, 055 | Topic Entity View consuming the `topic_cooccurrence_corpus` (co-occurring topic chips) and `temporal_velocity` (velocity badge) enrichments (RFC-088 chunk 6c, 2026-06-27) |
-| [PRD-030](PRD-030-viewer-feed-sources-and-pipeline-jobs.md) | Viewer operator surface — feeds, config, jobs | v2.6.0–v2.7 | [RFC-077](../rfc/RFC-077-viewer-feeds-and-serve-pipeline-jobs.md) | Structured `feeds.spec.yaml` and operator YAML edited from the Workbench; pipeline jobs with cancel and reconcile |
 | [PRD-032](PRD-032-hybrid-corpus-search.md) | Hybrid Corpus Search (backend) | v2.6.0 | [RFC-090](../rfc/RFC-090-hybrid-retrieval.md), [091](../rfc/RFC-091-kg-proximity-signal.md), [092](../rfc/RFC-092-ml-query-router.md) | Two-tier index, BM25 + dense + RRF with compounds, hybrid on by default (RFC-090). KG proximity rejected (RFC-091); the ML router is RFC-092 (Draft). |
-| [PRD-044](PRD-044-operator-shows-library.md) | Operator Shows Library (shows-first browse) | — | RFC-104 | The Shows mode of the Library tab: a grid of shows, then a show's episodes |
-| [PRD-045](PRD-045-search-v3-query-workspace.md) | Search v3 — Query Workspace (operator viewer) | — | RFC-107 | Search as a main tab and shell-wide query surface, merging Search and Explore |
+| [PRD-044](PRD-044-operator-shows-library.md) | Operator Shows Library (shows-first browse) | after v2.7.0 | RFC-104 | The Shows mode of the Library tab: a grid of shows, then a show's episodes |
+| [PRD-045](PRD-045-search-v3-query-workspace.md) | Search v3 — Query Workspace (operator viewer) | after v2.7.0 | RFC-107 | Search as a main tab and shell-wide query surface, merging Search and Explore |
 
 ## Superseded PRDs
 
@@ -74,8 +74,8 @@ Features with meaningful **UI** may also link **[UX specifications](../uxs/index
 
 ## Gap analysis {:#gaps}
 
-**Counts (reconcile when adding PRDs):** **35** PRD documents -- **9** open above (all Partial),
-**25** implemented, **1** superseded.
+**Counts (reconcile when adding PRDs):** **35** PRD documents -- **10** open above (all Partial),
+**24** implemented, **1** superseded.
 Use **`Implemented (vX.Y.Z)`**, **`Partial`**, **`Draft`** or **`Superseded`** in PRD headers —
 not **`Completed`** (that label is for RFCs).
 
@@ -88,7 +88,8 @@ not **`Completed`** (that label is for RFCs).
 
 **Open-program themes:** Ops observability product gaps
 ([PRD-016](PRD-016-operational-observability-pipeline-intelligence.md) -- distinct from viewer
-[PRD-025](PRD-025-corpus-intelligence-dashboard-viewer.md)), search surfaces
+[PRD-025](PRD-025-corpus-intelligence-dashboard-viewer.md)), viewer operator surface
+([PRD-030](PRD-030-viewer-feed-sources-and-pipeline-jobs.md)), search surfaces
 ([PRD-031](PRD-031-search.md), [PRD-033](PRD-033-search-powered-surfaces.md)), and multilingual
 ingest ([PRD-047](PRD-047-multilingual-ingest.md) Phase 4), and the Consumer Learning Platform
 roll-out.

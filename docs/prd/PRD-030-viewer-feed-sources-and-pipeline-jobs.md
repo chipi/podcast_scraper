@@ -1,7 +1,7 @@
 # PRD-030: Viewer operator surface — feeds, config, and optional `serve` jobs
 
-- **Status**: Implemented (v2.6.0–v2.7): `/api/feeds`, `/api/operator-config` and the jobs API
-  with cancel and reconcile.
+- **Status**: Partial. Built (v2.6.0–v2.7): `/api/feeds`, `/api/operator-config` and the jobs API
+  with cancel and reconcile. Not built: the FR4.2 "Mark failed" action for a stale job.
 - **Tracking**: [GitHub #626](https://github.com/chipi/podcast_scraper/issues/626)
 - **Related RFC**: [RFC-077](../rfc/RFC-077-viewer-feeds-and-serve-pipeline-jobs.md) (Completed)
 - **Related UX specs**:

@@ -1,6 +1,6 @@
 # PRD-044: Operator Shows Library (shows-first browse)
 
-**Status:** Implemented (no release note names the version): the Shows mode of the Library tab
+**Status:** Implemented after v2.7.0 (no release note covers it yet): the Shows mode of the Library tab
 (RFC-104, Completed)
 **Related:** UXS-003 (operator Library, episode-first),
 UXS-015 (this feature), RFC-104 (this feature), [WORKBENCH_IA](../uxs/WORKBENCH_IA.md)
