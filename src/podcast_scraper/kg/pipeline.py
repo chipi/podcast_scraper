@@ -191,9 +191,20 @@ def _retry_extraction_on_fallback_chain(
 
 def _record_kg_salvage(episode_id: str, model: Optional[str], outcome: Dict[str, Any]) -> None:
     """A KG kept from a reply cut at its budget, on the show's events beside kg_extraction_failed
-    (#193d). With no show bound this is a no-op: then the WARNING and kg_salvaged_cut_total are
-    the only trace."""
+    (#193d). With no show bound the event is a no-op, so this WARNING names the item either way."""
     from ..workflow.show_events import record_show_event
+
+    logger.warning(
+        "kg: episode %s kept a KG from a reply cut at its budget (model=%s provider=%s "
+        "finish_reason=%s): %s topics and %s entities kept, %s partial dropped",
+        episode_id,
+        model,
+        outcome.get("provider"),
+        outcome.get("finish_reason"),
+        outcome.get("kept_topics"),
+        outcome.get("kept_entities"),
+        outcome.get("dropped"),
+    )
 
     record_show_event(
         "kg_reply_salvaged",

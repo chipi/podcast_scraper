@@ -544,6 +544,36 @@ def test_a_salvaged_kg_writes_one_salvage_event(monkeypatch: pytest.MonkeyPatch)
     ]
 
 
+def test_a_salvage_names_its_episode_with_no_show_bound(caplog: pytest.LogCaptureFixture) -> None:
+    # With no show bound the event is a no-op; the WARNING is then the only per-item trace.
+    from podcast_scraper.kg.pipeline import build_artifact
+    from podcast_scraper.workflow import show_events
+
+    outcome = {
+        "provider": "vllm",
+        "finish_reason": "length",
+        "salvaged": True,
+        "kept_topics": 10,
+        "kept_entities": 3,
+        "dropped": 1,
+    }
+    show_events.unbind_show()
+    assert show_events.events_path() is None
+    with caplog.at_level(logging.WARNING, logger="podcast_scraper.kg.pipeline"):
+        build_artifact(
+            "guid-7163",
+            "a transcript",
+            podcast_id="podcast:p1",
+            episode_title="T",
+            kg_extraction_provider=_Provider(outcome, _PARTIAL),
+        )
+    lines = [r.getMessage() for r in caplog.records if r.name == "podcast_scraper.kg.pipeline"]
+    assert any(
+        "guid-7163" in m and "provider=vllm" in m and "10 topics and 3 entities kept" in m
+        for m in lines
+    ), lines
+
+
 def test_an_intact_kg_writes_no_event(monkeypatch: pytest.MonkeyPatch) -> None:
     outcome = {"provider": "vllm", "finish_reason": "stop", "salvaged": False}
     _, events = _artifact(_Provider(outcome, _PARTIAL), monkeypatch)
