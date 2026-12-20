@@ -259,3 +259,32 @@ def test_a_beat_that_blocks_does_not_hold_the_exit(
         assert release(engine, "identity:stuck") == 1
     finally:
         unblock.set()
+
+
+def test_a_blocked_beat_does_not_hold_the_exit_with_the_defaults(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The hang itself, through kept_alive's defaults (no join_s), as the old code is called: the
+    block runs in a helper thread, which must end within the join plus a margin."""
+    held = acquire(engine, [LeaseRequest(CORPUS, EXCLUSIVE)], "identity:hang")
+    entered, unblock, ended = threading.Event(), threading.Event(), threading.Event()
+
+    def stuck(conn, holder, n, **kw):
+        entered.set()
+        unblock.wait(60)
+
+    def block() -> None:
+        with kept_alive(engine, "identity:hang", held, every_s=0.05):
+            entered.wait(20)
+        ended.set()
+
+    monkeypatch.setattr(leases, "heartbeat", stuck)
+    monkeypatch.setattr(leases, "BEAT_JOIN_S", 1.0, raising=False)
+    helper = threading.Thread(target=block, daemon=True)
+    try:
+        helper.start()
+        assert entered.wait(20)
+        assert ended.wait(15), "kept_alive's exit is still waiting on a blocked beat"
+    finally:
+        unblock.set()
+        helper.join(70)

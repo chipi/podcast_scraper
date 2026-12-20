@@ -212,7 +212,7 @@ def kept_alive(
     *,
     every_s: float = 60.0,
     ttl: timedelta = timedelta(minutes=10),
-    join_s: float = BEAT_JOIN_S,
+    join_s: Optional[float] = None,
 ) -> Iterator[None]:
     """Extend ``holder``'s ``held`` leases every ``every_s`` while the block runs, each beat
     committed on a connection of its own, so other sessions see the lease alive however long one
@@ -223,8 +223,9 @@ def kept_alive(
     The beats use their own engine on ``engine``'s URL: a one-connection engine (``migrator``)
     has no second connection to give them.
 
-    The exit waits ``join_s`` for the thread. One still alive then (a beat stuck past its
-    timeouts) is logged as an ERROR and left behind, a daemon, so the caller's release runs."""
+    The exit waits ``join_s`` (default :data:`BEAT_JOIN_S`, read when called) for the thread. One
+    still alive then (a beat stuck past its timeouts) is logged as an ERROR and left behind, a
+    daemon, so the caller's release runs."""
     from podcast_scraper.db.engines import application_name_args
 
     beats = create_engine(
@@ -257,12 +258,13 @@ def kept_alive(
         yield
     finally:
         stop.set()
-        thread.join(timeout=join_s)
+        wait_s = BEAT_JOIN_S if join_s is None else join_s
+        thread.join(timeout=wait_s)
         if thread.is_alive():
             logger.error(
                 "lease heartbeat of %s is still alive %.0f s after the block ended; leaving it",
                 holder,
-                join_s,
+                wait_s,
             )
         else:
             beats.dispose()
