@@ -327,3 +327,5 @@ d346183af8bb66c8de3447063604fedc94da5f5d271b54cede81cbe48a62ca05. It replaces ou
 **Outcome, superseded (2026-12-19, the rehearsal):** `scripts/measure/build_outcome.py --migration
 0075_insight_voice_flags` on the gate report of §7. `upgrade/outcomes/0075_insight_voice_flags.json`,
 outcome c53f9b605ece9ed31bfa6c8ebecf67a67e10c91866d430c03c5eb913aa2d1fcf. It is rebuilt at the lock from the gate on the fresh prod dump.
+
+**Outcome (2026-12-20, rebuild 2, run sheet §2):** the gate on `rhx_clone_rebuild2` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at ca31ad242 (clean trees), 2026-12-20T15:57:08Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 728, `code_digest` `9455c40a954b…`. `src/podcast_scraper/upgrade/outcomes/0075_insight_voice_flags.json`, outcome f559508803f0430d07a445c4bc9eddcbac8116811062cd9c8b8cb14bb0361c27. It replaces outcome d346183a.
