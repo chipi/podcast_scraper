@@ -32,14 +32,18 @@ Items in progress or next up.
 | **3** | [RFC-105](rfc/RFC-105-cross-feed-audio-llm-pipelining.md) | RFC | **Draft** | Shared queue across feeds so the next feed's audio work overlaps the previous feed's LLM tail | Medium |
 | **4** | [RFC-053](rfc/RFC-053-adaptive-summarization-routing.md) | RFC | **Draft** | No episode profiling or content-type routing in the pipeline | Medium |
 | **5** | [PRD-027](prd/PRD-027-enriched-search.md) | PRD | **Partial** | The `QueryEnricher` protocol and `/api/search?enrich_results=true` wiring ship; this repository registers no query enricher, installed extensions add them | Medium |
+| **6** | [RFC-139](rfc/RFC-139-every-entity-every-source.md) | RFC | **Accepted** | Not built: counts per source type in `entity_item_counts`, the source-agnostic entity readers, the cross-corpus identity build; built: the content-type hooks and the per-type `counts` on cards | Medium |
+| **7** | [RFC-134](rfc/RFC-134-news-as-the-second-content-type.md) | RFC | **Accepted** | Not built: News 2.0 (grounded insights for news, corrected articles as versions, summaries across news); built: the seams, the v3 schema half, News 1.0 | Medium |
+| **8** | [RFC-136](rfc/RFC-136-podcasting-2-0-tags.md) | RFC | **Accepted** | Not built: the steps after step 1 (the features that read the tags); built: capture, typed fields, storage, migration 0063 | Medium |
+| **9** | [RFC-109](rfc/RFC-109-per-episode-observability-manifest.md) | RFC | **Accepted** | Not built: phase 3 (moving `metadata.processing` to the manifest) and phase 4 (the dashboard); built: the manifest and its ledger table | Medium |
 
 ## Tier 3 — Quality, observability and developer experience
 
 | Pri | Item | Type | Status | Gaps | Impact |
 | --- | --- | --- | --- | --- | --- |
-| **6** | [PRD-016](prd/PRD-016-operational-observability-pipeline-intelligence.md) | PRD | **Partial** | Test metrics, dashboards and the live monitor ship; operational observability umbrella still open | Medium |
-| **7** | [RFC-116](rfc/RFC-116-autoresearch-driven-fixture-corpus.md) | RFC | **Draft** | Fixture corpus driven by real failure modes; the v3 text side has landed | Medium |
-| **8** | [PRD-015](prd/PRD-015-engineering-governance-productivity.md) | PRD | **Draft** | Engineering governance umbrella | Low |
+| **10** | [PRD-016](prd/PRD-016-operational-observability-pipeline-intelligence.md) | PRD | **Partial** | Test metrics, dashboards and the live monitor ship; operational observability umbrella still open | Medium |
+| **11** | [RFC-116](rfc/RFC-116-autoresearch-driven-fixture-corpus.md) | RFC | **Draft** | Fixture corpus driven by real failure modes; the v3 text side has landed | Medium |
+| **12** | [PRD-015](prd/PRD-015-engineering-governance-productivity.md) | PRD | **Partial** | Not built: AI review comments on pull requests, a per-pull-request coverage delta | Low |
 
 ## ADRs with remaining implementation work
 

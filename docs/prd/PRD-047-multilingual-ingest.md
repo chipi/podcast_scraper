@@ -1,6 +1,7 @@
 # PRD-047: Multilingual Ingest (source-language capture, English-normalized intelligence)
 
-- **Status**: Draft
+- **Status**: Partial. Built: RFC-124 Phases 0-3 (source-language transcription and the English
+  translation stage). Not built: Phase 4.
 - **Authors**: Marko
 - **Target Release**: post-beta (gated on Phase 0 — see §Phasing)
 - **Related RFCs**:

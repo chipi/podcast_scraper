@@ -1,6 +1,8 @@
 # PRD-031: Search
 
-- **Status**: Draft
+- **Status**: Partial. Built: intent routing and display (`search/router.py`), the filter
+  chips, the result cards. Not built: FR3 (the corpus scope bar), the FR5.6 contradiction badge,
+  FR6 (the per-intent layouts, including the FR6.4 coverage table).
 - **v2 enablement (RFC-097, 2026-06-20)**: named-entity recall foundation (stable `person:` / `org:` IDs via CIL) + relational context (bridge + RFC-094 over v2-materialized edges) shipped via RFC-097 v2. Full Search UI (FR1–FR6) + discriminating eval for FAISS removal (RFC-090 Phase 3 gate) remain open. See [RFC-097](../rfc/RFC-097-unified-kg-gi-ontology-v2.md).
 - **Author**: Marko
 - **Created**: 2026-05-24

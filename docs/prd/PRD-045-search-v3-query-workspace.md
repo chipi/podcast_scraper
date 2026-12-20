@@ -1,6 +1,7 @@
 # PRD-045: Search v3 — Query Workspace (operator viewer)
 
-- **Status**: Draft
+- **Status**: Implemented (no release note names the version): the Search tab workspace
+  (RFC-107, Completed, which lists the parts not confirmed against the code)
 - **Authors**: Marko
 - **Target Release**: v2.8
 - **Parent PRD**: [PRD-031](PRD-031-search.md) (Search product surface), [PRD-033](PRD-033-search-powered-surfaces.md) (Search-powered surfaces)

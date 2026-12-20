@@ -1,6 +1,10 @@
 # PRD-007: AI Quality & Experimentation Platform
 
-- **Status**: Draft
+- **Status**: Partial. Built here: the provider registry and fingerprinting
+  (`providers/ml/model_registry.py`) and the nightly alerts
+  (`scripts/dashboard/generate_metrics.py`). Not in this repository: the experiment runner, the
+  frozen datasets, the quality gates and the comparison reports, which run in a private eval
+  repository.
 - **Authors**: Podcast Scraper Team
 - **Related RFCs**:
   - [RFC-016](../rfc/RFC-016-modularization-for-ai-experiments.md) — modularization for AI experiments (**complete**)

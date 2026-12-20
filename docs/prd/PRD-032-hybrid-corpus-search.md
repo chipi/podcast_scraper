@@ -1,6 +1,8 @@
 # PRD-032: Hybrid Corpus Search
 
-- **Status**: Draft
+- **Status**: Implemented (v2.6.0, with RFC-090): the two-tier index, BM25 + dense + RRF, the
+  `SearchBackend` protocol and the rules router. KG proximity was rejected (RFC-091); the ML
+  router is RFC-092 (Draft).
 - **Author**: Marko
 - **Created**: 2026-05-24
 - **Target**: v2.7

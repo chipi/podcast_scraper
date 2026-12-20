@@ -1,6 +1,8 @@
 # PRD-018: Database Projection for GIL and KG
 
-- **Status**: Draft
+- **Status**: Superseded by
+  [ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md): the database is the source of
+  truth, not a projection of the files, so the Postgres export described here is not built.
 - **Authors**: Podcast Scraper Team
 - **Related RFCs**:
   - [RFC-044](../rfc/RFC-044-model-registry.md) — model registry (**complete**; prerequisite)
