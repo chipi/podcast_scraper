@@ -336,8 +336,12 @@ def test_a_refused_manifest_stamp_finalizes_the_job_failed_with_its_cause(tmp_pa
     rec = get_job(tmp_path, "stamp-job")
     assert rec is not None
     assert rec["status"] == "failed"
-    assert "CorpusManifestMissing" in (rec.get("error_reason") or "")
-    assert "unreadable" in (rec.get("error_reason") or "")
+    # The refusal names the manifest's absolute path before its cause, and the registry keeps
+    # 300 characters: under a long tmp path "unreadable" was cut off (2026-12-20). The class is
+    # first in the reason; the cause is whole in the job's log.
+    reason = rec.get("error_reason") or ""
+    assert "CorpusManifestMissing" in reason and len(reason) <= 300
+    assert "corpus_manifest.json is unreadable" in (tmp_path / log_relpath).read_text("utf-8")
 
 
 # ---------------------------------------------------------------------------
