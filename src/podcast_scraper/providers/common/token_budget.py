@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 import math
+import threading
 from collections import OrderedDict
 from typing import Callable, Optional, Tuple
 
@@ -59,6 +60,10 @@ TOKEN_COUNT_CACHE_MAX = 4_096
 
 TokenCountKey = Tuple[str, int, int]
 
+# A lookup and its move_to_end are two steps: another thread could evict the key between them,
+# and the KeyError would fail the stage (#193a review). Held for dict work only, never for I/O.
+_TOKEN_COUNT_CACHE_LOCK = threading.Lock()
+
 
 def new_token_count_cache() -> "OrderedDict[TokenCountKey, int]":
     """An empty least-recently-used token count cache."""
@@ -69,20 +74,22 @@ def cached_token_count(
     cache: "OrderedDict[TokenCountKey, int]", key: TokenCountKey
 ) -> Optional[int]:
     """The cached count for *key*, marking it recently used, or None."""
-    count = cache.get(key)
-    if count is not None:
-        cache.move_to_end(key)
-    return count
+    with _TOKEN_COUNT_CACHE_LOCK:
+        count = cache.get(key)
+        if count is not None:
+            cache.move_to_end(key)
+        return count
 
 
 def remember_token_count(
     cache: "OrderedDict[TokenCountKey, int]", key: TokenCountKey, count: int
 ) -> None:
     """Keep *count*, dropping the least recently used beyond ``TOKEN_COUNT_CACHE_MAX``."""
-    cache[key] = count
-    cache.move_to_end(key)
-    while len(cache) > TOKEN_COUNT_CACHE_MAX:
-        cache.popitem(last=False)
+    with _TOKEN_COUNT_CACHE_LOCK:
+        cache[key] = count
+        cache.move_to_end(key)
+        while len(cache) > TOKEN_COUNT_CACHE_MAX:
+            cache.popitem(last=False)
 
 
 #: How many measure-and-shrink rounds before giving up and taking the last safe clip. Convergence

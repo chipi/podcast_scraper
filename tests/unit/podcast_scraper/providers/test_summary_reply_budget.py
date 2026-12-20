@@ -383,6 +383,103 @@ def test_the_token_count_cache_keeps_the_most_recent_4096() -> None:
         assert urlopen.call_count == before + 1
 
 
+def test_threads_sharing_the_token_count_cache_never_raise(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The #193a review's reproduction: with a small cap, one thread evicts a key between another's
+    # lookup and its move_to_end, and the KeyError escaped count_tokens and failed the stage.
+    import sys
+    import threading
+
+    from podcast_scraper.providers.common import token_budget
+
+    monkeypatch.setattr(token_budget, "TOKEN_COUNT_CACHE_MAX", 8)
+    cache = token_budget.new_token_count_cache()
+    errors: List[BaseException] = []
+
+    def reader() -> None:
+        try:
+            for i in range(20_000):
+                token_budget.cached_token_count(cache, ("m", i % 16, 1))
+        except BaseException as exc:  # noqa: BLE001 - the race is what the test looks for
+            errors.append(exc)
+
+    def writer(step: int) -> None:
+        # Opposite orders, so one writer updates a key the other is about to evict.
+        try:
+            for i in range(20_000):
+                token_budget.remember_token_count(cache, ("m", i * step % 16, 1), i)
+        except BaseException as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    interval = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)
+    try:
+        threads = [threading.Thread(target=reader) for _ in range(2)] + [
+            threading.Thread(target=writer, args=(step,)) for step in (1, 15)
+        ]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+    finally:
+        sys.setswitchinterval(interval)
+    assert errors == [] and len(cache) <= 8
+
+
+@pytest.mark.parametrize("step", ["read", "write"])
+def test_an_eviction_cannot_land_between_a_cache_step_and_its_move_to_end(
+    step: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The race above, forced rather than hoped for: between the lookup (or the store) and its
+    # move_to_end, another thread tries to store a new key, which evicts the oldest, the one in
+    # hand. Locked, that thread waits; unlocked, the key is gone and move_to_end raises.
+    import threading
+    from collections import OrderedDict
+
+    from podcast_scraper.providers.common import token_budget
+
+    monkeypatch.setattr(token_budget, "TOKEN_COUNT_CACHE_MAX", 2)
+    oldest = ("m", 0, 1)
+    others: List[threading.Thread] = []
+
+    def evict_meanwhile() -> None:
+        other = threading.Thread(
+            target=token_budget.remember_token_count, args=(cache, ("m", 2, 1), 2)
+        )
+        others.append(other)
+        other.start()
+        other.join(timeout=0.5)
+
+    class Hooked(OrderedDict):  # type: ignore[type-arg]
+        armed = False
+
+        def get(self, key: Any, default: Any = None) -> Any:
+            found = super().get(key, default)
+            if self.armed and step == "read":
+                self.armed = False
+                evict_meanwhile()
+            return found
+
+        def __setitem__(self, key: Any, value: Any) -> None:
+            super().__setitem__(key, value)
+            if self.armed and step == "write":
+                self.armed = False
+                evict_meanwhile()
+
+    cache = Hooked()
+    cache[oldest] = 0
+    cache[("m", 1, 1)] = 1
+    cache.armed = True
+    if step == "read":
+        assert token_budget.cached_token_count(cache, oldest) == 0
+    else:
+        token_budget.remember_token_count(cache, oldest, 10)  # an update keeps its place
+    for other in others:
+        other.join()
+    assert len(others) == 1 and list(cache) == [oldest, ("m", 2, 1)]
+
+
 def test_no_declared_window_leaves_the_budget_alone() -> None:
     provider = _vllm()
     provider.max_context_tokens = None
