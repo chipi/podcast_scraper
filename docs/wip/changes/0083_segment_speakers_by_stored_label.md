@@ -578,6 +578,28 @@ Its conditions and what was done:
 
 The fixes after the verdict were not re-reviewed.
 
+**The verdict line** (added 2026-12-20 for the outcome builder, which reads the last `Verdict:`
+line; it restates the step-8 reviewer's GO WITH CONDITIONS above, it is not a new read):
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** Step-7 artefacts (met in §7: spot checks (a) to (g), excerpts, the builder's verdict;
+  `verify_all` and ci-fast written `MISSED:` with the reason).
+- **C2** The listener-visible label change named (met in §3); whether it is accepted is the
+  operator's call at §9.
+- **C3** Stale lines 21-22 and §7's rule-4 sentence corrected (met).
+- **C4** Test gaps closed (met: 32 passed, each new guard shown failing with it disabled).
+
+**Outcome (2026-12-20, the lock's outcome rebuild, run sheet §2):** the gate on
+`rhx_clone_rebuild` (prod's 2026-12-18 dump, encrypted file sha256 `2661f7e2…`, at corpus_0038,
+0068 and 0070-0082 applied), through Common's gate wrapper (`rehearsal/batch-3-common` 1e88f985,
+clean) from the lock at c2fd7c0d1 (clean tree, the stamped `code.sha`), 00:18:45Z, rolled back:
+class `full`, `rows_changed` 5,114, `plan_sha256` `c56604ad…` and verify, every key equal to the
+rhx gate after 0082 (§7; never committed until now) but the code, digest, time, clone and
+snapshot; `code_digest` `ac154a04…`. The gate report is committed beside this record.
+`upgrade/outcomes/0083_segment_speakers_by_stored_label.json`, outcome
+80c15eabeeb5721e2e8778e0c512274f194f83d8f6310ae3c56adeea8e63aa41.
+
 ## 9. Operator review
 
 Pending.
