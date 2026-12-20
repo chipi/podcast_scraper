@@ -13,9 +13,9 @@
   "0076_turns_from_rows",
   "0077_summaries_from_unparsed_replies"
  ],
- "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
+ "code_digest": "9455c40a954bea6febfa40d60d316ac3681664baee3a78d1df53c5a520d868b5",
  "code_dirty": false,
- "code_sha": "b57cbc30575c7969164123855995333a20d29c9d",
+ "code_sha": "800be8553378e8cf04d4d7258292ef6296cea6cd",
  "computed_class": "full",
  "conditions": [
   "- **C1** A test per `verify_rows` failure branch (met:",

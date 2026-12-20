@@ -276,6 +276,8 @@ report but the code, digest, time, clone and snapshot; `code_digest` `ac154a04�
 7cd7c6ff67953c8cef60772e0faf60c2cb7ad501eb3e5978a81e3429dfe005dd. It is rebuilt at the lock from the
 gate on the fresh prod dump.
 
+**Outcome (2026-12-20, rebuild 2, run sheet §2):** the gate on `rhx_clone_rebuild2` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 800be8553 (clean trees), 2026-12-20T16:04:31Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 331, `code_digest` `9455c40a954b…`. `src/podcast_scraper/upgrade/outcomes/0078_news_items_source_title.json`, outcome e28f861a77f2ce777582009a1cb28f296b64d0cd09414816bb7c63a052124e37. It replaces outcome 2c3ea8a9.
+
 ## 9. Operator review
 
 _TODO_
