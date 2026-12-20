@@ -1,11 +1,9 @@
 # RFC-135: Corpus migrations on rows
 
-- **Status**: Implemented (#2579, 2026-11-26; #2582). Drafted 2026-11-26 for review by the
-  database workstream and the operator; this text now follows the code
-- **Release**: E06, the corpus cut-over to Postgres (with News 2.0, dark). Built before the
-  cut-over; no row migration runs on prod until after it.
+- **Status**: Implemented (#2579, #2582); this text follows the code
+- **Release**: the corpus cut-over to Postgres. Built before the cut-over and shipped dark; no row
+  migration runs in production before it.
 - **Authors**: Marko Dragoljevic
-- **Stakeholders**: the operator; the database, infrastructure and Public workstreams
 - **Related ADRs**:
   - [ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md) (the database is the source
     of truth; decision 7, migrations; Implementation Notes, a database `StateStore`)
@@ -30,12 +28,11 @@
 - **Why:** after the cut-over the corpus is rows (ADR-169), and the prod fix ladder's rung 2 is "a
   deterministic data migration over the rows using evidence already stored (dry-run as a
   rolled-back transaction, verify by SQL assertions, undo from the receipts table, run under the
-  `migrator` role)" (`CLAUDE.md`). Today only the two tables exist (`corpus_0002_operations`); no
-  code reads or writes them.
+  `migrator` role)". Before this RFC only the two tables existed (`corpus_0002_operations`), and no
+  code read or wrote them.
 - **Scope:** the framework, its schema additions, the `migrator` engine, the CLI and the tests.
-  Not the change method's rewording for rows (a separate change the operator approves), and not any
-  real data migration: the first one is written after the cut-over, against the tables then in
-  place.
+  Not the change method's rewording for rows (a separate change), and not any real data
+  migration: the first one is written after the cut-over, against the tables then in place.
 
 ## Problem Statement
 
@@ -49,8 +46,7 @@ The file framework (`podcast_scraper/upgrade/`) is built around files:
 - the corpus lock is a file lock (`utils/corpus_lock.py`); `upgrade run` snapshots the corpus
   with `copytree` first.
 
-None of that carries over to rows. What the schema has today leaves gaps the framework must
-close (the survey, 2026-11-26):
+None of that carries over to rows. The schema as it stood left gaps the framework had to close:
 
 1. `corpus_migrations.status` allows `'dry_run'`, but a dry run that is a rolled-back transaction
    leaves no row.
@@ -61,7 +57,7 @@ close (the survey, 2026-11-26):
    (the outcome receipt `upgrade-outcomes/<id>.json`, the plan diff).
 4. There is no `to_version` on the ledger, no `migrator` engine (`db/engines.py` has plane rw/ro
    and `corpus_ro` only; `ENV_MIGRATOR_URL` is read by nothing), and no lease resource named for a
-   corpus migration (DECISIONS §4 replaces the file lock with `job_leases`).
+   corpus migration (the lease design replaces the file lock with `job_leases`).
 5. `CORPUS_UPGRADE.md` promises "a `DbStateStore` over a `schema_migrations` table"; the table
    that exists is `corpus_migrations`.
 
@@ -79,8 +75,8 @@ close (the survey, 2026-11-26):
 5. **Verify by SQL assertions**, inside the apply's transaction before it commits: a failed
    verify rolls the apply back (`VerifyFailed`, exit 1).
 6. **Runs as `migrator`, in a one-shot**, holding the corpus write lease exclusively; refused, never
-   waiting, while an ingest or enrichment holds it (DECISIONS §4's two-process test "migration
-   refused during an ingest").
+   waiting, while an ingest or enrichment holds it (the two-process test "migration refused
+   during an ingest").
 7. **The regime holds** (ids ≥ 0031): the shipped outcome, the code digest, first pending, the plan
    diff with exits 3 / 4 / 5 and `--accept-plan-diff`, with plan inputs hashed from rows.
 8. **Derived surfaces in the same run:** the migration names the items it changed; the run
@@ -89,11 +85,11 @@ close (the survey, 2026-11-26):
 ## Constraints & Assumptions
 
 - Expand-only schema changes, no `downgrade()` (ADR-172 decision 6, ADR-184 decision 4). The
-  corpus history has not shipped to prod, but other branches and the rehearsal databases are at
-  the latest corpus revision, so this RFC adds a revision rather than editing `corpus_0002`.
+  corpus revisions already applied to a database are never edited, so this RFC adds a revision
+  rather than editing `corpus_0002`.
 - Infra owns grants (ADR-184 decision 3). `migrator` owns the `corpus` schema; the grant step
   after each migrate gives `pipeline_rw` and `corpus_ro` what this RFC's tables need (§3).
-- The `migrator` URL goes only into one-shots, connection limit 2 (CRFC-005 §7).
+- The `migrator` URL goes only into one-shots, with a connection limit of 2.
 - Migrations read stored evidence only: no LLM call, no model, no network (the prod ladder).
 - The content tables are being written (`sources`, `content_items` and `item_cards` in
   `corpus_0003`; `documents` and hash-partitioned `segments` in `corpus_0004`, #2564; entities and
@@ -156,32 +152,30 @@ There is no separate `plan_rows`: the plan is what `ctx.rows` saw during the app
   insert and `after` null for a delete.
 - **Projected tables** (`PROJECTED_RECEIPTS`, `embeddings` only: a whole row is its vector) keep
   only the named columns in a receipt, and a migration may only insert into them. Inserts into one
-  under one plan row, one after another, share one receipt (database's review R6, 2026-12-03:
-  0055 wrote 702,992 receipts, one per vector, where one per item does): `target_key` is
+  under one plan row, one after another, share one receipt (a migration that writes vectors
+  would otherwise write one receipt per vector where one per item does): `target_key` is
   `{"plan":"<plan key>"}`, `before` null, `after` the JSON list of the rows' projections in insert
   order. The receipt is held until another receipt is written or the apply returns, so `seq`
   numbers receipt rows in the order of the writes. A run's `receipts` counts changed rows (one
   per member); `receipt_rows` counts the receipts written.
 - An undone run's receipts stay, as the audit trail; nothing reads them after the undo, and
-  nothing prunes them (database's ruling, 2026-12-03).
+  nothing prunes them.
 - Grants (infra's step): `migrator` owns all three; `corpus_ro` reads them (status, the Workbench);
   `pipeline_rw` reads `corpus_migrations` (a writer refuses to start on a pending migration, as
-  readiness does for schema heads) and has no privilege on the other two. Infra (2026-11-26): its
-  default privileges (`infra/postgres/roles.sql`, `ALTER DEFAULT PRIVILEGES FOR ROLE migrator IN
+  readiness does for schema heads) and has no privilege on the other two. Infra's default
+  privileges (`infra/postgres/roles.sql`, `ALTER DEFAULT PRIVILEGES FOR ROLE migrator IN
   SCHEMA corpus`) give `pipeline_rw` full DML on every new corpus table, narrowed today only for
   `schema_history` and `alembic_version*`. So an infra PR adds the three tables to that narrowing,
   in `roles.sql` and in the corpus branch of `infra/deploy/pg_db_grants.sh`: revoke all from
   `pipeline_rw` on `migration_runs` and `migration_receipts`, and revoke INSERT, UPDATE, DELETE and
-  TRUNCATE on `corpus_migrations`. A test in §Testing pins it. That PR is chipi/infra #120, merged
-  as 7746cf7e. Sequences: the default privileges also give `pipeline_rw` USAGE, SELECT and UPDATE
-  on every sequence `migrator` creates in `corpus`, so it could advance the identity counters of
-  these tables without inserting rows. An infra follow-up to #120 (not written yet; the operator's
-  go asked) revokes them on every sequence `pg_depend` shows belongs to the three tables, rather
-  than on hard-coded names, with `make postgres-local` checks on real identity columns.
+  TRUNCATE on `corpus_migrations`. A test in §Testing pins it. Sequences: the default privileges
+  also give `pipeline_rw` USAGE, SELECT and UPDATE on every sequence `migrator` creates in
+  `corpus`, so it could advance the identity counters of these tables without inserting rows.
+  Revoking those, on every sequence `pg_depend` shows belongs to the three tables rather than on
+  hard-coded names, is an infrastructure change outside this RFC.
 
-The database workstream owns the corpus history and agreed to this table as written (2026-11-26):
-the revision is `corpus_0006_migration_runs`, `down_revision` `corpus_0005_entities` (public
-#2567); its `search_chunks` and `corpus_revision` revision takes `corpus_0007` on top. `schema.py`'s
+The revision is `corpus_0006_migration_runs`, `down_revision` `corpus_0005_entities` (#2567); the
+`search_chunks` and `corpus_revision` revision takes `corpus_0007` on top. `schema.py`'s
 `corpus_metadata` carries the same columns (`test_db_corpus.py` compares the metadata with the
 migrated database); the grants are infra's step after the migrate.
 
@@ -197,7 +191,7 @@ in its own run. `upgrade rerun` for named items is not built on rows (no migrati
    hex>` (the run row does not exist yet), with a heartbeat at the transaction's start and again
    before it commits. Refused (exit 1, nothing written) when any holder has it, shared or
    exclusive. This replaces the file lock; the file lock is not taken in row mode. The lease
-   scheme is the database workstream's (2026-11-26): resources `corpus`,
+   scheme: resources `corpus`,
    `source:<natural_id>` and `build:<kind>`; an exclusive lease only when the resource has no
    unexpired holder, a shared one only when it has no unexpired exclusive holder, expired leases
    free, refused and never waited for; `corpus` first, then a source or build lease, all outside
@@ -212,7 +206,7 @@ in its own run. `upgrade rerun` for named items is not built on rows (no migrati
    surfaces (§6); the measure (scoreboard after, written to `migration_runs.result` instead of
    `.podcast_scraper/upgrade-outcomes/<id>.json`); `verify_rows`, whose failure rolls everything
    back (exit 1); the `corpus_revision` bump, only when the run wrote a receipt (last in the lock
-   order, DECISIONS §4); `migration_runs` row with `result`; commit. A dry run reads its receipts
+   order); `migration_runs` row with `result`; commit. A dry run reads its receipts
    back (what it would write, per table), then rolls back, then writes the `migration_runs` row
    (`kind = dry_run`, `plan`, `result`) in a second, short transaction.
 5. The hook's exit 5 on an outcome mismatch keeps the apply, as files, and names the undo. A dry
@@ -225,17 +219,17 @@ own transaction, the lease re-checked per chunk, the run resumable from `migrati
 recorded here as the way forward, not built.
 
 There is no `copytree` snapshot in row mode. The undo is the receipts; the backstop for a broken
-migration is the pre-migration `pg_dump` of DECISIONS §5, taken by the one-shot's wrapper (the
-`db-migrate` and `corpus-migration` skills), not by the framework.
+migration is a `pg_dump` taken before the migration by the deployment's one-shot wrapper, not by
+the framework.
 
 ### 4. Undo
 
-`upgrade undo --migration <id>` (new subcommand, the operator's decision 2026-11-26; in row mode
-only, since files keep each module's `undo(root)`). Row migrations define no undo of their own:
+`upgrade undo --migration <id>` (a subcommand; in row mode only, since files keep each module's
+`undo(root)`). Row migrations define no undo of their own:
 the receipts hold whole rows, so the undo is the same for every migration. It runs as `upgrade run`
 does (§3: `migrator`, the exclusive lease, a `migration_runs` row, the derived surfaces, the same
 exit codes) and carries the same guards: `--yes`, refused on a non-TTY without it, a
-`--dry-run` that is the undo rolled back, and on prod the operator's go as for any apply. It:
+`--dry-run` that is the undo rolled back, and in production the same approval as any apply. It:
 
 - reads the receipts of the migration's `last_run_id`, in reverse `seq`;
 - for each, locks the row and compares it with `after` (JSONB equality of the whole row); a row
@@ -249,7 +243,8 @@ exit codes) and carries the same guards: `--yes`, refused on a non-TTY without i
   `corpus_revision` bump (none when the run had no receipts), then the derived surfaces for the
   restored items. The undo's `receipts` counts the receipt rows it read; `restored`, `kept` and
   `kept_keys` count rows. So an apply's `receipts` (changed rows) and its undo's differ for a run
-  with list receipts: 0055's apply reports 700,145, its undo 3,610.
+  with list receipts: an apply that inserts many vectors for a few thousand items reports one
+  receipt per vector, its undo one per item.
 
 ### 5. The outcome hook on rows
 
@@ -262,8 +257,7 @@ exit codes) and carries the same guards: `--yes`, refused on a non-TTY without i
   after `apply_rows`: a difference with no accept file naming it rolls back and exits 4 with
   nothing written, and the refused run keeps the plan and the diff. The static checks (outcome,
   verdict, clean code, digest, first pending, applied set: exit 3) run before the lease.
-- The clone is a restored copy of a prod `pg_dump` (the rehearsal's local copy), not a file
-  clone: `corpus_change_gate.py --database-url` runs the same apply as `upgrade run --database`
+- The clone is a restored copy of a production `pg_dump`, not a file clone: `corpus_change_gate.py --database-url` runs the same apply as `upgrade run --database`
   in a transaction it rolls back, so the copy is never written, and reports the plan, the rows
   written per table, the scoreboard's deltas and every key `build_outcome.py` copies; any row
   written makes the class FULL. The rest of the regime (digest over the module closure plus
@@ -273,8 +267,8 @@ exit codes) and carries the same guards: `--yes`, refused on a non-TTY without i
   before and after `apply_rows` in the transaction and compared as the file regime compares
   (`outcome_hook.deltas`, `compare`, inputs-only rows held exactly, the S1c rule). A mismatch
   keeps the apply and exits 5 naming the undo; a scoreboard that fails rolls the apply back, so a
-  migration on rows is never left applied and unmeasured. The counts stay one definition
-  (2026-11-26, with the database workstream): Common's scoreboard scores from documents, file mode
+  migration on rows is never left applied and unmeasured. The counts stay one definition: the
+  scoreboard scores from documents, file mode
   loads them from paths, and the row loaders rebuild the same documents from
   rows, proven equal by the parity harness. Until a scoreboard is registered (it needs the intel
   tables and the GI importer, so after the cut-over) the measure is recorded skipped and a
@@ -282,54 +276,48 @@ exit codes) and carries the same guards: `--yes`, refused on a non-TTY without i
 
 ### 6. Derived surfaces
 
-`RowResult.item_ids` drives two kinds of refresh (the operator's decision 2026-11-26, on the
-database workstream's recommendation, Key Decision 7):
+`RowResult.item_ids` drives two kinds of refresh (Key Decision 7):
 
 - **Inside the data transaction:** the per-item surfaces in Postgres that readers read directly,
   for the changed items: `item_cards`, the flags on `content_items`, and the `search_chunks` and
   embeddings rows. A failure rolls the whole migration back, so rows and these surfaces never
   disagree. A dry run refreshes them too, and rolls them back with the rest.
-- **After the commit:** the LanceDB search index (outside Postgres until E09), the corpus-wide
+- **After the commit:** the LanceDB search index (outside Postgres), the corpus-wide
   projections and identity builds (batch-built under a build id; readers see the previous build
   during a rebuild), and the deterministic non-LLM enrichers. Each step's result goes into
   `migration_runs.result`; a failed step exits **6** with the migration applied, and the message
   names the command that re-runs the after-commit steps on their own (each step is idempotent):
   `upgrade surfaces --migration <id>`, for the items of the ledger's last run, recorded as a
-  `rerun` run with `result.of = "after_commit"`. Not 4: on this
-  path 4 already means "refused before starting, nothing ran" (infra, 2026-11-26: `cl-oneoff.sh`'s
-  nightly and pipeline guards, which also pass a container's own exit code through; `run-step`;
-  the corpus-migration skill's `migrate.py`; `upgrade run`'s plan diff), and the codes in use are
-  2, 3, 4, 5, 10 and 137. A failed one-shot is re-run by hand on the box, never automatically.
-  Infra (2026-11-26): 6 is free on the one-shot path but used by the deploy scripts with other
-  meanings (`deploy*.sh` missing secrets, `deploy-postgres.sh`, `install_app_compose.sh`), and a
-  deploy maps a failed `db-migrate` one-shot to exit 1, so 6 is the one-shot's code, not a signal
-  a deploy workflow can branch on. The re-run command is printed on stderr on one line, where the
-  operator reads the one-shot's log.
+  `rerun` run with `result.of = "after_commit"`. Not 4: on the one-shot path 4 already means
+  "refused before starting, nothing ran" (the deployment's guards and `upgrade run`'s plan diff),
+  and the codes in use there are 2, 3, 4, 5, 10 and 137. A failed one-shot is re-run by hand,
+  never automatically. The deployment's own scripts use 6 with other meanings and map a failed
+  migrate one-shot to exit 1, so 6 is the one-shot's code, not a signal a deploy workflow can
+  branch on. The re-run command is printed on stderr on one line, where the one-shot's log is
+  read.
   The file framework's `upgrade run` exits 4 today when the ledger refresh fails after an apply
   (`cli_handlers.py`, the `ledger_refresh` call), the same ambiguity; changing it is outside this
   RFC.
 - **No automatic undo** on a failed step: it would be a second prod write nobody reviewed, made
   while something is already failing.
-- The views of DECISIONS (`v_bridge`, `v_context`, `v_catalog`, `v_served_id_map`,
+- The reader views (`v_bridge`, `v_context`, `v_catalog`, `v_served_id_map`,
   `v_confidence_words`) need no refresh while they are plain views; a view made materialized
   joins the first list or the second when that is decided.
 - **A precondition outside this RFC:** a stale LanceDB hit after the commit is safe only if search
-  hydration drops a hit whose natural id no longer resolves; the Player's intents (r-intents) must
-  do that and do not yet.
+  hydration drops a hit whose natural id no longer resolves; every reader that hydrates search
+  hits must do that.
 - **Not measured:** how long the in-transaction refresh takes for a migration touching many items.
-  The test migration measures it on the rehearsal copy; a migration too slow for one transaction
-  is the chunking case of §3.
+  A migration too slow for one transaction is the chunking case of §3.
 
 ### 7. Where it lives
 
 Public `podcast_scraper/upgrade/rows.py`: the framework and the database `StateStore`
 (`DbStateStore`), with the CLI in `upgrade/cli_handlers.py`, the `migrator` engine in
 `db/engines.py`, the gate's rows mode in `scripts/measure/corpus_change_gate.py`, and the file
-runner leaving a migration of kind `rows` out. CRFC-005 §8
-lists "the migration framework" under Common; the framework extends public's `Migration`,
-runner, registry and outcome hook, which every extension's migrations already use (ADR-174), and
-ADR-169's Implementation Notes put the database `StateStore` there. Common's row migrations, when
-there are any, live in Common as its file migrations do.
+runner leaving a migration of kind `rows` out. The framework lives here because it extends this
+repository's `Migration`, runner, registry and outcome hook, which every extension's migrations
+already use (ADR-174), and ADR-169's Implementation Notes put the database `StateStore` here. An
+extension's row migrations live in the extension, as its file migrations do.
 
 ## Key Decisions
 
@@ -340,12 +328,10 @@ there are any, live in Common as its file migrations do.
    partial undo would leave a state no receipt describes.
 4. **Writes only through `ctx.rows`**, so every changed row has a receipt by construction.
 5. **No framework snapshot; the `pg_dump` before the one-shot is the backstop.**
-6. **Undo is a subcommand, `upgrade undo`** (the operator, 2026-11-26, on the recommendation): one
-   entry point with the apply's role, lease, run row, derived surfaces, exit codes and guards; no
+6. **Undo is a subcommand, `upgrade undo`:** one entry point with the apply's role, lease, run row, derived surfaces, exit codes and guards; no
    per-migration undo code. Cost: a new CLI surface, and two undo mechanisms while files remain.
 7. **Derived surfaces: per-item Postgres surfaces inside the transaction, the rest after the
-   commit with exit 6, no automatic undo** (the operator, 2026-11-26, on the database workstream's
-   recommendation; §6).
+   commit with exit 6, no automatic undo** (§6).
 
 ## Alternatives Considered
 
@@ -386,13 +372,11 @@ a test-only row migration over `content_items` and `item_cards`:
 
 ## Rollout & Monitoring
 
-- Built and merged into `feat/corpus-database-release` before the cut-over; shipped dark: nothing
-  registers a row migration, so `upgrade status` on prod reports the file ledger as today until the
-  cut-over switches the corpus to rows.
+- Built before the cut-over and shipped dark: until the cut-over switches the corpus to rows,
+  nothing registers a row migration and `upgrade status` reports the file ledger.
 - Each `migration_runs` row is also an `emit_event` (`corpus_migration.run`, with kind, status and
   counts) for the observability stack.
-- The rehearsal runs one test row migration on the restored copy, applies, undoes and dry-runs it
-  (E06's "a corpus migration on the copy").
+- The cut-over rehearsal applies, undoes and dry-runs one test row migration on a restored copy.
 
 ## Relationship to Other RFCs
 
@@ -400,11 +384,10 @@ Extends the file framework of the [corpus upgrade guide](../guides/CORPUS_UPGRAD
 RFC-118's delta backbone is how rung 4's "affected items only" is computed for the derived
 surfaces.
 
-## Open Questions
+## Decisions taken
 
-1. Answered 2026-11-26 by the database workstream: yes, as `corpus_0006_migration_runs` (§2).
-2. Answered 2026-11-26 by the database workstream: the scheme in §3 step 2.
-3. Answered 2026-11-26: undo is a subcommand (Key Decision 6).
-4. Answered 2026-11-26: the operator took the database workstream's recommendation (Key Decision 7,
-   §6). Infra had not answered when the operator decided; its retry practice for a failed one-shot
-   is still asked, for the runbook, not for this decision.
+1. The framework's schema is a new corpus revision, `corpus_0006_migration_runs` (§2).
+2. The lease scheme is the one in §3 step 2.
+3. Undo is a subcommand (Key Decision 6).
+4. Derived surfaces refresh as in §6 (Key Decision 7). How a failed one-shot is retried is a
+   runbook matter, not part of this design.

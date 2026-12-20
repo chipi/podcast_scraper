@@ -15,6 +15,18 @@ Python install, use the [Docker Compose guide](DOCKER_COMPOSE_GUIDE.md) instead.
 - **Graphviz**, only to regenerate the architecture diagrams (`make visualize`, also run by
   `make release-docs-prep`): `brew install graphviz` or `apt install graphviz`.
 
+## Extensions and a public-only install
+
+An **installed extension** is a separate Python package that adds pipeline stages, subcommands,
+corpus migrations and server routes through this package's extension seams
+([ADR-168](../adr/ADR-168-installed-extensions.md),
+[ADR-174](../adr/ADR-174-extension-corpus-migrations.md),
+[ADR-176](../adr/ADR-176-extension-seams-for-the-split.md)). A **public-only install** is this
+package with no extension installed. It ingests, transcribes, summarises, builds the knowledge
+graph and the search index, and serves them. Speaker detection and diarization, grounded
+insights, the identity ledger, ad cleaning and topic clustering come from an extension; on a
+public-only install those steps do nothing.
+
 ## Choose the extras
 
 The core install (`pip install -e .`) is the pipeline framework only. Models and provider SDKs
@@ -105,6 +117,7 @@ Most runs combine three inputs: a packaged **profile** (defaults), your own **op
    ```yaml
    output_dir: output
    max_episodes: 3
+   vector_search: false   # the search index needs the corpus database; see "Build a search index"
    ```
 
 2. Copy the example feed list and replace its `example.com` URLs with the feeds you want:
@@ -123,19 +136,14 @@ Most runs combine three inputs: a packaged **profile** (defaults), your own **op
    ```
 
    `airgapped_thin` runs local models only, so it needs `[ml]` and no keys. When the run
-   finishes, `output/` holds the transcripts, metadata and run files described below.
+   finishes, `output/` holds the transcripts, metadata and run files ([What a run
+   writes](#what-a-run-writes)).
 
-| Flag | Role |
-| --- | --- |
-| `--profile NAME` | A preset under `config/profiles/<NAME>.yaml`, merged first as defaults. `airgapped_thin` uses local models only; `local` uses Whisper and Ollama; `cloud_balanced` needs `DEEPGRAM_API_KEY` and a LiteLLM gateway at `LITELLM_API_BASE`. |
-| `--config PATH` | Your operator YAML (`output_dir`, `max_episodes`, `workers`, switches). Its keys override the profile. |
-| Feeds, one of | `--feeds-spec PATH`: a file whose root holds a `feeds` array (URL strings or `{ url: … }` objects), the same shape as a corpus's `feeds.spec.yaml`. `--rss-file PATH`: one RSS URL per line. A URL argument, or repeatable `--rss URL`. |
-
-The CLI refuses `--feeds-spec` together with `--rss-file` or with URL arguments.
-
-A config file can also hold the feed URLs itself (`rss`, `rss_urls` or `feeds`); then
-`--config` alone is enough. `config/examples/config.example.yaml` lists every operator option
-with comments. It also sets speaker and GI keys, which do nothing without an installed extension.
+What each flag does, the other profiles and the ways to give the feed list are in the [CLI
+reference](../api/CLI.md#typical-run-profile-operator-config-feed-list). A config file can also
+hold the feed URLs itself (`rss`, `rss_urls` or `feeds`); then `--config` alone is enough.
+`config/examples/config.example.yaml` lists every operator option with comments. It also sets
+speaker and grounded-insight (GI) keys, which do nothing without an installed extension.
 
 ### Single-feed runs from the command line
 
@@ -163,20 +171,10 @@ Every flag is in the [CLI reference](../api/CLI.md); every config key is in
 
 ## What a run writes
 
-A run writes under `--output-dir` (default `./output/`):
-
-- `transcripts/`: transcript files. A feed's `.vtt` or `.srt` is normalised to `.txt` plus
-  `*.segments.json` with cue timings. With `save_adfree_transcript` on (the default), the
-  pipeline also writes the ad-free processing base (`*.adfree.txt`, `*.adfree.segments.json`,
-  `*.adfree.admap.json`); the raw `.txt` stays the untouched source.
-- `metadata/`: JSON or YAML metadata per episode, plus `<episode>.kg.json` when `generate_kg` is
-  on.
-- `search/`: the LanceDB index under `search/lance_index/`, when `vector_search` is on.
-- `run.json`, `index.json`, `metrics.json`: run tracking.
-
-A multi-feed corpus adds `feeds/<stable_id>/` per feed, with `corpus_manifest.json` and
-`corpus_run_summary.json` at the corpus root
-([Multi-feed corpus artifacts](../api/CORPUS_MULTI_FEED_ARTIFACTS.md)).
+A run writes transcripts under `transcripts/`, per-episode metadata and knowledge graphs under
+`metadata/`, the search index under `search/`, and run tracking files (`run.json`, `index.json`,
+`metrics.json`) under `--output-dir`. The full layout, including a multi-feed corpus, is in the
+[CLI reference](../api/CLI.md#output-layout).
 
 ## Browse the corpus in the Workbench
 
@@ -208,9 +206,15 @@ Workbench's unit tests and `make test-ui-e2e` its browser tests. Search and inde
 the `[search]` extra as well. Details: [Server Guide](SERVER_GUIDE.md),
 [Workbench README](https://github.com/chipi/podcast_scraper/blob/main/web/workbench/README.md).
 
-## Build a search index offline
+## Build a search index
 
-The index build calls the embedder with `allow_download=False`, so the embedding model must
+The search index is built from the corpus rows in Postgres, not from the files. A run with
+`vector_search` on, or `python -m podcast_scraper.cli index`, needs
+`PODCAST_DATABASE_PIPELINE_RW_URL`, and stops with `NoCorpusDatabase` without it. A corpus held
+only as files is imported first with `db import-corpus`; the
+[Semantic Search Guide](SEMANTIC_SEARCH_GUIDE.md) gives the commands.
+
+**Offline.** The index build calls the embedder with `allow_download=False`, so the embedding model must
 already be in the Hugging Face cache. Before an offline run, run `make preload-ml-models`
 without `SKIP_GIL=1` (that flag also skips the embedding models). If you set `HF_HUB_CACHE`, use
 the same value when preloading and when running. See the

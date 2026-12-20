@@ -87,7 +87,9 @@ This architecture document is the central hub for understanding the system. For 
   summarization, SummLlama) and LLM / API providers
   (OpenAI, Gemini, Anthropic, Mistral, DeepSeek, Grok,
   Groq, Ollama, Qwen, vLLM, a LiteLLM gateway; Deepgram,
-  Moss and a self-hosted GPU Whisper for transcription)
+  Moss (a speech-to-text service that also returns
+  speaker labels) and a self-hosted GPU Whisper for
+  transcription)
   enabling choice across cost, quality, privacy, and
   latency dimensions.
 - Define the **Grounded Insight Layer (GIL)** artifact
@@ -527,7 +529,8 @@ RFC-042 introduced a hybrid MAP-REDUCE summarization provider (`summary_provider
 MAP and a transformers / Ollama / llama.cpp REDUCE). That provider is gone from this repository:
 `hybrid_ml` is not a valid `summary_provider` value, and there is no `hybrid_ml_provider.py` and no
 `llama-cpp-python` dependency. Local summarization today is `summary_provider: transformers` (MAP and
-REDUCE over Hugging Face seq2seq models) or `summllama`; Ollama is a standalone `summary_provider`.
+REDUCE over Hugging Face seq2seq models such as BART and LED) or `summllama` (single-pass
+summaries from SummLlama, a Llama model tuned for summarization); Ollama is a standalone `summary_provider`.
 RFC-042 and ADR-043 remain as the design record; the retirement is [ADR-154](../adr/ADR-154-hybrid-map-reduce-retirement.md).
 
 What the phase left in place:
@@ -643,17 +646,17 @@ API client layer, async correctness).
 ### Phase 5a: Corpus Search — Hybrid over LanceDB (RFC-061 → RFC-090 → ADR-099) {:#phase-5a-corpus-search}
 
 **Status**: **Implemented.** FAISS semantic search (RFC-061) shipped historically; **hybrid retrieval
-(RFC-090) is the default** (v2.7+), and **FAISS was fully retired** (ADR-099, #995) — LanceDB is now
+(RFC-090) is the default** (v2.7+), and **FAISS was fully retired** (ADR-099) — LanceDB is now
 the only search backend.
 
 **Hybrid retrieval (RFC-090, always-on).** A **two-tier** index — transcript **segments** (Tier 1)
 and GIL **insights** (Tier 2) — with **BM25 + dense vector fused via RRF** over an embedded **LanceDB**
 backend, **compound results** (a segment and its linked insight merged), and rules-based **intent
 routing**. The live `/api/search` path routes through the two-tier hybrid `RetrievalLayer`; when no
-usable index exists the response is `no_index` — there is **no FAISS fallback** (FAISS retired #995).
+usable index exists the response is `no_index` — there is **no FAISS fallback**.
 KG-proximity was evaluated as a third signal and **rejected** (RFC-091); relational structure comes
 from typed edges in the cross-layer graph (`Person→Insight`, `Insight→Entity`,
-`Podcast→Episode`, #874) consumed by surfaces — not by ranking.
+`Podcast→Episode`) consumed by surfaces — not by ranking.
 
 **Semantic search (sentence-transformers embeddings).** Corpus-wide LanceDB indexing, CLI
 (`podcast search`) and HTTP (`/api/search`). Multi-feed corpora use a single unified index under
@@ -729,7 +732,7 @@ Phase 3: GIL core design                Implemented (installed extension)
     3b:  RFC-051 (DB Projection)        Superseded by ADR-169
 Phase 4: RFC-053 (Adaptive Routing)     Planned
 Phase 5: RFC-062 (Server & Workbench)   Implemented
-    5a:  Corpus Search (RFC-061→090)    Implemented (Hybrid over LanceDB; FAISS retired #995)
+    5a:  Corpus Search (RFC-061→090)    Implemented (Hybrid over LanceDB; FAISS retired)
     5b:  RFC-067 (Corpus Library)       Implemented (Phases 1–3)
     5c:  RFC-068 (Corpus Digest)        Implemented
     5d:  RFC-069 (Graph Exploration)    Implemented

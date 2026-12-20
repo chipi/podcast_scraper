@@ -11,8 +11,9 @@ installed extensions:
 2. **HTTP / Viewer API** — the optional **FastAPI** server (`podcast serve`, all routes
    under `/api/*`) that backs the Vue 3 Workbench. **Not** part of the importable
    package surface; ships with the `[dev]` extra.
-3. **MCP / Agent tools** — this package ships no MCP server. An installed extension can add
-   the `mcp` subcommand and document its tools; see
+3. **MCP / Agent tools** — this package ships no MCP server. An
+   [installed extension](../guides/INSTALLATION_GUIDE.md#extensions-and-a-public-only-install)
+   can add the `mcp` subcommand and document its tools; see
    [Server Guide — MCP server](../guides/SERVER_GUIDE.md#mcp-server-agent-tools).
 
 ## Programmatic (library) API

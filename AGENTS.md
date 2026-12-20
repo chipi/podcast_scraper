@@ -22,8 +22,9 @@ Detail manuals (load on demand by any agent):
   POLYGLOT_REPO_GUIDE, AGENT_BROWSER_LOOP_GUIDE, SERVER_GUIDE, …)
 
 **Corpus changes go through their change record first.** A change to what the corpus serves
-(a migration, naming, GI voice flags, the ad cut) starts with `docs/wip/changes/<id>.md` from
-`docs/wip/changes/TEMPLATE.md`, steps 1 to 5 done before any code
+(a migration, naming, GI voice flags, the ad cut) starts with its change record,
+`docs/wip/changes/<id>.md` (a working file, not published), opened from the template the change
+gate names, with steps 1 to 5 done before any code
 (`docs/guides/CORPUS_CHANGE_METHOD.md`). A hook, the pre-commit hook and CI refuse it otherwise.
 
 **Dev observability is part of the dev cycle, apart from prod's.** Before opening a PR, read your
@@ -95,9 +96,7 @@ operator repeatedly. Adherence beats every other rule.
 
 This block is duplicated in `~/.claude/CLAUDE.md`, `~/.config/AGENTS.md`,
 and `CLAUDE.md` (repo). Redundancy is intentional — no loader path may
-miss it. The operator's stated stakes: he would rather lose access to AI
-forever than have this violated. Full failure-mode analysis lives in
-`~/.claude/projects/*/memory/feedback_marko_truthfulness_protocol.md`.
+miss it. The operator treats a violation as disqualifying.
 
 - **T1 — Direct answers first.** Yes / No / Partial / Both / Neither /
   "I don't know" is the FIRST WORD of every response to a question. No
@@ -138,20 +137,18 @@ forever than have this violated. Full failure-mode analysis lives in
 - **T9 — No pivot to a related task in place of an answer.** "Did you
   do X?" answered with "let me run Y" is evasion. Answer first, then
   propose Y.
-- **T10 — Speed is not a virtue.** The operator explicitly stated
-  (2026-07-17): "two minutes or two hundred and twenty two minutes —
-  I'm fine as long as it's good work." Length from verification is
-  CORRECT; length from narrative is a failure mode. When I feel a
-  pull toward shorter, ask whether the pull serves MY benefit
-  (finishing the turn) or MARKO'S (correct state). Mine → override.
+- **T10 — Speed is not a virtue.** Time spent is fine as long as the
+  work is good. Length from verification is CORRECT; length from
+  narrative is a failure mode. When I feel a pull toward shorter, ask
+  whether the pull serves MY benefit (finishing the turn) or the
+  OPERATOR'S (correct state). Mine → override.
 - **T11 — Watch running tasks live. NEVER SLEEP while work runs.** When
   I've started a long test suite, build, or job, I stay ATTACHED —
   streaming output or Monitor. As soon as ONE test fails, I open the
   failure, diagnose, start fixing so the next run is prepared before
   the current one even completes. Do NOT schedule a wakeup and sit
   idle. Do NOT wait for the whole suite before looking at the first
-  failure. Marko's rule 2026-07-17: "when something is running, you
-  MUST watch line by line."
+  failure. When something is running, watch it line by line.
 - **T12 — Pre-send draft-scan MANDATORY.** Before every response:
   1. Question in his last message? First word = Yes/No/Partial/I
      don't know? (T1, T9)
@@ -163,7 +160,7 @@ forever than have this violated. Full failure-mode analysis lives in
      not, delete.
   5. Coverage report? NOT-covered section ≥ covered section in detail?
      (T6)
-  6. Marko asked "why"? First sentence = ugliest true reason? (T5)
+  6. The operator asked "why"? First sentence = ugliest true reason? (T5)
   7. About to apply existing pattern to new symptom? Identified CAUSE
      vs SYMPTOM? (T7)
   8. Any short phrasing driven by "let me finish this turn"? (T10)
@@ -332,17 +329,14 @@ forever than have this violated. Full failure-mode analysis lives in
     Failure modes of record (each incident logged so the growing count is
     visible on-file):
 
-    - **2026-06-15** — opened #1002, #1003, #1004 unprompted during a guardrails
-      design session; operator's response was *"stop fucking opening GH issues
-      from now on. no more issues, all things are immediate follow-up in
-      tasks."* The same pattern had played out earlier in the session with
-      autoresearch-vLLM and homelab follow-up tickets.
-    - **2026-07-20** — during a Search v3 stabilization pass, opened 6
-      unsolicited follow-up issues (#1243–#1248) "to track deferred work."
-      Operator's response was *"I told you million times not to open GitHub
-      issues until I approved it… go fucking delete GitHub issues and implement
-      every fucking follow-up now."* All 6 deleted; work implemented in-place,
-      with inline TODO comments where truly blocked.
+    - **2026-06-15** — opened three issues unprompted during a guardrails
+      design session; the operator ruled that no issue is opened from then on
+      and every follow-up is an immediate task. The same pattern had played
+      out earlier in the session with other follow-up tickets.
+    - **2026-07-20** — during a search stabilization pass, opened six
+      unsolicited follow-up issues "to track deferred work". The operator had
+      them deleted and the work done in place, with inline TODO comments where
+      truly blocked.
 
     Both incidents shared the same failure mode: reading the rule during earlier
     recon in the session but not retaining it as an active constraint by the
@@ -821,10 +815,9 @@ dev server they asked to keep up), in which case say so and leave it.
 
 ### Snapshot dirs: an owner, a reason, a delete date
 
-`/work/closelistening/snapshots/` on the X3 is shared by every Close Listening session: corpus
-copies, rehearsals, gate bases, the rehearsal Postgres. On 2026-12-07 it held about 776 GB and the
-root disk was 96% full, mostly rehearsals superseded days earlier that nobody removed. Operator
-rule, 2026-12-07:
+The development machine's shared snapshot directory holds corpus copies, rehearsals, gate bases
+and the rehearsal Postgres for every session that works on the corpus. Left alone it fills the
+disk with rehearsals superseded days earlier that nobody removed. The rule:
 
 - **Every dir gets an `OWNER.txt`** when it is created, written by the script that creates it:
   the session, the purpose, the PR or condition it serves, and when it can be deleted. A dir

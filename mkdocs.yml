@@ -83,6 +83,7 @@ nav:
       - Agent-navigable codebases: architecture/AGENT_NAVIGABLE_CODEBASE.md
       - Platform Blueprint: architecture/PLATFORM_ARCHITECTURE_BLUEPRINT.md
       - Database: architecture/DATABASE.md
+      - "Database: reference": architecture/DATABASE_REFERENCE.md
       - "Database: kernel diagram": architecture/diagrams/database-kernel.md
       - Corpus artifacts and viewer surfaces: architecture/CORPUS_ARTIFACTS_AND_SURFACES.md
       - "Arc: Multilingual ingest (v1)": architecture/MULTILINGUAL_ARC.md
@@ -91,7 +92,7 @@ nav:
       - Viewer graph (implementation): architecture/VIEWER_GRAPH_SPEC.md
       - Viewer async stability: architecture/VIEWER_ASYNC_STABILITY.md
       - Corpus Ontology (v2, unified): architecture/corpus/ontology.md
-      - Corpus Ontology v3 (proposed): architecture/corpus/ontology-v3.md
+      - Corpus ontology v3: architecture/corpus/ontology-v3.md
       - The news item (News 1.0): architecture/corpus/news-item-1.0.md
       - Visualizations: architecture/diagrams/README.md
   - Engineering Process: guides/ENGINEERING_PROCESS.md
@@ -415,7 +416,7 @@ nav:
   - Knowledge Graph (KG):
       - Guide: guides/KNOWLEDGE_GRAPH_GUIDE.md
       - Overview: architecture/kg/README.md
-      - KG Ontology (draft): architecture/kg/ontology.md
+      - KG ontology: architecture/kg/ontology.md
       - Graph visualization guide: guides/GRAPH_VISUALIZATION_GUIDE.md
   - Releases:
       - releases/index.md
