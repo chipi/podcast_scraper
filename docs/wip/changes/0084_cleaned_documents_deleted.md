@@ -1855,6 +1855,8 @@ then 0084 (dry run 84, apply run 85, 3,803 receipts, 36 items, this outcome, ver
 index sweeps (0074's 363, 0082's 14), predicted before the run. After §4 step 1, `CHECK-CORPUS:
 PASS` with all 37.
 
+**Outcome (2026-12-20, rebuild 2, run sheet §2):** the gate on `rhx_clone_rebuild2` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at d9b6b0411, Common at ae99a0005 (clean trees), 2026-12-20T16:27:20Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 3803, `code_digest` `9455c40a954b…`. `src/podcast_scraper/upgrade/outcomes/0084_cleaned_documents_deleted.json`, outcome 0ba4a51eb8c784bf14f88defa3ceabfd52de2c012950f4507032a256549a0603. It replaces outcome da73b0ce.
+
 ## 9. Operator review
 
 _TODO_
