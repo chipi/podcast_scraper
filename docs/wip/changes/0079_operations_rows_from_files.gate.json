@@ -36,18 +36,18 @@
     "source_events": 9373
   },
   "apply_message": "538 corpus_incidents, 2 parked_items, 9081 processing_manifests, 7916 run_item_outcomes, 9373 source_events copied from the files under /work/infra/rhx/corpus, around 0 live row(s)",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild?application_name=public-rhxgate",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild2?application_name=public-rhxgate",
   "code": {
     "dirty": false,
-    "sha": "9f8ddda74884105554cb4b13057d1b81c21c17d5"
+    "sha": "0ad3690f9b938ada6004e7ac3d585b2f8d800380"
   },
-  "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
+  "code_digest": "9455c40a954bea6febfa40d60d316ac3681664baee3a78d1df53c5a520d868b5",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-19T23:54:14Z",
+  "measured_at": "2026-12-20T16:05:09Z",
   "migration": "0079_operations_rows_from_files",
   "plan": [
     {
