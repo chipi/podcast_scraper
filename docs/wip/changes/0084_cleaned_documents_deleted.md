@@ -1822,6 +1822,30 @@ Its non-condition notes:
 - `cleaned_documents_stay_deleted` overlaps `retired_series_have_no_document` and imports
   `upgrade.migrations` from `db`.
 
+**The verdict line** (added 2026-12-20 for the outcome builder, which reads the last `Verdict:`
+line; it restates the step-8 reviewer's GO WITH CONDITIONS above, it is not a new read):
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** Commit the gate report for the final code digest (met; re-committed by the rebuild below).
+- **C2** Re-measure 0068's outcome at the lock and get the local gates green (the lock's outcome
+  rebuild, run sheet §2; 0068's outcome rebuilt 2026-12-19).
+- **C3** Run 0084 once, with 0082 and then 0083 applied: met for the gate by the rebuild below
+  (0082 and 0083 applied before it, plan equal to the one measured without 0083); the rhx
+  `closelistening` chain's check-corpus after 0083 and
+  after 0084 stays open.
+- **C4** The stale Not-covered lines and the inferred revision readings (met).
+
+**Outcome (2026-12-20, the lock's outcome rebuild, run sheet §2):** the gate on
+`rhx_clone_rebuild` (prod's 2026-12-18 dump, encrypted file sha256 `2661f7e2…`, at corpus_0038,
+0068 and 0070-0083 applied), through Common's gate wrapper (`rehearsal/batch-3-common` 1e88f985,
+clean) from the lock at 4c71b1346 (clean tree, the stamped `code.sha`), 00:20:46Z, rolled back:
+class `full`, `rows_changed` 3,803, `plan_sha256` `888523f8…` and verify, every key equal to the
+committed report (measured on `rhx_clone_m0084`) but the code, digest, time, clone, snapshot and
+`applied_before`, which adds 0083 (the committed report's already ended at 0082); `code_digest`
+`ac154a04…`. `upgrade/outcomes/0084_cleaned_documents_deleted.json`, outcome
+da73b0cebbb87f3e5682e6f3559083089abdfe35abe06fb03edb1b6e46d79932.
+
 ## 9. Operator review
 
 _TODO_

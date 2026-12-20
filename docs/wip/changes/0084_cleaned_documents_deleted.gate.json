@@ -16,7 +16,8 @@
     "0079_operations_rows_from_files",
     "0080_host_names_guarded",
     "0081_bridge_ids_on_their_rows",
-    "0082_adfree_cut_on_rows"
+    "0082_adfree_cut_on_rows",
+    "0083_segment_speakers_by_stored_label"
   ],
   "apply_counts": {
     "documents": 36,
@@ -26,13 +27,18 @@
     "segments": 3731
   },
   "apply_message": "36 cleaned transcript document(s) and 3731 segment(s) of 36 listed item(s) deleted and 36 series retired, as listed in 0084_cleaned_documents_deleted.json sha256 d075398819b003eb12916d3aa633dbe1af7d97351aaaf0607b517d908d9641ca",
-  "code_digest": "60d9c83de5171568d16a1da9ce005cd2aea20d2174e38cade4a12ffed00a8535",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild?application_name=public-rhxgate",
+  "code": {
+    "dirty": false,
+    "sha": "4c71b13462e5693e11dcd391c88e67a94c7697f4"
+  },
+  "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-19T20:16:46Z",
+  "measured_at": "2026-12-20T00:20:46Z",
   "migration": "0084_cleaned_documents_deleted",
   "plan": [
     {
@@ -405,7 +411,7 @@
   },
   "scoreboard_after": {},
   "scoreboard_before": {},
-  "snapshot": "rhx_clone_m0084b (rhx after 0081 and 0082)",
+  "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
   "verdicts_sha256": null,
   "verify": {
     "message": "36 listed item(s) have no cleaned transcript document, keep their raw and adfree ones, 36 document and 3731 segment receipt(s), 36 series retired",
