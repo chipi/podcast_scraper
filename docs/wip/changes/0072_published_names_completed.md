@@ -398,6 +398,28 @@ Not started.
 
 Run sheet §3.4.
 
+**The index's re-embed at the lock: a wrong prediction** (2026-12-20, run sheet §4 step 1 on rhx
+`closelistening`, which had 0072 applied 2026-12-19 11:26Z and no embedding written between the
+dump and the index).
+
+- §3 and §4 predicted that the next index build re-embeds every chunk of the 39 items whose adfree
+  text changes, 1,457, and the 2 rewritten quotes. That count came from the file build
+  (`search/two_tier_indexer.py:263-283`): a changed fingerprint re-embeds the item. Prod's index
+  is the rows build (`search/two_tier_rows.py`). It re-reads a changed item but embeds only a text
+  that has no stored vector of the same `text_hash` (`db/embeddings.lookup_vectors`), so 1,457
+  counted the 39 items' whole chunk sets, not what is embedded.
+- **Measured:** 463 `transcript` rows of the 46 items were embedded again (all keys that existed
+  before), 0 `quote` rows, and 2 new `kg_entity` keys. The record's 378 chunks with new text is
+  not 463 either; the 537 chunks whose `speakers` change carry the label in their text (§3). Which
+  chunks make the 463 is not reconciled.
+- **The gate that replaces it** (database, 2026-12-20): completeness. Read-only in the lock image,
+  the index's own `item_docs_from_rows` and `item_lookups` over the 46 items found 0 texts without
+  a stored vector of their exact hash in every kind (`transcript` 0 of 1,739, `quote` 0 of
+  4,238, `insight` 0 of 2,155, `kg_entity` 0 of 650, `kg_topic` 0 of 457, `summary` 0 of 371,
+  title, description and `summary_short` 0 of 46 each), and each item's chunk ids equal its
+  `search_chunks` rows. The 2 rewritten quotes' text equals a stored vector's, so "stale until
+  then" (§3) did not hold either.
+
 ## 11. After apply / deploy
 
 Not started.

@@ -509,7 +509,7 @@ on 12-17, 12-18 and 12-19 (database, from prod's logs), so prod's ledger is stil
         hook accepts Common's outcome. If it refuses, the rebuild stops there and goes to database.
         No second outcome is built some other way.
    - **The rebuild as run** (Public, 2026-12-19T23:05Z to 2026-12-20T00:25Z, on `rhx_clone_rebuild`).
-     - **The copy:** Infra restored prod's `closelistening-pg-20261218T203156Z.dump.age`
+     - **The copy:** Infra restored prod's Postgres dump of 2026-12-18T20:31:56Z (`.dump.age`)
        (encrypted sha256 `2661f7e2…`, checked against its stored `.sha256`; plaintext
        `1dadfc23…`, 2,346,881,217 B), the file rhx `closelistening` came from. Its ledger ended at
        0066, `corpus_revision` 2220.
@@ -583,6 +583,11 @@ on 12-17, 12-18 and 12-19 (database, from prod's logs), so prod's ledger is stil
        `63 passed`.
      - **Open:** Common's landing test at the final re-pin (item 6). Green for 0074 and 0076 shows
        the outcome-only lock commits moved no Common digest; red means re-gating both there.
+     - **The re-pins:** Common's re-pin 744f8c22 (PUBLIC_REF → 0219b53c9) sits on top of the
+       outcome commits 24c327ba (0074) and 1e88f985 (0076). It is not folded into them, because
+       the records cite those two (database, 2026-12-20). The chain-end re-pin, to the lock commit
+       that records the chain, is another Common commit of its own. Its landing test's result goes
+       to database, not into this sheet: any lock commit after the pin moves the head past it.
    - **Commits held to land just before the outcome rebuild** (database's ruling, 2026-12-17):
      a change inside 0068's import closure lands right before the rebuild, so 0068 is not
      re-measured for it alone.
@@ -1137,6 +1142,10 @@ carries Common 33c7bbd5 (ANALYZE of the inserted build), c3a5b29f (the scalar-su
   1. the dry build on the lock clone first, rolled back;
   2. the held pairs it lists are read, by name, before anything is written;
   3. then the write.
+- **As run on rhx `closelistening` (2026-12-20):** the identity step, the twin repair and the
+  join, with the numbers, are in §4's "As run". `write_plan` 40.7 s against the 300 s bar; the
+  step 387.7 s with its projections build. The join was applied by the identity step, build 12
+  (database).
 
 ### 3.12d Canonical insights' ad flag after the deploy (deploy-verify; database, 2026-12-19)
 
@@ -1181,7 +1190,15 @@ took 2.4 to 4.8 s on prod against corpus_ro's 5 s statement timeout.
     `friedrich-merz`;
   - `person:trump` and `melania-trump` apart; `king` and `stephen-king` apart (the 25 aparts);
   - the published `identity_builds` row's `inputs->>'config_hosts_feeds'` above 0;
-  - moved count 68, or stop.
+  - moved count 68, or stop. **Restated for the lock** (database, 2026-12-20): 0069's moves are
+    inside the identity step's 116 against build 8 (§3.12c), and §4 step 2 moves 0 against the
+    build the identity step published.
+- **As run on rhx `closelistening` (2026-12-20):** the identity step published build 12, 0069's
+  moves and the reviewed-list join's together: 116 against build 8. 66 of W4 Revision 2's 68 are
+  among them, to the same targets; 2 are not made: `elaine-w-chen` / `elaine-chen` joined the other
+  way round since build 8, and `senator-john-kennedy` / `john-kennedy` kept apart by the reviewed
+  apart of Common c7a924be. MISSED, with those causes (0069 record §5). Every spot check above
+  held on build 12. §4 step 2's identity build: inputs unchanged, 0 moves.
 - **Undo** (record §2b; drilled 2026-12-13, below). Redeploy the previous release: the Common
   API image (`ghcr.io/chipi/<Common API image>@sha256:bc41b4ad20e3523d9e56b3a56a11feaf7538a960af732ae46e0ed1ff8b9b44cc`)
   (Common main fc4ac74, `closelistening.public-ref` 9c5d66e) as `CL_IMAGE_COMMON_API`. Then at
@@ -1338,6 +1355,86 @@ there §4.1 is step 1, §4.2 the dropped build, §4.3 step 2.
 
 9b (publishers.yaml) stays tied to 0071 (§3.3).
 
+### As run on rhx `closelistening` (2026-12-20, Public)
+
+The chain's end and §4 on rhx's prod-shaped database (the 2026-12-18 dump, with 0068 and
+0070-0082 applied on 2026-12-19), in the images `rhx-lock-common:4a0c6e0-f3a9805` and
+`rhx-lock-public:4a0c6e0`. Every step was a stop gate on its predicted integers and failing set
+(database's go). 0 migrator sessions were read before each step. rhx-control-api-1's pool kept one
+idle `pipeline_rw` session open throughout, as expected.
+
+| Step | Result | check-corpus after |
+| --- | --- | --- |
+| Step 0 (§0.2) | `alembic_version` corpus_0037 → corpus_0038, exit 0 | before 0083: FAIL `natural_id_refs` 377 and the twin check 3 (Yushan, Amanda Aronczyk, Jeff Guo), 35 PASS |
+| 0083 | dry run 81, apply run 82, 5,114 receipts, 8 items, outcome `80c15eab`, verify ok | FAIL 377 only, 36 PASS |
+| 0084 | dry run 84, apply run 85, 3,803 receipts, 36 items, outcome `da73b0ce`, verify ok | FAIL 377 only, 36 PASS (its C3) |
+| Identity step (§3.12c) | build 12 published, 116 canonicals moved against build 8; twin repair 0 / 0 / 0 / 0; projections build 28 | FAIL 377 only, the twin check PASS |
+| §4 step 1, the index | `EXIT=0`, 53.7 min | `natural_id_refs` 0 (read while it ran); then all 37 PASS |
+| §4 step 2, the enrich | `status=ok`, 418.7 s; projections build 29 | — |
+| §4 step 2, the identity build | inputs unchanged, build 12 stays; twin repair 0; no projections build | all 37 PASS |
+
+- **The identity step, condition 4 first.**
+  - The dry build on `closelistening`, rolled back (identity builds 8 before and after), made 116
+    moves, no refusals. They were the same entities to the same targets as rhx_clone_twin's.
+  - Its 12 held pairs (reject/rule decisions), read by name, equal rhx_clone_twin's. The 3 UNSURE
+    pairs are among them.
+  - Then the write, through `refresh_identity_rows`: `write_plan` 40.7 s, the step 387.7 s.
+  - The 116 are 0069's moves and the join's together (§3.13, 0069 record §5).
+- **The twin repair's silent zero:** `_repair_twins` logs only when it selects an item. Both of its
+  zeros come from a wrapper around `repair_twin_speakers`. This is a known observability gap, for
+  the batch 3 list after the lock (database: no code change now).
+- **§4 step 1 was a fresh build, not prod's incremental index.** Nothing had put prod's Lance
+  index in rhx's `/app/search-index`: the rehearsal carries no outside roots (Infra, rhx
+  `steps.sh:31-40`).
+  - The run rewrote all 4,075 `index_fingerprints` and created every Lance table. An unchanged
+    item writes no fingerprint unless the build is `fresh` (`two_tier_rows.py:528`, `:567-577`).
+  - Vectors were reused by text hash, so the vector results stand. Its time and memory are a
+    fresh build's.
+  - The directory was not listed before the run; that was the miss.
+  - Batch 3's code does not change `_FP_SCHEMA_VERSION` (1) or `_episode_fingerprint`, so prod's
+    first nightly re-walks only the items whose texts changed, not every item.
+- **§4 step 1's timeline:**
+  - walk 07:09:34 → 07:27Z; `interest_index` 07:27:01;
+  - `host_facts` and `host_facts:admin` 07:27:21 (both passes, seconds);
+  - the news rows 07:27 → 08:03Z: `news.lance` and `news_aux.lance` rebuilt whole, each text
+    embedded one by one.
+  - Peak container memory sampled: 5.20 GiB of the 6 GiB cap (the shape of prod's pipeline-llm,
+    8 GiB with swap).
+  - It ran at the default log level, so its INFO lines are not in its log, and the counts come from
+    the database. Any rerun uses `--log-level INFO`.
+  - Prod's last 8 nightlies peaked at 4.20-4.90 GiB, the news step 75.5 min at most (the prod
+    session, 2026-12-20). Served items: rhx 3,958 podcast; prod 3,985 podcast, 4,097 news.
+- **§4 step 1's checks:**
+  - **The orphan sweep:** the 377 orphan references swept by the walk (0074's 363, 0082's 14),
+    `natural_id_refs` 0, predicted from 0074's record and the trace, not measured before.
+  - **0077, item 481:** `summary` 8 and `summary_short` 1 new: 29 → 38 outside `transcript`;
+    `transcript` 25, none created. Equal.
+  - **0072: a wrong prediction.** 463 `transcript` rows and 0 quotes re-embedded, against 1,457 and
+    2. The cause and the completeness gate that replaces it (0 texts without a vector of their hash,
+    every kind) are in 0072's record §10.
+  - **The way new embeddings were counted:** the index replaces a key's row in place, so a key-set
+    diff cannot count re-embeds. Rows created after the start were split into new and replaced keys
+    instead.
+- **§4 step 2:**
+  - The feeds spec's sha256 starts `33ea4273`.
+  - The enrich ran as `--only grounding_rate,guest_coappearance,insight_density,insight_sentiment
+    --no-identity-ledger`: insight_density and insight_sentiment 657 of 657 ok each,
+    guest_coappearance and grounding_rate 1 of 1, 0 failed.
+  - Then the dry identity build, rolled back: `unchanged`, 0 moves.
+  - Then `refresh_identity_rows(after="enrichment")`, which takes prod's enrich path:
+    - build 12 stays;
+    - twin repair 0;
+    - no projections build, because `refresh_guard.py:103` runs one only after a published build or
+      a renamed row.
+  - **The departure from prod:** the split ran one more projections build (29) than prod's single
+    `enrich` would, between the enrichers and the identity build.
+- **Not covered:**
+  - prod's incremental index on the lock's code: only a fresh build was run;
+  - the news step's time and memory on the lock's code against the previous release's;
+  - which of 0072's chunks make the 463;
+  - `person_web`, `topic_consensus`, themes and storylines (§4 step 2's notes);
+  - any reader (API, Player, Studio) pointed at the result.
+
 ## 5. Disagreements and gaps
 
 Resolved by database's rulings of 2026-12-12: registration in one release (ruling 1); outcomes at
@@ -1365,6 +1462,15 @@ Open:
    undo drill's 70 and 99,897 clusters re-drilled or marked superseded); a command and owner for
    the moved members' index rows after §4 step 2; themes, storylines and the person_web backlog
    re-measured or stated as not; the operator's go seeing the 68 table; the spot checks in §3.13.
+9. **Risks found on rhx (2026-12-20; §4 "As run"):**
+   - **The nightly index's memory.** rhx's fresh build peaked at 5.20 GiB of the 6 GiB cap, in
+     the news rows. Prod's incremental nightlies peak at 4.20-4.90 GiB. Batch 3 does not
+     re-fingerprint every item, so the first nightly is not expected to be fresh-build-shaped;
+     measured on prod only after the deploy.
+   - **Host facts' admin pass is new in batch 3** (Public a3948431e, not in prod's 9c5d66e), and
+     the graph code has 8 other batch 3 commits. On rhx both host-facts passes took seconds.
+   - **The twin repair's silent zero** (§4 "As run"): no log line when nothing is selected. For
+     the batch 3 list after the lock.
 
 ## 6. The dress rehearsal (2026-12-12, ingestion)
 

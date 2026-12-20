@@ -1846,6 +1846,15 @@ committed report (measured on `rhx_clone_m0084`) but the code, digest, time, clo
 `ac154a04…`. `upgrade/outcomes/0084_cleaned_documents_deleted.json`, outcome
 da73b0cebbb87f3e5682e6f3559083089abdfe35abe06fb03edb1b6e46d79932.
 
+**C3 closed (2026-12-20, the lock chain on rhx `closelistening`, run sheet §4 "As run"):** 0082
+was already applied there (2026-12-19), 0083 went first (apply run 82, 5,114 receipts, verify ok),
+then 0084 (dry run 84, apply run 85, 3,803 receipts, 36 items, this outcome, verify ok;
+`documents_retired` 0 rows before, 36 after). `db check-corpus` after 0083: FAIL `natural_id_refs`
+377 only, 36 PASS. After 0084: the same, `cleaned_documents_stay_deleted` and
+`retired_series_have_no_document` among the 36 PASS. The 377 are orphan vector references the
+index sweeps (0074's 363, 0082's 14), predicted before the run. After §4 step 1, `CHECK-CORPUS:
+PASS` with all 37.
+
 ## 9. Operator review
 
 _TODO_

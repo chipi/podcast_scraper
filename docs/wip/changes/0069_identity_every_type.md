@@ -423,6 +423,33 @@ separate canonicals in build 3 and in every run.
 5. **An independent reviewer's verdict** on this record and the 25 entries.
 6. **The operator's check of the 25 entries: done (§2).** Then the deploy go.
 
+## 5. At the lock on rhx `closelistening` (2026-12-20): MISSED, 66 of 68
+
+0069 has no flag: its moves happen in the first identity build on batch 3's code. On rhx that was
+the chain's identity step (run sheet §3.12c), not §4 step 2's enrich, so 0069 and the reviewed-list
+join published together as build 12. Build 12 moved 116 canonicals against prod's build 8 (the
+12-18 dump), the same 116 entities to the same targets as rhx_clone_twin's dry build.
+
+- **Against the 68** (W4 Revision 2, measured on c_mv_w4i at Common a411403: `dryrun/moves_c_mv_w4i.json`, `canonical_moved` 68), by entity:
+  66 are among build 12's moves, every one to the same target; 50 of build 12's moves are outside
+  the 68 (the join's, by elimination); 2 of the 68 are not made.
+  - `person:elaine-w-chen` → `person:elaine-chen`: on rhx the two are one cluster with the
+    canonical the other way round (`elaine-chen` → `elaine-w-chen`), already so in build 8. Build
+    12's decisions join them (ledger rule, reviewed list). Unchanged from prod; nothing to do.
+  - `person:senator-john-kennedy` → `person:john-kennedy`: not joined. Build 12 holds the
+    reviewed apart `reject | human | person:john-kennedy | person:senator-john-kennedy |
+    s5d-reviewed`, added to `s5d_reviewed_fuzzy_joins.json` in Common c7a924be (2026-12-19) as
+    two people, the president and a Louisiana senator. a411403 predates it.
+- **Why 68 cannot be expected exactly at the lock:** c_mv_w4i's base was build 3; rhx's is prod's
+  build 8. That is a statement of the base, not the cause of the two above.
+- **The spot checks (run sheet §3.13), read on build 12:** `sen-jack-reed` its own canonical;
+  `maj-gen-turki-al-malki` → `maj-gen-turki-al-maliki` and `turki-al-maliki` its own;
+  `prime-minister-narendra-modi` → `narendra-modi`; `chancellor-merz` → `friedrich-merz`;
+  `trump` / `melania-trump` and `king` / `stephen-king` apart; `config_hosts_feeds` 1. No `sen-`,
+  `maj-` or `col-` canonical beyond the 11 (Common `w4_spot.py`'s list): 10 on rhx, all in it;
+  the eleventh, `maj-gen-turki-al-malki`, now joins `maj-gen-turki-al-maliki`. All held.
+- **§4 step 2's identity build** (after its enrich): inputs unchanged, build 12 stays, 0 moves.
+
 ## Not covered
 
 - **The moves are judged by name only** for §2's 77 (and so the 57 the W4 build shares). No
