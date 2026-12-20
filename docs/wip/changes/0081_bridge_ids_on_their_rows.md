@@ -631,6 +631,8 @@ it, `orphan_ids5.sql` on the copy: the same 2 entries and alias rows, 8,177 brid
 ee605a6107b2cf3c5185618453361327ecc2e20cc77834a33d94039353a0ecb0. It replaces outcome 6775e325,
 which this step never named.
 
+**Outcome (2026-12-20, rebuild 2, run sheet §2):** the gate on `rhx_clone_rebuild2` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at be89fe218 (clean trees), 2026-12-20T16:12:27Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 4, `code_digest` `9455c40a954b…`. `src/podcast_scraper/upgrade/outcomes/0081_bridge_ids_on_their_rows.json`, outcome 273dea5040856e8c034ffa303966005205ca3a46914c7302e1e1610449eb8d1a. It replaces outcome ee605a61.
+
 ## 9. Operator review
 
 _TODO_
