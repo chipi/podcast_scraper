@@ -334,6 +334,8 @@ NULL") all equal to §7; `code_digest` `ac154a04…`.
 0071_source_publishers` on the gate report of §7. `upgrade/outcomes/0071_source_publishers.json`,
 outcome e152dd3c58953fd6cca7c3f2460f86661ba07a7cb9024eb4436832b750c083c2. It is rebuilt at the lock from the gate on the fresh prod dump.
 
+**Outcome (2026-12-20, rebuild 2, run sheet §2):** the gate on `rhx_clone_rebuild2` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 0996f7a57 (clean trees), 2026-12-20T15:41:36Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 20, `code_digest` `9455c40a954b…`. `src/podcast_scraper/upgrade/outcomes/0071_source_publishers.json`, outcome cff508bbcccd94cbc32227739c0dc52ea26b68e1c8aff825bcdebaf7120758d8. It replaces outcome 5dac655c.
+
 ## 9. Operator review
 
 Not started.
