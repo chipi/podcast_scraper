@@ -100,10 +100,10 @@ flowchart LR
   an installed extension that owns tables sets `Extension.database` to a `DbModule` (name,
   scripts, metadata, planes, `after`, importers). On each plane in `planes` its history runs
   after the kernel's and after every module named in `after`, keeps `alembic_version_<name>` in
-  the plane schema, and writes the plane's `schema_history`. Its tables and revision ids start with `<name>_` and name no schema
-  (`validate_module` refuses anything else); its tables may reference `users` with
-  `ON DELETE CASCADE`, so deleting an account stays one transaction. `db status`, `db upgrade
-  --sql` and the start-up check cover every module history.
+  the plane schema, and writes the plane's `schema_history`. Its tables and revision ids start
+  with `<name>_` and name no schema (`validate_module` refuses anything else); its tables may
+  reference `users` with `ON DELETE CASCADE`, so deleting an account stays one transaction.
+  `db status`, `db upgrade --sql` and the start-up check cover every module history.
 
 ## How file stores are imported
 
@@ -129,10 +129,11 @@ registers them. The commands and their flags are in the [reference](DATABASE_REF
   rows rather than tables: those run through `upgrade run --database` as `migrator`, one pending
   migration at a time, each with a dry run, receipts and an undo
   ([RFC-135](../rfc/RFC-135-corpus-migrations-on-rows.md), [Corpus upgrade framework](../guides/CORPUS_UPGRADE.md)).
-- **Engines** (`db/engines.py`): `corpus_ro_engine()` for reads, with a 5 s statement timeout and
-  a pool of 2 + 2; `pipeline_rw_engine()` for the pipeline's writes, with no statement timeout and
-  a pool of 1 + 1 per job, so a few jobs at once stay inside the role's connection limit;
-  `migrator_engine()` for migrations. The corpus engine checks at start that the `corpus` schema is
+- **Engines** (`db/engines.py`): `corpus_ro_engine()` for reads, with a statement timeout;
+  `pipeline_rw_engine()` for the pipeline's writes, with no statement timeout and a small pool per
+  job, so a few jobs at once stay inside the role's connection limit; `migrator_engine()` for
+  migrations. The pool sizes and timeouts are under
+  [Settings](DATABASE_REFERENCE.md#settings). The corpus engine checks at start that the `corpus` schema is
   at the code's head, through `corpus_ro` itself.
 - **Leases** (`db/leases.py`): `job_leases` rows on a resource (`corpus`, `source:<id>` or
   `build:<kind>`), shared or exclusive, refused at once rather than queued. A job's transaction

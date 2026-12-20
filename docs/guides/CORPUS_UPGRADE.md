@@ -1,8 +1,8 @@
-# Corpus upgrade framework (#862)
+# Corpus upgrade framework
 
 Managed, idempotent migrations for moving a **deployed corpus** across releases. The steps
 this repository registers (see [Registered migrations](#registered-migrations)) cover the
-two-tier **LanceDB** search index (RFC-090 / #858, ADR-099), KG schema versions, the shared
+two-tier **LanceDB** search index (RFC-090, ADR-099), KG schema versions, the shared
 artwork store, the feed-language backfill and transcript passage times. An [installed
 extension](INSTALLATION_GUIDE.md#extensions-and-a-public-only-install) adds its own steps to the same sequence. Use this when upgrading an on-disk corpus to a newer
 code version — not for fresh corpora (those are produced at the current version by the
@@ -13,6 +13,14 @@ pipeline).
 decision guide. The trigger + full checklist is also in `AGENTS.md` →
 "Migrations — WHEN to add one" so every agent editing an on-disk shape sees the
 prompt before touching code.
+
+**How this page is laid out.** To run an upgrade, read [TL;DR](#tldr) and
+[Manual vs automated](#manual-vs-automated). To understand what a run does, read
+[How it works](#how-it-works) and, for a corpus served from the database,
+[Migrations on rows](#migrations-on-rows). To write a migration, read
+[When is a migration required?](#when-is-a-migration-required) and
+[Adding a migration](#adding-a-migration). [Registered migrations](#registered-migrations) is
+the reference list of the steps this repository ships.
 
 ## TL;DR
 
@@ -50,7 +58,7 @@ python -m podcast_scraper.cli upgrade verify  --corpus-dir $CORPUS_DIR
 ## How it works
 
 - **Version stamp** comes from the corpus's existing `corpus_manifest.json`
-  (`produced_by.code_version`, #796). After a migration runs, the new version is
+  (`produced_by.code_version`). After a migration runs, the new version is
   recorded in `upgrade_ledger.json` at the corpus root, which then takes precedence.
 - **Ledger-driven** (like a DB migrations table): a migration runs unless its id is
   already recorded. Re-runs are safe — steps are idempotent (the native reindex builds
@@ -112,16 +120,16 @@ python -m podcast_scraper.cli upgrade verify   [--only ID]
 
 How a change is planned, measured and shipped: [Corpus change method](CORPUS_CHANGE_METHOD.md).
 
-## Forward-compatibility with a database
+## Files and rows
 
-The framework is deliberately storage-agnostic so it survives a future move from
-files-on-disk to a database:
+The framework runs on files and on rows; the runner only sequences and records steps.
 
-- *Where* version + ledger live is behind the `StateStore` protocol
-  (`upgrade/state.py`). Today: JSON on disk. With a DB: add one `DbStateStore` over a
-  `schema_migrations` table — the runner and CLI don't change.
-- A `Migration` (`upgrade/migration.py`) is opaque about storage. A step may rewrite
-  files today and target a DB tomorrow; the runner only sequences and records it.
+- **On files**, the version and the ledger live behind the `StateStore` protocol
+  (`upgrade/state.py`); `FilesystemStateStore` keeps them as JSON at the corpus root.
+- **On rows**, the ledger is the `corpus_migrations` table and each run is a `migration_runs`
+  row, written in the migration's own transaction (`upgrade/rows.py`); see
+  [Migrations on rows](#migrations-on-rows).
+- A `Migration` (`upgrade/migration.py`) is opaque about storage.
 
 ## When is a migration required?
 
@@ -223,7 +231,7 @@ X.Y this was checked" — future migrations can rely on that history.
    the change — so operators who skip the framework path still get told.
 
 The operator restore path (not in this repository) runs
-`podcast upgrade run --yes` post-extract (#1176), so the new step lands
+`upgrade run --yes` after the extract, so the new step lands
 automatically on every restore once merged. A corpus restored or copied by
 hand needs `make upgrade-corpus CORPUS_DIR=<path>` run by hand — not enforced.
 
@@ -267,7 +275,7 @@ The ids this repository registers (`upgrade/registry.py`, files under
 extension's migrations (`Extension.corpus_migrations`, ADR-174) or are retired (`0032`, `0067`).
 
 - `0001_faiss_to_lance` — **historical, now a recorded no-op.** It once migrated an
-  existing FAISS index into the two-tier LanceDB layout; FAISS was retired in #995
+  existing FAISS index into the two-tier LanceDB layout; FAISS is no longer supported
   (ADR-099), so there is nothing to migrate. Kept registered so the version chain and
   ledger stay intact for corpora that already recorded it.
 - `0002_two_tier_native_reindex` — build the two-tier LanceDB index **natively** from
@@ -287,7 +295,7 @@ extension's migrations (`Extension.corpus_migrations`, ADR-174) or are retired (
 - `0013_artwork_thumbnails` — every stored cover gets its list thumbnail on disk
   (derived, content-addressed, regenerable).
 - `0021_backfill_feed_language` — fetch each show's declared RSS `<language>` and write it
-  onto the show and its episodes (#2173). The one migration that touches the network.
+  onto the show and its episodes. The one migration that touches the network.
 - `0026_artwork_medium` — every stored cover gets its player-sized (up to 1024 px) copy.
 - `0027_missing_covers_stored` — store covers the corpus only pointed at by URL, and record
   the store path on those episodes (backed up and receipted).
@@ -332,7 +340,7 @@ is the source of truth:
 The GI v3 typed-mentions migration (`0003`) and the speaker, naming and ad-cut repairs are not
 registered here: they ship with the installed extension that owns those artifacts.
 
-**Not a migration:** the cross-episode entity canonical map (#852) is computed *live*
+**Not a migration:** the cross-episode entity canonical map is computed *live*
 at graph-build (`search/corpus_graph.py` → `build_entity_id_map`), not persisted —
 there is no artifact to rebuild, so it needs no migration.
 
@@ -367,6 +375,5 @@ data-shape correction that never repeats.
 ## See also
 
 - [API Migration Guide](../api/MIGRATION_GUIDE.md) — API surface changes per version.
-- Every operator restore path pairs with `upgrade-check` — see
-  [#1176](https://github.com/chipi/podcast_scraper/issues/1176). The backup and restore
+- Every operator restore path pairs with `upgrade-check`. The backup and restore
   tooling and its runbooks are not in this repository.

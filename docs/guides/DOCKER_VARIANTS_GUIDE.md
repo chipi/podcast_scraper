@@ -6,10 +6,10 @@ This guide explains how to use different Docker image variants based on your nee
 
 `docker/pipeline/Dockerfile` builds two image variants, selected by the `INSTALL_EXTRAS` build argument. There is no `Dockerfile` at the repository root, so every `docker build` below passes `-f docker/pipeline/Dockerfile` and runs from the repository root. The tags are names you choose for your own builds.
 
-| Variant | `INSTALL_EXTRAS` | Example tag | Size | Use Case | Dependencies |
-| ------- | ---------------- | ----------- | ---- | -------- | ------------ |
-| **LLM-only** | `llm` | `:llm` | Well below ML-enabled | Cloud API providers only | Core + the `[llm,search,sentry,langfuse,news]` extras (cloud SDKs, plus CPU torch and LanceDB for the vector index) |
-| **ML-enabled** | `ml` (default) | `:ml` | ~1-3GB | Local ML models (Whisper, spaCy, Transformers) | Core + the `[ml]` extra |
+| Variant | `INSTALL_EXTRAS` | Example tag | Use Case | Dependencies |
+| ------- | ---------------- | ----------- | -------- | ------------ |
+| **LLM-only** | `llm` | `:llm` | Cloud API providers only | Core + the `[llm,search,sentry,langfuse,news]` extras (cloud SDKs, plus CPU torch and LanceDB for the vector index) |
+| **ML-enabled** | `ml` (default) | `:ml` | Local ML models (Whisper, spaCy, Transformers) | Core + the `[ml]` extra |
 
 An empty `INSTALL_EXTRAS` installs the core only: no cloud SDKs and no local ML. It is a valid build (CI's `docker-build-fast` job uses it for smoke tests), but it cannot run any provider that needs a third-party SDK.
 
@@ -287,14 +287,9 @@ jobs:
             -t ${{ matrix.variant.tag }} .
 ```
 
-## Size Comparison
+## Image size
 
-| Variant | Base Image | Dependencies | Models | Total |
-| ------- | ---------- | ------------ | ------ | ----- |
-| LLM-only | ~150MB | Cloud SDKs, CPU torch, LanceDB (not re-measured) | 0MB | Well below ML-enabled |
-| ML-enabled | ~150MB | ~500MB | ~1-2GB | ~1.5-2.5GB |
-
-**Note:** Measure your own build with `docker images`. Actual sizes vary based on:
+The ML-enabled image is the larger one: it adds the `[ml]` extra and, when preloading is on, the local models. This guide gives no figures; measure your own build with `docker images`. The size depends on:
 
 - Base image version
 - Dependency versions

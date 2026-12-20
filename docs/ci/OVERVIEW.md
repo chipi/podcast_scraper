@@ -1,4 +1,4 @@
-# CI/CD Overview
+# CI/CD overview
 
 This page explains how the CI/CD pipeline is put together: which workflows exist, what triggers
 each, how they depend on each other and what runs for a given change. The workflow files under
@@ -13,7 +13,7 @@ The project uses GitHub Actions. The pipeline consists of **eleven workflows** t
 testing, code quality checks, security scanning, Docker validation, documentation deployment,
 secret scanning, release drafting and metrics collection.
 
-### Workflows Summary
+### Workflows summary
 
 | Workflow                  | File                  | Purpose                                                                                         | Trigger                                                                                   |
 | ------------------------- | --------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -58,7 +58,7 @@ graph LR
 - The rest are independent of each other and run in parallel when the same event triggers them.
 - **Release** and **Nightly** run only by hand or on their schedule.
 
-### Workflow Trigger Conditions
+### Workflow trigger conditions
 
 **`python-app.yml` Workflow:**
 
@@ -96,14 +96,14 @@ graph LR
 
 `python-app.yml` is the main CI pipeline: it ensures code quality, runs tests, builds documentation, and validates the package.
 
-### Two-Tier Testing Strategy
+### Two-tier testing strategy
 
 The workflow uses a **two-tier testing strategy** optimized for speed and coverage:
 
 1. **Pull Requests:** Fast critical path tests only (quick feedback, ~10-15 min)
 2. **Push to a listed branch:** Full test suite only (complete validation, no redundant fast tests)
 
-### Pull Request Execution Flow
+### Pull request execution flow
 
 On pull requests, jobs run in parallel for fast feedback:
 
@@ -133,7 +133,7 @@ graph LR
 
 ```
 
-### What the Lint Job Checks
+### What the lint job checks
 
 The lint job installs no ML packages and runs: Black and isort, Flake8, markdownlint, Mypy, actionlint
 over every workflow, the test policy (`make check-test-policy`), and the corpus change-record check.
@@ -146,7 +146,7 @@ fails when there is none. It fails when a content-code path changed with no open
 listing it. See the [Corpus change method](../guides/CORPUS_CHANGE_METHOD.md); `make gates-changed`
 reproduces it locally.
 
-### Push Execution Flow
+### Push execution flow
 
 On a push to a listed branch, separate test jobs run in parallel:
 
@@ -209,9 +209,9 @@ viewer-unit, viewer-e2e, test-acceptance-fixtures, coverage-unified); the header
 
 **Documentation:** build, then deploy.
 
-## Performance Optimizations
+## Performance optimizations
 
-### 1. Pip Caching
+### 1. Pip caching
 
 All workflows use pip caching to speed up dependency installation:
 
@@ -223,7 +223,7 @@ All workflows use pip caching to speed up dependency installation:
     cache-dependency-path: pyproject.toml
 ```
 
-### 2. Dependency Strategy
+### 2. Dependency strategy
 
 Each job installs only what it needs:
 
@@ -240,7 +240,7 @@ graph TD
     E --> I[Fast: 2-3 min]
 ```
 
-### 3. Disk Space Management
+### 3. Disk space management
 
 The test job proactively frees ~30GB of disk space before installing ML dependencies:
 
@@ -251,7 +251,7 @@ sudo rm -rf /opt/ghc
 # ... more cleanup
 ```
 
-### 4. Cache Cleanup
+### 4. Cache cleanup
 
 After the tests, the large model caches are removed:
 
@@ -297,7 +297,7 @@ tests, security scanning or package build.
 
 `make ci` runs the full suite locally.
 
-## Related Documentation
+## Related documentation
 
 - **[Contributing Guide](https://github.com/chipi/podcast_scraper/blob/main/CONTRIBUTING.md)** - Development workflow
 - **[Architecture](../architecture/ARCHITECTURE.md)** - System design and module boundaries
