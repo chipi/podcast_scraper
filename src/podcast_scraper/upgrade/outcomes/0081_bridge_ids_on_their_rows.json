@@ -16,9 +16,9 @@
   "0079_operations_rows_from_files",
   "0080_host_names_guarded"
  ],
- "code_digest": "23d5efcd5d883b5edd4d30b640484c0f72c4125af633590164914f0739498a4d",
+ "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
  "code_dirty": false,
- "code_sha": "a55d7a82f342d68e70fd4903aaed26d51df7ff16",
+ "code_sha": "c7db6ca645e9e477121eee0c0ed7fac3182aee59",
  "computed_class": "full",
  "conditions": [
   "- **C1** The constants and the stamp wording (met: Revision 1, \u00a74-\u00a76).",
@@ -52,7 +52,7 @@
  "plan_sha256": "c1c4cc5275e0ac883c5976b6877af32991067055a30710c5ef979c4001245506",
  "scoreboard_after": {},
  "scoreboard_before": {},
- "snapshot": "rhx closelistening: prod restore 2026-12-19T07:24Z (prod 2026-12-18), corpus_0037, 0068 and 0070-0080 applied, publishers.yaml 9719f820 after 9b; feeds/ operations files from snapshot-prod-20261218-143259 (lock rehearsal)",
+ "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
  "verdict": "GO WITH CONDITIONS",
  "verdicts_sha256": null
 }

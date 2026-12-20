@@ -621,6 +621,16 @@ Verdict: GO WITH CONDITIONS
   lock; the rehearsal's Common is fcd1131a).
 - **C5** A test that a rewritten `gi_id` fails verify (met: Revision 1, `mutant_gi_id.out`).
 
+**Outcome (2026-12-20, the lock's outcome rebuild, run sheet §2):** the gate on
+`rhx_clone_rebuild` (prod's 2026-12-18 dump, encrypted file sha256 `2661f7e2…`, at corpus_0038,
+0068 and 0070-0080 applied) from the lock at c7db6ca64 (clean tree), 00:02:51Z, rolled back:
+class `full`, `rows_changed` 4, `plan_sha256` `c1c4cc52…5506` and verify, every key equal to
+§7's report but the code, digest, time, clone and snapshot; `code_digest` `ac154a04…`. Before
+it, `orphan_ids5.sql` on the copy: the same 2 entries and alias rows, 8,177 bridge sidecars.
+`upgrade/outcomes/0081_bridge_ids_on_their_rows.json`, outcome
+ee605a6107b2cf3c5185618453361327ecc2e20cc77834a33d94039353a0ecb0. It replaces outcome 6775e325,
+which this step never named.
+
 ## 9. Operator review
 
 _TODO_
