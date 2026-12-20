@@ -140,7 +140,7 @@ Most runs combine three inputs: a packaged **profile** (defaults), your own **op
    writes](#what-a-run-writes)).
 
 What each flag does, the other profiles and the ways to give the feed list are in the [CLI
-reference](../api/CLI.md#typical-run-profile-operator-config-feed-list). A config file can also
+reference](../api/CLI.md#typical-run-profile-operator-config--feed-list). A config file can also
 hold the feed URLs itself (`rss`, `rss_urls` or `feeds`); then `--config` alone is enough.
 `config/examples/config.example.yaml` lists every operator option with comments. It also sets
 speaker and grounded-insight (GI) keys, which do nothing without an installed extension.
