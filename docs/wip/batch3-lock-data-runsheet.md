@@ -70,9 +70,9 @@ Every command below is `"${CUT[@]}" …` unless it says otherwise.
   *Corrected 2026-12-13:* this said corpus_0035; corpus_0036 (item 46) and corpus_0037 (the
   commercial segments' index, database's ruling 2026-12-13) came after it.
   *Corrected 2026-12-19:* the head becomes `corpus_0038_documents_retired`, the marker table
-  0084 writes and the document writers read (database's ruling, 2026-12-19, 0084 record). It is
-  in the 0084 branch, not yet on the lock. Until it lands there, corpus_0037 stays the
-  measured head, and the pins below must carry corpus_0038 once it does.
+  0084 writes and the document writers read (database's ruling, 2026-12-19, 0084 record). It
+  landed on the lock with 0084's merge (6430559ac), so the head is corpus_0038, and the pins below
+  carry it. The outcome rebuild (§2) brought its copy from corpus_0033 to corpus_0038 before 0068.
 - **Images.** Either Player's or operator's `db-migrate` may run first:
   - Player's runs `CL_IMAGE_PLAYER_API`;
   - operator's runs the Common API image.
@@ -508,6 +508,81 @@ on 12-17, 12-18 and 12-19 (database, from prod's logs), so prod's ledger is stil
         14); the hook sorts by absolute path. At 0074's apply on the copy, check that the lock's
         hook accepts Common's outcome. If it refuses, the rebuild stops there and goes to database.
         No second outcome is built some other way.
+   - **The rebuild as run** (Public, 2026-12-19T23:05Z to 2026-12-20T00:25Z, on `rhx_clone_rebuild`).
+     - **The copy:** Infra restored prod's `closelistening-pg-20261218T203156Z.dump.age`
+       (encrypted sha256 `2661f7e2…`, checked against its stored `.sha256`; plaintext
+       `1dadfc23…`, 2,346,881,217 B), the file rhx `closelistening` came from. Its ledger ended at
+       0066, `corpus_revision` 2220.
+     - **How each step ran:**
+       - Gates ran on the host from the clean lock checkout, rolled back. Common's migrations,
+         and 0080, 0082, 0083 and 0084 (whose runs need Common's hooks), went through Common's gate
+         wrapper with the lock on the path, so the stamped `code.sha` is the lock.
+       - Applies ran in images built from the clean trees: `rhx-lock-public:4a0c6e0` and
+         `rhx-lock-common:4a0c6e0-f3a9805`, with the committed outcomes mounted over the image's.
+         Each was `upgrade run --database --to <version>` through the outcome hook, a dry run
+         first. Only Infra's URL files were mounted; a scratch script swapped the database name
+         in memory and refused `closelistening`. The corpus volume was mounted read-only.
+       - One migrator session at a time: 0 migrator sessions read before every gate and apply.
+     - **Between migrations, in this sheet's order.** Each of these also ran, or is accounted
+       for:
+       - step 0 (§0.2): corpus_0033 to corpus_0038 before 0068, as prod runs it inside the release
+         deploy;
+       - §3.2 step 1 before 0070: `db build-projections` as pipeline_rw, build 24, `analyzed 7`;
+       - 0071's registry: prod's `4173d9aa…aef2`, taken from rhx's
+         `publishers.yaml.bak-20261219-9b` and passed as `PODCAST_PUBLISHERS_FILE`;
+       - 9b after 0071: a file, off the database, and not skipped. The rhx corpus volume holds the
+         post-9b file (`9719f820…`), and every later apply read it;
+       - 0077's reply snapshot: rhx's `rhx-snap/0077/snapshot`, the one rhx's 0077 apply used;
+       - 0079's files: `/work/infra/rhx/corpus` (the volume's bind), the files of its §7 gate;
+       - 0081's step 10: `orphan_ids5/7/8.sql` before the apply gave the same 2 entries and alias
+         rows and 8,177 bridge sidecars; `orphan_ids5` after it, 0 entries;
+       - §4 is not between migrations. §0.4's order puts it after the whole chain, the identity
+         step and the reviewed-list join, so its header's "immediately after 0080" predates
+         0081-0084. rhx did the same: no `corpus.embeddings` row after the dump, identity build
+         still 8.
+       - Nothing skipped.
+     - **Results.** Every gate equals the committed report in every key, except the code, digest,
+       time, clone and snapshot (`gatecmp.py`). The exceptions are listed below the table.
+
+       | Migration | Gate rows | Plan | Outcome | Apply run |
+       | --- | --- | --- | --- | --- |
+       | 0068 | 54 | `1b28d432` | `c62c8a67` | 15 |
+       | 0070 | 0 | `4f53cda1` | `9dfd875e` | 19 |
+       | 0071 | 20 | `3da369e6` | `5dac655c` | 23 |
+       | 0072 | 24,803 | `466ec418` | `ad91e5c8` | 27 |
+       | 0073 | 203,281 | `52909f23` | `6d2cc09e` | 31 |
+       | 0074 (Common) | 2,904 | `1f4a6a78` | `34abb729` | 35 |
+       | 0075 | 728 | `19623a10` | `d346183a` | 39 |
+       | 0076 (Common) | 2,282 | `b683666a` | `163f92be` | 43 |
+       | 0077 | 6 | `01230105` | `518fccfe` | 47 |
+       | 0078 | 331 | `2f33878c` | `2c3ea8a9` | 51 |
+       | 0079 | 26,910 | `765216d4` | `37e547c8` | 55 |
+       | 0080 | 87,919 | `8cc76cb8` | `2975495e` | 59 |
+       | 0081 | 4 | `c1c4cc52` | `ee605a61` | 63 |
+       | 0082 | 369,933 | `b850dc3f` | `bf1aa720` | 67 |
+       | 0083 | 5,114 | `c56604ad` | `80c15eab` | 71 |
+       | 0084 | 3,803 | `888523f8` | `da73b0ce` | 75 |
+
+       - 0068 and 0071: `apply_message` names the input file's path; the counts and the registry
+         sha in it are equal.
+       - 0083: compared with its rhx gate after 0082 (never committed until now).
+       - 0084: `applied_before` adds 0083.
+
+       Each apply passed through the hook with its new outcome, verify ok. Public's digest is
+       `ac154a04…`; Common's are 0074 `e12707d6…` and 0076 `ae6275b3…`.
+     - **Gap 14:** 0074's apply in the image accepted the outcome built with relative-path
+       sorting (digest `e12707d6…` both ways).
+     - **Records:**
+       - 0079, 0080, 0081 and 0082 now name their outcomes in §8.
+       - 0083 and 0084 got a `Verdict:` line, with their conditions restated for the builder, as
+         0082's was on 2026-12-19.
+       - Builder slip: `build_outcome.py` wrote Common's outcome under the Public tree on the
+         path. It was moved by `mv` with the sha equal before and after (0074 `34abb729…`, 0076
+         `163f92be…`).
+     - **Landing:** `cg.check_landing` COUNT=0 at 75fe2386b, and `test_change_gate.py`
+       `63 passed`.
+     - **Open:** Common's landing test at the final re-pin (item 6). Green for 0074 and 0076 shows
+       the outcome-only lock commits moved no Common digest; red means re-gating both there.
    - **Commits held to land just before the outcome rebuild** (database's ruling, 2026-12-17):
      a change inside 0068's import closure lands right before the rebuild, so 0068 is not
      re-measured for it alone.
@@ -1171,8 +1246,10 @@ took 2.4 to 4.8 s on prod against corpus_ro's 5 s statement timeout.
 
 ## 4. Derived steps, once after the chain (ruling 10)
 
-Approved by database, 2026-12-12. In this order, after 0080 (the chain's last migration since
-2026-12-13; it was 0078):
+Approved by database, 2026-12-12. *Corrected 2026-12-20:* this section's "after 0080" (below and
+in step 1) dates from when 0080 was the chain's last migration. §0.4's order (database,
+2026-12-19) puts §4 after the whole chain to 0084, the identity step and the reviewed-list join.
+In this order, after those (the chain's last migration was 0080 from 2026-12-13, 0078 before):
 
 1. **The search index, immediately after 0080:** `"${CUT[@]}" python -m podcast_scraper.cli
    index --output-dir /app/output`. It is incremental: no `--rebuild`, never `index-two-tier`.
