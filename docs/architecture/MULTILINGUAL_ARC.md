@@ -427,8 +427,7 @@ translated episode becomes visible is deciding when you add the feed to your fee
 
 - **The cross-model translation benchmark** has no recorded result in this repository, so the model
   pick in ADR-157 stays a best bet. It also needs the throughput re-measured on an idle GPU. The
-  figures above were measured with the translator sharing a GPU with another model server, so they are
-  contention figures, not capacity. It feeds the real cost-per-episode figure and the
+  figures above are contention figures (see Cost and capacity above). It feeds the real cost-per-episode figure and the
   decision of how many languages to enable at once.
 - **The keyword recall number** for non-English search. The integration suite covers findability; the
   recall figure is still owed.
@@ -607,8 +606,8 @@ is never sent, because an oversized unit came back as a translation of its first
 `finish_reason: stop`.
 
 **Throughput.** 4.3 tokens per second (74 completion tokens in 17.1 s). Measured with the translator
-sharing a GPU with another model server, so this is a contention figure, not capacity. At about 200 units per episode translation is a
-material wall-time cost.
+sharing a GPU with another model server, so this is a contention figure, not capacity. At about
+200 units per episode, translation is a material wall-time cost.
 
 **Licence, re-confirmed against the accepted terms.** §4.3: *"Google claims no rights in Outputs you
 generate using Gemma."* §1.5: *"For clarity, Outputs are not deemed Model Derivatives."* So §3.1's

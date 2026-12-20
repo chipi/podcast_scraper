@@ -128,7 +128,7 @@ The pipeline exits **0** when the run completes, even if some episodes failed (e
 - `--fail-fast`: Stop after the first episode failure (run still exits 0 when it finishes).
 - `--max-failures N`: Stop after N episode failures (run still exits 0 when it finishes).
 
-See [Development Guide - CLI exit codes](DEVELOPMENT_GUIDE.md#cli-exit-codes-issue-429) for the full policy.
+See [Development Guide - CLI exit codes](DEVELOPMENT_GUIDE.md#cli-exit-codes) for the full policy.
 
 ## ML Dependencies
 

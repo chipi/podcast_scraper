@@ -420,7 +420,7 @@ AuthKey_*.p8
 
 # ── a private repository mounted here (see ADR-170) ─────────────────────────
 #
-# Private repositories (see ADR-170) are mounted in gitignored folders, so one
+# A maintainer may clone private repositories into gitignored folders (proposed in ADR-170), so one
 # agent (or one person) has both the application and the research in a single tree.
 # This entry is for the research checkout.
 #
