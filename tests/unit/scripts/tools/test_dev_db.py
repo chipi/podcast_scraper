@@ -142,10 +142,13 @@ def test_a_failed_migration_stops_the_server_and_never_starts_the_api(
     assert server.stopped == 1
 
 
-def test_native_keeps_the_socket_path_short(tmp_path: Path) -> None:
-    short = dev_db.NativeServer(tmp_path / "d", None)
+def test_native_keeps_the_socket_path_short(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Paths only, never created: tmp_path and the temp dir are long under the agents' TMPDIR rule,
+    # which pushed the short case past the limit (2026-12-20).
+    monkeypatch.setattr(dev_db.tempfile, "tempdir", "/tmp")
+    short = dev_db.NativeServer(Path("/srv/pg/d"), None)
     assert short._socket_dir() == short.pgdata
-    deep = dev_db.NativeServer(tmp_path / ("x" * 120), None)
+    deep = dev_db.NativeServer(Path("/srv/pg") / ("x" * 120), None)
     assert len(str(deep._socket_dir())) < 60
     # Stable across runs (a second `make serve` finds the same directory).
     assert deep._socket_dir() == dev_db.NativeServer(deep.pgdata, None)._socket_dir()
