@@ -750,3 +750,27 @@ def test_the_hook_fails_a_diff_that_changes_content_code_with_no_record(tmp_path
     _git(root, "commit", "-qm", "its record")
     green = subprocess.run([*hook, str(root), "--diff", "HEAD~2"], capture_output=True, text=True)
     assert green.returncode == 0, green.stderr
+
+
+@pytest.mark.parametrize(
+    ("args", "stdin"),
+    [
+        (["--no-such-flag", "HEAD^1"], ""),
+        (["--no-such-flag", "HEAD^1"], '{"tool_name": "Bash", "tool_input": {"command": "ls"}}'),
+        ([], ""),
+        ([], "not json"),
+    ],
+    ids=["unknown-flag", "unknown-flag-with-a-call", "empty-input", "invalid-input"],
+)
+def test_the_hook_fails_a_call_it_cannot_read(args: list, stdin: str) -> None:
+    """Common's CI ran ``--diff`` against a hook with no ``--diff`` (2026-12-20): the flag fell
+    through to the tool-call path, which read an empty stdin and passed. A flag the hook does not
+    know, or input that is not a tool call, is an error: exit 2, which also blocks a tool call."""
+    run = subprocess.run(
+        [sys.executable, str(REPO / "scripts/hooks/corpus_change_gate_hook.py"), *args],
+        input=stdin,
+        capture_output=True,
+        text=True,
+    )
+    assert run.returncode == 2, (run.returncode, run.stderr)
+    assert "corpus change gate:" in run.stderr

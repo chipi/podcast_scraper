@@ -243,7 +243,21 @@ def _range_problems(root: Path, span: str) -> list:
     return _stamp_problems(root, gate, [start, end or "HEAD"], at)
 
 
+#: Every flag the hook reads. Anything else once fell through to the tool-call path, which read an
+#: empty stdin and passed: Common's CI ran ``--diff`` against a lock hook without it (2026-12-20).
+_FLAGS = frozenset({"--root", "--range", "--diff", "--files", "--staged"})
+
+
+def _refuse(why: str) -> int:
+    print(f"corpus change gate: {why}", file=sys.stderr)
+    return 2
+
+
 def main() -> int:
+    unknown = [a for a in sys.argv[1:] if a.startswith("--") and a not in _FLAGS]
+    if unknown:
+        known = ", ".join(sorted(_FLAGS))
+        return _refuse(f"unknown flag {', '.join(unknown)}; the hook reads {known}")
     # --root: an extension's own commit hook gates that checkout with this gate.
     root = Path(sys.argv[sys.argv.index("--root") + 1]) if "--root" in sys.argv else REPO
     if "--range" in sys.argv:
@@ -290,7 +304,9 @@ def main() -> int:
     try:
         call = json.load(sys.stdin)
     except ValueError:
-        return 0
+        return _refuse("no tool call on stdin and no mode flag; nothing was checked")
+    if not isinstance(call, dict):
+        return _refuse("stdin is not a tool call; nothing was checked")
     unresolved = _unresolved(call)
     if unresolved:
         _deny(
