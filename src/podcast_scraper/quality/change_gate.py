@@ -134,7 +134,11 @@ class Record:
 
 def parse_record(path: Path) -> Optional[Record]:
     """A record from its file, or None when it has no front matter."""
-    text = path.read_text(encoding="utf-8")
+    return parse_record_text(path, path.read_text(encoding="utf-8"))
+
+
+def parse_record_text(path: Path, text: str) -> Optional[Record]:
+    """A record from its text as it stood at ``path`` (a file, or a path at another revision)."""
     if not text.startswith("---\n"):
         return None
     end = text.find("\n---\n", 4)
@@ -332,14 +336,22 @@ def _unrecorded_reason(rel: str, config: Dict[str, Any]) -> str:
     )
 
 
-def unrecorded(repo_root: Path, rel_paths: Iterable[str]) -> List[str]:
+def unrecorded(
+    repo_root: Path, rel_paths: Iterable[str], open_at_base: Iterable[Record] = ()
+) -> List[str]:
     """Reasons for each content-code path that no open record lists: the part of ``check_edit``
     that holds for a change already written. A shell or script write gets past the edit hook, so
     gates-changed and CI run this over the diff (database, 2026-12-19, after d2005461b changed
     ``upgrade/file_rewrite.py`` through a script with no record). The readiness half does not apply
-    there: a migration measured after its code was written must not fail for that code."""
+    there: a migration measured after its code was written must not fail for that code.
+
+    ``open_at_base``: the records open where the diff starts. A change that lands its code and
+    flips its record to ``landed`` is covered by the record as it stood before; one added already
+    landed covers nothing, since it was not written before the code (reviewer, 2026-12-20).
+    ``check_edit`` has no base: it judges a write now, and a landed record's change is finished,
+    so a new write is a new change."""
     config = load_config(repo_root)
-    recs = [r for r in records(repo_root, config) if r.is_open]
+    recs = [r for r in records(repo_root, config) if r.is_open] + list(open_at_base)
     return [
         _unrecorded_reason(rel, config)
         for rel in sorted(set(rel_paths))

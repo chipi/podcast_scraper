@@ -646,6 +646,7 @@ def test_the_hook_gates_a_checkout_that_has_no_gate_module_of_its_own(
     hook = _hook()
     call = {"tool_name": "Edit", "cwd": "/", "tool_input": {"file_path": str(root / EXT)}}
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(call)))
+    monkeypatch.setattr(sys, "argv", ["hook"])
     assert hook.main() == 0
     out = capsys.readouterr().out
     if with_record:
@@ -759,8 +760,31 @@ def test_the_hook_fails_a_diff_that_changes_content_code_with_no_record(tmp_path
         (["--no-such-flag", "HEAD^1"], '{"tool_name": "Bash", "tool_input": {"command": "ls"}}'),
         ([], ""),
         ([], "not json"),
+        ([], "{}"),
+        ([], '{"tool_input": {"command": "ls"}}'),
+        (["--files"], ""),
+        (["--files", "--base", "HEAD"], ""),
+        (["--diff"], ""),
+        (["--root"], ""),
+        (["--range"], ""),
+        (["--files", "x.py", "--base"], ""),
+        (["--diff", "--root", "."], ""),
     ],
-    ids=["unknown-flag", "unknown-flag-with-a-call", "empty-input", "invalid-input"],
+    ids=[
+        "unknown-flag",
+        "unknown-flag-with-a-call",
+        "empty-input",
+        "invalid-input",
+        "empty-call",
+        "call-without-tool-name",
+        "files-without-paths",
+        "files-before-a-flag",
+        "diff-last",
+        "root-last",
+        "range-last",
+        "base-last",
+        "diff-without-a-value",
+    ],
 )
 def test_the_hook_fails_a_call_it_cannot_read(args: list, stdin: str) -> None:
     """Common's CI ran ``--diff`` against a hook with no ``--diff`` (2026-12-20): the flag fell
@@ -774,3 +798,73 @@ def test_the_hook_fails_a_call_it_cannot_read(args: list, stdin: str) -> None:
     )
     assert run.returncode == 2, (run.returncode, run.stderr)
     assert "corpus change gate:" in run.stderr
+    assert "Traceback" not in run.stderr
+
+
+def _flip_repo(tmp_path: Path, *, open_at_base: bool) -> Path:
+    """A base commit, then one change that adds ``MIG`` and leaves its record ``landed``: the
+    record either was open at the base (the change lands it) or is born landed in the change."""
+    root = _repo(tmp_path)
+    if open_at_base:
+        _record(root, "0099_x", "light", {"0": "why light"})
+    _git(root, "init", "-q")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "base")
+    (root / MIG).parent.mkdir(parents=True)
+    (root / MIG).write_text("x = 1\n", encoding="utf-8")
+    _record(root, "0099_x", "light", {"0": "why light"}, status="landed")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "the code, and its record landed")
+    return root
+
+
+@pytest.mark.parametrize("open_at_base", [True, False], ids=["landed-in-the-change", "born-landed"])
+def test_a_record_open_at_the_base_covers_a_change_that_lands_it(
+    tmp_path: Path, open_at_base: bool
+) -> None:
+    """Reviewer of 324a7181f (2026-12-20): a PR that lands its code and flips its record to
+    ``landed`` failed CI, the record listing the file (as a5191c102 and bc8ab25b9 would have). A
+    record open at the base covers; one added already landed does not (written before the code)."""
+    root = _flip_repo(tmp_path, open_at_base=open_at_base)
+    hook = [sys.executable, str(REPO / "scripts/hooks/corpus_change_gate_hook.py"), "--root"]
+    for args in (["--diff", "HEAD^1"], ["--base", "HEAD^1", "--files", MIG]):
+        run = subprocess.run([*hook, str(root), *args], capture_output=True, text=True)
+        assert run.returncode == (0 if open_at_base else 1), (args, run.stderr)
+
+
+def _ci_step() -> str:
+    import yaml
+
+    jobs = yaml.safe_load((REPO / ".github/workflows/python-app.yml").read_text(encoding="utf-8"))
+    for step in jobs["jobs"]["lint"]["steps"]:
+        if step.get("name") == "Content code changed under a change record":
+            return str(step["run"])
+    raise AssertionError("the change-record step is gone from python-app.yml")
+
+
+@pytest.mark.parametrize("event", ["workflow_dispatch", "push"])
+def test_ci_diffs_a_run_with_no_before_against_the_default_branch(
+    tmp_path: Path, event: str
+) -> None:
+    """Reviewer of 324a7181f: a dispatch or a new branch's first push printed "no base to diff" and
+    passed unchecked. It diffs against the merge base with the default branch instead."""
+    origin = tmp_path / "origin.git"
+    _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    (tmp_path / "work").mkdir()
+    root = _repo(tmp_path / "work")
+    _git(root, "init", "-q", "-b", "main")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "base")
+    _git(root, "remote", "add", "origin", str(origin))
+    _git(root, "push", "-q", "origin", "main")
+    _git(root, "checkout", "-qb", "feature")
+    (root / MIG).parent.mkdir(parents=True)
+    (root / MIG).write_text("x = 1\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "an unrecorded change")
+    hook = f'"{sys.executable}" "{REPO}/scripts/hooks/corpus_change_gate_hook.py" --root "$PWD"'
+    script = _ci_step().replace("python3 scripts/hooks/corpus_change_gate_hook.py", hook)
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "EVENT": event, "DEFAULT": "main"}
+    env["BEFORE"] = "" if event == "workflow_dispatch" else "0" * 40
+    run = subprocess.run(["bash", "-ec", script], cwd=root, env=env, capture_output=True, text=True)
+    assert run.returncode == 1 and f"{MIG} is content code" in run.stderr, (run.stdout, run.stderr)

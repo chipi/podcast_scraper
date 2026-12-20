@@ -131,7 +131,8 @@ if [ -n "$py" ]; then
   # script that writes the file, so it is checked here and in CI's lint job too (2026-12-19).
   if [ -n "$src_py" ]; then
     # shellcheck disable=SC2086
-    gate change-record python3 scripts/hooks/corpus_change_gate_hook.py --files $src_py
+    gate change-record python3 scripts/hooks/corpus_change_gate_hook.py \
+      --base "$(git merge-base "$base" HEAD)" --files $src_py
   fi
   # The flags of `make security-bandit`, which CI runs over the whole tree.
   # shellcheck disable=SC2086

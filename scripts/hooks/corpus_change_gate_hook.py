@@ -13,10 +13,15 @@ Two modes, one rule (``podcast_scraper.quality.change_gate.check_edit``):
   and every ``Dated:`` stamp the staged records add: zoned, and no later than now.
 - ``--range A..B``: every ``Dated:`` stamp the range adds, read as one diff from A to B (what
   lands, not each commit's history), against B's author time (``change_gate.stamp_problems``).
-- ``--diff BASE`` (CI) and ``--files PATH...`` (gates-changed, last on the line): every content-code
-  file changed from BASE to HEAD, or named, has an open record listing it
-  (``change_gate.unrecorded``). Neither hook above sees a script that writes the file itself, and
-  the pre-commit hook is only where it was installed (database, 2026-12-19).
+- ``--diff BASE`` (CI) and ``[--base BASE] --files PATH...`` (gates-changed, ``--files`` last on
+  the line): every content-code file changed from BASE to HEAD, or named, has a record listing it
+  that is open at HEAD or was open at BASE (``change_gate.unrecorded``). Neither hook above sees a
+  script that writes the file itself, and the pre-commit hook is only where it was installed
+  (database, 2026-12-19). ``--diff`` is two-dot (``git diff BASE HEAD``): exact in CI, where BASE is
+  the PR's base or the push's previous head, but run locally against a base that has moved on, it
+  also lists the files changed upstream since the branch left it.
+
+Any other flag, a flag missing its value, or a stdin that is not a tool call exits 2.
 
 Stdlib only. A call that writes no guarded file is never touched. A gate that errors on a call
 that does write one DENIES it (fails closed): a guard that silently stops guarding is the failure
@@ -245,7 +250,9 @@ def _range_problems(root: Path, span: str) -> list:
 
 #: Every flag the hook reads. Anything else once fell through to the tool-call path, which read an
 #: empty stdin and passed: Common's CI ran ``--diff`` against a lock hook without it (2026-12-20).
-_FLAGS = frozenset({"--root", "--range", "--diff", "--files", "--staged"})
+_FLAGS = frozenset({"--root", "--range", "--diff", "--files", "--base", "--staged"})
+#: The flags that take the next argument as their value.
+_VALUED = ("--root", "--range", "--diff", "--base")
 
 
 def _refuse(why: str) -> int:
@@ -253,37 +260,58 @@ def _refuse(why: str) -> int:
     return 2
 
 
+def _git_out(root: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=root, capture_output=True, text=True, check=True
+    ).stdout
+
+
+def _open_at(root: Path, gate, rev: str) -> list:
+    """The records open at ``rev``, read from git (the working tree holds HEAD's)."""
+    records_dir = gate.load_config(root)["records_dir"]
+    out = []
+    for name in _git_out(root, "ls-tree", "--name-only", rev, f"{records_dir}/").split():
+        if not name.endswith(".md") or Path(name).name in ("TEMPLATE.md", "README.md"):
+            continue
+        rec = gate.parse_record_text(root / name, _git_out(root, "show", f"{rev}:{name}"))
+        if rec is not None and rec.is_open:
+            out.append(rec)
+    return out
+
+
 def main() -> int:
-    unknown = [a for a in sys.argv[1:] if a.startswith("--") and a not in _FLAGS]
+    args = sys.argv[1:]
+    unknown = [a for a in args if a.startswith("--") and a not in _FLAGS]
     if unknown:
         known = ", ".join(sorted(_FLAGS))
         return _refuse(f"unknown flag {', '.join(unknown)}; the hook reads {known}")
+    value = {}
+    for flag in _VALUED:
+        if flag in args:
+            at = args.index(flag) + 1
+            if at >= len(args) or args[at].startswith("--"):
+                return _refuse(f"{flag} needs a value")
+            value[flag] = args[at]
     # --root: an extension's own commit hook gates that checkout with this gate.
-    root = Path(sys.argv[sys.argv.index("--root") + 1]) if "--root" in sys.argv else REPO
-    if "--range" in sys.argv:
-        problems = _range_problems(root, sys.argv[sys.argv.index("--range") + 1])
+    root = Path(value["--root"]) if "--root" in value else REPO
+    if "--range" in value:
+        problems = _range_problems(root, value["--range"])
         for p in problems:
             print(f"corpus change gate: {p}", file=sys.stderr)
         return 1 if problems else 0
-    if "--diff" in sys.argv or "--files" in sys.argv:
-        if "--diff" in sys.argv:
-            names = subprocess.run(
-                [
-                    "git",
-                    "diff",
-                    "--name-only",
-                    "--diff-filter=ACMR",
-                    sys.argv[sys.argv.index("--diff") + 1],
-                    "HEAD",
-                ],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                check=True,
-            ).stdout.split()
+    if "--diff" in value or "--files" in args:
+        if "--diff" in value:
+            base = value["--diff"]
+            names = _git_out(
+                root, "diff", "--name-only", "--diff-filter=ACMR", base, "HEAD"
+            ).split()
         else:
-            names = sys.argv[sys.argv.index("--files") + 1 :]
-        problems = _gate(root).unrecorded(root, names)
+            base = value.get("--base", "")
+            names = args[args.index("--files") + 1 :]
+            if not names or any(n.startswith("--") for n in names):
+                return _refuse("--files takes one or more paths, last on the line")
+        gate = _gate(root)
+        problems = gate.unrecorded(root, names, _open_at(root, gate, base) if base else [])
         for p in problems:
             print(f"corpus change gate: {p}", file=sys.stderr)
         return 1 if problems else 0
@@ -305,8 +333,8 @@ def main() -> int:
         call = json.load(sys.stdin)
     except ValueError:
         return _refuse("no tool call on stdin and no mode flag; nothing was checked")
-    if not isinstance(call, dict):
-        return _refuse("stdin is not a tool call; nothing was checked")
+    if not isinstance(call, dict) or not call.get("tool_name"):
+        return _refuse("stdin is not a tool call (no tool_name); nothing was checked")
     unresolved = _unresolved(call)
     if unresolved:
         _deny(
