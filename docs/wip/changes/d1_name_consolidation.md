@@ -2,7 +2,7 @@
 id: d1_name_consolidation
 class: full
 status: landed
-issue: none (the person-identity design; plan in podcast-scraper-eval-data docs/wip/NAME-CONSOLIDATION-ARC-V3-2026-10-30.md)
+issue: none (the person-identity design; plan in the private evaluation repository)
 touches:
   - src/podcast_scraper/gi/pipeline.py
   - src/podcast_scraper/providers/ml/diarization/roster.py

@@ -1,4 +1,4 @@
-# Structured multi-feed list for ``--feeds-spec`` or corpus ``feeds.spec.yaml`` (#626).
+# Structured multi-feed list for ``--feeds-spec`` or corpus ``feeds.spec.yaml``.
 # Copy this file (or the JSON twin) and set ``feeds:`` URLs for your corpus; keep private lists outside the repo if needed.
 #
 # **Not canonical:** This file is an illustration only. Merge order and field semantics are
@@ -22,7 +22,7 @@
 # Episode-level retries — best for: whole-episode retry after urllib3 gives up.
 # ``episode_retry_max`` / ``episode_retry_delay_sec``
 #
-# Polite / fair HTTP (Issue #522) — best for: several workers or multi-feed hitting one CDN.
+# Polite / fair HTTP — best for: several workers or multi-feed hitting one CDN.
 # ``host_request_interval_ms``, ``host_max_concurrent``
 #
 # RSS conditional GET — best for: less bandwidth when feeds support ETag/Last-Modified.
@@ -35,7 +35,7 @@
 # -----------------------------------------------------------------------------
 
 feeds:
-  # Feed A: polite defaults (#522); inherits global urllib3 retries unless overridden here.
+  # Feed A: polite defaults; inherits global urllib3 retries unless overridden here.
   - url: https://example.com/podcast-feed-a.xml
     audience: public
     host_request_interval_ms: 200

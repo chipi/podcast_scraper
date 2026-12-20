@@ -16,7 +16,7 @@ Common issues and solutions for podcast_scraper development and usage.
 | Memory errors in tests | ML models loading repeatedly | Use `@pytest.mark.serial` |
 | Import errors after pull | Dependencies changed | `pip install -e ".[dev,ml]"` |
 | Tests hang with `-s` flag | tqdm + parallel execution deadlock | Use `-v` instead, or `-n 0` |
-| Oversized audio with an API provider | 25 MB request cap | API providers split oversized audio with the **AudioChunker** (#286); see [Audio Pipeline Guide](AUDIO_PIPELINE_GUIDE.md) |
+| Oversized audio with an API provider | 25 MB request cap | API providers split oversized audio with the **AudioChunker**; see [Audio Pipeline Guide](AUDIO_PIPELINE_GUIDE.md) |
 | No speakers, no diarization, no `gi.json`, or `no command named 'gi'` | Those stages come from an installed extension, which is not installed | Expected on a public-only install; see [Speaker, diarization and GI steps do nothing](#speaker-diarization-and-gi-steps-do-nothing) |
 | Deepgram config validation error | Missing API key | Set `DEEPGRAM_API_KEY` or `--deepgram-api-key` |
 | Pipeline hangs on transcription | No timeout configured | Set `transcription_timeout` in config |

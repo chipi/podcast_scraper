@@ -14,7 +14,7 @@ touches:
 # 0034 — the talk floor on served episodes: a name off a voice that barely speaks
 
 Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md). Plan:
-podcast-scraper-eval-data `docs/wip/NAMING-GATES-2026-10-22.md`, the coding plan, item C7. A wrong
+the naming-gates coding plan in the private evaluation repository, item C7. A wrong
 name is worse than a hidden insight (operator, 2026-10-19).
 
 ## 1. Intake
@@ -160,8 +160,8 @@ clone measurement, for the operator to accept or reject.
   entries, 205 taken off, 341 kept**; the 8 wrong names there stay served (not reached, counted).
   The dropped entries are in the eval repo beside the full-evidence verdicts.
 - **Evidence in the public repo:** the shipped verdicts file carries every row, verdict and name
-  but no transcript text; the reviewers' deciding quotes are in podcast-scraper-eval-data
-  `data/eval/migrations/0034_talk_floor_names_removed.verdicts-with-evidence.tsv` (private).
+  but no transcript text; the reviewers' deciding quotes are in
+  the private evaluation repository.
 - **First clone gate** (before the drop, on snapshot-prod-20261025): rewrote 180 episodes,
   refused 8; S1 +87, S2 +87 (the insights of the taken-off voices, `insights_reattributed=87`),
   S10a +2. Re-measured on the committed list below.

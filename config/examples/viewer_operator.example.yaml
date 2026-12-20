@@ -18,7 +18,7 @@
 #   ``ml``  → ``pipeline``     (full ML: Whisper + speaker diarization;
 #            published only on hosts that opt into the heavy variant)
 # Harmless in native ``make serve-api`` mode — the api strips the key
-# before the operator YAML reaches Pydantic ``Config`` (#666 review #13).
+# before the operator YAML reaches Pydantic ``Config``.
 # Default ``llm`` because the prod overlay's
 # ``PODCAST_AVAILABLE_PROFILES`` ships ``cloud_balanced`` + ``cloud_thin``
 # — both LLM-only — out of the box. Operators on a heavy host: change
