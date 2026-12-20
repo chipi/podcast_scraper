@@ -3,8 +3,7 @@
 `make pipeline-check` runs the pipeline under a set of **variants** (a locale today; a profile or
 any config override through the same mechanism), records **every decision** the pipeline makes,
 and compares runs. It is the standard check before merging a change to the pipeline's
-language-, naming-, ad-, transcript- or search-routing code
-([issue 2287](https://github.com/chipi/podcast_scraper/issues/2287)).
+language-, naming-, ad-, transcript- or search-routing code.
 
 It answers two questions with one machinery:
 
@@ -39,7 +38,7 @@ All optional.
 | `CHECK` | which checks from `expectations.yaml` (space-separated) | all |
 | `BASE` | git ref to compare against (use `origin/main` after a fetch — a local `main` may be stale; the report prints the SHA each ref resolved to); checked out into its own worktree under `.test_outputs/pipeline-check/worktrees/` | none: single-ref check |
 | `CANDIDATE` | git ref to check | this working tree |
-| `LOCALES` | replace a check's locale list; `-` means "the feed declares nothing", `override:en` means "declares nothing, an operator override says `en`" | the check's own |
+| `LOCALES` | replace a check's locale list; `-` means "the feed declares nothing", `override:en` means "declares nothing, the config's `language_override` says `en`" | the check's own |
 | `FEEDS` | replace a check's fixture feeds (`p01,p02`) | the check's own |
 | `PROFILE`, `OVERRIDES` | further variant dimensions (`OVERRIDES='{"key": value}'`) | none |
 | `CORPUS` | the fixture corpus both sides run on | `tests/fixtures/app-validation-corpus/v3` of this checkout |
@@ -70,12 +69,10 @@ candidate's corpus.
 A base ref without some stage (`main` before the multilingual work has no language gate) records
 it as absent; the comparator never treats "absent" as "identical".
 
-Three drivers import modules by paths under this package that this repository does not ship: host
-detection (`podcast_scraper.speaker_detectors.hosts`), speaker naming
-(`podcast_scraper.providers.ml.diarization.pipeline`) and ad removal
-(`podcast_scraper.gi.ad_regions`). When an import fails, the driver records the stage as `absent`
-(`drivers.py`, `_import`). On a checkout of this repository those three stages are therefore
-`absent`, and the report says nothing about hosts, naming or ad removal.
+Three drivers import modules that an installed extension provides: host detection, speaker naming
+and ad removal. When an import fails, the driver records the stage as `absent`
+(`drivers.py`, `_import`). On a checkout of this repository without that extension, those three
+stages are therefore `absent`, and the report says nothing about hosts, naming or ad removal.
 
 ## Reading the report
 
@@ -136,7 +133,7 @@ Shipped checks:
 
 ## Real-episode mode (GPU host)
 
-Fixture mode proves the choices. Real mode runs the **full pipeline** on real episodes — ASR,
+Fixture mode proves the choices. Real mode runs the **full pipeline** on real episodes — [ASR](GLOSSARY.md#asr),
 diarization, naming, summaries, insights, KG — so the same decisions are traced on a real run and
 the LLM's variation can be measured:
 

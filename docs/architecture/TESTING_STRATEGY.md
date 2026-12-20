@@ -176,7 +176,7 @@ are not expanded, so collected counts are higher): ~8,300 unit | ~2,200 integrat
   during **`Config.model_validate`** on a dict only. Call **`Config(multi_feed_strict=...)`** in
   code; the legacy name is not a constructor keyword (model **`extra=forbid`**). No env alias.
 - **Docs:** [CORPUS_MULTI_FEED_ARTIFACTS.md](../api/CORPUS_MULTI_FEED_ARTIFACTS.md), RFC-063 §5–§7,
-  [CONFIGURATION.md](../api/CONFIGURATION.md#rss-and-multi-feed-corpus-github-440),
+  [CONFIGURATION.md](../api/CONFIGURATION.md#rss-and-multi-feed-corpus),
   [SEMANTIC_SEARCH_GUIDE.md](../guides/SEMANTIC_SEARCH_GUIDE.md).
 
 ### Unit Tests
@@ -258,8 +258,7 @@ are not expanded, so collected counts are higher): ~8,300 unit | ~2,200 integrat
 
 Cost-bearing validation (every provider across summary, KG and bridge on a held-out dataset,
 transcription sweeps) is not a Makefile target of this repository and does not run in CI. The
-research data and harness live in the private eval repository, mounted per
-[EVAL_RESEARCH_MOUNT.md](../guides/EVAL_RESEARCH_MOUNT.md). What stays here is the admission
+research data and harness are not part of this repository. What stays here is the admission
 gate in `src/podcast_scraper/enrichment/eval/` (runtime, not research) and the E2E tests.
 
 ### Browser UI E2E (Playwright) {#browser-ui-e2e-playwright}
@@ -686,9 +685,9 @@ See also [Testing Guide — coverage thresholds](../guides/TESTING_GUIDE.md#cove
 
 E2E tests are organized into two tiers to balance fast CI feedback with
 comprehensive validation. (The previous "Tier 2: Data Quality" tier was
-retired — its concerns moved to the private eval repository, with versioned
-silver references, byte-for-byte reproducible materialized inputs, and pairwise
-LLM judging; see [EVAL_RESEARCH_MOUNT.md](../guides/EVAL_RESEARCH_MOUNT.md).)
+retired — its concerns moved out of this repository, to evaluation work with
+versioned silver references, byte-for-byte reproducible materialized inputs, and
+pairwise LLM judging.)
 
 | Tier | Purpose | Episodes | Models | When | Makefile Target |
 | ---- | ------- | -------- | ------ | ---- | --------------- |
@@ -840,8 +839,7 @@ dedicated scripts and a "golden" dataset.
 ### Golden Datasets
 
 Evaluation is performed against human-verified ground
-truth data kept in the private eval repository (see
-[EVAL_RESEARCH_MOUNT.md](../guides/EVAL_RESEARCH_MOUNT.md)), not in this one. That dataset is
+truth data kept outside this repository. That dataset is
 versioned and frozen to provide a stable baseline for
 comparison.
 

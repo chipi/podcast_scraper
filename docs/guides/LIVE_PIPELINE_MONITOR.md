@@ -38,7 +38,7 @@ Config file:
 monitor: true
 ```
 
-See also: [CLI.md](../api/CLI.md), [CONFIGURATION.md](../api/CONFIGURATION.md#live-pipeline-monitor-rfc-065-512).
+See also: [CLI.md](../api/CLI.md), [CONFIGURATION.md](../api/CONFIGURATION.md#live-pipeline-monitor-rfc-065).
 
 ---
 

@@ -19,8 +19,8 @@
 - **Related ADRs**:
   - `docs/adr/ADR-155-pin-every-model-checkpoint.md` — the translation checkpoint is pinned
   - `docs/adr/ADR-158` … `ADR-161` — the ASR decisions V.6b measured on real non-English audio (§2.2)
-- **Arc notes**: `docs/architecture/MULTILINGUAL_ARC.md` — slice plan (§4), verified code facts and the
-  claims the adversarial reviews found false (§5.4), decisions D-1 … D-20
+- **Arc notes**: `docs/architecture/MULTILINGUAL_ARC.md` — what is built (§4), verified code facts and the
+  corrections to what the first plan assumed about the code (§9.1), decisions D-1 … D-20
 
 ## Abstract
 
@@ -942,7 +942,7 @@ Phase names match PRD-047 and the arc notes; slice ids (S0.x, S2.x) refer to the
   claim forever' is not caution, it is spending GPU to produce data nobody can see" — and **D-37**
   states the position directly: a translated episode has full standing on every surface, exactly as
   an English one. We believe the translation; quality is what v2 is *about*, and hiding output is
-  not a substitute for it. The gate's design survives in MULTILINGUAL_ARC_V2 §V2-A.3, next to the
+  not a substitute for it. The gate's design survives in MULTILINGUAL_ARC_V2 §3 (the read-time Positions gate), next to the
   verifier that could actually release it.)
 - **Phase 4**: language toggle, original-text reveal, language filters, flag lifecycle and rollback.
 

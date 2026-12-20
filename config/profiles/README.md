@@ -10,7 +10,7 @@ Three kinds of YAML live here. Do not mix them.
 ## `config/profiles/*.yaml`: deployment profiles
 
 Each profile describes **providers and research-backed defaults only**: no feeds, no output paths, no
-per-run operational fields. Supply those through CLI flags or an operator config. The table lists
+per-run operational fields. Supply those through CLI flags or your own config file. The tables list
 every profile file in this directory.
 
 **Usage:**
@@ -25,6 +25,12 @@ python -m podcast_scraper.cli \
 The merge rules (explicit keys, then the profile file, then the registry preset of the same name) are
 in [Configuration: YAML preset](../../docs/api/CONFIGURATION.md).
 
+`dgx` in a name means the [self-hosted GPU server](../../docs/guides/GLOSSARY.md#self-hosted-gpu-server-dgx)
+you run; `tailnet` means it is reached over a [private network](../../docs/guides/GLOSSARY.md#tailnet).
+Terms such as [`mega_bundled`](../../docs/guides/GLOSSARY.md#bundled-llm-calls), the
+[LiteLLM gateway](../../docs/guides/GLOSSARY.md#litellm-gateway) and [Moss](../../docs/guides/GLOSSARY.md#moss)
+are defined in the glossary.
+
 ### Cloud profiles
 
 | Profile | Purpose | Provider shape |
@@ -37,7 +43,7 @@ in [Configuration: YAML preset](../../docs/api/CONFIGURATION.md).
 | [`cloud_qwen.yaml`](cloud_qwen.yaml) | Cloud profile with the native Qwen provider talking directly to Alibaba's Qwen API (no gateway) | OpenAI transcription, `qwen` for speaker detection and summary |
 | [`cloud_split_dgx_down.yaml`](cloud_split_dgx_down.yaml) | Best cloud option per stage for when the self-hosted GPU server is offline | Groq transcription, Deepgram diarization, DeepSeek for speaker detection and summary |
 | [`homelab_balanced.yaml`](homelab_balanced.yaml) | `cloud_balanced` pointed at a second environment of the same LiteLLM gateway, which exposes one model alias and one key per environment | Same shape as `cloud_balanced`, with the environment's own summary alias |
-| [`dev_cloud_balanced.yaml`](dev_cloud_balanced.yaml) | Development twin of `cloud_balanced`: the same routing, with the raw-audio archive kept locally instead of in remote storage | Same as `cloud_balanced`, `audio_storage_backend: local` |
+| [`dev_cloud_balanced.yaml`](dev_cloud_balanced.yaml) | Same routing as `cloud_balanced`, with the raw-audio archive kept on local disk instead of in remote storage | Same as `cloud_balanced`, with `audio_storage_backend: local`, `audio_cache_in_corpus: true` and `corpus_media_link_mode: hardlink` |
 
 ### Self-hosted GPU server profiles
 
@@ -45,15 +51,29 @@ These use a GPU server you run (the `tailnet_dgx*` providers, `dgx_tailnet_host`
 
 | Profile | Purpose | Provider shape |
 | ------- | ------- | -------------- |
-| [`prod_dgx_full.yaml`](prod_dgx_full.yaml) | Full pipeline on the self-hosted server, with the LLM reached through the LiteLLM gateway | `tailnet_dgx_whisper` transcription, `tailnet_dgx` diarization (pyannote community-1), vLLM speaker detection, summary, GI and quote grounding, GI value gate, translation model on its own endpoint, remote audio archive with local eviction, circuit breaker, `resilience_failure_strategy: hold` |
-| [`dev_dgx_full.yaml`](dev_dgx_full.yaml) | Development twin of `prod_dgx_full`: the same routing, with the audio archive kept locally | Same as `prod_dgx_full`, `audio_storage_backend: local` |
-| [`cloud_with_dgx_primary.yaml`](cloud_with_dgx_primary.yaml) | Self-hosted Whisper and pyannote first, with cloud fallback | `tailnet_dgx_whisper` transcription, `tailnet_dgx` diarization, LiteLLM gateway for speaker detection and summary. Fallback chains: transcription to local Whisper then Deepgram, diarization to local pyannote then Deepgram, summary to DeepSeek |
-| [`preprod_local_whisper.yaml`](preprod_local_whisper.yaml) | Pre-production variant of `cloud_with_dgx_primary` with one change: transcription runs on local Whisper `small.en` | Local Whisper, Gemini speaker detection and summary, `mega_bundled` LLM mode |
+| [`prod_dgx_full.yaml`](prod_dgx_full.yaml) | Full pipeline on the self-hosted server, with the LLM reached through the LiteLLM gateway | `tailnet_dgx_whisper` transcription, `tailnet_dgx` diarization (pyannote community-1), vLLM for speaker detection, summary, GI and quote grounding. More settings are listed below the table |
+| [`dev_dgx_full.yaml`](dev_dgx_full.yaml) | Same routing as `prod_dgx_full`, with the audio archive kept on local disk | Same as `prod_dgx_full`, with `audio_storage_backend: local`, `audio_cache_in_corpus: true` and `corpus_media_link_mode: hardlink` |
+| [`cloud_with_dgx_primary.yaml`](cloud_with_dgx_primary.yaml) | Self-hosted Whisper and pyannote first, with cloud fallback | `tailnet_dgx_whisper` transcription, `tailnet_dgx` diarization, LiteLLM gateway for speaker detection and summary. The fallback chains are listed below the table |
+| [`preprod_local_whisper.yaml`](preprod_local_whisper.yaml) | Local Whisper `small.en` and local pyannote community-1 diarization, with Gemini for the LLM stages. Compared with `cloud_with_dgx_primary` it has no transcription or diarization fallback chains and no corpus enrichers | Local Whisper, Gemini speaker detection and summary, `mega_bundled` LLM mode |
 | [`local_dgx_balanced.yaml`](local_dgx_balanced.yaml) | Local Whisper and spaCy with Ollama on the GPU server, and cloud degradation as the fallback | Whisper `small.en`, spaCy, Ollama `qwen3.5:35b` in `bundled` mode, `tailnet_dgx` diarization |
 | [`local_dgx_full.yaml`](local_dgx_full.yaml) | Pure self-hosted measurement profile with no cloud fallback, for comparison runs | Whisper `small.en`, spaCy, Ollama `qwen3.5:35b` in `bundled` mode, `tailnet_dgx` diarization |
-| [`eval_default.yaml`](eval_default.yaml) | Baseline for internal model comparisons | `tailnet_dgx_whisper` transcription, `tailnet_dgx` diarization, vLLM speaker detection and summary |
+| [`eval_default.yaml`](eval_default.yaml) | Baseline for comparing candidate LLMs on the self-hosted server: fixed Whisper, diarization and vLLM routing, so only the model under test changes | `tailnet_dgx_whisper` transcription, `tailnet_dgx` diarization, vLLM speaker detection and summary |
 | [`experiment_dgx_only.yaml`](experiment_dgx_only.yaml) | The whole pipeline on your own hardware, with no cloud API at any stage | `tailnet_dgx_whisper`, `tailnet_dgx` diarization, Ollama `qwen3.5:35b` |
-| [`experiment_dgx_moss.yaml`](experiment_dgx_moss.yaml) | Same as `experiment_dgx_only` except that the MOSS joint model replaces both Whisper and pyannote, so a comparison isolates the audio stage | `moss` transcription and diarization, Ollama `qwen3.5:35b` |
+| [`experiment_dgx_moss.yaml`](experiment_dgx_moss.yaml) | Same as `experiment_dgx_only` except that the [Moss](../../docs/guides/GLOSSARY.md#moss) joint model replaces both Whisper and pyannote, so a comparison isolates the audio stage | `moss` transcription and diarization, Ollama `qwen3.5:35b` |
+
+`prod_dgx_full` also sets:
+
+- the GI value gate (`gi_value_gate_enabled: true`, run on vLLM)
+- a translation model on its own endpoint (`translate_api_base`, `translate_model`)
+- a remote audio archive that evicts the local copy after upload (`audio_storage_backend: remote`,
+  `audio_evict_local_after_offload: true`)
+- the LLM circuit breaker (`llm_circuit_breaker_enabled: true`) and `resilience_failure_strategy: hold`
+
+`cloud_with_dgx_primary` falls back as follows:
+
+- transcription: `tailnet_dgx_whisper`, then local Whisper, then Deepgram
+- diarization: `tailnet_dgx`, then local pyannote, then Deepgram
+- summary: LiteLLM gateway, then DeepSeek
 
 ### Local and offline profiles
 
@@ -72,20 +92,27 @@ These rebuild parts of an existing corpus. Run them with `--reprocess-existing-o
 | Profile | Purpose | Provider shape |
 | ------- | ------- | -------------- |
 | [`reprocess_dgx_no_llm.yaml`](reprocess_dgx_no_llm.yaml) | Rebuild the deterministic layer (transcript, segments, ad-free transcript, speaker diagnostics) on the self-hosted server with no LLM spend | `tailnet_dgx_whisper`, `tailnet_dgx` diarization, spaCy, GI and KG off |
-| [`reprocess_dgx_turbo.yaml`](reprocess_dgx_turbo.yaml) | `reprocess_dgx_no_llm` with a different DGX Whisper model (large-v3-turbo), so the ASR model is the only variable in a comparison | Same as `reprocess_dgx_no_llm` |
-| [`reprocess_v22_community1.yaml`](reprocess_v22_community1.yaml) | `cloud_balanced` routing with diarization moved to the self-hosted pyannote community-1 server | OpenAI transcription, `tailnet_dgx` diarization, Gemini speaker detection and summary |
-| [`reprocess_v23_turbo.yaml`](reprocess_v23_turbo.yaml) | `reprocess_v22_community1` with one change: transcription on the self-hosted Whisper turbo server | `tailnet_dgx_whisper`, `tailnet_dgx` diarization, Gemini speaker detection and summary |
+| [`reprocess_dgx_turbo.yaml`](reprocess_dgx_turbo.yaml) | `reprocess_dgx_no_llm` with a different DGX Whisper model (large-v3-turbo), so the [ASR](../../docs/guides/GLOSSARY.md#asr) model is the only variable in a comparison | Same as `reprocess_dgx_no_llm` |
+| [`reprocess_v22_community1.yaml`](reprocess_v22_community1.yaml) | `cloud_balanced` routing with the diarization pass moved to the self-hosted pyannote community-1 server; OpenAI Whisper still transcribes | OpenAI transcription, `tailnet_dgx` diarization, Gemini speaker detection and summary |
+| [`reprocess_v23_turbo.yaml`](reprocess_v23_turbo.yaml) | `reprocess_v22_community1` with transcription moved to the self-hosted Whisper turbo server (`deepdml/faster-whisper-large-v3-turbo-ct2`), plus the run settings listed below the table | `tailnet_dgx_whisper`, `tailnet_dgx` diarization, Gemini speaker detection and summary |
+
+`reprocess_v23_turbo` differs from `reprocess_v22_community1` in four more settings:
+
+- `transcript_cache_enabled: false`, so the run transcribes again instead of replaying the cached transcript
+- `transcription_speech_coverage_min: 0.85` with `transcription_coverage_failover_provider: moss`: a transcript that covers less than 85% of the diarized speech is transcribed again with [Moss](../../docs/guides/GLOSSARY.md#moss)
+- `resilience_run_context: reprocess` (`reprocess_v22_community1` uses `serve`)
+- `resilience_failure_strategy: hold` (`reprocess_v22_community1` uses `failover`)
 
 ### Fixture profiles
 
 | Profile | Purpose | Provider shape |
 | ------- | ------- | -------------- |
-| [`fixture_validation.yaml`](fixture_validation.yaml) | Lean run that produces the pipeline-run tree the app-validation corpus builder reads summaries and durations from | No transcription (`transcribe_missing: false`), LiteLLM summary, GI and KG off |
+| [`fixture_validation.yaml`](fixture_validation.yaml) | Lean run that produces the pipeline-run tree that `scripts/build_app_validation_corpus.py` reads summaries and durations from | No transcription (`transcribe_missing: false`), LiteLLM summary, GI and KG off |
 | [`fixture_validation_dgx.yaml`](fixture_validation_dgx.yaml) | The same tree produced on the self-hosted server with real GI and KG | No transcription, vLLM, GI and KG on |
 
 ### Bake-off profiles
 
-Each `bakeoff_*` profile holds the pipeline settings fixed and changes only the summary and speaker-detection model or route, so models compare on equal terms. They set no transcription provider; they are meant for the `relabel_only` and `rederive_only` reprocess stages over stored transcripts.
+Each `bakeoff_*` profile holds the pipeline settings fixed and changes only the summary and speaker-detection model or route, so models compare on equal terms. They set no transcription provider. Run them with `--pipeline-stage rederive_only` (re-run cleaning, GI and KG on the stored transcript) or `--pipeline-stage relabel_only` (re-resolve speaker names on the stored diarization); neither re-transcribes.
 
 | Profile | Model or route |
 | ------- | -------------- |
@@ -125,9 +152,9 @@ Profile YAMLs come in two flavours; both are valid.
    - **Structural**: the profile only pins MODEL across vendors, not PROVIDER
      (for example `test_default` lets field defaults pick the provider per code path).
      The six-field `ProfilePreset` shape cannot represent that.
-   - **Tactical**: the profile is a transient mirror or pre-promotion stub
-     (for example `preprod_local_whisper` mirrors `cloud_with_dgx_primary` with one
-     stage swap).
+   - **Tactical**: the profile is a one-off maintenance or contender profile that is
+     not a supported default, so a preset would claim too much (for example
+     `reprocess_dgx_no_llm` and `experiment_dgx_moss`).
 
    YAML-only profiles must carry a `Registry status: YAML-only` comment
    explaining why; the drift test asserts this.
@@ -183,7 +210,7 @@ See [`freeze/README.md`](freeze/README.md) for the workflow and matrix.
 
 ## Acceptance runner matrix (`config/acceptance/`)
 
-Cross-link only: the acceptance runner merges
+The acceptance runner merges
 [`MAIN_ACCEPTANCE_CONFIG.yaml`](../acceptance/MAIN_ACCEPTANCE_CONFIG.yaml) with YAML under
 [`fragments/`](../acceptance/fragments/). That layout is independent of
 the freeze profiles; see [`acceptance/README.md`](../acceptance/README.md)

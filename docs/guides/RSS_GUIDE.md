@@ -55,14 +55,14 @@ flowchart LR
 | HTTP policy | `rss/http_policy.py` | Throttle, Retry-After, circuit breaker, conditional GET body cache |
 | Feed XML disk cache | `rss/feed_cache.py` | When `PODCAST_SCRAPER_RSS_CACHE_DIR` is set |
 | XML parsing | `rss/parser.py` | `defusedxml` — [ADR-002](../adr/ADR-002-security-first-xml-processing.md) |
-| Episode selection | `prepare_episodes_from_feed` | Order, dates, offset, `max_episodes` — [Episode selection](../api/CONFIGURATION.md#episode-selection-github-521) |
+| Episode selection | `prepare_episodes_from_feed` | Order, dates, offset, `max_episodes` — [Episode selection](../api/CONFIGURATION.md#episode-selection) |
 | Transcript URL discovery | `find_transcript_urls`, `choose_transcript_url` | `prefer_type` / `prefer_types` in `Config` |
 | Public re-exports | `rss/__init__.py` | Stable import surface for `fetch_rss_feed_url`, `parse_rss_items`, etc. |
 
 ## Configuring feed URLs
 
 - **Single feed:** `rss:` / `rss_url` in YAML, or positional / `--rss` on the CLI.
-- **Multiple feeds:** `feeds:` / `rss_urls:` in operator YAML (URL strings or objects with `url` + optional per-feed overrides), corpus **`feeds.spec.yaml`** / JSON (**`--feeds-spec`**), or legacy **`--rss-file`** line list — with a corpus **parent** `output_dir`; each feed writes under `feeds/<stable_name>/`. See [CONFIGURATION.md — RSS and multi-feed corpus](../api/CONFIGURATION.md#rss-and-multi-feed-corpus-github-440), [RFC-063](../rfc/RFC-063-multi-feed-corpus-append-resume.md), [RFC-077](../rfc/RFC-077-viewer-feeds-and-serve-pipeline-jobs.md).
+- **Multiple feeds:** `feeds:` / `rss_urls:` in operator YAML (URL strings or objects with `url` + optional per-feed overrides), corpus **`feeds.spec.yaml`** / JSON (**`--feeds-spec`**), or legacy **`--rss-file`** line list — with a corpus **parent** `output_dir`; each feed writes under `feeds/<stable_name>/`. See [CONFIGURATION.md — RSS and multi-feed corpus](../api/CONFIGURATION.md#rss-and-multi-feed-corpus), [RFC-063](../rfc/RFC-063-multi-feed-corpus-append-resume.md), [RFC-077](../rfc/RFC-077-viewer-feeds-and-serve-pipeline-jobs.md).
 - **Normalization:** Request URLs go through **`normalize_url`** in the downloader (encoding,
   scheme/host handling) before cache keys and some logs.
 
@@ -132,7 +132,7 @@ Order of operations in **`prepare_episodes_from_feed`**:
 4. **`episode_offset`** — skip N items after the above.
 5. **`max_episodes`** — keep at most N items.
 
-Reference: [CONFIGURATION.md — Episode selection (GitHub #521)](../api/CONFIGURATION.md#episode-selection-github-521).
+Reference: [CONFIGURATION.md — Episode selection (GitHub #521)](../api/CONFIGURATION.md#episode-selection).
 
 ## From RSS item to `Episode`
 

@@ -22,8 +22,6 @@ For comprehensive testing information, see the dedicated testing documentation:
 
 - **[Testing Strategy](../architecture/TESTING_STRATEGY.md)** - Testing philosophy, test pyramid, decision criteria
 - **[Testing Guide](TESTING_GUIDE.md)** - Quick reference, test execution commands
-- **`Experiment Guide`** — Complete guide: datasets, baselines, experiments, and evaluation
-- **Performance Profile Guide (moved to the private eval repo)** — Frozen release profiles (RSS, CPU%, wall time per stage; RFC-064)
 - **[Unit Testing Guide](UNIT_TESTING_GUIDE.md)** - Unit test mocking patterns and isolation
 - **[Integration Testing Guide](INTEGRATION_TESTING_GUIDE.md)** - Integration test guidelines
 - **[E2E Testing Guide](E2E_TESTING_GUIDE.md)** - E2E server, real ML models
@@ -696,57 +694,9 @@ Playwright or MCP clicking the wrong **Search**):
 **See also:** [Semantic Search Guide](SEMANTIC_SEARCH_GUIDE.md) · [Knowledge Graph Guide](KNOWLEDGE_GRAPH_GUIDE.md) ·
 [CLI API](../api/CLI.md) (`gi` / `kg` / `search` / `index` subcommands).
 
-## Evaluation artifacts (private eval repo)
+## Evaluation data
 
-The eval records live in the private eval repo (mounted at `eval-data/`, see
-[Mounting the private eval repo](EVAL_RESEARCH_MOUNT.md)), under `records/` (`data/eval/`
-until 2026-11-22). It is the project's ML quality
-infrastructure. Contributors use it to validate new
-models, compare provider outputs, and gate regressions
-before merging.
-
-### Layout
-
-| Directory | Purpose | Mutable? |
-| --------- | ------- | -------- |
-| `sources/` | Immutable raw inputs (transcripts, RSS XML, metadata) | No |
-| `datasets/` | Versioned dataset definitions (JSON) | No (once published) |
-| `materialized/` | Regenerable copies of transcripts + metadata for a dataset | Yes (regenerate) |
-| `configs/` | Experiment input YAML (task, backend, dataset, prompts, params) | Yes |
-| `baselines/` | Frozen "known good" runs for regression comparison | No (once promoted) |
-| `references/` | Quality targets: **silver** (LLM-generated) and **gold** (human-verified) | No (once promoted) |
-| `runs/` | Disposable experiment outputs; promote to baseline/reference or delete | Yes |
-| `schemas/` | JSON schemas for metrics, episode metadata, NER gold | No |
-
-**Immutability rule:** `sources/`, `datasets/`,
-`baselines/`, and `references/` are immutable once
-published. `materialized/` and `runs/` can be
-regenerated or discarded.
-
-### Common workflows
-
-The experiment, run-compare, run-promote, baselines-list and runs-list
-commands are retired from this repository (#2134).
-
-## Performance profiles (private eval repo, `records/profiles/`)
-
-RFC-064 frozen performance snapshots per
-provider/release. Each YAML captures per-stage
-wall time, peak RSS, CPU usage, and environment
-metadata for a specific provider configuration.
-
-### Workflow
-
-The profile-freeze and profile-diff commands are retired from this repository
-(#2134).
-
-Profiles live in `data/profiles/<version>.yaml`.
-Pipeline capture configs live in
-`config/profiles/freeze/*.yaml`.
-
-**Full guide:**
-Performance Profile Guide (moved to the private eval repo)
-and `data/profiles/README.md`.
+Evaluation datasets and performance profiles live in a private repository and are not needed to build or test this one.
 
 ## Validation gates: `ci-fast` vs `ci-ui-fast` vs `ci`
 
@@ -1907,17 +1857,12 @@ and summarization. When implementing new providers:
 **For complete implementation guide**, see [Provider Implementation Guide](PROVIDER_IMPLEMENTATION_GUIDE.md).
 
 **Choosing a provider:**
-AI Provider Comparison (moved to the private eval repo)
-(decision-oriented: cost, quality, speed, privacy) and
 [Provider Deep Dives](PROVIDER_DEEP_DIVES.md)
 (per-provider reference cards, benchmarks, magic
 quadrant).
 
-**Validating provider quality:** Run experiments
-against the private eval repo's baselines and capture
-performance profiles in `data/profiles/`. See
-`Experiment Guide` and
-Performance Profile Guide (moved to the private eval repo).
+**Validating provider quality:** Provider comparisons, their baselines and their scoring run
+in a private repository, not in this one.
 
 ## Third-Party Dependencies
 

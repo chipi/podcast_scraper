@@ -6,39 +6,40 @@ retrieval work that needs a different embedding model. It is for contributors de
 [MULTILINGUAL_ARC](MULTILINGUAL_ARC.md), which scopes **v1: a working pipeline and product, end to end.**
 At the end you know what each deferred item is, why it left v1, and which parts are already built.
 
-- **Status**: partly built. Two slices are built: the "Translated from <language>" label on translated
-  quotes (V2-A.4, slice b) and the language badge on show and episode items (V2-C.1). A per-language
-  naming vocabulary and a language check on the transcript (V2-H.2, partly) also exist. Everything else is
-  not scheduled, and no PRD or RFC has been written for it.
-- **Relationship to v1**: strictly downstream. Every item here was in v1's plan and was deliberately moved
-  out, with the reason recorded. Nothing was dropped.
+- **Status**: planned. Built so far: the "Translated from <language>" label on translated quotes (the
+  listener-app part of the label item), the language badge on show and episode items, a per-language
+  naming vocabulary in the extension, and a language check on the transcript (partly). Everything else
+  here is not built.
+- **Relationship to v1**: strictly downstream. Every item here was in v1's plan and was moved out, with
+  the reason recorded. Nothing was dropped.
+- **Notation**: "v1 D-37" means decision D-37 in the
+  [v1 design decisions](MULTILINGUAL_ARC.md#7-design-decisions); "v1 doc" means the v1 page.
 
 ---
 
 ## 1. Why this document exists
 
-v1 is a working pipeline and product end to end; v2 is translation quality and fine edges. Applied as a
-test on every slice: **does the pipeline work end to end without this, and is this about quality rather
-than function?** Everything that failed that test moved here.
+v1 is a working pipeline and product end to end; v2 is translation quality and fine edges. Apply this as a
+test to every item: **does the pipeline work end to end without it, and is it about quality rather than
+function?** Everything that failed that test moved here.
 
-A separate document rather than a "deferred" table is the point: a deferred table gets skimmed and then
-quietly becomes a graveyard. This is a pile with the reasoning attached, so that when v2 is scheduled the
-work starts from a plan rather than from archaeology.
+This is a separate document, not a "deferred" table, because a table of deferred items gets skimmed and
+then goes stale. This page keeps each item with its reasoning, so the work starts from a plan.
 
-**When v2 is scheduled**, each theme below gets a real PRD or RFC. Where a design already exists in an
-RFC, this document points at it instead of copying it, so there is one source of truth per design.
+Each theme below needs its own PRD or RFC before it is built. Where a design already exists in an RFC,
+this document points at it instead of copying it, so there is one source of truth per design.
 
 ## 2. What is in v2, and why it left v1
 
-| Theme | Slices | Why it is not v1 |
+| Theme | Items | Why it is not v1 |
 | --- | --- | --- |
-| [Claim verification](#3-claim-verification) | V2-A.1, V2-A.2, V2-A.3, V2-A.4 | v1 ships translated claims **present** on every surface (v1 D-37): a translated episode has full standing, exactly as an English one, because a gate with no verifier able to release it just hides output permanently. v1 believes the translation. What v2 adds is the machinery to *check* that belief (V2-A.1) and the gate that can then act on it (V2-A.3), not permission for translated claims to appear |
-| [Quality estimation](#4-quality-estimation-and-calibrated-bands) | V2-B.1 | Needs a translated corpus to calibrate against, which does not exist until v1 has run |
-| [Language visibility](#5-language-visibility-badge-and-filter) | V2-C.1, V2-C.2 | A badge and a filter over a single-language corpus are dead controls. A language chip was deliberately deleted for exactly that reason |
-| [Turns consumers](#6-turns-consumers) | V2-D.1, V2-D.2, V2-D.3 | Independent English-corpus improvements. v1 needs `turns.json` to *exist*, not to be consumed |
-| [Cross-lingual retrieval](#7-cross-lingual-semantic-retrieval) | V2-E.1 | Needs a multilingual embedding model, which re-embeds the whole corpus and risks English search quality |
-| [Word-level anchors](#8-word-level-anchors) | V2-F.1 | Per-language aligner checkpoints; the artifact is already forward-compatible |
-| [Also deferred](#10-also-deferred) | V2-C.3, V2-H.1 … H.3 | The model comparison; transliteration and identity aliasing; the language-ID check; the tier-3 prerequisites |
+| [Claim verification](#3-claim-verification) | source-grounded verification, the review worklist, the read-time Positions gate, labelling translated content | v1 ships translated claims **present** on every surface (v1 D-37): a translated episode has full standing, exactly as an English one, because a gate with no verifier able to release it just hides output permanently. v1 believes the translation. What v2 adds is the machinery to *check* that belief (verification) and the gate that can then act on it, not permission for translated claims to appear |
+| [Quality estimation](#4-quality-estimation-and-calibrated-bands) | per-unit quality estimation | Needs a translated corpus to calibrate against, which does not exist until v1 has run |
+| [Language visibility](#5-language-visibility-badge-and-filter) | the badge, the filter | A badge and a filter over a single-language corpus are dead controls. A language chip was deleted for exactly that reason |
+| [Turns consumers](#6-turns-consumers) | speaker attribution by turn, turn-bounded chunking, sentence-granularity cues | Independent English-corpus improvements. v1 needs `turns.json` to *exist*, not to be consumed |
+| [Cross-lingual retrieval](#7-cross-lingual-semantic-retrieval) | multilingual embeddings | Needs a multilingual embedding model, which re-embeds the whole corpus and risks English search quality |
+| [Word-level anchors](#8-word-level-anchors) | forced alignment | Per-language aligner checkpoints; the artifact is already forward-compatible |
+| [Also deferred](#10-also-deferred) | the model comparison; transliteration and identity aliasing; the language-ID check; the tier-3 prerequisites | Each is quality work or waits on a trigger described there |
 
 ## 3. Claim verification
 
@@ -49,59 +50,59 @@ so that everything in this section can be added later without reprocessing: veri
 onto claims that already carry their unit references, the gate reads that outcome, and the label reads the
 same block.
 
-**Why the gate came here rather than shipping in v1.** A gate is only meaningful if something can release
+**Why the gate belongs here and not in v1.** A gate is only meaningful if something can release
 what it holds. In v1 nothing verifies, so a gate's only possible behaviour would be "hide every translated
-claim, permanently": paying for translation and GI to produce data nobody can see. That is waste, not
-caution. The gate belongs with the verifier.
+claim, permanently": paying for translation and GI to produce data nobody can see. The gate needs the
+verifier first, so the verifier is built before the gate.
 
-| # | Slice | Goal | Size |
-| --- | --- | --- | --- |
-| **V2-A.1** | Source-grounded entailment verification | Take an English claim, pull the source-language sentences it was extracted from plus one turn of context each side, and ask a model whether that source supports the claim: `supports`, `contradicts` or `insufficient`, constrained to JSON, with the record written to the node. Includes the cross-model re-translation fallback on `insufficient`, and that fallback triggering the invalidation path v1 builds. Batched per episode. | L |
-| **V2-A.2** | Operator review worklist | A JSONL export plus a minimal operator view of contradicted and unverified claims: source and translation side by side, audio timestamps, and verify, reject and re-translate actions with operator provenance recorded. Empty until V2-A.1 produces flags, which is why it moved with it. | M |
-| **V2-A.3** | The read-time Positions gate | Withhold a translated claim from position-bearing surfaces until it is `verified`. It moved out of v1 with the verifier (v1 D-5 withdrawn, D-37). Two predicates, not one: an **edge** predicate for what gets verified (SPOKEN_BY-supported ∩ `ABOUT` ∩ `insight_type == "claim"`; that type filter is a caller-overridable default) and a **property** predicate for what renders. A test must show the first is a superset of the second, or translated non-claim insights would be excluded permanently rather than pending. It applies to **nine** surfaces: `position_arc`, `topic_conversation_arc` (via `topic_timeline`), `topic_timeline_merged`, `person_profile`'s insights-by-topic, `topic_perspective_leaders`, `topic_perspectives` (which feeds the consumer app *and* OG share images), `app_gi_view`'s episode stance display, `search/relational_queries.positions_of` and neighbours (which read `CorpusGraph`, not `gi.json`), and `enrichment/enrichers/topic_consensus.py` (write-time, but it loads `gi.json` itself, so the same property predicate applies at its run time). Whether the gate is fail-closed everywhere or split between surfaces that *assert* a position and those that merely *describe* is a product judgement to make then. | L |
-| **V2-A.4** | Label translated content wherever it renders | The "Translated from <Language>" marker, deferred from v1 (D-36) so the listener sees one simple thing. It is not one chip: the marker has to survive every boundary that drops node properties: the app's insight and quote types, the MCP `InsightSummary` and `SupportingQuote` contracts, `hybrid_search._to_search_result` (Lance rows carry no `translated` column, so a translated quote is served as verbatim speech in search, digest and trending), `server/og/build.py` share cards, and **snapshots**, since favourites and captures are copies that a read-time change can never reach. It matters most for **quotes**, which can be passed on as somebody's words, which is why it comes first in this section after verification. **Slice b is built:** the listener app's quotes, insights, moments and topic takes carry `translated_from` and the player shows the label; captures store it, and share cards, episode notes and the note-app export print it. Not done: search rows and MCP contracts, and the digest email template, which does not yet render the `quote_translated_from` its payload carries. | L |
+| Item | What it does |
+| --- | --- |
+| **Source-grounded entailment verification** | Take an English claim, pull the source-language sentences it was extracted from plus one turn of context each side, and ask a model whether that source supports the claim: `supports`, `contradicts` or `insufficient`, constrained to JSON, with the record written to the node. Includes the cross-model re-translation fallback on `insufficient`, and that fallback triggering the invalidation path v1 builds. Batched per episode |
+| **Review worklist** | A JSONL export plus a minimal Workbench view of contradicted and unverified claims: source and translation side by side, audio timestamps, and verify, reject and re-translate actions with the reviewer recorded. It is empty until verification produces flags, which is why it moves with verification |
+| **The read-time Positions gate** | Withhold a translated claim from position-bearing surfaces until it is `verified`. It needs verification first (v1 D-5, D-37). Two predicates, not one: an **edge** predicate for what gets verified (SPOKEN_BY-supported ∩ `ABOUT` ∩ `insight_type == "claim"`; that type filter is a caller-overridable default) and a **property** predicate for what renders. A test must show the first is a superset of the second, or translated non-claim insights would be excluded permanently rather than pending. It applies to **nine** surfaces: `position_arc`, `topic_conversation_arc` (via `topic_timeline`), `topic_timeline_merged`, `person_profile`'s insights-by-topic, `topic_perspective_leaders`, `topic_perspectives` (which feeds the listener app *and* OG share images), `app_gi_view`'s episode stance display, `search/relational_queries.positions_of` and neighbours (which read `CorpusGraph`, not `gi.json`), and `enrichment/enrichers/topic_consensus.py` (write-time, but it loads `gi.json` itself, so the same property predicate applies at its run time). Whether the gate is fail-closed everywhere or split between surfaces that *assert* a position and those that merely *describe* is a product judgement to make then |
+| **Label translated content wherever it renders** | The "Translated from <Language>" marker (v1 D-36). It is not one chip: the marker has to survive every boundary that drops node properties: the app's insight and quote types, the MCP `InsightSummary` and `SupportingQuote` contracts, `hybrid_search._to_search_result` (Lance rows carry no `translated` column, so a translated quote is served as verbatim speech in search, digest and trending), `server/og/build.py` share cards, and **snapshots**, since favourites and captures are copies that a read-time change can never reach. It matters most for **quotes**, which can be passed on as somebody's words. **Built:** the listener app's quotes, insights, moments and topic takes carry `translated_from` and the player shows the label; captures store it, and share cards, episode notes and the note-app export print it. **Not built:** search rows and MCP contracts, and the digest email template, which does not yet render the `quote_translated_from` its payload carries |
 
-**Sequencing note.** V2-A.1 is the single highest-value item in v2, because it is what turns a Greek
-episode from "readable" into "counts towards the corpus's primary signal". If v2 is scheduled in pieces,
-this goes first.
+**Sequencing.** Verification is the single highest-value item in v2, because it is what turns a Greek
+episode from "readable" into "counts towards the corpus's primary signal". If v2 is built in pieces, it
+goes first.
 
 ## 4. Quality estimation and calibrated bands
 
-**Why it is not v1.** The original reasoning had two legs and one has since dissolved:
+**Why it is not v1.** The original reasoning had two parts and one has since dissolved:
 
 - **Still true**: calibrating a band means fitting thresholds against labelled units, and there is no
-  translated corpus to sample until v1 has run. QE cannot precede the thing it grades.
+  translated corpus to sample until v1 has run. Quality estimation cannot precede the thing it grades.
 - **No longer true**: the calibration labels needed a native speaker. With the LLM-as-judge approach (§9)
-  they do not. So QE is deferred on sequencing alone, not on a human bottleneck.
+  they do not. So quality estimation waits on sequencing alone.
 
-| # | Slice | Goal | Size |
-| --- | --- | --- | --- |
-| **V2-B.1** | Per-unit QE with per-language calibrated bands | Score every `(src_text, en_text)` pair with a reference-free QE model; map scores to green, amber and red per (language, translation model revision, QE model revision); propagate the **minimum** band over the units a claim cites; use `band = red` as a verification trigger for the non-position claims v1 leaves unchecked; show a confidence marker for amber and red only. Requires licence verification for the QE checkpoint: MetricX-24 and the Unbabel COMETKiwi and xCOMET family are the candidates and several carry non-commercial terms. | L |
+| Item | What it does |
+| --- | --- |
+| **Per-unit quality estimation with per-language calibrated bands** | Score every `(src_text, en_text)` pair with a reference-free quality-estimation model; map scores to green, amber and red per (language, translation model revision, estimation model revision); propagate the **minimum** band over the units a claim cites; use `band = red` as a verification trigger for the non-position claims v1 leaves unchecked; show a confidence marker for amber and red only. Requires licence verification for the estimation checkpoint: MetricX-24 and the Unbabel COMETKiwi and xCOMET family are the candidates and several carry non-commercial terms |
 
-**A caution to carry forward.** TranslateGemma's own technical report states it was optimised with "an
-ensemble of reward models, including MetricX-QE and AutoMQM". If the translation model and the QE model
-come from the same lineage, QE is partly marking its own homework. Pick a QE model from a different
-family, or treat agreement between them as weak evidence.
+**A caution.** TranslateGemma's own technical report states it was optimised with "an
+ensemble of reward models, including MetricX-QE and AutoMQM". If the translation model and the
+estimation model come from the same lineage, the estimate is partly marking its own homework. Pick an
+estimation model from a different family, or treat agreement between them as weak evidence.
 
 ## 5. Language visibility: badge and filter
 
 **Requirements**: PRD-047 FR7. FR7.1 (the API field) is v1; FR7.2 to FR7.5 are here.
 
-**Why it is not v1, and this one has history.** A language chip on the show page existed and was removed
+**Why it is not v1.** A language chip on the show page existed and was removed
 because every show in the corpus was English, so it was a constant that cost a line wrap in a narrow
 column. That reasoning is correct while the corpus is monolingual and stops applying the moment it is not.
 Reinstating the badge in v1 would re-add what was deleted, to display a value that, until v1's parsing work
-landed, was the run configuration rather than the feed's own tag. So badge and filter ship together, when
-there is a second language to distinguish. The reversal of the earlier deletion is intended.
+landed, was the run configuration rather than the feed's own tag. So the badge and the filter ship
+together, when there is a second language to distinguish.
 
 **The component itself is built in v1**, because the transcript language control needs it (v1 D-25, D-26).
 What is deferred is *placement as metadata decoration* on episode rows, tiles, cards, show rows and the
-shows library. V2-C.1 is a rendering slice, not a component slice.
+shows library. The badge item is a rendering item, not a component item.
 
-| # | Slice | Goal | Size |
-| --- | --- | --- | --- |
-| **V2-C.1** | `LanguageBadge` across both apps | A compact squared chip with the uppercase code on episode and show items and the operator shows library. Includes translated UI strings, a language display-name source so the aria-label reads "Greek" not "EL", a contrast check, end-to-end specs in both apps, and a UX spec. It omits the badge rather than guessing when the language is unknown. **Built:** the badge is on show and episode items in both apps, contrast is checked by an accessibility audit on the page and by a worst-case plate check over artwork (which the audit cannot judge). It is not placed on the operator's show detail header. It was built ahead of V2-C.2 because it only needs a second language to exist; the filter waits for the toolbar refactor. | L |
-| **V2-C.2** | Filter shows and episodes by language | A language control in the consumer episode toolbar (single-select today), on show browse, and in the operator library filter bar, reusing the type filter. Its **own** control, not an option inside the played or downloaded filter, so "Greek and unplayed" stays expressible. It renders only when the corpus holds more than one language. | M |
+| Item | What it does |
+| --- | --- |
+| **`LanguageBadge` across both apps** | A compact squared chip with the uppercase code on episode and show items and the Workbench shows library. Includes translated UI strings, a language display-name source so the aria-label reads "Greek" not "EL", a contrast check, end-to-end specs in both apps, and a UX spec. It omits the badge rather than guessing when the language is unknown. **Built:** the badge is on show and episode items in both apps, contrast is checked by an accessibility audit on the page and by a worst-case plate check over artwork (which the audit cannot judge). It is not placed on the Workbench show detail header. It was built ahead of the filter because it only needs a second language to exist; the filter waits for the toolbar refactor |
+| **Filter shows and episodes by language** | A language control in the listener episode toolbar (single-select today), on show browse, and in the Workbench library filter bar, reusing the type filter. Its **own** control, not an option inside the played or downloaded filter, so "Greek and unplayed" stays expressible. It renders only when the corpus holds more than one language |
 
 ## 6. Turns consumers
 
@@ -110,11 +111,11 @@ groups inside a turn. It does not need anything to *read* turns. All three consu
 English-corpus improvements with standalone value, so **any of them can be pulled forward** if English
 quality becomes the priority, without touching the multilingual work.
 
-| # | Slice | Goal | Size |
-| --- | --- | --- | --- |
-| **V2-D.1** | GI speaker attribution by turn lookup | Replace regex-over-transcript-text with a char-span binary search into turns; keep regex as the fallback when `turns.json` is absent. Gated on replaying a recorded set of several thousand quotes and reporting the full transition matrix: zero name→different-name transitions are required to flip the default. | M |
-| **V2-D.2** | Turn-bounded search chunking | Chunk within turn boundaries so a window cannot span a host's question and a guest's answer; `SegmentDocument` and the LanceDB segment schema gain `speaker_ids` and `turn_ids`; retrieval eval reporting recall@k and speaker precision. It carries a schema bump and therefore a reindex, so **coordinate with any other schema change** so one rebuild covers both. | L |
-| **V2-D.3** | Player sentence-granularity cues | Optional `?granularity=sentence` on the segments contract, serving sentence cues from `turns.json` so subtitles and tap-a-quote use complete sentences instead of raw 5 to 15 s Whisper fragments. The default stays raw segments. | S |
+| Item | What it does |
+| --- | --- |
+| **GI speaker attribution by turn lookup** | Replace regex-over-transcript-text with a char-span binary search into turns; keep regex as the fallback when `turns.json` is absent. Gated on replaying a recorded set of several thousand quotes and reporting the full transition matrix: zero name-to-different-name transitions are required to flip the default |
+| **Turn-bounded search chunking** | Chunk within turn boundaries so a window cannot span a host's question and a guest's answer; `SegmentDocument` and the LanceDB segment schema gain `speaker_ids` and `turn_ids`; retrieval eval reporting recall@k and speaker precision. It carries a schema bump and therefore a reindex, so **coordinate with any other schema change** so one rebuild covers both |
+| **Player sentence-granularity cues** | Optional `?granularity=sentence` on the segments contract, serving sentence cues from `turns.json` so subtitles and tap-a-quote use complete sentences instead of raw 5 to 15 s Whisper fragments. The default stays raw segments |
 
 ## 7. Cross-lingual semantic retrieval
 
@@ -139,28 +140,27 @@ downside for a small local upside. The existing evidence (an eval of 25 queries 
 no CI gate) is not enough to decide. The swap also ripples into the insight-cluster artifacts, topic
 clustering, `search/query_router` and `search/quality_metrics.py`'s hardcoded `_ZERO_VECTOR_DIM = 384`.
 
-| # | Slice | Goal | Size |
-| --- | --- | --- | --- |
-| **V2-E.1** | Multilingual embeddings and cross-lingual search | Swap `vector_embedding_model` for a multilingual encoder; re-enable non-English chunks on the dense stage; bring along the artifacts and constants built on the hardcoded MiniLM default; dimensionality migration with a reader-support bump; full reindex with build-then-flip cutover and a rollback snapshot. **Gated on a production-derived eval set built from `search/query_log.py`**, so an English regression is detectable. | L |
+| Item | What it does |
+| --- | --- |
+| **Multilingual embeddings and cross-lingual search** | Swap `vector_embedding_model` for a multilingual encoder; re-enable non-English chunks on the dense stage; bring along the artifacts and constants built on the hardcoded MiniLM default; dimensionality migration with a reader-support bump; full reindex with build-then-flip cutover and a rollback snapshot. **Gated on an eval set built from `search/query_log.py`**, so an English regression is detectable |
 
 **When this becomes valuable.** The trigger is the application being internationalized, so that people can
-search in any language, not a date. If a full reindex is being run for some other reason at that point,
-fold this into it rather than scheduling a second outage.
+search in any language. If a full reindex is being run for another reason at that point, fold this into it
+rather than scheduling a second outage.
 
 ## 8. Word-level anchors
 
-| # | Slice | Goal | Size |
-| --- | --- | --- | --- |
-| **V2-F.1** | Forced alignment for word-level timing | Sentences gain `words: [{char_start, char_end, start_ms, end_ms}]` and `timing` becomes `word_aligned`. Needs per-language wav2vec2 aligner checkpoints, pinned per [ADR-155](../adr/ADR-155-pin-every-model-checkpoint.md). `turns.json` is already forward-compatible: additive fields only, no schema break. | L |
+| Item | What it does |
+| --- | --- |
+| **Forced alignment for word-level timing** | Sentences gain `words: [{char_start, char_end, start_ms, end_ms}]` and `timing` becomes `word_aligned`. Needs per-language wav2vec2 aligner checkpoints, pinned per [ADR-155](../adr/ADR-155-pin-every-model-checkpoint.md). `turns.json` is already forward-compatible: additive fields only, no schema break |
 
 ## 9. The LLM-as-judge substitution (applies to both v1 and v2)
 
-This is the mechanism several v2 items depend on, and it replaced a dependency that had no owner.
+This is the mechanism several v2 items depend on. It replaces a dependency that had no owner.
 
-**What changed.** v1's quality gate originally required a **native-speaker reviewer** per candidate
-language to judge whether translations preserved meaning. That reviewer was never identified, had no
-protocol, and gated the entire arc: Phases 2 through 4 all sat behind it. The replacement is an LLM judge,
-a strong public model, used for evaluation and calibration.
+**What it replaces.** v1's quality gate originally required a **native-speaker reviewer** per candidate
+language to judge whether translations preserved meaning. v1 needs an evaluator that does not depend on a
+native speaker, and an LLM judge replaces one: a strong public model, used for evaluation and calibration.
 
 **Protocol, wherever a judge is used.** Per unit the judge receives the source text, the English text, and
 one turn of source context each side, and returns structured JSON: `meaning_preserving` ∈ {yes, minor, no},
@@ -188,44 +188,41 @@ Options are an audio-capable model, or cross-ASR agreement (transcribe with two 
 a proxy) plus the FLEURS prior. Cross-ASR agreement is fully automatable and weaker than a native ear on
 real podcast audio; do not imply parity.
 
-**Honest cost.** A native speaker catches sarcasm, register, dialect and culturally loaded meaning a judge
-may miss. This is a trade: a large signal of *measurable* quality in place of a small signal of *assumed*
+**Trade-off.** A native speaker catches sarcasm, register, dialect and culturally loaded meaning a judge
+may miss. The judge gives a large signal of *measurable* quality in place of a small signal of *assumed*
 quality that was never actually obtainable.
 
 **Scope boundary.** Use the public judge for **evaluation and calibration**: bounded episodes, auditable,
 content exposure limited to a handful of episodes. Keep any **runtime** per-claim verification on the
-self-hosted GPU host, where it is private and pinnable, rather than sending every claim from every
-translated episode to a public API. The [language onboarding guide](../guides/LANGUAGE_ONBOARDING_RUNBOOK.md)
-shows the judge in use on translated units.
+[self-hosted GPU server](../guides/GLOSSARY.md#self-hosted-gpu-server-dgx), where it is private and
+pinnable, rather than sending every claim from every translated episode to a public API. The
+[language onboarding guide](../guides/LANGUAGE_ONBOARDING_RUNBOOK.md) shows the judge in use on
+translated units.
 
 ## 10. Also deferred
 
-| Item | Slice | Why it is not v1 |
-| --- | --- | --- |
-| **The model comparison** | **V2-H.1** | v1 picks one model for breadth across tier 1 and checks that it runs and produces sane output. The five-candidate × six-measurement comparison with calibrated thresholds is exactly "make translations better", and v1 D-7 means a model swap invalidates the earlier evidence anyway, so v2 re-measures from scratch regardless (v1 D-27) |
-| **Transliteration and identity aliasing** | **V2-C.3** | Not built at all in v1, because every tier-1 language is Latin script and a person's name is usually the identical string across them. The trigger is enabling a **non-Latin-script** language: tier 2 (Cyrillic) or tier 3 (CJK, Arabic). Then: canonical-name lookup, deterministic transliteration, and source-script forms written as aliases so one person does not become two (v1 D-24, D-29) |
-| **Language-ID sanity check** | **V2-H.2** | Partly built. A wrong feed tag is caught by the corpus audit and corrected with the per-feed override. A transcript that does not read as its show's declared language is refused (`languages_guard.transcript_language_contradiction`, [ADR-158](../adr/ADR-158-transcript-must-read-as-its-declared-language.md)), and `transcription/language_identification.py` names the actual language from three clips that must agree |
-| **Tier-3 prerequisites** | **V2-H.3** | Two v1 assumptions break for Japanese, Korean and Chinese and must be fixed before any of them is enabled: translation units are packed by **word count**, which is meaningless without spaces; and the speaker-name guard requires at least two tokens, so a single-token CJK name would silently un-attribute every quote in its turn |
+| Item | Why it is not v1 |
+| --- | --- |
+| **The model comparison** | v1 picks one model for breadth across tier 1 and checks that it runs and produces sane output. The five-candidate × six-measurement comparison with calibrated thresholds is exactly "make translations better", and v1 D-7 means a model swap invalidates the earlier evidence anyway, so v2 re-measures from scratch regardless (v1 D-27) |
+| **Transliteration and identity aliasing** | Not built at all in v1, because every tier-1 language is Latin script and a person's name is usually the identical string across them. The trigger is enabling a **non-Latin-script** language: tier 2 (Cyrillic) or tier 3 (CJK, Arabic). Then: canonical-name lookup, deterministic transliteration, and source-script forms written as aliases so one person does not become two (v1 D-24, D-29) |
+| **Language-ID sanity check** | Partly built. A wrong feed tag is caught by the corpus audit and corrected with the per-feed override. A transcript that does not read as its show's declared language is refused (`languages_guard.transcript_language_contradiction`, [ADR-158](../adr/ADR-158-transcript-must-read-as-its-declared-language.md)), and `transcription/language_identification.py` names the actual language from three clips that must agree |
+| **Tier-3 prerequisites** | Two v1 assumptions break for Japanese, Korean and Chinese and must be fixed before any of them is enabled: translation units are packed by **word count**, which is meaningless without spaces; and the speaker-name guard requires at least two tokens, so a single-token CJK name would silently un-attribute every quote in its turn |
 
-## 11. Notes
+## 11. Measurements
 
-### Why the v1 trim moved these items
+The items in §3 to §10 left v1 because v1 is defined as a working pipeline end to end and these are
+quality or fine-edge work. The LLM-as-judge substitution (§9) removed the arc's only human dependency,
+and several items rest on it. v1's tier 1 is entirely Latin script, which is why the aliasing work has
+no v1 consumer. The two measurements below are the instruments the v2 work starts from.
 
-Quality estimation, source verification and the operator worklist, the badge and the language filter, all
-three turns consumers, cross-lingual semantic retrieval and word-level anchors were moved here when v1 was
-trimmed. The LLM-as-judge substitution (§9) removed the arc's only human dependency, and several v2 items
-rest on it. §10 lists the items parked later: the model comparison, transliteration and identity aliasing
-(triggered by the first non-Latin-script language), the language-ID check, and the two tier-3
-prerequisites. v1's tier 1 is entirely Latin script, which is why the aliasing work has no v1 consumer.
+### The parallel-translation grid and four measurements
 
-### The parallel-translation grid and four measurements (measured 2026-10-03)
-
-Ten non-English fixtures were rewritten as translations of two authored English originals and run through
-the pipeline on a GPU host: 10 episodes, 430 units, **0 failures**, `google/translategemma-12b-it` at
-temperature 0, the same model and prompt as the five committed first-episode captures, so all fifteen are
-directly comparable. The wall time was 28 minutes for the ten, including summary, GI and KG; translation is
-about 2.5 to 3 minutes of each episode. No ASR ran (`transcribe_missing: false`; the `.vtt` twin is the
-source).
+Measured on 2026-10-03 with `google/translategemma-12b-it` at temperature 0 on the self-hosted GPU
+server. Ten non-English fixtures were rewritten as translations of two authored English originals and
+run through the pipeline: 10 episodes, 430 units, **0 failures**. The same model and prompt produced
+the five committed first-episode captures, so all fifteen are directly comparable. The wall time was 28
+minutes for the ten, including summary, GI and KG; translation is about 2.5 to 3 minutes of each
+episode. No ASR ran (`transcribe_missing: false`; the `.vtt` twin is the source).
 
 **What the grid is.** For each of three conversations, one feed holds the authored English **original** and
 five feeds hold it translated into Spanish, Italian, French, German and Portuguese. The pipeline then
@@ -254,25 +251,25 @@ units for all ten episodes, so comparison is one to one at unit level, not just 
    thing to look at.
 
 **Determinism**, as far as one observation goes: one episode's title came out identical across two
-independent runs at temperature 0. That is not a determinism claim: one episode, one field.
+independent runs at temperature 0. That is one episode and one field, so it is not a determinism claim.
 
 **What this does not measure.** Nothing here scores translation quality: there is no judge, no
 reference-based metric and no human rating. These are artifacts of a working pipeline, useful as the
-instrument the cross-model benchmark (v1 slice V.3b) points at. The five first-episode captures and the ten
-new ones share a model and prompt, so the grid is internally consistent; a model change invalidates all
-fifteen together.
+instrument the cross-model benchmark (v1 [Not yet measured](MULTILINGUAL_ARC.md#not-yet-measured))
+points at. The five first-episode captures and the ten new ones share a model and prompt, so the grid is
+internally consistent; a model change invalidates all fifteen together.
 
-### The naming vocabulary is per-language, and what that did not fix (measured 2026-10-03)
+### The naming vocabulary is per-language, and what that did not fix
 
-Every English-only naming collection known at the time became a per-language map in the extension's
-naming vocabulary: host detection, the roster, speaker resolution and the GI speaker check each read a
-per-language row, and a fail-closed intersection advertises which languages have one. English is
-unchanged: 18 of 23 converted host-detection patterns rebuild byte-identically, and the five that differ
-do so only by wrapping a single literal or turning a positional group into a named one, proven equivalent
-on 5,296 matches over 592 KB of fixture and test text.
+Measured on 2026-10-03. Every English-only naming collection known at the time became a per-language
+map in the extension's naming vocabulary: host detection, the roster, speaker resolution and the GI
+speaker check each read a per-language row, and a fail-closed intersection advertises which languages
+have one. English is unchanged: 18 of 23 converted host-detection patterns rebuild byte-identically, and
+the five that differ do so only by wrapping a single literal or turning a positional group into a named
+one, proven equivalent on 5,296 matches over 592 KB of fixture and test text.
 
-**Three defects the conversion found.** All were live, none failed a test, and each is a different shape of
-the same mistake, a hand-copy that looks complete:
+**Three defects the conversion found.** All were live, none failed a test, and each is a different shape
+of the same mistake: a copy that looks complete but is not.
 
 1. A cue pattern had eight English alternatives and the extracted row had six; the two lost were the
    progressive ("I'm speaking with X") and the inverted ("with us today is X"), whole introduction shapes
@@ -284,7 +281,7 @@ the same mistake, a hand-copy that looks complete:
    organisation name from reading as a person therefore ate the host of every German feed. Four languages
    named their host and German named nobody.
 
-Two more hand-copies were caught by A/B comparison rather than by reasoning: a generational-suffix list
+Two more copies were caught by A/B comparison rather than by reasoning: a generational-suffix list
 had been confused with a credentials list, and an introduction-affiliation list lost its two-letter tokens,
 which exist so a short real surname is not read as a function word. Both were reverted to the live sets.
 
@@ -303,7 +300,7 @@ name's" everywhere and `i['’]?m`. This widens English recall on three paths an
 
 - The source language reaches the roster, speaker resolution and the resolution prompt, and a language that
   resolved but has no row reads nothing rather than English. The GI speaker check takes a language but is
-  deliberately still called without it, because it reads the English body after the swap (D-44 in v1).
+  deliberately still called without it, because it reads the English body after the swap (v1 D-44).
 - The publish gate is asked in the feed's language everywhere in the pipeline: it checks English union the
   language's row (a reject filter, so a union can only refuse more), and a source scan in the feed-language
   test enforces that every call site passes the language. Two one-shot cleanups are exempt by name.
@@ -314,6 +311,3 @@ name's" everywhere and `i['’]?m`. This widens English recall on three paths an
 - **The five non-English rows are authored, not measured.** The English rows are gold-gated against a
   development set; nothing gates the others, and there is no non-English corpus to gate them against.
   These maps are the starting point for vocabulary that measurement discovers, not a substitute for it.
-
-<!-- Append new entries above this line. When v2 is scheduled, each §3-§8 theme gets its own PRD/RFC;
-     until then this document is the plan of record for everything deferred out of v1. -->

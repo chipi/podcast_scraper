@@ -1,8 +1,9 @@
 # ML Provider Reference
 
-This document serves as a comprehensive technical reference for the unified local ML provider (`MLProvider`) in the podcast scraper system. It details the internal pipelines, key concepts, and architectural decisions that ensure high-quality transcript processing and summarization.
-
-For general configuration, see the [Provider Configuration Quick Reference](PROVIDER_CONFIGURATION_QUICK_REFERENCE.md).
+This page is a technical reference for the unified local ML provider (`MLProvider`): its internal
+pipelines, its key concepts and the architectural decisions behind transcript processing and
+summarization. It does not teach a task; for configuration, see the
+[Provider Configuration Quick Reference](PROVIDER_CONFIGURATION_QUICK_REFERENCE.md).
 
 ---
 
@@ -11,7 +12,7 @@ For general configuration, see the [Provider Configuration Quick Reference](PROV
 The `MLProvider` is a unified implementation that handles three core capabilities using local machine learning models:
 
 1. **Transcription**: Using **Whisper** (OpenAI's open-source model).
-2. **Speaker Detection**: using **spaCy** (Named Entity Recognition), added by an installed extension: the speaker and host detection methods belong to the speaker stage, which `providers/extensible.py` attaches to a provider when the extension registers them. Without it a public install detects no speakers.
+2. **Speaker detection** (spaCy NER). Added by an installed [extension](GLOSSARY.md#extension). The speaker stage attaches through `providers/extensible.py`. Without it, this repository detects no speakers.
 3. **Summarization**: Using **Hugging Face Transformers** (BART, LED, PEGASUS).
 
 ### Overall ML Pipeline
@@ -20,14 +21,14 @@ The `MLProvider` is a unified implementation that handles three core capabilitie
 flowchart TD
     subgraph MLProvider [MLProvider Unified Pipeline]
         direction TB
-        Audio([Raw Audio]) --> Transcribe[Transcription Pipeline\n(Whisper)]
-        Metadata([Episode Metadata]) --> Detect[Speaker Detection Pipeline\n(spaCy)]
+        Audio([Raw Audio]) --> Transcribe["Transcription Pipeline<br/>(Whisper)"]
+        Metadata([Episode Metadata]) --> Detect["Speaker Detection Pipeline<br/>(spaCy)"]
 
-        Transcribe --> Screenplay[Screenplay Formatting\n(Integration)]
+        Transcribe --> Screenplay["Screenplay Formatting<br/>(Integration)"]
         Detect --> Screenplay
 
-        Screenplay --> Preprocess[Preprocessing Pipeline\n(Sanitation)]
-        Preprocess --> Summarize[Summarization Pipeline\n(MAP-REDUCE)]
+        Screenplay --> Preprocess["Preprocessing Pipeline<br/>(Sanitation)"]
+        Preprocess --> Summarize["Summarization Pipeline<br/>(MAP-REDUCE)"]
 
         Summarize --> Results([Final Transcript + Summary])
     end
@@ -44,7 +45,7 @@ flowchart TD
 * **Unified Implementation**: Matches the pattern of cloud providers (like OpenAI), where a single provider class orchestrates multiple tasks using shared underlying libraries.
 * **Optimized Lazy Loading**: Models are loaded into memory only when first requested **and** only if the corresponding provider is configured to use local ML (e.g., Transformers won't load if `summary_provider="openai"`). This saves significant memory during hybrid cloud/local runs.
 * **Device Awareness**: Automatic detection and utilization of the best available hardware accelerator:
-  * **MPS** (Apple Silicon GPU)
+  * **[MPS](GLOSSARY.md#mps)** (Apple Silicon GPU)
   * **CUDA** (NVIDIA GPU)
   * **CPU** (Fallback)
 * **Thread Safety**: Explicitly marked as requiring separate instances per worker (`_requires_separate_instances = True`) because most Hugging Face and Whisper models are not natively thread-safe.
@@ -55,7 +56,7 @@ flowchart TD
 
 The transcription pipeline converts raw audio into structured text with timing information.
 
-### 2.1 Workflow
+### Workflow
 
 ```mermaid
 flowchart LR
@@ -72,9 +73,9 @@ flowchart LR
 1. **Audio Loading**: Loads MP3/WAV files.
 2. **Whisper Invocation**: Transcribes using the configured model (e.g., `base.en`, `small.en`).
 3. **Segment Generation**: Captures start/end timestamps for every sentence or phrase.
-4. **Screenplay Formatting**: rotates through `screenplay_num_speakers` speakers on silence gaps (`screenplay_gap_s`) to produce a "script-style" transcript (`format_screenplay_from_segments`). Speaker names come from an installed speaker stage; without one the labels are numbered.
+4. **Screenplay Formatting**: rotates through `num_speakers` speakers on silence gaps (`screenplay_gap`) to produce a "script-style" transcript (`format_screenplay_from_segments`). Speaker names come from an installed speaker stage; without one the labels are numbered.
 
-### 2.2 Whisper Device Detection
+### Whisper Device Detection
 
 Whisper performance varies wildly based on hardware. The system prefers:
 
@@ -86,22 +87,23 @@ Whisper performance varies wildly based on hardware. The system prefers:
 
 ## Speaker Detection Pipeline
 
-> **Extension-provided.** This section describes the speaker stage an installed extension adds
-> (`providers/extensible.py`). A public-only install runs no speaker detection.
+> **Extension-provided.** This section describes the speaker stage an installed
+> [extension](GLOSSARY.md#extension) adds (`providers/extensible.py`). This repository without an
+> extension runs no speaker detection.
 
 The system uses Named Entity Recognition (NER) to identify potential hosts and guests from episode metadata.
 
-### 3.1 Multi-Stage Analysis
+### Multi-stage analysis
 
 ```mermaid
 flowchart TD
-    Metadata([Feed & Episode Metadata]) --> Feed[Feed-Level Detection\n(RSS Title/Desc)]
-    Metadata --> Episode[Episode-Level Detection\n(Title/Desc)]
+    Metadata([Feed & Episode Metadata]) --> Feed["Feed-Level Detection<br/>(RSS Title/Desc)"]
+    Metadata --> Episode["Episode-Level Detection<br/>(Title/Desc)"]
 
-    Feed --> NER[spaCy NER\n(PERSON Entities)]
+    Feed --> NER["spaCy NER<br/>(PERSON Entities)"]
     Episode --> NER
 
-    NER --> Heuristics[Pattern Heuristics\n(with, featuring)]
+    NER --> Heuristics["Pattern Heuristics<br/>(with, featuring)"]
     Heuristics --> Speakers([Detected Hosts & Guests])
 
     style Metadata fill:#e1f5ff
@@ -113,21 +115,22 @@ flowchart TD
 3. **Pattern Heuristics**: Uses `spaCy` to identify `PERSON` entities and applies heuristics (e.g., "with", "featuring", "interviewing") to differentiate between hosts and guests.
 4. **Cross-Episode Analysis**: (Optional) Analyzes patterns across multiple episodes to solidify host identification.
 
-### 3.2 Detection Models
+### Detection models
 
 The system supports standard `spaCy` models:
 
 * `en_core_web_sm`: Fastest, suitable for basic testing.
 * `en_core_web_md`: Good balance of accuracy and speed.
 * `en_core_web_lg`: Best accuracy for identifying names in noisy descriptions.
+* `en_core_web_trf`: Transformer-based, higher quality; the default `ner_model`.
 
 ---
 
 ## Preprocessing Pipeline (Sanitation)
 
-Before any text reaches a summarization model, it undergoes a multi-stage "hard cleaning" process. Hard cleaning was found to be the single most important factor for preventing model hallucinations and "scaffolding echo" (a model repeating the prompt's own instructions) ([issue 83](https://github.com/chipi/podcast_scraper/issues/83)).
+Before any text reaches a summarization model, it undergoes a multi-stage "hard cleaning" process. Hard cleaning prevents model hallucinations and "scaffolding echo" (a model repeating the prompt's own instructions); it is the single most important factor for both.
 
-### 4.1 Processing Order
+### Processing order
 
 ```mermaid
 flowchart LR
@@ -154,7 +157,7 @@ flowchart LR
 
 The summarization system uses a **MAP-REDUCE** architecture designed to handle transcripts ranging from 5 minutes to 2 hours.
 
-### 5.1 Summarization Flow
+### Summarization flow
 
 ```mermaid
 flowchart TD
@@ -192,7 +195,7 @@ flowchart TD
     style Complete fill:#d4edda
 ```
 
-### 5.2 MAP Phase (Compression)
+### MAP phase (compression)
 
 Individual transcript chunks are summarized in parallel (on CPU) or sequentially (on GPU).
 
@@ -200,7 +203,7 @@ Individual transcript chunks are summarized in parallel (on CPU) or sequentially
 * **Parallelism**: CPU uses `ThreadPoolExecutor` (up to 4 workers). GPU/MPS is sequential to avoid OOM.
 * **Output**: Each chunk produces 80-160 tokens of bullet-style notes.
 
-### 5.3 REDUCE Phase (Synthesis)
+### REDUCE phase (synthesis)
 
 The system dynamically selects a synthesis strategy based on the total token count of the combined chunk summaries:
 
@@ -211,28 +214,31 @@ The system dynamically selects a synthesis strategy based on the total token cou
 | **Transition Zone** | 3,500 - 4,500 (BART)<br>5,500 - 6,500 (LED) | Smoothly switches to extractive to avoid quality degradation. |
 | **Extractive Fallback** | > 4,500 (BART)<br>> 6,500 (LED) | Selects representative chunks (start, middle, 25/50/75%, end) to form final summary. |
 
-### 5.4 Model Selection Strategy (Aliases)
+### Model selection
 
-To ensure stability, only validated model aliases are supported for the `transformers` provider. Direct model IDs are rejected.
+`summary_model` and `summary_reduce_model` take an alias, or the full Hugging Face ID of a model on the allowlist (`ALLOWED_HUGGINGFACE_MODELS` in `config_constants.py`). Any other model raises `ValueError`.
 
-* **MAP Models**:
-  * `bart-large`: `facebook/bart-large-cnn` (Production default, best quality, ~2GB)
-  * `bart-small`: `facebook/bart-base` (Test/Dev, faster, ~500MB)
-* **REDUCE Models**:
-  * `long`: `allenai/led-large-16384` (Production default, 16k context, ~2.5GB)
-  * `long-fast`: `allenai/led-base-16384` (Faster, ~1GB)
+* **MAP models**:
+  * `bart-small`: `facebook/bart-base` (~500MB). The MAP model of the default mode `ml_bart_led_autoresearch_v1`.
+  * `bart-large`: `facebook/bart-large-cnn` (best BART quality, ~2GB)
+  * `pegasus-cnn`: `google/pegasus-cnn_dailymail` (~2.5GB). The MAP model of the `ml_prod_authority_v1` mode, and the fallback when neither a mode nor `summary_model` is set.
+* **REDUCE models**:
+  * `long-fast`: `allenai/led-base-16384` (16k context, ~1GB). The REDUCE model of both modes above, and the fallback when neither a mode nor `summary_reduce_model` is set.
+  * `long`: `allenai/led-large-16384` (16k context, ~2.5GB)
+
+The default `summary_mode_id` is `ml_bart_led_autoresearch_v1`. While a mode is set, the mode's models override `summary_model` and `summary_reduce_model`, unless `summary_mode_precedence` is `config`.
 
 ---
 
-## Performance & Quality
+## Performance and quality
 
-### 6.1 Performance Characteristics
+### Performance characteristics
 
 * **Direct Summarization**: <5s for transcripts ≤1024 tokens.
 * **MAP-REDUCE**: ~3s per chunk (varies by hardware).
 * **Memory**: High-quality models require 2-3GB of VRAM/RAM.
 
-### 6.2 Quality Validation
+### Quality validation
 
 The system applies several "safety gates" to the final summary:
 
@@ -242,11 +248,11 @@ The system applies several "safety gates" to the final summary:
 
 ---
 
-## Current State & Frozen Baseline
+## Current state and frozen baseline
 
-The BART/LED implementation is considered **stable and frozen**: it receives bug fixes, not behaviour changes ([issue 83](https://github.com/chipi/podcast_scraper/issues/83)).
+The BART/LED implementation is **stable and frozen**: it receives bug fixes, not behaviour changes.
 
-### 7.1 Known Model-Level Limitations
+### Known model-level limitations
 
 The following issues are architectural limits of BART/LED, not bugs:
 
@@ -266,10 +272,9 @@ config keys and the `llama-cpp-python` dependency are gone; `summary_provider` n
 ## SummLlama (summary_provider: summllama)
 
 Single-pass summarization with a causal LM (`DISLab/SummLlama3.2-3B` by default, `summllama_model`)
-running in process: no daemon, no MAP/REDUCE (`providers/ml/summllama_provider.py`, tracked in
-[issue 571](https://github.com/chipi/podcast_scraper/issues/571)). For a local model served over HTTP
-instead, use `ollama` ([Ollama Provider Guide](OLLAMA_PROVIDER_GUIDE.md)) or `vllm` ([Provider Deep
-Dives](PROVIDER_DEEP_DIVES.md#10-vllm-qwen-and-the-litellm-gateway)).
+running in process: no daemon, no MAP/REDUCE (`providers/ml/summllama_provider.py`). For a local
+model served over HTTP instead, use `ollama` ([Ollama Provider Guide](OLLAMA_PROVIDER_GUIDE.md)) or
+`vllm` ([Provider Deep Dives](PROVIDER_DEEP_DIVES.md#10-vllm-qwen-and-the-litellm-gateway)).
 
 ---
 
@@ -283,49 +288,46 @@ The BART/LED implementation serves as the **Classic Summarizer Baseline**. Also 
 
 ---
 
-## Hardware Acceleration & Scaling
+## Hardware acceleration and scaling
 
 The performance and feasibility of local ML models depend heavily on your hardware configuration.
 
-### 9.1 Device Preferences
+### Device preferences
 
 The system automatically detects and utilizes hardware accelerators:
 
-1. **Apple Silicon (MPS)**: Highly efficient for both transcription and summarization. Unified memory allows running larger models (7B-14B) than typical consumer GPUs.
+1. **Apple Silicon ([MPS](GLOSSARY.md#mps))**: Highly efficient for both transcription and summarization. Unified memory allows running larger models (7B-14B) than typical consumer GPUs.
 2. **NVIDIA (CUDA)**: The gold standard for high-throughput server processing.
 3. **CPU**: Fallback mode. Uses FP32 for stability. Parallelism is achieved via `ThreadPoolExecutor` for map-phase chunks.
 
-### 9.1.1 MPS Exclusive Mode (Apple Silicon)
+### MPS exclusive mode (Apple Silicon)
 
-When both Whisper transcription and summarization use MPS on Apple Silicon, the system can serialize GPU work to prevent memory contention. This is enabled by default (`mps_exclusive: true`) and ensures:
+When both Whisper transcription and summarization use MPS, the pipeline serializes GPU work so the
+two models do not compete for one GPU memory pool: all transcription finishes before summarization
+starts, while downloads, RSS parsing and file I/O stay parallel. The setting is on by default.
 
-* **Transcription completes first**: All Whisper transcriptions finish before summarization starts
-* **I/O remains parallel**: Downloads, RSS parsing, and file I/O continue in parallel
-* **Memory safety**: Prevents both models from competing for the same GPU memory pool
+| Where | Setting |
+| :--- | :--- |
+| Config file | `mps_exclusive: true` or `false` |
+| CLI | `--mps-exclusive` (default) or `--no-mps-exclusive` |
+| Environment | `MPS_EXCLUSIVE=1` or `MPS_EXCLUSIVE=0` |
 
-**When to disable**: If you have sufficient GPU memory (e.g., M4 Pro with 48GB+ unified memory) and want maximum throughput, you can disable exclusive mode (`mps_exclusive: false` or `--no-mps-exclusive`) to allow concurrent GPU operations.
+When to turn it off, and how it interacts with `transcription_device` and `summarization_device`,
+is under `MPS_EXCLUSIVE` in the [Configuration reference](../api/CONFIGURATION.md). MPS stability
+problems are covered in the [Segfault Mitigation Guide](SEGFAULT_MITIGATION.md).
 
-**Configuration**:
+### Long content (30k-40k tokens)
 
-* Config file: `mps_exclusive: true/false`
-* CLI: `--mps-exclusive` (default) or `--no-mps-exclusive`
-* Environment: `MPS_EXCLUSIVE=1` (enable) or `MPS_EXCLUSIVE=0` (disable)
+A single context window of 40,000 tokens is not used, even on large-memory hardware: attention cost
+grows quadratically and quality degrades in the middle of long inputs. The pipeline instead:
 
-See [Segfault Mitigation Guide](../guides/SEGFAULT_MITIGATION.md) for more details on MPS stability.
+* Sends any content that exceeds the model's native context window (typically 600-1024 tokens for BART) through **MAP-REDUCE**.
+* Spends extra RAM/VRAM on a larger model (`bart-large` instead of `bart-small`) and more parallel chunks, not on a longer context window.
+* Consolidates extremely long transcripts with hierarchical reduction.
 
-### 9.2 Scaling for Long Content (30k-40k Tokens)
+### Evidence stack and Grounded Insights (GIL)
 
-Even on high-end hardware (e.g., Mac Studio or MBP M4 Pro with 48GB+ RAM), attempting to process 40,000 tokens in a single context window is often counterproductive due to quadratic attention complexity and quality degradation ("lost in the middle").
-
-**The system-enforced scaling strategy is:**
-
-* **Never Brute-Force**: Always use the **MAP-REDUCE** pipeline for content exceeding the model's native context window (typically 600-1024 tokens for BART).
-* **Memory vs. Context**: Use large RAM/VRAM to run **better** models (e.g., `bart-large` vs `bart-small`) and more **parallel chunks**, rather than attempting to increase the context window beyond the model's training limit.
-* **Recursive Reduction**: For extremely long transcripts, the system uses hierarchical reduction to consolidate summaries without losing key insights.
-
-### 9.3 Evidence Stack and Grounded Insights (GIL)
-
-The **evidence stack** provides embedding, extractive QA, and NLI models used by the Grounded Insight Layer (GIL) when enabled. These load **lazily** (on first use when GIL or a dependent feature runs):
+The **evidence stack** provides embedding, extractive QA, and [NLI](GLOSSARY.md#nli) models used by the Grounded Insight Layer (GIL) when enabled. These load **lazily** (on first use when GIL or a dependent feature runs):
 
 * **Embedding**: `embedding_loader` — sentence embeddings (e.g. MiniLM, mpnet); used for similarity and retrieval.
 * **Extractive QA**: `extractive_qa` — question-answering over context; returns answer spans with character offsets and scores; used for quote extraction ("What evidence supports this insight?").
@@ -333,7 +335,7 @@ The **evidence stack** provides embedding, extractive QA, and NLI models used by
 
 Config keys: `embedding_model`, `extractive_qa_model`, `extractive_qa_device`, `nli_model`, `nli_device`. Model IDs can be aliases (e.g. `minilm-l6`, `roberta-squad2`, `nli-deberta-base`) or full HuggingFace IDs.
 
-### 9.4 Summarization strategies compared
+### Summarization strategies compared
 
 | Strategy | Model Class | Context Handling |
 | :--- | :--- | :--- |

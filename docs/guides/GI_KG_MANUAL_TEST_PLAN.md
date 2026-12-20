@@ -82,10 +82,10 @@ Prereqs: keys for your profile (see config/examples/.env.example when using clou
 Optional acceptance-style session:
   make test-acceptance CONFIGS="<operator.yaml>"
 
-Docs: docs/wip/manual-test-plan-gi-kg.md, docs/api/CONFIGURATION.md#rss-and-multi-feed-corpus-github-440
+Docs: docs/wip/manual-test-plan-gi-kg.md, docs/api/CONFIGURATION.md#rss-and-multi-feed-corpus
 ```
 
-**Append / resume:** set **`append: true`** on the operator YAML, same **`--feeds-spec`**, run twice. [CONFIGURATION.md — Append / resume](../api/CONFIGURATION.md#append-resume-github-444).
+**Append / resume:** set **`append: true`** on the operator YAML, same **`--feeds-spec`**, run twice. [CONFIGURATION.md — Append / resume](../api/CONFIGURATION.md#append-resume).
 
 ---
 

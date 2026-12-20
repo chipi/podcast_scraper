@@ -32,8 +32,7 @@ Practical guides for using and developing Podcast Scraper.
 | [Markdown Linting](MARKDOWN_LINTING_GUIDE.md) | Markdown style and linting practices |
 | [Engineering Process](ENGINEERING_PROCESS.md) | How the lifecycle of features, architectural changes and technical decisions is managed through the PRD / UXS / RFC / ADR chain; read before editing PRDs, UXS, RFCs, ADRs or architecture narrative |
 | [Dev/prod env-detect removal](DEV_PROD_ENV_DETECT_REMOVAL.md) | Why the runtime "is this a test run?" heuristic that silently flipped model defaults between test and production values was removed |
-| [Mounting the evaluation research checkout](EVAL_RESEARCH_MOUNT.md) | How to check out the evaluation research tree alongside the application so one agent or person sees both in one tree |
-| [Splitting a surface into a private repo](SPLITTING_A_SURFACE_INTO_A_PRIVATE_REPO.md) | Rules for moving a whole surface (infra, ops, a corpus, a research area) out of this repo into a private one, taken from an earlier split |
+| [Move a surface into a private repository](SPLITTING_A_SURFACE_INTO_A_PRIVATE_REPO.md) | Rules, sweeps and checks for moving a whole surface (infrastructure, operations, a corpus, a research area) out of this repository into a private one |
 | [Segfault Mitigation](SEGFAULT_MITIGATION.md) | Diagnosing and mitigating segmentation faults during pipeline execution, particularly at process shutdown |
 
 ## Corpus operations
@@ -46,7 +45,8 @@ Practical guides for using and developing Podcast Scraper.
 | [Corpus reprocessing runbook](CORPUS_REPROCESSING.md) | How to rebuild an existing corpus's artifacts by re-running the real profile-driven pipeline (stages an installed extension provides, such as diarization, cleaning and GI, apply only with that extension) |
 | [News API keys](NEWS_API_KEYS.md) | How a news source that uses a keyed API gets its key: `api_key_env` per source, a gitignored `.env` locally, a `PROD_<NAME>_API_KEY` GitHub secret in production |
 | [Corpus upgrade framework](CORPUS_UPGRADE.md) | Managed, idempotent migrations for moving a deployed corpus across releases |
-| [Onboarding a new language](LANGUAGE_ONBOARDING_RUNBOOK.md) | Measurement runbook: the order of work and the measurement traps for onboarding a new language |
+| [Onboard a new language](LANGUAGE_ONBOARDING_RUNBOOK.md) | How-to: the numbered steps, gates and expected results for enabling and measuring a new language |
+| [How language onboarding is measured](LANGUAGE_ONBOARDING_MEASUREMENT.md) | Explanation: why each gate is set where it is, what the ASR repair steps do, and what the translation measurements showed |
 
 ## Testing
 

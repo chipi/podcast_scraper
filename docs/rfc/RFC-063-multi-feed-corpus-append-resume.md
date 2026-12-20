@@ -175,7 +175,7 @@ segment when only one feed and no multi-feed mode, **or** always use `feeds/<id>
 ### 6. CLI and config surface
 
 - Positional `rss` preserved; add `--rss URL` (repeatable), **`--feeds-spec`** for structured corpus **`feeds.spec.yaml`**, and/or legacy **`--rss-file`** line list ([RFC-077](RFC-077-viewer-feeds-and-serve-pipeline-jobs.md)).
-- Config file: `rss` as string **or** list, or dedicated `feeds:` / `rss_urls:` list (entries may include per-feed overrides) — merge rules documented in [CONFIGURATION.md](../api/CONFIGURATION.md#rss-and-multi-feed-corpus-github-440).
+- Config file: `rss` as string **or** list, or dedicated `feeds:` / `rss_urls:` list (entries may include per-feed overrides) — merge rules documented in [CONFIGURATION.md](../api/CONFIGURATION.md#rss-and-multi-feed-corpus).
 - Aggregated exit code: non-zero if any feed failed.
 
 ### 7. Supplementary artifacts (holistic operations)

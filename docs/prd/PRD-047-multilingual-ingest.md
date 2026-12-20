@@ -8,7 +8,7 @@
   - [RFC-005](../rfc/RFC-005-whisper-integration.md), [RFC-106](../rfc/RFC-106-tiered-dgx-service-fallback.md), [RFC-109](../rfc/RFC-109-per-episode-observability-manifest.md)
 - **Related ADRs**: [ADR-155](../adr/ADR-155-pin-every-model-checkpoint.md) (pin every model checkpoint)
 - **Related PRDs**: [PRD-044](PRD-044-operator-shows-library.md) (operator shows library)
-- **Arc notes**: [MULTILINGUAL_ARC](../architecture/MULTILINGUAL_ARC.md) — arc shape, the slice plan (§4), decisions and running notes
+- **Arc notes**: [MULTILINGUAL_ARC](../architecture/MULTILINGUAL_ARC.md) — arc shape, what is built (§4), decisions and running notes
 - **Scope**: pipeline (ingest → transcript → translation → ad-free base → existing intelligence layers), player transcript/quote surfaces, language visibility and filtering, operator feed config. No non-English UI.
 
 ---
@@ -354,9 +354,8 @@ specific language before it has passed the gate.
 ## Phasing
 
 Phase numbering means one thing across this PRD and the turns artifact, RFC-124 and translation verification. The demand and bake-off
-validation step is **Gate V**, not a phase, because it produces evidence rather than software. The
-per-slice breakdown — each slice sized as one issue, with dependencies and acceptance criteria — lives
-in [MULTILINGUAL_ARC §4](../architecture/MULTILINGUAL_ARC.md#4-slice-plan).
+validation step is **Gate V**, not a phase, because it produces evidence rather than software. What
+is built, phase by phase, is listed in [MULTILINGUAL_ARC §4](../architecture/MULTILINGUAL_ARC.md#4-slice-plan).
 
 - **Phase 0: English as a declared language.** **Ships on its own, before Gate V.** Parsing and
   persisting the feed's declared language with its per-show backfill (FR1.1); normalization and

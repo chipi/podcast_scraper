@@ -35,7 +35,7 @@ values; use **YAML/JSON** for shared defaults. See [Configuration API — Twelve
 
 ---
 
-## Pipeline run (profile + operator + feeds)
+## Pipeline run (profile + config file + feeds)
 
 ```bash
 python -m podcast_scraper.cli \
@@ -50,7 +50,7 @@ Details: [Installation guide — A typical run](INSTALLATION_GUIDE.md#typical-ru
 
 ---
 
-## Diagnostic Commands (Issue #379)
+## Diagnostic Commands
 
 ```bash
 # Run diagnostic checks
@@ -181,7 +181,7 @@ mkdocs serve                 # http://localhost:8000 (docs site; same default po
 ## Evaluation and Profiles
 
 The experiment, run-promote, profile-freeze and profile-diff commands are retired
-from this repository ([#2134](https://github.com/chipi/podcast_scraper/issues/2134)).
+from this repository.
 The deployment profiles you pass with `--profile` are described in
 [Pipeline profiles](https://github.com/chipi/podcast_scraper/blob/main/config/profiles/README.md).
 

@@ -25,21 +25,21 @@ vision for where the system is heading.
 
 **Corpus search:** **Hybrid retrieval** (BM25 + dense vector via RRF over a two-tier LanceDB index, with compound results — RFC-090) is the **only** search backend; the earlier FAISS vector search (RFC-061) was retired and there is no fallback ([ADR-099](../adr/ADR-099-lancedb-first-single-index-search.md)). KG-proximity was evaluated and rejected as a signal (RFC-091); relational structure comes from typed edges. See [Architecture — Phase 5a](ARCHITECTURE.md#phase-5a-corpus-search) and the [Server Guide](../guides/SERVER_GUIDE.md).
 
-## Arcs in flight
+## Design notes for multi-phase work
 
-Working notes for a multi-phase body of work — the arc's shape, its slice plan, the code facts it
-rests on, the decisions taken, and a running log. One per arc; retired when the arc closes.
+Design notes for a body of work that ships in phases: its shape, what is built, the code facts it
+rests on, and the decisions taken.
 
 | Document | Purpose |
 | --- | --- |
-| [Multilingual ingest (v1)](MULTILINGUAL_ARC.md) | Source-language capture with English-normalized intelligence — phase ladder, slice plan (each slice one issue), the code facts the arc rests on, and decisions D-1…D-20. Pulls together [PRD-047](../prd/PRD-047-multilingual-ingest.md) and [RFC-124](../rfc/RFC-124-multilingual-transcription-and-translation.md) |
-| [Multilingual ingest (v2)](MULTILINGUAL_ARC_V2.md) | The continuation — everything deferred out of v1 with its slices and the reason: claim verification, quality estimation, the language badge and filter, the turns consumers, cross-lingual retrieval, word-level anchors. Parked; no PRD or RFC yet |
+| [Multilingual ingest (v1)](MULTILINGUAL_ARC.md) | Source-language capture with English-normalized intelligence — current behaviour, the phase ladder, what is built, the code facts the design rests on, and the design decisions D-1…D-44. Pulls together [PRD-047](../prd/PRD-047-multilingual-ingest.md) and [RFC-124](../rfc/RFC-124-multilingual-transcription-and-translation.md) |
+| [Multilingual ingest (v2)](MULTILINGUAL_ARC_V2.md) | The continuation — everything deferred out of v1 with the reason: claim verification, quality estimation, the language badge and filter, the turns consumers, cross-lingual retrieval, word-level anchors. Status: planned; the translated-from label and the language badge are built |
 
 ## Target state
 
 | Document | Purpose |
 | --- | --- |
-| [Platform Architecture Blueprint](PLATFORM_ARCHITECTURE_BLUEPRINT.md) | Platform plan written in April 2026 — multi-tenant platform, distributed ML, two-tier deployment, observability, deployment lifecycle. Its history note lists what was superseded or not built. Concrete RFCs are broken out from individual sections as implementation begins. |
+| [Platform Architecture Blueprint](PLATFORM_ARCHITECTURE_BLUEPRINT.md) | Platform plan — multi-tenant platform, distributed ML, two-tier deployment, observability, deployment lifecycle. Its history note lists what was superseded or not built. Concrete RFCs are broken out from individual sections as implementation begins. |
 
 ## Data contracts (ontology specifications)
 
@@ -48,8 +48,8 @@ rests on, the decisions taken, and a running log. One per arc; retired when the 
 | [corpus/ontology-v3.md](corpus/ontology-v3.md) | **Unified corpus ontology v3**: KG 3.0, which every served KG file has been since the KG 3.0 corpus migration (`0051_kg_3_0`, [Corpus upgrade framework](../guides/CORPUS_UPGRADE.md)). Content types and sources as nodes ([ADR-178](../adr/ADR-178-ontology-v3-in-two-halves.md)) |
 | [corpus/news-item-1.0.md](corpus/news-item-1.0.md) | The news item contract (`news-item-1.0`): fields, layout and skip reasons of a news article |
 | [corpus/ontology.md](corpus/ontology.md) | **Unified corpus ontology (v2)**: the KG 2.x names readers still accept, and the GI contract. Two-tier edge contract, `Person`/`Organization`/`Podcast` first-class, ABOUT/MENTIONS_PERSON/MENTIONS_ORG, `insight_type`+`position_hint`. ([RFC-097](../rfc/RFC-097-unified-kg-gi-ontology-v2.md)) |
-| [gi/](gi/ontology.md) | Grounded Insight Layer (GIL) ontology — **superseded by `corpus/ontology.md` for v3.0+**; retained for v1/v2 archaeology |
-| [kg/](kg/README.md) | Knowledge Graph (KG) ontology — **superseded by `corpus/ontology.md` for v2.0+**; retained for v1 archaeology |
+| [gi/](gi/ontology.md) | Grounded Insight Layer (GIL) ontology — **superseded by `corpus/ontology.md` for v3.0+**; retained as the reference for v1 and v2 data |
+| [kg/](kg/README.md) | Knowledge Graph (KG) ontology — **superseded by `corpus/ontology.md` for v2.0+**; retained as the reference for v1 data |
 
 ## Diagrams
 
