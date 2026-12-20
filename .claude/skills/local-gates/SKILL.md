@@ -1,6 +1,6 @@
 ---
 name: local-gates
-description: Run the local checks that match what changed, and only those, each ending PASS or FAIL — black/isort/flake8/mypy/bandit/docstrings and the tests that name a changed module for Python, markdownlint with the repo config and the strict docs build for Markdown, vitest-related and vue-tsc for the viewer, actionlint for workflows. Use when about to commit or push, or asked to "run the gates", "lint what I changed", "check this before pushing", or "is this ready".
+description: Run the local checks that match what changed, and only those, each ending PASS or FAIL — black/isort/flake8/mypy/bandit/docstrings and the tests that name a changed module for Python, markdownlint with the repo config and the strict docs build for Markdown, vitest-related and vue-tsc for the viewer (workflows are not checked locally; CI's lint job runs actionlint). Use when about to commit or push, or asked to "run the gates", "lint what I changed", "check this before pushing", or "is this ready".
 ---
 
 # local-gates
@@ -25,7 +25,7 @@ rewrite files, `make format`.
 | `*.md` | markdownlint with `.markdownlint.json` |
 | `docs/**`, `mkdocs.yml` | `make docs` (strict) |
 | `web/workbench/{src,e2e}` | `vitest related --run`, vue-tsc (app config) |
-| `.github/workflows/*.yml` | actionlint |
+| `.github/workflows/*.yml` | none: only CI's lint job checks them (`actionlint`, not installed here) |
 
 `NODE_OPTIONS` is unset inside the script: an inherited `--require` shim path makes every node
 step die with MODULE_NOT_FOUND (see the top of the Makefile).
