@@ -1,6 +1,7 @@
 # ADR-132: Per-episode processing manifest — schema, stage ownership, and versioning
 
-- **Status**: Proposed
+- **Status**: Accepted (`workflow/processing_manifest.py`). The corpus-level ledger is the
+  `processing_manifests` table, not a `manifest.jsonl` file.
 - **Date**: 2026-07-27
 - **Authors**: Marko Dragoljevic
 - **Related RFCs**: [RFC-109](../rfc/RFC-109-per-episode-observability-manifest.md) (the operating

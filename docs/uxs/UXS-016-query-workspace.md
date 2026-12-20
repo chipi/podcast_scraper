@@ -1,6 +1,7 @@
 # UXS-016: Query Workspace (operator viewer)
 
-- **Status**: Draft
+- **Status**: Active (`components/search/SearchTab.vue`); the As built table lists what is not
+  built yet
 - **Authors**: Podcast Scraper Team
 - **Parent UXS**: [UXS-001: Workbench](UXS-001-workbench.md) — shared tokens, typography, layout, states
 - **Related PRDs**:

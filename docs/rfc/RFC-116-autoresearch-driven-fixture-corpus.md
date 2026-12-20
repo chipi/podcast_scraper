@@ -1,9 +1,8 @@
 # RFC-116: Autoresearch-Driven Fixture Corpus
 
-- **Status**: Draft — the v3 text/transcript/manifest side landed
-  (`scripts/build_v3_fixtures.py`); this RFC is the standing **driver for the next generation of
-  the fixture corpus** (audio TTS, the 500–1000 → 10k-episode scale-up, and new failure modes the
-  autoresearch programme keeps surfacing). Living design — append new failure modes here.
+- **Status**: Draft, because it is a standing design that collects new failure modes. Built: the
+  v3 text, transcript and manifest side (`scripts/build_v3_fixtures.py`). Not built: audio TTS and
+  the 500–1000 → 10k-episode scale-up. Append new failure modes here.
 - **Authors**: Marko Dragoljevic (chipi), Claude
 - **Stakeholders**: Operator (sign-off), corpus / eval / fixture maintainers
 - **Related Documents**: `scripts/build_v3_fixtures.py` (the generator)

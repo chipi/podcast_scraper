@@ -1,6 +1,6 @@
 # UXS-019: News in the public viewer
 
-- **Status**: Draft
+- **Status**: Active
   - **Amended:** the node rail and the type chip default, read with
     [RFC-139](../rfc/RFC-139-every-entity-every-source.md) (entities are source-agnostic).
 - **Authors**: Marko Dragoljevic
@@ -388,7 +388,8 @@ No graph change in News 1.0. Article and publisher nodes are later (see Scope).
 
 ## Open questions
 
-- **The item detail route's name:** the read side names it when it is written.
+- **The item detail route's name:** closed. The read side serves it as
+  `GET /api/corpus/news/item` (`server/routes/corpus_news.py`).
 
 ## Revision history
 

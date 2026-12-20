@@ -1,6 +1,7 @@
 # ADR-133: `metadata.json` vs the processing manifest — purpose split and source of truth
 
-- **Status**: Proposed
+- **Status**: Accepted. Built: write-both (`workflow/episode_processor.py`). Not built: dropping
+  the duplicated provenance fields from `metadata.json`.
 - **Date**: 2026-07-27
 - **Authors**: Marko Dragoljevic
 - **Related RFCs**: [RFC-109](../rfc/RFC-109-per-episode-observability-manifest.md)

@@ -325,7 +325,7 @@ duration) belongs in RFC-062.
 
 **Status: specified, not built.** No `InsightCard` component exists in
 `web/workbench/src` (checked 2026-10-05); the feature UXSs that cite it (UXS-007,
-UXS-009, UXS-010) are Draft. This subsection is the contract for when it is built, so
+UXS-009, UXS-010) draw their insights without it. This subsection is the contract for when it is built, so
 there is nothing for an e2e test to assert yet.
 
 The **InsightCard** is a reusable card component for multiple feature UXSs

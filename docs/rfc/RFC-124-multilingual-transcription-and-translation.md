@@ -5,7 +5,9 @@
 > and moves the source body to `<base>.<lang>.*`. `.en.*` names below are historical. See
 > [Multilingual Arc](../architecture/MULTILINGUAL_ARC.md) and `translation/artifacts.py`.
 
-- **Status**: Draft
+- **Status**: Accepted; built: Phases 0-3 (the translation stage, `translation/`,
+  `workflow/translation_stage.py`); not built: Phase 4. Open: the translation model, which the
+  V.3b benchmark settles; the model is a parameter, not the design.
 - **Authors**: Marko
 - **Stakeholders**: Pipeline (transcription, diarization, translation, ad-free base, summary/GI/KG), model serving, player (segments contract), search, operator feed curation
 - **Related PRDs**:

@@ -1,6 +1,8 @@
 # RFC-139: Every entity, every source — one entity model and cross-corpus identity
 
-- **Status**: Draft (2026-12-11); every decision in it taken by the operator on 2026-12-11 (§9)
+- **Status**: Accepted (every decision taken, §9); built in this repository: the content-type
+  hooks (`content_types.py`) and the per-type `counts` on cards; not built: counts per source type
+  in `entity_item_counts`, the source-agnostic entity readers, and the cross-corpus identity build.
 - **Authors**: Marko Dragoljevic
 - **Stakeholders**: the operator (decided every question in §9 on 2026-12-11); ingestion (Common: identity,
   enrichment, themes and storylines); public (schema, entity index, cards); Player (pages, follows,

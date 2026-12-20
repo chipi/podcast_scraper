@@ -1,7 +1,7 @@
 # RFC-134: News as the second content type
 
-- **Status**: Draft. Built: the seams of §1, the schema half of ontology v3
-  (§6) and News 1.0 (`src/podcast_scraper/news/`), including the never-served guard of §10. Not
+- **Status**: Accepted; built: the seams of §1, the schema half of ontology v3
+  (§6) and News 1.0 (`src/podcast_scraper/news/`), including the never-served guard of §10; not
   built: News 2.0.
   - **Amended:** §11 widened, so news joins themes and storylines end to end.
   - **Amended:** goal 3, §8 and §11 in part by [RFC-139](RFC-139-every-entity-every-source.md):

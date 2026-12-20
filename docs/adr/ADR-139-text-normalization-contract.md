@@ -1,6 +1,7 @@
 # ADR-139: Text normalization contract (match / display / raw) — a pipeline-wide core primitive
 
-- **Status**: Proposed
+- **Status**: Accepted. Built: `text_normalization.py` (`normalize_for_match`) and naming as its
+  first adopter. Not built: search still uses its own normalizer (`search/segments.py`).
 - **Date**: 2026-07-29
 - **Authors**: Marko Dragoljevic
 - **Related**: labeling failures on The Daily / WSJ / lowercase-turbo episodes (prod-v2.4-100ep);

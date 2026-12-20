@@ -562,7 +562,7 @@ feature.**
 
 ### Eval-track fixtures and silvers
 
-The eval-track fixtures and silvers are not in this repository. A maintainer may clone private repositories into gitignored folders, as proposed in [ADR-170](docs/adr/ADR-170-private-repo-split-platform-common-apps.md).
+The eval-track fixtures and silvers are not in this repository. A maintainer may clone private repositories into gitignored folders, as decided in [ADR-170](docs/adr/ADR-170-private-repo-split-platform-common-apps.md).
 
 ### Workbench UX (`web/workbench/`)
 

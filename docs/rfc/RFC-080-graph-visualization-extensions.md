@@ -1,6 +1,8 @@
 # RFC-080: Graph Visualization Extensions
 
-**Status:** Draft (rewrite pass 1 — April 2026)
+**Status:** Completed. The five lenses are in `web/workbench/src/stores/graphLenses.ts` and
+`components/graph/GraphCanvas.vue`; the code adds lenses beyond this RFC and keeps the radial
+layout in `utils/cyRadialLayout.ts`.
 **Author:** Marko + Claude
 **Repo:** `chipi/podcast_scraper`
 **Related:** UXS-004, GRAPH-INITIAL-LOAD-V2,

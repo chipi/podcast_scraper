@@ -1,6 +1,6 @@
 # ADR-055: Adaptive Summarization Routing
 
-- **Status**: Proposed
+- **Status**: Accepted; not built yet (the open tuning questions are in RFC-053)
 - **Date**: 2026-02-05
 - **Authors**: Podcast Scraper Team
 - **Related RFCs**: [RFC-053](../rfc/RFC-053-adaptive-summarization-routing.md)

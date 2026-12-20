@@ -1,6 +1,6 @@
 # ADR-140: Versioned labeling profiles (a knob-bundle, not a code fork)
 
-- **Status**: Proposed
+- **Status**: Accepted; built in an installed extension, not in this repository
 - **Date**: 2026-07-29
 - **Authors**: Marko Dragoljevic
 - **Related**: ADR-017 (Registered Preprocessing Profiles — the cleaning precedent), ADR-130

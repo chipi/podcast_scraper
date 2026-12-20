@@ -1,6 +1,8 @@
 # RFC-117: Pipeline supervision — containment, recovery, and absence-detection
 
-- **Status**: Draft — Phase 1 partially landed on `fix/pipeline-resilience-supervision`, unverified by CI
+- **Status**: Draft, because the five open questions in §8 are undecided. Built: the processing
+  loop's time budget (`workflow/stages/processing.py`) and the `finally` that always releases the
+  processing stage (`workflow/orchestration.py`). Not built: the rest of Phase 1 and Phase 2.
 - **Authors**: Marko Dragoljevic (chipi), Claude
 - **Stakeholders**: Operator (sign-off), pipeline + platform maintainers
 - **Related ADRs**: [ADR-150](../adr/ADR-150-supervision-bounds-and-absence-detection.md) (the decisions this RFC argues for), [ADR-119](../adr/ADR-119-vendor-neutral-event-emission.md) (pipeline is an events source), ADR-142 (not in this repository) (prod-local gateway)

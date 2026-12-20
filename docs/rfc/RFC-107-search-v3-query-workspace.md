@@ -1,6 +1,9 @@
 # RFC-107: Search v3 — Query Workspace (technical design)
 
-- **Status**: Draft
+- **Status**: Completed: the workspace tab, the command palette, the result-set operators,
+  `POST /api/search/compare`, saved queries and the episode handoff. Not confirmed against the
+  code: `/api/search/similar` (the code serves `/api/corpus/episodes/similar`), the other rail
+  handoffs, the eval harness and the perf scripts.
 - **PRD**: [PRD-045](../prd/PRD-045-search-v3-query-workspace.md) · **UXS**: introduces [UXS-016](../uxs/UXS-016-query-workspace.md) (Query Workspace); extends [UXS-005](../uxs/UXS-005-semantic-search.md) (compact launcher role); heroifies the enriched answer; shell IA in [WORKBENCH_IA.md](../uxs/WORKBENCH_IA.md)
 - **Surface**: `web/workbench` (viewer) · `src/podcast_scraper/server/routes/search.py` (additive query params only)
 - **Authors**: Marko

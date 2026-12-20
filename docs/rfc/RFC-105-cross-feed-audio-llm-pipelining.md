@@ -1,6 +1,7 @@
 # RFC-105: Cross-feed audio↔LLM pipelining
 
-- **Status**: Draft
+- **Status**: Draft. Not built. Open: whether to build it at all, which waits on measuring the
+  gap between feeds (Rollout step 1); "do nothing" is still an allowed outcome.
 - **Authors**: Marko
 - **Stakeholders**: Core Pipeline, Ops
 - **Related RFCs**:

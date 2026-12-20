@@ -1,6 +1,6 @@
 # ADR-156: Topics come only from the extractor — no fallback
 
-- **Status**: Proposed
+- **Status**: Accepted (`kg/pipeline.py` records `no_extractor`)
 - **Date**: 2026-09-28
 - **Authors**: Marko Dragoljevic
 - **Related issues**: #2164 (96 episodes render zero topics), #1208 (the first half of this
