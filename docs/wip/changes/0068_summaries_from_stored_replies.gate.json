@@ -17,18 +17,18 @@
     "written": 54
   },
   "apply_message": "54 summary row(s) rebuilt, 0 already whole, from /home/marko/.cache/ptg/rhx-snap/0068/snapshot",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild?application_name=public-rhxgate",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild2?application_name=public-rhxgate",
   "code": {
     "dirty": false,
-    "sha": "4a0c6e080af0cdfa2f21a653948c8e29b2d933e4"
+    "sha": "5ecf0768a8a4cbe28d54830f320dbd23c0a82945"
   },
-  "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
+  "code_digest": "9455c40a954bea6febfa40d60d316ac3681664baee3a78d1df53c5a520d868b5",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-19T23:11:12Z",
+  "measured_at": "2026-12-20T15:39:32Z",
   "migration": "0068_summaries_from_stored_replies",
   "plan": [
     {
