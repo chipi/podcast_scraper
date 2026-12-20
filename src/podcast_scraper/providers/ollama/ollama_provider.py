@@ -918,7 +918,9 @@ class OllamaProvider(ExtensibleProvider):
             # branches (Ollama is free locally but the field still flows so
             # cost-rollup pivots work consistently across providers).
             try:
-                _guardrails.check_chat_response(summary, service="ollama")
+                _guardrails.check_chat_response(
+                    summary, service="ollama", finish_reason=response.choices[0].finish_reason
+                )
             except _guardrails.GuardrailViolation:
                 _record_cost(triggered_guardrail=True)
                 raise
