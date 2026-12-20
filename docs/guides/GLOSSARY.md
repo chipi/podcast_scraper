@@ -12,7 +12,8 @@ A modular implementation of a specific capability (transcription, speaker detect
 summarization). Providers implement protocols and can be swapped without changing
 calling code.
 
-**Examples:** `WhisperTranscriptionProvider`, `OpenAITranscriptionProvider`
+**Examples:** `MLProvider` (local Whisper and transformer summaries), `OpenAIProvider`,
+`TailnetDgxWhisperTranscriptionProvider`
 
 **See:** [Provider Implementation Guide](PROVIDER_IMPLEMENTATION_GUIDE.md)
 
@@ -21,16 +22,80 @@ calling code.
 A Python `typing.Protocol` that defines the interface a provider must implement.
 Enables duck typing and dependency injection.
 
-**Examples:** `TranscriptionProvider`, `SpeakerDetectionProvider`, `SummarizationProvider`
+**Examples:** `TranscriptionProvider` (`transcription/base.py`) and `SummarizationProvider`
+(`summarization/base.py`). The `SpeakerDetector` protocol belongs to the installed extension.
 
 **See:** [Protocol Extension Guide](PROTOCOL_EXTENSION_GUIDE.md)
 
 ### Pipeline
 
-The orchestrated sequence of operations that processes podcast episodes: RSS parsing →
-transcript download → transcription → speaker detection → summarization → metadata.
+The orchestrated sequence of operations that processes podcast episodes: RSS parsing → speaker
+detection (extension) → transcript download or transcription → diarization and naming
+(extension) → translation → summarization → grounded insights (extension) → knowledge graph →
+bridge (extension) → feed finalize. The numbered steps are in
+[Pipeline and workflow](PIPELINE_AND_WORKFLOW.md).
 
-**Entry point:** `run_pipeline()` in `src/podcast_scraper/__init__.py`
+**Entry point:** `run_pipeline()` in `src/podcast_scraper/workflow/orchestration.py`, re-exported
+from `podcast_scraper`
+
+### Extension
+
+An installed Python package that adds stages to the pipeline and routes to the server through the
+extension seam ([ADR-176](../adr/ADR-176-extension-seams-for-the-split.md)). Speaker detection,
+diarization, the ad cut, grounded insights and the bridge come from an extension. This repository
+runs without one; each missing stage then answers a plain default.
+
+### Stage hook
+
+A function slot in `podcast_scraper.stage_hooks` that an extension fills (for example
+`adfree_base`, `episode_insights`, `screenplay`). The first owner that sets a hook answers it;
+without one the hook returns its default (unchanged text, `None`, or an empty list).
+
+### Diarization
+
+Assigning anonymous voice labels (`SPEAKER_00`, `SPEAKER_01`, …) to stretches of the audio, so a
+transcript can say who spoke. Naming those voices (host, guest, a name) is a separate step. Both
+come from the extension, except the native speaker labels that Deepgram and Moss return in the
+transcription call.
+
+### Screenplay
+
+A transcript formatted as speaker-labelled turns (`screenplay: true`). It is built from diarized
+labels, from a provider's native labels, or, as a fallback, by rotating speakers on silence gaps
+(`screenplay_gap`).
+
+### Ad-free transcript
+
+The transcript with sponsor reads and ad breaks cut (`<base>.adfree.txt`), written by the
+extension's ad cut. Character offsets in grounded insights and quotes are positions in this text.
+
+### Turns
+
+The speaker-turns artifact `<base>.turns.json`: one record per stretch of one speaker, with
+offsets into the transcript text.
+
+### Grounded insight (GI)
+
+A takeaway extracted from an episode with the verbatim quotes that support it (`gi.json`). See the
+[GI ontology](../architecture/gi/ontology.md).
+
+### Knowledge graph (KG)
+
+Per-episode topics, people, organizations and objects with their links (`*.kg.json`). See the
+[Knowledge Graph Guide](KNOWLEDGE_GRAPH_GUIDE.md).
+
+### Bridge
+
+`<base>.bridge.json`: the per-episode join table of canonical identifiers (`person:`, `topic:`,
+`org:`) that lets the KG and GI artifacts refer to the same people
+([ADR-086](../adr/ADR-086-canonical-identity-layer-and-bridge-json-cross-layer-join.md)).
+
+### Translation unit and ledger
+
+A unit is a group of sentences inside one speaker turn, translated in one call. `<base>.translation.json` is the
+ledger: one record per unit (status `ok` or `failed`, the model and prompt that produced it) and
+the episode's status (`translated`, `pending`, `failed` or `skipped`). English replaces
+`<base>.txt` only when every unit succeeded. See [Multilingual Arc](../architecture/MULTILINGUAL_ARC.md).
 
 ### Config
 
@@ -108,16 +173,20 @@ calls during test execution.
 
 ### Whisper
 
-OpenAI's speech-to-text model used for transcription when podcasts don't provide
-transcripts.
-
-**Models:** `tiny`, `base`, `small`, `medium`, `large`
+OpenAI's open speech-to-text model, used for transcription when a feed does not provide a usable
+transcript. Two paths run it. The local path (`transcription_provider: whisper`) loads an
+`openai-whisper` model named by `whisper_model` (default `base.en`; sizes `tiny` to `large`). The
+self-hosted GPU path (`tailnet_dgx_whisper`) calls a faster-whisper-server whose model is
+`dgx_whisper_model` (default `Systran/faster-whisper-large-v3`).
 
 ### spaCy
 
-NLP library used for Named Entity Recognition (NER) in speaker detection.
+NLP library used for Named Entity Recognition (NER). The speaker stage the extension provides uses
+it to find host and guest names, and the KG prompt can be seeded with its person and organization
+candidates.
 
-**Model:** `en_core_web_sm`
+**Model:** `ner_model`, default `en_core_web_trf` (`config.py`, `PROD_DEFAULT_NER_MODEL`). The
+smaller `en_core_web_sm` is the test default (`TEST_DEFAULT_NER_MODEL` in `config_constants.py`).
 
 ### BART / LED
 

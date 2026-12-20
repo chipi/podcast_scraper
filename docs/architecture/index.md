@@ -9,7 +9,7 @@ vision for where the system is heading.
 | Document | Purpose |
 | --- | --- |
 | [Architecture](ARCHITECTURE.md) | System design — pipeline flow, module map, configuration, ways to run, ADR index |
-| [Corpus artifacts and viewer surfaces](CORPUS_ARTIFACTS_AND_SURFACES.md) | Pipeline artifact inventory, API route dependencies, viewer tab map (#797) |
+| [Corpus artifacts and viewer surfaces](CORPUS_ARTIFACTS_AND_SURFACES.md) | Pipeline artifact inventory, API route dependencies, viewer tab map |
 | [Non-Functional Requirements](NON_FUNCTIONAL_REQUIREMENTS.md) | Quality constraints — performance, security, reliability, observability, maintainability, scalability |
 | [Testing Strategy](TESTING_STRATEGY.md) | Test pyramid, patterns, decision criteria, CI integration |
 | [Agent-navigable codebases](AGENT_NAVIGABLE_CODEBASE.md) | Why the repo is documented and governed as it is — routing over restating, guarding pointers, and how to apply it to another project |
@@ -23,7 +23,7 @@ vision for where the system is heading.
 
 **HTTP / viewer:** Not a separate architecture doc — the FastAPI surface, `/api/*` (including Corpus Library, Corpus Digest, semantic search, and index management endpoints), and OpenAPI **`/docs`** are specified in the [Server Guide](../guides/SERVER_GUIDE.md) (see also [Architecture — Ways to run](ARCHITECTURE.md#ways-to-run-and-deploy)).
 
-**Corpus search:** **Hybrid retrieval** (BM25 + dense vector via RRF over a two-tier LanceDB index, with compound results — RFC-090) is the only search path; FAISS was retired ([ADR-099](../adr/ADR-099-lancedb-first-single-index-search.md)) and there is no fallback. KG-proximity was evaluated and rejected as a signal (RFC-091); relational structure comes from typed edges (#874). See [Architecture — Phase 5a](ARCHITECTURE.md#phase-5a-corpus-search) and the [Server Guide](../guides/SERVER_GUIDE.md).
+**Corpus search:** **Hybrid retrieval** (BM25 + dense vector via RRF over a two-tier LanceDB index, with compound results — RFC-090) is the **only** search backend; the earlier FAISS vector search (RFC-061) was retired and there is no fallback ([ADR-099](../adr/ADR-099-lancedb-first-single-index-search.md)). KG-proximity was evaluated and rejected as a signal (RFC-091); relational structure comes from typed edges. See [Architecture — Phase 5a](ARCHITECTURE.md#phase-5a-corpus-search) and the [Server Guide](../guides/SERVER_GUIDE.md).
 
 ## Arcs in flight
 
@@ -32,14 +32,14 @@ rests on, the decisions taken, and a running log. One per arc; retired when the 
 
 | Document | Purpose |
 | --- | --- |
-| [Multilingual ingest (v1)](MULTILINGUAL_ARC.md) | Source-language capture with English-normalized intelligence — phase ladder, slice plan (each slice one issue), verified code facts, the claims six reviews found false, decisions D-1…D-20. Pulls together [PRD-047](../prd/PRD-047-multilingual-ingest.md) and [RFC-124](../rfc/RFC-124-multilingual-transcription-and-translation.md) |
+| [Multilingual ingest (v1)](MULTILINGUAL_ARC.md) | Source-language capture with English-normalized intelligence — phase ladder, slice plan (each slice one issue), the code facts the arc rests on, and decisions D-1…D-20. Pulls together [PRD-047](../prd/PRD-047-multilingual-ingest.md) and [RFC-124](../rfc/RFC-124-multilingual-transcription-and-translation.md) |
 | [Multilingual ingest (v2)](MULTILINGUAL_ARC_V2.md) | The continuation — everything deferred out of v1 with its slices and the reason: claim verification, quality estimation, the language badge and filter, the turns consumers, cross-lingual retrieval, word-level anchors. Parked; no PRD or RFC yet |
 
 ## Target state
 
 | Document | Purpose |
 | --- | --- |
-| [Platform Architecture Blueprint](PLATFORM_ARCHITECTURE_BLUEPRINT.md) | Platform vision — multi-tenant platform, distributed ML, two-tier deployment, observability, deployment lifecycle. Concrete RFCs are broken out from individual sections as implementation begins. |
+| [Platform Architecture Blueprint](PLATFORM_ARCHITECTURE_BLUEPRINT.md) | Platform plan written in April 2026 — multi-tenant platform, distributed ML, two-tier deployment, observability, deployment lifecycle. Its history note lists what was superseded or not built. Concrete RFCs are broken out from individual sections as implementation begins. |
 
 ## Data contracts (ontology specifications)
 

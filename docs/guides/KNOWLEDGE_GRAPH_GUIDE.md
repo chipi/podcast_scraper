@@ -1,15 +1,17 @@
 # Knowledge Graph Guide
 
 This guide documents the **Knowledge Graph Layer (KG)**: structured **entities**,
-**topics**, and **relationships** extracted from episode content for linking and discovery.
-It complements the Grounded Insight Layer documentation, which covers
-evidence-backed insights (`gi.json`).
+**topics**, and **relationships** extracted from episode content for linking and discovery. It
+is for operators who enable KG and for developers who read `*.kg.json`. By the end you can turn KG
+on, choose how topics and entities are extracted, size the extraction for your model, and read
+what went wrong when a graph comes out thin. It complements the Grounded Insight Layer
+documentation, which covers evidence-backed insights (`gi.json`).
 
-**Status:** KG is specified in [PRD-019](../prd/PRD-019-knowledge-graph-layer.md) and
-[RFC-055](../rfc/RFC-055-knowledge-graph-layer-core.md) / [RFC-056](../rfc/RFC-056-knowledge-graph-layer-use-cases.md).
-**Implemented:** `generate_kg` + per-episode `*.kg.json`, configurable extraction
-(`kg_extraction_source`: stub / summary_bullets / provider with LLM `extract_kg_graph`),
-and the `kg` CLI (RFC-056).
+KG is specified in [PRD-019](../prd/PRD-019-knowledge-graph-layer.md) and
+[RFC-055](../rfc/RFC-055-knowledge-graph-layer-core.md) /
+[RFC-056](../rfc/RFC-056-knowledge-graph-layer-use-cases.md). It ships as `generate_kg` with a
+per-episode `*.kg.json`, a configurable extraction source (`kg_extraction_source`: `provider` or
+`metadata_only`), and the `kg` CLI.
 
 ---
 
@@ -48,52 +50,115 @@ Summaries are not a substitute for verification when claims matter; **GIL** is w
   (same rule as GIL).
 - **CLI:** `--generate-kg` (with `--generate-metadata`).
 
-### Extraction modes (GI-style)
+KG runs during **metadata generation**, on the cleaned transcript. Keep the transcript on disk so
+`provider` extraction can read it; `extraction.transcript_ref` stays in the artifact for
+provenance.
+
+### Extraction sources
+
+`kg_extraction_source` (CLI `--kg-extraction-source`) takes two values. The default is `provider`
+(`config.py`, `kg_extraction_source`).
 
 | `kg_extraction_source` | Behavior |
 | --- | --- |
-| `summary_bullets` (default) | **Topic** nodes from the first `kg_max_topics` summary bullets (needs `generate_summaries` + bullets). **Entity** nodes from detected hosts/guests. `extraction.model_version` records `summary_bullets`. When the pipeline uses an LLM for KG-from-bullets, the effective backend follows **`kg_extraction_provider`** or **`summary_provider`** the same way as `provider` mode (see below). |
-| `stub` | **Episode** + hosts/guests only; ignores summary bullets for topics. **`kg_extraction_provider`** is not used (no LLM KG client). |
-| `provider` | Runs **`extract_kg_graph()`** on transcript text using **`kg_extraction_provider`** if set, otherwise **`summary_provider`** (same backend enum as summarization). **ML** providers (`transformers`, `hybrid_ml`) return no graph fragment — pipeline **falls back** to summary bullets when available. Optional **`kg_extraction_model`** overrides the chat model. **`kg_merge_pipeline_entities`** (default `true`) adds hosts/guests after LLM entities, deduped by **entity_kind + name** (same as LLM entity list). |
+| `provider` (default) | Calls `extract_kg_graph()` on the transcript text with the backend named by **`kg_extraction_provider`**, or by **`summary_provider`** when that is unset. The reply gives **Topic** nodes and entity nodes (**Person**, **Organization**, **Object**). `extraction.model_version` is `provider:<model>`. |
+| `metadata_only` | **Episode** and **Podcast** nodes plus the hosts and guests the pipeline detected. No LLM call and no topics. `extraction.model_version` is `metadata_only`. |
 
-CLI flags: `--kg-extraction-source`, **`--kg-extraction-provider`**, `--kg-max-topics`,
-`--kg-max-entities`, `--kg-extraction-model`, `--no-kg-merge-pipeline-entities`.
+The earlier values `stub` and `summary_bullets` are gone. The pipeline never builds Topic nodes
+from summary bullets, because bullets are sentences, not subjects
+([ADR-156](../adr/ADR-156-topics-come-only-from-the-extractor.md)). The JSON schema still
+lists `stub` and `summary_bullets` as `model_version` values so artifacts written earlier stay valid; nothing
+writes them now.
+
+Related settings:
+
+| Setting | CLI flag | Default | Effect |
+| --- | --- | --- | --- |
+| `kg_extraction_provider` | `--kg-extraction-provider` | unset (use `summary_provider`) | Backend for `extract_kg_graph`; same names as `summary_provider` |
+| `kg_extraction_model` | `--kg-extraction-model` | unset (the provider's summary model) | Chat model override for the KG call |
+| `kg_max_topics` | `--kg-max-topics` | `20` (range 1 to 20) | Topic nodes kept; also sizes the reply budget |
+| `kg_max_entities` | `--kg-max-entities` | `15` (range 1 to 50) | Entity nodes kept; also sizes the reply budget |
+| `kg_merge_pipeline_entities` | `--no-kg-merge-pipeline-entities` turns it off | `true` | Adds detected hosts and guests after the LLM entities, deduped by entity kind and name |
+| `kg_extraction_use_ner_prepass` | none | `true` | Seeds the prompt with person and organization candidates from a spaCy pass; supplied by the installed extension, so without one the prompt carries no candidates |
 
 ### KG LLM provider vs summary provider {#kg-llm-provider-vs-summary-provider}
 
 - **`kg_extraction_provider`** (config) / **`--kg-extraction-provider`** (CLI): optional.
-  **Unset** means reuse **`summary_provider`** for KG LLM calls — one client, no extra
+  **Unset** means reuse **`summary_provider`** for KG LLM calls: one client, no extra
   init/cleanup.
-- **Set** to another registered summarization backend (e.g. OpenAI for summaries,
-  Gemini for KG) when you want **`extract_kg_graph`** (and, when applicable, the
-  bullets LLM path) to run on a **different** stack than episode summarization. The
-  pipeline **`create_summarization_provider` → `initialize()`** for that episode and
-  **`cleanup()`** afterward when the instance is not the summary provider (same pattern
-  as GIL evidence providers).
-- **Field reference:** [Configuration API — Knowledge Graph (KG)](../api/CONFIGURATION.md).
+- **Set** to another registered summarization backend (for example OpenAI for summaries,
+  Gemini for KG) when you want **`extract_kg_graph`** to run on a **different** stack than episode
+  summarization. The pipeline calls **`create_summarization_provider` → `initialize()`** for that
+  episode and **`cleanup()`** afterward when the instance is not the summary provider (the same
+  pattern as the grounded-insight evidence providers).
+- **Field reference:** [Configuration API — Knowledge Graph (KG)](../api/CONFIGURATION.md#knowledge-graph-kg).
 
-Pipeline: KG runs during **metadata generation**. Use a transcript on disk so provider
-mode can read text; `extraction.transcript_ref` stays in the artifact for provenance.
+### Local ML summarizers produce no topics
+
+`transformers` (the default `summary_provider`) has no `extract_kg_graph`: it returns nothing. With
+`kg_extraction_source: provider` and an ML backend, the graph has no Topic nodes. The CLI logs a
+warning at start (outside the test suite), the pipeline logs one per episode, and the graph holds
+the Episode and Podcast nodes plus detected hosts and guests. Set `kg_extraction_provider` to an
+LLM backend, or use `metadata_only` if you want that reduced graph on purpose.
+
+### Limits and failure behavior
+
+An LLM KG call is sized from the model's window so that a long episode does not make the call fail
+(`kg/llm_extract.py`):
+
+- **Reply budget.** The reply budget scales with what the prompt asks for: `kg_response_tokens`
+  allows 500 characters per topic, 660 per entity and 64 for the wrapper, at 4.0 characters per
+  token. At the defaults (20 topics, 15 entities) that is 4,991 tokens.
+- **Transcript window.** The transcript is clipped so the prompt, the reply budget and a safety
+  margin fit the served window of the model: the provider's `served_context_tokens` for that model,
+  else its declared `max_context_tokens`. Tokens are counted with the provider's tokenizer where it
+  has one, else estimated pessimistically. A clipped text ends with `[Transcript truncated.]`. If
+  the provider reports no window, the text goes uncut.
+- **Small windows.** If less than 1,024 tokens of transcript fit, the call still runs and a warning
+  names `kg_max_topics` and `kg_max_entities`: lower them, or serve a larger context. If nothing
+  fits, there is no call and a warning says so.
+- **A cut reply keeps its complete nodes.** When the model stops at its budget
+  (`finish_reason` `length`), the reply is closed after its last complete topic or entity and
+  parsed again. The pipeline logs a WARNING naming the episode, records the show event
+  `kg_reply_salvaged`, and increments the Prometheus counter `kg_salvaged_cut_total{provider}`. A
+  complete reply that is malformed is not salvaged.
+- **No usable reply.** When the provider returns nothing, the pipeline logs a warning and records
+  the show event `kg_extraction_failed` with the provider and `finish_reason`; the graph has no
+  Topic nodes and `extraction.model_version` is `provider:extraction_failed`. When a
+  fallback-aware provider returns nothing without raising, the call goes once more through its
+  fallback chain before the pipeline gives up. With no extraction
+  provider at all, `model_version` is `no_extractor`; that value marks a misconfiguration and is
+  kept apart from the deliberate `metadata_only`.
 
 ---
 
 ## Output Artifacts
 
 - **File:** `metadata/<episode_basename>.kg.json` (alongside `.metadata.json` / `.gi.json`).
-- **Ontology:** [docs/architecture/kg/ontology.md](../architecture/kg/ontology.md) (**v1 frozen**, GitHub #464 — matches shipped pipeline).
-- **Schema:** [docs/architecture/kg/kg.schema.json](../architecture/kg/kg.schema.json) — validate with
+- **Ontology:** the pipeline writes the unified corpus ontology
+  ([`corpus/ontology.md`](../architecture/corpus/ontology.md)): **Podcast**, **Episode**,
+  **Topic**, **Person**, **Organization** and **Object** nodes, with `HAS_EPISODE` and `MENTIONS`
+  edges. The KG-specific history is in [`kg/ontology.md`](../architecture/kg/ontology.md).
+- **Schema version:** the pipeline writes `schema_version` `2.1`. The reader (`kg/schema.py`)
+  accepts `2.0`, `2.1` and `3.0`; `3.0` is the content-type-neutral shape described in
+  [ontology v3](../architecture/corpus/ontology-v3.md). Versions `1.0` to `1.2` are rejected: move
+  an older corpus with `cli upgrade run`.
+- **Schema:** [docs/architecture/kg/kg.schema.json](../architecture/kg/kg.schema.json) (2.x) and
+  [kg.v3.schema.json](../architecture/kg/kg.v3.schema.json) (3.0). Validate with
   `make validate-kg-schema [ARTIFACTS_DIR=path]`.
 
 Episode **metadata** includes `knowledge_graph` when KG ran: `artifact_path`, `node_count`,
-`edge_count`, `generated_at`, `schema_version` (provenance only; full graph is in `kg.json`).
+`edge_count`, `generated_at`, `schema_version` (provenance only; the full graph is in `kg.json`).
 
 ---
 
 ## bridge.json and shared identities
 
-**KG** and **GIL** keep **separate** artifacts ([ADR-052](../adr/ADR-052-separate-gil-and-kg-artifact-layers.md)). **the cross-layer identity design** adds **`bridge.json`** per episode: a compact join table of **canonical** ids (`person:…`, `topic:…`, `org:…`) with **`display_name`** and source flags so clients can align **entity/topic nodes** in `kg.json` with **people and topics** referenced from `gi.json` without a single merged ontology file.
+**KG** and **GIL** keep **separate** artifacts ([ADR-052](../adr/ADR-052-separate-gil-and-kg-artifact-layers.md)). The **canonical identity layer** ([ADR-086](../adr/ADR-086-canonical-identity-layer-and-bridge-json-cross-layer-join.md)) adds **`bridge.json`** per episode: a compact join table of **canonical** ids (`person:…`, `topic:…`, `org:…`) with **`display_name`** and source flags so clients can align **entity/topic nodes** in `kg.json` with **people and topics** referenced from `gi.json` without a single merged ontology file.
 
-**Read paths:** CIL HTTP APIs scan **`*.bridge.json`** with sibling **`gi.json`** / **`kg.json`**; the viewer and Corpus Library expose **bridge-relative paths** and **`has_bridge`** when catalogued. Details: [Server Guide](SERVER_GUIDE.md).
+The bridge is written by the installed extension, together with the grounded-insight stage (see
+[Pipeline and workflow](PIPELINE_AND_WORKFLOW.md)). Without one, `kg.json` is written and
+`bridge.json` is not. Reading it through the server is described in the [Server Guide](SERVER_GUIDE.md).
 
 ---
 
@@ -135,47 +200,46 @@ See [CLI reference](../api/CLI.md#knowledge-graph-kg-subcommands) for examples.
   CI runs the same enforce pass as GIL on `tests/fixtures/gil_kg_ci_enforce` via
   `make quality-metrics-ci`.
 - **Fixture:** `tests/fixtures/kg/minimal.kg.json` for smoke checks.
-- **Acceptance (E2E configs):** Optional full-pipeline YAML under **`config/acceptance/`** (see **`config/acceptance/README.md`**; repo tracks **`MAIN_ACCEPTANCE_CONFIG.yaml`** + **`fragments/`**, other `*.yaml` are usually local). Typical runs: **`make test-acceptance CONFIGS="config/acceptance/*.yaml"`** (your glob), **`make test-acceptance FROM_FAST_STEMS=1 USE_FIXTURES=1`**, or **`make test-acceptance-fixtures-fast`** for the offline fast matrix. KG uses
-  `kg_extraction_source: summary_bullets` (no stub-only acceptance split).
+- **Acceptance configs:** full-pipeline YAML for acceptance runs lives under `config/acceptance/`
+  (see its `README.md`). `kg_extraction_source` is `provider` unless a config sets otherwise.
 
-Run metrics export (`metrics.json`) includes KG rollups: `kg_topic_nodes_total`,
-`kg_entity_nodes_total`, `kg_extractions_stub` / `kg_extractions_summary_bullets` /
-`kg_extractions_provider` / `kg_extractions_provider_summary_bullets` (LLM topics from
-bullets only), `kg_avg_topics_per_artifact`, `kg_avg_entities_per_artifact`.
+Run metrics export (`metrics.json`) includes KG rollups: `kg_artifacts_generated`, `kg_failures`,
+`kg_provider_extractions`, `kg_topic_nodes_total`, `kg_entity_nodes_total` (Person, Organization
+and Object nodes), `kg_extractions_no_llm` (artifacts whose `model_version` does not start with
+`provider:`, such as `metadata_only` and `no_extractor`), `kg_extractions_provider` (artifacts whose
+`model_version` starts with `provider:`), `kg_avg_topics_per_artifact` and
+`kg_avg_entities_per_artifact`.
 
 Failures during KG write are **non-fatal** (metadata is still written); check logs for
 `KG artifact generation failed`. Common causes: disk permissions, or schema drift if
 `kg.schema.json` was tightened without updating the builder.
 
----
+**Empty or tiny graphs.** Read `extraction.model_version` in `*.kg.json`:
 
-## Choosing a mode (operations)
-
-| When to use | Mode | Notes |
+| `model_version` | Meaning | What to do |
 | --- | --- | --- |
-| Fastest, no LLM cost, corpus smoke tests | `stub` | Episode + detected hosts/guests only; no LLM topics. |
-| Good default when you already generate summary bullets | `summary_bullets` (default) | With an API `summary_provider`, one **extra** chat completion per episode derives short Topic labels (+ LLM entities) from bullets; `extraction.model_version` is `provider:summary_bullets:<model>`. ML-only summaries keep verbatim bullet labels (`summary_bullets`) with no KG LLM. |
-| Richer topics/entities from transcript text | `provider` | **Extra** chat completion per episode on the **transcript** via `extract_kg_graph`. Adds latency and token cost on top of summarization. |
+| `provider:<model>` | A transcript extraction produced nodes | Nothing; if the graph is small, check the warnings above for a cut reply or a clipped transcript |
+| `provider:extraction_failed` | A provider was configured and returned nothing | Check the log for the KG warning and the show event `kg_extraction_failed`; an ML `summary_provider` always lands here |
+| `no_extractor` | `kg_extraction_source` is `provider` but no extraction provider produced topics | Set `kg_extraction_provider` or `summary_provider` to an LLM backend |
+| `metadata_only` | Deliberate reduced mode | Set `kg_extraction_source: provider` for topics |
 
-**ML / hybrid ML summarization:** `extract_kg_graph` is not implemented for local ML-only paths. With `kg_extraction_source: provider`, the pipeline **falls back** to `summary_bullets` when bullets exist; otherwise you may get a sparse graph (stub-like). Prefer **`summary_bullets`** or **`stub`** for ML-heavy runs unless you also use an API summarization provider. Topic labels copied from ML bullets may include **ASR/subword noise**; the pipeline strips a few known broken prefixes (e.g. hyphenated fragment starts) when normalizing bullet text for KG/GI consumers.
+Validate artifacts with `kg validate --strict` and inspect counts via `kg inspect --format json`.
 
-**Empty or tiny graphs:** Check `extraction.model_version` in `*.kg.json` (`stub`, verbatim `summary_bullets`, `provider:<model>` for transcript KG, or `provider:summary_bullets:<model>` for bullet-derived LLM KG). If provider calls fail, logs show a debug message and the builder may fall back. Validate artifacts with `kg validate --strict` and inspect counts via `kg inspect --format json`.
-
-**JSONL metrics:** When `jsonl_metrics_enabled` is on, `episode_finished` lines include `kg_sec` (wall time for KG for that episode). `run_finished` lines include KG rollups (`kg_artifacts_generated`, `kg_failures`, `kg_provider_extractions`, extraction-mode counts, node totals) alongside the existing GI fields.
+**JSONL metrics:** When `jsonl_metrics_enabled` is on, `episode_finished` lines include `kg_sec` (wall time for KG for that episode). `run_finished` lines include the KG rollups (`kg_artifacts_generated`, `kg_failures`, `kg_provider_extractions`, `kg_extractions_no_llm`, `kg_extractions_provider`, node totals) alongside the existing GI fields.
 
 ---
 
-## Recorded product decisions (v1, KG shallow) {#recorded-product-decisions-v1-kg}
+## What KG v1 ships and what it does not {#recorded-product-decisions-v1-kg}
 
-This table is kept aligned with the **GIL v1 record** so operators who enable **both** flags see aligned expectations. It captures **what shallow v1 KG promises**, not the full [depth backlog](https://github.com/chipi/podcast_scraper/issues/466).
+KG is deliberately shallow. This table says what a reader can rely on.
 
-| Decision area | v1 choice |
+| Area | What ships |
 | --- | --- |
-| **Extraction + ML** | Default **`kg_extraction_source: summary_bullets`** (topics from bullets, entities from pipeline hosts/guests). **`stub`** = episode + hosts/guests only—good for smoke tests. **`provider`** calls LLM **`extract_kg_graph`** on the summarization provider; **`transformers` / `hybrid_ml`** do **not** implement it—the pipeline **falls back** to summary bullets when available, else a sparse graph. The CLI emits a **warning** when **`kg_extraction_source: provider`** and **`summary_provider`** is ML (outside pytest). Details: [Choosing a mode (operations)](#choosing-a-mode-operations). |
-| **Entity / topic identity** | **Episode-local** labels and slugs; **no** web-scale entity resolution or global canonical IDs (per [PRD-019](../prd/PRD-019-knowledge-graph-layer.md) non-goals). **`kg entities`** roll-ups match strings/slugs as extracted—treat counts as **indicative**, not a curated knowledge base. |
-| **Consumption CLI** | **`kg validate`**, **`inspect`**, **`export`**, **`entities`**, **`topics`** only—file scan and aggregations ([RFC-056](../rfc/RFC-056-knowledge-graph-layer-use-cases.md)). **No** `kg query` IR or NL layer in v1 ([GitHub #466](https://github.com/chipi/podcast_scraper/issues/466)). |
-| **GIL ↔ KG in artifacts** | **No** required links from KG nodes to **`insight_id`** or quotes in v1 (optional future work; same epic as above). |
-| **Scale / SQL** | Same as GIL: **file-based** consumption first. **Postgres** ([PRD-018](../prd/PRD-018-database-projection-gil-kg.md), [RFC-051](../rfc/RFC-051-database-projection-gil-kg.md)) is **separate**—track with a dedicated issue if none exists. |
+| **Extraction and ML** | Topics and entities come only from an LLM `extract_kg_graph` call on the transcript, or are left out (`metadata_only`). A local ML `summary_provider` produces no topics. See [Extraction sources](#extraction-sources). |
+| **Entity and topic identity** | Ids are slugs of the extracted names. There is no web-scale entity resolution ([PRD-019](../prd/PRD-019-knowledge-graph-layer.md) non-goals), so `kg entities` and `kg topics` count names as extracted and the counts are indicative, not a curated knowledge base. |
+| **Consumption CLI** | `kg validate`, `inspect`, `export`, `entities` and `topics`: file scans and aggregations ([RFC-056](../rfc/RFC-056-knowledge-graph-layer-use-cases.md)). There is no `kg query` and no natural-language layer. |
+| **Links to grounded insights** | The KG extraction in this repository writes no insight or quote links into `kg.json`. The layers are joined afterwards by the installed extension's passes and the `bridge.json` identity join. |
+| **Scale and SQL** | File-based consumption first. The Postgres projection ([PRD-018](../prd/PRD-018-database-projection-gil-kg.md), [RFC-051](../rfc/RFC-051-database-projection-gil-kg.md)) is separate and optional. |
 
 ---
 
@@ -187,4 +251,3 @@ This table is kept aligned with the **GIL v1 record** so operators who enable **
 - [RFC-056: KG — Use Cases & Consumption](../rfc/RFC-056-knowledge-graph-layer-use-cases.md)
 - [PRD-017: Grounded Insight Layer](../prd/PRD-017-grounded-insight-layer.md) (GIL)
 - [Development Guide — GI / KG browser viewer](DEVELOPMENT_GUIDE.md#gi-kg-browser-viewer-local-prototype) — v2 viewer + legacy UI for `kg.json` / `gi.json`
-- [Recorded product decisions (v1, KG shallow)](#recorded-product-decisions-v1-kg) — v1 scope table (this guide)

@@ -2,20 +2,28 @@
 
 > **Superseded for v3.0+ by [`docs/architecture/corpus/ontology.md`](../corpus/ontology.md).**
 > The unified corpus ontology is the source of truth for GI schema v3.0+
-> ([RFC-097](../../rfc/RFC-097-unified-kg-gi-ontology-v2.md), 2026-06-20):
+> ([RFC-097](../../rfc/RFC-097-unified-kg-gi-ontology-v2.md)):
 > `Organization` is a first-class node; `ABOUT` / `MENTIONS_PERSON` /
 > `MENTIONS_ORG` edges materialize per-artifact; `insight_type` and
-> `position_hint` (the cross-layer identity design v1.1 additive fields) ship; `edge_class`
+> `position_hint` (additive fields from the canonical identity layer design,
+> [ADR-086](../../adr/ADR-086-canonical-identity-layer-and-bridge-json-cross-layer-join.md)) ship; `edge_class`
 > metadata declares evidentiary / descriptive / discovery / structural /
-> attribution per edge. **The grounding contract (`SUPPORTED_BY`,
-> `Insight.grounded`) is preserved bit-for-bit.** This doc is retained
-> as v1/v2 archaeology.
+> attribution per edge. GI 4.0, the content-type-neutral shape, is described in
+> [`corpus/ontology-v3.md`](../corpus/ontology-v3.md). **The grounding contract (`SUPPORTED_BY`,
+> `Insight.grounded`) is preserved bit-for-bit.** This doc describes the v1 shape and is retained
+> for readers who meet an older artifact; the node tables below mark where the schema has since
+> added fields.
 
 ## Status
 
-v1 (implementation-ready)
+Historical (v1 shape). The artifact versions the grounded-insight stage accepts today are `3.0` and
+`3.1`, and a `4.0` root (`item_id` and `content_type` in place of `episode_id`); `1.0` and `2.0` are
+rejected and are migrated with `cli upgrade run`
+([ADR-101](../../adr/ADR-101-drop-legacy-kg-gi-shape.md)). The GI extraction stage is provided by an
+installed extension (see [Pipeline and workflow](../../guides/PIPELINE_AND_WORKFLOW.md)); this repository holds
+the schema, [`gi.schema.json`](gi.schema.json), and the contract on this page.
 
-**Shipping note (GIL backlog / Issue #460):** The extractor currently emits **Episode**, **Insight**, **Quote**, and **SUPPORTED_BY** edges. **Topic** nodes and **ABOUT** edges are defined in this ontology for forward compatibility and for **`gi explore`** when artifacts are enriched, but are **not** produced automatically by the default pipeline yet. **Quote.speaker_id** is set when transcription **segments** (e.g. `.segments.json`) include **`speaker`** or **`speaker_id`** aligned with the transcript; otherwise **`null`**. When diarization is present, the pipeline emits a **Person** node (the cross-layer identity design **`person:{slug}`**) and a **SPOKEN_BY** edge (**Quote → Person**) so **`gi explore`** can show graph-backed names. Legacy artifacts may still use **Speaker** / **`speaker:`** until migrated.
+**What an artifact carries.** **Episode**, **Insight** and **Quote** nodes and **SUPPORTED_BY** edges are the core. **Topic** nodes and **ABOUT** edges appear when artifacts are enriched, and feed **`gi explore`**. **Quote.speaker_id** is set when transcription **segments** (for example `.segments.json`) include **`speaker`** or **`speaker_id`** aligned with the transcript; otherwise **`null`**. When diarization is present, the artifact has a **Person** node (canonical id **`person:{slug}`**) and a **SPOKEN_BY** edge (**Quote → Person**) so **`gi explore`** can show graph-backed names. Legacy artifacts may still use **Speaker** / **`speaker:`** until migrated.
 
 ## Purpose
 
@@ -24,7 +32,7 @@ Define the canonical ontology contract for the **Grounded Insight Layer (GIL)**:
 - Node & edge types
 - Required properties
 - Identity (ID) rules
-- **Grounding contract** (the 2025 moat)
+- **Grounding contract** (every quote is verbatim; every insight says whether it is grounded)
 - Provenance & evidence requirements
 
 This document is the source of truth for contributors. All `gi.json` outputs MUST conform
@@ -50,6 +58,9 @@ The grounding contract is what makes GIL trustworthy:
 
 1. **Every Quote MUST be verbatim**
    - `Quote.text` must exactly match `transcript[char_start:char_end]`
+   - `transcript` is the text the offsets were taken in: the served ad-free transcript when the
+     episode has one (the ad cut removes sponsor reads before analysis), otherwise the raw
+     transcript. A translated episode's offsets are in its English text.
    - No paraphrasing, no summarization, no rewording
    - Timestamps must correspond to the quoted span
 
@@ -99,7 +110,7 @@ The grounding contract is what makes GIL trustworthy:
 | **SUPPORTED_BY** | Insight -> Quote   | Quote provides evidence for insight  |
 | **SPOKEN_BY**    | Quote -> Person    | Quote attributed to that person      |
 | ABOUT            | Insight -> Topic   | Insight is about topic               |
-| MENTIONS         | Insight -> Entity  | Insight concerns a person/org (#874) |
+| MENTIONS         | Insight -> Entity  | Insight concerns a person/org        |
 | RELATED_TO       | Topic <-> Topic    | Semantic relationship (optional)     |
 
 ---
@@ -136,14 +147,14 @@ The root `gi.json` file MUST include:
 ### Shipped pipeline (GI + KG alignment)
 
 - **Episode** node: `episode:{episode_id}` — same `episode_id` string as the artifact root field and as KG (RSS GUID family).
-- **Insight** node: `insight:{16-hex}` — SHA-256 over `(episode_id, index, insight_text prefix)`; `properties.episode_id` anchors the episode.
-- **Quote** node: `quote:{16-hex}` — SHA-256 over `(episode_id, quote_index, text prefix, char_start, char_end)`; `properties.episode_id` anchors the episode.
+- **Insight** node: `insight:{16-hex}` — SHA-256 over `(episode_id, index, insight_text prefix)` (`gil_insight_node_id` in `graph_id_utils.py`); `properties.episode_id` anchors the episode.
+- **Quote** node: `quote:{16-hex}` — SHA-256 over `(episode_id, quote_index, text prefix, char_start, char_end)` (`gil_quote_node_id`); `properties.episode_id` anchors the episode.
 - **Person** node — **three id shapes**, because not every name identifies somebody globally:
   - `person:{slug(name)}` — a resolvable name (has a surname). Global: merged across episodes in combined graphs.
-  - `person:speaker-{episode}-{n}` — an unresolved diarization voice (`SPEAKER_03`). **Episode-scoped (#1b)** so the same anonymous label in two episodes — which may be two different people — never collapses into one phantom person.
-  - `person:unresolved-{name}-{episode}` — a bare first name with no full-name candidate anywhere in that episode. **Episode-scoped (#1685)** for the same reason: "Jensen" on three shows is three people, and a global `person:jensen` silently pools them into one followable node. Minted by `identity/bare_name_scope.py` during metadata generation; `upgrade run` (m0007) backfills existing corpora.
+  - `person:speaker-{episode}-{n}` — an unresolved diarization voice (`SPEAKER_03`). **Episode-scoped** so the same anonymous label in two episodes — which may be two different people — never collapses into one phantom person.
+  - `person:unresolved-{name}-{episode}` — a bare first name with no full-name candidate anywhere in that episode. **Episode-scoped** for the same reason: "Jordan" on three shows is three people, and a global `person:jordan` silently pools them into one followable node. Minted by `identity/bare_name_scope.py` during metadata generation; `cli upgrade run` backfills existing corpora.
 
-  The two episode-scoped shapes both match `is_unresolved_speaker_placeholder`, which is consulted in twelve modules **including `kg_view.entities_from_kg`** — so they never surface as entity cards, follow targets, or derived interests. **Legacy (pre-migration):** **`Speaker`** / **`speaker:{slug}`** — same role; see `cli upgrade run` (m0003).
+  The two episode-scoped shapes both match `is_unresolved_speaker_placeholder` (`graph_id_utils.py`), which the database projections, the corpus enrichers, the search layer and the server's feed signals consult — so they never surface as entity cards, follow targets, or derived interests. **Legacy (pre-migration):** **`Speaker`** / **`speaker:{slug}`** — same role; `cli upgrade run` rewrites them.
 
 **Topic** / **ABOUT** (when enriched): `topic:{slug(label)}` — global, same family as KG topics.
 
@@ -186,7 +197,7 @@ Optional:
 ### Person
 
 **Definition:** Canonical identity for someone who speaks in the corpus when diarization is
-available (the cross-layer identity design **`person:{slug}`**).
+available (canonical id **`person:{slug}`**, from the canonical identity layer, [ADR-086](../../adr/ADR-086-canonical-identity-layer-and-bridge-json-cross-layer-join.md)).
 
 **Legacy:** Pre-migration artifacts may use **`type`: `"Speaker"`** and **`speaker:{slug}`**
 node ids with the same meaning until rewritten.
@@ -230,10 +241,14 @@ Required properties:
 - `text` (string) - The insight statement (can be rephrased for clarity)
 - `episode_id` (string) - Episode where insight was extracted
 - `grounded` (boolean) - Whether insight has ≥1 supporting quote
+- `insight_type` (enum: `claim`, `recommendation`, `observation`, `question`, `unknown`) - required since schema 3.0
+- `position_hint` (number, 0.0-1.0) - mean quote start time divided by episode duration; required since schema 3.0
 
 Optional:
 
-- `confidence` (number, 0.0-1.0) - Extraction confidence
+- `confidence` (number, 0.0-1.0) - Extraction confidence (a sibling of `properties` on the node)
+- `speaker`, `speaker_voice_type`, `surfaceable` - who said it, the kind of voice, and whether a named person is behind it
+- `tier`, `routing_tag`, `rank`, `salience` - schema 3.1 ranking fields (see [`gi.schema.json`](gi.schema.json) for their ranges)
 
 ---
 
@@ -307,7 +322,7 @@ Optional:
 
 ### SPOKEN_BY (Quote → Person) (NEW)
 
-**Definition:** Links a Quote to the **Person** who said it (the cross-layer identity design **`person:{slug}`**).
+**Definition:** Links a Quote to the **Person** who said it (canonical id **`person:{slug}`**).
 
 **Required properties:** none
 
@@ -337,10 +352,10 @@ Each episode output folder contains a `gi.json` capturing nodes/edges for the ep
 
 ### Root-level fields
 
-- `schema_version` (string, required) - Schema version (e.g., "1.0")
+- `schema_version` (string, required) - Schema version (`"3.0"` or `"3.1"` for `gi.schema.json`; see [Schema versions](#schema-versions))
 - `model_version` (string, required) - Model used for extraction
 - `prompt_version` (string, required) - Prompt version used
-- `episode_id` (string, required) - Episode identifier
+- `episode_id` (string, required) - Episode identifier (a `4.0` root has `item_id` and `content_type` instead)
 - `nodes` (array, required) - All nodes
 - `edges` (array, required) - All edges
 
@@ -355,77 +370,81 @@ Each episode output folder contains a `gi.json` capturing nodes/edges for the ep
 
 ## Minimal Example
 
+The example is synthetic: the show, the person, the quotes and the ids are invented.
+
 ```json
 {
-  "schema_version": "1.0",
-  "model_version": "gpt-4.1-mini-2026-01-xx",
+  "schema_version": "3.1",
+  "model_version": "example-model-2026-01",
   "prompt_version": "v2.1",
   "episode_id": "episode:abc123",
   "nodes": [
     {
-      "id": "podcast:the-journal",
+      "id": "podcast:example-show",
       "type": "Podcast",
       "properties": {
-        "title": "The Journal",
-        "rss_url": "https://feeds.example.com/the-journal"
+        "title": "Example Show",
+        "rss_url": "https://example.com/feed.xml"
       }
     },
     {
       "id": "episode:abc123",
       "type": "Episode",
       "properties": {
-        "podcast_id": "podcast:the-journal",
-        "title": "AI Regulation",
+        "podcast_id": "podcast:example-show",
+        "title": "Rules for Autonomous Vehicles",
         "publish_date": "2026-02-03T00:00:00Z"
       }
     },
     {
-      "id": "person:sam-altman",
+      "id": "person:jordan-example",
       "type": "Person",
       "properties": {
-        "name": "Sam Altman"
+        "name": "Jordan Example"
       }
     },
     {
-      "id": "topic:ai-regulation",
+      "id": "topic:vehicle-regulation",
       "type": "Topic",
       "properties": {
-        "label": "AI Regulation"
+        "label": "Vehicle Regulation"
       }
     },
     {
-      "id": "insight:episode:abc123:a1b2c3d4",
+      "id": "insight:3f9a1c2b7d4e8a60",
       "type": "Insight",
       "properties": {
-        "text": "AI regulation will significantly lag behind the pace of innovation",
+        "text": "Vehicle rules will lag behind the pace of the technology",
         "episode_id": "episode:abc123",
-        "grounded": true
+        "grounded": true,
+        "insight_type": "claim",
+        "position_hint": 0.42
       },
       "confidence": 0.85
     },
     {
-      "id": "quote:episode:abc123:e5f6g7h8",
+      "id": "quote:b81c05e2a9d47f13",
       "type": "Quote",
       "properties": {
-        "text": "Regulation will lag innovation by 3–5 years. That's my prediction.",
+        "text": "The rules will trail the technology by several years, and that is my prediction.",
         "episode_id": "episode:abc123",
-        "speaker_id": "person:sam-altman",
+        "speaker_id": "person:jordan-example",
         "char_start": 10234,
-        "char_end": 10302,
+        "char_end": 10314,
         "timestamp_start_ms": 120000,
         "timestamp_end_ms": 135000,
         "transcript_ref": "transcript.json"
       }
     },
     {
-      "id": "quote:episode:abc123:i9j0k1l2",
+      "id": "quote:5d2e9a7c0b3f6184",
       "type": "Quote",
       "properties": {
-        "text": "We'll see laws that are already outdated when they pass.",
+        "text": "We will see laws that are already out of date when they pass.",
         "episode_id": "episode:abc123",
-        "speaker_id": "person:sam-altman",
+        "speaker_id": "person:jordan-example",
         "char_start": 10890,
-        "char_end": 10945,
+        "char_end": 10951,
         "timestamp_start_ms": 142000,
         "timestamp_end_ms": 148000,
         "transcript_ref": "transcript.json"
@@ -435,43 +454,43 @@ Each episode output folder contains a `gi.json` capturing nodes/edges for the ep
   "edges": [
     {
       "type": "HAS_EPISODE",
-      "from": "podcast:the-journal",
+      "from": "podcast:example-show",
       "to": "episode:abc123"
     },
     {
       "type": "SPOKE_IN",
-      "from": "person:sam-altman",
+      "from": "person:jordan-example",
       "to": "episode:abc123"
     },
     {
       "type": "HAS_INSIGHT",
       "from": "episode:abc123",
-      "to": "insight:episode:abc123:a1b2c3d4"
+      "to": "insight:3f9a1c2b7d4e8a60"
     },
     {
       "type": "SUPPORTED_BY",
-      "from": "insight:episode:abc123:a1b2c3d4",
-      "to": "quote:episode:abc123:e5f6g7h8"
+      "from": "insight:3f9a1c2b7d4e8a60",
+      "to": "quote:b81c05e2a9d47f13"
     },
     {
       "type": "SUPPORTED_BY",
-      "from": "insight:episode:abc123:a1b2c3d4",
-      "to": "quote:episode:abc123:i9j0k1l2"
+      "from": "insight:3f9a1c2b7d4e8a60",
+      "to": "quote:5d2e9a7c0b3f6184"
     },
     {
       "type": "SPOKEN_BY",
-      "from": "quote:episode:abc123:e5f6g7h8",
-      "to": "person:sam-altman"
+      "from": "quote:b81c05e2a9d47f13",
+      "to": "person:jordan-example"
     },
     {
       "type": "SPOKEN_BY",
-      "from": "quote:episode:abc123:i9j0k1l2",
-      "to": "person:sam-altman"
+      "from": "quote:5d2e9a7c0b3f6184",
+      "to": "person:jordan-example"
     },
     {
       "type": "ABOUT",
-      "from": "insight:episode:abc123:a1b2c3d4",
-      "to": "topic:ai-regulation",
+      "from": "insight:3f9a1c2b7d4e8a60",
+      "to": "topic:vehicle-regulation",
       "properties": {
         "confidence": 0.79
       }
@@ -480,7 +499,7 @@ Each episode output folder contains a `gi.json` capturing nodes/edges for the ep
 }
 ```
 
-**Shape note:** Current corpora use **Person** / **`person:`** ids and **SPOKEN_BY** targets as above. Legacy **`Speaker`** / **`speaker:`** nodes and ids may still appear until migration (`cli upgrade run` (m0003)).
+**Shape note:** Current corpora use **Person** / **`person:`** ids and **SPOKEN_BY** targets as above. Legacy **`Speaker`** / **`speaker:`** nodes and ids may still appear until migration (`cli upgrade run`).
 
 ---
 
@@ -489,24 +508,26 @@ Each episode output folder contains a `gi.json` capturing nodes/edges for the ep
 The above example shows a **grounded** Insight:
 
 ```text
-Insight: "AI regulation will significantly lag behind the pace of innovation"
+Insight: "Vehicle rules will lag behind the pace of the technology"
   grounded: true
   confidence: 0.85
 
-  SUPPORTED_BY → Quote 1: "Regulation will lag innovation by 3–5 years..."
-  SUPPORTED_BY → Quote 2: "We'll see laws that are already outdated..."
+  SUPPORTED_BY → Quote 1: "The rules will trail the technology by several years..."
+  SUPPORTED_BY → Quote 2: "We will see laws that are already out of date..."
 ```
 
 An **ungrounded** Insight would look like:
 
 ```json
 {
-  "id": "insight:episode:abc123:x9y8z7w6",
+  "id": "insight:a47e60d19c3b5f82",
   "type": "Insight",
   "properties": {
-    "text": "European approach may become the global standard",
+    "text": "One national standard may replace the regional ones",
     "episode_id": "episode:abc123",
-    "grounded": false
+    "grounded": false,
+    "insight_type": "claim",
+    "position_hint": 0.8
   },
   "confidence": 0.45
 }
@@ -516,17 +537,32 @@ Note: No `SUPPORTED_BY` edges exist for this Insight, and `grounded=false` is ex
 
 ---
 
-## The cross-layer identity design (schema 2.0)
+## Schema versions {#schema-versions}
 
-- **`schema_version`:** `2.0` for new pipeline output; `1.0` remains valid for older files.
+The grounded-insight validator (part of the installed extension) accepts these root versions:
+
+| `schema_version` | Accepted | Notes |
+| ---------------- | -------- | ----- |
+| `1.0`, `2.0` | no | "Legacy 1.0/2.0 shape is no longer accepted"; move an older corpus with `cli upgrade run` ([ADR-101](../../adr/ADR-101-drop-legacy-kg-gi-shape.md)) |
+| `3.0` | yes | The unified ontology (RFC-097): `Organization`, `MENTIONS_PERSON`, `MENTIONS_ORG`, `edge_class` |
+| `3.1` | yes | Adds the optional Insight ranking fields `tier`, `routing_tag`, `rank`, `salience`; a `3.0` file stays valid |
+| `4.0` | yes, root check only | The root has `item_id` and `content_type` instead of `episode_id`; see [ontology v3](../corpus/ontology-v3.md) |
+
+Strict validation against [`gi.schema.json`](gi.schema.json) runs for `3.x` artifacts; a `4.0`
+artifact gets the root check only.
+
+What changed from the v1 shape on this page:
+
 - **Person nodes:** **`Person`** replaces **`Speaker`**; ids use **`person:{slug}`** (see `graph_id_utils.person_node_id`). **`Quote.speaker_id`** values use the same **`person:`** prefix when diarization is present.
 - **Edges:** **`SPOKEN_BY`** remains **Quote → Person**.
-- **Insight (optional v1.1 fields):** **`insight_type`** (`claim` \| `recommendation` \| `observation` \| `question` \| `unknown`) and **`position_hint`** (0–1, mean quote start ms / episode duration when duration is known). **`Episode.properties.duration_ms`** may be set when RSS/audio duration is available.
-- **Migration:** `cli upgrade run` (m0003) rewrites legacy **`Speaker`** / **`speaker:`** artifacts.
+- **Insight:** **`insight_type`** (`claim` \| `recommendation` \| `observation` \| `question` \| `unknown`) and **`position_hint`** (0–1, mean quote start ms / episode duration when duration is known). **`Episode.properties.duration_ms`** may be set when RSS/audio duration is available.
 
 ## Version History
 
-| Version | Date       | Changes                                                         |
-| ------- | ---------- | --------------------------------------------------------------- |
-| 1.0     | 2026-02-06 | Initial v1: Insight + Quote model, grounding contract           |
-| 2.0     | 2026-04-13 | Person / `person:`, `insight_type`, `position_hint`             |
+| Version | Introduced by | Changes |
+| ------- | ------------- | ------- |
+| 1.0 | the original GIL ontology (2026-02-06) | Insight + Quote model, grounding contract |
+| 2.0 | the canonical identity layer (2026-04-13) | Person / `person:`, `insight_type`, `position_hint` |
+| 3.0 | RFC-097 (2026-06-20) | Organization node, `MENTIONS_PERSON` / `MENTIONS_ORG`, `edge_class` |
+| 3.1 | the insight value gate | Optional `tier`, `routing_tag`, `rank`, `salience` on Insight |
+| 4.0 | ontology v3 ([ADR-178](../../adr/ADR-178-ontology-v3-in-two-halves.md)) | Item-neutral root (`item_id`, `content_type`) |

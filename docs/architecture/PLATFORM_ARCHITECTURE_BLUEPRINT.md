@@ -17,12 +17,17 @@ hardware sizing, ML workload distribution, observability, and downstream digest 
 | [Testing Strategy](TESTING_STRATEGY.md) | **Current testing** — test pyramid, patterns, CI integration |
 | **This document** | **Target state** — where we are going, what to build next |
 
-> **The database sections are superseded.** This blueprint predates
-> [ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md). Its database premise (files
-> first, with a Postgres projection of them, RFC-051) and the single Alembic layout in B.16 were
-> not built: the database is the source of truth for app state and the corpus, with three
-> migration histories. The current design is in [Database architecture](DATABASE.md). The other
-> parts of this page are unchanged target state.
+**History:** This page is a plan written in April 2026 and kept as design history. Statements about
+how the repository works today are corrected in place; a plan that was not built, or that a later
+decision replaced, is marked **Superseded** or **Not built** where it appears. Four such changes
+affect the sections below:
+
+| Plan in this page | What the repository does now |
+| --- | --- |
+| Files are canonical and a **projection** copies them into Postgres (RFC-051, PRD-018). | The database is the source of truth for app state and the corpus ([ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md)); RFC-051 is superseded, and the single Alembic layout in B.16 was not built: there are three migration histories. See [Database architecture](DATABASE.md). |
+| `run_pipeline(cfg, start_stage=..., end_stage=...)` and `Config.resume_from_stage` / `run_only_stage` (A.2, B.7). | Not built. `run_pipeline(cfg)` takes only a `Config`; which part of the pipeline runs is chosen with `Config.pipeline_stage` (CLI `--pipeline-stage`, see [Configuration](../api/CONFIGURATION.md#pipeline-stage-and-transcript-cache)). |
+| `podcast worker` and `podcast scheduler` commands, named queues, the distributed tier (B.7, B.9). | Not built. They remain a target design. |
+| Content-type plugins registered through the entry-point groups `content_engine.content_types` and `content_engine.transports`, a `plugins` command and a separate repository of content modules (Part G). | Superseded by installed extensions, which declare content types and transports ([ADR-168](../adr/ADR-168-installed-extensions.md), [ADR-177](../adr/ADR-177-content-types-and-transports-are-seams.md)). |
 
 **How to use this doc**
 
@@ -74,7 +79,7 @@ These are **non-negotiable directions** for how the platform relates to the exis
    outputs on disk **without** running a server. Most users can stay on this path forever.
 
 2. **Service / platform mode is optional** — Long-lived process for **continuous** pull,
-   multi-feed orchestration, Postgres projection, optional **UI/API**. Headless single-user
+   multi-feed orchestration, a Postgres database, optional **UI/API**. Headless single-user
 
    platform and multi-tenant UI are **graduations** of the same service layer, not a separate
    product fork.
@@ -84,16 +89,16 @@ These are **non-negotiable directions** for how the platform relates to the exis
 
    - **Atomic mode (simple tier):** `run_pipeline(cfg)` — one `Config` in, all artifacts
      out. Platform wraps it: schedule, dedup, materialize `Config` per job, cursors,
-     projection. This is the **v1 default** and the only mode CLI uses.
-   - **Stage mode (distributed tier):** The same pipeline stages are invocable individually
-     via `run_pipeline(cfg, start_stage=..., end_stage=...)` or equivalent per-stage
-     functions. Platform decomposes a full run into stage-based jobs with durable state.
-     This is the **v2 mode** when metrics show contention (see D.7).
+     database writes. This is the **v1 default** and the only mode CLI uses.
+   - **Stage mode (distributed tier, not built):** The plan was to invoke the pipeline stages
+     individually via `run_pipeline(cfg, start_stage=..., end_stage=...)` or equivalent per-stage
+     functions, so the platform could decompose a full run into stage-based jobs with durable
+     state when metrics show contention (see D.7). Today `run_pipeline` takes only `cfg`, and
+     `Config.pipeline_stage` selects the part of the pipeline a run performs.
 
-   Both modes call the same underlying stage functions — stage mode is a decomposition of
-   atomic mode, not a parallel implementation. The `Config` model gains optional
-   `resume_from_stage` / `run_only_stage` fields; existing CLI and `service.run()` ignore
-   them (defaulting to full pipeline).
+   Both modes would call the same underlying stage functions — stage mode is a decomposition of
+   atomic mode, not a parallel implementation. The planned `Config` fields
+   `resume_from_stage` / `run_only_stage` do not exist.
 
 4. **Avoid diverging config dialects** — Prefer **one `Config` model** and shared validation;
    the platform adds **catalog, subscriptions, tenants** in the DB and **builds** a `Config`
@@ -142,7 +147,8 @@ per user.
   `users/<tenant>/...` as the primary store for pipeline outputs.
 
 - **Postgres** holds: catalog, subscriptions, cursors, job state, **pointers** to blobs, and
-  **projected** tables (PRD-018 / RFC-051) keyed by **global episode and artifact ids**.
+  **projected** tables (PRD-018 / RFC-051; superseded, the database is the source of truth, ADR-169)
+  keyed by **global episode and artifact ids**.
 
 **Tenant-specific** overlays (preferences, notes, stars) — **separate** tables with
 `tenant_id`, not duplicate transcripts.
@@ -171,12 +177,12 @@ Avoid **schema-per-tenant** early unless compliance requires it.
 2. **Scheduler / worker** — Feeds with subscribers (or globally enabled); enqueue work;
   **cursors**.
 
-3. **Projection / indexer** — Files or object storage → Postgres (RFC-051); optional search
+3. **Projection / indexer** — Files or object storage → Postgres (RFC-051, superseded by ADR-169); optional search
    later. **Semantic search** (RFC-061) adds vector indexing and embedding-based retrieval as a
    parallel path alongside SQL projection. **Hybrid retrieval** (RFC-090, v2.7+) is now the default:
    a two-tier index (transcript segments + GIL insights) with BM25 + dense vector fused via RRF over
    LanceDB, plus compound results; LanceDB is the sole search backend (the legacy FAISS store was
-   retired — ADR-099 / #995). (KG-proximity was
+   retired — ADR-099). (KG-proximity was
    evaluated as a third signal and rejected — RFC-091; relational structure comes from typed edges.)
 
 **Pipeline core:** `run_pipeline`-class logic = **one unit of work** (config in, artifacts
@@ -196,7 +202,7 @@ out). Platform adds **queue, dedup, paths, post-run projection**.
 | --- | --- | --- |
 | **A** | `tenant_id`, `tenants`, subscriptions, catalog; single tenant row. | Schema + migrations |
 | **B** | Long-lived worker + cursors; feeds from catalog ∩ subscriptions. | Worker process, queue, Redis/PG jobs |
-| **C** | Projection to Postgres (RFC-051); API reads DB + blob pointers. | SQL projection, GIL/KG tables (ADR-054) |
+| **C** | Projection to Postgres (RFC-051, superseded by ADR-169, which makes the database the source of truth); API reads DB + blob pointers. | SQL projection, GIL/KG tables (ADR-054) |
 | **D** | Server + UI (RFC-062). `podcast serve` CLI. Workbench as first UI. Semantic search panel. | FastAPI `server/` module (ADR-064), Vue 3 SPA (ADR-065), Playwright E2E (ADR-066) |
 | **E** | Second tenant + RLS; access controls. | RLS policies, API auth |
 
@@ -216,7 +222,8 @@ ToS risks in a threat model.
 
 ### A.11 Relation to current repo
 
-- **Today:** One `Config`, one `rss`, `run_pipeline` → filesystem; `service.run` one-shot.
+- **Today:** One `Config`, one `rss` (or a feeds spec), `run_pipeline` → filesystem and, when a corpus
+  database is configured, database rows (ADR-169); `service.run` one-shot.
   **CLI** = default mental model. Workbench (`web/workbench/`) is a Vue 3 + FastAPI app (RFC-062).
   Semantic search (RFC-061 Phase 1) adds `podcast search`, `podcast index`, vector store.
 
@@ -265,7 +272,7 @@ not be over-engineered early, but the architecture must not make it hard to add 
 | **Worker(s)** | Pull from queue (or DB), **build `Config`**, **`run_pipeline`**, canonical files, **projection** to Postgres. See **Part D** for resource-profile-aware worker pools. | Long-lived process(es). |
 
 **DB** = Postgres (metadata, projections, optional jobs). **Files** (or object store) first, then
-**project** (RFC-051).
+**project** (RFC-051; superseded: the database is now the source of truth, ADR-169).
 
 ### B.2 End-to-end data flow (target)
 
@@ -315,13 +322,12 @@ emails, push nudges, native iOS APNs, daily recap) flow through a
 into a file-backed outbox; a **stateless last-mile worker** pulls them over a
 token-gated `/internal/outbox` API, renders per channel, and sends via Resend
 (email) / Web Push (VAPID) / APNs (native iOS), reporting terminal status back
-so the app can suppress bad recipients. The worker currently lives in the
-an external delivery-worker component; its packaging is
+so the app can suppress bad recipients. The worker currently lives in an
+external delivery-worker component; its packaging is
 under reevaluation ([#2077](https://github.com/chipi/podcast_scraper/issues/2077)).
 
 Full walkthrough: **Notifications & Delivery Guide**.
-Design: ADR-144 (not in this repository),
-[ADR-145](../adr/ADR-145-channel-agnostic-outbox-seam.md),
+Design: [ADR-145](../adr/ADR-145-channel-agnostic-outbox-seam.md),
 [RFC-110](../rfc/RFC-110-outbound-delivery-and-seam.md).
 
 ### B.5 Redis and job queue
@@ -350,19 +356,20 @@ pools.
 
 **It helps:** GPU vs CPU isolation; **backlog** isolation across queues.
 
-### B.6a Per-feed concurrency model (audio↔LLM overlap) (#1180)
+### B.6a Per-feed concurrency model (audio↔LLM overlap)
 
 Within a single `run_pipeline(feed)` invocation the code already runs three
 concurrent threads with two queue handoffs:
 
-- **Main thread** — downloads + audio preprocessing. Backpressure via
-  `cfg.transcription_queue_size` on the transcription queue.
+- **Main thread** — detects hosts and downloads (publisher transcripts, or media queued for
+  transcription). Backpressure via `cfg.transcription_queue_size` on the transcription queue.
 - **TranscriptionProcessor thread** — consumes the transcription queue at
   `cfg.transcription_parallelism` (default 1; local Whisper stays at 1,
-  API providers can scale).
+  API providers can scale). Runs audio preprocessing, ASR, and, with an extension
+  installed, diarization and speaker naming.
 - **ProcessingProcessor thread** — consumes the LLM queue at
-  `cfg.processing_parallelism` (default 2). Runs metadata + summary + GI +
-  KG per episode. **Concurrent with audio work by design.**
+  `cfg.processing_parallelism` (default 2). Runs metadata, translation, summary,
+  GI and KG per episode (GI with an extension installed). **Concurrent with audio work by design.**
 
 **Handoff:** the moment a transcript is saved, `stages/transcription.py`
 enqueues a `ProcessingJob` and the ProcessingProcessor picks it up while the
@@ -424,14 +431,14 @@ transcription job. Each stage targets the worker pool with the right resource pr
 | **`transcribe`** | Whisper / diarization | `worker-gpu` | 1 per GPU |
 | **`enrich`** | Summarize, GIL, KG, NLI, adaptive routing (RFC-053) | `worker-ml` | 2–4 (CPU/RAM) |
 | **`index`** | Embed + LanceDB upsert (RFC-090), vector index maintenance | `worker-ml` | Medium |
-| **`projection`** | Files → Postgres (RFC-051) | `worker-io` | Medium |
+| **`projection`** | Files → Postgres (RFC-051; superseded by ADR-169) | `worker-io` | Medium |
 
 Episode state machine: `pending → downloading → transcribing → enriching → indexing →
 projecting → done` (or `failed` at any stage with retry metadata).
 
-`run_pipeline(cfg, start_stage="transcribe", end_stage="transcribe")` executes a single stage.
-The scheduler (see B.7.1 below) decomposes full-pipeline jobs into stage jobs and manages the
-state machine.
+In this design, `run_pipeline(cfg, start_stage="transcribe", end_stage="transcribe")` would execute a
+single stage (not built: see the history note at the top of this page). The scheduler (see B.7.1
+below) would decompose full-pipeline jobs into stage jobs and manage the state machine.
 
 #### B.7.1 Scheduler — role and design
 
@@ -756,7 +763,7 @@ they verify, in this order:
 ## Part C. Corpus digest and weekly rollup
 
 **Depends on:** Stable core (transcripts, metadata, summaries, optional GI/KG) and **queryable**
-corpus (PRD-018 / RFC-051 or documented file patterns).
+corpus (the corpus database, ADR-169, or documented file patterns; PRD-018 / RFC-051 are superseded).
 
 ### C.1 Problem sketch
 
@@ -764,7 +771,9 @@ User with **10–50 podcasts** wants to **navigate** recent arrivals, **consume*
 deep** selectively, and answer **"what happened last week across my library?"** without
 duplicate noise and with **trust** when claims matter.
 
-Today: **per-episode** artifacts only; no **first-class time-scoped cross-feed digest** contract.
+Today: a corpus digest exists (`server/corpus_digest.py`, the Workbench digest view; see
+[Architecture](ARCHITECTURE.md)). What this section still plans is the **time-scoped cross-feed
+rollup** with a versioned output contract (C.3).
 
 ### C.2 Layering (summaries / KG / GI)
 
@@ -772,7 +781,7 @@ Today: **per-episode** artifacts only; no **first-class time-scoped cross-feed d
 | --- | --- | --- |
 | **Summaries** | Fast **consumption** | PRD-005, metadata |
 | **KG** | **Navigation** across episodes | PRD-019, RFC-055/056 |
-| **GIL** | **Value and trust** | PRD-017, the GIL core and use-case designs |
+| **GIL** | **Value and trust** | PRD-017 |
 | **Semantic search** | **Discovery** across corpus | PRD-021, RFC-061 |
 
 Digest features should assume these layers are **stable and versioned** before hard rollups.
@@ -799,7 +808,7 @@ and social posts. Cross-type story clustering uses the same embedding infrastruc
 ### C.4 Sequencing (when core is stable)
 
 1. Stable **published** dates + episode identity (ADR-007); summaries + optional GI/KG.
-2. **Queryable corpus** (RFC-051 or file patterns).
+2. **Queryable corpus** (the corpus database, ADR-169, or file patterns).
 3. **Semantic search** (RFC-061) over corpus — enables discovery before structured digest.
 4. **Digest v0** — Time filter + sorted episodes + summary lead + link; no clustering.
 5. **Digest v1** — KG rollups, GI-highlighted bullets, semantic clustering, dedup iteration.
@@ -820,7 +829,7 @@ not episode-level. This has implications for how it fits into Parts B and D.
 
 | Digest feature | Data source | Runs on | Queue (B.7) | Resource profile (D.2) |
 | --- | --- | --- | --- | --- |
-| **Time-scoped aggregation** | Postgres projected tables (RFC-051) | `worker-io` | `projection` or new `digest` | DB-bound |
+| **Time-scoped aggregation** | Corpus database tables (ADR-169) | `worker-io` | `projection` or new `digest` | DB-bound |
 | **Cross-feed inbox / watermarks** | Postgres + episode identity (ADR-007) | `worker-io` | `projection` or `digest` | DB-bound |
 | **Story clustering / dedup** | Vector index (RFC-061) — pairwise similarity | `worker-ml` | `index` or `digest` | ML-compute (embedding comparison) |
 | **Ranking / time budgets** | Projected summaries + user config | `worker-io` | `digest` | DB-bound + light CPU |
@@ -888,21 +897,19 @@ to enable true parallelism — processes do not wait for each other.
 ### D.1 ML component inventory (resource requirements)
 
 These are the models and tasks the pipeline uses, with their resource profiles based on the
-current codebase (`providers/ml/`, `evaluation/`, `search/`, `gi/`, `kg/`):
+codebase (`providers/ml/`, `search/`, `kg/`, and the GI stage that an installed extension provides):
 
 | Component | Models (from `model_registry.py`) | VRAM / RAM | GPU benefit | Typical duration |
 | --- | --- | --- | --- | --- |
 | **Whisper transcription** | `openai/whisper` (base/small/medium/large-v3) | 1–6 GB VRAM | **Critical** (10–40× faster) | 5–60 min per episode |
 | **Speaker diarization** | `pyannote/speaker-diarization-community-1` (v4; 3.1 fallback) | 2–4 GB VRAM | **Critical** | 2–10 min per episode |
 | **Summarization (local)** | BART, DistilBART, PEGASUS, LED-16384 | 1–3 GB RAM/VRAM | Helpful (2–5× faster) | 30s–5 min per episode |
-| **Hybrid MAP-REDUCE** | LongT5 MAP + Ollama/FLAN-T5 REDUCE (RFC-042) | 2–6 GB RAM | Helpful | 1–5 min per episode |
-| **GIL extraction** | Provider-dependent (ML tier: FLAN-T5 + QA + NLI) | 2–4 GB RAM | Moderate | 1–3 min per episode |
-| **KG extraction** | Provider-dependent (LLM or summary-bullet) | 1–3 GB RAM | Moderate | 30s–2 min per episode |
+| **GIL extraction** (extension stage) | Provider-dependent (ML tier: QA + NLI) | 2–4 GB RAM | Moderate | 1–3 min per episode |
+| **KG extraction** | Provider-dependent (LLM provider call) | 1–3 GB RAM | Moderate | 30s–2 min per episode |
 | **Embedding encode** | `sentence-transformers` (all-MiniLM-L6-v2 etc.) | 0.5–1 GB RAM | Optional | 10–30s per episode |
 | **NLI entailment** | CrossEncoder NLI (`providers/ml/nli_loader.py`) | 1–2 GB RAM | Optional | 5–20s per episode |
 | **Extractive QA** | HF QA pipeline (`providers/ml/extractive_qa.py`) | 1–2 GB RAM | Optional | 5–15s per episode |
 | **LanceDB index** | `lancedb` (RFC-090) | RAM proportional to corpus | No | Seconds (incremental) |
-| **Evaluation scoring** | ROUGE, BLEU, WER, embedding sim (`evaluation/scorer.py`) | 0.5–1 GB RAM | No | 10–60s per run |
 | **Audio preprocessing** | FFmpeg + VAD (RFC-040, ADR-036/037/038/039) | Minimal | No | 30s–2 min per episode |
 
 ### D.2 Resource profiles
@@ -915,7 +922,7 @@ a worker pool, and stages with **different needs** never block each other:
 | **GPU-heavy** | Whisper, pyannote diarization | VRAM (4–8 GB), GPU compute | Only with each other (serialized on GPU) |
 | **ML-compute** | Summarization, GIL, KG, NLI, QA, **embedding encode** (`sentence-transformers`), adaptive routing (RFC-053) | RAM (4–16 GB), CPU cores | Yes — CPU-parallel, multiple concurrent |
 | **IO-bound** | RSS fetch, audio download, transcript download, file projection, **LanceDB upsert** (index write, disk-bound) | Network, disk I/O | Yes — high concurrency OK |
-| **DB-bound** | Postgres projection (RFC-051), index stats | DB connection pool | Yes — separate from ML |
+| **DB-bound** | Corpus database writes (ADR-169; the planned RFC-051 projection is superseded), index stats | DB connection pool | Yes — separate from ML |
 
 **Key insight:** GPU-heavy and ML-compute **must not** share a queue because a 45-minute
 Whisper job blocks 15 episodes' worth of 3-minute summarizations. Separating them unlocks
@@ -983,10 +990,10 @@ times on recommended hardware:
 | Whisper transcription (medium) | 3–8 min | 30–60 min | 8–15 min |
 | Speaker diarization (pyannote) | 2–5 min | 15–30 min | N/A (CPU fallback) |
 | Summarization (LED-16384) | 30s–2 min | 3–8 min | 1–3 min |
-| GIL extraction (hybrid tier) | 1–3 min | 2–5 min | 1–4 min |
+| GIL extraction (ML tier, extension stage) | 1–3 min | 2–5 min | 1–4 min |
 | KG extraction | 30s–2 min | 1–3 min | 1–2 min |
 | Embedding + LanceDB index | 10–30s | 20–60s | 15–40s |
-| Postgres projection | 5–15s | 5–15s | 5–15s |
+| Database sync (planned as projection) | 5–15s | 5–15s | 5–15s |
 | **Total (sequential)** | **~10–25 min** | **~55–115 min** | **~15–30 min** |
 | **Total (parallel, Part D topology)** | **~8–15 min** | **~35–65 min** | **~12–20 min** |
 
@@ -1142,14 +1149,14 @@ If cloud API costs are acceptable, the hardware requirements drop significantly:
 | **GIL/KG extraction** (cloud LLM tier) | No local FLAN-T5/QA/NLI | API cost, higher quality |
 | **All ML via API** | 4 CPU, 8 GB RAM is sufficient | Full API dependency |
 
-This is the **existing multi-provider architecture** (9 providers, RFC-029). The per-capability
+This is the **existing multi-provider architecture** (RFC-029; the current provider list is in [Provider Deep Dives](../guides/PROVIDER_DEEP_DIVES.md)). The per-capability
 provider selection (ADR-026) already supports mixed configurations — e.g., local Whisper +
 cloud summarization, or cloud transcription + local GIL.
 
-### D.9 Evaluation workloads (private eval repo)
+### D.9 Evaluation workloads
 
-The evaluation infrastructure lives in the private eval repo
-(`docs/guides/EVAL_RESEARCH_MOUNT.md`) and has its own resource considerations:
+The evaluation infrastructure is not part of this repository (see the
+[Eval research mount guide](../guides/EVAL_RESEARCH_MOUNT.md)) and has its own resource considerations:
 
 | Workload | Resource needs | Where it runs |
 | --- | --- | --- |
@@ -2414,8 +2421,16 @@ Aligned with the unified graduation table in D.7.
 
 ## Part G. Content extensibility and plugin architecture
 
+**Status: superseded in detail.** The registration mechanism below (the `content_engine.*` entry-point
+groups, the `plugins` command, a separate repository of content modules) was not built. Installed
+extensions declare content types and transports instead: see
+[ADR-168](../adr/ADR-168-installed-extensions.md) (the `podcast_scraper.extensions` entry-point
+group) and [ADR-177](../adr/ADR-177-content-types-and-transports-are-seams.md) (content types and
+transports as seams, podcast as the first built-in type). The vision in G.1 and the impact mapping
+in G.4 still describe the intent.
+
 **Depends on:** Stable podcast capabilities (GIL, KG, bridge, enrichment, viewer, search,
-Postgres projection).
+the corpus database).
 
 ### G.1 Vision
 
@@ -2449,6 +2464,10 @@ External modules construct `ProcessingConfig` independently. Podcast `Episode` s
 
 ### G.3 Registry and discovery
 
+*Superseded: as built, an installed extension is discovered through the `podcast_scraper.extensions`
+entry-point group and declares its content types and transports itself; there is no `plugins`
+command. The original plan follows.*
+
 Plugins are standard Python packages discovered via **entry points** -- the same mechanism
 used by pytest plugins, Flask extensions, and flake8 checkers.
 
@@ -2471,17 +2490,15 @@ used by pytest plugins, Flask extensions, and flake8 checkers.
 | **C (Digest)** | Digest aggregation spans content types once the generic core is in place. Cross-type story clustering uses the same embedding infrastructure. |
 | **D (Hardware)** | Hardware sizing depends on content-type mix. Text-only workloads need fewer GPU workers. Capacity planning adds a content-type dimension. |
 | **E (Observability)** | Metrics and dashboards gain content-type labels. Processing time budgets differ per type. |
-| **F (Deployment)** | Private content-type modules deploy via the private module monorepo. Docker images install additional plugins at build time. |
+| **F (Deployment)** | Content-type modules that are not part of this repository deploy as installed packages. Docker images install additional packages at build time. |
 
 ### G.5 Repo strategy
 
-| Repo | Visibility | Contains |
-| --- | --- | --- |
-| `podcast-scraper` (this repo) | Public / OSS | Generic core protocols, registry, podcast content type, RSS transport, full processing pipeline |
-| `content-modules` | Private | All private content-type modules (news, social, video, etc.) in a single monorepo |
-
-Two repos, not N. The private monorepo gets one CI, atomic cross-module changes, and shared
-tooling. `pip install -e ../podcast-scraper[dev]` links them for local development.
+This repository holds the generic core protocols, the registry, the podcast content type, the RSS
+transport and the full processing pipeline. Other content types are distributed as separate
+installable packages, so one extra repository can hold many modules with a single CI and atomic
+cross-module changes. `pip install -e ../podcast-scraper[dev]` links a package to this repository
+for local development.
 
 ### G.6 Refactoring sequence
 
@@ -2494,7 +2511,7 @@ Each phase is independently shippable with all tests passing:
 | 3 | Extract generic `run_pipeline(items, config, handler)` from current orchestration |
 | 4 | Reorganize modules (`core/`, `content_types/podcast/`, `transports/rss/`) |
 | 5 | Split `Config` into `ProcessingConfig` + podcast-specific; add `sources` config field |
-| 6 | CLI plugin commands (`podcast-scraper plugins --list`, `--validate`) |
+| 6 | CLI plugin commands (`podcast-scraper plugins --list`, `--validate`); not built |
 
 ### G.7 Timing and prerequisites
 
@@ -2506,13 +2523,13 @@ This is a **v3.0 effort** -- after podcast capabilities are fully solid:
 | Canonical Identity Layer + bridge | Shipped |
 | Semantic search (RFC-061) | Shipped |
 | Enrichment layer (RFC-088 + v2 config surface) | Shipped |
-| Postgres projection (RFC-051) | Next major infrastructure |
+| Corpus database as source of truth (ADR-169; replaces the RFC-051 projection plan) | Shipped |
 | Adaptive routing (RFC-053) | Planned |
 | Platform blueprint v1 operational (workers, queues) | This document |
 
 **Parallel work during v2.x:** Keep module boundaries clean; design Postgres schema with
 generic `content_item_id` (not `episode_id`) in new tables; design adaptive routing to
-accept content type as an input dimension. The cross-layer identity design and RFC-088 are already content-agnostic
+accept content type as an input dimension. The canonical identity layer (CIL) and RFC-088 are already content-agnostic
 by design -- their protocols work for any content type producing GIL/KG/bridge artifacts.
 
 ### G.8 Full specification
@@ -2615,9 +2632,9 @@ land as ADRs and RFCs in this repository.
 
 When hardening: split into **PRD(s)** (product, tenancy, digest, hardware, ops) and **RFC(s)**
 (schema, worker protocol, Compose reference, job model, digest contract, hardware reference
-architecture, observability stack, deployment pipeline). This file remains **WIP** until then.
+architecture, observability stack, deployment pipeline). Until then this page stays a plan, not a specification.
 
-**Candidate RFCs to seed from this megasketch:**
+**Candidate RFCs to seed from this plan:**
 
 | Candidate | Source section | Scope |
 | --- | --- | --- |

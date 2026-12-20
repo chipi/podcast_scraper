@@ -1,7 +1,8 @@
 # Provider Configuration Quick Reference
 
-This guide shows how to configure providers (transcription, speaker detection, summarization)
-via CLI, config files, and programmatically.
+This guide is for users who pick providers for a run. It shows how to configure providers
+(transcription, speaker detection, summarization) via CLI, config files, and programmatically. At the
+end you can select a provider per capability and set its credentials and context window.
 
 ## Provider Options
 
@@ -10,14 +11,14 @@ via CLI, config files, and programmatically.
 The podcast scraper uses a **Unified Provider** pattern where a single class implementation handles multiple capabilities.
 
 1. **`MLProvider` (Local)**: Handles `whisper` (transcription), `spacy` (speaker detection), and `transformers` (summarization).
-2. **`HybridMLProvider` (Local)**: Combines local ML MAP + LLM REDUCE for summarization (RFC-042).
-3. **`OpenAIProvider` (API)**: Handles OpenAI-based transcription and summarization (no speaker detection).
-4. **`GeminiProvider` (API)**: Handles Google Gemini-based transcription and summarization (speaker detection not supported).
-5. **`AnthropicProvider` (API)**: Handles Anthropic Claude-based summarization only (no transcription or speaker detection).
-6. **`MistralProvider` (API)**: Handles Mistral-based summarization only (EU data residency).
-7. **`DeepSeekProvider` (API)**: Handles DeepSeek-based summarization only (ultra low-cost).
-8. **`GrokProvider` (API)**: Handles Grok-based summarization only (real-time information access).
-9. **`OllamaProvider` (Local)**: Handles Ollama-based speaker detection and summarization (self-hosted LLMs). Ollama is not a transcription provider.
+2. **`OpenAIProvider` (API)**: Handles OpenAI-based transcription and summarization (no speaker detection).
+3. **`GeminiProvider` (API)**: Handles Google Gemini-based transcription and summarization (speaker detection not supported).
+4. **`AnthropicProvider` (API)**: Handles Anthropic Claude-based summarization only (no transcription or speaker detection).
+5. **`MistralProvider` (API)**: Handles Mistral-based transcription and summarization (EU data residency).
+6. **`DeepSeekProvider` (API)**: Handles DeepSeek-based summarization only.
+7. **`GrokProvider` (API)**: Handles Grok-based summarization only (real-time information access).
+8. **`OllamaProvider` (Local)**: Handles Ollama-based speaker detection and summarization (self-hosted LLMs). Ollama is not a transcription provider.
+9. **`GroqProvider`, `VLLMProvider`, `QwenProvider`, `LiteLLMProvider` (API or self-hosted)**: OpenAI-compatible endpoints for summarization (Groq also transcribes). See the [Provider Deep Dives](PROVIDER_DEEP_DIVES.md).
 
 ### Transcription Providers
 
@@ -34,14 +35,28 @@ The podcast scraper uses a **Unified Provider** pattern where a single class imp
 ### Summarization Providers
 
 - **`transformers`** (default): Local HuggingFace Transformers models (via `MLProvider`)
-- **`hybrid_ml`**: Local MAP-REDUCE with LLM REDUCE (via `HybridMLProvider`)
+- **`summllama`**: Local single-pass summarization with a causal language model
 - **`openai`**: OpenAI GPT API (via `OpenAIProvider`)
 - **`gemini`**: Google Gemini API (via `GeminiProvider`)
-- **`anthropic`**: Anthropic Claude API (via `AnthropicProvider`) - high quality, 200k context
+- **`anthropic`**: Anthropic Claude API (via `AnthropicProvider`) - 200k context window by default
 - **`mistral`**: Mistral API (via `MistralProvider`) - EU data residency
-- **`deepseek`**: DeepSeek Chat API (via `DeepSeekProvider`) - 95% cheaper than OpenAI
+- **`deepseek`**: DeepSeek Chat API (via `DeepSeekProvider`)
 - **`grok`**: Grok API (via `GrokProvider`) - real-time information access
 - **`ollama`**: Local Ollama LLMs (via `OllamaProvider`) - zero cost, complete privacy
+- **`vllm`**, **`litellm`**, **`qwen`**, **`groq`**: OpenAI-compatible endpoints (vLLM server, LiteLLM gateway, Qwen endpoint, Groq cloud)
+
+The retired `hybrid_ml` value is refused at validation. See the
+[ML Provider Reference](ML_PROVIDER_REFERENCE.md#hybrid-map-reduce-retired).
+
+### Context window
+
+Each LLM provider budgets prompts against a context window. `<provider>_max_context_tokens` declares
+it (for example `ollama_max_context_tokens`, `vllm_max_context_tokens`); `0` means undeclared, and the
+provider uses its vendor window or, for vLLM, the one the server advertises. Declare a smaller value
+when your endpoint serves less than the model supports. Ollama also needs `ollama_num_ctx`. How the
+window is used is described in the
+[Provider Implementation Guide](PROVIDER_IMPLEMENTATION_GUIDE.md#how-a-model-call-is-sized-retried-and-salvaged);
+each field is listed in the [Configuration API Reference](../api/CONFIGURATION.md).
 
 ## Configuration Methods
 
@@ -193,7 +208,7 @@ output_dir: ./transcripts
 
 transcription_provider: whisper  # or "openai", "gemini", "mistral", "deepgram", "groq", "tailnet_dgx_whisper", "moss"
 speaker_detector_provider: spacy  # or "ollama"
-summary_provider: transformers  # or "hybrid_ml", "openai", "gemini", "anthropic", "mistral", "deepseek", "grok", "ollama"
+summary_provider: transformers  # or "summllama", "openai", "gemini", "anthropic", "mistral", "deepseek", "grok", "ollama", "vllm", "litellm", "qwen", "groq"
 
 # OpenAI configuration (required if using OpenAI providers)
 
@@ -206,7 +221,7 @@ gemini_api_key: your-key-here  # Optional: can use GEMINI_API_KEY env var instea
 gemini_api_base: null  # Optional: custom base URL (e.g., "http://localhost:18765/v1beta" for E2E mock)
 
 # Mistral configuration (required if using Mistral provider)
-# Mistral supports summarization only, with EU data residency
+# Mistral summarizes and transcribes, with EU data residency
 
 mistral_api_key: your-key-here  # Optional: can use MISTRAL_API_KEY env var instead
 mistral_api_base: null  # Optional: custom base URL (e.g., "http://localhost:18765/v1" for E2E mock)
@@ -224,17 +239,10 @@ ner_model: en_core_web_trf  # spaCy model name. Options: "en_core_web_trf" (defa
 # Summarization settings (for local provider)
 
 generate_summaries: true
-summary_mode_id: ml_prod_authority_v1  # Optional (RFC-044). Uses promoted baseline defaults from registry.
+summary_mode_id: ml_prod_authority_v1  # Optional. Uses promoted baseline defaults from the model registry (see RFC-044).
 summary_model: pegasus-cnn  # Transformers model alias. Options: "pegasus-cnn" (default/prod), "bart-small" (dev), "bart-large", "fast", "pegasus", "long", "long-fast"
 summary_device: cpu  # or "cuda", "mps"
 mps_exclusive: true  # Serialize GPU work on MPS to prevent memory contention (default: true)
-
-# Hybrid MAP-REDUCE (RFC-042) — MAP (LongT5) + REDUCE (transformers / Ollama / llama_cpp)
-# summary_provider: hybrid_ml
-# hybrid_map_model: longt5-base  # MAP model (chunk summarization)
-# hybrid_reduce_model: google/flan-t5-base  # REDUCE: HF ID (transformers), Ollama tag (ollama), or .gguf path (llama_cpp)
-# hybrid_reduce_backend: transformers  # Options: transformers | ollama | llama_cpp
-# hybrid_reduce_device: mps  # For transformers backend (mps | cuda | cpu)
 
 # Grounded Insights (GIL) — optional; writes gi.json per episode
 # generate_gi: false
@@ -459,7 +467,7 @@ podcast-scraper --rss https://example.com/feed.xml \
 podcast-scraper --rss https://example.com/feed.xml \
   --transcription-provider gemini
 
-# Or with Mistral (summarization only)
+# Or with Mistral for summarization
 
 podcast-scraper --rss https://example.com/feed.xml \
   --summary-provider mistral
@@ -504,14 +512,13 @@ gemini_api_key: your-key-here
 ### Pattern 2c: Mistral Summarization (+ Local for Other Capabilities)
 
 ```yaml
-transcription_provider: whisper     # Mistral supports summarization only
-speaker_detector_provider: spacy    # Mistral supports summarization only
+transcription_provider: whisper     # Mistral can transcribe too; this pattern keeps Whisper
+speaker_detector_provider: spacy    # Mistral does not replace spaCy here
 summary_provider: mistral
 mistral_api_key: your-key-here
 ```
 
 - EU data residency (compliance-friendly)
-- Competitive pricing for summarization
 - Requires internet connection for Mistral; local ML for transcription/speaker detection
 
 ### Pattern 3: Hybrid (Local + API)
@@ -535,6 +542,7 @@ summary_provider: ollama
 ollama_api_base: http://localhost:11434/v1  # Default, can be omitted
 ollama_speaker_model: llama3.1:8b  # or mistral:7b for speed
 ollama_summary_model: qwen2.5:7b   # or gemma2:9b for quality
+ollama_num_ctx: 32768              # context window the server allocates (default)
 # Note: Model-specific prompts are automatically selected based on model name
 ```
 

@@ -92,7 +92,31 @@ Feed: Example Podcast
 Items: 2
 ```
 
+### Working with Transcription Jobs
+
+A `TranscriptionJob` pairs an episode with the downloaded media file that Whisper transcribes.
+
+```python
+from podcast_scraper.models import TranscriptionJob
+
+job = TranscriptionJob(
+    idx=episode.idx,
+    ep_title=episode.title,
+    ep_title_safe=episode.title_safe,
+    temp_media="/path/to/episode-1.mp3",
+    episode=episode,
+)
+
+print(f"Job for episode {job.idx}: {job.temp_media}")
+```
+
+Output:
+
+```text
+Job for episode 0: /path/to/episode-1.mp3
+```
+
 ## See Also
 
-- [RSS Parser](../architecture/ARCHITECTURE.md) - How these models are populated
+- [Architecture](../architecture/ARCHITECTURE.md) - How the pipeline populates these models
 - [Core API](CORE.md) - How to run the pipeline using these models
