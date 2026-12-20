@@ -465,3 +465,30 @@ def test_a_repeated_text_is_counted_once(monkeypatch: pytest.MonkeyPatch) -> Non
     assert provider.count_tokens("the same message") == 7
     assert provider.count_tokens("the same message") == 7
     assert calls == ["http://dgx.example/tokenize"]
+
+
+def test_a_tokenizer_outage_is_waited_on_once_not_per_count(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A KG call counts its system prompt, empty user prompt, marker and text in turn. During a
+    # /tokenize hang each count could wait out the 30 s timeout, about 120 s a call (review of
+    # 5eae065ba). One failure sends later counts straight to the estimate for a while.
+    from types import SimpleNamespace
+
+    provider = _bare("vllm", _WINDOW)
+    provider.cfg = SimpleNamespace(vllm_api_base="http://dgx.example/v1", vllm_api_key_env="")
+    provider._resolve_api_key = lambda cfg: "k"
+    now = [1_000.0]
+    monkeypatch.setattr("time.monotonic", lambda: now[0])
+    calls = []
+
+    def hang(request: Any, timeout: float = 0) -> Any:
+        calls.append(timeout)
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr("urllib.request.urlopen", hang)
+    assert [provider.count_tokens(t) for t in ("system", "user", "marker", "text")] == [None] * 4
+    assert len(calls) == 1
+    now[0] += 61
+    assert provider.count_tokens("text") is None
+    assert len(calls) == 2

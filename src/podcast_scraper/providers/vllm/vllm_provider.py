@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 import urllib.request
 from typing import Any, Dict, Optional, Set, Tuple
 
@@ -29,6 +30,10 @@ logger = logging.getLogger(__name__)
 # vLLM served without auth still requires the OpenAI SDK client to carry *some* bearer; it is
 # ignored server-side. Never a real secret.
 _VLLM_DUMMY_BEARER = "EMPTY"
+
+#: After a failed /tokenize, counts go straight to the estimate for this long. A KG call makes
+#: about four counts in a row, each able to wait out the 30 s timeout during a DGX hang (#192).
+_TOKENIZE_OUTAGE_SECONDS = 60.0
 
 
 class VLLMServedModelMismatch(RuntimeError):
@@ -147,6 +152,8 @@ class VLLMProvider(OpenAICompatibleProvider):
         cached = self._token_count_cache.get(key)
         if cached is not None:
             return cached
+        if time.monotonic() < getattr(self, "_tokenize_down_until", 0.0):
+            return None
         # /tokenize is a vLLM extension and sits at the server root, NOT under /v1.
         root = base.rstrip("/")
         if root.endswith("/v1"):
@@ -165,11 +172,13 @@ class VLLMProvider(OpenAICompatibleProvider):
             with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310 — profile URL
                 count = json.loads(resp.read().decode("utf-8")).get("count")
         except Exception as exc:  # noqa: BLE001 — never fail a stage over a token count
+            self._tokenize_down_until = time.monotonic() + _TOKENIZE_OUTAGE_SECONDS
             logger.warning(
                 "vllm: /tokenize unavailable at %s (%s); budgeting falls back to the pessimistic "
-                "character estimate (#2050)",
+                "character estimate for %ds (#2050)",
                 url,
                 type(exc).__name__,
+                int(_TOKENIZE_OUTAGE_SECONDS),
             )
             return None
         if not isinstance(count, int) or count <= 0:
