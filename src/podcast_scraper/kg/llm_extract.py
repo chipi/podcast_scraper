@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
+import threading
 from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
@@ -198,8 +200,31 @@ def _truncate_kg_description(text: Optional[str], limit: int = 2000) -> Optional
     return s[:limit] if len(s) > limit else s
 
 
-#: Reply budget for the KG extraction call; every provider's KG call sends this.
-KG_RESPONSE_TOKENS = 2048
+#: What a KG reply needs per node asked for (#193d). 500 and 660 chars are the largest stored topic
+#: (491) and entity (653) rounded up: maxima of replies that FIT the old 2,048-token budget, so an
+#: unverified bound on what the model can write, not a measured one. 4.0 chars a token is below
+#: every observed density: survivors >= 4.11, the two cut replies 4.40 and 4.56, JSON prompts 4.18.
+_KG_TOPIC_CHARS = 500
+_KG_ENTITY_CHARS = 660
+_KG_WRAPPER_CHARS = 64
+_KG_REPLY_CHARS_PER_TOKEN = 4.0
+
+#: Under this much transcript room the KG call is still made, but a WARNING names the settings.
+_KG_MIN_TEXT_TOKENS = 1_024
+
+
+def kg_response_tokens(max_topics: int, max_entities: int) -> int:
+    """The KG call's reply budget: room for every topic and entity the prompt asks for (#193d).
+
+    Every provider's KG call sends this, and clip_kg_text reserves it. The fixed 2,048 it replaces
+    cut two prod replies (9,004 and 9,334 chars) inside the entities list, which lost the items'
+    whole KG. Held to the config's bounds (1-20 topics, 1-50 entities) whoever calls it.
+    """
+    topics = min(max(1, int(max_topics)), 20)
+    entities = min(max(1, int(max_entities)), 50)
+    chars = topics * _KG_TOPIC_CHARS + entities * _KG_ENTITY_CHARS + _KG_WRAPPER_CHARS
+    return math.ceil(chars / _KG_REPLY_CHARS_PER_TOKEN)
+
 
 #: Appended to a KG text that was clipped, so the model knows the text does not end there.
 KG_TRUNCATION_MARKER = "\n\n[Transcript truncated.]"
@@ -377,11 +402,13 @@ def clip_kg_text(
         + tokens(KG_TRUNCATION_MARKER)
         + CONTEXT_MARGIN_TOKENS
     )
+    reply = kg_response_tokens(max_topics, max_entities)
+    room = window - reply - reserve
     # A backend with no tokenizer answers None for the whole text: estimate quietly. One that
     # counted it and then stops answering is an outage, which fit_text_to_token_budget reports.
     clipped = fit_text_to_token_budget(
         body,
-        window - KG_RESPONSE_TOKENS - reserve,
+        room,
         count if count(body) is not None else None,
         label="kg",
     )
@@ -391,10 +418,23 @@ def clip_kg_text(
             "%d-token prompt; no KG call",
             window,
             model,
-            KG_RESPONSE_TOKENS,
+            reply,
             reserve,
         )
         return ""
+    if room < _KG_MIN_TEXT_TOKENS:
+        logger.warning(
+            "kg: the %d-token window for %s leaves %d tokens of transcript after the %d-token "
+            "reply (%d topics, %d entities) and the %d-token prompt; lower kg_max_topics or "
+            "kg_max_entities, or serve a larger max_context_tokens",
+            window,
+            model,
+            room,
+            reply,
+            max_topics,
+            max_entities,
+            reserve,
+        )
     return clipped + KG_TRUNCATION_MARKER if len(clipped) < len(body) else clipped
 
 
@@ -752,6 +792,152 @@ def parse_kg_graph_response(
     if not topics_out and not entities_out:
         return None
     return {"topics": topics_out, "entities": entities_out}
+
+
+#: The params key under which the KG caller passes a dict for the provider to say how its reply
+#: ended (#193d): provider, finish_reason, salvaged, and on a salvage kept_topics, kept_entities
+#: and dropped. kg/pipeline.py turns it into the show events; it never reaches the written KG.
+KG_OUTCOME_PARAM = "_kg_outcome"
+
+#: Every provider's "the reply hit its budget" signal, normalised (Anthropic's max_tokens and
+#: Gemini's MAX_TOKENS map to it at their SDK boundary).
+KG_CUT_REASON = "length"
+
+#: ``kg_salvaged_cut_total{provider}``: KG replies cut at the budget whose complete nodes were kept.
+_SALVAGE_COUNTER: Any = None
+_SALVAGE_COUNTER_LOCK = threading.Lock()
+
+
+def _count_kg_salvage(provider: str) -> None:
+    global _SALVAGE_COUNTER
+    if _SALVAGE_COUNTER is None:
+        # Under a lock: a second concurrent creation raises a duplicate-timeseries ValueError,
+        # which would turn the counter off for the process (#193c review).
+        with _SALVAGE_COUNTER_LOCK:
+            if _SALVAGE_COUNTER is None:
+                try:
+                    from prometheus_client import Counter
+
+                    _SALVAGE_COUNTER = Counter(
+                        "kg_salvaged_cut_total",
+                        "KG replies cut at the reply budget whose complete topics and entities "
+                        "were kept (#193d). Label: provider.",
+                        labelnames=("provider",),
+                    )
+                except Exception:  # pragma: no cover - prometheus_client optional
+                    _SALVAGE_COUNTER = False
+                    return
+    if _SALVAGE_COUNTER is False:
+        return
+    try:
+        _SALVAGE_COUNTER.labels(provider=provider).inc()
+    except Exception:  # noqa: BLE001 — a metric must never fail the stage
+        logger.debug("kg salvage counter not incremented", exc_info=True)
+
+
+def salvage_kg_reply(raw: str) -> Optional[Tuple[str, int]]:
+    """A KG reply cut mid-JSON, closed after its last complete object (#193d).
+
+    One string-aware pass (quotes, escapes; braces and brackets inside strings are text). Each
+    time an object in a top-level list closes, or a top-level list closes, the text up to there
+    plus the brackets still open is a complete document. The last such point wins; an object
+    still open at the cut is dropped even if it could be closed, since it may have had more to
+    say. Returns (that document, how many list objects were dropped), or None if no object in a
+    list was complete.
+    """
+    content = _strip_json_fence(raw)
+    start = content.find("{")
+    if start < 0:
+        return None
+    stack: List[str] = []
+    in_string = False
+    escaped = False
+    opened = closed = 0
+    last: Optional[Tuple[int, str]] = None
+    for i in range(start, len(content)):
+        c = content[i]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif c == "\\":
+                escaped = True
+            elif c == '"':
+                in_string = False
+            continue
+        if c == '"':
+            in_string = True
+        elif c in "{[":
+            if c == "{" and len(stack) == 2 and stack[-1] == "[":
+                opened += 1
+            stack.append(c)
+        elif c in "}]":
+            if not stack:
+                break
+            stack.pop()
+            if not stack:
+                return None  # the document closed: not a cut, nothing to salvage
+            if c == "}" and len(stack) == 2 and stack[-1] == "[":
+                closed += 1
+            if len(stack) <= 2:
+                last = (i, "".join("}" if s == "{" else "]" for s in reversed(stack)))
+    if last is None:
+        return None
+    end, closers = last
+    return content[start : end + 1] + closers, opened - closed
+
+
+def parse_kg_reply(
+    raw: str,
+    *,
+    finish_reason: Optional[str],
+    provider: str,
+    max_topics: Optional[int] = None,
+    max_entities: Optional[int] = None,
+    params: Optional[Dict[str, Any]] = None,
+) -> Optional[Dict[str, Any]]:
+    """Every provider's KG reply, parsed; one cut at its budget keeps what was complete (#193d).
+
+    A reply that parses is returned as parse_kg_graph_response returns it. One that does not, and
+    whose *finish_reason* says it hit the budget, is closed after its last complete topic or
+    entity and parsed again: a WARNING and ``kg_salvaged_cut_total`` say so. A complete but
+    malformed reply is not salvaged (the caller's own path, as before). How the reply ended goes
+    into ``params[KG_OUTCOME_PARAM]`` when the caller passed one.
+    """
+    parsed = parse_kg_graph_response(raw, max_topics=max_topics, max_entities=max_entities)
+    outcome: Dict[str, Any] = {
+        "provider": provider,
+        "finish_reason": finish_reason,
+        "salvaged": False,
+    }
+    if parsed is None and finish_reason == KG_CUT_REASON:
+        salvage = salvage_kg_reply(raw)
+        if salvage is not None:
+            closed_text, dropped = salvage
+            parsed = parse_kg_graph_response(
+                closed_text, max_topics=max_topics, max_entities=max_entities
+            )
+            if parsed is not None:
+                kept_topics, kept_entities = len(parsed["topics"]), len(parsed["entities"])
+                logger.warning(
+                    "kg: %s reply cut at the reply budget; salvaged %d topics and %d entities, "
+                    "dropped the partial last one (%d)",
+                    provider,
+                    kept_topics,
+                    kept_entities,
+                    dropped,
+                )
+                _count_kg_salvage(provider)
+                outcome.update(
+                    salvaged=True,
+                    kept_topics=kept_topics,
+                    kept_entities=kept_entities,
+                    dropped=dropped,
+                )
+    sink = (params or {}).get(KG_OUTCOME_PARAM)
+    if isinstance(sink, dict):
+        sink.clear()
+        sink.update(outcome)
+    return parsed
 
 
 def resolve_kg_model_id(provider: Any, params: Optional[Dict[str, Any]]) -> str:

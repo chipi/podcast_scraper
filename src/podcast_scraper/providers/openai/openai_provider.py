@@ -1749,8 +1749,8 @@ class OpenAICompatibleProvider(ExtensibleProvider):
             build_kg_transcript_system_prompt,
             build_kg_user_prompt,
             clip_kg_text,
-            KG_RESPONSE_TOKENS,
-            parse_kg_graph_response,
+            kg_response_tokens,
+            parse_kg_reply,
             resolve_kg_model_id,
         )
 
@@ -1795,7 +1795,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                         transcript=text_slice, system_prompt=system_msg, user_prompt=user_prompt
                     ),
                     temperature=0.1,
-                    **self._token_kwarg(KG_RESPONSE_TOKENS),
+                    **self._token_kwarg(kg_response_tokens(max_topics, max_entities)),
                     _lf_stage="kg",
                 )
 
@@ -1831,11 +1831,17 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                 self._emit_stage_cost(stage="kg", capability="kg", model=model, response=response)
                 choice = response.choices[0]
                 reply = (choice.message.content or "").strip()
+                ended = getattr(choice, "finish_reason", None)
                 return (
                     reply,
-                    getattr(choice, "finish_reason", None),
-                    parse_kg_graph_response(
-                        reply, max_topics=max_topics, max_entities=max_entities
+                    ended,
+                    parse_kg_reply(
+                        reply,
+                        finish_reason=ended,
+                        provider=self._TELEMETRY_PROVIDER,
+                        max_topics=max_topics,
+                        max_entities=max_entities,
+                        params=params,
                     ),
                 )
 

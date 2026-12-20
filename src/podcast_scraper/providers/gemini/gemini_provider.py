@@ -1218,8 +1218,8 @@ class GeminiProvider(ExtensibleProvider):
             build_kg_transcript_system_prompt,
             build_kg_user_prompt,
             clip_kg_text,
-            KG_RESPONSE_TOKENS,
-            parse_kg_graph_response,
+            kg_response_tokens,
+            parse_kg_reply,
             resolve_kg_model_id,
         )
 
@@ -1259,7 +1259,7 @@ class GeminiProvider(ExtensibleProvider):
                 model,
                 {
                     "temperature": 0.1,
-                    "max_output_tokens": KG_RESPONSE_TOKENS,
+                    "max_output_tokens": kg_response_tokens(max_topics, max_entities),
                     **_cfg_over,
                 },
             )
@@ -1300,10 +1300,13 @@ class GeminiProvider(ExtensibleProvider):
                 model=model,
             )
             raw = response.text if hasattr(response, "text") else str(response)
-            return parse_kg_graph_response(
+            return parse_kg_reply(
                 (raw or "").strip(),
+                finish_reason=_gemini_finish_reason(response),
+                provider="gemini",
                 max_topics=max_topics,
                 max_entities=max_entities,
+                params=params,
             )
         except Exception as e:
             logger.debug("Gemini extract_kg_graph failed: %s", e, exc_info=True)

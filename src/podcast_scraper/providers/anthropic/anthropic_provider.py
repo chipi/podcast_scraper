@@ -815,8 +815,8 @@ class AnthropicProvider(ExtensibleProvider):
             build_kg_transcript_system_prompt,
             build_kg_user_prompt,
             clip_kg_text,
-            KG_RESPONSE_TOKENS,
-            parse_kg_graph_response,
+            kg_response_tokens,
+            parse_kg_reply,
             resolve_kg_model_id,
         )
 
@@ -856,7 +856,7 @@ class AnthropicProvider(ExtensibleProvider):
             def _make_api_call():
                 return self._messages_create(
                     model=model,
-                    max_tokens=KG_RESPONSE_TOKENS,
+                    max_tokens=kg_response_tokens(max_topics, max_entities),
                     temperature=0.1,
                     system=_sys,
                     messages=[{"role": "user", "content": _usr}],
@@ -891,10 +891,13 @@ class AnthropicProvider(ExtensibleProvider):
                 first = response.content[0]
                 raw = getattr(first, "text", None)
                 content = raw if isinstance(raw, str) else ""
-            return parse_kg_graph_response(
+            return parse_kg_reply(
                 (content or "").strip(),
+                finish_reason=_anthropic_finish_reason(response),
+                provider="anthropic",
                 max_topics=max_topics,
                 max_entities=max_entities,
+                params=params,
             )
         except Exception as e:
             logger.debug("Anthropic extract_kg_graph failed: %s", e, exc_info=True)

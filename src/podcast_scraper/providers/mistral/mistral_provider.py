@@ -938,8 +938,8 @@ class MistralProvider(ExtensibleProvider):
             build_kg_transcript_system_prompt,
             build_kg_user_prompt,
             clip_kg_text,
-            KG_RESPONSE_TOKENS,
-            parse_kg_graph_response,
+            kg_response_tokens,
+            parse_kg_reply,
             resolve_kg_model_id,
         )
 
@@ -979,7 +979,7 @@ class MistralProvider(ExtensibleProvider):
                         text_slice, system_msg, user_prompt, enabled=self._cache_transcript_prefix
                     ),
                     temperature=0.1,
-                    max_tokens=KG_RESPONSE_TOKENS,
+                    max_tokens=kg_response_tokens(max_topics, max_entities),
                 )
 
             response = retry_with_metrics(
@@ -1008,10 +1008,13 @@ class MistralProvider(ExtensibleProvider):
             )
             raw = response.choices[0].message.content
             content = (raw if isinstance(raw, str) else "") or ""
-            return parse_kg_graph_response(
+            return parse_kg_reply(
                 content.strip(),
+                finish_reason=getattr(response.choices[0], "finish_reason", None),
+                provider="mistral",
                 max_topics=max_topics,
                 max_entities=max_entities,
+                params=params,
             )
         except Exception as e:
             logger.debug("Mistral extract_kg_graph failed: %s", e, exc_info=True)

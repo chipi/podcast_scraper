@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict, Optional
 import pytest
 
 from podcast_scraper.kg import llm_extract
-from podcast_scraper.kg.llm_extract import KG_RESPONSE_TOKENS
+from podcast_scraper.kg.llm_extract import kg_response_tokens
 from podcast_scraper.providers.common.token_budget import new_token_count_cache
 from podcast_scraper.providers.openai.openai_provider import _context_clamp_token_budget
 
@@ -26,6 +26,8 @@ pytestmark = pytest.mark.unit
 _WINDOW = 65_536
 _TOPICS = 10
 _ENTITIES = 15
+#: The reply every KG call here asks for and the clip reserves (#193d: sized, was 2,048).
+KG_RESPONSE_TOKENS = kg_response_tokens(_TOPICS, _ENTITIES)
 _TEXT = " ".join(f"word{i % 997} and" for i in range(25_000))
 
 #: The 12-19 retry's own refusal; the first 400 was not logged, but the clamp line quoted its count.
