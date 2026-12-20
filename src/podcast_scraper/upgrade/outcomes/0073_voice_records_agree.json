@@ -8,9 +8,9 @@
   "0071_source_publishers",
   "0072_published_names_completed"
  ],
- "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
+ "code_digest": "9455c40a954bea6febfa40d60d316ac3681664baee3a78d1df53c5a520d868b5",
  "code_dirty": false,
- "code_sha": "a3b2f59980a71030fc8c6baef08e75163a681a89",
+ "code_sha": "834e5574278fd4c3730ba47de054d22ca516f19e",
  "computed_class": "full",
  "conditions": [
   "- **C1** The 43 voices and 37 files split (met in part, \u00a77: the 37 files are 37 of 0072's",

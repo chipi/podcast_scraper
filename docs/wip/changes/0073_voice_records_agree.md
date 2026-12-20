@@ -395,6 +395,8 @@ class `full`, `rows_changed` 203,281, `plan_sha256` `52909f23…` and verify, ev
 0073_voice_records_agree` on the gate report of §7. `upgrade/outcomes/0073_voice_records_agree.json`,
 outcome 192a923bfb0570fbf1221ea5888abea1160a1f24cd52bf6ae1a8c49f6a782f8f. It is rebuilt at the lock from the gate on the fresh prod dump.
 
+**Outcome (2026-12-20, rebuild 2, run sheet §2):** the gate on `rhx_clone_rebuild2` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 834e55742 (clean trees), 2026-12-20T15:47:12Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 203281, `code_digest` `9455c40a954b…`. `src/podcast_scraper/upgrade/outcomes/0073_voice_records_agree.json`, outcome f80682b857ce210b25a20834110701ddc047785a66390cc21dbac0c97cced947. It replaces outcome 6d2cc09e.
+
 ## Derived surfaces
 
 Added 2026-12-15 (the lock run-sheet's §5 item 5: this record had no such section). From §3, §4
