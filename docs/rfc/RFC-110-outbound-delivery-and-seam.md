@@ -1,6 +1,9 @@
 # RFC-110: Outbound Delivery & the App↔Infra Seam
 
-- **Status**: Draft
+- **Status**: Completed for this repository's part: the outbox routes
+  (`server/routes/internal_outbox.py`) and the envelope contract
+  (`docs/api/delivery-envelope.schema.json`, with its contract test). The envelope assembler is in
+  an installed extension, and the delivery worker is outside this repository.
 - **Authors**: Marko, Claude (Opus 4.8)
 - **Stakeholders**: Consumer App, Server API, Infra/Delivery
 - **Related RFCs**:

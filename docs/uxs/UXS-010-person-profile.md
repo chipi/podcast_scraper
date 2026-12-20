@@ -1,6 +1,8 @@
 # UXS-010: Person Profile
 
-- **Status**: Draft
+- **Status**: Active. The public Workbench draws the shell and the tabs
+  (`components/subject/PersonLandingView.vue`); the profile sections come from registered
+  extensions. The full-width browse placement is still open.
 - **v2 closure (RFC-097, 2026-06-20; chunk-8 scope-cut 2026-06-21)**: viewer
   surface delivered by **#1048** (shared shell), **#1049** (Position Tracker
   panel), and **#1050** (Person Profile aggregate, 2026-06-23). Person

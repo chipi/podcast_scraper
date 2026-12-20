@@ -1,6 +1,8 @@
 # ADR-183: The graph is read through one engine: a structured query and presets, returning one slice shape
 
-- **Status**: Proposed (2026-11-17)
+- **Status**: Accepted. Built: the engine and the `graph-slice/1` shape (`db/graph.py`), the
+  presets (`server/routes/graph.py`), `insight_attribution`, `cluster_links` and
+  `corpus_revision`. Not built: the structured `POST /api/graph/query`.
 - **Date**: 2026-11-17
 - **Authors**: Marko Dragoljevic
 - **Related**: [ADR-169](ADR-169-the-database-is-the-source-of-truth.md) (Postgres in every

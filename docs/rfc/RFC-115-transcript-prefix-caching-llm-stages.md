@@ -1,6 +1,8 @@
 # RFC-115: Transcript-Prefix Caching for LLM Stages
 
-- **Status**: Proposed (2026-08-07)
+- **Status**: Completed (`providers/common/transcript_cache.py`, the `cache_transcript_prefix`
+  flag, Anthropic `cache_control`, Gemini `cached_content`). The optional value-gate judge prefix
+  (§8) is not built.
 - **Authors**: Marko Dragoljevic (chipi), Claude
 - **Stakeholders**: Operator (sign-off), providers / GI / cost-observability maintainers
 - **Related RFCs**: `docs/rfc/RFC-109-per-episode-observability-manifest.md` (measure-in-prod / reprocess model this most benefits)

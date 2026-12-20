@@ -83,9 +83,6 @@ The viewer UXS is split into a **shared design system hub** (UXS-001) and
 for tokens, typography, and shared conventions. This keeps individual specs short
 (2-4 pages) while the shared foundation stays in one place.
 
-Draft UXS documents (UXS-007 through UXS-010) are listed in the site nav under their
-**Draft** status; their tokens and rules may change before implementation begins.
-
 **Where a surface renders.** Each UXS says which parts the public Workbench draws itself and which it does not. The convention is **(a)** drawn by the Workbench, **(b)** a slot the Workbench provides that only a registered extension fills (the extension point is named; `web/workbench/src/extensions/index.ts`), and **(c)** removed from public, and either drawn by the private viewer (Studio) or retired. Without a downstream build's extensions, the (b) and (c) parts are absent. A "Where it renders" paragraph near the top of a spec lists its (b) and (c) items.
 
 ## Conventions
@@ -117,10 +114,14 @@ Authoritative specs; current implementations should conform
 | [UXS-004](UXS-004-graph-exploration.md) | Graph Exploration | PRD-024; RFC-069, RFC-076 | Graph chrome, canvas, overlays, node detail; **camera framing** + selection/dimming contract for focus hand-offs and single-tap |
 | [UXS-005](UXS-005-semantic-search.md) | Semantic Search | PRD-021; RFC-061 | Search panel: query, advanced filters, result cards, insights modal |
 | [UXS-006](UXS-006-dashboard.md) | Dashboard | PRD-025; RFC-071 | Dashboard tab: briefing + Coverage / Intelligence / Pipeline (normative spec in UXS-006) |
+| [UXS-007](UXS-007-topic-entity-view.md) | Topic Entity View | PRD-026 | The topic rail panel: episodes, mentions over time, insights and who said them |
+| [UXS-009](UXS-009-position-tracker.md) | Position Tracker | RFC-062 | A person's positions on a topic over time; the public Workbench keeps the slot, an extension draws the panel |
+| [UXS-010](UXS-010-person-profile.md) | Person Profile | PRD-029; RFC-094 | The person rail view with Profile and Positions tabs; the sections come from extensions |
 | [UXS-015](UXS-015-operator-shows-library.md) | Operator Shows Library (shows-first browse) | PRD-044; RFC-104 | Shows-first browse in the operator Library tab: shows grid → show detail → cross-linked episode list (covers + descriptions). Reuses `PodcastCover` + `focusEpisode`; no backend change. Inherits UXS-001; episode row from UXS-003. |
+| [UXS-016](UXS-016-query-workspace.md) | Query Workspace | PRD-045; RFC-107 | Search as a main tab: the filter chip bar, result-set operators, saved and recent queries |
 | [UXS-017](UXS-017-share-cards.md) | Shareable cards | — | The one server-rendered card (`server/og/card.py`) for every shared kind and the highlight quote card; OG unfurls and the app's Share card use the same image. |
 | [UXS-018](UXS-018-operator-ops-and-admin.md) | Operator Ops and Admin tabs | #1128; ADR-113, ADR-142 (not in this repository) | Ops (source cards, LLM gateway, resilience + reset, token/cost usage) and Admin (users, extension-registered panels, graph analytics + replay). Admin-only, server-enforced. Inherits UXS-001. |
-| [UXS-019](UXS-019-news-in-the-public-viewer.md) | News in the public viewer (draft) | RFC-134; ADR-179, ADR-180 | News 1.0: the search Type chip, the news result row and the article card in the subject rail; title, summary and a link out, never the article's text. Later items listed. Inherits UXS-001. |
+| [UXS-019](UXS-019-news-in-the-public-viewer.md) | News in the public viewer | RFC-134; ADR-179, ADR-180 | News 1.0: the search Type chip, the news result row and the article card in the subject rail; title, summary and a link out, never the article's text. Later items listed. Inherits UXS-001. |
 
 ## Templates
 

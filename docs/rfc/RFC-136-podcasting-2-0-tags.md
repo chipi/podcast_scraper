@@ -1,6 +1,7 @@
 # RFC-136: Podcasting 2.0 tags as show and episode metadata
 
-- **Status**: Draft
+- **Status**: Accepted; built: step 1, the tags captured and stored (`rss/podcast_ns.py`) and
+  migration 0063 for stored shows; not built: the later steps.
 - **Release**: after, or with, the corpus cut-over to Postgres: the store is the `corpus` schema.
   This RFC covers step 1 (§1-§3, §6.1) and its production migration (§7); each later step is
   scoped on its own before it starts, since it changes screens.

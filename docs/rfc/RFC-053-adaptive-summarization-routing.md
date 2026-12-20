@@ -1,6 +1,6 @@
 # RFC-053: Adaptive Summarization Routing Based on Episode Profiling
 
-- **Status**: Draft
+- **Status**: Draft. Not built. The routing thresholds and rules are still open (Open Questions).
 - **Date**: 2026-02-05
 - **Authors**:
 - **Stakeholders**: Maintainers, users processing diverse

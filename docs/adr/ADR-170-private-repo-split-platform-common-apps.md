@@ -1,6 +1,7 @@
 # ADR-170: Split the apps, MCP, enrichers and sign-in providers into private repos
 
-- **Status**: Proposed
+- **Status**: Accepted; the split is in practice (the `Extension` entry points in
+  `extensions.py`). The open questions below are follow-ups, not the decision.
 - **Date**: 2026-10-07 (revised the same day with the probe's measurements)
 - **Authors**: Marko Dragoljevic
 - **See Also**: [Splitting a surface into a private repo](../guides/SPLITTING_A_SURFACE_INTO_A_PRIVATE_REPO.md)

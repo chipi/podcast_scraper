@@ -1,6 +1,6 @@
 # ADR-119: Vendor-neutral observability — canonical event emission + pluggable shipping
 
-- **Status**: Proposed
+- **Status**: Accepted (`obs/events.py`, `emit_event`)
 - **Date**: 2026-07-20
 - **Authors**: Marko Dragoljevic, Claude (Opus 4.8)
 - **Context**: each tenant owns its app telemetry; this ADR fixes *how* the app emits it

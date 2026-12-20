@@ -1,6 +1,6 @@
 # ADR-152: Job-queue supervision — who moves the queue, and what counts as evidence a job is alive
 
-- **Status**: Proposed
+- **Status**: Accepted (`server/queue_sweeper.py`, `server/jobs.py` `current_boot_id`)
 - **Date**: 2026-08-15
 - **Authors**: Marko Dragoljevic
 - **Related RFCs**: [RFC-077](../rfc/RFC-077-viewer-feeds-and-serve-pipeline-jobs.md) §Phase 2

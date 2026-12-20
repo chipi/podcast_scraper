@@ -1,6 +1,7 @@
 # RFC-104: Operator Shows Library (shows-first browse)
 
-**Status:** Draft
+**Status:** Completed (the Shows mode in `components/library/LibraryTab.vue`). Phase 2 added one
+endpoint, `GET /api/corpus/feed-signals`.
 **PRD:** [PRD-044](../prd/PRD-044-operator-shows-library.md) · **UXS:** [UXS-015](../uxs/UXS-015-operator-shows-library.md)
 **Surface:** `web/workbench` — the `library` main tab · **Backend:** none (reuses existing endpoints)
 

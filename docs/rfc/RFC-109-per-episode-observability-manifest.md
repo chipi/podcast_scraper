@@ -1,6 +1,8 @@
 # RFC-109 — Per-episode observability manifest: measure in production, introspect, evolve
 
-**Status:** Draft
+**Status:** Accepted; built: the per-episode manifest with per-stage method versions
+(`workflow/processing_manifest.py`) and the ledger as the `processing_manifests` table; not
+built: phase 3 (moving `metadata.processing` to the manifest) and phase 4 (the dashboard).
 **Date:** 2026-07-27
 **Tracking issue:** [#1337](https://github.com/chipi/podcast_scraper/issues/1337)
 **Depends on / relates to:** [ADR-132](../adr/ADR-132-per-episode-processing-manifest-schema.md)

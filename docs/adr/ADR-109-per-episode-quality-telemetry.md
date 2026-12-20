@@ -1,6 +1,7 @@
 # ADR-109: Per-episode quality telemetry — make silent GI failures loud
 
-**Status:** Proposed
+**Status:** Accepted. Built: the raw GI counters (`workflow/metrics.py`). Not built: the
+normalised rates, the failure flags and the run's quality summary.
 **Date:** 2026-07-13
 **Deciders:** Marko
 **Related:** ADR-053 (grounding contract), #1182 (zero quotes on unstructured transcripts)

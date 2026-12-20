@@ -1,6 +1,7 @@
 # UXS-007: Topic Entity View
 
-- **Status**: Draft
+- **Status**: Active (`components/subject/TopicEntityView.vue`, mounted by
+  `components/graph/NodeDetail.vue`)
 - **Authors**: Podcast Scraper Team
 - **Parent UXS**: [UXS-001: Workbench](UXS-001-workbench.md) -- shared tokens,
   typography, layout, states
