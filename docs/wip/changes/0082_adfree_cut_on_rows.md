@@ -1151,6 +1151,8 @@ class `full`, `rows_changed` 369,933, `plan_sha256` `b850dc3f…` and verify, ev
 bf1aa7203b51153bf2097707f9368bc0276a5cd375156b4d7d6e7f71b0626b73. It replaces outcome f9d237aa,
 which this step never named.
 
+**Outcome (2026-12-20, rebuild 2, run sheet §2):** the gate on `rhx_clone_rebuild2` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 67460dd48, Common at ae99a0005 (clean trees), 2026-12-20T16:16:58Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 369933, `code_digest` `9455c40a954b…`. `src/podcast_scraper/upgrade/outcomes/0082_adfree_cut_on_rows.json`, outcome 9833faefb6f18b03a254dac326217a80cc577a03148898f65ece2a14dddf568c. It replaces outcome bf1aa720.
+
 ## 9. Operator review
 
 _TODO_
