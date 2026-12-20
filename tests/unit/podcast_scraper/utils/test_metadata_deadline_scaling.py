@@ -59,14 +59,17 @@ def test_respects_a_configured_non_default_deadline() -> None:
     assert get_metadata_generation_timeout(_cfg(100), 10_000) == scaled
 
 
-def test_word_count_helper_never_raises(tmp_path) -> None:
+def test_word_count_helper_never_raises(tmp_path, monkeypatch) -> None:
     from podcast_scraper.workflow.stages.processing import _transcript_word_count
 
-    assert _transcript_word_count(None) == 0
-    assert _transcript_word_count(str(tmp_path / "does-not-exist.txt")) == 0
-    f = tmp_path / "t.txt"
+    run = tmp_path / "run"
+    run.mkdir()
+    monkeypatch.chdir(tmp_path)
+    assert _transcript_word_count(None, str(run)) == 0
+    assert _transcript_word_count("does-not-exist.txt", str(run)) == 0
+    f = run / "t.txt"
     f.write_text("one two three\nfour five\n", encoding="utf-8")
-    assert _transcript_word_count(str(f)) == 5
+    assert _transcript_word_count("t.txt", str(run)) == 5
 
 
 def test_none_deadline_is_preserved_not_coerced() -> None:
