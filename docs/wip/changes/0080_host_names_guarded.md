@@ -1185,6 +1185,8 @@ to §7's report but the code, digest, time, clone and snapshot; `code_digest` `a
 2975495edac7d829e013de780ddca68636ee94ffac7efeeaca8375319929ac1f. It replaces outcome 35ad93e1,
 which this step never named.
 
+**Outcome (2026-12-20, rebuild 2, run sheet §2):** the gate on `rhx_clone_rebuild2` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at f01c64030, Common at ae99a0005 (clean trees), 2026-12-20T16:08:35Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 87919, `code_digest` `9455c40a954b…`. `src/podcast_scraper/upgrade/outcomes/0080_host_names_guarded.json`, outcome 684debaf0e56729d17205d0bcd64b24d94d96221c87838fe1ae9be3d7e57dd18. It replaces outcome 2975495e.
+
 ## 9. Operator review
 
 _TODO_

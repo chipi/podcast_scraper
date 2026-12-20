@@ -69,18 +69,18 @@
     "voices_written": 81
   },
   "apply_message": "81 voice(s) in 58 episode(s) named as revision 3.2.2 reads them; 0 already as listed; 2640 cleaned prefix(es) rewritten (rewritten_aligned 2439, rewritten_by_label 201, left_already_target 8, left_names_another 34, left_unlisted 1611, left_swap_below_guard 30, left_unaligned_swap 266, left_unaligned_unchanged 246, left_unguarded_disagrees 1); turns updated 57, unchanged 0, inserted 0; turns left [2312] of turns_left [2312]; 40 known host(s) kept; 18352 segment label(s) set to the voice id; 35 diagnostics voice(s) agreed; list 0080_host_names_guarded.json sha256 56c087a668c8b5d9a824cc796129754f9a37716427ac469e04a0509be3ddfdd6",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild?application_name=public-rhxgate",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild2?application_name=public-rhxgate",
   "code": {
     "dirty": false,
-    "sha": "b73a278936e7ce425c9bd0b3ef544533e3f5d55a"
+    "sha": "f01c640307982788eb96654b76b0efc96d03a503"
   },
-  "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
+  "code_digest": "9455c40a954bea6febfa40d60d316ac3681664baee3a78d1df53c5a520d868b5",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-19T23:58:14Z",
+  "measured_at": "2026-12-20T16:08:35Z",
   "migration": "0080_host_names_guarded",
   "plan": [
     {
