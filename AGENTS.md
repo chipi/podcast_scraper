@@ -578,7 +578,7 @@ feature** — see #643 Phase 3C near-miss for the canonical example.
 
 ### Eval-track fixtures and silvers
 
-They live in the private eval repo; see `docs/guides/EVAL_RESEARCH_MOUNT.md`.
+They live in a private evaluation repository, not in this one.
 
 ### Workbench UX (`web/workbench/`)
 

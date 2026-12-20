@@ -61,7 +61,7 @@ guide](guides/DOCKER_COMPOSE_GUIDE.md).
 - **Metadata generation:** JSON or YAML metadata per episode.
 - **Episode selection:** newest or oldest first, a publish-date window (`--since`, `--until`), an
   offset and `max_episodes` for large back catalogues ([Configuration, episode
-  selection](api/CONFIGURATION.md#episode-selection-github-521)).
+  selection](api/CONFIGURATION.md#episode-selection)).
 - **Multi-feed corpus:** many shows in one run, from `feeds` in YAML, `--feeds-spec`, or a
   repeated `--rss`; each feed under `<output_dir>/feeds/<stable_id>/`, one search index for the
   corpus, and a corpus manifest and run summary

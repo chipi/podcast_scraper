@@ -3,8 +3,7 @@
 - **Status**: Proposed
 - **Date**: 2026-10-07 (revised the same day with the probe's measurements)
 - **Authors**: Marko Dragoljevic
-- **See Also**: [Splitting a surface into a private repo](../guides/SPLITTING_A_SURFACE_INTO_A_PRIVATE_REPO.md),
-  [Mounting the private eval research repo](../guides/EVAL_RESEARCH_MOUNT.md)
+- **See Also**: [Splitting a surface into a private repo](../guides/SPLITTING_A_SURFACE_INTO_A_PRIVATE_REPO.md)
 
 ## Context & Problem Statement
 

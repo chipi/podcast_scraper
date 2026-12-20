@@ -418,11 +418,10 @@ AuthKey_*.p8
 # config — committing it turns `make lint-markdown` red for a file nobody edits.
 **/fastlane/README.md
 
-# ── the private eval research repo, mounted here ────────────────────────────
+# ── a private evaluation checkout, mounted here ─────────────────────────────
 #
-# The private eval repository is cloned into ./eval-data/ so one agent (or one
-# person) has both the application and the research in a single tree. See
-# docs/guides/EVAL_RESEARCH_MOUNT.md for the setup.
+# A private evaluation repository may be cloned into ./eval-data/ so one agent (or
+# one person) has both the application and the research in a single tree.
 #
 # THIS ENTRY MUST EXIST BEFORE THE CLONE DOES. Git will not add a nested repo's
 # contents — it writes a gitlink instead — but that still records the private

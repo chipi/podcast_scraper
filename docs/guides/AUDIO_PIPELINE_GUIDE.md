@@ -343,7 +343,7 @@ JSON reports `processing_overlap_ratio`, `processing_thread_busy_ratio`,
 `processing_thread_queue_idle_seconds`, `inline_processed_episodes_count`,
 `safety_net_processed_episodes_count`, and
 `handoff_latency_seconds_per_episode`. Cross-referenced in
-[Pipeline and workflow](PIPELINE_AND_WORKFLOW.md#parallelism-observability-1180).
+[Pipeline and workflow](PIPELINE_AND_WORKFLOW.md#parallelism-observability).
 
 ## Related documents
 

@@ -388,7 +388,7 @@ tail has drained. Bigger change; separate RFC when we get there.
 `processing_thread_queue_idle_seconds`, `inline_processed_episodes_count`,
 `safety_net_processed_episodes_count`, and
 `handoff_latency_seconds_per_episode` on every run. Reader guide:
-[Pipeline and workflow](../guides/PIPELINE_AND_WORKFLOW.md#parallelism-observability-1180).
+[Pipeline and workflow](../guides/PIPELINE_AND_WORKFLOW.md#parallelism-observability).
 
 ### B.7 Named queues vs pipeline *steps* — two tiers
 
@@ -1155,8 +1155,7 @@ cloud summarization, or cloud transcription + local GIL.
 
 ### D.9 Evaluation workloads
 
-The evaluation infrastructure is not part of this repository (see the
-[Eval research mount guide](../guides/EVAL_RESEARCH_MOUNT.md)) and has its own resource considerations:
+The evaluation infrastructure is not part of this repository and has its own resource considerations:
 
 | Workload | Resource needs | Where it runs |
 | --- | --- | --- |

@@ -3,7 +3,7 @@
 > **Strategic Overview**: This document provides high-level architectural decisions, design principles, and system structure. For detailed implementation guides, see the [Development Guide](../guides/DEVELOPMENT_GUIDE.md) and other specialized documents linked below.
 >
 > **Scope of this repository.** This repository is the platform (ADR-170): the pipeline, the corpus,
-> plain search, the operator viewer (Workbench) and the extension seams. It registers **no
+> plain search, the viewer (Workbench) and the extension seams. It registers **no
 > built-in pipeline stages** (`builtin_stage_hooks.py`, `builtin_cli_hooks.py`,
 > `builtin_read_hooks.py`). Speakers and diarization, grounded insights (GIL), the identity
 > ledger, the advanced KG passes, ad cleaning and audio sync are provided by an installed
@@ -103,8 +103,8 @@ This architecture document is the central hub for understanding the system. For 
   LanceDB vector indexing over transcript chunks,
   enabling natural-language queries and episode
   similarity across multi-feed corpora.
-- Expose a **read-oriented HTTP API and the operator
-  viewer, Workbench** (RFC-062) with corpus library
+- Expose a **read-oriented HTTP API and the viewer,
+  Workbench** (RFC-062) with corpus library
   browsing (RFC-067), corpus digest (RFC-068), graph
   exploration (RFC-069), and semantic search — served
   as a FastAPI + Vue 3 SPA (`web/workbench`).
@@ -181,7 +181,7 @@ This layer, the multi-quote GI extraction behind it (#600) and the `insight-clus
 
 **Accuracy gate (data-driven admission):** an enricher may declare an `accuracy_gate` (a precision floor) on its manifest. `enrichment/eval/admission.py` reads the latest `gate_metrics.json` (shipped inside the package under `enrichment/eval/gate_metrics/`) and, through `profile_sets._admit`, filters the registry → profiles → UI: a gated enricher stays **dark** until an eval records passing precision, and auto-promotes with no code edit once one does. Profiles list *candidates*; the gate decides membership.
 
-**Surfacing:** envelopes reach the **operator viewer, Workbench** (`web/workbench/`) via `/api/corpus/enrichments/*`, and downstream apps through the `/api/app` read routes. Operator control (run / status / health / config / re-enable) is `/api/enrichment/*`. Full reference: [Enrichment Layer Guide](../guides/ENRICHMENT_LAYER_GUIDE.md) + [Enrichment Layer API](../api/ENRICHMENT_LAYER_API.md); spec in [RFC-088](../rfc/RFC-088-enrichment-layer-architecture.md).
+**Surfacing:** envelopes reach the **Workbench** viewer (`web/workbench/`) via `/api/corpus/enrichments/*`, and downstream apps through the `/api/app` read routes. The control routes (run / status / health / config / re-enable) are `/api/enrichment/*`. Full reference: [Enrichment Layer Guide](../guides/ENRICHMENT_LAYER_GUIDE.md) + [Enrichment Layer API](../api/ENRICHMENT_LAYER_API.md); spec in [RFC-088](../rfc/RFC-088-enrichment-layer-architecture.md).
 
 ## Architectural Decisions (ADRs)
 
@@ -939,7 +939,7 @@ flowchart TD
 - **KG artifacts** (RFC-055): When KG extraction is
   enabled, a `kg.json` file is generated per episode
   containing structured topic graphs.
-- **Run tracking files** (Issue #379, #429): The pipeline writes `run.json`, `index.json`, `run_manifest.json`, and `metrics.json` in each run directory. See [Pipeline and Workflow Guide - Run tracking files](../guides/PIPELINE_AND_WORKFLOW.md#run-tracking-files-issue-379-429) for details.
+- **Run tracking files**: The pipeline writes `run.json`, `index.json`, `run_manifest.json`, and `metrics.json` in each run directory. See [Pipeline and Workflow Guide - Run tracking files](../guides/PIPELINE_AND_WORKFLOW.md#run-tracking-files) for details.
 
 ### Filesystem Layout
 

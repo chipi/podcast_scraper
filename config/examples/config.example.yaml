@@ -16,7 +16,7 @@ output_dir: output  # Can also be set via OUTPUT_DIR env var
 max_episodes: 3
 append: true
 # Episode selection (GitHub #521): optional order, offset, publish-date window — see
-# docs/api/CONFIGURATION.md#episode-selection-github-521
+# docs/api/CONFIGURATION.md#episode-selection
 # episode_order: newest   # or oldest
 # episode_offset: 0
 # episode_since: "2024-01-01"

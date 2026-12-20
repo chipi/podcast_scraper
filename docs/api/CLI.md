@@ -33,32 +33,32 @@ python -m podcast_scraper.cli --config config.yaml
 
 <a id="typical-run-profile-operator-config--feed-list"></a>
 
-### Typical run: profile + operator config + feed list
+### Typical run: profile + config file + feed list
 
-After install, the usual pattern is **preset defaults** (`--profile`), **your operator YAML**
-(`--config`), and **where feeds live** (`--feeds-spec`, `--rss-file`, or a URL on argv). You do
-**not** need to merge profile YAML into the operator file by hand.
+After install, the usual pattern is preset defaults (`--profile`), your config file
+(`--config`), and where feeds live (`--feeds-spec`, `--rss-file`, or a URL on argv). You do
+not need to merge profile YAML into the config file by hand.
 
 ```bash
 python -m podcast_scraper.cli \
   --profile cloud_balanced \
-  --config path/to/operator.yaml \
+  --config path/to/config.yaml \
   --feeds-spec config/examples/feeds.spec.example.yaml
 ```
 
-`path/to/operator.yaml` is your own operator file (start from `config/examples/config.example.yaml`).
+`path/to/config.yaml` is your own config file (start from `config/examples/config.example.yaml`).
 
 | Flag | Role |
 | --- | --- |
 | `--profile NAME` | A preset under `config/profiles/<NAME>.yaml`, merged first as defaults. `airgapped_thin` uses local models only; `local` uses Whisper and Ollama; `cloud_balanced` needs `DEEPGRAM_API_KEY` and a LiteLLM gateway at `LITELLM_API_BASE`. |
-| `--config PATH` | Your operator YAML (`output_dir`, `max_episodes`, `workers`, switches). Its keys override the profile. |
+| `--config PATH` | Your config file (`output_dir`, `max_episodes`, `workers`, switches). Its keys override the profile. |
 | Feeds, one of | `--feeds-spec PATH`: a file whose root holds a `feeds` array (URL strings or `{ url: … }` objects), the same shape as a corpus's `feeds.spec.yaml`. `--rss-file PATH`: one RSS URL per line. A URL argument, or repeatable `--rss URL`. |
 
 The CLI refuses `--feeds-spec` together with `--rss-file` or with URL arguments.
 
-Merge order for `Config`: the registry preset and packaged **`config/profiles/<profile>.yaml`** first
-(the profile file wins over the preset), then operator YAML and CLI flags override. The **`--profile`** flag is injected into the payload even when
-**`--config`** points at a file that omits `profile:` (same effect as `profile: <name>` in YAML).
+Merge order for `Config`: the registry preset and packaged `config/profiles/<profile>.yaml` first
+(the profile file wins over the preset), then the config file and CLI flags override. The `--profile` flag is injected into the payload even when
+`--config` points at a file that omits `profile:` (same effect as `profile: <name>` in YAML).
 
 The [installation guide](../guides/INSTALLATION_GUIDE.md#typical-run-profile-operator-config--feed-list) walks through it step by step. See [Configuration — Multi-feed compose](CONFIGURATION.md#multi-feed-compose).
 
@@ -79,39 +79,39 @@ The [installation guide](../guides/INSTALLATION_GUIDE.md#typical-run-profile-ope
 
 ### Basic Options
 
-- `RSS_URL` - RSS feed URL (omit when the feed list is supplied another way: **`--feeds-spec`**,
-  **`--rss-file`**, **`--rss`**, or **`rss` / `feeds` / `rss_urls`** inside the **`--config`** YAML)
+- `RSS_URL` - RSS feed URL (omit when the feed list is supplied another way: `--feeds-spec`,
+  `--rss-file`, `--rss`, or `rss` / `feeds` / `rss_urls` inside the `--config` YAML)
 - `--output-dir PATH` - Output directory
 - `--max-episodes N` - Maximum episodes to process after other episode-selection steps
-- `--episode-order {newest,oldest}` - Feed item order before date filter and offset (`newest` = XML document order, default; `oldest` = reversed). GitHub #521.
-- `--episode-offset N` - Skip this many items after order and optional date filter (non-negative integer, default `0`). GitHub #521.
-- `--since YYYY-MM-DD` - Keep items whose `pubDate` maps to a calendar date on or after this day (inclusive). GitHub #521.
-- `--until YYYY-MM-DD` - Keep items whose `pubDate` maps to a calendar date on or before this day (inclusive). GitHub #521.
+- `--episode-order {newest,oldest}` - Feed item order before date filter and offset (`newest` = XML document order, default; `oldest` = reversed).
+- `--episode-offset N` - Skip this many items after order and optional date filter (non-negative integer, default `0`).
+- `--since YYYY-MM-DD` - Keep items whose `pubDate` maps to a calendar date on or after this day (inclusive).
+- `--until YYYY-MM-DD` - Keep items whose `pubDate` maps to a calendar date on or before this day (inclusive).
 - `--workers N` - Number of concurrent download workers
 - `--episode-selection {position,unprocessed}` - How `--max-episodes` counts. `position` (default) applies the limit to feed positions, so episodes already on disk use it up. `unprocessed` first drops already-ingested episodes by GUID, so the limit counts episodes of real work.
 - `--prefer-type TYPE` - Preferred transcript types or extensions; repeatable
 - `--user-agent STRING` / `--timeout SECONDS` / `--delay-ms MS` - User-Agent header, request timeout in seconds, and a delay in milliseconds between requests
 
-Selection order: **`--episode-order`** → optional **`--since` / `--until`** → **`--episode-offset`** → **`--max-episodes`**. Items without a parseable `pubDate` are **kept** when date filters are set; the run logs a warning with a count. See [CONFIGURATION.md — Episode selection](CONFIGURATION.md#episode-selection-github-521).
+Selection order: `--episode-order` → optional `--since` / `--until` → `--episode-offset` → `--max-episodes`. Items without a parseable `pubDate` are **kept** when date filters are set; the run logs a warning with a count. See [CONFIGURATION.md — Episode selection](CONFIGURATION.md#episode-selection).
 
 <a id="rss-and-multi-feed"></a>
 
-### RSS and multi-feed (GitHub #440)
+### RSS and multi-feed
 
-- **`--rss URL`** — Repeatable. Each occurrence adds another feed URL (merged with config `feeds` / `rss_urls` and optional `--rss-file`). Mutually exclusive with **`--feeds-spec`**. One feed named this way runs exactly like the positional `RSS_URL`.
-- **`--rss-file PATH`** — Text file with one RSS URL per line (comments and blank lines allowed); URLs are merged with other sources. Mutually exclusive with **`--feeds-spec`**. A file with one URL runs as a single feed, like the positional `RSS_URL`.
-- **`--feeds-spec PATH`** — Structured feeds document (**YAML** or **JSON**): root object with **`feeds`** array of URL strings or objects with **`url`** plus optional per-feed overrides (the keys are listed in [Feeds spec entries](CONFIGURATION.md#feeds-spec-entries); [RFC-077](../rfc/RFC-077-viewer-feeds-and-serve-pipeline-jobs.md)). Mutually exclusive with **`--rss-file`** and with explicit RSS URL arguments (**positional** / **`--rss`**). When set, **`--output-dir`** is required if the spec lists **two or more** feeds. Before it ingests anything, the run copies each entry's `audience` (`public` or `review`) onto the source rows in the pipeline database, when one is configured; a source the run inserts takes its entry's audience (see [Feeds spec entries](CONFIGURATION.md#feeds-spec-entries)).
-- **Multi-feed** — When **two or more** distinct feed URLs are in effect, **`--output-dir` is required** (corpus parent). Outputs are written under `<output_dir>/feeds/<stable_feed_id>/` per feed. Single-feed runs do not add the `feeds/` segment.
-- **`--multi-feed-strict` / `--no-multi-feed-strict`** — Multi-feed only (GitHub #559). **Default:** lenient (exit **0** if every failed feed is a **soft** failure: RSS fetch/parse `ValueError`, FFmpeg stderr UTF-8 decode, Whisper 413 / payload size). **`--multi-feed-strict`** turns on **strict** mode for CI: exit **1** on any feed failure even when soft-classified. Hard failures (for example `RuntimeError`, invalid per-feed path) always exit **1**, and so does a failed batch-end refresh, in either mode. Same behavior is on `Config` as **`multi_feed_strict`** for `service.run()`.
+- `--rss URL` — Repeatable. Each occurrence adds another feed URL (merged with config `feeds` / `rss_urls` and optional `--rss-file`). Mutually exclusive with `--feeds-spec`. One feed named this way runs exactly like the positional `RSS_URL`.
+- `--rss-file PATH` — Text file with one RSS URL per line (comments and blank lines allowed); URLs are merged with other sources. Mutually exclusive with `--feeds-spec`. A file with one URL runs as a single feed, like the positional `RSS_URL`.
+- `--feeds-spec PATH` — Structured feeds document (YAML or JSON): root object with a `feeds` array of URL strings or objects with `url` plus optional per-feed overrides (the keys are listed in [Feeds spec entries](CONFIGURATION.md#feeds-spec-entries); [RFC-077](../rfc/RFC-077-viewer-feeds-and-serve-pipeline-jobs.md)). Mutually exclusive with `--rss-file` and with explicit RSS URL arguments (positional or `--rss`). When set, `--output-dir` is required if the spec lists **two or more** feeds. Before it ingests anything, the run copies each entry's `audience` (`public` or `review`) onto the source rows in the pipeline database, when one is configured; a source the run inserts takes its entry's audience (see [Feeds spec entries](CONFIGURATION.md#feeds-spec-entries)).
+- **Multi-feed** — When **two or more** distinct feed URLs are in effect, `--output-dir` is **required** (corpus parent). Outputs are written under `<output_dir>/feeds/<stable_feed_id>/` per feed. Single-feed runs do not add the `feeds/` segment.
+- `--multi-feed-strict` / `--no-multi-feed-strict` — Multi-feed only. **Default:** lenient (exit **0** if every failed feed is a **soft** failure: RSS fetch/parse `ValueError`, FFmpeg stderr UTF-8 decode, Whisper 413 / payload size). `--multi-feed-strict` turns on **strict** mode for CI: exit **1** on any feed failure even when soft-classified. Hard failures (for example `RuntimeError`, invalid per-feed path) always exit **1**, and so does a failed batch-end refresh, in either mode. Same behavior is on `Config` as `multi_feed_strict` for `service.run()`.
 
-Config file equivalent: YAML **`feeds:`** or **`rss_urls:`** list (entries may be URL strings or mappings with **`url`** plus optional per-feed overrides), or use **`--rss-file`** / **`--feeds-spec`** (see [CONFIGURATION.md — RSS and multi-feed](CONFIGURATION.md#rss-and-multi-feed-corpus-github-440) and [Multi-feed compose](CONFIGURATION.md#multi-feed-compose)). Typical multi-feed setup: **`--feeds-spec`** pointing at a feeds document (start from **`config/examples/feeds.spec.example.yaml`** / **`.json`**) plus operator YAML with **`output_dir`** and either **`profile:`** *or* the CLI flag **`--profile <name>`** (equivalent merge — see [Quick Start — Typical run](#typical-run-profile-operator-config--feed-list)). You may still pass any URL-per-line list with **`--rss-file`**. For **append / resume**, set **`append: true`** on your operator YAML (or pass **`--append`**) per [CONFIGURATION.md — Append / resume](CONFIGURATION.md#append-resume-github-444).
+Config file equivalent: YAML `feeds:` or `rss_urls:` list (entries may be URL strings or mappings with `url` plus optional per-feed overrides), or use `--rss-file` / `--feeds-spec` (see [CONFIGURATION.md — RSS and multi-feed](CONFIGURATION.md#rss-and-multi-feed-corpus) and [Multi-feed compose](CONFIGURATION.md#multi-feed-compose)). Typical multi-feed setup: `--feeds-spec` pointing at a feeds document (start from `config/examples/feeds.spec.example.yaml` / `.json`) plus a config file with `output_dir` and either `profile:` *or* the CLI flag `--profile <name>` (equivalent merge — see [Quick Start — Typical run](#typical-run-profile-operator-config--feed-list)). You may still pass any URL-per-line list with `--rss-file`. For append / resume, set `append: true` in your config file (or pass `--append`) per [CONFIGURATION.md — Append / resume](CONFIGURATION.md#append-resume).
 
 ### Provider Selection (v2.4.0+)
 
-- `--transcription-provider PROVIDER` - Provider for transcription (`whisper`, `openai`, `gemini`, `mistral`, `deepgram`, `groq`, `tailnet_dgx_whisper`; config YAML also accepts `moss`)
-- `--speaker-detector-provider PROVIDER` - Provider for speaker detection (`spacy`, `openai`, `gemini`, `anthropic`, `mistral`, `deepseek`, `grok`, `ollama`; config YAML also accepts `vllm`, `litellm`, `qwen` and `groq`). Speaker detection and naming are a pipeline stage that an installed extension provides; public registers no stage for it (`builtin_stage_hooks.py`), so without one no speakers are recorded.
+- `--transcription-provider PROVIDER` - Provider for transcription (`whisper`, `openai`, `gemini`, `mistral`, `deepgram`, `groq`, `tailnet_dgx_whisper`; config YAML also accepts `moss`). `dgx` in a name means a [self-hosted GPU server](../guides/GLOSSARY.md#self-hosted-gpu-server-dgx) you run, and `tailnet` means you reach it over a [tailnet](../guides/GLOSSARY.md#tailnet). `moss` is the [Moss](../guides/GLOSSARY.md#moss) provider.
+- `--speaker-detector-provider PROVIDER` - Provider for speaker detection (`spacy`, `openai`, `gemini`, `anthropic`, `mistral`, `deepseek`, `grok`, `ollama`; config YAML also accepts `vllm`, `litellm`, `qwen` and `groq`). Speaker detection and naming are a pipeline stage that an installed extension provides; this repository registers no stage for it (`builtin_stage_hooks.py`), so without one no speakers are recorded.
 - `--summary-provider PROVIDER` - Provider for summarization (`transformers`, `openai`, `gemini`, `anthropic`, `mistral`, `deepseek`, `grok`, `ollama`; more values, such as `summllama`, `vllm`, `litellm`, `qwen` and `groq`, are accepted in config YAML)
-- `--litellm-api-base URL` - LiteLLM gateway base URL; overrides the profile's `litellm_api_base` for this run
+- `--litellm-api-base URL` - [LiteLLM gateway](../guides/GLOSSARY.md#litellm-gateway) base URL; overrides the profile's `litellm_api_base` for this run
 - `--dgx-tailnet-host HOST` / `--dgx-whisper-port PORT` - Host and port of the self-hosted Whisper server for `tailnet_dgx_whisper`; override the profile's `dgx_tailnet_host` and `dgx_whisper_port` (default port `8000`)
 - `--cost-soft-cap-usd-per-run USD` - Spend ceiling for this whole invocation, across every feed; overrides the profile's `cost_soft_cap_usd_per_run`
 
@@ -123,10 +123,10 @@ The fields of the `vllm`, `litellm` and translation providers are config-only; s
 - `--no-transcribe-missing` - Disable automatic transcription
 - `--whisper-model MODEL` - Whisper model to use (tiny, base, small, medium, large)
 - `--whisper-device DEVICE` - Device for Whisper (cuda/mps/cpu/auto, default: auto-detect)
-- `--mps-exclusive` - Serialize GPU work on MPS to prevent memory contention (default: enabled)
+- `--mps-exclusive` - Serialize GPU work on [MPS](../guides/GLOSSARY.md#mps) to prevent memory contention (default: enabled)
 - `--no-mps-exclusive` - Allow concurrent GPU operations on MPS (for systems with sufficient GPU memory)
 - `--transcription-device DEVICE` - Device for the transcription stage (`cuda`, `mps`, `cpu`, `auto`); overrides `--whisper-device`, so transcription and summarization can run on different devices
-- `--screenplay` - Request screenplay-style transcript layout. It stays on for `whisper`, `tailnet_dgx_whisper`, `openai`, `groq`, `deepgram` and `moss`, and is coerced off at validation (one INFO line) for `gemini` and `mistral`. Set **`PODCAST_SCRAPER_SCREENPLAY_STRICT=1`** to **error** instead of coerce. Rules: [CONFIGURATION.md](CONFIGURATION.md#screenplay-diarization-and-transcription-providers).
+- `--screenplay` - Request screenplay-style transcript layout. It stays on for `whisper`, `tailnet_dgx_whisper`, `openai`, `groq`, `deepgram` and `moss`, and is coerced off at validation (one INFO line) for `gemini` and `mistral`. Set `PODCAST_SCRAPER_SCREENPLAY_STRICT=1` to error instead of coerce. Rules: [CONFIGURATION.md](CONFIGURATION.md#screenplay-diarization-and-transcription-providers).
 - `--screenplay-gap SECONDS` - Silence gap that starts a new speaker turn when no diarization is available
 - `--diarize` / `--no-diarize` - Enable or disable neural speaker diarization. Default: on for `whisper` and `tailnet_dgx_whisper`; off for `openai`, `groq`, `deepgram` and `moss`, where `--diarize` opts in. For `gemini` and `mistral`, `--diarize` is a validation error unless `PODCAST_SCRAPER_DIARIZE_LAX=1` is set. See [Audio Pipeline Guide](../guides/AUDIO_PIPELINE_GUIDE.md).
 - `--hf-token TOKEN` - HuggingFace token for pyannote models (or `HF_TOKEN` env var)
@@ -145,7 +145,7 @@ The fields of the `vllm`, `litellm` and translation providers are config-only; s
 - `--auto-speakers` / `--no-auto-speakers` - Detect speaker names automatically (default: on)
 - `--cache-detected-hosts` / `--no-cache-detected-hosts` - Reuse hosts detected in earlier episodes of the feed (default: on)
 
-The `--diarize` and `--diarization-*` flags (and `--hf-token`) are accepted and validated by public, but the diarization stage is provided by an installed extension (public registers no built-in stages: `src/podcast_scraper/builtin_stage_hooks.py`). Without one, the pipeline transcribes and does not diarize.
+The `--diarize` and `--diarization-*` flags (and `--hf-token`) are accepted and validated by this repository, but the diarization stage is provided by an installed extension (this repository registers no built-in stages: `src/podcast_scraper/builtin_stage_hooks.py`). Without one, the pipeline transcribes and does not diarize.
 
 ### Audio Preprocessing Options
 
@@ -176,13 +176,11 @@ procedure, modes, and gotchas. The relevant flags:
 - `--no-transcript-cache` — ignore the transcript cache and transcribe again even on a cache hit ([how the cache is keyed](CONFIGURATION.md#pipeline-stage-and-transcript-cache)).
 - `--no-transcribe-missing` — never transcribe episodes lacking a transcript.
 
-<a id="transcript-cleaning-hybrid-ml-preprocessing-issue-419"></a>
-
 ### Transcript cleaning
 
-- `--transcript-cleaning-strategy {pattern,llm,hybrid}` - How transcripts are cleaned before summarization (`pattern` = regex/rules; `llm` = LLM-only; `hybrid` = pattern then conditional LLM when using LLM-oriented cleaners; default `hybrid`). Applies to **LLM summarization providers**. The LLM cleaners are an installed extension's; without one, every strategy cleans with patterns (see [Configuration — Transcript Cleaning](CONFIGURATION.md#transcript-cleaning-configuration-issue-418)).
+- `--transcript-cleaning-strategy {pattern,llm,hybrid}` - How transcripts are cleaned before summarization (`pattern` = regex/rules; `llm` = LLM-only; `hybrid` = pattern then conditional LLM when using LLM-oriented cleaners; default `hybrid`). Applies to **LLM summarization providers**. The LLM cleaners are an installed extension's; without one, every strategy cleans with patterns (see [Configuration — Transcript Cleaning](CONFIGURATION.md#transcript-cleaning-configuration)).
 
-See [RFC-042 — Layered transcript cleaning](../rfc/RFC-042-hybrid-summarization-pipeline.md#layered-transcript-cleaning-issue-419), [CONFIGURATION.md](CONFIGURATION.md#transcript-cleaning-configuration-issue-418), [CONFIGURATION.md — LLM cleaning length guard](CONFIGURATION.md#llm-cleaning-length-guard-issue-564), and [Preprocessing Profiles Guide](../guides/PREPROCESSING_PROFILES_GUIDE.md).
+See [RFC-042 — Layered transcript cleaning](../rfc/RFC-042-hybrid-summarization-pipeline.md#layered-transcript-cleaning-issue-419), [CONFIGURATION.md](CONFIGURATION.md#transcript-cleaning-configuration), [CONFIGURATION.md — LLM cleaning length guard](CONFIGURATION.md#llm-cleaning-length-guard), and [Preprocessing Profiles Guide](../guides/PREPROCESSING_PROFILES_GUIDE.md).
 
 ### OpenAI Provider Options
 
@@ -318,24 +316,24 @@ Defaults and meanings are in [CONFIGURATION.md](CONFIGURATION.md#knowledge-graph
 
 - `--dry-run` - Preview without writing files (includes LLM cost projection when API providers are configured)
 - `--skip-existing` / `--no-skip-existing` - Skip episodes already present in the corpus, keyed on stable `episode_id` / GUID (not position, which shifts when the feed grows). Unlike `--append`, does not require pre-validated metadata completeness. `--no-skip-existing` turns off a `skip_existing: true` set in `--config`.
-- `--append` - Resume into a **stable** `run_append_*` directory and skip episodes whose on-disk metadata already matches the RSS `episode_id` and required artifacts (GitHub #444). Incompatible with `--clean-output`. Both `--append` and `--skip-existing` use GUID-keyed resolution; append additionally validates metadata completeness before download.
+- `--append` - Resume into a **stable** `run_append_*` directory and skip episodes whose on-disk metadata already matches the RSS `episode_id` and required artifacts. Incompatible with `--clean-output`. Both `--append` and `--skip-existing` use GUID-keyed resolution; append additionally validates metadata completeness before download.
 - `--clean-output` - Remove output directory before processing
-- `--fail-fast` - Stop on first episode failure (Issue #379)
-- `--max-failures N` - Stop after N episode failures (Issue #379)
+- `--fail-fast` - Stop on first episode failure
+- `--max-failures N` - Stop after N episode failures
 - `--http-retry-total N` - Max urllib3 retries per media/transcript HTTP request (0-20)
 - `--http-backoff-factor F` - Exponential backoff factor for those retries (0.0-10.0)
 - `--rss-retry-total N` - Max urllib3 retries per RSS feed fetch (0-20)
 - `--rss-backoff-factor F` - Backoff factor for RSS retries (0.0-10.0)
 - `--episode-retry-max N` - Application-level retries per episode after urllib3 exhaustion (0-10; `0` disables)
 - `--episode-retry-delay-sec SEC` - Initial seconds between episode-level retries (0.0-120.0)
-- `--host-request-interval-ms MS` - Minimum milliseconds between requests to the same host (0-600000; `0` = off; Issue #522)
-- `--host-max-concurrent N` - Max concurrent downloads per host (0-64; `0` = unlimited; Issue #522)
-- `--circuit-breaker` / `--no-circuit-breaker` - Enable or disable HTTP circuit breaker (Issue #522; mutually exclusive)
+- `--host-request-interval-ms MS` - Minimum milliseconds between requests to the same host (0-600000; `0` = off)
+- `--host-max-concurrent N` - Max concurrent downloads per host (0-64; `0` = unlimited)
+- `--circuit-breaker` / `--no-circuit-breaker` - Enable or disable HTTP circuit breaker (mutually exclusive)
 - `--circuit-breaker-failure-threshold N` - Failures in rolling window before open (1-100)
 - `--circuit-breaker-window-seconds SEC` - Rolling window (1-86400)
 - `--circuit-breaker-cooldown-seconds SEC` - Cooldown while open (1-86400)
 - `--circuit-breaker-scope {feed,host}` - Breaker key: RSS URL vs request host
-- `--rss-conditional-get` / `--no-rss-conditional-get` - Enable or disable RSS conditional GET (Issue #522; mutually exclusive)
+- `--rss-conditional-get` / `--no-rss-conditional-get` - Enable or disable RSS conditional GET (mutually exclusive)
 - `--rss-cache-dir DIR` - Directory for RSS conditional validators/body cache
 - `--seed N` - Random seed for reproducible torch, numpy and transformers behaviour
 - `--run-id ID` - Run identifier; `auto` uses a timestamp
@@ -348,15 +346,15 @@ Defaults, semantics, recommended presets, and full config/CLI parity:
 
 ### Logging Options
 
-- `--json-logs` - Output structured JSON logs for monitoring/alerting (Issue #379)
+- `--json-logs` - Output structured JSON logs for monitoring/alerting
 - `--log-level LEVEL` - Logging level, for example `DEBUG` or `INFO`
 - `--log-file PATH` - Also write logs to this file
 - `--metrics-output PATH` - Where to write the metrics JSON (default: `<effective output dir>/metrics.json`; an empty string disables the export)
 
-### Live pipeline monitor (RFC-065, #512)
+### Live pipeline monitor (RFC-065)
 
-- **`--monitor`** — After the output directory is known, spawn a **child process** that reads **`<output_dir>/.pipeline_status.json`**, samples **RSS** and **CPU%** for the main pipeline PID (**psutil**), and renders a **`rich.Live`** panel on **stderr** (or appends plain lines to **`.monitor.log`** when stderr is not a TTY) until the pipeline exits. Core deps only. With **`pip install -e ".[monitor]"`**: press **`f`** in the parent TTY to write **`debug/flamegraph_*.svg`** (**py-spy**).
-- **`--memray`** / **`--memray-output PATH`** — Re-exec the CLI under **memray** for heap captures (optional **`.[monitor]`**; see [Live Pipeline Monitor](../guides/LIVE_PIPELINE_MONITOR.md)).
+- `--monitor` — After the output directory is known, spawn a child process that reads `<output_dir>/.pipeline_status.json`, samples RSS and CPU% for the main pipeline PID (psutil), and renders a `rich.Live` panel on stderr (or appends plain lines to `.monitor.log` when stderr is not a TTY) until the pipeline exits. Core deps only. With `pip install -e ".[monitor]"`: press `f` in the parent TTY to write `debug/flamegraph_*.svg` (py-spy).
+- `--memray` / `--memray-output PATH` — Re-exec the CLI under memray for heap captures (optional `.[monitor]`; see [Live Pipeline Monitor](../guides/LIVE_PIPELINE_MONITOR.md)).
 
 **Guide:** [Live Pipeline Monitor](../guides/LIVE_PIPELINE_MONITOR.md) · **RFC:** [RFC-065](../rfc/RFC-065-live-pipeline-monitor.md)
 
@@ -412,23 +410,23 @@ The CLI supports JSON and YAML configuration files:
 python -m podcast_scraper.cli --config config.json
 ```
 
-- **`--config PATH`** — Operator YAML/JSON: corpus paths, episode limits, provider flags, etc. Keys
-  in this file override packaged profile defaults when **`--profile`** or **`profile:`** is in
-  effect; see the opening section of [CONFIGURATION.md](CONFIGURATION.md) (**YAML preset
-  (`profile:`)**).
-- **`--profile NAME`** — Shorthand for “use **`config/profiles/<NAME>.yaml`** as the default bundle.”
-  May be combined with **`--config`**: the profile merges **first**, then the operator file and
-  explicit CLI flags win. Equivalent to putting **`profile: <NAME>`** in the operator YAML except
+- `--config PATH` — Config file (YAML or JSON): corpus paths, episode limits, provider flags, etc. Keys
+  in this file override packaged profile defaults when `--profile` or `profile:` is in
+  effect; see the opening section of [CONFIGURATION.md](CONFIGURATION.md) (YAML preset
+  (`profile:`)).
+- `--profile NAME` — Shorthand for “use `config/profiles/<NAME>.yaml` as the default bundle.”
+  May be combined with `--config`: the profile merges first, then the config file and
+  explicit CLI flags win. Equivalent to putting `profile: <NAME>` in the config file except
   you keep the preset name on the command line.
 
-Feed URLs can live in the operator file (**`rss`**, **`feeds`**, **`rss_urls`**) or outside it via
-**`--feeds-spec`** / **`--rss-file`** / argv (see [RSS and multi-feed](#rss-and-multi-feed)).
+Feed URLs can live in the config file (`rss`, `feeds`, `rss_urls`) or outside it via
+`--feeds-spec` / `--rss-file` / argv (see [RSS and multi-feed](#rss-and-multi-feed)).
 
-## Diagnostic Commands (Issue #379, #429)
+## Diagnostic Commands
 
 **Subcommands:** The first argument can be `doctor`, `cache`, or `pricing-assumptions` (e.g. `python -m podcast_scraper.cli doctor`); the other subcommands are listed in [Additional subcommands](#additional-subcommands-catalog-only). Startup checks (Python 3.12+, ffmpeg) run only for the main pipeline; they are skipped for these subcommands so you can run doctor even when ffmpeg is missing.
 
-**Extension subcommands:** A word that no public subcommand claims is looked up among the subcommands of installed extensions ([ADR-168](../adr/ADR-168-installed-extensions.md)). Without a provider, for example `gi`, `mcp` or `identity-ledger`, the CLI exits 2 with `no command named '<word>'; an installed extension may provide it`.
+**Extension subcommands:** A word that no built-in subcommand claims is looked up among the subcommands of installed extensions ([ADR-168](../adr/ADR-168-installed-extensions.md)). Without a provider, for example `gi`, `mcp` or `identity-ledger`, the CLI exits 2 with `no command named '<word>'; an installed extension may provide it`.
 
 ### `pricing-assumptions` Command
 
@@ -453,7 +451,7 @@ If either field is missing, unparsable, or `stale_review_after_days` is zero or 
 
 #### `--strict` exit code
 
-With **`--strict`**, the command still prints the full report, but exits with code **1** when the stale condition above is true. Exit code **0** means either not stale, or staleness could not be computed (same cases as “no staleness line”). Use this in CI or release scripts so an expired review date fails the step until someone bumps `last_reviewed` after verifying prices.
+With `--strict`, the command still prints the full report, but exits with code **1** when the stale condition above is true. Exit code **0** means either not stale, or staleness could not be computed (same cases as “no staleness line”). Use this in CI or release scripts so an expired review date fails the step until someone bumps `last_reviewed` after verifying prices.
 
 ```bash
 python -m podcast_scraper.cli pricing-assumptions --strict
@@ -531,7 +529,7 @@ A multi-feed corpus adds `feeds/<stable_id>/` per feed, with `corpus_manifest.js
 `corpus_run_summary.json` at the corpus root
 ([Multi-feed corpus artifacts](CORPUS_MULTI_FEED_ARTIFACTS.md)).
 
-## Exit Codes (Issue #379)
+## Exit Codes
 
 The CLI uses standard exit codes for automation and scripting:
 
@@ -661,13 +659,13 @@ The `insight-clusters` subcommand is added by an installed extension; with it pr
 ## Corpus status (`corpus-status`)
 
 Offline summary for a **corpus parent** (multi-feed: directory containing `feeds/`): whether
-**`corpus_manifest.json`** is present, and whether **`<corpus_parent>/search`** holds a LanceDB
-index plus embedding model id from **`index_meta.json`** (GitHub #506 / RFC-063 §7).
+`corpus_manifest.json` is present, and whether `<corpus_parent>/search` holds a LanceDB
+index plus embedding model id from `index_meta.json` (RFC-063 §7).
 
-With a corpus database configured for the pipeline (**`PODCAST_DATABASE_PIPELINE_RW_URL`**), **`sources`** lists each source: its title, natural id, feed
+With a corpus database configured for the pipeline (`PODCAST_DATABASE_PIPELINE_RW_URL`), `sources` lists each source: its title, natural id, feed
 URL and `feeds/` directory (from its newest item), its newest run, that run's status, and its
 failed episodes with a sample error. They are read from the database tables `ingestion_runs` (one
-row per feed run) and `run_item_outcomes` (the outcome of each episode in a run). Without a database, **`feeds_subdirs`** lists the `feeds/` directories with their
+row per feed run) and `run_item_outcomes` (the outcome of each episode in a run). Without a database, `feeds_subdirs` lists the `feeds/` directories with their
 `metadata/` file counts and `index.json` failures, read at `feeds/<feed>/`; today's runs write both
 inside each run's directory, so those counts are 0.
 
@@ -678,12 +676,12 @@ python -m podcast_scraper.cli corpus-status --output-dir ./corpus_parent --forma
 
 ## Parked episodes (`parked-episodes`)
 
-An episode whose transcription fails in **`transcription_park_after_failures`** multi-feed batches
+An episode whose transcription fails in `transcription_park_after_failures` multi-feed batches
 (default 2; 0 turns parking off) is **parked**: later batches skip it before download until it is
 released by hand. A failure counts only in a batch where some other
 episode transcribed, so an endpoint outage parks nothing; a successful transcription clears the
-count. State is the **`parked_items`** database rows when the corpus database is configured for the
-pipeline (one row per episode, for the whole corpus), and **`parked_episodes.json`** beside
+count. State is the `parked_items` database rows when the corpus database is configured for the
+pipeline (one row per episode, for the whole corpus), and `parked_episodes.json` beside
 `corpus_incidents.jsonl` in the corpus parent without one. The file is still written either way.
 
 Each park writes an error log line starting `EPISODE_PARKED`, a GlitchTip event
@@ -695,7 +693,7 @@ python -m podcast_scraper.cli parked-episodes --output-dir ./corpus_parent
 python -m podcast_scraper.cli parked-episodes --output-dir ./corpus_parent --format json
 python -m podcast_scraper.cli parked-episodes --output-dir ./corpus_parent --release <episode_id> [...]
 python -m podcast_scraper.cli parked-episodes --output-dir ./corpus_parent --release-all
-python -m podcast_scraper.cli parked-episodes --output-dir ./corpus_parent --park <episode_id> --reason "hangs the ASR endpoint"
+python -m podcast_scraper.cli parked-episodes --output-dir ./corpus_parent --park <episode_id> --reason "hangs the transcription endpoint"
 ```
 
 `--release` refuses (exit 1, nothing changed) when any id given is not parked. `--park` parks an
@@ -753,7 +751,7 @@ for the full flag list; below is the one-line intent per command.
 | `index-two-tier` | Build the two-tier LanceDB search index (RFC-090) from the corpus database rows, writing each served item's `search_chunks` rows in the same walk (needs `PODCAST_DATABASE_PIPELINE_RW_URL`, else `NoCorpusDatabase`; import a file corpus first with `db import-corpus`). Always a full reindex. Exits 2 before writing anything when the corpus has GI rows and no installed package provides the `index_rows_from_rows` stage hook (`MissingInsightRowsHook`): install the GI extension as a package, so its entry point registers the hook. | `--output-dir`, `--lance-path`, `--config` (the pipeline's config file: its `vector_*` model, chunk sizes and upsert batch, which `index_corpus` builds with), `--embedding-model`, `--limit-episodes`, `--allow-download`, `--upsert-batch-size`. |
 | `verify-gil-chunk-offsets` | Compare grounded-insight Quote char ranges to indexed transcript chunk metadata per episode (offset-alignment gate before search lift). | `--index-path`, `--min-overlap-rate`, `--strict`, `--max-samples`. Meaningful only for a corpus whose GI artifacts an installed extension wrote. |
 
-`mcp` and the grounded-insight, identity-ledger and clustering subcommands (`gi`, `identity-ledger`, `topic-clusters`, `insight-clusters`) are not in this table: public does not provide them (see above).
+`mcp` and the grounded-insight, identity-ledger and clustering subcommands (`gi`, `identity-ledger`, `topic-clusters`, `insight-clusters`) are not in this table: this repository does not provide them (see above).
 
 ## See Also
 

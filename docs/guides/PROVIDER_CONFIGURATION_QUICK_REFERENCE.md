@@ -10,7 +10,7 @@ end you can select a provider per capability and set its credentials and context
 
 The podcast scraper uses a **Unified Provider** pattern where a single class implementation handles multiple capabilities.
 
-1. **`MLProvider` (Local)**: Handles `whisper` (transcription), `spacy` (speaker detection), and `transformers` (summarization).
+1. **`MLProvider` (Local)**: Handles `whisper` (transcription), `spacy` (speaker detection, from an installed [extension](GLOSSARY.md#extension)), and `transformers` (summarization).
 2. **`OpenAIProvider` (API)**: Handles OpenAI-based transcription and summarization (no speaker detection).
 3. **`GeminiProvider` (API)**: Handles Google Gemini-based transcription and summarization (speaker detection not supported).
 4. **`AnthropicProvider` (API)**: Handles Anthropic Claude-based summarization only (no transcription or speaker detection).
@@ -25,9 +25,12 @@ The podcast scraper uses a **Unified Provider** pattern where a single class imp
 - **`whisper`** (default): Local Whisper models (via `MLProvider`)
 - **`openai`**: OpenAI Whisper API (via `OpenAIProvider`)
 - **`gemini`**: Google Gemini API (via `GeminiProvider`)
-- **`mistral`**, **`deepgram`**, **`groq`**, **`tailnet_dgx_whisper`**, **`moss`**: further transcription providers (see [Audio Pipeline Guide](AUDIO_PIPELINE_GUIDE.md#transcription-providers)). `ollama` is not a transcription provider.
+- **`mistral`**, **`deepgram`**, **`groq`**, **`tailnet_dgx_whisper`**, **`moss`**: further transcription providers (see [Audio Pipeline Guide](AUDIO_PIPELINE_GUIDE.md#transcription-providers)). `tailnet_dgx_whisper` calls the [self-hosted GPU server](GLOSSARY.md#self-hosted-gpu-server-dgx); [`moss`](GLOSSARY.md#moss) runs on it too. `ollama` is not a transcription provider.
 
 ### Speaker Detection Providers
+
+Speaker detection comes from an installed extension (see the [Glossary](GLOSSARY.md#extension)).
+Without one, these settings are accepted and no speakers are detected.
 
 - **`spacy`** (default): Local spaCy NER models (via `MLProvider`)
 - **`ollama`**: Local Ollama LLMs (via `OllamaProvider`)
@@ -43,7 +46,7 @@ The podcast scraper uses a **Unified Provider** pattern where a single class imp
 - **`deepseek`**: DeepSeek Chat API (via `DeepSeekProvider`)
 - **`grok`**: Grok API (via `GrokProvider`) - real-time information access
 - **`ollama`**: Local Ollama LLMs (via `OllamaProvider`) - zero cost, complete privacy
-- **`vllm`**, **`litellm`**, **`qwen`**, **`groq`**: OpenAI-compatible endpoints (vLLM server, LiteLLM gateway, Qwen endpoint, Groq cloud)
+- **`vllm`**, **`litellm`**, **`qwen`**, **`groq`**: OpenAI-compatible endpoints (vLLM server, [LiteLLM gateway](GLOSSARY.md#litellm-gateway), Qwen endpoint, Groq cloud)
 
 The retired `hybrid_ml` value is refused at validation. See the
 [ML Provider Reference](ML_PROVIDER_REFERENCE.md#hybrid-map-reduce-retired).
@@ -60,56 +63,48 @@ each field is listed in the [Configuration API Reference](../api/CONFIGURATION.m
 
 ## Configuration Methods
 
-### 1. Command Line Interface (CLI)
+### Command line (CLI)
 
 Use `--transcription-provider`, `--speaker-detector-provider`, and `--summary-provider` flags:
 
 ```bash
-
 # Use all local ML providers (default)
-
 podcast-scraper --rss https://example.com/feed.xml
 
 # Use OpenAI for transcription
-
 podcast-scraper --rss https://example.com/feed.xml \
   --transcription-provider openai \
   --openai-api-key sk-your-key-here
 
 # Use OpenAI for summarization
-
 podcast-scraper --rss https://example.com/feed.xml \
   --summary-provider openai \
   --openai-api-key sk-your-key-here
 
 # Mixed configuration: Whisper transcription + Ollama speaker detection + Local summarization
-
+# (speaker detection runs only with an installed extension)
 podcast-scraper --rss https://example.com/feed.xml \
   --transcription-provider whisper \
   --speaker-detector-provider ollama \
   --summary-provider transformers
 
 # OpenAI transcription + summarization (speaker detection not supported)
-
 podcast-scraper --rss https://example.com/feed.xml \
   --transcription-provider openai \
   --summary-provider openai \
   --openai-api-key sk-your-key-here
 
 # Use Gemini for transcription
-
 podcast-scraper --rss https://example.com/feed.xml \
   --transcription-provider gemini \
   --gemini-api-key your-key-here
 
 # Use Gemini for summarization
-
 podcast-scraper --rss https://example.com/feed.xml \
   --summary-provider gemini \
   --gemini-api-key your-key-here
 
 # Gemini transcription + summarization (speaker detection not supported)
-
 podcast-scraper --rss https://example.com/feed.xml \
   --transcription-provider gemini \
   --summary-provider gemini \
@@ -193,54 +188,46 @@ podcast-scraper --rss https://example.com/feed.xml \
 
 See [Ollama Provider Guide](OLLAMA_PROVIDER_GUIDE.md) for detailed troubleshooting.
 
-## 2. Configuration File (YAML/JSON)
+### Configuration file (YAML/JSON)
 
 Create a config file (e.g., `config.yaml`) with provider settings:
 
 ```yaml
-
 # config.yaml
-
 rss: https://example.com/feed.xml
 output_dir: ./transcripts
 
 # Provider configuration
-
 transcription_provider: whisper  # or "openai", "gemini", "mistral", "deepgram", "groq", "tailnet_dgx_whisper", "moss"
-speaker_detector_provider: spacy  # or "ollama"
+speaker_detector_provider: spacy  # or "ollama"; runs only with an installed extension
 summary_provider: transformers  # or "summllama", "openai", "gemini", "anthropic", "mistral", "deepseek", "grok", "ollama", "vllm", "litellm", "qwen", "groq"
 
 # OpenAI configuration (required if using OpenAI providers)
-
 openai_api_key: sk-your-key-here  # Optional: can use OPENAI_API_KEY env var instead
 openai_api_base: null  # Optional: custom base URL (e.g., "http://localhost:18765/v1" for E2E mock)
 
 # Gemini configuration (required if using Gemini providers)
-
 gemini_api_key: your-key-here  # Optional: can use GEMINI_API_KEY env var instead
 gemini_api_base: null  # Optional: custom base URL (e.g., "http://localhost:18765/v1beta" for E2E mock)
 
 # Mistral configuration (required if using Mistral provider)
 # Mistral summarizes and transcribes, with EU data residency
-
 mistral_api_key: your-key-here  # Optional: can use MISTRAL_API_KEY env var instead
 mistral_api_base: null  # Optional: custom base URL (e.g., "http://localhost:18765/v1" for E2E mock)
 
 # Transcription settings (for whisper provider)
-
 transcribe_missing: true
-whisper_model: base  # or "tiny", "small", "medium", "large", etc.
+whisper_model: base.en  # default; or "tiny.en", "small.en", "medium.en", "large", etc.
 
-# Speaker detection settings (for spacy provider)
-
+# Speaker detection settings (for spacy provider): an installed extension runs them;
+# without one they are accepted and no speakers are detected
 auto_speakers: true
-ner_model: en_core_web_trf  # spaCy model name. Options: "en_core_web_trf" (default/prod, higher quality), "en_core_web_sm" (dev, fast). Defaults based on environment
+ner_model: en_core_web_trf  # spaCy model name. Needs an installed extension to take effect. Options: "en_core_web_trf" (default, higher quality), "en_core_web_sm" (fast)
 
 # Summarization settings (for local provider)
-
 generate_summaries: true
-summary_mode_id: ml_prod_authority_v1  # Optional. Uses promoted baseline defaults from the model registry (see RFC-044).
-summary_model: pegasus-cnn  # Transformers model alias. Options: "pegasus-cnn" (default/prod), "bart-small" (dev), "bart-large", "fast", "pegasus", "long", "long-fast"
+summary_mode_id: ml_prod_authority_v1  # Optional. The default is ml_bart_led_autoresearch_v1 (bart-small + long-fast). This mode uses pegasus-cnn + long-fast (see RFC-044).
+summary_model: pegasus-cnn  # Transformers model alias. Used when no summary_mode_id is set or summary_mode_precedence is "config"; otherwise the mode's model wins. Options: "pegasus-cnn", "bart-small", "bart-large", "fast", "pegasus", "long", "long-fast"
 summary_device: cpu  # or "cuda", "mps"
 mps_exclusive: true  # Serialize GPU work on MPS to prevent memory contention (default: true)
 
@@ -264,7 +251,7 @@ mps_exclusive: true  # Serialize GPU work on MPS to prevent memory contention (d
   "openai_api_key": "sk-your-key-here",
   "gemini_api_key": "your-key-here",
   "transcribe_missing": true,
-  "whisper_model": "base",
+  "whisper_model": "base.en",
   "auto_speakers": true,
   "generate_summaries": true
 }
@@ -279,13 +266,11 @@ podcast-scraper --config config.yaml
 **Config file with CLI overrides:**
 
 ```bash
-
 # Config file sets defaults, CLI flags override
-
 podcast-scraper --config config.yaml --transcription-provider openai
 ```
 
-## 3. Programmatic (Library API)
+### Programmatic (library API)
 
 Create a `Config` object and pass it to `run_pipeline()`:
 
@@ -293,17 +278,15 @@ Create a `Config` object and pass it to `run_pipeline()`:
 from podcast_scraper import Config, run_pipeline
 
 # All local ML providers (default)
-
 cfg = Config(
     rss_url="https://example.com/feed.xml",
     output_dir="./transcripts",
     transcription_provider="whisper",  # default
-    speaker_detector_provider="spacy",   # default
+    speaker_detector_provider="spacy",   # default; runs only with an installed extension
     summary_provider="transformers",     # default
 )
 
 # OpenAI transcription
-
 cfg = Config(
     rss_url="https://example.com/feed.xml",
     transcription_provider="openai",
@@ -311,7 +294,6 @@ cfg = Config(
 )
 
 # OpenAI summarization
-
 cfg = Config(
     rss_url="https://example.com/feed.xml",
     summary_provider="openai",
@@ -320,7 +302,6 @@ cfg = Config(
 )
 
 # Gemini transcription
-
 cfg = Config(
     rss_url="https://example.com/feed.xml",
     transcription_provider="gemini",
@@ -328,7 +309,6 @@ cfg = Config(
 )
 
 # Gemini summarization
-
 cfg = Config(
     rss_url="https://example.com/feed.xml",
     summary_provider="gemini",
@@ -337,7 +317,6 @@ cfg = Config(
 )
 
 # Mixed configuration
-
 cfg = Config(
     rss_url="https://example.com/feed.xml",
     transcription_provider="whisper",      # MLProvider
@@ -346,7 +325,6 @@ cfg = Config(
 )
 
 # OpenAI transcription + summarization (speaker detection not supported)
-
 cfg = Config(
     rss_url="https://example.com/feed.xml",
     transcription_provider="openai",
@@ -357,7 +335,6 @@ cfg = Config(
 )
 
 # Gemini transcription + summarization (speaker detection not supported)
-
 cfg = Config(
     rss_url="https://example.com/feed.xml",
     transcription_provider="gemini",
@@ -368,7 +345,6 @@ cfg = Config(
 )
 
 # Run pipeline
-
 count, summary = run_pipeline(cfg)
 print(f"Processed {count} episodes: {summary}")
 ```
@@ -379,12 +355,10 @@ print(f"Processed {count} episodes: {summary}")
 from podcast_scraper import Config, load_config_file
 
 # Load config file
-
 config_dict = load_config_file("config.yaml")
 cfg = Config(**config_dict)
 
 # Override provider settings
-
 cfg = Config(
     **config_dict,
     transcription_provider="openai",  # Override from file
@@ -392,7 +366,6 @@ cfg = Config(
 )
 
 # Run pipeline
-
 count, summary = run_pipeline(cfg)
 ```
 
@@ -419,11 +392,9 @@ When using multiple methods, priority is:
 Example:
 
 ```bash
-
 # config.yaml has: transcription_provider: whisper
 # CLI has: --transcription-provider openai
 # Result: openai (CLI overrides config file)
-
 podcast-scraper --config config.yaml --transcription-provider openai
 ```
 
@@ -432,43 +403,33 @@ podcast-scraper --config config.yaml --transcription-provider openai
 You can also set provider-related settings via environment variables:
 
 ```bash
-
 # OpenAI API key
-
 export OPENAI_API_KEY=sk-your-key-here
 
 # OpenAI API base URL (for E2E testing)
-
 export OPENAI_API_BASE=http://localhost:18765/v1
 
 # Gemini API key
-
 export GEMINI_API_KEY=your-key-here
 
 # Gemini API base URL (for E2E testing)
-
 export GEMINI_API_BASE=http://localhost:18765/v1beta
 
 # Mistral API key
-
 export MISTRAL_API_KEY=your-key-here
 
 # Mistral API base URL (for E2E testing)
-
 export MISTRAL_API_BASE=http://localhost:18765/v1
 
 # Then use in CLI or config
-
 podcast-scraper --rss https://example.com/feed.xml \
   --transcription-provider openai
 
 # Or with Gemini
-
 podcast-scraper --rss https://example.com/feed.xml \
   --transcription-provider gemini
 
 # Or with Mistral for summarization
-
 podcast-scraper --rss https://example.com/feed.xml \
   --summary-provider mistral
 ```
@@ -573,7 +534,6 @@ transcription_provider: whisper
 transcribe_missing: true
 
 # No speaker detection or summarization
-
 auto_speakers: false
 generate_summaries: false
 ```
@@ -583,16 +543,13 @@ generate_summaries: false
 Invalid provider types will raise `ValueError`:
 
 ```python
-
 # Invalid - will raise ValueError
-
 cfg = Config(
     rss_url="https://example.com/feed.xml",
     transcription_provider="invalid",  # Not a valid transcription provider
 )
 
 # Valid
-
 cfg = Config(
     rss_url="https://example.com/feed.xml",
     transcription_provider="whisper",  # Valid option
@@ -602,9 +559,7 @@ cfg = Config(
 Missing API key when using API providers will raise `ValueError`:
 
 ```python
-
 # Invalid - will raise ValueError
-
 cfg = Config(
     rss_url="https://example.com/feed.xml",
     transcription_provider="openai",
@@ -612,7 +567,6 @@ cfg = Config(
 )
 
 # Valid
-
 cfg = Config(
     rss_url="https://example.com/feed.xml",
     transcription_provider="openai",
@@ -620,7 +574,6 @@ cfg = Config(
 )
 
 # Invalid - will raise ValueError
-
 cfg = Config(
     rss_url="https://example.com/feed.xml",
     transcription_provider="gemini",
@@ -628,7 +581,6 @@ cfg = Config(
 )
 
 # Valid
-
 cfg = Config(
     rss_url="https://example.com/feed.xml",
     transcription_provider="gemini",
@@ -679,10 +631,9 @@ summary_provider: transformers
 podcast-scraper --config config.yaml
 ```
 
-## Example 4: Programmatic Mixed Providers
+### Example 4: Programmatic Mixed Providers
 
 ```python
-
 from podcast_scraper import Config, run_pipeline
 
 cfg = Config(
@@ -696,7 +647,6 @@ cfg = Config(
 )
 
 count, summary = run_pipeline(cfg)
-
 ```
 
 ## See Also

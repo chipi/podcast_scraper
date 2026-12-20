@@ -34,7 +34,7 @@ repository (#2134).
 
 ### Evaluation Dataset Structure
 
-See `data/eval/README.md` in the private eval repo (`docs/guides/EVAL_RESEARCH_MOUNT.md`).
+The evaluation dataset lives in a private evaluation repository, not in this one.
 
 ---
 

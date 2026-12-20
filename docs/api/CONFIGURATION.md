@@ -6,13 +6,13 @@ The `Config` class is the central configuration model for podcast_scraper, built
 
 All runtime options flow through the `Config` model.
 
-**Settings an installed extension declares** ([ADR-182](../adr/ADR-182-extension-owned-configuration.md)) use the same flat keys in YAML, profiles and `Config(...)`, but they are the extension's: it validates and documents them, and code reads them as `cfg.extension("<name>").<key>`. This page documents public's fields only. A key that neither public nor an installed extension declares is refused at load time.
+**Settings an installed extension declares** ([ADR-182](../adr/ADR-182-extension-owned-configuration.md)) use the same flat keys in YAML, profiles and `Config(...)`, but they are the extension's: it validates and documents them, and code reads them as `cfg.extension("<name>").<key>`. This page documents this repository's fields only. A key that neither this repository nor an installed extension declares is refused at load time.
 
-**Keys for stages public does not provide.** Public registers no built-in pipeline stages (`src/podcast_scraper/builtin_stage_hooks.py`): speakers and diarization, grounded insights (GI), the identity ledger, the advanced KG passes, ad cleaning and audio sync are provided by an installed extension. Some of their keys are still fields of public's `Config` (for example `generate_gi`, `gi_require_grounding`, `diarize`, `diarization_*`, `save_adfree_transcript`), so they validate and appear in profiles, but they take effect only when an extension that provides the stage is installed. Without one, `generate_gi: true` writes no `*.gi.json` and `diarize: true` diarizes nothing. The tables below mark these keys.
+**Keys for stages this repository does not provide.** This repository registers no built-in pipeline stages (`src/podcast_scraper/builtin_stage_hooks.py`): speakers and diarization, grounded insights (GI), the identity ledger, the advanced KG passes, ad cleaning and audio sync are provided by an installed extension. Some of their keys are still fields of this repository's `Config` (for example `generate_gi`, `gi_require_grounding`, `diarize`, `diarization_*`, `save_adfree_transcript`), so they validate and appear in profiles, but they take effect only when an extension that provides the stage is installed. Without one, `generate_gi: true` writes no `*.gi.json` and `diarize: true` diarizes nothing. The tables below mark these keys.
 
 **Canonical vs examples:** This **CONFIGURATION.md** document (plus [CLI.md](CLI.md) for command-line flag names) is the **authoritative** reference for fields, defaults, validation, environment-variable mapping, and operational patterns such as download resilience. Files under `config/examples/` are **non-canonical** illustrations for local copy-paste; if anything disagrees with this document, **this document wins**.
 
-**YAML preset (`profile:`):** At load time, an optional root key **`profile: <name>`** resolves three layers, highest first ([GitHub #593](https://github.com/chipi/podcast_scraper/issues/593), `Config._resolve_profile` in `config.py`): (1) the keys you set explicitly (CLI flags, other keys in the same file, `Config(...)` arguments); (2) the profile file `config/profiles/<name>.yaml`; (3) the registry preset of the same name in `providers/ml/model_registry.py` (research-backed defaults, applied only to fields `Config` has). The profile file is looked up in the current directory's `config/profiles/` first, then in the repository's. Either the file or the preset may be missing; if both are, the name is logged and ignored. When no `profile:` is given, the `PODCAST_SCRAPER_PROFILE` environment variable names the profile. The profiles shipped in the repository are listed in [Pipeline profiles](https://github.com/chipi/podcast_scraper/blob/main/config/profiles/README.md). The viewer **`/api/operator-config`** **`available_profiles`** field lists preset **names** from the **union** of those directories (see [RFC-077](../rfc/RFC-077-viewer-feeds-and-serve-pipeline-jobs.md) and [PRD-030](../prd/PRD-030-viewer-feed-sources-and-pipeline-jobs.md)). Use **`profile:`** plus thin overrides in operator YAML; keep feed URLs in corpus **`feeds.spec.yaml`** (Feeds API / CLI **`--feeds-spec`**), not in operator YAML (**PUT** rejects root feed keys).
+**YAML preset (`profile:`):** At load time, an optional root key **`profile: <name>`** resolves three layers, highest first (`Config._resolve_profile` in `config.py`): (1) the keys you set explicitly (CLI flags, other keys in the same file, `Config(...)` arguments); (2) the profile file `config/profiles/<name>.yaml`; (3) the registry preset of the same name in `providers/ml/model_registry.py` (research-backed defaults, applied only to fields `Config` has). The profile file is looked up in the current directory's `config/profiles/` first, then in the repository's. Either the file or the preset may be missing; if both are, the name is logged and ignored. When no `profile:` is given, the `PODCAST_SCRAPER_PROFILE` environment variable names the profile. The profiles shipped in the repository are listed in [Pipeline profiles](https://github.com/chipi/podcast_scraper/blob/main/config/profiles/README.md). The viewer **`/api/operator-config`** **`available_profiles`** field lists preset **names** from the **union** of those directories (see [RFC-077](../rfc/RFC-077-viewer-feeds-and-serve-pipeline-jobs.md) and [PRD-030](../prd/PRD-030-viewer-feed-sources-and-pipeline-jobs.md)). Use **`profile:`** plus thin overrides in the config file; keep feed URLs in corpus **`feeds.spec.yaml`** (Feeds API / CLI **`--feeds-spec`**), not in the config file (**PUT** rejects root feed keys).
 
 ```python
 from podcast_scraper import Config
@@ -102,7 +102,7 @@ The [Twelve-Factor App](https://12factor.net/) is a useful reference for **how w
 - **Default**: Unset (no feed XML disk cache in that layer).
 - **Example**: `export PODCAST_SCRAPER_RSS_CACHE_DIR=/var/tmp/podcast_rss_cache`
 - **Note**: Does not cache episode media; use `reuse_media` in config for that.
-- **Also used for Issue #522**: When `rss_conditional_get` is enabled and `rss_cache_dir` is not set in config, the same env var supplies the base path for ETag / Last-Modified validators and cached RSS bodies (see [Download Resilience](#download-resilience)). You can point both layers at one directory or set `rss_cache_dir` in YAML to split them.
+- **Also used for RSS conditional GET**: When `rss_conditional_get` is enabled and `rss_cache_dir` is not set in config, the same env var supplies the base path for ETag / Last-Modified validators and cached RSS bodies (see [Download Resilience](#download-resilience)). You can point both layers at one directory or set `rss_cache_dir` in YAML to split them.
 
 #### Download resilience environment variables (`PODCAST_SCRAPER_*`, optional)
 
@@ -132,11 +132,11 @@ When a key is **omitted** from the config file and not passed programmatically, 
 
 #### Download Resilience
 
-**Canonical source:** Defaults, semantics, field tables, recommended presets, inline YAML snippets, and CLI parity for RSS/media retries and Issue #522 **are defined only in this subsection** (anchor `#download-resilience`). If any other file or example disagrees, **this document wins**. [CLI.md — Control Options](CLI.md#control-options) lists the matching CLI flags.
+**Canonical source:** Defaults, semantics, field tables, recommended presets, inline YAML snippets, and CLI parity for RSS/media retries and fair HTTP **are defined only in this subsection** (anchor `#download-resilience`). If any other file or example disagrees, **this document wins**. [CLI.md — Control Options](CLI.md#control-options) lists the matching CLI flags.
 
-The pipeline ships with resilient defaults for downloading thousands of episodes across feeds without manual intervention. Retry parameters and optional **fair HTTP** knobs (Issue #522) are configurable via config file fields or CLI flags. For **per-feed** overrides in multi-feed, the same field names may appear on each `feeds[]` entry in a feeds spec (merge order: `profile:` → global `Config` → feed entry — [RFC-077](../rfc/RFC-077-viewer-feeds-and-serve-pipeline-jobs.md)); `config/examples/feeds.spec.example.*` is a **non-canonical** shape illustration only. Defaults are active even if you set nothing.
+The pipeline ships with resilient defaults for downloading thousands of episodes across feeds without manual intervention. Retry parameters and optional **fair HTTP** knobs are configurable via config file fields or CLI flags. For **per-feed** overrides in multi-feed, the same field names may appear on each `feeds[]` entry in a feeds spec (merge order: `profile:` → global `Config` → feed entry — [RFC-077](../rfc/RFC-077-viewer-feeds-and-serve-pipeline-jobs.md)); `config/examples/feeds.spec.example.*` is a **non-canonical** shape illustration only. Defaults are active even if you set nothing.
 
-**Note:** [ADR-028](../adr/ADR-028-unified-retry-policy-with-metrics.md) covers **LLM/API provider** retries and call metrics (`retry_with_metrics`, etc.), not RSS/media **HTTP** retries. Download-layer retries are the `http_*`, `rss_*`, and `episode_*` fields in this section; fair-HTTP fields are optional (`host_*`, `circuit_breaker_*`, `rss_conditional_get`, `rss_cache_dir`). `metrics.json` records `http_retry_events` (deprecated alias: `http_urllib3_retry_events`), episode-level retry counters, and Issue #522 policy counters (run layout in [PIPELINE_AND_WORKFLOW -- Run tracking](../guides/PIPELINE_AND_WORKFLOW.md#run-tracking-files-issue-379-429)).
+**Note:** [ADR-028](../adr/ADR-028-unified-retry-policy-with-metrics.md) covers **LLM/API provider** retries and call metrics (`retry_with_metrics`, etc.), not RSS/media **HTTP** retries. Download-layer retries are the `http_*`, `rss_*`, and `episode_*` fields in this section; fair-HTTP fields are optional (`host_*`, `circuit_breaker_*`, `rss_conditional_get`, `rss_cache_dir`). `metrics.json` records `http_retry_events` (deprecated alias: `http_urllib3_retry_events`), episode-level retry counters, and fair-HTTP policy counters (run layout in [PIPELINE_AND_WORKFLOW -- Run tracking](../guides/PIPELINE_AND_WORKFLOW.md#run-tracking-files)).
 
 **HTTP-level retry (urllib3 adapters)**
 
@@ -156,7 +156,7 @@ After all urllib3 retries are exhausted for a single HTTP request, the pipeline 
 | `episode_retry_max` | int | `1` | 0--10 | Application-level retries per episode. Set to `0` to disable. Only retries on transient network errors. |
 | `episode_retry_delay_sec` | float | `10.0` | 0.0--120.0 | Initial delay in seconds between episode-level retries. Uses exponential backoff. |
 
-**Fair HTTP usage (Issue #522, optional)**
+**Fair HTTP usage (optional)**
 
 These fields default to off or conservative values. They apply at pipeline start via `configure_http_policy` (alongside `configure_downloader`). urllib3 still honors `Retry-After` on retried responses; the app also records `Retry-After` into a per-host wait used before new requests when policy is enabled.
 
@@ -172,7 +172,7 @@ These fields default to off or conservative values. They apply at pipeline start
 | `rss_conditional_get` | bool | `false` | — | Send `If-None-Match` / `If-Modified-Since` on RSS GET; handle `304` using cached body. |
 | `rss_cache_dir` | string | (see below) | — | Directory for validators and cached RSS body. Default: `PODCAST_SCRAPER_RSS_CACHE_DIR` if set, else `~/.cache/podcast_scraper/rss`. |
 
-**`delay_ms` vs per-host pacing:** `delay_ms` adds a sleep **between episodes** in the workflow (coarse, feed-level politeness). `host_request_interval_ms` (Issue #522) spaces requests **per host** around each gated HTTP call. They are independent; use both only if you intend layered pacing.
+**`delay_ms` vs per-host pacing:** `delay_ms` adds a sleep **between episodes** in the workflow (coarse, feed-level politeness). `host_request_interval_ms` spaces requests **per host** around each gated HTTP call. They are independent; use both only if you intend layered pacing.
 
 **Troubleshooting (RSS conditional GET):** If the feed looks stale but HTTP keeps returning **304**, clear the conditional cache directory for that feed (hashed filenames under `rss_cache_dir`) or run once with `PODCAST_SCRAPER_RSS_SKIP_CONDITIONAL=1`. If the cache directory is not creatable or not writable, the run continues with **full RSS GETs** (no validators) and logs a warning.
 
@@ -226,11 +226,11 @@ Use one of these patterns unless you have a specific reason to tune further:
 
 | Preset | When to use | Where to start |
 | ------ | ----------- | -------------- |
-| **Shipped defaults** | Normal batch runs; most feeds and home networks | Omit all `http_*`, `rss_*`, `episode_*`, and Issue #522 fields. No config file changes required. |
-| **Polite HTTP (Issue #522)** | High `workers`, many episodes from one CDN, or multi-feed corpora where the same host sees RSS + media traffic | Add keys such as `host_request_interval_ms: 200`, `host_max_concurrent: 4`, `rss_conditional_get: true` to your operator YAML (optional: `rss_cache_dir`, circuit breaker fields — see the fair-HTTP table above). |
+| **Shipped defaults** | Normal batch runs; most feeds and home networks | Omit all `http_*`, `rss_*`, `episode_*`, and fair-HTTP fields. No config file changes required. |
+| **Polite HTTP** | High `workers`, many episodes from one CDN, or multi-feed corpora where the same host sees RSS + media traffic | Add keys such as `host_request_interval_ms: 200`, `host_max_concurrent: 4`, `rss_conditional_get: true` to your config file (optional: `rss_cache_dir`, circuit breaker fields — see the fair-HTTP table above). |
 | **Fast fail** | CI, smoke tests, or debugging where you want errors quickly | Use the **Example (minimal retry for fast CI runs)** YAML block earlier in this section (same knobs via CLI flags if you prefer). |
 
-Full field reference and semantics for retries and fair HTTP are in the tables earlier in this section. Example snippets (including aggressive retry for flaky networks) stay in this document; copy them into your own operator YAML or set the equivalent CLI flags.
+Full field reference and semantics for retries and fair HTTP are in the tables earlier in this section. Example snippets (including aggressive retry for flaky networks) stay in this document; copy them into your own config file or set the equivalent CLI flags.
 
 ##### CLI vs configuration parity (download resilience)
 
@@ -411,7 +411,9 @@ Anthropic providers support configurable model selection for dev/test vs product
 
 #### Screenplay, diarization and transcription providers
 
-**Screenplay vs transcription provider (GitHub #562):** **`screenplay: true`** (or **`--screenplay`**) formats the transcript with speaker labels. A `mode='before'` validator in `config.py` decides per `transcription_provider` whether it stays on:
+**Provider names:** `dgx` in a provider name means a [self-hosted GPU server](../guides/GLOSSARY.md#self-hosted-gpu-server-dgx) you run, and `tailnet` means you reach it over a [tailnet](../guides/GLOSSARY.md#tailnet) (a private network). `moss` is the [Moss](../guides/GLOSSARY.md#moss) transcription provider.
+
+**Screenplay vs transcription provider:** **`screenplay: true`** (or **`--screenplay`**) formats the transcript with speaker labels. A `mode='before'` validator in `config.py` decides per `transcription_provider` whether it stays on:
 
 | `transcription_provider` | `screenplay: true` |
 | --- | --- |
@@ -429,14 +431,14 @@ Anthropic providers support configurable model selection for dev/test vs product
 
 | Key | CLI | Default | Effect |
 | --- | --- | --- | --- |
-| `save_adfree_transcript` | `--save-adfree-transcript` / `--no-save-adfree-transcript` | `true` | **#974** — produce the **ad-free processing base** next to the raw `.txt`: `*.adfree.txt` (ads excised), `*.adfree.segments.json` (segments carrying exact `char_start`/`char_end`), and `*.adfree.admap.json` (excised ranges, for a future subtitle player). GI, KG, search-chunking, enrich-edges, and the viewer reader **prefer** this base so quote `char_start` lives in one saved coordinate space (fixes #545 offset drift). The raw `.txt` is left untouched as the canonical source. Disable only to save disk if not using GI/KG/search. Ad cleaning is an installed extension's stage: the `*.adfree.*` files are written only when ads were excised, so without that extension none appear. |
+| `save_adfree_transcript` | `--save-adfree-transcript` / `--no-save-adfree-transcript` | `true` | Produce the **ad-free processing base** next to the raw `.txt`: `*.adfree.txt` (ads excised), `*.adfree.segments.json` (segments carrying exact `char_start`/`char_end`), and `*.adfree.admap.json` (excised ranges). GI, KG, search-chunking, enrich-edges, and the viewer reader **prefer** this base so quote `char_start` lives in one saved coordinate space and offsets do not drift. The raw `.txt` is left untouched as the canonical source. Disable only to save disk if not using GI/KG/search. Ad cleaning is an installed extension's stage: the `*.adfree.*` files are written only when ads were excised, so without that extension none appear. |
 | `save_cleaned_transcript` | `--save-cleaned-transcript` / `--no-save-cleaned-transcript` | `true` | Save the **summarization-cleaned** transcript (`*.cleaned.txt`): timestamps/filler/sponsor reads removed. Separate concern from the ad-free base — it is the summarizer's input, not the GI offset base. |
 
 ### Speaker diarization
 
 Neural speaker diarization runs as an **additive second pass** after local Whisper transcription
 (`whisper` or `tailnet_dgx_whisper`). Requires **`pip install -e ".[ml]"`** and a HuggingFace token.
-The diarization stage is provided by an installed extension: these fields are public `Config` fields and are validated here, but without that extension nothing is diarized.
+The diarization stage is provided by an installed extension: these fields are `Config` fields of this repository and are validated here, but without that extension nothing is diarized.
 
 | Field | CLI flag | Default | Description |
 | ----- | -------- | ------- | ----------- |
@@ -468,16 +470,16 @@ These keys choose the diarization backend and tune how voices get names. They ar
 | `merge_split_voices_threshold` | float | `0.8` | Cosine similarity at which two voices count as one person (0.0--1.0). |
 | `speaker_name_min_talk_share` | float | `0.0` | Talk floor: remove the name from any voice with a smaller share of the episode's talk. `0` is off (0.0--1.0). |
 | `ladder_rescue_rules` | bool | `false` | Two extra naming rescues after the naming ladder: name a split host's unnamed half as the host, and give an unnamed voice a name the conversation introduces to it. |
-| `transcript_naming` | `off`, `shadow`, `publish` | `off` | Have an LLM read the whole diarized transcript and name every voice. `shadow` writes its answer beside the ladder's in the speaker-diagnostics sidecar and publishes the ladder's. `publish` takes the LLM's names, and keeps the ladder's names when the call fails. In the bundled `llm_pipeline_mode` values the answer is recorded only, so `publish` publishes nothing more than `shadow`. |
+| `transcript_naming` | `off`, `shadow`, `publish` | `off` | Have an LLM read the whole diarized transcript and name every voice. `shadow` writes its answer beside the ladder's in the speaker-diagnostics sidecar and publishes the ladder's. `publish` takes the LLM's names, and keeps the ladder's names when the call fails. In the [bundled](../guides/GLOSSARY.md#bundled-llm-calls) `llm_pipeline_mode` values the answer is recorded only, so `publish` publishes nothing more than `shadow`. |
 | `voice_identity_rung` | `off`, `shadow`, `publish` | `off` | Last naming rung: a voice that sounds like a person the same feed's other episodes name takes that name. `shadow` and `publish` behave as for `transcript_naming`. |
 | `speaker_detection_temperature` | float or `None` | `None` | Temperature for the metadata speaker-detection call (0.0--2.0). `None` uses `<provider>_temperature`. |
 | `require_transcript_speakers` | bool | `false` | Refuse a publisher transcript file that separates no speaker turns, and transcribe the audio instead. A `text/plain` transcript is always refused, because it has no segments or timings. Needs `transcribe_missing: true`, or a refused episode ends with no transcript. |
 
-Publisher transcripts are used by default (`use_publisher_transcripts: true`). Set it to `false`, per feed in the feeds spec or globally, to send every episode to the audio route (ASR plus diarization) even when the feed offers a transcript.
+Publisher transcripts are used by default (`use_publisher_transcripts: true`). Set it to `false`, per feed in the feeds spec or globally, to send every episode to the audio route ([ASR](../guides/GLOSSARY.md#asr) plus diarization) even when the feed offers a transcript.
 
-**GI quote audio timing (issue #543; GI is an installed extension's stage):** For **grounded insights** with non-zero quote **`timestamp_*_ms`**, prefer **`transcription_provider: whisper`** or **`openai`** (segment-capable paths). **`gemini`** and **`mistral`** return transcript text in our integration but **do not** currently populate timed **segments** for GI audio seek. Episode metadata records an expectation flag under **`processing.config_snapshot.ml_providers.transcription.gi_segment_timing_expected`**. Full matrix: [Development Guide — Transcript hash cache](../guides/DEVELOPMENT_GUIDE.md#transcript-hash-cache-json).
+**GI quote audio timing (GI is an installed extension's stage):** For **grounded insights** with non-zero quote **`timestamp_*_ms`**, prefer **`transcription_provider: whisper`** or **`openai`** (segment-capable paths). **`gemini`** and **`mistral`** return transcript text in our integration but **do not** currently populate timed **segments** for GI audio seek. Episode metadata records an expectation flag under **`processing.config_snapshot.ml_providers.transcription.gi_segment_timing_expected`**. Full matrix: [Development Guide — Transcript hash cache](../guides/DEVELOPMENT_GUIDE.md#transcript-hash-cache-json).
 
-**GI quote `speaker_id` (issue #541; GI is an installed extension's stage):** **`speaker_id`** on **Quote** nodes is set only when timed segments align with the GI transcript **and** segment rows include **`speaker`** or **`speaker_id`** (typical Whisper/OpenAI chunks often omit these). Same segment gate as **`timestamp_*_ms`**. When non-null, values are normally **`person:{slug}`**; legacy **`speaker:{slug}`** may appear until migration ([GI ontology — Person / Quote](../architecture/gi/ontology.md)). Canonical rules: [Development Guide — GI quote `speaker_id`](../guides/DEVELOPMENT_GUIDE.md#gi-quote-speaker-id).
+**GI quote `speaker_id` (GI is an installed extension's stage):** **`speaker_id`** on **Quote** nodes is set only when timed segments align with the GI transcript **and** segment rows include **`speaker`** or **`speaker_id`** (typical Whisper/OpenAI chunks often omit these). Same segment gate as **`timestamp_*_ms`**. When non-null, values are normally **`person:{slug}`**; legacy **`speaker:{slug}`** may appear until migration ([GI ontology — Person / Quote](../architecture/gi/ontology.md)). Canonical rules: [Development Guide — GI quote `speaker_id`](../guides/DEVELOPMENT_GUIDE.md#gi-quote-speaker-id).
 
 #### Gemini Model Configuration
 
@@ -759,7 +761,7 @@ podcast-scraper --rss https://example.com/feed.xml \
 
 #### vLLM and LiteLLM gateway providers
 
-`vllm` and `litellm` are OpenAI-compatible providers. Both send chat requests with the same wire protocol as `openai` but read their own `vllm_*` or `litellm_*` fields and report cost and telemetry under their own name. Use `vllm` for a model server you run yourself, and `litellm` for a LiteLLM gateway that routes aliases to cloud models. Neither has CLI flags for its fields, except `--litellm-api-base`.
+`vllm` and `litellm` (a [LiteLLM gateway](../guides/GLOSSARY.md#litellm-gateway)) are OpenAI-compatible providers. Both send chat requests with the same wire protocol as `openai` but read their own `vllm_*` or `litellm_*` fields and report cost and telemetry under their own name. Use `vllm` for a model server you run yourself, and `litellm` for a LiteLLM gateway that routes aliases to cloud models. Neither has CLI flags for its fields, except `--litellm-api-base`.
 
 | Field | Type | Default | Description |
 | ----- | ---- | ------- | ----------- |
@@ -911,7 +913,7 @@ The cache key combines the audio hash with a fingerprint of the transcription pr
 
 **`SUMMARY_DEVICE`**
 
-- **Description**: Device for summarization model execution (CPU, CUDA, MPS, or None for auto-detection)
+- **Description**: Device for summarization model execution (CPU, CUDA, [MPS](../guides/GLOSSARY.md#mps) (Apple Metal), or None for auto-detection)
 - **Required**: No (defaults to None for auto-detection)
 - **Valid Values**: `cpu`, `cuda`, `mps`, or empty string (for None/auto-detect)
 - **Priority**: Config file → Environment variable → Default
@@ -925,7 +927,7 @@ The cache key combines the audio hash with a fingerprint of the transcription pr
 - **Priority**: Config file → Environment variable → Default
 - **Use Cases**: Docker containers (`WHISPER_DEVICE=cpu`), CI/CD (`WHISPER_DEVICE=cpu`), NVIDIA GPU (`WHISPER_DEVICE=cuda` or auto-detect), Apple Silicon (`WHISPER_DEVICE=mps` or auto-detect)
 
-**`transcription_device`** (Issue #387; config field and `--transcription-device`, no environment variable)
+**`transcription_device`** (config field and `--transcription-device`, no environment variable)
 
 - **Description**: Device for transcription stage (overrides provider-specific device like `WHISPER_DEVICE`)
 - **Required**: No (defaults to None for auto-detection)
@@ -935,7 +937,7 @@ The cache key combines the audio hash with a fingerprint of the transcription pr
   - Force CPU for transcription: `transcription_device: cpu` (useful when GPU memory is limited)
 - **Behavior**: Stage-level device config takes precedence over provider-specific device config. Allows independent device selection per stage.
 
-**`summarization_device`** (Issue #387; config field and `--summarization-device`, no environment variable)
+**`summarization_device`** (config field and `--summarization-device`, no environment variable)
 
 - **Description**: Device for summarization stage (overrides provider-specific device like `SUMMARY_DEVICE`)
 - **Required**: No (defaults to None for auto-detection)
@@ -954,7 +956,7 @@ The cache key combines the audio hash with a fingerprint of the transcription pr
 - **Use Cases**:
   - Apple Silicon with limited GPU memory: `MPS_EXCLUSIVE=1` (default) prevents both models from competing for GPU memory
   - Systems with sufficient GPU memory: `MPS_EXCLUSIVE=0` allows concurrent GPU operations for better throughput
-- **Behavior**: When enabled and both transcription and summarization stages use MPS (checked via stage-level device config), transcription completes before summarization starts. I/O operations (downloads, parsing) remain parallel. With CPU/GPU mix (e.g., `transcription_device: cpu`, `summarization_device: mps`), serialization is not needed and overlap is regained (Issue #387).
+- **Behavior**: When enabled and both transcription and summarization stages use MPS (checked via stage-level device config), transcription completes before summarization starts. I/O operations (downloads, parsing) remain parallel. With CPU/GPU mix (e.g., `transcription_device: cpu`, `summarization_device: mps`), serialization is not needed and overlap is regained.
 - **Related**: See [Segfault Mitigation Guide](../guides/SEGFAULT_MITIGATION.md) for MPS stability issues
 
 #### Audio Preprocessing Configuration (RFC-040)
@@ -966,21 +968,21 @@ Audio preprocessing optimizes audio files before transcription, reducing file si
 | `preprocessing_enabled` | `--enable-preprocessing` | `true` | Enable audio preprocessing before transcription. The CLI flag only turns it on; set `preprocessing_enabled: false` in the config file to turn it off. |
 | `preprocessing_cache_dir` | `--preprocessing-cache-dir` | `.cache/preprocessing` | Custom cache directory for preprocessed audio |
 | `preprocessing_sample_rate` | `--preprocessing-sample-rate` | `16000` | Target sample rate in Hz before MP3 encode (default `16000`; use values FFmpeg accepts for `-ar`, e.g. 8000, 16000, 22050, 44100, 48000) |
-| `preprocessing_silence_removal` | `--preprocessing-silence-removal` | `false` | Drop interior silence. **Off by default — it breaks the transcript↔audio timeline** (GitHub #1173, see below). |
+| `preprocessing_silence_removal` | `--preprocessing-silence-removal` | `false` | Drop interior silence. **Off by default — it breaks the transcript↔audio timeline** (see below). |
 | `preprocessing_silence_threshold` | `--preprocessing-silence-threshold` | `-50dB` | Silence detection threshold for VAD. Only used when `preprocessing_silence_removal` is on. |
 | `preprocessing_silence_duration` | `--preprocessing-silence-duration` | `2.0` | Minimum silence duration to remove in seconds. Only used when `preprocessing_silence_removal` is on. |
 | `preprocessing_target_loudness` | `--preprocessing-target-loudness` | `-16` | Target loudness in LUFS for normalization |
-| `preprocessing_mp3_bitrate_kbps` | `--preprocessing-mp3-bitrate-kbps` | `null` (auto) | MP3 encode bitrate in kbps (`24`–`128`). **Auto** (unset): `64` for local transcription (for example `whisper`), `48` for `openai` / `gemini` (GitHub #561). Other cloud STT providers (for example `mistral`, `deepgram`) use the same **auto** rule as Whisper unless you set this field explicitly. **Explicit `24`** is the minimum rung: there are **no further** phase-2 re-encode steps below it; if the file is still too large after re-encode, **`AudioChunker`** splits the file for API transcription (GitHub #286 — see [Audio Pipeline Guide](../guides/AUDIO_PIPELINE_GUIDE.md)). When the first pass is still over the API budget, `openai` / `gemini` runs extra FFmpeg re-encodes at lower standard rungs until under a target size or that floor. |
+| `preprocessing_mp3_bitrate_kbps` | `--preprocessing-mp3-bitrate-kbps` | `null` (auto) | MP3 encode bitrate in kbps (`24`–`128`). **Auto** (unset): `64` for local transcription (for example `whisper`), `48` for `openai` / `gemini`. Other cloud STT providers (for example `mistral`, `deepgram`) use the same **auto** rule as Whisper unless you set this field explicitly. **Explicit `24`** is the minimum rung: there are **no further** phase-2 re-encode steps below it; if the file is still too large after re-encode, **`AudioChunker`** splits the file for API transcription (see [Audio Pipeline Guide](../guides/AUDIO_PIPELINE_GUIDE.md)). When the first pass is still over the API budget, `openai` / `gemini` runs extra FFmpeg re-encodes at lower standard rungs until under a target size or that floor. |
 
 **Preprocessing Pipeline**:
 
 1. Converts audio to mono
 2. Resamples to configured sample rate (default: 16 kHz)
 3. Normalizes loudness to configured target (default: -16 LUFS)
-4. Encodes to **MP3** with **`libmp3lame`** at a configurable constant bitrate (default **auto**: `64` kbps for local transcribe, `48` kbps for `openai` / `gemini`; see `preprocessing_mp3_bitrate_kbps` and GitHub **#561**). [ADR-039](../adr/ADR-039-speech-optimized-codec-opus.md) discusses historical Opus exploration; the shipped preprocessor uses **MP3** for broad API compatibility.
+4. Encodes to **MP3** with **`libmp3lame`** at a configurable constant bitrate (default **auto**: `64` kbps for local transcribe, `48` kbps for `openai` / `gemini`; see `preprocessing_mp3_bitrate_kbps`). [ADR-039](../adr/ADR-039-speech-optimized-codec-opus.md) discusses historical Opus exploration; the shipped preprocessor uses **MP3** for broad API compatibility.
 5. _(Opt-in, off by default)_ Removes silence using Voice Activity Detection (VAD) — see the timeline warning below.
 
-**The preprocessor is timeline-preserving (GitHub #1173)**
+**The preprocessor is timeline-preserving**
 
 Transcript timestamps are stored against the **original** audio — the player seeks it and the
 knowledge graph cites it — but the transcriber only ever sees the **preprocessed** file. Mono,
@@ -1005,14 +1007,14 @@ measurements: a 25-minute episode lost 32 s of pauses and drifted **-20 s**; a 1
 
 - `ffmpeg` must be installed and available in PATH
 - If `ffmpeg` is not available, preprocessing is automatically disabled with a warning
-- **GitHub #558:** `ffmpeg` / `ffprobe` subprocess pipes are decoded as **UTF-8 with replacement**, so malformed multibyte stderr/stdout cannot raise `UnicodeDecodeError` and abort a run. When preprocessing fails and the pipeline **falls back to the original media**, an episode-scoped **`corpus_incidents.jsonl`** row may be written (`stage=preprocessing`, `category=policy`) if **`incident_log_path`** is set (same artifact as GitHub #557).
+- **Malformed FFmpeg output:** `ffmpeg` / `ffprobe` subprocess pipes are decoded as **UTF-8 with replacement**, so malformed multibyte stderr/stdout cannot raise `UnicodeDecodeError` and abort a run. When preprocessing fails and the pipeline **falls back to the original media**, an episode-scoped **`corpus_incidents.jsonl`** row may be written (`stage=preprocessing`, `category=policy`) if **`incident_log_path`** is set (the same file as the incident log under [RSS and multi-feed corpus](#rss-and-multi-feed-corpus)).
 
 **Example** (config file):
 
 ```yaml
 preprocessing_enabled: true
 preprocessing_sample_rate: 16000
-preprocessing_silence_removal: false  # keep the transcript↔audio timeline intact (#1173)
+preprocessing_silence_removal: false  # keep the transcript↔audio timeline intact
 preprocessing_target_loudness: -16
 ```
 
@@ -1024,7 +1026,7 @@ python3 -m podcast_scraper.cli https://example.com/feed.xml \
   --preprocessing-sample-rate 16000
 ```
 
-#### Transcript Cleaning Configuration (Issue #418)
+#### Transcript Cleaning Configuration
 
 Transcript cleaning removes unwanted content (sponsor blocks, ads, timestamps) from transcripts before summarization. This improves summary quality by ensuring models focus on the core content.
 
@@ -1036,7 +1038,7 @@ Transcript cleaning removes unwanted content (sponsor blocks, ads, timestamps) f
 | `llm` | LLM-based semantic cleaning using language models | Highest quality, removes semantic noise |
 | `hybrid` | Pattern-based first, then conditional LLM cleaning (the `Config` default) | Best balance of quality and cost |
 
-**What runs in this repository.** The cleaner is chosen through the `transcript_cleaner` stage hook (`src/podcast_scraper/stage_hooks.py`). Public registers none, and without a registered cleaner the hook returns the pattern-based cleaner **for every strategy**: `llm` and `hybrid` clean with patterns only. The LLM cleaners (`LLMBasedCleaner`, see the length guard below) are an installed extension's, so the `*_cleaning_model` and `*_cleaning_temperature` fields below take effect only with that extension.
+**What runs in this repository.** The cleaner is chosen through the `transcript_cleaner` stage hook (`src/podcast_scraper/stage_hooks.py`). This repository registers none, and without a registered cleaner the hook returns the pattern-based cleaner **for every strategy**: `llm` and `hybrid` clean with patterns only. The LLM cleaners (`LLMBasedCleaner`, see the length guard below) are an installed extension's, so the `*_cleaning_model` and `*_cleaning_temperature` fields below take effect only with that extension.
 
 **Default Behavior**:
 
@@ -1122,11 +1124,11 @@ summary_provider: transformers
 transcript_cleaning_strategy: pattern  # Pattern-based only (ML doesn't support LLM cleaning)
 ```
 
-<a id="llm-cleaning-length-guard-issue-564"></a>
+<a id="llm-cleaning-length-guard"></a>
 
-**LLM cleaning length guard (GitHub #564):** When `transcript_cleaning_strategy` is `llm` or the LLM stage of `hybrid`, `LLMBasedCleaner` (provided by an installed extension) compares the LLM output to the **pattern-cleaned** transcript (not the raw file). If the pattern-cleaned string is at least **2000** characters and the stripped LLM output length divided by that length is **strictly below 0.20** (20%), the pipeline **discards the LLM output** and keeps the pattern-cleaned text. A **warning** is logged (`LLM cleaning shortened transcript excessively (output/input length ratio=…)`). At **debug** log level, the same decision also logs input length, output length, ratio, and threshold.
+**LLM cleaning length guard:** When `transcript_cleaning_strategy` is `llm` or the LLM stage of `hybrid`, `LLMBasedCleaner` (provided by an installed extension) compares the LLM output to the **pattern-cleaned** transcript (not the raw file). If the pattern-cleaned string is at least **2000** characters and the stripped LLM output length divided by that length is **strictly below 0.20** (20%), the pipeline **discards the LLM output** and keeps the pattern-cleaned text. A **warning** is logged (`LLM cleaning shortened transcript excessively (output/input length ratio=…)`). At **debug** log level, the same decision also logs input length, output length, ratio, and threshold.
 
-This guard targets model **collapse** (a short unrelated paragraph instead of a full cleaned transcript). It is a **hard cliff**: for example, ratio **0.179** is rejected and **0.20** is accepted, so dense shows that legitimately remove most boilerplate can still fall slightly below 20% and trigger fallback. Mitigations without code changes: use **`pattern`** only for those feeds, or try a different **`{provider}_cleaning_model`** / temperature. There are **no** YAML knobs for the 2000 / 0.20 constants in the current release (Path A for #564).
+This guard targets model **collapse** (a short unrelated paragraph instead of a full cleaned transcript). It is a **hard cliff**: for example, ratio **0.179** is rejected and **0.20** is accepted, so dense shows that legitimately remove most boilerplate can still fall slightly below 20% and trigger fallback. Mitigations without code changes: use **`pattern`** only for those feeds, or try a different **`{provider}_cleaning_model`** / temperature. There are **no** YAML knobs for the 2000 / 0.20 constants in the current release.
 
 **Note**: LLM-based cleaning runs when the selected `cleaning_processor` uses LLM calls (`llm` or `hybrid` strategy with an LLM provider). **`transformers`** summarization uses pattern-oriented cleaning in typical setups.
 
@@ -1137,7 +1139,7 @@ This guard targets model **collapse** (a short unrelated paragraph instead of a 
 | Field | CLI Flag | Default | Description |
 | --- | --- | --- | --- |
 | `generate_kg` | `--generate-kg` | `false` | Write per-episode `*.kg.json` during metadata generation. Requires `generate_metadata=true`. Separate from GIL. See [Knowledge Graph Guide](../guides/KNOWLEDGE_GRAPH_GUIDE.md). |
-| `kg_extraction_source` | `--kg-extraction-source` | `provider` | `provider` (LLM `extract_kg_graph` on the cleaned transcript; see `kg_extraction_provider`; default uses `summary_provider`; ML backends no-op) or `metadata_only` (episode plus pipeline hosts/guests only, no LLM call, no summary topics). The older `stub` and `summary_bullets` values are gone (`summary_bullets` was removed in #1034). |
+| `kg_extraction_source` | `--kg-extraction-source` | `provider` | `provider` (LLM `extract_kg_graph` on the cleaned transcript; see `kg_extraction_provider`; default uses `summary_provider`; ML backends no-op) or `metadata_only` (episode plus pipeline hosts/guests only, no LLM call, no summary topics). The older `stub` and `summary_bullets` values are gone (`summary_bullets` was removed). |
 | `kg_extraction_provider` | `--kg-extraction-provider` | (none) | Which summarization backend runs KG LLM calls (`extract_kg_graph`). Unset means same as `summary_provider`. Ignored for `kg_extraction_source: metadata_only`. See [KG guide § KG LLM provider vs summary](../guides/KNOWLEDGE_GRAPH_GUIDE.md#kg-llm-provider-vs-summary-provider). |
 | `kg_max_topics` | `--kg-max-topics` | `20` | Max topic nodes from provider extraction (1--20; `20` is the hard cap). Also sizes the reply budget of the KG call (`kg_response_tokens` in `kg/llm_extract.py`), so lowering it frees room for the transcript. |
 | `kg_max_entities` | `--kg-max-entities` | `15` | Max entity nodes from provider extraction (1--50). Also sizes the KG reply budget, like `kg_max_topics`. |
@@ -1149,14 +1151,14 @@ This guard targets model **collapse** (a short unrelated paragraph instead of a 
 
 #### Grounded Insights (GIL)
 
-GI is a stage an installed extension provides. These fields are public `Config` fields (they validate, merge with profiles and reach the extension), but public itself writes no `*.gi.json`: with `generate_gi: true` and no extension, the episode-insights hook answers nothing. The key `gi_insight_source` and the `--gi-insight-source` flag are not fields of public's `Config`; an installed extension declares such keys itself ([ADR-182](../adr/ADR-182-extension-owned-configuration.md)).
+GI is a stage an installed extension provides. These fields are `Config` fields of this repository (they validate, merge with profiles and reach the extension), but this repository without an extension writes no `*.gi.json`: with `generate_gi: true` and no extension, the episode-insights hook answers nothing. The key `gi_insight_source` and the `--gi-insight-source` flag are not fields of this repository's `Config`; an installed extension declares such keys itself ([ADR-182](../adr/ADR-182-extension-owned-configuration.md)).
 
 | Field | CLI Flag | Default | Description |
 | --- | --- | --- | --- |
 | `generate_gi` | `--generate-gi` | `false` | Write per-episode `*.gi.json` during metadata generation. Requires `generate_metadata=true`. |
-| `backfill_transcript_segments` | `--backfill-transcript-segments` | `false` | With `generate_gi`: when `skip_existing` would skip Whisper output because only a `.txt` exists under `transcripts/`, re-transcribe if sibling `.segments.json` is missing (GI quote **`timestamp_*_ms`**; **`speaker_id`** only when segments later include speaker labels — issues [#542](https://github.com/chipi/podcast_scraper/issues/542), [#541](https://github.com/chipi/podcast_scraper/issues/541)). Also requires the sidecar for `append` completeness when both flags are on. Does not change every transcript write path (e.g. direct RSS transcript saves use separate skip rules; see [Development Guide](../guides/DEVELOPMENT_GUIDE.md#transcript-hash-cache-json)). |
+| `backfill_transcript_segments` | `--backfill-transcript-segments` | `false` | With `generate_gi`: when `skip_existing` would skip Whisper output because only a `.txt` exists under `transcripts/`, re-transcribe if sibling `.segments.json` is missing (GI quote **`timestamp_*_ms`**; **`speaker_id`** only when segments later include speaker labels). Also requires the sidecar for `append` completeness when both flags are on. Does not change every transcript write path (e.g. direct RSS transcript saves use separate skip rules; see [Development Guide](../guides/DEVELOPMENT_GUIDE.md#transcript-hash-cache-json)). |
 | `gi_max_insights` | `--gi-max-insights` | `50` | Max insights (range `1`–`200`; hard cap not a target). |
-| `gi_require_grounding` | (config) | `true` | When true, run QA/NLI (or provider evidence) to attach quotes; when false, insights without evidence stack. |
+| `gi_require_grounding` | (config) | `true` | When true, run QA/[NLI](../guides/GLOSSARY.md#nli) (or provider evidence) to attach quotes; when false, insights without evidence stack. |
 | `gi_fail_on_missing_grounding` | (config) | `false` | When true with `gi_require_grounding`, raise `GILGroundingUnsatisfiedError` if an episode ends with zero grounded quotes (strict CI). |
 | `gi_evidence_extract_retries` | (config) | `1` | Provider `extract_quotes` only: extra attempts when the first returns no candidates (hint appended to insight text). NLI still uses the original insight. Range `0`–`5`. |
 | `gi_qa_score_min` | (config) | `0.3` | Minimum extractive QA confidence to keep a quote candidate (local QA or `extract_quotes` `qa_score`). Range `0`–`1`. |
@@ -1200,18 +1202,16 @@ When `summary_provider` is an API but either evidence field remains `transformer
 
 If either is set to an LLM (e.g. openai, anthropic), the corresponding API key must be set.
 
-<a id="live-pipeline-monitor-rfc-065-512"></a>
-
-#### Live pipeline monitor (RFC-065, #512)
+#### Live pipeline monitor (RFC-065)
 
 | Field | CLI Flag | Default | Description |
 | ----- | -------- | ------- | ----------- |
 | `monitor` | `--monitor` | `false` | Spawn a subprocess that shows live **RSS**, **CPU%**, and pipeline **stage** (reads/writes **`.pipeline_status.json`** under the effective output directory). Uses **psutil** + **rich** (core deps). See [Live Pipeline Monitor Guide](../guides/LIVE_PIPELINE_MONITOR.md) and [RFC-065](../rfc/RFC-065-live-pipeline-monitor.md). |
-| _(environment)_ | — | — | **`PODCAST_SCRAPER_MONITOR_FILE_LOG`**: when set to a truthy value (`1`, `true`, `yes`), the monitor subprocess **always** appends ticks to **`.monitor.log`** instead of using **`rich.Live`** on stderr, even when stderr is a TTY. **`freeze_profile.py`** sets this for the measured run when the monitor is enabled so **`.monitor.log`** can be archived next to frozen profiles. |
+| _(environment)_ | — | — | **`PODCAST_SCRAPER_MONITOR_FILE_LOG`**: when set to a truthy value (`1`, `true`, `yes`), the monitor subprocess **always** appends ticks to **`.monitor.log`** instead of using **`rich.Live`** on stderr, even when stderr is a TTY. The profile-freezing script (provided by an installed extension) sets this for the measured run when the monitor is enabled, so `.monitor.log` can be archived next to frozen profiles. |
 | `memray` | `--memray` | `false` | Re-exec the CLI or service under **memray** for heap profiling (optional extra **`.[monitor]`**). Sets **`PODCAST_SCRAPER_MEMRAY_ACTIVE=1`** in the child to avoid re-exec loops. |
 | `memray_output` | `--memray-output` | _(derived)_ | Memray capture **`.bin`** path. Default: **`<output_dir>/debug/memray_<timestamp>.bin`**, or **`./debug/...`** when `output_dir` is unset (service: cwd-based default). |
 
-#### Logging & Operational Configuration (Issue #379)
+#### Logging & Operational Configuration
 
 **`json_logs`**
 
@@ -1233,7 +1233,7 @@ If either is set to an LLM (e.g. openai, anthropic), the corresponding API key m
 
 **`fail_fast`**
 
-- **Description**: Stop pipeline on first episode failure (Issue #379)
+- **Description**: Stop pipeline on first episode failure
 - **CLI Flag**: `--fail-fast`
 - **Default**: `false`
 - **Type**: `bool`
@@ -1251,7 +1251,7 @@ If either is set to an LLM (e.g. openai, anthropic), the corresponding API key m
 
 **`max_failures`**
 
-- **Description**: Stop pipeline after N episode failures (Issue #379). `None` means no limit.
+- **Description**: Stop pipeline after N episode failures. `None` means no limit.
 - **CLI Flag**: `--max-failures N`
 - **Default**: `None` (no limit)
 - **Type**: `Optional[int]`
@@ -1269,7 +1269,7 @@ If either is set to an LLM (e.g. openai, anthropic), the corresponding API key m
 
 **`transcription_timeout`**
 
-- **Description**: Timeout in seconds for transcription operations (Issue #379). `None` means no timeout.
+- **Description**: Timeout in seconds for transcription operations. `None` means no timeout.
 - **CLI Flag**: Not available (config file only)
 - **Default**: `1800` (30 minutes)
 - **Type**: `Optional[int]`
@@ -1283,7 +1283,7 @@ If either is set to an LLM (e.g. openai, anthropic), the corresponding API key m
 
 **`summarization_timeout`**
 
-- **Description**: Timeout in seconds for summarization operations (Issue #379). `None` means no timeout. Sized to outlast typical provider 503 spikes (#697).
+- **Description**: Timeout in seconds for summarization operations. `None` means no timeout. Sized to outlast typical provider 503 spikes.
 - **CLI Flag**: Not available (config file only)
 - **Default**: `1200` (20 minutes)
 - **Type**: `Optional[int]`
@@ -1297,7 +1297,7 @@ If either is set to an LLM (e.g. openai, anthropic), the corresponding API key m
 
 **`transcription_queue_size`**
 
-- **Description**: Maximum size of the transcription job queue (Issue #383). When the queue is full, downloads will block until space is available (backpressure). Prevents unbounded memory growth when downloads outpace transcription processing.
+- **Description**: Maximum size of the transcription job queue. When the queue is full, downloads will block until space is available (backpressure). Prevents unbounded memory growth when downloads outpace transcription processing.
 - **CLI Flag**: Not available (config file only)
 - **Default**: `50`
 - **Type**: `int` (minimum: 1)
@@ -1327,7 +1327,7 @@ If either is set to an LLM (e.g. openai, anthropic), the corresponding API key m
 
 **`summary_2nd_pass_distill`**
 
-- **Description**: Enable optional 2nd-pass distillation with faithfulness prompt (Issue #387). When enabled, applies an additional distillation pass with a prompt that guides the model to be faithful to the source and reduce hallucinations. Only effective with OpenAI provider (BART/LED models don't use prompts effectively).
+- **Description**: Enable optional 2nd-pass distillation with faithfulness prompt. When enabled, applies an additional distillation pass with a prompt that guides the model to be faithful to the source and reduce hallucinations. Only effective with OpenAI provider (BART/LED models don't use prompts effectively).
 - **CLI Flag**: `--summary-2nd-pass-distill`
 - **Default**: `false`
 - **Type**: `bool`
@@ -1589,15 +1589,15 @@ else:
     print("API key is not set")
 ```
 
-## RSS and multi-feed corpus (GitHub #440)
+## RSS and multi-feed corpus
 
 **Conceptual overview** (fetch, parse, selection, multi-feed layout): [RSS and feed ingestion guide](../guides/RSS_GUIDE.md).
 
 You can target **one** feed with `rss` (string) or **multiple** feeds with **`feeds`** or **`rss_urls`** (YAML list of URL strings). Both list keys normalize to the same internal field (`rss_urls`).
 
-**Soft failures and exit semantics (GitHub #559):** **`multi_feed_strict`** defaults to **`false`** (lenient). On multi-feed runs, when it is **false**, **`service.run()`** / the CLI report **`success=True`** (and leave **`error`** empty) **only if** every feed that failed was classified as a **soft** failure (RSS fetch/parse `ValueError`, `UnicodeDecodeError` from FFmpeg capture, Whisper **413** / content size messages). Aggregated soft-failure text is then on **`ServiceResult.soft_failures`**. **`corpus_run_summary.json`** still sets **`overall_ok`** to false when any feed failed. Set **`multi_feed_strict: true`** (or CLI **`--multi-feed-strict`**) for **strict** CI: any feed failure yields **`success=False`** / non-zero exit even when failures are soft-classified. Independent of `multi_feed_strict`, the CLI exits `1` when a batch-end hook reports failure (the refresh that follows a finalized multi-feed batch); the corpus run summary is written first.
+**Soft failures and exit semantics:** **`multi_feed_strict`** defaults to **`false`** (lenient). On multi-feed runs, when it is **false**, **`service.run()`** / the CLI report **`success=True`** (and leave **`error`** empty) **only if** every feed that failed was classified as a **soft** failure (RSS fetch/parse `ValueError`, `UnicodeDecodeError` from FFmpeg capture, Whisper **413** / content size messages). Aggregated soft-failure text is then on **`ServiceResult.soft_failures`**. **`corpus_run_summary.json`** still sets **`overall_ok`** to false when any feed failed. Set **`multi_feed_strict: true`** (or CLI **`--multi-feed-strict`**) for **strict** CI: any feed failure yields **`success=False`** / non-zero exit even when failures are soft-classified. Independent of `multi_feed_strict`, the CLI exits `1` when a batch-end hook reports failure (the refresh that follows a finalized multi-feed batch); the corpus run summary is written first.
 
-**Incident log (GitHub #557 / #558):** Optional config field **`incident_log_path`** points at **`corpus_incidents.jsonl`** (append-only JSONL: scope, category, message, feed URL, optional episode id/index). When unset, **`run_pipeline`** defaults to **`<effective_output_dir>/corpus_incidents.jsonl`**. Multi-feed **`service.run`** and the CLI set the default to **`<corpus_parent>/corpus_incidents.jsonl`** so every feed appends to one corpus-level file unless you override **`incident_log_path`** in YAML. Episode-level rows include predictable skips (oversize / payload limit after preprocessing), **preprocessing fallback** after ffmpeg failure (#558), and hard transcription errors.
+**Incident log:** Optional config field **`incident_log_path`** points at **`corpus_incidents.jsonl`** (append-only JSONL: scope, category, message, feed URL, optional episode id/index). When unset, **`run_pipeline`** defaults to **`<effective_output_dir>/corpus_incidents.jsonl`**. Multi-feed **`service.run`** and the CLI set the default to **`<corpus_parent>/corpus_incidents.jsonl`** so every feed appends to one corpus-level file unless you override **`incident_log_path`** in YAML. Episode-level rows include predictable skips (oversize / payload limit after preprocessing), **preprocessing fallback** after ffmpeg failure, and hard transcription errors.
 
 **Parked episodes:** **`transcription_park_after_failures`** (default **2**, **0** turns it off)
 parks an episode after that many counted transcription failures; later batches skip it before
@@ -1622,9 +1622,9 @@ for the pipeline (**`PODCAST_DATABASE_PIPELINE_RW_URL`**), else
 
 - **Single feed** keeps the existing behavior: `output_dir` can default from env; the pipeline root is typically `output_dir` itself (no `feeds/` segment for the lone feed).
 
-**Unified discovery and batch metadata (GitHub #505 / #506):** With **`vector_search: true`**, per-feed runs skip automatic indexing and a **single** vector index is built under **`<output_dir>/search`** after the batch. Semantic **`index`**, **`search`** (and the extension's **`gi explore --topic`**, where installed) and the viewer should use the **same corpus parent** path. The batch also writes **`corpus_manifest.json`**, **`corpus_run_summary.json`**, and a structured log line; inspect with **`corpus-status`**. Advanced: **`skip_auto_vector_index`** (default `false`) suppresses finalize-time indexing when you need to call **`index_corpus`** yourself. The index is built from the corpus database rows only: without **`PODCAST_DATABASE_PIPELINE_RW_URL`** (the URL of the database role the pipeline writes with) the build raises `NoCorpusDatabase` and the pipeline fails rather than skipping the index.
+**Unified discovery and batch metadata:** With **`vector_search: true`**, per-feed runs skip automatic indexing and a **single** vector index is built under **`<output_dir>/search`** after the batch. Semantic **`index`**, **`search`** (and the extension's **`gi explore --topic`**, where installed) and the viewer should use the **same corpus parent** path. The batch also writes **`corpus_manifest.json`**, **`corpus_run_summary.json`**, and a structured log line; inspect with **`corpus-status`**. Advanced: **`skip_auto_vector_index`** (default `false`) suppresses finalize-time indexing when you need to call **`index_corpus`** yourself. The index is built from the corpus database rows only: without **`PODCAST_DATABASE_PIPELINE_RW_URL`** (the URL of the database role the pipeline writes with) the build raises `NoCorpusDatabase` and the pipeline fails rather than skipping the index.
 
-**Hybrid retrieval config (RFC-090).** The hybrid search backend is configured **separately** in **`config/search.yaml`** (not the pipeline `Config` above): **`router.mode`** (`rules` | `ml`). When a two-tier LanceDB index exists at **`<corpus>/search/lance_index`**, `GET /api/search` and `python -m podcast_scraper.cli search` route through hybrid (BM25 + dense + RRF, compounds); when no usable index is present they report `no_index` (FAISS was retired in #995, ADR-099; there is no fallback). Build the index with **`make index-two-tier`** (from the corpus database rows; needs **`PODCAST_DATABASE_PIPELINE_RW_URL`**); derive relational edges with **`make enrich-relational-edges`**, a target of the extension's Makefile. See [Semantic Search Guide — Hybrid retrieval](../guides/SEMANTIC_SEARCH_GUIDE.md#hybrid-retrieval-rfc-090).
+**Hybrid retrieval config (RFC-090).** The hybrid search backend is configured **separately** in **`config/search.yaml`** (not the pipeline `Config` above): **`router.mode`** (`rules` | `ml`). When a two-tier LanceDB index exists at **`<corpus>/search/lance_index`**, `GET /api/search` and `python -m podcast_scraper.cli search` route through hybrid (BM25 + dense + RRF, compounds); when no usable index is present they report `no_index` (FAISS was retired, [ADR-099](../adr/ADR-099-lancedb-first-single-index-search.md); there is no fallback). Build the index with **`make index-two-tier`** (from the corpus database rows; needs **`PODCAST_DATABASE_PIPELINE_RW_URL`**); derive relational edges with **`make enrich-relational-edges`**, a target of the extension's Makefile. See [Semantic Search Guide — Hybrid retrieval](../guides/SEMANTIC_SEARCH_GUIDE.md#hybrid-retrieval-rfc-090).
 
 **Interim search maintenance checkpoints:** During long runs, orchestration can trigger best-effort interim
 indexing/topic clustering before finalize. Optional fields:
@@ -1679,27 +1679,27 @@ cfg = Config(
 
 <a id="multi-feed-compose"></a>
 
-### Multi-feed compose (`profile:` + operator YAML + feeds)
+### Multi-feed compose (`profile:` + config file + feeds)
 
 There are **no** checked-in `config.example.multi-feed.*` files. A multi-feed CLI run combines:
 
-1. **Operator YAML** (`--config`): set **`output_dir`** when **two or more** feeds are active and add any corpus/runtime overrides. **Profile preset** — either put **`profile:`** in this YAML _or_ pass **`--profile <name>`** on the CLI (same merge order; the CLI flag is injected into `Config` even when the operator file omits **`profile:`**). You may start from `config/examples/config.example.yaml` / `config.example.json`, add **`profile:`** (or use **`--profile`**), and drop inline **`rss`** when using **`--feeds-spec`**.
-2. **Feed list**: either **`--feeds-spec`** pointing at `{ feeds: [...] }` (illustration: `config/examples/feeds.spec.example.yaml` / `.json`) or **`feeds:`** / **`rss_urls:`** in the same operator YAML.
+1. **Config file** (`--config`): set **`output_dir`** when **two or more** feeds are active and add any corpus/runtime overrides. **Profile preset** — either put **`profile:`** in this YAML _or_ pass **`--profile <name>`** on the CLI (same merge order; the CLI flag is injected into `Config` even when the config file omits **`profile:`**). You may start from `config/examples/config.example.yaml` / `config.example.json`, add **`profile:`** (or use **`--profile`**), and drop inline **`rss`** when using **`--feeds-spec`**.
+2. **Feed list**: either **`--feeds-spec`** pointing at `{ feeds: [...] }` (illustration: `config/examples/feeds.spec.example.yaml` / `.json`) or **`feeds:`** / **`rss_urls:`** in the same config file.
 
-**CLI shape** (operator file + structured feeds; profile on the command line):
+**CLI shape** (config file + structured feeds; profile on the command line):
 
 ```bash
 python -m podcast_scraper.cli \
   --profile cloud_balanced \
-  --config path/to/operator.yaml \
+  --config path/to/config.yaml \
   --feeds-spec config/examples/feeds.spec.example.yaml
 ```
 
-**CLI shape** (profile inside operator YAML instead of **`--profile`**):
+**CLI shape** (profile inside the config file instead of **`--profile`**):
 
 ```bash
 python -m podcast_scraper.cli \
-  --config path/to/operator.yaml \
+  --config path/to/config.yaml \
   --feeds-spec config/examples/feeds.spec.example.yaml
 ```
 
@@ -1710,7 +1710,7 @@ End-user copy of the first pattern: [Installation guide — A typical run](../gu
 | Goal | Set `profile:` | Typical extra keys (besides `output_dir`, `max_episodes`, `append`) | Notes |
 | ---- | ---------------- | -------------------------------------------------------------------- | ----- |
 | Cloud: Deepgram transcription + LiteLLM gateway for speaker detection and summary + vector search | `cloud_balanced` | Often none beyond sizing / workers | `DEEPGRAM_API_KEY`, `LITELLM_API_KEY` and `litellm_api_base`, and other env keys as in the profile. The profile also sets GI keys that act only with an extension that provides GI. |
-| Local Whisper + Ollama bundled | `local` | `ollama_speaker_model` (e.g. `qwen3.5:9b`), `ollama_temperature` | Ollama with the requested model pulled |
+| Local Whisper + local Ollama | `local` | `ollama_speaker_model` (e.g. `qwen3.5:9b`), `ollama_temperature` | Ollama with the requested model pulled |
 | Airgapped + RFC-044 ML dev authority | `airgapped` | `summary_mode_id: ml_small_authority`, `summary_mode_precedence: mode`, GI/KG overrides as needed | Local ML stack per RFC-044 |
 | Airgapped + RFC-044 BART LED prod tier | `airgapped` | `summary_mode_id: ml_bart_led_autoresearch_v1`, `summary_mode_precedence: mode` | Same |
 
@@ -1741,9 +1741,7 @@ A feeds spec (`--feeds-spec`, or `feeds.spec.yaml` under the corpus root) is `{ 
 
 A `--feeds-spec` run copies each entry's audience onto the source rows before it ingests anything (`db/audience.py` `sync_at_run_start`, called from `cli.py`). Without a pipeline database it only declares the entries. A failed sync is logged and the run continues. To stamp an existing spec once, run `python -m podcast_scraper.rss.audience_stamp --audience public SPEC` (a dry run) and add `--apply` to write; the previous file is kept beside the spec with the suffix `.before-audience`.
 
-<a id="episode-selection-github-521"></a>
-
-## Episode selection (GitHub #521)
+## Episode selection
 
 Large feeds often list hundreds or thousands of `<item>` elements. Episode selection controls **which items become `Episode` objects** before download and transcription. All steps apply **per feed** (multi-feed runs use the same `Config` fields for each inner pipeline). Where this runs in the scraping stage: [RSS and feed ingestion guide](../guides/RSS_GUIDE.md#episode-selection-order-window-offset-cap).
 
@@ -1769,7 +1767,7 @@ Validation: when both date bounds are set, **`episode_since`** must be on or bef
 
 ### Staged back-catalog with append
 
-Combine **`episode_order: oldest`**, **`max_episodes`**, and **`append: true`** ([Append / resume](#append-resume-github-444)) to ingest a long history in batches: each run only considers the configured slice, while append skips episodes that already have valid artifacts on disk.
+Combine **`episode_order: oldest`**, **`max_episodes`**, and **`append: true`** ([Append / resume](#append-resume)) to ingest a long history in batches: each run only considers the configured slice, while append skips episodes that already have valid artifacts on disk.
 
 ### Python example
 
@@ -1788,11 +1786,9 @@ cfg = Config(
 )
 ```
 
-<a id="append-resume-github-444"></a>
+## Append / resume
 
-## Append / resume (GitHub #444)
-
-Set **`append: true`** in YAML (or CLI **`--append`**) to reuse a **stable** `run_append_*` directory per feed and **skip** episodes that already have valid on-disk metadata (`episode_id` aligned with RSS) plus transcript and any enabled downstream artifacts (summary, GI, KG when those flags are on). When **`backfill_transcript_segments`** and **`generate_gi`** are both true, completeness also requires a **`*.segments.json`** file next to a **`*.txt`** transcript path in metadata (GitHub #542). Mutually exclusive with **`clean_output`**. `index.json` uses schema **`1.1.0`** and may include **`pipeline_append: true`**. See [PIPELINE_AND_WORKFLOW.md — Run tracking files](../guides/PIPELINE_AND_WORKFLOW.md#run-tracking-files-issue-379-429).
+Set **`append: true`** in YAML (or CLI **`--append`**) to reuse a **stable** `run_append_*` directory per feed and **skip** episodes that already have valid on-disk metadata (`episode_id` aligned with RSS) plus transcript and any enabled downstream artifacts (summary, GI, KG when those flags are on). When **`backfill_transcript_segments`** and **`generate_gi`** are both true, completeness also requires a **`*.segments.json`** file next to a **`*.txt`** transcript path in metadata. Mutually exclusive with **`clean_output`**. `index.json` uses schema **`1.1.0`** and may include **`pipeline_append: true`**. See [PIPELINE_AND_WORKFLOW.md — Run tracking files](../guides/PIPELINE_AND_WORKFLOW.md#run-tracking-files).
 
 **YAML (single-feed or multi-feed):**
 
@@ -1810,7 +1806,7 @@ output_dir: ./my_corpus
 append: true
 ```
 
-**Append example (two feeds):** use **`--feeds-spec`** with a feeds document listing both feeds, set **`append: true`** on the operator YAML, then re-run the same CLI (or **`make test-acceptance CONFIGS=…`**) to validate **`run_append_*`** resume per [RFC-063](../rfc/RFC-063-multi-feed-corpus-append-resume.md).
+**Append example (two feeds):** use **`--feeds-spec`** with a feeds document listing both feeds, set **`append: true`** in the config file, then re-run the same CLI (or **`make test-acceptance CONFIGS=…`**) to validate **`run_append_*`** resume per [RFC-063](../rfc/RFC-063-multi-feed-corpus-append-resume.md).
 
 Re-run the **same** command twice to validate resume: the second run should skip complete episodes under each feed’s `run_append_*` tree.
 
@@ -1852,7 +1848,7 @@ If the process exits before **finalize** (e.g. crash), **`index.json`** may lag 
 
 ```yaml
 max_episodes: 50
-# episode_order: newest  # or oldest (GitHub #521)
+# episode_order: newest  # or oldest
 # episode_offset: 0
 # episode_since: "2024-01-01"
 # episode_until: "2024-12-31"
@@ -1874,7 +1870,7 @@ preprocessing_sample_rate: 16000  # Target sample rate
 # rss_backoff_factor: 1.0
 # episode_retry_max: 1
 # episode_retry_delay_sec: 10.0
-# Fair HTTP (Issue #522; optional)
+# Fair HTTP (optional)
 # host_request_interval_ms: 0
 # host_max_concurrent: 0
 # circuit_breaker_enabled: false
@@ -1886,8 +1882,8 @@ preprocessing_sample_rate: 16000  # Target sample rate
 The configuration system handles various aliases for backward compatibility:
 
 - `rss_url` or `rss` (string) → `rss_url` (single-feed)
-- **`feeds` or `rss_urls` (list)** → `rss_urls` (multi-feed; GitHub #440)
-- **`append`** → `append` (boolean; stable `run_append_*` workspace and skip-complete semantics; GitHub #444)
+- **`feeds` or `rss_urls` (list)** → `rss_urls` (multi-feed)
+- **`append`** → `append` (boolean; stable `run_append_*` workspace and skip-complete semantics)
 - `output_dir` or `output_directory` → `output_dir`
 - `screenplay_gap` or `screenplay_gap_s` → `screenplay_gap_s`
 
@@ -1915,8 +1911,8 @@ except ValidationError as e:
 
 ## Additional shipped fields (catalog only)
 
-`config.py` defines about 470 pydantic fields (468 at the time of writing: `len(Config.model_fields)` less `extension_settings`). This doc walks the ones an
-operator sets most often; the section below catalogues the load-bearing
+`config.py` defines about 470 pydantic fields (468 at the time of writing: `len(Config.model_fields)` less `extension_settings`). This doc walks the ones you
+set most often; the section below catalogues the load-bearing
 fields that weren't in the main tables above. Full source of truth
 remains `src/podcast_scraper/config.py`.
 
@@ -1951,7 +1947,7 @@ Four independent guards protect a run from runaway spend and from a failing endp
 | `llm_retry_initial_delay_seconds` | float | `1.0` | First backoff delay (0--600). |
 | `llm_retry_max_delay_seconds` | float | `30.0` | Cap on the exponential backoff (0--1800). |
 
-**Self-hosted model resilience.** For the self-hosted model family (the DGX-style Whisper and diarization servers, and MOSS) the run context decides what happens when the chosen model fails.
+**Self-hosted model resilience.** For the self-hosted model family (the Whisper and diarization servers on a [self-hosted GPU server](../guides/GLOSSARY.md#self-hosted-gpu-server-dgx), and Moss) the run context decides what happens when the chosen model fails.
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -2016,7 +2012,7 @@ is enumerated in the main tables:
   `<provider>_<task>_{system,user}_prompt` where task ∈
   {`summary`, `cleaning`, `speaker`} (per-provider; not every task ships
   on every provider). Set these when the default prompts don't fit the
-  operator's preferred style.
+  your preferred style.
 - Transcription: `<provider>_transcription_model` where the provider
   offers STT through that field (`openai`, `gemini`, `mistral`, and `groq`; the
   `vllm` and `litellm` fields of that name are unused). Deepgram uses

@@ -11,7 +11,7 @@
 - **Related Documents**:
   - [Live Pipeline Monitor guide](../guides/LIVE_PIPELINE_MONITOR.md) — operator quickstart, artifacts,
     multi-feed, stderr vs log, optional **memray** / **py-spy**
-  - [CLI.md](../api/CLI.md), [CONFIGURATION.md](../api/CONFIGURATION.md#live-pipeline-monitor-rfc-065-512)
+  - [CLI.md](../api/CLI.md), [CONFIGURATION.md](../api/CONFIGURATION.md#live-pipeline-monitor-rfc-065)
   - [GitHub #512](https://github.com/chipi/podcast_scraper/issues/512) — tracking
 - **Updated**: 2026-04-09 (stub), 2026-04-10 (expanded), 2026-04-12 (delivered-scope + style alignment),
   2026-04-11 (terminal-split deferred + implementation record + lifecycle accuracy)
@@ -277,7 +277,7 @@ The main CLI uses **argparse** (not Click).
   **`service.run_from_config_file`** (not from bare **`service.run(cfg)`** without going through
   that entrypoint).
 - **`memray_output`**: optional **`str`** — explicit capture **`.bin`** path; default under
-  **`debug/`** (see [CONFIGURATION.md](../api/CONFIGURATION.md#live-pipeline-monitor-rfc-065-512)).
+  **`debug/`** (see [CONFIGURATION.md](../api/CONFIGURATION.md#live-pipeline-monitor-rfc-065)).
 
 ### CLI flags
 

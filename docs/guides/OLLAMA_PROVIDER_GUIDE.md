@@ -1,6 +1,6 @@
 # Ollama Provider Guide
 
-This guide is for operators who run summarization (and speaker detection) on a local Ollama server. It
+This guide is for you if you run summarization (and speaker detection) on a local Ollama server. It
 covers installation, configuration, the context window, troubleshooting and testing. At the end you
 have `ollama` selected as a provider with a model pulled and a context window that matches what the
 server allocates.
@@ -172,7 +172,7 @@ What the repository provides for Qwen 3.5 tags:
 - **Prompts:** the generic `ollama/summarization/` templates under `src/podcast_scraper/prompts/ollama/`. There are no per-tier `qwen3.5_*` template directories in this repository.
 - **Reasoning switch:** the provider sends `reasoning_effort: none` for `qwen3.5`, `qwen3.6` and `qwen3` tags (`providers/ollama/_ollama_provider_calls.py`).
 - **Tests:** `tests/integration/providers/ollama/` has per-model summary tests for Gemma 2 9B, Llama 3.1 8B, Mistral 7B, Phi-3 Mini and Qwen 2.5 7B and 32B. There is no Qwen 3.5 test.
-- **Acceptance presets:** the CI matrix is `config/acceptance/MAIN_ACCEPTANCE_CONFIG.yaml` (see `config/acceptance/README.md`). For Ollama coverage, write your own operator YAML that sets `profile: local` and the Ollama model fields.
+- **Acceptance presets:** the CI matrix is `config/acceptance/MAIN_ACCEPTANCE_CONFIG.yaml` (see `config/acceptance/README.md`). For Ollama coverage, write your own config file that sets `profile: local` and the Ollama model fields.
 
 ### Step 4: Install Podcast Scraper Dependencies
 
@@ -257,7 +257,7 @@ The full call path, including cut replies, is in the
 
 ### Acceptance tests
 
-The tracked `MAIN_ACCEPTANCE_CONFIG.yaml` fast matrix is `dev`, `cloud_balanced` and `cloud_quality` (fixtures and mocks). It does not include `local` (Ollama). For Ollama coverage use your own operator YAML with `profile: local`, set `USE_FIXTURES=1` if you want fixture feeds, and pull the models first (`ollama pull …`).
+The tracked `MAIN_ACCEPTANCE_CONFIG.yaml` fast matrix is `dev`, `cloud_balanced` and `cloud_quality` (fixtures and mocks). It does not include `local` (Ollama). For Ollama coverage use your own config file with `profile: local`, set `USE_FIXTURES=1` if you want fixture feeds, and pull the models first (`ollama pull …`).
 
 ### Environment Variables
 
@@ -280,7 +280,7 @@ Use this when you introduce another **Ollama model tag** (e.g. a larger variant 
 
 3. **Context window (only if the model differs):** If the model reads fewer tokens than `ollama_num_ctx` (default 32768), set `ollama_num_ctx` to the smaller number. See [Context window](#context-window).
 
-4. **Acceptance configs (optional):** Add operator YAML where you keep local configs with **`profile: local`** / Ollama fields. **Do not** add Ollama-heavy rows to **`MAIN_ACCEPTANCE_CONFIG.yaml`** unless you want PR CI to run them.
+4. **Acceptance configs (optional):** Add a config file where you keep local configs with **`profile: local`** / Ollama fields. **Do not** add Ollama-heavy rows to **`MAIN_ACCEPTANCE_CONFIG.yaml`** unless you want PR CI to run them.
 
 5. **Tests (optional):** Extra integration tests are only warranted if you need to pin behavior for that tag; otherwise existing Ollama tests plus config strings usually suffice.
 
