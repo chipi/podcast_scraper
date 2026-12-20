@@ -1,6 +1,6 @@
 # PRD-045: Search v3 — Query Workspace (operator viewer)
 
-- **Status**: Implemented (no release note names the version): the Search tab workspace
+- **Status**: Implemented after v2.7.0 (no release note covers it yet): the Search tab workspace
   (RFC-107, Completed, which lists the parts not confirmed against the code)
 - **Authors**: Marko
 - **Target Release**: v2.8

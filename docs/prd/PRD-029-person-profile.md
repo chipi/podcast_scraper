@@ -1,8 +1,10 @@
 # PRD-029: Person Profile
 
-- **Status**: Partial. Built: the person landing view (`PersonLandingView.vue`) and the person
-  brief read (`db/intents.py` `person_brief`); the profile sections come from extensions. Not
-  built: the items the v2 closure note below leaves open.
+- **Status**: Partial. Built: the person landing view (`PersonLandingView.vue`), the person brief
+  read (`db/intents.py` `person_brief`), its client and response schema. From extensions: the
+  `GET /api/persons/{id}/brief` route and the profile sections. Not built: the FR1.2-FR1.4 response
+  fields (display names, appearances and date range, per-topic insight counts) and the FR3 empty
+  states; also the items the v2 closure note below leaves open.
 - **v2 closure (RFC-097, 2026-06-20; chunk-8 scope-cut 2026-06-21)**: Person Profile **data foundation** delivered by RFC-097 v2 (chunks 1–7) — typed Person/Organization nodes, `MENTIONS_PERSON` + `MENTIONS_ORG` descriptive edges, `insight_type` LLM classification, `SPOKE_IN`/`SPOKEN_BY` already shipped. **Viewer surface delivered** by **#1048** (Person Landing shared shell — Person Profile + Position Tracker tab pair, identity-header role/episode-count/organization-chips), **#1049** (Position Tracker), and **#1050** (Person Profile aggregate view, 2026-06-23 — UXS-010 sections: Topics discussed / Insights voiced grouped by Topic / Episodes appeared in / Organizations affiliated / Quotes attributable; each Topic-group header reuses the #1049 entry point so the Profile tab is the canonical way into the Position Tracker). `person_profile` query pattern consumed via `GET /api/persons/{id}/brief`. Analytical ranking/curation (analysis layer) + multi-corpus aggregation + Person ↔ Person relationships remain open. See [RFC-097](../rfc/RFC-097-unified-kg-gi-ontology-v2.md).
 - **Authors**: Marko
 - **Target Release**: TBD
