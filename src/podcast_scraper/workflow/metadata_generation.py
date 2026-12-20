@@ -214,7 +214,9 @@ def _recoverable_summary_content_reason(exc: BaseException) -> Optional[str]:
     genuine provider break that must still hard-fail.
 
     Recoverable content failures:
-      - GuardrailViolation (ADR-099) — e.g. finish_reason_length after the bounded re-rolls (#1409).
+      - GuardrailViolation (ADR-099) — e.g. finish_reason_length (#1409). The bullets summary's
+        length cut is retried once inside summarize unless it is a run-on (#193a); there is no
+        re-roll here for it (the ADR-148 re-roll is for a schema-parse failure).
       - provider content-inspection rejection — OpenAI 400 ``data_inspection_failed`` (#1480): the
         provider refused THIS input, so a retry cannot help; the episode should not be lost over it.
     """

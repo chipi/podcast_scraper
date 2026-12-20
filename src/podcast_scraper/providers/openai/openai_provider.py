@@ -90,6 +90,13 @@ def _bump_metric(metrics: Optional[Any], name: str, amount: int = 1) -> None:
 #: to "succeed" with a budget that guarantees a truncated, unparsable answer.
 _MIN_USEFUL_OUTPUT_TOKENS = 256
 
+#: The bullets summary prompt whose reply gets a floor (#193a).
+SUMMARY_BULLETS_PROMPT = "openai/summarization/bullets_json_v1"
+#: Its reply floor. The prompt asks for 6-8 bullets of about 45 words, and stored replies run to
+#: 3,286 chars (2,472 since 12-08); 650, the LED reduce default every caller passed, cut two
+#: articles' summaries on prod. 1,536 tokens is 5,376 chars at 3.5 chars a token.
+SUMMARY_BULLETS_REPLY_TOKENS = 1536
+
 #: "maximum context length is 32768 tokens" — vLLM and the OpenAI API both phrase it this way.
 _CONTEXT_LIMIT_RE = re.compile(r"maximum context length is\s+(\d+)\s+tokens", re.IGNORECASE)
 #: "your prompt contains at least 30721 input tokens"
@@ -1345,13 +1352,19 @@ class OpenAICompatibleProvider(ExtensibleProvider):
             max_length,
             lambda n: cloud_structured_max_output_tokens(self.cfg, n, structured=False),
         )
+        # #193a: the bullets summary's reply never gets less than its prompt asks for, and a cut
+        # one is retried once at twice the budget, so the clip reserves the retry's reply too.
+        reply_floor = self._summary_reply_floor(custom_prompt, use_case)
+        max_length = max(int(max_length), reply_floor)
 
         # #2050: bound the transcript against the served window. `max_length` is the reply budget
         # and is only known here, which is why the clip lives at this point and not at the caller.
         # A None budget means the window is not known — send it, and let a 400 name the real limit
         # for the retry path to clamp against. Never guess a window here.
         text = self.clip_transcript_to_budget(
-            text, response_tokens=int(max_length), label="summarization transcript"
+            text,
+            response_tokens=int(max_length) * (2 if reply_floor else 1),
+            label="summarization transcript",
         )
 
         logger.debug(
@@ -1431,6 +1444,42 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                 raise
 
             call_metrics.finalize()
+
+            if reply_floor and response.choices[0].finish_reason == "length":
+                source_tokens = self.count_tokens(text, model=self.summary_model) or (
+                    estimate_tokens(text)
+                )
+                if max_length >= source_tokens:
+                    # The reply outgrew its source: more budget would only lengthen it.
+                    logger.warning(
+                        "%s: summary run-on: cut at a %d-token reply budget that covers the "
+                        "%d-token source; not retried (#193a). Reply head: %r",
+                        self._PROVIDER_LABEL,
+                        max_length,
+                        source_tokens,
+                        (response.choices[0].message.content or "")[:200],
+                    )
+                else:
+                    logger.warning(
+                        "%s: summary cut at its %d-token reply budget; retrying once at %d (#193a)",
+                        self._PROVIDER_LABEL,
+                        max_length,
+                        max_length * 2,
+                    )
+                    self._record_cut_summary_cost(response, use_case)
+                    max_length *= 2
+                    _token_kwarg = self._token_kwarg(max_length)
+                    try:
+                        response = retry_with_metrics(
+                            _make_api_call,
+                            max_retries=3,
+                            initial_delay=1.0,
+                            max_delay=30.0,
+                            retryable_exceptions=_safe_openai_retryable(),
+                            metrics=call_metrics,
+                        )
+                    finally:
+                        call_metrics.finalize()
 
             warn_if_truncated(
                 response.choices[0].finish_reason,
@@ -1787,6 +1836,42 @@ class OpenAICompatibleProvider(ExtensibleProvider):
             )
             logger.debug("OpenAI extract_kg_graph traceback", exc_info=True)
             return None
+
+    def _summary_reply_floor(
+        self, custom_prompt: Optional[str], use_case: Optional[SummaryUseCase]
+    ) -> int:
+        """The bullets summary's reply floor, or 0 for any other prompt or use case (#193a)."""
+        if use_case is not None or custom_prompt:
+            return 0
+        name = getattr(self.cfg, f"{self._CONFIG_NS}_summary_user_prompt", None)
+        return SUMMARY_BULLETS_REPLY_TOKENS if name == SUMMARY_BULLETS_PROMPT else 0
+
+    def _record_cut_summary_cost(self, response: Any, use_case: Optional[SummaryUseCase]) -> None:
+        """The cost row for a summary call that was cut and is about to be retried (#193a).
+
+        It is real spend, so it is recorded with triggered_guardrail=True, as a call the
+        guardrail rejects would be; the retry then writes its own row.
+        """
+        from ...utils import provider_metrics
+
+        usage = getattr(response, "usage", None)
+        prompt_tokens = getattr(usage, "prompt_tokens", None)
+        completion_tokens = getattr(usage, "completion_tokens", None)
+        cut_metrics = provider_metrics.ProviderCallMetrics()
+        cut_metrics.set_provider_name(self._TELEMETRY_PROVIDER)
+        provider_metrics.record_provider_call_cost(
+            cut_metrics,
+            None,
+            cfg=self.cfg,
+            provider_type=self._TELEMETRY_PROVIDER,
+            capability="summarization",
+            model=self.summary_model,
+            prompt_tokens=prompt_tokens if isinstance(prompt_tokens, int) else None,
+            completion_tokens=completion_tokens if isinstance(completion_tokens, int) else None,
+            triggered_guardrail=True,
+            response=response,
+            stage=use_case_stage(use_case),
+        )
 
     def _build_summarization_prompts(
         self,
