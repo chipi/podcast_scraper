@@ -20,6 +20,7 @@ ever climbs above ~50, that's a bug.
 from __future__ import annotations
 
 import logging
+import threading
 from typing import Any
 
 from .exceptions import GuardrailViolation
@@ -30,24 +31,29 @@ logger = logging.getLogger(__name__)
 # Lazy-imported on first use, cached at module scope so the Counter is
 # registered exactly once even when this module is reloaded under pytest.
 _COUNTER: Any = None
+_COUNTER_LOCK = threading.Lock()
 
 
 def _record(service: str, reason: str) -> None:
     """Increment the Prometheus counter for a guardrail violation."""
     global _COUNTER
     if _COUNTER is None:
-        try:
-            from prometheus_client import Counter
+        # Under a lock: two threads that both created it raised a duplicate-timeseries
+        # ValueError on the second, which turned the counter off for the process (#193c review).
+        with _COUNTER_LOCK:
+            if _COUNTER is None:
+                try:
+                    from prometheus_client import Counter
 
-            _COUNTER = Counter(
-                "inference_guardrail_violations_total",
-                "Count of response-shape guardrail violations from inference "
-                "services (self-hosted or cloud). ADR-099. Labels: service, reason.",
-                labelnames=("service", "reason"),
-            )
-        except Exception:  # pragma: no cover - prometheus_client optional
-            _COUNTER = False  # sentinel — don't retry the import
-            return
+                    _COUNTER = Counter(
+                        "inference_guardrail_violations_total",
+                        "Count of response-shape guardrail violations from inference "
+                        "services (self-hosted or cloud). ADR-099. Labels: service, reason.",
+                        labelnames=("service", "reason"),
+                    )
+                except Exception:  # pragma: no cover - prometheus_client optional
+                    _COUNTER = False  # sentinel — don't retry the import
+                    return
     if _COUNTER:
         try:
             _COUNTER.labels(service=service, reason=reason).inc()

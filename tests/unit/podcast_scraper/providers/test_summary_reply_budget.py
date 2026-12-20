@@ -95,9 +95,7 @@ def test_the_max_tokens_sent_is_the_floor() -> None:
     assert [_budget(k) for k in sent] == [1_536]
 
 
-def test_the_clip_reserves_the_floored_retry() -> None:
-    # The clip leaves room for the retry's doubled reply, so a retry of a transcript clipped to
-    # the window cannot overflow it.
+def test_the_floor_is_applied_before_the_clip() -> None:
     provider = _vllm()
     _serve(provider, _reply(_GOOD, "stop"))
     reserved = []
@@ -109,7 +107,20 @@ def test_the_clip_reserves_the_floored_retry() -> None:
 
     provider.clip_transcript_to_budget = spy
     provider.summarize(text=_LONG, params={"max_length": 650})
-    assert reserved == [3_072]
+    assert reserved == [1_536]
+
+
+def test_a_retry_of_a_window_clipped_transcript_is_clamped_not_refused() -> None:
+    # The clip reserves only the first budget (database's 1x ruling). On a transcript clipped to
+    # the window, _chat_create's clamp (#192) shrinks the retry's doubled reply to the room left,
+    # so the retry is sent, not refused, but it gets no more room than the first call had.
+    provider = _vllm()
+    provider._context_limits[_MODEL] = 65_536
+    huge = " ".join(f"word{i % 997}" for i in range(40_000))
+    sent = _serve(provider, _reply(_RUN_ON, "length"), _reply(_GOOD, "stop"))
+    result = provider.summarize(text=huge, params={"max_length": 650})
+    assert len(sent) == 2 and "Another complete point." in result["summary"]
+    assert 256 <= _budget(sent[1]) == _budget(sent[0]) < 1_536
 
 
 def test_the_floor_does_not_lower_a_larger_budget() -> None:
@@ -206,9 +217,23 @@ def test_each_real_call_writes_its_cost_row(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(provider_metrics, "record_provider_call_cost", capture)
     provider = _vllm()
     _serve(provider, _reply(_RUN_ON, "length"), _reply(_GOOD, "stop"))
-    provider.summarize(text=_LONG, params={"max_length": 650})
+    pm = Mock(spec=["record_llm_summarization_call"])
+    stage_metrics = provider_metrics.ProviderCallMetrics()
+    result = provider.summarize(
+        text=_LONG,
+        params={"max_length": 650},
+        pipeline_metrics=pm,
+        call_metrics=stage_metrics,
+    )
+    assert (stage_metrics.prompt_tokens, stage_metrics.completion_tokens) == (4_916, 950)
     assert [r["triggered_guardrail"] for r in rows] == [True, False]
     assert [r["completion_tokens"] for r in rows] == [650, 300]
+    assert [c.args[:2] for c in pm.record_llm_summarization_call.call_args_list] == [
+        (2_458, 650),
+        (2_458, 300),
+    ]
+    assert result["metadata"]["max_length"] == 1_536
+    assert result["metadata"]["max_length_retry"] == 3_072
 
 
 def test_the_local_ml_reduce_budget_is_unchanged() -> None:

@@ -18,7 +18,11 @@ class GuardrailViolation(Exception):
     identical — the offending call counted as a failure, breaker records it,
     cloud / local fallback fires. No retry against the same endpoint: a
     guardrail-violating response under contention is unlikely to repair on
-    immediate retry, and the fallback path is already paid for.
+    immediate retry, and the fallback path is already paid for. Two exceptions,
+    both for a length cut only: the bullets summary is retried once at twice its
+    reply budget unless the cut is a run-on (#193a, OpenAI-compatible summarize),
+    and a cleaning chunk is retried once at a higher temperature (#193c, Common's
+    OpenAI-compatible clean_transcript).
 
     Attributes carry enough context for log + telemetry without needing
     high-cardinality label values on the Prometheus side (those live in the

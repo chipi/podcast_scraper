@@ -15,7 +15,7 @@ import logging
 import os
 import re
 import time
-from typing import Any, Callable, Dict, List, Optional, Set, TYPE_CHECKING
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple, TYPE_CHECKING
 
 from ... import config, config_constants, models
 
@@ -1352,8 +1352,9 @@ class OpenAICompatibleProvider(ExtensibleProvider):
             max_length,
             lambda n: cloud_structured_max_output_tokens(self.cfg, n, structured=False),
         )
-        # #193a: the bullets summary's reply never gets less than its prompt asks for, and a cut
-        # one is retried once at twice the budget, so the clip reserves the retry's reply too.
+        # #193a: the bullets summary's reply never gets less than its prompt asks for. The clip
+        # reserves this first budget; a retry at twice it on a window-clipped transcript is
+        # shrunk to fit by _chat_create's clamp (#192), not refused.
         reply_floor = self._summary_reply_floor(custom_prompt, use_case)
         max_length = max(int(max_length), reply_floor)
 
@@ -1362,9 +1363,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         # A None budget means the window is not known — send it, and let a 400 name the real limit
         # for the retry path to clamp against. Never guess a window here.
         text = self.clip_transcript_to_budget(
-            text,
-            response_tokens=int(max_length) * (2 if reply_floor else 1),
-            label="summarization transcript",
+            text, response_tokens=int(max_length), label="summarization transcript"
         )
 
         logger.debug(
@@ -1445,6 +1444,8 @@ class OpenAICompatibleProvider(ExtensibleProvider):
 
             call_metrics.finalize()
 
+            max_length_retry: Optional[int] = None
+            cut_tokens = (0, 0)
             if reply_floor and response.choices[0].finish_reason == "length":
                 source_tokens = self.count_tokens(text, model=self.summary_model) or (
                     estimate_tokens(text)
@@ -1466,9 +1467,9 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                         max_length,
                         max_length * 2,
                     )
-                    self._record_cut_summary_cost(response, use_case)
-                    max_length *= 2
-                    _token_kwarg = self._token_kwarg(max_length)
+                    cut_tokens = self._record_cut_summary_cost(response, use_case, pipeline_metrics)
+                    max_length_retry = max_length * 2
+                    _token_kwarg = self._token_kwarg(max_length_retry)
                     try:
                         response = retry_with_metrics(
                             _make_api_call,
@@ -1504,7 +1505,10 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                     int(completion_tokens) if isinstance(completion_tokens, (int, float)) else 0
                 )
                 if input_tokens > 0 or output_tokens > 0:
-                    call_metrics.set_tokens(input_tokens, output_tokens)
+                    # A retried summary is two paid calls (#193a): the stage's tokens are both.
+                    call_metrics.set_tokens(
+                        input_tokens + cut_tokens[0], output_tokens + cut_tokens[1]
+                    )
 
             cost: Optional[float] = None
             if input_tokens is not None:
@@ -1597,6 +1601,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                     "max_length": max_length,
                     "min_length": min_length,
                     "prompts": prompt_metadata,
+                    **({"max_length_retry": max_length_retry} if max_length_retry else {}),
                 },
             }
 
@@ -1846,17 +1851,25 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         name = getattr(self.cfg, f"{self._CONFIG_NS}_summary_user_prompt", None)
         return SUMMARY_BULLETS_REPLY_TOKENS if name == SUMMARY_BULLETS_PROMPT else 0
 
-    def _record_cut_summary_cost(self, response: Any, use_case: Optional[SummaryUseCase]) -> None:
-        """The cost row for a summary call that was cut and is about to be retried (#193a).
+    def _record_cut_summary_cost(
+        self,
+        response: Any,
+        use_case: Optional[SummaryUseCase],
+        pipeline_metrics: Optional[Any],
+    ) -> Tuple[int, int]:
+        """Account for a summary call that was cut and is about to be retried (#193a).
 
-        It is real spend, so it is recorded with triggered_guardrail=True, as a call the
-        guardrail rejects would be; the retry then writes its own row.
+        It is real spend: its own cost row (triggered_guardrail=True, as a call the guardrail
+        rejects would be) and its tokens in the stage aggregate. The retry then records its own.
+        Returns the cut call's (prompt, completion) tokens for the stage's call metrics.
         """
         from ...utils import provider_metrics
 
         usage = getattr(response, "usage", None)
-        prompt_tokens = getattr(usage, "prompt_tokens", None)
-        completion_tokens = getattr(usage, "completion_tokens", None)
+        raw_in = getattr(usage, "prompt_tokens", None)
+        raw_out = getattr(usage, "completion_tokens", None)
+        prompt_tokens = raw_in if isinstance(raw_in, int) else 0
+        completion_tokens = raw_out if isinstance(raw_out, int) else 0
         cut_metrics = provider_metrics.ProviderCallMetrics()
         cut_metrics.set_provider_name(self._TELEMETRY_PROVIDER)
         provider_metrics.record_provider_call_cost(
@@ -1866,12 +1879,17 @@ class OpenAICompatibleProvider(ExtensibleProvider):
             provider_type=self._TELEMETRY_PROVIDER,
             capability="summarization",
             model=self.summary_model,
-            prompt_tokens=prompt_tokens if isinstance(prompt_tokens, int) else None,
-            completion_tokens=completion_tokens if isinstance(completion_tokens, int) else None,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
             triggered_guardrail=True,
             response=response,
             stage=use_case_stage(use_case),
         )
+        if pipeline_metrics is not None:
+            pipeline_metrics.record_llm_summarization_call(
+                prompt_tokens, completion_tokens, cost_usd=cut_metrics.estimated_cost
+            )
+        return prompt_tokens, completion_tokens
 
     def _build_summarization_prompts(
         self,
