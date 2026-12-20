@@ -1,6 +1,8 @@
 # PRD-015: Engineering Governance & Productivity Platform
 
-- **Status**: Draft
+- **Status**: Partial. Built: its RFCs (all Completed, v2.4.0 onward): complexity and
+  dependency tooling, the worktree workflow, the test tiers and coverage upload. Not built: FR1.1
+  (AI review comments on pull requests) and FR3.2 (a per-pull-request coverage delta).
 - **Authors**: Podcast Scraper Team
 - **Related RFCs**:
   - [RFC-031](../rfc/RFC-031-code-complexity-analysis-tooling.md) — complexity and quality tooling (**complete**)

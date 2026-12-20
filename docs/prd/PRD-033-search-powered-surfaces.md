@@ -1,6 +1,8 @@
 # PRD-033: Search-Powered Surface Enhancements
 
-- **Status**: Draft
+- **Status**: Partial. Built: the shared query layer (RFC-094) and its surfaces, including the
+  Library's "Why this episode", the graph's search-context emphasis and the Dashboard's search
+  activity. Not built: FR3.2 (the Digest's cross-show band) and FR5.2 (edge weights).
 - **Author**: Marko
 - **Created**: 2026-05-24
 - **Revised**: 2026-06-04 — re-grounded on the shipped backend; generic capability→surface framing

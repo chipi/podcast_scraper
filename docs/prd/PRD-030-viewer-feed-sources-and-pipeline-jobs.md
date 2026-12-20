@@ -1,8 +1,9 @@
 # PRD-030: Viewer operator surface — feeds, config, and optional `serve` jobs
 
-- **Status**: Draft
+- **Status**: Implemented (v2.6.0–v2.7): `/api/feeds`, `/api/operator-config` and the jobs API
+  with cancel and reconcile.
 - **Tracking**: [GitHub #626](https://github.com/chipi/podcast_scraper/issues/626)
-- **Related RFC**: [RFC-077](../rfc/RFC-077-viewer-feeds-and-serve-pipeline-jobs.md) (Draft)
+- **Related RFC**: [RFC-077](../rfc/RFC-077-viewer-feeds-and-serve-pipeline-jobs.md) (Completed)
 - **Related UX specs**:
   - [WORKBENCH_IA.md](../uxs/WORKBENCH_IA.md) — status bar operational chrome; no placeholder UI
   - [UXS-001](../uxs/UXS-001-workbench.md) — status bar tokens, dialogs/tabs, `data-testid`
