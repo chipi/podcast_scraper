@@ -1,8 +1,11 @@
 # RFC-134: News as the second content type
 
-- **Status**: Draft; §11 amended twice. Built: the seams of §1, the schema half of ontology v3
+- **Status**: Draft. Built: the seams of §1, the schema half of ontology v3
   (§6) and News 1.0 (`src/podcast_scraper/news/`), including the never-served guard of §10. Not
   built: News 2.0.
+  - **Amended:** §11 widened, so news joins themes and storylines end to end.
+  - **Amended:** goal 3, §8 and §11 in part by [RFC-139](RFC-139-every-entity-every-source.md):
+    entities are source-agnostic. Each amended place carries a note.
 - **Releases**:
   - **The core release** builds the seams in §1 and the schema half of ontology v3 in §6, and
     proves them with a test-only second type.
@@ -17,12 +20,12 @@
   - ADR-177 to ADR-181, proposed below
 - **Related RFCs**:
   - [RFC-139](RFC-139-every-entity-every-source.md) (every entity, every source): replaces this
-    RFC's per-source decisions on entities, identity, themes and storylines (2026-12-11)
+    RFC's per-source decisions on entities, identity, themes and storylines
 - **Related Documents**:
   - `docs/architecture/gi/gi.schema.json`, `docs/architecture/kg/kg.schema.json`
   - `docs/architecture/gi/ontology.md`, `docs/architecture/kg/ontology.md`
 
-> **Read with RFC-139 (2026-12-11).** People, organisations, topics, objects, themes and storylines
+> **Read with RFC-139.** People, organisations, topics, objects, themes and storylines
 > are source-agnostic: news is a source into them, like podcasts, not a type of entity
 > ([RFC-139](RFC-139-every-entity-every-source.md), [ADR-185](../adr/ADR-185-an-entity-is-source-agnostic.md)
 > to [ADR-188](../adr/ADR-188-settings-filter-what-is-shown.md)). Where this RFC says otherwise
@@ -41,7 +44,9 @@
   vocabulary refactor did what they claim. It is also the first real-world material that extends
   the podcasts' storylines.
 - **How:** content-type and transport seams on the extension interface (ADR-168), a text-in entry
-  point beside the podcast pipeline, the medium-neutral half of ontology v3 (R3a), and the existing
+  point beside the podcast pipeline, the medium-neutral half of ontology v3 (R3a, the schema half;
+  R3b is the podcast corpus's migration to it; see
+  [ontology v3](../architecture/corpus/ontology-v3.md) and ADR-178), and the existing
   enrichment over article text.
 
 ## Problem statement
@@ -81,7 +86,7 @@ So there is no way yet to add a type without editing the podcast path.
    - every podcast surface (the catalog, episode routes, search, the Player, the MCP tools) sees news
      only when it asks for it.
 
-   > **2026-12-11:** kept for item surfaces (the catalog, a show's episodes, players); for entity
+   > **Amended:** kept for item surfaces (the catalog, a show's episodes, players); for entity
    > surfaces (people, organisations, topics, themes, storylines) superseded by
    > [ADR-185](../adr/ADR-185-an-entity-is-source-agnostic.md) and
    > [ADR-188](../adr/ADR-188-settings-filter-what-is-shown.md) ([RFC-139](RFC-139-every-entity-every-source.md)
@@ -321,7 +326,7 @@ The core release builds this section (R3a).
 
 ### 8. People, publishers and the one graph
 
-> **2026-12-11:** made concrete by [ADR-186](../adr/ADR-186-cross-corpus-identity-is-one-build.md)
+> **Amended:** made concrete by [ADR-186](../adr/ADR-186-cross-corpus-identity-is-one-build.md)
 > and [ADR-187](../adr/ADR-187-joins-across-scopes-are-reviewed.md): one identity build over every
 > source type, the publisher as news' join scope (as the show is podcasts'), joins across scopes
 > reviewed ([RFC-139](RFC-139-every-entity-every-source.md) §2-§3, §7 rows 2-3).
@@ -359,21 +364,20 @@ The core release builds this section (R3a).
   keyword (full-text) and vector search as podcast transcripts. The text is used for retrieval
   only: the search response for a news hit carries the summary and metadata, never the chunk text.
   The never-served rule (§10) is enforced at the response layer.
-- **What is indexed** (as built, 2026-11-18): every item a surface may show (`serveable` not
-  `none`, not marked `unusable`, not a video page, and a teaser only when classed `news_summary`;
-  2026-11-19) whose `mineable` is not false. Each gets a row holding its title;
+- **What is indexed** (as built): every item a surface may show (`serveable` not
+  `none`, not marked `unusable`, not a video page, and a teaser only when classed `news_summary`)
+  whose `mineable` is not false. Each gets a row holding its title;
   a `full` text also gets one row per body paragraph. A `teaser` or `video` body is never chunked as
   if whole (the item contract), so such an item is found by its title. Measured on the first real
   news corpus: every shown item (247 of 247) found by its own title in the top 5.
 - **Cross-type search queries both and merges,** as the non-English table's results are merged.
   Results carry `content_type`; the default is podcast items only.
 - **No new store:** a later search in the database takes all types together.
-- **News topic rows** (amended 2026-11-18, for §11): a `news_aux` table in the same index, the
+- **News topic rows** (amended for §11): a `news_aux` table in the same index, the
   `aux` schema unchanged, one `kg_topic` row per (news item, KG Topic), embedded with the text the
   podcast topic rows use (`indexer.kg_topic_embed_text`). `episode_id` holds the item id, `show_id`
   the news source id, `source_id` the topic id. Podcast search never reads it; the theme builder
-  does. It covers every item a surface may show whose `mineable` is not false (amended
-  2026-11-19): a withheld or unusable item's topic text never reaches the theme file, so no later
+  does. It covers every item a surface may show whose `mineable` is not false: a withheld or unusable item's topic text never reaches the theme file, so no later
   reader can show it.
 - **API and MCP tools are generic over content types.** A tool that lists, searches or explains
   items takes a type filter and does not assume an episode. A later product can then query any type
@@ -402,7 +406,7 @@ The core release builds this section (R3a).
 
 ### 11. Themes, storylines and the listener app
 
-> **2026-12-11:** the podcast-only formation of themes and storylines below (articles attach after;
+> **Amended:** the podcast-only formation of themes and storylines below (articles attach after;
 > news alone starts only a candidate) is superseded in part by
 > [ADR-185](../adr/ADR-185-an-entity-is-source-agnostic.md): they form from the topics of every
 > source type. The first of the decisions below already allowed news to form a
@@ -411,7 +415,7 @@ The core release builds this section (R3a).
 > Counts per type are kept
 > ([RFC-139](RFC-139-every-entity-every-source.md) §7 rows 4-5).
 
-**Amended 2026-11-18.** The release widened: news joins themes and storylines end to end, with a
+**Amended.** The release widened: news joins themes and storylines end to end, with a
 continuous measurement of how news connects to the podcasts. The plan for the extension's part is
 not published here. The first text of this section (a read-time proof only, no new enrichment)
 is replaced by the following.
@@ -440,7 +444,7 @@ is replaced by the following.
 - **The listener app** keeps the earlier proof (a strip on the home page, a news item kept on a
   board) as later slices behind the same flag.
 
-### 12. The prod sources (first set, 2026-11-11)
+### 12. The prod sources (first set)
 
 Chosen to match and complement the podcast corpus's subjects, across five areas: AI and
 technology, central banks and economics, world and geopolitics, technology in the Global South,

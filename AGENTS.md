@@ -75,7 +75,7 @@ exists because a session burned time rediscovering something already written dow
 | **LLM routing / gateway** | ADR-142 (not in this repository) | prod does **not** call homelab; see § "Deployment topology" above |
 | **Prod ops — deploy, health, corpus paths, secrets** | the operator cheat sheet (not in this repository) | endpoints, host paths, daily commands, incident playbook, secret inventory |
 | **Corpus / feed curation** | `config/corpus-expansion.feeds.yaml` | the vetted feed list + every rejection with its reason |
-| **Prod ops procedures — load the SKILL, don't hand-roll** | the skill (`~/.claude/skills/<name>/SKILL.md`, linked there by the operator's workstation install) | `prod-deploy` (preflight a sha / dispatch / verify the box), `prod-batch-chain` (reprocess/backfill batches before the nightly; hold/resume), `prod-job-progress` (progress + ETA, no silent zeros), `corpus-migration` (upgrade dry-run → gated apply → verify → ownership), `session-handoff-msg` (check a message to another session), `ci-step-local` (test a workflow step / systemd unit before pushing). Job configs live in `~/.local/state/<skill>/` |
+| **Prod ops procedures — load the SKILL, don't hand-roll** | the skill (`SKILL.md` of that name, from the operator's workstation install, not in this repository) | `prod-deploy` (preflight a sha / dispatch / verify the box), `prod-batch-chain` (reprocess/backfill batches before the nightly; hold/resume), `prod-job-progress` (progress + ETA, no silent zeros), `corpus-migration` (upgrade dry-run → gated apply → verify → ownership), `session-handoff-msg` (check a message to another session), `ci-step-local` (test a workflow step / systemd unit before pushing). Job configs live in each skill's state directory on the workstation |
 
 **The failure this table prevents:** on 2026-09-05 a session spent an hour probing observability
 endpoints by guessing ports, concluded GlitchTip and Umami were down (they were healthy — wrong
@@ -94,8 +94,8 @@ operator repeatedly. Adherence beats every other rule.
 
 ### 0. TRUTHFULNESS PROTOCOL — ABSOLUTE FLOOR, ABOVE ALL OTHER RULES
 
-This block is duplicated in `~/.claude/CLAUDE.md`, `~/.config/AGENTS.md`,
-and `CLAUDE.md` (repo). Redundancy is intentional — no loader path may
+This block is duplicated in the operator's global agent rules and in this
+repository's `CLAUDE.md`. Redundancy is intentional — no loader path may
 miss it. The operator treats a violation as disqualifying.
 
 - **T1 — Direct answers first.** Yes / No / Partial / Both / Neither /
@@ -335,7 +335,7 @@ miss it. The operator treats a violation as disqualifying.
       out earlier in the session with other follow-up tickets.
     - **2026-07-20** — during a search stabilization pass, opened six
       unsolicited follow-up issues "to track deferred work". The operator had
-      them deleted and the work done in place, with inline TODO comments where
+      them deleted and the work done in place, with inline comments where
       truly blocked.
 
     Both incidents shared the same failure mode: reading the rule during earlier
@@ -683,13 +683,12 @@ return the same tool names — the only difference is which corpus backs them.**
 Confusing them has burned a whole session; verify before you trust a reading.
 
 - **PROD** — the claude.ai **"Close Listening"** connector →
-  `https://mcp.closelistening.app/mcp` (OAuth via `closelistening.app`). Tools
+  the production MCP server (configured per install; OAuth). Tools
   appear as `mcp__claude_ai_Close_Listening__*`. This reads the **live prod
   corpus** (`/app/output` in the `player-mcp-1` container on the VPS). Use this
   to test/validate anything on prod. Read-only except `reenrich` / `reindex`.
-- **PROD OBS** — the **observability** MCP → `https://obs.closelistening.app/mcp`
-  (verified live 2026-09-05). Note the subdomain is **`obs.`**, not `ops.` — a
-  stale wip doc says `ops.`, which has no DNS record. Needs a bearer token
+- **PROD OBS** — the production **observability** MCP server (configured per
+  install). Needs a bearer token
   minted from the player UI (`POST /api/app/mcp/tokens`, user session; the
   operator key returns 401 and there is no ops-side mint route).
 - **DEV** — the repo's `.mcp.json` servers **`local-dev-content`** and
@@ -708,8 +707,8 @@ PROD content MCP arrives as a claude.ai connector, so `mcp__claude_ai_Close_List
 may already be in your tool list with no setup at all. On 2026-09-05 a session
 asked the operator to mint a token for a server it was already connected to.
 
-**Confirm which you're on before quoting a number:** run `claude mcp list` and
-read the URL — `mcp.closelistening.app` = prod. Cross-check a data timestamp
+**Confirm which you're on before quoting a number:** check the URL `claude mcp list`
+prints against your deployment's production host. Cross-check a data timestamp
 (`corpus_status.artifact_newest_mtime`) against the box if it matters.
 
 **Reaching prod directly (when the MCP/obs path is down):** this repository does not
@@ -774,13 +773,13 @@ bash scripts/cleanup-worktree.sh --stale-loops # also sweep runaway gh-run poll 
 its SessionEnd reaper fires; these orphans poll the GitHub API forever (observed: loops
 surviving 8–14 days). `--stale-loops` sweeps them by FAMILY + SHAPE + AGE: a `gh run` call
 in an unbounded `while/until` loop, older than 2h (`CLEANUP_MAX_LOOP_AGE`), whose cwd is in
-**this project's family** (project-name prefix of the worktree — run from
-`~/Projects/podcast_scraper-player` it reaps `~/Projects/podcast_scraper*` loops, so
-`podcast_scraper-FUTURE` is swept but `orrery` is never touched). It reaches sibling
-worktrees but never another project. The automatic counterpart is the SessionEnd hook
-`~/.claude/hooks/session-reap.sh` (global, not in this repo), which family-scopes to the
-ending session's own project. Full reference for the global reaper — safety gates, env
-knobs, family rule: **`~/.claude/hooks/README.md`**.
+**this project's family** (the project-name prefix of the worktree: run from a
+`podcast_scraper-player` worktree it reaps `podcast_scraper*` loops, so a
+`podcast_scraper-FUTURE` worktree is swept but another project is never touched). It
+reaches sibling worktrees but never another project. The automatic counterpart is the
+operator's global SessionEnd reaper hook (not in this repository), which family-scopes to
+the ending session's own project; its safety gates, env knobs and family rule are
+documented beside it.
 
 Prefer the direct `bash` form: cleanup is exactly when the toolchain may be broken (a stale
 `NODE_OPTIONS` preload, a wedged node/venv), so the tool deliberately depends on nothing but
@@ -1198,7 +1197,6 @@ justified.
 
 See:
 
-- `docs/wip/RESEARCH_POWERED_REGISTRY_PLAN.md` — vision + migration path
 - `docs/adr/ADR-048-centralized-model-registry.md` — original ML-only ADR
 - `docs/rfc/RFC-044-model-registry.md` — registry RFC
 - `src/podcast_scraper/providers/ml/model_registry.py` — canonical code
@@ -1230,17 +1228,15 @@ that stopped working. Stale rows are worse than missing ones —
 follow-up sweeps will trust them. Bump the date in the section header
 when you change a row.
 
-The compendium pairs with the homelab compose
-(`/opt/vllm-autoresearch/docker-compose.yml`, generated from
-the DGX converge tooling, outside this repo) which
+The compendium pairs with the homelab's vLLM compose file (generated by
+the DGX converge tooling, outside this repo), which
 holds the *default* per-slot flags. When the compose's defaults are
 outdated relative to the compendium, the compendium wins for sweep
 scripts — but flag a follow-up to push the compendium values back into
 the compose.
 
 The compendium lives in the private eval repo.
-Raw metric captures that feed it sit under `docs/wip/EVAL_1016_metrics/`
-(`vllm_metrics_<candidate>_phase2c.log`) — those are inputs, not
+The raw per-candidate metric captures that feed it are inputs, not
 authoritative documents.
 
 ### Keep the laptop awake during long sweeps — `caffeinate`

@@ -1,6 +1,8 @@
 # UXS-019: News in the public viewer
 
 - **Status**: Draft
+  - **Amended:** the node rail and the type chip default, read with
+    [RFC-139](../rfc/RFC-139-every-entity-every-source.md) (entities are source-agnostic).
 - **Authors**: Marko Dragoljevic
 - **Parent UXS**: [UXS-001: Workbench](UXS-001-workbench.md): shared tokens, typography,
   layout, states
@@ -235,7 +237,7 @@ body text.
 
 ### The node rail: "In the news"
 
-> **2026-12-11:** read with [RFC-139](../rfc/RFC-139-every-entity-every-source.md): a topic, person
+> **Amended:** read with [RFC-139](../rfc/RFC-139-every-entity-every-source.md): a topic, person
 > or organisation is one entity whatever sources name it, and a source setting or chip is a
 > read-time filter ([ADR-188](../adr/ADR-188-settings-filter-what-is-shown.md)). This rail's
 > layout is kept. This rail is the Workbench's, an operator surface with no source settings, so its
@@ -324,7 +326,7 @@ publisher field per feed waits for a registry writer (News 2.0, gap 15).
 - **Teaser or video** (`text_status: teaser` or `video`): a video item is never shown; a teaser
   is shown only when classed a news summary, with title, metadata and link and no summary line ("No
   summary yet" is for full text, which the writer will summarise). The rule follows a judgement of
-  real teasers; #2502 tunes the classifier.
+  real teasers; tuning the classifier is separate work.
 - **Metadata only** (`serveable: metadata`, or absent): title, publisher, time and link out, no
   summary; a `muted` line "This publisher's items show their title and link only."
 - **Not shown** (`serveable: none`): the item never appears, in search results, the rail or any
@@ -365,7 +367,7 @@ No graph change in News 1.0. Article and publisher nodes are later (see Scope).
 | `news` token values | `#9fb7d0` / `#3d5a7a` | Open | Pick against the shipped palette in both themes |
 | Token names `news`, `news-foreground` | | Frozen once built | Used by tests and later types' labels |
 | Summary clamp on the row | 3 lines | Open | Same clamp as the podcast item summary row |
-| Type chip default | Podcasts | Frozen; amended 2026-12-11 for entity rails | RFC-134: podcast surfaces see news only when asked. 2026-12-11: on the Workbench's entity rails, every source type (RFC-139 §7 row 10a) |
+| Type chip default | Podcasts | Frozen; amended for entity rails | RFC-134: podcast surfaces see news only when asked. Amended: on the Workbench's entity rails, every source type (RFC-139 §7 row 10a) |
 
 ## Acceptance criteria (for issues / review)
 

@@ -241,5 +241,6 @@ the next time someone audits.
   only say "this run has damage". Per-episode attribution needs the `audio_preprocessing`
   stage-ledger row, which exists only on runs made after it was added, never on the damaged ones.
 - How much of a production corpus the step-2 audit flags is not known until you run it there.
-- `--reprocess-episode-ids` has unit-tested selection logic but has **not** been run end to end
-  against a corpus.
+- `--reprocess-episode-ids` has its selection tested, in unit tests and in integration tests over
+  a temporary corpus (`tests/integration/workflow/test_selection_gate_end_to_end.py`). This guide
+  records no full repair run with it against a real corpus.
