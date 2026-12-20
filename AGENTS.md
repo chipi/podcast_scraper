@@ -578,7 +578,7 @@ feature** — see #643 Phase 3C near-miss for the canonical example.
 
 ### Eval-track fixtures and silvers
 
-They live in a private evaluation repository, not in this one.
+They are not in this repository. Private repositories (see ADR-170) are mounted in gitignored folders.
 
 ### Workbench UX (`web/workbench/`)
 

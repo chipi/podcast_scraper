@@ -34,7 +34,7 @@ repository (#2134).
 
 ### Evaluation Dataset Structure
 
-The evaluation dataset lives in a private evaluation repository, not in this one.
+The evaluation dataset is not in this repository. Private repositories (see ADR-170) are mounted in gitignored folders.
 
 ---
 

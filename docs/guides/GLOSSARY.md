@@ -5,7 +5,7 @@ grouped by area and sorted alphabetically within each group.
 
 ---
 
-## Architecture Terms
+## Architecture terms
 
 ### Ad-free transcript
 
@@ -108,7 +108,7 @@ offsets into the transcript text.
 
 ---
 
-## Provider and Service Terms
+## Provider and service terms
 
 ### Bundled LLM calls
 
@@ -148,7 +148,7 @@ hostname, set in `dgx_tailnet_host` (for example `my-dgx.tailnet.ts.net`).
 
 ---
 
-## ML Terms
+## ML terms
 
 ### ASR
 
@@ -169,7 +169,7 @@ A public multilingual speech benchmark. The `wer` figures in `config/languages.y
 large-v3's [WER](#wer) on FLEURS, taken from its published table; they inform the order in which
 languages are onboarded and are not a gate.
 
-### Model Preloading
+### Model preloading
 
 Process of downloading and caching ML models before running tests. Prevents network
 calls during test execution.
@@ -217,21 +217,21 @@ self-hosted GPU path (`tailnet_dgx_whisper`) calls a faster-whisper-server whose
 
 ---
 
-## Testing Terms
+## Testing terms
 
-### Critical Path
+### Critical path
 
 The minimal set of tests that verify core functionality. Used for fast CI feedback.
 Marked with `@pytest.mark.critical_path`.
 
 **See:** [Critical Path Testing Guide](CRITICAL_PATH_TESTING_GUIDE.md)
 
-### E2E Server
+### E2E server
 
 A FastAPI test server (`tests/e2e/e2e_server.py`) that mocks external APIs (OpenAI,
 RSS feeds) for E2E testing without hitting real endpoints.
 
-### E2E Test
+### E2E test
 
 End-to-end test that exercises the full system with real HTTP calls and actual ML
 models. Uses the E2E test server for mocking external APIs.
@@ -240,7 +240,7 @@ models. Uses the E2E test server for mocking external APIs.
 
 **See:** [E2E Testing Guide](E2E_TESTING_GUIDE.md)
 
-### Integration Test
+### Integration test
 
 Test that verifies component interactions with mocked external dependencies. Uses
 real internal code but mocks network, filesystem, and ML models.
@@ -249,18 +249,18 @@ real internal code but mocks network, filesystem, and ML models.
 
 **See:** [Integration Testing Guide](INTEGRATION_TESTING_GUIDE.md)
 
-### Serial Marker
+### Serial marker
 
 `@pytest.mark.serial` - Forces test to run sequentially (not in parallel). Used for
 tests that consume significant memory or have shared state.
 
-### Test Fixture
+### Test fixture
 
 Pytest fixture that provides test data or setup. Defined in `conftest.py` files.
 
 **Examples:** `sample_episode`, `mock_config`, `temp_output_dir`
 
-### Unit Test
+### Unit test
 
 Test that verifies a single function or class in isolation. All dependencies are
 mocked. Fast and deterministic.
@@ -271,20 +271,20 @@ mocked. Fast and deterministic.
 
 ---
 
-## CI/CD Terms
+## CI/CD terms
 
-### Path Filtering
+### Path filtering
 
 GitHub Actions feature that only triggers workflows when specific files change.
 Reduces unnecessary CI runs.
 
-### Pre-commit Hook
+### Pre-commit hook
 
 Git hook that runs checks (formatting, linting) before allowing commits.
 
 **Config:** `.pre-commit-config.yaml`
 
-### Two-Tier Testing
+### Two-tier testing
 
 CI strategy where PRs run fast critical-path tests, and main branch runs full test
 suite.
@@ -293,7 +293,7 @@ suite.
 
 ---
 
-## File/Directory Terms
+## File/directory terms
 
 ### `.build/`
 
@@ -314,9 +314,9 @@ Directory where test-generated files are written. Gitignored.
 
 ---
 
-## Configuration Terms
+## Configuration terms
 
-### Output Directory
+### Output directory
 
 Where podcast_scraper writes downloaded transcripts, metadata, and summaries.
 
@@ -324,17 +324,17 @@ Where podcast_scraper writes downloaded transcripts, metadata, and summaries.
 
 **Config:** `output_dir`
 
-### Podcast 2.0 Transcript Tag
+### Podcast 2.0 transcript tag
 
 RSS extension that provides transcript URLs directly in the feed XML. Discovery is described in
 [RSS_GUIDE](RSS_GUIDE.md) and download behavior in [RFC-003: Transcript downloads](../rfc/RFC-003-transcript-downloads.md).
 
-### RSS Feed
+### RSS feed
 
 XML feed that lists podcast episodes with metadata and media URLs. Ingestion in this repo:
 [RSS and feed ingestion guide](RSS_GUIDE.md).
 
-### Skip Existing
+### Skip existing
 
 Option to skip processing episodes that already have output files.
 
@@ -344,7 +344,7 @@ Option to skip processing episodes that already have output files.
 
 ---
 
-## Code Style Terms
+## Code style terms
 
 ### Black
 

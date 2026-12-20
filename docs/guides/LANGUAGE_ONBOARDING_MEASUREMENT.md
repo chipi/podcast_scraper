@@ -6,8 +6,7 @@ reads, why the bar is a ratio to English, what each ASR repair step does, and wh
 measurements showed. Read it when you want to know why a gate is set where it is, or before you change one.
 The steps themselves, with their gates and expected results, are in the runbook.
 
-Measured figures on this page come from earlier reference sets, and their dates were not recorded. Read
-them as examples of scale, not as targets. Measure your own.
+Read the figures on this page as examples of scale, not as targets. Measure your own.
 
 ## Why ASR is scored on main voices
 
@@ -129,9 +128,9 @@ Gate A closes when each remaining item is read, not counted.
 
 ## Why naming is repeated
 
-The naming LLM call runs at temperature 0 and still answers differently between identical requests. On one
-episode, 17 runs of the same code produced a `correct` fraction of 0.97, an `unnamed` fraction of 0.53 and a
-`wrong` fraction of 0.50 in different runs. A single run is therefore not a result, and the runbook repeats
+The naming LLM call runs at temperature 0 and still answers differently between identical requests. The
+`correct`, `unnamed` and `wrong` fractions of one episode differ from run to run of the same code. A single
+run is therefore not a result, and the runbook repeats
 every relabel at least 5 times and requires `wrong` to be 0 in every run. A wrong name is worse than an
 unnamed voice.
 
@@ -212,8 +211,8 @@ English output. The runbook replays the change on a copy of your corpus, old cod
 - **The no-op replay (old against old) runs first.** If it changes anything, the replay itself is noisy and
   its other results mean nothing.
 - **A zero is a result about the inputs, not about the rule.** A change can show no effect only because the
-  corpus holds almost no case that triggers it. For example, three held-back English changes changed no
-  episode because the corpus held only 2 accented one-word self-introductions in its transcripts. Count how
+  corpus holds almost no case that triggers it. For example, a change to accented one-word
+  self-introductions changes no episode when the corpus holds almost none. Count how
   often the rule's input occurs before you call a change safe.
 - **Every changed case is read.** A generic cue that looks safe can cut a show's own intro, and only reading
   the replay shows it.
