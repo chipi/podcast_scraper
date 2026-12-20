@@ -125,7 +125,7 @@ The system supports standard `spaCy` models:
 
 ## Preprocessing Pipeline (Sanitation)
 
-Before any text reaches a summarization model, it undergoes a multi-stage "hard cleaning" process. This was identified in **Issue #83** as the single most important factor for preventing model hallucinations and "scaffolding echo."
+Before any text reaches a summarization model, it undergoes a multi-stage "hard cleaning" process. Hard cleaning was found to be the single most important factor for preventing model hallucinations and "scaffolding echo" (a model repeating the prompt's own instructions) ([issue 83](https://github.com/chipi/podcast_scraper/issues/83)).
 
 ### 4.1 Processing Order
 
@@ -244,7 +244,7 @@ The system applies several "safety gates" to the final summary:
 
 ## Current State & Frozen Baseline
 
-As of **Issue #83**, the BART/LED implementation is considered **stable and frozen**.
+The BART/LED implementation is considered **stable and frozen**: it receives bug fixes, not behaviour changes ([issue 83](https://github.com/chipi/podcast_scraper/issues/83)).
 
 ### 7.1 Known Model-Level Limitations
 
@@ -266,22 +266,20 @@ config keys and the `llama-cpp-python` dependency are gone; `summary_provider` n
 ## SummLlama (summary_provider: summllama)
 
 Single-pass summarization with a causal LM (`DISLab/SummLlama3.2-3B` by default, `summllama_model`)
-running in process: no daemon, no MAP/REDUCE (`providers/ml/summllama_provider.py`, #571). For a local
-model served over HTTP instead, use `ollama` or `vllm` ([Ollama Provider Guide](OLLAMA_PROVIDER_GUIDE.md)).
+running in process: no daemon, no MAP/REDUCE (`providers/ml/summllama_provider.py`, tracked in
+[issue 571](https://github.com/chipi/podcast_scraper/issues/571)). For a local model served over HTTP
+instead, use `ollama` ([Ollama Provider Guide](OLLAMA_PROVIDER_GUIDE.md)) or `vllm` ([Provider Deep
+Dives](PROVIDER_DEEP_DIVES.md#10-vllm-qwen-and-the-litellm-gateway)).
 
 ---
 
-## Next Steps & Evolution
+## Other summarization and extraction options
 
-The current BART/LED implementation serves as the **Classic Summarizer Baseline**. Implemented and available:
+The BART/LED implementation serves as the **Classic Summarizer Baseline**. Also available:
 
-* **SummLlama** (`summllama`): single-pass local causal-LM summarization (above). Hybrid MAP-REDUCE (RFC-042) was retired by ADR-154.
+* **SummLlama** (`summllama`): single-pass local causal-LM summarization (above). Hybrid MAP-REDUCE (RFC-042) was retired by [ADR-154](../adr/ADR-154-hybrid-map-reduce-retirement.md).
 * **Grounded Insights (GI)**: provided by an installed extension; this repository ships the model loaders it uses (embedding, `extractive_qa`, `nli_loader` under `providers/ml/`).
 * **Knowledge Graph (KG)**: Implemented — entity and relationship extraction from transcripts via LLM-based pipelines.
-
-Planned or in progress:
-
-* **Semantic Cleaning**: Using lightweight models to filter ads based on meaning.
 
 ---
 
@@ -335,10 +333,9 @@ The **evidence stack** provides embedding, extractive QA, and NLI models used by
 
 Config keys: `embedding_model`, `extractive_qa_model`, `extractive_qa_device`, `nli_model`, `nli_device`. Model IDs can be aliases (e.g. `minilm-l6`, `roberta-squad2`, `nli-deberta-base`) or full HuggingFace IDs.
 
-### 9.4 Evolution Roadmap
+### 9.4 Summarization strategies compared
 
-| Phase | Strategy | Model Class | Context Handling |
-| :--- | :--- | :--- | :--- |
-| **Current (Stable)** | Classic Map-Reduce | Encoder-Decoder (BART/LED) | Fixed chunking (600 tokens) |
-| **Current (Available)** | Single-pass causal LM | SummLlama 3.2-3B (`summllama`), or an LLM provider | Whole transcript in one pass |
-| **Future** | Intelligent Synthesis | Mixture-of-Experts (MoE) | Semantic chunking |
+| Strategy | Model Class | Context Handling |
+| :--- | :--- | :--- |
+| Classic Map-Reduce (`transformers`, stable) | Encoder-Decoder (BART/LED) | Fixed chunking (600 tokens) |
+| Single-pass causal LM (`summllama`, or an LLM provider) | SummLlama 3.2-3B, or the provider's model | Whole transcript in one pass |

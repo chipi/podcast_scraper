@@ -40,9 +40,11 @@ values; use **YAML/JSON** for shared defaults. See [Configuration API — Twelve
 ```bash
 python -m podcast_scraper.cli \
   --profile cloud_balanced \
-  --config config/manual/operator_defaults.yaml \
-  --feeds-spec config/manual/feeds.spec.registry_10.yaml
+  --config config/examples/config.example.yaml \
+  --feeds-spec config/examples/feeds.spec.example.yaml
 ```
+
+Copy the two example files and edit them for your corpus: the config file sets `output_dir` and overrides, and the feeds spec lists your feeds. Replace the example feed URLs first.
 
 Details: [Installation guide — A typical run](INSTALLATION_GUIDE.md#typical-run-profile-operator-config--feed-list), [CLI.md — Quick Start](../api/CLI.md#quick-start), [CONFIGURATION.md — Multi-feed compose](../api/CONFIGURATION.md#multi-feed-compose).
 
@@ -55,7 +57,7 @@ Details: [Installation guide — A typical run](INSTALLATION_GUIDE.md#typical-ru
 python -m podcast_scraper.cli doctor
 
 # Include network connectivity check
-python -m podcast_scraper.cli doctor --verbose
+python -m podcast_scraper.cli doctor --check-network
 
 # LLM pricing YAML: show path, metadata, staleness (see docs/api/CLI.md)
 python -m podcast_scraper.cli pricing-assumptions
@@ -142,11 +144,11 @@ mkdocs serve                 # http://localhost:8000 (docs site; same default po
 
 | Doc | Use when |
 | --- | --- |
-| WORKFLOWS | Workflow file names and triggers |
+| [CI/CD Overview](../ci/OVERVIEW.md) | Workflow file names and triggers |
 
 ---
 
-## Workbench, RFC-062)
+## Workbench (RFC-062)
 
 | Command | What it does |
 | ------- | ------------ |
@@ -179,11 +181,9 @@ mkdocs serve                 # http://localhost:8000 (docs site; same default po
 ## Evaluation and Profiles
 
 The experiment, run-promote, profile-freeze and profile-diff commands are retired
-from this repository (#2134).
-
-**Docs:**
-`data/eval/README.md` (private eval repo)
-· `data/profiles/README.md`
+from this repository ([#2134](https://github.com/chipi/podcast_scraper/issues/2134)).
+The deployment profiles you pass with `--profile` are described in
+[Pipeline profiles](https://github.com/chipi/podcast_scraper/blob/main/config/profiles/README.md).
 
 ---
 
@@ -265,7 +265,7 @@ python -c "import yaml; yaml.safe_load(open('config.yaml'))"
 
 ## Grounded Insights
 
-Grounded insights are key takeaways linked to verbatim quotes (evidence). When the GIL pipeline is enabled:
+Grounded insights are key takeaways linked to verbatim quotes (evidence). The GI stage comes from an installed extension: without one, `generate_gi: true` writes nothing. When the extension is installed and GI is enabled:
 
 - **Config**: `generate_gi: true`; optional evidence stack: `embedding_model`, `extractive_qa_model`, `nli_model` (and `*_device`).
 - **Output**: One `gi.json` per episode (co-located with transcript/summary) on a file corpus; a corpus served from rows holds the insights as rows instead.

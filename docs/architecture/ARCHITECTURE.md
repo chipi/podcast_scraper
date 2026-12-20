@@ -108,8 +108,7 @@ This architecture document is the central hub for understanding the system. For 
   browsing (RFC-067), corpus digest (RFC-068), graph
   exploration (RFC-069), and semantic search — served
   as a FastAPI + Vue 3 SPA (`web/workbench`).
-- Support **canonical cross-layer identity** (CIL,
-  the cross-layer identity design): per-episode **`bridge.json`** joins GIL and
+- Support **canonical cross-layer identity** (CIL): per-episode **`bridge.json`** joins GIL and
   KG under shared **`person:`** / **`topic:`** / **`org:`**
   ids; **read-only CIL HTTP APIs** and optional
   **transcript hit lift** in semantic search depend on
@@ -124,7 +123,7 @@ The system has **one pipeline** (`workflow.run_pipeline`) and **one configuratio
 
 | Mode | Use case | Config source | Entry / deployment |
 | ---- | --------- | ------------- | ------------------- |
-| **CLI** | Interactive runs, ad-hoc flags, progress bars | CLI args + optional `--config` file | `podcast-scraper <rss_url>`, repeatable `--rss`, `python -m podcast_scraper.cli`. Multi-feed: `--output-dir` required when ≥2 feeds ([CLI.md](../api/CLI.md#rss-and-multi-feed)). Subcommands: `doctor`, `cache`, `corpus-status` (#506). |
+| **CLI** | Interactive runs, ad-hoc flags, progress bars | CLI args + optional `--config` file | `podcast-scraper <rss_url>`, repeatable `--rss`, `python -m podcast_scraper.cli`. Multi-feed: `--output-dir` required when ≥2 feeds ([CLI.md](../api/CLI.md#rss-and-multi-feed)). Subcommands (`doctor`, `cache`, `corpus-status`, `search`, `db`, `serve` and more): see the [subcommand tables in CLI.md](../api/CLI.md#additional-subcommands-catalog-only). |
 | **Service** | Daemons, automation, process managers | Config file only (no CLI args) | `python -m podcast_scraper.service --config config.yaml`. YAML `feeds` / `rss_urls` list runs one pipeline per feed when len ≥ 2. Returns `ServiceResult`; exit code 0/1. For supervisor, systemd, etc. |
 | **Docker** | Service-oriented deployment | Config file (default `/app/config.yaml` or `PODCAST_SCRAPER_CONFIG`) | Container runs **service mode**: no CLI arguments, config from file and env. See [Docker Service Guide](../guides/DOCKER_SERVICE_GUIDE.md). |
 | **Server (Workbench)** | GI/KG graph, dashboard, semantic search, **Corpus Library**, **index stats / rebuild** | `--output-dir` (corpus path) | `podcast serve --output-dir <path>`. FastAPI + Vue SPA; OpenAPI at **`/docs`**. Needs **`pip install -e ".[dev]"`** (the server dependencies are pinned there). See [Server Guide](../guides/SERVER_GUIDE.md) and [API index — HTTP](../api/index.md#http-viewer-api-server-extra). |
@@ -135,7 +134,7 @@ The system has **one pipeline** (`workflow.run_pipeline`) and **one configuratio
 
 ## GIL, KG, and canonical cross-layer (CIL) {#gil-kg-and-canonical-cross-layer-cil}
 
-**GIL** (`gi.json`) and **KG** (`*.kg.json`) stay **separate artifacts** ([ADR-052](../adr/ADR-052-separate-gil-and-kg-artifact-layers.md)). KG extraction (`kg/`) ships in this repository; the GIL stage, the bridge builder and the CIL query routes are provided by an installed extension, and this repository owns the artifact contracts, the path rules and the read-side seams. **the cross-layer identity design** adds **`bridge.json`** per episode: a compact list of **canonical identities** (`person:…`, `topic:…`, `org:…`) with **`display_name`** and provenance so HTTP APIs and the viewer can join layers without merging the full ontologies.
+**GIL** (`gi.json`) and **KG** (`*.kg.json`) stay **separate artifacts** ([ADR-052](../adr/ADR-052-separate-gil-and-kg-artifact-layers.md)). KG extraction (`kg/`) ships in this repository; the GIL stage, the bridge builder and the CIL query routes are provided by an installed extension, and this repository owns the artifact contracts, the path rules and the read-side seams. The canonical identity layer (CIL, [ADR-086](../adr/ADR-086-canonical-identity-layer-and-bridge-json-cross-layer-join.md)) adds **`bridge.json`** per episode: a compact list of **canonical identities** (`person:…`, `topic:…`, `org:…`) with **`display_name`** and provenance so HTTP APIs and the viewer can join layers without merging the full ontologies.
 
 **Consumption today:**
 
@@ -204,16 +203,15 @@ The following architectural principles govern this system. For the full history 
 ### ML & AI Processing
 
 - **Summarization**: MAP-REDUCE strategy for long transcripts ([ADR-010](../adr/ADR-010-hierarchical-summarization-pattern.md), [ADR-043](../adr/ADR-043-hybrid-map-reduce-summarization.md)) favoring local models ([ADR-009](../adr/ADR-009-privacy-first-local-summarization.md)).
-- **Audio**: Mandatory preprocessing ([ADR-036](../adr/ADR-036-standardized-pre-provider-audio-stage.md)) with content-hash caching ([ADR-037](../adr/ADR-037-content-hash-based-audio-caching.md)) using FFmpeg ([ADR-038](../adr/ADR-038-ffmpeg-first-audio-manipulation.md)) and Opus ([ADR-039](../adr/ADR-039-speech-optimized-codec-opus.md)).
-- **Governance**: Explicit benchmarking gates (`ADR-042` (moved to the private eval repo as ADR-011)) and golden dataset versioning (`ADR-040` (moved to the private eval repo as ADR-009)).
+- **Audio**: Mandatory preprocessing ([ADR-036](../adr/ADR-036-standardized-pre-provider-audio-stage.md)) with content-hash caching ([ADR-037](../adr/ADR-037-content-hash-based-audio-caching.md)) using FFmpeg ([ADR-038](../adr/ADR-038-ffmpeg-first-audio-manipulation.md)); the preprocessor encodes MP3 with `libmp3lame` (the Opus codec of [ADR-039](../adr/ADR-039-speech-optimized-codec-opus.md) was explored and not shipped).
+- **Governance**: Benchmark and golden-dataset governance is not part of this repository.
 
 ### Development & CI
 
 - **Workflow**: Git worktree-based isolation ([ADR-032](../adr/ADR-032-git-worktree-based-development.md)) with independent environments ([ADR-034](../adr/ADR-034-isolated-runtime-environments.md)).
 - **Quality**: Three-tier test pyramid ([ADR-019](../adr/ADR-019-standardized-test-pyramid.md)) with automated health metrics ([ADR-023](../adr/ADR-023-public-operational-metrics.md)). The viewer applies its own three-tier variant with production-shaped fixtures ([ADR-095](../adr/ADR-095-viewer-test-pyramid.md), [RFC-086](../rfc/RFC-086-viewer-test-pyramid-and-production-shaped-fixtures.md)) so cross-surface graph handoffs land in a contract test before any fix merges.
 - **Viewer graph handoff orchestrator (FSM)**: a single 8-state machine owns every cross-surface graph handoff — Library, Digest, Search, Dashboard, Episode panel, canvas, mini-map ([ADR-094](../adr/ADR-094-graph-handoff-orchestrator-fsm.md), [RFC-085](../rfc/RFC-085-graph-handoff-orchestrator-retrospective.md)). Generation tokens supersede stale work, a 5s wall-clock detector surfaces stuck handoffs via a visible error strip, and a `layoutstop`-driven invariant repairs filteredArtifact ↔ Cytoscape divergence in production. See [VIEWER_GRAPH_SPEC](VIEWER_GRAPH_SPEC.md) and [VIEWER_FRONTEND_ARCHITECTURE](VIEWER_FRONTEND_ARCHITECTURE.md) for the orchestrator wiring.
-- **Compose, CI gates, CIL, autoresearch v2, macOS ML safety**: [ADR-084](../adr/ADR-084-full-stack-docker-compose-topology.md) (full-stack Compose), [ADR-085](../adr/ADR-085-ephemeral-stack-test-integration-gate.md) (ephemeral stack-test on `main`), [ADR-086](../adr/ADR-086-canonical-identity-layer-and-bridge-json-cross-layer-join.md) (CIL + `bridge.json`), `ADR-087` autoresearch Track A v2 (moved to the private eval repo as ADR-006), [ADR-088](../adr/ADR-088-macos-local-ci-process-safety-for-ml-workloads.md) (local ML process safety); normative specs in [RFC-079](../rfc/RFC-079-full-stack-docker-compose.md), [RFC-078](../rfc/RFC-078-ephemeral-acceptance-smoke-test.md), `RFC-073` (moved to the private eval repo as RFC-003), [RFC-074](../rfc/RFC-074-process-safety-ml-workloads-macos.md).
-- **Cross-surface stack contract (audit table, steady vs recovery):** STACK_CONTRACT and ADR-093 (both not in this repository).
+- **Compose, CI gates, CIL, macOS ML safety**: [ADR-084](../adr/ADR-084-full-stack-docker-compose-topology.md) (full-stack Compose), [ADR-085](../adr/ADR-085-ephemeral-stack-test-integration-gate.md) (ephemeral stack-test on `main`), [ADR-086](../adr/ADR-086-canonical-identity-layer-and-bridge-json-cross-layer-join.md) (CIL + `bridge.json`), [ADR-088](../adr/ADR-088-macos-local-ci-process-safety-for-ml-workloads.md) (local ML process safety); normative specs in [RFC-079](../rfc/RFC-079-full-stack-docker-compose.md), [RFC-078](../rfc/RFC-078-ephemeral-acceptance-smoke-test.md), [RFC-074](../rfc/RFC-074-process-safety-ml-workloads-macos.md).
 - **Process Safety** ([RFC-074](../rfc/RFC-074-process-safety-ml-workloads-macos.md)): ML model loading (spaCy, Transformers, Whisper) triggers heavy APFS filesystem I/O that can cause macOS kernel lock contention. Mitigations: no ML imports at Makefile parse time, filesystem-only cache checks, pre-commit hook timeout (120s), `cleanup-processes` prerequisite on `ci`/`ci-fast`, offline-mode enforcement (`HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE`), and agent rules preventing overlapping `make ci` runs. Diagnostic targets: `make check-zombie` (detects unkillable UE-state processes) and `make check-spotlight` (verifies Spotlight indexing status).
 
 ### Reproducibility & Operational Hardening (Issue #379)
@@ -253,14 +251,14 @@ multi-feed semantics, and behavioral details see the
 | `cli.py` | CLI entry, arg parsing, multi-feed outer loop | [CLI Reference](../api/CLI.md) |
 | `service.py` | Daemon/programmatic entry, `ServiceResult` | [Service API](../api/SERVICE.md) |
 | `config.py` | Immutable `Config` model, YAML/JSON loader | [Configuration](../api/CONFIGURATION.md) |
-| `workflow/` | Orchestration, stages, degradation, corpus ops, run tracking | [Pipeline Guide](../guides/PIPELINE_AND_WORKFLOW.md) |
-| `rss/` | RSS parsing (`defusedxml`), HTTP downloads, feed cache | [RSS Guide](../guides/RSS_GUIDE.md) |
+| `workflow/` | Orchestration, stages, degradation, corpus ops, run tracking. Also `transcript_writes.py` (the one way a transcript file is written, so the corpus database rows hear of every write) and `episode_park.py` (parks an episode whose transcription keeps failing; see `transcription_park_after_failures`) | [Pipeline Guide](../guides/PIPELINE_AND_WORKFLOW.md) |
+| `rss/` | RSS parsing (`defusedxml`), HTTP downloads, feed cache, the feeds-spec model (`feeds_spec.py`) and the one-time `audience` stamp of a spec (`audience_stamp.py`; `db/audience.py` copies each entry's audience onto the source rows at the start of a `--feeds-spec` run) | [RSS Guide](../guides/RSS_GUIDE.md), [Feeds spec entries](../api/CONFIGURATION.md#feeds-spec-entries) |
 | `providers/` | Unified providers: local ML (`ml/`) and API / LLM providers (`openai`, `anthropic`, `mistral`, `gemini`, `grok`, `deepseek`, `groq`, `ollama`, `qwen`, `vllm`, `litellm`, `deepgram`, `moss`); capabilities, prompts, `extensible.py` (the methods a stage adds to a provider) | [Provider Deep Dives](../guides/PROVIDER_DEEP_DIVES.md), [Provider Guide](../guides/PROVIDER_IMPLEMENTATION_GUIDE.md) |
 | `transcription/`, `preprocessing/`, `summarization/`, `cleaning/` | Transcription factory and helpers (language identification, word timestamps, gap recovery); audio preprocessing and `AudioChunker`; summarization factory and fallback wrapper; the pattern-based transcript cleaner | [Audio Pipeline Guide](../guides/AUDIO_PIPELINE_GUIDE.md) |
-| `translation/` | The translation stage: units, artifacts, provenance, factory (`gemma_translate` provider under `providers/vllm/`) | [Multilingual Arc](MULTILINGUAL_ARC.md) |
-| `providers/tailnet_dgx/` | Self-hosted GPU Whisper transcription over a private network, with its health and telemetry | ADR-096 (not in this repository) |
+| `translation/` | The translation stage (run from `workflow/translation_stage.py`): units, artifacts, provenance, the show's English name, description and category (`show_texts.py`), factory (`gemma_translate` provider under `providers/vllm/`) | [Multilingual Arc](MULTILINGUAL_ARC.md), [Translation keys](../api/CONFIGURATION.md#translation) |
+| `providers/tailnet_dgx/` | Self-hosted GPU Whisper transcription over a private network, with its health and telemetry | [Provider Deep Dives](../guides/PROVIDER_DEEP_DIVES.md) |
 | `providers/resilience/` | Deployment-agnostic primitives: `CircuitBreaker`, `TimeoutLike`, `run_with_watchdog`, `hardened_http_client` (TCP keepalive + `Connection: close`). Used by `tailnet_dgx/*` today; available to any provider that needs connection-level resilience. | [ADR-105](../adr/ADR-105-response-shape-guardrails-for-self-deployed-services.md) |
-| `providers/guardrails/` | Response-shape sanity checks: `check_chat_response`, `check_whisper_response`, `check_diarization_response` — raise `GuardrailViolation` when a `200 OK` response contains semantically-corrupted content (empty, thinking-prose, `finish_reason=length`, malformed JSON). Wired at every chat-completion call site across cloud + self-hosted providers. | [ADR-105](../adr/ADR-105-response-shape-guardrails-for-self-deployed-services.md), [ADR-100](../adr/ADR-100-response-shape-guardrails-for-cloud-llm-providers.md) |
+| `providers/guardrails/` | Response-shape sanity checks: `check_chat_response`, `check_whisper_response`, `check_pyannote_response` — raise `GuardrailViolation` when a `200 OK` response contains semantically-corrupted content (empty, thinking-prose, `finish_reason=length`, malformed JSON). Wired at the chat-completion call sites of the summary and structured-reply paths in the cloud and self-hosted providers; KG extraction reads `finish_reason` itself and salvages a cut reply. | [ADR-105](../adr/ADR-105-response-shape-guardrails-for-self-deployed-services.md), [ADR-100](../adr/ADR-100-response-shape-guardrails-for-cloud-llm-providers.md) |
 | `stage_hooks.py`, `read_hooks.py`, `cli_hooks.py` | The seams the pipeline, the server's read side and the CLI call by name. The `builtin_*` modules register public's own stages, read hooks and CLI verbs: none today. The GIL stage, speakers and diarization, ad cleaning, the identity ledger and the advanced KG passes come from an installed extension | [ADR-176](../adr/ADR-176-extension-seams-for-the-split.md) |
 | `extensions.py` | Installed extensions (entry points): their hooks, routers, CLI verbs, corpus migrations and database modules | [ADR-168](../adr/ADR-168-installed-extensions.md), [ADR-174](../adr/ADR-174-extension-corpus-migrations.md) |
 | `identity/` | The display seam every surface reads a person's shown name through (`identity.display`), bare-name scoping and slugs. The ledger behind the display builder comes with the extension | [ADR-176](../adr/ADR-176-extension-seams-for-the-split.md) |
@@ -327,7 +325,18 @@ graph TB
         DeepSeekProvider[providers/deepseek/]
         GrokProvider[providers/grok/]
         OllamaProvider[providers/ollama/]
+        GroqProvider[providers/groq/]
+        QwenProvider[providers/qwen/]
+        VllmProvider[providers/vllm/]
+        LiteLLMProvider[providers/litellm/]
+        DeepgramProvider[providers/deepgram/]
+        MossProvider[providers/moss/]
         TailnetDgxProvider[providers/tailnet_dgx/]
+    end
+
+    subgraph "Translation"
+        TranslationStage[workflow/translation_stage.py]
+        TranslationFactory[translation/factory.py]
     end
 
     subgraph "Provider Cross-cutting"
@@ -430,6 +439,17 @@ graph TB
     SummaryFactory --> DeepSeekProvider
     SummaryFactory --> GrokProvider
     SummaryFactory --> OllamaProvider
+    SummaryFactory --> VllmProvider
+    SummaryFactory --> LiteLLMProvider
+    SummaryFactory --> QwenProvider
+    SummaryFactory --> GroqProvider
+    TranscriptionFactory --> GroqProvider
+    TranscriptionFactory --> DeepgramProvider
+    TranscriptionFactory --> MossProvider
+    TranscriptionFactory --> TailnetDgxProvider
+    Workflow --> TranslationStage
+    TranslationStage --> TranslationFactory
+    TranslationFactory --> VllmProvider
     MLProvider --> Whisper
     MLProvider --> Summarizer
     MLProvider --> NER
@@ -478,8 +498,8 @@ The following diagram shows which functions call which in the pipeline entry poi
 
 <!-- markdownlint-disable MD037 -->
 - **Typed, immutable configuration**: `Config` is a frozen Pydantic model, ensuring every module receives canonicalized values (e.g., normalized URLs, integer coercions, validated Whisper models). This centralizes validation and guards downstream logic.
-- **Resilient HTTP interactions**: A per-thread `requests.Session` with exponential backoff retry (`LoggingRetry`) handles transient network issues while logging retries for observability. Retry counts and backoff factors are configurable via `Config` fields (`http_retry_total`, `http_backoff_factor`, `rss_retry_total`, `rss_backoff_factor`) with resilient defaults (8 retries / 1.0 s backoff for media; 10 retries / 2.0 s backoff for RSS). An additional application-level episode retry (`episode_retry_max`, default 1) re-runs the full episode download on transient network errors after urllib3 retries are exhausted. Model loading operations use `retry_with_exponential_backoff` for transient errors (network failures, timeouts). See [CONFIGURATION.md -- Download Resilience](../api/CONFIGURATION.md#download-resilience).
-- **Response-shape guardrails** (ADR-099 / ADR-100): A second layer of defense above transport-level resilience. `providers/guardrails/` runs content-aware sanity checks on every `200 OK` response from chat-completion providers (cloud + self-hosted) and from the self-hosted whisper service and the pyannote diarization response (`check_pyannote_response`). A response that fails the check (empty content, thinking-prose markers, `finish_reason=length`, mid-truncated JSON, empty diarization segments for non-trivial audio) raises `GuardrailViolation`, which the `FallbackAwareSummarizationProvider` wrapper routes the same way it routes connection-level failures. Per-stage policy: summary / KG fail-up (and GI / speaker for the extension's stages); cleaning degrades gracefully to the original transcript. Violations emit a Prometheus counter (`inference_guardrail_violations_total{service, reason}`) for alerting. See [ADR-105](../adr/ADR-105-response-shape-guardrails-for-self-deployed-services.md) (self-hosted), [ADR-100](../adr/ADR-100-response-shape-guardrails-for-cloud-llm-providers.md) (cloud).
+- **Resilient HTTP interactions**: A per-thread `requests.Session` with exponential backoff retry (`LoggingRetry`) handles transient network issues while logging retries for observability. Retry counts and backoff factors are configurable via `Config` fields (`http_retry_total`, `http_backoff_factor`, `rss_retry_total`, `rss_backoff_factor`) with resilient defaults (8 retries / 1.0 s backoff for media; 5 retries / 1.0 s backoff for RSS). An additional application-level episode retry (`episode_retry_max`, default 1) re-runs the full episode download on transient network errors after urllib3 retries are exhausted. Model loading operations use `retry_with_exponential_backoff` for transient errors (network failures, timeouts). See [CONFIGURATION.md -- Download Resilience](../api/CONFIGURATION.md#download-resilience).
+- **Response-shape guardrails** (ADR-100 / ADR-105): A second layer of defense above transport-level resilience. `providers/guardrails/` runs content-aware sanity checks on every `200 OK` response from chat-completion providers (cloud + self-hosted) and from the self-hosted whisper service and the pyannote diarization response (`check_pyannote_response`). A response that fails the check (empty content, thinking-prose markers, `finish_reason=length`, mid-truncated JSON, empty diarization segments for non-trivial audio) raises `GuardrailViolation`, which the `FallbackAwareSummarizationProvider` wrapper routes the same way it routes connection-level failures. Per-stage policy: a violating summary fails up, except that a bullets summary cut at its reply budget is retried once at twice the budget (OpenAI-compatible providers, unless the reply is a run-on); a KG reply cut at its budget keeps its complete topics and entities; GI and speaker calls belong to the extension's stages; cleaning degrades gracefully to the original transcript. Violations emit a Prometheus counter (`inference_guardrail_violations_total{service, reason}`) for alerting. See [ADR-105](../adr/ADR-105-response-shape-guardrails-for-self-deployed-services.md) (self-hosted), [ADR-100](../adr/ADR-100-response-shape-guardrails-for-cloud-llm-providers.md) (cloud).
 - **Concurrent transcript pulls**: Transcript downloads are parallelized via `ThreadPoolExecutor`, guarded with locks when mutating shared counters/job queues. Transcription runs one episode at a time by default (`transcription_parallelism: 1`) to avoid GPU/CPU thrashing with local Whisper; API providers can raise it, and processing (`processing_parallelism`, default 2) overlaps with transcription.
 - **Deterministic filesystem layout**: A run writes to `run_<suffix>/` (single feed) or `feeds/rss_<host>_<hash>/run_<suffix>/` (corpus layout), each with `transcripts/` and `metadata/`. Optional `run_id` and Whisper suffixes create run-scoped subdirectories while `sanitize_filename` protects against filesystem hazards.
 - **Dry-run and resumability**: `--dry-run` walks the entire plan without touching disk, while `--skip-existing` short-circuits work per episode, making repeated runs idempotent.
@@ -614,7 +634,7 @@ graphs from transcripts and summaries.
 
 ### Phase 3b: Use Cases & Database
 
-**the GIL use-case design** (Use Cases): the CLI commands (`gi inspect`, `gi show-insight`,
+**GIL use cases**: the CLI commands (`gi inspect`, `gi show-insight`,
 `gi explore`) for consuming GIL data belong to the installed extension's CLI verbs.
 
 **RFC-051** (Database Projection) is **superseded by ADR-169**: it projected `gi.json` and the KG
@@ -1024,7 +1044,7 @@ directly.
 | `acceptance/` | E2E acceptance test runners and analysis | `run_acceptance_tests.py`, `analyze_bulk_runs.py` |
 | `cache/` | ML model cache management | `preload_ml_models.py`, `backup_cache.py`, `restore_cache.py` |
 | `dashboard/` | CI/nightly metrics collection, dashboard generation, JSONL history | `generate_metrics.py`, `generate_dashboard.py`, `consolidate_dashboard_data.py`, `collect_pipeline_metrics.py` |
-| `eval/` | Scoring helpers (`score/`); benchmark and evaluation data live in the private eval repository | |
+| `eval/` | Scoring helpers (`score/`); benchmark and evaluation data are not in this repository | |
 | `tools/` | Dev tooling: dependency analysis, markdown fix, schema validation, testing policy enforcement | `analyze_dependencies.py`, `fix_markdown.py`, `check_unit_test_imports.py`, `check_test_policy.py` |
 
 See `scripts/README.md` for detailed usage and

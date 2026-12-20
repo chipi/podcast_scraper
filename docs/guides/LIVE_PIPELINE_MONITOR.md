@@ -126,6 +126,4 @@ Pulls **`py-spy`** and **`memray`** (RFC-065 Phase 3). They are **not** required
 
 | Guide | Relationship |
 | ----- | ------------ |
-| Performance Profile Guide (moved to the private eval repo) | Frozen release profiles; complementary, not the same as the live monitor. |
-| `PERFORMANCE.md` (moved to the private eval repo) | Runtime tuning (preprocessing cache, transcription, etc.). |
 | [Pipeline and Workflow Guide](PIPELINE_AND_WORKFLOW.md) | End-to-end flow and module roles. |

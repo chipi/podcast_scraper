@@ -1,6 +1,9 @@
 # Ollama Provider Guide
 
-Complete guide for using the Ollama provider with podcast_scraper, including installation, setup, troubleshooting, and testing.
+This guide is for operators who run summarization (and speaker detection) on a local Ollama server. It
+covers installation, configuration, the context window, troubleshooting and testing. At the end you
+have `ollama` selected as a provider with a model pulled and a context window that matches what the
+server allocates.
 
 ## Overview
 
@@ -10,7 +13,9 @@ Ollama is a **local, self-hosted LLM solution** that runs entirely on your machi
 - **Complete privacy** - Data never leaves your machine
 - **Offline operation** - No internet required after setup
 - **Unlimited usage** - No rate limits or quotas
-- **Full-stack** - Transcription, speaker detection, and summarization
+- **Summarization and speaker detection** - Ollama has no audio API, so transcription stays with
+  Whisper or a cloud transcription provider. Speaker detection methods come from the installed
+  extension ([Provider Deep Dives](PROVIDER_DEEP_DIVES.md)).
 
 ## Installation
 
@@ -77,7 +82,7 @@ curl http://localhost:11434/api/tags
 ### Step 3: Pull Required Models
 
 ```bash
-# Best for structured JSON output and GIL extraction (recommended default)
+# Best for structured JSON output and GIL (grounded insight layer) extraction (recommended default)
 ollama pull qwen2.5:7b
 
 # Same family, larger — higher quality; needs much more RAM/VRAM (see table)
@@ -127,9 +132,9 @@ ollama list
 
 ### Qwen 3.5 (Ollama): three-tier checklist
 
-**Qwen 3.5** is a newer Ollama library family than **Qwen 2.5** (multimodal-capable tags; large context on many variants). **Smoke evals and docs still use Qwen 2.5 7B as the primary baseline**, but this repo **ships model-specific prompts, integration tests, and optional hybrid smoke YAML** for the three checklist tiers (see [Repository alignment](#qwen-35-repository-alignment) below). After `ollama pull`, always confirm summaries and any **structured JSON / GIL** outputs still parse. Tags and on-disk sizes change over time—see [Ollama: qwen3.5](https://ollama.com/library/qwen3.5/tags).
+**Qwen 3.5** is a newer Ollama library family than **Qwen 2.5** (multimodal-capable tags; large context on many variants). **This guide still recommends Qwen 2.5 7B as the baseline.** The checklist below covers the three Qwen 3.5 tiers (see [Repository alignment](#qwen-35-repository-alignment) for what the repository does for them). After `ollama pull`, always confirm summaries and any **structured JSON / GIL** outputs still parse. Tags and on-disk sizes change over time—see [Ollama: qwen3.5](https://ollama.com/library/qwen3.5/tags).
 
-Use the **same config fields** as other Ollama models (`ollama_summary_model`, `ollama_speaker_model`, and/or `hybrid_reduce_model` with `hybrid_reduce_backend: ollama`). Model-specific prompts live under `src/podcast_scraper/prompts/ollama/<dir>/` where `<dir>` replaces `:` with `_` (e.g. `qwen3.5:9b` → `qwen3.5_9b`). If you use a variant tag not covered below (e.g. `qwen3.5:27b-q4_K_M`), the provider falls back to **generic** `ollama/ner/` and `ollama/summarization/` prompts unless you add a matching `<dir>`.
+Use the **same config fields** as other Ollama models (`ollama_summary_model`, `ollama_speaker_model`). The provider looks for model-specific prompt templates at `ollama/<dir>/<task>/<file>` in every prompt search directory, where `<dir>` replaces `:` with `_` (e.g. `qwen3.5:9b` → `qwen3.5_9b`). This repository ships only the generic `ollama/summarization/` templates, so a tag without a matching `<dir>` (an installed extension may add tuned ones) uses those.
 
 For **Qwen 3.5** tags, chat requests use Ollama’s OpenAI-compatible field **`reasoning_effort: none`** so the assistant answer is returned in **`content`** (not only chain-of-thought in **`reasoning`**, which can consume `max_tokens` and look like “empty summaries”). See [Ollama: Thinking](https://docs.ollama.com/capabilities/thinking).
 
@@ -139,8 +144,8 @@ Roughly **~6–7 GB** on disk for the common quantized tag (Ollama default `late
 
 - [ ] `ollama pull qwen3.5:9b` (or `ollama pull qwen3.5:latest` if you intend the library default)
 - [ ] `ollama list` includes the pulled tag
-- [ ] Point config at the exact tag (example: `hybrid_reduce_model: qwen3.5:9b`)
-- [ ] Run one short episode or a smoke eval; verify summary quality and JSON validity if your pipeline expects structured output
+- [ ] Point config at the exact tag (example: `ollama_summary_model: qwen3.5:9b`)
+- [ ] Run one short episode; verify summary quality and JSON validity if your pipeline expects structured output
 
 #### Tier 2 — `qwen3.5:27b` (quality)
 
@@ -148,7 +153,7 @@ Roughly **~17 GB** for the common `q4_K_M`-class tag on the library page—suita
 
 - [ ] `ollama pull qwen3.5:27b`
 - [ ] `ollama list` includes `qwen3.5:27b` (or the specific variant you pulled, e.g. `qwen3.5:27b-q4_K_M`)
-- [ ] Set `hybrid_reduce_model` / `ollama_summary_model` to that tag
+- [ ] Set `ollama_summary_model` to that tag
 - [ ] Re-run the same validation as Tier 1; compare latency vs Tier 1
 
 #### Tier 3 — `qwen3.5:35b` (heavy / Apple Silicon 48 GB class)
@@ -162,14 +167,12 @@ Roughly **~17 GB** for the common `q4_K_M`-class tag on the library page—suita
 
 #### Qwen 3.5 — repository alignment
 
-Use this block **after** you work through Tier 1–3. It ties the operational checklist to what the repo provides.
+What the repository provides for Qwen 3.5 tags:
 
-- [ ] **Tier 1 prompts (9B):** `src/podcast_scraper/prompts/ollama/qwen3.5_9b/` — `ner/` + `summarization/` (same output contracts as Qwen 2.5 7B templates)
-- [ ] **Tier 2 prompts (27B):** `src/podcast_scraper/prompts/ollama/qwen3.5_27b/`
-- [ ] **Tier 3 prompts (35B):** `src/podcast_scraper/prompts/ollama/qwen3.5_35b/`; for tag `qwen3.5:35b-a3b`, use `src/podcast_scraper/prompts/ollama/qwen3.5_35b-a3b/`
-- [ ] **Integration tests:** `pytest tests/integration/providers/ollama/test_qwen3_5_ollama_tiers.py` (or run the full Ollama integration slice via `make test-integration`)
-- [ ] **Eval configs (`data/eval/configs/` in the private eval repo):** **`llm_ollama_*_smoke_v1`** = pure Ollama summarization (no LongT5; same shape as `llm_mistral_smoke_v1`). Mistral-family Ollama smokes include `llm_ollama_mistral_7b_smoke_v1`, `llm_ollama_mistral_nemo_12b_smoke_v1`, `llm_ollama_mistral_small3_2_smoke_v1`. Llama 3.x smokes include `llm_ollama_llama32_3b_smoke_v1`, `llm_ollama_llama33_70b_q3km_smoke_v1`. **`hybrid_ml_tier2_*`** = LongT5 MAP + Ollama REDUCE (needs HF MAP cache + `ollama pull`). Qwen 3.5 tier extras: `hybrid_ml_tier2_qwen35_*b_authority_v1`, `hybrid_ml_tier2_qwen35_9b_smoke_tuned_v1`, `hybrid_ml_tier2_qwen35_9b_smoke_paragraph_v1`.
-- [ ] **Acceptance presets:** CI-style full pipeline rows live in **`config/acceptance/MAIN_ACCEPTANCE_CONFIG.yaml`** (see **`config/acceptance/README.md`**). For extra operator YAMLs, use your own paths (often under **`config/playground/`**) with **`profile: local`** and required Ollama fields.
+- **Prompts:** the generic `ollama/summarization/` templates under `src/podcast_scraper/prompts/ollama/`. There are no per-tier `qwen3.5_*` template directories in this repository.
+- **Reasoning switch:** the provider sends `reasoning_effort: none` for `qwen3.5`, `qwen3.6` and `qwen3` tags (`providers/ollama/_ollama_provider_calls.py`).
+- **Tests:** `tests/integration/providers/ollama/` has per-model summary tests for Gemma 2 9B, Llama 3.1 8B, Mistral 7B, Phi-3 Mini and Qwen 2.5 7B and 32B. There is no Qwen 3.5 test.
+- **Acceptance presets:** the CI matrix is `config/acceptance/MAIN_ACCEPTANCE_CONFIG.yaml` (see `config/acceptance/README.md`). For Ollama coverage, write your own operator YAML that sets `profile: local` and the Ollama model fields.
 
 ### Step 4: Install Podcast Scraper Dependencies
 
@@ -189,7 +192,7 @@ pip install -e ".[dev,ml,llm]"
 
 ```yaml
 # config.yaml
-transcription_provider: ollama
+transcription_provider: whisper   # Ollama cannot transcribe
 speaker_detector_provider: ollama
 summary_provider: ollama
 
@@ -199,20 +202,21 @@ ollama_speaker_model: llama3.3:latest       # Production model
 ollama_summary_model: llama3.3:latest       # Production model
 ollama_temperature: 0.3                      # Lower = more deterministic
 ollama_timeout: 300                          # 5 minutes for slow inference
+ollama_num_ctx: 32768                        # Context window the server allocates (default)
 ```
 
 ### CLI Usage
 
 ```bash
-# Basic usage (all capabilities)
+# Basic usage (Whisper transcribes; Ollama summarizes and detects speakers)
 podcast-scraper --rss https://example.com/feed.xml \
-  --transcription-provider ollama \
+  --transcription-provider whisper \
   --speaker-detector-provider ollama \
   --summary-provider ollama
 
 # With custom model
 podcast-scraper --rss https://example.com/feed.xml \
-  --transcription-provider ollama \
+  --transcription-provider whisper \
   --speaker-detector-provider ollama \
   --summary-provider ollama \
   --ollama-speaker-model llama3.2:latest \
@@ -220,21 +224,40 @@ podcast-scraper --rss https://example.com/feed.xml \
 
 # With custom timeout (for slow models)
 podcast-scraper --rss https://example.com/feed.xml \
-  --transcription-provider ollama \
+  --transcription-provider whisper \
   --speaker-detector-provider ollama \
   --summary-provider ollama \
   --ollama-timeout 600  # 10 minutes
 ```
 
-### Using Ollama as REDUCE Backend (hybrid_ml)
+### Context window
 
-When using **hybrid MAP-REDUCE** summarization (`summary_provider: hybrid_ml`), you can set `hybrid_reduce_backend: ollama` so the REDUCE phase runs on a local Ollama model instead of transformers. The MAP phase (e.g. LongT5-base) still runs locally; only the final synthesis uses Ollama.
+Ollama does not reject a prompt that is longer than its context window. It cuts the prompt silently
+and returns `200`, so a long transcript can produce a plausible summary of its first part only. The
+provider guards against this in two settings:
 
-- **Config**: `summary_provider: hybrid_ml`, `hybrid_reduce_backend: ollama`, `hybrid_reduce_model: <ollama_tag>` (e.g. `llama3.1:8b`, `mistral:7b`, `qwen2.5:7b`, `qwen2.5:32b`).
-- **No template file**: The reduce instruction is sent to Ollama as an inline prompt; no `custom.j2` or other template file is required.
-- **Acceptance tests**: The tracked **`MAIN_ACCEPTANCE_CONFIG.yaml`** fast matrix is **dev + cloud_balanced + cloud_quality** (fixtures / mocks). It does **not** include **`local`** (Ollama); for Ollama coverage use your own operator YAML with **`profile: local`**, **`USE_FIXTURES=1`** if you want fixture feeds, and ensure models are pulled (`ollama pull …`).
+| Setting | Default | What it does |
+| ------- | ------- | ------------ |
+| `ollama_num_ctx` | `32768` (minimum `512`) | Sent as `num_ctx` on every request. This is the window the server allocates. |
+| `ollama_max_context_tokens` | `0` | The window the provider budgets against. At `0` it follows `ollama_num_ctx`. |
 
-See [ML Provider Reference](ML_PROVIDER_REFERENCE.md#hybrid-ml-provider-summary_provider-hybrid_ml) for full hybrid_ml configuration. For **transcript cleaning + internal MAP preprocessing** (`transcript_cleaning_strategy`, `hybrid_internal_preprocessing_after_pattern`, CLI flags), see [RFC-042 § Layered transcript cleaning](../rfc/RFC-042-hybrid-summarization-pipeline.md#layered-transcript-cleaning-issue-419) and [CLI API](../api/CLI.md#transcript-cleaning-hybrid-ml-preprocessing-issue-419).
+The budget has three effects (`providers/ollama/ollama_provider.py`, `kg/llm_extract.py`):
+
+- The summary call clips the transcript by a character estimate (3.5 characters per token with a 0.9
+  margin) to what the window leaves after the reply budget, and logs a warning when it clips.
+- The knowledge graph (KG) call clips its text the same way and sizes its reply from `kg_max_topics`
+  and `kg_max_entities`. If the window leaves less than 1,024 tokens for the transcript, a warning
+  names those settings; lower them or raise `ollama_num_ctx`.
+- Some models cap the window below `ollama_num_ctx` (Gemma 2 is capped at 8192) and the server
+  clamps silently. Set `ollama_num_ctx` to that smaller number so the budget matches what the
+  model reads (`ollama_max_context_tokens` follows it while it is `0`).
+
+The full call path, including cut replies, is in the
+[Provider Implementation Guide](PROVIDER_IMPLEMENTATION_GUIDE.md#how-a-model-call-is-sized-retried-and-salvaged).
+
+### Acceptance tests
+
+The tracked `MAIN_ACCEPTANCE_CONFIG.yaml` fast matrix is `dev`, `cloud_balanced` and `cloud_quality` (fixtures and mocks). It does not include `local` (Ollama). For Ollama coverage use your own operator YAML with `profile: local`, set `USE_FIXTURES=1` if you want fixture feeds, and pull the models first (`ollama pull …`).
 
 ### Environment Variables
 
@@ -251,13 +274,13 @@ podcast-scraper --rss https://example.com/feed.xml \
 
 Use this when you introduce another **Ollama model tag** (e.g. a larger variant of the same family) and want it to be easy to run and document—not for one-off local experiments only.
 
-1. **Runtime (enough to use it):** `ollama pull <tag>`. Point config or CLI at the tag (`ollama_speaker_model`, `ollama_summary_model`, and/or `hybrid_reduce_model` with `hybrid_reduce_backend: ollama`). There is **no** new provider type: the same Ollama integration applies; only the model string changes (same idea as switching OpenAI model names).
+1. **Runtime (enough to use it):** `ollama pull <tag>`. Point config or CLI at the tag (`ollama_speaker_model`, `ollama_summary_model`). There is **no** new provider type: the same Ollama integration applies; only the model string changes (same idea as switching OpenAI model names).
 
-2. **Prompts (only if needed):** Optional model-specific templates live under `prompts/.../ollama/<dir>/`, where `<dir>` is the tag with `:` replaced by `_` (e.g. `qwen2.5:32b` → `qwen2.5_32b`). If that path does not exist, the provider **falls back** to generic `ollama/<task>/...` prompts.
+2. **Prompts (only if needed):** Optional model-specific templates live under `src/podcast_scraper/prompts/ollama/<dir>/`, where `<dir>` is the tag with `:` replaced by `_` (e.g. `qwen2.5:32b` → `qwen2.5_32b`). If that path does not exist, the provider **falls back** to generic `ollama/<task>/...` prompts.
 
-3. **Eval configs (optional):** Add a new file under `data/eval/configs/` in the private eval repo with a unique `id`, copied from a similar run; set `reduce_model` or the relevant Ollama fields to `<tag>` so multi-run / comparison workflows can name the run.
+3. **Context window (only if the model differs):** If the model reads fewer tokens than `ollama_num_ctx` (default 32768), set `ollama_num_ctx` to the smaller number. See [Context window](#context-window).
 
-4. **Acceptance configs (optional):** Add operator YAML where you keep local configs (for example **`config/playground/`**) with **`profile: local`** / Ollama fields. **Do not** add Ollama-heavy rows to **`MAIN_ACCEPTANCE_CONFIG.yaml`** unless you want PR CI to run them.
+4. **Acceptance configs (optional):** Add operator YAML where you keep local configs with **`profile: local`** / Ollama fields. **Do not** add Ollama-heavy rows to **`MAIN_ACCEPTANCE_CONFIG.yaml`** unless you want PR CI to run them.
 
 5. **Tests (optional):** Extra integration tests are only warranted if you need to pin behavior for that tag; otherwise existing Ollama tests plus config strings usually suffice.
 
@@ -332,6 +355,29 @@ ollama run llama3.3:latest "Hello, test"
 2. Run a tiny prompt: `ollama run <your-tag> "Say hello in one sentence."`
 3. Use a smaller quant / tag, close other GPU-heavy apps.
 4. For persistent 500s on one model only, try another tag from [ollama.com/library](https://ollama.com/library) or reduce transcript size (preprocessing / chunking).
+
+### Issue: A summary or knowledge graph covers only the start of the episode, or stops short
+
+**Symptom:** The summary describes only the first part of a long episode, ends mid-sentence, or the
+log shows `[ollama] summarize response truncated (finish_reason=length)`. A knowledge-graph (KG)
+extraction logs `kg: ollama reply cut at the reply budget; salvaged N topics and M entities`.
+
+**Cause:** Two different limits.
+
+- **The prompt exceeded the window.** Ollama cuts an over-long prompt silently. The provider clips the
+  transcript to `ollama_max_context_tokens` (or `ollama_num_ctx`) and logs a warning when it does, so
+  a window set larger than the server really allocates lets the cut happen unseen.
+- **The reply exceeded its budget.** The model stopped at `finish_reason=length`. The summary call
+  logs this and returns the cut text without raising or falling back. The KG call keeps the complete
+  topics and entities of a cut reply and counts it in `kg_salvaged_cut_total{provider="ollama"}`. A
+  cut insight list from the installed extension keeps its complete lines and drops the partial last
+  one ([counters](PROVIDER_IMPLEMENTATION_GUIDE.md#salvage-keep-what-is-complete)).
+
+**Solution:**
+
+1. Search the log for `ollama: summarization transcript` (a clip) and for `kg:` (a clip or a salvage).
+2. Set `ollama_num_ctx` to the window the model really reads (see [Context window](#context-window)).
+3. For KG cuts, lower `kg_max_topics` or `kg_max_entities`; they size the reply budget.
 
 ### Issue: Connection Refused on Custom Port
 
@@ -452,19 +498,21 @@ ollama pull llama3.3:latest
 
 # 3. Run E2E tests with real Ollama
 USE_REAL_OLLAMA_API=1 \
-pytest tests/e2e/test_ollama_provider_integration_e2e.py -v
+pytest tests/e2e/test_ollama_provider_e2e.py -v
 
 # 4. Test specific capability
 USE_REAL_OLLAMA_API=1 \
-pytest tests/e2e/test_ollama_provider_integration_e2e.py::TestOllamaProviderE2E::test_ollama_speaker_detection_in_workflow -v
+pytest tests/e2e/test_ollama_provider_e2e.py::TestOllamaProviderE2E::test_ollama_speaker_detection_in_workflow -v
 ```
 
 ### Test with Real RSS Feed
 
+Set `LLM_TEST_RSS_FEED` to a feed you are allowed to fetch. The test has no default real feed.
+
 ```bash
 USE_REAL_OLLAMA_API=1 \
-LLM_TEST_RSS_FEED="https://feeds.npr.org/510289/podcast.xml" \
-pytest tests/e2e/test_ollama_provider_integration_e2e.py::TestOllamaProviderE2E::test_ollama_all_providers_in_pipeline -v
+LLM_TEST_RSS_FEED="https://example.com/feed.xml" \
+pytest tests/e2e/test_ollama_provider_e2e.py::TestOllamaProviderE2E::test_ollama_all_providers_in_pipeline -v
 ```
 
 ### Test Multiple Episodes
@@ -472,8 +520,11 @@ pytest tests/e2e/test_ollama_provider_integration_e2e.py::TestOllamaProviderE2E:
 ```bash
 USE_REAL_OLLAMA_API=1 \
 LLM_TEST_MAX_EPISODES=3 \
-pytest tests/e2e/test_ollama_provider_integration_e2e.py::TestOllamaProviderE2E::test_ollama_all_providers_in_pipeline -v
+pytest tests/e2e/test_ollama_provider_e2e.py::TestOllamaProviderE2E::test_ollama_all_providers_in_pipeline -v
 ```
+
+The guardrail and resilience behaviour of the provider is covered by
+`tests/e2e/test_ollama_guardrails_and_resilience_e2e.py`.
 
 ## Performance Tips
 
@@ -569,7 +620,7 @@ ollama pull llama3.3:latest
 # Use Ollama for privacy-sensitive operations
 # Use other providers for speed/cost optimization
 
-transcription_provider: ollama       # Local Ollama transcription (privacy)
+transcription_provider: whisper      # Local Whisper (Ollama cannot transcribe)
 speaker_detector_provider: ollama    # Local speaker detection (privacy)
 summary_provider: ollama             # Local summarization (privacy)
 
@@ -595,7 +646,7 @@ ollama run llama3.3:latest "What is a podcast?"
 
 # 4. Test with podcast_scraper
 podcast-scraper --rss https://example.com/feed.xml \
-  --transcription-provider ollama \
+  --transcription-provider whisper \
   --speaker-detector-provider ollama \
   --summary-provider ollama \
   --max-episodes 1
@@ -606,7 +657,7 @@ podcast-scraper --rss https://example.com/feed.xml \
 ```bash
 # Run with verbose logging
 podcast-scraper --rss https://example.com/feed.xml \
-  --transcription-provider ollama \
+  --transcription-provider whisper \
   --speaker-detector-provider ollama \
   --summary-provider ollama \
   --log-level DEBUG \

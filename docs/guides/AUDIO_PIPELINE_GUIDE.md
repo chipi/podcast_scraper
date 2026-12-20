@@ -35,7 +35,11 @@ public config, but the pass they control runs in the extension. The pyannote sta
 (`pyproject.toml`); the package that installs the diarization stage depends on it.
 
 The sections on diarization, speaker resolution and commercial cleaning describe the behaviour of
-that extension, so you know what to expect when one is installed.
+that extension, so you know what to expect when one is installed. An *extension* is an installed
+Python package that registers *stage hooks* (functions the pipeline calls at fixed points, such as
+"name the speakers" or "cut the ads"); [ADR-176](../adr/ADR-176-extension-seams-for-the-split.md)
+defines the seam. This repository does not say which package to install: use the one your
+deployment provides.
 
 ---
 
@@ -44,7 +48,7 @@ that extension, so you know what to expect when one is installed.
 | Provider | Config value | When to use |
 | -------- | ------------- | ----------- |
 | Local Whisper | `whisper` | Default local path; supports gap-based screenplay, and neural diarization when the extension is installed |
-| Self-hosted GPU Whisper (private network) | `tailnet_dgx_whisper` | Self-hosted GPU primary with cloud fallback (ADR-096, not in this repository); same diarize/screenplay rules as local Whisper |
+| Self-hosted GPU Whisper (private network) | `tailnet_dgx_whisper` | Self-hosted GPU primary with a cloud fallback (`transcription_fallback_provider(s)`); same diarize/screenplay rules as local Whisper |
 | OpenAI | `openai` | Cloud STT (`whisper-1`) |
 | Gemini | `gemini` | Cloud STT; plain text output |
 | Mistral | `mistral` | Cloud STT; plain text output |
@@ -64,6 +68,52 @@ with `diarization_provider`: `local` (pyannote, the default), `tailnet_dgx`, `ge
 
 **Native screenplay:** `deepgram` and `moss` return speaker labels in the transcription call, so
 their screenplay is built without a separate diarization pass, even with `diarize: false`.
+
+---
+
+## Publisher transcripts and the transcript cache
+
+**Publisher transcripts.** When a feed offers a transcript, the pipeline downloads it instead of
+transcribing the audio (`use_publisher_transcripts`, default on; off sends every episode to
+transcription). A publisher transcript skips the repairs below, so its quality is the publisher's.
+Three kinds are refused. A refused transcript is not a failed download: the
+episode is transcribed from its audio instead
+(`workflow/episode_processor.py`, `_REFUSED_TRANSCRIPT_REASONS`).
+
+| Refusal | `transcript_source` | Why |
+| ------- | ------------------- | --- |
+| The file is HTML or JSON | `rejected_unusable_format` | The pipeline cannot turn the container into text |
+| The transcript has no speaker turns | `rejected_no_speaker_turns` | Speaker attribution needs turns; transcription and diarization provide them |
+| The transcript has no punctuation or capitals | `rejected_unpunctuated` | It has no sentence ends, which breaks everything that needs sentences |
+
+**Transcript cache.** With `transcript_cache_enabled` (default on), a finished transcript is stored
+under `.cache/transcripts` (or `transcript_cache_dir`) and replayed for the same audio. The cache
+key is a hash of the start of the original audio file plus a fingerprint of four inputs: the
+transcription provider that produced the text, its model, the preprocessing settings, and the
+speaker stage that follows transcription (`dz=off` when nothing diarizes, else `dz=<diarization_provider>`;
+`_speaker_stage_fingerprint` in `workflow/episode_processor.py`). A cache hit skips the speaker
+stage, so a transcript stored by a run without that stage is not replayed to a run that has it.
+The first run after you turn diarization on, or install the extension that provides it, misses the
+cache once.
+
+**Repairs after transcription.** The pipeline checks the Whisper result and records what it did in
+the `.asr.json` sidecar next to the transcript (`workflow/episode_processor.py`):
+
+| `.asr.json` key | What happened | Code |
+| --------------- | ------------- | ---- |
+| `digital_silence_trimmed` | Digital silence (true zeros) at either end of the audio was cut before transcription, because Whisper fills it with an invented line. The result is shifted back to episode time. | `transcription/digital_silence.py` |
+| `invented_lines_removed` | Segments whose whole text is a subtitle credit or video sign-off that nobody said were dropped | `transcription/invented_lines.py` |
+| `punctuation`, `unpunctuated_windows`, `punctuation_repair` | A transcript with no sentence punctuation was detected, and windows were transcribed again with a punctuated prompt | `transcription/punctuation.py`, `punctuation_repair.py` |
+| `untranscribed_speech`, `speech_recovery` | Speech the diarizer heard but the transcript has no words for was cut out, transcribed alone and spliced in as segments tagged `recovered` | `transcription/gap_recovery.py` |
+| `silent_gap_recovery`, `stretched_word_recovery`, `stretched_words` | Transcript gaps with no diarized voice, and words timed far longer than speech takes, were checked or transcribed again | `transcription/gap_recovery.py` |
+
+The last two rows depend on the diarization pass, so they appear only when the extension ran it.
+The setting `transcription_recover_silent_gaps` (default on) belongs to the extension, not to this
+repository's config.
+
+**Silence removal.** `preprocessing_silence_removal` is off by default. Removing interior silence
+shortens the audio the transcriber sees, so every timestamp after a removed pause lands early. The
+setting exists for audio whose timestamps you do not use.
 
 ---
 
@@ -113,8 +163,8 @@ installs the diarization stage.
 **CLI:** `--diarize`, `--no-diarize`, `--hf-token`, `--diarization-num-speakers`, etc. (the flags
 are defined in `cli.py`; the pass they enable is the extension's).
 
-On failure (missing token, import error, runtime error), the extension's pass is expected to fall
-back to the gap-based screenplay.
+When the pass fails (missing token, import error, runtime error), the extension logs the failure
+and the episode keeps the gap-based screenplay.
 
 ---
 
@@ -126,7 +176,8 @@ and diarization runs *before* the roster. Metadata detection (feed, title, descr
 first and is carried in as constraints; it never reads the audio.
 
 1. **Metadata (who).** Feed metadata states the hosts (the host count caps the roster); NER over
-   title and description yields guests and everyone the episode names.
+   title and description yields guests and everyone the episode names. The feed's `itunes:author`
+   names travel with every episode and reach each naming call as roster input.
 2. **Transcription (words).** Audio becomes a transcript and time-coded segments, raw, with ads
    still in and no labels. This step is in this repository.
 3. **Diarization (which voice).** Anonymous `SPEAKER_00`, `SPEAKER_01`, ... clusters with
@@ -142,6 +193,9 @@ first and is carried in as constraints; it never reads the audio.
 Every voice, named or unnamed, carries a `role` of `host`, `guest`, or `unknown` in the
 diagnostics sidecar; `role=unknown` is the explicit "cannot tell host vs guest" bucket.
 
+The extension chooses its naming rules through a versioned labeling profile (its `labeling_profile`
+setting, default `naming-4`), and records the profile in the per-episode sidecar.
+
 ---
 
 ## API audio chunking
@@ -151,9 +205,15 @@ Cloud transcription providers enforce upload size limits. **`AudioChunker`**
 chunk, and merges text with overlap deduplication.
 
 Triggered from `workflow/episode_processor.py` when post-preprocess audio exceeds the provider cap
-(`openai`, `groq`, `gemini`, `mistral`, `deepgram` and `moss`; `_API_CHUNKING_PROVIDERS`). The
-duration governor is `transcription_max_chunk_duration_seconds`. Local Whisper is not chunked by
-this mechanism.
+(`openai`, `groq`, `gemini`, `mistral`, `deepgram` and `moss`; `_API_CHUNKING_PROVIDERS`). The caps
+are per-provider functions in `utils/audio_payload_limits.py`, not settings:
+
+| Cap | Where it applies |
+| --- | ---------------- |
+| Bytes per request (`transcription_max_bytes`) | 25 MiB for `openai`, `groq` and any provider without its own value; 64 MiB for `gemini`; 500 MiB for `mistral`; 2 GiB for `deepgram` and `moss` |
+| Duration per request (`transcription_max_chunk_duration_seconds`) | 1,400 s for OpenAI `gpt-4o-transcribe` and `gpt-4o-mini-transcribe`; 1,500 s for Mistral chat-style models (a model name with "transcribe" in it has no cap) and for `moss`; none for the other providers and models |
+
+Local Whisper is not chunked by this mechanism.
 
 ---
 
@@ -165,6 +225,22 @@ extension's cleaner scores **text patterns** and **positional heuristics** (intr
 outro clusters) on transcript text, so it benefits all transcription providers. When diarization
 segments are available, they adjust confidence (host monologue boost, guest disqualify,
 duration/topic hints).
+
+**What the ad cut removes.** The extension's ad cut produces the ad-free transcript
+(`<base>.adfree.txt`) that grounded insights and quotes read:
+
+- It runs an English and a German pattern set over every transcript, whatever language the feed
+  declares, because German ad breaks occur inside feeds tagged English. Other languages have no
+  pattern set.
+- A sponsor read is cut with its opener and its body. A later sentence that names the sponsor in
+  its capitalised form is cut too, when the same read gives an address or a code. Ordinary and
+  lower-case words stay.
+- Offsets that analysis stores (a quote's `char_start` and `char_end`) are positions in the served
+  ad-free text, not in the raw transcript. When the corpus stores a served ad-free document, an
+  ad-free file on disk is used only if its SHA-256 matches that document, and the document
+  replaces it otherwise.
+
+Without the extension none of this runs and the ad-free file is not written.
 
 What ships here is the pattern-based cleaner used before summarization
 (`cleaning/pattern_based.py`, `PatternBasedCleaner`), which the `transcript_cleaner` hook returns
@@ -220,8 +296,8 @@ Details: [Profiles README](https://github.com/chipi/podcast_scraper/blob/main/co
 
 ## Progress indicator
 
-Per-episode nested Whisper `"Transcribing"` progress was removed. The batch-level transcription bar
-in the processing stage is the sole progress indicator during local Whisper runs.
+During local Whisper runs the batch-level transcription bar in the processing stage is the only
+progress indicator; there is no per-episode bar.
 
 ---
 
@@ -232,6 +308,8 @@ in the processing stage is the sole progress indicator during local Whisper runs
 | `diarize: true` but no speaker labels, no diarization sidecars | No extension installed that provides the diarization stage | Install it; this repository does not run pyannote |
 | Diarization skipped with warning (extension installed) | No usable `HF_TOKEN`: both the default `community-1` and the `3.1` fallback are gated | Export `HF_TOKEN` for an account that accepted the model's terms; a fine-grained token also needs "public gated repositories" |
 | Config error `diarize=true requires a transcription_provider…` | `diarize: true` with `gemini` or `mistral` | Use an eligible provider (`whisper`, `tailnet_dgx_whisper`, `openai`, `groq`, `deepgram`, `moss`) or drop `diarize` |
+| An episode with a publisher transcript was transcribed anyway | The publisher transcript is HTML or JSON, has no speaker turns, or has no punctuation; the pipeline refuses it and transcribes the audio | Expected; see [Publisher transcripts and the transcript cache](#publisher-transcripts-and-the-transcript-cache) |
+| No speaker labels after you turned `diarize` on, or after you installed the extension | A transcript cached by a run without the speaker stage; the key now includes that stage, so the first run after the change misses the cache | Expected once; a stale entry is not replayed. If labels are still missing, check that the extension is installed |
 | Deepgram validation error | Missing API key | Set `DEEPGRAM_API_KEY` |
 | Oversize API upload still fails | File exceeds chunk merge limits | Check ffmpeg; see chunker logs; lower preprocessing bitrate |
 

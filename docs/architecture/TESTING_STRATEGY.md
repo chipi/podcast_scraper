@@ -511,12 +511,12 @@ The decision questions above provide a quick way to determine test type. For cri
     Transformers). Tests: complete workflows,
     error scenarios (API failures, rate limits).
 
-#### Cross-cutting provider E2E (ADR-099 / ADR-100)
+#### Cross-cutting provider E2E (ADR-100 / ADR-105)
 
-Two separate E2E suites exercise the provider-cross-cutting
+These suites exercise the provider-cross-cutting
 `providers/guardrails/` and `providers/resilience/` layers against the
 shared mock server, independent of the per-provider happy-path E2E above.
-They were added during #999 / #1003 because the per-provider e2e suites
+They exist because the per-provider e2e suites
 only cover the happy path and would silently miss regressions in
 either the guardrail wiring or the wrap-into-`ProviderRuntimeError`
 trap (see [ADR-100 §A](../adr/ADR-100-response-shape-guardrails-for-cloud-llm-providers.md#a-the-except-guardrailviolation-raise-clause)).
@@ -524,7 +524,9 @@ trap (see [ADR-100 §A](../adr/ADR-100-response-shape-guardrails-for-cloud-llm-p
 | Suite | Coverage |
 | --- | --- |
 | `tests/e2e/test_cloud_guardrails_e2e.py` | Each cloud provider's `summarize()` against an injected `200 OK + bad-shape` response from the mock server; asserts `GuardrailViolation` propagates raw (not wrapped). Empty content, thinking-prose, `finish_reason=length` per provider. |
-| `tests/e2e/test_cloud_resilience_e2e.py` | Each cloud provider's `summarize()` against an injected permanent 5xx; asserts `ProviderRuntimeError` surfaces with the right provider/stage tag. Baseline for the broader resilience matrix gap documented in the original resilience-gap audit (retired WIP doc). |
+| `tests/e2e/test_cloud_resilience_e2e.py` | Each cloud provider's `summarize()` against an injected permanent 5xx; asserts `ProviderRuntimeError` surfaces with the right provider/stage tag. |
+| `tests/e2e/test_ollama_guardrails_and_resilience_e2e.py` | The same checks for Ollama's `summarize()`: empty content and thinking-prose raise `GuardrailViolation`, permanent 5xx surfaces `ProviderRuntimeError`, transient 5xx recovers, a tight client timeout surfaces. |
+| `tests/e2e/test_cloud_guardrails_fallback_e2e.py` | A guardrail violation on the primary provider reaches `FallbackAwareSummarizationProvider`, and the fallback provider's response is what returns. |
 | `tests/e2e/test_tailnet_dgx_e2e.py` | Self-hosted whisper / diarize equivalents: 5xx → cloud-fallback, watchdog-hang → cloud-fallback, guardrail-violation → cloud-fallback. |
 | `tests/integration/podcast_scraper/test_e2e_mock_server_guardrail_injection.py` | The `inject_violation` / `_pop_injected_violation` / `clear_violations` class methods on the mock server itself, isolated from any provider. |
 | `tests/unit/podcast_scraper/providers/test_cloud_guardrails_wiring.py` | Per-provider wiring smoke-tests for `check_chat_response` at each call site, using fake SDK response objects. Catches a guardrail wired with the wrong `service=` label or wrong content path. |

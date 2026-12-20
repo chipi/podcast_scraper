@@ -3,7 +3,8 @@
 `make pipeline-check` runs the pipeline under a set of **variants** (a locale today; a profile or
 any config override through the same mechanism), records **every decision** the pipeline makes,
 and compares runs. It is the standard check before merging a change to the pipeline's
-language-, naming-, ad-, transcript- or search-routing code (#2287).
+language-, naming-, ad-, transcript- or search-routing code
+([issue 2287](https://github.com/chipi/podcast_scraper/issues/2287)).
 
 It answers two questions with one machinery:
 
@@ -69,6 +70,13 @@ candidate's corpus.
 A base ref without some stage (`main` before the multilingual work has no language gate) records
 it as absent; the comparator never treats "absent" as "identical".
 
+Three drivers import modules by paths under this package that this repository does not ship: host
+detection (`podcast_scraper.speaker_detectors.hosts`), speaker naming
+(`podcast_scraper.providers.ml.diarization.pipeline`) and ad removal
+(`podcast_scraper.gi.ad_regions`). When an import fails, the driver records the stage as `absent`
+(`drivers.py`, `_import`). On a checkout of this repository those three stages are therefore
+`absent`, and the report says nothing about hosts, naming or ad removal.
+
 ## Reading the report
 
 The verdict line comes first. Then one section per check:
@@ -90,7 +98,7 @@ checked statically by a test, not traced.
 
 ### What a hole looks like
 
-Run against the commit before the `en_US` host fix (c7a2bcc50), the `english` check reports:
+Run against a checkout from before the `en_US` host fix, the `english` check reports:
 
 ```text
 Host detection — `…hosts._HOST_PHRASES_BY_LANGUAGE (called from …/hosts.py:851)`: looked up 'en_gb' under 'en_GB'
@@ -121,8 +129,9 @@ Shipped checks:
 
 - `english` — 40 English fixture episodes under `en`, `en-US`, `en_GB`, `English`, `eng` and
   `override:en`: every choice resolves to `en`, all six behave identically, and hosts / naming /
-  ad removal / transcript selection equal the base.
-- `no-language` — a feed that declares nothing is refused before download (#2283).
+  ad removal / transcript selection equal the base (the hosts, naming and ad-removal stages are
+  only exercised where their modules import, see above).
+- `no-language` — a feed that declares nothing is refused before download.
 - `portuguese-variants` — `pt`, `pt-BR`, `pt-PT` on the Portuguese fixture feed, report only.
 
 ## Real-episode mode (GPU host)
@@ -141,8 +150,10 @@ The runs, in order (each in `.test_outputs/pipeline-check/real/<run>/`, log in `
 1. **`warmup`** (base code) — the only run that transcribes and diarizes; it fills a transcript
    cache shared by every run. **Never compared**: a cache miss and a cache hit take different code
    paths and record different stages, so mixing them would make the base differ from itself.
-2. **`warmup-candidate`** — the cache KEY includes the transcription provider's name, which two
-   refs may spell differently (a failover wrapper on one, the bare provider on the other). The
+2. **`warmup-candidate`** — the cache KEY includes the transcription provider's name (with its
+   model, the preprocessing settings and the speaker stage), and two refs may spell the name
+   differently (an older ref keyed the cache on a failover wrapper's name, a newer one on the
+   provider that transcribed). The
    candidate warms up under its own key, then every entry for the same audio is given the base's
    transcript, so both sides read byte-identical text.
 3. **`base-1`, `base-2`, `candidate`** — all cache hits on that one transcript. The two base runs
@@ -172,16 +183,11 @@ archive; a check must never upload) and `vector_search: false`.
 the tool or the expectations, instead of spending the GPU host again. Delete a run's directory to
 re-run just that run.
 
-**Only run real mode when the GPU host is quiet** — it may share the GPU with other workloads, and a busy GPU
-makes a 30-minute episode take an hour in the Whisper queue. Check the GPU first:
+**Only run real mode when the GPU host is quiet.** It may share the GPU with other workloads, and a
+busy GPU makes every episode wait in the Whisper queue. Check the GPU's utilisation in your own
+monitoring first.
 
-```bash
-curl -s http://<metrics-host>:8428/api/v1/query --data-urlencode \
-  'query=avg_over_time(DCGM_FI_DEV_GPU_UTIL[10m])' | grep -o '"value":\[[^]]*\]'
-```
-
-Cost: ASR twice per episode (the two warm-ups), plus five LLM passes. On a quiet GPU host one
-35-minute episode took about 45 minutes in total (2026-10-06).
+Cost: ASR twice per episode (the two warm-ups), plus five LLM passes.
 
 ## Limits
 
