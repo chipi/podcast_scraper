@@ -1,6 +1,9 @@
 # Unified Corpus Ontology (v2)
 
-**Status:** v2 (RFC-097, 2026-06-20). Consolidates the prior KG v1.2
+**Status:** v2 (RFC-097, 2026-06-20). For KG files, [ontology v3](ontology-v3.md) (KG 3.0)
+supersedes it: the KG 3.0 corpus migration (`m0051_kg_3_0`) rewrites every served KG file to 3.0,
+and readers map 3.0 back to the 2.x names in this page (`kg/read_view.py`). This page stays the
+reference for those names and for the GI contract. It consolidates the prior KG v1.2
 ontology and GIL v2.0 ontology into a single per-corpus shape. The
 canonical [`docs/architecture/kg/ontology.md`](../kg/ontology.md) and
 [`docs/architecture/gi/ontology.md`](../gi/ontology.md) are superseded

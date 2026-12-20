@@ -1,8 +1,9 @@
-# Unified Corpus Ontology v3 (proposed design)
+# Unified Corpus Ontology v3
 
-**Status:** Proposed, 2026-11-11. The design for R3a, the schema half of ontology v3, built in the
-core release ([ADR-178](../../adr/ADR-178-ontology-v3-in-two-halves.md)). It extends
-[ontology v2](ontology.md), which stays the source of truth until KG 3.0 ships. The name follows
+**Status:** Accepted and built. R3a, the schema half of ontology v3, shipped in the core release
+([ADR-178](../../adr/ADR-178-ontology-v3-in-two-halves.md)); R3b, the corpus migration
+`m0051_kg_3_0`, rewrites every served KG file to 3.0. It extends [ontology v2](ontology.md), whose
+2.x names readers still use through one adapter (`kg/read_view.py`). The name follows
 decision T-7: ontology v3, with the artifact schemas at **KG 3.0** (here, public) and **GI 4.0**
 (the private extension's, which follows the evidence contract below).
 
@@ -163,8 +164,9 @@ them.
 
 ## Reading v2 artifacts as v3
 
-Readers accept KG 2.x and GI 3.x until E06, through one adapter, so no surface has two code
-paths:
+Readers accept KG 2.x and GI 3.x through one adapter, so no surface has two code paths. The
+design ended the adapter at the corpus database cut-over (E06); the adapter is still in the code
+(`kg/read_view.py`), so 2.x files still read:
 
 | v2 | Read as |
 | --- | --- |
@@ -189,7 +191,7 @@ corpus to v3. Until then, podcasts keep writing KG 2.x and GI 3.x.
   `ground_truth/extracted_topics.json` (2026-11-29).
 - **What it passes:** v3's shape checks (node and edge types, edge ends `from` and `to`, the item
   id, the document reference). It does not pass strict validation: making the files strictly v3
-  is R3b's migration, which decides what each extra property becomes.
+  is R3b's migration (`m0051_kg_3_0`), which decides what each extra property becomes.
 - **Never written back:** a view carries `adapted_from`, the version it was read from.
 - **The transcript variant needs the episode's language** as well as the file name. For a
   non-English episode `<base>.txt` is the English render (`en`) and `<base>.<lang>.txt` the
@@ -204,10 +206,11 @@ corpus to v3. Until then, podcasts keep writing KG 2.x and GI 3.x.
 
 ## Validation
 
-- `kg.schema.json` gains a 3.0 shape, selected by `schema_version`. The 2.x shapes stay valid
-  until E06.
-- The change touches the schemas, so its PR carries a corpus migration or the guard's "migration
-  not required" reason: none is needed, since nothing is rewritten in R3a.
+- The 3.0 shape is its own file, `kg.v3.schema.json`, beside the 2.x `kg.schema.json`; the
+  validator picks one by `schema_version` (`kg/schema.py`). The 2.x shapes stay valid while the
+  read adapter does.
+- R3a rewrote nothing, so its PR carried the guard's "migration not required" reason; the rewrite
+  is R3b's corpus migration.
 - Tests:
   - minimal valid and invalid v3 artifacts for a podcast item and a test-type item;
   - a mixed fixture corpus (KG 2.x beside 3.0) read by every route that reads the graph;

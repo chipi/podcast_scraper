@@ -8,7 +8,7 @@ This guide explains how to use different Docker image variants based on your nee
 
 | Variant | `INSTALL_EXTRAS` | Example tag | Size | Use Case | Dependencies |
 | ------- | ---------------- | ----------- | ---- | -------- | ------------ |
-| **LLM-only** | `llm` | `:llm` | ~200-300MB | Cloud API providers only | Core + the `[llm]` extra (OpenAI, Gemini, Anthropic, Mistral, Deepgram SDKs) |
+| **LLM-only** | `llm` | `:llm` | Well below ML-enabled | Cloud API providers only | Core + the `[llm,search,sentry,langfuse,news]` extras (cloud SDKs, plus CPU torch and LanceDB for the vector index) |
 | **ML-enabled** | `ml` (default) | `:ml` | ~1-3GB | Local ML models (Whisper, spaCy, Transformers) | Core + the `[ml]` extra |
 
 An empty `INSTALL_EXTRAS` installs the core only: no cloud SDKs and no local ML. It is a valid build (CI's `docker-build-fast` job uses it for smoke tests), but it cannot run any provider that needs a third-party SDK.
@@ -31,8 +31,8 @@ docker run -v /host/config.yaml:/app/config.yaml \
 
 **Benefits:**
 
-- **Smaller image**: ~200-300MB vs ~1-3GB (90%+ size reduction)
-- **Faster builds**: No ML dependencies to download/compile
+- **Smaller image**: no Whisper, spaCy or Pegasus, and no preloaded models (about 1-3GB for the ML variant)
+- **Faster builds**: No local ML stack to download/compile
 - **Faster startup**: No model loading overhead
 - **Lower resource usage**: No GPU/CPU-intensive ML libraries
 
@@ -79,7 +79,7 @@ docker run -v /host/config.yaml:/app/config.yaml \
 Controls which optional dependencies to install:
 
 - `""` (empty) = Core only (no cloud SDKs, no local ML)
-- `"llm"` = Core + cloud API SDKs (`pip install '.[llm]'`; no torch, spaCy or lancedb)
+- `"llm"` = Core + cloud API SDKs (`pip install '.[llm,search,sentry,langfuse,news]'`, with CPU torch and LanceDB from `[search]` so cloud profiles can build the vector index; no spaCy or Whisper)
 - `"ml"` = Core + ML dependencies (ML-enabled variant, default)
 
 **Example:**
@@ -291,10 +291,10 @@ jobs:
 
 | Variant | Base Image | Dependencies | Models | Total |
 | ------- | ---------- | ------------ | ------ | ----- |
-| LLM-only | ~150MB | ~50MB | 0MB | ~200MB |
+| LLM-only | ~150MB | Cloud SDKs, CPU torch, LanceDB (not re-measured) | 0MB | Well below ML-enabled |
 | ML-enabled | ~150MB | ~500MB | ~1-2GB | ~1.5-2.5GB |
 
-**Note:** Actual sizes vary based on:
+**Note:** Measure your own build with `docker images`. Actual sizes vary based on:
 
 - Base image version
 - Dependency versions

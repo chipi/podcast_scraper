@@ -13,7 +13,7 @@ an installed extension — used by the server and graph build to
 accept older artifact shapes without an in-place upgrade. See the [Corpus upgrade framework](../guides/CORPUS_UPGRADE.md#other-migration-surfaces-in-the-repo)
 guide's "Other migration surfaces" section.
 
-> **For agents updating this guide:** every version bump on `pyproject.toml` needs a matching
+> **When you update this guide:** every version bump on `pyproject.toml` needs a matching
 > `vN.N.0 to vN.N+1.0` section here documenting API-visible changes. If the release also ships a
 > framework migration (`upgrade/migrations/mNNNN_*`), the guide's version section MUST cite it and
 > link to [CORPUS_UPGRADE.md](../guides/CORPUS_UPGRADE.md). The trigger conditions for adding a
@@ -40,6 +40,11 @@ See [Corpus upgrade framework (#862)](../guides/CORPUS_UPGRADE.md) for the full
 registered-migrations list and the ledger model. Fresh corpora produced by v2.7.0's
 pipeline land at the current version and need no upgrade.
 
+These `make` targets upgrade a corpus of files. A corpus served from the database is upgraded
+with `python -m podcast_scraper.cli upgrade run --database`, as the `migrator` role, one
+pending migration at a time; see
+[Corpus upgrade framework — Migrations on rows](../guides/CORPUS_UPGRADE.md#migrations-on-rows).
+
 ### Storage: FAISS retired → two-tier LanceDB (ADR-099 / #995)
 
 FAISS is removed from the hot path. Search now runs on a two-tier LanceDB index
@@ -65,8 +70,8 @@ Grounded Insight artifacts (`*.gi.json`) move to `schema_version: 3.0`:
   (`claim` / `observation`); out-of-vocab labels become `unknown`.
 - KG-side `MENTIONS` edges (Topic → Episode discovery) stay untouched by design.
 
-**Migration:** `m0003_gi_v3_typed_mentions` handles this per-file when
-`make upgrade-corpus` runs. Idempotent — a `.gi.json` already at 3.0 with typed edges
+**Migration:** `0003_gi_v3_typed_mentions` handles this per file when `make upgrade-corpus`
+runs. It ships with the installed extension that writes GI, not with this package. Idempotent — a `.gi.json` already at 3.0 with typed edges
 passes through unchanged.
 
 **API impact:** consumers reading `gi.json` directly must accept both edge-type sets
@@ -122,7 +127,9 @@ v2.6.0 adds **viewer and HTTP** capabilities; the core library API is unchanged.
 
 ### Feeds API and jobs: structured `feeds.spec.yaml` (RFC-077 / #626)
 
-- **Canonical corpus feeds file** is **`feeds.spec.yaml`** at the corpus root (root object with **`feeds`** array). The viewer **`GET`/`PUT /api/feeds`** contract uses JSON **`{ "feeds": [...] }`** (not **`urls`**).
+- **Canonical corpus feeds file** is **`feeds.spec.yaml`** at the corpus root (root object with **`feeds`** array). The viewer **`GET`/`PUT /api/feeds`** contract uses JSON **`{ "feeds": [...] }`** (not **`urls`**). Since 2.7.0, a `PUT` must state `audience: public` or `audience: review`
+  on each new entry and may not drop one already stated; changing an audience goes through
+  `PUT /api/feeds/audience` ([HTTP API](HTTP_API.md)).
 - **Pipeline jobs** subprocess passes **`--config`** and **`--feeds-spec`** (when the file exists) to `python -m podcast_scraper.cli`, matching the main CLI flags. Manual runs often add **`--profile <name>`** alongside **`--config`** for the same merge semantics; see [CLI.md — Quick Start](CLI.md#quick-start).
 - **Migration from `rss_urls.list.txt`:** convert one URL per line to `feeds: ["https://...", ...]` in YAML or JSON, save as **`feeds.spec.yaml`**, or use **`config/examples/feeds.spec.example.*`** as a template. **`--rss-file`** remains supported on the CLI for line lists but is not what the Feeds API or job runner use.
 
@@ -193,7 +200,7 @@ count, summary = podcast_scraper.run_pipeline(config)
 
 | Version | Date | Highlights |
 | ------- | ---- | ---------- |
-| **v2.7.0** | 2026-07 | Two-tier LanceDB hybrid retrieval (RFC-090 / ADR-099, FAISS retired), v3 GI schema with typed mentions (RFC-097), RFC-088 enrichment layer, `make export-corpus` / `import-corpus` (#1175), upgrade-check gates in restore paths (#1176). |
+| **v2.7.0** | 2026-07 | Two-tier LanceDB hybrid retrieval (RFC-090 / ADR-099, FAISS retired), v3 GI schema with typed mentions (RFC-097), RFC-088 enrichment layer, upgrade-check gates in restore paths (#1176). |
 | **v2.6.0** | 2026-04 | Corpus Library `/api/corpus/*`, index rebuild API, viewer Library UX, profile tooling. |
 | **v2.5.0** | 2026-02 | LLM provider expansion, production hardening, MPS exclusive mode, LLM metrics. |
 | **v2.4.0** | 2026-01 | Multi-provider ecosystem, production defaults, cache CLI. |

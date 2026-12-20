@@ -31,41 +31,65 @@ The `models` module defines core data structures:
 
 ### Working with Episodes
 
+The pipeline builds these from a parsed feed; you rarely construct them yourself. An `Episode`
+keeps the feed's `<item>` element it came from, and its index in the feed (0 is the newest).
+
 ```python
+import xml.etree.ElementTree as ET
+
 from podcast_scraper.models import Episode
 
+item = ET.fromstring("<item><title>Episode 1: Introduction</title></item>")
 episode = Episode(
-    number=1,
-    title="Example Episode",
-    link="https://example.com/episode-1",
-    transcript_url="https://example.com/transcript.txt",
+    idx=0,
+    title="Episode 1: Introduction",
+    title_safe="episode-1-introduction",
+    item=item,
+    transcript_urls=[("https://example.com/transcript.vtt", "text/vtt")],
     media_url="https://example.com/audio.mp3",
-    media_type="audio/mpeg"
+    media_type="audio/mpeg",
 )
 
-print(f"Episode {episode.number}: {episode.title}")
-print(f"Transcript: {episode.transcript_url}")
+print(f"Episode {episode.idx}: {episode.title}")
+print(f"Transcripts: {episode.transcript_urls}")
+```
+
+Output:
+
+```text
+Episode 0: Episode 1: Introduction
+Transcripts: [('https://example.com/transcript.vtt', 'text/vtt')]
 ```
 
 ### Working with Feeds
 
+An `RssFeed` holds the channel's fields and its raw `<item>` elements; episodes are made from
+those items.
+
 ```python
-from podcast_scraper.models import RssFeed, Episode
+import xml.etree.ElementTree as ET
 
-# Create episodes
-ep1 = Episode(number=1, title="Ep 1", link="...", media_url="...")
-ep2 = Episode(number=2, title="Ep 2", link="...", media_url="...")
+from podcast_scraper.models import RssFeed
 
-# Create feed
+items = [ET.fromstring("<item><title>Ep 1</title></item>"),
+         ET.fromstring("<item><title>Ep 2</title></item>")]
 feed = RssFeed(
     title="Example Podcast",
-    description="A great podcast",
-    link="https://example.com",
-    episodes=[ep1, ep2]
+    items=items,
+    base_url="https://example.com/feed.xml",
+    description="An example feed",
+    language="en-US",
 )
 
 print(f"Feed: {feed.title}")
-print(f"Episodes: {len(feed.episodes)}")
+print(f"Items: {len(feed.items)}")
+```
+
+Output:
+
+```text
+Feed: Example Podcast
+Items: 2
 ```
 
 ## See Also

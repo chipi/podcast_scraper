@@ -16,7 +16,7 @@ Guide lists the bump earlier for historical reasons; **follow this order** when 
 **Related**
 
 - [ADR-031: Mandatory Pre-Release Validation](../adr/ADR-031-mandatory-pre-release-validation.md)
-  — target: a single `make pre-release` gate (script not implemented yet; see Phase 3).
+  — implemented as the single `make pre-release` gate (see Phase 3).
 - [Releases index](../releases/index.md) — published `RELEASE_vX.Y.Z.md` files and history.
 
 ---
@@ -126,6 +126,29 @@ spelling, tests, coverage-enforce, docs, build — includes `make build`).
 ```bash
 make quality       # radon, vulture, interrogate, codespell — resolve or document
 ```
+
+### Phase 3b — Migration lock `[manual]`, only for a release that carries corpus migrations
+
+**Skip for:** A release that registers no corpus migration.
+
+**Inputs:** The migrations registered on the release branch, each with its change record under
+`docs/wip/changes/` (see [Corpus change method](CORPUS_CHANGE_METHOD.md)).
+
+**Steps:**
+
+1. Register every new migration first. A migration's digest covers its import closure, and
+   `upgrade/registry.py` is inside every closure, so any later registry edit stales every
+   shipped outcome.
+2. Rebuild the outcomes after the last registration. The rebuild is the last code commit before
+   the tag: any later change to a migration or a shared module needs another rebuild.
+3. Put each new outcome's sha256 in its record's step-8 section.
+4. Run the landing test (`quality/test_change_gate.py`): `check_landing` must return nothing.
+5. Re-pin an installed extension to the lock commit when it ships migrations of its own.
+6. Push the branch. A push to a release or batch branch listed in the `python-app.yml` push
+   filter runs the full integration and e2e suites; Stack test publishes images only from `main`
+   or a `release/*` branch, and only after Python application succeeds on the same commit.
+
+**Gate:** `check_landing` is empty and the Python application run on the lock commit is green.
 
 **Outputs:** Green exit codes; `dist/` or `.build/dist/` artifacts.
 
@@ -263,6 +286,9 @@ Then publish GitHub Release:
 gh release create vX.Y.Z --title "vX.Y.Z" --notes-file docs/releases/RELEASE_vX.Y.Z.md
 ```
 
+The operator-dispatched `release.yml` workflow (version input) can do the draft instead: it runs
+ci-fast, builds the release notes and creates a draft GitHub Release for the operator to publish.
+
 Optional post-release dev version bump (Development Guide section 8).
 
 **Outputs:** Git tag; GitHub Release with notes.
@@ -317,7 +343,7 @@ Items that would close gaps between the current manual workflow and full automat
 | **R-01** | **`make pre-release`** — `scripts/pre_release_check.py` + `make ci` | **Done** | Version + release notes file + index; `make ci` covers tests/docs/build |
 | **R-02** | **`make bump VERSION=X.Y.Z`** — `scripts/tools/bump_version.py` | **Done** | Dirty tree / existing tag guards; follow-up: optional `make quality` inside pre-release |
 | **R-03** | **External link checker** — periodic or pre-release job (e.g. `lychee` or `linkchecker`) against the built site to catch 404s on external URLs that `make docs --strict` does not verify. | Small | Phase 4 link coverage |
-| **R-04** | **Tag-triggered GitHub Release workflow** — `.github/workflows/release.yml`: on `push` of `v*` tag, build, optionally publish to PyPI or registry, create GitHub Release from `docs/releases/RELEASE_vX.Y.Z.md`. | Medium | Phase 7 CI automation |
+| **R-04** | **Release workflow** — `.github/workflows/release.yml` exists and is operator-dispatched (`workflow_dispatch`, `version` input): it runs ci-fast, builds release notes and creates a **draft** GitHub Release; deploy is not wired in. Still planned: a `v*` tag trigger, publishing to PyPI or a registry, and creating the Release from `docs/releases/RELEASE_vX.Y.Z.md`. | Partly done | Phase 7 CI automation |
 | **R-05** | **Diff-to-docs mapper** — lightweight script or agent skill: given `git diff --name-only`, output the list of docs from the Phase 4 sweep table that should be reviewed. Input: ref range. Output: file list + "review needed" flag. | Small | Phase 4 agent execution |
 
 ---

@@ -56,7 +56,44 @@ python -m podcast_scraper.cli upgrade verify  --corpus-dir $CORPUS_DIR
   already recorded. Re-runs are safe — steps are idempotent (the native reindex builds
   the index in place) and recorded steps are skipped.
 - **Stop on failure:** if a step fails, earlier steps stay recorded; fix and re-run
-  to resume from the failed step.
+  to resume from the failed step. This is the model for migrations on files. A migration on
+  rows runs in one transaction: a failed `verify_rows` rolls the whole run back (exit 1). See
+  [Migrations on rows](#migrations-on-rows).
+
+## Migrations on rows
+
+Once the corpus is served from the database, a migration changes rows, not files
+([RFC-135](../rfc/RFC-135-corpus-migrations-on-rows.md)). The steps above describe migrations on
+files; this section covers the rows path.
+
+```bash
+python -m podcast_scraper.cli upgrade run --database [--dry-run] [--yes] \
+  [--accept-plan-diff FILE] [--search-index PATH] [--feed-snapshot DIR] [--reply-snapshot DIR]
+python -m podcast_scraper.cli upgrade undo     --migration ID [--dry-run] [--yes]
+python -m podcast_scraper.cli upgrade surfaces --migration ID
+python -m podcast_scraper.cli upgrade rerun    --migration ID ...
+python -m podcast_scraper.cli upgrade verify   [--only ID]
+```
+
+- It runs as the `migrator` role, under the exclusive corpus lease, and applies **only the first
+  pending** rows migration; run the command again for the next one. Without `--yes` and without
+  a terminal it refuses.
+- `--search-index`, `--feed-snapshot` and `--reply-snapshot` give a migration the stored
+  evidence it reads (a copy of the search index, of the feeds from `upgrade feed-snapshot`, of
+  the stored summary replies from `upgrade reply-snapshot`).
+- A migration from `0031` on is a *regime* migration: it applies only as it was measured. The
+  outcome hook refuses (exit 3) when the migration is not the first pending one, when the
+  database's applied set is not the one the outcome was measured on, or when the installed code's
+  digest is not the measured one; it stops (exit 4) when the plan differs from the measured plan
+  and no accept file explains every difference. Exit 5 means the apply stands and the undo is
+  named; exit 6 means it committed and an after-commit surface failed (`upgrade surfaces` runs
+  it again).
+- Every write leaves a receipt with the row's before-image. `upgrade undo` restores from the
+  receipts, all or nothing: it refuses before any write if a restored row would collide on a
+  unique key, rebuilds the projections, and cannot go back past a later build that rewrote the
+  same rows.
+
+How a change is planned, measured and shipped: [Corpus change method](CORPUS_CHANGE_METHOD.md).
 
 ## Forward-compatibility with a database
 
@@ -115,7 +152,7 @@ X.Y this was checked" — future migrations can rely on that history.
    through `Extension.corpus_migrations` instead ([ADR-174](../adr/ADR-174-extension-corpus-migrations.md)).
    The numbering is one sequence across every package, so take the next number
    no installed package uses. The registry refuses a number used twice and the
-   retired `0032`.
+   retired `0032` and `0067`.
 3. **Bump the producer format version.** Edit
    `config/corpus_snapshot_format.json` and increment `corpus_format_version`
    when the migration is user-visible in the on-disk corpus (any change a
@@ -130,8 +167,10 @@ X.Y this was checked" — future migrations can rely on that history.
 5. **Test.** Add unit coverage in `tests/unit/upgrade/test_migration_NNNN.py`
    (mirror the shape of `test_migration_0002.py` — cover apply on unstamped,
    apply on already-applied, verify, and any error branches). Extend
-   `tests/integration/upgrade/test_end_to_end.py` with the new step's row in
-   the "no FAISS" walk.
+   the migration-set assertion in `tests/unit/upgrade/test_cli_handlers.py`. It is a literal and
+   the one place adding a migration is meant to be a deliberate edit;
+   `tests/integration/upgrade/test_end_to_end.py` derives its set from `get_migrations()` and
+   needs no edit.
 6. **Update the read-time shim (if needed).** If serving legacy artifacts
    without migration is still supported, extend
    the installed GIL extension's read-time shims with a
@@ -153,9 +192,14 @@ X.Y this was checked" — future migrations can rely on that history.
    relabel (`_produce_transcript_sidecars` in `workflow/episode_processor.py` calls the
    `adfree_base` hook); a migration that writes such episodes must do the same, or end with the
    extension's resync step for them, and its clone measurement runs the full `upgrade verify` to
-   show it did. A public-only install has no ad cut, so this step applies only where an extension
-   is installed.
-9. **Consider a read-check.** If the migration is high-stakes (renames a
+   show it did. This repository registers the rows ad cut (`0082_adfree_cut_on_rows`), but the
+   cut's code and hooks come from an installed extension, so a public-only install has no cut to
+   run.
+9. **Change record and outcome (regime migrations).** A migration with id `0031` or later
+   changes what the corpus serves, so it also needs a change record, a gate report, a shipped
+   outcome and the landing test green (`quality/change_gate.check_landing`). See
+   [Corpus change method](CORPUS_CHANGE_METHOD.md).
+10. **Consider a read-check.** If the migration is high-stakes (renames a
    load-bearing field), extend `src/podcast_scraper/corpus_version.py`'s
    `assess_corpus_version_compat` with a warning when the corpus predates
    the change — so operators who skip the framework path still get told.
@@ -202,7 +246,7 @@ deploys. See the fixture's own `README.md` for the detailed contract.
 
 The ids this repository registers (`upgrade/registry.py`, files under
 `upgrade/migrations/`), in apply order. Gaps in the numbering belong to an installed
-extension's migrations (`Extension.corpus_migrations`, ADR-174) or are retired (`0032`).
+extension's migrations (`Extension.corpus_migrations`, ADR-174) or are retired (`0032`, `0067`).
 
 - `0001_faiss_to_lance` — **historical, now a recorded no-op.** It once migrated an
   existing FAISS index into the two-tier LanceDB layout; FAISS was retired in #995
@@ -231,6 +275,38 @@ extension's migrations (`Extension.corpus_migrations`, ADR-174) or are retired (
   the store path on those episodes (backed up and receipted).
 - `0028_transcript_chunk_times` — give transcript passages already in the search index the
   time they were said, in place, without re-embedding.
+
+The ids from `0051` on change rows or the served files and are regime migrations (see
+[Migrations on rows](#migrations-on-rows)); the registry is the source of truth:
+
+- `0051_kg_3_0` — every served KG file rewritten from KG 2.x to KG 3.0: ontology v3 names, hosts
+  and guests as `CONTRIBUTES_TO` with their role, the evidence's document reference, and
+  `PUBLISHED_BY` from the publisher registry.
+- `0055_seed_embeddings_from_lance` — seed `corpus.embeddings` from the vectors the LanceDB
+  index already holds, so the first rows-based index build embeds only what changed.
+- `0063_podcasting_tags` — store the Podcasting 2.0 tags of existing shows and episodes
+  (RFC-136), from a feed snapshot.
+- `0068_summaries_from_stored_replies` — rebuild summaries the reply sanitiser cut, from each
+  item's stored reply.
+- `0070_entity_type_counts` — write the published projection build's counts per source type.
+- `0071_source_publishers` — set each source's publisher from the publisher registry.
+- `0072_published_names_completed` — complete the published names of a reviewed list of voices.
+- `0073_voice_records_agree` — make every record of a voice agree with its segments.
+- `0075_insight_voice_flags` — restamp every served insight's voice flags from its quotes.
+- `0077_summaries_from_unparsed_replies` — write a summary, from the stored reply, for served
+  items that hold none.
+- `0078_news_items_source_title` — set each news item's stated source title to its source's
+  stored title.
+- `0079_operations_rows_from_files` — copy the operations files' history into their rows.
+- `0080_host_names_guarded` — correct host names a self-address guard reads again.
+- `0081_bridge_ids_on_their_rows` — put each bridge identity whose id names no row on the alias
+  that is its row.
+- `0082_adfree_cut_on_rows` — apply the current ad cut to the served ad-free rows of listed
+  episodes.
+- `0083_segment_speakers_by_stored_label` — name each listed item's segments of one label by the
+  label's person.
+- `0084_cleaned_documents_deleted` — delete the cleaned transcript documents of listed items
+  whose turn prefixes still name an old speaker label.
 
 The GI v3 typed-mentions migration (`0003`) and the speaker, naming and ad-cut repairs are not
 registered here: they ship with the installed extension that owns those artifacts.

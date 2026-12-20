@@ -396,4 +396,4 @@ No graph change in News 1.0. Article and publisher nodes are later (see Scope).
 | 2026-11-18 | Every other view pulled in (the operator's acceptance): node rail "In the news", Library News mode and publisher pages, Digest news band, Dashboard counts, graph article and publisher nodes |
 | 2026-11-18 | Built: the Type chip re-runs the current query (the other chips do not); the card's topics and people come from `GET /api/corpus/news/item` |
 | 2026-11-18 | The item contract accepted (the operator): every field named as `news-item-1.0.md` has it; `text_status` adds `video`; the publisher order (item, source, domain) |
-| 2026-11-20 | The feed editor shows a news source's `news:` block as fields and hides the podcast-only fields (the player session's Studio check, gap 24 of Common's known-gaps list) |
+| 2026-11-20 | The feed editor shows a news source's `news:` block as fields and hides the podcast-only fields (found in a Studio check) |

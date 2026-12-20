@@ -1,4 +1,4 @@
-# ADR-151 — Record stage OUTCOMES, not just stage timings
+# ADR-151: Record stage OUTCOMES, not just stage timings
 
 - **Status:** Accepted
 - **Date:** 2026-08-15

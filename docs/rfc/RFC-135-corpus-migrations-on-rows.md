@@ -1,11 +1,11 @@
 # RFC-135: Corpus migrations on rows
 
 - **Status**: Implemented (#2579, 2026-11-26; #2582). Drafted 2026-11-26 for review by the
-  database session and the operator; this text now follows the code
+  database workstream and the operator; this text now follows the code
 - **Release**: E06, the corpus cut-over to Postgres (with News 2.0, dark). Built before the
   cut-over; no row migration runs on prod until after it.
-- **Authors**: Marko Dragoljevic (the ingestion session)
-- **Stakeholders**: the operator; the database, infra and public sessions
+- **Authors**: Marko Dragoljevic
+- **Stakeholders**: the operator; the database, infrastructure and Public workstreams
 - **Related ADRs**:
   - [ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md) (the database is the source
     of truth; decision 7, migrations; Implementation Notes, a database `StateStore`)
@@ -17,9 +17,8 @@
 - **Related Documents**:
   - [Corpus upgrade guide](../guides/CORPUS_UPGRADE.md), [Corpus change
     method](../guides/CORPUS_CHANGE_METHOD.md)
-  - Common: CRFC-005 (the corpus database model; §7 roles and pools, §8 owners),
-    `docs/wip/platform-plan/DECISIONS.md` (§4 leases and lock order, §5 the migrate step),
-    `docs/wip/platform-plan/epics/E06-plan.md` (item 6, "the corpus migration framework")
+  - Design records kept outside this repository: the corpus database model (its roles, pools and
+    owners), and the decisions on leases, lock order and the migrate step
 
 ## Abstract
 
@@ -34,7 +33,7 @@
   `migrator` role)" (`CLAUDE.md`). Today only the two tables exist (`corpus_0002_operations`); no
   code reads or writes them.
 - **Scope:** the framework, its schema additions, the `migrator` engine, the CLI and the tests.
-  Not the change method's rewording for rows (E06 item 7, the operator approves it), and not any
+  Not the change method's rewording for rows (a separate change the operator approves), and not any
   real data migration: the first one is written after the cut-over, against the tables then in
   place.
 
@@ -98,10 +97,10 @@ close (the survey, 2026-11-26):
 - Migrations read stored evidence only: no LLM call, no model, no network (the prod ladder).
 - The content tables are being written (`sources`, `content_items` and `item_cards` in
   `corpus_0003`; `documents` and hash-partitioned `segments` in `corpus_0004`, #2564; entities and
-  intel to come, the database session's s-entities and s-intel). The framework and its tests use
+  intel to come). The framework and its tests use
   `content_items` and `item_cards`; it must not assume any other table's shape.
-- `corpus_revision` (DECISIONS rule 7, bumped in every content transaction) is the database
-  session's `corpus_0007` (#2572): one row, a bigint counter, seeded at 0. The framework bumps it
+- `corpus_revision` (bumped in every content transaction) is the revision
+  `corpus_0007` (#2572): one row, a bigint counter, seeded at 0. The framework bumps it
   through one function, a no-op only on a database not yet at `corpus_0007`; its tests pin that an
   apply and an undo that write each advance it by one (#2582), and that an apply that writes no
   receipt leaves it.
@@ -180,7 +179,7 @@ There is no separate `plan_rows`: the plan is what `ctx.rows` saw during the app
   go asked) revokes them on every sequence `pg_depend` shows belongs to the three tables, rather
   than on hard-coded names, with `make postgres-local` checks on real identity columns.
 
-The database session owns the corpus history and agreed to this table as written (2026-11-26):
+The database workstream owns the corpus history and agreed to this table as written (2026-11-26):
 the revision is `corpus_0006_migration_runs`, `down_revision` `corpus_0005_entities` (public
 #2567); its `search_chunks` and `corpus_revision` revision takes `corpus_0007` on top. `schema.py`'s
 `corpus_metadata` carries the same columns (`test_db_corpus.py` compares the metadata with the
@@ -198,7 +197,7 @@ in its own run. `upgrade rerun` for named items is not built on rows (no migrati
    hex>` (the run row does not exist yet), with a heartbeat at the transaction's start and again
    before it commits. Refused (exit 1, nothing written) when any holder has it, shared or
    exclusive. This replaces the file lock; the file lock is not taken in row mode. The lease
-   scheme is the database session's (tracker row `w-leases`, 2026-11-26): resources `corpus`,
+   scheme is the database workstream's (2026-11-26): resources `corpus`,
    `source:<natural_id>` and `build:<kind>`; an exclusive lease only when the resource has no
    unexpired holder, a shared one only when it has no unexpired exclusive holder, expired leases
    free, refused and never waited for; `corpus` first, then a source or build lease, all outside
@@ -275,8 +274,8 @@ exit codes) and carries the same guards: `--yes`, refused on a non-TTY without i
   (`outcome_hook.deltas`, `compare`, inputs-only rows held exactly, the S1c rule). A mismatch
   keeps the apply and exits 5 naming the undo; a scoreboard that fails rolls the apply back, so a
   migration on rows is never left applied and unmeasured. The counts stay one definition
-  (2026-11-26, with the database session): Common's scoreboard scores from documents, file mode
-  loads them from paths, and the database session's row loaders rebuild the same documents from
+  (2026-11-26, with the database workstream): Common's scoreboard scores from documents, file mode
+  loads them from paths, and the row loaders rebuild the same documents from
   rows, proven equal by the parity harness. Until a scoreboard is registered (it needs the intel
   tables and the GI importer, so after the cut-over) the measure is recorded skipped and a
   migration on rows is gated on its plan only.
@@ -284,7 +283,7 @@ exit codes) and carries the same guards: `--yes`, refused on a non-TTY without i
 ### 6. Derived surfaces
 
 `RowResult.item_ids` drives two kinds of refresh (the operator's decision 2026-11-26, on the
-database session's recommendation, Key Decision 7):
+database workstream's recommendation, Key Decision 7):
 
 - **Inside the data transaction:** the per-item surfaces in Postgres that readers read directly,
   for the changed items: `item_cards`, the flags on `content_items`, and the `search_chunks` and
@@ -345,7 +344,7 @@ there are any, live in Common as its file migrations do.
    entry point with the apply's role, lease, run row, derived surfaces, exit codes and guards; no
    per-migration undo code. Cost: a new CLI surface, and two undo mechanisms while files remain.
 7. **Derived surfaces: per-item Postgres surfaces inside the transaction, the rest after the
-   commit with exit 6, no automatic undo** (the operator, 2026-11-26, on the database session's
+   commit with exit 6, no automatic undo** (the operator, 2026-11-26, on the database workstream's
    recommendation; §6).
 
 ## Alternatives Considered
@@ -403,9 +402,9 @@ surfaces.
 
 ## Open Questions
 
-1. Answered 2026-11-26 by the database session: yes, as `corpus_0006_migration_runs` (§2).
-2. Answered 2026-11-26 by the database session (`w-leases`): the scheme in §3 step 2.
+1. Answered 2026-11-26 by the database workstream: yes, as `corpus_0006_migration_runs` (§2).
+2. Answered 2026-11-26 by the database workstream: the scheme in §3 step 2.
 3. Answered 2026-11-26: undo is a subcommand (Key Decision 6).
-4. Answered 2026-11-26: the operator took the database session's recommendation (Key Decision 7,
+4. Answered 2026-11-26: the operator took the database workstream's recommendation (Key Decision 7,
    §6). Infra had not answered when the operator decided; its retry practice for a failed one-shot
    is still asked, for the runbook, not for this decision.

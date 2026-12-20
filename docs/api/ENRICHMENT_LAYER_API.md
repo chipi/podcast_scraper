@@ -22,7 +22,7 @@ plan lives in
 
 | Method | Path | Description |
 | ------ | ---- | ----------- |
-| POST | `/api/jobs/enrichment` | Enqueue a corpus-enrichment run. **202** + `{ job_id, status, corpus_path }`. Body (all optional): `only` (list of enricher ids — restrict to these), `skip` (list — exclude these), `corpus_only` (bool — skip episode-scope enrichers). |
+| POST | `/api/jobs/enrichment` | Enqueue a corpus-enrichment run. **202** + `{ job_id, status, corpus_path, queue_position }`. Body (all optional): `only` (list of enricher ids — restrict to these), `skip` (list — exclude these), `corpus_only` (bool — skip episode-scope enrichers), `force` (bool — a full re-derive that ignores staleness and incremental caches). |
 | GET | `/api/jobs` | Shared registry — lists pipeline AND enrichment jobs; filter client-side by `command_type == "corpus_enrichment"`. |
 | POST | `/api/jobs/{job_id}/cancel` | Command-type-agnostic — works on enrichment jobs because the cancel walks the registry by id only. |
 
@@ -32,7 +32,8 @@ plan lives in
 | ------ | ---- | ----------- |
 | GET | `/api/enrichment/status` | Last status snapshot. Fresh corpus → `{ available: false, reason: "no status yet" }`. |
 | GET | `/api/enrichment/health` | Per-enricher health map: `{ enrichers: { <id>: { consecutive_failures, auto_disabled, auto_disabled_reason, last_error, circuit_state, circuit_opened_at } } }`. Pass `?enricher_id=<id>` for a single record. |
-| GET | `/api/enrichment/metrics` | Rollup metrics: `{ window: "24h", per_enricher: { <id>: { runs_total, runs_ok, runs_failed, runs_timeout, runs_quarantined, runs_cancelled, retries_total, avg_duration_s, total_cost_usd } } }`. `?window=` accepts `1h`/`24h`/`7d`. |
+| GET | `/api/enrichment/metrics` | `{ window, per_enricher, window_rollup }`. `per_enricher` is the last completed run's per-enricher summary (`run_summary.json`). `window_rollup` totals every `enricher.completed` event newer than `window`, per enricher: `{ runs, failed, records_written, retries, mean_duration_ms, max_duration_ms }`. `?window=` is a whole number with `m`, `h` or `d` (default `24h`); anything else is a 400. `?enricher_id=` narrows both to one enricher. |
+| GET | `/api/enrichment/stats` | Freshness: `{ reenrich_recommended, reenrich_reasons, enrichers: [...], artifact_newest_mtime, last_run_status, last_run_finished_at, corpus_path }`; each enricher row says whether it is `stale` and why, and whether it is `disabled`. |
 | GET | `/api/enrichment/run-summary` | Last completed run summary: `{ status, run_id, profile, started_at, finished_at, duration_ms, per_enricher: {…} }`. Fresh corpus → `{ available: false }`. |
 | GET | `/api/enrichment/events` | JSONL tail. `{ events: [...], count }`. Filters: `?enricher_id=`, `?event_type=`, `?limit=` (default 50). |
 | POST | `/api/enrichment/health/{enricher_id}/re-enable` | Clear `auto_disabled` + zero `consecutive_failures` after a transient outage. Body (optional): `{ reason }` — appended to the health audit trail. Returns the updated health record. |
@@ -204,12 +205,21 @@ python -m podcast_scraper.cli enrich \
   [--no-enrichers]                                      # disable everything \
   [--opt-in <id,id>]                                    # for requires_opt_in enrichers \
   [--with-ml]                                           # wire ML enrichers from provider blocks \
+  [--with-web]                                          # wire web-tier enrichers (external fetches) \
   [--corpus-only] \
+  [--force]                                             # re-enrich every episode, ignoring staleness \
+  [--no-identity-ledger]                                # skip the identity rebuild after the run \
   [--dry-run]                                           # staleness only: no enricher runs, nothing written \
   [--re-enable topic_consensus --re-enable-reason "transient HF outage"] \
   [--config viewer_operator.yaml] \
   [--log-level INFO]
 ```
+
+A successful run then rebuilds the identity ledger (unless `--no-identity-ledger`) and builds
+the corpus projections once. If either fails, the run exits 4 and the previous ledger or
+published build stays in place. Exit 3 means the configuration resolved no
+runnable enrichers, so nothing ran; exit 1 means the run finished with a status other than `ok`
+or `skipped`.
 
 Resolution order (RFC-088 v2):
 

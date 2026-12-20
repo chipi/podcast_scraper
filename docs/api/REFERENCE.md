@@ -2,7 +2,7 @@
 
 Complete reference documentation for the `podcast_scraper` public API.
 
-**API Version**: `2.6.0` (tied to package `__version__` / `__api_version__`)
+**API Version**: `2.7.0` (tied to package `__version__` / `__api_version__`)
 
 ## Table of Contents
 
@@ -160,7 +160,7 @@ See [Audio Pipeline Guide](../guides/AUDIO_PIPELINE_GUIDE.md).
 #### Summarization
 
 - `generate_summaries` (`bool`, default: `False`, alias: `"generate_summaries"`): Generate episode summaries.
-- `summary_provider` (`Literal["transformers", "openai"]`, default: `"transformers"`, alias: `"summary_provider"`): Summary generation provider. Use `"transformers"` for local HuggingFace models or `"openai"` for OpenAI API.
+- `summary_provider` (`Literal[...]`, default: `"transformers"`, alias: `"summary_provider"`): Summary generation provider: `"transformers"` or `"summllama"` for local models, `"ollama"` or `"vllm"` for a self-hosted server, `"litellm"` for a proxy, or a hosted API (`"openai"`, `"gemini"`, `"grok"`, `"mistral"`, `"deepseek"`, `"anthropic"`, `"qwen"`, `"groq"`). See [Configuration](CONFIGURATION.md) for each provider's settings.
 - `summary_model` (`Optional[str]`, default: `None`, alias: `"summary_model"`): MAP-phase model identifier (e.g., `"bart-large"`, `"facebook/bart-large-cnn"`). Defaults to `"bart-large"` for fast chunk summarization.
 - `summary_reduce_model` (`Optional[str]`, default: `None`, alias: `"summary_reduce_model"`): REDUCE-phase model identifier (e.g., `"long-fast"`, `"allenai/led-base-16384"`). Defaults to `"long-fast"` (LED) for accurate, long-context final combine. If not set, uses LED instead of falling back to MAP model.
 - `summary_max_length` (`int`, default: `150`, alias: `"summary_max_length"`): Maximum summary length in tokens.
@@ -198,7 +198,7 @@ See [Audio Pipeline Guide](../guides/AUDIO_PIPELINE_GUIDE.md).
 - `screenplay_num_speakers` must be at least 1
 - `log_level` must be a valid logging level
 - `metadata_format` must be `"json"` or `"yaml"`
-- `summary_provider` must be `"transformers"` or `"openai"`
+- `summary_provider` must be one of the values listed under Summarization
 
 **Example:**
 
@@ -328,12 +328,18 @@ class ServiceResult:
     summary: str
     success: bool = True
     error: Optional[str] = None
+    multi_feed_summary: Optional[Dict[str, Any]] = None
+    soft_failures: Optional[str] = None
 ```
 
 - `episodes_processed` (`int`): Number of episodes processed (transcripts saved/planned).
 - `summary` (`str`): Human-readable summary message with processing statistics.
 - `success` (`bool`): Whether the run completed successfully. Default: `True`.
 - `error` (`Optional[str]`): Error message if `success` is `False`, `None` otherwise.
+- `multi_feed_summary` (`Optional[Dict[str, Any]]`): On a multi-feed run, the same document as
+  `corpus_run_summary.json`; `None` otherwise.
+- `soft_failures` (`Optional[str]`): On a multi-feed run that succeeded with only soft failures,
+  their aggregated detail; `None` when there were none.
 
 **Example:**
 
@@ -448,7 +454,7 @@ API version string following semantic versioning.
 ```python
 import podcast_scraper
 
-api_version = podcast_scraper.__api_version__  # e.g. "2.6.0"
+api_version = podcast_scraper.__api_version__  # e.g. "2.7.0"
 ```
 
 - **Major version (X.y.z)**: Breaking API changes (function signatures, return types, required parameters)

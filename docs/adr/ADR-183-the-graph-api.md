@@ -1,6 +1,6 @@
 # ADR-183: The graph is read through one engine: a structured query and presets, returning one slice shape
 
-- **Status**: Proposed (the database session, 2026-11-17)
+- **Status**: Proposed (2026-11-17)
 - **Date**: 2026-11-17
 - **Authors**: Marko Dragoljevic
 - **Related**: [ADR-169](ADR-169-the-database-is-the-source-of-truth.md) (Postgres in every

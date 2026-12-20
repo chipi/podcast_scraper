@@ -1,9 +1,11 @@
 # Database architecture
 
-App state lives in Postgres 18 and, after the corpus cut-over, the corpus will too
-([ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md)). This page explains how the
-platform's part of the database is put together: the schemas and roles, how a process reaches its
-data, how the schema changes, how file stores are imported, and the traps. The physical tables
+App state and the corpus live in Postgres 18
+([ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md)): app state in a schema per API
+plane, the corpus in the `corpus` schema. This page explains how the platform's part of the
+database is put together: the schemas and roles, how a process reaches its data, how the schema
+changes, how file stores and a file corpus are imported, the corpus schema's own machinery, and
+the traps. The physical tables
 are in the generated [kernel diagram](diagrams/database-kernel.md), which a test keeps equal to
 the table definitions. Installed extensions own further tables and document them in their own
 repositories.
@@ -27,8 +29,9 @@ flowchart LR
         player[(schema player<br>kernel tables + extension tables)]
         operator[(schema operator<br>kernel tables + extension tables)]
         shared[(schema shared<br>app_releases)]
-        corpus[(schema corpus<br>after the cut-over)]
+        corpus[(schema corpus<br>sources, items, documents,<br>entities, index rows)]
     end
+    pipeline[Pipeline jobs<br>ingest, enrich, index,<br>migrations]
     phone --> papi
     viewer --> oapi
     worker -->|/internal/outbox| papi
@@ -37,6 +40,9 @@ flowchart LR
     oapi -->|operator_rw| operator
     papi -->|player_rw| shared
     oapi -->|operator_rw| shared
+    papi -->|corpus_ro| corpus
+    oapi -->|corpus_ro| corpus
+    pipeline -->|pipeline_rw, migrator| corpus
     capi -.->|files only| files[(audit.jsonl)]
 ```
 
@@ -47,10 +53,15 @@ flowchart LR
 - **The control-plane API runs without a database** by design. The stores it touches behave as
   their absent file did (no access-policy override, no release override), and its audit trail
   stays a JSONL file.
-- **Roles** (created by the deploy, not by migrations): a migrating role that owns the schemas and
-  runs DDL, one read-write role per plane, a pipeline role for the corpus, a monitor role. The
-  plane roles may read but not write the migration bookkeeping (`alembic_version*`,
+- **Roles** (created by the deploy, not by migrations): a migrating role (`migrator`) that owns the
+  schemas and runs DDL and corpus migrations, one read-write role per plane, `corpus_ro` for the
+  API's corpus reads, `pipeline_rw` for the pipeline's corpus writes, and `monitor` for the metrics
+  exporter. The plane roles may read but not write the migration bookkeeping (`alembic_version*`,
   `schema_history`).
+- **Serving from rows**: a local run reads the corpus from its files; a deployment sets
+  `PODCAST_CORPUS_SERVED_FROM_ROWS=1` (`db/settings.py`), and every reader that has a file path
+  reads rows instead. A database URL alone does not switch it, so a copy can be prepared before
+  it serves.
 
 ## How a process reaches its data
 
@@ -80,7 +91,7 @@ flowchart LR
 ## How the schema changes
 
 - **Alembic, driven from code** (`db/migrate.py`; no `alembic.ini`): `db upgrade --plane P` brings
-  `shared` to its head, then the plane's kernel history, each in its own transaction, and writes a
+  `shared` to its head, then `corpus`, then the plane's kernel history, each in its own transaction, and writes a
   `schema_history` row per applied revision with the release it came from. `db upgrade --sql`
   prints the SQL and executes nothing; `db status` exits 2 when anything is behind.
 - **Never at app start**: prod's migrate step dumps the plane and `shared` first, reads the SQL,
@@ -110,6 +121,45 @@ flowchart LR
   imported, still a file, ignored (locks), retired or ops; a file nothing claims is UNCLAIMED and
   fails the run, so a cut-over cannot silently leave a store behind. Extensions declare their own
   files (`Extension.app_data_files`).
+
+A file corpus has importers of its own:
+
+- `db import-corpus --root <corpus> [--dry-run]` reads the corpus's files into the `corpus`
+  schema. A new source takes its audience (`public` or `review`) from its `feeds.spec.yaml` entry,
+  or from `--unlisted` when no entry states one.
+- `db import-assets --from <corpus>` copies the corpus's binaries (artwork, person images,
+  organisation logos) to the assets root (`PODCAST_ASSETS_ROOT`) and registers them.
+- `db build-projections` builds and publishes one projections build; `db check-corpus` runs the
+  read-only consistency checks over the corpus rows, one query each (`--list` names them).
+
+## The corpus schema
+
+- **Its own history**: `db/migrations_corpus/`, kept in the `corpus` schema and upgraded with
+  `shared` and the plane (above). It is separate from corpus *content* migrations, which change
+  rows rather than tables: those run through `upgrade run --database` as `migrator`, one pending
+  migration at a time, each with a dry run, receipts and an undo
+  ([RFC-135](../rfc/RFC-135-corpus-migrations-on-rows.md), [Corpus upgrade framework](../guides/CORPUS_UPGRADE.md)).
+- **Engines** (`db/engines.py`): `corpus_ro_engine()` for reads, with a 5 s statement timeout and
+  a pool of 2 + 2; `pipeline_rw_engine()` for the pipeline's writes, with no statement timeout and
+  a pool of 1 + 1 per job, so a few jobs at once stay inside the role's connection limit;
+  `migrator_engine()` for migrations. The corpus engine checks at start that the `corpus` schema is
+  at the code's head, through `corpus_ro` itself.
+- **Leases** (`db/leases.py`): `job_leases` rows on a resource (`corpus`, `source:<id>` or
+  `build:<kind>`), shared or exclusive, refused at once rather than queued. A job's transaction
+  starts with a heartbeat and stops with `LeaseLost` if any of its leases expired, so a job that
+  lost its lease commits nothing. A long transaction runs inside `kept_alive`, which extends the
+  leases on a connection of its own.
+- **Audience** (`db/audience.py`): each source is `public` or `review`
+  (admins only), and each item carries a copy, so the visibility rule needs no join. Every reader
+  of served items names its viewer (`db/viewer.py`); there is no default, so a new reader cannot
+  leak a show in review. A show is published or unpublished through `PUT /api/feeds/audience`.
+- **Projections** (`db/projections.py`): entity counts, weeks, reach, rankings, relations and
+  speakers, computed once after a batch of writes under the `build:projections` lease and
+  published in the same transaction, so a read during a rebuild sees the previous build. They
+  count public items only.
+- **Readers' aliases** (`db/fk_free.py`): the readers alias foreign-key-free copies of the tables,
+  because aliasing a table with foreign keys registers SQLAlchemy listeners on every call. A join
+  on one must name its `onclause`; `test_fk_free_aliases.py` enforces it.
 
 ## Design elements
 
@@ -160,7 +210,8 @@ flowchart LR
   `-c idle_in_transaction_session_timeout=0` (`unbounded_connect_args`), which overrides any
   role-level default on the plane roles.
 - **Pool x engines x workers x processes must stay under the server's `max_connections`** (or
-  PgBouncer's pool). Each process opens two engines, rw and ro. A starved pool raises
+  PgBouncer's pool). Each API process opens two plane engines, rw and ro, plus `corpus_ro` when it
+  serves the corpus; a pipeline job opens `pipeline_rw`. A starved pool raises
   `TimeoutError` after the pool timeout instead of hanging.
 - **No session state in app code.** Session advisory locks (use `pg_advisory_xact_lock`),
   session-level `SET`, LISTEN/NOTIFY, temp tables and `WITH HOLD` cursors would break PgBouncer in
