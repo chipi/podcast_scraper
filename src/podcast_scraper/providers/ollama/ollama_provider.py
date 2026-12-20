@@ -941,27 +941,19 @@ class OllamaProvider(ExtensibleProvider):
                 )
 
             # Get prompt metadata for tracking
-            from ...prompts.store import get_prompt_metadata
+            from ...prompts.store import get_prompt_metadata, user_prompt_metadata
 
             prompt_metadata = {}
             if system_prompt_name:
                 prompt_metadata["system"] = get_prompt_metadata(system_prompt_name)
-            if user_prompt_name == "custom":
-                # Inline custom prompt (e.g. from hybrid reduce); no template file
-                prompt_metadata["user"] = {
-                    "name": "custom",
-                    "file": None,
-                    "sha256": None,
-                }
-            else:
-                user_params = {
-                    "transcript": text[:100] + "..." if len(text) > 100 else text,
-                    "title": episode_title or "",
-                    "paragraphs_min": paragraphs_min,
-                    "paragraphs_max": paragraphs_max,
-                }
-                user_params.update(self.cfg.summary_prompt_params)
-                prompt_metadata["user"] = get_prompt_metadata(user_prompt_name, params=user_params)
+            user_params = {
+                "transcript": text[:100] + "..." if len(text) > 100 else text,
+                "title": episode_title or "",
+                "paragraphs_min": paragraphs_min,
+                "paragraphs_max": paragraphs_max,
+            }
+            user_params.update(self.cfg.summary_prompt_params)
+            prompt_metadata["user"] = user_prompt_metadata(user_prompt_name, params=user_params)
 
             # A use case records its own templates; the episode summary keeps the above.
             prompt_metadata = use_case_prompt_metadata("ollama", use_case) or prompt_metadata

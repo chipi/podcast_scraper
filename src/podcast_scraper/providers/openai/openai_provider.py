@@ -1520,7 +1520,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                 )
 
             # Get prompt metadata for tracking
-            from ...prompts.store import get_prompt_metadata
+            from ...prompts.store import get_prompt_metadata, user_prompt_metadata
 
             prompt_metadata = {}
             if system_prompt_name:
@@ -1534,7 +1534,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                 "paragraphs_max": paragraphs_max,
             }
             user_params.update(self.cfg.summary_prompt_params)
-            prompt_metadata["user"] = get_prompt_metadata(user_prompt_name, params=user_params)
+            prompt_metadata["user"] = user_prompt_metadata(user_prompt_name, params=user_params)
             # A use case records its own templates; the episode summary keeps the above.
             prompt_metadata = use_case_prompt_metadata(self._PROMPT_NS, use_case) or prompt_metadata
 

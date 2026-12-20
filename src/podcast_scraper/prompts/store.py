@@ -267,6 +267,20 @@ def get_prompt_metadata(
     return metadata
 
 
+#: The name a summary provider gives a prompt passed inline (``params["prompt"]``, from
+#: ``cfg.summary_prompt``): no template in the store has it.
+CUSTOM_PROMPT = "custom"
+
+
+def user_prompt_metadata(name: str, params: Dict[str, Any] | None = None) -> Dict[str, Any]:
+    """:func:`get_prompt_metadata` for a summary's user prompt, which may be the inline custom
+    one: that has no file to name or hash, and looking it up would raise after the summary was
+    paid for."""
+    if name == CUSTOM_PROMPT:
+        return {"name": CUSTOM_PROMPT, "file": None, "sha256": None}
+    return get_prompt_metadata(name, params=params)
+
+
 def clear_cache() -> None:
     """Clear the prompt template cache.
 
