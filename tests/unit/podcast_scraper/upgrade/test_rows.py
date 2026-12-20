@@ -1705,3 +1705,44 @@ def test_a_table_without_a_primary_key_is_refused() -> None:
         rows_mod._pk(keyless)
     with pytest.raises(RowsRefused, match="rows migrations need a primary key"):
         rows_mod._key_values(keyless, {})
+
+
+def test_a_beat_that_blocks_during_a_migration_does_not_hold_its_end(
+    engine: Engine,
+    items: dict[str, int],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """#189's review (2026-12-20): a keep-alive beat stuck in libpq held the run after its commit,
+    and the leases until their TTL. The run ends, its leases are released, an ERROR names it."""
+    import threading
+
+    entered, unblock = threading.Event(), threading.Event()
+    real_heartbeat, real_kept = leases.heartbeat, leases.kept_alive
+
+    def heartbeat(conn: Connection, holder: str, held: int, **kw: Any) -> None:
+        if threading.current_thread().name.startswith("lease-heartbeat"):
+            entered.set()
+            unblock.wait(60)
+            return
+        real_heartbeat(conn, holder, held, **kw)
+
+    def wait_for_the_stuck_beat(conn: Connection, changed: frozenset[int]) -> None:
+        assert entered.wait(20)
+
+    monkeypatch.setattr(leases, "heartbeat", heartbeat)
+    monkeypatch.setattr(
+        leases,
+        "kept_alive",
+        lambda eng, holder, held, **kw: real_kept(eng, holder, held, every_s=0.05, join_s=1.0),
+    )
+    monkeypatch.setattr(rows_mod, "IN_TRANSACTION_SURFACES", [("probe", wait_for_the_stuck_beat)])
+    try:
+        with caplog.at_level(logging.ERROR, logger="podcast_scraper.db.leases"):
+            applied = run_migration(engine, Retitle(items))
+        assert (applied.kind, applied.status) == ("apply", "ok")
+        assert "still alive" in caplog.text
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT count(*) FROM corpus.job_leases")).scalar_one() == 0
+    finally:
+        unblock.set()
