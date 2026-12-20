@@ -6,7 +6,7 @@
   `feat/corpus-database-release`. This RFC covers step 1 (§1-§3, §6.1) and its prod migration
   (§7); each later step is scoped with the operator before it starts, since it changes screens.
 - **Authors**: Marko Dragoljevic
-- **Stakeholders**: the operator; the ingestion, database and player sessions
+- **Stakeholders**: the operator; the ingestion, database and Player workstreams
 - **Related ADRs**:
   - [ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md) (the corpus moves to the
     database; ids never change)

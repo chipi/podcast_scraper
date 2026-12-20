@@ -34,100 +34,91 @@ make install-hooks
 - **flake8** linting (staged `.py` files only)
 - **markdownlint** (if installed; staged `.md` files only)
 - **mypy** on the **entire** repo (`mypy .`), with `PYTHONPATH` including the repo root -- same as CI `make type`. Any error fails the commit, not only errors in staged files.
+- **JSON and YAML validation** (staged files), the test-infrastructure validation, and **actionlint** on staged workflow files.
+- **Secret checks**: a secret-pattern scan over every staged file, **gitleaks** on the staged index, a guard against a tracked `.env`, and the identifier deny-list.
+- **Corpus change gate**: staged content code (a migration, for example) needs an open change record with steps 1 to 5 done. The hook refuses with "content code staged without a ready change record"; see the [Corpus change method](../guides/CORPUS_CHANGE_METHOD.md).
 - **120-second watchdog timeout** (RFC-074): if any check hangs (e.g. `black --check` stuck on APFS lock contention), the hook kills the process group and exits with an error instead of hanging indefinitely.
 - **Process group cleanup**: on exit (normal, interrupt, or timeout), the hook sends `kill -- -$$` to terminate all child processes.
 
 **If any check fails, the commit is blocked** until you fix the issues.
 
-## Skip Hook (Not Recommended)
+### Skip Hook (Not Recommended)
 
 ```bash
-
 # Skip pre-commit checks for a specific commit (not recommended)
-
 git commit --no-verify -m "your message"
+```
+
+If the hook fails on formatting, auto-fix and commit again:
 
 ```bash
-
-# If hook fails, auto-fix formatting issues
-
 make format
-
-# Then try committing again
-
 git commit -m "your message"
+```
 
-```text
+### Changed-files gates
 
+```bash
+make gates-changed            # gates for what changed vs origin/main
+make gates-changed STAGED=1   # the staged files only
+make gates-changed SINCE=<ref>
+```
+
+It checks only the changed files (Black, isort, flake8, mypy, docstrings, the tests naming a
+changed module, markdownlint, `make docs`, viewer tests and type check, actionlint) and ends with
+`GATES: PASS` or `GATES: FAIL`. It includes the change-record check, so a content-code change with
+no open record fails here as it would in CI, and the record-stamp check when a record changed.
+`make ci-local` runs Public's Python suites the way CI does (`SUITES=unit|integration|e2e|all`)
+and ends with `CI-LOCAL: PASS` or `CI-LOCAL: FAIL`.
+
+### Local CI targets
+
+```bash
 # Run full CI suite (matches GitHub Actions Python application + Stack test sequence)
-
 # - Runs unit + critical path integration + critical path e2e tests
-
 # - Plus: test-ui (Vitest), test-ui-e2e (Playwright), build-viewer
-
 # - Plus: stack-test-ml-ci (full Docker stack + ml pipeline + always-teardown)
-
 # - Full local parity with the two-workflow GitHub Actions chain
-
 # - ~20-30 min. Run before merge for changes that touch pipeline/Docker/routes.
-
 make ci
 
 # Fast CI checks (quick feedback during development)
-
 # - Skips cleanup, Playwright, coverage, and stack-test (Docker)
-
 # - Runs unit + critical path integration + critical path e2e (no coverage)
-
 # - Plus: test-ui (Vitest), build-viewer (catches vue-tsc strict errors)
-
 # - ~6-10 min. Use for quick validation during development.
-
 make ci-fast
 
 # Viewer-iteration CI checks (Playwright + viewer build, no Python e2e)
-
 # - test-fast-no-py-e2e + test-ui + test-ui-e2e (Playwright, Chrome)
-
 # - ~8-12 min. Use for viewer-heavy PRs where Python e2e is unaffected.
-
 make ci-ui-fast
 
 # Complete CI suite (all tests including slow/ml_models)
-
 # - Cleans cache first (clean-all)
-
 # - Runs all tests: unit + integration + e2e (all slow/fast variants)
-
 # - Plus: test-ui, test-ui-e2e, build-viewer (now aligned with _ci_body)
-
 # - Use for complete validation before releases
-
 make ci-clean
 
 # One-shot stack-test variants (Docker compose + Playwright)
-
 # - stack-test-ml: airgapped/whisper-tiny pipeline; no API keys; ~5-10 min
-
 # - stack-test-cloud-thin: cloud_thin profile (LLM); needs .env keys; ~15-20 min
-
 # - stack-test-ml-ci: same as stack-test-ml but always tears down; used by `make ci`
-
 make stack-test-ml
 make stack-test-cloud-thin
 
+# After any stack-test work: tear the stack down and kill this repository's
+# orphan build and Playwright processes
+make stack-test-reap
+
 # Standalone viewer production bundle check
-
 # - vue-tsc -b && vite build inside web/workbench
-
 # - Catches strict TypeScript regressions that vitest/playwright skip
-
 # - Already wired into every ci* target above
-
 make build-viewer
 
 # Individual checks (same as CI)
-
 make format-check  # Black & isort
 make lint          # flake8
 make lint-markdown # markdownlint
@@ -145,17 +136,16 @@ make docs          # mkdocs build
 make build         # package build
 
 # For debugging: use pytest directly with -n 0 for sequential execution
+```
 
-```yaml
-
-- **`make ci`**: Full validation before commits/PRs (unit + fast integration + fast e2e tests), matches GitHub Actions PR validation exactly
-- **`make ci-fast`**: Quick feedback during development (unit + fast integration + fast e2e, no coverage), faster iteration
+- **`make gates-changed`**: Checks what you changed, including the change record; run it first.
+- **`make ci-fast`**: Quick feedback and the default gate before pushing (unit + fast integration + fast e2e, no coverage).
+- **`make ci`**: Full local parity with the GitHub Actions chain, including the Docker stack test; run it before merge for changes that touch the pipeline, Docker or routes.
 - **`make ci-clean`**: Complete validation with all tests including slow/ml_models tests (unit + integration + e2e, all variants), use before releases
 
 ## Local CI Validation Flow
 
 ```mermaid
-
 graph TD
     A[Local Development] --> B{git commit}
 
@@ -184,8 +174,9 @@ graph TD
     style E fill:#FFB6C6
     style M fill:#FFB6C6
     style G fill:#87CEEB
+```
 
-```text
+## Benefits
 
 ### Prevention
 
@@ -307,44 +298,41 @@ Full recovery steps: [RFC-074 Recovery Runbook](../rfc/RFC-074-process-safety-ml
 ### Debugging Failed Runs
 
 ```bash
-
 # Reproduce lint failures locally
-
 make format-check lint lint-markdown type security
 
-# Reproduce test failures locally
+# Reproduce a change-record failure ("Content code changed under a change record")
+make gates-changed
 
+# Reproduce test failures locally
 make test
 
 # Reproduce E2E test failures locally
-
-make test-e2e  # All E2E tests
+make test-e2e           # All E2E tests
 make test-e2e-fast      # Critical path E2E tests only
-make test-e2e      # Slow E2E tests only (requires ML dependencies)
+make test-e2e-sequential  # All E2E tests, one at a time (clearer output for debugging)
 
 # Reproduce docs failures locally
-
 make docs
 
 # Run everything (matches full CI)
-
 make ci
+```
+
+### E2E Tests
 
 ```bash
-
 # Run all E2E tests (with network guard)
-
 make test-e2e
 
 # Run critical path E2E tests only (faster feedback)
-
 make test-e2e-fast
 
-# Run slow E2E tests only (includes slow/ml_models, requires ML dependencies)
+# Run all E2E tests sequentially (useful for debugging)
+make test-e2e-sequential
+```
 
-make test-e2e
-
-```python
+**Network guard:**
 
 - All RSS and audio must be served from local E2E HTTP server
 - Tests fail hard if a real URL is hit

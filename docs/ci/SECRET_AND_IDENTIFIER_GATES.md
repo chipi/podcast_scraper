@@ -32,8 +32,10 @@ brew install gitleaks
 ```
 
 **CI** (`secret-scan.yml` → job `gitleaks`): downloads gitleaks v8.30.1,
-runs it against the entire PR commit range
-(`origin/<base>..HEAD`). Fails the PR on any finding.
+runs `gitleaks git -c .gitleaks.toml` over the commits from the PR's base
+commit to `HEAD` (`--log-opts="<base sha>..HEAD"`, the base taken from
+`github.event.pull_request.base.sha`; on a manual dispatch the previous commit).
+Fails the PR on any finding.
 
 The CI job also explicitly checks that no bare `.env` file (files whose name
 IS `.env`, not `.env.example` or `.env.test`) is tracked by git.
@@ -43,7 +45,8 @@ IS `.env`, not `.env.example` or `.env.test`) is tracked by git.
 `.gitleaks.toml` extends the default ruleset and narrows false-positive scope:
 
 - **Excluded paths** — `.venv/`, `node_modules/`, `.cache/`, `.test_outputs/`,
-  `test-results/`, `htmlcov/`, `*.ipynb`, `data/eval/runs/` are skipped.
+  `test-results/`, `htmlcov/`, `*.ipynb`, `data/eval/runs/`,
+  `data/eval/baselines/` and `*.bak` files are skipped.
   These are vendored, generated, or historically-frozen trees; real secrets
   there are handled at the source, not the scan.
 
@@ -80,9 +83,11 @@ The `secret-scan.yml` job `identifier-denylist`:
 1. Reads the secret into the `DENYLIST` env var.
 2. If empty/unset: prints a warning and passes (so the gate never blocks before
    the secret is populated).
-3. If set: builds the full PR diff, then `grep -F` each literal against the
-   diff. On a match it prints the diff FILE path — never the matched literal —
-   and fails the job.
+3. If set: lists the files the PR changed (`git diff --name-only`, base to
+   `HEAD`), then runs `grep -F` for each literal over each changed file's whole
+   content. Deleted files, `tests/fixtures/*`, `*.env.example` and
+   `*.env.*.example` are skipped. On a match it prints the FILE path — never
+   the matched literal — and fails the job.
 
 ### Pre-commit (best-effort, local)
 

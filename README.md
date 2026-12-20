@@ -5,571 +5,129 @@
 [![codecov](https://codecov.io/gh/chipi/podcast_scraper/branch/main/graph/badge.svg)](https://codecov.io/gh/chipi/podcast_scraper)
 [![Snyk Security](https://snyk.io/test/github/chipi/podcast_scraper/badge.svg)](https://snyk.io/test/github/chipi/podcast_scraper)
 
-Download, transcribe, and summarize podcast episodes. Fetches transcripts from RSS feeds
-(Podcasting 2.0), generates them when missing, creates summaries, optionally extracts
-knowledge graphs (KG), indexes the corpus for hybrid search, and lets you browse it all in
-the Workbench, a browser UI for the operator.
-Use local models (Whisper, transformers, or a local Ollama or vLLM server) or cloud APIs
-(OpenAI, Gemini, Anthropic, Mistral, DeepSeek, Grok, Groq, Qwen, Deepgram, or any model behind a
-LiteLLM gateway) — your choice.
+Podcast Scraper turns podcast feeds into a searchable corpus. It downloads each episode's
+transcript from the RSS feed, transcribes the episodes that have none, writes summaries and
+metadata, extracts a knowledge graph (KG: the topics and entities each episode discusses),
+indexes everything for search, and serves it in the **Workbench**, a browser UI for whoever runs
+the corpus. It runs on local models (Whisper, transformers, a local Ollama or vLLM server) or on
+cloud APIs (OpenAI, Gemini, Anthropic, Mistral, DeepSeek, Grok, Groq, Qwen, Deepgram, or any
+model behind a LiteLLM gateway).
 
-This repository is the open platform: pipeline, corpus, search, the Workbench and the
-extension seams. Speaker detection and diarization, grounded insights (GIL), the identity
-ledger, ad cleaning and the advanced KG passes are not built in: an installed extension
-provides them, and without one each of those steps does nothing (the `gi` command, for
-example, does not exist until an extension adds it).
+It is for developers who want to build on podcast content: run the pipeline, query the corpus
+from Python or HTTP, or add stages of their own.
 
-**Learning project:** This is a personal project where I'm exploring AI-assisted coding
-and hands-on work with edge and cloud AI/ML technologies.
+This repository is the open platform: the pipeline, the corpus and its database, search, the
+Workbench, and the **extension seams**, the points where an installed Python package adds
+pipeline stages, routes and commands ([ADR-176](docs/adr/ADR-176-extension-seams-for-the-split.md)).
+Speaker detection and diarization, grounded insights (insights tied to the transcript quotes
+that support them), the identity ledger, ad cleaning and the advanced KG passes come from an
+installed extension; without one, each of those steps does nothing.
 
-> **Personal use only.** Downloaded content must remain local and not be redistributed.
-> See [Legal Notice](docs/LEGAL.md).
+> **Personal use only.** Downloaded content stays local and is not redistributed. See the
+> [Legal Notice](docs/LEGAL.md).
 
----
+This is a personal learning project in AI-assisted coding and in edge and cloud AI and ML.
 
-## Features
+## Try it in five steps
 
-- **Transcript Downloads** — Automatic detection and download from RSS feeds
-- **Episode selection** — Order (`newest` / `oldest`), optional publish-date window (`--since` / `--until`), offset, and `max_episodes` for large back-catalogs ([CONFIGURATION.md](docs/api/CONFIGURATION.md#episode-selection-github-521), GitHub #521)
-- **Multi-feed corpus** — One config or CLI invocation for multiple shows: `feeds` / `rss_urls` in YAML, **`--feeds-spec`** for structured `feeds.spec.yaml` / JSON, or repeatable `--rss` / legacy `--rss-file`; isolated output under `<output_dir>/feeds/<stable_id>/` per feed. With `vector_search`, a **single parent index** is built under `<output_dir>/search` after all feeds finish; **`corpus_manifest.json`**, **`corpus_run_summary.json`**, and structured log lines record batch status ([RFC-063](docs/rfc/RFC-063-multi-feed-corpus-append-resume.md), [CONFIGURATION.md](docs/api/CONFIGURATION.md#rss-and-multi-feed-corpus-github-440)). Inspect offline: `python -m podcast_scraper.cli corpus-status --output-dir <corpus_parent>`.
-- **Transcription** — Local Whisper, DGX tailnet Whisper, OpenAI, Gemini, Mistral, **Deepgram Nova-3**, Groq, or Moss, with an optional fallback chain; automatic **API audio chunking** for oversized files ([Audio Pipeline Guide](docs/guides/AUDIO_PIPELINE_GUIDE.md))
-- **Translation** — Non-English episodes are translated to English by a translation stage (`gemma_translate`, when `translate_api_base` and `translate_model` are set); English is the canonical transcript and the source is kept as `<base>.<lang>.*` ([Multilingual Arc](docs/architecture/MULTILINGUAL_ARC.md))
-- **Audio Preprocessing** — Optimize audio files before transcription (reduce size, remove silence, normalize loudness)
-- **Summarization** — Episode summaries via local models (`transformers` BART/LED, `summllama`) or an LLM provider (`openai`, `gemini`, `anthropic`, `mistral`, `grok`, `deepseek`, `groq`, `qwen`, `ollama`, `vllm`, `litellm`; `summary_provider` in [CONFIGURATION.md](docs/api/CONFIGURATION.md))
-- **KG Extraction** — Topic-entity knowledge graphs from transcripts (`kg.json` per episode, [RFC-055](docs/rfc/RFC-055-knowledge-graph-layer-core.md)); `kg validate | inspect | export | entities | topics` CLI
-- **Metadata Generation** — JSON/YAML metadata per episode
-- **Resumable** — Skip existing files (`--skip-existing`), resume a run (`--append`), handle interruptions gracefully
-- **Provider System** — Swap between local and cloud providers via config
-- **MPS Exclusive Mode** — Serialize GPU work on Apple Silicon to prevent memory contention and improve reliability (enabled by default)
-- **Reproducibility** — Deterministic runs with seed control, pinned model revisions, and comprehensive run manifests (Issue #379)
-- **Operational Hardening** — Configurable HTTP retries (media vs RSS), application-level episode retries on transient errors, timeout enforcement, `--fail-fast` / `--max-failures`, structured JSON logging, and `failure_summary` in `run.json` when episodes fail ([CONFIGURATION.md — Download resilience](docs/api/CONFIGURATION.md#download-resilience), Issue #379)
-- **Security** — Path validation, model allowlist validation, safetensors format preference, and `trust_remote_code=False` enforcement (Issue #379)
-- **Diagnostics** — `doctor` command for environment validation and dependency checks (Issue #379)
-- **Hybrid corpus search** — **BM25 + dense vector via RRF** over LanceDB across four document types: transcript chunks, summary bullets, KG entities and KG topics; the single search path when a two-tier index exists (FAISS retired in #995, ADR-099) ([RFC-090](docs/rfc/RFC-090-hybrid-retrieval.md)). Enabled by `vector_search`; `search` / `index` CLIs ([guide](docs/guides/SEMANTIC_SEARCH_GUIDE.md), RFC-061)
-- **Enrichment** — A framework for typed, opt-in enrichers that write structured envelopes under `enrichments/` (`enrich` CLI, [Enrichment Layer Guide](docs/guides/ENRICHMENT_LAYER_GUIDE.md)). This repository registers one enricher, `topic_cooccurrence_corpus`; installed extensions add more.
-- **Run Tracking** — Per-episode stage timings, run summaries, episode index files, and `metrics.json` fields for download retries (`http_urllib3_retry_events`, `episode_download_retries`) (Issue #379)
-- **Live pipeline monitor** — Optional **`--monitor`**: separate process + **`rich`** dashboard (or **`.monitor.log`** if stderr is not a TTY) and **`.pipeline_status.json`**. Optional **`pip install -e ".[monitor]"`**: **`--memray`** for heap profiling; with monitor + TTY, **`f`** runs **py-spy** to **`debug/flamegraph_*.svg`** ([RFC-065](docs/rfc/RFC-065-live-pipeline-monitor.md), [guide](docs/guides/LIVE_PIPELINE_MONITOR.md), #512)
-- **Workbench** — Browser UI for the operator, against a pipeline output folder: **Digest** (time-windowed highlights, [RFC-068](docs/rfc/RFC-068-corpus-digest-api-viewer.md)), **Library** (feed/episode browser, [RFC-067](docs/rfc/RFC-067-corpus-library-api-viewer.md)), **Search**, **Graph**, **Dashboard**, **Ops** and **Admin** tabs ([RFC-062](docs/rfc/RFC-062-gi-kg-viewer-v2.md); see below). Desktop only (minimum width 1024 px, [UXS-001](docs/uxs/UXS-001-workbench.md)). Cross-surface navigation is owned by a single **graph handoff FSM** ([ADR-094](docs/adr/ADR-094-graph-handoff-orchestrator-fsm.md), [RFC-085](docs/rfc/RFC-085-graph-handoff-orchestrator-retrospective.md)) with envelope contract, generation-token concurrency, stuck detection, and visible error UX.
-- **Database** — App state lives in Postgres through SQLAlchemy and Alembic ([ADR-169](docs/adr/ADR-169-the-database-is-the-source-of-truth.md)); `db status | upgrade | import` manage the schema. `make serve` starts a local dev database for you.
-- **Corpus upgrades** — A **ledgered corpus-upgrade framework** ([#862](https://github.com/chipi/podcast_scraper/issues/862), [CORPUS_UPGRADE](docs/guides/CORPUS_UPGRADE.md), `make upgrade-check` / `upgrade-corpus`) carries existing corpora across release boundaries. Version-aware corpus snapshot backup and restore is a design record here ([RFC-084](docs/rfc/RFC-084-corpus-backup-manifest-and-version-aware-restore.md), [ADR-092](docs/adr/ADR-092-corpus-snapshot-backup-manifest-and-newest-compatible-restore.md)); the deployment, backup and restore tooling is not in this repository.
-- **Docker Compose stack** — One compose contract for dev and test (`compose/`): `workbench` (UI), `api`, an on-demand `pipeline` runner and bundled mock RSS feeds, driven by `make stack-test-*` ([Docker Compose guide](docs/guides/DOCKER_COMPOSE_GUIDE.md)).
-- **Three-tier viewer test pyramid** — Tier-1 mocks, Tier-2 production-shaped fixtures, Tier-3 real corpus via `make ci-ui-validation CORPUS=…` ([ADR-095](docs/adr/ADR-095-viewer-test-pyramid.md), [RFC-086](docs/rfc/RFC-086-viewer-test-pyramid-and-production-shaped-fixtures.md)). Real-bug-first matrix rule keeps coverage honest.
+<a id="quickest-start-docker-compose"></a>
 
-## Repository layout (Python + web)
+The Docker Compose stack runs the Workbench, the API and an on-demand pipeline runner, with
+bundled mock feeds. It needs Docker and `make`; no Python, no Node and no provider keys.
 
-The **Python** package (CLI, pipeline, FastAPI) lives at the **repo root** (`pyproject.toml`,
-`Makefile`, `tests/`). The **Workbench** is a **Node** app under **`web/workbench/`**
-(`package.json`, Vite, Vitest, Playwright). They share one repository but use **separate**
-install steps and **different** `.env.example` files (root vs `web/workbench/`) by design.
+1. Clone the repository:
 
-**Onboarding in one place:** [Polyglot repository guide](docs/guides/POLYGLOT_REPO_GUIDE.md).
+   ```bash
+   git clone https://github.com/chipi/podcast_scraper.git && cd podcast_scraper
+   ```
 
----
+2. Build the images:
 
-## Workbench
+   ```bash
+   make stack-test-build
+   ```
 
-Browse your corpus in the browser: **Digest**, **Library**, **Search**, **Graph** (the per-episode `kg.json` artifacts), a **Dashboard** and an **Ops** view, all against the same **`--output-dir`** you use for the pipeline.
+3. Start the stack:
 
-### What you need
+   ```bash
+   make stack-test-up
+   ```
 
-| Goal | Install | Notes |
-| ---- | ------- | ----- |
-| **API + built UI in one process** | `pip install -e ".[dev]"` and, once, `cd web/workbench && npm install && npm run build` | `make init` installs `[dev,ml,llm]`; FastAPI ships with `[dev]`. |
-| **Graph only, no Python API** | Just open the UI (e.g. Vite dev), type the corpus path and use **Files** to choose graph JSON files | Works when `/api/health` fails; no list/search/index from the server. |
-| **Search / index stats** | `[dev]` + `[search]` (LanceDB, embeddings; `[ml]` also carries the embedding stack but not LanceDB) as for `podcast search` | Index lives under `<output_dir>/search/`. See [Semantic Search Guide](docs/guides/SEMANTIC_SEARCH_GUIDE.md). |
+4. Open <http://127.0.0.1:8090>. The Workbench loads.
 
-### Run the server (typical)
+5. Run a first job:
+   1. Click **Configuration** in the status bar.
+   2. Under **Feeds**, add the bundled feed `http://mock-feeds/p01_fast_with_transcript.xml`.
+   3. Under **Job Configuration → Profile**, choose `airgapped_thin` (local models, no cloud
+      calls), then click **Save**.
+   4. Open **Dashboard → Pipeline** and click **Run**.
 
-From the repository root, with your virtualenv active:
+   The **Library**, **Digest**, **Search** and **Graph** tabs fill in as the job runs.
+
+To stop the stack and keep the corpus, run `make stack-test-down`. The
+[Docker Compose guide](docs/guides/DOCKER_COMPOSE_GUIDE.md) covers cloud providers, the services
+and troubleshooting.
+
+## Run it from Python
+
+To script runs or work on the code, install the package and use the CLI:
 
 ```bash
-pip install -e ".[dev]"
-cd web/workbench && npm install && npm run build && cd ../..
-python -m podcast_scraper.cli serve --output-dir /path/to/your/run
-```
-
-Then open **<http://127.0.0.1:8000>** (default port). In the status bar, enter the **same** directory as the corpus path and click **List** to list the graph artifacts the server finds there. (**Files** instead opens a file picker and loads graph JSON offline, without the server.)
-
-**FastAPI / HTTP API:** Full **`/api/*`** reference, architecture, and tests — [Server Guide](docs/guides/SERVER_GUIDE.md). With the server running, interactive OpenAPI (Swagger) is at **`/docs`** and **`/openapi.json`**.
-
-**Development (API + hot-reload UI):** `make serve SERVE_OUTPUT_DIR=/path/to/your/run` runs the FastAPI app and the Vite dev server together (UI proxied to the API). See [web/workbench/README.md](web/workbench/README.md) and the Server Guide above.
-
-**Testing the Workbench:** `make test-ui` (Vitest unit tests) and `make test-ui-e2e` (Playwright browser E2E).
-
----
-
-## Quickest start: Docker Compose
-
-The fastest way to try the platform end-to-end — no Python venv, no Node install, no provider keys required. You get the Workbench, the API, and an on-demand pipeline runner all wired together; you drive the platform from your browser.
-
-```bash
-make stack-test-build      # build api + workbench + pipeline images (~5–15 min first time)
-make stack-test-up         # bring up the Workbench (8090) + api + bundled mock RSS fixtures
-```
-
-Then open **<http://127.0.0.1:8090>**, click **Configuration** in the status bar, add an RSS URL under **Feeds** (or use the bundled fixture `http://mock-feeds/p01_fast_with_transcript.xml`), pick a profile under **Job Configuration → Profile** (`airgapped_thin` runs locally with Whisper + transformers, no cloud calls), click **Save**, then open **Dashboard → Pipeline** and press **Run**. Artifacts populate the **Library**, **Digest**, **Search**, and **Graph** tabs as the job runs.
-
-To use cloud providers (OpenAI Whisper API + Gemini for everything else — faster + better quality), put `OPENAI_API_KEY` and `GEMINI_API_KEY` in a repo-root `.env` file, then:
-
-```bash
-make stack-test-build-cloud   # adds the cloud-thin pipeline-llm image
-# in the UI, choose the "cloud_thin" profile under Job Configuration → Profile and Save
-```
-
-Tear down (preserves the corpus): `make stack-test-down`. Tear down + drop everything: `make stack-test-down STACK_TEST_DOWN_VOLUMES=1`.
-
-**Full guide** with architecture and troubleshooting: [Docker Compose guide](docs/guides/DOCKER_COMPOSE_GUIDE.md).
-
----
-
-## Quick Start (Python)
-
-For development, scripted CLI runs, or when you'd rather not run the whole stack — install the package in a venv and use the CLI directly. The Docker Compose path above is the recommended way to **operate** the platform; the Python path below is for **development** and **headless CLI scripting**.
-
-### Requirements
-
-- **Python 3.12+** — Check with `python3 --version`
-- **ffmpeg** (only needed for local Whisper transcription):
-  - macOS: `brew install ffmpeg`
-  - Linux: `apt install ffmpeg` or `yum install ffmpeg`
-  - Windows: Download from [ffmpeg.org](https://ffmpeg.org/download.html)
-  - **Note:** Not required if using OpenAI providers only
-- **Graphviz** (only needed to regenerate architecture diagrams locally):
-  - macOS: `brew install graphviz`
-  - Linux: `apt install graphviz` or `yum install graphviz`
-  - Windows: Download from [graphviz.org](https://graphviz.org/download/)
-  - **Note:** Required for `make visualize`. Diagrams must be committed; `make ci` / `make ci-fast` and CI run `visualize` and fail if they are stale.
-
-### Installation Options
-
-Choose the installation method based on your use case:
-
-| Use Case | Installation Command | What You Get | Disk Space |
-| -------- | --------------------- | ----------- | --------- |
-| **Cloud APIs only** | `pip install -e ".[llm]"` | Core + OpenAI, Gemini, Anthropic, Mistral, Deepgram SDKs | ~50MB |
-| **Local ML only** | `pip install -e ".[ml]"` | Core + Whisper, spaCy, torch, transformers, sentence-transformers, etc. (no LanceDB: that is in `[search]`) | ~1-3GB |
-| **Both** (recommended) | `pip install -e ".[ml,llm,search]"` | Local ML + all LLM API SDKs + the LanceDB vector index | ~1-3GB |
-| **Search index only** | `pip install -e ".[search]"` | torch, sentence-transformers, LanceDB: builds the `search/` index for an otherwise cloud-only pipeline | ~1.5GB |
-| **Workbench API** | `pip install -e ".[dev]"` | FastAPI + uvicorn for `python -m podcast_scraper.cli serve` | small |
-| **Monitor profiling extras** (optional) | `pip install -e ".[monitor]"` | `py-spy` + `memray` integrated with `--monitor` / `--memray` (RFC-065); **not** required for `--monitor` alone | small |
-
-**Quick decision guide:**
-
-- Using LLM APIs (OpenAI, Gemini, etc.)? → `pip install -e ".[llm]"`
-- Want to run models locally (Whisper, spaCy, Transformers)? → `pip install -e ".[ml]"`
-- Want both? → `pip install -e ".[ml,llm,search]"` (recommended)
-- Contributing / developing? → `pip install -e ".[dev,ml,llm]"`
-
-**Note:** LLM provider SDKs (`openai`, `google-genai`, `anthropic`, `mistralai`, `deepgram-sdk`, `httpx`) are **not** in core — they require the `[llm]` extra. Core (`pip install -e .`) gives you the pipeline framework only.
-
-### `vector_search` and embedding cache
-
-Corpus indexing (`vector_search`, LanceDB index) calls the embedder with **`allow_download=False`**, so sentence-transformers weights must **already** be on disk in the Hugging Face hub cache. Before offline or sandbox runs, run **`make preload-ml-models`** and **omit `SKIP_GIL=1`** (the flag also gates the embedding models indexing needs) so the model named by **`vector_embedding_model`** is pre-cached. If you set **`HF_HUB_CACHE`**, use the same value when preloading and when running the pipeline. See [Semantic Search Guide](docs/guides/SEMANTIC_SEARCH_GUIDE.md).
-
-### Install
-
-> **Tip:** For end users who just want to run the tool, consider using [pipx](#method-2-pipx-recommended-for-end-users) or [uv](#method-3-uv-fast-installation) for easier installation. See the [Installation Guide](docs/guides/INSTALLATION_GUIDE.md) for all methods.
-
-#### Method 1: pip (Standard - Recommended for Development)
-
-Use the latest released version for normal usage.
-
-**For LLM API users (OpenAI, Gemini, etc. — no local ML):**
-
-```bash
-# Clone the repository
-git clone https://github.com/chipi/podcast_scraper.git
-cd podcast_scraper
-git checkout <latest-release-tag>   # e.g. v2.6.0
-
-# Create and activate virtual environment
-python3 -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-
-# Verify Python version (must be 3.12+)
-python --version  # Should show Python 3.12.x or higher
-
-# CRITICAL: Upgrade pip and setuptools before installing
+python3 -m venv .venv && source .venv/bin/activate
 pip install --upgrade pip setuptools wheel
-
-# Install with LLM provider SDKs (OpenAI, Gemini, Anthropic, Mistral, etc.)
-pip install -e ".[llm]"
-```
-
-**For local ML users (Whisper, spaCy, Transformers):**
-
-```bash
-# Same setup as above, then:
-# Install package with ML dependencies (includes Whisper, spaCy, Transformers)
-pip install -e ".[ml]"
-```
-
-**Note:** LLM provider SDKs require the `[llm]` extra. For both local ML and LLM APIs: `pip install -e ".[ml,llm]"`.
-
-#### Method 2: pipx (Recommended for End Users)
-
-For isolated installation without managing virtual environments:
-
-**For LLM-only users:**
-
-```bash
-# Install pipx (if not already installed)
-# macOS: brew install pipx
-# Linux: pip install --user pipx && pipx ensurepath
-
-# Clone and install with LLM SDKs
-git clone https://github.com/chipi/podcast_scraper.git
-cd podcast_scraper
-pipx install -e ".[llm]"
-
-# Verify
-python -m podcast_scraper.cli --help
-```
-
-**For local ML users:**
-
-```bash
-# Same as above, but install with ML dependencies:
-pipx install -e ".[ml]"
-```
-
-See [Installation Guide](docs/guides/INSTALLATION_GUIDE.md#method-2-pipx-isolated-installation---recommended-for-end-users) for details.
-
-#### Method 3: uv (Fast Installation)
-
-For faster installation using `uv`:
-
-**For LLM API users:**
-
-```bash
-# Install uv (if not already installed)
-# macOS/Linux: curl -LsSf https://astral.sh/uv/install.sh | sh
-# macOS: brew install uv
-
-# Clone and install with LLM SDKs
-git clone https://github.com/chipi/podcast_scraper.git
-cd podcast_scraper
-uv venv
-source .venv/bin/activate
-uv pip install -e ".[llm]"
-```
-
-**For local ML users:**
-
-```bash
-# Same as above, but install with ML dependencies:
-uv pip install -e ".[ml]"
-```
-
-See [Installation Guide](docs/guides/INSTALLATION_GUIDE.md#method-3-uv-fast-installation---recommended-for-speed) for details.
-
-#### Method 4: Docker (Containerized)
-
-For most users the **[Quickest start: Docker Compose](#quickest-start-docker-compose)** path above is the recommended way to run the platform — it brings up the Workbench + API + on-demand pipeline jobs as a single stack.
-
-The single-container `docker run` style below is appropriate when you want the pipeline as a long-running service triggered by an external scheduler (cron, systemd, supervisord), not via the operator UI.
-
-**LLM-only variant (small, fast, ~500 MB):**
-
-```bash
-# Build LLM-only image
-docker build --build-arg INSTALL_EXTRAS=llm -f docker/pipeline/Dockerfile -t podcast-scraper:llm .
-
-# Run with config file
-docker run -v ./config.yaml:/app/config.yaml \
-           -v ./output:/app/output \
-           -e OPENAI_API_KEY=sk-your-key \
-           podcast-scraper:llm
-```
-
-**ML-enabled variant (full features, ~3-5 GB):**
-
-```bash
-# Build ML-enabled image (default)
-docker build --build-arg INSTALL_EXTRAS=ml -f docker/pipeline/Dockerfile -t podcast-scraper:ml .
-
-# Run with config file
-docker run -v ./config.yaml:/app/config.yaml \
-           -v ./output:/app/output \
-           podcast-scraper:ml
-```
-
-See [Docker Compose guide](docs/guides/DOCKER_COMPOSE_GUIDE.md) for the recommended end-to-end stack flow, [Docker Service guide](docs/guides/DOCKER_SERVICE_GUIDE.md) for the single-container deployment style, and [Docker Variants guide](docs/guides/DOCKER_VARIANTS_GUIDE.md) for image-tier (`ml` vs `llm`) trade-offs.
-
-#### Development (main)
-
-Use this if you are contributing or experimenting. This branch may contain
-unreleased changes.
-
-```bash
-# Clone the repository
-git clone https://github.com/chipi/podcast_scraper.git
-cd podcast_scraper
-
-# Create and activate virtual environment
-python3 -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-
-# Verify Python version (must be 3.12+)
-python --version  # Should show Python 3.12.x or higher
-
-# CRITICAL: Upgrade pip and setuptools before installing
-# This is required for editable installs with pyproject.toml
-pip install --upgrade pip setuptools wheel
-
-# Install package with ML dependencies
-pip install -e ".[ml]"
-```
-
-**Important Notes:**
-
-- **Python 3.12+ is REQUIRED** — The project uses features that require Python 3.12 or higher. Always verify with `python --version` after activating the venv.
-- **Installation is required** — You must run `pip install -e .` (or `pip install -e ".[ml]"` for ML) before running CLI commands. Without it, you'll get `ModuleNotFoundError: No module named 'podcast_scraper'`.
-- **LLM API users** — If you're using LLM-based providers (OpenAI, Gemini, Anthropic, etc.), install with `pip install -e ".[llm]"`. LLM provider SDKs are **not** in core — the `[llm]` extra is required.
-- **Local ML users** — If you want to use local Whisper, spaCy, or Transformers, install with `pip install -e ".[ml]"` to get ML dependencies.
-- **Upgrade pip/setuptools first** — If you see `"editable mode currently requires a setuptools-based build"` error, run `pip install --upgrade pip setuptools wheel` and try again.
-- **Always activate the venv** — Remember to activate your virtual environment (`source .venv/bin/activate`) before running any commands.
-
-### Configure Environment Variables (Required for LLM Providers)
-
-If you plan to use LLM-based providers (OpenAI, etc.) for transcription or summarization, you **must** set up a `.env` file with your API key:
-
-```bash
-# Copy the template
-cp config/examples/.env.example .env
-
-# Edit .env and add your LLM API key (REQUIRED for LLM providers)
-# For OpenAI: OPENAI_API_KEY=sk-your-actual-api-key-here
-# For Gemini: GEMINI_API_KEY=your-gemini-api-key-here
-```
-
-**Important variables:**
-
-- `OPENAI_API_KEY` - **Required** if using OpenAI providers (transcription or summarization)
-- `GEMINI_API_KEY` - **Required** if using Gemini providers (transcription or summarization)
-- `DEEPGRAM_API_KEY` - **Required** if using Deepgram transcription (`--transcription-provider deepgram`)
-- `LOG_LEVEL` - Controls logging verbosity (DEBUG, INFO, WARNING, ERROR, CRITICAL)
-- `OUTPUT_DIR` - Custom output directory (default: `./output/`)
-- `CACHE_DIR` - ML model cache location (only needed for local ML providers)
-- Performance tuning variables (WORKERS, TIMEOUT, etc.)
-
-See `config/examples/.env.example` for all available options and detailed documentation.
-
-### Verify Installation
-
-Before running, verify the installation worked:
-
-```bash
-# Make sure venv is activated
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-
-# Test that the package is installed
-python -c "import podcast_scraper; print('[ok] Installation successful')"
-
-# Check CLI is available
-python -m podcast_scraper.cli --help
-```
-
-### Run
-
-**Prerequisite:** Make sure you've completed the installation steps above and activated your virtual environment.
-
-<a id="typical-run-profile-operator-config--feed-list"></a>
-
-#### Typical run: profile + operator config + feed list
-
-After install, most people want **packaged defaults** (profile), **their own knobs** (operator YAML), and **where the RSS URLs live** (feeds file or spec). The CLI wires all three together; you do **not** need to merge YAML by hand.
-
-```bash
-# From the repo root, venv active, `[ml]` installed (airgapped_thin runs locally, no API keys).
-# my_operator.yaml is your own small file, e.g.:
-#   output_dir: output
-#   max_episodes: 3
-python -m podcast_scraper.cli \
-  --profile airgapped_thin \
-  --config my_operator.yaml \
-  --feeds-spec config/examples/feeds.spec.example.yaml
-```
-
-| Flag | Role |
-| ---- | ---- |
-| **`--profile NAME`** | Named preset under `config/profiles/<NAME>.yaml` (e.g. `airgapped_thin`: local models only; `local`: Whisper + Ollama; `cloud_balanced`: needs `DEEPGRAM_API_KEY` and a LiteLLM gateway at `LITELLM_API_BASE`). Merged first as defaults. |
-| **`--config PATH`** | Operator YAML: `output_dir`, `max_episodes`, `workers`, booleans, etc. Explicit keys **override** the profile. |
-| **Feeds** (choose one) | **`--feeds-spec PATH`** — structured file whose root has a **`feeds`** array (URLs as strings or `{ url: … }` objects); same shape as corpus **`feeds.spec.yaml`**. **`--rss-file PATH`** — legacy **one RSS URL per line**. **Positional URL** or repeatable **`--rss URL`** — single-feed or multi-feed without a file. |
-
-**Do not combine** `--feeds-spec` with `--rss-file` or with explicit RSS URL arguments in the same invocation (the CLI rejects that mix).
-
-**Alternative:** `--config config/profiles/airgapped_thin.yaml` alone is valid when the feed URL(s) live **inside** that YAML (`rss` / `rss_urls` / `feeds`) or you pass a URL on the command line. Use **`--profile` + `--config`** when your operator file is small (paths, limits, flags) and the profile stays the packaged preset.
-
-In-repo references: `config/examples/feeds.spec.example.yaml`, `config/examples/config.example.yaml` (every operator option, commented), `config/profiles/airgapped_thin.yaml`. Deeper detail: [CONFIGURATION.md](docs/api/CONFIGURATION.md) (RSS / multi-feed), [RSS_GUIDE.md](docs/guides/RSS_GUIDE.md).
-
-#### Basic Usage with Example Config (Recommended for First-Time Users)
-
-The easiest way to get started is using an example config file:
-
-```bash
-# Make sure venv is activated
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-
-# Set your API key (if using LLM providers)
-export OPENAI_API_KEY=sk-your-actual-api-key-here
-
-# Run with an example config file
-python -m podcast_scraper.cli --config config/examples/config.example.yaml
-```
-
-**Available example config:**
-
-- `config/examples/config.example.yaml` — Example configuration with local ML providers (Whisper, Transformers). It also sets speaker and GI keys: the config accepts them, but without an installed extension they do nothing.
-
-**To customize:** Copy the example config and edit the `rss` field with your podcast feed URL:
-
-```bash
-# Copy the example config
-cp config/examples/config.example.yaml my-config.yaml
-
-# Edit my-config.yaml and change the RSS feed URL
-# Then run:
-python -m podcast_scraper.cli --config my-config.yaml
-```
-
-#### Advanced Usage (Command-Line Options)
-
-Replace `https://example.com/feed.xml` with your podcast's RSS feed URL.
-
-**For LLM-only users (no ML dependencies):**
-
-```bash
-# Make sure venv is activated
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-
-# Set LLM API key (if not in .env file)
-# For OpenAI:
-export OPENAI_API_KEY=sk-your-actual-api-key-here
-
-# For Gemini:
-export GEMINI_API_KEY=your-gemini-api-key-here
-
-# Download transcripts (automatically generates missing ones with LLM API)
-# Using OpenAI:
+pip install -e ".[ml,llm,search]"
 python -m podcast_scraper.cli https://example.com/feed.xml \
-  --transcription-provider openai
-
-# Using Gemini:
-python -m podcast_scraper.cli https://example.com/feed.xml \
-  --transcription-provider gemini
-
-# Only download existing transcripts (skip transcription)
-python -m podcast_scraper.cli https://example.com/feed.xml \
-  --no-transcribe-missing
-
-# Full processing with OpenAI providers: transcripts + summaries + metadata
-python -m podcast_scraper.cli https://example.com/feed.xml \
-  --transcription-provider openai \
-  --summary-provider openai \
-  --generate-metadata \
-  --generate-summaries
-
-# Full processing with Gemini providers:
-python -m podcast_scraper.cli https://example.com/feed.xml \
-  --transcription-provider gemini \
-  --summary-provider gemini \
-  --generate-metadata \
-  --generate-summaries
+  --profile airgapped_thin --output-dir output --max-episodes 3
 ```
 
-**For local ML users (with ML dependencies installed):**
+Replace `https://example.com/feed.xml` with a real feed URL. `airgapped_thin` uses local models
+only, so the run needs no keys; it writes transcripts and metadata under `output/`.
 
-```bash
-# Make sure venv is activated
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+The [installation guide](docs/guides/INSTALLATION_GUIDE.md) explains each step, the extras, the
+provider keys, the output layout and other installers. To serve a corpus in the Workbench, see
+the [Server Guide](docs/guides/SERVER_GUIDE.md).
 
-# Download transcripts (automatically generates missing ones with local Whisper)
-python -m podcast_scraper.cli https://example.com/feed.xml
+## What it does
 
-# Full processing with local ML: transcripts + summaries + metadata
-python -m podcast_scraper.cli https://example.com/feed.xml \
-  --generate-metadata \
-  --generate-summaries
-```
+- **Transcripts:** published transcripts from RSS (including Podcasting 2.0 transcript tags),
+  else transcription by local Whisper or a cloud provider.
+  [Audio Pipeline Guide](docs/guides/AUDIO_PIPELINE_GUIDE.md)
+- **Translation:** non-English episodes get an English transcript beside the original.
+  [Multilingual ingest](docs/architecture/MULTILINGUAL_ARC.md)
+- **Summaries and metadata:** per-episode summaries from local models or an LLM provider, and
+  JSON or YAML metadata. [Configuration](docs/api/CONFIGURATION.md)
+- **Knowledge graph:** per-episode topics and entities (`<episode>.kg.json`) and the `kg`
+  command. [Knowledge Graph Guide](docs/guides/KNOWLEDGE_GRAPH_GUIDE.md)
+- **Search:** hybrid keyword and semantic search over transcripts, summaries, entities and
+  topics, in one LanceDB index. [Semantic Search Guide](docs/guides/SEMANTIC_SEARCH_GUIDE.md)
+- **Many feeds, one corpus:** one run over many shows, with a corpus manifest and run summary.
+  [Multi-feed corpus artifacts](docs/api/CORPUS_MULTI_FEED_ARTIFACTS.md)
+- **Database:** Postgres holds app state and the corpus; a deployment serves the corpus from it.
+  [Database architecture](docs/architecture/DATABASE.md)
+- **Corpus upgrades:** migrations carry a corpus across releases, with a dry run, receipts and
+  an undo. [Corpus upgrade framework](docs/guides/CORPUS_UPGRADE.md)
+- **Enrichment:** opt-in enrichers that add structured signals to the corpus.
+  [Enrichment Layer Guide](docs/guides/ENRICHMENT_LAYER_GUIDE.md)
+- **Workbench:** Digest, Library, Search, Graph, Dashboard, Ops and Admin views over a corpus.
+  [Workbench README](web/workbench/README.md)
 
-**Using a config file:**
-
-See the [Basic Usage with Example Config](#basic-usage-with-example-config-recommended-for-first-time-users) section above for the recommended approach. You can also use any config file from the `config/examples/` directory or create your own.
-
-**Output:** Files are organized in `output/` with subdirectories:
-
-- `transcripts/` — Transcript files (RSS may serve `.vtt`/`.srt`; the pipeline normalizes those to `.txt` plus `*.segments.json` for GI quote audio timing when cues parse cleanly; plain `.txt`/`.html` feeds have no segment timing unless you add a sidecar). When `save_adfree_transcript` is enabled (default) the pipeline also writes the **ad-free processing base** — `*.adfree.txt` + `*.adfree.segments.json` + `*.adfree.admap.json` — which GI, search, and enrichment prefer for exact char offsets (#974); the raw `.txt` is the untouched canonical source.
-- `metadata/` — JSON/YAML metadata, plus `kg.json` (KG) when `generate_kg` is enabled
-- `search/` — LanceDB search index under `search/lance_index/` (when `vector_search` is enabled)
-- `run.json`, `index.json`, `metrics.json` — Run tracking artifacts
-
-Multi-feed corpora add `feeds/<stable_id>/` per feed, plus `corpus_manifest.json` and `corpus_run_summary.json` at the corpus root.
-
-Use `--output-dir` to customize the location (default: `./output/`).
-
-### Troubleshooting Installation
-
-**Problem:** `ModuleNotFoundError: No module named 'podcast_scraper'`
-
-**Solution:** Make sure you:
-
-1. Activated the virtual environment: `source .venv/bin/activate`
-2. Installed the package: `pip install -e ".[ml]"`
-3. Are using the venv's Python: `python -m podcast_scraper.cli` (not `python3` if system Python is different)
-
-**Problem:** `"editable mode currently requires a setuptools-based build"`
-
-**Solution:** Upgrade pip and setuptools first:
-
-```bash
-pip install --upgrade pip setuptools wheel
-pip install -e ".[ml]"
-```
-
-**Problem:** Python version is < 3.12
-
-**Solution:** Create venv with a newer Python:
-
-```bash
-# Find available Python versions
-python3.12 --version
-
-# Create venv with specific version
-python3.12 -m venv .venv
-source .venv/bin/activate
-```
-
-For more help, see [Troubleshooting Guide](docs/guides/TROUBLESHOOTING.md).
-
----
+The [documentation home](https://chipi.github.io/podcast_scraper/) lists every feature in detail.
 
 ## Documentation
 
-| Resource | Description |
-| -------- | ----------- |
-| [Roadmap](docs/ROADMAP.md) | Project roadmap with prioritized PRDs and RFCs |
-| [Architecture](docs/architecture/ARCHITECTURE.md) | System design and module responsibilities |
-| [Audio Pipeline Guide](docs/guides/AUDIO_PIPELINE_GUIDE.md) | Transcription, chunking, preprocessing (diarization and commercial cleaning are extension-provided) |
-| [Testing Strategy](docs/architecture/TESTING_STRATEGY.md) | Testing approach and test pyramid |
-| [CLI Reference](docs/api/CLI.md) | All command-line options |
-| [Configuration](docs/api/CONFIGURATION.md) | Config files and environment variables |
-| [Server Guide](docs/guides/SERVER_GUIDE.md) | FastAPI Workbench API, endpoints, development |
-| [Semantic Search Guide](docs/guides/SEMANTIC_SEARCH_GUIDE.md) | LanceDB indexing, search CLI, configuration |
-| [Provider Deep Dives](docs/guides/PROVIDER_DEEP_DIVES.md) | Per-provider reference cards, benchmarks, and magic quadrant |
-| [Viewer Graph Spec](docs/architecture/VIEWER_GRAPH_SPEC.md) | Graph handoff orchestrator + canvas contract (ADR-094) |
-| [AGENTS.md](AGENTS.md) | Canonical contributor + AI-assistant guide (single source of truth) |
-| [Guides](docs/guides/) | Development, testing, and usage guides |
-| [Troubleshooting](docs/guides/TROUBLESHOOTING.md) | Common issues and solutions |
-| [Full Documentation](https://chipi.github.io/podcast_scraper/) | Complete docs site |
-
-**Contributing?** See [CONTRIBUTING.md](CONTRIBUTING.md).
-
----
+| You want to | Read |
+| --- | --- |
+| Install and run the pipeline | [Installation guide](docs/guides/INSTALLATION_GUIDE.md) |
+| Run the whole stack in Docker | [Docker Compose guide](docs/guides/DOCKER_COMPOSE_GUIDE.md) |
+| Look up a command or a setting | [CLI reference](docs/api/CLI.md), [Configuration](docs/api/CONFIGURATION.md) |
+| Use the Python API or the HTTP API | [Python API](docs/api/REFERENCE.md), [HTTP API](docs/api/HTTP_API.md) |
+| Serve a corpus in the Workbench | [Server Guide](docs/guides/SERVER_GUIDE.md) |
+| Understand the design | [Architecture](docs/architecture/ARCHITECTURE.md), [Database architecture](docs/architecture/DATABASE.md), [Decision records](docs/adr/index.md) |
+| Fix a problem | [Troubleshooting](docs/guides/TROUBLESHOOTING.md) |
+| Contribute | [Contributing](CONTRIBUTING.md), [Development Guide](docs/guides/DEVELOPMENT_GUIDE.md), [Repository layout](docs/guides/POLYGLOT_REPO_GUIDE.md) |
+| Everything else | [Documentation site](https://chipi.github.io/podcast_scraper/) |
 
 ## License
 
-MIT License — see [LICENSE](LICENSE).
-
-**Note:** The license applies to source code only, not to podcast content downloaded
-using this software. See [Legal Notice](docs/LEGAL.md).
+MIT License: see [LICENSE](LICENSE). The license covers the source code only, not podcast
+content downloaded with it. See the [Legal Notice](docs/LEGAL.md).

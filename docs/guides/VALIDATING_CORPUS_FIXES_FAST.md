@@ -5,6 +5,13 @@
 anything else whose correctness is a property of the CORPUS rather than of a function
 **Last updated:** September 2026
 
+> **Scope.** This is the iteration loop for a change to what the corpus serves, not the way
+> to ship one. Shipping goes through the [Corpus change method](CORPUS_CHANGE_METHOD.md): a
+> dated prediction, a gate report measured on the rows, and the migration outcome hook. The
+> tiers below sit inside its measure step (step 7). The loop reads stored artifacts as files,
+> so it applies to a file snapshot or clone; on a corpus served from rows, the same decision
+> functions read the stored rows instead.
+
 ---
 
 ## The problem this guide exists for
@@ -368,6 +375,7 @@ enough to pin it.
 
 ## Related
 
+- [Corpus Change Method](CORPUS_CHANGE_METHOD.md) — how a change is predicted, measured and shipped
 - [Corpus Reprocessing](CORPUS_REPROCESSING.md) — the reprocess stages these loops exercise
 - DGX Runbook — the GPU host tiers 3 and 4 depend on
 - [Agent-Pipeline Feedback Loop Guide](AGENT_PIPELINE_LOOP_GUIDE.md) — structured run artifacts

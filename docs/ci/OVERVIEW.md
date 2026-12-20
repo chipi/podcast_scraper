@@ -10,19 +10,25 @@ For local development setup, see [Local Development](LOCAL_DEVELOPMENT.md).
 ## Overview
 
 The Podcast Scraper project uses GitHub Actions for continuous integration and deployment. The CI/CD
-pipeline consists of **six main workflows** that automate testing, code quality checks, security
-scanning, Docker validation, documentation deployment, and metrics collection.
+pipeline consists of **eleven workflows** that automate testing, code quality checks, security
+scanning, Docker validation, documentation deployment, secret scanning, release drafting and
+metrics collection.
 
 ### Workflows Summary
 
-| Workflow                  | File             | Purpose                                               | Trigger                                                                     |
-| ------------------------- | ---------------- | ----------------------------------------------------- | --------------------------------------------------------------------------- |
-| **Python Application**    | `python-app.yml` | Main CI pipeline with testing, linting, and builds    | Push/PR to `main` (only when Python/config files change)                    |
-| **Documentation Deploy**  | `docs.yml`       | Build and deploy MkDocs documentation to GitHub Pages | Push to `main`, PR with doc changes, manual                                 |
-| **CodeQL Security**       | `codeql.yml`     | Security vulnerability scanning                       | Push/PR to `main` (only when code/workflow files change), scheduled weekly  |
-| **Docker Build & Test**   | `docker.yml`     | Build and test Docker images                          | Push/PR paths per `docker.yml` (pipeline image, py)                         |
-| **Snyk Security Scan**    | `snyk.yml`       | Dependency and Docker image vulnerability scanning    | Push/PR to `main`, scheduled weekly (Mondays), manual                       |
-| **Nightly Comprehensive** | `nightly.yml`    | Full test suite with comprehensive metrics collection | Scheduled daily (2 AM UTC), manual                                          |
+| Workflow                  | File                 | Purpose                                                                                         | Trigger                                                                                   |
+| ------------------------- | -------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| **Python Application**    | `python-app.yml`     | Main CI pipeline with testing, linting, and builds                                              | Push/PR to `main`, release and batch branches (path-filtered), manual                     |
+| **Stack test**            | `stack-test.yml`     | Docker stack integration gate; publishes images from `main` and `release/*`                     | After Python application succeeds (`workflow_run`), manual                                |
+| **Documentation Deploy**  | `docs.yml`           | Build and deploy MkDocs documentation to GitHub Pages                                           | Push to `main`, PR with doc changes (build only), manual                                  |
+| **CodeQL Security**       | `codeql.yml`         | Security vulnerability scanning                                                                 | Push/PR to `main` (only when code/workflow files change), scheduled weekly                |
+| **Docker Build & Test**   | `docker.yml`         | Build and test Docker images                                                                    | Push/PR paths per `docker.yml` (pipeline image, py)                                       |
+| **Snyk Security Scan**    | `snyk.yml`           | Dependency and Docker image vulnerability scanning                                              | Push/PR to `main`, scheduled weekly (Mondays), manual                                     |
+| **Secret Scan**           | `secret-scan.yml`    | gitleaks over the PR's commits and the identifier deny-list                                     | Pull request, manual                                                                      |
+| **Migration guard**       | migration-guard.yml  | Sentinel: a schema or format change must add a migration or say why not                         | Pull request touching a schema, format or migration file                                  |
+| **CI Gate (advisory)**    | `ci-gate.yml`        | One GREEN / RED / INCOMPLETE verdict over every check on a commit; blocks nothing               | After Python application, Stack test, CodeQL and Docker complete (`workflow_run`)         |
+| **Release**               | `release.yml`        | Runs ci-fast, builds release notes, creates a draft GitHub Release                              | Manual dispatch only (`version` input)                                                    |
+| **Nightly Comprehensive** | `nightly.yml`        | Full test suite with comprehensive metrics collection                                           | Scheduled daily (01:43 UTC), manual                                                       |
 
 ---
 
@@ -63,8 +69,6 @@ graph TB
         SNYK2[Docker Scan]
     end
 
-```python
-
     T1 --> P1 & P2 & P3 & P4
     T2 --> P1 & P2 & P3 & P4
     T1 --> D1 --> D2
@@ -86,12 +90,14 @@ Each workflow only runs when specific files are modified:
 
 **`python-app.yml` Workflow:**
 
-- `**.py` (any Python file)
+- **Branches:** `main`, `release/2.4` to `release/2.6`, `feat/*-release` and the long-lived batch branches named in the workflow's `on:` block, plus manual dispatch
+- `**.py` (any Python file) and `**.j2`
 - `tests/**` (any test file)
-- `pyproject.toml`
-- `Makefile`
-- `docker/pipeline/Dockerfile`
-- `.dockerignore`
+- `pyproject.toml`, `Makefile`
+- `docker/pipeline/Dockerfile`, `docker/api/**`, `docker/workbench/**`, `docker/observability/**`, `.dockerignore`
+- `web/workbench/**`, `compose/**`, `config/profiles/**` and the acceptance configs
+- `.github/workflows/**` (every workflow, so the lint job validates them)
+- **On push only:** `src/podcast_scraper/upgrade/outcomes/**` and `docs/wip/changes/**`, so a commit that only rebuilds an outcome or edits a change record still runs the landing test
 
 **`docker.yml` Workflow:**
 
@@ -112,9 +118,10 @@ Each workflow only runs when specific files are modified:
 
 **`docs.yml` Workflow:**
 
-- **Note:** Docs workflow does NOT trigger on PRs (only on push to main)
+- **Push to main:** builds and deploys to GitHub Pages
+- **Pull request:** builds the site (without deploying) when files that are part of the MkDocs site change
 
-This is the main CI pipeline that ensures code quality, runs tests, builds documentation, and validates the package.
+`python-app.yml` is the main CI pipeline: it ensures code quality, runs tests, builds documentation, and validates the package.
 
 ### Two-Tier Testing Strategy
 
@@ -153,6 +160,19 @@ graph LR
 
 ```
 
+### What the Lint Job Checks
+
+The lint job installs no ML packages and runs: Black and isort, Flake8, markdownlint, Mypy, actionlint
+over every workflow, the test policy (`make check-test-policy`), and the corpus change-record check.
+
+The change-record step ("Content code changed under a change record") runs
+`scripts/hooks/corpus_change_gate_hook.py --diff <base>` over a checkout of depth 2. The base is
+the pull request's base (the merge commit's first parent), the commit before a push, or, for a
+manual dispatch or a new branch's first push, the merge base with the default branch; the step
+fails when there is none. It fails when a content-code path changed with no open change record
+listing it. See the [Corpus change method](../guides/CORPUS_CHANGE_METHOD.md); `make gates-changed`
+reproduces it locally.
+
 ### Push to Main Execution Flow
 
 On push to main branch, separate test jobs run in parallel:
@@ -189,8 +209,9 @@ graph LR
 
 All workflows run independently and in parallel when triggered:
 
-- **Python Application Workflow** (PRs: 6 jobs - lint, unit, fast integration, fast E2E, docs,
-  build; Main: 6 jobs - lint, unit, full integration, full E2E, docs, build)
+- **Python Application Workflow** (PRs: lint, unit, fast integration, fast E2E, docs, build and
+  the viewer and security jobs; Main: the same with full integration and full E2E. The header
+  comment of `python-app.yml` lists every job and its segment)
 
 - **Documentation Deployment Workflow** (sequential: build → deploy)
 - **CodeQL Workflow** (matrix: Python + Actions analysis in parallel)
@@ -215,20 +236,17 @@ This maximizes parallelism and reduces total CI time.
 **Within Python Application Workflow - Pull Requests:**
 
 ```text
-
 ├── Lint Job (1-2 min)
 ├── test-unit (2-5 min) - All unit tests
 ├── test-integration-fast (5-8 min) - Critical path only
 ├── test-e2e-fast (8-12 min) - Critical path only
 ├── Docs Job (2-3 min)
 └── Build Job (1-2 min)
-
-```text
+```
 
 **Within Python Application Workflow - Push to Main:**
 
 ```text
-
 ├── Lint Job (1-2 min)
 ├── test-unit Job (2-5 min) - No ML deps, fast
 ├── preload-ml-models (2-5 min) - Preloads ML models for full suite
@@ -236,14 +254,18 @@ This maximizes parallelism and reduces total CI time.
 ├── test-e2e (20-30 min) - Full suite, includes re-runs, ML deps, network guard, needs preload-ml-models
 ├── Docs Job (2-3 min)
 └── Build Job (1-2 min)
+```
+
+The full job set is larger (security-quality, test-corpus-version-compat, test-intent-cap,
+viewer-unit, viewer-e2e, test-acceptance-fixtures, coverage-unified); the header comment of
+`python-app.yml` maps the five segments they run in.
+
+**Within CodeQL Workflow:**
 
 ```text
-```text
-
 ├── Python Analysis
 └── Actions Analysis
-
-```text
+```
 
 - All three workflows (Python app, docs, CodeQL) trigger independently
 - They run in parallel when triggered by the same event
@@ -253,10 +275,8 @@ This maximizes parallelism and reduces total CI time.
 **Documentation Workflow:**
 
 ```text
-
 Build Job → Deploy Job
-
-```text
+```
 
 ## Performance Optimizations
 
@@ -265,17 +285,18 @@ Build Job → Deploy Job
 All workflows use pip caching to speed up dependency installation:
 
 ```yaml
-
-- uses: actions/setup-python@v5
+- uses: actions/setup-python@v7
   with:
-
-    python-version: "3.11"
+    python-version-file: .python-version
     cache: "pip"
     cache-dependency-path: pyproject.toml
+```
 
-```text
+### 2. Dependency Strategy
+
+Each job installs only what it needs:
+
 ```mermaid
-
 graph TD
     A[Dependency Strategy] --> B[Lint: dev only]
     A --> C[Test: dev + ml]
@@ -286,27 +307,28 @@ graph TD
     C --> G[Slow: 10-15 min]
     D --> H[Medium: 3-5 min]
     E --> I[Fast: 2-3 min]
+```
 
-```text
+### 3. Disk Space Management
 
-Test job proactively frees ~30GB of disk space before installing ML dependencies:
+The test job proactively frees ~30GB of disk space before installing ML dependencies:
 
 ```bash
-
 sudo rm -rf /usr/share/dotnet
 sudo rm -rf /usr/local/lib/android
 sudo rm -rf /opt/ghc
-
 # ... more cleanup
+```
 
-```text
+### 4. Cache Cleanup
+
+After the tests, the large model caches are removed:
+
 ```bash
-
 rm -rf ~/.cache/huggingface
 rm -rf ~/.cache/torch
 rm -rf ~/.cache/whisper
-
-```text
+```
 
 ## Workflow Triggers Matrix
 
@@ -363,12 +385,9 @@ When you change files, here's what runs:
 #### Example 1: Documentation Update
 
 ```bash
-
 # You change only: docs/api/REFERENCE.md
-
 git commit -m "Update API documentation"
-
-```text
+```
 
 - `docs.yml` runs (3-5 min)
 - `python-app.yml` skipped
@@ -376,15 +395,12 @@ git commit -m "Update API documentation"
 
 **Total CI time:** ~3-5 minutes (vs. 20+ minutes before)
 
-## Example 2: Python Code Change
+#### Example 2: Python Code Change
 
 ```bash
-
 # You change: downloader.py
-
 git commit -m "Fix download retry logic"
-
-```text
+```
 
 - `python-app.yml` runs (lint, test, docs, build)
 - `docs.yml` runs (API docs need rebuild)
@@ -392,15 +408,12 @@ git commit -m "Fix download retry logic"
 
 **Total CI time:** ~15-20 minutes (all workflows needed)
 
-## Example 3: Mixed Changes
+#### Example 3: Mixed Changes
 
 ```bash
-
 # You change: docs/index.md AND service.py
-
 git commit -m "Update docs and fix service"
-
-```text
+```
 
 - All workflows run (code changed = full validation needed)
 
@@ -483,9 +496,9 @@ The system now passes the "minimal docs CI/CD" requirement:
    - Post-test cache cleanup
 
 10. **Developer Experience**
-   - Fast lint feedback (~2-3 min)
-   - Clear separation of concerns (lint vs test)
-   - `make ci` command to run full CI suite locally
+    - Fast lint feedback (~2-3 min)
+    - Clear separation of concerns (lint vs test)
+    - `make ci` command to run full CI suite locally
 
 ---
 
@@ -536,45 +549,42 @@ After merging the path filtering optimization, validate it works correctly:
 ### Test 1: Documentation-Only Change
 
 ```bash
-
 # Edit a docs file
-
 echo "Test update" >> docs/CI_CD.md
 git add docs/CI_CD.md
 git commit -m "docs: test path filtering"
 git push
+```
+
+### Test 2: Python Change
 
 ```bash
-
 # Edit a Python file
-
 echo "# Test comment" >> downloader.py
 git add downloader.py
 git commit -m "feat: test python path filtering"
 git push
+```
 
-```text
+### Test 3: Dockerfile Change
+
 ```bash
-
 # Edit docker/pipeline/Dockerfile
-
 echo "# Test comment" >> docker/pipeline/Dockerfile
 git add docker/pipeline/Dockerfile
 git commit -m "chore: test docker path filtering"
 git push
+```
 
-```text
+### Test 4: README Change
+
 ```bash
-
 # Edit README
-
 echo "Test update" >> README.md
 git add README.md
 git commit -m "docs: test readme path filtering"
 git push
-
-```text
-```text
+```
 
 ## Related Documentation
 

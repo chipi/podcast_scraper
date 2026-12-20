@@ -28,7 +28,7 @@ The operator live smoke `smoke.live.spec.ts` only helps if the deploy pipeline r
   - `listener` — player only; **403** on operator routes.
   - `creator` — viewer base: **digest / library / graph** (KG curation).
   - `admin` — everything creator has **plus dashboard / ops / configuration / user management**. Dashboard is `v-if="auth.isAdmin"` in `App.vue`.
-- **Operator APIs gated ≥creator** on the public surface (`_OPERATOR_PUBLIC_READ_ROUTES`, each mounted with `require_viewer_access`): `usage_routes, artifacts, index_stats, search, relational, query_activity, explore, corpus_library, corpus_binary, corpus_media, corpus_text_file, corpus_metrics, corpus_coverage, corpus_persons, corpus_digest, corpus_enrichments, corpus_topic_clusters, corpus_storylines, corpus_trending, cil`. All **read-only**. `index_rebuild` / `ops` are NOT mounted on the public operator surface.
+- **Operator APIs gated ≥creator** on the public surface (`_OPERATOR_PUBLIC_READ_ROUTES`, each mounted with `require_viewer_access`): `usage_routes, artifacts, index_stats, search, relational, graph_routes, query_activity, corpus_library, canonical_insights, corpus_news, corpus_binary, corpus_media, corpus_text_file, corpus_metrics, corpus_coverage, corpus_digest, corpus_enrichments`. All **read-only**. `index_rebuild` / `ops` are NOT mounted on the public operator surface.
 
 ## 4. What to validate
 
@@ -44,7 +44,7 @@ The operator live smoke `smoke.live.spec.ts` only helps if the deploy pipeline r
 The operator surface is read-only, so unlike the player there is **no reversible-write** round-trip; we assert **authenticated reads succeed (200, not 401/403)** across the creator-visible plane:
 
 - `/api/app/me` → 200, `role ∈ {creator, admin}`.
-- A representative slice of `_OPERATOR_PUBLIC_READ_ROUTES` returns 200 with well-formed bodies: `corpus_digest`, `corpus_library`, `corpus_metrics`, `corpus_coverage`, `index_stats`, `search` (a trivial query), `corpus_trending`. (Pick the cheap, always-present ones; avoid heavy binary/media.)
+- A representative slice of `_OPERATOR_PUBLIC_READ_ROUTES` returns 200 with well-formed bodies: `corpus_digest`, `corpus_library`, `corpus_metrics`, `corpus_coverage`, `index_stats`, `search` (a trivial query), `canonical_insights`. (Pick the cheap, always-present ones; avoid heavy binary/media.)
 - **Negative guard:** the *player* per-user routes and the *admin-only* routes behave correctly for a creator (see 4d).
 - One **UI** check (cookie auth): past `/preview`, the SPA boots into the viewer (digest or graph shell visible), NOT the login wall.
 
@@ -85,7 +85,7 @@ Wire it into your deploy pipeline as a gating `smoke` step that runs after the d
 
 - Runs only when the deploy succeeded, with `web/workbench` as the working directory.
 - `npm ci` → `playwright install --with-deps chromium` → `npm run test:e2e:live`.
-- env: `LIVE_BASE_URL=https://<operator host>`, `OPERATOR_PREVIEW_USER`, `OPERATOR_PREVIEW_PASS` (→ `PLAYER_PREVIEW_PASS`), `PLAYER_APP_SESSION_SECRET`, `OPERATOR_SMOKE_CREATOR_USER_ID`, `OPERATOR_SMOKE_ADMIN_USER_ID`.
+- env: `LIVE_BASE_URL=https://<operator host>`, `OPERATOR_PREVIEW_USER`, `OPERATOR_PREVIEW_PASS` (→ `PLAYER_PREVIEW_PASS`), `PLAYER_APP_SESSION_SECRET`, `OPERATOR_SMOKE_CREATOR_USER_ID`.
 - Alert on failure (tags `surface:operator` / `stage:post-deploy-smoke`) and upload the Playwright report artifact.
 - **A red smoke = a failed operator deploy.**
 
@@ -99,7 +99,7 @@ Wire it into your deploy pipeline as a gating `smoke` step that runs after the d
 ## 9. NOT covered / risks / open questions
 
 - **No reversible-write coverage** — the public operator plane is read-only; we assert reads + role boundaries, not mutations. `index_rebuild`/`ops` (the write/admin-heavy surface) are **not** mounted publicly, so they're out of scope for this smoke by design.
-- **Local validation limit** — as with the player, the mint can be cross-checked against `app_sessions.verify` and the authed reads against a locally-booted `operator_public` server with `APP_SESSION_SECRET=e2e-secret` + seeded creator/admin users; the **deployed** run can't run until the two accounts are seeded + vars set.
+- **Local validation limit** — as with the player, the mint can be cross-checked against `app_sessions.verify` and the authed reads against a locally-booted `operator_public` server with `APP_SESSION_SECRET=e2e-secret` + a seeded creator user; the **deployed** run can't run until the creator account is seeded + vars set.
 - **Native / desktop operator app** — out of scope (operator is a desktop web surface; no native shell).
-- **Admin-only API to assert** — need to pick the specific `app_admin` read route + the exact UI marker for the Dashboard entry; confirm during implementation.
+- **Admin-only API to assert** — `account.live.spec.ts` asserts `/api/app/admin/users` is 403 for a creator.
 - **Does every deploy path run the smoke?** Confirm it fires when the operator deploy is invoked from an umbrella deploy too, not just on a standalone dispatch.

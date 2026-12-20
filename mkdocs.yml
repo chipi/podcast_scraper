@@ -10,12 +10,14 @@ nav:
   - Roadmap: ROADMAP.md
   - Guides:
       - guides/index.md
+      - Install and run the pipeline: guides/INSTALLATION_GUIDE.md
       - Quick Reference: guides/QUICK_REFERENCE.md
       - Development Guide: guides/DEVELOPMENT_GUIDE.md
       - Release Playbook: guides/RELEASE_PLAYBOOK.md
       - Dev/Prod Env-Detect Removal: guides/DEV_PROD_ENV_DETECT_REMOVAL.md
       - Corpus upgrade framework (#862): guides/CORPUS_UPGRADE.md
       - Corpus reprocessing runbook: guides/CORPUS_REPROCESSING.md
+      - Corpus integrity repair runbook: guides/CORPUS_INTEGRITY_REPAIR_RUNBOOK.md
       - News API keys: guides/NEWS_API_KEYS.md
       - Operator surface post-deploy smoke test: guides/OPERATOR_SMOKE_TEST.md
       - Polyglot repository layout: guides/POLYGLOT_REPO_GUIDE.md
@@ -29,6 +31,8 @@ nav:
       - Unit Testing Guide: guides/UNIT_TESTING_GUIDE.md
       - Integration Testing Guide: guides/INTEGRATION_TESTING_GUIDE.md
       - E2E Testing Guide: guides/E2E_TESTING_GUIDE.md
+      - "Testing strategy: ML providers and backends": guides/testing-strategy-ml.md
+      - Real-Episode Validation Guide: guides/REAL_EPISODE_VALIDATION.md
       - Gemini E2E Testing: guides/GEMINI_E2E_TESTING.md
       - Critical Path Testing Guide: guides/CRITICAL_PATH_TESTING_GUIDE.md
       - GI and KG Manual Test Plan: guides/GI_KG_MANUAL_TEST_PLAN.md
@@ -75,6 +79,7 @@ nav:
       - Non-Functional Requirements: architecture/NON_FUNCTIONAL_REQUIREMENTS.md
       - Testing Strategy: architecture/TESTING_STRATEGY.md
       - "Test-corpus fixture ladder (v4)": architecture/TEST_CORPUS_FIXTURE_LADDER.md
+      - Technical Debt Registry: architecture/TECH_DEBT.md
       - Agent-navigable codebases: architecture/AGENT_NAVIGABLE_CODEBASE.md
       - Platform Blueprint: architecture/PLATFORM_ARCHITECTURE_BLUEPRINT.md
       - Database: architecture/DATABASE.md
@@ -88,10 +93,6 @@ nav:
       - Corpus Ontology (v2, unified): architecture/corpus/ontology.md
       - Corpus Ontology v3 (proposed): architecture/corpus/ontology-v3.md
       - The news item (News 1.0): architecture/corpus/news-item-1.0.md
-      - GI Ontology: architecture/gi/ontology.md
-      - KG Ontology:
-          - architecture/kg/README.md
-          - architecture/kg/ontology.md
       - Visualizations: architecture/diagrams/README.md
   - Engineering Process: guides/ENGINEERING_PROCESS.md
   - CI/CD:
@@ -100,10 +101,11 @@ nav:
       - Resource Usage: ci/RESOURCE_USAGE.md
       - Snyk Setup: ci/SNYK_SETUP.md
       - Local Development: ci/LOCAL_DEVELOPMENT.md
-      - CI ML Stability: rfc/RFC-074-process-safety-ml-workloads-macos.md
       - "Test dashboard (GitHub Pages)": ci/METRICS.md
       - "Code quality trends (wily)": ci/CODE_QUALITY_TRENDS.md
       - Secret & Identifier Gates: ci/SECRET_AND_IDENTIFIER_GATES.md
+      - CodeQL Alert Dismissal Registry: ci/CODEQL_DISMISSALS.md
+      - markdownlint rule audit: ci/MARKDOWNLINT_RULES.md
   - Product Requirements:
       - prd/index.md
       - PRD-001 Transcript Acquisition Pipeline: prd/PRD-001-transcript-pipeline.md
@@ -145,6 +147,7 @@ nav:
   - UX Specifications:
       - uxs/index.md
       - UXS-001 Workbench: uxs/UXS-001-workbench.md
+      - Workbench Information Architecture: uxs/WORKBENCH_IA.md
       - UXS-002 Corpus Digest: uxs/UXS-002-corpus-digest.md
       - UXS-003 Corpus Library: uxs/UXS-003-corpus-library.md
       - UXS-004 Graph Exploration: uxs/UXS-004-graph-exploration.md
@@ -231,6 +234,25 @@ nav:
       - ADR-092 Corpus Snapshot Backup Manifest and Newest-Compatible Restore Default: adr/ADR-092-corpus-snapshot-backup-manifest-and-newest-compatible-restore.md
       - ADR-094 Graph Handoff Orchestrator FSM: adr/ADR-094-graph-handoff-orchestrator-fsm.md
       - ADR-095 Three-Tier Viewer Test Pyramid + Production-Shaped Fixtures: adr/ADR-095-viewer-test-pyramid.md
+      - ADR-097 GitHub Actions self-hosted runner policy on public repos: adr/ADR-097-self-hosted-gha-runner-policy.md
+      - ADR-098 Embedding provider as a profile axis: adr/ADR-098-embedding-provider-profile-axis.md
+      - ADR-099 LanceDB-first single-index search; retire FAISS: adr/ADR-099-lancedb-first-single-index-search.md
+      - ADR-100 Response-shape guardrails for cloud LLM providers: adr/ADR-100-response-shape-guardrails-for-cloud-llm-providers.md
+      - ADR-101 Drop legacy KG + GI shape support: adr/ADR-101-drop-legacy-kg-gi-shape.md
+      - ADR-102 Retro-audit marker for in-place artifact mutation: adr/ADR-102-retro-audit-marker-for-in-place-artifact-mutation.md
+      - ADR-104 Enrichment-layer boundary vs KG-direct connectivity: adr/ADR-104-enrichment-layer-boundary-vs-kg-direct.md
+      - ADR-105 Response-shape guardrails for self-deployed inference services: adr/ADR-105-response-shape-guardrails-for-self-deployed-services.md
+      - ADR-106 transformers v5 upgrade + ML backend unification: adr/ADR-106-transformers-v5-ml-backend-unification.md
+      - ADR-107 Ingestion is the pipeline — no standalone ingest primitive: adr/ADR-107-ingestion-is-the-pipeline-drop-ingest-primitive.md
+      - ADR-109 Per-episode quality telemetry: adr/ADR-109-per-episode-quality-telemetry.md
+      - ADR-112 The registry is the source of truth for every tuned parameter: adr/ADR-112-the-registry-is-the-source-of-truth-for-tuned-params.md
+      - ADR-113 Two fuses and an LLM-aware resilience layer: adr/ADR-113-llm-fuses-and-resilience.md
+      - ADR-116 Privilege-split API — public API vs internal control API: adr/ADR-116-privilege-split-public-control-api.md
+      - ADR-119 Vendor-neutral observability — canonical event emission: adr/ADR-119-vendor-neutral-event-emission.md
+      - ADR-120 Observability init must never crash the app: adr/ADR-120-o11y-init-never-crashes-the-app.md
+      - ADR-122 Self-hosted-model resilience policy: adr/ADR-122-self-hosted-model-resilience-policy.md
+      - ADR-123 Quality-gate transcription failover by coverage: adr/ADR-123-quality-gate-transcription-failover.md
+      - ADR-124 Model governance — only registry-sanctioned models may run: adr/ADR-124-model-governance-registry-sanctioned.md
       - ADR-125 No Per-Corpus UI State — USERPREFS-1 for User-Scoped Features: adr/ADR-125-no-per-corpus-ui-state.md
       - ADR-127 Search-Index insight_type Column + Reindex-on-Upgrade: adr/ADR-127-search-index-insight-type-column.md
       - ADR-130 Provider-Agnostic Speaker-Name Recovery from Metadata: adr/ADR-130-provider-agnostic-name-recovery-from-metadata.md
@@ -248,6 +270,10 @@ nav:
       - ADR-150 Supervision bounds and absence-detection: adr/ADR-150-supervision-bounds-and-absence-detection.md
       - ADR-151 Stage outcomes over stage timings: adr/ADR-151-stage-outcomes-over-stage-timings.md
       - ADR-152 Job-queue supervision and liveness evidence: adr/ADR-152-job-queue-supervision-and-liveness-evidence.md
+      - ADR-154 Hybrid MAP–REDUCE summarization retired: adr/ADR-154-hybrid-map-reduce-retirement.md
+      - ADR-155 Pin every model checkpoint: adr/ADR-155-pin-every-model-checkpoint.md
+      - ADR-156 Topics come only from the extractor: adr/ADR-156-topics-come-only-from-the-extractor.md
+      - ADR-157 Translation model and serving: adr/ADR-157-translation-model-and-serving.md
       - ADR-158 Transcript must read as its declared language: adr/ADR-158-transcript-must-read-as-its-declared-language.md
       - ADR-159 Recover untranscribed speech through a clip call: adr/ADR-159-recover-untranscribed-speech-through-a-clip-call.md
       - ADR-160 Remove whole-segment invented lines: adr/ADR-160-remove-whole-segment-invented-lines.md
@@ -373,7 +399,6 @@ nav:
       - HTTP API Reference (viewer): api/HTTP_API.md
       - Enrichment Layer API (RFC-088): api/ENRICHMENT_LAYER_API.md
       - Enrichment Layer Guide (RFC-088): guides/ENRICHMENT_LAYER_GUIDE.md
-      - Server Guide (viewer): guides/SERVER_GUIDE.md
       - API Reference: api/REFERENCE.md
       - Core API: api/CORE.md
       - Configuration: api/CONFIGURATION.md
@@ -395,6 +420,7 @@ nav:
   - Releases:
       - releases/index.md
       - Code/content compatibility matrix: COMPATIBILITY.md
+      - v2.6.1 - Test-environment detection fix and structural cleanup: releases/RELEASE_v2.6.1.md
       - v2.6.0 - Viewer Corpus Library & Index Operations: releases/RELEASE_v2.6.0.md
       - v2.5.0 - LLM Provider Expansion & Production Hardening: releases/RELEASE_v2.5.0.md
       - v2.4.0 - Provider Ecosystem & Production Readiness: releases/RELEASE_v2.4.0.md
@@ -407,9 +433,9 @@ nav:
       - v2.0.0 - Modular Architecture: releases/RELEASE_v2.0.0.md
       - v1.0.0 - Initial Release: releases/RELEASE_v1.0.0.md
   - Legal Notice: LEGAL.md
-  - Work in Progress:
-      - wip/WIP_README.md
-      - "WIP: Concurrent pipelines + HTTP retry metrics": wip/wip-concurrent-pipeline-http-retry-metrics.md
+# Working notes stay in the repository for contributors; they are not product documentation.
+exclude_docs: |
+  wip/
 theme:
   name: material
   features:

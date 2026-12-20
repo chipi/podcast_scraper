@@ -44,7 +44,7 @@ python -m podcast_scraper.cli \
   --feeds-spec config/manual/feeds.spec.registry_10.yaml
 ```
 
-Details: [README.md](https://github.com/chipi/podcast_scraper/blob/main/README.md#typical-run-profile-operator-config--feed-list), [CLI.md — Quick Start](../api/CLI.md#quick-start), [CONFIGURATION.md — Multi-feed compose](../api/CONFIGURATION.md#multi-feed-compose).
+Details: [Installation guide — A typical run](INSTALLATION_GUIDE.md#typical-run-profile-operator-config--feed-list), [CLI.md — Quick Start](../api/CLI.md#quick-start), [CONFIGURATION.md — Multi-feed compose](../api/CONFIGURATION.md#multi-feed-compose).
 
 ---
 
@@ -79,8 +79,10 @@ make quality                 # Code quality (complexity, docstrings, dead code, 
 
 # Before committing
 
+make gates-changed           # Gates for what changed vs origin/main (STAGED=1: staged files); includes the change-record check; ends GATES: PASS|FAIL
 make ci-fast                 # Fast CI gate (~6-10 min, default before push)
 make ci                      # Full CI suite (+ Playwright, coverage enforce)
+make ci-local                # Public's Python suites as CI runs them (SUITES=unit|integration|e2e|all); ends CI-LOCAL: PASS|FAIL
 ```
 
 ---
@@ -223,7 +225,7 @@ git checkout -b feature/my-feature
 
 # Make changes, then:
 
-make format && make ci-fast  # Format and verify (ci-fast is the default gate)
+make format && make gates-changed && make ci-fast  # Format, check what changed, then the default gate
 
 # Commit
 
@@ -266,11 +268,27 @@ python -c "import yaml; yaml.safe_load(open('config.yaml'))"
 Grounded insights are key takeaways linked to verbatim quotes (evidence). When the GIL pipeline is enabled:
 
 - **Config**: `generate_gi: true`; optional evidence stack: `embedding_model`, `extractive_qa_model`, `nli_model` (and `*_device`).
-- **Output**: One `gi.json` per episode (co-located with transcript/summary).
-- **CLI**: `gi inspect`, `gi show-insight`, `gi explore` (see Grounded Insights Guide).
+- **Output**: One `gi.json` per episode (co-located with transcript/summary) on a file corpus; a corpus served from rows holds the insights as rows instead.
+- **CLI**: with an installed extension, `gi inspect`, `gi show-insight`, `gi explore` (see Grounded Insights Guide). A public-only install answers "no command named 'gi'".
 - **Browser viewer (v2):** `python -m podcast_scraper.cli serve --output-dir …` with built `web/workbench/dist/` — or `make serve` for dev ([Development Guide](DEVELOPMENT_GUIDE.md#gi-kg-browser-viewer-local-prototype)).
 
 See the [GIL Ontology](../architecture/gi/ontology.md).
+
+---
+
+## Corpus
+
+```bash
+make upgrade-status   CORPUS_DIR=<corpus>   # pending migrations (exit 2 if pending)
+make upgrade-check    CORPUS_DIR=<corpus>   # same, as JSON
+make upgrade-dry-run  CORPUS_DIR=<corpus>   # preview, write nothing
+make upgrade-corpus   CORPUS_DIR=<corpus>   # apply (non-interactive)
+make upgrade-verify   CORPUS_DIR=<corpus>   # verify applied migrations
+python -m podcast_scraper.cli db check-corpus      # rows corpus: every SQL invariant, exit 0 only if all pass
+make index-two-tier CORPUS_DIR=<corpus>     # build the search index from the corpus rows
+```
+
+**See:** [Corpus Upgrade](CORPUS_UPGRADE.md), [Corpus Change Method](CORPUS_CHANGE_METHOD.md)
 
 ---
 
@@ -318,7 +336,7 @@ See the [GIL Ontology](../architecture/gi/ontology.md).
 
 ```bash
 # Build variants
-make docker-build-llm      # LLM-only variant (~200MB)
+make docker-build-llm      # LLM-only variant (cloud SDKs, CPU torch, LanceDB)
 make docker-build          # ML-enabled variant (~1-3GB)
 make docker-build-fast     # ML variant, no model preloading
 
@@ -335,6 +353,7 @@ make stack-test-build      # build api + viewer + pipeline (ml) images
 make stack-test-up         # bring up the stack on http://127.0.0.1:8090
 make stack-test-seed       # seed the corpus volume (default ml variant)
 make stack-test-down       # tear down (STACK_TEST_DOWN_VOLUMES=1 also drops the corpus)
+make stack-test-reap       # after any stack-test work: tear down and kill this repo's orphan build/Playwright processes
 ```
 
 On **`main`**, GitHub Actions runs **`stack-test.yml`** against the same topology ([ADR-085](../adr/ADR-085-ephemeral-stack-test-integration-gate.md)). A deployment uses the same compose stack with its own overlays.

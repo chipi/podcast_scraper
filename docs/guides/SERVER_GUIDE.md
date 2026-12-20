@@ -119,7 +119,7 @@ routes/
   app_user_preferences.py  # always, /api/app — GET/PUT/PATCH /preferences
   app_profile.py     # always, /api/app — display name, avatar
   app_graph_events.py # always, /api/app — graph-event log (POST + admin reads)
-  app_og.py          # always, mounted at /og/... (unauthenticated social cards)
+  app_og.py          # always, mounted at /og/... (unauthenticated social cards, .png and .jpg)
   internal_outbox.py # always, mounted at /internal (token-gated delivery outbox)
   artifacts.py       # operator read — list / load KG (and GI) JSON
   index_stats.py     # operator read — LanceDB index metrics + staleness, timeseries
@@ -133,8 +133,11 @@ routes/
   corpus_coverage.py # operator read — GET /corpus/coverage
   corpus_enrichments.py # operator read — /corpus/enrichments, entity-signals
   corpus_text_file.py # operator read — GET /corpus/text-file (transcript / caption files under corpus root)
-  corpus_binary.py   # operator read — GET /corpus/binary (downloaded podcast artwork)
-  corpus_media.py    # operator read — GET /corpus/media (persisted audio)
+  corpus_binary.py   # operator read — GET /corpus/binary (artwork; non-admins get only public art)
+  corpus_media.py    # operator read — GET, HEAD /corpus/media (persisted audio)
+  corpus_news.py     # operator read — /corpus/news/items, item, summary, publishers
+  canonical_insights.py # operator read — GET /canonical-insights/{id} (rows only)
+  graph.py           # operator read — /graph/catalogue, presets/{name}, labels (ADR-183)
   corpus_rollback.py # operator read — DELETE /corpus/runs/{id}, /corpus/episodes/{id} (guarded)
   usage.py           # operator read — GET /usage
   resilience.py      # operator read — GET /resilience, POST /ops/resilience/reset
@@ -142,11 +145,14 @@ routes/
   llm_gateway.py     # operator read — GET /ops/llm-gateway
   feeds.py           # optional — GET/PUT /feeds (feeds.spec.yaml); enable_feeds_api
   feed_overrides.py  # optional — /feeds/overrides/* (per-feed and per-episode); enable_feeds_api
+  feed_audience.py   # optional — PUT /feeds/audience (publish or unpublish a show); enable_feeds_api
+  ranking_config.py  # optional — GET/PUT /ranking-config (operator base); enable_feeds_api
   operator_config.py # optional — GET/PUT /operator-config; enable_operator_config_api
   jobs.py            # optional — POST/GET /jobs, cancel, reconcile, stop, resume; enable_jobs_api
   scheduled_jobs.py  # optional — GET /scheduled-jobs (cron list + next-run); enable_jobs_api
   enrichment.py      # optional — /enrichment/*, POST /jobs/enrichment; enable_jobs_api
   enrichment_config.py # optional — /enrichment/config*; enable_jobs_api
+  internal_jobs.py   # optional, mounted at /internal — POST /jobs/enrichment, /jobs/reindex (token-gated); enable_jobs_api
   platform/          # reserved stub package (#50, #347); not mounted
 ```
 
@@ -167,6 +173,18 @@ The **`routes/platform/`** package is **not** mounted today and `enable_platform
 | **full** (default) | none | health, version, `/api/app/*`, every operator read router above, ungated: the network around the server is the gate. |
 | **app-only** | `PODCAST_SERVE_APP_ONLY=1` | health, version and `/api/app/*` only; the flagged operator routers are forced off. |
 | **operator-public** | `PODCAST_SERVE_OPERATOR_PUBLIC=1` | the curated read-only subset (not `index_rebuild`, `ops`, `resilience` or `corpus_rollback`), each behind a role gate (`require_viewer_access`); the flagged operator routers are forced off, and boot is refused under open signup. |
+
+The posture also decides who an operator-plane read is for, and whether the corpus may be served
+from files:
+
+- **Who reads.** On **full**, a private operator deployment gated by its network, every
+  operator-plane read counts as the admin and sees every show, public or in review. On the two
+  listener postures (**app-only**, **operator-public**), a read is for the signed-in user's
+  class, so a non-admin sees public shows only (`server/viewer_access.py`).
+- **Files are refused to listeners.** Files carry no show audience, so on **app-only** and
+  **operator-public** a non-admin request for corpus content answers **503**, naming the setting,
+  unless `PODCAST_CORPUS_SERVED_FROM_ROWS` is on (`server/files_listener_guard.py`). Admins, and
+  the sign-in, health, version and account routes, are not refused.
 
 #### Extension routes
 
@@ -294,7 +312,7 @@ documented with that extension.
 | `--reload` | off | Dev only: restart workers when Python files change (uses `uvicorn --factory`). |
 | `--workers N` | `1` (or `PODCAST_SERVE_WORKERS`) | Worker processes. With more than one, the cron scheduler runs in one leader per host, and metrics need `PROMETHEUS_MULTIPROC_DIR`. |
 | `--no-static` | off | Do not mount built SPA assets even if `web/workbench/dist/` exists. |
-| `--enable-feeds-api` | off | Mount `GET/PUT /api/feeds` and `/api/feeds/overrides/*`. |
+| `--enable-feeds-api` | off | Mount `GET/PUT /api/feeds`, `/api/feeds/overrides/*`, `PUT /api/feeds/audience` and `/api/ranking-config`. |
 | `--enable-operator-config-api` | off | Mount `GET/PUT /api/operator-config`. |
 | `--enable-jobs-api` | off | Mount `/api/jobs`, `/api/scheduled-jobs` and the `/api/enrichment/*` routes. |
 | `--config-file PATH` | none | Pin one operator YAML for all corpora (default: `<corpus>/viewer_operator.yaml`). |
@@ -311,7 +329,7 @@ documented with that extension.
 | `PODCAST_SERVE_WARM_SEARCH` | Set to `0` to skip the best-effort search warm-up at startup. |
 | `PODCAST_SERVE_WORKERS` | Default for `--workers`. |
 | `PODCAST_SCHEDULER_TZ` | Timezone for the in-process feed-sweep scheduler (#708). Defaults to `TZ` env, then `UTC`. |
-| `PODCAST_CORPUS_SERVED_FROM_ROWS` | `1` once the corpus is served from its rows (the cut-over). `serve` then starts without the `--output-dir` directory, a `path=` naming the root passes the gate with it absent, and the caches keyed on `perf_cache.corpus_mtime` key on the catalog's row token. Off, all three behave as before. The readers still on files move to rows one PR at a time. |
+| `PODCAST_CORPUS_SERVED_FROM_ROWS` | `1` once the corpus is served from its rows (the cut-over). `serve` then starts without the `--output-dir` directory, a `path=` naming the root passes the gate with it absent, and the caches keyed on `perf_cache.corpus_mtime` key on the catalog's row token. With it on, the corpus readers that have a file path read rows instead. Off, the server reads files, and the listener postures refuse corpus content to non-admins ([Serve postures](#serve-postures)). |
 | `PODCAST_SEARCH_INDEX_DIR` | Absolute path of the LanceDB search index, for an index kept outside the corpus dir. Unset, the index is `<corpus>/search/lance_index`. Every reader and writer of the index (search, index stats, the indexer, corpus status, language withdrawal) takes it from `hybrid_search.lance_index_dir`. A relative path is refused. The rest of `<corpus>/search` (the write lock, `metadata.json`, topic clusters) stays in the corpus dir. |
 | `PODCAST_ASSETS_ROOT` | Absolute path the corpus's binaries live under once they leave the corpus dir: `corpus-art/` (feed and episode artwork and their downscales), `person_images/` and `org_logos/`. `podcast_scraper db import-assets --from <corpus>` (as `pipeline_rw`: `PODCAST_DATABASE_PIPELINE_RW_URL`) copies them there and registers them as `corpus.assets` rows (a person image's or org logo's licence and artist in `attrs`); the pipeline writes new art there and registers it when it syncs the item. Artwork URLs keep their `ref` (`.podcast_scraper/corpus-art/...`); the catalog takes an item's and its feed's art from `artwork_asset_id`, and `/api/corpus/binary` and the artwork helpers resolve the ref in the store `utils.corpus_artwork.art_store_dir` names. Unset, the store is the corpus's `.podcast_scraper/corpus-art`. A relative path is refused. |
 
@@ -482,7 +500,7 @@ Located in `tests/unit/podcast_scraper/server/`:
 | `test_serve_workers.py`, `test_leader.py` | `serve --workers N` and the per-host leader. |
 | `test_app_operator_public_guard.py` | The operator-public serve posture. |
 | `test_index_staleness_provider_mismatch.py` | Index staleness helpers used by index stats. |
-| `test_catalog_page_limit.py`, `test_catalog_cache_sharing.py` | Corpus Library catalog paging and cache. |
+| `test_catalog_page_limit.py`, `test_app_catalog_cache.py` | Corpus Library catalog paging and cache. |
 | `test_job_trigger.py`, `test_jobs_episode_selection.py`, `test_queue_sweeper.py` | Pipeline job spawn, selection and queue. |
 
 Tests use `FastAPI`'s synchronous `TestClient` and `tmp_path` fixtures.

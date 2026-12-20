@@ -9,7 +9,7 @@
   - Grounded insights for news, corrected articles as versions and summaries across news are
     News 2.0, after the corpus moves to the database.
 - **Authors**: Marko Dragoljevic
-- **Stakeholders**: the operator; the ingestion, database and player sessions
+- **Stakeholders**: the operator; the ingestion, database and Player workstreams
 - **Related ADRs**:
   - [ADR-168](../adr/ADR-168-installed-extensions.md) (installed extensions)
   - [ADR-170](../adr/ADR-170-private-repo-split-platform-common-apps.md) (the private repo split)
@@ -434,7 +434,7 @@ this section (a read-time proof only, no new enrichment) is replaced by the foll
   builders), so a card without the ask is unchanged. Articles are the union over members,
   de-duplicated, newest first, served items only, never body text. The Workbench's theme and
   storyline rails list the same articles.
-- **Measured on the first real news corpus** (255 articles, the database session, 2026-11-18):
+- **Measured on the first real news corpus** (255 articles, 2026-11-18):
   277 of 2,213 news topics share a podcast topic id, 256 more match one at cosine 0.85; 41 to 61
   articles attach to a storyline through one shared topic, 1 through two.
 - **The listener app** keeps the earlier proof (a strip on the home page, a news item kept on a

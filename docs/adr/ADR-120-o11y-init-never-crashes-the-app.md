@@ -1,4 +1,4 @@
-# ADR-120 — Observability init must never crash the app
+# ADR-120: Observability init must never crash the app
 
 **Status:** Accepted
 **Date:** 2026-07-22

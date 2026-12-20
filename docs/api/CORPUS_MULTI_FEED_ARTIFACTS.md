@@ -41,11 +41,12 @@ Rolling **per-feed operational** snapshot (updated each multi-feed finalize).
 
 | Field | Type | Required | Description |
 | ----- | ---- | -------- | ----------- |
-| `schema_version` | string | yes | Contract version; currently `1.1.0` (incident rollup on finalize). |
+| `schema_version` | string | yes | Contract version; currently `1.2.0` (`cost_rollup` added). |
 | `corpus_parent` | string | yes | Absolute, normalized corpus parent path. |
 | `finished_at` | string | yes | UTC ISO 8601 with `Z` when the summary document was written (batch finalize). |
 | `overall_ok` | boolean | yes | True only if every feed row has `ok: true`. |
 | `feeds` | array | yes | Per-feed outcomes (see below). |
+| `cost_rollup` | object | yes | Aggregated LLM cost across corpus runs, as in the manifest. |
 | `batch_incidents` | object | yes | Rollup of the incidents recorded during this multi-feed batch only: the `corpus_incidents` rows after the batch's start mark with a pipeline database, else the file's byte window. |
 
 **`feeds[]` object:**

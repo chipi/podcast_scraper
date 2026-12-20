@@ -35,6 +35,14 @@ no fallback).
   empty on a public-only corpus), plus a full-coverage **aux** tier (`kg_entity` / `kg_topic` /
   `summary` / `summary_short` / `episode_title` / `episode_description`, and `quote` where an
   extension writes it). Compound results merge a segment and its linked insight when both match.
+- **Translated episodes:** an episode translated into English also indexes its source-language
+  title and description, each under its own vector id (`<item>#original`) and with a
+  `matched_field` ending `_original`. A hit on one of those, or a source-layer hit, carries its
+  layer, and it is served in English at that moment, in the language of the query.
+- **Who sees a hit:** the index is audience-blind. It is built over every served item, and the
+  audience rule (RFC-138) is applied when a hit is read: a show held in review never reaches a
+  public listener, and an admin's hit says its audience. The operator's own `search` command
+  reads as an admin, so it sees every served item.
 - **Build the index:**
   - Build the two-tier index (populates insight↔segment links + compounds):
     `make index-two-tier CORPUS_DIR=<corpus>` (runs `python -m podcast_scraper.cli index-two-tier`).
@@ -49,8 +57,8 @@ no fallback).
   - Incremental skip: per-item fingerprints are rows of `corpus.index_fingerprints` (scope `item`,
     and `storyline` per storyline). An index directory with no `index_meta` counts as fresh, so
     deleting `lance_index` rebuilds everything. A stored fingerprint is trusted only while the
-    index still has the item's rows in every tier its documents go to. `index-two-tier` is a full
-    reindex, and takes the same index write lock as the pipeline's update (exit 5 when it is held).
+    index still has the item's rows in every tier its documents go to. A build into an empty
+    directory is a fresh build. `index-two-tier` is a full reindex, and takes the same index write lock as the pipeline's update (exit 5 when it is held).
   - Vectors live in `corpus.embeddings` and are reused through `db.embeddings.get_or_embed`: a text
     embedded before is not embedded again. An item no longer served loses its index rows and
     fingerprint. A full walk ends with a sweep: every vector of the build's kinds and model that no
@@ -155,7 +163,9 @@ python -m podcast_scraper.cli index --output-dir /path/to/run --stats
 python -m podcast_scraper.cli index --output-dir /path/to/run --with-clusters
 ```
 
-`--with-clusters` also re-derives `search/topic_clusters.json` after the index. Other flags:
+`index` is the file scan: it indexes the artifacts on disk. A corpus served from rows is indexed
+by `index-two-tier` (above), which builds from the database rows. `--with-clusters` also
+re-derives `search/topic_clusters.json` after the index. Other flags:
 `--index-path`, `--embedding-model`, `--embedding-provider {sentence_transformers,ollama}`,
 `--embedding-endpoint`, `--vector-index-types`.
 
