@@ -263,7 +263,8 @@ internally consistent; a model change invalidates all fifteen together.
 
 Every English-only naming collection is a per-language map in the extension's naming vocabulary:
 host detection, the roster, speaker resolution and the GI speaker check each read a per-language row, and
-a fail-closed intersection advertises which languages have one. English is unchanged: 18 of 23 converted host-detection patterns rebuild byte-identically, and
+a fail-closed intersection advertises which languages have one. English is unchanged. Measured when the conversion was made, 18 of 23 converted host-detection
+patterns rebuild byte-identically, and
 the five that differ do so only by wrapping a single literal or turning a positional group into a named
 one, proven equivalent on 5,296 matches over 592 KB of fixture and test text.
 
@@ -281,7 +282,7 @@ different shape of the same mistake: a copy that looks complete but is not.
    feed: four languages name their host and German names nobody.
 
 Two further copy errors show up in an A/B comparison and not by reasoning: a generational-suffix list
-confused with a credentials list, and an introduction-affiliation list that loses its two-letter tokens,
+that is confused with a credentials list, and an introduction-affiliation list that loses its two-letter tokens,
 which exist so a short real surname is not read as a function word. The rows keep the live sets for both.
 
 **The payoff, as recall.** `hosts_from_feed_statement` on a description that states its host in the first

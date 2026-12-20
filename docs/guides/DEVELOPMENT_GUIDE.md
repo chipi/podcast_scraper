@@ -369,7 +369,7 @@ use OpenAI providers or want to customize logging, paths, or performance setting
 - `config/examples/.env.example` is safe to commit (template only)
 - API keys are never logged or exposed
 - Environment variables take precedence over `.env` file
-- HuggingFace model loading uses `trust_remote_code=False`; only enable `trust_remote_code=True` if a model's documentation explicitly requires it and the source is trusted (Issue #429).
+- HuggingFace model loading uses `trust_remote_code=False`; only enable `trust_remote_code=True` if a model's documentation explicitly requires it and the source is trusted.
 
 **Priority order** (for each configuration field):
 
@@ -1526,7 +1526,7 @@ except ImportError:
     logger.warning("Whisper not available, transcription disabled")
 ```
 
-## CLI exit codes (Issue #429)
+## CLI exit codes
 
 The main pipeline command uses the following exit code policy:
 
@@ -1535,7 +1535,7 @@ The main pipeline command uses the following exit code policy:
 
 So exit code 0 means "the run finished", not "every episode succeeded". Use the run index (`index.json`) or `run.json` to see per-episode status. Flags `--fail-fast` and `--max-failures` stop processing after the first or after N episode failures but **still exit 0** if the run completed without a run-level error.
 
-## CLI subcommands and startup (Issue #429)
+## CLI subcommands and startup
 
 - **Subcommands:** The first positional argument
   selects a subcommand. When omitted, the CLI runs

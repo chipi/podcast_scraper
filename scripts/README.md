@@ -34,7 +34,7 @@ repository (#2134).
 
 ### Evaluation Dataset Structure
 
-The evaluation dataset is not in this repository. Private repositories (see ADR-170) are mounted in gitignored folders.
+The evaluation dataset is not in this repository. A maintainer may clone private repositories into gitignored folders, as proposed in [ADR-170](../docs/adr/ADR-170-private-repo-split-platform-common-apps.md).
 
 ---
 
