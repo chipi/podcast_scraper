@@ -14,8 +14,8 @@ platform's own sign-in / account routes (`/api/app/*`)
 through a JSON API consumed by the Vue 3 SPA
 ([`web/workbench/`][viewer-readme]).
 
-**What this repository ships.** Public's scope is set by
-[ADR-170](../adr/ADR-170-private-repo-split-platform-common-apps.md). Public registers no
+**What this repository ships.** Its scope is set by
+[ADR-170](../adr/ADR-170-private-repo-split-platform-common-apps.md). It registers no
 built-in pipeline stages and no built-in read hooks
 (`src/podcast_scraper/builtin_stage_hooks.py`, `builtin_read_hooks.py`): speakers and
 diarization, grounded insights (GI), the identity ledger and the advanced KG passes are

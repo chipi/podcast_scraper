@@ -55,8 +55,8 @@ RRF (RFC-090). The single search path is LanceDB when a two-tier index exists.
 preserved (compound results). Callers that reached into `search/` sidecar files
 directly must re-read; the on-disk layout is different.
 
-**Corpus impact:** the `m0001_faiss_to_lance` migration is now a recorded no-op
-(FAISS was already retired before the ledger existed); `m0002_two_tier_native_reindex`
+**Corpus impact:** the `0001_faiss_to_lance` migration is now a recorded no-op
+(FAISS was already retired before the ledger existed); `0002_two_tier_native_reindex`
 builds the two-tier LanceDB index natively from artifacts for pre-2.7 corpora. Both
 run automatically via `make upgrade-corpus`.
 

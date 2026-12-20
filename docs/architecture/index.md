@@ -14,7 +14,8 @@ vision for where the system is heading.
 | [Testing Strategy](TESTING_STRATEGY.md) | Test pyramid, patterns, decision criteria, CI integration |
 | [Agent-navigable codebases](AGENT_NAVIGABLE_CODEBASE.md) | Why the repo is documented and governed as it is — routing over restating, guarding pointers, and how to apply it to another project |
 | [Tech Debt](TECH_DEBT.md) | Recognised technical debt -- current coping strategy, options, and triggers to revisit |
-| [Database architecture](DATABASE.md) | How app state and the corpus live in Postgres: schemas and roles, how a process reaches its data, how the schema changes, imports, the corpus schema (leases, audience, projections), and the traps |
+| [Database architecture](DATABASE.md) | How app state and the corpus live in Postgres: schemas and roles, how a process reaches its data, how the schema changes, imports, and the corpus schema (leases, audience, projections) |
+| [Database reference](DATABASE_REFERENCE.md) | The database settings, the `db` commands and the known problems |
 | [Test-corpus fixture ladder](TEST_CORPUS_FIXTURE_LADDER.md) | Every failure the test-corpus fixtures actually hit; the authority on what corpus v4 must add |
 | [Viewer async stability](VIEWER_ASYNC_STABILITY.md) | HTTP timeouts, `StaleGeneration` gates, request dedupe and corpus graph load hardening for `web/workbench/` |
 | [Viewer Frontend Architecture](VIEWER_FRONTEND_ARCHITECTURE.md) | Internal architecture of the GI/KG browser viewer SPA (`web/workbench/`): stack, component tree, stores, API layer |
@@ -44,7 +45,7 @@ rests on, the decisions taken, and a running log. One per arc; retired when the 
 
 | Folder | Contents |
 | --- | --- |
-| [corpus/ontology-v3.md](corpus/ontology-v3.md) | **Unified corpus ontology v3**: KG 3.0, which every served KG file has been since the KG 3.0 corpus migration (m0051). Content types and sources as nodes ([ADR-178](../adr/ADR-178-ontology-v3-in-two-halves.md)) |
+| [corpus/ontology-v3.md](corpus/ontology-v3.md) | **Unified corpus ontology v3**: KG 3.0, which every served KG file has been since the KG 3.0 corpus migration (`0051_kg_3_0`, [Corpus upgrade framework](../guides/CORPUS_UPGRADE.md)). Content types and sources as nodes ([ADR-178](../adr/ADR-178-ontology-v3-in-two-halves.md)) |
 | [corpus/news-item-1.0.md](corpus/news-item-1.0.md) | The news item contract (`news-item-1.0`): fields, layout and skip reasons of a news article |
 | [corpus/ontology.md](corpus/ontology.md) | **Unified corpus ontology (v2)**: the KG 2.x names readers still accept, and the GI contract. Two-tier edge contract, `Person`/`Organization`/`Podcast` first-class, ABOUT/MENTIONS_PERSON/MENTIONS_ORG, `insight_type`+`position_hint`. ([RFC-097](../rfc/RFC-097-unified-kg-gi-ontology-v2.md)) |
 | [gi/](gi/ontology.md) | Grounded Insight Layer (GIL) ontology — **superseded by `corpus/ontology.md` for v3.0+**; retained for v1/v2 archaeology |

@@ -18,7 +18,7 @@
   - [UXS-005: Semantic Search Panel](UXS-005-semantic-search.md): the compact launcher
 - **Shell IA (Workbench only):**
   - [WORKBENCH_IA.md](WORKBENCH_IA.md): the subject rail gains an `article` subject (below)
-- **Implementation paths** (built on `feat/news-release`, 2026-11-18):
+- **Implementation paths:**
   - `web/workbench/src/components/search/chips/SearchTypeChip.vue` (the Type chip)
   - `web/workbench/src/components/search/NewsResultRow.vue` (the news row)
   - `web/workbench/src/components/news/ArticleRailPanel.vue` (the article card)
@@ -26,19 +26,25 @@
     `GET /api/corpus/news/item`, `GET /api/corpus/news/publishers`, `content_types` on
     `GET /api/search` and `GET /api/health`
 
-**Where it renders (2026-11-18).** The Type chip shows in the Query Workspace chip bar when the corpus holds news; news hits render as `NewsResultRow`, interleaved with podcast rows in the server's order; the `article` subject kind opens `ArticleRailPanel`; the `news` token is in `theme/tokens.css` and UXS-001. Not yet: the compact launcher's chip row, and every other view (Library, Digest, Dashboard, the graph), which News 1.0's acceptance adds.
+**Where it renders.** The Type chip shows in the search chip bar (`SearchFilterBar`, used by the
+Query Workspace and the compact launcher) when the corpus holds news; news hits render as
+`NewsResultRow`, interleaved with podcast rows in the server's order; the `article` subject kind
+opens `ArticleRailPanel`; the `news` token is in `theme/tokens.css` and UXS-001. The other views
+are under [Every other view](#every-other-view): `NodeNewsSection`, the Library's News mode,
+`DigestNewsBand`, `DashboardNewsCounts` and the graph's article nodes.
 
 ## Summary
 
 News articles are the platform's second content type (RFC-134). In News 1.0 the public viewer
-shows them in two places only, as RFC-134 §10 scopes it: **search**, where a Type chip lets the
-operator ask for news, and an **article card** in the subject rail. A news item is always shown as
+shows them first in two places, as RFC-134 §10 scopes it: **search**, where a Type chip lets the
+Workbench user ask for news, and an **article card** in the subject rail; the other views follow
+under [Every other view](#every-other-view). A news item is always shown as
 its title, summary and basic metadata with a link out to the publisher. The article's text is never
 shown: not on a card, not in a search row, not as a snippet.
 
 ## Vocabulary
 
-The Workbench moves from podcast words to the platform's own (the operator, 2026-11-17). An
+The Workbench moves from podcast words to the platform's own. An
 **item** has a **content type**; a **source** lists its items over a **transport**. The platform
 starts with two content types, each with its own transports (ADR-177, RFC-134):
 
@@ -62,7 +68,7 @@ brackets. Renaming those parts in the code and the older specs is separate work.
 - **Nothing from the body.** No article text, no chunk text, no quoted snippet in News 1.0
   (ADR-179). The summary is the platform's own text; the title and byline are metadata.
 - **Podcasts stay podcasts unless asked.** Every surface that shows podcast items today keeps
-  showing podcast items only. News appears where the operator asks for it (the Type chip), and in
+  showing podcast items only. News appears where the Workbench user asks for it (the Type chip), and in
   the article's own rail.
 - **Typed at a glance.** A news element is recognisable without reading it: the `news` domain
   token, a "News" label and the publisher's name, on every row and card.
@@ -76,8 +82,7 @@ brackets. Renaming those parts in the code and the older specs is separate work.
 - The **Type** chip in the Query Workspace filter chip bar.
 - The **news result row** in the Workspace results and in the compact launcher's results.
 - The **article subject** in the right rail: the article card.
-- Every other view (the operator's acceptance, 2026-11-18: "adjust views also, digest and all
-  others"), each specified under [Every other view](#every-other-view): an **"In the news"**
+- Every other view, each specified under [Every other view](#every-other-view): an **"In the news"**
   section on the node rail (topics, people, organisations), a **News** mode in the Library with
   publisher pages, a **news band** in the Digest, **news counts** on the Dashboard, and
   **article and publisher nodes in the graph**.
@@ -100,8 +105,7 @@ resize/collapse logic, keyboard shortcuts) belong in the related RFC. See the
 ## Data the viewer receives
 
 Built by the read side from the item's metadata (RFC-134 §5 and §10), as the
-[news item contract](../architecture/corpus/news-item-1.0.md) names it (accepted by the operator,
-2026-11-18; ids, times and rights from [ontology v3](../architecture/corpus/ontology-v3.md); the
+[news item contract](../architecture/corpus/news-item-1.0.md) names it (ids, times and rights from [ontology v3](../architecture/corpus/ontology-v3.md); the
 publisher from the registry, ADR-180 rule 6). The viewer renders only these fields and never asks
 for more:
 
@@ -113,7 +117,7 @@ for more:
 | `url` (the normalised canonical URL) | the "Open article" link out |
 | publisher `{id, name, domain}` | the publisher name, with its domain on the card. From the registry: the item's `publisher_id`, else its source's publisher, else the one whose domain the URL's host matches; none of them, no publisher |
 | site | the URL's host without `www.`, shown where the publisher name would be when there is no publisher (a link to an unregistered site, such as an aggregator's); never the source id |
-| roundup | not shown in the viewer; `true` for a newsletter issue covering several stories (the source's `roundup_title_pattern` matched its title at ingest), so storyline attach (Common) asks two shared topics of it, not one |
+| roundup | not shown in the viewer; `true` for a newsletter issue covering several stories (the source's `roundup_title_pattern` matched its title at ingest), so storyline attach (in an installed extension) asks two shared topics of it, not one |
 | `published_at` | relative on rows ("3 h ago"), absolute on the card |
 | `language` | a language badge when it is not English, as on podcast items |
 | `paywalled` (`true`, `false`, `null`) | a "Paywalled" note beside the link out when `true` |
@@ -121,7 +125,7 @@ for more:
 | `summary` | the summary paragraph, only when `serveable` is `summary` |
 | `news_article.byline` (a list of names, order kept) | "By …", names as written; a person link only when the byline has joined a person |
 | `news_article.editorial_type` (reporting, opinion, analysis, paid, or null) | a badge for opinion, analysis and paid; nothing for reporting or null |
-| `news_article.text_status` (`full`, `teaser`, `video`) and `news_article.item_class` | not shown as such: a `video` item is not shown at all, and a `teaser` only when the writer classed it `news_summary` (`podcast_scraper.news_classify`); a shown teaser has no summary (the operator, 2026-11-19) |
+| `news_article.text_status` (`full`, `teaser`, `video`) and `news_article.item_class` | not shown as such: a `video` item is not shown at all, and a `teaser` only when the writer classed it `news_summary` (`podcast_scraper.news_classify`); a shown teaser has no summary |
 
 Requests: a repeated query parameter `content_types` (`podcast_episode`, `news_article`); the
 default is `podcast_episode`, so a request without it is answered exactly as today.
@@ -224,7 +228,7 @@ The card never has a transcript, a body, a "Read more" or a quote section.
 
 ## Every other view
 
-Pulled into News 1.0 by the operator's acceptance (2026-11-18). Each view shows news only when
+Part of News 1.0. Each view shows news only when
 `GET /api/health` lists `news_article`; without news, every view is exactly as it was. Every news
 entry is a served item (`NewsItem`): a `serveable: none` item appears nowhere and no view shows
 body text.
@@ -235,8 +239,8 @@ body text.
 > or organisation is one entity whatever sources name it, and a source setting or chip is a
 > read-time filter ([ADR-188](../adr/ADR-188-settings-filter-what-is-shown.md)). This rail's
 > layout is kept. This rail is the Workbench's, an operator surface with no source settings, so its
-> type chip defaults to every source type; Player's entity pages have no chip, and their articles
-> section follows Show news (the operator, 2026-12-11; RFC-139 §7 row 10a). A theme's
+> type chip defaults to every source type; a listener app's entity pages have no chip, and their
+> articles section follows its Show news setting (RFC-139 §7 row 10a). A theme's
 > `news_members` (below) is superseded (RFC-139 §7 row 4a): once themes form from every type's
 > topics, the rail reads its members' articles.
 
@@ -249,15 +253,15 @@ the item. `data-testid="node-news-section"`, entries `node-news-item`. With no n
 section is left out.
 
 On a theme (`tc:`) or storyline (`thc:`) rail the same section lists the grouping's articles: the
-union of the `news_item_ids` of its members and its news-only members (`news_members`, themes only) in Common's grouping files (`search/topic_clusters.json`,
+union of the `news_item_ids` of its members and its news-only members (`news_members`, themes
+only) in the grouping files an installed extension writes (`search/topic_clusters.json`,
 `enrichments/topic_theme_clusters.json`), served items only, newest first. The episode list and
-its count are unchanged; articles are counted on their own (the operator, 2026-11-18: counts stay
-separate). The Player's and Studio's theme and storyline cards carry the same list when asked
-with `news=1` (`AppClusterCardWithNews`: `articles`, `article_count`).
+its count are unchanged; articles are counted on their own (counts stay separate). The app API's
+theme and storyline cards carry the same list when asked with `news=1` (`AppClusterCardWithNews`: `articles`, `article_count`).
 
 ### The Library: News mode
 
-The Library picks a source, then a view of it (the operator, 2026-12-10). The top row is the
+The Library picks a source, then a view of it. The top row is the
 source, **Podcasts** (default) | **News**, shown only when the corpus holds news
 (`data-testid="library-mode-podcasts"`, `library-mode-news`). The row below is the source's view:
 Podcasts has **Shows** | **Episodes** (`library-mode-shows`, `library-mode-episodes`); News has
@@ -319,15 +323,15 @@ publisher field per feed waits for a registry writer (News 2.0, gap 15).
   the summary line reads "No summary yet" in `muted`.
 - **Teaser or video** (`text_status: teaser` or `video`): a video item is never shown; a teaser
   is shown only when classed a news summary, with title, metadata and link and no summary line ("No
-  summary yet" is for full text, which the writer will summarise). The operator, 2026-11-19, after
-  judging real teasers; chipi/podcast_scraper#2502 tunes the classifier.
+  summary yet" is for full text, which the writer will summarise). The rule follows a judgement of
+  real teasers; #2502 tunes the classifier.
 - **Metadata only** (`serveable: metadata`, or absent): title, publisher, time and link out, no
   summary; a `muted` line "This publisher's items show their title and link only."
 - **Not shown** (`serveable: none`): the item never appears, in search results, the rail or any
   count; it is kept for analysis only (ontology v3, rights).
 - **No byline:** the "By …" part is left out; nothing stands in for it.
-- **No results in News:** "No news items for `<q>`", with the chip bar kept so the operator can
-  switch Type.
+- **No results in News:** "No news items for `<q>`", with the chip bar kept so the Workbench user
+  can switch Type.
 - **Error:** the existing Workspace error banner.
 
 ## Components
@@ -383,17 +387,15 @@ No graph change in News 1.0. Article and publisher nodes are later (see Scope).
 ## Open questions
 
 - **The item detail route's name:** the read side names it when it is written.
-- **Later items** (Library News mode, graph nodes, "In the news", the Digest band): the operator
-  decides whether any of them moves into News 1.0.
 
 ## Revision history
 
 | Date | Change |
 | --- | --- |
 | 2026-11-17 | Initial draft: News 1.0 scope (Type chip, news result row, article card), later items listed |
-| 2026-11-17 | Vocabulary: item, content type, source, transport, person, text (the operator); two content types (Podcasts, News), each with its own transports; today's names given once in brackets |
-| 2026-11-18 | Data table matched to ontology v3 (ingestion's correction): `url`, not `canonical_url`; `serveable` is `metadata` / `summary` / `none`, not a boolean; the publisher comes from the source through the registry; each field marked decided or undecided |
-| 2026-11-18 | Every other view pulled in (the operator's acceptance): node rail "In the news", Library News mode and publisher pages, Digest news band, Dashboard counts, graph article and publisher nodes |
+| 2026-11-17 | Vocabulary: item, content type, source, transport, person, text; two content types (Podcasts, News), each with its own transports; today's names given once in brackets |
+| 2026-11-18 | Data table matched to ontology v3: `url`, not `canonical_url`; `serveable` is `metadata` / `summary` / `none`, not a boolean; the publisher comes from the source through the registry; each field marked decided or undecided |
+| 2026-11-18 | Every other view pulled in: node rail "In the news", Library News mode and publisher pages, Digest news band, Dashboard counts, graph article and publisher nodes |
 | 2026-11-18 | Built: the Type chip re-runs the current query (the other chips do not); the card's topics and people come from `GET /api/corpus/news/item` |
-| 2026-11-18 | The item contract accepted (the operator): every field named as `news-item-1.0.md` has it; `text_status` adds `video`; the publisher order (item, source, domain) |
-| 2026-11-20 | The feed editor shows a news source's `news:` block as fields and hides the podcast-only fields (found in a Studio check) |
+| 2026-11-18 | The item contract accepted: every field named as `news-item-1.0.md` has it; `text_status` adds `video`; the publisher order (item, source, domain) |
+| 2026-11-20 | The feed editor shows a news source's `news:` block as fields and hides the podcast-only fields |

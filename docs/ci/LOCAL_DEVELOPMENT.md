@@ -2,8 +2,7 @@
 
 This document covers local development setup, pre-commit hooks, and debugging CI failures.
 
-For workflow details, see Workflows.
-For architecture overview, see [Overview](OVERVIEW.md).
+For the workflows and what triggers them, see the [Overview](OVERVIEW.md).
 
 ---
 
@@ -28,6 +27,8 @@ Install the git pre-commit hook to automatically check your code before every co
 # One-time setup
 make install-hooks
 ```
+
+The hook runs:
 
 - **Black** formatting check (staged `.py` files only)
 - **isort** import sorting check (staged `.py` files only)
@@ -68,7 +69,7 @@ It checks only the changed files (Black, isort, flake8, mypy, docstrings, the te
 changed module, markdownlint, `make docs`, viewer tests and type check, actionlint) and ends with
 `GATES: PASS` or `GATES: FAIL`. It includes the change-record check, so a content-code change with
 no open record fails here as it would in CI, and the record-stamp check when a record changed.
-`make ci-local` runs Public's Python suites the way CI does (`SUITES=unit|integration|e2e|all`)
+`make ci-local` runs this repository's Python suites the way CI does (`SUITES=unit|integration|e2e|all`)
 and ends with `CI-LOCAL: PASS` or `CI-LOCAL: FAIL`.
 
 ### Local CI targets

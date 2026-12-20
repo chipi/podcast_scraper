@@ -37,10 +37,13 @@ no fallback).
   extension writes it). Compound results merge a segment and its linked insight when both match.
 - **Translated episodes:** an episode translated into English also indexes its source-language
   title and description, each under its own vector id (`<item>#original`) and with a
-  `matched_field` ending `_original`. A hit on one of those, or a source-layer hit, carries its
-  layer, and it is served in English at that moment, in the language of the query.
+  `matched_field` ending `_original`. A transcript hit on the source-language text (the source
+  layer) follows the language of the query: when the query is in the source language the hit
+  keeps its text as spoken; otherwise it shows the English render of the same moment, with
+  `language` `en` and `matched_language` the source's, and a hit with no English for its moment
+  is dropped (`search/corpus_search.py`, `_english_for_source_layer`).
 - **Who sees a hit:** the index is audience-blind. It is built over every served item, and the
-  audience rule (RFC-138) is applied when a hit is read: a show held in review never reaches a
+  audience rule ([HTTP API](../api/HTTP_API.md), "Who sees a show") is applied when a hit is read: a show held in review never reaches a
   public listener, and an admin's hit says its audience. The operator's own `search` command
   reads as an admin, so it sees every served item.
 - **Build the index:**
@@ -50,10 +53,10 @@ no fallback).
     (`search/two_tier_rows.py`), and needs `PODCAST_DATABASE_PIPELINE_RW_URL` (the `pipeline_rw`
     role). Without it the build raises `NoCorpusDatabase`, and the pipeline's post-run index
     fails loudly instead of skipping. To index a file corpus (fixtures, a local dir), import it
-    first: `cli db upgrade --plane player`, then `cli db import-corpus --root <corpus>
-    --unlisted public` (as `pipeline_rw`, on the same `PODCAST_DATABASE_PIPELINE_RW_URL`). A
-    show no feeds spec names refuses the import unless `--unlisted public|review` says its
-    audience (RFC-138).
+    first: `python -m podcast_scraper.cli db upgrade --plane player`, then
+    `python -m podcast_scraper.cli db import-corpus --root <corpus> --unlisted public` (as
+    `pipeline_rw`, on the same `PODCAST_DATABASE_PIPELINE_RW_URL`). A show no feeds spec names
+    refuses the import unless `--unlisted public|review` says its audience.
   - Incremental skip: per-item fingerprints are rows of `corpus.index_fingerprints` (scope `item`,
     and `storyline` per storyline). An index directory with no `index_meta` counts as fresh, so
     deleting `lance_index` rebuilds everything. A stored fingerprint is trusted only while the
@@ -207,7 +210,7 @@ You should never need to compact by hand; if an index ever looks bloated (thousa
 
 ## Corpus topic clustering
 
-Topic clustering is provided by an installed extension. Public's `index --with-clusters` and
+Topic clustering is provided by an installed extension. This repository's `index --with-clusters` and
 `POST /api/corpus/topic-clusters/rebuild` call `build_topic_clusters_for_corpus`
 (`search/groupings.py`), which returns nothing when no extension provides themes, so a
 public-only corpus gets no **`search/topic_clusters.json`**. The `topic-clusters` subcommand and

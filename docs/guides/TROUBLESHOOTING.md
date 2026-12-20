@@ -29,9 +29,9 @@ Common issues and solutions for podcast_scraper development and usage.
 | Workbench shows the API as healthy (no offline **Files** flow) but the API is down | Something else answered `/api/health` on port 8000 (proxy “healthy”) | Stop the other process or use the offline flow from a clean profile; E2E tests abort `/api/health` for determinism |
 | `make test-ui-e2e` / Playwright “Executable doesn't exist” | Playwright browsers not installed | `cd web/workbench && npx playwright install firefox` |
 | `make serve` / Vite “port already in use” | Another dev server on 5173 or 5174 | Stop the other process; Playwright E2E uses **5174** by config |
-| CI lint step "Content code changed under a change record" red, or `make gates-changed` prints `FAIL change-record` | A content-code path changed with no open change record listing it | Open a record from `docs/wip/changes/TEMPLATE.md`; see [Corpus change method](CORPUS_CHANGE_METHOD.md#the-change-gate-the-procedure-is-enforced-not-remembered) |
+| CI lint step "Content code changed under a change record" red, or `make gates-changed` prints `FAIL change-record` | A content-code path changed with no open change record listing it | Open a change record from the template the gate's message names; see [Corpus change method](CORPUS_CHANGE_METHOD.md#the-change-gate-the-procedure-is-enforced-not-remembered) |
 | `NoCorpusDatabase` / `DatabaseNotConfigured` | The command needs a database URL and none is set | Set `PODCAST_DATABASE_PIPELINE_RW_URL` (index build, import) or `PODCAST_DATABASE_URL` (app state) |
-| `upgrade run --database` exits 3, 4, 5 or 6 | 3: the outcome hook refused (not the first pending migration, applied set or code digest differs from the measured one). 4: the plan differs from the measured plan and no accept file covers it. 5: applied, but the row scoreboard's deltas are not the measured ones. 6: committed, an after-commit surface failed | Read the message; 5 names the undo, 6 is repaired with `upgrade surfaces --migration ID`; see [Corpus upgrade](CORPUS_UPGRADE.md#migrations-on-rows) |
+| `upgrade run --database` exits 3, 4, 5 or 6 | The outcome hook refused, stopped, or found the outcome not the measured one, or an after-commit surface failed | Read the message, then the exit-code table in [Corpus upgrade](CORPUS_UPGRADE.md#migrations-on-rows) |
 | A migration's corpus-lease heartbeat fails and is retried | Another session of the migrating database role is open, so the lease beat cannot run | Close the other migrator session; a failed beat is logged and retried, and only a lapse past the lease's TTL aborts the run |
 | `index-two-tier` exits 5 | The index write lock is held by another build or the pipeline's index update | Wait for it to finish, then run again |
 
@@ -550,7 +550,8 @@ make lint
 The hook also runs gitleaks, the `.env` guard, the identifier deny-list and the **corpus change
 gate**. The gate refuses with `corpus change gate: content code staged without a ready change
 record` when a staged content-code path (a migration, for example) has no open record listing it
-with steps 1 to 5 done. Open a record from `docs/wip/changes/TEMPLATE.md` and list the path in it;
+with steps 1 to 5 done. Open a change record from the template the gate's message names, and list
+the path in it;
 `python3 scripts/hooks/corpus_change_gate_hook.py --staged` prints which path and why. See
 [Corpus change method](CORPUS_CHANGE_METHOD.md).
 

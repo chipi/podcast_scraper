@@ -26,8 +26,6 @@ installed extension; without one, each of those steps does nothing.
 > **Personal use only.** Downloaded content stays local and is not redistributed. See the
 > [Legal Notice](docs/LEGAL.md).
 
-This is a personal learning project in AI-assisted coding and in edge and cloud AI and ML.
-
 ## Try it in five steps
 
 <a id="quickest-start-docker-compose"></a>
@@ -77,11 +75,13 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install --upgrade pip setuptools wheel
 pip install -e ".[ml,llm,search]"
 python -m podcast_scraper.cli https://example.com/feed.xml \
-  --profile airgapped_thin --output-dir output --max-episodes 3
+  --profile airgapped_thin --output-dir output --max-episodes 3 --no-vector-search
 ```
 
 Replace `https://example.com/feed.xml` with a real feed URL. `airgapped_thin` uses local models
-only, so the run needs no keys; it writes transcripts and metadata under `output/`.
+only, so the run needs no keys; it writes transcripts and metadata under `output/`. The search
+index is built from the corpus database, so `--no-vector-search` skips it on a machine without
+one.
 
 The [installation guide](docs/guides/INSTALLATION_GUIDE.md) explains each step, the extras, the
 provider keys, the output layout and other installers. To serve a corpus in the Workbench, see
@@ -131,3 +131,8 @@ The [documentation home](https://chipi.github.io/podcast_scraper/) lists every f
 
 MIT License: see [LICENSE](LICENSE). The license covers the source code only, not podcast
 content downloaded with it. See the [Legal Notice](docs/LEGAL.md).
+
+## About
+
+The project began as a personal learning project in AI-assisted coding and in edge and cloud AI
+and ML.

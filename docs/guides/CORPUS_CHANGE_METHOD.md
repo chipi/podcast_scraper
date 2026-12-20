@@ -1,8 +1,8 @@
 # Corpus change method
 
 This page defines how a change to what the corpus serves is predicted, measured, reviewed and
-shipped. It is for whoever makes or reviews such a change. At the end you can run the twelve
-steps of §4 and fill in the report of §5. The method is at version 1.5; its history is the
+shipped. It is for whoever makes or reviews such a change. At the end you can run the thirteen
+steps of §4 (0 to 12) and fill in the report of §5. The method is at version 1.5; its history is the
 changelog in §7.
 
 ## Why the method exists
@@ -35,28 +35,41 @@ such as 0030 are migration ids.
 ## 1. What was wrong, and the gate that now stops each one
 
 A defect counts as removed only when something stops it **without anyone remembering to**. Each row
-names that gate. A gate marked *to build* does not exist yet.
+names that gate. A defect with no gate in code yet is listed under
+[Not yet checked by a gate](#not-yet-checked-by-a-gate).
 
-| # | Defect | Evidence | The gate |
+| # | Defect | How it shows | The gate |
 | --- | --- | --- | --- |
-| D1 | **The builder writes the check, scoped to the builder's own list.** It passes by construction. | 0031's `verify` asks only "does each listed voice carry the listed name?" It cannot see an insight. The parity check compares names per voice. | The prediction is read by a fresh agent before a branch exists (step 5), which adds rows and never removes them; the acceptance criteria are the prediction plus the method's standing checks (§4a). At step 8 a fresh agent reads the gate report against the prediction and the after-state excerpts; recomputing a number is a test's job, never the review's (operator, 2026-10-27). |
-| D2 | **Every check measures change (old vs new); none measures the outcome against a target.** An episode broken under both counts as "agree". | The naming coverage plan's own "Why this was missed" (a working note, since removed). The guardrail (#2334 S8) was moved later and never became an acceptance criterion. | The committed scoreboard command (§3). The naming gate prints S7/S8 by default (*to build*). |
-| D3 | **Mechanics stand in for the outcome.** Undo byte-identity, order equivalence, quote integrity and CI green were reported as proof that the change works. | 0031 handover, 2026-10-17. | Report template (§5): outcome rows first, and a row without a measured value is rejected. Prod refuses a handover without the deploy table (§6; the rule must live in the deployment tooling's own instructions). |
-| D4 | **Verdicts come before the measurement that decides them.** | Seven instances on 2026-10-17: "judged", "13× faster", "0031 ready", "expect refusals", "nobody tracks this", "the pipeline keeps producing it", unverified numbers in a review brief. | The step-4 prediction is a dated record on the issue. The template rejects a row with "predicted: —". Step 8 compares against the prediction, not against the builder's account. |
-| D5 | **Lessons are memories, not gates.** | 10-10 lesson, 10-16 memory rule, 10-17 repeat. | Migration outcome hook (built 2026-10-18/19, `upgrade/outcome_hook.py`): a regime migration (0031 on) applies on prod only as it was measured on its clone. The shipped outcome is bound to the code digest and the step-8 verdict; prod's per-episode plan must equal the clone's or each difference is accepted with a cause; every episode's after-numbers are compared exactly; the receipt is written on every path past the apply. |
-| D6 | **The gold sets and gate measure per-voice accuracy, not insights under the right person.** An 80% guest weighs the same as a 1% clip. A run that reads "0 better, 0 worse" is reported as a pass. | val_v1: 2,010 of 2,382 voices scored. Gates #2362–#2366 read `REGRESSIONS 0 / FIXES 0` on every set. | S7/S8 in the naming gate on the raw-voice join (*to build*). A run that moves 0 voices prints "no effect", never "pass", next to the insight-weighted delta. |
-| D7 | **Code paths are trusted without being exercised.** m0025's rewrite was only ever used to remove or rename. 0031 was the first to add names, and its gain path never cleared `voice_type` / `surfaceable`. | m0025's rewrite. | A table test on m0025's `_Episode` covering every transition (gained, lost, renamed) across every type (person, unknown, unidentified, commercial). It asserts segment, insight, quote and diagnostics fields together. Named in #2380's "done means". |
-| D8 | **Causes are picked from vivid examples, not ranked by measured loss.** | "Corroboration drops the guest" was wrong (#2200 had measured otherwise on 10-01). The "193 episodes" pattern is looser than K8, and its cause is undiagnosed. | The step-3 artefact is produced by a committed script over stored decision records, not classified by hand. |
-| D9 | **Existing work is not read first.** | #2200, `naming_coverage.json`, `/metrics` all existed; the builder said none did. Recurred inside v0.1 of this document: "wrong-person attribution is in no issue", when it is K1 #2333, F4a, #2224, #2367 and #2352. | The step-1 reading list is a required section of the issue. The reviewer checks it against `gh issue list` and a docs search before writing acceptance. |
-| D10 | **Corrections do not travel.** | "13× faster", "0 → 109 hidden", "worse" for rediarize_only, "re-measured" (it was a reviewer's measurement). | Every number sent to the operator, prod or an issue carries the script path and snapshot id that produced it. A corrected number goes to every recipient of the original, logged in the report's CORRECTIONS line. |
-| D11 | **Partial scope is not stated.** | 0031 reaches 22 of the 835 held voices. | The step-4 prediction states the population reached and not reached, as counts. |
-| D12 | **The snapshot does not carry what the scoreboard reads.** | On the 10-16 snapshot, the naming-coverage report (`--lang en`) gives 379 episodes with no named voice against prod's recorded 267: 122 episodes read "no segments" in the backup (prod: 1). There was no 10-17 snapshot (backup failed, #2378). | A one-time check that the backup carries every file the scoreboard reads (*to build*). Every table carries its snapshot id. Rule when no valid snapshot exists: nothing is judged and nothing ships; the gap is reported. |
-| D13 | **"Read" is claimed with no record of what was read.** | "Every stretch read (736)" (0030) and "every one read against the voice's own words" (0031) have no per-item verdicts. The 0031 list holds a wrong-person pair: two voices in one episode, each named as the other. Its stored "evidence" is the voice's first words, which were an ad read. | Every read claim attaches a verdicts file (item, verdict, the deciding line) to the issue. A list migration stores the **deciding** evidence per entry (a self-introduction, or the address that identifies the voice), and a test refuses an entry whose evidence holds neither. |
-| D14 | **Identity joins by container, not by file.** | "73 of #2332's 91 episodes are in 0030's population" joined by run directory, which holds a whole feed. The per-file answer is 9. It went into the evaluation unchecked. | Every number sent states its join key. Episode identity is `episode_id` or the per-file path, never a directory. |
-| D15 | **The clone's population is assumed to be prod's.** | 13 episodes in 0030's snapshot plan were already rewritten on prod (9 by #2332, 4 by #2370); the builder's "~356 recut" was a guess from code. | Before apply, prod produces the per-episode plan (every counter) and it is diffed against the clone's. Every episode in one and not the other is listed with its cause. The migration hook carries this diff. |
-| D16 | **Checks that cannot fail.** | 0030's handover spot check "the cold open is in the ad-free text" was true before and after. Its "no insights left from this sponsor's read" was false. | A spot check states what it reads in both states and must be able to fail. Spot checks are chosen by the reviewer. |
-| D17 | **Derived surfaces listed from memory.** | 0030's handover omitted the enrichment sidecars (`insight_sentiment`, `insight_density`) and the transcript manifests, which are read at serve time or record counts. | A census of every derived surface built from what the change touches: on files, every sidecar suffix under `metadata/` and `transcripts/`; on rows, every table, view and projection that reads the changed tables, plus the search-index rows of the changed items. Also every reader of the fields the change touches. Each one is ticked or stated as left stale. It is part of the run steps. |
-| D18 | **Commands in run steps are written from memory, not checked against the code.** | 0030's run steps said "`index-two-tier` without the drop flag". That CLI always rebuilds (`search/cli_handlers.py`, `drop_existing=True`). Run on production, it replaced the aux table, and title, summary, quote and KG search returned almost nothing until the table was restored. | Every write command in run steps cites the code line that shows what it does (rebuild or upsert, drop or keep), and is run on the snapshot clone first with its effect measured. The executor reads the call site of any prod write before running it. |
+| D1 | **The builder writes the check, scoped to the builder's own list.** It passes by construction. | A naming migration's `verify` asks only whether each listed voice carries the listed name, so it cannot see an insight; a parity check compares names per voice. | The prediction is read by a fresh agent before a branch exists (step 5), which adds rows and never removes them; the acceptance criteria are the prediction plus the method's standing checks (§4a). At step 8 a fresh agent reads the gate report against the prediction and the after-state excerpts; recomputing a number is a test's job, never the review's. |
+| D2 | **Every check measures change (old vs new); none measures the outcome against a target.** An episode broken under both counts as "agree". | A guardrail number is planned, moved later, and never becomes an acceptance criterion. | The committed scoreboard command (§3). |
+| D3 | **Mechanics stand in for the outcome.** Undo byte-identity, order equivalence, quote integrity and CI green are reported as proof that the change works. | A handover lists only mechanical checks. | Report template (§5): outcome rows first, and a row without a measured value is rejected. The deployment refuses a handover without the deploy table (§6). |
+| D4 | **Verdicts come before the measurement that decides them.** | "Ready", "faster", "expect refusals" or "nobody tracks this", written before anything measured it. | The step-4 prediction is a dated record. The template rejects a row with "predicted: —". Step 8 compares against the prediction, not against the builder's account. |
+| D5 | **Lessons are memories, not gates.** | The same mistake recurs days after it was written down as a lesson. | Migration outcome hook (`upgrade/outcome_hook.py`): a regime migration applies in production only as it was measured on its clone. The shipped outcome is bound to the code digest and the step-8 verdict; production's per-episode plan must equal the clone's or each difference is accepted with a cause; every episode's after-numbers are compared exactly; the receipt is written on every path past the apply. |
+| D6 | **The gold sets and gate measure per-voice accuracy, not insights under the right person.** An 80% guest weighs the same as a 1% clip. A run that reads "0 better, 0 worse" is reported as a pass. | A gold set scores only part of its voices, and every gate run reads `REGRESSIONS 0 / FIXES 0`. | S7, the insight-weighted measure on the raw-voice join (§3). A run that moves 0 voices is reported as "no effect", never "pass" (S6). |
+| D7 | **Code paths are trusted without being exercised.** A rewrite used only to remove or rename names is reused to add them, and its gain path never clears `voice_type` / `surfaceable`. | A path first runs in production. | A table test on the shared episode rewrite covering every transition (gained, lost, renamed) across every type (person, unknown, unidentified, commercial), asserting segment, insight, quote and diagnostics fields together. |
+| D8 | **Causes are picked from vivid examples, not ranked by measured loss.** | A cause is named from a few examples when an earlier measurement had already ruled it out. | The step-3 artefact is produced by a committed script over stored decision records, not classified by hand. |
+| D9 | **Existing work is not read first.** | Issues, reports and metrics on the topic exist, and the builder says none do. | The step-1 reading list is a required section of the record. The reviewer checks it against the issue tracker and a docs search. |
+| D10 | **Corrections do not travel.** | A number is corrected in one place and the old value stays in every message that carried it. | Every number sent carries the script path and snapshot id that produced it. A corrected number goes to every recipient of the original, logged in the report's CORRECTIONS line. |
+| D11 | **Partial scope is not stated.** | A change reaches a small part of the population it is about, and the report does not say so. | The step-4 prediction states the population reached and not reached, as counts. |
+| D12 | **The snapshot does not carry what the scoreboard reads.** | A backup misses files the scoreboard reads, so a number measured on it differs from production's. | Every table carries its snapshot id. When no valid snapshot exists, nothing is judged and nothing ships; the gap is reported. |
+| D13 | **"Read" is claimed with no record of what was read.** | "Every one read" with no per-item verdicts; a stored "evidence" line that is the voice's first words, an ad read. | Every read claim attaches a verdicts file (item, verdict, the deciding line). A list migration stores the **deciding** evidence per entry (a self-introduction, or the address that identifies the voice), and a test refuses an entry whose evidence holds neither. |
+| D14 | **Identity joins by container, not by file.** | A count joined by run directory, which holds a whole feed, overstates the episodes affected. | Every number sent states its join key. Episode identity is `episode_id` or the per-file path, never a directory. |
+| D15 | **The clone's population is assumed to be production's.** | Episodes in the snapshot plan were already rewritten in production by a later run. | Before apply, production produces the per-episode plan (every counter) and it is diffed against the clone's. Every episode in one and not the other is listed with its cause. The outcome hook carries this diff. |
+| D16 | **Checks that cannot fail.** | A spot check that is true before and after the change. | A spot check states what it reads in both states and must be able to fail. Spot checks are chosen by the reviewer. |
+| D17 | **Derived surfaces listed from memory.** | A handover omits enrichment sidecars and manifests that are read at serve time. | A census of every derived surface built from what the change touches: on files, every sidecar suffix under `metadata/` and `transcripts/`; on rows, every table, view and projection that reads the changed tables, plus the search-index rows of the changed items. Also every reader of the fields the change touches. Each one is ticked or stated as left stale. It is part of the run steps. |
+| D18 | **Commands in run steps are written from memory, not checked against the code.** | A run step calls a command "without the drop flag" when that command always rebuilds (`index-two-tier`: `search/cli_handlers.py`, `drop_existing=True`); in production it replaces the search table, and search returns almost nothing until the table is restored. | Every write command in run steps cites the code line that shows what it does (rebuild or upsert, drop or keep), and is run on the snapshot clone first with its effect measured. The executor reads the call site of any production write before running it. |
+
+### Not yet checked by a gate
+
+These are rules of the method that no code enforces yet; the reviewer checks them by reading.
+
+- **S7 and S8 in the naming gate by default** (D2, D6): today S7 and S8 come from the separate
+  gold-insights measure.
+- **The snapshot carries every file the scoreboard reads** (D12): no check compares a backup's
+  files with what the scoreboard opens.
+- **S4 and S5 per language:** both are English-only (`DEFAULT_LANGUAGE = "en"`).
+- **One command for every row:** the committed scoreboard command covers the rows §3 names for
+  it; S9, S11 and S7–S8 are not in it.
 
 ## 2. Principles
 
@@ -79,8 +92,9 @@ names that gate. A gate marked *to build* does not exist yet.
      - moving into a correctly typed non-person class (an advert read typed `commercial`);
      - an accepted loss the operator approved.
    - Any other rise fails.
-   - Removing a wrong name is an improvement, even though it hides an insight.
-   - A deploy carries only passing changes. (Operator rule, 2026-10-17)
+   - Removing a wrong name is an improvement, even though it hides an insight: a wrong name ranks
+     worse than a hidden insight.
+   - A deploy carries only passing changes.
 6. **Rank by loss.** Work starts on the cause that costs the most outcome, measured by a committed
    script from stored decision records. Examples illustrate a cause; they never select it. (D8)
 7. **Read before building.** Every change starts with the existing issues, docs, scoreboards and
@@ -116,8 +130,7 @@ things go wrong, and they need different instruments:
 
 **These rows are a floor, not the list.** A change also names its **own** outcome numbers, each
 with its definition, population and script. The ad cut, for example, gates on rows A1–A4 below. A
-naming-only scoreboard cannot judge a change whose purpose is not naming (both reviews of 0030
-found this).
+naming-only scoreboard cannot judge a change whose purpose is not naming.
 
 Every row has one definition, one source, and one command. Every measured value carries its
 snapshot id or timestamp. This page holds the definitions; the measured values of each change,
@@ -154,7 +167,7 @@ produce is marked provisional. No number enters this section without its script 
 | A4 | **Promo restored:** restored ad-free text that carries a promo marker (the show's own plugs brought back). | cross-check | `.adfree.txt` |
 
 **Per language.** S1–S3 and S9–S11 are reported in total and per language. S4/S5 are English-only
-by default (`DEFAULT_LANGUAGE = "en"`); a per-language row is to be added.
+by default (`DEFAULT_LANGUAGE = "en"`).
 
 **Counts and shares, always.** Reprocessing and migrations move the denominator, so every row is
 reported as a count and as a share.
@@ -187,7 +200,7 @@ voices. Each gold set is pinned to a snapshot release id, so S7 is reproducible.
   labeller gave up". Both are reported; a case is never relabelled to flatter a rule.
 
 **Known limits of the matcher.** The gate's `same_person` accepts token subsets, so a stored bare
-first name ("Josh") matches the label "Josh Elman", and "Sam" matches any Sam. Some wrong-person
+first name ("Ana") matches the label "Ana Petrov", and "Sam" matches any Sam. Some wrong-person
 cases therefore count as correct. Every S7 report says so, until the matcher is tightened for S7.
 
 ### What the gold sets can and cannot measure
@@ -214,9 +227,6 @@ cases therefore count as correct. Every S7 report says so, until the matcher is 
 - **Explain the undecidable bucket.** How much of S8 is "the text cannot tell" and how much is
   "the labeller gave up" is unknown.
 
-S1–S3, S1c, S9–S11 and S7–S8 are to be one committed command over a snapshot, built from the
-existing modules and kept with this document.
-
 ## 4. The procedure
 
 Every step leaves a written artefact, attached to the change's issue. A step without its artefact
@@ -224,27 +234,82 @@ is not done.
 
 | Step | What happens | Artefact | Who |
 | --- | --- | --- | --- |
-| **0. Gates exist** | Precondition for judging any change: the scoreboard command, S7/S8 in the gate, the migration outcome hook, and a valid snapshot (D12). If one is missing, building it is the change. | — | builder, reviewer checks |
+| **0. Gates exist** | Precondition for judging any change: the scoreboard command, the gold-insights measure (S7/S8), the migration outcome hook, and a valid snapshot (D12). If one is missing, building it is the change. | — | builder, reviewer checks |
 | **1. Intake** | Read every open and recent issue, doc, scoreboard and metric on the topic. State what is already known and measured. | Reading list on the issue, one line each. | builder |
 | **2. Outcome and baseline** | Name the scoreboard numbers the change targets. Take the baseline on a fresh prod snapshot, with its snapshot id. No valid snapshot: stop and report. | Baseline table with command, output and snapshot id. | builder |
 | **3. Diagnosis by loss** | Rank causes by outcome lost, with a committed script over stored decision records (decision traces, LLM verdicts, diagnostics). Read samples of each top cause. | Ranked cause table, script path, read samples. | builder |
 | **4. Prediction** | For the chosen cause: **integers on a named snapshot** for each gating number and each of the change's own outcome numbers; the population reached and not reached (counts); trade-rule moves listed by identity; what must not move. "~" is not a prediction. "Within prediction" can only be claimed against integers. When the population moves (D15), the prediction is restated before apply, never explained after. | Dated prediction on the issue, before any code; the `Dated:` stamp is the UTC date-time read from the clock (`date -u +%Y-%m-%dT%H:%MZ`), never later than the commit that adds it. | builder |
 | **5. Acceptance** | **Prediction read, 5 minutes** (§4a): a fresh agent checks step 1's list against the tracker and reads sections 1–4; it returns at most 10 lines: rows the prediction lacks (an outcome number without an integer or population, a must-not-move row, a trade-rule move not by identity) and the spot checks it will read at step 8. The builder adds them, never removes them. No acceptance list is written; the acceptance criteria are the prediction plus the standing checks. | The step-5 output in the record, before a branch exists. | reviewer |
 | **6. Build** | Scenario test first (real-shaped data, every path from principle 8), then the change. A list migration stores the deciding evidence per entry (D13). | Tests and code. | builder |
-| **7. Measure** | On a snapshot clone (for rows, a restored copy of the database, or the target database itself with the apply rolled back, as `corpus_change_gate.py --database-url` does; `--corpus-dir` names the corpus files a migration reads its history from): the scoreboard and the change's own numbers before and after; a whole-corpus replay; gold gates; counts per path; **a full-clone undo test**. On files: restored N, refused 0, byte-identical to the snapshot, verify reads pending again. On rows: `upgrade undo` from the receipts restores N rows, refuses 0, each restored row equal to its receipt's before-image, and the migration reads pending again. The undo is all or nothing: it refuses, before any write, a deleted row whose re-insert would collide on a unique key; it keeps (does not refuse) a projected row rewritten since; and it drops every projection build, restores, then builds and publishes one new build in its own transaction. The receipts undo ends at the first identity build after the apply, which rewrites rows the receipts name; from there the rollback is the pre-apply database dump; **the per-episode plan** with every counter (and, where cheap, each input file's sha256), for the step-10 diff; **the derived-surface census** (D17); **the full `upgrade verify`** over every migration the clone has applied, not only the change's own `verify` (`corpus_change_gate.py` records it as `verify_all`, and as `verify_regressions` every check that passed on the clone and fails after the change); **per-voice before/after excerpts** for every changed voice up to 10 (the deciding segment with the old and new label, the role, the names of the episode's other voices), so the step-8 read never opens the corpus; **the builder's own verdict**, GO or NO-GO with the one number that decides it, written before any review is launched. | Before/after table, gate output, undo result, plan file, census, excerpts, the builder's verdict. | builder |
+| **7. Measure** | On a snapshot clone: the numbers before and after, the undo test, the plan, the census, the full verify, the excerpts and the builder's own verdict ([step 7 in detail](#step-7-in-detail)). | Before/after table, gate output, undo result, plan file, census, excerpts, the builder's verdict. | builder |
 | **8. Verdict** | **Verdict read, 5 minutes, hard stop at 10** (§4a). A fresh agent, launched with the inputs as file paths and a time and token budget, reads the gate report against the dated prediction row by row, checks the required items are present, reads the after-state excerpts and the step-5 spot checks, answers the open judgment calls, and returns the §4a block. It runs nothing that walks the corpus. A doubted number follows the recalculation rule. A miss sends the work back to step 3, never a reworded pass. Before landing, `make ci-fast` passes on the committed tree, log attached. | The §4a block: GO, NO-GO or INCOMPLETE; the ci-fast log. | reviewer |
 | **9. Operator review** | The operator sees the table first, the mechanics second, and a not-covered list as long as the covered list. | Report (§5). | operator decides |
-| **10. Before apply / deploy** | **Prod produces its own per-item plan, read-only. On files: the dry run plus the plan listing. On rows: the migration's plan inside a transaction that is rolled back, run as `migrator`.** It is diffed against the clone's. Every difference is listed with its cause, or the run stops (D15); for a regime migration the outcome hook enforces this at the apply (exit 4 until an accept file lists each difference with its cause and the operator's go). On rows, `upgrade run --database` applies only the first pending migration, each in its own run, with its dry run, receipts and undo; the hook also refuses (exit 3) when the migration is not the first pending one, when prod's applied set is not the clone's `applied_before`, or when the installed code's digest is not the outcome's `code_digest`, so an outcome is measured on a snapshot copy and applied only as measured. A migration's digest covers its import closure, and `upgrade/registry.py` is in every closure: any registry edit stales every shipped outcome. Outcomes are therefore rebuilt after the last registration, the rebuild is the last code commit before the apply, each new outcome's sha256 goes into its record's step-8 section, and the change is ready to land only when `check_landing` returns nothing. Exit 5 means the apply stands and the undo is named; exit 6 means it committed and an after-commit surface failed. For a deploy: everything it carries (pipeline code plus migrations, in runner order) runs on one fresh snapshot clone, and the gating numbers pass under principle 5. The run steps include every derived surface from the step-7 census. The job and its undo are written for exactly the migrations being run. | Plan diff; deploy table; run steps. | operator decides |
+| **10. Before apply / deploy** | **Production produces its own per-item plan, read-only, and it is diffed against the clone's.** The run steps and the undo are written for exactly the migrations being run ([step 10 in detail](#step-10-in-detail)). | Plan diff; deploy table; run steps. | operator decides |
 | **11. After apply / deploy** | Re-measure on prod; check the apply's counts against the restated prediction (any other number stops before the derived-surface steps); run the reviewer's spot checks; read prod warnings for the affected window. | Post-run table. | builder, prod |
 | **12. Retrospective** | Any miss, surprise or correction becomes a method change (§7). A defect a review could only have found by recomputing becomes a test at step 6 of the next change, never a recomputation at step 8. | Changelog entry. | builder, operator |
 
+### Step 7 in detail
+
+1. **Where.** On a snapshot clone. For a migration on rows the clone is a restored copy of the
+   database, or the target database itself with the apply rolled back, as
+   `corpus_change_gate.py --database-url` does; `--corpus-dir` names the corpus files a migration
+   reads its history from.
+2. **The numbers.** The scoreboard and the change's own numbers before and after; a whole-corpus
+   replay; the gold gates; counts per path.
+3. **A full-clone undo test.**
+   - On files: restored N, refused 0, byte-identical to the snapshot, and `verify` reads the
+     migration as pending again.
+   - On rows: `upgrade undo` from the receipts restores N rows and refuses 0, each restored row
+     equals its receipt's before-image, and the migration reads as pending again.
+   - The rows undo is all or nothing. It refuses, before any write, a deleted row whose re-insert
+     would collide on a unique key. It keeps (does not refuse) a projected row rewritten since. It
+     drops every projection build, restores, then builds and publishes one new build in its own
+     transaction.
+   - The receipts undo ends at the first identity build after the apply, which rewrites rows the
+     receipts name; from there the rollback is the pre-apply database dump.
+4. **The per-episode plan** with every counter (and, where cheap, each input file's sha256), for
+   the step-10 diff.
+5. **The derived-surface census** (D17).
+6. **The full `upgrade verify`** over every migration the clone has applied, not only the
+   change's own `verify`. `corpus_change_gate.py` records it as `verify_all`, and as
+   `verify_regressions` every check that passed on the clone and fails after the change.
+7. **Per-voice before/after excerpts** for every changed voice, up to 10: the deciding segment
+   with the old and new label, the role, and the names of the episode's other voices. The step-8
+   read then never opens the corpus.
+8. **The builder's own verdict:** GO or NO-GO, with the one number that decides it, written
+   before any review is launched.
+
+### Step 10 in detail
+
+1. **The plan.** Production produces its own per-item plan, read-only: on files, the dry run plus
+   the plan listing; on rows, the migration's plan inside a transaction that is rolled back, run as
+   `migrator`.
+2. **The diff.** The plan is diffed against the clone's. Every difference is listed with its
+   cause, or the run stops (D15). For a regime migration the outcome hook enforces this at the
+   apply: exit 4 until an accept file lists each difference with its cause and the operator's go.
+3. **One migration per run.** On rows, `upgrade run --database` applies only the first pending
+   migration, each in its own run, with its dry run, receipts and undo.
+4. **Applied only as measured.** The hook refuses with exit 3 when the migration is not the first
+   pending one, when production's applied set is not the clone's `applied_before`, or when the
+   installed code's digest is not the outcome's `code_digest`.
+5. **Outcomes rebuilt last.** A migration's digest covers its import closure, and
+   `upgrade/registry.py` is in every closure, so any registry edit makes every shipped outcome
+   stale. Outcomes are therefore rebuilt after the last registration; the rebuild is the last code
+   commit before the apply; each new outcome's sha256 goes into its record's step-8 section; and
+   the change is ready to land only when `check_landing` returns nothing.
+6. **The apply's exits.** Exit 5 means the apply stands and the undo is named; exit 6 means it
+   committed and an after-commit surface failed.
+7. **A deploy.** Everything it carries (pipeline code plus migrations, in runner order) runs on one
+   fresh snapshot clone, and the gating numbers pass under principle 5.
+8. **The run steps** include every derived surface from the step-7 census. The job and its undo
+   are written for exactly the migrations being run.
+
 ### The change gate: the procedure is enforced, not remembered
 
-Every step leaves its artefact in a **change record**, `docs/wip/changes/<id>.md`. Change
-records are working files kept with the code, not published pages; each follows the
-[record template](https://github.com/chipi/podcast_scraper/blob/main/docs/wip/changes/TEMPLATE.md),
-and the [records README](https://github.com/chipi/podcast_scraper/blob/main/docs/wip/changes/README.md)
-explains them. Four checks refuse the change without its record:
+Each change is recorded in a **change record**, a working file kept in the repository under
+`docs/wip/changes/` (not published on this site), and every step leaves its artefact there. The
+change gate's message names the template to start from. Four checks refuse the change without
+its record:
 
 - **Before code:** a pre-edit hook in the coding assistant refuses an edit to content code (`content_code` in
   `config/corpus_change_gate.json`: here, the migrations) until an open record lists the path and
@@ -311,10 +376,10 @@ recalculate everything that can be recalculated. A review that repeats any of th
 they did not prove and costs the operator an hour. A review that re-derives a number and finds it
 wrong has found a missing test, not a reason to re-derive next time. Light changes have no review.
 
-**The trade, stated.** A defect that only a re-derivation would catch (0036 round 1: the migration
-matched the `{}` literal and not `{"identities": []}`) is caught by a scenario test per path and a
-mutation run at step 6, or it reaches prod and is fixed forward (decision 3, 2026-10-27). The review
-does not carry that weight any more; the tests do.
+**The trade, stated.** A defect that only a re-derivation would catch (a migration that matches
+the `{}` literal and not `{"identities": []}`) is caught by a scenario test per path and a
+mutation run at step 6, or it reaches production and is fixed forward. The review does not carry
+that weight; the tests do.
 
 **Two reviews per full change, and no others.**
 
@@ -367,9 +432,9 @@ NUMBER. Then one of two things happens, never a third:
 
 Never: the reviewer re-measures; "every number"; a re-measure without the operator's go.
 
-**Never, in a review.** Each of these happened at 0037's step 8 on 2026-10-27:
+**Never, in a review:**
 
-- copying the corpus (9 GB), applying the migration, running `upgrade verify` on anything, running
+- copying the corpus, applying the migration, running `upgrade verify` on anything, running
   the scoreboard;
 - "measure every criterion with your own code": a reviewer with its own code is a second builder;
 - a launch without the inputs as file paths, a time budget and a token budget;
@@ -437,18 +502,18 @@ accepted. It must change a check, a gate or a step.
 
 | Version | Date | Change |
 | --- | --- | --- |
-| 0.1 | 2026-10-17 | First draft, from the m0031 failure and the first independent review. |
-| 0.2 | 2026-10-17 | Second review. v0.1's own defects: S7 baselines from a double-counting join (D6, D10); "wrong-person attribution is in no issue" (D9, recurred); the 193-episode pattern presented as K8 (D8, recurred); S4/S5 shown as able to gate, though both improved under the defective 0031; "nothing gets worse" forbade correct fixes (trade rule added); snapshot gap D12 added; a gate column per defect; reviewer re-derives the numbers; step 0 added; S1 redefined with a consistency count; S9–S11 added. |
-| 0.3 | 2026-10-17 | First two practice runs (0030/0031 evaluation, 0030 go). Changes:<br>- S1n added and made gating, because S1c was blind to 0031's failure;<br>- the trade rule now covers S1, since wrong-name removals land in `unknown`;<br>- S12 quote integrity, S10a/S10b, and ad-cut rows A1–A4 added;<br>- the scoreboard is a floor: a change names its own outcome numbers;<br>- D13–D17 added (read verdicts, per-file joins, prod plan diff, falsifiable spot checks, derived-surface census);<br>- integer predictions, restated when the population moves;<br>- a full-clone undo test and a per-episode plan in step 7;<br>- the reviewer uses its own code;<br>- the prod rule's location named. |
-| 0.4 | 2026-10-17 | Third practice run: the scoreboard instrument, reviewed by a fresh advisor (FIT WITH CHANGES, all applied). Changes:<br>- S3 corrected 7,710 → 8,236: the earlier value used the join its own row forbids, and the prediction copied it;<br>- A1 re-baselined under the committed, word-bounded list (the earlier list was never saved);<br>- every §3 value must come from a stored script, and is provisional unless the committed command produced it;<br>- at step 8 the reviewer mutates the definitions against their tests (the mutation run found four unguarded paths, now tested);<br>- reading every hit of a marker, not a sample, decides its precision. |
-| 0.5 | 2026-10-18 | The change gate. 0031 (the 0029 repair) was built with steps 1, 4 and 5 skipped although the method existed, so the procedure is now enforced by a hook, the pre-commit hook and a CI test over change records, and full or light is measured, not declared (§4, the change gate). |
-| 0.6 | 2026-10-19 | First changes built under the method: 0031 to B.6, S7/S8, the outcome hook. Changes:<br>- the outcome hook is built (D5): a regime migration applies on prod only as measured on its clone, its outcome bound to code and verdict, prod's plan diffed against the clone's at the apply (step 10), each episode's after-numbers compared exactly;<br>- the CI landing test refuses a stale outcome (code changed after it was measured) and an outcome not bound by sha to the record's step 8;<br>- a commit that only rebuilds an outcome or edits a change record runs the Python CI (it ran none, so 5a6068338 published no images and its landing test never ran);<br>- step 8 requires `make ci-fast` green on the committed tree: two defects passed both reviewers' own test runs and were caught only by repo-wide rules (a plain `rglob`, missing docstrings);<br>- S7/S8 measured on the gold sets with a committed instrument (the gold-insights measure), pinned to the corpus state it ran on;<br>- the operator's ranking rule: a wrong name is worse than a hidden insight. |
-| 0.7 | 2026-10-19 | After 0031's apply, the landing test refused it as stale on every edit inside its 667-module import closure, including other sessions' server fixes. A landed record (`status: landed`, set by hand at step 12 after the apply; steps 10 and 11 filled) is no longer compared with today's code on main; at any later apply the outcome hook refuses unmeasured code, or with an empty plan refuses any write (operator: "A"; record `stale_check_landed_migrations`). |
-| 0.8 | 2026-10-27 | A review reads, it does not recalculate, and takes at most 5 minutes (operator, after a step-8 "review" for 0037 re-ran the full `upgrade verify` twice and every scoreboard on its own clone for over an hour). Recomputing is the tests' job; a suspicious number is named and only it is re-measured, with the operator's go. |
-| 0.9 | 2026-10-27 | §4a defines the review (operator, after the 0037 step-8 "review" re-ran the full upgrade verify twice and every scoreboard on its own 9 GB clone for over an hour, with no budget). Written by an independent reviewer at the operator's request. Two reads per change, 5 minutes each, no numbers produced; the acceptance list is gone (0034 had five, each restating the prediction; 0037's ordered the reviewer to re-derive everything): the acceptance criteria are the prediction plus the standing checks; the builder's own verdict precedes any review; a recompute-found defect becomes a test (0036 round 1), the tests carry that weight. |
-| 1.0 | 2026-11-04 | §4a's budget is enforced, not only stated (operator, on the builder's recommendation): the first read under v0.9 used 128,701 tokens against a 40k budget, and nothing checked it. The change gate refuses a step 8 dated from 2026-11-04 whose review reports no `minutes`, ran past 10 minutes without `VERDICT: INCOMPLETE`, or does not state its launch budget (`Review budget: minutes <n>, tokens <n>`). Reviews before that date stand as read. The minutes and tokens are self-reported, so this enforces the record's form, not the real cost. |
-| 1.1 | 2026-11-29 | Rows after the cut-over (operator approved 2026-11-29). |
-| 1.2 | 2026-12-09 | After the cut-over, every public `src` change turned the landing test red: 0055's and 0063's outcomes went stale over their 565-module import closure, and their records were still `open`. A landed record's step 10 now states the apply in lines the gate reads: `Applied on prod:`, `Operator go:`, `Outcome sha256:` (must be the shipped outcome's) and `Module sha256:` (the migration's own file, which must still hash to it; `Accept sha256:` when the run used one). The import closure may change after the apply; the migration's own file may not, as a changed migration is a new change (operator: "Applied record ends check", 2026-12-09). |
-| 1.3 | 2026-12-10 | A record can be closed without landing. `status: withdrawn` is a change that will never run: the gate treats it as closed, so it no longer guards its `touches` against another record, and the landing check refuses a registered migration whose record is withdrawn. Until then only `landed` released a record, so 0057 (never applied on prod, and left out of the database cut-over by the operator's decision) kept refusing every edit to `diarization/roster.py`, which later naming fixes need. A withdrawn record states the decision that withdrew it, with its date, and the evidence it never ran (operator's go, 2026-12-10, relayed by the database workstream and confirmed by the operator in the Public workstream). |
-| 1.4 | 2026-12-14 | Stamps and shell writes are checked, not trusted (the database workstream's ruling in a review round). One batch of records carried `Dated:` stamps written from no clock, hours after the commit that added them, and a future stamp passes the revision rule whatever came first. The commit hook now refuses an added `Dated:` stamp without a zone or later than now, and `--range` checks each commit's added stamps against its author time (`make gates-changed` runs it when a record changed). The PreToolUse hook missed a guarded file named through a shell variable (`black "$P/src/..."`), after `cd` into another checkout, or not ending in `.py`. It now substitutes the variables a command sets, follows its `cd`, matches any file under `src/`, and refuses a write through a variable the command does not set in front of a guarded path. A script that writes a file itself is still caught only at the commit, so content code is changed with Edit only. |
+| 0.1 | 2026-10-17 | First draft, after a naming migration passed every check it had and hid the insights of the voices it named, and after a first independent review. |
+| 0.2 | 2026-10-17 | A second review found defects in the draft itself: S7 baselines from a double-counting join (D6, D10); existing work missed again (D9); a pattern presented as a known cause without a measurement (D8); S4/S5 shown as able to gate, though both improved under the defective migration; "nothing gets worse" forbade correct fixes (trade rule added). Also added: snapshot gap D12; a gate column per defect; step 0; S1 redefined with a consistency count; S9–S11. |
+| 0.3 | 2026-10-17 | First two practice runs. Changes:<br>- S1n added and made gating, because S1c could not see a named voice left hidden;<br>- the trade rule now covers S1, since wrong-name removals land in `unknown`;<br>- S12 quote integrity, S10a/S10b, and ad-cut rows A1–A4 added;<br>- the scoreboard is a floor: a change names its own outcome numbers;<br>- D13–D17 added (read verdicts, per-file joins, prod plan diff, falsifiable spot checks, derived-surface census);<br>- integer predictions, restated when the population moves;<br>- a full-clone undo test and a per-episode plan in step 7;<br>- the reviewer uses its own code (reversed in 0.8);<br>- where the deployment rule lives named. |
+| 0.4 | 2026-10-17 | Third practice run, on the scoreboard instrument itself, reviewed independently. Changes:<br>- S3 corrected: the earlier value used the join its own row forbids, and a prediction copied it;<br>- A1 re-baselined under the committed, word-bounded list (the earlier list was never saved);<br>- every §3 value must come from a stored script, and is provisional unless the committed command produced it;<br>- at step 8 the reviewer mutates the definitions against their tests (the mutation run found four unguarded paths, now tested);<br>- reading every hit of a marker, not a sample, decides its precision. |
+| 0.5 | 2026-10-18 | The change gate. A repair migration was built with steps 1, 4 and 5 skipped although the method existed, so the procedure is now enforced by a hook, the pre-commit hook and a CI test over change records, and full or light is measured, not declared (§4, the change gate). |
+| 0.6 | 2026-10-19 | First changes built under the method. Changes:<br>- the outcome hook is built (D5): a regime migration applies in production only as measured on its clone, its outcome bound to code and verdict, production's plan diffed against the clone's at the apply (step 10), each episode's after-numbers compared exactly;<br>- the CI landing test refuses a stale outcome (code changed after it was measured) and an outcome not bound by sha to the record's step 8;<br>- a commit that only rebuilds an outcome or edits a change record runs the Python CI, because such a commit had run none and its landing test never ran;<br>- step 8 requires `make ci-fast` green on the committed tree: two defects passed both reviewers' own test runs and were caught only by repo-wide rules (a plain `rglob`, missing docstrings);<br>- S7/S8 measured on the gold sets with a committed instrument (the gold-insights measure), pinned to the corpus state it ran on;<br>- the ranking rule: a wrong name is worse than a hidden insight. |
+| 0.7 | 2026-10-19 | After an apply, the landing test refused the applied migration as stale on every edit inside its import closure (hundreds of modules), including unrelated server fixes. A landed record (`status: landed`, set by hand at step 12 after the apply; steps 10 and 11 filled) is no longer compared with today's code on main; at any later apply the outcome hook refuses unmeasured code, or with an empty plan refuses any write. |
+| 0.8 | 2026-10-27 | A review reads, it does not recalculate, and takes at most 5 minutes, because a step-8 "review" had re-run the full `upgrade verify` and every scoreboard on its own clone for over an hour. Recomputing is the tests' job; a suspicious number is named and only it is re-measured, with the operator's go. |
+| 0.9 | 2026-10-27 | §4a defines the review, written by an independent reviewer. Two reads per change, 5 minutes each, no numbers produced. The acceptance list is gone, because acceptance lists restated the prediction or ordered the reviewer to re-derive everything: the acceptance criteria are the prediction plus the standing checks. The builder's own verdict precedes any review; a defect found only by recomputing becomes a test, and the tests carry that weight. |
+| 1.0 | 2026-11-04 | §4a's budget is enforced, not only stated: the first read under v0.9 used about three times its token budget, and nothing checked it. The change gate refuses a step 8 dated from 2026-11-04 whose review reports no `minutes`, ran past 10 minutes without `VERDICT: INCOMPLETE`, or does not state its launch budget (`Review budget: minutes <n>, tokens <n>`). Reviews before that date stand as read. The minutes and tokens are self-reported, so this enforces the record's form, not the real cost. |
+| 1.1 | 2026-11-29 | The method covers migrations on rows after the corpus moves to the database. |
+| 1.2 | 2026-12-09 | After the cut-over, every `src` change turned the landing test red: applied migrations' outcomes went stale over their import closures while their records were still `open`. A landed record's step 10 now states the apply in lines the gate reads: `Applied on prod:`, `Operator go:`, `Outcome sha256:` (must be the shipped outcome's) and `Module sha256:` (the migration's own file, which must still hash to it; `Accept sha256:` when the run used one). The import closure may change after the apply; the migration's own file may not, as a changed migration is a new change. |
+| 1.3 | 2026-12-10 | A record can be closed without landing. `status: withdrawn` is a change that will never run: the gate treats it as closed, so it no longer guards its `touches` against another record, and the landing check refuses a registered migration whose record is withdrawn. Until then only `landed` released a record, so a migration that was never applied kept refusing every edit to a file later fixes needed. A withdrawn record states the decision that withdrew it, with its date, and the evidence it never ran. |
+| 1.4 | 2026-12-14 | Stamps and shell writes are checked, not trusted. One batch of records carried `Dated:` stamps written from no clock, hours after the commit that added them, and a future stamp passes the revision rule whatever came first. The commit hook now refuses an added `Dated:` stamp without a zone or later than now, and `--range` checks each commit's added stamps against its author time (`make gates-changed` runs it when a record changed). The PreToolUse hook missed a guarded file named through a shell variable (`black "$P/src/..."`), after `cd` into another checkout, or not ending in `.py`. It now substitutes the variables a command sets, follows its `cd`, matches any file under `src/`, and refuses a write through a variable the command does not set in front of a guarded path. A script that writes a file itself is still caught only at the commit, so content code is changed with Edit only. |
 | 1.5 | 2026-12-20 | The change record is checked in CI as well. A script that writes a file passes the edit hook and the pre-commit hook runs only where installed, so a content-code change with no open record could land. The lint job and `make gates-changed` now run the hook over the diff (`--diff`, `--base`, `--files`): every changed content-code path needs a record open at HEAD or open at the base; a record the change deletes, empties or withdraws covers nothing, nor does one born landed. The hook exits 2 on an unknown flag or unreadable input instead of passing. Step 7 and step 10 now state the rows undo (all or nothing, projection builds rebuilt, a unique-key collision refused before any write, the first identity build as its end), the first-pending rule, the `applied_before` equality and the code digest, and that outcomes are rebuilt after the last registration because the registry is in every closure. |
