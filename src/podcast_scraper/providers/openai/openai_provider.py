@@ -129,6 +129,17 @@ def _prompt_tokens_of(
     return total
 
 
+def _prompt_is_counted(
+    kwargs: Dict[str, Any], count_tokens: Callable[[str], Optional[int]]
+) -> bool:
+    """Whether the backend counts every message of this request, rather than us estimating."""
+    contents = [str(m.get("content") or "") for m in kwargs.get("messages") or []]
+    contents = [c for c in contents if c]
+    return bool(contents) and all(
+        isinstance(n, int) and n > 0 for n in (count_tokens(c) for c in contents)
+    )
+
+
 def _context_clamp_token_budget(
     kwargs: Dict[str, Any],
     context_limit: Optional[int],
@@ -572,9 +583,14 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         def count(text: str) -> Optional[int]:
             return self.count_tokens(text, model=str(model) if model else None)
 
-        _context_clamp_token_budget(
-            kwargs, self._context_limits.get(str(model or "")), count_tokens=count
-        )
+        limit = self._context_limits.get(str(model or ""))
+        # #193a: a COUNTED prompt is clamped against the declared window too, so a call that will
+        # not fit is fixed before its first send. An estimated one is not: the 3.15 estimate
+        # overcounts 20-25%, so it would cut budgets that fit; those calls keep learning the limit
+        # from a 400 (#1893).
+        if _prompt_is_counted(kwargs, count):
+            limit = self.served_context_tokens(str(model) if model else None) or limit
+        _context_clamp_token_budget(kwargs, limit, count_tokens=count)
         self._attach_join_metadata(kwargs, stage)
         try:
             return self.client.chat.completions.create(**kwargs)
@@ -1353,18 +1369,9 @@ class OpenAICompatibleProvider(ExtensibleProvider):
             lambda n: cloud_structured_max_output_tokens(self.cfg, n, structured=False),
         )
         # #193a: the bullets summary's reply never gets less than its prompt asks for. The clip
-        # reserves this first budget; a retry at twice it on a window-clipped transcript is
-        # shrunk to fit by _chat_create's clamp (#192), not refused.
+        # (in _fit_summary_prompts) reserves this first budget.
         reply_floor = self._summary_reply_floor(custom_prompt, use_case)
         max_length = max(int(max_length), reply_floor)
-
-        # #2050: bound the transcript against the served window. `max_length` is the reply budget
-        # and is only known here, which is why the clip lives at this point and not at the caller.
-        # A None budget means the window is not known — send it, and let a 400 name the real limit
-        # for the retry path to clamp against. Never guess a window here.
-        text = self.clip_transcript_to_budget(
-            text, response_tokens=int(max_length), label="summarization transcript"
-        )
 
         logger.debug(
             "Summarizing text via OpenAI API (model: %s, max_tokens: %d)",
@@ -1373,22 +1380,22 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         )
 
         try:
-            # Build prompts using prompt_store
-            (
+            # Build prompts using prompt_store, the transcript clipped to the window
+            text, (
                 system_prompt,
                 user_prompt,
                 system_prompt_name,
                 user_prompt_name,
                 paragraphs_min,
                 paragraphs_max,
-            ) = self._build_summarization_prompts(
+            ) = self._fit_summary_prompts(
                 text,
                 episode_title,
                 episode_description,
-                max_length,
-                min_length,
+                int(max_length),
+                int(min_length),
                 custom_prompt,
-                use_case=use_case,
+                use_case,
             )
 
             # Track retries and rate limits
@@ -1459,6 +1466,15 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                         max_length,
                         source_tokens,
                         (response.choices[0].message.content or "")[:200],
+                    )
+                elif self._summary_retry_room(messages) <= max_length:
+                    # A transcript clipped to the window leaves the retry no more room than the
+                    # first call had: the clamp would send the same budget again.
+                    logger.warning(
+                        "%s: summary retry skipped: no room past the %d-token budget in the "
+                        "window (#193a)",
+                        self._PROVIDER_LABEL,
+                        max_length,
                     )
                 else:
                     logger.warning(
@@ -1850,6 +1866,68 @@ class OpenAICompatibleProvider(ExtensibleProvider):
             return 0
         name = getattr(self.cfg, f"{self._CONFIG_NS}_summary_user_prompt", None)
         return SUMMARY_BULLETS_REPLY_TOKENS if name == SUMMARY_BULLETS_PROMPT else 0
+
+    def _fit_summary_prompts(
+        self,
+        text: str,
+        episode_title: Optional[str],
+        episode_description: Optional[str],
+        max_length: int,
+        min_length: int,
+        custom_prompt: Optional[str],
+        use_case: Optional[SummaryUseCase],
+    ) -> tuple[str, tuple[str, str, Optional[str], str, int, int]]:
+        """The transcript bounded to the served window, and the summary prompts built around it.
+
+        #2050: the clip lives here because the reply budget is only known in summarize. An
+        unknown window sends the transcript whole, and a 400 names the real limit for the retry
+        path to clamp against; never guess a window. #193a: the reserve beside the reply is this
+        request's own prompt, laid out as sent and counted without the transcript, plus the
+        margin. The fixed 1,024 was under the bullets prompt's overhead, so #192's clamp then cut
+        the floored reply below the floor. The prompts are rebuilt only when the clip cut.
+        """
+
+        def build(transcript: str) -> tuple[str, str, Optional[str], str, int, int]:
+            return self._build_summarization_prompts(
+                transcript,
+                episode_title,
+                episode_description,
+                max_length,
+                min_length,
+                custom_prompt,
+                use_case=use_case,
+            )
+
+        prompts = build(text)
+        if not self.served_context_tokens():
+            return text, prompts
+        messages = self._build_stage_messages(
+            transcript=text, system_prompt=prompts[0], user_prompt=prompts[1]
+        )
+        canonical = text.strip()
+        around = [{"content": str(m.get("content") or "").replace(canonical, "")} for m in messages]
+        overhead = _prompt_tokens_of(
+            {"messages": around}, lambda t: self.count_tokens(t, model=self.summary_model)
+        )
+        clipped = self.clip_transcript_to_budget(
+            text,
+            response_tokens=max_length,
+            instruction_tokens=overhead + CONTEXT_MARGIN_TOKENS,
+            label="summarization transcript",
+        )
+        if clipped == text:
+            return text, prompts
+        return clipped, build(clipped)
+
+    def _summary_retry_room(self, messages: List[Dict[str, Any]]) -> int:
+        """The reply room the window leaves after this request's prompt and the margin (#193a)."""
+        window = self.served_context_tokens(self.summary_model)
+        if not window:
+            return 1 << 30
+        prompt = _prompt_tokens_of(
+            {"messages": messages}, lambda t: self.count_tokens(t, model=self.summary_model)
+        )
+        return int(window) - prompt - CONTEXT_MARGIN_TOKENS
 
     def _record_cut_summary_cost(
         self,

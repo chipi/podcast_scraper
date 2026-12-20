@@ -23,6 +23,7 @@ import pytest
 from podcast_scraper.config import Config
 from podcast_scraper.providers.common.summary_use_case import SummaryUseCase
 from podcast_scraper.providers.guardrails.exceptions import GuardrailViolation
+from podcast_scraper.providers.openai.openai_provider import _prompt_tokens_of
 
 pytestmark = pytest.mark.unit
 
@@ -110,17 +111,61 @@ def test_the_floor_is_applied_before_the_clip() -> None:
     assert reserved == [1_536]
 
 
-def test_a_retry_of_a_window_clipped_transcript_is_clamped_not_refused() -> None:
-    # The clip reserves only the first budget (database's 1x ruling). On a transcript clipped to
-    # the window, _chat_create's clamp (#192) shrinks the retry's doubled reply to the room left,
-    # so the retry is sent, not refused, but it gets no more room than the first call had.
+_HUGE = " ".join(f"word{i % 997}" for i in range(40_000))
+
+
+def test_a_window_clipped_transcript_keeps_the_floored_budget() -> None:
+    # The clip reserves the prompt it sends around the transcript, counted, plus the margin. The
+    # fixed 1,024 reserve was under this prompt's overhead, so #192's clamp cut the floored reply
+    # to 1,341 on exactly the transcripts long enough to be clipped. The limit is learned (as after
+    # the model's first 400), so _chat_create clamps up front.
     provider = _vllm()
     provider._context_limits[_MODEL] = 65_536
-    huge = " ".join(f"word{i % 997}" for i in range(40_000))
+    sent = _serve(provider, _reply(_GOOD, "stop"))
+    provider.summarize(text=_HUGE, params={"max_length": 650})
+    assert _budget(sent[0]) == 1_536
+    assert _prompt_tokens_of(sent[0], None) + 96 + 1_536 <= 65_536
+
+
+def test_a_retry_with_no_room_past_the_first_budget_is_skipped(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # A transcript clipped to the window leaves the reply exactly the first budget; the clamp
+    # would send that same budget again, a second paid call that cannot help.
+    provider = _vllm()
+    provider._context_limits[_MODEL] = 65_536
     sent = _serve(provider, _reply(_RUN_ON, "length"), _reply(_GOOD, "stop"))
-    result = provider.summarize(text=huge, params={"max_length": 650})
-    assert len(sent) == 2 and "Another complete point." in result["summary"]
-    assert 256 <= _budget(sent[1]) == _budget(sent[0]) < 1_536
+    caplog.set_level(logging.WARNING)
+    with pytest.raises(GuardrailViolation):
+        provider.summarize(text=_HUGE, params={"max_length": 650})
+    assert len(sent) == 1
+    assert any("summary retry skipped: no room" in r.getMessage() for r in caplog.records)
+
+
+def test_a_cut_with_no_known_window_is_still_retried() -> None:
+    provider = _vllm()
+    provider.max_context_tokens = None
+    sent = _serve(provider, _reply(_RUN_ON, "length"), _reply(_GOOD, "stop"))
+    provider.summarize(text=_LONG, params={"max_length": 650})
+    assert [_budget(k) for k in sent] == [1_536, 3_072]
+
+
+def test_a_retry_with_some_room_is_clamped_to_it_not_refused() -> None:
+    probe = _vllm()
+    probe.max_context_tokens = 1_000_000
+    shape = _serve(probe, _reply(_GOOD, "stop"))
+    probe.summarize(text=_LONG, params={"max_length": 650})
+    prompt = _prompt_tokens_of(shape[0], None)
+
+    # A learned limit, so _chat_create clamps up front. With only a declared window the 3,072 is
+    # sent, refused with a 400, learned from and clamped there (#1893's path, #192's tests).
+    provider = _vllm()
+    provider.max_context_tokens = prompt + 96 + 2_300
+    provider._context_limits[_MODEL] = prompt + 96 + 2_300
+    sent = _serve(provider, _reply(_RUN_ON, "length"), _reply(_GOOD, "stop"))
+    result = provider.summarize(text=_LONG, params={"max_length": 650})
+    assert "Another complete point." in result["summary"]
+    assert [_budget(k) for k in sent] == [1_536, 2_300]
 
 
 def test_the_floor_does_not_lower_a_larger_budget() -> None:
@@ -234,6 +279,40 @@ def test_each_real_call_writes_its_cost_row(monkeypatch: pytest.MonkeyPatch) -> 
     ]
     assert result["metadata"]["max_length"] == 1_536
     assert result["metadata"]["max_length_retry"] == 3_072
+
+
+def _send_8000_token_prompt(provider: Any) -> Dict[str, Any]:
+    # 25,200 chars: 6,300 tokens counted at 4 chars a token (the stub), 8,000 estimated at 3.15.
+    sent = _serve(provider, _reply(_GOOD, "stop"))
+    provider._chat_create(
+        model=_MODEL, messages=[{"role": "user", "content": "x" * 25_200}], max_tokens=3_072
+    )
+    return sent[0]
+
+
+def test_a_counted_prompt_is_clamped_up_front_against_the_declared_window() -> None:
+    # Prod declares 65,536 and learns nothing until a 400, so the 2x summary retry with partial
+    # room paid a 400 round trip before the clamp. A counted prompt now clamps on the first send.
+    provider = _vllm()
+    provider.max_context_tokens = 8_000
+    provider.count_tokens = lambda text, **k: len(text) // 4  # type: ignore[method-assign]
+    assert _budget(_send_8000_token_prompt(provider)) == 8_000 - 6_300 - 96
+
+
+def test_an_estimated_prompt_is_not_clamped_against_the_declared_window() -> None:
+    # The 3.15 estimate overcounts 20-25%: on a declared window it would cut budgets that fit, so
+    # an uncounted prompt keeps learning the limit from a 400 (#1893), as before. Here the
+    # estimate would leave 1,904 of the 3,072 asked.
+    provider = _vllm()
+    provider.max_context_tokens = 10_000
+    assert _budget(_send_8000_token_prompt(provider)) == 3_072
+
+
+def test_no_declared_window_leaves_the_budget_alone() -> None:
+    provider = _vllm()
+    provider.max_context_tokens = None
+    provider.count_tokens = lambda text, **k: len(text) // 4  # type: ignore[method-assign]
+    assert _budget(_send_8000_token_prompt(provider)) == 3_072
 
 
 def test_the_local_ml_reduce_budget_is_unchanged() -> None:
