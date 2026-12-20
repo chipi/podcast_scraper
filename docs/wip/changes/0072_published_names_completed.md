@@ -390,6 +390,8 @@ ad91e5c82234f279581c29071d3da49706d40a8aab6716dbef62616e13dc04cb. It replaces ou
 `upgrade/outcomes/0072_published_names_completed.json`, outcome 4fd96f4f230f4369ca072c7de84ab3570ef6bd64f62c2dea0abe1048699b3021. It is rebuilt at the
 lock from the gate on the fresh prod dump.
 
+**Outcome (2026-12-20, rebuild 2, run sheet §2):** the gate on `rhx_clone_rebuild2` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 02d18fe82 (clean trees), 2026-12-20T15:42:28Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 24803, `code_digest` `9455c40a954b…`. `src/podcast_scraper/upgrade/outcomes/0072_published_names_completed.json`, outcome 534eb1bad2345ed3c457a618c0df4c5f70630978405a6274104542dcf17bc112. It replaces outcome ad91e5c8.
+
 ## 9. Operator review
 
 Not started.

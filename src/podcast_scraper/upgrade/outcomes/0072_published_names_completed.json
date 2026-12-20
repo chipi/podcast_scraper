@@ -7,9 +7,9 @@
   "0070_entity_type_counts",
   "0071_source_publishers"
  ],
- "code_digest": "ac154a042c0b65952b1e72a55e0233162e86c542bb6e12f1a42730736c00cc19",
+ "code_digest": "9455c40a954bea6febfa40d60d316ac3681664baee3a78d1df53c5a520d868b5",
  "code_dirty": false,
- "code_sha": "75d17111d1ff5fbd1e7749bc2e54e91c2176fbf7",
+ "code_sha": "02d18fe829a7944802ae766d3c3e853c85281361",
  "computed_class": "full",
  "conditions": [
   "- **C1** Run sheet \u00a73.4's two stale lines fixed (met: this commit).",
