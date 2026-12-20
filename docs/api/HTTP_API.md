@@ -68,7 +68,7 @@ own gating, and nothing here describes rate limits, CORS, or the reverse proxy a
 | GET | `/api/artifacts/{path}` | artifacts | Load and return a single artifact JSON by relative path. | `path` (required) — corpus root for the relative lookup |
 | GET | `/api/index/stats` | index | LanceDB index stats, staleness heuristics, and rebuild job flags (`rebuild_in_progress`, `rebuild_last_error`; #507). | `path`, `embedding_model` (optional; compare index to this id, else `Config` default) |
 | POST | `/api/index/rebuild` | index | Queue background `index_corpus` (202); mutex per corpus. Poll `GET /api/index/stats`. | `path`, `rebuild`, `embedding_model`, `vector_index_path`, `vector_index_types` (comma-separated) |
-| GET | `/api/search` | search | Corpus search — **hybrid** (two-tier BM25 + dense via RRF over LanceDB, with compound results) when a `search/lance_index` exists (RFC-090), with sentence embeddings; reports `no_index` when no usable index is present (FAISS retired in #995, ADR-099). **Transcript** hits may include optional **`lifted`**: overlapping **Quote** → **Insight** plus **speaker** / **topic** display names from **`bridge.json`** when present ([Semantic Search Guide — lift](../guides/SEMANTIC_SEARCH_GUIDE.md#chunk-to-insight-lift-and-offset-verification)). **Insight** hits may include **`supporting_quotes`** (from indexer enrichment): quote **`speaker_id`** / **`speaker_name`** mirror **`.gi.json`** — often **`null`** / absent when segments lack diarization labels (GitHub [#541](https://github.com/chipi/podcast_scraper/issues/541); canonical rules: [Development Guide — GI quote `speaker_id`](../guides/DEVELOPMENT_GUIDE.md#gi-quote-speaker-id)). Successful responses include optional **`lift_stats`**: **`transcript_hits_returned`** and **`lift_applied`** for the returned page (after `top_k`). Each hit carries **`source_tier`** (`insight` / `segment` / `aux`, derived from `doc_type` — PRD-033 FR1.1); the response carries **`query_type`** (detected intent: `entity_lookup` / `raw_evidence` / `temporal_tracking` / `cross_show_synthesis` / `semantic`, from the RFC-090 rules router — FR1.4). Each call also appends a privacy-light event (timestamp + `query_type`, no raw text) to `search/query_log.jsonl` for the Dashboard activity chart. Served from rows, insight hits are **grouped by canonical insight**: one hit per canonical, its best-ranked member; every insight hit's `metadata` and every `lifted.insight` carry `canonical_id`, `other_episode_count` (served episodes other than the hit's own that say the same statement) and `show_count` (null, 0, 0 for an insight in no canonical; see `GET /api/canonical-insights/{canonical_id}`). | `q` (required), `path`, `type`, `feed`, `since`, `speaker`, `grounded_only`, `top_k`, `embedding_model`, `dedupe_kg_surfaces` (default `true`: merge same-text `kg_entity` / `kg_topic` rows) |
+| GET | `/api/search` | search | Corpus search: hybrid when a search index exists, `no_index` when none is usable. The hit and response fields are under [Search](#search-get-apisearch). | `q` (required), `path`, `type`, `feed`, `since`, `speaker`, `grounded_only`, `top_k`, `embedding_model`, `dedupe_kg_surfaces` (default `true`: merge same-text `kg_entity` / `kg_topic` rows) |
 | GET | `/api/relational/*` | relational | **Relational-query layer** (RFC-094 / [#882](https://github.com/chipi/podcast_scraper/issues/882)) — read-only traversals over the typed cross-layer `CorpusGraph` (#874) that ground the PRD-033 Detail/Digest/Dashboard surfaces. All return a `RelatedNode` projection (`{id, type, text, show_id, episode_id}`); never raise (empty results on a missing id). **Flat lists:** **`/positions`** (`person` → insights they STATED, FR4.1), **`/insights-about`** (`entity` → insights that MENTION it), **`/entities-in`** (`insight` → entities it mentions), **`/topic-entities`** (`topic` → mentioned entities, ranked by frequency, FR4.2), **`/episodes`** (`podcast` → its episodes, HAS_EPISODE), **`/related-insights`** (`insight` → topic/entity siblings), **`/episode-insights`** (`episode` → siblings of its insights, FR4.3). **Grouped** (`{key: [RelatedNode]}`): **`/who-said`** (`topic` → insights per person, FR4.2), **`/cross-show`** (`topic` → top insight per distinct show — the corpus differentiator, FR3.2). `positions` / `insights-about` / `related-insights` re-rank results by an entity-scoped **hybrid** query over structural order (best-effort; degrades to structural order without an index). | `path`; one of `person` / `entity` / `insight` / `topic` / `podcast` / `episode` (per route); `k` (cap); `cross-show` also `per_show` |
 | GET | `/api/corpus/query-activity` | dashboard | Daily **search-volume** counts (zero-filled, oldest→newest) from the append-only `search/query_log.jsonl` that `/api/search` writes (timestamp + intent only, no raw query text). Powers the Dashboard search-activity chart (PRD-033 FR6.2; honest scope — volume over time, not query-by-topic). | `path`, `days` (1–365, default 30) |
 | POST | `/api/corpus/resolve-episode-artifacts` | corpus | Map logical **`episode_id`** values (from metadata) to corpus-relative **`gi_relative_path`** / **`kg_relative_path`** / **`bridge_relative_path`** from one catalog scan. Rows without GI on disk are listed in **`missing_episode_ids`**. The Workbench’s topic-cluster **sibling auto-load** builds candidate ids from **`topic_clusters.json`** → **`clusters[].members[].episode_ids`** (union per touched cluster). | JSON body: `episode_ids` (required), `path` (optional if server default set) |
@@ -162,6 +162,42 @@ feed and episode item carries its `audience`. For anyone else the parameter chan
 and items carry no audience.
 
 Design and response field semantics: [Corpus Digest](../rfc/RFC-068-corpus-digest-api-viewer.md). Topic strings: repo `config/digest_topics.yaml`.
+
+### Search (`GET /api/search`)
+
+The search is **hybrid** when `search/lance_index` exists: two tiers, BM25 and dense sentence
+embeddings, fused by RRF over LanceDB, with compound results
+([RFC-090](../rfc/RFC-090-hybrid-retrieval.md)). With no usable index the response reports
+`no_index`.
+
+**Every hit** carries `source_tier` (`insight`, `segment` or `aux`, derived from `doc_type`).
+**The response** carries `query_type`, the detected intent: `entity_lookup`, `raw_evidence`,
+`temporal_tracking`, `cross_show_synthesis` or `semantic`, from RFC-090's rules router.
+
+**Transcript hits** may carry `lifted`: the overlapping Quote and its Insight, with speaker and
+topic display names from `bridge.json` when present
+([Semantic Search Guide — lift](../guides/SEMANTIC_SEARCH_GUIDE.md#chunk-to-insight-lift-and-offset-verification)).
+A successful response may carry `lift_stats`: `transcript_hits_returned` and `lift_applied` for
+the returned page, after `top_k`.
+
+**Insight hits** may carry `supporting_quotes`, from indexer enrichment. A quote's `speaker_id`
+and `speaker_name` mirror `.gi.json`, so they are `null` or absent when the segments have no
+diarization labels
+([Development Guide — GI quote `speaker_id`](../guides/DEVELOPMENT_GUIDE.md#gi-quote-speaker-id)).
+
+**Served from rows**, insight hits are grouped by canonical insight: one hit per canonical, its
+best-ranked member. Every insight hit's `metadata` and every `lifted.insight` carry:
+
+- `canonical_id`;
+- `other_episode_count`: served episodes, other than the hit's own, that say the same statement;
+- `show_count`.
+
+For an insight in no canonical these are null, 0 and 0. The canonical itself is served by
+`GET /api/canonical-insights/{canonical_id}`.
+
+**Each call** appends an event to `search/query_log.jsonl`: the timestamp and `query_type`, no
+query text. The Dashboard's search-activity chart reads it through
+`GET /api/corpus/query-activity`.
 
 ## Response models
 

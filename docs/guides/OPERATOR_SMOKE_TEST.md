@@ -77,7 +77,7 @@ the authed half never runs.
 
 Run the smoke as a gating step after a successful deploy of the operator host:
 
-- the four commands above, with the variables from the deploy's secrets and variables;
+- the commands under [Run it](#run-it), with the variables from the deploy's secrets and variables;
 - alert on failure and keep the Playwright report as an artifact;
 - treat a red smoke as a failed deploy.
 

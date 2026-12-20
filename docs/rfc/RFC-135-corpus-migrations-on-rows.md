@@ -1,8 +1,7 @@
 # RFC-135: Corpus migrations on rows
 
-- **Status**: Implemented (#2579, #2582); this text follows the code
-- **Release**: the corpus cut-over to Postgres. Built before the cut-over and shipped dark; no row
-  migration runs in production before it.
+- **Status**: Implemented; this text follows the code
+- **Release**: the corpus cut-over to Postgres.
 - **Authors**: Marko Dragoljevic
 - **Related ADRs**:
   - [ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md) (the database is the source
@@ -92,13 +91,13 @@ None of that carries over to rows. The schema as it stood left gaps the framewor
 - The `migrator` URL goes only into one-shots, with a connection limit of 2.
 - Migrations read stored evidence only: no LLM call, no model, no network (the prod ladder).
 - The content tables are being written (`sources`, `content_items` and `item_cards` in
-  `corpus_0003`; `documents` and hash-partitioned `segments` in `corpus_0004`, #2564; entities and
+  `corpus_0003`; `documents` and hash-partitioned `segments` in `corpus_0004`; entities and
   intel to come). The framework and its tests use
   `content_items` and `item_cards`; it must not assume any other table's shape.
 - `corpus_revision` (bumped in every content transaction) is the revision
-  `corpus_0007` (#2572): one row, a bigint counter, seeded at 0. The framework bumps it
+  `corpus_0007`: one row, a bigint counter, seeded at 0. The framework bumps it
   through one function, a no-op only on a database not yet at `corpus_0007`; its tests pin that an
-  apply and an undo that write each advance it by one (#2582), and that an apply that writes no
+  apply and an undo that write each advance it by one, and that an apply that writes no
   receipt leaves it.
 
 ## Design & Implementation
@@ -174,7 +173,7 @@ There is no separate `plan_rows`: the plan is what `ctx.rows` saw during the app
   Revoking those, on every sequence `pg_depend` shows belongs to the three tables rather than on
   hard-coded names, is an infrastructure change outside this RFC.
 
-The revision is `corpus_0006_migration_runs`, `down_revision` `corpus_0005_entities` (#2567); the
+The revision is `corpus_0006_migration_runs`, `down_revision` `corpus_0005_entities`; the
 `search_chunks` and `corpus_revision` revision takes `corpus_0007` on top. `schema.py`'s
 `corpus_metadata` carries the same columns (`test_db_corpus.py` compares the metadata with the
 migrated database); the grants are infra's step after the migrate.
@@ -380,7 +379,7 @@ a test-only row migration over `content_items` and `item_cards`:
 
 ## Relationship to Other RFCs
 
-Extends the file framework of the [corpus upgrade guide](../guides/CORPUS_UPGRADE.md) (#862);
+Extends the file framework of the [corpus upgrade guide](../guides/CORPUS_UPGRADE.md);
 RFC-118's delta backbone is how rung 4's "affected items only" is computed for the derived
 surfaces.
 
