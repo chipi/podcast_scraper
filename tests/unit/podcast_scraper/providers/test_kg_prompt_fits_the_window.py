@@ -18,6 +18,7 @@ import pytest
 
 from podcast_scraper.kg import llm_extract
 from podcast_scraper.kg.llm_extract import KG_RESPONSE_TOKENS
+from podcast_scraper.providers.common.token_budget import new_token_count_cache
 from podcast_scraper.providers.openai.openai_provider import _context_clamp_token_budget
 
 pytestmark = pytest.mark.unit
@@ -77,7 +78,7 @@ def _bare(name: str, window: Optional[int]) -> Any:
     provider.max_context_tokens = window
     provider.summary_model = "m"
     provider._context_limits = {}
-    provider._token_count_cache = {}
+    provider._token_count_cache = new_token_count_cache()
     provider.cfg = None
     return provider
 

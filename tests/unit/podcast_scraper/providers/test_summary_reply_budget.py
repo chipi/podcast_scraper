@@ -308,6 +308,81 @@ def test_an_estimated_prompt_is_not_clamped_against_the_declared_window() -> Non
     assert _budget(_send_8000_token_prompt(provider)) == 3_072
 
 
+def test_a_prompt_counted_only_in_part_is_not_clamped_against_the_declared_window() -> None:
+    # The system message counts, the user message does not: part of the prompt is still the
+    # estimate, so the call stays on learn-on-400 like a wholly estimated one.
+    provider = _vllm()
+    provider.max_context_tokens = 10_000
+    provider.count_tokens = (  # type: ignore[method-assign]
+        lambda text, **k: len(text) // 4 if text.startswith("S") else None
+    )
+    sent = _serve(provider, _reply(_GOOD, "stop"))
+    provider._chat_create(
+        model=_MODEL,
+        messages=[
+            {"role": "system", "content": "S" * 4_000},
+            {"role": "user", "content": "x" * 21_200},
+        ],
+        max_tokens=3_072,
+    )
+    assert _budget(sent[0]) == 3_072
+
+
+def test_a_call_that_fits_by_the_estimate_is_not_counted() -> None:
+    # Prod declares 65,536 and nearly every call is far under it. The pessimistic estimate says
+    # so for free; only a call it cannot clear costs a /tokenize round trip.
+    provider = _vllm()
+    asked: List[str] = []
+
+    def count(text: str, **kwargs: Any) -> int:
+        asked.append(text)
+        return len(text) // 4
+
+    provider.count_tokens = count  # type: ignore[method-assign]
+    sent = _serve(provider, _reply(_GOOD, "stop"))
+    provider._chat_create(
+        model=_MODEL, messages=[{"role": "user", "content": "x" * 4_000}], max_tokens=1_536
+    )
+    assert asked == [] and _budget(sent[0]) == 1_536
+
+
+def test_the_estimate_gate_leaves_the_margin_unspent() -> None:
+    # Prompt 8,000 (counted = estimated here) + 1,536 asked fits a 9,586 window only by eating
+    # the 96-token margin, so the gate must count it and the clamp leave the margin.
+    from podcast_scraper.providers.common.token_budget import estimate_tokens
+
+    provider = _vllm()
+    provider.max_context_tokens = 8_000 + 1_536 + 50
+    provider.count_tokens = lambda text, **k: estimate_tokens(text)  # type: ignore[method-assign]
+    sent = _serve(provider, _reply(_GOOD, "stop"))
+    provider._chat_create(
+        model=_MODEL, messages=[{"role": "user", "content": "x" * 25_200}], max_tokens=1_536
+    )
+    assert _budget(sent[0]) == 1_536 + 50 - 96
+
+
+def test_the_token_count_cache_keeps_the_most_recent_4096() -> None:
+    from podcast_scraper.providers.vllm import VLLMProvider
+
+    provider = _vllm()
+    answer = MagicMock()
+    answer.__enter__.return_value.read.return_value = b'{"count": 5}'
+    with patch(
+        "podcast_scraper.providers.vllm.vllm_provider.urllib.request.urlopen",
+        return_value=answer,
+    ) as urlopen:
+        for i in range(4_096):
+            VLLMProvider.count_tokens(provider, f"text {i}")
+        VLLMProvider.count_tokens(provider, "text 0")  # a hit keeps it recent
+        VLLMProvider.count_tokens(provider, "text 4096")  # evicts the oldest: "text 1"
+        assert len(provider._token_count_cache) == 4_096
+        before = urlopen.call_count
+        VLLMProvider.count_tokens(provider, "text 0")
+        assert urlopen.call_count == before
+        VLLMProvider.count_tokens(provider, "text 1")
+        assert urlopen.call_count == before + 1
+
+
 def test_no_declared_window_leaves_the_budget_alone() -> None:
     provider = _vllm()
     provider.max_context_tokens = None

@@ -129,6 +129,15 @@ def _prompt_tokens_of(
     return total
 
 
+def _fits_by_estimate(kwargs: Dict[str, Any], window: int) -> bool:
+    """Whether the request fits *window* on the pessimistic estimate alone, nothing counted."""
+    key = "max_completion_tokens" if "max_completion_tokens" in kwargs else "max_tokens"
+    requested = kwargs.get(key)
+    if not isinstance(requested, int) or requested <= 0:
+        return True
+    return _prompt_tokens_of(kwargs, None) + requested + CONTEXT_MARGIN_TOKENS <= window
+
+
 def _prompt_is_counted(
     kwargs: Dict[str, Any], count_tokens: Callable[[str], Optional[int]]
 ) -> bool:
@@ -584,12 +593,22 @@ class OpenAICompatibleProvider(ExtensibleProvider):
             return self.count_tokens(text, model=str(model) if model else None)
 
         limit = self._context_limits.get(str(model or ""))
-        # #193a: a COUNTED prompt is clamped against the declared window too, so a call that will
-        # not fit is fixed before its first send. An estimated one is not: the 3.15 estimate
-        # overcounts 20-25%, so it would cut budgets that fit; those calls keep learning the limit
-        # from a 400 (#1893).
-        if _prompt_is_counted(kwargs, count):
-            limit = self.served_context_tokens(str(model) if model else None) or limit
+        # #193a: near the declared window, a COUNTED prompt is clamped against it too, so a call
+        # that will not fit is fixed before its first send. Two gates, cheapest first:
+        # - the pessimistic estimate clears the window: nothing to fix and nothing counted (prod
+        #   declares 65,536 and nearly every call is far under it; counting each one would be a
+        #   /tokenize round trip per call);
+        # - the backend cannot count every message: the 3.15 estimate overcounts 20-25% on corpus
+        #   text, so clamping on it would cut budgets that fit. Those calls keep learning the limit
+        #   from a 400 (#1893), as do calls whose text the estimate undercounts.
+        served = self.served_context_tokens(str(model) if model else None)
+        if (
+            served
+            and served != limit
+            and not _fits_by_estimate(kwargs, served)
+            and _prompt_is_counted(kwargs, count)
+        ):
+            limit = served
         _context_clamp_token_budget(kwargs, limit, count_tokens=count)
         self._attach_join_metadata(kwargs, stage)
         try:

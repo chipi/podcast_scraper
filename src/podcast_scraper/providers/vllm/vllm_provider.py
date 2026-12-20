@@ -20,9 +20,14 @@ import logging
 import os
 import time
 import urllib.request
-from typing import Any, Dict, Optional, Set, Tuple
+from typing import Any, Dict, Optional, Set
 
 from ... import config
+from ..common.token_budget import (
+    cached_token_count,
+    new_token_count_cache,
+    remember_token_count,
+)
 from ..openai.openai_provider import OpenAICompatibleProvider
 
 logger = logging.getLogger(__name__)
@@ -78,7 +83,7 @@ class VLLMProvider(OpenAICompatibleProvider):
         self._temp_fixed_at_default = set()
         # (model, hash, len) -> exact token count. The same transcript is budgeted at several
         # stages and the answer cannot change between them, so ask the server once (#2050).
-        self._token_count_cache: Dict[Tuple[str, int, int], int] = {}
+        self._token_count_cache = new_token_count_cache()
         # Cleaning defaults to the summary model when a profile does not pin vllm_cleaning_model —
         # one served model handles the whole cascade unless explicitly split.
         if not self.cleaning_model:
@@ -149,7 +154,7 @@ class VLLMProvider(OpenAICompatibleProvider):
         if not base or not model or not text:
             return None
         key = (model, hash(text), len(text))
-        cached = self._token_count_cache.get(key)
+        cached = cached_token_count(self._token_count_cache, key)
         if cached is not None:
             return cached
         if time.monotonic() < getattr(self, "_tokenize_down_until", 0.0):
@@ -183,7 +188,7 @@ class VLLMProvider(OpenAICompatibleProvider):
             return None
         if not isinstance(count, int) or count <= 0:
             return None
-        self._token_count_cache[key] = count
+        remember_token_count(self._token_count_cache, key, count)
         return count
 
     def _window_from_gateway_model_info(self, base: str, expected: str) -> Optional[int]:
