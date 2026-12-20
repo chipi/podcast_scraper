@@ -198,8 +198,11 @@ def _truncate_kg_description(text: Optional[str], limit: int = 2000) -> Optional
     return s[:limit] if len(s) > limit else s
 
 
-#: Reply budget for the KG extraction call, mirrored from the providers' ``_token_kwarg(2048)``.
+#: Reply budget for the KG extraction call; every provider's KG call sends this.
 KG_RESPONSE_TOKENS = 2048
+
+#: Appended to a KG text that was clipped, so the model knows the text does not end there.
+KG_TRUNCATION_MARKER = "\n\n[Transcript truncated.]"
 
 
 #: Display names are capped at the same 500 chars the raw path used.
@@ -307,8 +310,92 @@ def truncate_transcript_for_kg(text: str, limit: Optional[int] = None) -> str:
     """
     text_slice = (text or "").strip()
     if limit is not None and len(text_slice) > limit:
-        return text_slice[:limit] + "\n\n[Transcript truncated.]"
+        return text_slice[:limit] + KG_TRUNCATION_MARKER
     return text_slice
+
+
+def clip_kg_text(
+    provider: Any,
+    text: str,
+    *,
+    model: str,
+    episode_title: Optional[str],
+    max_topics: int,
+    max_entities: int,
+    params: Optional[Dict[str, Any]] = None,
+) -> str:
+    """The KG call's text, clipped so the whole prompt and its reply fit *model*'s window (#192).
+
+    Every provider's KG path calls this. The window is the provider's ``served_context_tokens``
+    for *model* where it has one (declared, or smaller when a 400 taught a smaller one), else its
+    declared ``max_context_tokens``; unknown means the text goes uncut. The text is counted with
+    the provider's tokenizer where it has one, else at the pessimistic estimate, and so is the
+    reserve: KG's own prompt around the text, the truncation marker and ``CONTEXT_MARGIN_TOKENS``.
+
+    Prod 2026-12-19, prod_dgx_full: the old clip was 196,761 chars from the declared 65,536 at
+    3.15 chars a token, with 1,024 tokens reserved for a prompt that is about 1,900; the article
+    ran at about 3.19 and the call was refused twice. Read through ``getattr`` rather than base
+    methods because Common's transcript naming probes providers for these same names.
+
+    Returns ``""`` (and logs) when the window cannot hold the reply and the prompt at all.
+    """
+    from ..providers.common.token_budget import (
+        CONTEXT_MARGIN_TOKENS,
+        estimate_tokens,
+        fit_text_to_token_budget,
+    )
+
+    body = (text or "").strip()
+    if not body:
+        return ""
+    served = getattr(provider, "served_context_tokens", None)
+    window = served(model) if callable(served) else getattr(provider, "max_context_tokens", None)
+    if not isinstance(window, int) or window <= 0:
+        return body
+    counter = getattr(provider, "count_tokens", None)
+
+    def count(part: str) -> Optional[int]:
+        n = counter(part, model=model) if callable(counter) else None
+        return n if isinstance(n, int) and n > 0 else None
+
+    def tokens(part: str) -> int:
+        return count(part) or estimate_tokens(part)
+
+    p = params or {}
+    reserve = (
+        tokens(build_kg_transcript_system_prompt(max_topics, max_entities))
+        + tokens(
+            build_kg_user_prompt(
+                "",
+                episode_title or "",
+                max_topics,
+                max_entities,
+                prompt_version=p.get("kg_prompt_version", "v4"),
+                ner_entity_hints=p.get("ner_entity_hints"),
+            )
+        )
+        + tokens(KG_TRUNCATION_MARKER)
+        + CONTEXT_MARGIN_TOKENS
+    )
+    # A backend with no tokenizer answers None for the whole text: estimate quietly. One that
+    # counted it and then stops answering is an outage, which fit_text_to_token_budget reports.
+    clipped = fit_text_to_token_budget(
+        body,
+        window - KG_RESPONSE_TOKENS - reserve,
+        count if count(body) is not None else None,
+        label="kg",
+    )
+    if not clipped.strip():
+        logger.warning(
+            "kg: the %d-token window for %s holds no text after the %d-token reply and the "
+            "%d-token prompt; no KG call",
+            window,
+            model,
+            KG_RESPONSE_TOKENS,
+            reserve,
+        )
+        return ""
+    return clipped + KG_TRUNCATION_MARKER if len(clipped) < len(body) else clipped
 
 
 def build_kg_user_prompt(

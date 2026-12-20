@@ -123,8 +123,9 @@ class VLLMProvider(OpenAICompatibleProvider):
             self._verify_served_model()
         super().initialize()
 
-    def count_tokens(self, text: str) -> Optional[int]:
-        """Exact token count from vLLM's own ``POST /tokenize`` (#2050).
+    def count_tokens(self, text: str, model: Optional[str] = None) -> Optional[int]:
+        """Exact token count from vLLM's own ``POST /tokenize`` (#2050), for *model* (default the
+        summary model; a KG model override counts against its own tokenizer, #192).
 
         This is the number the server will use to accept or reject the request, so budgeting
         against it removes the guess entirely. Every context-overflow bug in this repo came from a
@@ -139,7 +140,7 @@ class VLLMProvider(OpenAICompatibleProvider):
         answer cannot change between them.
         """
         base = getattr(self.cfg, "vllm_api_base", None)
-        model = self.summary_model
+        model = model or self.summary_model
         if not base or not model or not text:
             return None
         key = (model, hash(text), len(text))

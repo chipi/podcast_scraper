@@ -170,8 +170,9 @@ class GemmaTranslateProvider(OpenAICompatibleProvider):
         self._served_verified = True
 
     # -- token budgeting -------------------------------------------------------------------
-    def served_context_tokens(self) -> Optional[int]:
+    def served_context_tokens(self, model: Optional[str] = None) -> Optional[int]:
         """The served model's ``max_model_len`` (prompt + completion), or None when unknown.
+        *model* is accepted for the base signature (#192); this provider serves one model.
 
         Read from the server, not from a document: ADR-157 records 8192 while the endpoint
         reported 4096 on 2026-10-08, and a request sized for the documented window was refused
@@ -194,9 +195,10 @@ class GemmaTranslateProvider(OpenAICompatibleProvider):
                 )
         return self._served_context or None
 
-    def count_tokens(self, text: str) -> Optional[int]:
+    def count_tokens(self, text: str, model: Optional[str] = None) -> Optional[int]:
         """Exact token count from vLLM's own ``POST /tokenize`` (the same override VLLMProvider
-        has, against this provider's endpoint and model).
+        has, against this provider's endpoint and model; *model* is accepted for the base
+        signature, #192).
 
         This is the number the SERVER will use, so budgeting against it removes the guess.
         ``None`` on any failure — a tokenizer outage must degrade to the pessimistic estimate,

@@ -15,7 +15,7 @@ import logging
 import os
 import re
 import time
-from typing import Any, Dict, List, Optional, Set, TYPE_CHECKING
+from typing import Any, Callable, Dict, List, Optional, Set, TYPE_CHECKING
 
 from ... import config, config_constants, models
 
@@ -108,18 +108,36 @@ def _learn_context_limit_from_error(msg: str) -> Optional[int]:
     return n if n > 0 else None
 
 
+def _prompt_tokens_of(
+    kwargs: Dict[str, Any], count_tokens: Optional[Callable[[str], Optional[int]]]
+) -> int:
+    """The request's message contents, counted where *count_tokens* answers, else estimated."""
+    total = 0
+    for msg in kwargs.get("messages") or []:
+        content = str(msg.get("content") or "")
+        if not content:
+            continue
+        counted = count_tokens(content) if count_tokens is not None else None
+        total += counted if isinstance(counted, int) and counted > 0 else estimate_tokens(content)
+    return total
+
+
 def _context_clamp_token_budget(
-    kwargs: Dict[str, Any], context_limit: Optional[int], prompt_hint: str = ""
+    kwargs: Dict[str, Any],
+    context_limit: Optional[int],
+    prompt_hint: str = "",
+    count_tokens: Optional[Callable[[str], Optional[int]]] = None,
 ) -> bool:
     """Shrink the request's output budget so prompt + output fits *context_limit*.
 
     Returns True when a clamp was applied (the caller may retry), False otherwise.
 
-    The prompt size is taken from the server's own error text when retrying, and otherwise
-    ESTIMATED from the message characters. The estimate is deliberately pessimistic (3.5
-    chars/token — real English is nearer 4): over-estimating shrinks the reply a little, while
-    under-estimating sends a request that 400s, and one of those two costs an entire episode's
-    stage while the other costs a few tokens of headroom.
+    The prompt is COUNTED with *count_tokens* where the backend can, else estimated at the
+    pessimistic fallback rate (3.15 chars/token). A refusal's "your prompt contains at least N
+    input tokens" is a floor, never the size: vLLM tokenizes only up to limit - max_tokens + 1 and
+    reports that bound (#192: 63,489 then 63,490 on 12-19, each limit - max_tokens + 1; vLLM
+    #42474), so the prompt is the larger of N and the count. ``CONTEXT_MARGIN_TOKENS`` is left for
+    the chat template no count sees.
 
     Refuses to clamp below ``_MIN_USEFUL_OUTPUT_TOKENS``. If the prompt alone leaves less room
     than that, no output budget makes the request valid — the input has to shrink instead, which
@@ -134,18 +152,12 @@ def _context_clamp_token_budget(
     if not isinstance(requested, int) or requested <= 0:
         return False
 
-    prompt_tokens: Optional[int] = None
+    prompt_tokens = _prompt_tokens_of(kwargs, count_tokens)
     m = _PROMPT_TOKENS_RE.search(prompt_hint or "")
     if m:
-        try:
-            prompt_tokens = int(m.group(1))
-        except (TypeError, ValueError):  # pragma: no cover
-            prompt_tokens = None
-    if prompt_tokens is None:
-        chars = sum(len(str(msg.get("content") or "")) for msg in kwargs.get("messages") or [])
-        prompt_tokens = int(chars / 3.5) if chars else 0
+        prompt_tokens = max(prompt_tokens, int(m.group(1)))
 
-    room = context_limit - prompt_tokens
+    room = context_limit - prompt_tokens - CONTEXT_MARGIN_TOKENS
     if room >= requested:
         return False
     if room < _MIN_USEFUL_OUTPUT_TOKENS:
@@ -199,7 +211,11 @@ from ..common.summary_use_case import (
     use_case_prompt_metadata,
     use_case_stage,
 )
-from ..common.token_budget import fit_text_to_token_budget
+from ..common.token_budget import (
+    CONTEXT_MARGIN_TOKENS,
+    estimate_tokens,
+    fit_text_to_token_budget,
+)
 
 # RFC-115: transcript-prefix caching lives in the shared, provider-family-agnostic module so every
 # provider (base siblings + grok/mistral/ollama/anthropic/gemini) relocates the transcript
@@ -544,7 +560,14 @@ class OpenAICompatibleProvider(ExtensibleProvider):
             kwargs.pop("temperature", None)
         # #1893: clamp the OUTPUT budget against a context limit we have learned for this model,
         # before the call. Prevention rather than reaction — see _learn_context_limit_from_error.
-        _context_clamp_token_budget(kwargs, self._context_limits.get(str(model or "")))
+        # #192: the prompt is counted where the backend can count it, not estimated.
+
+        def count(text: str) -> Optional[int]:
+            return self.count_tokens(text, model=str(model) if model else None)
+
+        _context_clamp_token_budget(
+            kwargs, self._context_limits.get(str(model or "")), count_tokens=count
+        )
         self._attach_join_metadata(kwargs, stage)
         try:
             return self.client.chat.completions.create(**kwargs)
@@ -583,8 +606,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                 # at most once per process.
                 #
                 # It is exactly backwards. Once the limit is known, a 400 means the up-front clamp
-                # UNDER-counted this particular prompt — and the server's message carries its exact
-                # token count, so that is when a retry is most likely to succeed, not least.
+                # UNDER-counted this particular prompt, so it is re-sized and retried.
                 newly_learned = (
                     isinstance(model, str) and self._context_limits.get(model) != learned
                 )
@@ -599,14 +621,16 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                         model,
                         learned,
                     )
-                # `prompt_hint=msg` makes the clamp use the server's EXACT prompt size instead of
-                # our 3.5 chars/token estimate — the one place the budget is measured, not guessed.
-                if _context_clamp_token_budget(kwargs, learned, prompt_hint=msg):
+                # The message's "at least N" is the server's bound, not the prompt (#192): the clamp
+                # takes the larger of N and the prompt counted (or estimated) here.
+                if _context_clamp_token_budget(
+                    kwargs, learned, prompt_hint=msg, count_tokens=count
+                ):
                     if not newly_learned:
                         logger.warning(
                             "%s: 400 on %s despite a known %d-token limit — the up-front estimate "
-                            "under-counted this prompt. Re-clamping from the server's exact count "
-                            "and retrying.",
+                            "under-counted this prompt. Re-clamping from the larger of the "
+                            "server's bound and the counted prompt, and retrying.",
                             self._PROVIDER_LABEL,
                             model,
                             learned,
@@ -627,7 +651,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                 return self.client.chat.completions.create(**kwargs)
             raise
 
-    def count_tokens(self, text: str) -> Optional[int]:
+    def count_tokens(self, text: str, model: Optional[str] = None) -> Optional[int]:
         """Exact token count from the backend's tokenizer, or ``None`` if it has none (#2050).
 
         ``None`` is not a failure — most backends expose no tokenizer, and the caller falls back
@@ -635,24 +659,19 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         """
         return None
 
-    def served_context_tokens(self) -> Optional[int]:
-        """The best available figure for this deployment's context window, in tokens.
+    def served_context_tokens(self, model: Optional[str] = None) -> Optional[int]:
+        """This deployment's context window for *model* (default the summary model), in tokens.
 
-        Three sources, most-authoritative first (#2050):
-
-        1. ``_context_limits[model]`` — learned from a 400 that named the real limit. The server
-           said this, so nothing beats it.
-        2. ``max_context_tokens`` — declared: discovered from ``GET /v1/models`` where the backend
-           advertises it (VLLMProvider), else configured, else the OpenAI-native default.
-
-        Before this existed the declared value was the hardcoded 128,000 on this class, the learned
-        value started empty and was consulted only inside the retry path, and neither was ever used
-        to size a prompt. So the transport knew the real window and budgeted from a constant anyway.
+        Two sources (#2050): ``_context_limits[model]``, learned from a 400 that named the limit,
+        and ``max_context_tokens``, declared (discovered from ``GET /v1/models`` where the backend
+        advertises it, else configured, else the OpenAI-native default). The smaller wins (#192):
+        a learned limit below the declared one is the server correcting us, while one above it
+        does not widen a window the deployment declared.
         """
-        learned = self._context_limits.get(self.summary_model) if self.summary_model else None
-        if isinstance(learned, int) and learned > 0:
-            return learned
-        return self.max_context_tokens
+        name = model or self.summary_model
+        learned = self._context_limits.get(name) if name else None
+        windows = [w for w in (self.max_context_tokens, learned) if isinstance(w, int) and w > 0]
+        return min(windows) if windows else None
 
     def clip_transcript_to_budget(
         self,
@@ -661,6 +680,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         response_tokens: int,
         instruction_tokens: int = config_constants.GI_QUOTE_INSTRUCTION_TOKEN_RESERVE,
         label: str = "transcript",
+        model: Optional[str] = None,
     ) -> str:
         """Clip *text* to what this deployment can actually hold — COUNTED where possible (#2050).
 
@@ -672,14 +692,14 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         Returns *text* unchanged when the served window is unknown: not knowing is self-correcting
         via the server's 400, whereas guessing is not.
         """
-        window = self.served_context_tokens()
+        window = self.served_context_tokens(model)
         if not window:
             return text
         max_prompt_tokens = window - response_tokens - instruction_tokens
         return fit_text_to_token_budget(
             text,
             max_prompt_tokens,
-            self.count_tokens,
+            lambda t: self.count_tokens(t, model=model),
             label=label,
         )
 
@@ -1639,28 +1659,26 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         from ...kg.llm_extract import (
             build_kg_transcript_system_prompt,
             build_kg_user_prompt,
+            clip_kg_text,
             KG_RESPONSE_TOKENS,
             parse_kg_graph_response,
             resolve_kg_model_id,
-            truncate_transcript_for_kg,
         )
 
         max_topics = min(max(1, max_topics), 20)
         max_entities = min(max(1, max_entities), 50)
-        # #2050: derive the KG clip from this deployment's window, not a shared 120,000 literal
-        # that fit no model in particular. Char-derived rather than tokenizer-counted: the KG path
-        # accounts for 0 of the 565 measured context rejections, so a /tokenize round trip per
-        # call is not justified here.
-        text_slice = truncate_transcript_for_kg(
-            text or "",
-            limit=config_constants.transcript_budget_chars(
-                getattr(self, "max_context_tokens", None),
-                response_tokens=KG_RESPONSE_TOKENS,
-            ),
-        )
-        if not text_slice.strip():
-            return None
         model = resolve_kg_model_id(self, params)
+        text_slice = clip_kg_text(
+            self,
+            text,
+            model=model,
+            episode_title=episode_title,
+            max_topics=max_topics,
+            max_entities=max_entities,
+            params=params,
+        )
+        if not text_slice:
+            return None
         user_prompt = build_kg_user_prompt(
             text_slice,
             episode_title or "",
@@ -1688,7 +1706,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                         transcript=text_slice, system_prompt=system_msg, user_prompt=user_prompt
                     ),
                     temperature=0.1,
-                    **self._token_kwarg(2048),
+                    **self._token_kwarg(KG_RESPONSE_TOKENS),
                     _lf_stage="kg",
                 )
 

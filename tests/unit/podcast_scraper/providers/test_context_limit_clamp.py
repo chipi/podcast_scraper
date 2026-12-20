@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import pytest
 
+from podcast_scraper.providers.common.token_budget import CONTEXT_MARGIN_TOKENS
 from podcast_scraper.providers.openai.openai_provider import (
     _context_clamp_token_budget,
     _learn_context_limit_from_error,
@@ -72,9 +73,11 @@ class TestLearningTheLimit:
 
 class TestClamping:
     def test_the_production_case_now_fits(self):
+        # 30,721 is the server's bound (32,768 - 2,048 + 1), a floor on the prompt, not its size
+        # (#192): the reply leaves the margin as well, so a prompt a little over it still fits.
         kw = {"max_tokens": 2048, "messages": [{"content": "x"}]}
         assert _context_clamp_token_budget(kw, 32768, prompt_hint=_REAL_ERROR) is True
-        assert kw["max_tokens"] == 32768 - 30721
+        assert kw["max_tokens"] == 32768 - 30721 - CONTEXT_MARGIN_TOKENS
         assert 30721 + kw["max_tokens"] <= 32768
 
     def test_a_request_that_already_fits_is_untouched(self):
@@ -86,7 +89,7 @@ class TestClamping:
         """o1/o3/gpt-5 renamed max_tokens; clamping the wrong key would do nothing at all."""
         kw = {"max_completion_tokens": 2048, "messages": [{"content": "x"}]}
         assert _context_clamp_token_budget(kw, 32768, prompt_hint=_REAL_ERROR) is True
-        assert kw["max_completion_tokens"] == 32768 - 30721
+        assert kw["max_completion_tokens"] == 32768 - 30721 - CONTEXT_MARGIN_TOKENS
 
     def test_prompt_size_is_estimated_when_the_server_did_not_say(self):
         """The up-front path has no error text — it must estimate from the messages."""
@@ -119,7 +122,7 @@ class TestItRefusesToPaperOverAnUnfixableRequest:
 
     @staticmethod
     def _hint(prompt_tokens: int, limit: int) -> str:
-        """A server error naming an EXACT prompt size.
+        """A server error naming a prompt floor, which here (one-char messages) is the size.
 
         Driving the boundary through the hint rather than the char estimate removes the
         estimator's rounding from the assertion — a first version of this test computed chars
@@ -134,7 +137,8 @@ class TestItRefusesToPaperOverAnUnfixableRequest:
     def test_it_will_not_clamp_below_a_usable_reply(self):
         """Clamping to a handful of tokens converts a loud 400 into a silent truncation."""
         limit = 10_000
-        prompt_tokens = limit - (_MIN_USEFUL_OUTPUT_TOKENS - 1)  # one token too little room
+        # One token too little room once the margin is left (#192).
+        prompt_tokens = limit - CONTEXT_MARGIN_TOKENS - (_MIN_USEFUL_OUTPUT_TOKENS - 1)
         kw = {"max_tokens": 4096, "messages": [{"content": "x"}]}
         assert (
             _context_clamp_token_budget(kw, limit, prompt_hint=self._hint(prompt_tokens, limit))
@@ -144,7 +148,7 @@ class TestItRefusesToPaperOverAnUnfixableRequest:
 
     def test_it_does_clamp_when_there_is_just_enough_room(self):
         limit = 10_000
-        prompt_tokens = limit - _MIN_USEFUL_OUTPUT_TOKENS  # exactly enough
+        prompt_tokens = limit - CONTEXT_MARGIN_TOKENS - _MIN_USEFUL_OUTPUT_TOKENS  # exactly enough
         kw = {"max_tokens": 4096, "messages": [{"content": "x"}]}
         assert (
             _context_clamp_token_budget(kw, limit, prompt_hint=self._hint(prompt_tokens, limit))
@@ -226,11 +230,16 @@ class TestTheRetryFiresOnEveryOverflowNotJustTheFirst:
         is the contract and the class is irrelevant.
         """
         calls = {"n": 0}
-        err = (
-            "Error code: 400 - {'error': {'message': \"This model's maximum context length is "
-            "32768 tokens. However, you requested 2048 output tokens and your prompt contains at "
-            "least 30721 input tokens\", 'type': 'BadRequestError'}}"
-        )
+
+        def err(max_tokens: int) -> str:
+            # vLLM's message for the request it was sent: its bound is limit - max_tokens + 1
+            # (#192; vLLM #42474), so a clamped request is refused with a different "at least".
+            return (
+                "Error code: 400 - {'error': {'message': \"This model's maximum context length is "
+                f"32768 tokens. However, you requested {max_tokens} output tokens and your prompt "
+                f'contains at least {32768 - max_tokens + 1} input tokens", '
+                "'type': 'BadRequestError'}}"
+            )
 
         class _BadRequest(Exception):
             """Stands in for openai.BadRequestError; only ``str(exc)`` is read by the code."""
@@ -238,7 +247,7 @@ class TestTheRetryFiresOnEveryOverflowNotJustTheFirst:
         def _create(**kwargs):
             calls["n"] += 1
             if calls["n"] <= n_failures:
-                raise _BadRequest(err)
+                raise _BadRequest(err(kwargs["max_tokens"]))
             return "recovered"
 
         provider.client.chat.completions.create = _create
@@ -246,6 +255,7 @@ class TestTheRetryFiresOnEveryOverflowNotJustTheFirst:
 
     def test_the_second_overflow_for_a_model_still_retries(self):
         p = self._provider()
+        p.count_tokens = lambda *a, **k: None  # no /tokenize reachable from a unit test
         # Pre-seed the cache exactly as a first 400 would have left it.
         p._context_limits[p.summary_model] = 32768
         calls = self._overflow_then_ok(p, n_failures=1)
