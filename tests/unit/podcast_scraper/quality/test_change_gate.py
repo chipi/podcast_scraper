@@ -868,3 +868,30 @@ def test_ci_diffs_a_run_with_no_before_against_the_default_branch(
     env["BEFORE"] = "" if event == "workflow_dispatch" else "0" * 40
     run = subprocess.run(["bash", "-ec", script], cwd=root, env=env, capture_output=True, text=True)
     assert run.returncode == 1 and f"{MIG} is content code" in run.stderr, (run.stdout, run.stderr)
+
+
+@pytest.mark.parametrize("undo", ["deleted", "touches-emptied", "withdrawn"])
+def test_a_base_record_the_change_undoes_covers_nothing(tmp_path: Path, undo: str) -> None:
+    """Reviewer of 2714271d1 (2026-12-20): a record open at the base covered a file even when the
+    same change deleted it, emptied its ``touches`` or withdrew it. It covers only while it still
+    exists at HEAD, still lists the file, and is open or landed."""
+    root = _repo(tmp_path)
+    _record(root, "0099_x", "light", {"0": "why light"})
+    _git(root, "init", "-q")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "base")
+    (root / MIG).parent.mkdir(parents=True)
+    (root / MIG).write_text("x = 1\n", encoding="utf-8")
+    rec = root / "docs/wip/changes/0099_x.md"
+    if undo == "deleted":
+        rec.unlink()
+    elif undo == "touches-emptied":
+        rec.write_text(rec.read_text(encoding="utf-8").replace(f"  - {MIG}\n", ""), "utf-8")
+    else:
+        _record(root, "0099_x", "light", {"0": "why light"}, status="withdrawn")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "the code, and its record undone")
+    hook = [sys.executable, str(REPO / "scripts/hooks/corpus_change_gate_hook.py"), "--root"]
+    for args in (["--diff", "HEAD^1"], ["--base", "HEAD^1", "--files", MIG]):
+        run = subprocess.run([*hook, str(root), *args], capture_output=True, text=True)
+        assert run.returncode == 1 and f"{MIG} is content code" in run.stderr, (args, run.stderr)

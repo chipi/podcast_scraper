@@ -349,13 +349,28 @@ def unrecorded(
     flips its record to ``landed`` is covered by the record as it stood before; one added already
     landed covers nothing, since it was not written before the code (reviewer, 2026-12-20).
     ``check_edit`` has no base: it judges a write now, and a landed record's change is finished,
-    so a new write is a new change."""
+    so a new write is a new change.
+
+    A base record covers a file only while HEAD still has it, still listing the file, and not
+    withdrawn: a change that deletes its record, empties its ``touches`` or withdraws it covered
+    itself (reviewer of 2714271d1, 2026-12-20)."""
     config = load_config(repo_root)
-    recs = [r for r in records(repo_root, config) if r.is_open] + list(open_at_base)
+    at_head = records(repo_root, config)
+    head_by_name = {r.path.name: r for r in at_head}
+
+    def covered(rel: str) -> bool:
+        if any(r.is_open and r.touches(rel) for r in at_head):
+            return True
+        for base in open_at_base:
+            now = head_by_name.get(base.path.name)
+            if base.touches(rel) and now and not now.is_withdrawn and now.touches(rel):
+                return True
+        return False
+
     return [
         _unrecorded_reason(rel, config)
         for rel in sorted(set(rel_paths))
-        if is_content_code(rel, config) and not any(r.touches(rel) for r in recs)
+        if is_content_code(rel, config) and not covered(rel)
     ]
 
 
