@@ -129,7 +129,7 @@ Open **Dashboard → Pipeline → Jobs** and click **Run**. The API:
 2. Spawns a one-shot pipeline container via `docker compose run --rm pipeline{,-llm}` with `--config <viewer_operator.yaml> --feeds-spec <feeds.spec.yaml> --profile <name>`.
 3. The pipeline container processes each feed: download → transcribe → summarize → extract the knowledge graph → write artifacts under `<corpus>/feeds/<stable>/run_<id>/`.
 4. The container exits when done; the API's `/api/jobs` endpoint reflects the status (`running` → `succeeded` or `failed`).
-5. The Workbench auto-loads new artifacts: Library shows the produced episodes, Digest summarizes them, Graph/Search expose the entities and topics. Grounded insights (`.gi.json`) are not produced by this repository's pipeline; they come from an installed extension (see [ADR-170](../adr/ADR-170-private-repo-split-platform-common-apps.md)).
+5. The Workbench auto-loads new artifacts: Library shows the produced episodes, Digest summarizes them, Graph/Search expose the entities and topics. Grounded insights (`.gi.json`) are not produced by this repository's pipeline; they come from an [installed extension](INSTALLATION_GUIDE.md#extensions-and-a-public-only-install).
 
 Watch the job log via the **Jobs** card in the dashboard, or tail it from the host:
 

@@ -1,17 +1,26 @@
 # Unified Corpus Ontology v3
 
-**Status:** Accepted and built. R3a, the schema half of ontology v3, shipped in the core release
-([ADR-178](../../adr/ADR-178-ontology-v3-in-two-halves.md)); R3b, the corpus migration
-`m0051_kg_3_0`, rewrites every served KG file to 3.0. It extends [ontology v2](ontology.md), whose
-2.x names readers still use through one adapter (`kg/read_view.py`). The name follows
-decision T-7: ontology v3, with the artifact schemas at **KG 3.0** (here, public) and **GI 4.0**
-(the private extension's, which follows the evidence contract below).
+**Status:** Accepted; the code implements both halves.
+[ADR-178](../../adr/ADR-178-ontology-v3-in-two-halves.md) splits v3 in two:
 
-**What v3 is for:** items that are not podcast episodes (news first, [RFC-134](../../rfc/RFC-134-news-as-the-second-content-type.md)), and a corpus database designed once against one shape (E06).
+- **R3a, the schema half:** the v3 schemas and the read adapter; new content types write v3 from
+  the start.
+- **R3b, the podcast corpus half:** the corpus migration `m0051_kg_3_0`, which rewrites every
+  served podcast KG file to 3.0.
+
+v3 extends [ontology v2](ontology.md), whose 2.x names readers still accept through one adapter
+(`kg/read_view.py`). The name follows decision T-7 of the terminology refactor
+([ADR-178](../../adr/ADR-178-ontology-v3-in-two-halves.md)): ontology v3, with the artifact
+schemas at **KG 3.0** (here) and **GI 4.0** (the private extension's, which follows the evidence
+contract below).
+
+**What v3 is for:** items that are not podcast episodes (news first,
+[RFC-134](../../rfc/RFC-134-news-as-the-second-content-type.md)), and a corpus database designed
+once against one shape (the corpus database cut-over).
 
 **Entities across source types:** a `Person`, `Organization`, `Topic` or `Object` is one entity
 whatever source types name it; see [RFC-139](../../rfc/RFC-139-every-entity-every-source.md) and
-[ADR-185](../../adr/ADR-185-an-entity-is-source-agnostic.md) (2026-12-11).
+[ADR-185](../../adr/ADR-185-an-entity-is-source-agnostic.md).
 
 ## What changes from v2
 
@@ -110,7 +119,7 @@ Every evidence span (GI 4.0's quotes; any later evidence) carries:
   blank lines in the body. The corpus database's importer derives the segments by that rule, so a
   character range maps to a segment range deterministically.
 
-## Ids, times and documents for a new type (agreed with ingestion, 2026-11-11)
+## Ids, times and documents for a new type
 
 - **The type mints the item id, not the transport.**
   - A transport returns its native id, or the canonical URL.
@@ -153,20 +162,18 @@ them.
 
 ## Decided
 
-- **Node type names** (2026-11-12): `ContentItem`, after TERMINOLOGY's "Content item". The KG 3.0
-  schema and ingestion's KG 3.0 writer both use it.
-- **GI 4.0's own fields** beyond the evidence contract (2026-11-17): defined by the private
-  extension.
-- **The podcast `Source` id** (2026-11-17): GI's converges on KG's (`kg/pipeline.py`
+- **Node type names:** `ContentItem`, after TERMINOLOGY's "Content item". The KG 3.0 schema and
+  the KG 3.0 writer both use it.
+- **GI 4.0's own fields** beyond the evidence contract: defined by the private extension.
+- **The podcast `Source` id:** GI's converges on KG's (`kg/pipeline.py`
   `_podcast_node_id`) when the podcast corpus moves to v3 (R3b). The migration's receipts carry the
   old-to-new id map. This closes the convergence v2 parked ("Known limitations": KG derives
   `podcast:` from the feed id, GI from the title).
 
 ## Reading v2 artifacts as v3
 
-Readers accept KG 2.x and GI 3.x through one adapter, so no surface has two code paths. The
-design ended the adapter at the corpus database cut-over (E06); the adapter is still in the code
-(`kg/read_view.py`), so 2.x files still read:
+Readers accept KG 2.x and GI 3.x through one adapter (`kg/read_view.py`), so no surface has two
+code paths and 2.x files still read:
 
 | v2 | Read as |
 | --- | --- |
@@ -180,15 +187,15 @@ design ended the adapter at the corpus database cut-over (E06); the adapter is s
 | a quote's times and `transcript_ref` | the evidence contract, `text_origin: spoken` |
 | the `publisher` string | kept; `PUBLISHED_BY` only once the registry maps it |
 
-R3b (ADR-178), its own release, rewrites the podcast
-corpus to v3. Until then, podcasts keep writing KG 2.x and GI 3.x.
+R3b's migration rewrites the podcast corpus to v3; a corpus it has not run on still holds KG 2.x
+and GI 3.x files, which the adapter reads.
 
-**The KG half is built** (2026-11-12): `kg/as_v3.py` `kg_as_v3(kg, language=…)`.
+**The KG half of the adapter:** `kg/as_v3.py` `kg_as_v3(kg, language=…)`.
 
 - **A view, lossless:** node ids never change (T-8), and every property v3 does not define is
   kept (`respelled_from`, a legacy `Entity`). The fixture corpora's `topic_source` marker
   is gone: `scripts/tools/rewrite_fixture_kg_v3.py` moved the split it recorded to
-  `ground_truth/extracted_topics.json` (2026-11-29).
+  `ground_truth/extracted_topics.json`.
 - **What it passes:** v3's shape checks (node and edge types, edge ends `from` and `to`, the item
   id, the document reference). It does not pass strict validation: making the files strictly v3
   is R3b's migration (`m0051_kg_3_0`), which decides what each extra property becomes.
@@ -198,10 +205,10 @@ corpus to v3. Until then, podcasts keep writing KG 2.x and GI 3.x.
   original (`raw`; translation D-44).
 - **Tested:** every KG fixture in the repo reads through it. The 2.0/2.1 ones come out with v3's
   node and edge types only.
-- **The GI half (GI 3.x as 4.0) is built in the private extension** (2026-11-12). It is the same
-  kind of view, and each quote carries the evidence contract above.
-- **Proven on a prod snapshot** (gate-0045): both halves read 3,668 KG 2.1 and 3,668 GI 3.1
-  artifacts and 296,991 quotes, with no failure.
+- **The GI half (GI 3.x as 4.0) is in the private extension.** It is the same kind of view, and
+  each quote carries the evidence contract above.
+- **Checked on a copy of a full production corpus:** both halves read every KG 2.1 and GI 3.1
+  artifact and every quote in it without a failure.
 - **GI 4.0's own fields** beyond the evidence contract are the private extension's design.
 
 ## Validation
@@ -218,5 +225,5 @@ corpus to v3. Until then, podcasts keep writing KG 2.x and GI 3.x.
 
 ## Open
 
-Nothing open on 2026-11-17: the podcast id convergence and GI 4.0's own fields are decided (see
-Decided).
+Nothing: the podcast id convergence and GI 4.0's own fields are decided (see
+[Decided](#decided)).

@@ -597,7 +597,7 @@ GIL, summaries, and transcripts. Enable with **`vector_search: true`** in config
 keys mirror `Config`: `vector_index_path`, `vector_embedding_model`,
 `vector_chunk_size_tokens`, `vector_chunk_overlap_tokens`). The pipeline runs
 embed-and-index after finalize when enabled; you can also run **`podcast index`** /
-**`podcast search`**; with an installed extension that provides GI, `gi explore --topic` is
+**`podcast search`**; with an [installed extension](INSTALLATION_GUIDE.md#extensions-and-a-public-only-install) that provides GI, `gi explore --topic` is
 semantic too when the index exists.
 **Qdrant** and other platform backends are **Draft** [RFC-070](../rfc/RFC-070-semantic-corpus-search-platform-future.md).
 
@@ -1349,7 +1349,7 @@ The jobs run in five segments; the workflow's header comment is the authoritativ
 
 1. **Bootstrap** (parallel): `detect-changes`, `lint`, `build`, `preload-ml-models`.
 2. **Fast checks**: `security-quality`, `test-unit`, `test-corpus-version-compat`, `test-intent-cap`, `viewer-unit`.
-3. **Heavy Python tests**: `test-integration-fast` and `test-e2e-fast` on a pull request; the full `test-integration` and `test-e2e` on a push to `main`, a release branch or a batch branch listed in the workflow.
+3. **Heavy Python tests**: `test-integration-fast` and `test-e2e-fast` on a pull request; the full `test-integration` and `test-e2e` on a push to a branch listed under `on.push.branches` in `python-app.yml` (`main`, `release/*` and the others listed there).
 4. **Fixture-driven tests**: `viewer-e2e` (Playwright), `test-acceptance-fixtures` (push to `main`).
 5. **Finalisation**: `coverage-unified`, then `docs` (MkDocs strict build).
 

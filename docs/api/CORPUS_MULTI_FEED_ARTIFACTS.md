@@ -66,7 +66,7 @@ Rolling **per-feed operational** snapshot (updated each multi-feed finalize).
 | Field | Type | Required | Description |
 | ----- | ---- | -------- | ----------- |
 | `log_path` | string | yes | Path to `corpus_incidents.jsonl` used for the rollup. |
-| `window_after_incident_id` | integer | with a database | The newest `corpus_incidents` row id at batch start; the rows after it belong to this batch (batch 3 item 46). |
+| `window_after_incident_id` | integer | with a database | The newest `corpus_incidents` row id at batch start; the rows after it belong to this batch. |
 | `window_source` | string | with a database | `corpus_incidents`. |
 | `window_start_offset_bytes` | integer | without a database | File size at batch start; lines appended after this offset belong to this batch. |
 | `window_end_offset_bytes` | integer | without a database | File size when finalize ran. |
@@ -84,6 +84,21 @@ feed-level exception but no episode completed the full success path (for example
 documented policy skip). **`batch_incidents`** and per-feed **`episode_incidents_unique`** summarize
 `corpus_incidents.jsonl` for this batch only so “all feeds ok” is not confused with “every episode
 produced a transcript.”
+
+## On a corpus served from the database
+
+With `PODCAST_CORPUS_SERVED_FROM_ROWS` set, both documents are also written to the corpus
+database's `corpus_meta` rows `corpus_manifest` and `corpus_run_summary`, the row before the file,
+so a failed row write leaves the file unchanged. The dashboard reads the rows.
+
+- **A lost manifest is not rebuilt from one feed.** When `corpus_manifest.json` is missing or
+  unreadable but the corpus had one (its `corpus_manifest` row exists), a feed's finalize raises
+  `CorpusManifestMissing` instead of rewriting the manifest with that feed's row alone and losing
+  every other feed's (`workflow/corpus_operations.py`).
+- **Readers see public shows only.** `GET /api/corpus/documents/manifest` and
+  `/documents/run-summary` list every feed by its RSS URL, so a reader who is not an admin gets
+  only the public shows' rows in `feeds[]`. The corpus-wide totals (`cost_rollup`,
+  `batch_incidents`) are kept (`server/routes/corpus_metrics.py`).
 
 ## Service API mirror
 

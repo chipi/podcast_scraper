@@ -1,12 +1,10 @@
 # RFC-136: Podcasting 2.0 tags as show and episode metadata
 
-- **Status**: Draft, 2026-11-30
-- **Release**: after, or with, E06 (the corpus cut-over to Postgres): the store is the
-  `corpus` schema. Built on `feat/podcasting-2-0` in each repo, branched from
-  `feat/corpus-database-release`. This RFC covers step 1 (§1-§3, §6.1) and its prod migration
-  (§7); each later step is scoped with the operator before it starts, since it changes screens.
+- **Status**: Draft
+- **Release**: after, or with, the corpus cut-over to Postgres: the store is the `corpus` schema.
+  This RFC covers step 1 (§1-§3, §6.1) and its production migration (§7); each later step is
+  scoped on its own before it starts, since it changes screens.
 - **Authors**: Marko Dragoljevic
-- **Stakeholders**: the operator; the ingestion, database and Player workstreams
 - **Related ADRs**:
   - [ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md) (the corpus moves to the
     database; ids never change)
@@ -18,8 +16,6 @@
     [RFC-130](RFC-130-episode-language-other-than-its-show.md) (an alternate enclosure can be
     another language)
 - **Related Documents**:
-  - `apps/player/docs/wip/ANALYSIS-2026-11-30-video-podcasts.md` (video, which rests on
-    `podcast:alternateEnclosure`)
   - The Podcasting 2.0 namespace:
     [docs/1.0.md](https://github.com/Podcastindex-org/podcast-namespace/blob/main/docs/1.0.md),
     the tag pages under `docs/tags/`, and the JSON chapters format
@@ -41,21 +37,18 @@
 
 The RSS parser (`src/podcast_scraper/rss/parser.py`) reads, of the namespace:
 
-- `podcast:transcript` (`find_transcript_urls`, `parser.py:143-170`). Used: a usable publisher
-  transcript (VTT/SRT) replaces our transcription and diarization
-  (`publisher_transcript_choice`, `workflow/episode_processor.py:5314`;
-  `use_publisher_transcripts`, `config.py:1232`).
-- `podcast:person`, item level only, name and role
-  (`extract_episode_people_stated`, `parser.py:832`). The one consumer is speaker detection, and
-  only for the host role (`apps/common/.../speaker_stage/detection.py:386-394`). `img`, `href`,
-  `group`, guests and the channel-level element are dropped.
-- `podcast:license` (`rss/licence.py:241`), shown on the Player's licence pages, gating nothing.
+- `podcast:transcript` (`find_transcript_urls`). Used: a usable publisher transcript (VTT/SRT)
+  replaces our transcription and diarization (`publisher_transcript_choice` in
+  `workflow/episode_processor.py`; the `use_publisher_transcripts` setting).
+- `podcast:person`, item level only, name and role (`extract_episode_people_stated`). The one
+  consumer is speaker detection, in an installed extension, and only for the host role. `img`,
+  `href`, `group`, guests and the channel-level element are dropped.
+- `podcast:license` (`rss/licence.py`), shown on a listener app's licence pages, gating nothing.
 
 Everything else in the namespace is dropped. The enclosure is the first element whose tag ends in
-`enclosure` and has a `url` attribute (`find_enclosure_media`, `parser.py:179-195`), so
-`podcast:alternateEnclosure` (its address is in a child `podcast:source`) is skipped by
-construction. A repo-wide search over `src`, `apps/player/src`, `apps/player/web/src` and
-`apps/common/src` finds no reader of any other `podcast:` tag (2026-11-30).
+`enclosure` and has a `url` attribute (`find_enclosure_media`), so `podcast:alternateEnclosure`
+(its address is in a child `podcast:source`) is skipped by construction. A search over this
+repository and the private extensions found no reader of any other `podcast:` tag.
 
 ### What our feeds carry (measured 2026-11-30)
 
@@ -90,8 +83,7 @@ catalogue), by a regex over the XML.
 Not seen in any feed: `integrity`, `socialInteract`, `podroll`, `remoteItem`, `liveItem`,
 `block`, `chat`, `publisher`.
 
-Classic tags beside them: `itunes:episode` is already read (`_extract_episode_number`,
-`parser.py:683`); `itunes:season` and `itunes:episodeType` are not. Nine feeds carry no
+Classic tags beside them: `itunes:episode` is already read (`_extract_episode_number`); `itunes:season` and `itunes:episodeType` are not. Nine feeds carry no
 season/episode/episodeType at all (among them The Pragmatic Engineer, Dwarkesh, Lenny's).
 
 ## Goals
@@ -116,10 +108,10 @@ season/episode/episodeType at all (among them The Pragmatic Engineer, Dwarkesh, 
 ## Constraints and assumptions
 
 - **Ids do not change** (ADR-169). `feed_id` stays the hash of the normalised feed URL
-  (`metadata_generation.py:396-412`); `podcast:guid` is stored beside it, never in place of it.
-- **The store is the database.** This lands after, or with, the corpus cut-over (E06). A show is
+  (`metadata_generation.py`); `podcast:guid` is stored beside it, never in place of it.
+- **The store is the database.** This lands after, or with, the corpus cut-over. A show is
   a `corpus.sources` row and an episode a `corpus.content_items` row; each has a `type_attrs`
-  JSONB for the fields only displayed (`db/corpus_rows.py`, DECISIONS rule 16; ADR-181). The
+  JSONB for the fields only displayed (`db/corpus_rows.py`; ADR-181). The
   pipeline still writes the episode metadata JSON it imports from (`EpisodeMetadata`,
   `FeedMetadata`, `metadata_generation.py`), so the parser's output goes there first and the
   importer carries it into the rows.
@@ -188,11 +180,12 @@ The person rule from the spec: item-level people replace channel-level people fo
 Ordered by what our feeds carry and how little it takes.
 
 1. **Downloads and mobile data: the smaller audio.** BizNews and Business of Africa list a 28 kbps
-   `audio/x-m4a` "Low quality" version of every episode. Decided 2026-11-30 (Player PRD-049,
-   "Audio versions"): a Device setting "Smaller audio when the show offers it" (Never default, On
+   `audio/x-m4a` "Low quality" version of every episode. Decided for the listener app: a Device
+   setting "Smaller audio when the show offers it" (Never default, On
    mobile data, Always) for streaming and downloads, and a per-episode version choice in the
    player. Same clock as the main file, measured on 4 episodes of both shows (0 ms offset). The
-   API half is done: `AudioSourceResponse.alternates` and `has_video` (commit 026bac46f); episode cards carry `has_video` too (`AppEpisodeSummary`, from the catalog row's alternates).
+   API half is built: `AudioSourceResponse.alternates` and `has_video`; episode cards carry
+   `has_video` too (`AppEpisodeSummary`, from the catalog row's alternates).
 2. **Transcripts.** Use `language` to pick the right file when there are several (RFC-124/130);
    add `text/plain` (1,355) and `application/json` (49; the namespace's JSON transcript can carry
    speakers) to what `choose_transcript_url` can normalise, after measuring their quality as the
@@ -205,7 +198,7 @@ Ordered by what our feeds carry and how little it takes.
    more feeds than the `podcast:` ones).
 5. **Artwork.** `podcast:image` with `aspect-ratio="16/9"` or `purpose="banner"` is the show
    page's banner (the header now blurs the square cover); `width` picks the size to download
-   instead of the original up to 3000² (`utils/corpus_artwork.py:63`).
+   instead of the original up to 3000² (`utils/corpus_artwork.py`).
 6. **Feed identity.** Store `podcast:guid` and `itunes:new-feed-url`; a feed that moves is the
    same show (today a new URL is a new `feed_id`). How a move rewrites the URL without changing
    the id is its own small design (an alias table), not in this RFC's first change.
@@ -222,7 +215,7 @@ Ordered by what our feeds carry and how little it takes.
 1. **Chapters** (`chapters`, 1 feed now, common on Buzzsprout/Transistor/Fountain-hosted shows): a
    titled section list on the episode page and in the player, Step by chapter, a chapter row in
    the car; and an evaluation set for free: the publisher's chapter starts against our insight
-   starts (`player/insights.ts:229`). Same clock caveat as alternate enclosures (ads inserted).
+   starts. Same clock caveat as alternate enclosures (ads inserted).
 2. **The show's own clips** (`soundbite`): a "picked by the show" clip beside our Moments and short
    listens, marked as the publisher's, not grounded in an insight.
 3. **Watch on …** (`contentLink`): a link out to the episode's video when it is elsewhere
@@ -247,31 +240,31 @@ Ordered by what our feeds carry and how little it takes.
 4. Chapters (§5.1), then the show's clips (§5.2), Watch on (§5.3), Start here (§5.5).
 5. The rest when a feed's use makes them worth it.
 
-**Cutoff for Player 1.2** (the operator, 2026-12-01): 1.2 holds steps 1 and 2 and the video work.
-Steps 3 and 4 move to Player 1.3 (`apps/player/docs/wip/BACKLOG-1.3.md`), in the order seasons and
-numbers, Start here, Watch on, the show's clips, chapters, people; the banner is mostly served by
-the episode-art banner already (UXD-033). Their data is stored by step 1 and migration 0063, except
-the chapter files, which are fetched. Why the cut: every public module they touch (the app API
-models, the catalog rows, the feed parser) is in the code the change gate fingerprints for 0055 and
-0063, so an edit before the cut-over has applied both re-stales their outcomes; after it their
-records close and the gate stops comparing code.
+**The first release** holds steps 1 and 2 and the video work. Steps 3 and 4 follow in a later
+release, in the order seasons and numbers, Start here, Watch on, the show's clips, chapters,
+people; the banner is mostly served by the episode-art banner already. Their data is stored by
+step 1 and migration 0063, except the chapter files, which are fetched. Why the cut: every module
+they touch here (the app API models, the catalog rows, the feed parser) is in the code the change
+gate fingerprints for migrations 0055 and 0063, so an edit before both are applied makes their
+measured outcomes stale; once they are applied, their records close and the gate stops comparing
+code.
 
 ### 7. The prod backfill (a migration on rows, RFC-135)
 
 The episodes already in the corpus get their tags by a row migration in the `upgrade` framework
 (RFC-135): ledger, a dry run as the apply rolled back, verify by SQL assertions, receipts and an
 undo, run as `migrator` under the corpus lease, with the outcome table, an independent review and
-the operator's go before it runs on prod.
+an approval before it runs in production.
 
 - **Its evidence is the feeds, fetched again.** The corpus does not keep the raw RSS of past
   fetches; the RSS conditional cache (`rss/feed_cache.py`), where enabled, holds only each feed's
   latest body. So the migration's plan step reads each source's feed once (HTTP GET, no model, no
   DGX), parses the namespace with the step 1 parser, and matches items to rows by the item `<guid>`,
   else by the id `generate_episode_id` derives for an item without one: together that is the
-  `external_item_id` the row holds (record 0063, step 4). The fetched bodies and their
-  hashes are kept with the run, so the apply, the verify and an undo work from that stored copy,
-  not a second fetch. This is new ingest of fields we never stored, not a correction of stored
-  data; the operator's rule for prod fixes (stored evidence only) is named here so the go covers it.
+  `external_item_id` the row holds. The fetched bodies and their hashes are kept with the run, so
+  the apply, the verify and an undo work from that stored copy, not a second fetch. This is new
+  ingest of fields we never stored, not a correction of stored data; the rule that production
+  fixes use stored evidence only is named here so the approval covers the exception.
 - **Writes:** `sources.type_attrs.feed_podcast_ns` and `content_items.type_attrs.podcast_ns` (merge,
   never replace other keys), one receipt per row with the before value.
 - **Reach:** only the items a feed still lists. The plan reports, per source, items matched,

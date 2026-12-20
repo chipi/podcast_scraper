@@ -1,105 +1,92 @@
-# Operator surface — post-deploy live smoke test
+# Run the operator host's post-deploy smoke test
 
-**Status:** shipped; the specs below are in this repository, the deploy pipeline that
-runs them is not. The smoke drives
-`web/workbench/e2e/live/smoke.live.spec.ts` (unauthed) and `account.live.spec.ts`
-(authed creator + role boundary). §8 is the one-time setup and stays manual.
-**Surface:** the operator host of a deployment (the `gi-kg-viewer` SPA + `PODCAST_SERVE_OPERATOR_PUBLIC` backend)
-**Sibling:** mirrors the player post-deploy smoke. This is the **third surface** (task #18) after the player public + per-user smoke.
+This page shows how to run the live smoke test against a deployed operator host (the Workbench
+served with `PODCAST_SERVE_OPERATOR_PUBLIC`) and how to wire it into a deploy. It is for whoever
+deploys that host. The specs are in this repository; the deploy pipeline that runs them is not.
 
----
+## What the smoke checks
 
-## 1. What already exists (build on, do not duplicate)
+Two Playwright specs under `web/workbench/e2e/live/`, run by `playwright.live.config.ts` on
+desktop Chromium against `LIVE_BASE_URL`:
 
-- `web/workbench/playwright.live.config.ts` — targets the operator host (`LIVE_BASE_URL`), **desktop-chrome only**, passes the coming-soon gate via `httpCredentials` (reuses the player's `PLAYER_PREVIEW_PASS` doorman). Login-wall aware.
-- `web/workbench/e2e/live/smoke.live.spec.ts` — the **unauthed** smoke: public sees coming-soon; preview users reach the **login wall**; sign-in entrypoint **307s to Google** with the correct HTTPS `redirect_uri` (regression guard for the 2026-07-25 `redirect_uri_mismatch`); `/api/health` 200.
-- `web/workbench/e2e/handoff-production/*.spec.ts` — a real-stack "handoff" suite (cold-start, concurrency, cross-entry, digest, filters, hot-state, lifecycle, repeat-click) + `_helpers.ts`. **Tier-3-style** — the closest existing analog to what we're extending.
-- `web/workbench/e2e/*.spec.ts` (mock-backed) — dashboard, digest, library, graph, pipeline, auth-roles, person-landing, etc. These run under the local `playwright.config.ts` against mocked APIs.
-
-## 2. THE GAP (what must be wired)
-
-The operator live smoke `smoke.live.spec.ts` only helps if the deploy pipeline runs it after every deploy; without that, a broken operator deploy ships unvalidated and unseen. Wire it into your deploy pipeline (§7).
-
-## 3. Auth model (drives the test account design)
-
-- **Coming-soon gate** (reverse proxy, host-side): basic-auth doorman, same hashes as the player (`PLAYER_PREVIEW_PASS`). `httpCredentials` clears it.
-- **Login wall** behind the gate: real Google OAuth in a deployment (`APP_OAUTH_PROVIDER=google`); the mock `?as=` login can never ship. Nothing renders until a session exists.
-- **Roles** (`app_roles.py`, totally ordered `listener < creator < admin`):
-  - `listener` — player only; **403** on operator routes.
-  - `creator` — viewer base: **digest / library / graph** (KG curation).
-  - `admin` — everything creator has **plus dashboard / ops / configuration / user management**. Dashboard is `v-if="auth.isAdmin"` in `App.vue`.
-- **Operator APIs gated ≥creator** on the public surface (`_OPERATOR_PUBLIC_READ_ROUTES`, each mounted with `require_viewer_access`): `usage_routes, artifacts, index_stats, search, relational, graph_routes, query_activity, corpus_library, canonical_insights, corpus_news, corpus_binary, corpus_media, corpus_text_file, corpus_metrics, corpus_coverage, corpus_digest, corpus_enrichments`. All **read-only**. `index_rebuild` / `ops` are NOT mounted on the public operator surface.
-
-## 4. What to validate
-
-### 4a. Unauthed (keep existing, already green in spirit)
-
-- Public (no creds) sees coming-soon; `login-button` absent.
-- Preview users reach the login wall (`Sign in to explore the knowledge graph`).
-- Sign-in 307→Google with HTTPS operator `redirect_uri`.
-- `/api/health` 200.
-
-### 4b. Authed as **creator** (NEW — minted-session test account)
-
-The operator surface is read-only, so unlike the player there is **no reversible-write** round-trip; we assert **authenticated reads succeed (200, not 401/403)** across the creator-visible plane:
-
-- `/api/app/me` → 200, `role ∈ {creator, admin}`.
-- A representative slice of `_OPERATOR_PUBLIC_READ_ROUTES` returns 200 with well-formed bodies: `corpus_digest`, `corpus_library`, `corpus_metrics`, `corpus_coverage`, `index_stats`, `search` (a trivial query), `canonical_insights`. (Pick the cheap, always-present ones; avoid heavy binary/media.)
-- **Negative guard:** the *player* per-user routes and the *admin-only* routes behave correctly for a creator (see 4d).
-- One **UI** check (cookie auth): past `/preview`, the SPA boots into the viewer (digest or graph shell visible), NOT the login wall.
-
-### 4c. Authed as **admin** — DROPPED (2026-08-27 decision)
-
-We deliberately do **not** mint an admin session in CI. An admin token from a CI secret that can read
-the admin/user-management plane (`/api/app/admin/users` returns user emails) is needless overhead + a
-security gap for a smoke. A **creator** token already proves the surface works AND that the admin
-boundary holds (4d). If admin-surface coverage is ever wanted, it belongs in stack-test (mock
-provider), not a prod smoke.
-
-### 4d. Role-boundary guard (the operator-specific value)
-
-- creator token → operator read routes **200**; admin-only route **403** (asserted with the *creator*
-  token — the denial is the assertion; no admin token minted).
-
-## 5. Test account design (mirror the player mechanism)
-
-Same self-mint approach as `account.live.spec.ts` (validated: Node HMAC == `app_sessions.verify`). The operator deploy must use the **same** `PLAYER_APP_SESSION_SECRET` as the player (set `APP_SESSION_SECRET` from it), so the identical mint works.
-
-One seeded account in the deployment (creator role, assigned by an admin — not self-service):
-
-| Env (repo var) | Role | Purpose |
+| Spec | Signed in as | Checks |
 | --- | --- | --- |
-| `OPERATOR_SMOKE_CREATOR_USER_ID` | creator | viewer read plane + the "no admin" 403 boundary |
+| `smoke.live.spec.ts` | nobody | the coming-soon gate holds for the public; a preview user reaches the login wall; the sign-in entry point answers 307 to Google with the HTTPS operator callback; `/api/health` is green |
+| `account.live.spec.ts` | a creator | `/api/app/me` returns 200 with role `creator` or `admin`; a slice of the creator read routes returns 200 (`/api/app/me`, `/api/corpus/digest`, `/api/corpus/coverage`, `/api/corpus/stats`, `/api/index/stats`, `/api/corpus/persons/top`); `/api/app/admin/users` returns 403 for the creator; a creator session boots the viewer, not the login wall |
 
-Uses the **stored opaque `u_…` id**, not the email (same gotcha proven on the player: mock hint `smoke-user` stored as `u_52a6b85b8b67de5964bb0429`). Specs **skip cleanly** unless `PLAYER_APP_SESSION_SECRET` + the gate password + the user-id var are set.
+The operator surface is read-only on this posture, so the smoke asserts reads and the role
+boundary, not writes. `index_rebuild` and `ops` are not mounted on it.
 
-## 6. Reuse from existing e2e
+**No admin session is minted.** A CI secret that can read the user-management plane
+(`/api/app/admin/users` returns user emails) adds risk for no gain: a creator token already
+proves the surface works and that the admin boundary holds. Coverage of the admin screens
+belongs in the stack test, with the mock login provider.
 
-- Lift the **assertion shapes** (not the mock wiring) from the mock-backed `digest.spec.ts`, `library.spec.ts`, `dashboard.spec.ts`, `auth-roles.spec.ts` for the authed UI checks.
-- `handoff-production/_helpers.ts` — reuse polling/robustness helpers where they fit a live authed context.
-- Keep the live specs **read-only + fast** (a smoke, not the full tier-3 walk). The deep authed viewer flow stays in stack-test (mock provider).
+## Who can read what
 
-## 7. Wiring into the deploy (close the gap)
+Roles are totally ordered, `listener < creator < admin` (`server/app_roles.py`):
 
-Wire it into your deploy pipeline as a gating `smoke` step that runs after the deploy:
+- `listener`: the listener app only; 403 on operator routes.
+- `creator`: the Workbench's digest, library and graph.
+- `admin`: everything a creator has, plus the dashboard, operations, configuration and user
+  management.
 
-- Runs only when the deploy succeeded, with `web/workbench` as the working directory.
-- `npm ci` → `playwright install --with-deps chromium` → `npm run test:e2e:live`.
-- env: `LIVE_BASE_URL=https://<operator host>`, `OPERATOR_PREVIEW_USER`, `OPERATOR_PREVIEW_PASS` (→ `PLAYER_PREVIEW_PASS`), `PLAYER_APP_SESSION_SECRET`, `OPERATOR_SMOKE_CREATOR_USER_ID`.
-- Alert on failure (tags `surface:operator` / `stage:post-deploy-smoke`) and upload the Playwright report artifact.
-- **A red smoke = a failed operator deploy.**
+On the operator posture the read routes (`_OPERATOR_PUBLIC_READ_ROUTES`) are mounted with
+`require_viewer_access`, so they need at least `creator`.
 
-## 8. One-time operator setup (the "device setup" steps)
+## Set up the test account (once per deployment)
 
-1. Seed **one** account (a dedicated `+smoke-creator` Google alias) and have an admin grant it `creator` (roles assigned via user-management).
-2. Get its **stored** `u_…` id (from `/api/app/me` while signed in, or the user store) — not the email.
-3. Set the repo var: `gh variable set OPERATOR_SMOKE_CREATOR_USER_ID --body 'u_…'`.
-4. Confirm the operator domain and `OPERATOR_PREVIEW_USER` vars are set.
+The authed spec mints its own session token with the deployment's session secret, the same way
+the server signs one (`app_sessions.sign`), so it needs one real creator account.
 
-## 9. NOT covered / risks / open questions
+1. Create a dedicated Google account alias for the smoke, sign in with it once, and have an
+   admin grant it `creator` in user management.
+2. Find the account's stored user id: the opaque `u_…` value `/api/app/me` returns while signed in
+   as it. Use the stored id, never the email.
+3. Set it as a repository variable of the deploy pipeline, for example
+   `gh variable set OPERATOR_SMOKE_CREATOR_USER_ID --body '<the u_ id>'`.
 
-- **No reversible-write coverage** — the public operator plane is read-only; we assert reads + role boundaries, not mutations. `index_rebuild`/`ops` (the write/admin-heavy surface) are **not** mounted publicly, so they're out of scope for this smoke by design.
-- **Local validation limit** — as with the player, the mint can be cross-checked against `app_sessions.verify` and the authed reads against a locally-booted `operator_public` server with `APP_SESSION_SECRET=e2e-secret` + a seeded creator user; the **deployed** run can't run until the creator account is seeded + vars set.
-- **Native / desktop operator app** — out of scope (operator is a desktop web surface; no native shell).
-- **Admin-only API to assert** — `account.live.spec.ts` asserts `/api/app/admin/users` is 403 for a creator.
-- **Does every deploy path run the smoke?** Confirm it fires when the operator deploy is invoked from an umbrella deploy too, not just on a standalone dispatch.
+The operator host must sign sessions with the same secret the smoke uses
+(`PLAYER_APP_SESSION_SECRET`, set as the host's `APP_SESSION_SECRET`).
+
+## Run it
+
+From `web/workbench`:
+
+```bash
+npm ci
+npx playwright install --with-deps chromium
+LIVE_BASE_URL=https://<operator host> \
+OPERATOR_PREVIEW_USER=<gate user> OPERATOR_PREVIEW_PASS=<gate password> \
+PLAYER_APP_SESSION_SECRET=<session secret> \
+OPERATOR_SMOKE_CREATOR_USER_ID=<the u_ id> \
+npm run test:e2e:live
+```
+
+| Variable | Needed by | Meaning |
+| --- | --- | --- |
+| `LIVE_BASE_URL` | both specs | the operator host's origin |
+| `OPERATOR_PREVIEW_USER`, `OPERATOR_PREVIEW_PASS` | both specs | the coming-soon gate's basic-auth user and password; `PLAYER_PREVIEW_PASS` is accepted in place of the password |
+| `PLAYER_APP_SESSION_SECRET` | `account.live.spec.ts` | the secret that signs sessions |
+| `OPERATOR_SMOKE_CREATOR_USER_ID` | `account.live.spec.ts` | the stored id of the creator account |
+
+A spec whose variables are missing is skipped, not failed. Set every variable in a deploy, or
+the authed half never runs.
+
+## Wire it into a deploy
+
+Run the smoke as a gating step after a successful deploy of the operator host:
+
+- the four commands above, with the variables from the deploy's secrets and variables;
+- alert on failure and keep the Playwright report as an artifact;
+- treat a red smoke as a failed deploy.
+
+Run it on every path that deploys the operator host, including a deploy started from a wider
+release, not only a standalone one.
+
+## Not covered
+
+- **Writes:** the posture is read-only, so no write round-trip is tested.
+- **Admin screens:** no admin session is minted (above).
+- **Heavy routes:** binary, media and search routes are left out to keep the smoke fast.
+- **A desktop or mobile app shell:** the operator surface is a web page only.

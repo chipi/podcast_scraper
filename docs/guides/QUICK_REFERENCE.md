@@ -82,7 +82,7 @@ make quality                 # Code quality (complexity, docstrings, dead code, 
 make gates-changed           # Gates for what changed vs origin/main (STAGED=1: staged files); includes the change-record check; ends GATES: PASS|FAIL
 make ci-fast                 # Fast CI gate (~6-10 min, default before push)
 make ci                      # Full CI suite (+ Playwright, coverage enforce)
-make ci-local                # Public's Python suites as CI runs them (SUITES=unit|integration|e2e|all); ends CI-LOCAL: PASS|FAIL
+make ci-local                # this repository's Python suites as CI runs them (SUITES=unit|integration|e2e|all); ends CI-LOCAL: PASS|FAIL
 ```
 
 ---
@@ -269,7 +269,7 @@ Grounded insights are key takeaways linked to verbatim quotes (evidence). When t
 
 - **Config**: `generate_gi: true`; optional evidence stack: `embedding_model`, `extractive_qa_model`, `nli_model` (and `*_device`).
 - **Output**: One `gi.json` per episode (co-located with transcript/summary) on a file corpus; a corpus served from rows holds the insights as rows instead.
-- **CLI**: with an installed extension, `gi inspect`, `gi show-insight`, `gi explore` (see Grounded Insights Guide). A public-only install answers "no command named 'gi'".
+- **CLI**: with an [installed extension](INSTALLATION_GUIDE.md#extensions-and-a-public-only-install), `gi inspect`, `gi show-insight`, `gi explore` (see Grounded Insights Guide). A public-only install answers "no command named 'gi'".
 - **Browser viewer (v2):** `python -m podcast_scraper.cli serve --output-dir …` with built `web/workbench/dist/` — or `make serve` for dev ([Development Guide](DEVELOPMENT_GUIDE.md#gi-kg-browser-viewer-local-prototype)).
 
 See the [GIL Ontology](../architecture/gi/ontology.md).

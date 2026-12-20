@@ -1,7 +1,8 @@
 # RFC-134: News as the second content type
 
-- **Status**: Draft, revised 2026-11-11 after the ingestion and advisor reviews; §11 amended
-  2026-11-18 (news joins themes and storylines)
+- **Status**: Draft; §11 amended twice. Built: the seams of §1, the schema half of ontology v3
+  (§6) and News 1.0 (`src/podcast_scraper/news/`), including the never-served guard of §10. Not
+  built: News 2.0.
 - **Releases**:
   - **The core release** builds the seams in §1 and the schema half of ontology v3 in §6, and
     proves them with a test-only second type.
@@ -9,7 +10,6 @@
   - Grounded insights for news, corrected articles as versions and summaries across news are
     News 2.0, after the corpus moves to the database.
 - **Authors**: Marko Dragoljevic
-- **Stakeholders**: the operator; the ingestion, database and Player workstreams
 - **Related ADRs**:
   - [ADR-168](../adr/ADR-168-installed-extensions.md) (installed extensions)
   - [ADR-170](../adr/ADR-170-private-repo-split-platform-common-apps.md) (the private repo split)
@@ -89,7 +89,8 @@ So there is no way yet to add a type without editing the podcast path.
 4. **Public alone still works:** a public-only install ingests news with the plain defaults:
    summary and basic KG.
 5. **The data model practised before the database:** news writes ontology v3 in the file corpus.
-   The corpus database (E06) is then designed against two real types, once.
+   The corpus database (the corpus cut-over to Postgres) is then designed against two real
+   types, once.
 
 ## Non-goals
 
@@ -110,7 +111,7 @@ So there is no way yet to add a type without editing the podcast path.
 
 **Constraints:**
 
-- **News is a public capability (the operator, 2026-11-11).** These live in public and run on a
+- **News is a public capability.** These live in public and run on a
   public-only install:
   - the type, both transports and extraction;
   - the summary, KG, search rows and the public viewer card.
@@ -187,7 +188,7 @@ over one RSS/Atom transport, in fixtures. News 1.0 then only registers its type 
     means the body is not stored and the item is not enriched);
   - the body's hash and the fetch time.
 - **Corrections:** a corrected or withdrawn article is not re-ingested in News 1.0. Resume skips a
-  seen id. The hash and fetch time are recorded, so News 2.0 can start versions (DECISIONS rule 4)
+  seen id. The hash and fetch time are recorded, so News 2.0 can start versions
   from evidence.
 
 ### 3. Transports
@@ -230,7 +231,7 @@ over one RSS/Atom transport, in fixtures. News 1.0 then only registers its type 
 
 ### 5. The corpus, in file mode
 
-- **Layout** (the operator, 2026-11-11): items of every type but podcasts live under
+- **Layout:** items of every type but podcasts live under
   `sources/<content_type>/<source>/run_*/`, with the same slug and the same run layout as
   `feeds/<source>/run_*/`. Podcast episodes stay in `feeds/`.
   - The shared corpus walks (`corpus_rglob`, `corpus_files_with_suffixes`, `prune_corpus_dirs`,
@@ -263,8 +264,8 @@ over one RSS/Atom transport, in fixtures. News 1.0 then only registers its type 
   podcasts by the type registry. The list of such readers is part of this RFC's work.
 - **The extracted text:** stored with the item as its body artifact, the way a transcript is,
   with paragraph segments that carry no times. Evidence then anchors to a segment range for every
-  type (DECISIONS rule 3), and the corpus database's importer has one path for both. Never served.
-- **The fetched page is kept** (the operator, 2026-11-11): the raw HTML, or the API's JSON record,
+  type, and the corpus database's importer has one path for both. Never served.
+- **The fetched page is kept:** the raw HTML, or the API's JSON record,
   sits beside the extracted text as the item's raw cache. A better extractor, or a fix from stored
   evidence, then re-runs without a re-fetch, which could return a corrected article or a paywall.
   - Not served, like the body.
@@ -350,12 +351,11 @@ The core release builds this section (R3a).
 
 ### 9. Search
 
-- **News rows go into news tables of their own in the same search index** (the operator,
-  2026-11-11), as non-English chunks already have their own table:
+- **News rows go into news tables of their own in the same search index**, as non-English chunks already have their own table:
   - no change to the existing tables' schema, so no index version bump and no prod reindex;
   - podcast search cannot return news unless a query asks for it;
   - news can be dropped or rebuilt by itself.
-- **News chunk rows keep their text** (the operator, 2026-11-11), so news bodies get the same
+- **News chunk rows keep their text**, so news bodies get the same
   keyword (full-text) and vector search as podcast transcripts. The text is used for retrieval
   only: the search response for a news hit carries the summary and metadata, never the chunk text.
   The never-served rule (§10) is enforced at the response layer.
@@ -367,7 +367,7 @@ The core release builds this section (R3a).
   news corpus: every shown item (247 of 247) found by its own title in the top 5.
 - **Cross-type search queries both and merges,** as the non-English table's results are merged.
   Results carry `content_type`; the default is podcast items only.
-- **No new store:** the database search (E09) later takes all types together.
+- **No new store:** a later search in the database takes all types together.
 - **News topic rows** (amended 2026-11-18, for §11): a `news_aux` table in the same index, the
   `aux` schema unchanged, one `kg_topic` row per (news item, KG Topic), embedded with the text the
   podcast topic rows use (`indexer.kg_topic_embed_text`). `episode_id` holds the item id, `show_id`
@@ -395,8 +395,8 @@ The core release builds this section (R3a).
   - A test runs every route and MCP tool over a news fixture whose body holds a unique marker
     string, and fails if any response contains it. As built: public's
     `tests/integration/server/test_news_never_served_guard.py` (every read and state-changing
-    route, with the installed extensions' routes too, and a route it cannot fill fails it) and
-    Common's MCP guard; both also check the withheld and the unusable item's titles.
+    route, with the installed extensions' routes too, and a route it cannot fill fails it), and an
+    extension's guard over its agent tools; both also check the withheld and the unusable item's titles.
 - **The public viewer** gets a basic news card and the type in search. **The private viewer** gets
   its own card.
 
@@ -405,18 +405,18 @@ The core release builds this section (R3a).
 > **2026-12-11:** the podcast-only formation of themes and storylines below (articles attach after;
 > news alone starts only a candidate) is superseded in part by
 > [ADR-185](../adr/ADR-185-an-entity-is-source-agnostic.md): they form from the topics of every
-> source type. The first of the 2026-11-18 decisions below already allowed news to form a
-> storyline once research set an article's weight; RFC-139 O2 (the operator, 2026-12-11) is that
+> source type. The first of the decisions below already allowed news to form a
+> storyline once research set an article's weight; RFC-139 O2 is that
 > weight: formation and lifecycle use one rule with a per-type weight, articles below episodes.
 > Counts per type are kept
 > ([RFC-139](RFC-139-every-entity-every-source.md) §7 rows 4-5).
 
-**Amended 2026-11-18.** The operator widened the release: news joins themes and storylines end to
-end, with a continuous measurement of how news connects to the podcasts. The plan, with pieces A
-to K and their owners, is Common's `docs/wip/platform-plan/epics/E05-news.md`. The first text of
-this section (a read-time proof only, no new enrichment) is replaced by the following.
+**Amended 2026-11-18.** The release widened: news joins themes and storylines end to end, with a
+continuous measurement of how news connects to the podcasts. The plan for the extension's part is
+not published here. The first text of this section (a read-time proof only, no new enrichment)
+is replaced by the following.
 
-- **The operator's decisions (2026-11-18):**
+- **Decisions:**
   - an article attaches to storylines that podcasts form; news forms a storyline on its own only
     after research sets an article's weight;
   - an article finds a storyline through the same topic id (stronger) or a shared theme;
@@ -425,7 +425,7 @@ this section (a read-time proof only, no new enrichment) is replaced by the foll
   - news topics join themes by meaning;
   - counts stay separate: episodes and articles are counted on their own;
   - the Player shows nothing at first, behind a flag.
-- **The grouping files** (Common writes them) gain `news_item_ids` per member, beside
+- **The grouping files** (an installed extension writes them) gain `news_item_ids` per member, beside
   `episode_ids`, in `search/topic_clusters.json` (themes) and
   `enrichments/topic_theme_clusters.json` (storylines); `episode_ids` stays podcast-only. A theme
   member may name a `serveable: none` item; a storyline attaches shown items only.
@@ -446,7 +446,7 @@ Chosen to match and complement the podcast corpus's subjects, across five areas:
 technology, central banks and economics, world and geopolitics, technology in the Global South,
 and health, biotech and science, plus the two API transports. Every feed answered HTTP 200 with
 recent items on 2026-11-11. The deployment keeps its source list and publisher registry outside
-this repository (the operator, 2026-11-20); `config/examples/news.feeds.example.yaml` and the sample
+this repository; `config/examples/news.feeds.example.yaml` and the sample
 `config/publishers.yaml` show their shape.
 
 **Shapes the first set has** (each has a setting in the source's `news:` block):
@@ -483,7 +483,7 @@ undo.
 Every surface and tool that lists or searches items takes a type filter (§9). A later product can
 then read these types through the platform's API and MCP, the way the podcast apps read episodes.
 
-### 14. Impact on the pipeline and the tests (review of 2026-11-11)
+### 14. Impact on the pipeline and the tests
 
 A read of the code at public 0357b8a96.
 
@@ -537,8 +537,7 @@ A read of the code at public 0357b8a96.
   - a hook that needs the type reads it from the context.
   - Podcast calls stay byte-identical. "News never calls X" becomes a property of the profile,
     which the guard tests directly.
-- **Built since this review, on ingestion's local branch** (`feat/prompt-and-cleaning-seams`,
-  behaviour-neutral, recorded in ADR-176, not pushed):
+- **Built since** (behaviour-neutral, recorded in ADR-176):
   - `Extension.prompt_dirs`: the prompt store searches extensions' directories first, so a type's
     prompt profile (§7) is a directory or a name prefix;
   - five cleaning stage hooks: transcript cleaner, clean for summary, cleaning context, remove
@@ -715,7 +714,7 @@ The full test and guard list is §14.
   10-26/27 OOM kills is unknown). Per-source caps, the first month's measurement, and the bigger
   box with the next deploy.
 - **Terms of use differ per source.** A gate before each source goes on (§12).
-- **Sizes are judgements** (ingestion's, 2026-11-11), not measurements. The text-in entry point
+- **Sizes are judgements**, not measurements. The text-in entry point
   may run to L, since the processing job assumes an RSS episode and a transcript path.
 
 ## Proposed ADRs
@@ -731,14 +730,13 @@ The full test and guard list is §14.
 ## Not covered yet
 
 - **The private extension's side:** identity joining for bylines in News 1.0, GI 4.0 for news in
-  News 2.0, designed in that repo. What it needs from public (ingestion's review):
-  - the prompt search path (built on ingestion's branch);
+  News 2.0, designed in that repo. What it needs from this repository:
+  - the prompt search path (built: `Extension.prompt_dirs`);
   - the item context in the processing job;
   - KG 3.0 in public, with roles and `ATTRIBUTED_TO`, since GI 4.0 refers to them;
   - bylines as item metadata (role author), with the publisher's organisation id, because today's
     speaker readers read transcript segments and have nothing for an article;
   - the publisher registry in public, so a show's organisation and a publication's are one id.
-- **Owners** are agreed with ingestion (2026-11-11) and recorded in the platform plan, not here.
 - **The ops integrity check (place 13)** is not checked line by line.
 - **Volume and cost:** articles per day, enrichment cost per article, index growth. Measured on the
   first month of fixtures and a dry run.

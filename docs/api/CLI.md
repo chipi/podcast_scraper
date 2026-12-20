@@ -48,6 +48,14 @@ python -m podcast_scraper.cli \
 
 `path/to/operator.yaml` is your own operator file (start from `config/examples/config.example.yaml`).
 
+| Flag | Role |
+| --- | --- |
+| `--profile NAME` | A preset under `config/profiles/<NAME>.yaml`, merged first as defaults. `airgapped_thin` uses local models only; `local` uses Whisper and Ollama; `cloud_balanced` needs `DEEPGRAM_API_KEY` and a LiteLLM gateway at `LITELLM_API_BASE`. |
+| `--config PATH` | Your operator YAML (`output_dir`, `max_episodes`, `workers`, switches). Its keys override the profile. |
+| Feeds, one of | `--feeds-spec PATH`: a file whose root holds a `feeds` array (URL strings or `{ url: … }` objects), the same shape as a corpus's `feeds.spec.yaml`. `--rss-file PATH`: one RSS URL per line. A URL argument, or repeatable `--rss URL`. |
+
+The CLI refuses `--feeds-spec` together with `--rss-file` or with URL arguments.
+
 Merge order for `Config`: packaged **`config/profiles/<profile>.yaml`** first, then operator YAML
 and CLI flags override. The **`--profile`** flag is injected into the payload even when
 **`--config`** points at a file that omits `profile:` (same effect as `profile: <name>` in YAML).
@@ -450,6 +458,23 @@ podcast_scraper Doctor - Diagnostic Checks
 - `0` - All checks passed
 - `1` - Some checks failed
 
+## Output layout
+
+A run writes under `--output-dir` (default `./output/`):
+
+- `transcripts/`: transcript files. A feed's `.vtt` or `.srt` is normalised to `.txt` plus
+  `*.segments.json` with cue timings. With `save_adfree_transcript` on (the default), the
+  pipeline also writes the ad-free processing base (`*.adfree.txt`, `*.adfree.segments.json`,
+  `*.adfree.admap.json`); the raw `.txt` stays the untouched source.
+- `metadata/`: JSON or YAML metadata per episode, plus `<episode>.kg.json` when `generate_kg` is
+  on.
+- `search/`: the LanceDB index under `search/lance_index/`, when `vector_search` is on.
+- `run.json`, `index.json`, `metrics.json`: run tracking.
+
+A multi-feed corpus adds `feeds/<stable_id>/` per feed, with `corpus_manifest.json` and
+`corpus_run_summary.json` at the corpus root
+([Multi-feed corpus artifacts](CORPUS_MULTI_FEED_ARTIFACTS.md)).
+
 ## Exit Codes (Issue #379)
 
 The CLI uses standard exit codes for automation and scripting:
@@ -549,7 +574,17 @@ chunks (RFC-090; insight and quote rows exist only where an installed extension 
 [Semantic Search Guide](../guides/SEMANTIC_SEARCH_GUIDE.md). Enable indexing with
 `vector_search: true` in config or run `index` manually. `search` takes `--type
 {insight,quote,summary,transcript,kg_topic,kg_entity}`, `--feed`, `--since`, `--speaker`,
-`--grounded-only`, `--top-k`, `--format {json,pretty}`, `--index-path` and `--embedding-model`.
+`--grounded-only`, `--top-k`, `--format {json,pretty}`, `--index-path`, `--embedding-model` and
+`--no-dedupe-kg-surfaces` (keep separate `kg_entity` and `kg_topic` rows when their embedded text
+matches; by default they merge).
+
+`index` takes `--rebuild` (delete the index and rebuild it), `--with-clusters` (re-derive
+`search/topic_clusters.json` after the index), `--stats` (print index statistics as JSON and
+exit), `--index-path` (default `<output-dir>/search`), `--embedding-model`,
+`--embedding-provider {sentence_transformers,ollama}` (override `vector_embedding_provider` for
+this run), `--embedding-endpoint` (the base URL of a remote embedding provider, such as an Ollama
+server) and `--vector-index-types` (comma-separated document types to embed; default all).
+`index` has no `--log-level` flag.
 
 ```bash
 python -m podcast_scraper.cli search "supply chain disruptions" --output-dir ./output
@@ -650,7 +685,7 @@ for the full flag list; below is the one-line intent per command.
 
 | Command | Purpose | Notes |
 | --- | --- | --- |
-| `serve` | Run the Workbench HTTP API (FastAPI, uvicorn). | Requires `[dev]` extra. Flags: `--host`, `--port`, `--reload`, `--workers N`, `--no-static`, `--enable-feeds-api`, `--enable-operator-config-api`, `--enable-jobs-api`, `--config-file PATH`. Local: `make serve`. See the [Server Guide](../guides/SERVER_GUIDE.md). |
+| `serve` | Run the Workbench HTTP API (FastAPI, uvicorn). | Requires `[dev]` extra. `--output-dir` (the corpus root) is required. Flags: `--host`, `--port`, `--reload`, `--workers N`, `--no-static`, `--enable-feeds-api`, `--enable-operator-config-api`, `--enable-jobs-api`, `--config-file PATH`. Local: `make serve`. See the [Server Guide](../guides/SERVER_GUIDE.md). |
 | `enrich` | Run the RFC-088 enrichment-layer pass over a corpus. | Flags include `--only`, `--skip`, `--corpus-only`, `--force`, `--dry-run` (each staleness decision a run would take, printed per enricher; runs nothing, writes nothing), `--re-enable ID`, `--re-enable-reason "…"`, `--config` (enrichment YAML), `--profile`, `--enrichers`, `--no-enrichers`, `--opt-in`, `--with-ml`, `--with-web`, `--no-identity-ledger`. Exits 4 when the identity ledger refresh or the projections build after the run fails; see [Enrichment Layer API — CLI](ENRICHMENT_LAYER_API.md#cli). |
 | `upgrade` | Corpus content migrations, on files or on rows. | Sub-subcommands: `status` (pending migrations), `list` (all migrations and their state), `verify` (post-migration checks; `--only`), `run` (apply; `--to`, `--dry-run`, `--yes`, `--snapshot-dir`, `--no-snapshot`, `--accept-plan-diff`; `--database` applies the first pending migration on rows as `migrator`, with `--search-index`, `--feed-snapshot` and `--reply-snapshot` for the migrations that read them), `rerun` (re-apply an applied migration for named episodes only), `undo` (undo a migration on rows from its receipts, all or nothing), `surfaces` (run a migration on rows' after-commit surfaces again, after an exit 6), `feed-snapshot` and `reply-snapshot` (copy the evidence some migrations read). See [Corpus upgrade framework](../guides/CORPUS_UPGRADE.md). |
 | `db` | The database: app state and the corpus (Postgres, [ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md)). | Sub-subcommands: `upgrade` (bring `shared`, `corpus` and a plane's schema to head; `--sql` prints the SQL only), `status` (current vs head revision; exits 2 when behind), `check` (exits 0 when the `corpus` schema is at head; read-only), `import` (import file stores and verify), `import-corpus` (import a file corpus: `--root`, `--dry-run`, `--feeds-spec`, `--unlisted`), `import-assets`, `seed-enrichment-inputs`, `build-projections`, `check-corpus` (`--only`, `--list`). `--plane {player,operator}`. See [Database architecture](../architecture/DATABASE.md). |

@@ -17,8 +17,6 @@ hardware sizing, ML workload distribution, observability, and downstream digest 
 | [Testing Strategy](TESTING_STRATEGY.md) | **Current testing** — test pyramid, patterns, CI integration |
 | **This document** | **Target state** — where we are going, what to build next |
 
-**Last updated:** 2026-04-03.
-
 > **The database sections are superseded.** This blueprint predates
 > [ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md). Its database premise (files
 > first, with a Postgres projection of them, RFC-051) and the single Alembic layout in B.16 were

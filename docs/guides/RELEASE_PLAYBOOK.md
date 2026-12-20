@@ -127,12 +127,18 @@ spelling, tests, coverage-enforce, docs, build — includes `make build`).
 make quality       # radon, vulture, interrogate, codespell — resolve or document
 ```
 
+**Outputs:** Green exit codes; `dist/` or `.build/dist/` artifacts.
+
+**Gate:** `make pre-release` exits 0; no unresolved lint/type/coverage failures.
+
+---
+
 ### Phase 3b — Migration lock `[manual]`, only for a release that carries corpus migrations
 
 **Skip for:** A release that registers no corpus migration.
 
-**Inputs:** The migrations registered on the release branch, each with its change record under
-`docs/wip/changes/` (see [Corpus change method](CORPUS_CHANGE_METHOD.md)).
+**Inputs:** The migrations registered on the release branch, each with its change record (see
+[the change gate](CORPUS_CHANGE_METHOD.md#the-change-gate-the-procedure-is-enforced-not-remembered)).
 
 **Steps:**
 
@@ -144,15 +150,11 @@ make quality       # radon, vulture, interrogate, codespell — resolve or docum
 3. Put each new outcome's sha256 in its record's step-8 section.
 4. Run the landing test (`quality/test_change_gate.py`): `check_landing` must return nothing.
 5. Re-pin an installed extension to the lock commit when it ships migrations of its own.
-6. Push the branch. A push to a release or batch branch listed in the `python-app.yml` push
-   filter runs the full integration and e2e suites; Stack test publishes images only from `main`
-   or a `release/*` branch, and only after Python application succeeds on the same commit.
+6. Push the branch. A push to a branch listed under `on.push.branches` in `python-app.yml` runs
+   the full integration and e2e suites; Stack test publishes images only from `main` or a
+   `release/*` branch, and only after Python application succeeds on the same commit.
 
 **Gate:** `check_landing` is empty and the Python application run on the lock commit is green.
-
-**Outputs:** Green exit codes; `dist/` or `.build/dist/` artifacts.
-
-**Gate:** `make pre-release` exits 0; no unresolved lint/type/coverage failures.
 
 ---
 

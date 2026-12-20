@@ -3,8 +3,8 @@
 Managed, idempotent migrations for moving a **deployed corpus** across releases. The steps
 this repository registers (see [Registered migrations](#registered-migrations)) cover the
 two-tier **LanceDB** search index (RFC-090 / #858, ADR-099), KG schema versions, the shared
-artwork store, the feed-language backfill and transcript passage times. An installed extension
-adds its own steps to the same sequence. Use this when upgrading an on-disk corpus to a newer
+artwork store, the feed-language backfill and transcript passage times. An [installed
+extension](INSTALLATION_GUIDE.md#extensions-and-a-public-only-install) adds its own steps to the same sequence. Use this when upgrading an on-disk corpus to a newer
 code version — not for fresh corpora (those are produced at the current version by the
 pipeline).
 
@@ -64,7 +64,22 @@ python -m podcast_scraper.cli upgrade verify  --corpus-dir $CORPUS_DIR
 
 Once the corpus is served from the database, a migration changes rows, not files
 ([RFC-135](../rfc/RFC-135-corpus-migrations-on-rows.md)). The steps above describe migrations on
-files; this section covers the rows path.
+files; this section covers the rows path. Terms it uses:
+
+- **`migrator`:** the database role that owns the `corpus` schema; only migrations connect as it.
+- **Corpus lease:** a row in `job_leases` that a job holds while it writes the corpus. A
+  migration takes it exclusively, so it is refused while an ingest or enrichment runs.
+- **Regime migration:** a migration with id `0031` or later (`REGIME` in
+  `upgrade/outcome_hook.py`). It applies only as it was measured on a copy of the corpus.
+- **Outcome hook:** the check that enforces that, against the **outcome**, the measurement
+  shipped with the code: the plan, the code digest and the after-numbers.
+- **Measured plan:** the per-item list of what the migration would change, recorded on the copy.
+  An **accept file** lists each difference between that plan and the live one, with its cause.
+- **Receipt:** the record of one changed row, with its **before-image** (the row as it was), from
+  which `upgrade undo` restores it.
+- **After-commit surface:** something rebuilt from the changed rows after the commit, outside the
+  transaction: the search index, the projections (published, batch-built read tables) and the
+  deterministic enrichers.
 
 ```bash
 python -m podcast_scraper.cli upgrade run --database [--dry-run] [--yes] \
@@ -81,13 +96,15 @@ python -m podcast_scraper.cli upgrade verify   [--only ID]
 - `--search-index`, `--feed-snapshot` and `--reply-snapshot` give a migration the stored
   evidence it reads (a copy of the search index, of the feeds from `upgrade feed-snapshot`, of
   the stored summary replies from `upgrade reply-snapshot`).
-- A migration from `0031` on is a *regime* migration: it applies only as it was measured. The
-  outcome hook refuses (exit 3) when the migration is not the first pending one, when the
-  database's applied set is not the one the outcome was measured on, or when the installed code's
-  digest is not the measured one; it stops (exit 4) when the plan differs from the measured plan
-  and no accept file explains every difference. Exit 5 means the apply stands and the undo is
-  named; exit 6 means it committed and an after-commit surface failed (`upgrade surfaces` runs
-  it again).
+- A regime migration applies only as it was measured. Its exit codes:
+
+  | Exit | Meaning | Next step |
+  | --- | --- | --- |
+  | 3 | Refused before anything ran: the migration is not the first pending one, the database's applied set is not the one the outcome was measured on, or the installed code's digest is not the measured one | Install the measured code, or apply the earlier pending migrations first |
+  | 4 | Stopped, nothing written: the plan differs from the measured plan and no accept file explains every difference | Investigate each difference; re-run with `--accept-plan-diff FILE` only when each has a cause |
+  | 5 | The after-numbers are not the measured ones. On an apply, the apply stands and the message names the undo; on a dry run, nothing was applied | Decide whether to keep it; `upgrade undo --migration ID` reverses it |
+  | 6 | Committed, but an after-commit surface failed | `upgrade surfaces --migration ID` runs the after-commit steps again |
+
 - Every write leaves a receipt with the row's before-image. `upgrade undo` restores from the
   receipts, all or nothing: it refuses before any write if a restored row would collide on a
   unique key, rebuilds the projections, and cannot go back past a later build that rewrote the
@@ -148,7 +165,8 @@ X.Y this was checked" — future migrations can rely on that history.
    do you know this migration has already been applied to a file that
    predates the ledger entry?).
 2. **Register it.** Add to `upgrade/registry.py`. The runner sorts by id, so
-   pick `mNNNN` = the next integer. An installed extension registers its own
+   pick `NNNN` = the next integer. The module is `mNNNN_<name>.py`; the migration's `id`, which
+   the ledger, `upgrade status` and this page use, is `NNNN_<name>`. An installed extension registers its own
    through `Extension.corpus_migrations` instead ([ADR-174](../adr/ADR-174-extension-corpus-migrations.md)).
    The numbering is one sequence across every package, so take the next number
    no installed package uses. The registry refuses a number used twice and the
@@ -182,7 +200,7 @@ X.Y this was checked" — future migrations can rely on that history.
      block (or start a new version block if you're crossing a release
      boundary) describing the on-disk change from the caller's perspective.
    - Any RFC / ADR you're implementing — link the migration id
-     (`m0004_<name>`) back from the RFC.
+     (`0004_<name>`) back from the RFC.
 8. **Resync the ad cut when a migration re-renders transcript text.** The ad cut (the
    `<base>.adfree.*` files) is owned by an installed extension's ad-cleaning stage, and it is
    computed from the LABELLED screenplay: `Name:` markers, same-speaker turns merging and the
@@ -276,8 +294,11 @@ extension's migrations (`Extension.corpus_migrations`, ADR-174) or are retired (
 - `0028_transcript_chunk_times` — give transcript passages already in the search index the
   time they were said, in place, without re-embedding.
 
-The ids from `0051` on change rows or the served files and are regime migrations (see
-[Migrations on rows](#migrations-on-rows)); the registry is the source of truth:
+Ids `0029` to `0050` belong to an installed extension's migrations (one numbering across
+packages, [ADR-174](../adr/ADR-174-extension-corpus-migrations.md)); this repository registers
+none of them. The ids from `0051` on change rows or the served files and, like every id from
+`0031` on, are regime migrations (see [Migrations on rows](#migrations-on-rows)); the registry
+is the source of truth:
 
 - `0051_kg_3_0` — every served KG file rewritten from KG 2.x to KG 3.0: ontology v3 names, hosts
   and guests as `CONTRIBUTES_TO` with their role, the evidence's document reference, and
@@ -325,7 +346,7 @@ migration surfaces exist and are easy to conflate:
   (`migrate_gil_document`, `migrate_kg_document`, `migrate_kg_document_v2`,
   `migrate_gi_document_v3`). These are pure functions used by the server + graph
   build at read time to accept legacy artifact shapes without requiring an
-  in-place upgrade. The framework's `m0003` step calls the same
+  in-place upgrade. The framework's `0003` migration calls the same
   `migrate_gi_document_v3` under the hood, so a corpus upgraded through the
   framework does not need the read-time shim. Prefer the framework path when
   you own the corpus; the shim is the fallback for legacy artifacts you cannot

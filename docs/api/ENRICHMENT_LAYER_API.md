@@ -215,6 +215,11 @@ python -m podcast_scraper.cli enrich \
   [--log-level INFO]
 ```
 
+The run reads every episode bundle whatever its show's audience (as the admin): enrichment
+outputs cover the whole corpus, and readers filter what they serve. Corpus-scope enrichers run
+as child processes, `PODCAST_ENRICH_CHILD_PROCESSES` at a time (default 3; `0` runs them in the
+run's own process).
+
 A successful run then rebuilds the identity ledger (unless `--no-identity-ledger`) and builds
 the corpus projections once. If either fails, the run exits 4 and the previous ledger or
 published build stays in place. Exit 3 means the configuration resolved no
