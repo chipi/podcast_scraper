@@ -6,7 +6,7 @@
 # See config/examples/.env.example for environment variable options
 
 rss: https://example.com/feed.xml
-# Multi-feed corpus (GitHub #440): use `feeds` / `rss_urls` instead of `rss`. See
+# Multi-feed corpus: use `feeds` / `rss_urls` instead of `rss`. See
 # config.example.multi-feed.cloud-llm.yaml / .json (OpenAI + Gemini + GI/KG + vector_search;
 # placeholder feeds — same option set as manual_multi_feed_corpus_rss_registry_openai_gemini.yaml),
 # config.example.multi-feed.ollama.yaml / .json (Whisper + Ollama qwen3.5:9b, bundled pipeline),
@@ -15,7 +15,7 @@ rss: https://example.com/feed.xml
 output_dir: output  # Can also be set via OUTPUT_DIR env var
 max_episodes: 3
 append: true
-# Episode selection (GitHub #521): optional order, offset, publish-date window — see
+# Episode selection: optional order, offset, publish-date window — see
 # docs/api/CONFIGURATION.md#episode-selection
 # episode_order: newest   # or oldest
 # episode_offset: 0
@@ -34,7 +34,7 @@ whisper_model: base.en  # Whisper model to use (tiny, tiny.en, base, base.en, sm
 # Pipeline stage (also settable via --pipeline-stage). Controls how much of the run executes:
 #   full          - default: download -> transcribe -> diarize -> enrich (GI/KG)
 #   audio_only    - transcribe + media only; skip metadata/summaries/GI/KG
-#   download_only - download + cache raw audio only, no transcription (#947)
+#   download_only - download + cache raw audio only, no transcription
 #   enrich_only   - reuse on-disk transcripts, skip transcription; re-run enrichment
 #   relabel_only  - re-resolve speaker NAMES on the existing frozen SPEAKER_NN diarization
 #                   (no audio, no re-ASR, no re-diarize); overwrites transcript/segments/ad-free
@@ -43,7 +43,7 @@ whisper_model: base.en  # Whisper model to use (tiny, tiny.en, base, base.en, sm
 # pipeline_stage: full
 
 delay_ms: 1000
-# Download resilience (HTTP urllib3 retries, optional Issue #522 fair HTTP): defaults are
+# Download resilience (HTTP urllib3 retries, optional fair HTTP): defaults are
 # tuned for batch runs. Examples: config.example.download-resilience.yaml,
 # config.example.download-resilience.polite.yaml — docs/api/CONFIGURATION.md#download-resilience
 language: en
@@ -84,7 +84,7 @@ kg_max_topics: 10
 # summary_prompt_params defaults: bullet_min (3), max_words_per_bullet; optional bullet_max caps count.
 # Paragraph mode: <provider>_summary_user_prompt */long_v2 + system */system_v1.
 # (anthropic / openai / gemini / ollama: long_v2 — adds position-change + recurring-guest beats.
-#  deepseek stays on long_v1: 3-2 in the #985 cross-provider sweep, below the ≥4/5 gate.)
+#  deepseek stays on long_v1: 3-2 in the cross-provider sweep, below the ≥4/5 gate.)
 metadata_format: json  # json or yaml (json recommended for database ingestion)
 # metadata_subdirectory: metadata  # Optional: subdirectory for metadata files (null = same as transcripts)
 
@@ -111,14 +111,14 @@ metadata_format: json  # json or yaml (json recommended for database ingestion)
 # vector_chunk_overlap_tokens: 50  # Overlap between consecutive transcript chunks
 # vector_upsert_batch_size: 512  # Rows per LanceDB merge_insert flush during index build (fewer/bigger = fewer fragments, more memory)
 # skip_auto_vector_index: false  # Advanced: when true, pipeline skips auto index even if vector_search
-#   is on (multi-feed runs set this per-feed and build one parent index after the batch — GitHub #505).
+#   is on (multi-feed runs set this per-feed and build one parent index after the batch).
 # After a run: `python -m podcast_scraper.cli index --output-dir <out>` to rebuild; `... search ...`
 # for queries. With an index, `gi explore --topic` uses vectors first. Guide: docs/guides/SEMANTIC_SEARCH_GUIDE.md
 # Optional corpus topic clusters (not part of the main pipeline): after `vector_search` produced
 # `search/lance_index`, run `python -m podcast_scraper.cli topic-clusters --output-dir <corpus_parent>`
 # to write `search/topic_clusters.json` for the viewer overlay. See docs/guides/SEMANTIC_SEARCH_GUIDE.md
 # Multi-feed corpus parent: point `index` / `search` / `gi explore` / `serve` at the same parent that
-# contains `feeds/`; discovery is recursive under each feed tree (GitHub #505).
+# contains `feeds/`; discovery is recursive under each feed tree.
 
 # OpenAI configuration (required if using any OpenAI providers)
 # Note: OPENAI_API_KEY should be set in .env file (see config/examples/.env.example)
@@ -281,7 +281,7 @@ metadata_format: json  # json or yaml (json recommended for database ingestion)
 # preprocessing_silence_duration: 2.0  # Minimum silence duration to remove in seconds (default: 2.0)
 # preprocessing_target_loudness: -16  # Target loudness in LUFS for normalization (default: -16)
 
-# Transcript cleaning configuration (Issue #418: LLM-Based Semantic Transcript Cleaning)
+# Transcript cleaning configuration (LLM-based semantic transcript cleaning)
 # Strategy for cleaning transcripts before summarization
 # Options: "pattern" (regex-based, default for ML providers), "llm" (LLM-based semantic), "hybrid" (pattern + conditional LLM, default for LLM providers)
 # transcript_cleaning_strategy: hybrid  # Default: hybrid for LLM providers, pattern for ML providers

@@ -90,9 +90,10 @@ None of that carries over to rows. The schema as it stood left gaps the framewor
   after each migrate gives `pipeline_rw` and `corpus_ro` what this RFC's tables need (§3).
 - The `migrator` URL goes only into one-shots, with a connection limit of 2.
 - Migrations read stored evidence only: no LLM call, no model, no network (the prod ladder).
-- The content tables are being written (`sources`, `content_items` and `item_cards` in
-  `corpus_0003`; `documents` and hash-partitioned `segments` in `corpus_0004`; entities and
-  intel to come). The framework and its tests use
+- The content tables exist in the `corpus` schema: `sources`, `content_items` and `item_cards`
+  (`corpus_0003`); `documents` and the hash-partitioned `segments` (`corpus_0004`); entities and
+  their identity builds (`corpus_0005`); search chunks and embeddings (`corpus_0007`); insights,
+  evidence and graph edges (`corpus_0009`); later revisions add more. The framework and its tests use
   `content_items` and `item_cards`; it must not assume any other table's shape.
 - `corpus_revision` (bumped in every content transaction) is the revision
   `corpus_0007`: one row, a bigint counter, seeded at 0. The framework bumps it

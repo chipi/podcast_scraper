@@ -36,7 +36,7 @@ screenplay: false
 workers: 4
 log_level: INFO
 
-# Optional in-process cron scheduler (#708). When uncommented, the api
+# Optional in-process cron scheduler. When uncommented, the api
 # fires the same pipeline-job path as a manual viewer Run, on the cron
 # expression below. Each schedule reuses the corpus's standing
 # ``feeds.spec.yaml`` + this file's profile + overrides. Disabled

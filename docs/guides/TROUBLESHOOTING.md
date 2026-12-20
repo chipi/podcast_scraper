@@ -73,7 +73,7 @@ gtimeout 900 make test-fast # macOS (brew install coreutils)
 
 ---
 
-## Doctor command (Issue #379, #429)
+## Doctor command
 
 The **`doctor`** subcommand runs environment and dependency checks so you can fix issues before running the pipeline. Use it after a fresh install, when switching machines, or when you see errors about ffmpeg, Python, or ML models.
 
@@ -114,7 +114,7 @@ python -m podcast_scraper.cli doctor --check-models
 - **After "model not cached" or import errors** – Run `doctor` then `doctor --check-models` to verify models load.
 - **When debugging CI or another machine** – Run doctor in that environment and share the output.
 
-## Exit codes and partial failures (Issue #429)
+## Exit codes and partial failures
 
 The pipeline exits **0** when the run completes, even if some episodes failed (e.g. 404 audio, timeout). Exit **1** only for run-level failure (bad config, missing ffmpeg, unhandled exception). So `echo $?` after a run does not tell you whether every episode succeeded—only that the run finished.
 

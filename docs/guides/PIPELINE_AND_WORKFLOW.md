@@ -424,7 +424,7 @@ The pipeline writes several tracking files in each run directory (`output_dir/ru
 | `run_manifest.json` | System state at pipeline start: git SHA, config hash, Python version, OS, GPU info, model versions, seed (reproducibility). |
 | `metrics.json` | Pipeline metrics: episode statuses, stage timings, performance data. |
 
-Run summaries and metrics use `schema_version: "1.0.0"`. `index.json` uses `1.0.0` by default; runs with `append` write `schema_version: "1.1.0"` and may include optional `pipeline_append: true`. Older `1.0.0` index files remain valid; append resume prefers on-disk metadata + `episode_id` over index rows alone (index may be stale after a crash). For exit codes and partial failures, see [Troubleshooting - Exit codes and partial failures](TROUBLESHOOTING.md#exit-codes-and-partial-failures-issue-429).
+Run summaries and metrics use `schema_version: "1.0.0"`. `index.json` uses `1.0.0` by default; runs with `append` write `schema_version: "1.1.0"` and may include optional `pipeline_append: true`. Older `1.0.0` index files remain valid; append resume prefers on-disk metadata + `episode_id` over index rows alone (index may be stale after a crash). For exit codes and partial failures, see [Troubleshooting - Exit codes and partial failures](TROUBLESHOOTING.md#exit-codes-and-partial-failures).
 
 With `feeds:` or `rss_urls:` (or `--feeds-spec`) and `append: true`, each feed still has its own `feeds/<stable_feed_id>/run_append_*/` tree. Run the same command twice (fixtures or real RSS) to confirm the second pass skips complete episodes without creating duplicate `run_*` directories. Example: `--feeds-spec path/to/your-two-feed.yaml` with `append: true` set in the config file.
 
@@ -458,4 +458,4 @@ CLI; default off):
 A failed batch-end refresh also exits `1`. The final log line for a failing batch names each failed
 feed, its kind and the start of its error. For per-episode failures, which do not change the exit
 code of a single-feed run, see
-[Troubleshooting - Exit codes and partial failures](TROUBLESHOOTING.md#exit-codes-and-partial-failures-issue-429).
+[Troubleshooting - Exit codes and partial failures](TROUBLESHOOTING.md#exit-codes-and-partial-failures).

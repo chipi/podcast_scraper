@@ -387,8 +387,8 @@ translated episode becomes visible is deciding when you add the feed to your fee
   GPU is the constraint. **Unit size dominates:** 580 words took 141 s, 1,740 words timed out, and 4,060
   words silently returned its first sentence. About 133 sentences per real 47-turn episode puts a
   serial translation near 8 minutes at p50 and near 29 minutes at p95. Storage is about 104 KiB per
-  episode, 4.9 times the source text. The GPU was at about 96% load during these runs, so the
-  throughput figures describe contention, not capacity.
+  episode, 4.9 times the source text. Measured with the translator sharing a GPU with another model
+  server, so these are contention figures, not capacity.
 - **Translation provenance on every claim.** The `translation` block (`translated`, `source_language`,
   `unit_ids`, `en_sha256`) is written into node `properties` through `resolve_units_for_span`, by every
   writer of `gi.json`: the artifact builder, `add_spoken_by_edges(replace=True)` and the GI repair.
@@ -426,8 +426,9 @@ translated episode becomes visible is deciding when you add the feed to your fee
 ### Not yet measured
 
 - **The cross-model translation benchmark** has no recorded result in this repository, so the model
-  pick in ADR-157 stays a best bet. It also needs the throughput re-measured on an idle GPU, because
-  the figures above were taken under contention. It feeds the real cost-per-episode figure and the
+  pick in ADR-157 stays a best bet. It also needs the throughput re-measured on an idle GPU. The
+  figures above were measured with the translator sharing a GPU with another model server, so they are
+  contention figures, not capacity. It feeds the real cost-per-episode figure and the
   decision of how many languages to enable at once.
 - **The keyword recall number** for non-English search. The integration suite covers findability; the
   recall figure is still owed.
@@ -605,8 +606,8 @@ characters (`_MIN_OUTPUT_RATIO`). A refused unit is retried once. A unit over `M
 is never sent, because an oversized unit came back as a translation of its first sentence with
 `finish_reason: stop`.
 
-**Throughput.** 4.3 tokens per second (74 completion tokens in 17.1 s), measured while the GPU was at
-about 96% load, so this is contention, not capacity. At about 200 units per episode translation is a
+**Throughput.** 4.3 tokens per second (74 completion tokens in 17.1 s). Measured with the translator
+sharing a GPU with another model server, so this is a contention figure, not capacity. At about 200 units per episode translation is a
 material wall-time cost.
 
 **Licence, re-confirmed against the accepted terms.** §4.3: *"Google claims no rights in Outputs you
@@ -956,7 +957,8 @@ is output validation (`reject_translation_output`: commentary, option lists, a l
 unit packing taken from a token budget (the longest real turn was 41 words, so turn boundaries alone do
 not bound it), and the completeness gate of RFC-124 §5.3 so a flagged unit cannot reach summary, GI and
 KG. Latency: p50 5.6 s, p95 13.7 s, p99 92 s per unit at concurrency 1; 4.8 tokens per second at
-concurrency 1 against 5.2 at concurrency 4.
+concurrency 1 against 5.2 at concurrency 4. Measured with the translator sharing a GPU with another
+model server, so these are contention figures, not capacity.
 
 ### 9.4 The first real translation end to end, and three findings no test had
 

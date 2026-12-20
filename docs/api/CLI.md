@@ -180,7 +180,7 @@ procedure, modes, and gotchas. The relevant flags:
 
 - `--transcript-cleaning-strategy {pattern,llm,hybrid}` - How transcripts are cleaned before summarization (`pattern` = regex/rules; `llm` = LLM-only; `hybrid` = pattern then conditional LLM when using LLM-oriented cleaners; default `hybrid`). Applies to **LLM summarization providers**. The LLM cleaners are an installed extension's; without one, every strategy cleans with patterns (see [Configuration — Transcript Cleaning](CONFIGURATION.md#transcript-cleaning-configuration)).
 
-See [RFC-042 — Layered transcript cleaning](../rfc/RFC-042-hybrid-summarization-pipeline.md#layered-transcript-cleaning-issue-419), [CONFIGURATION.md](CONFIGURATION.md#transcript-cleaning-configuration), [CONFIGURATION.md — LLM cleaning length guard](CONFIGURATION.md#llm-cleaning-length-guard), and [Preprocessing Profiles Guide](../guides/PREPROCESSING_PROFILES_GUIDE.md).
+See [RFC-042 — Layered transcript cleaning](../rfc/RFC-042-hybrid-summarization-pipeline.md#layered-transcript-cleaning), [CONFIGURATION.md](CONFIGURATION.md#transcript-cleaning-configuration), [CONFIGURATION.md — LLM cleaning length guard](CONFIGURATION.md#llm-cleaning-length-guard), and [Preprocessing Profiles Guide](../guides/PREPROCESSING_PROFILES_GUIDE.md).
 
 ### OpenAI Provider Options
 

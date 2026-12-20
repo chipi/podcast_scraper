@@ -219,9 +219,7 @@ Post-processing (minimal)
 - **MAP** = Compression engine (use classic summarizers)
 - **REDUCE** = Reasoning + structuring engine (use instruction-tuned LLMs)
 
-<a id="layered-transcript-cleaning-issue-419"></a>
-
-### Layered transcript cleaning (Issue #419)
+### Layered transcript cleaning
 
 Transcript hygiene is applied in **layers** so classic MAP models see normalized text,
 instruction-tuned REDUCE models see compact notes, and we avoid redundant work:

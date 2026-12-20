@@ -249,7 +249,7 @@ References across the boundary run one way only:
   check.
 - **Public → private: not allowed.** No public document, comment or code names a private
   document, by link, path or ID. When a document moves, public references to it are removed, not
-  converted. Measured cost, accepted by the operator: 825 references to the 33 moving document IDs
+  converted. Measured cost, accepted: 825 references to the 33 moving document IDs
   in 237 public files (230 in `src/` docstrings, 62 in `mkdocs.yml`), and 288 lines in 99 files
   that name the earlier eval split's private repo (index stubs, registry evidence citations and
   their tests, onboarding docs). The eval-repo lines are removed on this branch (operator

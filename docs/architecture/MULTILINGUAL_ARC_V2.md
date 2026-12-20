@@ -261,29 +261,28 @@ internally consistent; a model change invalidates all fifteen together.
 
 ### The naming vocabulary is per-language, and what that did not fix
 
-Measured on 2026-10-03. Every English-only naming collection known at the time became a per-language
-map in the extension's naming vocabulary: host detection, the roster, speaker resolution and the GI
-speaker check each read a per-language row, and a fail-closed intersection advertises which languages
-have one. English is unchanged: 18 of 23 converted host-detection patterns rebuild byte-identically, and
+Every English-only naming collection is a per-language map in the extension's naming vocabulary:
+host detection, the roster, speaker resolution and the GI speaker check each read a per-language row, and
+a fail-closed intersection advertises which languages have one. English is unchanged: 18 of 23 converted host-detection patterns rebuild byte-identically, and
 the five that differ do so only by wrapping a single literal or turning a positional group into a named
 one, proven equivalent on 5,296 matches over 592 KB of fixture and test text.
 
-**Three defects the conversion found.** All were live, none failed a test, and each is a different shape
-of the same mistake: a copy that looks complete but is not.
+**Three defects to guard against in a conversion.** Each stays live without failing a test, and each is a
+different shape of the same mistake: a copy that looks complete but is not.
 
-1. A cue pattern had eight English alternatives and the extracted row had six; the two lost were the
-   progressive ("I'm speaking with X") and the inverted ("with us today is X"), whole introduction shapes
-   and not variants.
-2. A non-person-author marker list had 45 English markers and the extracted row had 36. The nine lost
-   included institution words whose comments record the measurement that put them there.
-3. A German row gained "von" by translation. "von" is German's genitive, and also its by-agent marker, the
-   word every German host statement puts directly in front of the host. A guard built to stop an
-   organisation name from reading as a person therefore ate the host of every German feed. Four languages
-   named their host and German named nobody.
+1. A cue pattern with eight English alternatives, extracted as a row of six, loses the progressive ("I'm
+   speaking with X") and the inverted ("with us today is X") forms. These are whole introduction shapes,
+   not variants.
+2. A non-person-author marker list with 45 English markers, extracted as a row of 36, loses nine markers,
+   including institution words whose comments record the measurement that put them there.
+3. A German row that gains "von" by translation breaks host detection. "von" is German's genitive, and also
+   its by-agent marker, the word every German host statement puts directly in front of the host. A guard
+   built to stop an organisation name from reading as a person then removes the host of every German
+   feed: four languages name their host and German names nobody.
 
-Two more copies were caught by A/B comparison rather than by reasoning: a generational-suffix list
-had been confused with a credentials list, and an introduction-affiliation list lost its two-letter tokens,
-which exist so a short real surname is not read as a function word. Both were reverted to the live sets.
+Two further copy errors show up in an A/B comparison and not by reasoning: a generational-suffix list
+confused with a credentials list, and an introduction-affiliation list that loses its two-letter tokens,
+which exist so a short real surname is not read as a function word. The rows keep the live sets for both.
 
 **The payoff, as recall.** `hosts_from_feed_statement` on a description that states its host in the first
 sentence returned the empty set for every non-English row before the change, and returns the host for all
@@ -291,9 +290,9 @@ five languages now, with English unchanged. For precision, the publish gate refu
 role words and only its own: a role word plus a first name was publishable before and is refused under its
 own language now, while a real full name survives in all six.
 
-**One deliberate widening, which is not a no-op.** Three sites held three different hand-written copies of
-the self-introduction cue, while a comment claimed they matched the same vocabulary (imported, so they
-could not drift). They had drifted. All four sites now read one `SELF_INTRO_WORDS` set, which adds "my
+**One deliberate widening, which is not a no-op.** Three sites used to hold three different hand-written
+copies of the self-introduction cue, although a comment claimed they matched the same vocabulary
+(imported, so they could not drift). All four sites now read one `SELF_INTRO_WORDS` set, which adds "my
 name's" everywhere and `i['’]?m`. This widens English recall on three paths and is unmeasured.
 
 **What this does not do, which is the larger half.**
