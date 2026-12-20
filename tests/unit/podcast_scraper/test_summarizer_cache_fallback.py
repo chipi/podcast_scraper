@@ -194,10 +194,16 @@ class TestPruneCacheFallback(unittest.TestCase):
 
     def test_prune_cache_security_rejects_outside_home(self):
         """Test prune_cache rejects cache dirs outside home."""
+        # HOME is a sibling of the pruned dir: a TMPDIR under the real home (the agents' rule)
+        # made the temp dir a safe location, and no ValueError came (2026-12-20).
         with tempfile.TemporaryDirectory() as tmp_dir:
-            # This should raise ValueError due to security check
-            with self.assertRaises(ValueError) as ctx:
-                summarizer.prune_cache(cache_dir=tmp_dir, dry_run=True)
+            home = Path(tmp_dir) / "home"
+            outside = Path(tmp_dir) / "elsewhere"
+            home.mkdir()
+            outside.mkdir()
+            with patch.dict(os.environ, {"HOME": str(home)}):
+                with self.assertRaises(ValueError) as ctx:
+                    summarizer.prune_cache(cache_dir=str(outside), dry_run=True)
             self.assertIn("outside safe locations", str(ctx.exception))
 
 
