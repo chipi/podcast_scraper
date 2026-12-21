@@ -399,6 +399,8 @@ outcome 192a923bfb0570fbf1221ea5888abea1160a1f24cd52bf6ae1a8c49f6a782f8f. It is 
 
 **Outcome (2026-12-21, rebuild 3, run sheet §2):** the gate on `rhx_clone_rebuild3` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 721f4084f (clean trees), 2026-12-21T09:41:34Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 203281, `code_digest` `f733da511ab2…`. `src/podcast_scraper/upgrade/outcomes/0073_voice_records_agree.json`, outcome 09cc2ba01ee49e1a45eb37a44498f962a96ad41bb6f3cc3e69d2b8da9419f232. It replaces outcome f80682b8.
 
+**Outcome (2026-12-21, rebuild 4, run sheet §2):** the gate on `rhx_clone_rebuild4` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 5531534f3 (clean trees), 2026-12-21T15:20:32Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 203281, `code_digest` `93744e5f8d02…`. `src/podcast_scraper/upgrade/outcomes/0073_voice_records_agree.json`, outcome 26cbf6f2f9f141f72e1b8e4f27f25bd0a1bbe8c1984b94f983ab16ef82901ece. It replaces outcome 09cc2ba0.
+
 ## Derived surfaces
 
 Added 2026-12-15 (the lock run-sheet's §5 item 5: this record had no such section). From §3, §4
