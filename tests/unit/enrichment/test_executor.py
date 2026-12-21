@@ -441,6 +441,70 @@ def test_hard_timeout_marks_status_timeout(tmp_path: Path) -> None:
     assert m.last_run_status == "timeout"
 
 
+def test_a_slow_envelope_write_does_not_time_out_a_co_running_enricher(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The envelope's write fsyncs, and on the event loop a slow fsync held every co-running
+    enricher's ``wait_for`` past its deadline: Common CI 2026-12-21 (jobs 156727702200 and
+    156775153667) reported insight_density and insight_sentiment "hard timeout (5s)" while the
+    loop sat 4.5 s and 8.4 s in ``write_json_atomic``. Their bodies run on a worker thread
+    (``sync_enricher``): one that finished during the block still woke its task after the expired
+    deadline's callback. Here one enricher's write blocks 1.5 s while another's, with a 1 s
+    deadline, runs its short body; that one must not be reported a timeout."""
+    import threading
+    import time
+
+    from podcast_scraper.enrichment import executor as executor_mod
+    from podcast_scraper.enrichment.protocol import sync_enricher
+
+    real_write = executor_mod.write_json_atomic
+    started, writing = threading.Event(), threading.Event()
+
+    def slow_write(path, payload, **kwargs):
+        if Path(path).name.endswith("writer.json"):
+            writing.set()
+            time.sleep(1.5)
+        return real_write(path, payload, **kwargs)
+
+    monkeypatch.setattr(executor_mod, "write_json_atomic", slow_write)
+
+    class _WriterEnricher(_OkEnricher):
+        async def enrich(self, **kw) -> EnricherResult:
+            # Its write starts once the other's deadline runs.
+            while not started.is_set():
+                await asyncio.sleep(0.01)
+            return await super().enrich(**kw)
+
+    writer = _WriterEnricher(_manifest("writer", scope=EnricherScope.EPISODE, writes="writer.json"))
+
+    class _ThreadBodyEnricher:
+        manifest = EnricherManifest(
+            id="waiting",
+            version="1.0.0",
+            scope=EnricherScope.EPISODE,
+            tier=EnricherTier.DETERMINISTIC,
+            reads=[],
+            writes="waiting.json",
+            description="x",
+            expected_duration_s=1,
+        )
+
+        @staticmethod
+        def _body(**_kw: object) -> dict:
+            # Done while the write holds the loop, as the CI runs were.
+            started.set()
+            writing.wait(timeout=10)
+            return {"rows": [1]}
+
+        async def enrich(self, **kw: object) -> EnricherResult:
+            return await sync_enricher(self._body)(**kw)
+
+    executor = _build_executor(tmp_path, enrichers=[_ThreadBodyEnricher(), writer])
+    result = asyncio.run(executor.run(episode_bundles=[_bundle(tmp_path)]))
+    assert result.per_enricher_metrics["waiting"].runs_timeout == 0
+    assert result.status == STATUS_OK
+
+
 # ---------------------------------------------------------------------------
 # Cancellation via cancel_event (cooperative)
 # ---------------------------------------------------------------------------

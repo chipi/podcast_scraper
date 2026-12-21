@@ -1349,7 +1349,7 @@ class EnrichmentExecutor:
         # Write envelope to disk on success (only after the per-enricher cap
         # check passed — see M30 above).
         if final_result.status == STATUS_OK:
-            self._write_envelope(
+            await self._write_envelope(
                 enricher=enricher,
                 bundle=bundle,
                 result=final_result,
@@ -1751,7 +1751,7 @@ class EnrichmentExecutor:
             cooldown_until=None,
         )
 
-    def _write_envelope(
+    async def _write_envelope(
         self,
         *,
         enricher: Enricher,
@@ -1800,8 +1800,11 @@ class EnrichmentExecutor:
         try:
             # Atomic: a crash mid-write must leave the previous envelope, never a truncated one.
             # The next run reads its own previous output (the storyline registry lives
-            # in it), and a half-written file would read as "no previous run".
-            write_json_atomic(path, payload, indent=2)
+            # in it), and a half-written file would read as "no previous run". On a worker
+            # thread: its fsync held the loop 4.5 s and 8.4 s on a btrfs CI host, and every
+            # co-running enricher whose deadline fell inside was reported a timeout (Common CI
+            # 2026-12-21, jobs 156727702200 and 156775153667).
+            await asyncio.to_thread(write_json_atomic, path, payload, indent=2)
             touched = self._wrote.setdefault(manifest.id, set())
             if bundle is not None:
                 touched.update(self._metadata_relpath(bundle.metadata_path))

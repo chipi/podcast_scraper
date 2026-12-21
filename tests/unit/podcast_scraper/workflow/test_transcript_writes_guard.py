@@ -9,7 +9,8 @@ direct file-write call: ``open`` / ``Path.open`` with a write, append, exclusive
 the two atomic writers ``atomic_write_text`` / ``write_json_atomic`` (so a caller that hands one a
 path is found at the call). It reads them under an import alias (``import os as _os``,
 ``from shutil import move as mv``), at module level (key ``<module>``), and through a name bound to
-one of them (``w = Path.write_text``, ``functools.partial(open, mode="w")``) that is then called.
+one of them (``w = Path.write_text``, ``functools.partial(open, mode="w")``) that is then called,
+and one handed to ``asyncio.to_thread`` with its arguments, read as that call.
 
 A write call fails the guard unless it is inside ``workflow/transcript_writes.py`` or its
 (module, function) is in ``ALLOWED`` with a reason: where the function's path comes from and why it
@@ -177,6 +178,25 @@ def _resolve(expr: ast.AST, imports: _Imports, chain: List[Dict[str, _Bound]]) -
     return None
 
 
+def _is_to_thread(call: ast.Call, imports: _Imports) -> bool:
+    func = call.func
+    if isinstance(func, ast.Name):
+        return imports.names.get(func.id) == ("asyncio", "to_thread")
+    return (
+        isinstance(func, ast.Attribute)
+        and func.attr == "to_thread"
+        and isinstance(func.value, ast.Name)
+        and imports.modules.get(func.value.id) == "asyncio"
+    )
+
+
+def _unthreaded(call: ast.Call, imports: _Imports) -> ast.Call:
+    """``asyncio.to_thread(f, *args, **kw)`` read as ``f(*args, **kw)``; any other call as is."""
+    if _is_to_thread(call, imports) and call.args:
+        return ast.Call(func=call.args[0], args=list(call.args[1:]), keywords=list(call.keywords))
+    return call
+
+
 def _effective(call: ast.Call, bound: _Bound) -> ast.Call:
     """The call with the arguments a ``functools.partial`` bound put in front."""
     partial = bound[1]
@@ -255,8 +275,9 @@ def _scan_scope(
     for node in nodes:
         if not isinstance(node, ast.Call):
             continue
-        bound = _resolve(node.func, imports, here)
-        if bound is not None and _is_write(bound[0], _effective(node, bound)):
+        call = _unthreaded(node, imports)
+        bound = _resolve(call.func, imports, here)
+        if bound is not None and _is_write(bound[0], _effective(call, bound)):
             found.append((filename, node.lineno, qualname, ast.unparse(node)[:90]))
     for child in children:
         assert isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
@@ -856,6 +877,12 @@ def test_each_allowed_entry_has_a_reason_and_sits_in_one_category() -> None:
         'import functools\nw = functools.partial(open, mode="w")\ndef f(p):\n    w(p)\n',
         'from functools import partial\ndef f(p):\n    w = partial(open, mode="w")\n    w(p)\n',
         "import os\nclass C:\n    def m(self, a, b):\n        os.replace(a, b)\n",
+        # a write handed to a worker thread
+        "import asyncio\nfrom podcast_scraper.utils.atomic_io import write_json_atomic\n"
+        "async def f(p):\n    await asyncio.to_thread(write_json_atomic, p, {})\n",
+        "from asyncio import to_thread\nimport os\n"
+        "async def f(a, b):\n    await to_thread(os.replace, a, b)\n",
+        "import asyncio\nasync def f(p):\n    await asyncio.to_thread(open, p, 'w')\n",
     ],
 )
 def test_the_guard_flags_a_write(source: str) -> None:
