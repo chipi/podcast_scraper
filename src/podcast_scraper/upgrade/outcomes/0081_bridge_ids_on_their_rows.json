@@ -16,9 +16,9 @@
   "0079_operations_rows_from_files",
   "0080_host_names_guarded"
  ],
- "code_digest": "9455c40a954bea6febfa40d60d316ac3681664baee3a78d1df53c5a520d868b5",
+ "code_digest": "f733da511ab206c423c9c4d885c0215f9db12de52eaf90b1eccbbb2a668792c0",
  "code_dirty": false,
- "code_sha": "be89fe218fbc326afc2997f54178f856900a6944",
+ "code_sha": "2a3a35e3515bae543d8ef98d548aab0032d31a99",
  "computed_class": "full",
  "conditions": [
   "- **C1** The constants and the stamp wording (met: Revision 1, \u00a74-\u00a76).",
