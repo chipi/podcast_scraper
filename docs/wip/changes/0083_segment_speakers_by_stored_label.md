@@ -604,6 +604,8 @@ snapshot; `code_digest` `ac154a04…`. The gate report is committed beside this 
 
 **Outcome (2026-12-21, rebuild 3, run sheet §2):** the gate on `rhx_clone_rebuild3` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at db772fe38, Common at 5f85c1a52 (clean trees), 2026-12-21T10:28:22Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 5114, `code_digest` `f733da511ab2…`. `src/podcast_scraper/upgrade/outcomes/0083_segment_speakers_by_stored_label.json`, outcome bb74019dcd1769741267256f22b1ed8407c4820f63cfbc9e445d2b6af012d3d8. It replaces outcome c1c55593.
 
+**Outcome (2026-12-21, rebuild 4, run sheet §2):** the gate on `rhx_clone_rebuild4` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at f41cd4a52, Common at b0137f77a (clean trees), 2026-12-21T16:08:27Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 5114, `code_digest` `93744e5f8d02…`. `src/podcast_scraper/upgrade/outcomes/0083_segment_speakers_by_stored_label.json`, outcome 95d9c02d1ec95156bb10624a638d7cdfd0efc2e4c45a403909ab09d43130d1cf. It replaces outcome bb74019d.
+
 ## 9. Operator review
 
 Pending.
