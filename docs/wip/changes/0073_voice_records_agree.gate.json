@@ -48,18 +48,18 @@
     "voices_written": 0
   },
   "apply_message": "7 listed voice(s); 190651 segment label(s) set to the voice id, 10375 typed unknown; 1062 diagnostics voice(s) in 872 file(s) agreed; list 0073_voice_records_agree.json sha256 0915b96fb2bf60d19b68eee44d8a79c0012d77820e3fa2adcc26479344bb47c5",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild2?application_name=public-rhxgate",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild3?application_name=public-rhxgate3",
   "code": {
     "dirty": false,
-    "sha": "834e5574278fd4c3730ba47de054d22ca516f19e"
+    "sha": "721f4084f8c3962d712f27ff88d1e5a94296ea2b"
   },
-  "code_digest": "9455c40a954bea6febfa40d60d316ac3681664baee3a78d1df53c5a520d868b5",
+  "code_digest": "f733da511ab206c423c9c4d885c0215f9db12de52eaf90b1eccbbb2a668792c0",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-20T15:47:12Z",
+  "measured_at": "2026-12-21T09:41:34Z",
   "migration": "0073_voice_records_agree",
   "plan": [
     {
