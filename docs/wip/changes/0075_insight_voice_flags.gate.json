@@ -17,18 +17,18 @@
     "type_changed": 728
   },
   "apply_message": "728 of 177084 insight(s) restamped",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild3?application_name=public-rhxgate3",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild4?application_name=public-rhxgate3",
   "code": {
     "dirty": false,
-    "sha": "b0a4dae7d5317b111ddc043d64167badd6878193"
+    "sha": "4b1b4be63f1f5cd18c6363546e8a1c44b036670b"
   },
-  "code_digest": "f733da511ab206c423c9c4d885c0215f9db12de52eaf90b1eccbbb2a668792c0",
+  "code_digest": "93744e5f8d02360d3c96d6849d22a6f05c36927a97ba40aca6557e2c509f44c7",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-21T09:52:25Z",
+  "measured_at": "2026-12-21T15:31:03Z",
   "migration": "0075_insight_voice_flags",
   "plan": [
     {
