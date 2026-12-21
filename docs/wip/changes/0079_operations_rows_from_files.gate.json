@@ -35,19 +35,19 @@
     "run_item_outcomes": 7916,
     "source_events": 9373
   },
-  "apply_message": "538 corpus_incidents, 2 parked_items, 9081 processing_manifests, 7916 run_item_outcomes, 9373 source_events copied from the files under /work/infra/rhx/corpus, around 0 live row(s)",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild2?application_name=public-rhxgate",
+  "apply_message": "538 corpus_incidents, 2 parked_items, 9081 processing_manifests, 7916 run_item_outcomes, 9373 source_events copied from the files under /home/marko/.cache/ptg/m/rebuild3/corpus-1605, around 0 live row(s)",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild3?application_name=public-rhxgate3",
   "code": {
     "dirty": false,
-    "sha": "0ad3690f9b938ada6004e7ac3d585b2f8d800380"
+    "sha": "f0d6de70618287a0e88ff2c7fb2a8016abee8933"
   },
-  "code_digest": "9455c40a954bea6febfa40d60d316ac3681664baee3a78d1df53c5a520d868b5",
+  "code_digest": "f733da511ab206c423c9c4d885c0215f9db12de52eaf90b1eccbbb2a668792c0",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-20T16:05:09Z",
+  "measured_at": "2026-12-21T10:06:26Z",
   "migration": "0079_operations_rows_from_files",
   "plan": [
     {
