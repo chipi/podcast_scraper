@@ -49,9 +49,10 @@ TABLES: Dict[str, Any] = {
 
 
 def digest(conn: Any, table: str, order: str, where: str, params: Dict[str, Any]) -> List[Any]:
+    # table, order and where are this script's own literals; every value is a bound parameter
     sql = (
-        f"SELECT count(*), md5(coalesce(string_agg(md5(to_jsonb(t)::text), '' ORDER BY {order}),"
-        f" '')) FROM corpus.{table} t WHERE {where}"
+        "SELECT count(*), md5(coalesce(string_agg(md5(to_jsonb(t)::text), ''"  # nosec B608
+        f" ORDER BY {order}), '')) FROM corpus.{table} t WHERE {where}"
     )
     n, h = conn.execute(text(sql), params).one()
     return [int(n), str(h)]
