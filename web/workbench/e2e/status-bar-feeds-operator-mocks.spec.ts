@@ -92,7 +92,7 @@ test.describe('Status bar — Feeds + Operator configuration', () => {
     page,
   }) => {
     const corpusPath = await openShell(page)
-    await seedFeeds(page, corpusPath, [{ url: 'https://seed.example/rss', audience: 'public' }])
+    await seedFeeds(page, corpusPath, [{ url: 'https://seed.example/rss' }])
 
     /* Observe rather than intercept: the claim is that opening Feeds does not *also* fetch the
      * operator YAML (it is a separate, more expensive section). */
@@ -168,7 +168,7 @@ test.describe('Status bar — Feeds + Operator configuration', () => {
 
   test('Add feed appends URL and saves via PUT', async ({ page }) => {
     const corpusPath = await openShell(page)
-    await seedFeeds(page, corpusPath, [{ url: 'https://existing.example/rss', audience: 'public' }])
+    await seedFeeds(page, corpusPath, [{ url: 'https://existing.example/rss' }])
 
     await commitCorpusPath(page, corpusPath)
     await expect(page.getByTestId('status-bar-sources-trigger')).toBeVisible({ timeout: 15_000 })
