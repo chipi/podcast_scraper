@@ -14,9 +14,9 @@
   "0077_summaries_from_unparsed_replies",
   "0078_news_items_source_title"
  ],
- "code_digest": "f733da511ab206c423c9c4d885c0215f9db12de52eaf90b1eccbbb2a668792c0",
+ "code_digest": "93744e5f8d02360d3c96d6849d22a6f05c36927a97ba40aca6557e2c509f44c7",
  "code_dirty": false,
- "code_sha": "f0d6de70618287a0e88ff2c7fb2a8016abee8933",
+ "code_sha": "706df2890b7a08c359c6287082cffac79f19948a",
  "computed_class": "full",
  "conditions": [
   "- **C1** The news runs counted and \u00a71-\u00a72's sentence corrected (met: \u00a77, this commit).",

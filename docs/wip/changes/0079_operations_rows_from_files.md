@@ -475,6 +475,8 @@ stopped the run. On the copy it reads 9081 and `plan_sha256` `765216d4…`, equa
 One key besides those named above differs: `apply_message`, in the folder path it names only.
 So the sentence above holds for every other key.
 
+**Outcome (2026-12-21, rebuild 4, run sheet §2):** the gate on `rhx_clone_rebuild4` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 706df2890 (clean trees), 2026-12-21T15:41:06Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 26910, `code_digest` `93744e5f8d02…`. `src/podcast_scraper/upgrade/outcomes/0079_operations_rows_from_files.json`, outcome 217f6913c7552d998b041d14fb3ccad4122b244ba628defb508384fa4dff0701. It replaces outcome bd61694d.
+
 ## 9. Operator review
 
 ## 10. Before apply / deploy
