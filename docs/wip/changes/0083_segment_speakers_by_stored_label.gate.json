@@ -25,18 +25,18 @@
     "segments": 4866
   },
   "apply_message": "4866 segment(s) of 8 listed label(s) named, 240 chunk(s) given their speakers, as listed in 0083_segment_speakers_by_stored_label.json sha256 475886ddd394fe58457b5990ef8a26eb014c2323e20856f71b87b51cf6914630",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild2?application_name=public-rhxgate",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild3?application_name=public-rhxgate3",
   "code": {
     "dirty": false,
-    "sha": "f2b9033e3eb1baa3d9dae7c21f2a586a5111e1c0"
+    "sha": "db772fe38b2e2789222571acbf055d3749c279dd"
   },
-  "code_digest": "9455c40a954bea6febfa40d60d316ac3681664baee3a78d1df53c5a520d868b5",
+  "code_digest": "f733da511ab206c423c9c4d885c0215f9db12de52eaf90b1eccbbb2a668792c0",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-20T16:26:49Z",
+  "measured_at": "2026-12-21T10:28:22Z",
   "migration": "0083_segment_speakers_by_stored_label",
   "plan": [
     {

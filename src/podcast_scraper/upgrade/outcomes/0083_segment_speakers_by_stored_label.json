@@ -18,9 +18,9 @@
   "0081_bridge_ids_on_their_rows",
   "0082_adfree_cut_on_rows"
  ],
- "code_digest": "9455c40a954bea6febfa40d60d316ac3681664baee3a78d1df53c5a520d868b5",
+ "code_digest": "f733da511ab206c423c9c4d885c0215f9db12de52eaf90b1eccbbb2a668792c0",
  "code_dirty": false,
- "code_sha": "f2b9033e3eb1baa3d9dae7c21f2a586a5111e1c0",
+ "code_sha": "db772fe38b2e2789222571acbf055d3749c279dd",
  "computed_class": "full",
  "conditions": [
   "- **C1** Step-7 artefacts (met in \u00a77: spot checks (a) to (g), excerpts, the builder's verdict;",
