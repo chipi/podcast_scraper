@@ -13,18 +13,18 @@
     "unchanged": 117421
   },
   "apply_message": "build 24: 0 per-type row(s) inserted, 117421 already there, for 112440 entities",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild2?application_name=public-rhxgate",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild3?application_name=public-rhxgate3",
   "code": {
     "dirty": false,
-    "sha": "ef10d4baec6815fafd3ddc91f253e2d9da61a568"
+    "sha": "e207075eee47ecb039b0b51e5d4c870e2be973a3"
   },
-  "code_digest": "9455c40a954bea6febfa40d60d316ac3681664baee3a78d1df53c5a520d868b5",
+  "code_digest": "f733da511ab206c423c9c4d885c0215f9db12de52eaf90b1eccbbb2a668792c0",
   "computed_class": "light",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-20T15:41:10Z",
+  "measured_at": "2026-12-21T09:34:45Z",
   "migration": "0070_entity_type_counts",
   "plan": [],
   "plan_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
