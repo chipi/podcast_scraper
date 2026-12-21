@@ -1187,6 +1187,8 @@ which this step never named.
 
 **Outcome (2026-12-20, rebuild 2, run sheet §2):** the gate on `rhx_clone_rebuild2` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at f01c64030, Common at ae99a0005 (clean trees), 2026-12-20T16:08:35Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 87919, `code_digest` `9455c40a954b…`. `src/podcast_scraper/upgrade/outcomes/0080_host_names_guarded.json`, outcome 684debaf0e56729d17205d0bcd64b24d94d96221c87838fe1ae9be3d7e57dd18. It replaces outcome 2975495e.
 
+**Outcome (2026-12-21, rebuild 3, run sheet §2):** the gate on `rhx_clone_rebuild3` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 81efa81c3, Common at 5f85c1a52 (clean trees), 2026-12-21T10:09:24Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 87919, `code_digest` `f733da511ab2…`. `src/podcast_scraper/upgrade/outcomes/0080_host_names_guarded.json`, outcome a448177a04d934bba51b785448b752bbdedc0f38deabff548a1303e7ffc1cf6c. It replaces outcome 684debaf.
+
 ## 9. Operator review
 
 _TODO_

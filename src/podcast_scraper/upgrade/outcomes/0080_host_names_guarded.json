@@ -15,9 +15,9 @@
   "0078_news_items_source_title",
   "0079_operations_rows_from_files"
  ],
- "code_digest": "9455c40a954bea6febfa40d60d316ac3681664baee3a78d1df53c5a520d868b5",
+ "code_digest": "f733da511ab206c423c9c4d885c0215f9db12de52eaf90b1eccbbb2a668792c0",
  "code_dirty": false,
- "code_sha": "f01c640307982788eb96654b76b0efc96d03a503",
+ "code_sha": "81efa81c397af2c9a69dedf9b2a827ba9df342f0",
  "computed_class": "full",
  "conditions": [
   "- **C1** \u00a77's fingerprint claim reworded (the second reader's condition 1; met).",
