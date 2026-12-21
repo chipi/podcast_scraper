@@ -280,6 +280,8 @@ gate on the fresh prod dump.
 
 **Outcome (2026-12-21, rebuild 3, run sheet §2):** the gate on `rhx_clone_rebuild3` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at f8f4653c2 (clean trees), 2026-12-21T09:59:59Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 331, `code_digest` `f733da511ab2…`. `src/podcast_scraper/upgrade/outcomes/0078_news_items_source_title.json`, outcome f28cd6431185d8e55f782503c1884b3cc80d831393cb620be2f317b3a1199b1f. It replaces outcome e28f861a.
 
+**Outcome (2026-12-21, rebuild 4, run sheet §2):** the gate on `rhx_clone_rebuild4` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at a12797497 (clean trees), 2026-12-21T15:40:18Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 331, `code_digest` `93744e5f8d02…`. `src/podcast_scraper/upgrade/outcomes/0078_news_items_source_title.json`, outcome 6d62fcf272d259ab0649e32dbb14ad5f13e93091c44fb2b6ee6692a410b79d6b. It replaces outcome f28cd643.
+
 ## 9. Operator review
 
 _TODO_
