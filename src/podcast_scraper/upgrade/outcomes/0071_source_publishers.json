@@ -6,9 +6,9 @@
   "0068_summaries_from_stored_replies",
   "0070_entity_type_counts"
  ],
- "code_digest": "f733da511ab206c423c9c4d885c0215f9db12de52eaf90b1eccbbb2a668792c0",
+ "code_digest": "93744e5f8d02360d3c96d6849d22a6f05c36927a97ba40aca6557e2c509f44c7",
  "code_dirty": false,
- "code_sha": "b843cb0f798c4aa490e1e895e3f5a024f6dcaf66",
+ "code_sha": "1b58fe4e2e9f5565968a0736275963d3d65f3869",
  "computed_class": "full",
  "conditions": [
   "- **C1** At the lock, the host file's sha256 is checked before the dry run, and the dry run's",
