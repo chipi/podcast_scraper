@@ -30,8 +30,9 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 from sqlalchemy import and_, select
 from sqlalchemy.engine import Connection
 
+from podcast_scraper.db import intents
 from podcast_scraper.db.importers.corpus_documents import served_document, TRANSCRIPT
-from podcast_scraper.db.intents import MAX_KEYS, shown_speakers
+from podcast_scraper.db.intents import shown_speakers
 from podcast_scraper.db.schema import segments
 from podcast_scraper.document_cut import show_turns, turn_text
 
@@ -125,8 +126,8 @@ def _shown(conn: Connection, rows: Sequence[Any]) -> Dict[int, str]:
     """The decided display of each entry's speaker (``speaker_id`` is the row's last column)."""
     ids = sorted({row[-1] for row in rows if row[-1] is not None})
     shown: Dict[int, str] = {}
-    for start in range(0, len(ids), MAX_KEYS):
-        shown.update(shown_speakers(conn, ids[start : start + MAX_KEYS]))
+    for start in range(0, len(ids), intents.MAX_KEYS):
+        shown.update(shown_speakers(conn, ids[start : start + intents.MAX_KEYS]))
     return shown
 
 
@@ -141,5 +142,5 @@ def shown_body(conn: Connection, item_id: int, document_id: int) -> str:
         .where(and_(segments.c.item_id == item_id, segments.c.document_id == document_id))
         .order_by(segments.c.seq)
     ).all()
-    shown = shown_speakers(conn, {r[2] for r in rows if r[2] is not None})
+    shown = _shown(conn, rows)
     return "".join(show_turns([(text, label, shown.get(sid)) for text, label, sid in rows]))
