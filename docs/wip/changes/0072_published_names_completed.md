@@ -394,6 +394,8 @@ lock from the gate on the fresh prod dump.
 
 **Outcome (2026-12-21, rebuild 3, run sheet §2):** the gate on `rhx_clone_rebuild3` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 30e020666 (clean trees), 2026-12-21T09:36:01Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 24803, `code_digest` `f733da511ab2…`. `src/podcast_scraper/upgrade/outcomes/0072_published_names_completed.json`, outcome 25f4841edf4385c03b8137707393149d6c257df00fd5606f038cfc70f8e23a15. It replaces outcome 534eb1ba.
 
+**Outcome (2026-12-21, rebuild 4, run sheet §2):** the gate on `rhx_clone_rebuild4` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at d742cee47 (clean trees), 2026-12-21T15:15:56Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 24803, `code_digest` `93744e5f8d02…`. `src/podcast_scraper/upgrade/outcomes/0072_published_names_completed.json`, outcome 44bed415d1c7750922abc0491361e690ea6c7945e8adf19ea69327d06924c99c. It replaces outcome 25f4841e.
+
 ## 9. Operator review
 
 Not started.

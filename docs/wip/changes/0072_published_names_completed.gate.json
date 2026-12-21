@@ -41,18 +41,18 @@
     "voices_written": 52
   },
   "apply_message": "52 voice(s) in 46 episode(s) given 0049's reviewed names; 543 already as listed, 15 the ledger's respelling; list 0072_published_names_completed.json sha256 98f570a1861b80b5bdb254212ba8bbd628d245a38bc61fb0aa4e8ec694995954",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild3?application_name=public-rhxgate3",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild4?application_name=public-rhxgate3",
   "code": {
     "dirty": false,
-    "sha": "30e020666175f32e03fea7fcee496b74765a4738"
+    "sha": "d742cee47fa5e67756faa4eee5a08b0a2eeb5ebe"
   },
-  "code_digest": "f733da511ab206c423c9c4d885c0215f9db12de52eaf90b1eccbbb2a668792c0",
+  "code_digest": "93744e5f8d02360d3c96d6849d22a6f05c36927a97ba40aca6557e2c509f44c7",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-21T09:36:01Z",
+  "measured_at": "2026-12-21T15:15:56Z",
   "migration": "0072_published_names_completed",
   "plan": [
     {
