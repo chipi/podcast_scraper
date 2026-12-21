@@ -22,6 +22,18 @@ from podcast_scraper.server.app import create_app
 pytestmark = [pytest.mark.integration]
 
 
+@pytest.fixture(autouse=True)
+def _no_corpus_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``GET /api/index/stats`` reads the corpus side of its staleness from rows
+    (``intents.index_source_state``, plan row 22 search M5): no served item here. Without this the
+    read needed a corpus engine some earlier test had configured, and alone it raised
+    DatabaseNotConfigured."""
+    from podcast_scraper.server import index_staleness
+
+    state = {"newest": None, "has_items": False, "batch_ok": None}
+    monkeypatch.setattr(index_staleness, "_source_state", lambda: state)
+
+
 def test_index_rebuild_requires_corpus_path(tmp_path: Path) -> None:
     app = create_app(None, static_dir=False)
     client = TestClient(app)
