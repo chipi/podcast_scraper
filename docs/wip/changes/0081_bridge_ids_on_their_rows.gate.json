@@ -22,18 +22,18 @@
     "refused": 0
   },
   "apply_message": "2 bridge entr(ies) in 2 item(s) put on their row, as listed in 0081_bridge_ids_on_their_rows.json sha256 70a386a80f77f185eef7c9787ddef8f95a5374e57932e75deb682c3aad3372f1",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild3?application_name=public-rhxgate3",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild4?application_name=public-rhxgate3",
   "code": {
     "dirty": false,
-    "sha": "2a3a35e3515bae543d8ef98d548aab0032d31a99"
+    "sha": "9ccdb4ad1c5b8ef0c0be5e220eca488be989f7b3"
   },
-  "code_digest": "f733da511ab206c423c9c4d885c0215f9db12de52eaf90b1eccbbb2a668792c0",
+  "code_digest": "93744e5f8d02360d3c96d6849d22a6f05c36927a97ba40aca6557e2c509f44c7",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-21T10:13:26Z",
+  "measured_at": "2026-12-21T15:48:40Z",
   "migration": "0081_bridge_ids_on_their_rows",
   "plan": [
     {
