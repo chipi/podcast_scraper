@@ -27,18 +27,18 @@
     "segments": 3731
   },
   "apply_message": "36 cleaned transcript document(s) and 3731 segment(s) of 36 listed item(s) deleted and 36 series retired, as listed in 0084_cleaned_documents_deleted.json sha256 d075398819b003eb12916d3aa633dbe1af7d97351aaaf0607b517d908d9641ca",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild2?application_name=public-rhxgate",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild3?application_name=public-rhxgate3",
   "code": {
     "dirty": false,
-    "sha": "d9b6b04114f9e1aae11e37a044492aca863a1ba6"
+    "sha": "e50cd410e215e964442844e1de68a676359e08c7"
   },
-  "code_digest": "9455c40a954bea6febfa40d60d316ac3681664baee3a78d1df53c5a520d868b5",
+  "code_digest": "f733da511ab206c423c9c4d885c0215f9db12de52eaf90b1eccbbb2a668792c0",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-20T16:27:20Z",
+  "measured_at": "2026-12-21T10:28:49Z",
   "migration": "0084_cleaned_documents_deleted",
   "plan": [
     {
