@@ -15,18 +15,18 @@
     "unchanged": 80
   },
   "apply_message": "20 source(s) given their publisher, 0 cleared, from /home/marko/.cache/ptg/m/rebuild/publishers.4173d9aa.yaml (sha256 4173d9aae1a082eae2e6057d640e12ab39f3d329c45cba8c39d1ed486639aef2)",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild2?application_name=public-rhxgate",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild3?application_name=public-rhxgate3",
   "code": {
     "dirty": false,
-    "sha": "0996f7a57e254ee9894682d99457bca402640713"
+    "sha": "b843cb0f798c4aa490e1e895e3f5a024f6dcaf66"
   },
-  "code_digest": "9455c40a954bea6febfa40d60d316ac3681664baee3a78d1df53c5a520d868b5",
+  "code_digest": "f733da511ab206c423c9c4d885c0215f9db12de52eaf90b1eccbbb2a668792c0",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-20T15:41:36Z",
+  "measured_at": "2026-12-21T09:35:15Z",
   "migration": "0071_source_publishers",
   "plan": [
     {
