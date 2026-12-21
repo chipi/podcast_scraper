@@ -465,6 +465,16 @@ which this step never named.
 
 **Outcome (2026-12-21, rebuild 3, run sheet §2):** the gate on `rhx_clone_rebuild3` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at f0d6de706 (clean trees), 2026-12-21T10:06:26Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 26910, `code_digest` `f733da511ab2…`. `src/podcast_scraper/upgrade/outcomes/0079_operations_rows_from_files.json`, outcome bd61694d26c80bd8e8033c1c3f6ddf5611f5e36ad8be46be532d00448cde02f7. It replaces outcome db23ca14.
 
+**Rebuild 3's corpus input (database's ruling, 2026-12-21):** the gate and the rebuild-3 container
+steps read `/home/marko/.cache/ptg/m/rebuild3/corpus-1605`, not rhx's live
+`/work/infra/rhx/corpus`. That copy is the live folder (`cp -a`, 38,259 files) with the 9 feed
+folders removed that rhx's rehearsal wrote after rebuild 2's gate (2026-12-20T16:05:09Z); each
+has no file older than that time. On the live folder the gate read 9106 processing manifests
+(`plan_sha256` `e3479972…`, kept outside the repo as `rebuild3/0079.gate.live-corpus.json`) and
+stopped the run. On the copy it reads 9081 and `plan_sha256` `765216d4…`, equal to rebuild 2's.
+One key besides those named above differs: `apply_message`, in the folder path it names only.
+So the sentence above holds for every other key.
+
 ## 9. Operator review
 
 ## 10. Before apply / deploy

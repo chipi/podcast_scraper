@@ -626,6 +626,18 @@ on 12-17, 12-18 and 12-19 (database, from prod's logs), so prod's ledger is stil
    - The identity build reads `item_nodes` and `item_entities` (Common
      `identity/db/corpus_identity.py:845`, `:999`), which 0080 writes in 58 items. On this state
      those writes move nothing.
+6. **Rebuild 3** (Public, 2026-12-21, database's ruling after the operator chose the full fix):
+   the fix to `db/transcript_segments.py`'s speaker readers (5fd3d0928) moves the code digest of
+   all 16 migrations, so each is re-measured on `rhx_clone_rebuild3`. Infra made it from
+   `rhx_tpl_1218`, the same 12-18 dump. The method is rebuild 2's, with three differences:
+   - URLs come from Infra's per-copy files under `secrets/rebuild3/`, which name only that copy.
+   - From 0079 on, the corpus is a frozen copy, `/home/marko/.cache/ptg/m/rebuild3/corpus-1605`
+     (rhx's live corpus with the 9 feeds written after 2026-12-20T16:05:09Z removed), mounted
+     read-only at `/app/output`, and 0079's gate reads it. The rehearsal's new feeds had made
+     0079's gate read 25 more manifests on the live folder (0079 record §8).
+   - For 0079 only, `cmp` passes a difference in `apply_message`'s folder path alone.
+   Every plan equals rebuild 2's (`plan_sha256` per migration), with `gatecmp` `diff=0`
+   everywhere else.
 
 ## 3. The steps
 
