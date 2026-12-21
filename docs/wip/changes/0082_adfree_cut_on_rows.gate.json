@@ -41,18 +41,18 @@
     "segments_text_updated": 15
   },
   "apply_message": "263 ad-free document(s) cut, as listed in 0082_adfree_cut_on_rows.json sha256 f5df42bd2fb488bc41b0589c754ec3d299d5175c8c54b9ec0085d7bd7c4d44c8",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild2?application_name=public-rhxgate",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild3?application_name=public-rhxgate3",
   "code": {
     "dirty": false,
-    "sha": "67460dd4802778d4a1a1a2fceaba8a2f28192ea8"
+    "sha": "19f37bd4be7a6fd94fe08e411f0f9558d10104b5"
   },
-  "code_digest": "9455c40a954bea6febfa40d60d316ac3681664baee3a78d1df53c5a520d868b5",
+  "code_digest": "f733da511ab206c423c9c4d885c0215f9db12de52eaf90b1eccbbb2a668792c0",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-20T16:16:58Z",
+  "measured_at": "2026-12-21T10:18:52Z",
   "migration": "0082_adfree_cut_on_rows",
   "plan": [
     {
