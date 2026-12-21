@@ -17,19 +17,20 @@ from datetime import timezone
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Tuple
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.schemas import ArtifactItem
 
 Kind = Literal["kg", "gi", "bridge"]
 
 
-def _artifacts(root: Path) -> Dict[str, Tuple[Kind, int, Any]]:
+def _artifacts(root: Path, *, viewer: Viewer) -> Dict[str, Tuple[Kind, int, Any]]:
     """Each served artifact's relpath: its kind, item id and catalog row."""
     from podcast_scraper.search.corpus_scope import episode_artifact_kinds
     from podcast_scraper.server.catalog_cache import cached_catalog
 
     installed = {kind for kind, _suffix in episode_artifact_kinds()}
     out: Dict[str, Tuple[Kind, int, Any]] = {}
-    for r in cached_catalog(root):
+    for r in cached_catalog(root, viewer=viewer):
         if r.item_id is None:
             continue
         kinds: Tuple[Tuple[Kind, bool, Optional[str]], ...] = (
@@ -43,7 +44,7 @@ def _artifacts(root: Path) -> Dict[str, Tuple[Kind, int, Any]]:
     return out
 
 
-def artifact(root: Path, relpath: str) -> Optional[Dict[str, Any]]:
+def artifact(root: Path, relpath: str, *, viewer: Viewer) -> Optional[Dict[str, Any]]:
     """The artifact ``relpath`` names, from rows; None when no served episode has one there."""
     from sqlalchemy import select
 
@@ -51,11 +52,11 @@ def artifact(root: Path, relpath: str) -> Optional[Dict[str, Any]]:
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.schema import item_sidecars
 
-    found = _artifacts(root).get(relpath)
+    found = _artifacts(root, viewer=viewer).get(relpath)
     if found is None:
         from podcast_scraper.server.news_access import served_kg_row_id
 
-        news_id = served_kg_row_id(root, relpath)
+        news_id = served_kg_row_id(root, relpath, viewer=viewer)
         if news_id is None:
             return None
         with read_connection(corpus_ro_engine()) as conn:
@@ -65,7 +66,7 @@ def artifact(root: Path, relpath: str) -> Optional[Dict[str, Any]]:
         if kind == "kg":
             return artifacts_from_rows.kg_from_rows(conn, item_id)
         if kind == "gi":
-            return artifacts_from_rows.gi_from_rows(conn, item_id)
+            return artifacts_from_rows.gi_from_rows(conn, item_id, viewer=viewer)
         body = conn.execute(
             select(item_sidecars.c.body).where(
                 item_sidecars.c.item_id == item_id, item_sidecars.c.kind == "bridge"
@@ -74,7 +75,7 @@ def artifact(root: Path, relpath: str) -> Optional[Dict[str, Any]]:
     return body if isinstance(body, dict) else None
 
 
-def listing(root: Path) -> List[ArtifactItem]:
+def listing(root: Path, *, viewer: Viewer) -> List[ArtifactItem]:
     """Each served episode's artifacts, as the listing gives a file, from the catalog. One
     statement, for the items' last writes."""
     from sqlalchemy import select
@@ -82,7 +83,7 @@ def listing(root: Path) -> List[ArtifactItem]:
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.schema import content_items
 
-    found = _artifacts(root)
+    found = _artifacts(root, viewer=viewer)
     ids = sorted({item_id for _kind, item_id, _r in found.values()})
     if not ids:
         return []

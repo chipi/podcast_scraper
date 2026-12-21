@@ -14,6 +14,7 @@ from typing import Any, Iterable, Sequence
 import pytest
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import app_episode_search as search, catalog_cache
 from tests.integration.conftest import APP_VALIDATION_CORPUS
 
@@ -41,7 +42,7 @@ def test_every_episodes_timed_transcript_ads_and_turns_from_rows_are_the_files(
 ) -> None:
     from tests._corpus_rows import corpus_rows_settled
 
-    rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     files = {
         r.metadata_relative_path: (
@@ -54,7 +55,7 @@ def test_every_episodes_timed_transcript_ads_and_turns_from_rows_are_the_files(
     }
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
-        served = catalog_cache.cached_catalog(missing)
+        served = catalog_cache.cached_catalog(missing, viewer=Viewer.ADMIN)
         from_rows = {
             r.metadata_relative_path: (
                 search.episode_segments(missing, r),
@@ -99,12 +100,12 @@ def test_a_translated_episode_serves_its_english_renders_segments(
     Spanish ``raw`` ones."""
     from tests._corpus_rows import corpus_rows_settled
 
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
         [row] = [
             r
-            for r in catalog_cache.cached_catalog(missing)
+            for r in catalog_cache.cached_catalog(missing, viewer=Viewer.ADMIN)
             if r.metadata_relative_path.endswith("p10_e03.metadata.json")
         ]
         segments = search.episode_segments(missing, row)
@@ -123,7 +124,7 @@ def test_the_batch_timelines_are_each_episodes_timeline_in_two_statements(
 
     from tests._corpus_rows import corpus_rows_settled
 
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     statements: list[str] = []
 
@@ -131,7 +132,7 @@ def test_the_batch_timelines_are_each_episodes_timeline_in_two_statements(
         statements.append(statement)
 
     with corpus_rows_settled():
-        served = catalog_cache.cached_catalog(missing)
+        served = catalog_cache.cached_catalog(missing, viewer=Viewer.ADMIN)
         one_by_one = [search.episode_timeline(missing, r) for r in served]
         event.listen(Engine, "before_cursor_execute", count)
         try:

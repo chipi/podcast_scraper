@@ -135,6 +135,14 @@ def _str(value: Any) -> Optional[str]:
     return value.strip() if isinstance(value, str) and value.strip() else None
 
 
+def _prose(value: Any) -> Optional[str]:
+    """The stored summary, unless it is a model reply stored whole: one the old sanitiser cut
+    holds raw JSON (0068 condition 3, the operator's choice of 2026-12-11 to hide it). The row
+    keeps it; the reader sees the title and link only."""
+    text = _str(value)
+    return None if text is not None and text.startswith("{") else text
+
+
 def _publisher(doc: Mapping[str, Any], registry: Registry) -> Optional[Dict[str, str]]:
     """The item's own ``publisher_id``, else the publisher whose domain the URL's host matches,
     else its source's publisher (item 17: an aggregator's link to a registered site names that
@@ -148,6 +156,23 @@ def _publisher(doc: Mapping[str, Any], registry: Registry) -> Optional[Dict[str,
         sid = _str(doc.get(F_SOURCE_ID))
         pub = registry.for_source(sid) if sid else None
     return pub.served(host) if pub else None
+
+
+def _via(
+    doc: Mapping[str, Any], registry: Registry, publisher: Optional[Mapping[str, str]]
+) -> Optional[Dict[str, str]]:
+    """The aggregator the item came via (batch 3 item 6, D1): its source's publisher, when that
+    publisher did not write it. Either item 17 named another publisher, or the URL's host is on
+    none of its domains (an unregistered site, which item 17 names by the aggregator). A source
+    publisher with no domains is ``via`` only in the first case: its host says nothing."""
+    sid = _str(doc.get(F_SOURCE_ID))
+    src = registry.for_source(sid) if sid else None
+    if src is None:
+        return None
+    host = urlsplit(str(doc.get(F_URL) or "")).hostname or ""
+    other = publisher is not None and publisher.get("id") != src.id
+    off_site = bool(host and src.domains and registry.for_domain(host) is not src)
+    return {"id": src.id, "name": src.name} if other or off_site else None
 
 
 def _site(doc: Mapping[str, Any]) -> Optional[str]:
@@ -170,13 +195,15 @@ def served_item(
     byline = own.get(F_BYLINE)
     editorial = own.get(F_EDITORIAL_TYPE)
     paywalled = doc.get(F_PAYWALLED)
+    publisher = _publisher(doc, registry)
     return {
         "content_type": NEWS_ARTICLE,
         "item_id": _str(doc.get(F_ITEM_ID)) or "",
         "title": _str(doc.get(F_TITLE)) or "",
         "url": _str(doc.get(F_URL)),
         "source_id": _str(doc.get(F_SOURCE_ID)),
-        "publisher": _publisher(doc, registry),
+        "publisher": publisher,
+        "via": _via(doc, registry, publisher),
         "site": _site(doc),
         "published_at": _str(doc.get(F_PUBLISHED_AT)),
         "language": _str(doc.get(F_LANGUAGE)),
@@ -192,7 +219,7 @@ def served_item(
         # its title at ingest); storyline attach asks more of it.
         "roundup": own.get("roundup") is True,
         "serveable": shows,
-        "summary": _str(doc.get(F_SUMMARY)) if shows == SERVEABLE_SUMMARY else None,
+        "summary": _prose(doc.get(F_SUMMARY)) if shows == SERVEABLE_SUMMARY else None,
         "metadata_relative_path": metadata_relative_path,
     }
 

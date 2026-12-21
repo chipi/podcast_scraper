@@ -595,3 +595,18 @@ def test_aggregate_feeds_says_a_show_has_video_when_any_episode_does(tmp_path: P
         replace(r, episode_media_type="video/mp4") if r.episode_id == "3" else r for r in rows
     ]
     assert {x["feed_id"]: x["has_video"] for x in aggregate_feeds(only_video)}["f2"] is True
+
+
+def test_the_title_filter_finds_a_translated_episode_by_its_original_title() -> None:
+    """#2776 (Public's review, medium 4): a translated episode is shown by its English title and
+    was found only by it; the listener who knows the original finds it by that too, as a
+    translated show is (33532db28)."""
+    from dataclasses import replace
+
+    translated = replace(
+        _row(), episode_title="The river at night", episode_title_original="O rio à noite"
+    )
+    rows = [translated, replace(_row(), episode_id="other", episode_title="Other")]
+    assert [r.episode_id for r in filter_rows(rows, title_q="rio à")] == ["e"]
+    assert [r.episode_id for r in filter_rows(rows, title_q="RIVER")] == ["e"]
+    assert filter_rows(rows, title_q="nowhere") == []

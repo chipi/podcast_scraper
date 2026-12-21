@@ -36,4 +36,18 @@ describe('SearchResultRowIcon', () => {
     expect(w.get(ICON).text()).toBe('T')
     expect(w.get(ICON).attributes('title')).toBe('Reference · Topic')
   })
+
+  it('an entity hit takes its letter from its source id\'s kind (S4: an org showed P)', () => {
+    const icon = (sourceId: string | null) =>
+      mount(SearchResultRowIcon, { props: { docType: 'kg_entity', sourceId } }).get(ICON)
+    expect([icon('org:acme').text(), icon('org:acme').attributes('title')]).toEqual([
+      'O',
+      'Organization',
+    ])
+    expect([icon('person:ada').text(), icon('person:ada').attributes('title')]).toEqual([
+      'P',
+      'Person',
+    ])
+    expect([icon(null).text(), icon(null).attributes('title')]).toEqual(['P', 'Person / Entity'])
+  })
 })

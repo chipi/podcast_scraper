@@ -36,7 +36,8 @@ What each column comes from (a column changes only with its source):
   reads them without a mapping. Image paths are stored as the metadata states them; the reader
   checks them on disk, as the catalog does.
 
-Left to others: ``publisher_id`` and ``artwork_asset_id`` (``content_items``'s, moved from the
+Left to others: ``publisher_id`` (the registry's publisher as its org entity,
+``corpus_writer.merge_source``) and ``artwork_asset_id`` (``content_items``'s, moved from the
 dropped item_cards, corpus_0027) are references the writer resolves to row
 ids; ``has_transcript``, ``has_gi``, ``has_kg`` and ``has_moments`` come from the item's other
 files, so their stages' writers set them; ``filed_at``, ``period_start``, ``period_end`` and
@@ -103,6 +104,7 @@ from podcast_scraper.server.corpus_catalog import (
     _summary_body_text,
     _summary_fields,
 )
+from podcast_scraper.translation.english import with_english, with_show_english
 
 logger = logging.getLogger(__name__)
 
@@ -204,20 +206,32 @@ def served_for(doc: Mapping[str, Any]) -> int:
     return served_from(unusable=unusable, withheld=withheld, text_kept=text_kept)
 
 
-def source_row(doc: Mapping[str, Any], *, registry: Optional[Registry] = None) -> dict[str, Any]:
+def source_row(
+    doc: Mapping[str, Any],
+    *,
+    registry: Optional[Registry] = None,
+    show: Optional[Mapping[str, Any]] = None,
+) -> dict[str, Any]:
     """The ``sources`` columns as one item's metadata states them, keyed by column name. Items of
     one show can state them differently; :func:`source_row_for` decides between them. A news
-    item's source needs ``registry`` (``publishers.load_registry()``) for its title."""
+    item's source needs ``registry`` (``publishers.load_registry()``) for its title. ``show``, a
+    podcast's ``show.translation.json``, puts the English of its name, description and category
+    in place of the source's (:func:`with_show_english`, #2776)."""
     podcast = None if is_news(doc) else dict(doc)
+    title = _source_title(doc, registry)
+    category = _feed_category(podcast) if podcast else None
+    type_attrs = _source_type_attrs(podcast) if podcast else {}
+    if podcast is not None:
+        title, category, type_attrs = with_show_english(title, category, type_attrs, show)
     return {
         "natural_id": source_natural_id(doc),
         "raw_feed_id": raw_feed_id(doc),
         "content_type": item_content_type(dict(doc)),
-        "title": _source_title(doc, registry),
+        "title": title,
         "language": feed_language(podcast) if podcast else None,
-        "category": _feed_category(podcast) if podcast else None,
+        "category": category,
         "licence": _feed_licence(podcast) if podcast else None,
-        "type_attrs": _source_type_attrs(podcast) if podcast else {},
+        "type_attrs": type_attrs,
     }
 
 
@@ -302,10 +316,15 @@ def unreadable_times(doc: Mapping[str, Any]) -> tuple[str, ...]:
 SOURCE_ATTRS = ("raw_feed_id", "title", "language", "category", "licence")
 
 
-def source_attrs(doc: Mapping[str, Any], *, registry: Optional[Registry] = None) -> dict[str, Any]:
+def source_attrs(
+    doc: Mapping[str, Any],
+    *,
+    registry: Optional[Registry] = None,
+    show: Optional[Mapping[str, Any]] = None,
+) -> dict[str, Any]:
     """The item's ``content_items.source_attrs``: the :data:`SOURCE_ATTRS` and ``type_attrs`` of
     its :func:`source_row`."""
-    row = source_row(doc, registry=registry)
+    row = source_row(doc, registry=registry, show=show)
     return {**{column: row[column] for column in SOURCE_ATTRS}, "type_attrs": row["type_attrs"]}
 
 
@@ -327,12 +346,15 @@ def merge_source_attrs(newest_first: Iterable[Mapping[str, Any]]) -> dict[str, A
 
 
 def source_row_for(
-    docs: Iterable[Mapping[str, Any]], *, registry: Optional[Registry] = None
+    docs: Iterable[Mapping[str, Any]],
+    *,
+    registry: Optional[Registry] = None,
+    show: Optional[Mapping[str, Any]] = None,
 ) -> dict[str, Any]:
     """The ``sources`` columns of the show whose served items are ``docs``:
     :func:`merge_source_attrs` over them in :func:`newest_key` order (newest first)."""
     ordered = sorted(docs, key=_newest, reverse=True)
-    rows = [source_row(doc, registry=registry) for doc in ordered]
+    rows = [source_row(doc, registry=registry, show=show) for doc in ordered]
     if not rows:
         raise ValueError("a source needs at least one item")
     keys = {(row["natural_id"], row["raw_feed_id"]) for row in rows}
@@ -439,13 +461,18 @@ def _news_type_attrs(doc: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def item_row(
-    doc: Mapping[str, Any], *, metadata_relpath: str = "", has_bridge: Optional[bool] = None
+    doc: Mapping[str, Any],
+    *,
+    metadata_relpath: str = "",
+    has_bridge: Optional[bool] = None,
+    translation: Optional[Mapping[str, Any]] = None,
 ) -> dict[str, Any]:
     """The ``content_items`` columns the item's metadata decides, keyed by column name.
     ``metadata_relpath`` is the metadata file's path from the served corpus root: an episode's
     ``type_attrs.metadata_relative_path``, and the slug of an episode with no ``episode_id``.
     ``has_bridge`` (whether the bridge file beside the metadata exists) is stored when given, for
-    an episode and a news item alike."""
+    an episode and a news item alike. ``translation``, an episode's ``.translation.json``, puts
+    its English title and description in place of the source's (:func:`with_english`)."""
     if is_news(doc):
         own = _block(doc, NEWS_ARTICLE)
         type_attrs = _news_type_attrs(doc)
@@ -462,7 +489,7 @@ def item_row(
         episode = _block(doc, "episode")
         type_attrs = _podcast_type_attrs(doc, metadata_relpath, has_bridge)
         editorial = None
-        title = _episode_title(podcast)
+        title, type_attrs = with_english(_episode_title(podcast), type_attrs, translation)
         published = _instant(episode.get("published_date"))
         ingested = _instant(_block(doc, "processing").get("processing_timestamp"))
         duration = _optional_non_negative_int(episode.get("duration_seconds"))

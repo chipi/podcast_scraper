@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
+
 pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient  # noqa: E402
@@ -31,7 +33,7 @@ def test_an_episodes_art_is_served_from_the_assets_root_with_the_corpus_dir_abse
 ) -> None:
     from tests._corpus_rows import corpus_rows_settled
 
-    rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     ref = next(
         r.episode_image_local_relpath or r.feed_image_local_relpath
         for r in rows

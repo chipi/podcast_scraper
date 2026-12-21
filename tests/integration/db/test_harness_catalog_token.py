@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 from podcast_scraper.db.schema import corpus_revision
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import catalog_cache
 from tests._database import empty_kernel_tables
 from tests.integration.conftest import APP_VALIDATION_CORPUS
@@ -19,7 +20,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.app]
 
 
 def _import_and_read() -> tuple[float, int]:
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     with read_connection(corpus_ro_engine()) as conn:
         revision = conn.execute(select(corpus_revision.c.revision)).scalar_one()
     return catalog_cache._read_token(), int(revision)

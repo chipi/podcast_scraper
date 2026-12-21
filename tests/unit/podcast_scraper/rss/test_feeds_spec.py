@@ -26,8 +26,8 @@ def test_load_feeds_spec_yaml_and_json_equivalent(tmp_path: Path) -> None:
     j = tmp_path / "f.json"
     data = {
         "feeds": [
-            "https://a.example/feed.xml",
-            {"url": "https://b.example/feed.xml", "timeout": 99},
+            {"url": "https://a.example/feed.xml", "audience": "public"},
+            {"url": "https://b.example/feed.xml", "timeout": 99, "audience": "public"},
         ]
     }
     y.write_text(yaml.safe_dump(data), encoding="utf-8")
@@ -41,7 +41,9 @@ def test_load_feeds_spec_yaml_and_json_equivalent(tmp_path: Path) -> None:
 def test_unknown_top_level_key_rejected(tmp_path: Path) -> None:
     p = tmp_path / "bad.yaml"
     p.write_text(
-        yaml.safe_dump({"feeds": ["https://a.example/x"], "extra_root": 1}),
+        yaml.safe_dump(
+            {"feeds": [{"url": "https://a.example/x", "audience": "public"}], "extra_root": 1}
+        ),
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="Unknown top-level"):
@@ -118,7 +120,11 @@ def test_feed_entry_diarization_min_segment_ms_range_validated() -> None:
 
 def test_feeds_spec_document_accepts_comment_keys() -> None:
     doc = FeedsSpecDocument.model_validate(
-        {"_comment": "x", "_comment_resilience": "y", "feeds": ["https://a.example/z"]}
+        {
+            "_comment": "x",
+            "_comment_resilience": "y",
+            "feeds": [{"url": "https://a.example/z", "audience": "public"}],
+        }
     )
     assert len(doc.feeds) == 1
 

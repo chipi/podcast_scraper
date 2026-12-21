@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from sqlalchemy.engine import Connection
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search.groupings import IndexRow, STORYLINE_DOC_TYPE
 
 
@@ -38,7 +39,8 @@ def cluster_members(conn: Connection, kinds: Sequence[str]) -> Dict[str, List[st
     return {
         c["natural_id"]: [m["topic_id"] for m in c["members"]]
         for kind in kinds
-        for c in clusters_of_kind(conn, kind)
+        # Themes and storylines are one answer for everyone (RFC-138 §4): the public view.
+        for c in clusters_of_kind(conn, kind, viewer=Viewer.PUBLIC)
     }
 
 
@@ -77,7 +79,8 @@ def storyline_index_rows(conn: Connection) -> List[IndexRow]:
     from podcast_scraper.db.intents import clusters_of_kind
 
     rows: List[IndexRow] = []
-    for c in clusters_of_kind(conn, "storyline"):
+    # One answer for everyone, the public view (RFC-138 §4).
+    for c in clusters_of_kind(conn, "storyline", viewer=Viewer.PUBLIC):
         summary = storyline_summary(c)
         if summary is None:
             continue

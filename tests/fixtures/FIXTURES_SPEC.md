@@ -315,7 +315,8 @@ Traps the target guards against:
 
 - **The index is built from database rows, not files.** `index-two-tier` needs
   `PODCAST_DATABASE_PIPELINE_RW_URL`; the corpus is imported first (`cli db upgrade --plane player`,
-  `cli db import-corpus --root <corpus>`), which the target does in a throwaway Postgres on its own
+  `cli db import-corpus --root <corpus> --unlisted public`: a fixture names no audience, and
+  the import refuses a new show without one), which the target does in a throwaway Postgres on its own
   docker network. There is no `search/episode_fingerprints.json` sidecar: per-item fingerprints are
   rows of `corpus.index_fingerprints`, and an index directory with no `index_meta` is treated as
   fresh, so deleting `lance_index` rebuilds everything.

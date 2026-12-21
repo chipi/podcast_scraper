@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
+
 pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient  # noqa: E402
@@ -50,7 +52,7 @@ def test_the_kg_listing_from_rows_names_the_files_listing_with_the_corpus_dir_ab
     missing = tmp_path / "no-corpus-here"
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     files = _kg_listing(APP_VALIDATION_CORPUS)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
         rows = _kg_listing(missing)
@@ -80,7 +82,7 @@ def test_with_the_insight_stage_the_listing_from_rows_names_every_kind_and_build
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     files = _listing(APP_VALIDATION_CORPUS)
     perf_cache.clear("artifact_listing")
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
 
     def built(*_a: object, **_k: object) -> None:
         raise AssertionError("the listing built an artifact")
@@ -111,7 +113,9 @@ def test_a_gi_and_a_bridge_are_read_from_rows_with_the_insight_stage(
     from tests._corpus_rows import corpus_rows_settled
 
     row = next(
-        r for r in catalog_cache.cached_catalog(APP_VALIDATION_CORPUS) if r.has_gi and r.has_bridge
+        r
+        for r in catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+        if r.has_gi and r.has_bridge
     )
     bridge_file = json.loads((APP_VALIDATION_CORPUS / row.bridge_relative_path).read_text())
     missing = tmp_path / "no-corpus-here"
@@ -122,14 +126,14 @@ def test_a_gi_and_a_bridge_are_read_from_rows_with_the_insight_stage(
     with corpus_rows_settled():
         item_id = next(
             r.item_id
-            for r in catalog_cache.cached_catalog(missing)
+            for r in catalog_cache.cached_catalog(missing, viewer=Viewer.ADMIN)
             if r.metadata_relative_path == row.metadata_relative_path
         )
         gi = client.get(f"/api/artifacts/{row.gi_relative_path}", params=params)
         bridge = client.get(f"/api/artifacts/{row.bridge_relative_path}", params=params)
         assert item_id is not None
         with read_connection(corpus_ro_engine()) as conn:
-            want_gi = gi_from_rows(conn, item_id)
+            want_gi = gi_from_rows(conn, item_id, viewer=Viewer.ADMIN)
     assert gi.status_code == 200, gi.text
     assert gi.json() == json.loads(json.dumps(want_gi, default=str))
     assert gi.json()["nodes"]
@@ -142,7 +146,7 @@ def test_a_kg_is_read_from_rows_and_anything_else_is_not_found(
 ) -> None:
     from tests._corpus_rows import corpus_rows_settled
 
-    row = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)[0]
+    row = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)[0]
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     client = TestClient(create_app(missing, static_dir=False))

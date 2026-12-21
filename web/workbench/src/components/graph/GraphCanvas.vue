@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import cytoscape, { type Core, type NodeSingular } from 'cytoscape'
+import cytoscape, { type Collection, type Core, type NodeSingular } from 'cytoscape'
 // @ts-expect-error — package has no TypeScript types (CommonJS extension)
 import registerNavigator from 'cytoscape-navigator'
 import 'cytoscape-navigator/cytoscape.js-navigator.css'
@@ -64,6 +64,12 @@ import {
 } from '../../utils/graphHandoffInvariant'
 import { resolveHandoffCandidateNode } from '../../utils/graphHandoffRestore'
 import * as giKgCoseLayout from '../../utils/cyCoseLayoutOptions'
+import { armLayoutWatchdog } from '../../utils/layoutWatchdog'
+import { bridgeIdsOffThread, runnableLayoutName } from '../../utils/cyWorkerLayout'
+import { appendedLayout } from '../../utils/graphAppendLayout'
+import { appendRenames } from '../../utils/graphAppendRenames'
+import { watchSelectionDimTransition } from '../../utils/cySelectionDimTransition'
+import { runCorpusBeyondProbeWave } from '../../utils/graphCorpusBeyondProbes'
 import {
   syncGraphLabelTierClasses,
   syncGraphNodeVisibilityTierClasses,
@@ -318,7 +324,8 @@ async function expandOrCollapseGraphNode(core: Core, cyId: string): Promise<void
       await artifacts.appendRelativeArtifacts(flat.slice(i, i + CHUNK))
     }
     const added = artifacts.selectedRelPaths.filter((p) => !prevSel.has(p.replace(/\\/g, '/')))
-    graphExpansion.recordExpand(id, added)
+    // A chunk can re-key the seed (`renameSeed` moves the busy id with it).
+    graphExpansion.recordExpand(graphExpansion.expansionBusyCyId ?? id, added)
     if (res.truncated && res.total_matched != null) {
       graphExpansion.setTruncationLine(
         `Showing ${res.episodes.length} of ${res.total_matched} episodes (max_episodes cap).`,
@@ -423,8 +430,16 @@ let nodeEpisodesCorpusBeyondDebounce: ReturnType<typeof setTimeout> | null = nul
 let redrawPending = false
 /** Debounce rapid-fire redraw() calls from multiple watchers firing in sequence. */
 let redrawDebounceTimer: ReturnType<typeof setTimeout> | null = null
-/** Prevents immediate redraws after layout completion (cooldown for watcher cascades). */
+/**
+ * Prevents immediate redraws after layout completion (cooldown for watcher cascades). This and
+ * the recenter deadline measure durations on performance.now(): on the wall clock a jump back
+ * stalled every redraw, and a frozen clock never ended the cooldown (a fixed-clock e2e, 2026-12-15).
+ */
 let layoutCompletionCooldownUntil = 0
+/** The layout of an expand's appended nodes, while it runs; a later chunk stops it and lays out
+ *  everything appended since the last one finished (`appendPendingIds`). */
+let appendLayoutRun: { stop: () => void } | null = null
+const appendPendingIds = new Set<string>()
 let resizeObs: ResizeObserver | null = null
 /** Watches a container too small to lay out in, and redraws once it has a size. */
 let sizeWaitObs: ResizeObserver | null = null
@@ -542,7 +557,7 @@ let pendingRecenterCyId: string | null = null
 let pendingRecenterUntil = 0
 function armPendingRecenter(cyId: string, durationMs = 5000): void {
   pendingRecenterCyId = cyId
-  pendingRecenterUntil = Date.now() + durationMs
+  pendingRecenterUntil = performance.now() + durationMs
 }
 /**
  * Recenter on the pending focus target if still armed. Used by ResizeObserver
@@ -550,7 +565,7 @@ function armPendingRecenter(cyId: string, durationMs = 5000): void {
  * that didn't fire on the observer, e.g. tab switches, rapid clicks, etc.).
  */
 function recenterIfPending(core: Core): void {
-  if (!pendingRecenterCyId || Date.now() >= pendingRecenterUntil) {
+  if (!pendingRecenterCyId || performance.now() >= pendingRecenterUntil) {
     return
   }
   try {
@@ -802,13 +817,26 @@ function applyContextEmphasis(core: Core): void {
   })
 }
 
-function buildCyStyle() {
+/** Rebuilds the stylesheet for the current node count and motion preference. */
+function restyleCy(c: Core): void {
+  try {
+    c.style().fromJson(buildCyStyle(c.nodes().length) as never).update()
+    syncGraphLabelTierClasses(c)
+    syncGraphNodeVisibilityTierClasses(c, { resyncEdges: true })
+    scheduleLabelCollisions()
+  } catch {
+    /* ignore */
+  }
+}
+
+function buildCyStyle(nodeCount: number) {
   return [
     ...(buildGiKgCyStylesheet({
       includeSearchHit: true,
       // PRD-033 FR5.1 — emphasize nodes relevant to the active search context.
       includeContextEmphasis: true,
       prefersReducedMotion: graphPrefersReducedMotion.value,
+      nodeCount,
       // RFC-080 V5 — opt-in via lens flag (defaults off; user toggle
       // persists across reloads via useGraphLensesStore).
       enableNodeSizeByDegree: lenses.nodeSizeByDegree,
@@ -1195,45 +1223,66 @@ function applyBridgeNodeClass(core: Core): void {
   }
   bridgeDebounceTimer = setTimeout(() => {
     bridgeDebounceTimer = null
-    doApplyBridgeNodeClassSync(core)
+    doApplyBridgeNodeClassOffThread(core)
   }, BRIDGE_DEBOUNCE_MS)
+}
+
+const BRIDGE_ELIGIBLE =
+  '[type = "Topic"], [type = "Podcast"], [type = "Entity_person"], [type = "Entity_organization"]'
+/* Threshold chosen after scanning prod-v2 by type: Topic p90 ≈ 0.005,
+   Entity_organization p90 ≈ 0.05, Podcast p90 ≈ 0.35. 0.05 catches
+   the analytically interesting bridges across all four types without
+   flooding the canvas with false positives. */
+const BRIDGE_THRESHOLD = 0.05
+
+function markBridges(core: Core, ids: Iterable<string>): void {
+  core.batch(() => {
+    core.nodes().removeClass('graph-bridge')
+    for (const id of ids) {
+      core.getElementById(id).addClass('graph-bridge')
+    }
+  })
+}
+
+/** The debounced pass's inner: the betweenness in the layout worker, so it no longer holds the
+ *  page (4.5 s on the walk corpus's 2,334-node graph, S6); on the page where there is no worker.
+ *  An answer for a graph that has since changed or gone is dropped; the next pass asks again. */
+function doApplyBridgeNodeClassOffThread(core: Core): void {
+  const cacheKey = `${core.nodes().length}:${core.edges().length}`
+  if (bridgeCacheKey === cacheKey && bridgeCacheIds) {
+    markBridges(core, bridgeCacheIds)
+    return
+  }
+  const asked = bridgeIdsOffThread(core, BRIDGE_ELIGIBLE, BRIDGE_THRESHOLD, (ids) => {
+    if (ids === null || cy !== core || core.destroyed()) return
+    if (`${core.nodes().length}:${core.edges().length}` !== cacheKey) return
+    markBridges(core, ids)
+    bridgeCacheKey = cacheKey
+    bridgeCacheIds = new Set(ids)
+  })
+  if (!asked) doApplyBridgeNodeClassSync(core)
 }
 
 /** Synchronous inner — also called directly when the caller MUST have
  *  the classes applied before returning (e.g., stack-test assertions).
  *  Includes a fast path for repeated calls on the same topology. */
 function doApplyBridgeNodeClassSync(core: Core): void {
-  const eligibleSelector =
-    '[type = "Topic"], [type = "Podcast"], [type = "Entity_person"], [type = "Entity_organization"]'
   const cacheKey = `${core.nodes().length}:${core.edges().length}`
   if (bridgeCacheKey === cacheKey && bridgeCacheIds) {
-    core.batch(() => {
-      core.nodes().removeClass('graph-bridge')
-      for (const id of bridgeCacheIds!) {
-        core.getElementById(id).addClass('graph-bridge')
-      }
-    })
+    markBridges(core, bridgeCacheIds)
     return
   }
   try {
     const bc = core.elements().betweennessCentrality({ directed: false })
-    /* Threshold chosen after scanning prod-v2 by type: Topic p90 ≈ 0.005,
-       Entity_organization p90 ≈ 0.05, Podcast p90 ≈ 0.35. 0.05 catches
-       the analytically interesting bridges across all four types without
-       flooding the canvas with false positives. */
-    const threshold = 0.05
     const nextIds = new Set<string>()
-    core.batch(() => {
-      core.nodes().removeClass('graph-bridge')
-      core.nodes(eligibleSelector).forEach((n) => {
-        const score = bc.betweennessNormalized(n)
-        if (Number.isFinite(score) && score >= threshold) {
-          n.addClass('graph-bridge')
-          const id = n.id()
-          if (typeof id === 'string') nextIds.add(id)
-        }
-      })
+    core.nodes(BRIDGE_ELIGIBLE).forEach((n) => {
+      const score = bc.betweennessNormalized(n)
+      if (Number.isFinite(score) && score >= BRIDGE_THRESHOLD) {
+        const id = n.id()
+        if (typeof id === 'string') nextIds.add(id)
+      }
     })
+    markBridges(core, nextIds)
     bridgeCacheKey = cacheKey
     bridgeCacheIds = nextIds
   } catch {
@@ -1594,6 +1643,49 @@ function applyDegreeVisibility(core: Core): void {
   })
 }
 
+/**
+ * Publish what is drawn for the status line (`graphExplorer.drawnCounts`): the nodes the Degree
+ * filter shows (decided as `applyDegreeVisibility` does, without reading styles), and connected
+ * components among them by union-find. Compound parents (topic clusters) are not counted as
+ * components of their own: they hold their members on screen. Reading every element's style and
+ * cytoscape's `components()` took about 400 ms on the walk graph (S7, 2026-12-13).
+ */
+function publishDrawnCounts(core: Core): void {
+  const bucket = activeDegreeBucket.value
+  const parent = new Map<string, string>()
+  let nodes = 0
+  let episodes = 0
+  core.nodes().forEach((n) => {
+    if (bucket && degreeBucketFor(n.degree(false)) !== bucket) return
+    nodes += 1
+    if (n.data('type') === 'Episode') episodes += 1
+    if (!n.isParent()) parent.set(n.id(), n.id())
+  })
+  const find = (x: string): string => {
+    let r = x
+    while (parent.get(r) !== r) r = parent.get(r)!
+    let c = x
+    while (parent.get(c) !== r) {
+      const next = parent.get(c)!
+      parent.set(c, r)
+      c = next
+    }
+    return r
+  }
+  let components = parent.size
+  core.edges().forEach((e) => {
+    const a = e.source().id()
+    const b = e.target().id()
+    if (!parent.has(a) || !parent.has(b)) return
+    const ra = find(a)
+    const rb = find(b)
+    if (ra === rb) return
+    parent.set(ra, rb)
+    components -= 1
+  })
+  ge.setDrawnCounts({ nodes, episodes, components })
+}
+
 function recomputeDegreeHistogram(core: Core): void {
   const counts = emptyDegreeCounts()
   core.nodes().forEach((n) => {
@@ -1734,6 +1826,61 @@ function releaseGraphPaintAfterLayout(core: Core): void {
 const APPLY_RESCUE_DELAY_MS = 600
 let applyRescueGeneration = -1
 
+/**
+ * The edges fcose leaves out: those of a zoom-hidden node (`graphTypeTraits.zoomHidden`: Insights)
+ * that do not reach an Episode, when it has one that does. An Insight then lays out as a leaf of its
+ * episode, its space still reserved, without its ~10 ABOUT edges to topics. On the walk corpus after
+ * an expand a whole-graph layout took 58.7 s with every edge and 2.5 s with these left out (S7,
+ * 2026-12-13, measured before edge ids came from their ends, when appends left some edges with stale
+ * ends). The edges are still drawn; only the layout ignores them.
+ *
+ * An edge to a zoom-hidden node that reaches no Episode is kept: with Quote zoom-hidden (Studio), a
+ * Quote with no speaker had only its Insight's SUPPORTED_BY edge, and fcose laid it out as a
+ * component of its own, away from its insight (database's ruling, 2026-12-14).
+ */
+function fcoseDroppedEdges(core: Core): Collection {
+  const types = new Set(graphTypeTraits.list().flatMap((t) => t.zoomHidden?.types ?? []))
+  let out = core.collection()
+  if (types.size === 0) return out
+  const isEpisode = (n: NodeSingular) => n.data('type') === 'Episode'
+  const reachesEpisode = (n: NodeSingular) => n.neighborhood('node[type = "Episode"]').nonempty()
+  const anchored = (n: NodeSingular) => !types.has(String(n.data('type') ?? '')) || reachesEpisode(n)
+  core.nodes().forEach((n) => {
+    if (!types.has(String(n.data('type') ?? ''))) return
+    const edges = n.connectedEdges()
+    const toEpisode = edges.filter((e) => isEpisode(e.source()) || isEpisode(e.target()))
+    if (toEpisode.empty()) return
+    const toUnanchored = edges.filter((e) => !anchored(e.source().same(n) ? e.target() : e.source()))
+    out = out.union(edges.difference(toEpisode).difference(toUnanchored))
+  })
+  return out
+}
+
+/** What fcose lays out of `eles` (`fcoseDroppedEdges` left out). */
+function fcoseLayoutable(eles: Collection): Collection {
+  if (eles.empty() || !cy) return eles
+  const dropped = fcoseDroppedEdges(cy)
+  return dropped.empty() ? eles : eles.difference(dropped)
+}
+
+/**
+ * What Re-layout lays out: the visible elements, plus under fcose the nodes faded below their zoom
+ * (opacity 0 is not `:visible`) and their edges to laid-out nodes, so a Re-layout while zoomed out
+ * moves the Insights with their episodes instead of leaving them where they were (S7, 2026-12-13).
+ */
+function relayoutElements(c: Core): Collection {
+  const visible = c.elements(':visible')
+  if (preferredLayout.value !== 'fcose') return visible
+  const faded = c.nodes('.graph-node-zoom-hidden').filter((n) => n.style('display') !== 'none')
+  if (faded.empty()) return fcoseLayoutable(visible)
+  const nodes = visible.nodes().union(faded)
+  const ids = new Set(nodes.map((n) => n.id()))
+  const edges = faded
+    .connectedEdges()
+    .filter((e) => e.style('display') !== 'none' && ids.has(e.source().id()) && ids.has(e.target().id()))
+  return fcoseLayoutable(visible.union(faded).union(edges))
+}
+
 function finishLayoutPass(core: Core): void {
   if (!cy || cy !== core) {
     return
@@ -1765,6 +1912,7 @@ function finishLayoutPass(core: Core): void {
     safeGraphWatch(`plugin:${plugin.id}:layout`, () => plugin.onLayoutPass?.(c))
   }
   applyDegreeVisibility(cy)
+  publishDrawnCounts(cy)
   applyViewportPreserveOrFit(cy, snap)
   // Clear the fit request flag after applying viewport (fit or preserve)
   nav.clearRequestFitAfterLoad()
@@ -1772,7 +1920,7 @@ function finishLayoutPass(core: Core): void {
   lastZoomLevel = cy.zoom()
   updateZoomPercentDisplay(cy)
   syncGraphLabelTierClasses(cy)
-  syncGraphNodeVisibilityTierClasses(cy)
+  syncGraphNodeVisibilityTierClasses(cy, { resyncEdges: true })
   labelCollisionTierZoomBand = labelZoomBand(cy.zoom())
   scheduleLabelCollisions()
   attachZoomRecenter(core)
@@ -2114,7 +2262,16 @@ function finishLayoutPass(core: Core): void {
     graphHandoff.advanceState('ready')
   }
   // Set cooldown to prevent immediate redraws from watchers reacting to layout state changes
-  layoutCompletionCooldownUntil = Date.now() + 300 // 300ms cooldown
+  layoutCompletionCooldownUntil = performance.now() + 300 // 300ms cooldown
+  // A redraw asked for while this layout ran was parked in redrawPending; redraw()'s own flush ran
+  // before the layout stopped, so nothing else would run it (S7 finding A: a load's second wave
+  // was never drawn). scheduleRedraw defers it past the cooldown.
+  if (redrawPending && redrawGateDepth === 0) {
+    redrawPending = false
+    void nextTick(() => {
+      scheduleRedraw()
+    })
+  }
   releaseGraphPaintAfterLayout(core)
   // Layout just completed and the canvas may have been resizing during it
   // (Library/Search/Dashboard handoff: graph mounting + detail panel opening
@@ -2177,24 +2334,18 @@ async function runNodeEpisodesCorpusBeyondProbes(): Promise<void> {
       /* ignore */
     }
   })
-  for (const id of candidates) {
-    if (!cy || cy !== core) {
-      return
-    }
-    if (graphExpansion.peekCorpusBeyondProbeGen() !== waveGen) {
-      return
-    }
-    try {
-      const res = await fetchNodeEpisodes(root, id, GRAPH_NODE_EPISODES_EXPAND_MAX)
-      const would = wouldCrossEpisodeExpandAppendNewArtifacts(res.episodes, selected)
-      graphExpansion.commitCorpusBeyondProbe(waveGen, id, would)
-    } catch {
-      graphExpansion.commitCorpusBeyondProbe(waveGen, id, false)
-    }
-    if (cy === core) {
-      applyCrossEpisodeExpandHints(core)
-    }
-  }
+  await runCorpusBeyondProbeWave({
+    candidates,
+    probe: async (id, signal) =>
+      wouldCrossEpisodeExpandAppendNewArtifacts(
+        (await fetchNodeEpisodes(root, id, GRAPH_NODE_EPISODES_EXPAND_MAX, undefined, signal))
+          .episodes,
+        selected,
+      ),
+    commit: (id, would) => graphExpansion.commitCorpusBeyondProbe(waveGen, id, would),
+    apply: () => applyCrossEpisodeExpandHints(core),
+    stale: () => cy !== core || graphExpansion.peekCorpusBeyondProbeGen() !== waveGen,
+  })
 }
 
 function scheduleNodeEpisodesCorpusBeyondProbes(): void {
@@ -2390,6 +2541,8 @@ function destroyCy(): void {
     }
     activeElesLayout = null
   }
+  appendLayoutRun?.stop()
+  appendLayoutRun = null
   if (import.meta.env.DEV && cy) {
     const w = window as unknown as { __GIKG_CY_DEV__?: Core }
     if (w.__GIKG_CY_DEV__ === cy) {
@@ -3003,7 +3156,7 @@ function setupBoxZoomListeners(): void {
 function runRelayout(): void {
   const c = cy
   if (!c) return
-  const eles = c.elements(':visible')
+  const eles = relayoutElements(c)
   if (eles.length === 0) return
 
   const gen = graphLayoutGate.bump()
@@ -3015,6 +3168,11 @@ function runRelayout(): void {
     }
     activeElesLayout = null
   }
+  // The Re-layout lays out every appended node too: an append layout left running moved them
+  // beside it (advisor, 08390e6cd).
+  appendLayoutRun?.stop()
+  appendLayoutRun = null
+  appendPendingIds.clear()
 
   graphContentHiddenUntilLayout.value = true
   const graphEl = container.value
@@ -3034,7 +3192,7 @@ function runRelayout(): void {
   const layoutSpec =
     name === 'timeline'
       ? timelineLayoutSpec(c)
-      : { ...layoutOptionsFor(name), name }
+      : { ...layoutOptionsFor(name), name: runnableLayoutName(name) }
   let lo: { stop: () => void; one: (ev: string, fn: () => void) => void; run: () => void }
   try {
     lo = eles.layout(layoutSpec as never) as typeof lo
@@ -3067,7 +3225,7 @@ function runRelayout(): void {
     // a fresh redraw cycle from quiescent state.
     graphHandoff.advanceState('redrawing_full')
   }
-  lo.one('layoutstop', () => {
+  const finish = (): void => {
     if (graphLayoutGate.isStale(gen)) {
       return
     }
@@ -3081,10 +3239,26 @@ function runRelayout(): void {
     // F2 — advance redrawing_full → applying via the FSM event API.
     graphHandoff.notifyLayoutStop()
     finishLayoutPass(cy)
+  }
+  const settle = armLayoutWatchdog(eles.length, (ms) => {
+    if (graphLayoutGate.isStale(gen)) return
+    console.warn(
+      `[GraphCanvas] layout watchdog after ${ms}ms — stopping the Re-layout and showing the graph as it is (elements=${eles.length})`,
+    )
+    try {
+      lo.stop()
+    } catch {
+      /* ignore */
+    }
+    finish()
+  })
+  lo.one('layoutstop', () => {
+    if (settle()) finish()
   })
   try {
     lo.run()
   } catch {
+    settle()
     activeElesLayout = null
     releaseGraphCanvasLayoutHold()
   }
@@ -3102,7 +3276,8 @@ function scheduleRedraw(): void {
   }
   // V5 fix: previously this set ``redrawPending = true`` and bailed, but
   // ``redrawPending`` is only flushed at the END of a running ``redraw()``
-  // (the ``finally`` block at the bottom of ``redraw``). With no redraw
+  // (the ``finally`` block at the bottom of ``redraw``) and when a layout
+  // pass finishes (``finishLayoutPass``). With no redraw
   // running, the pending flag never gets consumed → FSM-pipeline-driving
   // redraws triggered during the post-layout cooldown window are lost
   // entirely. Episode-panel "Open in graph" hot-state hits this:
@@ -3112,12 +3287,12 @@ function scheduleRedraw(): void {
   //
   // Schedule a deferred redraw that fires AFTER the cooldown ends so the
   // FSM-driving pipeline actually runs.
-  if (Date.now() < layoutCompletionCooldownUntil) {
+  if (performance.now() < layoutCompletionCooldownUntil) {
     redrawPending = true
     if (redrawDebounceTimer) {
       clearTimeout(redrawDebounceTimer)
     }
-    const remaining = Math.max(0, layoutCompletionCooldownUntil - Date.now())
+    const remaining = Math.max(0, layoutCompletionCooldownUntil - performance.now())
     // Add the existing 150ms debounce ON TOP of the cooldown remainder so
     // we don't fire mid-cooldown and so subsequent watchers coalesce.
     redrawDebounceTimer = setTimeout(() => {
@@ -3149,9 +3324,11 @@ function scheduleRedraw(): void {
  * graph-v3 #1211 — incremental append fast path.
  *
  * When the filteredArtifact watcher detects an ``isIncrementalAppend``
- * (superset of the current cy element set), this appends the delta via
- * ``cy.add()`` and re-runs fcose with ``randomize:false`` so existing
- * node positions are preserved as the layout's starting state. Avoids
+ * (superset of the current cy element set, allowing a node's g:/k: prefix
+ * flip, ``appendRenames``), this appends the delta via ``cy.add()`` and lays
+ * out only the appended nodes (``appendedLayout``: fcose in the worker, every
+ * drawn node they touch fixed where it is), so the graph on screen keeps its
+ * shape (S7, 2026-12-13). Avoids
  * the full cy destroy+recreate + fcose-from-scratch that ``redraw()``
  * otherwise does — 1200-1400ms saved on prod-v2 (833→1157 nodes).
  *
@@ -3171,18 +3348,40 @@ function tryIncrementalAppendFastPath(art: ParsedArtifact): boolean {
   const core = cy
   if (redrawGateDepth > 0) return false
   if (activeElesLayout) return false
-  if (Date.now() < layoutCompletionCooldownUntil) return false
+  if (performance.now() < layoutCompletionCooldownUntil) return false
 
   const elements = toCytoElements(art, {
     enableAggregatedEdges: lenses.aggregatedEdges,
   })
   if (!elements.length) return false
 
+  // A drawn node re-keyed under its other layer prefix is swapped for its new id where it stands.
+  const nextNodeIds = new Set<string>()
+  for (const el of elements) {
+    const d = el.data
+    if (typeof d?.id === 'string' && !d.source && !d.target) nextNodeIds.add(d.id)
+  }
+  const renames = appendRenames(
+    core.nodes().map((n) => n.id()),
+    nextNodeIds,
+  )
+  if (renames === null) return false
+  const renamedAt = new Map<string, { x: number; y: number }>()
+  // What the re-added node must keep: its selection and the graph-* classes the canvas set on it
+  // (advisor, 2b988edf1).
+  const renamedState = new Map<string, { selected: boolean; classes: string[] }>()
+  for (const [from, to] of renames) {
+    const old = core.$id(from)
+    const p = old.position()
+    renamedAt.set(to, { x: p.x, y: p.y })
+    renamedState.set(to, { selected: old.selected(), classes: old.classes().filter((c) => c.startsWith('graph-')) })
+  }
+
   // Compute delta: elements in the new set not already in cy.
   const existingIds = new Set<string>()
   core.elements().forEach((e) => {
     const id = e.id()
-    if (typeof id === 'string' && id.length > 0) existingIds.add(id)
+    if (typeof id === 'string' && id.length > 0 && !renames.has(id)) existingIds.add(id)
   })
   const deltaElements = elements.filter((el) => {
     const id = el.data?.id
@@ -3231,6 +3430,8 @@ function tryIncrementalAppendFastPath(art: ParsedArtifact): boolean {
       const d = el.data
       const id = typeof d?.id === 'string' ? d.id : null
       if (!id || d?.source || d?.target) return el // edges keep as-is
+      const was = renamedAt.get(id)
+      if (was) return { ...el, position: was }
       const neighbour = newNodeIdToNeighbour.get(id)
       const p = neighbour ? existingPos.get(neighbour) : null
       if (!p) return el // no known neighbour, fall through to cy default (0,0)
@@ -3240,17 +3441,52 @@ function tryIncrementalAppendFastPath(art: ParsedArtifact): boolean {
     })
 
     core.batch(() => {
+      for (const from of renames.keys()) core.$id(from).remove()
       // cy.add() is idempotent on duplicate ids per docs; the delta filter
       // above still guards us in case that behaviour ever changes.
       core.add(positionedDelta)
+      for (const [to, kept] of renamedState) {
+        const n = core.$id(to)
+        if (kept.classes.length) n.addClass(kept.classes.join(' '))
+        if (kept.selected) n.select()
+      }
     })
+    for (const [from, to] of renames) {
+      graphExpansion.renameSeed(from, to)
+      if (selectedNodeId.value === from) selectedNodeId.value = to
+    }
 
-    // Fast path skips fcose entirely: new nodes are pre-positioned near their
-    // existing neighbours (which is where fcose would have put them anyway),
-    // so a relaxation pass costs 1500-2000ms for negligible visual gain.
-    // If a specific corpus makes the layout look wonky, a follow-up can add
-    // an opt-in ``relayoutOnFastPath`` flag.
-    finishLayoutPass(core)
+    // The appended nodes are laid out in the worker, every drawn node they touch held where it is
+    // (S7, 2026-12-13). Seeded on a 40 px ring around one neighbour and never laid out, they had
+    // distorted the graph. A chunk arriving while a previous one is laid out stops that layout
+    // and lays out both.
+    for (const el of positionedDelta) {
+      const d = el.data
+      if (typeof d?.id === 'string' && !d.source && !d.target && !renamedAt.has(d.id)) appendPendingIds.add(d.id)
+    }
+    appendLayoutRun?.stop()
+    appendLayoutRun = null
+    let fresh = core.collection()
+    for (const id of appendPendingIds) fresh = fresh.union(core.$id(id))
+    const name = preferredLayout.value
+    const lo =
+      name === 'fcose'
+        ? appendedLayout(core, fresh, { ...layoutOptionsFor(name), name: runnableLayoutName(name) }, fcoseDroppedEdges(core))
+        : null
+    if (lo === null) {
+      appendPendingIds.clear()
+      finishLayoutPass(core)
+    } else {
+      const run = lo
+      appendLayoutRun = run
+      run.one('layoutstop', () => {
+        if (appendLayoutRun !== run || core.destroyed()) return
+        appendLayoutRun = null
+        appendPendingIds.clear()
+        finishLayoutPass(core)
+      })
+      run.run()
+    }
   } finally {
     redrawGateDepth -= 1
   }
@@ -3262,6 +3498,9 @@ function redraw(): void {
     redrawPending = true
     return
   }
+  appendLayoutRun?.stop()
+  appendLayoutRun = null
+  appendPendingIds.clear()
   redrawGateDepth += 1
   try {
     const priorCore = cy
@@ -3361,6 +3600,7 @@ function redraw(): void {
       const el = container.value
       if (!el) {
         graphCyNodeCount.value = 0
+        ge.setDrawnCounts(null)
         releaseGraphCanvasLayoutHold()
         lastSelectedRelPathsCountAfterLayout = 0
         lastCommittedFilteredNodeIds.clear()
@@ -3375,6 +3615,7 @@ function redraw(): void {
           '<p class="p-4 text-sm text-muted">Load artifacts and use "Load selected" to render the graph.</p>'
         degreeHistogramCounts.value = {}
         graphCyNodeCount.value = 0
+        ge.setDrawnCounts(null)
         releaseGraphCanvasLayoutHold()
         lastSelectedRelPathsCountAfterLayout = 0
         lastCommittedFilteredNodeIds.clear()
@@ -3392,6 +3633,7 @@ function redraw(): void {
           '<p class="p-4 text-sm text-muted">No nodes in this view (adjust filters).</p>'
         degreeHistogramCounts.value = {}
         graphCyNodeCount.value = 0
+        ge.setDrawnCounts(null)
         releaseGraphCanvasLayoutHold()
         lastSelectedRelPathsCountAfterLayout = 0
         lastCommittedFilteredNodeIds.clear()
@@ -3422,10 +3664,11 @@ function redraw(): void {
       seedPositionsForIncrementalAppend(priorCore, addedNodeIds)
 
       graphCyNodeCount.value = nodeCount
+      ge.setDrawnCounts(null)
 
       const layoutGen = graphLayoutGate.bump()
       const layoutName = preferredLayout.value
-      const layoutCollection = priorCore.elements().filter((ele) => {
+      const addedCollection = priorCore.elements().filter((ele) => {
         if (ele.isNode()) {
           return addedNodeIds.has(ele.id())
         }
@@ -3433,6 +3676,7 @@ function redraw(): void {
           addedNodeIds.has(ele.source().id()) || addedNodeIds.has(ele.target().id())
         )
       })
+      const layoutCollection = layoutName === 'fcose' ? fcoseLayoutable(addedCollection) : addedCollection
 
       let initialLo: { stop: () => void; one: (ev: string, fn: () => void) => void; run: () => void }
       try {
@@ -3440,7 +3684,7 @@ function redraw(): void {
         const initialSpec =
           layoutName === 'timeline'
             ? timelineLayoutSpec(priorCore)
-            : { ...layoutOpts, name: layoutName }
+            : { ...layoutOpts, name: runnableLayoutName(layoutName) }
         initialLo = layoutCollection.layout(initialSpec as never) as typeof initialLo
       } catch {
         releaseGraphCanvasLayoutHold()
@@ -3518,6 +3762,7 @@ function redraw(): void {
     const el = container.value
     if (!el || !containerCanLayOut(el)) {
       graphCyNodeCount.value = 0
+      ge.setDrawnCounts(null)
       releaseGraphCanvasLayoutHold()
       lastSelectedRelPathsCountAfterLayout = 0
       lastCommittedFilteredNodeIds.clear()
@@ -3532,6 +3777,7 @@ function redraw(): void {
         '<p class="p-4 text-sm text-muted">Load artifacts and use “Load selected” to render the graph.</p>'
       degreeHistogramCounts.value = {}
       graphCyNodeCount.value = 0
+      ge.setDrawnCounts(null)
       releaseGraphCanvasLayoutHold()
       lastSelectedRelPathsCountAfterLayout = 0
       lastCommittedFilteredNodeIds.clear()
@@ -3551,6 +3797,7 @@ function redraw(): void {
         '<p class="p-4 text-sm text-muted">No nodes in this view (adjust filters).</p>'
       degreeHistogramCounts.value = {}
       graphCyNodeCount.value = 0
+      ge.setDrawnCounts(null)
       releaseGraphCanvasLayoutHold()
       lastSelectedRelPathsCountAfterLayout = 0
       lastCommittedFilteredNodeIds.clear()
@@ -3559,6 +3806,7 @@ function redraw(): void {
     }
 
     graphCyNodeCount.value = nodeCount
+    ge.setDrawnCounts(null)
     el.innerHTML = ''
     applyGraphCanvasImmediateHide(el)
     const layoutName = preferredLayout.value
@@ -3586,7 +3834,7 @@ function redraw(): void {
     const core = cytoscape({
       container: el,
       elements,
-      style: buildCyStyle(),
+      style: buildCyStyle(nodeCount),
       wheelSensitivity: 0.35,
       // No layout at construction: the real one runs below and places every node itself.
       // Cytoscape's default grid layout would run here first, and on a container with no usable
@@ -3594,6 +3842,7 @@ function redraw(): void {
       layout: { name: 'null' },
     })
     cy = core
+    watchSelectionDimTransition(core, () => restyleCy(core))
     if (import.meta.env.DEV) {
       ;(window as unknown as { __GIKG_CY_DEV__?: Core }).__GIKG_CY_DEV__ = core
     }
@@ -3652,7 +3901,7 @@ function redraw(): void {
 
     const layoutGen = graphLayoutGate.bump()
     let initialLo: { stop: () => void; one: (ev: string, fn: () => void) => void; run: () => void }
-    const layoutCollection = useIncrementalLayout
+    const allOrAdded = useIncrementalLayout
       ? core.elements().filter((ele) => {
           if (ele.isNode()) {
             return addedNodeIds.has(ele.id())
@@ -3662,11 +3911,12 @@ function redraw(): void {
           )
         })
       : core.elements()
+    const layoutCollection = layoutName === 'fcose' ? fcoseLayoutable(allOrAdded) : allOrAdded
     try {
       const initialSpec =
         layoutName === 'timeline'
           ? timelineLayoutSpec(core)
-          : { ...layoutOpts, name: layoutName }
+          : { ...layoutOpts, name: runnableLayoutName(layoutName) }
       initialLo = layoutCollection.layout(initialSpec as never) as typeof initialLo
     } catch {
       cy = null
@@ -3676,15 +3926,17 @@ function redraw(): void {
         /* ignore */
       }
       graphCyNodeCount.value = 0
+      ge.setDrawnCounts(null)
       releaseGraphCanvasLayoutHold()
       return
     }
     activeElesLayout = initialLo
-    initialLo.one('layoutstop', () => {
+    const fullLo = initialLo
+    const finishFull = (): void => {
       if (graphLayoutGate.isStale(layoutGen)) {
         return
       }
-      if (activeElesLayout === initialLo) {
+      if (activeElesLayout === fullLo) {
         activeElesLayout = null
       }
       if (!cy || cy !== core) {
@@ -3693,6 +3945,21 @@ function redraw(): void {
         return
       }
       finishLayoutPass(core)
+    }
+    const settleFull = armLayoutWatchdog(layoutCollection.length, (ms) => {
+      if (graphLayoutGate.isStale(layoutGen)) return
+      console.warn(
+        `[GraphCanvas] layout watchdog after ${ms}ms — stopping the full layout and showing the graph as it is (elements=${layoutCollection.length})`,
+      )
+      try {
+        fullLo.stop()
+      } catch {
+        /* ignore */
+      }
+      finishFull()
+    })
+    initialLo.one('layoutstop', () => {
+      if (settleFull()) finishFull()
     })
     // Advance FSM state through the redraw barrier so ``layoutstop`` lands
     // in a state where the FSM accepts the transition. Without this,
@@ -3716,6 +3983,7 @@ function redraw(): void {
     try {
       initialLo.run()
     } catch {
+      settleFull()
       activeElesLayout = null
       cy = null
       try {
@@ -3724,6 +3992,7 @@ function redraw(): void {
         /* ignore */
       }
       graphCyNodeCount.value = 0
+      ge.setDrawnCounts(null)
       releaseGraphCanvasLayoutHold()
       return
     }
@@ -4108,15 +4377,10 @@ watch(
             const id = n.id()
             if (typeof id === 'string' && id.length > 0) cyIds.push(id)
           })
+          // A drawn node may come back under its other layer prefix (`k:` to `g:`) when a later
+          // chunk brings it from a GI artifact: still an append (S7, 2026-12-13).
           if (cyIds.length > 0 && currentNodeIds.size >= cyIds.length) {
-            let allPresent = true
-            for (const id of cyIds) {
-              if (!currentNodeIds.has(id)) {
-                allPresent = false
-                break
-              }
-            }
-            if (allPresent) isIncrementalAppend = true
+            if (appendRenames(cyIds, currentNodeIds) !== null) isIncrementalAppend = true
           }
         }
 
@@ -4141,7 +4405,8 @@ watch(
           // Internal incremental append (double-tap expand, NodeDetail
           // "Load" on a cluster member, auto-merge on selection growth):
           // when node ids are stable (superset of the prior set), try
-          // the fast path (cy.add + fcose with randomize:false) —
+          // the fast path (cy.add + a layout of only the appended nodes,
+          // the drawn ones fixed) —
           // 200-400ms saved by avoiding a full cy destroy +
           // fcose-from-scratch. Falls through to scheduleRedraw() when
           // the fast path can't run (cy is null, layout in flight,
@@ -4359,6 +4624,7 @@ watch(
       if (!c) return
       const snap = captureSelectedViewportAnchor(c)
       applyDegreeVisibility(c)
+      publishDrawnCounts(c)
       applyViewportPreserveOrFit(c, snap)
       lastZoomLevel = c.zoom()
       updateZoomPercentDisplay(c)
@@ -4517,18 +4783,7 @@ onMounted(() => {
     graphPrefersReducedMotion.value = reducedMotionMql.matches
     reducedMotionMqlHandler = (): void => {
       graphPrefersReducedMotion.value = reducedMotionMql!.matches
-      const c = cy
-      if (!c) {
-        return
-      }
-      try {
-        c.style().fromJson(buildCyStyle() as never).update()
-        syncGraphLabelTierClasses(c)
-        syncGraphNodeVisibilityTierClasses(c)
-        scheduleLabelCollisions()
-      } catch {
-        /* ignore */
-      }
+      if (cy) restyleCy(cy)
     }
     reducedMotionMql.addEventListener('change', reducedMotionMqlHandler)
   }
@@ -4600,6 +4855,7 @@ onUnmounted(() => {
   detachRadialKeydown()
   destroyCy()
   graphCyNodeCount.value = 0
+  ge.setDrawnCounts(null)
   pendingViewportPreserve = null
   egoPriorFullGraphViewportPreserve = null
   releaseGraphCanvasLayoutHold()

@@ -3,7 +3,7 @@
  * Library unified filter chip bar (#669). Replaces the
  * ``CollapsibleSection`` + grid form in ``LibraryView``. Layout:
  *
- *   [Feed] [Date] [Clustered]                        [× reset]
+ *   [Feed] [Date] [Clustered] [Audience]             [× reset]
  *
  * Date chip is the shared ``DateChip`` (from #670) bound to
  * ``corpusLens.sinceYmd`` so Library + Digest + Search all reuse the
@@ -11,7 +11,8 @@
  * via ``LibraryFeedChip``.
  */
 import { computed } from 'vue'
-import type { CorpusFeedItem } from '../../api/corpusLibraryApi'
+import type { AudienceFilter, CorpusFeedItem } from '../../api/corpusLibraryApi'
+import AudienceChip from '../shared/AudienceChip.vue'
 import DateChip from '../shared/DateChip.vue'
 import LibraryFeedChip from './chips/LibraryFeedChip.vue'
 import LibraryClusteredChip from './chips/LibraryClusteredChip.vue'
@@ -25,14 +26,17 @@ const props = withDefaults(
     corpusPath?: string | null
     feedsLoading?: boolean
     feedsError?: string | null
+    /** RFC-138 §6.1 (d): the operator narrows both lists to the shows in review or the published ones. */
+    audience?: AudienceFilter
   }>(),
-  { corpusPath: null, feedsLoading: false, feedsError: null },
+  { corpusPath: null, feedsLoading: false, feedsError: null, audience: 'all' },
 )
 
 const emit = defineEmits<{
   (e: 'update:feedFilterId', v: string | null): void
   (e: 'update:sinceYmd', v: string): void
   (e: 'update:topicClusterOnly', v: boolean): void
+  (e: 'update:audience', v: AudienceFilter): void
   (e: 'reset'): void
 }>()
 
@@ -40,7 +44,8 @@ const isAnyActive = computed(
   () =>
     props.feedFilterId !== null
     || props.sinceYmd.trim() !== ''
-    || props.topicClusterOnly,
+    || props.topicClusterOnly
+    || props.audience !== 'all',
 )
 </script>
 
@@ -66,6 +71,11 @@ const isAnyActive = computed(
     <LibraryClusteredChip
       :model-value="props.topicClusterOnly"
       @update:model-value="(v) => emit('update:topicClusterOnly', v)"
+    />
+    <AudienceChip
+      :model-value="props.audience"
+      testid="library-chip-audience"
+      @update:model-value="(v) => emit('update:audience', v)"
     />
     <button
       v-if="isAnyActive"

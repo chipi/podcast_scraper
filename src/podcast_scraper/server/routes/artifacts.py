@@ -7,17 +7,19 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import cast, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from podcast_scraper import perf_cache
 from podcast_scraper.db.settings import corpus_served_from_rows
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.news_items import is_news_item_file, news_kg_item_id
 from podcast_scraper.search.corpus_scope import episode_artifact_kinds, member_episode_artifacts
 from podcast_scraper.server.corpus_catalog import publish_calendar_date_for_artifact_listing
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
 from podcast_scraper.server.schemas import ArtifactItem, ArtifactListResponse
 from podcast_scraper.server.single_flight import single_flight
+from podcast_scraper.server.viewer_access import operator_viewer
 from podcast_scraper.utils.corpus_episode_paths import corpus_search_parent_hint
 from podcast_scraper.utils.corpus_walk import corpus_files_with_suffixes
 
@@ -68,6 +70,7 @@ def _suffixes() -> tuple[str, ...]:
 def list_artifacts(
     request: Request,
     path: str = Query(..., description="Corpus output directory to scan."),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> ArtifactListResponse:
     """List the per-episode artifacts under the directory (recursive): ``*.kg.json``, and each
     installed stage's kinds (``*.gi.json`` and ``*.bridge.json`` from the insight stage)."""
@@ -78,21 +81,21 @@ def list_artifacts(
     # snapshot-prod-20261103, against 289 under the old one-run-per-feed rule), which is the 8.5 s
     # listing of 2026-10-15 again on a cold call.
     return single_flight(  # type: ignore[no-any-return]
-        ("artifacts", str(base)),
+        ("artifacts", str(base), viewer.value),
         lambda: perf_cache.get_or_compute(
             "artifact_listing",
-            str(base),
+            f"{base}|{viewer.value}",
             perf_cache.corpus_mtime(base),
-            lambda: _list_artifacts(base),
+            lambda: _list_artifacts(base, viewer=viewer),
         ),
     )
 
 
-def _list_artifacts(base: Path) -> ArtifactListResponse:
+def _list_artifacts(base: Path, *, viewer: Viewer) -> ArtifactListResponse:
     if corpus_served_from_rows():
         from podcast_scraper.server.rows_artifacts import listing
 
-        listed = sorted(listing(base), key=lambda x: (x.relative_path, x.kind))
+        listed = sorted(listing(base, viewer=viewer), key=lambda x: (x.relative_path, x.kind))
         return ArtifactListResponse(path=str(base), artifacts=listed, hints=[])
     # One walk for every kind, then the membership filter BEFORE any per-file work, so a
     # superseded copy never costs a publish date (2026-10-15: a date for each of 9,531 files).
@@ -134,6 +137,7 @@ def get_artifact(
     request: Request,
     artifact_path: str,
     path: str = Query(..., description="Corpus output directory (root for relative path)."),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> JSONResponse:
     """Load and return a parsed artifact JSON by path relative to the corpus root."""
     anchor = getattr(request.app.state, "output_dir", None)
@@ -142,7 +146,7 @@ def get_artifact(
     if corpus_served_from_rows():
         from podcast_scraper.server.rows_artifacts import artifact
 
-        data = artifact(base, target.relative_to(base.resolve()).as_posix())
+        data = artifact(base, target.relative_to(base.resolve()).as_posix(), viewer=viewer)
         if data is None:
             raise HTTPException(status_code=404, detail="Artifact not found.")
         return JSONResponse(content=data)
@@ -154,7 +158,7 @@ def get_artifact(
         from podcast_scraper.server.news_access import cached_served_items
 
         item_id = news_kg_item_id(target)
-        served = {i["item_id"] for i in cached_served_items(base)}
+        served = {i["item_id"] for i in cached_served_items(base, viewer=viewer)}
         if not item_id or item_id not in served:
             raise HTTPException(status_code=404, detail="Artifact not found.")
     if _kind_for_suffix(target.name) is None:

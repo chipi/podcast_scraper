@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import html
 import json
+import os
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -27,9 +28,15 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import HTMLResponse, Response
 from starlette.staticfiles import StaticFiles
 
+from podcast_scraper.server.files_listener_guard import refuses_listeners
+
 # Paths that must hard-404 rather than fall back to the SPA shell — a mistyped API/internal/OG path
 # returning 200 HTML would mask the error at the client's JSON parse.
 _NON_SPA_PREFIXES = ("/api/", "/internal/", "/og/")
+
+#: The deployment's public origin (``https://closelistening.app``): when set, the injected card and
+#: page URLs use it and never the request's Host header.
+ENV_PUBLIC_ORIGIN = "PODCAST_PUBLIC_ORIGIN"
 
 # SPA document route prefix → OG card kind. Organization is intentionally absent — it has no
 # standalone page in the player (overlay-only), so there is no org link to unfurl.
@@ -118,7 +125,7 @@ class SpaStaticFiles(StaticFiles):
             return index
         kind, ident = target
         root = self._corpus_root(scope)
-        if root is None:
+        if root is None or refuses_listeners(scope.get("app")):
             return index
         from podcast_scraper.server.og.build import build_og_meta
 
@@ -131,8 +138,10 @@ class SpaStaticFiles(StaticFiles):
         if meta is None:
             return index
         origin = self._origin(scope)
-        image = f"{origin}/og/{kind}/{quote(ident, safe='')}.png"
-        return self._inject(index, meta.title, meta.description, image, f"{origin}{req_path}")
+        from podcast_scraper.server.og.card import card_extension
+
+        image = f"{origin}/og/{kind}/{quote(ident, safe='')}.{card_extension(kind)}"
+        return self._inject(index, meta.title, meta.description, image, f"{origin}{req_path}", kind)
 
     @staticmethod
     def _entity_target(req_path: str) -> tuple[str, str] | None:
@@ -151,6 +160,10 @@ class SpaStaticFiles(StaticFiles):
 
     @staticmethod
     def _origin(scope: Any) -> str:
+        configured = os.environ.get(ENV_PUBLIC_ORIGIN, "").strip().rstrip("/")
+        if configured:
+            return configured
+        # Unset (a dev or test serve): the request's own host, as the browser asked for it.
         headers = {k.lower(): v for k, v in scope.get("headers", [])}
         host = headers.get(b"host", b"").decode() or "closelistening.app"
         proto = headers.get(b"x-forwarded-proto", b"").decode() or scope.get("scheme", "https")
@@ -161,7 +174,12 @@ class SpaStaticFiles(StaticFiles):
         return f"{proto}://{host}"
 
     @staticmethod
-    def _inject(index: str, title: str, description: str, image: str, page_url: str) -> str:
+    def _inject(
+        index: str, title: str, description: str, image: str, page_url: str, kind: str
+    ) -> str:
+        from podcast_scraper.server.og.card import card_extension
+
+        image_type = "image/jpeg" if card_extension(kind) == "jpg" else "image/png"
         t = html.escape(title, quote=True)
         d = html.escape(description, quote=True)
         i = html.escape(image, quote=True)
@@ -171,6 +189,7 @@ class SpaStaticFiles(StaticFiles):
             f'<meta property="og:title" content="{t}">'
             f'<meta property="og:description" content="{d}">'
             f'<meta property="og:image" content="{i}">'
+            f'<meta property="og:image:type" content="{image_type}">'
             f'<meta property="og:image:width" content="1080">'
             f'<meta property="og:image:height" content="1440">'
             f'<meta property="og:url" content="{u}">'

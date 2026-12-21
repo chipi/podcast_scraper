@@ -59,9 +59,41 @@ export interface NewsSummary {
   publishers: number
   teasers: number
   paywalled: number
+  /** Items that came via an aggregator; each is also counted under its publisher (item 6, D7). */
+  via?: number
 }
 
 export async function fetchNewsSummary(corpusPath: string): Promise<NewsSummary> {
   const qs = new URLSearchParams({ path: corpusPath })
   return getJson<NewsSummary>(`/api/corpus/news/summary?${qs.toString()}`)
+}
+
+/** A publisher with the shown items it publishes (``GET /api/corpus/news/publishers``). */
+export interface NewsPublisherCount {
+  id: string
+  name: string
+  domain: string
+  icon_url?: string | null
+  items: number
+  latest_published_at?: string | null
+}
+
+/** An aggregator with the shown items it surfaced, whatever their publisher (item 6). */
+export interface NewsViaCount {
+  id: string
+  name: string
+  items: number
+}
+
+export interface NewsPublishers {
+  path: string
+  publishers: NewsPublisherCount[]
+  unattributed: number
+  via?: NewsViaCount[]
+}
+
+/** Every publisher a shown item names, most items first. */
+export async function fetchNewsPublishers(corpusPath: string): Promise<NewsPublishers> {
+  const qs = new URLSearchParams({ path: corpusPath })
+  return getJson<NewsPublishers>(`/api/corpus/news/publishers?${qs.toString()}`)
 }

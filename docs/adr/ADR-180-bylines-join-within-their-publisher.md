@@ -6,6 +6,12 @@
 - **Related**: [RFC-134](../rfc/RFC-134-news-as-the-second-content-type.md) (news as the second
   content type)
 
+> **Read with RFC-139 (2026-12-11).** This ADR is kept. The publisher it defines is also news' join
+> scope in the one identity build ([ADR-186](ADR-186-cross-corpus-identity-is-one-build.md)), as the
+> show is podcasts'. The byline rule is a rule on the role `author`, not on news, so it holds for
+> any later source type whose items carry authors ([RFC-139](../rfc/RFC-139-every-entity-every-source.md)
+> §5, §7 row 3).
+
 ## Context & Problem Statement
 
 The operator wants one graph across media (2026-11-11): a person discussed on a podcast and in the

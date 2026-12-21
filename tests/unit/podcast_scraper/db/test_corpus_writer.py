@@ -6,14 +6,14 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Callable, Iterator
+from typing import Any, Callable, Iterator, Optional
 
 import pytest
 from sqlalchemy import and_, create_engine, func, insert, select, text
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import corpus_writer, engines, leases
-from podcast_scraper.db.corpus_rows import item_row, source_row, source_row_for
+from podcast_scraper.db.corpus_rows import item_row, source_natural_id, source_row, source_row_for
 from podcast_scraper.db.corpus_writer import (
     DOCUMENT_VERSIONS,
     ENV_STRICT,
@@ -82,6 +82,188 @@ def test_a_first_sync_writes_version_one_and_its_segments(
     assert joined_body(conn, item, synced.document_id) == body
     assert _versions(conn, item) == [(1, "created", False)]
     conn.rollback()
+
+
+def _retire(db: Connection, item: int, variant: str = "cleaned", kind: str = "transcript") -> None:
+    """The marker a migration leaves (0084): the item's (kind, variant) is not written again."""
+    migration = db.execute(
+        text(
+            "INSERT INTO corpus.corpus_migrations (natural_id, status) VALUES "
+            "('0084_t', 'applied') ON CONFLICT (natural_id) DO UPDATE SET status = 'applied' "
+            "RETURNING migration_id"
+        )
+    ).scalar_one()
+    db.execute(
+        text(
+            "INSERT INTO corpus.documents_retired (item_id, kind, variant, migration_id) "
+            "VALUES (:i, :k, :v, :m)"
+        ),
+        {"i": item, "k": kind, "v": variant, "m": migration},
+    )
+
+
+def test_a_retired_variant_is_not_written_and_the_item_s_other_documents_are(
+    conn: Connection, tmp_path: Path, caplog: pytest.LogCaptureFixture  # noqa: F811
+) -> None:
+    _write(tmp_path, BASE + ".txt", "Raw one.\nRaw two.\n")
+    _write(tmp_path, BASE + ".cleaned.txt", "Cleaned one.\n")
+    _write(tmp_path, BASE + ".adfree.txt", "Adfree one.\n")
+    item = _item(conn, _source(conn))
+    _retire(conn, item)
+    OUTCOMES.clear()
+    with caplog.at_level("WARNING", logger=corpus_writer.__name__):
+        synced = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
+    assert sorted((d.variant, d.written) for d in synced) == [("adfree", True), ("raw", True)]
+    assert _versions(conn, item, "cleaned") == []
+    assert OUTCOMES["retired_document"] == 1
+    [message] = [r.getMessage() for r in caplog.records if "retired" in r.getMessage()]
+    assert f"item {item}" in message and "transcript" in message and "cleaned" in message
+    conn.rollback()
+
+
+def test_a_retired_variant_stays_out_whatever_the_file_holds_and_another_item_is_free(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    _write(tmp_path, BASE + ".cleaned.txt", "Cleaned one.\n")
+    source = _source(conn)
+    retired, free = _item(conn, source, "1"), _item(conn, source, "2")
+    _retire(conn, retired)
+    _retire(conn, free, variant="adfree")
+    assert sync_documents(conn, retired, _files(tmp_path), change_kind=RETRANSCRIBED) == []
+    [kept] = sync_documents(conn, free, _files(tmp_path), change_kind=RETRANSCRIBED)
+    assert (kept.variant, kept.written) == ("cleaned", True)
+    _write(tmp_path, BASE + ".cleaned.txt", "A later body.\n")
+    assert sync_documents(conn, retired, _files(tmp_path), change_kind=RETRANSCRIBED) == []
+    assert _versions(conn, retired, "cleaned") == []
+    conn.rollback()
+
+
+def test_a_news_item_with_a_cleaned_file_writes_both_while_another_item_is_retired(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Spot check 1: the marker of one item does not touch a news item's article documents."""
+    from podcast_scraper.db.corpus_writer import UPDATED
+
+    _write(tmp_path, BASE + ".txt", "Article one.\n\nArticle two.\n")
+    _write(tmp_path, BASE + ".cleaned.txt", "Article.\n")
+    source = _source(conn)
+    other, news = _item(conn, source, "1"), _item(conn, source, "2")
+    _retire(conn, other)
+    OUTCOMES.clear()
+    synced = sync_documents(conn, news, _files(tmp_path), change_kind=UPDATED, kind="article")
+    assert sorted((d.variant, d.written) for d in synced) == [("cleaned", True), ("raw", True)]
+    assert OUTCOMES["retired_document"] == 0
+    conn.rollback()
+
+
+def test_a_transcript_marker_does_not_block_the_article_series_of_the_same_variant(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Spot check 2: the marker's key holds the kind, so (transcript, cleaned) is not
+    (article, cleaned)."""
+    from podcast_scraper.db.corpus_writer import UPDATED
+
+    _write(tmp_path, BASE + ".cleaned.txt", "Article.\n")
+    item = _item(conn, _source(conn))
+    _retire(conn, item)
+    OUTCOMES.clear()
+    [synced] = sync_documents(conn, item, _files(tmp_path), change_kind=UPDATED, kind="article")
+    assert (synced.variant, synced.written) == ("cleaned", True)
+    assert OUTCOMES["retired_document"] == 0
+    conn.rollback()
+
+
+def test_a_new_raw_body_of_a_listed_item_is_written_and_its_cleaned_file_is_skipped(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Spot check 3: one raw document written (a new body), the cleaned file skipped and counted."""
+    raw = _write(tmp_path, BASE + ".txt", "First body.\n")
+    item = _item(conn, _source(conn))
+    sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
+    _retire(conn, item)
+    raw.write_bytes(b"Second body.\n")
+    _write(tmp_path, BASE + ".cleaned.txt", "Cleaned.\n")
+    OUTCOMES.clear()
+    synced = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
+    assert [(d.variant, d.written) for d in synced] == [("raw", True)]
+    assert OUTCOMES["retired_document"] == 1
+    assert _versions(conn, item, "cleaned") == []
+    conn.rollback()
+
+
+def test_a_retired_document_is_logged_counted_and_never_raised_through_the_episode_sync(
+    pipeline_db: None,
+    url: str,  # noqa: F811
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Under the strict setting too: a refused document does not fail the episode or defer it."""
+    transcript = _write(tmp_path, BASE + ".txt", "Raw one.\n")
+    meta = _metadata(tmp_path, "item:z")
+    assert sync_episode(meta, transcript) == "written"
+    engine = create_engine(normalize_url(url))
+    with engine.begin() as db:
+        item = db.execute(
+            text("SELECT item_id FROM corpus.content_items WHERE natural_id = 'item:z'")
+        ).scalar_one()
+        _retire(db, item)
+    engine.dispose()
+    _write(tmp_path, BASE + ".cleaned.txt", "Cleaned one.\n")
+    monkeypatch.setenv(ENV_STRICT, "1")
+    OUTCOMES.clear()
+    stamp = "SELECT updated_at FROM corpus.content_items WHERE item_id = :i"
+    revision = "SELECT revision FROM corpus.corpus_revision"
+    before = (
+        conn.execute(text(stamp), {"i": item}).scalar_one(),
+        conn.execute(text(revision)).one(),
+    )
+    with caplog.at_level("WARNING", logger=corpus_writer.__name__):
+        assert sync_episode(meta, transcript) == "unchanged"
+    # The refusal itself writes nothing: no stamp, no revision bump (sync_documents stamps only
+    # for a document it wrote, bump_revision looks for a write of this transaction).
+    after = (
+        conn.execute(text(stamp), {"i": item}).scalar_one(),
+        conn.execute(text(revision)).one(),
+    )
+    assert after == before
+    assert OUTCOMES["retired_document"] == 1 and OUTCOMES["unchanged"] == 1
+    assert corpus_writer._DEFERRED == {}
+    assert any("retired" in r.getMessage() for r in caplog.records)
+    assert _versions(conn, item, "cleaned") == []
+
+
+def test_a_retired_variant_does_not_pair_the_ad_map_with_another_document(
+    pipeline_db: None,
+    url: str,  # noqa: F811
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    """Files and documents are paired by position (``write_modules``): raw, cleaned (retired) and
+    adfree files give two documents, and the ad map must stay with the adfree one."""
+    transcript = _write(tmp_path, BASE + ".txt", "Raw one.\n")
+    meta = _metadata(tmp_path, "item:p")
+    assert sync_episode(meta, transcript) == "written"
+    engine = create_engine(normalize_url(url))
+    with engine.begin() as db:
+        item = db.execute(
+            text("SELECT item_id FROM corpus.content_items WHERE natural_id = 'item:p'")
+        ).scalar_one()
+        _retire(db, item)
+    engine.dispose()
+    _write(tmp_path, BASE + ".cleaned.txt", "Cleaned one.\n")
+    _write(tmp_path, BASE + ".adfree.txt", "Free one.\n")
+    (tmp_path / (BASE + ".adfree.admap.json")).write_text('{"cuts": [[0, 1]]}', encoding="utf-8")
+    assert sync_episode(meta, transcript) == "written"
+    adfree = conn.execute(
+        text("SELECT document_id FROM corpus.documents WHERE item_id = :i AND variant = 'adfree'"),
+        {"i": item},
+    ).scalar_one()
+    assert conn.execute(
+        text("SELECT document_id FROM corpus.podcast_ad_maps WHERE item_id = :i"), {"i": item}
+    ).all() == [(adfree,)]
+    assert _versions(conn, item, "cleaned") == []
 
 
 def test_a_synced_segment_stores_its_speaker_fields_as_the_importer_does(
@@ -481,6 +663,33 @@ def test_a_sync_writes_the_source_and_item_rows_then_its_documents(
     assert (again["updated_at"], again["item_id"]) == (item["updated_at"], item["item_id"])
     held = conn.execute(text("SELECT count(*) FROM corpus.job_leases")).scalar_one()
     assert held == 0
+
+
+def test_the_nightlys_new_episode_of_a_public_show_is_public_at_once(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """RFC-138 (database, 2026-12-11): once corpus_0034 has set an existing show public, the next
+    episode the nightly writes takes the show's audience, not the column's ``review``, and the
+    public sees it."""
+    from podcast_scraper.db import graph
+    from podcast_scraper.db.viewer import Viewer
+
+    first = _write(tmp_path, BASE + ".txt", "Hello.\n")
+    assert sync_episode(_metadata(tmp_path, "item:p1"), first) == "written"
+    source = _row(conn, "sources", _source_of(_doc("item:p1")))
+    conn.execute(
+        text("UPDATE corpus.sources SET audience = 'public' WHERE source_id = :s"),
+        {"s": source["source_id"]},
+    )
+    conn.commit()
+    (tmp_path / "p2").mkdir()
+    second = _write(tmp_path / "p2", BASE + ".txt", "Again.\n")
+    assert sync_episode(_metadata(tmp_path / "p2", "item:p2"), second) == "written"
+    item = _row(conn, "content_items", "item:p2")
+    c = corpus_metadata.tables["corpus.content_items"]
+    public = set(conn.execute(select(c.c.item_id).where(graph._served(c, Viewer.PUBLIC))).scalars())
+    assert (item["audience"], item["item_id"] in public) == ("public", True)
+    conn.rollback()
 
 
 def test_a_changed_item_overwrites_its_row(
@@ -1156,7 +1365,11 @@ def test_a_translated_item_writes_its_source_raw_and_its_render_en(
 ) -> None:
     _write(tmp_path, BASE + ".txt", "Hello.\n")
     _write(tmp_path, BASE + ".es.txt", "Hola.\n")
-    _write(tmp_path, BASE + ".translation.json", "{}")
+    _write(
+        tmp_path,
+        BASE + ".translation.json",
+        json.dumps({"status": "translated", "units": [{"unit_id": "t0000.u01"}]}),
+    )
     for name, words in ((".segments.json", "Hello."), (".es.segments.json", "Hola.")):
         cue = [{"start": 0.0, "end": 1.0, "text": words, "char_start": 0, "char_end": 6}]
         _write(tmp_path, BASE + name, json.dumps(cue))
@@ -1186,6 +1399,237 @@ def test_a_podcasts_changed_transcript_is_counted_replaced_with_one_document_row
     assert sync_episode(meta, transcript) == "replaced"
     item = _row(conn, "content_items", "item:s1")["item_id"]
     assert _versions(conn, item) == [(2, "retranscribed", False)]
+
+
+def test_an_episode_whose_transcript_was_not_translated_syncs_its_body_raw(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """#2776: the stage writes a units-less, "skipped" ledger (only the title and description in
+    English) beside an untranslated Spanish body. The nightly writer syncs the body as ``raw``; it
+    was refused as an English render with no source while the ledger's existence meant a swap."""
+    doc = _doc("item:es1", language="es", title="Senderos")
+    doc["feed"]["language"] = "es"
+    meta = _metadata(tmp_path, "item:es1", doc)
+    transcript = _write(tmp_path, BASE + ".txt", "Hola.\n")
+    _write(
+        tmp_path,
+        BASE + ".translation.json",
+        json.dumps(
+            {
+                "status": "skipped",
+                "skip_reason": "not_a_diarized_screenplay",
+                "units": [],
+                "title_en": "Trails",
+            }
+        ),
+    )
+    assert sync_episode(meta, transcript) == "written"
+    item = _row(conn, "content_items", "item:es1")["item_id"]
+    assert _versions(conn, item, "raw") == [(1, "created", False)]
+    assert _versions(conn, item, "en") == []
+
+
+def _spanish_episode(tmp_path: Path, natural_id: str) -> tuple[Path, Path]:
+    doc = _doc(natural_id, language="es", title="Senderos")
+    doc["feed"]["language"] = "es"
+    return _metadata(tmp_path, natural_id, doc), _write(tmp_path, BASE + ".txt", "Hola.\n")
+
+
+def _translated(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        BASE + ".translation.json",
+        json.dumps({"status": "skipped", "units": [], "title_en": "Trails"}),
+    )
+
+
+def _title(conn: Connection, natural_id: str) -> tuple[str, Any]:  # noqa: F811
+    row = _row(conn, "content_items", natural_id)
+    return row["title"], (row["type_attrs"] or {}).get("title_original")
+
+
+def test_the_first_nightly_order_writes_the_english_title_with_its_source(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Item 10 / #2776: the translation stage runs before the episode's rows sync
+    (metadata_generation.py), so the row's first write is already English."""
+    meta, transcript = _spanish_episode(tmp_path, "item:es2")
+    _translated(tmp_path)
+    assert sync_episode(meta, transcript) == "written"
+    assert _title(conn, "item:es2") == ("Trails", "Senderos")
+
+
+def test_a_translation_written_after_the_row_reaches_it_at_the_next_sync(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Item 10 / #2776: a row written before its translation (a retry, ``translate_only``) gets
+    the English title and keeps the source beside it when the episode syncs again."""
+    meta, transcript = _spanish_episode(tmp_path, "item:es3")
+    assert sync_episode(meta, transcript) == "written"
+    assert _title(conn, "item:es3") == ("Senderos", None)
+    _translated(tmp_path)
+    sync_episode(meta, transcript)
+    assert _title(conn, "item:es3") == ("Trails", "Senderos")
+
+
+def _english_row(
+    tmp_path: Path, conn: Connection, natural_id: str  # noqa: F811
+) -> tuple[Path, Path]:
+    meta, transcript = _spanish_episode(tmp_path, natural_id)
+    _translated(tmp_path)
+    assert sync_episode(meta, transcript) == "written"
+    assert _title(conn, natural_id) == ("Trails", "Senderos")
+    return meta, transcript
+
+
+def test_a_resync_with_no_transcript_keeps_the_english_title(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Batch 3 (2): a re-sync that reads no translation keeps the stored English title while the
+    source's title is the one the row was translated from."""
+    meta, _ = _english_row(tmp_path, conn, "item:es4")
+    sync_episode(meta, None)
+    assert _title(conn, "item:es4") == ("Trails", "Senderos")
+
+
+@pytest.mark.parametrize("left", [None, "not json {", json.dumps({"title_en": ""})])
+def test_a_resync_whose_translation_is_gone_unreadable_or_empty_keeps_the_english_title(
+    pipeline_db: None, conn: Connection, tmp_path: Path, left: Optional[str]  # noqa: F811
+) -> None:
+    meta, transcript = _english_row(tmp_path, conn, "item:es5")
+    sidecar = tmp_path / (BASE + ".translation.json")
+    if left is None:
+        sidecar.unlink()
+    else:
+        sidecar.write_text(left, encoding="utf-8")
+    sync_episode(meta, transcript)
+    assert _title(conn, "item:es5") == ("Trails", "Senderos")
+
+
+def test_a_renamed_source_with_no_translation_takes_its_new_title(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The kept English is the translation of the old source title; a feed that renamed the
+    episode serves the new title until the stage translates it."""
+    meta, transcript = _english_row(tmp_path, conn, "item:es6")
+    (tmp_path / (BASE + ".translation.json")).unlink()
+    doc = _doc("item:es6", language="es", title="Caminos")
+    doc["feed"]["language"] = "es"
+    _metadata(tmp_path, "item:es6", doc)
+    sync_episode(meta, transcript)
+    assert _title(conn, "item:es6") == ("Caminos", None)
+
+
+def _described_row(
+    tmp_path: Path, conn: Connection, natural_id: str  # noqa: F811
+) -> tuple[Path, Path]:  # noqa: F811
+    doc = _doc(natural_id, language="es", title="Senderos", description="Charlas sobre senderos.")
+    doc["feed"]["language"] = "es"
+    meta = _metadata(tmp_path, natural_id, doc)
+    transcript = _write(tmp_path, BASE + ".txt", "Hola.\n")
+    _write(
+        tmp_path,
+        BASE + ".translation.json",
+        json.dumps({"title_en": "Trails", "description_en": "Talks about trails."}),
+    )
+    assert sync_episode(meta, transcript) == "written"
+    assert _description(conn, natural_id) == ("Talks about trails.", "Charlas sobre senderos.")
+    return meta, transcript
+
+
+def _description(conn: Connection, natural_id: str) -> tuple[Any, Any]:  # noqa: F811
+    attrs = _row(conn, "content_items", natural_id)["type_attrs"] or {}
+    return attrs.get("description"), attrs.get("description_original")
+
+
+def test_a_resync_with_no_translation_keeps_the_english_description(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Batch 3 (2), every surface in English: the episode's description is kept as its title is."""
+    meta, transcript = _described_row(tmp_path, conn, "item:es7")
+    (tmp_path / (BASE + ".translation.json")).unlink()
+    sync_episode(meta, transcript)
+    assert _description(conn, "item:es7") == ("Talks about trails.", "Charlas sobre senderos.")
+    assert _title(conn, "item:es7") == ("Trails", "Senderos")
+
+
+def test_a_changed_description_with_no_translation_takes_the_new_text(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta, transcript = _described_row(tmp_path, conn, "item:es8")
+    (tmp_path / (BASE + ".translation.json")).unlink()
+    doc = _doc("item:es8", language="es", title="Senderos", description="Charlas nuevas.")
+    doc["feed"]["language"] = "es"
+    _metadata(tmp_path, "item:es8", doc)
+    sync_episode(meta, transcript)
+    assert _description(conn, "item:es8") == ("Charlas nuevas.", None)
+
+
+def _show_episode(tmp_path: Path, show_title: str) -> Path:
+    from tests.unit.podcast_scraper.db.test_show_english import _CATEGORY, _DESCRIPTION
+
+    run = tmp_path / "feeds" / "rss_es" / "run_20261211-000000" / "metadata"
+    run.mkdir(parents=True, exist_ok=True)
+    doc = _doc("item:es9", language="es", title="Senderos")
+    doc["feed"].update(
+        title=show_title, description=_DESCRIPTION, category=_CATEGORY, language="es"
+    )
+    (run / (BASE + ".txt")).write_text("Hola.\n", encoding="utf-8")
+    return _metadata(run, "item:es9", doc)
+
+
+def _show_row(conn: Connection) -> tuple[Any, Any, Any, Any, Any, Any]:  # noqa: F811
+    row = _row(conn, "sources", source_natural_id(_doc("item:es9")))
+    attrs = row["type_attrs"] or {}
+    return (
+        row["title"],
+        attrs.get("title_original"),
+        attrs.get("feed_description"),
+        attrs.get("feed_description_original"),
+        row["category"],
+        attrs.get("category_original"),
+    )
+
+
+def _english_show(tmp_path: Path, conn: Connection) -> Path:  # noqa: F811
+    from tests.unit.podcast_scraper.db.test_show_english import (
+        _CATEGORY,
+        _DESCRIPTION,
+        _show,
+        _TITLE,
+    )
+
+    meta = _show_episode(tmp_path, _TITLE)
+    show_file = tmp_path / "feeds" / "rss_es" / "show.translation.json"
+    show_file.write_text(json.dumps(_show()), encoding="utf-8")
+    assert sync_episode(meta, meta.with_name(BASE + ".txt")) == "written"
+    english = _show()["description_en"]
+    assert _show_row(conn) == ("Trail Sessions", _TITLE, english, _DESCRIPTION, "Sports", _CATEGORY)
+    show_file.unlink()
+    return meta
+
+
+def test_a_resync_with_no_show_file_keeps_the_shows_english(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """The show's name, description and category, kept as an episode's title is."""
+    meta = _english_show(tmp_path, conn)
+    before = _show_row(conn)
+    sync_episode(meta, meta.with_name(BASE + ".txt"))
+    assert _show_row(conn) == before
+
+
+def test_a_renamed_show_with_no_show_file_takes_its_new_name(
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    from tests.unit.podcast_scraper.db.test_show_english import _CATEGORY
+
+    _english_show(tmp_path, conn)
+    meta = _show_episode(tmp_path, "Charlas de Sendero")
+    sync_episode(meta, meta.with_name(BASE + ".txt"))
+    title, original, _, _, category, category_original = _show_row(conn)
+    assert (title, original) == ("Charlas de Sendero", None)
+    assert (category, category_original) == ("Sports", _CATEGORY)
 
 
 def test_every_content_type_the_writers_write_states_its_version_policy() -> None:
@@ -1343,7 +1787,10 @@ def test_after_an_import_a_synced_item_keeps_the_columns_its_imported_items_stat
     _metadata(run, "item:old", old)
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:
-        assert import_corpus(db, tmp_path, registry=Registry(publishers=())).refused == []
+        assert (
+            import_corpus(db, tmp_path, registry=Registry(publishers=()), unlisted="review").refused
+            == []
+        )
     engine.dispose()
     new = _doc("item:new", published_date="2026-11-01T00:00:00+00:00")
     assert sync_episode(_metadata(run, "item:new", new), None) == "no_files"
@@ -1418,7 +1865,10 @@ def test_a_reimport_after_a_sync_is_accepted(
     assert sync_episode(meta, None) == "no_files"
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:
-        assert import_corpus(db, tmp_path, registry=Registry(publishers=())).refused == []
+        assert (
+            import_corpus(db, tmp_path, registry=Registry(publishers=()), unlisted="review").refused
+            == []
+        )
     engine.dispose()
 
 
@@ -1593,6 +2043,110 @@ def test_a_news_items_kg_stores_its_feeds_own_attributes_on_its_source(
     assert _row(conn, "sources", "source:0001")["title"] == "The Example Times"
 
 
+def _news_kg_with_publisher(meta: Path) -> None:
+    """The KG file ``kg/v3_file.py`` writes when the registry names the item's source: its
+    publisher's Organization node and the PUBLISHED_BY edge."""
+    _news_kg(meta, {"title": "Example feed", "source_kind": "news"})
+    path = meta.with_name("0001 - A headline.kg.json")
+    kg = json.loads(path.read_text(encoding="utf-8"))
+    kg["nodes"].append(
+        {
+            "id": "org:example-times",
+            "type": "Organization",
+            "properties": {"name": "The Example Times", "label": "The Example Times"},
+        }
+    )
+    kg["edges"].append({"type": "PUBLISHED_BY", "from": "source:0001", "to": "org:example-times"})
+    path.write_text(json.dumps(kg), encoding="utf-8")
+
+
+def _publisher_of(db: Connection, natural_id: str = "source:0001") -> object:
+    return db.execute(
+        text("SELECT publisher_id FROM corpus.sources WHERE natural_id = :n"), {"n": natural_id}
+    ).scalar_one()
+
+
+def _entity_id(db: Connection, natural_id: str) -> object:
+    return db.execute(
+        text("SELECT entity_id FROM corpus.entities WHERE natural_id = :n"), {"n": natural_id}
+    ).scalar_one_or_none()
+
+
+def test_the_first_item_of_a_registered_source_sets_its_publisher(
+    pipeline_db: None, news_registry: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """``sources.publisher_id`` (the rows graph's PUBLISHED_BY) is the registry's publisher's
+    entity, set by the item's own sync: the org's entity row is written by the KG import, so the
+    source is merged after it (batch 3, database 2026-12-11)."""
+    meta, body = _news_item(tmp_path)
+    _news_kg_with_publisher(meta)
+    assert sync_episode(meta, body) == "written"
+    org = _entity_id(conn, "org:example-times")
+    assert org is not None and _publisher_of(conn) == org
+
+
+def test_no_entity_row_for_the_publisher_leaves_it_null_and_creates_none(
+    pipeline_db: None, news_registry: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta, body = _news_item(tmp_path)
+    _news_kg(meta, {"title": "Example feed", "source_kind": "news"})
+    assert sync_episode(meta, body) == "written"
+    assert _publisher_of(conn) is None
+    assert _entity_id(conn, "org:example-times") is None
+
+
+def test_a_source_the_registry_drops_loses_its_publisher(
+    pipeline_db: None,  # noqa: F811
+    news_registry: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from podcast_scraper.publishers import Registry
+
+    meta, body = _news_item(tmp_path)
+    _news_kg_with_publisher(meta)
+    assert sync_episode(meta, body) == "written"
+    assert _publisher_of(conn) is not None
+    source_id = _row(conn, "sources", "source:0001")["source_id"]
+    monkeypatch.setattr(corpus_writer, "_REGISTRY", Registry(()))
+    corpus_writer.merge_source(conn, source_id, registry=corpus_writer._registry())
+    assert _publisher_of(conn) is None
+
+
+def test_merge_source_without_a_registry_keeps_the_publisher(
+    pipeline_db: None, news_registry: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta, body = _news_item(tmp_path)
+    _news_kg_with_publisher(meta)
+    assert sync_episode(meta, body) == "written"
+    org = _publisher_of(conn)
+    source_id = _row(conn, "sources", "source:0001")["source_id"]
+    corpus_writer.merge_source(conn, source_id)
+    assert _publisher_of(conn) == org
+
+
+def test_a_source_with_no_served_item_still_gets_its_publisher(
+    pipeline_db: None, news_registry: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta, body = _news_item(tmp_path)
+    _news_kg_with_publisher(meta)
+    assert sync_episode(meta, body) == "written"
+    conn.execute(text("UPDATE corpus.sources SET publisher_id = NULL"))
+    conn.execute(text("UPDATE corpus.content_items SET served = 0, unusable = true"))
+    source_id = _row(conn, "sources", "source:0001")["source_id"]
+    assert corpus_writer.merge_source(conn, source_id, registry=corpus_writer._registry())
+    assert _publisher_of(conn) == _entity_id(conn, "org:example-times")
+
+
+def test_a_podcast_the_registry_does_not_name_has_no_publisher(
+    pipeline_db: None, news_registry: None, conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    meta, doc = _art_episode(tmp_path)
+    sync_episode(meta, None)
+    assert _publisher_of(conn, _source_of(doc)) is None
+
+
 def test_a_news_kg_whose_source_node_holds_an_unknown_key_is_refused(
     pipeline_db: None,  # noqa: F811
     news_registry: None,
@@ -1715,7 +2269,7 @@ def test_the_nightly_writes_a_news_items_kg_rows_as_the_importer_does(
     conn.rollback()
     _empty_corpus(url)
     with conn.begin():
-        import_corpus(conn, tmp_path, derived=False)
+        import_corpus(conn, tmp_path, derived=False, unlisted="review")
         imported = _kg_rows_of(conn, sorted(files))
         conn.rollback()
     assert any(rows["item_nodes"] for rows in imported.values() if isinstance(rows, dict))
@@ -2033,14 +2587,14 @@ def test_under_rows_replacing_a_transcript_while_gi_rows_are_kept_refuses_the_it
     corpus_writer.OUTCOMES.clear()
     changed = _write(tmp_path, BASE + ".txt", "Hello, renamed.\n")
     with caplog.at_level("WARNING", logger=corpus_writer.logger.name):
-        assert sync_episode(meta, changed) == "refused"
+        assert sync_episode(meta, changed, written=[changed]) == "refused"
     assert corpus_writer.OUTCOMES["refused"] == 1
     assert any("insights would lose their evidence" in r.getMessage() for r in caplog.records)
     assert _evidence_state(conn) == before
     conn.rollback()
     monkeypatch.setenv(corpus_writer.ENV_STRICT, "1")
     with pytest.raises(corpus_writer.SyncFailed, match="insights would lose their evidence"):
-        sync_episode(meta, changed)
+        sync_episode(meta, changed, written=[changed])
 
 
 def test_under_rows_replacing_a_transcript_with_a_gi_file_of_this_runs_replaces_it(
@@ -2061,7 +2615,7 @@ def test_under_rows_replacing_a_transcript_with_a_gi_file_of_this_runs_replaces_
     monkeypatch.setattr(stage_hooks, "artifact_rows", hooks)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     changed = _write(tmp_path, BASE + ".txt", "Hello, renamed.\n")
-    assert sync_episode(meta, changed, written=[gi]) == "replaced"
+    assert sync_episode(meta, changed, written=[gi, changed]) == "replaced"
     assert seen == [gi]
 
 
@@ -2098,6 +2652,61 @@ def test_under_rows_a_deferred_entry_whose_run_wrote_gi_gives_the_hooks_its_file
     )
     assert corpus_writer.retry_deferred(str(tmp_path)) == 0
     assert seen == [gi]
+
+
+def _gi_hooks(monkeypatch: pytest.MonkeyPatch) -> None:
+    from podcast_scraper import stage_hooks
+
+    monkeypatch.setattr(stage_hooks, "artifact_rows", lambda meta, gi, kg: ["written"])
+
+
+def test_under_rows_a_transcript_file_this_run_did_not_write_never_replaces_the_stored_rows(
+    pipeline_db: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    """A rows migration changes a stored item's transcript rows and leaves its files as they were
+    (0082 cuts ads from rows only). A later run that rewrites the item's GI and none of its
+    transcripts must not rebuild the rows from those older files: that would undo the migration."""
+    meta, gi = _item_with_evidence(conn, tmp_path)
+    stale = _write(tmp_path, BASE + ".txt", "Hello, before the migration.\n")
+    before = _evidence_state(conn)
+    conn.rollback()
+    _gi_hooks(monkeypatch)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    assert sync_episode(meta, stale, written=[gi]) != "replaced"
+    assert _evidence_state(conn) == before
+
+
+def test_under_rows_a_deferred_entry_that_wrote_no_transcript_never_replaces_the_stored_rows(
+    pipeline_db: None,
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    meta, gi = _item_with_evidence(conn, tmp_path)
+    stale = _write(tmp_path, BASE + ".txt", "Hello, before the migration.\n")
+    before = _evidence_state(conn)
+    conn.rollback()
+    _gi_hooks(monkeypatch)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    run = tmp_path / "run_1"
+    run.mkdir()
+    (run / corpus_writer.DEFERRED_FILE).write_text(
+        json.dumps(
+            {
+                "metadata": str(meta),
+                "transcript": str(stale),
+                "change_kind": RETRANSCRIBED,
+                "written": [str(gi)],
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    corpus_writer.retry_deferred(str(tmp_path))
+    assert _evidence_state(conn) == before
 
 
 def test_under_rows_a_news_items_mineable_false_clears_when_its_metadata_stops_stating_it(

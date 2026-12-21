@@ -23,7 +23,8 @@
   - `web/workbench/src/components/search/NewsResultRow.vue` (the news row)
   - `web/workbench/src/components/news/ArticleRailPanel.vue` (the article card)
   - `web/workbench/src/api/newsApi.ts`; server: `GET /api/corpus/news/items`,
-    `GET /api/corpus/news/item`, `content_types` on `GET /api/search` and `GET /api/health`
+    `GET /api/corpus/news/item`, `GET /api/corpus/news/publishers`, `content_types` on
+    `GET /api/search` and `GET /api/health`
 
 **Where it renders (2026-11-18).** The Type chip shows in the Query Workspace chip bar when the corpus holds news; news hits render as `NewsResultRow`, interleaved with podcast rows in the server's order; the `article` subject kind opens `ArticleRailPanel`; the `news` token is in `theme/tokens.css` and UXS-001. Not yet: the compact launcher's chip row, and every other view (Library, Digest, Dashboard, the graph), which News 1.0's acceptance adds.
 
@@ -230,6 +231,15 @@ body text.
 
 ### The node rail: "In the news"
 
+> **2026-12-11:** read with [RFC-139](../rfc/RFC-139-every-entity-every-source.md): a topic, person
+> or organisation is one entity whatever sources name it, and a source setting or chip is a
+> read-time filter ([ADR-188](../adr/ADR-188-settings-filter-what-is-shown.md)). This rail's
+> layout is kept. This rail is the Workbench's, an operator surface with no source settings, so its
+> type chip defaults to every source type; Player's entity pages have no chip, and their articles
+> section follows Show news (the operator, 2026-12-11; RFC-139 §7 row 10a). A theme's
+> `news_members` (below) is superseded (RFC-139 §7 row 4a): once themes form from every type's
+> topics, the rail reads its members' articles.
+
 On a topic, person or organisation rail (`NodeDetail`), below the podcast items section, a section
 **In the news** lists the news items whose KG names the node (`POST /api/corpus/node-episodes`
 with `content_types` including `news_article`, field `news_items`), newest first, five shown with
@@ -247,12 +257,26 @@ with `news=1` (`AppClusterCardWithNews`: `articles`, `article_count`).
 
 ### The Library: News mode
 
-A segmented control at the top of the Library: **Podcasts** (default) | **News**. News mode lists
-the news items newest first (`GET /api/corpus/news/items`, paged 50), each as the news result row
-without a score. A publisher filter (a select of the publishers present) narrows it to one
-publisher (`publisher_id`); choosing a publisher's name in a row does the same. This is the
-publisher page: the publisher's name and domain head the list. `data-testid="library-mode-news"`,
-`library-news-list`, `library-news-publisher`.
+The Library picks a source, then a view of it (the operator, 2026-12-10). The top row is the
+source, **Podcasts** (default) | **News**, shown only when the corpus holds news
+(`data-testid="library-mode-podcasts"`, `library-mode-news`). The row below is the source's view:
+Podcasts has **Shows** | **Episodes** (`library-mode-shows`, `library-mode-episodes`); News has
+**Publishers** | **Articles** (`library-view-publishers`, `library-view-articles`), Articles by
+default.
+
+- **Articles** lists the news items newest first (`GET /api/corpus/news/items`, paged 50), each as
+  the news result row without a score. A publisher filter (a select of every publisher,
+  `GET /api/corpus/news/publishers`) narrows it to one publisher (`publisher_id`); choosing a
+  publisher's name in a row does the same. This is the publisher page: the publisher's name and
+  domain head the list. `library-news-list`, `library-news-publisher`.
+- **Publishers** is a grid of every publisher a shown item names, most articles first
+  (`GET /api/corpus/news/publishers`): name, domain, article count, latest article. A card opens
+  Articles on that publisher (`news-publisher-card-<id>`). A line under it counts the articles that
+  name no publisher. No logo yet: `icon_url` is player-api's route, which the corpus API does not
+  serve.
+
+Every way into News from elsewhere (the Digest's "See all in Library", a publisher on an article or
+a news row) opens News, Articles, whichever Podcasts view was last used.
 
 ### The Digest: a news band
 
@@ -337,7 +361,7 @@ No graph change in News 1.0. Article and publisher nodes are later (see Scope).
 | `news` token values | `#9fb7d0` / `#3d5a7a` | Open | Pick against the shipped palette in both themes |
 | Token names `news`, `news-foreground` | | Frozen once built | Used by tests and later types' labels |
 | Summary clamp on the row | 3 lines | Open | Same clamp as the podcast item summary row |
-| Type chip default | Podcasts | Frozen | RFC-134: podcast surfaces see news only when asked |
+| Type chip default | Podcasts | Frozen; amended 2026-12-11 for entity rails | RFC-134: podcast surfaces see news only when asked. 2026-12-11: on the Workbench's entity rails, every source type (RFC-139 §7 row 10a) |
 
 ## Acceptance criteria (for issues / review)
 

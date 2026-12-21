@@ -15,6 +15,7 @@ from typing import Any, Dict, List
 import pytest
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import catalog_cache
 from tests.integration.conftest import APP_VALIDATION_CORPUS
 
@@ -80,7 +81,7 @@ def rebuilt() -> Dict[str, Any]:
     from podcast_scraper.db.schema import entities
     from tests._corpus_rows import corpus_rows_settled
 
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv(ENV_SERVED_FROM_ROWS, "1")
         with corpus_rows_settled(), read_connection(corpus_ro_engine()) as conn:

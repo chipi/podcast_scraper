@@ -323,6 +323,41 @@ describe('NodeDetail', () => {
     expect(w.find('[data-testid="node-detail-full-quote-copy"]').exists()).toBe(true)
   })
 
+  it('says a translated quote is translated, and from which language (item 10)', () => {
+    // The GI marks a translated episode's quote (artifacts_from_rows: `translation`, from the
+    // evidence's `translated_from`); Player labels it "Translated from Spanish", and Studio's
+    // graph rail showed the English with no word that it was translated (database 2026-12-14).
+    const art = artifactOf([
+      {
+        id: 'quote:es',
+        type: 'Quote',
+        properties: {
+          text: 'We build paths that last.',
+          translation: { translated: true, source_language: 'es' },
+        },
+      },
+      { id: 'quote:en', type: 'Quote', properties: { text: 'Said in English.' } },
+      {
+        id: 'quote:kept',
+        type: 'Quote',
+        properties: { text: 'Kept as said.', translation: { translated: false, source_language: 'es' } },
+      },
+    ])
+    const translated = mountDetail({ viewArtifact: art, nodeId: 'quote:es' })
+    const marker = translated.find('[data-testid="node-detail-translated-from"]')
+    expect(marker.text()).toBe('Translated from Spanish')
+    expect(marker.attributes('data-lang')).toBe('es')
+    // The marker says it; the raw `translation` object is not listed again as a property row
+    // (the production build showed `Translation {"translated":true,…}`, 2026-12-16).
+    expect(translated.text()).not.toContain('Translation')
+    expect(translated.text()).not.toContain('source_language')
+    for (const id of ['quote:en', 'quote:kept']) {
+      const w = mountDetail({ viewArtifact: art, nodeId: id })
+      expect(w.find('[data-testid="node-detail-full-quote"]').exists()).toBe(true)
+      expect(w.find('[data-testid="node-detail-translated-from"]').exists()).toBe(false)
+    }
+  })
+
   it('resolves a bare subject id against a GI/KG-prefixed merged node (#967↔#974)', () => {
     // On a real merged corpus ``mergeGiKg`` prefixes GI ids (``g:``); a search hit / subject
     // carries the BARE id (``quote:1``). Exact-match resolution missed the prefixed node, so

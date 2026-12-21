@@ -1,0 +1,17 @@
+== m0068_measure
+SET
+natural_id | source | cls | quotes
+1_2766053 | podcast:sha256ccef3c8cf2651fb68610ffada284fd9821ab9926ce4d18b92707809c3f615c18 | a_typed:unidentified | 1
+4388d737-726c-412f-8545-13c2c66188ca | podcast:sha256ceb95a75836de81552f6b5ec05058d32bff1dd838fbeed453d4cad9d8c370c4b | b_other_person | 1
+4791b7dd-b149-47de-9adf-b12621a29677 | podcast:sha25668377a5abbfeba1c8b90187043e47c2b5caf033eb969947929e74c735312e07e | b_other_person | 1
+78ae3b32-d001-4795-870d-b572603b56ed | podcast:sha256b41b6eb1863c33d7c72aa1ce79d078b13cbce91437a41ee6afbf3ed319816da4 | a_typed:unknown | 12
+8e9fff8c-956f-417c-a2aa-e1f928ef75f4 | podcast:sha256b41b6eb1863c33d7c72aa1ce79d078b13cbce91437a41ee6afbf3ed319816da4 | a_typed:unknown | 9
+bd9c4159-2dec-4a95-af06-e7a92faea686 | podcast:sha256b41b6eb1863c33d7c72aa1ce79d078b13cbce91437a41ee6afbf3ed319816da4 | a_typed:unknown | 12
+(6 rows)
+== c_mv_b
+SET
+natural_id | source | cls | quotes
+78ae3b32-d001-4795-870d-b572603b56ed | podcast:sha256b41b6eb1863c33d7c72aa1ce79d078b13cbce91437a41ee6afbf3ed319816da4 | a_typed:unknown | 12
+8e9fff8c-956f-417c-a2aa-e1f928ef75f4 | podcast:sha256b41b6eb1863c33d7c72aa1ce79d078b13cbce91437a41ee6afbf3ed319816da4 | a_typed:unknown | 9
+bd9c4159-2dec-4a95-af06-e7a92faea686 | podcast:sha256b41b6eb1863c33d7c72aa1ce79d078b13cbce91437a41ee6afbf3ed319816da4 | a_typed:unknown | 12
+(3 rows)

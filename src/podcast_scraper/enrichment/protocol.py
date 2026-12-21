@@ -104,6 +104,19 @@ class EpisodeArtifactBundle:
     # Set when the corpus is served from rows (enrichment.rows_inputs): the loaders read the
     # item's documents by it, and the three input paths are None.
     item_id: int | None = None
+    # The item's audience (RFC-138 §4): a ``review`` episode is enriched like any other but feeds
+    # no corpus-wide output. Files mode has no audience, so what it finds is ``public``.
+    audience: str = "public"
+
+
+def aggregate_inputs(
+    bundles: list[EpisodeArtifactBundle] | None,
+) -> list[EpisodeArtifactBundle] | None:
+    """What a corpus-wide output is built from: the ``public`` bundles (RFC-138 §4). A show in
+    review joins the themes, storylines and other aggregates when it is published."""
+    if bundles is None:
+        return None
+    return [b for b in bundles if b.audience == "public"]
 
 
 @dataclass(frozen=True)
@@ -225,10 +238,10 @@ class RunContext:
     tier: str  # serialized ``EnricherTier``
     attempt: int  # 1-indexed; bumps on retry
     job_id: str  # jobs-API record id (== run_id for standalone enrichment)
-    # Cooperative cancel signal shared across parallel enrichers in
-    # the same run. Long-running enricher bodies check
-    # ``ctx.cancel_event.is_set()`` between batches and bail with
-    # status == "cancelled" + partial-output preservation.
+    # Cooperative cancel signal of this attempt: set when its hard cap fires and whenever the
+    # run's own event is set (Ctrl-C, the run cost cap); setting it does not cancel the run.
+    # Long-running enricher bodies check ``ctx.cancel_event.is_set()`` between batches and bail
+    # with status == "cancelled" + partial-output preservation.
     cancel_event: asyncio.Event
 
 

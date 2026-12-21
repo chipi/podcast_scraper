@@ -184,24 +184,43 @@ def _read_events(path: Path) -> List[Dict[str, Any]]:
     return out
 
 
-def _fold_events(feed_dir: Path) -> Dict[str, Any]:
-    """Runs, host detections and recent errors from the newest run event files."""
+def _recent_runs(
+    feed_dir: Path, feed: Optional[Dict[str, Any]]
+) -> List[tuple[Optional[str], List[Dict[str, Any]]]]:
+    """The newest runs' events, newest run first, as ``(run name, events)``.
+
+    With a pipeline database, the feed's ``source_events`` rows (batch 3 item 46), a run named by
+    its ``ingestion_runs`` key; else the newest ``show_events/<run>.jsonl`` files by time.
+    """
+    from podcast_scraper.db.settings import pipeline_is_configured
+
+    if pipeline_is_configured() and feed and feed.get("feed_id"):
+        from podcast_scraper.db.corpus_keys import source_natural_id
+        from podcast_scraper.db.operations_rows import recent_source_events
+
+        return recent_source_events(
+            source_natural_id({"feed": {"feed_id": feed["feed_id"]}}), RECENT_RUNS
+        )
     from .show_events import EVENTS_SUBDIR
 
     files = sorted(
         (feed_dir / EVENTS_SUBDIR).glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True
     )[:RECENT_RUNS]
+    return [(path.stem, _read_events(path)) for path in files]
+
+
+def _fold_events(feed_dir: Path, feed: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Runs, host detections and recent errors from the newest runs' events."""
     runs: List[Dict[str, Any]] = []
     detections: List[Dict[str, Any]] = []
     errors: List[Dict[str, Any]] = []
     refused = 0
-    for path in files:
-        events = _read_events(path)
+    for run_name, events in _recent_runs(feed_dir, feed):
         kinds = Counter(str(e.get("event_type")) for e in events)
         stamps = sorted(str(e.get("ts")) for e in events if e.get("ts"))
         runs.append(
             {
-                "run": path.stem,
+                "run": run_name,
                 "first_event": stamps[0] if stamps else None,
                 "last_event": stamps[-1] if stamps else None,
                 "events": dict(kinds),
@@ -213,7 +232,7 @@ def _fold_events(feed_dir: Path) -> Dict[str, Any]:
             if kind == "hosts_detected":
                 detections.append(
                     {
-                        "run": path.stem,
+                        "run": run_name,
                         "ts": e.get("ts"),
                         "hosts": e.get("hosts") or [],
                         "source": e.get("source"),
@@ -223,7 +242,7 @@ def _fold_events(feed_dir: Path) -> Dict[str, Any]:
             elif kind in _ERROR_KINDS:
                 errors.append(
                     {
-                        "run": path.stem,
+                        "run": run_name,
                         "ts": e.get("ts"),
                         "kind": kind,
                         "episode_id": e.get("episode_id"),
@@ -322,7 +341,7 @@ def build_show_metadata(feed_dir: Path) -> Optional[Dict[str, Any]]:
                         placed_per_host[host] += 1
 
     recorded = len(episodes) - checks[NO_RECORD]
-    events = _fold_events(feed_dir)
+    events = _fold_events(feed_dir, feed)
     return {
         "schema_version": SCHEMA_VERSION,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),

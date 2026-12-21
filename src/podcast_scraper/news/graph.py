@@ -19,6 +19,16 @@ from . import byline as byline_parser, document
 AUTHOR = "author"
 
 
+def publisher_scope(kg: Dict[str, Any]) -> Optional[str]:
+    """An article's join scope: its publisher, the ``PUBLISHED_BY`` edge :func:`extend` wrote
+    (the operator, 2026-12-11: "Publisher to news is what show is to podcast"). ``None`` when its
+    source matched no publisher: never a guess (ADR-180 rule 6)."""
+    for edge in kg.get("edges") or []:
+        if isinstance(edge, dict) and edge.get("type") == "PUBLISHED_BY" and edge.get("to"):
+            return str(edge["to"])
+    return None
+
+
 def extend(
     payload: Dict[str, Any], item: ItemContext, *, registry: Optional[Registry] = None
 ) -> Dict[str, Any]:

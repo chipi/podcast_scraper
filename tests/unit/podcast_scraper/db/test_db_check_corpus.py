@@ -7,6 +7,7 @@ import logging
 import re
 from collections.abc import Iterator
 from datetime import datetime, timezone
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -195,6 +196,8 @@ def _corpus(conn: Connection) -> SimpleNamespace:
             served=1,
             has_gi=True,
             has_transcript=True,
+            # Translated (#2776): its source title kept beside the English, embedded "#original".
+            type_attrs={"title_original": "Primeiro"},
         )
         .returning(content_items.c.item_id)
     ).scalar_one()
@@ -365,6 +368,8 @@ def _corpus(conn: Connection) -> SimpleNamespace:
         ("insight", "insight:1"),
         ("transcript", "chunk:ep-1:0"),
         ("episode_title", "ep-1"),
+        # A translated episode's source title, beside its English (#2776).
+        ("episode_title", "ep-1#original"),
         ("summary", "ep-1#b0"),
         ("kg_topic", "ep-1#topic:vibes"),
         ("storyline", "storyline:thc:vibes"),
@@ -459,6 +464,37 @@ def _update(table: str, assignment: str, where: str = "true") -> str:
     return f"UPDATE corpus.{table} SET {assignment} WHERE {where}"  # nosec B608
 
 
+#: A listed item of migration 0084 (shipped list) that has its cleaned transcript document again,
+#: with 0084 applied: the item is a second podcast episode, withheld so no served-item rule reads
+#: it.
+_LISTED_BY_0084 = "1_2721875"
+_ITEM_OF_0084 = (
+    "INSERT INTO corpus.content_items (natural_id, slug, source_id, external_item_id,"
+    " content_type, title, served, withheld, has_transcript) VALUES"
+    " ('1_2721875', 'listed', :source, 'listed', 'podcast_episode', 'T', 0, true, true)"
+)
+_CLEANED_OF_0084 = (
+    "INSERT INTO corpus.documents (item_id, kind, variant) SELECT item_id, 'transcript', 'cleaned'"
+    " FROM corpus.content_items WHERE natural_id = '1_2721875'"
+)
+_LEDGER_0084 = (
+    "INSERT INTO corpus.corpus_migrations (natural_id, status)"
+    " VALUES ('0084_cleaned_documents_deleted', '{status}')"
+)
+_CLEANED_BACK = [_ITEM_OF_0084, _CLEANED_OF_0084, _LEDGER_0084.format(status="applied")]
+
+_MIGRATION_OF_RETIRED = (
+    "INSERT INTO corpus.corpus_migrations (natural_id, status) VALUES ('0099_retiring', 'applied')"
+)
+#: A marker for the series of a document the fixture item has: the retiring migration's rows
+#: are gone and a writer wrote the series again.
+_RETIRED_WITH_DOCUMENT = (
+    "INSERT INTO corpus.documents_retired (item_id, kind, variant, migration_id) "
+    "SELECT d.item_id, d.kind, d.variant, m.migration_id FROM corpus.documents d, "
+    "corpus.corpus_migrations m WHERE d.item_id = :item AND m.natural_id = '0099_retiring' "
+    "LIMIT 1"
+)
+
 _HAS_BRIDGE = """type_attrs = type_attrs || '{"has_bridge": true}'"""
 _ENTITY_COLUMNS = "natural_id, type, label, normalized_label, canonical_id"
 
@@ -470,7 +506,9 @@ def _entity_sql(natural_id: str, canonical: str) -> str:
 
 
 def _embedding(kind: str, object_id: str) -> list[str]:
-    return [_update("embeddings", f"object_id = '{object_id}'", f"kind = '{kind}'")]
+    # One row of the kind: the fixture's translated title ("#original") is left as it is.
+    where = f"kind = '{kind}' AND object_id NOT LIKE '%#original'"
+    return [_update("embeddings", f"object_id = '{object_id}'", where)]
 
 
 _ITEM_ENTITY = (
@@ -594,6 +632,19 @@ BROKEN: list[tuple[str, list[str]]] = [
         ],
     ),
     (
+        "gi_labelled_segments_unnamed_for_a_shared_canonical",
+        [
+            # quote:2 is spoken by the person and quote:3 by its alias: one person, two ids, and
+            # the segment saying "Jane Doe" names neither.
+            "INSERT INTO corpus.evidence (natural_id, item_id, document_id, start_seq,"
+            " start_offset, end_seq, end_offset, start_ms, end_ms, text, speaker_id) VALUES"
+            " ('quote:3', :item, :document, 0, 0, 0, 5, 1000, 2000, 'Hello', :alias)",
+            "UPDATE corpus.entities SET label = (SELECT label FROM corpus.entities WHERE"
+            " entity_id = :person) WHERE entity_id = :alias",
+            "UPDATE corpus.segments SET speaker_label = 'Jane Doe'",
+        ],
+    ),
+    (
         "served_vs_flags",
         [
             # corpus_0027's CHECK refuses this row at write time; the check stays for a database
@@ -687,6 +738,16 @@ BROKEN: list[tuple[str, list[str]]] = [
     ("array_entity_ids", [_update("person_rankings", "top_topic_ids = ARRAY[:topic, 999999999]")]),
     ("natural_id_refs", _embedding("insight", "insight:ghost")),
     ("natural_id_refs", _embedding("episode_title", "ghost")),
+    ("natural_id_refs", _embedding("episode_title", "ghost#original")),
+    # Public's review: a "#original" vector of an item that keeps no original is stray.
+    (
+        "natural_id_refs",
+        [
+            _update(
+                "content_items", "type_attrs = type_attrs - 'title_original'", "natural_id = 'ep-1'"
+            )
+        ],
+    ),
     ("natural_id_refs", _embedding("summary", "ghost#b0")),
     ("natural_id_refs", _embedding("kg_topic", "ep-1#topic:ghost")),
     ("natural_id_refs", _embedding("kg_topic", "ghost#topic:vibes")),
@@ -825,6 +886,8 @@ BROKEN: list[tuple[str, list[str]]] = [
         "segment_voice_ids",
         [_update("segments", "speaker_label = 'Jane Doe', source_segment_id = '0'")],
     ),
+    ("cleaned_documents_stay_deleted", _CLEANED_BACK),
+    ("retired_series_have_no_document", [_MIGRATION_OF_RETIRED, _RETIRED_WITH_DOCUMENT]),
     (
         "served_bridge_has_its_sidecar",
         [
@@ -859,8 +922,15 @@ def test_every_check_has_a_broken_case() -> None:
     "name,statements", BROKEN, ids=[f"{n}-{i}" for i, (n, _) in enumerate(BROKEN)]
 )
 def test_a_broken_row_fails_exactly_its_check(
-    conn: Connection, corpus: SimpleNamespace, name: str, statements: list[str]
+    conn: Connection,
+    corpus: SimpleNamespace,
+    name: str,
+    statements: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
+    # A real registry, so news_publisher_ids judges the row and does not refuse the example one.
+    monkeypatch.setenv("PODCAST_PUBLISHERS_FILE", _registry_file(tmp_path, "org:bbc"))
     binds: dict[str, Any] = {**vars(corpus), "published": PUBLISHED}
     for statement in statements:
         used = {k: v for k, v in binds.items() if f":{k}" in statement}
@@ -869,6 +939,77 @@ def test_a_broken_row_fails_exactly_its_check(
     assert list(failed) == [name], failed
     result = run_check(conn, next(c for c in CHECKS if c.name == name))
     assert 1 <= len(result.examples) <= corpus_checks.EXAMPLES and result.count >= 1
+
+
+def _cleaned_back(conn: Connection) -> Any:
+    return run_check(conn, next(c for c in CHECKS if c.name == "cleaned_documents_stay_deleted"))
+
+
+def test_a_cleaned_document_that_is_back_is_reported_by_the_item_it_names(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    """0084 deleted the cleaned transcript of its listed items; a sync or import of one of them
+    from an old file writes it again, and ``check-corpus`` names the item."""
+    for statement in _CLEANED_BACK:
+        conn.execute(text(statement), {"source": corpus.source})
+    result = _cleaned_back(conn)
+    assert (result.count, result.examples) == (1, (f"{_LISTED_BY_0084} cleaned",))
+
+
+@pytest.mark.parametrize("status", ["undone", "dry_run", None])
+def test_a_cleaned_document_of_a_listed_item_is_not_reported_unless_0084_is_applied(
+    conn: Connection, corpus: SimpleNamespace, status: str | None
+) -> None:
+    for statement in _CLEANED_BACK[:2]:
+        conn.execute(text(statement), {"source": corpus.source})
+    if status:
+        conn.execute(text(_LEDGER_0084.format(status=status)))
+    assert _cleaned_back(conn).passed
+
+
+def test_an_applied_0084_with_no_cleaned_document_back_or_an_unlisted_item_passes(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    conn.execute(text(_LEDGER_0084.format(status="applied")))
+    assert _cleaned_back(conn).passed
+    conn.execute(
+        text(
+            "INSERT INTO corpus.documents (item_id, kind, variant) "
+            "VALUES (:i, 'transcript', 'cleaned')"
+        ),
+        {"i": corpus.item},
+    )
+    assert _cleaned_back(conn).passed
+
+
+def test_a_listed_item_without_its_cleaned_document_passes_with_0084_applied(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    conn.execute(text(_ITEM_OF_0084), {"source": corpus.source})
+    conn.execute(text(_LEDGER_0084.format(status="applied")))
+    assert _cleaned_back(conn).passed
+
+
+def test_a_retired_series_with_no_document_passes_and_one_with_a_document_names_the_item(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    check = next(c for c in CHECKS if c.name == "retired_series_have_no_document")
+    conn.execute(text(_MIGRATION_OF_RETIRED))
+    conn.execute(
+        text(
+            "INSERT INTO corpus.documents_retired (item_id, kind, variant, migration_id) "
+            "SELECT :item, 'article', 'en', migration_id FROM corpus.corpus_migrations "
+            "WHERE natural_id = '0099_retiring'"
+        ),
+        {"item": corpus.item},
+    )
+    assert run_check(conn, check).passed
+    conn.execute(
+        text(_RETIRED_WITH_DOCUMENT.replace("LIMIT 1", "ON CONFLICT DO NOTHING")),
+        {"item": corpus.item},
+    )
+    result = run_check(conn, check)
+    assert result.count >= 1 and all(" " in e for e in result.examples)
 
 
 def test_a_cut_label_topic_is_filler_by_its_stored_slug_and_the_check_agrees(
@@ -944,7 +1085,7 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 34
+    assert len(set(NAMES)) == len(NAMES) == 37
     assert all(c.why for c in CHECKS)
     assert all(
         c.offenders is not None or ("corpus." in c.sql and " AS id" in c.sql) for c in CHECKS
@@ -1025,21 +1166,91 @@ def test_list_names_every_check_and_needs_no_database(
     assert [line.split(":")[0] for line in out] == list(NAMES)
 
 
-def test_a_news_items_publisher_id_of_the_registry_passes(
-    conn: Connection, corpus: SimpleNamespace
-) -> None:
-    from podcast_scraper.publishers import load_registry
+def _registry_file(tmp_path: Path, *ids: str) -> str:
+    body = "publishers:\n" + "".join(f"- id: {i}\n  name: P\n" for i in ids)
+    path = tmp_path / "publishers.yaml"
+    path.write_text(body, encoding="utf-8")
+    return str(path)
 
-    known = load_registry().publishers[0].id
+
+def _news_items_with_publisher(conn: Connection, publisher_id: str) -> None:
     conn.execute(
         text(
             "UPDATE corpus.content_items SET content_type = 'news_article', "
             "type_attrs = type_attrs || jsonb_build_object('publisher_id', CAST(:p AS text))"
         ),
-        {"p": known},
+        {"p": publisher_id},
     )
-    check = next(c for c in CHECKS if c.name == "news_publisher_ids")
-    assert run_check(conn, check).count == 0
+
+
+def _news_check() -> corpus_checks.Check:
+    return next(c for c in CHECKS if c.name == "news_publisher_ids")
+
+
+def test_a_news_items_publisher_id_of_the_registry_passes(
+    conn: Connection,
+    corpus: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setenv("PODCAST_PUBLISHERS_FILE", _registry_file(tmp_path, "org:bbc", "org:vox"))
+    _news_items_with_publisher(conn, "org:bbc")
+    assert run_check(conn, _news_check()).count == 0
+
+
+def test_a_news_items_publisher_id_the_registry_lacks_fails(
+    conn: Connection,
+    corpus: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setenv("PODCAST_PUBLISHERS_FILE", _registry_file(tmp_path, "org:bbc", "org:vox"))
+    _news_items_with_publisher(conn, "org:elsewhere")
+    assert run_check(conn, _news_check()).count > 0
+
+
+def test_the_shipped_example_registry_with_news_items_refuses_the_check(
+    conn: Connection, corpus: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The shipped ``config/publishers.yaml`` holds made-up ``org:example-*`` publishers: against
+    it every real news item fails, so the check says so instead of reporting them."""
+    monkeypatch.delenv("PODCAST_PUBLISHERS_FILE", raising=False)
+    _news_items_with_publisher(conn, "org:bbc")
+    with pytest.raises(corpus_checks.CheckRefused, match="PODCAST_PUBLISHERS_FILE"):
+        run_check(conn, _news_check())
+
+
+def test_a_registry_of_only_example_ids_with_news_items_refuses_the_check(
+    conn: Connection,
+    corpus: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    registry = _registry_file(tmp_path, "org:example-a", "org:example-b")
+    monkeypatch.setenv("PODCAST_PUBLISHERS_FILE", registry)
+    _news_items_with_publisher(conn, "org:example-a")
+    with pytest.raises(corpus_checks.CheckRefused, match="PODCAST_PUBLISHERS_FILE") as raised:
+        run_check(conn, _news_check())
+    assert registry in str(raised.value)
+
+
+def test_the_example_registry_with_no_news_item_runs_the_check(
+    conn: Connection, corpus: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("PODCAST_PUBLISHERS_FILE", raising=False)
+    assert run_check(conn, _news_check()).count == 0
+
+
+def test_a_refused_check_exits_1_with_the_message_and_no_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def refuse(_checks: Any) -> list[Any]:
+        raise corpus_checks.CheckRefused("news_publisher_ids: set PODCAST_PUBLISHERS_FILE")
+
+    monkeypatch.setattr(corpus_checks, "run_on_corpus_db", refuse)
+    assert _run(["--only", "news_publisher_ids"]) == 1
+    captured = capsys.readouterr()
+    assert "PODCAST_PUBLISHERS_FILE" in captured.err and "PASS" not in captured.out
 
 
 def test_a_bridge_names_folded_ids_in_its_aliases_and_fuzzy_merges_and_passes(
@@ -1057,3 +1268,97 @@ def test_a_bridge_names_folded_ids_in_its_aliases_and_fuzzy_merges_and_passes(
         dict(i=corpus.item, b=body),
     )
     assert "json_entity_ids" not in _failed(conn)
+
+
+#: Both ids of the twin answer to the label: the alias is stored as the person is (a label that
+#: one id alone answers is the GI write's to name, not the check's).
+_ALIAS_LABELLED_LIKE_PERSON = (
+    "UPDATE corpus.entities SET label = (SELECT label FROM corpus.entities WHERE entity_id ="
+    " :person) WHERE entity_id = :alias"
+)
+
+#: A quote of ep-1 that supports no insight, named ``:nid`` and spoken by the entity ``:spk``.
+_SPOKEN = (
+    "INSERT INTO corpus.evidence (natural_id, item_id, document_id, start_seq, start_offset,"
+    " end_seq, end_offset, start_ms, end_ms, text, speaker_id) VALUES"
+    " (:nid, :item, :document, 0, 0, 0, 5, 1000, 2000, 'Hello', :spk)"
+)
+
+
+def test_the_shared_canonical_check_compares_labels_as_the_writer_does(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    """The writer compares labels NFKC-folded (``db_write._comparable``): a segment labelled in
+    full-width letters is the stored "Jane Doe", so the check must flag it too."""
+    check = next(
+        c for c in CHECKS if c.name == "gi_labelled_segments_unnamed_for_a_shared_canonical"
+    )
+    conn.execute(text(_SPOKEN), {**vars(corpus), "nid": "quote:3", "spk": vars(corpus)["alias"]})
+    conn.execute(text(_ALIAS_LABELLED_LIKE_PERSON), vars(corpus))
+    conn.execute(
+        text("UPDATE corpus.segments SET speaker_label = :label"), {"label": "ＪＡＮＥ　ＤＯＥ"}
+    )
+    assert run_check(conn, check).count == 1
+
+
+def test_the_shared_canonical_check_folds_case_as_the_writer_does(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    """``casefold`` is not ``lower``: "Straße" and "STRASSE" are one name to the writer, so a
+    segment labelled "STRASSE" of the person stored as "Straße" is flagged."""
+    check = next(
+        c for c in CHECKS if c.name == "gi_labelled_segments_unnamed_for_a_shared_canonical"
+    )
+    conn.execute(text(_SPOKEN), {**vars(corpus), "nid": "quote:3", "spk": vars(corpus)["alias"]})
+    conn.execute(text(_ALIAS_LABELLED_LIKE_PERSON), vars(corpus))
+    conn.execute(
+        text("UPDATE corpus.entities SET label = 'Straße' WHERE entity_id IN (:person, :alias)"),
+        vars(corpus),
+    )
+    conn.execute(text("UPDATE corpus.segments SET speaker_label = 'STRASSE'"))
+    assert run_check(conn, check).count == 1
+
+
+def test_a_label_only_one_id_of_the_canonical_answers_to_is_not_flagged(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    check = next(
+        c for c in CHECKS if c.name == "gi_labelled_segments_unnamed_for_a_shared_canonical"
+    )
+    conn.execute(text(_SPOKEN), {**vars(corpus), "nid": "quote:3", "spk": vars(corpus)["alias"]})
+    conn.execute(text("UPDATE corpus.segments SET speaker_label = 'Jane Doe'"))
+    conn.execute(
+        text("UPDATE corpus.entities SET label = 'Someone Else' WHERE entity_id = :alias"),
+        vars(corpus),
+    )
+    assert run_check(conn, check).passed
+
+
+def test_a_labelled_segment_of_a_shared_canonical_is_flagged_only_while_it_is_unnamed(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    """Two evidence speakers of one canonical (the person and its alias), both stored with the
+    segment's label: the segment is that person's, so a NULL speaker is the defect (a fresh
+    twin the GI write could not name); named, voiced, spoken by one id only, or with the label
+    also held by another person, it is not."""
+    check = next(
+        c for c in CHECKS if c.name == "gi_labelled_segments_unnamed_for_a_shared_canonical"
+    )
+    binds = vars(corpus)
+    assert run_check(conn, check).passed
+    conn.execute(text(_SPOKEN), {**binds, "nid": "quote:3", "spk": binds["alias"]})
+    conn.execute(text(_ALIAS_LABELLED_LIKE_PERSON), binds)
+    conn.execute(text("UPDATE corpus.segments SET speaker_label = 'jane  DOE'"))
+    flagged = run_check(conn, check)
+    assert (flagged.count, flagged.examples) == (1, ("ep-1 jane  DOE",))
+    conn.execute(text("UPDATE corpus.segments SET voice_type = 'commercial'"))
+    assert run_check(conn, check).passed
+    conn.execute(text("UPDATE corpus.segments SET voice_type = NULL, speaker_id = :person"), binds)
+    assert run_check(conn, check).passed
+    conn.execute(text("UPDATE corpus.segments SET speaker_id = NULL"))
+    assert run_check(conn, check).count == 1
+    other = _entity(conn, "person:jane-doe-2", "Jane Doe")
+    conn.execute(text(_SPOKEN), {**binds, "nid": "quote:4", "spk": other})
+    assert run_check(conn, check).passed
+    conn.execute(text("DELETE FROM corpus.evidence WHERE natural_id IN ('quote:3', 'quote:4')"))
+    assert run_check(conn, check).passed

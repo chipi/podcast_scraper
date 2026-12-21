@@ -47,7 +47,12 @@ def _corpus(root: Path) -> Path:
     (meta / "a.metadata.json").write_text(json.dumps(doc), encoding="utf-8")
     (root / ART).parent.mkdir(parents=True)
     (root / ART).write_bytes(b"art")
-    assert run_db_cli(parse_db_argv(["import-corpus", "--root", str(root)]), LOG) == 0
+    assert (
+        run_db_cli(
+            parse_db_argv(["import-corpus", "--root", str(root), "--unlisted", "review"]), LOG
+        )
+        == 0
+    )
     return root
 
 

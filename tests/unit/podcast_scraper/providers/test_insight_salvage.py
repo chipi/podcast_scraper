@@ -99,6 +99,17 @@ def test_take_within_ceiling_preserves_order_and_uniqueness() -> None:
     assert len(set(kept)) == len(kept)
 
 
+def test_take_within_ceiling_keeps_the_stride() -> None:
+    # #193b guard: the kept set is a function of (n, ceiling) only. Prod 12-18 cut a 191-line
+    # reply to 50 this way and kept positions 0.01-0.89 of the episode; a head slice of the same
+    # list stops near 0.23.
+    for n in (51, 191):
+        items = [str(i) for i in range(n)]
+        assert insight_salvage.take_within_ceiling(items, 50) == [
+            str(round(i * (n - 1) / 49)) for i in range(50)
+        ]
+
+
 def test_take_within_ceiling_degenerate_ceilings() -> None:
     items = ["a", "b", "c", "d"]
     assert insight_salvage.take_within_ceiling(items, 0) == []

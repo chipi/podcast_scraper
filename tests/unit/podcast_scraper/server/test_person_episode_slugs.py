@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import relational_view
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
 from podcast_scraper.server.kg_index import get_kg_index
@@ -55,7 +56,7 @@ def test_newest_first_undated_last_ties_in_catalog_order(monkeypatch: pytest.Mon
     matched: list[tuple[CatalogEpisodeRow, list[AppEntity], list[object]]] = [
         (r, [other] if r.episode_id == "not-them" else [me, other], []) for r in rows
     ]
-    monkeypatch.setattr(relational_view, "_person_episodes", lambda *_a: matched)
+    monkeypatch.setattr(relational_view, "_person_episodes", lambda *_a, **_k: matched)
 
     got = relational_view.person_episode_slugs(Path("/corpus"), "person:a")
 
@@ -67,11 +68,11 @@ def test_same_slugs_in_the_same_order_as_the_person_card() -> None:
     if not FIXTURE.is_dir():
         pytest.fail(f"fixture corpus missing: {FIXTURE}")
     root = Path(os.path.abspath(FIXTURE))
-    people = sorted(get_kg_index(root).person_to_eps)
+    people = sorted(get_kg_index(root, viewer=Viewer.ADMIN).person_to_eps)
     assert people, "the fixture has no people, so the comparison proves nothing"
     several = 0
     for pid in people:
-        card = relational_view.build_person_card(root, pid)
+        card = relational_view.build_person_card(root, pid, viewer=Viewer.PUBLIC)
         want = [e.slug for e in card.episodes] if card else []
         several += len(want) >= 2
         assert relational_view.person_episode_slugs(root, pid) == want, pid

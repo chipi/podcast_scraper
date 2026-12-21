@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import pytest
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import catalog_cache
 from tests.integration.conftest import APP_VALIDATION_CORPUS
 
@@ -134,10 +135,14 @@ def test_every_items_kg_from_rows_is_its_file(
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from tests._corpus_rows import corpus_rows_settled
 
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
-        rows = [r for r in catalog_cache.cached_catalog(tmp_path / "none") if r.kg_relative_path]
+        rows = [
+            r
+            for r in catalog_cache.cached_catalog(tmp_path / "none", viewer=Viewer.ADMIN)
+            if r.kg_relative_path
+        ]
     with read_connection(corpus_ro_engine()) as conn:
         built = kg_artifacts_from_rows(conn, [r.item_id for r in rows if r.item_id is not None])
     assert len(rows) == len(built) == 55
@@ -175,10 +180,14 @@ def test_every_items_gi_from_rows_names_its_episode_and_show_as_its_file_does(
     from tests._corpus_rows import corpus_rows_settled
     from tests._database import worker_database_url
 
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
-        rows = [r for r in catalog_cache.cached_catalog(tmp_path / "none") if r.gi_relative_path]
+        rows = [
+            r
+            for r in catalog_cache.cached_catalog(tmp_path / "none", viewer=Viewer.ADMIN)
+            if r.gi_relative_path
+        ]
     files = {
         r.item_id: json.loads((APP_VALIDATION_CORPUS / r.gi_relative_path).read_text("utf-8"))
         for r in rows
@@ -236,7 +245,9 @@ def test_every_items_gi_from_rows_names_its_episode_and_show_as_its_file_does(
                             insight_id=insight_id, evidence_id=evidence_id, ord=0
                         )
                     )
-            built = gi_artifacts_from_rows(conn, [i for i in files if i is not None])
+            built = gi_artifacts_from_rows(
+                conn, [i for i in files if i is not None], viewer=Viewer.ADMIN
+            )
             tx.rollback()
     finally:
         engine.dispose()
@@ -283,10 +294,14 @@ def test_every_props_reader_serves_the_same_after_corpus_0027_trims_the_props(
 
     _untrimmed(monkeypatch)
     corpus = _legacy_topic_slugs(APP_VALIDATION_CORPUS, tmp_path / "legacy-topics")
-    catalog_cache.cached_catalog(corpus)
+    catalog_cache.cached_catalog(corpus, viewer=Viewer.ADMIN)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
-        rows = [r for r in catalog_cache.cached_catalog(tmp_path / "none") if r.kg_relative_path]
+        rows = [
+            r
+            for r in catalog_cache.cached_catalog(tmp_path / "none", viewer=Viewer.ADMIN)
+            if r.kg_relative_path
+        ]
     ids = [r.item_id for r in rows if r.item_id is not None]
     url = worker_database_url()
     assert url
@@ -295,7 +310,9 @@ def test_every_props_reader_serves_the_same_after_corpus_0027_trims_the_props(
     def served(conn: Any) -> Dict[str, Any]:
         return {
             "artifacts": kg_artifacts_from_rows(conn, ids),
-            "kg_index": intents.kg_item_nodes(conn, ["podcast_episode", "news_article"]),
+            "kg_index": intents.kg_item_nodes(
+                conn, ["podcast_episode", "news_article"], viewer=Viewer.ADMIN
+            ),
             "search": {
                 i: episode_docs_from_rows(conn, i, target_tokens=200, overlap_tokens=20)
                 for i in ids
@@ -354,7 +371,7 @@ def test_the_corpus_graph_from_rows_is_the_graph_from_the_files_with_the_corpus_
     monkeypatch.setattr(read_hooks, "graph_artifacts", lambda *_a, **_k: ())
     missing = tmp_path / "no-corpus-here"
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     url = worker_database_url()
     assert url
     engine = create_engine(normalize_url(url))
@@ -420,7 +437,7 @@ def test_a_merged_topic_in_the_corpus_graph_from_rows_is_its_entities_label(
     assert merged, "the fixture holds no topic id minted from two labels"
 
     monkeypatch.setattr(read_hooks, "graph_artifacts", lambda *_a, **_k: ())
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
         graph = CorpusGraph.build(tmp_path / "no-corpus-here", reconcile_hosts=True)
@@ -622,7 +639,7 @@ def test_every_news_items_source_node_from_rows_is_its_file() -> None:
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from tests._news_kg import news_kg_files, news_nodes_differ
 
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     files = news_kg_files(APP_VALIDATION_CORPUS)
     assert len(files) == 7
     with read_connection(corpus_ro_engine()) as conn:
@@ -640,7 +657,7 @@ def test_every_news_items_published_by_edge_from_rows_is_its_file() -> None:
     from podcast_scraper.db.schema import content_items
     from tests._news_kg import news_kg_files
 
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     files = news_kg_files(APP_VALIDATION_CORPUS)
     published_by = lambda kg: [e for e in kg["edges"] if e["type"] == "PUBLISHED_BY"]  # noqa: E731
     want = {natural_id: published_by(kg) for natural_id, kg in files.items()}

@@ -1,0 +1,7 @@
+# Enforce the documentation STRUCTURE: required READMEs exist at the tree roots people land in,
+# none of them are stubs, and every relative markdown link in the repo resolves.
+# Complements ``lint-markdown`` (style/format) — this one is about pointers being true.
+# Run this when: adding/moving/renaming any doc or directory, or before commit.
+.venv/bin/python scripts/tools/check_doc_structure.py
+Documentation structure OK (10 required READMEs, 580 markdown files linked correctly).
+EXIT=0

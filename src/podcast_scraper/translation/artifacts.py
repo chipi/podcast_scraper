@@ -53,6 +53,13 @@ UNIT_FAILED = "failed"
 STATUS_TRANSLATED = "translated"
 STATUS_PENDING = "pending"
 STATUS_FAILED = "failed"
+#: The transcript was not translated (not a diarized screenplay, no source body, nothing to
+#: translate) but the episode's title and description were (#2776); ``skip_reason`` says why.
+STATUS_SKIPPED = "skipped"
+
+#: A source turn's voice, carried onto each English pseudo-segment it renders (never the label,
+#: which `render_target_text` takes on its own): the voice id, the roster role, the voice type.
+_VOICE_FIELDS = ("speaker", "speaker_role", "voice_type")
 
 
 def _optional_int(value: Any) -> Optional[int]:
@@ -199,6 +206,17 @@ class TranslationDocument:
     #: naming stage falls back to the source title in that case rather than passing nothing,
     #: because a missing title costs the roster its role context entirely.
     title_en: Optional[str] = None
+    #: The episode description in English (#2776): one pseudo-turn packed like the transcript,
+    #: the units' English joined in order, kept only when every link, address and handle of the
+    #: source survived. ``None``: not translated, or failed.
+    description_en: Optional[str] = None
+    #: The sha256 of the source each English text was made from (``show_texts.source_sha256``
+    #: over the metadata ``episode.title`` / ``episode.description``): an unchanged source is not
+    #: translated again, a changed one is.
+    title_source_sha256: Optional[str] = None
+    description_source_sha256: Optional[str] = None
+    #: Why the transcript was not translated when only the metadata was (``status`` "skipped").
+    skip_reason: Optional[str] = None
 
     @property
     def failed_units(self) -> List[UnitRecord]:
@@ -212,7 +230,7 @@ class TranslationDocument:
     @property
     def status(self) -> str:
         if not self.units:
-            return STATUS_PENDING
+            return STATUS_SKIPPED if self.skip_reason else STATUS_PENDING
         if self.english_withdrawn:
             # Every unit translated, but the set on disk is not consumable. Reporting
             # `translated` here is what let the API claim success for an episode with no
@@ -245,6 +263,10 @@ class TranslationDocument:
             "units_failed": len(self.failed_units),
             "english_withdrawn": self.english_withdrawn,
             "title_en": self.title_en,
+            "title_source_sha256": self.title_source_sha256,
+            "description_en": self.description_en,
+            "description_source_sha256": self.description_source_sha256,
+            "skip_reason": self.skip_reason,
             "units": [u.to_dict() for u in self.units],
         }
 
@@ -267,6 +289,10 @@ class TranslationDocument:
             units=[UnitRecord.from_dict(u) for u in (raw.get("units") or [])],
             english_withdrawn=bool(raw.get("english_withdrawn")),
             title_en=raw.get("title_en"),
+            description_en=raw.get("description_en"),
+            title_source_sha256=raw.get("title_source_sha256"),
+            description_source_sha256=raw.get("description_source_sha256"),
+            skip_reason=raw.get("skip_reason"),
         )
 
 
@@ -364,6 +390,24 @@ def load_translation_json(
     return TranslationDocument.from_dict(raw) if isinstance(raw, dict) else None
 
 
+def ledger_records_swap(ledger_path: "str | os.PathLike[str]") -> bool:
+    """Whether the ledger at ``ledger_path`` says the transcript was translated, so ``<base>.txt``
+    holds the English render (database, 2026-12-11): it has units and its status is not
+    ``skipped``. The one rule for every reader that used to take the file's existence as that.
+
+    Since #2776 the stage writes a ledger for an episode whose transcript was not translated,
+    holding only its English title and description: no units, status ``skipped``. A swap needs
+    every unit translated, so a ledger with none, or one that is not JSON, says no swap."""
+    try:
+        with open(ledger_path, "r", encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except (OSError, ValueError):
+        return False
+    if not isinstance(raw, dict):
+        return False
+    return bool(raw.get("units")) and raw.get("status") != STATUS_SKIPPED
+
+
 # --- the English render --------------------------------------------------------------------
 def render_target_text(
     turns: Sequence[Dict[str, Any]],
@@ -386,6 +430,15 @@ def render_target_text(
     """
     records = {r.unit_id: r for r in doc.units}
     turn_label = {str(t.get("turn_id")): str(t.get("speaker_label") or "") for t in turns}
+    # The turn's voice rides along (record translated_segments_voice_fields): without it every
+    # reader of the English segments saw an untyped voice — El Hilo's ad as "Unidentified
+    # speaker 1", GI's quotes as an unknown voice. The formatter passes these through as given.
+    turn_voice = {
+        str(t.get("turn_id")): {
+            k: t[k] for k in _VOICE_FIELDS if isinstance(t.get(k), str) and t.get(k)
+        }
+        for t in turns
+    }
     # Source sentence times, so the English cues line up with the original audio.
     sent_time: Dict[str, Tuple[float, float]] = {}
     for t in turns:
@@ -401,6 +454,7 @@ def render_target_text(
         if rec is None or not rec.ok:
             continue
         label = turn_label.get(unit.turn_id, unit.speaker_label)
+        voice = turn_voice.get(unit.turn_id, {})
         if rec.alignment == "unit":
             # The whole-unit fallback: one cue spanning the unit, timed from its first to its
             # last source sentence. Coarser, and the artifact says so via `alignment`.
@@ -417,6 +471,7 @@ def render_target_text(
                         "text": text,
                         "unit_id": unit.unit_id,
                         "sent_id": first.sent_id,
+                        **voice,
                     }
                 )
             continue
@@ -434,6 +489,7 @@ def render_target_text(
                     "text": text,
                     "unit_id": unit.unit_id,
                     "sent_id": sid,
+                    **voice,
                 }
             )
 
@@ -523,6 +579,9 @@ def _swap_in_translation(
 
     Returns the canonical relpath on success, ``None`` on failure with the episode untouched.
     """
+    # In the function: the workflow package imports this module, so a top-level import is circular.
+    from ..workflow import transcript_writes
+
     normalized = primary_language(source_language)
     if not normalized or normalized == "en":
         logger.warning(
@@ -567,8 +626,15 @@ def _swap_in_translation(
             canon_text,
             ", ".join(os.path.basename(p) for p in incomplete),
         )
-        _atomic_write_text(abs_canon_text, target_text)
-        _atomic_write_json(abs_canon_seg, target_segments, indent=0)
+        transcript_writes.write_transcript_text_atomic(abs_canon_text, target_text)
+        transcript_writes.write_transcript_json(
+            abs_canon_seg,
+            target_segments,
+            indent=0,
+            allow_nan=False,
+            ensure_ascii=False,
+            atomic=True,
+        )
         for leftover in (staged_text, staged_seg):
             if os.path.exists(leftover):
                 try:
@@ -579,19 +645,26 @@ def _swap_in_translation(
 
     done: List[tuple] = []  # (kind, args) for rollback, newest last
     try:
-        _atomic_write_text(staged_text, target_text)
+        transcript_writes.write_transcript_text_atomic(staged_text, target_text)
         done.append(("unlink", staged_text))
-        _atomic_write_json(staged_seg, target_segments, indent=0)
+        transcript_writes.write_transcript_json(
+            staged_seg,
+            target_segments,
+            indent=0,
+            allow_nan=False,
+            ensure_ascii=False,
+            atomic=True,
+        )
         done.append(("unlink", staged_seg))
 
-        os.replace(abs_canon_text, abs_src_text)
+        transcript_writes.replace_transcript(abs_canon_text, abs_src_text)
         done.append(("move_back", abs_src_text, abs_canon_text))
         if os.path.exists(abs_canon_seg):
-            os.replace(abs_canon_seg, abs_src_seg)
+            transcript_writes.replace_transcript(abs_canon_seg, abs_src_seg)
             done.append(("move_back", abs_src_seg, abs_canon_seg))
 
-        os.replace(staged_text, abs_canon_text)
-        os.replace(staged_seg, abs_canon_seg)
+        transcript_writes.replace_transcript(staged_text, abs_canon_text)
+        transcript_writes.replace_transcript(staged_seg, abs_canon_seg)
     except OSError as exc:
         logger.warning(
             "translation: the swap failed for %s (%s) — rolling back, the episode is unchanged "
@@ -604,9 +677,10 @@ def _swap_in_translation(
                 if entry[0] == "unlink":
                     if os.path.exists(entry[1]):
                         os.remove(entry[1])
+                    transcript_writes.discard(entry[1])
                 else:
                     if os.path.exists(entry[1]):
-                        os.replace(entry[1], entry[2])
+                        transcript_writes.restore_transcript(entry[1], entry[2])
             except OSError:
                 logger.warning("translation: rollback step %s failed", entry, exc_info=True)
         return None

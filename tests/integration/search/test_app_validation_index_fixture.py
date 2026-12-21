@@ -41,7 +41,7 @@ def test_the_fixture_index_covers_every_episode_the_import_served(
     try:
         with engine.connect() as conn, conn.begin() as tx:
             _empty_corpus_tables(conn)
-            import_corpus(conn, app_validation_search_index)
+            import_corpus(conn, app_validation_search_index, unlisted="review")
             served = conn.execute(
                 select(func.count()).where(
                     content_items.c.served == SERVED,

@@ -441,6 +441,70 @@ def test_hard_timeout_marks_status_timeout(tmp_path: Path) -> None:
     assert m.last_run_status == "timeout"
 
 
+def test_a_slow_envelope_write_does_not_time_out_a_co_running_enricher(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The envelope's write fsyncs, and on the event loop a slow fsync held every co-running
+    enricher's ``wait_for`` past its deadline: Common CI 2026-12-21 (jobs 156727702200 and
+    156775153667) reported insight_density and insight_sentiment "hard timeout (5s)" while the
+    loop sat 4.5 s and 8.4 s in ``write_json_atomic``. Their bodies run on a worker thread
+    (``sync_enricher``): one that finished during the block still woke its task after the expired
+    deadline's callback. Here one enricher's write blocks 1.5 s while another's, with a 1 s
+    deadline, runs its short body; that one must not be reported a timeout."""
+    import threading
+    import time
+
+    from podcast_scraper.enrichment import executor as executor_mod
+    from podcast_scraper.enrichment.protocol import sync_enricher
+
+    real_write = executor_mod.write_json_atomic
+    started, writing = threading.Event(), threading.Event()
+
+    def slow_write(path, payload, **kwargs):
+        if Path(path).name.endswith("writer.json"):
+            writing.set()
+            time.sleep(1.5)
+        return real_write(path, payload, **kwargs)
+
+    monkeypatch.setattr(executor_mod, "write_json_atomic", slow_write)
+
+    class _WriterEnricher(_OkEnricher):
+        async def enrich(self, **kw) -> EnricherResult:
+            # Its write starts once the other's deadline runs.
+            while not started.is_set():
+                await asyncio.sleep(0.01)
+            return await super().enrich(**kw)
+
+    writer = _WriterEnricher(_manifest("writer", scope=EnricherScope.EPISODE, writes="writer.json"))
+
+    class _ThreadBodyEnricher:
+        manifest = EnricherManifest(
+            id="waiting",
+            version="1.0.0",
+            scope=EnricherScope.EPISODE,
+            tier=EnricherTier.DETERMINISTIC,
+            reads=[],
+            writes="waiting.json",
+            description="x",
+            expected_duration_s=1,
+        )
+
+        @staticmethod
+        def _body(**_kw: object) -> dict:
+            # Done while the write holds the loop, as the CI runs were.
+            started.set()
+            writing.wait(timeout=10)
+            return {"rows": [1]}
+
+        async def enrich(self, **kw: object) -> EnricherResult:
+            return await sync_enricher(self._body)(**kw)
+
+    executor = _build_executor(tmp_path, enrichers=[_ThreadBodyEnricher(), writer])
+    result = asyncio.run(executor.run(episode_bundles=[_bundle(tmp_path)]))
+    assert result.per_enricher_metrics["waiting"].runs_timeout == 0
+    assert result.status == STATUS_OK
+
+
 # ---------------------------------------------------------------------------
 # Cancellation via cancel_event (cooperative)
 # ---------------------------------------------------------------------------
@@ -537,3 +601,57 @@ def test_bogus_config_expected_duration_falls_back_to_manifest(tmp_path: Path) -
     result = asyncio.run(executor.run())
     m = result.per_enricher_metrics["slow_bogus"]
     assert m.runs_timeout == 1
+
+
+# ---------------------------------------------------------------------------
+# Shows in review (RFC-138 §4): every served episode is enriched, the aggregates are public-only
+# ---------------------------------------------------------------------------
+
+
+class _Recorder(_OkEnricher):
+    def __init__(self, manifest: EnricherManifest) -> None:
+        super().__init__(manifest)
+        self.bundles: list[str] = []
+        self.all_bundles: list[list[str]] = []
+
+    async def enrich(self, *, bundle, corpus_root, all_bundles, config, ctx) -> EnricherResult:
+        if bundle is not None:
+            self.bundles.append(bundle.stem)
+        if all_bundles is not None:
+            self.all_bundles.append(sorted(b.stem for b in all_bundles))
+        return await super().enrich(
+            bundle=bundle, corpus_root=corpus_root, all_bundles=all_bundles, config=config, ctx=ctx
+        )
+
+
+def _in_review(tmp_path: Path, stem: str) -> EpisodeArtifactBundle:
+    from dataclasses import replace
+
+    return replace(_bundle(tmp_path, stem=stem), audience="review")
+
+
+@pytest.mark.parametrize("scope", [EnricherScope.CORPUS, EnricherScope.ENTITY])
+def test_a_review_episode_is_enriched_but_feeds_no_aggregate(
+    tmp_path: Path, scope: EnricherScope
+) -> None:
+    episode = _Recorder(_manifest("ep", scope=EnricherScope.EPISODE, writes="ep.json"))
+    aggregate = _Recorder(_manifest("agg", scope=scope))
+    executor = _build_executor(tmp_path, enrichers=[episode, aggregate])
+    bundles = [_bundle(tmp_path, stem="0001 - public"), _in_review(tmp_path, "0002 - review")]
+    result = asyncio.run(executor.run(episode_bundles=bundles))
+    assert result.status == STATUS_OK
+    assert sorted(episode.bundles) == ["0001 - public", "0002 - review"]
+    assert aggregate.all_bundles == [["0001 - public"]]
+
+
+def test_a_bundle_read_from_files_is_public() -> None:
+    """Files mode has no audience column; every bundle it finds is public, as today."""
+    bundle = EpisodeArtifactBundle(
+        metadata_path=Path("m.metadata.json"),
+        gi_path=None,
+        kg_path=None,
+        bridge_path=None,
+        episode_id="guid",
+        stem="m",
+    )
+    assert bundle.audience == "public"

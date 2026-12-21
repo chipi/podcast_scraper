@@ -1,0 +1,425 @@
+{
+ "seconds": 151.7,
+ "unchanged": false,
+ "members": {
+  "before": 34152,
+  "after": 34152,
+  "new": 0
+ },
+ "canonicals": {
+  "before": 33214,
+  "after": 33138
+ },
+ "moved": 77,
+ "moved_by_kind": {
+  "org": 18,
+  "person": 59
+ },
+ "canonicals_no_longer_canonical": 76,
+ "report": {
+  "clusters": 98569,
+  "merged": {
+   "organisation": 143,
+   "person": 524
+  },
+  "members": 99583,
+  "canonical_moved": 77,
+  "decisions": {
+   "merge/rule": 1001,
+   "merge/human": 492,
+   "reject/human": 33,
+   "reject/rule": 19,
+   "merge/scorer": 15,
+   "confirm/rule": 667
+  },
+  "refusals": {}
+ },
+ "moved_ids": {
+  "org:abc-news": [
+   "org:abc-news",
+   "org:bbc-news"
+  ],
+  "org:australian-defense-force": [
+   "org:australian-defense-force",
+   "org:australia-defense-forces"
+  ],
+  "org:azattyq-asia": [
+   "org:azattyq-asia",
+   "org:azattyk-asia"
+  ],
+  "org:bbc-actionline": [
+   "org:bbc-actionline",
+   "org:bbc-action-line"
+  ],
+  "org:dental-and-pharmaceutical-benefits-agency": [
+   "org:dental-and-pharmaceutical-benefits-agency",
+   "org:the-dental-and-pharmaceutical-benefits-agency"
+  ],
+  "org:israel-defence-forces": [
+   "org:israel-defence-forces",
+   "org:israel-defense-forces"
+  ],
+  "org:john-hopkins": [
+   "org:john-hopkins",
+   "org:johns-hopkins"
+  ],
+  "org:marvell": [
+   "org:marvell",
+   "org:marvel"
+  ],
+  "org:nbc-news": [
+   "org:nbc-news",
+   "org:bbc-news"
+  ],
+  "org:politiico": [
+   "org:politiico",
+   "org:politico"
+  ],
+  "org:severstroy": [
+   "org:severstroy",
+   "org:severstroi"
+  ],
+  "org:silentcrow": [
+   "org:silentcrow",
+   "org:silent-crow"
+  ],
+  "org:state-great-hural": [
+   "org:state-great-hural",
+   "org:state-great-khural"
+  ],
+  "org:sueddeutsche-zeitung": [
+   "org:sueddeutsche-zeitung",
+   "org:suddeutsche-zeitung"
+  ],
+  "org:the-associated-press": [
+   "org:the-associated-press",
+   "org:associated-press"
+  ],
+  "org:the-commonwealth-fund": [
+   "org:the-commonwealth-fund",
+   "org:commonwealth-fund"
+  ],
+  "org:the-financial-times": [
+   "org:the-financial-times",
+   "org:financial-times"
+  ],
+  "org:world-health-organisation": [
+   "org:world-health-organisation",
+   "org:world-health-organization"
+  ],
+  "person:alice-wang": [
+   "person:alice-wong",
+   "person:alice-huang"
+  ],
+  "person:andrei-chibis": [
+   "person:andrei-chibis",
+   "person:andrey-chibis"
+  ],
+  "person:avigdor-liberman": [
+   "person:avigdor-liberman",
+   "person:avigdor-lieberman"
+  ],
+  "person:balen-shah": [
+   "person:balen-shah",
+   "person:balendra-shah"
+  ],
+  "person:bino-paul": [
+   "person:bino-paul",
+   "person:paul"
+  ],
+  "person:bryan-smith": [
+   "person:bryan-smith",
+   "person:brad-smith"
+  ],
+  "person:burnham": [
+   "person:burnham",
+   "person:andy-burnham"
+  ],
+  "person:chen-jingguang": [
+   "person:chen-jingguang",
+   "person:chen-jining"
+  ],
+  "person:chris-head": [
+   "person:chris-head",
+   "person:chris-oshea"
+  ],
+  "person:dave-mccormick": [
+   "person:dave-mccormick",
+   "person:david-mccormick"
+  ],
+  "person:dmitri-kozak": [
+   "person:dmitri-kozak",
+   "person:dimitri-kozak"
+  ],
+  "person:dmitriev": [
+   "person:dmitriev",
+   "person:kirill-dmitriev"
+  ],
+  "person:dmitry-kobak": [
+   "person:dmitry-kobak",
+   "person:dimitri-kozak"
+  ],
+  "person:elaine-w-chen": [
+   "person:elaine-w-chen",
+   "person:elaine-chen"
+  ],
+  "person:harvey-jones": [
+   "person:harvey-jones",
+   "person:harvey-c-jones"
+  ],
+  "person:ho-hsing-chun": [
+   "person:ho-hsing-chun",
+   "person:ho-hsin-chun"
+  ],
+  "person:ibrahim": [
+   "person:ibrahim",
+   "person:anwar-ibrahim"
+  ],
+  "person:jeremy-alaire": [
+   "person:jeremy-alaire",
+   "person:jeremy-allaire"
+  ],
+  "person:judge": [
+   "person:judge",
+   "person:federal-judge"
+  ],
+  "person:judge-margaret-garnett": [
+   "person:judge-margaret-garnett",
+   "person:margaret-garnett"
+  ],
+  "person:king": [
+   "person:king",
+   "person:stephen-king"
+  ],
+  "person:lee": [
+   "person:lee",
+   "person:john-lee"
+  ],
+  "person:macron": [
+   "person:macron",
+   "person:emmanuel-macron"
+  ],
+  "person:maj-gen-turki-al-malki": [
+   "person:maj-gen-turki-al-malki",
+   "person:maj-gen-turki-al-maliki"
+  ],
+  "person:medvedev": [
+   "person:medvedev",
+   "person:dmitry-medvedev"
+  ],
+  "person:michael-waltz": [
+   "person:michael-waltz",
+   "person:mike-waltz"
+  ],
+  "person:mirziyoyev": [
+   "person:mirziyoyev",
+   "person:shavkat-mirziyoyev"
+  ],
+  "person:nabiullina": [
+   "person:nabiullina",
+   "person:elvira-nabiullina"
+  ],
+  "person:president-donald-trump": [
+   "person:president-donald-trump",
+   "person:donald-trump"
+  ],
+  "person:president-isaac-herzog": [
+   "person:president-isaac-herzog",
+   "person:isaac-herzog"
+  ],
+  "person:president-min-aung-hlaing": [
+   "person:president-min-aung-hlaing",
+   "person:min-aung-hlaing"
+  ],
+  "person:president-prabowo-subianto": [
+   "person:president-prabowo-subianto",
+   "person:prabowo-subianto"
+  ],
+  "person:president-ulle-madise": [
+   "person:president-ulle-madise",
+   "person:ulle-madise"
+  ],
+  "person:putin": [
+   "person:putin",
+   "person:vladimir-putin"
+  ],
+  "person:rep-jim-himes": [
+   "person:rep-jim-himes",
+   "person:jim-himes"
+  ],
+  "person:robert-medhurst": [
+   "person:robert-medhurst",
+   "person:robert-hurt"
+  ],
+  "person:robert-reiner": [
+   "person:robert-reiner",
+   "person:robert-c-reiner"
+  ],
+  "person:senator-jeff-merkley": [
+   "person:senator-jeff-merkley",
+   "person:jeff-merkley"
+  ],
+  "person:senator-john-kennedy": [
+   "person:senator-john-kennedy",
+   "person:john-kennedy"
+  ],
+  "person:sergei-lavrov": [
+   "person:sergei-lavrov",
+   "person:sergey-lavrov"
+  ],
+  "person:sergey-naryshkin": [
+   "person:sergey-naryshkin",
+   "person:sergei-narishkin"
+  ],
+  "person:sergey-sobyanin": [
+   "person:sergey-sobyanin",
+   "person:sergei-sobyanin"
+  ],
+  "person:sheikh-mujibur-rehman": [
+   "person:sheikh-mujibur-rehman",
+   "person:sheikh-mujibur-rahman"
+  ],
+  "person:sihasak-phuangketkaew": [
+   "person:sihasak-phuangketkaew",
+   "person:sihasak-phuangketkeow"
+  ],
+  "person:sihasak-phuanketkaew": [
+   "person:sihasak-phuanketkaew",
+   "person:sihasak-phuangketkeow"
+  ],
+  "person:stalin": [
+   "person:stalin",
+   "person:joseph-stalin"
+  ],
+  "person:trump": [
+   "person:trump",
+   "person:melania-trump"
+  ],
+  "person:unresolved-erdogan-turkeybooktalk-podbean-com-0c63be09-6442-3539-ac8f-a197de02934c": [
+   "person:unresolved-erdogan-turkeybooktalk-podbean-com-0c63be09-6442-3539-ac8f-a197de02934c",
+   "person:recep-tayyip-erdogan"
+  ],
+  "person:unresolved-erdogan-turkeybooktalk-podbean-com-775677b0-5a19-38d0-a37d-7315c8996f5b": [
+   "person:unresolved-erdogan-turkeybooktalk-podbean-com-775677b0-5a19-38d0-a37d-7315c8996f5b",
+   "person:recep-tayyip-erdogan"
+  ],
+  "person:unresolved-erdogan-turkeybooktalk-podbean-com-fdf62d22-4992-3488-b865-4f52b3e469ca": [
+   "person:unresolved-erdogan-turkeybooktalk-podbean-com-fdf62d22-4992-3488-b865-4f52b3e469ca",
+   "person:recep-tayyip-erdogan"
+  ],
+  "person:unresolved-gandhi-c5da99a8-538b-11f1-bc74-43ef9dc8568a": [
+   "person:unresolved-gandhi-c5da99a8-538b-11f1-bc74-43ef9dc8568a",
+   "person:mahatma-gandhi"
+  ],
+  "person:valery-gerasimov": [
+   "person:valery-gerasimov",
+   "person:dmitriy-gerasimov"
+  ],
+  "person:vladimir-potanin": [
+   "person:vladimir-potanin",
+   "person:vladimir-putin"
+  ],
+  "person:warsh": [
+   "person:warsh",
+   "person:kevin-warsh"
+  ],
+  "person:witkoff": [
+   "person:witkoff",
+   "person:steve-witkoff"
+  ],
+  "person:yahya-sarea": [
+   "person:yahya-sarea",
+   "person:yahya-saree"
+  ],
+  "person:yury-trutnev": [
+   "person:yury-trutnev",
+   "person:yuri-trutnev"
+  ],
+  "person:zelensky": [
+   "person:zelensky",
+   "person:volodymyr-zelensky"
+  ],
+  "person:zhang-youxia": [
+   "person:zhang-youxia",
+   "person:zhang-yuxuan"
+  ]
+ },
+ "lost": [
+  "org:abc-news",
+  "org:australian-defense-force",
+  "org:azattyq-asia",
+  "org:bbc-actionline",
+  "org:dental-and-pharmaceutical-benefits-agency",
+  "org:israel-defence-forces",
+  "org:john-hopkins",
+  "org:marvell",
+  "org:nbc-news",
+  "org:politiico",
+  "org:severstroy",
+  "org:silentcrow",
+  "org:state-great-hural",
+  "org:sueddeutsche-zeitung",
+  "org:the-associated-press",
+  "org:the-commonwealth-fund",
+  "org:the-financial-times",
+  "org:world-health-organisation",
+  "person:andrei-chibis",
+  "person:avigdor-liberman",
+  "person:balen-shah",
+  "person:bino-paul",
+  "person:bryan-smith",
+  "person:burnham",
+  "person:chen-jingguang",
+  "person:chris-head",
+  "person:dave-mccormick",
+  "person:dmitri-kozak",
+  "person:dmitriev",
+  "person:dmitry-kobak",
+  "person:elaine-w-chen",
+  "person:harvey-jones",
+  "person:ho-hsing-chun",
+  "person:ibrahim",
+  "person:jeremy-alaire",
+  "person:judge",
+  "person:judge-margaret-garnett",
+  "person:king",
+  "person:lee",
+  "person:macron",
+  "person:maj-gen-turki-al-malki",
+  "person:medvedev",
+  "person:michael-waltz",
+  "person:mirziyoyev",
+  "person:nabiullina",
+  "person:president-donald-trump",
+  "person:president-isaac-herzog",
+  "person:president-min-aung-hlaing",
+  "person:president-prabowo-subianto",
+  "person:president-ulle-madise",
+  "person:putin",
+  "person:rep-jim-himes",
+  "person:robert-medhurst",
+  "person:robert-reiner",
+  "person:senator-jeff-merkley",
+  "person:senator-john-kennedy",
+  "person:sergei-lavrov",
+  "person:sergey-naryshkin",
+  "person:sergey-sobyanin",
+  "person:sheikh-mujibur-rehman",
+  "person:sihasak-phuangketkaew",
+  "person:sihasak-phuanketkaew",
+  "person:stalin",
+  "person:trump",
+  "person:unresolved-erdogan-turkeybooktalk-podbean-com-0c63be09-6442-3539-ac8f-a197de02934c",
+  "person:unresolved-erdogan-turkeybooktalk-podbean-com-775677b0-5a19-38d0-a37d-7315c8996f5b",
+  "person:unresolved-erdogan-turkeybooktalk-podbean-com-fdf62d22-4992-3488-b865-4f52b3e469ca",
+  "person:unresolved-gandhi-c5da99a8-538b-11f1-bc74-43ef9dc8568a",
+  "person:valery-gerasimov",
+  "person:vladimir-potanin",
+  "person:warsh",
+  "person:witkoff",
+  "person:yahya-sarea",
+  "person:yury-trutnev",
+  "person:zelensky",
+  "person:zhang-youxia"
+ ]
+}

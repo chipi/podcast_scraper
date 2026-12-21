@@ -50,6 +50,12 @@ podcast path, which is what the seams exist to avoid.
 8. **Shared reads default to podcast items.** The catalog builders and the search query paths take
    a type filter that defaults to `podcast_episode`. A surface sees another type only when it asks,
    so the Player and the MCP tools need no change while new types arrive.
+
+   > **2026-12-11:** kept for item readers (the catalog, a show's episodes, search over
+   > items); superseded for identity, enrichment and grouping readers, which take every registered
+   > source type ([RFC-139](../rfc/RFC-139-every-entity-every-source.md) §7 row 1a,
+   > [ADR-185](ADR-185-an-entity-is-source-agnostic.md),
+   > [ADR-186](ADR-186-cross-corpus-identity-is-one-build.md)).
 9. **When:**
    - the core release builds decisions 1–4 and 6–8 and proves them with a test-only second type
      in fixtures;

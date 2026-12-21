@@ -78,6 +78,27 @@
     "created_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "names": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "episodes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "feeds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "description": "The corpus objects the payload names: episode slugs and feed ids. The app re-checks them at every poll and withdraws an envelope naming one the public viewer no longer resolves (a show unpublished since enqueue, RFC-138 §3) as failed with detail `withdrawn: ...`; the delivery service never sees it. Optional: an envelope without it is offered as before. 2026-12-12."
     }
   },
   "allOf": [

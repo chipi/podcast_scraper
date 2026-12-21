@@ -1,0 +1,134 @@
+{
+  "cluster_members_in": [
+    6,
+    "01660db23cc69d63bd30d3350cc83016"
+  ],
+  "cluster_members_out": [
+    29122,
+    "1ca8d3d54e3f2bc051cb8e4afa01ce4d"
+  ],
+  "clusters_in": [
+    6,
+    "fb246327ec1161cfc729d1271ba752e4"
+  ],
+  "clusters_out": [
+    20828,
+    "f925fb107d7f1664874ed1c8aafd979d"
+  ],
+  "content_items_in": [
+    263,
+    "59a1dfea60926f075ad43a9094b2daa9"
+  ],
+  "content_items_out": [
+    7923,
+    "27c3034284f541d8dd86bd03c51007a5"
+  ],
+  "documents_in": [
+    789,
+    "082b90dd1b175692c3c43d5943c3943e"
+  ],
+  "documents_out": [
+    18758,
+    "b40c3cf3e74d7a5fbbb81bbf6f0bf840"
+  ],
+  "entities_in": [
+    0,
+    "d41d8cd98f00b204e9800998ecf8427e"
+  ],
+  "entities_out": [
+    157181,
+    "cbbf8bb7b6a92ba5eabe3ffc55c58ab7"
+  ],
+  "evidence_in": [
+    24640,
+    "5d006c67285969024ccf66a8a3c1899e"
+  ],
+  "evidence_out": [
+    319940,
+    "165af3d7feccd8ede38db5c239ff948b"
+  ],
+  "insight_attribution_in": [
+    9667,
+    "6405e3b1c0b6aa0f41e54b92398f6bdd"
+  ],
+  "insight_attribution_out": [
+    125740,
+    "9a5600c3c7a665218a89b3816f8822aa"
+  ],
+  "insight_mentions_in": [
+    124774,
+    "b82dacfb056af70acf359005cd361482"
+  ],
+  "insight_mentions_out": [
+    1677359,
+    "fe3fb19299a7373149f40537db225c7e"
+  ],
+  "insight_support_in": [
+    24640,
+    "cc60c24084d6eb46ebeb387555b5d64d"
+  ],
+  "insight_support_out": [
+    319940,
+    "661d6ce20a0622283d61b1ff1440fabf"
+  ],
+  "insights_in": [
+    12282,
+    "38c2bd8801e2bf5b9bbe093f3d1122a9"
+  ],
+  "insights_out": [
+    164802,
+    "61f0ef265d5861f86d9b3d1d70c05e86"
+  ],
+  "item_entities_in": [
+    7031,
+    "5b509c76025c0f18073efaee3bc62485"
+  ],
+  "item_entities_out": [
+    173660,
+    "77ab6f485ee02d271e2bcc213dd356cd"
+  ],
+  "item_nodes_in": [
+    6488,
+    "4c78b8aeceec608d6a383692cc8495fb"
+  ],
+  "item_nodes_out": [
+    173993,
+    "6a3ef4ccc19ce78d59943852883b9950"
+  ],
+  "item_sidecars_in": [
+    1308,
+    "34a9d473e5cdc34041177b365cd8b50b"
+  ],
+  "item_sidecars_out": [
+    22502,
+    "31cd361c37a5883bec6e073a9b557f26"
+  ],
+  "items": 263,
+  "podcast_ad_maps_in": [
+    263,
+    "55d84dff274119906755767d589c6cab"
+  ],
+  "podcast_ad_maps_out": [
+    3697,
+    "0392a8ecadb654737bed93ea77145dba"
+  ],
+  "reviewed_insights_present": 5,
+  "revision": 2236,
+  "search_chunks_in": [
+    9918,
+    "463c8420206e8aed329e324613995f47"
+  ],
+  "search_chunks_out": [
+    125639,
+    "0fe79d33af7efe38f025c21a10ec1c41"
+  ],
+  "segments_in": [
+    500066,
+    "55e2ce61560a04d0c65c1180da29ae59"
+  ],
+  "segments_out": [
+    5899328,
+    "c750667e1b95edd19f2a9256470495a1"
+  ],
+  "status": null
+}

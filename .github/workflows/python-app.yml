@@ -40,7 +40,9 @@ on:
   push:
     # feat/*-release: a feature-release branch's integration-only tests (Postgres + LanceDB rows,
     # row migrations) run in no PR job, so the full test-integration runs on its pushes.
-    branches: [ "main", "release/2.4", "release/2.5", "release/2.6", "feat/*-release" ]
+    # batch-3/**: a batch branch's integration and e2e suites run before the lock's push to main,
+    # not first at it (2026-12-15).
+    branches: [ "main", "release/2.4", "release/2.5", "release/2.6", "feat/*-release", "batch-3/**" ]
     paths:
       # A regime migration's shipped outcome and its change record: the landing test
       # (quality/test_change_gate.py) refuses a stale or unbound one, so a commit that rebuilds
@@ -74,7 +76,8 @@ on:
       # lint + build and skips every heavy test job and coverage-unified.
       - '.github/workflows/**'
   pull_request:
-    branches: [ "main", "release/2.4", "release/2.5", "release/2.6", "feat/*-release" ]
+    # batch-3/**: a batch PR got no unit suite unless someone dispatched it (2026-12-15).
+    branches: [ "main", "release/2.4", "release/2.5", "release/2.6", "feat/*-release", "batch-3/**" ]
     paths:
       - '**.py'
       - '**.j2'
@@ -296,7 +299,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U podcast"
+          --health-cmd "pg_isready -h 127.0.0.1 -U podcast -d postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
@@ -384,6 +387,8 @@ jobs:
     timeout-minutes: 10  # Fast checks: format, lint, markdown, type
     steps:
     - uses: actions/checkout@v7
+      with:
+        fetch-depth: 2  # a PR's merge commit and its base, for the change-record step
     - name: Set up Python
       uses: actions/setup-python@v7
       with:
@@ -431,6 +436,35 @@ jobs:
         actionlint .github/workflows/*.yml
     - name: Test policy
       run: make check-test-policy
+    - name: Content code changed under a change record
+      # The edit hook does not see a script that writes a file, and the pre-commit hook runs only
+      # where it was installed: content code changed with no open record listing it fails here
+      # (d2005461b, 2026-12-19). A PR is diffed against its base (the merge commit's first parent),
+      # a push against the commit before it. A dispatch or a new branch's first push has no
+      # before: it is diffed against its merge base with the default branch, and fails when there
+      # is none (it once printed "no base to diff" and passed, reviewer 2026-12-20).
+      env:
+        EVENT: ${{ github.event_name }}
+        BEFORE: ${{ github.event.before }}
+        DEFAULT: ${{ github.event.repository.default_branch }}
+      run: |
+        if [ "$EVENT" = pull_request ]; then
+          base=HEAD^1
+        elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+          git fetch --no-tags --depth=1 origin "$BEFORE"
+          base=$BEFORE
+        else
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+            git fetch --no-tags --unshallow origin "$DEFAULT"
+          else
+            git fetch --no-tags origin "$DEFAULT"
+          fi
+          if ! base=$(git merge-base "origin/$DEFAULT" HEAD); then
+            echo "no merge base with $DEFAULT for a $EVENT event; nothing to diff against" >&2
+            exit 1
+          fi
+        fi
+        python3 scripts/hooks/corpus_change_gate_hook.py --diff "$base"
 
   # Security and quality checks - gated by lint/build, runs independently to coverage-unified (does not gate tests)
   security-quality:
@@ -525,7 +559,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U podcast"
+          --health-cmd "pg_isready -h 127.0.0.1 -U podcast -d postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
@@ -582,12 +616,15 @@ jobs:
         export PYTHONPATH
         # Create reports directory for coverage output
         mkdir -p reports
-        # Run tests with coverage and capture output and exit code
+        # Run tests with coverage; the output streams to the log as it comes (tee), so a run the
+        # job timeout cancels still shows how far it got: captured in $(...), it printed only at
+        # the end, and a cancelled run's log showed nothing (batch-3/public, 2026-12-15). The 50
+        # slowest tests are listed at the end.
         set +e  # Don't exit on non-zero return code yet
-        OUTPUT=$(pytest tests/unit/ tests/guardrails/ -v --tb=short -n "$(python3 -c 'import os; print(max(1, (os.cpu_count() or 2) - 2))')" --json-report --json-report-file=reports/pytest-unit.json --junitxml=reports/junit-unit.xml --cov=podcast_scraper --cov=src/podcast_scraper --cov-report=xml:reports/coverage.xml --cov-report=term-missing --reruns 2 --reruns-delay 1 2>&1)
-        PYTEST_EXIT_CODE=$?
+        pytest tests/unit/ tests/guardrails/ -v --tb=short --durations=50 -n "$(python3 -c 'import os; print(max(1, (os.cpu_count() or 2) - 2))')" --json-report --json-report-file=reports/pytest-unit.json --junitxml=reports/junit-unit.xml --cov=podcast_scraper --cov=src/podcast_scraper --cov-report=xml:reports/coverage.xml --cov-report=term-missing --reruns 2 --reruns-delay 1 2>&1 | tee reports/pytest-unit.log
+        PYTEST_EXIT_CODE=${PIPESTATUS[0]}
         set -e  # Re-enable exit on error
-        echo "$OUTPUT"
+        OUTPUT=$(cat reports/pytest-unit.log)
         # Verify tests were collected and run
         if echo "$OUTPUT" | grep -q "no tests collected"; then
           echo "ERROR: No tests were collected!"
@@ -601,9 +638,9 @@ jobs:
           exit 1
         fi
         # Exit with pytest's exit code (fails if any tests failed or coverage below threshold)
-        if [ $PYTEST_EXIT_CODE -ne 0 ]; then
+        if [ "$PYTEST_EXIT_CODE" -ne 0 ]; then
           echo "ERROR: pytest exited with code $PYTEST_EXIT_CODE (some tests failed or coverage below threshold)"
-          exit $PYTEST_EXIT_CODE
+          exit "$PYTEST_EXIT_CODE"
         fi
       env:
         PACKAGE: podcast_scraper
@@ -687,7 +724,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U podcast"
+          --health-cmd "pg_isready -h 127.0.0.1 -U podcast -d postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
@@ -731,7 +768,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U podcast"
+          --health-cmd "pg_isready -h 127.0.0.1 -U podcast -d postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
@@ -988,7 +1025,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U podcast"
+          --health-cmd "pg_isready -h 127.0.0.1 -U podcast -d postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
@@ -997,10 +1034,14 @@ jobs:
       # Ensure consistent cache paths for Hugging Face libraries
       HF_HOME: /home/runner/.cache/huggingface
       HF_HUB_CACHE: /home/runner/.cache/huggingface/hub
+    # batch-3/**: on its pushes, PRs into it and dispatches on it (see on.push).
     if: |
-      github.event_name == 'push' &&
+      ((github.event_name == 'push' &&
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/2.4' || github.ref == 'refs/heads/release/2.5' || github.ref == 'refs/heads/release/2.6' ||
-       (startsWith(github.ref, 'refs/heads/feat/') && endsWith(github.ref, '-release'))) &&
+       (startsWith(github.ref, 'refs/heads/feat/') && endsWith(github.ref, '-release')) ||
+       startsWith(github.ref, 'refs/heads/batch-3/'))) ||
+      (github.event_name == 'pull_request' && startsWith(github.base_ref, 'batch-3/')) ||
+      (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/batch-3/'))) &&
       needs.detect-changes.outputs.python == 'true'
     steps:
     - uses: actions/checkout@v7
@@ -1055,11 +1096,33 @@ jobs:
         # Create reports directory for coverage output
         mkdir -p reports
         # Run all integration tests with coverage and network guard
-        set +e  # Don't exit on non-zero return code yet
-        OUTPUT=$(pytest tests/integration/ -v -m integration -n "$(python3 -c 'import os; print(max(1, (os.cpu_count() or 2) - 2))')" --json-report --json-report-file=reports/pytest-integration.json --junitxml=reports/junit-integration.xml --cov=podcast_scraper --cov=src/podcast_scraper --cov-append --cov-report=xml:reports/coverage-integration.xml --cov-report=term-missing --cov-fail-under=42 --disable-socket --allow-hosts=127.0.0.1,localhost --reruns 2 --reruns-delay 1 2>&1)
+        # Streamed, not captured: a job that ran out its 45 minutes printed nothing from pytest, so a
+        # hang could not be told from a slow suite (batch-3/public, 2026-12-15). pipefail keeps
+        # pytest's exit code rather than tee's.
+        set +e -o pipefail  # Don't exit on non-zero return code yet
+        # Every 60 s: each session in a test database that has held a transaction over 10 s, or is
+        # blocked, with whoever blocks it. A connection left idle in transaction holds its locks;
+        # the next corpus read is cancelled at its 5 s statement_timeout, and a pipeline read
+        # (statement_timeout=0) waits forever. A diagnostic, not a fix.
+        (
+          while sleep 60; do
+            psql "$PODCAST_TEST_DATABASE_URL" -XAtq -F ' | ' -c "
+              SELECT 'pg-stall ' || to_char(now(), 'HH24:MI:SS'), datname, pid, state,
+                     date_trunc('second', now() - xact_start), wait_event_type, wait_event,
+                     pg_blocking_pids(pid)::text,
+                     left(regexp_replace(query, '\s+', ' ', 'g'), 200)
+              FROM pg_stat_activity
+              WHERE pid <> pg_backend_pid() AND backend_type = 'client backend'
+                AND (now() - xact_start > interval '10 seconds' OR cardinality(pg_blocking_pids(pid)) > 0)
+              ORDER BY xact_start" 2>&1
+          done
+        ) &
+        pg_watch=$!
+        pytest tests/integration/ -v -m integration -n "$(python3 -c 'import os; print(max(1, (os.cpu_count() or 2) - 2))')" --json-report --json-report-file=reports/pytest-integration.json --junitxml=reports/junit-integration.xml --cov=podcast_scraper --cov=src/podcast_scraper --cov-append --cov-report=xml:reports/coverage-integration.xml --cov-report=term-missing --cov-fail-under=42 --disable-socket --allow-hosts=127.0.0.1,localhost --reruns 2 --reruns-delay 1 --durations=30 2>&1 | tee reports/pytest-integration.out
         PYTEST_EXIT_CODE=$?
+        kill "$pg_watch"
         set -e  # Re-enable exit on error
-        echo "$OUTPUT"
+        OUTPUT=$(cat reports/pytest-integration.out)
         # Verify tests were collected and run
         if echo "$OUTPUT" | grep -q "no tests collected"; then
           echo "ERROR: No tests were collected!"
@@ -1138,7 +1201,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U podcast"
+          --health-cmd "pg_isready -h 127.0.0.1 -U podcast -d postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
@@ -1283,7 +1346,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U podcast"
+          --health-cmd "pg_isready -h 127.0.0.1 -U podcast -d postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
@@ -1413,9 +1476,13 @@ jobs:
       # this job loads them from cache only. OFFLINE=1 means the HF libs never
       # attempt (socket-blocked) network calls — zero 3rd-party traffic at test time.
       HF_HUB_OFFLINE: "1"
+    # batch-3/**: on its pushes, PRs into it and dispatches on it (see on.push).
     if: |
-      github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/2.4' || github.ref == 'refs/heads/release/2.5' || github.ref == 'refs/heads/release/2.6') &&
+      ((github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/2.4' || github.ref == 'refs/heads/release/2.5' || github.ref == 'refs/heads/release/2.6' ||
+       startsWith(github.ref, 'refs/heads/batch-3/'))) ||
+      (github.event_name == 'pull_request' && startsWith(github.base_ref, 'batch-3/')) ||
+      (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/batch-3/'))) &&
       needs.detect-changes.outputs.python == 'true'
     # App state and the corpus rows are Postgres (ADR-169): the catalog reads rows, and tests
     # import their file corpus first (tests/_corpus_rows.py), so every pytest job needs the DB.
@@ -1428,7 +1495,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U podcast"
+          --health-cmd "pg_isready -h 127.0.0.1 -U podcast -d postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
@@ -1576,12 +1643,16 @@ jobs:
     # acceptance-relevant paths (provider wiring / profiles / harness / E2E mock) so a
     # fixture-run regression like #1527 (config-only litellm base dialing <host>:4001) is caught
     # BEFORE merge, not only on the post-merge main-push run.
+    # batch-3/**: on its pushes, PRs into it and dispatches on it, as test-integration and
+    # test-e2e, so a batch meets this job before the lock's PR into main.
     if: |
       (
-        github.event_name == 'push' &&
-        (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/2.4' || github.ref == 'refs/heads/release/2.5' || github.ref == 'refs/heads/release/2.6') &&
-        needs.detect-changes.outputs.python == 'true'
-      ) || (
+        (github.event_name == 'push' &&
+        (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/2.4' || github.ref == 'refs/heads/release/2.5' || github.ref == 'refs/heads/release/2.6' ||
+         startsWith(github.ref, 'refs/heads/batch-3/'))) ||
+        (github.event_name == 'pull_request' && startsWith(github.base_ref, 'batch-3/')) ||
+        (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/batch-3/'))
+      ) && needs.detect-changes.outputs.python == 'true' || (
         github.event_name == 'pull_request' &&
         needs.detect-changes.outputs.acceptance == 'true'
       )
@@ -1596,7 +1667,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U podcast"
+          --health-cmd "pg_isready -h 127.0.0.1 -U podcast -d postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12

@@ -1,0 +1,21 @@
+no-quote insights shown again (surfaceable false to NULL): what the enrichers would newly read
+ insights | items | grounded | tier_2_up |          stored_types           
+----------+-------+----------+-----------+---------------------------------
+       96 |    53 |        0 |        96 | commercial,unidentified,unknown
+(1 row)
+
+items whose shown surface-routed insights go from some to none, and from none to some
+            what            |              natural_id              |                            title                             | surf0 | surf1 | fallback1 | shown 
+----------------------------+--------------------------------------+--------------------------------------------------------------+-------+-------+-----------+-------
+ loses every surface-routed | 1e51656a-7e3c-11f0-85dd-df5bf444dc18 | How Agentic AI is Transforming The Startup Landscape with An |     7 |     0 |         7 |     7
+ loses every surface-routed | a17b5dc0-ec22-11f0-b110-bf9afc804d86 | NVIDIA’s Jensen Huang on Reasoning Models, Robotics, and Ref |     2 |     0 |        41 |    41
+ loses every surface-routed | a8d8d4d4-3143-11f0-8369-7f5fd70af999 | AI is Making Enterprise Search Relevant, with Arvind Jain of |     6 |     0 |         6 |     6
+ loses every surface-routed | urn:bbc:podcast:m002wt1v             | The Welsh Marches                                            |     4 |     0 |         9 |     9
+(4 rows)
+
+the 649 hidden: how many the fallback still headlines (their item has no attributed insight left)
+ hidden | fallback_headlined 
+--------+--------------------
+    649 |                 19
+(1 row)
+

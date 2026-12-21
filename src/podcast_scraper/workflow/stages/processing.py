@@ -20,6 +20,8 @@ if TYPE_CHECKING:
 else:
     Episode = models.Episode  # type: ignore[assignment]
     RssFeed = models.RssFeed  # type: ignore[assignment]
+from podcast_scraper.workflow.run_key import run_key_of
+
 from ...rss import BYTES_PER_MB, http_head, OPENAI_MAX_FILE_SIZE_BYTES
 from ...utils.log_redaction import format_exception_for_log, redact_for_log
 from .. import metrics
@@ -54,21 +56,48 @@ def process_episode_download(*args, **kwargs):
 DEFAULT_PROCESSING_LOOP_BUDGET_SECONDS = 4 * 60 * 60
 
 
-def _transcript_word_count(transcript_path: Optional[str]) -> int:
-    """Word count of the transcript, or 0 when it cannot be read (#1920).
+def _transcript_word_count(transcript_path: Optional[str], output_dir: str) -> int:
+    """Word count of the transcript the metadata stage reads, or 0 when it cannot be read (#1920).
 
     Sizes the metadata-generation deadline. Never raises and never blocks the episode: an
     unreadable transcript yields 0, which makes the caller fall back to the flat configured
     budget — the pre-#1920 behaviour. Reading a ~100 KB text file is free next to a stage that
     routinely runs several hundred seconds.
+
+    ``transcript_path`` is relative to the run's ``output_dir``, so it is resolved there with the
+    stage's own TIMELINE read (``metadata_generation``), never against the process cwd: that
+    always gave 0 and the flat budget for every episode (Common #194). ``output_dir`` has no
+    default for the same reason.
     """
     if not transcript_path:
         return 0
+    from ..transcript_resolution import resolve_text_path, TranscriptPurpose
+
     try:
-        with open(transcript_path, "r", encoding="utf-8", errors="replace") as fh:
+        path = resolve_text_path(output_dir, transcript_path, purpose=TranscriptPurpose.TIMELINE)
+        if path is None:
+            return 0
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
             return len(fh.read().split())
-    except OSError:
+    except (OSError, ValueError):
         return 0
+
+
+def _metadata_deadline_seconds(
+    cfg: config.Config, transcript_path: Optional[str], output_dir: str
+) -> Optional[int]:
+    """The metadata stage's deadline for this transcript, or None when disabled (#1920).
+
+    One value for every report of it: ``timeout_context``'s DEADLINE EXCEEDED, the OVERRAN
+    warning and the ``degraded`` outcome. They printed the flat ``summarization_timeout`` while
+    the observed deadline scaled, and would have disagreed once it did.
+    """
+    from ...utils import timeout_config
+
+    deadline = timeout_config.get_metadata_generation_timeout(
+        cfg, _transcript_word_count(transcript_path, output_dir)
+    )
+    return None if deadline is None else int(deadline)
 
 
 def _processing_loop_budget_seconds(cfg: Any, max_workers: int) -> Optional[float]:
@@ -874,6 +903,7 @@ def _record_processing_incident(
             feed_url=getattr(cfg, "rss_url", None),
             episode_id=episode_id,
             episode_idx=int(getattr(episode, "idx", 0) or 0),
+            run_key=run_key_of(cfg) or os.path.basename(os.path.normpath(effective_output_dir)),
         )
     except Exception:  # pragma: no cover - observability must never fail the episode
         logger.debug("could not record processing incident", exc_info=True)
@@ -940,6 +970,8 @@ def prepare_episode_download_args(
     transcription_resources: TranscriptionResources,
     host_detection_result: HostDetectionResult,
     pipeline_metrics: metrics.Metrics,
+    *,
+    feed_authors: Optional[List[str]] = None,
 ) -> List[Tuple]:
     """Prepare download arguments for each episode with speaker detection.
 
@@ -956,6 +988,7 @@ def prepare_episode_download_args(
         transcription_resources: Transcription resources (Whisper model, temp dir, job queue)
         host_detection_result: Previously detected hosts and heuristics from feed metadata
         pipeline_metrics: Metrics collector for tracking speaker extraction timing
+        feed_authors: The feed's ``itunes:author`` names, carried to the download path's roster
 
     Returns:
         List[Tuple]: List of argument tuples, each containing:
@@ -1042,6 +1075,9 @@ def prepare_episode_download_args(
                 # the TranscriptionJob for the ASR path; this is the download path's copy, and the
                 # only point before transcription where it exists.
                 sorted(host_detection_result.cached_hosts or []),
+                # The feed's authors, for the same roster (P9-FAP): where the episode's own host
+                # list is empty, the speaker stage reads a stated host from them.
+                list(feed_authors or []),
             )
         )
 
@@ -2071,6 +2107,8 @@ def process_processing_jobs_concurrent(  # noqa: C901
         Returns:
             True if job succeeded, False if it failed
         """
+        # The deadline the stage was given, for the overrun's reports (None = not observed).
+        metadata_timeout: Optional[int] = None
         try:
             # Wait for transcript file to exist if transcript_path is provided
             # This is a defensive measure to prevent potential race conditions where
@@ -2102,7 +2140,6 @@ def process_processing_jobs_concurrent(  # noqa: C901
                     pass  # Ignore errors when accessing provider attributes
 
             # Enforce summarization timeout per episode (Issue #429)
-            from ...utils import timeout_config
             from ...utils.timeout import timeout_context, TimeoutError as SummarizationTimeoutError
 
             # The label says metadata generation, not "summarization", because that is what
@@ -2126,11 +2163,11 @@ def process_processing_jobs_concurrent(  # noqa: C901
             # the justification is WHICH alerts survive (a 313.6 s/1k outlier still fires), not
             # the strength of the correlation.
             # None / <= 0 = deadline disabled (documented config); pass it straight through —
-            # timeout_context treats both as "do not observe".
-            _metadata_deadline = timeout_config.get_metadata_generation_timeout(
-                cfg, _transcript_word_count(job.transcript_path)
+            # timeout_context treats both as "do not observe". The transcript path is the run
+            # dir's, so the count is read there (Common #194).
+            metadata_timeout = _metadata_deadline_seconds(
+                cfg, job.transcript_path, effective_output_dir
             )
-            metadata_timeout = None if _metadata_deadline is None else int(_metadata_deadline)
             from ...utils import correlation, otel_init
             from ..helpers import get_episode_id_from_episode
 
@@ -2215,7 +2252,7 @@ def process_processing_jobs_concurrent(  # noqa: C901
                 "a failure. The dominant cost here is normally GI, not summarisation — "
                 "compare gi_sec against summary_sec before suspecting the summariser: %s",
                 job.episode.idx,
-                getattr(cfg, "summarization_timeout", 1200),
+                metadata_timeout,
                 format_exception_for_log(exc),
             )
             _record_summarization_overrun_incident(cfg, job, effective_output_dir, exc)
@@ -2235,7 +2272,7 @@ def process_processing_jobs_concurrent(  # noqa: C901
                         "degraded",
                         reason="deadline_exceeded_but_completed",
                         detail={
-                            "deadline_seconds": getattr(cfg, "summarization_timeout", 1200),
+                            "deadline_seconds": metadata_timeout,
                         },
                     )
                 except Exception:

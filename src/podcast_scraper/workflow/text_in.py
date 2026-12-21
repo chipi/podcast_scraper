@@ -53,7 +53,8 @@ from ..models import Episode, RssFeed
 from ..utils import filesystem
 from ..utils.corpus_incidents import append_corpus_incident
 from ..utils.corpus_walk import corpus_rglob, SOURCES_DIR
-from . import episode_park
+from . import episode_park, transcript_writes
+from .run_key import bound_run_key
 from .types import FeedMetadata, HostDetectionResult, ProcessingJob
 
 logger = logging.getLogger(__name__)
@@ -97,6 +98,7 @@ def _skip_parked(incidents: Optional[str], key: str, feed_url: Optional[str]) ->
         stage=FETCH,
         feed_url=feed_url,
         episode_id=key,
+        run_key=bound_run_key(),
     )
     return True
 
@@ -127,6 +129,7 @@ def _note_not_fetched(
         stage=FETCH,
         feed_url=feed_url,
         episode_id=key,
+        run_key=bound_run_key(),
     )
     if why.transient:
         episode_park.note_failure(
@@ -427,7 +430,7 @@ def _jobs_for_items(
         )
         body = Path(effective_output_dir) / rel
         body.parent.mkdir(parents=True, exist_ok=True)
-        body.write_text(item.text, encoding="utf-8")
+        transcript_writes.write_transcript_text(body, item.text)
         if item.raw is not None:
             raw = os.path.splitext(str(body))[0] + ".raw" + item.raw_suffix
             Path(raw).write_text(item.raw, encoding="utf-8")
@@ -665,9 +668,7 @@ def _run_text(
         orch._corpus_deferred("flush_deferred", effective_output_dir, retry=False)
         raise
     finally:
-        from .show_events import unbind_show
-
-        unbind_show()
+        orch._end_run_bindings()
         try:
             config.reset_screenplay_issue_562_gates()
         except Exception:  # pragma: no cover - defensive cleanup

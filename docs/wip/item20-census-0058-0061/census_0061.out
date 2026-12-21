@@ -1,0 +1,106 @@
+== m0068_measure (PGOPTIONS -c statement_timeout=900000 -c work_mem=256MB -c max_parallel_workers_per_gather=0)
+Timing is on.
+output | unserved | no_row | total
+enrichment_outputs:grounding_rate (entity) | 0 | 0 | 1
+enrichment_outputs:guest_coappearance (entity) | 0 | 0 | 1
+enrichment_outputs:insight_density (item) | 0 | 0 | 3842
+enrichment_outputs:insight_sentiment (item) | 0 | 0 | 3842
+enrichment_outputs:news_connection (entity) | 0 | 0 | 1
+enrichment_outputs:org_web (entity) | 0 | 0 | 3337
+enrichment_outputs:person_web (entity) | 4 | 0 | 2844
+enrichment_outputs:temporal_velocity (entity) | 0 | 0 | 4890
+enrichment_outputs:topic_cooccurrence_corpus (entity) | 0 | 0 | 1
+enrichment_outputs:topic_theme_clusters (entity) | 0 | 0 | 1
+(10 rows)
+output | unserved_either | total
+entity_pairs:guest_coappearance | 0 | 3367
+entity_pairs:topic_cooccurrence_corpus | 0 | 11424
+(2 rows)
+output | unserved | no_row | total
+cluster_members:insight (insight) | 0 | 0 | 13706
+cluster_members:storyline (entity) | 0 | 0 | 440
+cluster_members:theme (entity) | 0 | 0 | 9255
+(3 rows)
+output | unserved | no_row | total
+canonical_insight_members | 0 | 0 | 351
+(1 row)
+output | unserved | no_row | total
+search_chunks | 0 | 0 | 132010
+(1 row)
+output | unserved | no_row | total
+embeddings:episode_description | 0 | 0 | 3842
+embeddings:episode_title | 0 | 0 | 3842
+embeddings:insight | 0 | 0 | 168591
+embeddings:kg_entity | 0 | 0 | 54496
+embeddings:kg_topic | 0 | 0 | 38146
+embeddings:quote | 0 | 0 | 334188
+embeddings:summary | 0 | 0 | 30863
+embeddings:summary_short | 0 | 0 | 3841
+embeddings:transcript | 0 | 0 | 132010
+(9 rows)
+output | unserved | no_row | total
+index_fingerprints:item | 0 | 0 | 3842
+(1 row)
+output | unserved | total
+entity_item_counts | 1 | 97593
+entity_weeks | 1 | 130392
+person_rankings | 0 | 2770
+topic_relations | 0 | 339541
+topic_speakers | 0 | 64324
+(5 rows)
+psql:census_0061.sql:127: ERROR:  relation "corpus.entity_type_counts" does not exist
+LINE 4: from corpus.entity_type_counts x left join se s using (entit...
+             ^
+== c_mv_b (PGOPTIONS -c statement_timeout=900000 -c work_mem=256MB -c max_parallel_workers_per_gather=0)
+Timing is on.
+output | unserved | no_row | total
+enrichment_outputs:grounding_rate (entity) | 0 | 0 | 1
+enrichment_outputs:guest_coappearance (entity) | 0 | 0 | 1
+enrichment_outputs:insight_density (item) | 0 | 0 | 3842
+enrichment_outputs:insight_sentiment (item) | 0 | 0 | 3842
+enrichment_outputs:news_connection (entity) | 0 | 0 | 1
+enrichment_outputs:org_web (entity) | 0 | 0 | 3337
+enrichment_outputs:person_web (entity) | 4 | 0 | 2844
+enrichment_outputs:temporal_velocity (entity) | 0 | 0 | 4890
+enrichment_outputs:topic_cooccurrence_corpus (entity) | 0 | 0 | 1
+enrichment_outputs:topic_theme_clusters (entity) | 0 | 0 | 1
+(10 rows)
+output | unserved_either | total
+entity_pairs:guest_coappearance | 0 | 3367
+entity_pairs:topic_cooccurrence_corpus | 0 | 11424
+(2 rows)
+output | unserved | no_row | total
+cluster_members:insight (insight) | 0 | 0 | 13706
+cluster_members:storyline (entity) | 0 | 0 | 440
+cluster_members:theme (entity) | 0 | 0 | 9255
+(3 rows)
+output | unserved | no_row | total
+canonical_insight_members | 0 | 0 | 351
+(1 row)
+output | unserved | no_row | total
+search_chunks | 0 | 0 | 132010
+(1 row)
+output | unserved | no_row | total
+embeddings:episode_description | 0 | 0 | 3842
+embeddings:episode_title | 0 | 0 | 3842
+embeddings:insight | 0 | 0 | 168591
+embeddings:kg_entity | 0 | 0 | 54496
+embeddings:kg_topic | 0 | 0 | 38146
+embeddings:quote | 0 | 363 | 334188
+embeddings:summary | 0 | 0 | 30863
+embeddings:summary_short | 0 | 0 | 3841
+embeddings:transcript | 0 | 0 | 132010
+(9 rows)
+output | unserved | no_row | total
+index_fingerprints:item | 0 | 0 | 3842
+(1 row)
+output | unserved | total
+entity_item_counts | 1 | 97593
+entity_weeks | 1 | 130394
+person_rankings | 0 | 2771
+topic_relations | 0 | 339541
+topic_speakers | 0 | 64321
+(5 rows)
+output | unserved | total
+entity_type_counts | 1 | 101653
+(1 row)

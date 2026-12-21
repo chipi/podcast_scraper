@@ -15,6 +15,7 @@ import SearchTypeChip from './chips/SearchTypeChip.vue'
 import SearchMoreChip from './chips/SearchMoreChip.vue'
 import SearchTopicChip from './chips/SearchTopicChip.vue'
 import SearchSpeakerChip from './chips/SearchSpeakerChip.vue'
+import AudienceChip from '../shared/AudienceChip.vue'
 import SearchEpisodeChip from './chips/SearchEpisodeChip.vue'
 import { searchFilterChips } from '../../extensions'
 
@@ -38,6 +39,16 @@ const sinceModel = computed({
     search.filters.since = v
   },
 })
+
+// Like the Type chip, the audience changes which hits exist at all, so a shown result list would
+// be stale until Search is pressed again.
+async function chooseAudience(v: typeof search.filters.audience): Promise<void> {
+  if (v === search.filters.audience) return
+  search.filters.audience = v
+  if (search.query.trim() && shell.corpusPath?.trim()) {
+    await search.runSearch(shell.corpusPath)
+  }
+}
 </script>
 
 <template>
@@ -70,6 +81,13 @@ const sinceModel = computed({
     </div>
     <div :class="enabled ? '' : 'pointer-events-none opacity-50'">
       <SearchSpeakerChip />
+    </div>
+    <div :class="enabled ? '' : 'pointer-events-none opacity-50'">
+      <AudienceChip
+        :model-value="search.filters.audience"
+        testid="search-chip-audience"
+        @update:model-value="chooseAudience"
+      />
     </div>
     <div
       v-for="chip in searchFilterChips.list()"

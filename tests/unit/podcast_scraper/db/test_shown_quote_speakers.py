@@ -14,6 +14,7 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
 from podcast_scraper.db.artifacts_from_rows import gi_artifacts_from_rows
+from podcast_scraper.db.viewer import Viewer
 from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
     _document,
     _item,
@@ -27,10 +28,12 @@ from tests.unit.podcast_scraper.search.test_insight_scope_prefilter import _fixt
 
 def _graph_speakers(conn: Connection) -> Dict[str, str]:  # noqa: F811
     ids = sorted(
-        i["item_id"] for i in intents.catalog_items(conn, intents.GI_CONTENT_TYPES) if i["has_gi"]
+        i["item_id"]
+        for i in intents.catalog_items(conn, intents.GI_CONTENT_TYPES, viewer=Viewer.ADMIN)
+        if i["has_gi"]
     )
     out: Dict[str, str] = {}
-    for doc in gi_artifacts_from_rows(conn, ids).values():
+    for doc in gi_artifacts_from_rows(conn, ids, viewer=Viewer.ADMIN).values():
         names = {n["id"]: n["properties"]["name"] for n in doc["nodes"] if n["type"] == "Person"}
         for edge in doc["edges"]:
             if edge["type"] == "SPOKEN_BY":
@@ -77,7 +80,7 @@ def test_the_speakers_are_the_served_gi_graphs_in_one_statement(
 
     event.listen(conn, "before_cursor_execute", count)
     try:
-        assert intents.shown_quote_speakers(conn) == expected
+        assert intents.shown_quote_speakers(conn, viewer=Viewer.ADMIN) == expected
     finally:
         event.remove(conn, "before_cursor_execute", count)
     assert len(statements) == 1
@@ -97,7 +100,7 @@ def test_host_facts_read_the_speakers_without_parallel_hash_and_the_setting_ends
 
     seen = []
 
-    def speakers(c: Connection) -> Dict[str, str]:
+    def speakers(c: Connection, **_k: Any) -> Dict[str, str]:
         seen.append(c.execute(text("SHOW enable_parallel_hash")).scalar())
         return {}
 

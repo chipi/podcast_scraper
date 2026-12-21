@@ -17,6 +17,8 @@ import os
 from pathlib import Path
 from typing import Any, Dict, Iterable, Optional, Tuple
 
+from podcast_scraper.db.viewer import Viewer
+
 DRIFT_FILE = "audio_timing_drift.json"
 
 
@@ -66,18 +68,20 @@ def maps_from_rows(conn: Any, served: Iterable[Tuple[str, int]]) -> Dict[str, An
     return out
 
 
-def _maps_of_rows(root: Path) -> Dict[str, Anchors]:
+def _maps_of_rows(root: Path, *, viewer: Viewer) -> Dict[str, Anchors]:
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.server.catalog_cache import cached_catalog
 
     served = [
-        (r.metadata_relative_path, r.item_id) for r in cached_catalog(root) if r.item_id is not None
+        (r.metadata_relative_path, r.item_id)
+        for r in cached_catalog(root, viewer=viewer)
+        if r.item_id is not None
     ]
     with read_connection(corpus_ro_engine()) as conn:
         return maps_from_rows(conn, served)
 
 
-def time_maps(root: Path) -> Dict[str, Anchors]:
+def time_maps(root: Path, *, viewer: Viewer) -> Dict[str, Anchors]:
     """Per episode (metadata path), anchors ``(transcript_s, offset_s)`` written by ``build-maps``
     (``python -m podcast_scraper.audio_sync``): from ``transcript_s`` on, the served stream runs
     ``offset_s`` seconds later than the transcript. Absent or unreadable file means no maps.
@@ -88,7 +92,10 @@ def time_maps(root: Path) -> Dict[str, Anchors]:
 
     if corpus_served_from_rows():
         rows: Dict[str, Anchors] = perf_cache.get_or_compute(
-            _MAPS_NS, str(Path(root)), perf_cache.corpus_mtime(root), lambda: _maps_of_rows(root)
+            _MAPS_NS,
+            f"{Path(root)}|{viewer.value}",
+            perf_cache.corpus_mtime(root),
+            lambda: _maps_of_rows(root, viewer=viewer),
         )
         return rows
     path = Path(root) / MAPS_FILE
@@ -113,17 +120,17 @@ def to_stream(anchors: Anchors, t: float) -> float:
     return t + off
 
 
-def episode_anchors(root: Path, metadata_relpath: str) -> Optional[Anchors]:
+def episode_anchors(root: Path, metadata_relpath: str, *, viewer: Viewer) -> Optional[Anchors]:
     """The episode's map, or ``None`` when its stream needs none."""
-    return time_maps(root).get(metadata_relpath)
+    return time_maps(root, viewer=viewer).get(metadata_relpath)
 
 
 def play_window(
-    root: Path, metadata_relpath: str, start_ms: int, end_ms: int
+    root: Path, metadata_relpath: str, start_ms: int, end_ms: int, *, viewer: Viewer
 ) -> Optional[Tuple[int, int]]:
     """A clip's window in the stream served now. ``None`` when an ad changed inside the clip: the
     window would play the ad, so a reel leaves the clip out."""
-    anchors = episode_anchors(root, metadata_relpath)
+    anchors = episode_anchors(root, metadata_relpath, viewer=viewer)
     if not anchors:
         return start_ms, end_ms
     s, e = to_stream(anchors, start_ms / 1000.0), to_stream(anchors, (end_ms - 1) / 1000.0)

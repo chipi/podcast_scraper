@@ -120,6 +120,90 @@ describe('EpisodeDetailPanel.vue', () => {
     expect(w.text()).toContain('Point two')
   })
 
+  it('a translated episode shows its source title, show name and descriptions under the English (#2776 step 7)', async () => {
+    const { w } = await mountWithEpisode(
+      detailOf({
+        episode_title: 'Ten years of the accord',
+        episode_title_original: 'Diez años del acuerdo',
+        podcast_title_original: 'El Hilo',
+        episode_description_original: 'Una década después.',
+        podcast_description_original: 'Historias de América Latina.',
+      }),
+    )
+    expect(w.find('.node-detail-primary-title').text()).toBe('Ten years of the accord')
+    const original = w.get('[data-testid="original-text"]').text()
+    expect(original).toContain('Original title: Diez años del acuerdo')
+    expect(original).toContain('Original show name: El Hilo')
+    expect(original).toContain('Original description: Una década después.')
+    expect(original).toContain('Original show description: Historias de América Latina.')
+  })
+
+  it('a translated episode shows its English description above the original (item 10, 2026-12-13)', async () => {
+    const { w } = await mountWithEpisode(
+      detailOf({
+        episode_title: 'Ten years of the accord',
+        episode_title_original: 'Diez años del acuerdo',
+        episode_description: 'A decade later.',
+        episode_description_original: 'Una década después.',
+      }),
+    )
+    expect(w.get('[data-testid="episode-description"]').text()).toBe('A decade later.')
+    expect(w.get('[data-testid="original-text"]').text()).toContain(
+      'Original description: Una década después.',
+    )
+  })
+
+  it('an English episode shows no description line, as before', async () => {
+    const { w } = await mountWithEpisode(
+      detailOf({ episode_title: 'Ten years', episode_description: 'A decade later.' }),
+    )
+    expect(w.find('[data-testid="episode-description"]').exists()).toBe(false)
+  })
+
+  it('an English episode shows no original line', async () => {
+    const { w } = await mountWithEpisode(detailOf())
+    expect(w.find('[data-testid="original-text"]').exists()).toBe(false)
+  })
+
+  it('the header scrolls inside a capped height, so a long one never pushes the details out of reach (Studio walk finding A)', async () => {
+    const { w } = await mountWithEpisode(detailOf())
+    const header = w.get('[data-testid="episode-detail-header"]')
+    expect(header.classes()).toContain('overflow-y-auto')
+    expect(header.classes()).toContain('max-h-[40vh]')
+  })
+
+  it('a translated episode opens its transcript with the source transcript to switch to (Studio walk S2)', async () => {
+    const opened: unknown[] = []
+    const Viewer = defineComponent({
+      name: 'TranscriptViewerDialog',
+      setup(_p, { expose }) {
+        expose({ open: (payload: unknown) => opened.push(payload) })
+        return () => h('div')
+      },
+    })
+    const w = mount(EpisodeDetailPanel, {
+      attachTo: document.body,
+      global: { stubs: { ...STUBS, TranscriptViewerDialog: Viewer } },
+    })
+    useShellStore().corpusPath = '/corpus'
+    useShellStore().healthStatus = 'ok'
+    const detail = detailOf({
+      transcript_relative_path: 'feeds/p10/run/transcripts/p10_e01.txt',
+      transcript_original_relative_path: 'feeds/p10/run/transcripts/p10_e01.es.txt',
+    })
+    fetchCorpusEpisodeDetail.mockResolvedValue(detail)
+    useSubjectStore().focusEpisode(detail.metadata_relative_path, { uiTitle: detail.episode_title })
+    for (let i = 0; i < 8; i++) await w.vm.$nextTick()
+    await w.get('[data-testid="episode-detail-view-transcript"]').trigger('click')
+    expect(opened).toEqual([
+      expect.objectContaining({
+        transcriptRelpath: 'feeds/p10/run/transcripts/p10_e01.txt',
+        originalTranscriptRelpath: 'feeds/p10/run/transcripts/p10_e01.es.txt',
+        originalLanguage: 'es',
+      }),
+    ])
+  })
+
   it('shows the detail error state when fetchCorpusEpisodeDetail rejects', async () => {
     fetchCorpusEpisodeDetail.mockRejectedValue(new Error('boom detail'))
     const w = mount(EpisodeDetailPanel, { attachTo: document.body, global: { stubs: STUBS } })

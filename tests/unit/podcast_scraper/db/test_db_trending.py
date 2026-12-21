@@ -12,6 +12,7 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
 from podcast_scraper.db.schema import item_nodes
+from podcast_scraper.db.viewer import Viewer
 from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
     _item,
     _source,
@@ -89,7 +90,7 @@ def test_rising_is_velocity_at_least_one_and_a_half_and_a_total_of_three(
             }
         ),
     )
-    got = _by_id(intents.trending(conn, now=NOW))
+    got = _by_id(intents.trending(conn, now=NOW, viewer=Viewer.ADMIN))
     assert set(got) == {
         "topic:exactly",
         "topic:almost",
@@ -130,20 +131,24 @@ def test_trending_is_ranked_by_trend_score_and_limited_and_counts_an_alias_once(
             ],
         )
     _load(conn, _mentions({"recent": [nov] * 4, "stale": [old] * 4}), source)
-    got = intents.trending(conn, now=NOW)
+    got = intents.trending(conn, now=NOW, viewer=Viewer.ADMIN)
     assert [r["natural_id"] for r in got] == ["topic:recent", "topic:ai", "topic:stale"]
     ai = _by_id(got)["topic:ai"]
     assert ai["total"] == 3 and ai["label"] == "AI"
-    assert [r["natural_id"] for r in intents.trending(conn, limit=1, now=NOW)] == ["topic:recent"]
+    assert [
+        r["natural_id"] for r in intents.trending(conn, limit=1, now=NOW, viewer=Viewer.ADMIN)
+    ] == ["topic:recent"]
     with pytest.raises(ValueError, match="topics"):
-        intents.trending(conn, "person")
+        intents.trending(conn, "person", viewer=Viewer.ADMIN)
     with pytest.raises(ValueError, match="limit"):
-        intents.trending(conn, limit=0)
+        intents.trending(conn, limit=0, viewer=Viewer.ADMIN)
     conn.rollback()
 
 
 def test_filler_topics_are_not_trending(conn: Connection) -> None:  # noqa: F811
     nov = "2026-11-10T10:00:00Z"
     _load(conn, _mentions({"welcome-back-to": [nov, nov, nov], "real-subject": [nov, nov, nov]}))
-    assert [r["natural_id"] for r in intents.trending(conn, now=NOW)] == ["topic:real-subject"]
+    assert [r["natural_id"] for r in intents.trending(conn, now=NOW, viewer=Viewer.ADMIN)] == [
+        "topic:real-subject"
+    ]
     conn.rollback()

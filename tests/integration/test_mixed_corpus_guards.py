@@ -28,6 +28,7 @@ from typing import Any, Iterable, List, Optional
 import pytest
 
 from podcast_scraper import cli
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.extensions import use_extensions
 from podcast_scraper.utils.corpus_walk import corpus_rglob
 from tests.integration.test_text_in_fixture_type import _ext, _transport
@@ -50,7 +51,8 @@ _URL = "https://example.com/fixture-source"
 def _run_cli(base: Path, corpus: Path) -> None:
     spec = base / "feeds.spec.yaml"
     spec.write_text(
-        f"feeds:\n  - url: {_URL}\n    content_type: test_text_item\n", encoding="utf-8"
+        f"feeds:\n  - url: {_URL}\n    content_type: test_text_item\n    audience: public\n",
+        encoding="utf-8",
     )
 
     def podcast_run(cfg: Any) -> Any:
@@ -165,7 +167,9 @@ def test_enrichers_and_migrations_select_the_same_episodes(corpora: tuple[Path, 
     podcast, mixed = corpora
 
     def bundles(root: Path) -> List[str]:
-        return _rel(root, (b.metadata_path for b in discover_episode_bundles(root)))
+        return _rel(
+            root, (b.metadata_path for b in discover_episode_bundles(root, viewer=Viewer.ADMIN))
+        )
 
     assert bundles(mixed) == bundles(podcast)
     for suffix in (".metadata.json", ".gi.json", ".kg.json", ".bridge.json"):

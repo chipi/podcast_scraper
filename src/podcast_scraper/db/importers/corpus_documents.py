@@ -10,8 +10,8 @@ writes.
 What is refused, never guessed (the item is listed and nothing of it is written):
 
 - ``<base>.cleaned.adfree.txt``: a stacked variant (none on snapshot-prod-20261124);
-- ``<base>.<lang>.txt`` without ``<base>.translation.json``: a source text nothing says was
-  translated;
+- ``<base>.<lang>.txt`` without a ``<base>.translation.json`` that records the swap
+  (``ledger_records_swap``): a source text nothing says was translated;
 - an ``en`` document (a translated item's ``<base>.txt``) with no ``<base>.<lang>.txt`` beside
   it: the translation says the source moved there, and it is not there;
 - an ``en`` document with no ``.segments.json`` while its ``<base>.<lang>.txt`` has one: a swap
@@ -28,8 +28,10 @@ Version 1 is written with ``change_kind`` ``created``, as the writer writes it.
 
 from __future__ import annotations
 
+import collections
 import hashlib
 import json
+import logging
 import re
 from dataclasses import dataclass
 from datetime import datetime
@@ -40,10 +42,11 @@ from sqlalchemy import and_, func, insert, select
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.graph import not_superseded
-from podcast_scraper.db.schema import documents, segments
+from podcast_scraper.db.schema import corpus_migrations, documents, documents_retired, segments
 from podcast_scraper.document_cut import cut_body, DocumentCutError, paragraph_cuts
 from podcast_scraper.kg.as_v3 import document_variant
 from podcast_scraper.languages import TARGET_LANGUAGE
+from podcast_scraper.translation.artifacts import ledger_records_swap
 
 TRANSCRIPT = "transcript"
 ARTICLE = "article"
@@ -97,12 +100,12 @@ def _segments_path(body: Path) -> Optional[Path]:
 def file_variant(path: Path, language: Optional[str] = None) -> str:
     """The variant of the transcript file at ``path``: ``document_variant``'s, except that a
     ``<base>.txt`` is the English render (``en``) only once ``<base>.translation.json`` says a
-    translation was made. An item that was never translated has one body, in its own language,
-    and it is ``raw`` (database, 2026-11-29)."""
+    translation was made (``ledger_records_swap``: units, not ``skipped``). An item that was never
+    translated has one body, in its own language, and it is ``raw`` (database, 2026-11-29), also
+    when its ledger holds only its English title and description (#2776)."""
     variant = document_variant(path.name, language)
-    if (
-        variant == "en"
-        and not path.with_name(f"{path.name[: -len('.txt')]}.translation.json").is_file()
+    if variant == "en" and not ledger_records_swap(
+        path.with_name(f"{path.name[: -len('.txt')]}.translation.json")
     ):
         return "raw"
     return variant
@@ -151,7 +154,7 @@ def transcript_files(
     """The item's transcript files, each with its variant; raises :class:`DocumentRefused`."""
     if (transcripts_dir / f"{base}.cleaned.adfree.txt").exists():
         raise DocumentRefused(f"{base}: a stacked .cleaned.adfree.txt")
-    translated = (transcripts_dir / f"{base}.translation.json").is_file()
+    translated = ledger_records_swap(transcripts_dir / f"{base}.translation.json")
     lang_files = _lang_files(transcripts_dir, base)
     if lang_files and not translated:
         raise DocumentRefused(f"{base}: {lang_files[0][1].name} with no {base}.translation.json")
@@ -199,6 +202,50 @@ def read_segments(path: Optional[Path]) -> Optional[Sequence[Any]]:
     raw = json.loads(path.read_text(encoding="utf-8"))
     found = raw.get("segments") if isinstance(raw, dict) else raw
     return found if isinstance(found, list) else None
+
+
+logger = logging.getLogger(__name__)
+
+#: What an import skipped, as ``corpus_writer.OUTCOMES`` counts a sync's: ``retired_document``
+#: is a file whose series ``documents_retired`` holds.
+IMPORT_OUTCOMES: collections.Counter[str] = collections.Counter()
+
+
+def retired_by(conn: Connection, item_id: int, kind: str, variant: str) -> Optional[str]:
+    """The natural id of the migration that retired this (item, kind, variant), or ``None``: a
+    migration took the series away for good (``documents_retired``, corpus_0038) and no writer
+    may write it again. One lookup by the table's primary key per document written; the
+    migration's name is read only for a series that is retired."""
+    row = conn.execute(
+        select(documents_retired.c.migration_id).where(
+            documents_retired.c.item_id == item_id,
+            documents_retired.c.kind == kind,
+            documents_retired.c.variant == variant,
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        return None
+    name: str = conn.execute(
+        select(corpus_migrations.c.natural_id).where(corpus_migrations.c.migration_id == row)
+    ).scalar_one()
+    return name
+
+
+def refuse_retired(conn: Connection, item_id: int, kind: str, file: TranscriptFile) -> bool:
+    """Whether ``file``'s series is retired; logs it (item, kind, variant, migration) and says so,
+    and the caller skips that document only. Never raises: a stale file is not a failed episode."""
+    migration = retired_by(conn, item_id, kind, file.variant)
+    if migration is None:
+        return False
+    logger.warning(
+        "document retired: item %s %s %s is not written (%s retired it); %s left as it is",
+        item_id,
+        kind,
+        file.variant,
+        migration,
+        file.path.name,
+    )
+    return True
 
 
 def served_document(
@@ -254,6 +301,9 @@ def import_documents(
     """
     imported: list[ImportedDocument] = []
     for file in files:
+        if refuse_retired(conn, item_id, kind, file):
+            IMPORT_OUTCOMES["retired_document"] += 1
+            continue
         body = read_body(file.path)
         digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
         if body_sha256 and file.variant == "raw" and digest != body_sha256:

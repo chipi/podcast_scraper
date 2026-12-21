@@ -383,6 +383,38 @@ def test_apply_undo_apply_gives_the_rows_of_one_apply(
     assert _ledger(engine, Retitle.id).last_run_id == again.run_id
 
 
+def test_a_second_undo_restores_from_the_second_apply_and_the_first_receipts_stay(
+    engine: Engine, items: dict[str, int]
+) -> None:
+    """Undo keeps its receipts as the audit trail and restores from the last apply's alone
+    (RFC-135 §4, database's ruling 2026-12-03). 0068's step 7 measured 54 receipts after an undo
+    and 108 after a re-apply; reviewer open call 4 asked that a second undo be known right."""
+    start = _snapshot(engine)
+    first = run_migration(engine, Retitle(items))
+    first_undo = undo_migration(engine, Retitle.id)
+    assert _snapshot(engine) == start
+    second = run_migration(engine, Retitle(items))
+    second_undo = undo_migration(engine, Retitle.id)
+    assert _snapshot(engine) == start
+    assert (first_undo.result["undid_run"], first_undo.result["restored"]) == (first.run_id, 3)
+    assert (second_undo.result["undid_run"], second_undo.result["restored"]) == (second.run_id, 3)
+    assert second_undo.receipts == 3
+    by_run: dict[int, int] = {}
+    for receipt in _receipts(engine):
+        by_run[receipt.run_id] = by_run.get(receipt.run_id, 0) + 1
+    assert by_run == {first.run_id: 3, second.run_id: 3}
+    assert _ledger(engine, Retitle.id).last_run_id == second_undo.run_id
+    with pytest.raises(RowsRefused, match="is not applied"):
+        undo_migration(engine, Retitle.id)
+    assert _runs(engine) == [
+        ("apply", "ok"),
+        ("undo", "ok"),
+        ("apply", "ok"),
+        ("undo", "ok"),
+        ("undo", "refused"),
+    ]
+
+
 def test_an_in_transaction_surface_sees_the_changes_and_its_failure_undoes_them(
     engine: Engine, items: dict[str, int], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -893,10 +925,37 @@ def test_cli_search_index_reaches_the_migration_as_an_option(
         return real(*a, **k)
 
     monkeypatch.setattr(rows_mod, "run_migration", _run)
+    for name in ("CORPUS_DIR", "OUTPUT_DIR"):
+        monkeypatch.delenv(name, raising=False)
     index = tmp_path / "lance_index"
     assert cli("run", "--database", "--dry-run", "--search-index", str(index)) == 0
     assert cli("run", "--database", "--dry-run") == 0
     assert seen == [{"search_index": str(index)}, {}]
+
+
+def test_cli_corpus_dir_reaches_the_migration_as_an_option(
+    engine: Engine, shipped: Retitle, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """0079 reads the operations files under ``ctx.options["corpus_dir"]``: ``--corpus-dir``, or
+    ``$CORPUS_DIR`` as for the file migrations."""
+    seen: list[dict[str, Any]] = []
+    real = rows_mod.run_migration
+
+    def _run(*a: Any, **k: Any) -> Any:
+        seen.append(dict(k.get("options") or {}))
+        return real(*a, **k)
+
+    monkeypatch.setattr(rows_mod, "run_migration", _run)
+    for name in ("CORPUS_DIR", "OUTPUT_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    corpus = tmp_path / "corpus"
+    assert cli("run", "--database", "--dry-run", "--corpus-dir", str(corpus)) == 0
+    monkeypatch.setenv("CORPUS_DIR", str(tmp_path / "env_corpus"))
+    assert cli("run", "--database", "--dry-run") == 0
+    assert seen == [
+        {"corpus_dir": str(corpus.resolve())},
+        {"corpus_dir": str((tmp_path / "env_corpus").resolve())},
+    ]
 
 
 def test_cli_after_commit_failure_exits_6_and_names_the_rerun(
@@ -1646,3 +1705,44 @@ def test_a_table_without_a_primary_key_is_refused() -> None:
         rows_mod._pk(keyless)
     with pytest.raises(RowsRefused, match="rows migrations need a primary key"):
         rows_mod._key_values(keyless, {})
+
+
+def test_a_beat_that_blocks_during_a_migration_does_not_hold_its_end(
+    engine: Engine,
+    items: dict[str, int],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """#189's review (2026-12-20): a keep-alive beat stuck in libpq held the run after its commit,
+    and the leases until their TTL. The run ends, its leases are released, an ERROR names it."""
+    import threading
+
+    entered, unblock = threading.Event(), threading.Event()
+    real_heartbeat, real_kept = leases.heartbeat, leases.kept_alive
+
+    def heartbeat(conn: Connection, holder: str, held: int, **kw: Any) -> None:
+        if threading.current_thread().name.startswith("lease-heartbeat"):
+            entered.set()
+            unblock.wait(60)
+            return
+        real_heartbeat(conn, holder, held, **kw)
+
+    def wait_for_the_stuck_beat(conn: Connection, changed: frozenset[int]) -> None:
+        assert entered.wait(20)
+
+    monkeypatch.setattr(leases, "heartbeat", heartbeat)
+    monkeypatch.setattr(
+        leases,
+        "kept_alive",
+        lambda eng, holder, held, **kw: real_kept(eng, holder, held, every_s=0.05, join_s=1.0),
+    )
+    monkeypatch.setattr(rows_mod, "IN_TRANSACTION_SURFACES", [("probe", wait_for_the_stuck_beat)])
+    try:
+        with caplog.at_level(logging.ERROR, logger="podcast_scraper.db.leases"):
+            applied = run_migration(engine, Retitle(items))
+        assert (applied.kind, applied.status) == ("apply", "ok")
+        assert "still alive" in caplog.text
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT count(*) FROM corpus.job_leases")).scalar_one() == 0
+    finally:
+        unblock.set()

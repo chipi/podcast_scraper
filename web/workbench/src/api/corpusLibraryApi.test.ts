@@ -417,6 +417,23 @@ describe('corpusLibraryApi', () => {
       })
     })
 
+    it('aborts with the caller signal and never shares that request', async () => {
+      // The expand-hint probes abort when a wave goes stale; an expand of the same node at the same
+      // time must not be the request they abort (S7, 2026-12-13).
+      const payload = { path: '/c', node_id: 'topic:x', episodes: [], truncated: false, total_matched: null }
+      mockFetchJson(true, payload)
+      const abort = new AbortController()
+      await Promise.all([
+        fetchNodeEpisodes('/c', 'topic:x', 5, undefined, abort.signal),
+        fetchNodeEpisodes('/c', 'topic:x', 5),
+      ])
+      expect(fetch).toHaveBeenCalledTimes(2)
+      const withSignal = vi.mocked(fetch).mock.calls[0][1] as RequestInit
+      expect(withSignal.signal?.aborted).toBe(false)
+      abort.abort()
+      expect(withSignal.signal?.aborted).toBe(true)
+    })
+
     it('omits max_episodes when maxEpisodes is zero or negative', async () => {
       const payload = {
         path: '/c',
@@ -477,6 +494,22 @@ describe('corpusLibraryApi', () => {
     it('throws response text on a non-404 error', async () => {
       mockFetchJson(false, {}, 'node failed', 500)
       await expect(fetchNodeEpisodes('/c', 'topic:x')).rejects.toThrow('node failed')
+    })
+  })
+
+  describe('audience (RFC-138 §6.1 (d))', () => {
+    it('sends a narrowing audience on the feed list, never "all"', async () => {
+      mockFetchJson(true, { path: '/r', feeds: [] })
+      await fetchCorpusFeeds('/c', { audience: 'review' })
+      expectFetchCalledWithUrl('/api/corpus/feeds?path=%2Fc&audience=review')
+      await fetchCorpusFeeds('/c', { audience: 'all' })
+      expectFetchCalledWithUrl('/api/corpus/feeds?path=%2Fc')
+    })
+
+    it('sends a narrowing audience on the episode list', async () => {
+      mockFetchJson(true, { path: '/r', feed_id: null, items: [], next_cursor: null })
+      await fetchCorpusEpisodes('/c', { audience: 'public' })
+      expectFetchCalledWithUrl('/api/corpus/episodes?path=%2Fc&audience=public')
     })
   })
 })

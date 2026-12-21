@@ -37,10 +37,10 @@ def test_concurrent_listings_of_one_corpus_compute_once(
     path.write_text(json.dumps({"nodes": [], "edges": []}), encoding="utf-8")
     real, calls = route._list_artifacts, []
 
-    def slow(base):
+    def slow(base, **kw):
         calls.append(1)
         time.sleep(0.5)
-        return real(base)
+        return real(base, **kw)
 
     monkeypatch.setattr(route, "_list_artifacts", slow)
     client = TestClient(create_app(tmp_path, static_dir=False))

@@ -7,8 +7,13 @@ from pathlib import Path
 
 from sqlalchemy.engine import Connection
 
-from podcast_scraper.db.importers.corpus_documents import import_documents, transcript_files
-from podcast_scraper.db.transcript_segments import raw_segments
+from podcast_scraper.db.importers.corpus_documents import (
+    import_documents,
+    served_document,
+    TRANSCRIPT,
+    transcript_files,
+)
+from podcast_scraper.db.transcript_segments import raw_segments, raw_segments_of_documents
 from podcast_scraper.server.segments_view import to_contract_segments
 from tests.unit.podcast_scraper.db.test_db_corpus import _item, _source, conn, url  # noqa: F401
 
@@ -148,4 +153,23 @@ def test_an_untimed_first_cut_is_a_zero_length_window_at_zero(
     got = raw_segments(conn, item, "raw")
     assert got is not None
     assert [(e["id"], e["start"], e["end"]) for e in got] == [(0, 0.0, 0.0), (1, 6.0, 7.5)]
+    conn.rollback()
+
+
+def test_many_documents_are_read_under_the_bind_limit_with_the_same_entries(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """One statement binds at most 65,535 parameters, and this one takes an item and a document
+    per document: about 3.7 times the walk corpus's 4,721 items and 12,932 segment documents
+    reached it (database's sweep, 2026-12-13). 35,000 documents bind 70,000."""
+    entries = [{"start": 0.0, "end": 1.0, "text": "Only."}]
+    item = _import(conn, tmp_path, "Only.", entries)
+    served = served_document(conn, item, TRANSCRIPT, "raw")
+    assert served is not None
+    asked = {served[0]: item, **{10_000_000 + i: 20_000_000 + i for i in range(35_000)}}
+
+    got = raw_segments_of_documents(conn, asked)
+
+    assert got[served[0]] == raw_segments(conn, item, "raw")
+    assert sum(v is None for v in got.values()) == 35_000
     conn.rollback()

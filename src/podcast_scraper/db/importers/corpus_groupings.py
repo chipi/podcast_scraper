@@ -63,6 +63,7 @@ from podcast_scraper.db.schema import (
     insight_attribution,
     insights,
 )
+from podcast_scraper.db.viewer import Viewer
 
 THEMES = "search/topic_clusters.json"
 STORYLINES = "enrichments/topic_theme_clusters.json"
@@ -510,7 +511,9 @@ def _served_insights(conn: Connection, insight_ids: Iterable[int]) -> set[int]:
         served.update(
             conn.execute(
                 select(insights.c.insight_id).where(
-                    insights.c.insight_id.in_(chunk), insight_shown(insights)
+                    insights.c.insight_id.in_(chunk),
+                    # Internal import: every served insight, as corpus_checks reads (RFC-138 §3.1).
+                    insight_shown(insights, viewer=Viewer.ADMIN),
                 )
             ).scalars()
         )
@@ -1011,6 +1014,7 @@ def publish_groupings(
     *,
     carry_over: bool = False,
     allow_empty_kinds: frozenset[str] = frozenset(),
+    bump: bool = True,
 ) -> GroupingsWritten:
     """After a clustering run: write its documents as a new build, publish it in place of the
     published one (now ``retired``), and delete retired builds but the newest, so undo can publish
@@ -1026,7 +1030,8 @@ def publish_groupings(
 
     With ``groupings.seed_id`` set and a build written, the seed is taken for the build in the
     same transaction (``cluster_seeds.take_seed``): one not pending raises
-    ``cluster_seeds.SeedNotPending``, and any raise leaves the seed pending."""
+    ``cluster_seeds.SeedNotPending``, and any raise leaves the seed pending. ``bump`` False when
+    the caller bumps the corpus revision itself, last in its transaction (rule 7)."""
     written = GroupingsWritten(refused=list(groupings.refused))
     _write_build(conn, groupings, written, "built")
     if carry_over:
@@ -1055,11 +1060,12 @@ def publish_groupings(
                 builds.state == "retired", builds.build_id < newest_retired
             )
         )
+    _events(conn, groupings, written)
+    if bump and written.build_id is not None:
         from podcast_scraper.upgrade.rows import bump_corpus_revision
 
         # What is served changed: a reader cached on the catalog token must see it (rule 7).
         bump_corpus_revision(conn)
-    _events(conn, groupings, written)
     return written
 
 

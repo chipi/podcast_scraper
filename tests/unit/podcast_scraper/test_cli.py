@@ -13,7 +13,7 @@ import sys
 import tempfile
 import unittest
 from argparse import Namespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 # Allow importing the package when tests run from within the package directory.
 PACKAGE_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -575,6 +575,22 @@ class TestParseArgsMultiFeed440(unittest.TestCase):
             )
         self.assertIn("Multi-feed mode", str(ctx.exception))
 
+    def test_one_feed_by_flag_or_file_is_the_same_run_as_by_position(self):
+        """A single feed named by ``--rss`` or a one-line ``--rss-file`` reached the single-feed
+        config with no URL (it read only the positional), and the run stopped with "RSS URL is
+        required" (batch 3 item 10, 2026-12-10)."""
+        url = "https://a.example/feed.xml"
+        with tempfile.TemporaryDirectory() as out:
+            path = os.path.join(out, "feeds.txt")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(f"{url}\n")
+            by_position = cli._build_config(cli.parse_args([url, "--output-dir", out]))
+            for argv in (["--rss", url], ["--rss-file", path]):
+                with self.subTest(argv=argv[0]):
+                    cfg = cli._build_config(cli.parse_args([*argv, "--output-dir", out]))
+                    self.assertEqual(cfg.rss_url, url)
+                    self.assertEqual(cfg.output_dir, by_position.output_dir)
+
     def test_parse_args_rss_file_merges_with_positional(self):
         """``--rss-file`` lines merge with positional URL (GitHub #440)."""
         with tempfile.TemporaryDirectory() as corpus:
@@ -727,6 +743,50 @@ class TestMainMultiFeed440(unittest.TestCase):
         summary = [ln for ln in logctx.output if "Multi-feed run summary" in ln]
         self.assertEqual(len(summary), 1)
         self.assertIn("feeds=2 ok=2 failed=0 not_started=0 episodes_processed=2", summary[0])
+
+    @patch("podcast_scraper.workflow.worklist_report.log_worklist_outcome")
+    @patch("podcast_scraper.cli_hooks.batch_completed", return_value=False)
+    @patch.object(cli, "_validate_ffmpeg")
+    @patch.object(cli, "_validate_python_version")
+    def test_main_multi_feed_fails_after_its_summary_when_a_batch_end_refresh_fails(
+        self, _mock_py: object, _mock_ff: object, mock_hooks: MagicMock, mock_worklist: MagicMock
+    ) -> None:
+        """A batch-end refresh that failed (a projections build under strict, batch 3): the run
+        still logs its worklist outcome and its one summary line, which the "nightly not finished"
+        alert reads, then exits 1 with an ERROR line, which the job's error_reason takes."""
+
+        def fake_run(cfg: config.Config) -> tuple[int, str]:
+            return (1, "ok")
+
+        with self.assertLogs(level="INFO") as logctx:
+            with tempfile.TemporaryDirectory() as corpus:
+                code = cli.main(
+                    [
+                        "https://a.example/feed.xml",
+                        "--rss",
+                        "https://b.example/feed.xml",
+                        "--output-dir",
+                        corpus,
+                        "--max-episodes",
+                        "1",
+                    ],
+                    run_pipeline_fn=fake_run,
+                )
+        self.assertEqual(code, 1)
+        mock_hooks.assert_called_once()
+        mock_worklist.assert_called_once()
+        summary = [ln for ln in logctx.output if "Multi-feed run summary" in ln]
+        self.assertEqual(len(summary), 1)
+        self.assertIn("feeds=2 ok=2 failed=0 not_started=0 episodes_processed=2", summary[0])
+        messages = [r.getMessage() for r in logctx.records]
+        errors = [r.getMessage() for r in logctx.records if r.levelno >= logging.ERROR]
+        self.assertEqual(
+            errors[-1], "Multi-feed run finished with a failed batch-end refresh (above)"
+        )
+        self.assertLess(
+            next(i for i, m in enumerate(messages) if "Multi-feed run summary" in m),
+            messages.index(errors[-1]),
+        )
 
     @patch.object(cli, "_validate_ffmpeg")
     @patch.object(cli, "_validate_python_version")

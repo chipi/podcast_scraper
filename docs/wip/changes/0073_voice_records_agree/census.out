@@ -1,0 +1,33 @@
+                 k                 | count 
+-----------------------------------+-------
+ served episodes                   |  3842
+ segment voices by variant: raw    | 18502
+ segment voices by variant: adfree | 18321
+ diagnostics voices                | 18670
+ placed voices                     |  5702
+ voices in two speaker entries     |     0
+ diagnostics voices listed twice   |     0
+(7 rows)
+
+-- checks (voices / episodes)
+                            k                            | voices | episodes 
+---------------------------------------------------------+--------+----------
+ B diagnostics voice, no segments in any variant         |    168 |      135
+ C raw and adfree labels differ                          |     20 |       19
+ G null labels in raw                                    |    730 |      586
+ I diagnostics type <> raw segment type                  |    909 |      747
+ J named voice typed non-person (diagnostics)            |    443 |      397
+ K unnamed voice typed person (diagnostics)              |    525 |      445
+ L placed name <> raw label                              |      1 |        1
+ M raw labelled with a name, no placed entry             |   1992 |     1047
+ N raw segment typed (non-null) yet labelled with a name |      1 |        1
+(9 rows)
+
+-- organisation labels (0057 unnamed three)
+ item_id |   voice    |        dname         | vtype  |         rlabels          | rtypes | pname 
+---------+------------+----------------------+--------+--------------------------+--------+-------
+      35 | SPEAKER_03 | Wiz                  | person | {Wiz}                    | {-}    | 
+    2863 | SPEAKER_02 | World Economic Forum | person | {"World Economic Forum"} | {-}    | 
+    3481 | SPEAKER_06 | JPMorgan Chase       | person | {"JPMorgan Chase"}       | {-}    | 
+(3 rows)
+

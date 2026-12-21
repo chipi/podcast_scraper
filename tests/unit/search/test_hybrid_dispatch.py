@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import corpus_search, hybrid_search
 from podcast_scraper.search.protocol import SearchResult
 
@@ -26,7 +27,7 @@ def _every_mocked_hit_is_visible(monkeypatch: pytest.MonkeyPatch) -> None:
     view shows) is tested in ``test_search_shows_what_episodes_show.py``."""
     from podcast_scraper.search import corpus_search as _cs
 
-    monkeypatch.setattr(_cs, "_visible_insights", lambda _root: _AllVisible())
+    monkeypatch.setattr(_cs, "_visible_insights", lambda _root, **_k: _AllVisible())
 
 
 def test_serving_router_built_from_config(tmp_path, monkeypatch):
@@ -51,7 +52,7 @@ def test_dispatch_returns_hybrid_rows(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(corpus_search, "hybrid_candidates", lambda *a, **k: [row])
 
-    outcome = corpus_search.run_corpus_search(tmp_path, "AI scaling", top_k=5)
+    outcome = corpus_search.run_corpus_search(tmp_path, "AI scaling", top_k=5, viewer=Viewer.ADMIN)
     assert outcome.error is None
     assert any(r.get("doc_id") == "insight:1" for r in outcome.results)
 
@@ -60,5 +61,5 @@ def test_dispatch_reports_no_index_when_candidates_none(tmp_path, monkeypatch):
     """``hybrid_candidates`` returning ``None`` means no usable index → ``no_index``
     (FAISS was retired, #995; there is no fallback)."""
     monkeypatch.setattr(corpus_search, "hybrid_candidates", lambda *a, **k: None)
-    outcome = corpus_search.run_corpus_search(tmp_path, "AI scaling", top_k=5)
+    outcome = corpus_search.run_corpus_search(tmp_path, "AI scaling", top_k=5, viewer=Viewer.ADMIN)
     assert outcome.error == "no_index"

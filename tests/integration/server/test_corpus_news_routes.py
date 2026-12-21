@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from podcast_scraper.server.app import create_app
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 
 pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
 
@@ -125,6 +126,23 @@ def test_summary_counts_the_shown_items(client: TestClient) -> None:
     # Daily Example and Other Wire publish the four shown. The one teaser is classed a news summary.
     assert body["items"] == 4 and body["publishers"] == 2
     assert body["teasers"] == 1 and body["paywalled"] == 1
+
+
+def test_publishers_count_the_shown_items_most_first(client: TestClient) -> None:
+    body = client.get("/api/corpus/news/publishers").json()
+    items = client.get("/api/corpus/news/items").json()["items"]
+    # The summary's two publishers: Daily Example publishes three of the four shown, Other Wire one.
+    assert [(p["id"], p["items"]) for p in body["publishers"]] == [
+        ("org:daily-example", 3),
+        ("org:other-wire", 1),
+    ]
+    assert body["unattributed"] == 0
+    daily = body["publishers"][0]
+    assert daily["name"] == "Daily Example" and daily["domain"] == "dailyexample.test"
+    assert daily["latest_published_at"] == max(
+        i["published_at"] for i in items if i["publisher"]["id"] == "org:daily-example"
+    )
+    assert "WITHHELD-ITEM-TITLE" not in json.dumps(body)
 
 
 def _name_news(path: Path, cluster_id: str, item_ids: list, topic_id: str | None = None) -> None:
@@ -328,3 +346,93 @@ def test_a_persons_items_say_where_the_person_is_the_author(client: TestClient) 
         json={"node_id": "k:topic:management-risk", "content_types": ["news_article"]},
     ).json()
     assert all(i["node_role"] is None for i in topic["news_items"])
+
+
+_AGGREGATED_SOURCE = "source:8c47148ce1eea59a43d1"
+_AGGREGATOR = {"id": "org:link-aggregator", "name": "Link Aggregator"}
+
+
+@pytest.fixture()
+def via_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    """The fixture corpus with its aggregated source registered as a link aggregator's, as prod's
+    Hacker News entry is (batch 3 item 6). Of that source's items, one is shown: Other Wire's
+    "Reliability at scale"."""
+    import yaml
+
+    root = tmp_path / "corpus"
+    shutil.copytree(_FIXTURE / "v3", root)
+    reg = yaml.safe_load((_FIXTURE / "publishers.fixture.yaml").read_text(encoding="utf-8"))
+    reg["publishers"].append(
+        {**_AGGREGATOR, "domains": ["links.test"], "sources": [_AGGREGATED_SOURCE]}
+    )
+    path = tmp_path / "publishers.yaml"
+    path.write_text(yaml.safe_dump(reg), encoding="utf-8")
+    monkeypatch.setenv("PODCAST_PUBLISHERS_FILE", str(path))
+    return TestClient(create_app(root, static_dir=False))
+
+
+def test_an_aggregated_item_carries_its_via_and_a_sites_own_does_not(
+    via_client: TestClient,
+) -> None:
+    items = {i["title"]: i for i in via_client.get("/api/corpus/news/items").json()["items"]}
+    reliability = items["Reliability at scale, a field report"]
+    assert reliability["publisher"]["id"] == "org:other-wire" and reliability["via"] == _AGGREGATOR
+    assert items[_RISK]["via"] is None
+
+
+def test_via_id_lists_everything_an_aggregator_surfaced(via_client: TestClient) -> None:
+    """D5 a: choosing the aggregator shows every article it surfaced, whatever its publisher."""
+    body = via_client.get("/api/corpus/news/items", params={"via_id": _AGGREGATOR["id"]}).json()
+    assert [i["title"] for i in body["items"]] == ["Reliability at scale, a field report"]
+    assert body["total"] == 1
+    by_publisher = via_client.get(
+        "/api/corpus/news/items", params={"publisher_id": _AGGREGATOR["id"]}
+    ).json()
+    assert by_publisher["total"] == 0, "publisher_id keeps item 17's rule"
+
+
+def test_counts_stay_under_the_publisher_with_a_via_line(via_client: TestClient) -> None:
+    """D7 a: an aggregated item is counted under its publisher, as before, and once more in a
+    separate via count; the publisher counts still add up to the items."""
+    summary = via_client.get("/api/corpus/news/summary").json()
+    assert summary["items"] == 4 and summary["publishers"] == 2 and summary["via"] == 1
+    body = via_client.get("/api/corpus/news/publishers").json()
+    assert sum(p["items"] for p in body["publishers"]) + body["unattributed"] == 4
+    assert body["via"] == [{**_AGGREGATOR, "items": 1}]
+
+
+def test_on_rows_a_revoked_item_is_gone_from_the_very_next_request(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, url: str  # noqa: F811
+) -> None:
+    """Rights are a legal matter (database, 2026-12-18): a row write that revokes an item reaches
+    the next request, with no token hold between them. ``corpus_rows_settled`` runs the API's own
+    catalog token, so the only thing between the write and the read is what the API holds."""
+    from sqlalchemy import create_engine, func, update
+
+    from podcast_scraper.db.schema import content_items
+    from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS, normalize_url
+    from tests._corpus_rows import corpus_rows_settled
+
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+
+    def titles() -> list:
+        return [i["title"] for i in client.get("/api/corpus/news/items").json()["items"]]
+
+    assert _RISK in titles()
+    with corpus_rows_settled():
+        assert _RISK in titles()
+        engine = create_engine(normalize_url(url))
+        with engine.begin() as conn:
+            revoked = conn.execute(
+                update(content_items)
+                .where(content_items.c.title == _RISK)
+                .values(
+                    type_attrs=content_items.c.type_attrs.op("||")(
+                        func.jsonb_build_object("serveable", "none")
+                    ),
+                    updated_at=func.now(),
+                )
+            ).rowcount
+        engine.dispose()
+        assert revoked == 1
+        assert _RISK not in titles()

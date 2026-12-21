@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import artifacts_from_rows as afr
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.grounded_insights_view import gi_read_view
 from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
     _item,
@@ -155,14 +156,14 @@ def test_the_items_with_gi_are_read_and_an_item_without_insights_is_its_node(
     with_gi = _item(conn, source, "1", has_gi=True, served=0)
     without = _item(conn, source, "2", has_gi=False, served=1)
     with _statements(conn) as seen:
-        got = afr.gi_artifacts_from_rows(conn, [without, with_gi])
+        got = afr.gi_artifacts_from_rows(conn, [without, with_gi], viewer=Viewer.ADMIN)
     assert len(seen) == 2
     assert list(got) == [with_gi]
     assert [n["type"] for n in got[with_gi]["nodes"]] == ["ContentItem"]
     assert got[with_gi]["edges"] == []
-    assert afr.gi_from_rows(conn, without) is None
+    assert afr.gi_from_rows(conn, without, viewer=Viewer.ADMIN) is None
     with _statements(conn) as seen:
-        assert afr.gi_artifacts_from_rows(conn, []) == {}
+        assert afr.gi_artifacts_from_rows(conn, [], viewer=Viewer.ADMIN) == {}
     assert seen == []
     conn.rollback()
 
@@ -175,5 +176,5 @@ def test_more_items_than_the_intents_key_cap_are_read_in_batches(
     monkeypatch.setattr(intents, "MAX_KEYS", 2)
     source = _source(conn)
     items = [_item(conn, source, str(n), has_gi=True) for n in range(5)]
-    assert sorted(afr.gi_artifacts_from_rows(conn, items)) == sorted(items)
+    assert sorted(afr.gi_artifacts_from_rows(conn, items, viewer=Viewer.ADMIN)) == sorted(items)
     conn.rollback()

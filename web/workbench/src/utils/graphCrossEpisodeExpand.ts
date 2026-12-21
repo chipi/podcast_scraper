@@ -41,7 +41,11 @@ export function graphNodeExpandableForCrossEpisodeExpand(
 const EXPANDABLE_CLASS = 'graph-expand-eligible'
 const EXPANDED_SEED_CLASS = 'graph-expand-seed'
 
-/** Apply Cytoscape classes so the stylesheet can show expand / collapse affordance. */
+/**
+ * Apply Cytoscape classes so the stylesheet can show expand / collapse affordance. A node's classes
+ * change only when its state does: every change restyles the node and redraws the canvas, and the
+ * corpus probe wave runs this once per batch of answers (S7, 2026-12-13).
+ */
 export function syncCrossEpisodeExpandNodeClasses(
   core: Core,
   deps: {
@@ -61,17 +65,25 @@ export function syncCrossEpisodeExpandNodeClasses(
           return
         }
         const cyId = ele.id()
-        ele.removeClass(EXPANDABLE_CLASS)
-        ele.removeClass(EXPANDED_SEED_CLASS)
-        if (deps.isExpandedSeed(cyId)) {
-          ele.addClass(EXPANDED_SEED_CLASS)
-        } else if (graphNodeExpandableForCrossEpisodeExpand(core, cyId, deps.rawNode(cyId))) {
-          const corpus = deps.corpusWouldAppendOutsideGraph?.(cyId)
-          const allowTeal =
-            deps.corpusWouldAppendOutsideGraph == null ? true : corpus === true
-          if (allowTeal) {
-            ele.addClass(EXPANDABLE_CLASS)
+        let seed = false
+        let eligible = false
+        try {
+          if (deps.isExpandedSeed(cyId)) {
+            seed = true
+          } else if (graphNodeExpandableForCrossEpisodeExpand(core, cyId, deps.rawNode(cyId))) {
+            const corpus = deps.corpusWouldAppendOutsideGraph?.(cyId)
+            eligible = deps.corpusWouldAppendOutsideGraph == null ? true : corpus === true
           }
+        } catch {
+          /* a node whose state cannot be read carries neither class */
+        }
+        if (ele.hasClass(EXPANDED_SEED_CLASS) !== seed) {
+          if (seed) ele.addClass(EXPANDED_SEED_CLASS)
+          else ele.removeClass(EXPANDED_SEED_CLASS)
+        }
+        if (ele.hasClass(EXPANDABLE_CLASS) !== eligible) {
+          if (eligible) ele.addClass(EXPANDABLE_CLASS)
+          else ele.removeClass(EXPANDABLE_CLASS)
         }
       } catch {
         /* ignore per-node */

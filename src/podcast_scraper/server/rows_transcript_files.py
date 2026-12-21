@@ -9,7 +9,9 @@ snapshot-prod-20261129 name another).
 
 - ``<stem>.txt``: the English render, else the body in the episode's own language (as the files
   are tried); ``<stem>.<lang>.txt`` the own-language body; ``.adfree.txt`` and ``.cleaned.txt``
-  their variants. The body is the document's segments joined, byte for byte the file's.
+  their variants. The body is the document's segments joined, byte for byte the file's; with
+  ``shown`` its turn labels are written as the speakers are shown
+  (``db.transcript_segments.shown_body``), for a reader that uses no offsets.
 - the same names with ``.segments.json`` for ``.txt``: the segment entries
   (``db.transcript_segments.raw_segments``).
 - anything else (``.md``, ``.vtt``, ``.srt``, another ``.json``, a news file): not found.
@@ -29,6 +31,7 @@ import re
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
 
 _TRANSCRIPT_PATH = re.compile(r"^(feeds/[^/]+/[^/]+)/transcripts/([^/]+)$")
@@ -60,23 +63,25 @@ def _candidates(name: str) -> List[Tuple[str, Tuple[str, ...]]]:
     return found
 
 
-def _resolve(root: Path, run: str, name: str) -> Optional[Tuple[int, Tuple[str, ...]]]:
+def _resolve(
+    root: Path, run: str, name: str, *, viewer: Viewer
+) -> Optional[Tuple[int, Tuple[str, ...]]]:
     """``(item id, variants to try)`` for ``<run>/transcripts/<name>``: the first reading of
     :func:`_candidates` whose metadata path names a catalog item."""
     for stem, variants in _candidates(name):
-        item_id = _item_id(root, f"{run}/metadata/{stem}{_METADATA}")
+        item_id = _item_id(root, f"{run}/metadata/{stem}{_METADATA}", viewer=viewer)
         if item_id is not None:
             return item_id, variants
     return None
 
 
-def _item_id(root: Path, metadata_relpath: str) -> Optional[int]:
+def _item_id(root: Path, metadata_relpath: str, *, viewer: Viewer) -> Optional[int]:
     from podcast_scraper.server import catalog_cache
 
     row: Optional[CatalogEpisodeRow] = next(
         (
             r
-            for r in catalog_cache.cached_catalog(root)
+            for r in catalog_cache.cached_catalog(root, viewer=viewer)
             if r.metadata_relative_path == metadata_relpath
         ),
         None,
@@ -84,16 +89,20 @@ def _item_id(root: Path, metadata_relpath: str) -> Optional[int]:
     return row.item_id if row is not None else None
 
 
-def rows_text_file(root: Path, relpath: str) -> Optional[Tuple[str, str]]:
+def rows_text_file(
+    root: Path, relpath: str, *, viewer: Viewer, shown: bool = False
+) -> Optional[Tuple[str, str]]:
     """``(content, media type)`` of the transcript text or segments ``relpath`` names, from rows;
-    None when it names nothing the rows hold."""
+    None when it names nothing the rows hold. The text is the stored body, whose offsets quote
+    highlights are measured on; ``shown`` writes its turn labels as the speakers are shown
+    (:func:`shown_body`), for a reader that uses no offsets."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.importers.corpus_documents import (
         joined_body,
         served_document,
         TRANSCRIPT,
     )
-    from podcast_scraper.db.transcript_segments import raw_segments
+    from podcast_scraper.db.transcript_segments import raw_segments, shown_body
 
     match = _TRANSCRIPT_PATH.match(relpath)
     if match is None:
@@ -105,7 +114,7 @@ def rows_text_file(root: Path, relpath: str) -> Optional[Tuple[str, str]]:
         base, segments = name[: -len(_TEXT)], False
     else:
         return None
-    resolved = _resolve(root, run, base)
+    resolved = _resolve(root, run, base, viewer=viewer)
     if resolved is None:
         return None
     item_id, variants = resolved
@@ -118,5 +127,6 @@ def rows_text_file(root: Path, relpath: str) -> Optional[Tuple[str, str]]:
                 continue
             served = served_document(conn, item_id, TRANSCRIPT, variant)
             if served is not None:
-                return joined_body(conn, item_id, served[0]), "text/plain; charset=utf-8"
+                body = (shown_body if shown else joined_body)(conn, item_id, served[0])
+                return body, "text/plain; charset=utf-8"
     return None

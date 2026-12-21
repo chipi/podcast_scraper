@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import {
   liveCorpusRoot,
   requireSerialCorpusAccess,
+  seedPublicFeeds,
   SHELL_HEADING_RE,
   signInAsAdmin,
   statusBarCorpusPathInput,
@@ -43,11 +44,13 @@ async function commitCorpusPath(page: Page, corpusPath: string): Promise<void> {
   await statusBarCorpusPathInput(page).press('Enter')
 }
 
-async function seedFeeds(page: Page, corpusPath: string, feeds: unknown[]): Promise<void> {
-  const resp = await page.request.put(`/api/feeds?path=${encodeURIComponent(corpusPath)}`, {
-    data: { feeds },
-  })
-  if (!resp.ok()) throw new Error(`seedFeeds: PUT /api/feeds returned ${resp.status()}`)
+/** Seed public shows: written in review, then published through the audience route (RFC-138). */
+async function seedFeeds(page: Page, corpusPath: string, feeds: { url: string }[]): Promise<void> {
+  await seedPublicFeeds(
+    page,
+    corpusPath,
+    feeds.map((f) => f.url),
+  )
 }
 
 async function readFeeds(page: Page, corpusPath: string): Promise<unknown[]> {
@@ -89,7 +92,7 @@ test.describe('Status bar — Feeds + Operator configuration', () => {
     page,
   }) => {
     const corpusPath = await openShell(page)
-    await seedFeeds(page, corpusPath, ['https://seed.example/rss'])
+    await seedFeeds(page, corpusPath, [{ url: 'https://seed.example/rss', audience: 'public' }])
 
     /* Observe rather than intercept: the claim is that opening Feeds does not *also* fetch the
      * operator YAML (it is a separate, more expensive section). */
@@ -117,7 +120,7 @@ test.describe('Status bar — Feeds + Operator configuration', () => {
     )
     await page.getByTestId('sources-dialog-feeds-panel-json').click()
     await expect(page.getByTestId('sources-dialog-feeds-textarea')).toHaveValue(
-      '{\n  "feeds": [\n    "https://seed.example/rss"\n  ]\n}',
+      JSON.stringify({ feeds: [{ url: 'https://seed.example/rss', audience: 'public' }] }, null, 2),
     )
     expect(operatorGets).toHaveLength(0)
   })
@@ -143,12 +146,19 @@ test.describe('Status bar — Feeds + Operator configuration', () => {
     await page.getByTestId('sources-dialog-feeds-panel-json').click()
     await page
       .getByTestId('sources-dialog-feeds-textarea')
-      .fill('{\n  "feeds": [\n    "  https://a.example/x  ",\n    "https://b.example/y"\n  ]\n}')
+      .fill(
+        JSON.stringify({
+          feeds: [
+            { url: '  https://a.example/x  ', audience: 'review' },
+            { url: 'https://b.example/y', audience: 'review' },
+          ],
+        }),
+      )
     await page.getByTestId('sources-dialog-feeds-apply-json').click()
 
     await expect.poll(() => putFeeds, { timeout: 15_000 }).toEqual([
-      '  https://a.example/x  ',
-      'https://b.example/y',
+      { url: '  https://a.example/x  ', audience: 'review' },
+      { url: 'https://b.example/y', audience: 'review' },
     ])
     // …and the server accepted it: two entries persisted.
     await expect.poll(async () => (await readFeeds(page, corpusPath)).length, {
@@ -158,7 +168,7 @@ test.describe('Status bar — Feeds + Operator configuration', () => {
 
   test('Add feed appends URL and saves via PUT', async ({ page }) => {
     const corpusPath = await openShell(page)
-    await seedFeeds(page, corpusPath, ['https://existing.example/rss'])
+    await seedFeeds(page, corpusPath, [{ url: 'https://existing.example/rss', audience: 'public' }])
 
     await commitCorpusPath(page, corpusPath)
     await expect(page.getByTestId('status-bar-sources-trigger')).toBeVisible({ timeout: 15_000 })
@@ -172,7 +182,11 @@ test.describe('Status bar — Feeds + Operator configuration', () => {
     // Appended, not replaced — and it survived the round trip to disk.
     await expect
       .poll(async () => readFeeds(page, corpusPath), { timeout: 15_000 })
-      .toEqual(['https://existing.example/rss', 'https://new.example/feed'])
+      // A new show starts in review (RFC-138 §2).
+      .toEqual([
+        { url: 'https://existing.example/rss', audience: 'public' },
+        { url: 'https://new.example/feed', audience: 'review' },
+      ])
   })
 
   test('Operator tab loads YAML and save sends PUT body', async ({ page }) => {

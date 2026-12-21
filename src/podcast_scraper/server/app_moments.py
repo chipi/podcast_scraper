@@ -409,7 +409,7 @@ def episode_has_moments(root: Path, row: "CatalogEpisodeRow") -> bool:
     return bool(
         perf_cache.get_or_compute(
             _HAS_MOMENTS_NS,
-            str(Path(root).resolve() / safe),
+            safe,
             mtime,
             lambda: has_moments(load_json_artifact(root, row.gi_relative_path)),
         )

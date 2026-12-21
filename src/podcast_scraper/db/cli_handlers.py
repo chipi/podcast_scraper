@@ -131,6 +131,20 @@ def parse_db_argv(argv: Sequence[str]) -> argparse.Namespace:
         action="store_true",
         help="Leave the enricher outputs and groupings to import-intelligence (the cut-over).",
     )
+    corpus.add_argument(
+        "--feeds-spec",
+        type=Path,
+        default=None,
+        help="The spec whose entries name each new source's audience (default: the root's "
+        "feeds.spec.yaml when there is one).",
+    )
+    corpus.add_argument(
+        "--unlisted",
+        choices=("review", "public"),
+        default=None,
+        help="The audience of a new source no spec entry states one for (RFC-138). With none, "
+        "such a source refuses the import: a restore with no spec once put every show in review.",
+    )
     assets = sub.add_parser(
         "import-assets", help="Copy the corpus binaries to the assets root and register them"
     )
@@ -172,7 +186,11 @@ def _upgrade(args: argparse.Namespace, log: logging.Logger) -> int:
         print(migrate.upgrade_sql(url, args.plane, from_revision=args.from_revision), end="")
         return 0
     url = DatabaseSettings.from_env().rw_url
-    applied = migrate.upgrade_all(url, args.plane)
+    try:
+        applied = migrate.upgrade_all(url, args.plane)
+    except migrate.LockWaitExhausted as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
     shared_current, shared_head = migrate.shared_status(url)
     corpus_current, corpus_head = migrate.corpus_status(url)
     current, head = migrate.status(url, args.plane)
@@ -291,16 +309,39 @@ def _corpus_writer_engine() -> Any:
     return create_engine(PipelineSettings.from_env().url, connect_args=unbounded_connect_args())
 
 
+def _declare_import_audiences(args: argparse.Namespace, root: Path, log: logging.Logger) -> bool:
+    """Declare the spec's entries (``--feeds-spec``, else the root's ``feeds.spec.yaml``), so a
+    source the import inserts takes its entry's audience; False when a named spec is unreadable."""
+    from podcast_scraper.db import audience
+    from podcast_scraper.rss.feeds_spec import FEEDS_SPEC_DEFAULT_BASENAME, load_feeds_spec_file
+
+    spec = getattr(args, "feeds_spec", None)
+    if spec is None and (root / FEEDS_SPEC_DEFAULT_BASENAME).is_file():
+        spec = root / FEEDS_SPEC_DEFAULT_BASENAME
+    if spec is None:
+        audience.declare([])
+        log.info("import-corpus: no feeds spec; a new source is %s", args.unlisted or "refused")
+        return True
+    try:
+        audience.declare(load_feeds_spec_file(str(spec)).feeds)
+    except (OSError, ValueError) as exc:
+        log.error("import-corpus: cannot read %s: %s", spec, exc)
+        return False
+    return True
+
+
 def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
     from dataclasses import fields
 
-    from podcast_scraper.db.importers.corpus_items import import_corpus
+    from podcast_scraper.db.importers.corpus_items import import_corpus, UnlistedSource
     from podcast_scraper.publishers import load_registry
     from podcast_scraper.search.two_tier_indexer import import_search_chunks
 
     root: Path = args.root
     if not root.is_dir():
         log.error("not a directory: %s", root)
+        return 1
+    if not _declare_import_audiences(args, root, log):
         return 1
     from podcast_scraper.db import analyze, leases
 
@@ -322,9 +363,18 @@ def _import_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
             # on their own connection, and the import checks the lease only before its commit.
             with leases.kept_alive(engine, holder, held), engine.connect() as conn:
                 tx = conn.begin()
-                report = import_corpus(
-                    conn, root.resolve(), registry=load_registry(), derived=not args.no_derived
-                )
+                try:
+                    report = import_corpus(
+                        conn,
+                        root.resolve(),
+                        registry=load_registry(),
+                        derived=not args.no_derived,
+                        unlisted=args.unlisted,
+                    )
+                except UnlistedSource as exc:
+                    tx.rollback()
+                    log.error("import-corpus refused, nothing written: %s", exc)
+                    return 1
                 # The search rows hydration reads, chunked as the pipeline's build chunks them.
                 chunks = import_search_chunks(conn, root.resolve())
                 leases.heartbeat(conn, holder, held)
@@ -496,7 +546,12 @@ def _check_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
         log.error("check-corpus: %s", exc)
         print(f"check-corpus: {exc}", file=sys.stderr)
         return 1
-    results = corpus_checks.run_on_corpus_db(selected)
+    try:
+        results = corpus_checks.run_on_corpus_db(selected)
+    except corpus_checks.CheckRefused as exc:
+        log.error("check-corpus: %s", exc)
+        print(f"check-corpus: {exc}", file=sys.stderr)
+        return 1
     for r in results:
         if r.passed:
             print(f"PASS {r.name}")

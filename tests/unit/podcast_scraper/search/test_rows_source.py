@@ -139,7 +139,7 @@ def _both(
     source's, in the order of the metadata files; returns the episode count too. The importer must
     refuse no podcast episode. ``parity`` asserts each episode's (doc_id, text) are equal; a
     test of a case where the rows' rule differs from the file build passes it False."""
-    report = import_corpus(conn, root, registry=_REGISTRY)
+    report = import_corpus(conn, root, registry=_REGISTRY, unlisted="review")
     assert [r for r in report.refused if r[0].startswith("feeds/")] == []
     from_files: list[Any] = []
     from_rows: list[Any] = []
@@ -367,10 +367,55 @@ def test_a_translated_episode_chunks_its_english_render_and_its_source_layer(
     _write(tmp_path, base, _full_doc(language="es"), body=_transcript())
     transcripts = tmp_path / "feeds" / "rss_example" / _RUN / "transcripts"
     (transcripts / f"{base}.es.txt").write_text(_SPANISH, encoding="utf-8")
-    (transcripts / f"{base}.translation.json").write_text("{}", encoding="utf-8")
+    (transcripts / f"{base}.translation.json").write_text(
+        json.dumps({"status": "translated", "units": [{"unit_id": "t0000.u01"}]}), encoding="utf-8"
+    )
     _, _, _, rows = _both(conn, tmp_path)
     layers = {(m["language"], m.get("index_layer")) for m in _transcript_rows(rows)}
     assert layers == {("en", None), ("es", "source")}
+    conn.rollback()
+
+
+def test_a_translated_episode_is_found_by_its_english_and_its_original_title_and_description(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """#2776: the served title and description are English; the source's are indexed beside them
+    as rows of the same kind, so a search in the original language still finds the episode."""
+    base = "0001 - One"
+    doc = _full_doc(language="es", title="Senderos que duran")
+    doc["episode"]["description"] = "La reseña del editor."
+    _write(tmp_path, base, doc, body=_transcript())
+    transcripts = tmp_path / "feeds" / "rss_example" / _RUN / "transcripts"
+    (transcripts / f"{base}.es.txt").write_text(_SPANISH, encoding="utf-8")
+    # A ledger whose swap happened: units, status translated.
+    english = {
+        "status": "translated",
+        "units": [{"unit_id": "t0000.u01"}],
+        "title_en": "Trails that last.",
+        "description_en": "The publisher's review.",
+    }
+    (transcripts / f"{base}.translation.json").write_text(json.dumps(english), encoding="utf-8")
+    _, _, _, rows = _both(conn, tmp_path)
+    found = {
+        (m["doc_type"], m["matched_field"]): text
+        for _, text, m in rows
+        if m["doc_type"] in {"episode_title", "episode_description"}
+    }
+    assert found == {
+        ("episode_title", "title"): "Trails that last",
+        ("episode_title", "title_original"): "Senderos que duran",
+        ("episode_description", "description"): "The publisher's review.",
+        ("episode_description", "description_original"): "La reseña del editor.",
+    }
+    conn.rollback()
+
+
+def test_an_english_episode_has_no_original_rows(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    _write(tmp_path, "0001 - One", _full_doc(), body=_transcript())
+    _, _, _, rows = _both(conn, tmp_path)
+    assert not [m for _, _, m in rows if str(m.get("matched_field")).endswith("_original")]
     conn.rollback()
 
 
@@ -516,7 +561,7 @@ def _insight_hook(rows: list[Any]) -> Any:
 
 
 def _imported_item(conn: Connection, root: Path) -> int:  # noqa: F811
-    import_corpus(conn, root, registry=_REGISTRY)
+    import_corpus(conn, root, registry=_REGISTRY, unlisted="review")
     return int(conn.execute(select(content_items.c.item_id)).scalar_one())
 
 

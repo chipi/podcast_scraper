@@ -474,6 +474,8 @@ class TestFinish(unittest.TestCase):
             "gi_insight_salvage_events",
             "gi_insight_salvage_lines_recovered",
             "gi_insight_salvage_failed_events",
+            # #193b: the cut replies that were a decoding loop, not a long list.
+            "gi_insight_salvage_loop_events",
             "gi_insight_chunks",
             "gi_insights_deduped",
             "gi_value_gate_calls",
@@ -611,6 +613,8 @@ class TestFinish(unittest.TestCase):
             # #1970 — quote reply cut off mid-JSON; the measured cause of zero-quote
             # episodes, as against the invariant's old "disconnected OR transient".
             "gi_quote_extraction_truncated_events",
+            # #193e: of those, the cuts that were a decoding loop, not a budget overrun.
+            "gi_quote_extraction_loop_events",
             "total_episode_estimated_cost_usd",
             "total_stage_cost_usd",
             "total_episode_estimated_cost_usd_legacy",

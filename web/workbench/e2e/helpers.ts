@@ -187,6 +187,40 @@ export function requireSerialCorpusAccess(testInfo: TestInfo): void {
   }
 }
 
+/**
+ * Seed the feed list on the server with every URL public. The list write may not state
+ * `public` for an entry not stored as public (walk finding 7, RFC-138: publishing goes only
+ * through the audience route), so each URL is written with its stored audience, else `review`,
+ * then published through `PUT /api/feeds/audience`. A seed of `[]` clears the list.
+ */
+export async function seedPublicFeeds(page: Page, corpusPath: string, urls: string[]): Promise<void> {
+  const path = encodeURIComponent(corpusPath)
+  const got = await page.request.get(`/api/feeds?path=${path}`)
+  const stored = new Map<string, unknown>()
+  if (got.ok()) {
+    for (const e of ((await got.json()) as { feeds: unknown[] }).feeds) {
+      if (e && typeof e === 'object' && 'url' in e) {
+        stored.set(String((e as { url: unknown }).url), (e as { audience?: unknown }).audience)
+      }
+    }
+  }
+  const feeds = urls.map((url) => ({
+    url,
+    audience: stored.get(url) === 'public' ? 'public' : 'review',
+  }))
+  const put = await page.request.put(`/api/feeds?path=${path}`, { data: { feeds } })
+  if (!put.ok()) throw new Error(`seedPublicFeeds: PUT /api/feeds returned ${put.status()}`)
+  for (const f of feeds.filter((x) => x.audience !== 'public')) {
+    const pub = await page.request.put(
+      `/api/feeds/audience?path=${path}&url=${encodeURIComponent(f.url)}`,
+      { data: { audience: 'public' } },
+    )
+    if (!pub.ok()) {
+      throw new Error(`seedPublicFeeds: PUT /api/feeds/audience returned ${pub.status()}`)
+    }
+  }
+}
+
 /** One entry of `GET /api/corpus/feeds` — the fields migrated specs assert on. */
 export type LiveFeed = {
   feed_id: string

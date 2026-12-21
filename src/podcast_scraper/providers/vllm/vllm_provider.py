@@ -18,10 +18,16 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 import urllib.request
-from typing import Any, Dict, Optional, Set, Tuple
+from typing import Any, Dict, Optional, Set
 
 from ... import config
+from ..common.token_budget import (
+    cached_token_count,
+    new_token_count_cache,
+    remember_token_count,
+)
 from ..openai.openai_provider import OpenAICompatibleProvider
 
 logger = logging.getLogger(__name__)
@@ -29,6 +35,10 @@ logger = logging.getLogger(__name__)
 # vLLM served without auth still requires the OpenAI SDK client to carry *some* bearer; it is
 # ignored server-side. Never a real secret.
 _VLLM_DUMMY_BEARER = "EMPTY"
+
+#: After a failed /tokenize, counts go straight to the estimate for this long. A KG call makes
+#: about four counts in a row, each able to wait out the 30 s timeout during a DGX hang (#192).
+_TOKENIZE_OUTAGE_SECONDS = 60.0
 
 
 class VLLMServedModelMismatch(RuntimeError):
@@ -73,7 +83,7 @@ class VLLMProvider(OpenAICompatibleProvider):
         self._temp_fixed_at_default = set()
         # (model, hash, len) -> exact token count. The same transcript is budgeted at several
         # stages and the answer cannot change between them, so ask the server once (#2050).
-        self._token_count_cache: Dict[Tuple[str, int, int], int] = {}
+        self._token_count_cache = new_token_count_cache()
         # Cleaning defaults to the summary model when a profile does not pin vllm_cleaning_model —
         # one served model handles the whole cascade unless explicitly split.
         if not self.cleaning_model:
@@ -123,8 +133,9 @@ class VLLMProvider(OpenAICompatibleProvider):
             self._verify_served_model()
         super().initialize()
 
-    def count_tokens(self, text: str) -> Optional[int]:
-        """Exact token count from vLLM's own ``POST /tokenize`` (#2050).
+    def count_tokens(self, text: str, model: Optional[str] = None) -> Optional[int]:
+        """Exact token count from vLLM's own ``POST /tokenize`` (#2050), for *model* (default the
+        summary model; a KG model override counts against its own tokenizer, #192).
 
         This is the number the server will use to accept or reject the request, so budgeting
         against it removes the guess entirely. Every context-overflow bug in this repo came from a
@@ -139,13 +150,15 @@ class VLLMProvider(OpenAICompatibleProvider):
         answer cannot change between them.
         """
         base = getattr(self.cfg, "vllm_api_base", None)
-        model = self.summary_model
+        model = model or self.summary_model
         if not base or not model or not text:
             return None
         key = (model, hash(text), len(text))
-        cached = self._token_count_cache.get(key)
+        cached = cached_token_count(self._token_count_cache, key)
         if cached is not None:
             return cached
+        if time.monotonic() < getattr(self, "_tokenize_down_until", 0.0):
+            return None
         # /tokenize is a vLLM extension and sits at the server root, NOT under /v1.
         root = base.rstrip("/")
         if root.endswith("/v1"):
@@ -164,16 +177,18 @@ class VLLMProvider(OpenAICompatibleProvider):
             with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310 — profile URL
                 count = json.loads(resp.read().decode("utf-8")).get("count")
         except Exception as exc:  # noqa: BLE001 — never fail a stage over a token count
+            self._tokenize_down_until = time.monotonic() + _TOKENIZE_OUTAGE_SECONDS
             logger.warning(
                 "vllm: /tokenize unavailable at %s (%s); budgeting falls back to the pessimistic "
-                "character estimate (#2050)",
+                "character estimate for %ds (#2050)",
                 url,
                 type(exc).__name__,
+                int(_TOKENIZE_OUTAGE_SECONDS),
             )
             return None
         if not isinstance(count, int) or count <= 0:
             return None
-        self._token_count_cache[key] = count
+        remember_token_count(self._token_count_cache, key, count)
         return count
 
     def _window_from_gateway_model_info(self, base: str, expected: str) -> Optional[int]:

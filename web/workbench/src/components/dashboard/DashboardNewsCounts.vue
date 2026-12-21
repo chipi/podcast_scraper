@@ -37,9 +37,11 @@ function plural(n: number, one: string, many: string): string {
 const line = computed(() => {
   const s = summary.value
   if (!s || !s.items) return ''
+  // Item 6, D7 a: an aggregated item counts under its publisher; "via aggregators" is apart.
   const extras = [
     s.teasers ? plural(s.teasers, 'teaser', 'teasers') : '',
     s.paywalled ? `${s.paywalled} paywalled` : '',
+    s.via ? `${s.via} via aggregators` : '',
   ].filter((x) => !!x)
   return (
     `News: ${plural(s.items, 'item', 'items')} from ${plural(s.publishers, 'publisher', 'publishers')}` +

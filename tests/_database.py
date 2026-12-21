@@ -58,9 +58,23 @@ def _database_name() -> str:
     return f"podcast_test_{controller}_{worker or 'main'}"
 
 
+#: Every test empties its tables, so they shrink and autovacuum truncates them, holding ACCESS
+#: EXCLUSIVE while it does. Common's CI cancelled a statement at its 5 s limit while autovacuum
+#: truncated that database's tables (job 149001370746, batch 3 item 7); the wait is inferred, so
+#: every lock wait past `deadlock_timeout` (1 s) is logged to confirm or rule it out next time.
+_WORKER_SETTINGS = {"vacuum_truncate": "off", "log_lock_waits": "on"}
+
+
 def _create_worker_database(base_url: str) -> str:
     name = _database_name()
     rendered = migrate.create_database(base_url, name)
+    admin = create_engine(normalize_url(base_url), isolation_level="AUTOCOMMIT")
+    try:
+        with admin.connect() as conn:
+            for setting, value in _WORKER_SETTINGS.items():
+                conn.execute(text(f'ALTER DATABASE "{name}" SET {setting} = {value}'))
+    finally:
+        admin.dispose()
     _state["admin_url"] = base_url
     _state["name"] = name
     return rendered

@@ -89,6 +89,45 @@ class FakeRclone:
         return subprocess.CompletedProcess(args, 1, "", "unknown")
 
 
+class _PartialRclone(FakeRclone):
+    """rclone's partial upload as v1.75.2 does it: the bytes go to
+    ``<target>.<8 hex><--partial-suffix>`` and are renamed on success. ``fail="timeout"`` kills
+    the upload (the partial stays, as SIGKILL leaves it); ``fail="rc"`` ends it non-zero with the
+    partial left. ``delete <dir> --include /<glob> --max-depth 1`` removes what the glob names."""
+
+    def __init__(self, fail):
+        super().__init__()
+        self.fail = fail
+
+    def __call__(self, args, timeout):
+        import fnmatch
+
+        args = list(args)
+        if args[1] == "copyto" and ":" in args[3]:
+            self.calls.append(args)
+            suffix = args[args.index("--partial-suffix") + 1] if "--partial-suffix" in args else ""
+            if len(suffix) > 16:
+                # rclone v1.75.2: "--partial-suffix: Expecting suffix length not greater than 16"
+                return subprocess.CompletedProcess(args, 1, "", "suffix longer than 16")
+            partial = f"{args[3]}.931ee77b{suffix or '.partial'}"
+            self.store[partial] = b"half"
+            if self.fail == "timeout":
+                raise subprocess.TimeoutExpired(args, timeout)
+            if self.fail == "rc":
+                return subprocess.CompletedProcess(args, 1, "", "connection reset")
+            self.store[args[3]] = self.store.pop(partial)
+            return subprocess.CompletedProcess(args, 0, "", "")
+        if args[1] == "delete":
+            self.calls.append(args)
+            folder, glob = args[2], args[args.index("--include") + 1]
+            assert glob.startswith("/") and args[args.index("--max-depth") + 1] == "1"
+            for key in [k for k in self.store if k.startswith(folder + "/")]:
+                if fnmatch.fnmatchcase(key[len(folder) :], glob):
+                    del self.store[key]
+            return subprocess.CompletedProcess(args, 0, "", "")
+        return super().__call__(args, timeout)
+
+
 class TestRcloneStorageBackend:
     def _be(self, runner, base="archive"):
         return RcloneStorageBackend("testremote", base, runner=runner)
@@ -130,6 +169,38 @@ class TestRcloneStorageBackend:
         src = tmp_path / "s.mp3"
         src.write_bytes(b"y")
         assert be.upload(str(src), KEY) is False
+
+    def test_a_timed_out_upload_removes_its_own_partial_and_no_other(self, tmp_path):
+        """Batch 3 item 37: prod's archive kept ``2dd77cea….bin.931ee77b.partial`` after an upload
+        timed out (2026-12-11). rclone v1.75.2 (the image's pin) uploads to
+        ``<name>.<8 hex><partial-suffix>`` and renames; killed by the timeout it cannot clean up
+        (measured locally on a ``:local:`` remote). Each upload names its own suffix, so the
+        clean-up deletes that upload's partial and never another's."""
+        fake = _PartialRclone(fail="timeout")
+        be = self._be(fake)
+        other = "testremote:archive/sha256/ab/cd/abcd1234.mp3.0a9a838d.partial"
+        fake.store[other] = b"another upload's partial"
+        src = tmp_path / "s.mp3"
+        src.write_bytes(b"y" * 10)
+        assert be.upload(str(src), KEY) is False
+        assert sorted(fake.store) == [other]
+
+    def test_a_failed_upload_removes_its_own_partial(self, tmp_path):
+        fake = _PartialRclone(fail="rc")
+        be = self._be(fake)
+        src = tmp_path / "s.mp3"
+        src.write_bytes(b"y" * 10)
+        assert be.upload(str(src), KEY) is False
+        assert fake.store == {}
+
+    def test_a_confirmed_upload_leaves_only_the_object(self, tmp_path):
+        fake = _PartialRclone(fail=None)
+        be = self._be(fake)
+        src = tmp_path / "s.mp3"
+        src.write_bytes(b"y" * 10)
+        assert be.upload(str(src), KEY) is True
+        assert sorted(fake.store) == ["testremote:archive/" + KEY]
+        assert not any(c[1] == "delete" for c in fake.calls)
 
     def test_missing_binary_fails_loud(self):
         with pytest.raises(StorageBackendError, match="on PATH"):

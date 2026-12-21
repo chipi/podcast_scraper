@@ -71,6 +71,39 @@ describe('ArticleRailPanel (UXS-019)', () => {
     expect(w.get('[data-testid="article-site"]').text()).toBe('nicolasbouliane.com')
   })
 
+  it('names the site and the aggregator for a site story via an aggregator', async () => {
+    // The list row read "attentionshoppers.net · via Hacker News" and the rail "Hacker News ·
+    // news.ycombinator.com", as if the aggregator wrote it (item 6, rehearsal rows, 2026-12-13).
+    const hn = { id: 'org:hacker-news', name: 'Hacker News', domain: 'news.ycombinator.com' }
+    vi.mocked(fetchNewsItem).mockResolvedValue(
+      detail({
+        publisher: hn,
+        via: { id: hn.id, name: hn.name },
+        site: 'attentionshoppers.net',
+        url: 'https://www.attentionshoppers.net/',
+      }),
+    )
+    useSubjectStore().focusArticle('item:news_article:abc')
+    const w = mount(ArticleRailPanel)
+    await flushPromises()
+    expect(w.find('[data-testid="article-publisher"]').exists()).toBe(false)
+    expect(w.get('[data-testid="article-site"]').text()).toBe('attentionshoppers.net · via Hacker News')
+    expect(w.get('[data-testid="article-open"]').attributes('aria-label')).toBe(
+      'Open article on attentionshoppers.net, opens in a new tab',
+    )
+  })
+
+  it("adds the aggregator to a registered publisher's line", async () => {
+    vi.mocked(fetchNewsItem).mockResolvedValue(
+      detail({ via: { id: 'org:hacker-news', name: 'Hacker News' }, site: 'dailyexample.test' }),
+    )
+    useSubjectStore().focusArticle('item:news_article:abc')
+    const w = mount(ArticleRailPanel)
+    await flushPromises()
+    const line = w.get('[data-testid="article-publisher"]').text().replace(/\s+/g, ' ')
+    expect(line).toBe('Daily Example · dailyexample.test · via Hacker News')
+  })
+
   it('shows title and link only for a metadata-only item', async () => {
     vi.mocked(fetchNewsItem).mockResolvedValue(detail({ serveable: 'metadata', summary: null }))
     useSubjectStore().focusArticle('item:news_article:abc')

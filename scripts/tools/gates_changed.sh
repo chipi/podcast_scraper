@@ -8,10 +8,10 @@
 # Each gate prints `PASS <gate>` or `FAIL <gate>`; the last line is `GATES: PASS` or `GATES: FAIL`
 # and the exit code says the same. Checks only, never rewrites a file (`make format` does that).
 #
-# Not the full suite: Python tests here are the changed test files plus the tests that NAME a
-# changed module (its dotted path or file stem). That misses a test reaching the module through
-# another one; the whole suite (`pytest tests/unit tests/integration -n 6`, ~6 min) is the gate at
-# the end of an arc.
+# Not the full suite: Python tests here are the changed test files, the tests that NAME a changed
+# module (its dotted path or file stem), and the whole-tree guards (WHOLE_TREE_TESTS), always. That
+# misses a test reaching the module through another one; the whole suite (`pytest tests/unit
+# tests/integration -n 6`, ~6 min) is the gate at the end of an arc.
 set -uo pipefail
 unset NODE_OPTIONS  # see the top of the Makefile: an inherited shim path breaks every node step
 
@@ -22,6 +22,52 @@ export PYTHONPATH="$PWD/src:$PWD${PYTHONPATH:+:$PYTHONPATH}"
 PY=.venv/bin/python
 [ -x "$PY" ] || PY=python3
 CHANGE_GATE_TEST=tests/unit/podcast_scraper/quality/test_change_gate.py
+# Tests whose verdict depends on the whole tree (or a whole directory of it: src, docs, config,
+# tests/fixtures, the git index), not on a module they name: run whatever changed. Two went red on
+# batch-3/public unseen because no changed module named them (ADR-170's names guard, and the
+# served-read guard after a new migration, 2026-12-13). ~15 s with -n 4. A new guard of this kind
+# goes here.
+WHOLE_TREE_TESTS=(
+  tests/guardrails/test_import_path_shadowing.py
+  tests/integration/config/test_gateway_topology_notes.py
+  tests/integration/providers/ml/test_gate_model_rides_the_route.py
+  tests/integration/providers/ml/test_grounding_registry_drift.py
+  tests/integration/test_public_fixture_corpus.py
+  tests/unit/infra/test_otel_resource_release.py
+  tests/unit/podcast_scraper/db/test_db_inventory.py
+  tests/unit/podcast_scraper/db/test_db_session_state_policy.py
+  tests/unit/podcast_scraper/db/test_no_read_bypasses_served.py
+  tests/unit/podcast_scraper/gi/test_chunked_extraction.py
+  tests/unit/podcast_scraper/kg/test_kg_as_v3.py
+  tests/unit/podcast_scraper/obs/test_attribution_is_structural.py
+  tests/unit/podcast_scraper/prompts/test_jinja_prompt_templates_parse.py
+  tests/unit/podcast_scraper/prompts/test_summarization_prompt_transcripts.py
+  tests/unit/podcast_scraper/providers/test_profile_models_are_known.py
+  tests/unit/podcast_scraper/search/test_search_index_dir.py
+  tests/unit/podcast_scraper/server/test_blocking_routes_run_in_threadpool.py
+  tests/unit/podcast_scraper/server/test_cache_invalidation_contract.py
+  tests/unit/podcast_scraper/test_config_evidence_provider_resolution.py
+  tests/unit/podcast_scraper/test_every_llm_profile_declares_a_ladder.py
+  tests/unit/podcast_scraper/test_every_profile_validates.py
+  tests/unit/podcast_scraper/test_name_readers_receive_the_feed_language.py
+  tests/unit/podcast_scraper/test_no_transcription_failover.py
+  tests/unit/podcast_scraper/test_packaged_data_files_present.py
+  tests/unit/podcast_scraper/test_profiles_construct_and_route.py
+  tests/unit/podcast_scraper/test_reasoning_models_declare_thinking_off.py
+  tests/unit/podcast_scraper/test_routing_equivalence.py
+  tests/unit/podcast_scraper/utils/test_corpus_walk.py
+  tests/unit/podcast_scraper/workflow/test_processing_manifest.py
+  tests/unit/scripts/check/test_language_reader_lint_sees_every_shape.py
+  tests/unit/scripts/tools/test_check_test_policy_integration_marker.py
+  tests/unit/scripts/tools/test_doc_number_collisions.py
+  tests/unit/test_fixture_docs_match_disk.py
+  tests/unit/test_fixture_index_is_built_in_one_place.py
+  tests/unit/test_no_home_paths_in_fixtures.py
+  tests/unit/test_public_names_no_private_package.py
+  tests/unit/test_python_version.py
+  tests/unit/test_research_scripts_location.py
+  tests/unit/workflow/test_bumped_metrics_are_exported.py
+)
 
 mode=since
 base=origin/main
@@ -81,6 +127,13 @@ if [ -n "$py" ]; then
     gate mypy env MYPYPATH="$PWD/src" PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}" \
       "$PY" -m mypy --config-file pyproject.toml $mypy_py
   fi
+  # Content code changed with no open change record listing it: the edit hook does not see a
+  # script that writes the file, so it is checked here and in CI's lint job too (2026-12-19).
+  if [ -n "$src_py" ]; then
+    # shellcheck disable=SC2086
+    gate change-record python3 scripts/hooks/corpus_change_gate_hook.py \
+      --base "$(git merge-base "$base" HEAD)" --files $src_py
+  fi
   # The flags of `make security-bandit`, which CI runs over the whole tree.
   # shellcheck disable=SC2086
   gate bandit "$PY" -m bandit -q --skip B113,B108,B110,B310 --severity-level medium $py
@@ -92,6 +145,7 @@ if printf '%s\n' "$py" | grep -qE '^tests/'; then
   # CI's lint job runs it (`make check-test-policy`); a unit test's importorskip was red there only.
   gate test-policy "$PY" scripts/tools/check_test_policy.py --fix-hint
 fi
+tests=""
 if [ -n "$py" ]; then
   tests=$(printf '%s\n' "$py" | grep -E '^tests/.*test_[^/]*\.py$' || true)
   for f in $src_py; do
@@ -107,28 +161,34 @@ if [ -n "$py" ]; then
     echo "    src changed: + $CHANGE_GATE_TEST (registered migrations' outcome digests)"
     tests="$tests"$'\n'"$CHANGE_GATE_TEST"
   fi
-  tests=$(printf '%s\n' "$tests" | sed '/^$/d' | sort -u)
-  if [ -n "$tests" ]; then
-    echo "    $(printf '%s\n' "$tests" | wc -l | tr -d ' ') test file(s) name a changed module or changed"
-    # Tests of app state assert on a Postgres; without its URL they fail as if the change broke
-    # them. This checkout's test database (make test-db-up) is used when it is running.
-    if [ -z "${PODCAST_TEST_DATABASE_URL:-}" ]; then
-      if db_url=$(bash scripts/tools/test_db.sh url 2>/dev/null); then
-        export PODCAST_TEST_DATABASE_URL="$db_url"
-        echo "    test database: this checkout's (make test-db-up)"
-      else
-        echo "    test database: none running; tests that need it fail (make test-db-up)"
-      fi
+fi
+echo "    + ${#WHOLE_TREE_TESTS[@]} whole-tree guards, whatever changed"
+tests="$tests"$'\n'$(printf '%s\n' "${WHOLE_TREE_TESTS[@]}")
+tests=$(printf '%s\n' "$tests" | sed '/^$/d' | sort -u)
+if [ -n "$tests" ]; then
+  echo "    $(printf '%s\n' "$tests" | wc -l | tr -d ' ') test file(s): changed, naming a changed module, or whole-tree"
+  # Tests of app state assert on a Postgres; without its URL they fail as if the change broke
+  # them. This checkout's test database (make test-db-up) is used when it is running.
+  if [ -z "${PODCAST_TEST_DATABASE_URL:-}" ]; then
+    if db_url=$(bash scripts/tools/test_db.sh url 2>/dev/null); then
+      export PODCAST_TEST_DATABASE_URL="$db_url"
+      echo "    test database: this checkout's (make test-db-up)"
+    else
+      echo "    test database: none running; tests that need it fail (make test-db-up)"
     fi
-    # shellcheck disable=SC2086
-    gate pytest "$PY" -m pytest -q -n 4 -p no:cacheprovider $tests
-  else
-    echo "    no test file names a changed module: no pytest gate (the full suite still applies)"
   fi
+  # shellcheck disable=SC2086
+  gate pytest "$PY" -m pytest -q -n 4 -p no:cacheprovider $tests
 fi
 if [ -n "$md" ]; then
   # shellcheck disable=SC2086
   gate markdownlint markdownlint --config .markdownlint.json $md
+  # Each record stamp a commit adds: zoned, and no later than that commit (2026-12-14). Staged
+  # stamps are checked by the commit hook against the clock.
+  if [ "$mode" = since ] && printf '%s\n' $md | grep -q '^docs/wip/changes/'; then
+    gate record-stamps python3 scripts/hooks/corpus_change_gate_hook.py \
+      --range "$(git merge-base "$base" HEAD)..HEAD"
+  fi
 fi
 if [ -n "$docs" ]; then
   gate docs make --no-print-directory docs

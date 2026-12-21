@@ -69,7 +69,9 @@ class KGProximitySearch:
                     source_tier=node.type,
                 )
             )
-        results.sort(key=lambda r: r.score, reverse=True)
+        # Ties by id: the BFS visits neighbours in set order, which differs between two graphs
+        # holding the same edges (a subject's scoped graph and the whole corpus graph).
+        results.sort(key=lambda r: (-r.score, r.doc_id))
         for i, result in enumerate(results):
             result.rank = i + 1
         return results[:k]

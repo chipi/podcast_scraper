@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search.corpus_scope import normalize_feed_id
 from podcast_scraper.search.corpus_search import run_corpus_search
 
@@ -108,6 +109,7 @@ def run_similar_episodes(
     top_k: int = 8,
     index_path: Optional[str] = None,
     embedding_model: Optional[str] = None,
+    viewer: Viewer,
 ) -> SimilarEpisodesOutcome:
     """Embed summary-derived text, search the LanceDB index, return deduped peer episodes."""
     q = build_similarity_query(
@@ -134,6 +136,7 @@ def run_similar_episodes(
         index_path=index_path,
         embedding_model=embedding_model,
         dedupe_kg_surfaces=False,
+        viewer=viewer,
     )
     if outcome.error:
         return SimilarEpisodesOutcome(

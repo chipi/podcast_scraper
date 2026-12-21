@@ -1,0 +1,26 @@
+segment rows by change (served, current raw and adfree)
+ variant | null_label_to_voice_id | raw_label_no_type_to_unknown | named_typed 
+---------+------------------------+------------------------------+-------------
+ adfree  |                  85679 |                         5181 |          53
+ raw     |                  89304 |                         5194 |          77
+(2 rows)
+
+chunk speakers over null-label segments (adfree): sample
+ document_id | start_seq | end_seq | speakers |           seg_labels           
+-------------+-----------+---------+----------+--------------------------------
+        6351 |       101 |     119 | {}       | {<null>:SPEAKER_01,SPEAKER_02}
+        6351 |       133 |     163 | {}       | {<null>:SPEAKER_01,SPEAKER_02}
+        6351 |       306 |     317 | {}       | {<null>:SPEAKER_01,SPEAKER_02}
+        6351 |       460 |     479 | {}       | {<null>:SPEAKER_01}
+        6351 |       448 |     463 | {}       | {<null>:SPEAKER_01,SPEAKER_02}
+(5 rows)
+
+insights whose voice type the segment type rule would change (adfree first quote)
+ speaker_voice_type | count 
+--------------------+-------
+ unknown            | 21935
+ unidentified       | 15452
+ cameo              |   276
+ commercial         |   124
+(4 rows)
+

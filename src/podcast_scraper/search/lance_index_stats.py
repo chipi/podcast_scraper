@@ -11,7 +11,7 @@ import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import AbstractSet, Dict, List, Optional
 
 from .. import perf_cache
 from .backends.lancedb_backend import LanceDBBackend
@@ -37,6 +37,9 @@ class LanceIndexStats:
     total_vectors: int = 0
     doc_type_counts: Dict[str, int] = field(default_factory=dict)
     feeds_indexed: List[str] = field(default_factory=list)
+    #: ``doc_type_counts`` per ``show_id`` (``""`` for rows naming none), from the same scan: the
+    #: route screens the totals by feed for a viewer who does not see review (RFC-138 §3).
+    counts_by_feed: Dict[str, Dict[str, int]] = field(default_factory=dict)
     embedding_model: Optional[str] = None
     embedding_provider: Optional[str] = None
     embedding_dim: Optional[int] = None
@@ -94,6 +97,8 @@ def _read_lance_index_stats_uncached(p: Path) -> Optional[LanceIndexStats]:
         if not cols:
             dt = _TIER_DEFAULT_DOC_TYPE.get(tier, tier)
             st.doc_type_counts[dt] = st.doc_type_counts.get(dt, 0) + n
+            nofeed = st.counts_by_feed.setdefault("", {})
+            nofeed[dt] = nofeed.get(dt, 0) + n
             continue
         for r in tbl.search().limit(max(n, 1)).select(cols).to_list():
             dt = r.get("doc_type") or _TIER_DEFAULT_DOC_TYPE.get(tier, tier)
@@ -101,6 +106,8 @@ def _read_lance_index_stats_uncached(p: Path) -> Optional[LanceIndexStats]:
             sid = r.get("show_id")
             if sid:
                 feeds.add(str(sid))
+            per = st.counts_by_feed.setdefault(str(sid) if sid else "", {})
+            per[dt] = per.get(dt, 0) + 1
     st.feeds_indexed = sorted(feeds)
     try:
         st.last_updated = (
@@ -114,7 +121,9 @@ def _read_lance_index_stats_uncached(p: Path) -> Optional[LanceIndexStats]:
     return st
 
 
-def read_lance_doc_type_by_month(lance_dir: Path | str) -> Dict[str, Dict[str, int]]:
+def read_lance_doc_type_by_month(
+    lance_dir: Path | str, *, shows: Optional[AbstractSet[str]] = None
+) -> Dict[str, Dict[str, int]]:
     """Aggregate index rows into ``month (YYYY-MM) -> {doc_type: count}``.
 
     Buckets every indexed document by its ``publish_date`` month and ``doc_type``
@@ -122,6 +131,9 @@ def read_lance_doc_type_by_month(lance_dir: Path | str) -> Dict[str, Dict[str, i
     parseable ``publish_date`` are skipped. Powers the Index section's
     document-types-over-time chart (publish month — the only per-row date the
     index carries). Returns ``{}`` when the index is absent/unreadable.
+
+    ``shows``: count only the rows of these feeds (stripped ``show_id``) and the rows naming
+    none, as ``/index/stats`` totals them for a viewer who does not see review (RFC-138 §3).
     """
     p = Path(lance_dir)
     if not p.is_dir():
@@ -138,8 +150,11 @@ def read_lance_doc_type_by_month(lance_dir: Path | str) -> Dict[str, Dict[str, i
         n = tbl.count_rows()
         if n <= 0 or "publish_date" not in tbl.schema.names:
             continue
-        cols = [c for c in ("doc_type", "publish_date") if c in tbl.schema.names]
+        cols = [c for c in ("doc_type", "publish_date", "show_id") if c in tbl.schema.names]
         for r in tbl.search().limit(n).select(cols).to_list():
+            show = str(r.get("show_id") or "").strip()
+            if shows is not None and show and show not in shows:
+                continue
             pd = r.get("publish_date")
             if not isinstance(pd, str) or len(pd) < 7:
                 continue

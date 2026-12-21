@@ -16,6 +16,7 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search.corpus_graph import Node
 from podcast_scraper.server.app import create_app
 
@@ -465,6 +466,8 @@ def test_on_rows_each_route_builds_its_subjects_scope_and_says_when_it_was_cut(
 
     body = client.get(f"/api/relational/{route}", params=params).json()
 
-    assert asked == [{**scope, "derive_speaker_links": True, "reconcile_hosts": True}]
+    assert asked == [
+        {**scope, "derive_speaker_links": True, "reconcile_hosts": True, "viewer": Viewer.PUBLIC}
+    ]
     assert body["truncated"] is truncated
     assert body.get("error") in (None, "not_found")

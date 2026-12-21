@@ -40,6 +40,23 @@ describe('DashboardNewsCounts (UXS-019)', () => {
     )
   })
 
+  it('adds the items via aggregators apart from the publisher count (item 6, D7 a)', async () => {
+    useShellStore().contentTypes = ['podcast_episode', 'news_article']
+    vi.mocked(fetchNewsSummary).mockResolvedValue({
+      path: '/c',
+      items: 5,
+      publishers: 2,
+      teasers: 0,
+      paywalled: 0,
+      via: 3,
+    })
+    const w = mount(DashboardNewsCounts)
+    await flushPromises()
+    expect(w.get('[data-testid="dashboard-news-counts"]').text()).toBe(
+      'News: 5 items from 2 publishers (3 via aggregators)',
+    )
+  })
+
   it('leaves out the extras that are zero, and says one item in the singular', async () => {
     useShellStore().contentTypes = ['podcast_episode', 'news_article']
     vi.mocked(fetchNewsSummary).mockResolvedValue({

@@ -1,0 +1,512 @@
+{
+ "in": [
+  [
+   "1897475d-9b60-447d-ba9b-79aa09f59551",
+   "podcast_episode"
+  ],
+  [
+   "40e4f576-91f6-4184-952d-003b5450ee4b",
+   "podcast_episode"
+  ],
+  [
+   "46f518fa-cef8-11f1-877c-3b8a33fcb37f",
+   "podcast_episode"
+  ],
+  [
+   "587b26f7-970f-4b72-90db-b51b0142968b",
+   "podcast_episode"
+  ],
+  [
+   "5a47a1c6-efe0-11f1-aef1-635a965d32e9",
+   "podcast_episode"
+  ],
+  [
+   "6ad1248b94a3daa98eca62d9",
+   "podcast_episode"
+  ],
+  [
+   "75b67139-4dbc-4623-b009-3901c0572964",
+   "podcast_episode"
+  ],
+  [
+   "9927a816-e4f3-11f1-ba65-5f7a8b8a4670",
+   "podcast_episode"
+  ],
+  [
+   "Buzzsprout-17937831",
+   "podcast_episode"
+  ],
+  [
+   "Buzzsprout-20227990",
+   "podcast_episode"
+  ],
+  [
+   "a64622fb-f854-4863-9d14-d4c1b2cc9c52",
+   "podcast_episode"
+  ],
+  [
+   "b49a39ba-6fb3-475b-8fd8-b0b7e399a9e5",
+   "podcast_episode"
+  ],
+  [
+   "b78dd0f2-6aff-4ba1-a74a-e173e58bd7dc",
+   "podcast_episode"
+  ],
+  [
+   "ce2dc3a9-d06c-43f3-918e-b4ec014a82ff",
+   "podcast_episode"
+  ],
+  [
+   "dad00261-f3d1-4d2a-bf39-ce0cc14b7957",
+   "podcast_episode"
+  ],
+  [
+   "gid://art19-episode-locator/V0/-ohUAppUn7fsBGuIvhcx5XlHxgtkWTz2fzW_OrO9Mg8",
+   "podcast_episode"
+  ],
+  [
+   "https://iono.fm/e/1731780",
+   "podcast_episode"
+  ],
+  [
+   "https://iono.fm/e/1732432",
+   "podcast_episode"
+  ],
+  [
+   "https://iono.fm/e/1732482",
+   "podcast_episode"
+  ],
+  [
+   "https://iono.fm/e/1737636",
+   "podcast_episode"
+  ],
+  [
+   "https://iono.fm/e/1738709",
+   "podcast_episode"
+  ],
+  [
+   "https://iono.fm/e/1739867",
+   "podcast_episode"
+  ],
+  [
+   "https://iono.fm/e/1741385",
+   "podcast_episode"
+  ],
+  [
+   "https://iono.fm/e/1746481",
+   "podcast_episode"
+  ],
+  [
+   "https://iono.fm/e/1747662",
+   "podcast_episode"
+  ],
+  [
+   "https://iono.fm/e/1749664",
+   "podcast_episode"
+  ],
+  [
+   "item:news_article:030a9d5b67bf966614a6",
+   "news_article"
+  ],
+  [
+   "item:news_article:0662366be3f6ae77d8ed",
+   "news_article"
+  ],
+  [
+   "item:news_article:1be7358fce9fc483afaf",
+   "news_article"
+  ],
+  [
+   "item:news_article:1c8505be9a42c9b79282",
+   "news_article"
+  ],
+  [
+   "item:news_article:25000e4260e57af7aeef",
+   "news_article"
+  ],
+  [
+   "item:news_article:366120a4aeb6feec2758",
+   "news_article"
+  ],
+  [
+   "item:news_article:3ab047d6ca28f4a8218a",
+   "news_article"
+  ],
+  [
+   "item:news_article:3eb4e6f0600c3f0efe64",
+   "news_article"
+  ],
+  [
+   "item:news_article:4ee6e3d1deeb4d89ab23",
+   "news_article"
+  ],
+  [
+   "item:news_article:5122389a8b04f3e0a68e",
+   "news_article"
+  ],
+  [
+   "item:news_article:59bb668ce0f0b8102a70",
+   "news_article"
+  ],
+  [
+   "item:news_article:6691469f1dc34a795664",
+   "news_article"
+  ],
+  [
+   "item:news_article:670f38ef193ce5066aab",
+   "news_article"
+  ],
+  [
+   "item:news_article:87060a676a2b74eaeb74",
+   "news_article"
+  ],
+  [
+   "item:news_article:8e84e3770e7a447788e8",
+   "news_article"
+  ],
+  [
+   "item:news_article:8f4d3980722e3f91700e",
+   "news_article"
+  ],
+  [
+   "item:news_article:91b0b277cea8a1718e75",
+   "news_article"
+  ],
+  [
+   "item:news_article:9b37a5185b2f8c76ed82",
+   "news_article"
+  ],
+  [
+   "item:news_article:9c660edf50e5448c96b5",
+   "news_article"
+  ],
+  [
+   "item:news_article:aa8a3d4afb3948b2ba65",
+   "news_article"
+  ],
+  [
+   "item:news_article:ad970fa69104232fdc53",
+   "news_article"
+  ],
+  [
+   "item:news_article:beb262d896ad1e34b8fb",
+   "news_article"
+  ],
+  [
+   "item:news_article:cc0199410d46d03b0223",
+   "news_article"
+  ],
+  [
+   "item:news_article:cc5b36154edf42e865bb",
+   "news_article"
+  ],
+  [
+   "item:news_article:d392a6b71f7e0202ba54",
+   "news_article"
+  ],
+  [
+   "item:news_article:ddef38d8ed04279816b7",
+   "news_article"
+  ],
+  [
+   "item:news_article:ddf098c1b87d3f18b6ca",
+   "news_article"
+  ],
+  [
+   "item:news_article:e487712e3ef03bdd6ea4",
+   "news_article"
+  ]
+ ],
+ "out": [
+  [
+   "https://iono.fm/e/1735760",
+   "podcast_episode",
+   "already new"
+  ],
+  [
+   "item:news_article:00d1f2e9bc809acf5907",
+   "news_article",
+   "row equals neither path"
+  ],
+  [
+   "item:news_article:02b8107816637519771e",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:07b72f6f68912133adfc",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:0b46032ba816a3c328cb",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:0f4a0d814dee75aafea2",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:1c61dd99b40a47cfe3ce",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:1f41a6cc0c44e1672dc9",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:22f2feb5e390f79232a7",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:259ab2eb05b0186eda5b",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:2bb1ea817994d63821f1",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:2c3963ff597b449c23a3",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:2c3b87222018a0760e2a",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:31f4cfc4cf3646788d1d",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:3c8c6c46a04921ee7cdd",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:3d9c8c4037dadec0f327",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:41756ad2654d78a1de79",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:45a15169ea7de86da36e",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:47f5a849ecfb8b59df69",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:4c3a53c3945e9bf494d3",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:4c56c8472f6e3d80e01a",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:4d4a5a86ae2d5b486662",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:4f97423c68ebdf4e1077",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:53fd63244ab16fab8f86",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:5aff46f0e9b69c1c8c96",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:5d4fbf8ddc9ca1d0bc5d",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:657383e9620afc1b422f",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:662513d50a826ce6354d",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:673f944bc41d4f16a94c",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:6856c0af66e002d38813",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:6c441d8851e2fd21fd3a",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:6cb53bbd6b721016b18d",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:6e1736836ea01ebf00ee",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:87023dadc4ce53603526",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:87b0c77355384e7512b1",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:887be0f4c62c2317cbc6",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:8a84d7614f1778d1ab08",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:8d95d1836e596c209196",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:9394fed0510498caae50",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:95abd8a1869bac7df2ea",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:98c9ac735256276586a5",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:99cc161b73ec2d401593",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:a00e32a182e06d00d21d",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:a949600d8c9f1bd250e0",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:b028fb2df147bd70ed4d",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:b48e79ea5894210cdffb",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:b75fef9dd1c6d5e63105",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:c0c4ef66e0d9307c0568",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:ca777345e670a4e7384a",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:dbbb7d54956394454f73",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:dc4e08393238c5efaf90",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:e5e73983d016b33b4370",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:e7c4908e584f5e820cfe",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:f12382e734d6ef9cbebc",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:f34a15aec9ae1b13d291",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:fb3caba0646806e70430",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:fcbb3504793dfb1a558c",
+   "news_article",
+   "paths equal on what it stores"
+  ],
+  [
+   "item:news_article:fda067574ff3d2644f0b",
+   "news_article",
+   "paths equal on what it stores"
+  ]
+ ]
+}

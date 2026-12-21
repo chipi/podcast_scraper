@@ -320,6 +320,14 @@ function labelShortTierSelector(): string {
   return LABEL_SHORT_TIER_TYPES.map((t) => `node.graph-label-tier-short[type = "${t}"]`).join(', ')
 }
 
+/**
+ * Above this many nodes the select dim snaps instead of fading. A select dims every node, and with
+ * the 150 ms opacity transition each one animates while every frame redraws the graph: the walk
+ * graph (1640 nodes) opened the rail at 1.6 to 2.6 s with it and 0.8 to 1.1 s without, 866 nodes at
+ * 0.59 to 0.65 s and 0.39 s, and at 459 nodes the two were the same (S7, 2026-12-13).
+ */
+export const SELECTION_DIM_TRANSITION_MAX_NODES = 600
+
 export function buildGiKgCyStylesheet(options?: {
   /** Main graph only — yellow ring for search hits. */
   includeSearchHit?: boolean
@@ -329,6 +337,8 @@ export function buildGiKgCyStylesheet(options?: {
   nodeLabelPlacement?: GiKgNodeLabelPlacement
   /** When true, skip opacity transition (matches `prefers-reduced-motion: reduce`). */
   prefersReducedMotion?: boolean
+  /** The graph's node count: above {@link SELECTION_DIM_TRANSITION_MAX_NODES}, no transition. */
+  nodeCount?: number
   /**
    * RFC-080 V5 — when true, Topic + Episode `width`/`height` become
    * `mapData(degreeHeat, 0, 1, …)` so high-degree nodes are visually
@@ -361,7 +371,9 @@ export function buildGiKgCyStylesheet(options?: {
   const placement: GiKgNodeLabelPlacement = options?.nodeLabelPlacement ?? 'side'
   const labelPos = nodeLabelOffsetStyle(placement, nw, nh, compact)
   const outlineW = compact ? 2 : 2.75
-  const reducedMotion = Boolean(options?.prefersReducedMotion)
+  const reducedMotion =
+    Boolean(options?.prefersReducedMotion) ||
+    (options?.nodeCount ?? 0) > SELECTION_DIM_TRANSITION_MAX_NODES
   const transitionStyle: Record<string, unknown> = reducedMotion
     ? {}
     : {
@@ -782,6 +794,17 @@ export function buildGiKgCyStylesheet(options?: {
     style: {
       'text-opacity': 0,
       'text-background-opacity': 0,
+    },
+  })
+
+  // The edges of a node faded below its zoom (syncGraphNodeVisibilityTierClasses): opacity 0 so
+  // the renderer skips them. After the dim / neighbour rules, which set edge opacity too.
+  style.push({
+    selector: 'edge.graph-edge-zoom-hidden',
+    style: {
+      opacity: 0,
+      'text-opacity': 0,
+      events: 'no',
     },
   })
 

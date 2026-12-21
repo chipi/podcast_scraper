@@ -16,6 +16,7 @@ Generic queries (``POST /api/graph/query``) are not served here: they are comput
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
@@ -25,6 +26,7 @@ from sqlalchemy.engine import Connection, Engine
 
 from podcast_scraper import perf_cache
 from podcast_scraper.db import graph
+from podcast_scraper.db.viewer import Viewer
 
 NAMESPACE = "graph_presets"
 MAX_ENTRIES = 512
@@ -66,18 +68,23 @@ def etag(name: str, params: dict[str, Any], revision: Any, build: Any) -> str:
     return f'"{revision}:{hashlib.sha256(canon.encode()).hexdigest()[:16]}"'
 
 
-def serve(engine: Engine, name: str, params: dict[str, Any]) -> Served:
+def serve(engine: Engine, name: str, params: dict[str, Any], *, viewer: Viewer) -> Served:
     """Preset ``name`` with ``params`` (its function's keyword arguments, ``conn`` aside), from
-    the cache when this revision and build already answered it. A bad parameter raises the
+    the cache when this revision and build already answered it, per ``viewer`` (a review show's
+    items are in the admin's answer only, RFC-138 §3). A bad parameter raises the
     engine's :class:`~podcast_scraper.db.graph.BadParameter` (or :class:`UnknownPreset`), which
     the route turns into 422."""
     fn = FUNCS.get(name)
     if fn is None:
         raise UnknownPreset(f"preset {name!r} is not one of {sorted(FUNCS)}")
 
+    if "viewer" in params:
+        raise graph.BadParameter("viewer is not a parameter")
+    given = {"viewer": viewer} if "viewer" in inspect.signature(fn).parameters else {}
+
     def compute() -> dict[str, Any]:
         def run(conn: Connection) -> dict[str, Any]:
-            return fn(conn, **params)
+            return fn(conn, **params, **given)
 
         return graph.read_slice(engine, run)
 
@@ -87,13 +94,16 @@ def serve(engine: Engine, name: str, params: dict[str, Any]) -> Served:
     else:
         if perf_cache.stats().get(NAMESPACE, {}).get("entries", 0) >= MAX_ENTRIES:
             perf_cache.clear(NAMESPACE)
-        key = json.dumps([name, params], sort_keys=True, default=str)
+        key = json.dumps([name, params, viewer.value], sort_keys=True, default=str)
         token = float(hash((revision, build)) & _TOKEN_BITS)
         body = perf_cache.get_or_compute(NAMESPACE, key, token, compute)
     # The body's own revision names it: a write between the probe and the read is in the body.
     return Served(
         body,
         etag(
-            name, params, body.get("corpus_revision", revision), body.get("graph_build_id", build)
+            name,
+            {**params, "viewer": viewer.value},
+            body.get("corpus_revision", revision),
+            body.get("graph_build_id", build),
         ),
     )

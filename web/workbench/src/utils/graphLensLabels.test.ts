@@ -3,6 +3,8 @@ import {
   formatGraphNodeCount,
   graphLensActivePreset,
   graphLensSummaryLabel,
+  graphLensSyncNote,
+  graphLensWidenedNote,
 } from './graphLensLabels'
 import { utcYmdDaysAgo } from './localCalendarDate'
 
@@ -56,6 +58,34 @@ describe('graphLensSummaryLabel', () => {
 
   it('uses the trimmed value in the custom fallback', () => {
     expect(graphLensSummaryLabel('  2019-12-31  ')).toBe('since 2019-12-31')
+  })
+})
+
+describe('graphLensWidenedNote', () => {
+  it('names what was asked for and what is shown', () => {
+    expect(graphLensWidenedNote(utcYmdDaysAgo(7), utcYmdDaysAgo(30))).toBe(
+      'No episodes in the last 7 days; showing the last 30 days',
+    )
+    // A date no preset can equal: 2026-12-10 read as "last 7 days" on 2026-12-17 and failed.
+    expect(graphLensWidenedNote('2020-01-15', '')).toBe('No episodes since 2020-01-15; showing all time')
+  })
+})
+
+describe('graphLensSyncNote', () => {
+  const seven = utcYmdDaysAgo(7)
+  const thirty = utcYmdDaysAgo(30)
+  const base = { requestedSinceYmd: seven, appliedSinceYmd: thirty }
+
+  it('notes an explicit choice that widened and found episodes', () => {
+    expect(graphLensSyncNote({ ...base, explicit: true, widened: true, found: true })).toBe(
+      'No episodes in the last 7 days; showing the last 30 days',
+    )
+  })
+
+  it('stays silent on a first visit, an unwidened choice, or nothing found', () => {
+    expect(graphLensSyncNote({ ...base, explicit: false, widened: true, found: true })).toBeNull()
+    expect(graphLensSyncNote({ ...base, explicit: true, widened: false, found: true })).toBeNull()
+    expect(graphLensSyncNote({ ...base, explicit: true, widened: true, found: false })).toBeNull()
   })
 })
 

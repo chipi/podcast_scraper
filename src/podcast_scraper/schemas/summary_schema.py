@@ -16,7 +16,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, Iterator, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -134,7 +134,9 @@ def _structured_summary_json_parse_failed(unfenced: str) -> bool:
 def _looks_like_structured_summary_json_contract(text: str) -> bool:
     """Heuristic: model tried to return the normalized JSON summary object.
 
-    Matches prompts that ask for ``title`` + ``bullets`` / ``key_points`` / ``takeaways``.
+    Matches prompts that ask for ``title`` + ``bullets`` / ``key_points`` / ``takeaways``, and an
+    object that opens with its ``title`` key but lost the ``"bullets": [`` key before its strings
+    (In Moscow's Shadows 274, 2026-12-07: the heuristics stored the raw object as its one bullet).
     Scoped to the opening of the payload to avoid scanning huge truncated blobs.
     """
     s = text.strip()
@@ -146,6 +148,7 @@ def _looks_like_structured_summary_json_contract(text: str) -> bool:
         or '"key_points"' in head
         or '"takeaways"' in head
         or "'bullets'" in head
+        or re.match(r'\{\s*"title"\s*:', head) is not None
     )
 
 
@@ -232,6 +235,14 @@ def parse_summary_output(
             schema = None
         if schema:
             return ParseResult(schema=schema, success=True, repair_attempted=True)
+
+    # Strategy 2c: a complete reply with one flaw (see _complete_reply_readings); only for a reply
+    # the guard below would otherwise refuse, so a reply that parsed before parses as it did.
+    if _looks_like_structured_summary_json_contract(unfenced):
+        for data in _complete_reply_readings(unfenced):
+            schema = _validate_and_create_schema(data, text, episode_title)
+            if schema:
+                return ParseResult(schema=schema, success=True, repair_attempted=True)
 
     if _looks_like_structured_summary_json_contract(
         unfenced
@@ -434,6 +445,64 @@ def _repair_inner_quotes(text: str) -> Optional[str]:
             if not ch.isspace():
                 last = ch
     return "".join(out) if repaired and not in_string else None
+
+
+def _complete_reply_readings(text: str) -> Iterator[Any]:
+    """The parses of a reply that is complete but has one flaw, in order; nothing is made up.
+
+    Batch 3 item 30, 15 prod replies (2026-10-15 to 2026-12-11) the parser refused:
+
+    - a raw newline inside a string, before its closing quote (1): parsed with ``strict=False``;
+    - a complete object followed by more text, a second object, ``---`` or a stray ``}`` (6): the
+      first object (``raw_decode``);
+    - a string whose closing quote is missing where a newline and then ``]`` or the next bullet's
+      ``"`` follow it (8): :func:`_close_strings_at_line_ends`.
+
+    Unlike #1878's truncation, the bullet's end and the closing brackets are in the reply, so the
+    summary stays ``valid``.
+    """
+    try:
+        yield json.loads(text, strict=False)
+    except json.JSONDecodeError:
+        pass
+    try:
+        yield json.JSONDecoder().raw_decode(text)[0]
+    except json.JSONDecodeError:
+        pass
+    closed = _close_strings_at_line_ends(text)
+    if closed is not None:
+        try:
+            yield json.loads(closed)
+        except json.JSONDecodeError:
+            pass
+
+
+def _close_strings_at_line_ends(text: str) -> Optional[str]:
+    """The text with ``"`` added where a string runs into a newline followed by ``]`` (``",``
+    when the next bullet's ``"`` follows); ``None`` when no string does, or one runs into a
+    newline followed by anything else."""
+    out: List[str] = []
+    in_string = False
+    escaped = False
+    closed = False
+    n = len(text)
+    for i, ch in enumerate(text):
+        if in_string and ch == "\n" and not escaped:
+            j = i
+            while j < n and text[j].isspace():
+                j += 1
+            if j >= n or text[j] not in ']"':
+                return None
+            out.append('"' if text[j] == "]" else '",')
+            in_string, closed = False, True
+        elif escaped:
+            escaped = False
+        elif ch == "\\":
+            escaped = in_string
+        elif ch == '"':
+            in_string = not in_string
+        out.append(ch)
+    return "".join(out) if closed else None
 
 
 def _closer_had_to_close_a_string(text: str) -> bool:

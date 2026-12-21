@@ -25,6 +25,8 @@ from typing import Any, Dict, Iterator, List, Tuple
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
+
 pytest.importorskip("lancedb")
 
 from fastapi.testclient import TestClient  # noqa: E402
@@ -174,7 +176,7 @@ def _podcast_slug(root: Path) -> str:
     from podcast_scraper.server.catalog_cache import current_catalog
     from podcast_scraper.server.slugs import slug_for_row
 
-    return slug_for_row(current_catalog(root)[0])
+    return slug_for_row(current_catalog(root, viewer=Viewer.ADMIN)[0])
 
 
 def _get_calls(client: TestClient, values: Dict[str, List[str]]) -> Iterator[Tuple[str, str, Dict]]:

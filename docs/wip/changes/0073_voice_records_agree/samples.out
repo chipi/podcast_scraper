@@ -1,0 +1,75 @@
+                 k                 | count 
+-----------------------------------+-------
+ served episodes                   |  3842
+ segment voices by variant: raw    | 18502
+ segment voices by variant: adfree | 18321
+ diagnostics voices                | 18670
+ placed voices                     |  5702
+ voices in two speaker entries     |     0
+ diagnostics voices listed twice   |     0
+(7 rows)
+
+M
+ item_id |   voice    |       dname       | named | vtype  |        rlabels        | rtypes | pname | placed 
+---------+------------+-------------------+-------+--------+-----------------------+--------+-------+--------
+      35 | SPEAKER_03 | Wiz               | t     | person | {Wiz}                 | {-}    |       | 
+     112 | SPEAKER_00 | Charles-Axel Dein | t     | person | {"Charles-Axel Dein"} | {-}    |       | 
+     112 | SPEAKER_01 | Gergely Orosz     | t     | person | {"Gergely Orosz"}     | {-}    |       | 
+     113 | SPEAKER_00 | Gergely Orosz     | t     | person | {"Gergely Orosz"}     | {-}    |       | 
+     113 | SPEAKER_01 | Armin Ronacher    | t     | person | {"Armin Ronacher"}    | {-}    |       | 
+     114 | SPEAKER_00 | Gergay            | t     | person | {Gergay}              | {-}    |       | 
+(6 rows)
+
+ item_id |                                                                                                                                                                                                                                                                                                                                                                                                                                                                     ?column?                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
+---------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      35 | [{"id": "host_1", "name": "Dara Ó Briain", "role": "host", "placed": true, "source": "self_intro", "voices": ["SPEAKER_07"], "respelled_from": "Dara Obrey"}, {"id": "host_2", "name": "Hannah Fry", "role": "host", "placed": true, "source": "self_intro", "voices": ["SPEAKER_09"]}, {"id": "guest_1", "name": "Cédric Beaume", "role": "guest", "placed": true, "source": "introduced", "voices": ["SPEAKER_05"]}, {"id": "guest_2", "name": "Glynn Holt", "role": "guest", "placed": true, "source": "llm_resolution", "voices": ["SPEAKER_06"]}, {"id": "guest_3", "name": "Lucy Bricheno", "role": "guest", "placed": true, "source": "llm_resolution", "voices": ["SPEAKER_04"]}, {"id": "unplaced_1", "name": "Lucy Taylor", "role": "guest", "placed": false, "source": "episode_metadata", "voices": []}, {"id": "unplaced_2", "name": "Sasha Feachem", "role": "guest", "placed": false, "source": "episode_metadata", "voices": []}]
+(1 row)
+
+M by diagnostics source/type
+ named |    vtype     | count 
+-------+--------------+-------
+ t     | person       |  1749
+ t     | unknown      |   156
+ t     | unidentified |    87
+(3 rows)
+
+C
+ item_id |   voice    | rlabels |   alabels    |    rtypes    |    atypes    |  rn  |  an  
+---------+------------+---------+--------------+--------------+--------------+------+------
+      48 | SPEAKER_08 |         | {SPEAKER_08} | {commercial} | {commercial} |   22 |   22
+     284 | SPEAKER_02 |         | {SPEAKER_02} | {unknown}    | {unknown}    |  117 |  114
+     305 | SPEAKER_03 |         | {SPEAKER_03} | {unknown}    | {unknown}    | 1057 | 1046
+     305 | SPEAKER_04 |         | {SPEAKER_04} | {unknown}    | {unknown}    |  180 |  172
+     306 | SPEAKER_03 |         | {SPEAKER_03} | {unknown}    | {unknown}    |  142 |  141
+     328 | SPEAKER_00 |         | {SPEAKER_00} | {unknown}    | {unknown}    |  133 |  133
+     506 | SPEAKER_00 |         | {SPEAKER_00} | {commercial} | {commercial} |    6 |    6
+    1106 | SPEAKER_01 |         | {SPEAKER_01} | {unknown}    | {unknown}    |  233 |  228
+(8 rows)
+
+L N
+ item_id |   voice    |       dname       |    vtype     |        rlabels        |     rtypes     |       pname       
+---------+------------+-------------------+--------------+-----------------------+----------------+-------------------
+    1403 | SPEAKER_01 | William Dalrymple | unidentified | {"William Dalrymple"} | {unidentified} | William Dalrymple
+    3687 | SPEAKER_03 | SPEAKER_03        | unknown      | {SPEAKER_03}          | {unknown}      | Ron Alfa
+(2 rows)
+
+J K I G by pattern
+ named |    vtype     |     rtypes     | has_null | raw_named | count 
+-------+--------------+----------------+----------+-----------+-------
+ t     | person       | {-}            | f        | t         |  7250
+ f     | commercial   | {commercial}   | f        | f         |  3531
+ f     | unidentified | {unidentified} | f        | f         |  3107
+ f     | cameo        | {cameo}        | f        | f         |  2199
+ f     | unknown      | {unknown}      | f        | f         |  1138
+ f     | person       | {unknown}      | t        |           |   421
+ t     | unknown      | {-}            | f        | t         |   259
+ t     | unidentified | {-}            | f        | t         |   181
+ f     | unknown      | {unknown}      | t        |           |   152
+ f     | commercial   | {commercial}   | t        |           |   111
+ f     | person       | {-}            | f        | f         |   104
+ f     | unknown      | {commercial}   | t        |           |    45
+ t     | commercial   | {-}            | f        | t         |     2
+ t     | unidentified | {unidentified} | f        | t         |     1
+ f     | unidentified | {unknown}      | t        |           |     1
+(15 rows)
+

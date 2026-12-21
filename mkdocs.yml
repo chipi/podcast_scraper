@@ -267,6 +267,10 @@ nav:
       - ADR-182 Extension-owned configuration: adr/ADR-182-extension-owned-configuration.md
       - ADR-183 The graph API: adr/ADR-183-the-graph-api.md
       - ADR-184 The corpus schema and its histories: adr/ADR-184-the-corpus-schema-and-its-histories.md
+      - ADR-185 An entity is source-agnostic: adr/ADR-185-an-entity-is-source-agnostic.md
+      - ADR-186 Cross-corpus identity is one build: adr/ADR-186-cross-corpus-identity-is-one-build.md
+      - ADR-187 Joins across scopes are reviewed: adr/ADR-187-joins-across-scopes-are-reviewed.md
+      - ADR-188 Settings filter what is shown: adr/ADR-188-settings-filter-what-is-shown.md
       - ADR Template: adr/ADR_TEMPLATE.md
   - RFCs:
       - rfc/index.md
@@ -358,6 +362,7 @@ nav:
       - RFC-134 News as the Second Content Type: rfc/RFC-134-news-as-the-second-content-type.md
       - RFC-135 Corpus Migrations on Rows: rfc/RFC-135-corpus-migrations-on-rows.md
       - RFC-136 Podcasting 2.0 Tags as Show and Episode Metadata: rfc/RFC-136-podcasting-2-0-tags.md
+      - RFC-139 Every Entity, Every Source: rfc/RFC-139-every-entity-every-source.md
       - RFC Template: rfc/RFC_TEMPLATE.md
   - API:
       - API Overview: api/index.md

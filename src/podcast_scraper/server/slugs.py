@@ -17,9 +17,11 @@ from pathlib import Path
 
 from podcast_scraper import perf_cache
 from podcast_scraper.db.corpus_keys import item_slug
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.catalog_cache import cached_catalog
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
+from podcast_scraper.utils.path_validation import resolved_root
 
 _SLUG_INDEX_NS = "app_slug_index"
 
@@ -45,20 +47,36 @@ def _slug_index(corpus_root: Path) -> dict[str, CatalogEpisodeRow]:
     """
     index: dict[str, CatalogEpisodeRow] = perf_cache.get_or_compute(
         _SLUG_INDEX_NS,
-        str(Path(corpus_root).resolve()),
+        resolved_root(corpus_root),
         catalog_cache.catalog_token(),
-        lambda: {slug_for_row(row): row for row in cached_catalog(corpus_root)},
+        # Every served row, each with its audience: resolve_slug decides per viewer.
+        lambda: {
+            slug_for_row(row): row for row in cached_catalog(corpus_root, viewer=Viewer.ADMIN)
+        },
         stale_ok=True,
     )
     return index
 
 
-def resolve_slug(corpus_root: Path, slug: str) -> CatalogEpisodeRow | None:
-    """Return the (deduplicated) catalog row whose slug matches ``slug``, else ``None``.
+def resolve_slug(corpus_root: Path, slug: str, *, viewer: Viewer) -> CatalogEpisodeRow | None:
+    """Return the (deduplicated) catalog row whose slug matches ``slug`` and that ``viewer`` may
+    see, else ``None``.
 
-    O(1) via the corpus-mtime-cached :func:`_slug_index`.
+    A show in review answers a public viewer exactly as an unknown slug does (RFC-138 §3: slugs
+    are computable from a feed and a guid, so the two must not differ). O(1) via the
+    corpus-mtime-cached :func:`_slug_index`. The index is served stale while it rebuilds, so for a
+    viewer who does not see review the never-stale not-public items are dropped too, as
+    :func:`~podcast_scraper.server.catalog_cache.cached_catalog` drops them: the first reads after
+    an unpublish resolved the episode (Player's review-show guard, 2026-12-12).
     """
     want = (slug or "").strip()
     if not want:
         return None
-    return _slug_index(corpus_root).get(want)
+    row = _slug_index(corpus_root).get(want)
+    if row is None:
+        return None
+    if not viewer.sees_review and (
+        row.audience != "public" or row.item_id in catalog_cache.not_public_items(corpus_root)
+    ):
+        return None
+    return row

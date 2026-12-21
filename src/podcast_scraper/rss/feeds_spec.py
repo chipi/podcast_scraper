@@ -11,7 +11,7 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional, TypeVar
+from typing import Any, Dict, List, Literal, Mapping, Optional, TypeVar
 from urllib.parse import urlparse
 
 import yaml
@@ -163,6 +163,10 @@ class RssFeedEntry(BaseModel):
     transport: Optional[str] = None
     #: A news source's own settings (``content_type: news_article``); identity, never merged.
     news: Optional[NewsSourceSpec] = None
+    #: Who sees the source's items (RFC-138 §2): ``public``, or ``review`` (admins only). Required
+    #: on every entry of a spec (:class:`FeedsSpecDocument`); an entry outside a spec (``--rss``,
+    #: ``rss_urls``) has none and its rows keep the column default, ``review``. Never merged.
+    audience: Optional[Literal["public", "review"]] = None
     user_agent: Optional[str] = None
     timeout: Optional[int] = Field(default=None, ge=1)
     http_retry_total: Optional[int] = Field(default=None, ge=0, le=20)
@@ -249,7 +253,7 @@ class RssFeedEntry(BaseModel):
         """Flat dict for ``Config.model_copy(update=...)`` — excludes ``url`` and the source's
         ``content_type`` / ``transport`` (what it is, not how to run it)."""
         data = self.model_dump(exclude_none=True)
-        for key in ("url", *RSS_FEED_ENTRY_IDENTITY_KEYS):
+        for key in ("url", "audience", *RSS_FEED_ENTRY_IDENTITY_KEYS):
             data.pop(key, None)
         return data
 
@@ -287,6 +291,35 @@ class FeedsSpecDocument(BaseModel):
                 raise TypeError("each feeds[] entry must be a string or object")
         out["feeds"] = normalized
         return out
+
+
+def require_audience(
+    doc: FeedsSpecDocument, stored: Optional[Mapping[str, Optional[str]]] = None
+) -> FeedsSpecDocument:
+    """``doc`` if each entry states its audience or leaves an unstated one unchanged, for a write
+    (the API, the editors). ``stored`` is the spec on disk, url to audience.
+
+    The Workbench changes feeds whatever the spec's state (the operator, 2026-12-11): an entry
+    ``stored`` holds with no audience may stay without one. A new entry (a renamed URL is one: a
+    new source to the rows) must state it, and an entry stored with one may not drop it.
+
+    A read does not ask it, for now (the operator's amendment to RFC-138 §8 Q8, 2026-12-10): an
+    entry without one keeps its source row's audience, or ``review`` for a source with no row
+    yet, never ``public``. A later batch requires it on read once prod's spec is stamped."""
+    held = stored or {}
+    new = [e.url for e in doc.feeds if e.audience is None and e.url not in held]
+    dropped = [e.url for e in doc.feeds if e.audience is None and held.get(e.url) is not None]
+    reasons = []
+    if new:
+        reasons.append("a new entry needs its audience stated: " + ", ".join(new))
+    if dropped:
+        reasons.append("an entry may not drop its stated audience: " + ", ".join(dropped))
+    if reasons:
+        raise ValueError(
+            "every feeds[] entry needs `audience: public` or `audience: review`; "
+            + "; ".join(reasons)
+        )
+    return doc
 
 
 def load_feeds_spec_file(path: str | Path) -> FeedsSpecDocument:
@@ -355,7 +388,11 @@ def append_normalized_feed_items(bucket: List[dict], items: Optional[List[Any]])
             for k, v in u.items():
                 if k in ("url", "rss", "rss_url"):
                     continue
-                if k in RSS_FEED_ENTRY_OVERRIDE_KEYS or k in RSS_FEED_ENTRY_IDENTITY_KEYS:
+                if (
+                    k in RSS_FEED_ENTRY_OVERRIDE_KEYS
+                    or k in RSS_FEED_ENTRY_IDENTITY_KEYS
+                    or k == "audience"
+                ):
                     d[k] = v
             bucket.append(d)
         else:

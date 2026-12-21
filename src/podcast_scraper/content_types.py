@@ -151,6 +151,24 @@ class ContentType:
     #: nothing changes: what an item already written takes from a later listing of it by another
     #: source (``None`` hook: nothing). News adds the listing's transport id.
     also_listed: Optional[Callable[[Dict[str, Any], "SourceItem"], Optional[Dict[str, Any]]]] = None
+    #: ``(item's KG document) -> scope id`` within which the identity build's same-scope rule
+    #: joins spelling variants, ``None`` when the item has none (RFC-139 §2, ADR-186 decision 2):
+    #: podcasts the show, news the publisher. ``None`` hook: the type's items have no scope, so
+    #: their people join others only through the reviewed lists (ADR-187).
+    join_scope: Optional[Callable[[Dict[str, Any]], Optional[str]]] = None
+    #: What one item of this type counts in forming and sustaining themes and storylines, one rule
+    #: for every type (RFC-139 §4, O2; ADR-185 decision 6). An episode counts 1.
+    group_weight: float = 1.0
+    #: ``(item's metadata document) -> whether a surface may show it``, over files (rows carry the
+    #: answer in ``served``). ``None`` hook: every item is shown. News leaves out an item marked
+    #: ``serveable: none`` or unusable, or whose text is not worth showing (``news_items``).
+    is_shown: Optional[Callable[[Dict[str, Any]], bool]] = None
+    #: ``(corpus root, viewer) -> [(item id, KG artifact)]``: each item of this type outside the
+    #: catalog that the viewer may see, its artifact's ``nodes`` as a KG file holds them, the
+    #: type's own exclusions applied (news: an article's own publisher). What the entity readers
+    #: read for a type the catalog does not hold (RFC-139 §4, ADR-185); ``None`` hook: the catalog
+    #: reads the type, or it contributes no appearances.
+    entity_items: Optional[Callable[[Any, Any], Sequence[Tuple[str, Dict[str, Any]]]]] = None
 
     def __post_init__(self) -> None:
         if self.source_kind not in SOURCE_KINDS:
@@ -226,6 +244,16 @@ class Transport:
     report_listing: Optional[ReportListing] = None
 
 
+def _show_scope(kg: Dict[str, Any]) -> Optional[str]:
+    """A podcast episode's join scope: its show, from the KG's ``Episode`` node (the field the
+    identity build has always read, ``entity_clusters.candidates_from_items``)."""
+    for node in kg.get("nodes") or []:
+        if isinstance(node, dict) and node.get("type") == "Episode":
+            props = node.get("properties") or {}
+            return str(props.get("podcast_id") or props.get("feed_id") or "") or None
+    return None
+
+
 PODCAST = ContentType(
     name=PODCAST_EPISODE,
     id_scheme="episode",
@@ -233,6 +261,7 @@ PODCAST = ContentType(
     default_transport=RSS_ENCLOSURE,
     card_kind="episode",
     source_kind="podcast",
+    join_scope=_show_scope,
 )
 BUILTIN_TYPES: Tuple[ContentType, ...] = (PODCAST,)
 BUILTIN_TRANSPORTS: Tuple[Transport, ...] = (Transport(name=RSS_ENCLOSURE),)
@@ -384,6 +413,37 @@ def registry() -> Tuple[Dict[str, ContentType], Dict[str, Transport]]:
                 "which nothing registers"
             )
     return types, transports
+
+
+def entity_types() -> FrozenSet[str]:
+    """Every registered type: what the identity build and the entity reader read (RFC-139 §2,
+    ADR-186 decision 1). A new type is read with no change to their code."""
+    return frozenset(registry()[0])
+
+
+def shown_types(*, news: bool) -> FrozenSet[str]:
+    """The registered types a listener's Show news setting shows: every one, or with it off every
+    one but those of the news source kind. A setting filters what is shown, never what exists
+    (RFC-139 §6, ADR-188); a deployment without news passes its flag here the same way."""
+    return frozenset(n for n, t in registry()[0].items() if news or t.source_kind != "news")
+
+
+def join_scope(kg: Dict[str, Any]) -> Optional[str]:
+    """The item's join scope, by its own type's declaration; ``None`` for a type that declares
+    none or is not registered."""
+    ctype = registry()[0].get(item_content_type(kg))
+    if ctype is None or ctype.join_scope is None:
+        return None
+    return ctype.join_scope(kg)
+
+
+def is_shown(metadata: Dict[str, Any]) -> bool:
+    """Whether a surface may show the item whose metadata document this is, by its own type's
+    rule; an unregistered type's item is not shown."""
+    ctype = registry()[0].get(item_content_type(metadata))
+    if ctype is None:
+        return False
+    return ctype.is_shown is None or ctype.is_shown(metadata)
 
 
 def content_type(name: Optional[str]) -> ContentType:

@@ -1,0 +1,980 @@
+{
+ "storylines": {
+  "kind": "storylines",
+  "before": 118,
+  "after": 118,
+  "unchanged": 112,
+  "changed": 6,
+  "new": 0,
+  "gone": 0,
+  "changed_gained_members_only": 6,
+  "changed_lost_members": 0,
+  "members_before": 440,
+  "members_after": 449,
+  "with_article_only_topic_before": 0,
+  "with_article_only_topic_after": 0,
+  "article_only_topics_before": 0,
+  "article_only_topics_after": 0,
+  "seconds_before": 16.06677556404611,
+  "seconds_after": 25.378175165038556,
+  "top15": [
+   {
+    "kind": "changed",
+    "delta": 2,
+    "before": {
+     "id": "thc:model-distillation",
+     "label": "model distillation",
+     "n": 14,
+     "topics": [
+      "agent orchestration",
+      "ai reasoning models",
+      "ai safety",
+      "ai safety concerns",
+      "ai scaling laws",
+      "ai security",
+      "compute strategy",
+      "cyber incident response",
+      "existential risk",
+      "local ai models",
+      "model distillation",
+      "model routing",
+      "open source ai",
+      "open weight models"
+     ]
+    },
+    "after": {
+     "id": "thc:model-distillation",
+     "label": "model distillation",
+     "n": 16,
+     "topics": [
+      "agent orchestration",
+      "agentic web",
+      "ai reasoning models",
+      "ai safety",
+      "ai safety concerns",
+      "ai scaling laws",
+      "ai security",
+      "compute strategy",
+      "cyber incident response",
+      "existential risk",
+      "humanoid robots",
+      "local ai models",
+      "model distillation",
+      "model routing",
+      "open source ai",
+      "open weight models"
+     ],
+     "article_only": []
+    }
+   },
+   {
+    "kind": "changed",
+    "delta": 2,
+    "before": {
+     "id": "thc:reward-hacking",
+     "label": "reward hacking",
+     "n": 23,
+     "topics": [
+      "ai alignment",
+      "ai and existential risk",
+      "ai arms race",
+      "ai for science",
+      "ai governance",
+      "ai incident attribution",
+      "ai research automation",
+      "ai takeover risk",
+      "alignment problem",
+      "chip export controls",
+      "coalition formation",
+      "coalition politics",
+      "compute scaling",
+      "economic sovereignty",
+      "market access",
+      "national security risk",
+      "political accountability",
+      "public service delivery",
+      "reward hacking",
+      "sample efficiency",
+      "silicon valley ideology",
+      "third-party auditing",
+      "unreleased models"
+     ]
+    },
+    "after": {
+     "id": "thc:reward-hacking",
+     "label": "reward hacking",
+     "n": 25,
+     "topics": [
+      "ai alignment",
+      "ai and existential risk",
+      "ai arms race",
+      "ai for science",
+      "ai governance",
+      "ai incident attribution",
+      "ai research automation",
+      "ai takeover risk",
+      "alice huang affair",
+      "alignment problem",
+      "chip export controls",
+      "coalition formation",
+      "coalition politics",
+      "compute scaling",
+      "economic sovereignty",
+      "market access",
+      "national security risk",
+      "political accountability",
+      "public service delivery",
+      "reward hacking",
+      "sample efficiency",
+      "silicon valley ideology",
+      "supply chain oversight",
+      "third-party auditing",
+      "unreleased models"
+     ],
+     "article_only": []
+    }
+   },
+   {
+    "kind": "changed",
+    "delta": 2,
+    "before": {
+     "id": "thc:vaccine-hesitancy",
+     "label": "vaccine hesitancy",
+     "n": 2,
+     "topics": [
+      "pandemic preparedness",
+      "vaccine hesitancy"
+     ]
+    },
+    "after": {
+     "id": "thc:vaccine-hesitancy",
+     "label": "vaccine hesitancy",
+     "n": 4,
+     "topics": [
+      "herd immunity threshold",
+      "measles elimination status",
+      "pandemic preparedness",
+      "vaccine hesitancy"
+     ],
+     "article_only": []
+    }
+   },
+   {
+    "kind": "changed",
+    "delta": 1,
+    "before": {
+     "id": "thc:central-bank-independence",
+     "label": "central bank independence",
+     "n": 4,
+     "topics": [
+      "central bank independence",
+      "digital payment systems",
+      "financial stability",
+      "interbank market revival"
+     ]
+    },
+    "after": {
+     "id": "thc:central-bank-independence",
+     "label": "central bank independence",
+     "n": 5,
+     "topics": [
+      "central bank independence",
+      "digital payment systems",
+      "financial stability",
+      "interbank market revival",
+      "systemic risk"
+     ],
+     "article_only": []
+    }
+   },
+   {
+    "kind": "changed",
+    "delta": 1,
+    "before": {
+     "id": "thc:cross-border-payments",
+     "label": "cross-border payments",
+     "n": 14,
+     "topics": [
+      "blockchain technology",
+      "cross-border payments",
+      "crypto regulation",
+      "currency devaluation impact",
+      "data sharing",
+      "digital identity",
+      "financial inclusion",
+      "fraud prevention",
+      "import dependency",
+      "informal economy",
+      "regulatory compliance",
+      "regulatory engagement",
+      "stablecoin adoption",
+      "tokenized assets"
+     ]
+    },
+    "after": {
+     "id": "thc:cross-border-payments",
+     "label": "cross-border payments",
+     "n": 15,
+     "topics": [
+      "blockchain technology",
+      "cross-border payments",
+      "crypto regulation",
+      "currency devaluation impact",
+      "data sharing",
+      "digital identity",
+      "financial inclusion",
+      "foreign exchange services",
+      "fraud prevention",
+      "import dependency",
+      "informal economy",
+      "regulatory compliance",
+      "regulatory engagement",
+      "stablecoin adoption",
+      "tokenized assets"
+     ],
+     "article_only": []
+    }
+   },
+   {
+    "kind": "changed",
+    "delta": 1,
+    "before": {
+     "id": "thc:digital-asset-regulation",
+     "label": "digital asset regulation",
+     "n": 6,
+     "topics": [
+      "central bank digital currency",
+      "crypto agility",
+      "digital asset regulation",
+      "post-quantum cryptography",
+      "quantum computing threat",
+      "tech industry response"
+     ]
+    },
+    "after": {
+     "id": "thc:digital-asset-regulation",
+     "label": "digital asset regulation",
+     "n": 7,
+     "topics": [
+      "ai cryptography breakthrough",
+      "central bank digital currency",
+      "crypto agility",
+      "digital asset regulation",
+      "post-quantum cryptography",
+      "quantum computing threat",
+      "tech industry response"
+     ],
+     "article_only": []
+    }
+   }
+  ],
+  "top15_md": [
+   "- **changed** (delta 2) before: `model distillation` [14] agent orchestration; ai reasoning models; ai safety; ai safety concerns; ai scaling laws; ai security; compute strategy; cyber incident response; existential risk; local ai models; model distillation; model routing; open source ai; open weight models || after: `model distillation` [16] agent orchestration; agentic web; ai reasoning models; ai safety; ai safety concerns; ai scaling laws; ai security; compute strategy; cyber incident response; existential risk; humanoid robots; local ai models; model distillation; model routing (+2 more)",
+   "- **changed** (delta 2) before: `reward hacking` [23] ai alignment; ai and existential risk; ai arms race; ai for science; ai governance; ai incident attribution; ai research automation; ai takeover risk; alignment problem; chip export controls; coalition formation; coalition politics; compute scaling; economic sovereignty (+9 more) || after: `reward hacking` [25] ai alignment; ai and existential risk; ai arms race; ai for science; ai governance; ai incident attribution; ai research automation; ai takeover risk; alice huang affair; alignment problem; chip export controls; coalition formation; coalition politics; compute scaling (+11 more)",
+   "- **changed** (delta 2) before: `vaccine hesitancy` [2] pandemic preparedness; vaccine hesitancy || after: `vaccine hesitancy` [4] herd immunity threshold; measles elimination status; pandemic preparedness; vaccine hesitancy",
+   "- **changed** (delta 1) before: `central bank independence` [4] central bank independence; digital payment systems; financial stability; interbank market revival || after: `central bank independence` [5] central bank independence; digital payment systems; financial stability; interbank market revival; systemic risk",
+   "- **changed** (delta 1) before: `cross-border payments` [14] blockchain technology; cross-border payments; crypto regulation; currency devaluation impact; data sharing; digital identity; financial inclusion; fraud prevention; import dependency; informal economy; regulatory compliance; regulatory engagement; stablecoin adoption; tokenized assets || after: `cross-border payments` [15] blockchain technology; cross-border payments; crypto regulation; currency devaluation impact; data sharing; digital identity; financial inclusion; foreign exchange services; fraud prevention; import dependency; informal economy; regulatory compliance; regulatory engagement; stablecoin adoption (+1 more)",
+   "- **changed** (delta 1) before: `digital asset regulation` [6] central bank digital currency; crypto agility; digital asset regulation; post-quantum cryptography; quantum computing threat; tech industry response || after: `digital asset regulation` [7] ai cryptography breakthrough; central bank digital currency; crypto agility; digital asset regulation; post-quantum cryptography; quantum computing threat; tech industry response"
+  ]
+ },
+ "themes": {
+  "kind": "themes",
+  "before": 3420,
+  "after": 4397,
+  "unchanged": 3113,
+  "changed": 289,
+  "new": 995,
+  "gone": 18,
+  "changed_gained_members_only": 122,
+  "changed_lost_members": 167,
+  "members_before": 8615,
+  "members_after": 11042,
+  "with_article_only_topic_before": 0,
+  "with_article_only_topic_after": 1203,
+  "article_only_topics_before": 0,
+  "article_only_topics_after": 2170,
+  "seconds_before": 39.44694633001927,
+  "seconds_after": 26.861568638996687,
+  "top15": [
+   {
+    "kind": "new",
+    "delta": 12,
+    "before": null,
+    "after": {
+     "id": "tc:icj-genocide-ruling",
+     "label": "icj genocide ruling",
+     "n": 12,
+     "topics": [
+      "genocide ruling",
+      "genocide verdict",
+      "icj case",
+      "icj genocide ruling",
+      "icj genocide verdict",
+      "icj judgment",
+      "icj justice proceedings",
+      "icj ruling",
+      "myanmar genocide ruling",
+      "rohingya genocide case",
+      "rohingya genocide ruling",
+      "rohingya genocide verdict"
+     ],
+     "article_only": [
+      "genocide ruling",
+      "genocide verdict",
+      "icj case",
+      "icj genocide ruling",
+      "icj genocide verdict",
+      "icj judgment",
+      "icj justice proceedings",
+      "icj ruling",
+      "myanmar genocide ruling",
+      "rohingya genocide case",
+      "rohingya genocide ruling",
+      "rohingya genocide verdict"
+     ]
+    }
+   },
+   {
+    "kind": "changed",
+    "delta": 10,
+    "before": {
+     "id": "tc:ai-math-proof-generation",
+     "label": "ai mathematical proof",
+     "n": 8,
+     "topics": [
+      "ai math proof generation",
+      "ai mathematical proof",
+      "ai-driven proof generation",
+      "ai-generated mathematics",
+      "ai-generated proofs",
+      "mathematical creativity",
+      "mathematical proof",
+      "proof generation"
+     ]
+    },
+    "after": {
+     "id": "tc:ai-math-proof-generation",
+     "label": "ai proof verification",
+     "n": 16,
+     "topics": [
+      "ai math proof generation",
+      "ai mathematical proof",
+      "ai proof capability",
+      "ai proof generation",
+      "ai proof verification",
+      "ai science progress",
+      "ai-assisted theorem proving",
+      "ai-driven proof generation",
+      "ai-generated mathematics",
+      "ai-generated proofs",
+      "computational verification",
+      "formal proof verification",
+      "mathematical progress",
+      "mathematical proof",
+      "proof generation",
+      "proof verification"
+     ],
+     "article_only": [
+      "ai proof capability",
+      "ai proof generation",
+      "ai science progress",
+      "mathematical progress"
+     ]
+    }
+   },
+   {
+    "kind": "changed",
+    "delta": 9,
+    "before": {
+     "id": "tc:ai-chip-dominance",
+     "label": "ai chip dominance",
+     "n": 5,
+     "topics": [
+      "ai chip competition",
+      "ai chip dominance",
+      "ai chip market dominance",
+      "ai economic dominance",
+      "ai economy dependence"
+     ]
+    },
+    "after": {
+     "id": "tc:ai-chip-dominance",
+     "label": "ai chip dominance",
+     "n": 14,
+     "topics": [
+      "ai chip competition",
+      "ai chip dominance",
+      "ai chip investments",
+      "ai chip market dominance",
+      "ai economic dominance",
+      "ai economy dependence",
+      "ai hardware dominance",
+      "ai industry growth",
+      "ai innovation ecosystem",
+      "ai spending boom",
+      "ai technology race",
+      "global ai infrastructure",
+      "nvidia chip dominance",
+      "nvidia ecosystem"
+     ],
+     "article_only": [
+      "ai chip investments",
+      "ai hardware dominance",
+      "ai industry growth",
+      "ai innovation ecosystem",
+      "ai spending boom",
+      "ai technology race",
+      "global ai infrastructure",
+      "nvidia chip dominance"
+     ]
+    }
+   },
+   {
+    "kind": "changed",
+    "delta": 9,
+    "before": {
+     "id": "tc:chip-export-controls",
+     "label": "ai chip export controls",
+     "n": 10,
+     "topics": [
+      "ai chip export controls",
+      "ai chip exports",
+      "ai export controls",
+      "chips rule enforcement",
+      "cross-border tech policy",
+      "deemed export controls",
+      "export controls",
+      "geopolitical chip control",
+      "us technology export policy",
+      "us-china ai export controls"
+     ]
+    },
+    "after": {
+     "id": "tc:chip-export-controls",
+     "label": "ai chip export controls",
+     "n": 15,
+     "topics": [
+      "ai chip export controls",
+      "ai chip export policy",
+      "ai chip exports",
+      "ai export controls",
+      "ai export restrictions",
+      "chip export controls",
+      "chips rule enforcement",
+      "deemed export controls",
+      "dual-use controls",
+      "export controls",
+      "semiconductor export controls",
+      "us chip restrictions",
+      "us technology export policy",
+      "us-china ai export controls",
+      "us-china chip restrictions"
+     ],
+     "article_only": [
+      "ai chip export policy",
+      "ai export restrictions",
+      "dual-use controls",
+      "semiconductor export controls",
+      "us chip restrictions"
+     ]
+    }
+   },
+   {
+    "kind": "new",
+    "delta": 9,
+    "before": null,
+    "after": {
+     "id": "tc:u-s-china-technological-competition",
+     "label": "u s -china technological competition",
+     "n": 9,
+     "topics": [
+      "china tech competition",
+      "geopolitical tech race",
+      "global tech competition",
+      "u s -china ai rivalry",
+      "u s -china tech rivalry",
+      "u s -china technological competition",
+      "us-china geopolitical race",
+      "us-china tech rivalry",
+      "us-china tech tensions"
+     ],
+     "article_only": [
+      "u s -china tech rivalry",
+      "us-china geopolitical race",
+      "us-china tech tensions"
+     ]
+    }
+   },
+   {
+    "kind": "changed",
+    "delta": 8,
+    "before": {
+     "id": "tc:tokenization-of-assets",
+     "label": "tokenization of assets",
+     "n": 7,
+     "topics": [
+      "real-world asset tokenization",
+      "rwa tokenization",
+      "tokenization",
+      "tokenization of assets",
+      "tokenized assets",
+      "tokenized finance",
+      "tokenized financial instruments"
+     ]
+    },
+    "after": {
+     "id": "tc:tokenization-of-assets",
+     "label": "tokenization of assets",
+     "n": 13,
+     "topics": [
+      "real-world asset tokenization",
+      "tokenisation of finance",
+      "tokenised finance",
+      "tokenised financial markets",
+      "tokenised transactions",
+      "tokenization",
+      "tokenization in payments",
+      "tokenization of assets",
+      "tokenized assets",
+      "tokenized capital markets",
+      "tokenized finance",
+      "tokenized financial instruments",
+      "tokenized securities trading"
+     ],
+     "article_only": [
+      "tokenisation of finance",
+      "tokenised finance",
+      "tokenised financial markets",
+      "tokenised transactions",
+      "tokenization in payments"
+     ]
+    }
+   },
+   {
+    "kind": "changed",
+    "delta": 7,
+    "before": {
+     "id": "tc:ai-safety",
+     "label": "ai safety governance",
+     "n": 24,
+     "topics": [
+      "ai ethics discourse",
+      "ai safety",
+      "ai safety alignment",
+      "ai safety and agency",
+      "ai safety and ethics",
+      "ai safety coalition",
+      "ai safety concerns",
+      "ai safety controls",
+      "ai safety coordination",
+      "ai safety culture",
+      "ai safety debate",
+      "ai safety discourse",
+      "ai safety evaluation",
+      "ai safety frameworks",
+      "ai safety governance",
+      "ai safety language",
+      "ai safety protocols",
+      "ai safety regulation",
+      "ai safety research",
+      "ai safety rhetoric",
+      "ai safety risks",
+      "ai safety standards",
+      "ai safety testing",
+      "regulatory environment"
+     ]
+    },
+    "after": {
+     "id": "tc:ai-safety",
+     "label": "ai safety governance",
+     "n": 21,
+     "topics": [
+      "ai safety",
+      "ai safety and agency",
+      "ai safety coalition",
+      "ai safety concerns",
+      "ai safety controls",
+      "ai safety coordination",
+      "ai safety culture",
+      "ai safety debate",
+      "ai safety discourse",
+      "ai safety evaluation",
+      "ai safety frameworks",
+      "ai safety governance",
+      "ai safety language",
+      "ai safety movement",
+      "ai safety protocols",
+      "ai safety regulation",
+      "ai safety research",
+      "ai safety risks",
+      "ai safety standards",
+      "ai safety startup",
+      "ai safety testing"
+     ],
+     "article_only": [
+      "ai safety startup"
+     ]
+    }
+   },
+   {
+    "kind": "changed",
+    "delta": 7,
+    "before": {
+     "id": "tc:ai-regulation",
+     "label": "ai regulation",
+     "n": 13,
+     "topics": [
+      "ai and technology policy",
+      "ai governance divergence",
+      "ai model regulation",
+      "ai policy frameworks",
+      "ai policy regulation",
+      "ai regulation",
+      "ai regulation debate",
+      "ai regulation feasibility",
+      "ai regulation strategy",
+      "government regulation",
+      "policy and regulation",
+      "regulatory capacity",
+      "us ai policy"
+     ]
+    },
+    "after": {
+     "id": "tc:ai-regulation",
+     "label": "ai regulation",
+     "n": 12,
+     "topics": [
+      "ai governance divergence",
+      "ai policy regulation",
+      "ai regulation",
+      "ai regulation challenges",
+      "ai regulation debate",
+      "ai regulation demands",
+      "ai regulation feasibility",
+      "ai regulation strategy",
+      "ai trade regulation",
+      "government regulation",
+      "regulatory capacity",
+      "us ai policy"
+     ],
+     "article_only": [
+      "ai regulation challenges",
+      "ai regulation demands",
+      "ai trade regulation"
+     ]
+    }
+   },
+   {
+    "kind": "new",
+    "delta": 7,
+    "before": null,
+    "after": {
+     "id": "tc:north-korea-russia-cooperation",
+     "label": "north korea-russia cooperation",
+     "n": 7,
+     "topics": [
+      "china-russia-north korea relations",
+      "north korea-russia cooperation",
+      "north korea-russia military alliance",
+      "pyongyangs geopolitical alliances",
+      "russia-north korea alliance",
+      "south korea-russia relations",
+      "strategic alliance"
+     ],
+     "article_only": [
+      "china-russia-north korea relations",
+      "north korea-russia cooperation",
+      "north korea-russia military alliance",
+      "pyongyangs geopolitical alliances",
+      "russia-north korea alliance",
+      "south korea-russia relations"
+     ]
+    }
+   },
+   {
+    "kind": "new",
+    "delta": 7,
+    "before": null,
+    "after": {
+     "id": "tc:russian-military-losses",
+     "label": "russian military losses",
+     "n": 7,
+     "topics": [
+      "military death estimates",
+      "military death toll estimation",
+      "military loss data",
+      "russian military deaths",
+      "russian military losses",
+      "russian soldier fatalities",
+      "ukraine war casualties"
+     ],
+     "article_only": [
+      "military death estimates",
+      "military death toll estimation",
+      "military loss data",
+      "russian military deaths",
+      "russian military losses",
+      "russian soldier fatalities",
+      "ukraine war casualties"
+     ]
+    }
+   },
+   {
+    "kind": "changed",
+    "delta": 6,
+    "before": {
+     "id": "tc:u-s-bond-yields",
+     "label": "u s bond yields",
+     "n": 9,
+     "topics": [
+      "bond yield dynamics",
+      "bond yield spikes",
+      "bond yields",
+      "government bond yield surge",
+      "interest rate dynamics",
+      "interest rate trends",
+      "treasury bond yields",
+      "u s 10-year yield surge",
+      "u s bond yields"
+     ]
+    },
+    "after": {
+     "id": "tc:u-s-bond-yields",
+     "label": "u s bond yields",
+     "n": 9,
+     "topics": [
+      "bond yield dynamics",
+      "bond yield spikes",
+      "bond yields",
+      "global bond yield increases",
+      "government bond issuance",
+      "government bond yield surge",
+      "sovereign bond yields",
+      "u s 10-year yield surge",
+      "u s bond yields"
+     ],
+     "article_only": [
+      "sovereign bond yields"
+     ]
+    }
+   },
+   {
+    "kind": "changed",
+    "delta": 6,
+    "before": {
+     "id": "tc:ai-in-drug-discovery",
+     "label": "ai in drug discovery",
+     "n": 7,
+     "topics": [
+      "ai drug design",
+      "ai in drug discovery",
+      "ai-driven drug discovery",
+      "ai-powered biology",
+      "drug discovery acceleration",
+      "drug discovery pipeline",
+      "molecular design"
+     ]
+    },
+    "after": {
+     "id": "tc:ai-in-drug-discovery",
+     "label": "ai in drug discovery",
+     "n": 13,
+     "topics": [
+      "ai drug design",
+      "ai drug development",
+      "ai in clinical research",
+      "ai in drug discovery",
+      "ai-driven cures",
+      "ai-driven drug discovery",
+      "ai-driven research",
+      "ai-powered biology",
+      "drug discovery acceleration",
+      "drug discovery bottlenecks",
+      "drug discovery pipeline",
+      "molecular design",
+      "pharmaceutical innovation"
+     ],
+     "article_only": [
+      "ai drug development",
+      "ai-driven cures",
+      "pharmaceutical innovation"
+     ]
+    }
+   },
+   {
+    "kind": "changed",
+    "delta": 6,
+    "before": {
+     "id": "tc:us-china-ai-competition",
+     "label": "us-china ai competition",
+     "n": 20,
+     "topics": [
+      "ai arms race",
+      "ai arms race dynamics",
+      "ai development race",
+      "ai race between nations",
+      "ai race dynamics",
+      "china ai race",
+      "china military ai race",
+      "china tech competition",
+      "geopolitical ai race",
+      "geopolitical tech race",
+      "global ai competition",
+      "global tech competition",
+      "u s -china ai competition",
+      "u s -china ai rivalry",
+      "u s -china technological competition",
+      "us-china ai competition",
+      "us-china ai race",
+      "us-china ai relations",
+      "us-china ai rivalry",
+      "us-china tech rivalry"
+     ]
+    },
+    "after": {
+     "id": "tc:us-china-ai-competition",
+     "label": "us-china ai competition",
+     "n": 14,
+     "topics": [
+      "ai arms race",
+      "ai arms race dynamics",
+      "ai development race",
+      "ai race between nations",
+      "ai race dynamics",
+      "china ai race",
+      "china military ai race",
+      "geopolitical ai race",
+      "global ai competition",
+      "u s -china ai competition",
+      "us-china ai competition",
+      "us-china ai race",
+      "us-china ai relations",
+      "us-china ai rivalry"
+     ],
+     "article_only": []
+    }
+   },
+   {
+    "kind": "changed",
+    "delta": 6,
+    "before": {
+     "id": "tc:ai-and-creativity",
+     "label": "ai creativity",
+     "n": 13,
+     "topics": [
+      "ai and artistic creation",
+      "ai and human creativity",
+      "ai creative tools",
+      "ai creativity",
+      "ai creativity threat",
+      "ai democratization of creativity",
+      "ai for professional designers",
+      "ai in creative work",
+      "ai-driven creativity",
+      "artist vs technology role",
+      "creative tooling",
+      "human creativity in ai era",
+      "human vs ai creativity"
+     ]
+    },
+    "after": {
+     "id": "tc:ai-and-creativity",
+     "label": "ai creativity",
+     "n": 11,
+     "topics": [
+      "ai and human creativity",
+      "ai creativity",
+      "ai creativity threat",
+      "ai for professional designers",
+      "ai in creative work",
+      "ai-assisted creativity",
+      "ai-driven creativity",
+      "artificial intelligence and creativity",
+      "artist vs technology role",
+      "human creativity in ai era",
+      "human vs ai creativity"
+     ],
+     "article_only": [
+      "ai-assisted creativity"
+     ]
+    }
+   },
+   {
+    "kind": "changed",
+    "delta": 6,
+    "before": {
+     "id": "tc:ai-scientist-autonomy",
+     "label": "ai scientist autonomy",
+     "n": 2,
+     "topics": [
+      "ai scientist autonomy",
+      "scientific method in ai"
+     ]
+    },
+    "after": {
+     "id": "tc:ai-scientist-autonomy",
+     "label": "ai scientist autonomy",
+     "n": 6,
+     "topics": [
+      "ai research autonomy",
+      "ai scientific autonomy",
+      "ai scientist autonomy",
+      "ai scientists",
+      "ai-driven science",
+      "autonomous science"
+     ],
+     "article_only": [
+      "ai research autonomy",
+      "ai scientific autonomy",
+      "ai scientists",
+      "ai-driven science",
+      "autonomous science"
+     ]
+    }
+   }
+  ],
+  "top15_md": [
+   "- **new** (delta 12) before: `-` [0] - || after: `icj genocide ruling` [12] genocide ruling; genocide verdict; icj case; icj genocide ruling; icj genocide verdict; icj judgment; icj justice proceedings; icj ruling; myanmar genocide ruling; rohingya genocide case; rohingya genocide ruling; rohingya genocide verdict",
+   "- **changed** (delta 10) before: `ai mathematical proof` [8] ai math proof generation; ai mathematical proof; ai-driven proof generation; ai-generated mathematics; ai-generated proofs; mathematical creativity; mathematical proof; proof generation || after: `ai proof verification` [16] ai math proof generation; ai mathematical proof; ai proof capability; ai proof generation; ai proof verification; ai science progress; ai-assisted theorem proving; ai-driven proof generation; ai-generated mathematics; ai-generated proofs; computational verification; formal proof verification; mathematical progress; mathematical proof (+2 more)",
+   "- **changed** (delta 9) before: `ai chip dominance` [5] ai chip competition; ai chip dominance; ai chip market dominance; ai economic dominance; ai economy dependence || after: `ai chip dominance` [14] ai chip competition; ai chip dominance; ai chip investments; ai chip market dominance; ai economic dominance; ai economy dependence; ai hardware dominance; ai industry growth; ai innovation ecosystem; ai spending boom; ai technology race; global ai infrastructure; nvidia chip dominance; nvidia ecosystem",
+   "- **changed** (delta 9) before: `ai chip export controls` [10] ai chip export controls; ai chip exports; ai export controls; chips rule enforcement; cross-border tech policy; deemed export controls; export controls; geopolitical chip control; us technology export policy; us-china ai export controls || after: `ai chip export controls` [15] ai chip export controls; ai chip export policy; ai chip exports; ai export controls; ai export restrictions; chip export controls; chips rule enforcement; deemed export controls; dual-use controls; export controls; semiconductor export controls; us chip restrictions; us technology export policy; us-china ai export controls (+1 more)",
+   "- **new** (delta 9) before: `-` [0] - || after: `u s -china technological competition` [9] china tech competition; geopolitical tech race; global tech competition; u s -china ai rivalry; u s -china tech rivalry; u s -china technological competition; us-china geopolitical race; us-china tech rivalry; us-china tech tensions",
+   "- **changed** (delta 8) before: `tokenization of assets` [7] real-world asset tokenization; rwa tokenization; tokenization; tokenization of assets; tokenized assets; tokenized finance; tokenized financial instruments || after: `tokenization of assets` [13] real-world asset tokenization; tokenisation of finance; tokenised finance; tokenised financial markets; tokenised transactions; tokenization; tokenization in payments; tokenization of assets; tokenized assets; tokenized capital markets; tokenized finance; tokenized financial instruments; tokenized securities trading",
+   "- **changed** (delta 7) before: `ai safety governance` [24] ai ethics discourse; ai safety; ai safety alignment; ai safety and agency; ai safety and ethics; ai safety coalition; ai safety concerns; ai safety controls; ai safety coordination; ai safety culture; ai safety debate; ai safety discourse; ai safety evaluation; ai safety frameworks (+10 more) || after: `ai safety governance` [21] ai safety; ai safety and agency; ai safety coalition; ai safety concerns; ai safety controls; ai safety coordination; ai safety culture; ai safety debate; ai safety discourse; ai safety evaluation; ai safety frameworks; ai safety governance; ai safety language; ai safety movement (+7 more)",
+   "- **changed** (delta 7) before: `ai regulation` [13] ai and technology policy; ai governance divergence; ai model regulation; ai policy frameworks; ai policy regulation; ai regulation; ai regulation debate; ai regulation feasibility; ai regulation strategy; government regulation; policy and regulation; regulatory capacity; us ai policy || after: `ai regulation` [12] ai governance divergence; ai policy regulation; ai regulation; ai regulation challenges; ai regulation debate; ai regulation demands; ai regulation feasibility; ai regulation strategy; ai trade regulation; government regulation; regulatory capacity; us ai policy",
+   "- **new** (delta 7) before: `-` [0] - || after: `north korea-russia cooperation` [7] china-russia-north korea relations; north korea-russia cooperation; north korea-russia military alliance; pyongyangs geopolitical alliances; russia-north korea alliance; south korea-russia relations; strategic alliance",
+   "- **new** (delta 7) before: `-` [0] - || after: `russian military losses` [7] military death estimates; military death toll estimation; military loss data; russian military deaths; russian military losses; russian soldier fatalities; ukraine war casualties",
+   "- **changed** (delta 6) before: `u s bond yields` [9] bond yield dynamics; bond yield spikes; bond yields; government bond yield surge; interest rate dynamics; interest rate trends; treasury bond yields; u s 10-year yield surge; u s bond yields || after: `u s bond yields` [9] bond yield dynamics; bond yield spikes; bond yields; global bond yield increases; government bond issuance; government bond yield surge; sovereign bond yields; u s 10-year yield surge; u s bond yields",
+   "- **changed** (delta 6) before: `ai in drug discovery` [7] ai drug design; ai in drug discovery; ai-driven drug discovery; ai-powered biology; drug discovery acceleration; drug discovery pipeline; molecular design || after: `ai in drug discovery` [13] ai drug design; ai drug development; ai in clinical research; ai in drug discovery; ai-driven cures; ai-driven drug discovery; ai-driven research; ai-powered biology; drug discovery acceleration; drug discovery bottlenecks; drug discovery pipeline; molecular design; pharmaceutical innovation",
+   "- **changed** (delta 6) before: `us-china ai competition` [20] ai arms race; ai arms race dynamics; ai development race; ai race between nations; ai race dynamics; china ai race; china military ai race; china tech competition; geopolitical ai race; geopolitical tech race; global ai competition; global tech competition; u s -china ai competition; u s -china ai rivalry (+6 more) || after: `us-china ai competition` [14] ai arms race; ai arms race dynamics; ai development race; ai race between nations; ai race dynamics; china ai race; china military ai race; geopolitical ai race; global ai competition; u s -china ai competition; us-china ai competition; us-china ai race; us-china ai relations; us-china ai rivalry",
+   "- **changed** (delta 6) before: `ai creativity` [13] ai and artistic creation; ai and human creativity; ai creative tools; ai creativity; ai creativity threat; ai democratization of creativity; ai for professional designers; ai in creative work; ai-driven creativity; artist vs technology role; creative tooling; human creativity in ai era; human vs ai creativity || after: `ai creativity` [11] ai and human creativity; ai creativity; ai creativity threat; ai for professional designers; ai in creative work; ai-assisted creativity; ai-driven creativity; artificial intelligence and creativity; artist vs technology role; human creativity in ai era; human vs ai creativity",
+   "- **changed** (delta 6) before: `ai scientist autonomy` [2] ai scientist autonomy; scientific method in ai || after: `ai scientist autonomy` [6] ai research autonomy; ai scientific autonomy; ai scientist autonomy; ai scientists; ai-driven science; autonomous science"
+  ]
+ },
+ "sl_extra": {
+  "old": {
+   "proposals": 174,
+   "candidates": 152,
+   "quiet": 22,
+   "topic_items_topics": 0,
+   "news_attached": 111
+  },
+  "37": {
+   "proposals": 175,
+   "candidates": 155,
+   "quiet": 22,
+   "topic_items_topics": 22204,
+   "news_attached": 111
+  }
+ },
+ "proposals": {
+  "before": 174,
+  "after": 175,
+  "unchanged": 161,
+  "changed": 10,
+  "new": 4,
+  "gone": 3,
+  "after_with_noeps_topic": 3,
+  "before_with_noeps_topic": 0
+ }
+}

@@ -1,0 +1,11 @@
+            k             | variant | count  
+--------------------------+---------+--------
+ evidence by variant      | adfree  | 334245
+ search_chunks by variant | adfree  | 132010
+(2 rows)
+
+ segments | items 
+----------+-------
+    73372 |   573
+(1 row)
+

@@ -304,3 +304,42 @@ class TestStaleWhileRebuilding:
             assert perf_cache.get_or_compute("swr", i, 2.0, compute, stale_ok=True) == "old"
         _wait_until(lambda: all(perf_cache.cache_peek("swr", i, 2.0) for i in range(5)))
         assert peak[0] == 1
+
+
+class TestNoStaleValueAcrossAnUnpublish:
+    """RFC-138 §3 (database, 2026-12-12): any stale_ok value built before an item became not
+    public can show it to a listener, whatever it caches; the reader waits for the current one."""
+
+    @pytest.fixture
+    def hidden(self, monkeypatch) -> list:
+        now: list = [frozenset()]
+        monkeypatch.setattr(perf_cache, "_hidden_now", lambda: now[0])
+        return now
+
+    def test_an_unpublish_makes_the_reader_wait_for_the_current_value(self, hidden):
+        perf_cache.note_hidden(1.0, frozenset())
+        perf_cache.get_or_compute("swr", "k", 1.0, lambda: "old", stale_ok=True)
+        hidden[0] = frozenset({7})
+        assert perf_cache.get_or_compute("swr", "k", 2.0, lambda: "new", stale_ok=True) == "new"
+
+    def test_a_publish_still_serves_the_stale_value(self, hidden):
+        perf_cache.note_hidden(1.0, frozenset({7}))
+        perf_cache.get_or_compute("swr", "k", 1.0, lambda: "old", stale_ok=True)
+        assert perf_cache.get_or_compute("swr", "k", 2.0, lambda: "new", stale_ok=True) == "old"
+        assert perf_cache.wait_for_rebuilds()
+
+    def test_with_nothing_known_at_the_values_token_the_reader_waits(self, hidden):
+        perf_cache.get_or_compute("swr", "k", 1.0, lambda: "old", stale_ok=True)
+        assert perf_cache.get_or_compute("swr", "k", 2.0, lambda: "new", stale_ok=True) == "new"
+
+    def test_served_from_files_the_stale_value_is_served(self, monkeypatch):
+        monkeypatch.setattr(perf_cache, "_hidden_now", lambda: None)
+        perf_cache.get_or_compute("swr", "k", 1.0, lambda: "old")
+        assert perf_cache.get_or_compute("swr", "k", 2.0, lambda: "new", stale_ok=True) == "old"
+        assert perf_cache.wait_for_rebuilds()
+
+    def test_only_the_last_tokens_are_kept(self):
+        for token in range(perf_cache._HIDDEN_KEPT + 1):
+            perf_cache.note_hidden(float(token), frozenset())
+        assert 0.0 not in perf_cache._HIDDEN_AT
+        assert float(perf_cache._HIDDEN_KEPT) in perf_cache._HIDDEN_AT

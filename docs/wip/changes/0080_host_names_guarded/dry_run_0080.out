@@ -1,0 +1,69 @@
+status ok kind dry_run receipts 88190
+items 58 seconds 142.3
+{
+ "corpus_revision_bumped": true,
+ "counts": {
+  "attribution_added": 94,
+  "attribution_changed": 729,
+  "attribution_removed": 409,
+  "chunks_offsets_moved": 482,
+  "chunks_speakers_changed": 1767,
+  "cleaned_prefixes_aligned": 0,
+  "cleaned_prefixes_by_label": 0,
+  "cleaned_prefixes_by_voice": 2968,
+  "cleaned_prefixes_left": 0,
+  "demotions_kept_known_host": 40,
+  "diagnostics_files_agreed": 34,
+  "diagnostics_voices_agreed": 35,
+  "diagnostics_voices_changed": 81,
+  "documents_corrected": 174,
+  "episodes_written": 58,
+  "evidence_offsets_moved": 4317,
+  "evidence_speaker_changed": 2315,
+  "evidence_text_rewritten": 0,
+  "insights_changed": 544,
+  "kg_contributes_added": 11,
+  "kg_persons_added": 9,
+  "kg_persons_demoted": 0,
+  "kg_roles_set": 3,
+  "listed_voices": 81,
+  "role_overrides": 1,
+  "roster_entries_changed": 34,
+  "roster_entries_dropped": 15,
+  "roster_name_entry_without_voices": 19,
+  "roster_voice_left_off_new_name": 0,
+  "roster_voice_on_new_name": 31,
+  "roster_voice_removed": 15,
+  "segments_changed": 60506,
+  "segments_label_set_to_voice": 18352,
+  "segments_text_rewritten": 6970,
+  "voices_as_listed": 0,
+  "voices_listed": 0,
+  "voices_respelled": 0,
+  "voices_written": 81
+ },
+ "items": 58,
+ "measure": {
+  "skipped": "no row scoreboard registered: gated on the plan only"
+ },
+ "message": "81 voice(s) in 58 episode(s) named as revision 3.2.2 reads them; 0 already as listed; 2968 cleaned prefix(es) by voice; 40 known host(s) kept; 18352 segment label(s) set to the voice id; 35 diagnostics voice(s) agreed; list 0080_host_names_guarded.json sha256 56c087a668c8b5d9a824cc796129754f9a37716427ac469e04a0509be3ddfdd6",
+ "receipt_rows": 88190,
+ "receipts": 88190,
+ "receipts_by_table": {
+  "content_items": 58,
+  "documents": 174,
+  "evidence": 4522,
+  "insight_attribution": 1961,
+  "insights": 544,
+  "item_entities": 12,
+  "item_nodes": 9,
+  "item_sidecars": 92,
+  "person_roles": 17,
+  "search_chunks": 1943,
+  "segments": 78858
+ },
+ "verify": {
+  "message": "81 voice(s) in 58 item(s) as listed; the remaining duplicate name(s) ['Michael Barbaro'] as expected",
+  "ok": true
+ }
+}

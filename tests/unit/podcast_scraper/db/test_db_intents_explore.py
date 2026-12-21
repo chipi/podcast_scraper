@@ -13,6 +13,7 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.db import intents_explore as explore
 from podcast_scraper.db.cluster_seeds import write_seed
 from podcast_scraper.db.schema import identity_clusters, insight_mentions
+from podcast_scraper.db.viewer import Viewer
 from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
     _build,
     _document,
@@ -99,7 +100,7 @@ def test_explore_finds_the_shown_insights_of_served_gi_items_best_first_in_one_s
     for item, doc in ((unserved, unserved_doc), (no_gi, no_gi_doc), (other, other_doc)):
         _shown(conn, item, doc, f"x-{item}", 1, grounding_confidence=1.0)
     with _statements(conn) as seen:
-        rows = explore.explore_insight_keys(conn)
+        rows = explore.explore_insight_keys(conn, viewer=Viewer.ADMIN)
     assert len(seen) == 1
     assert _keys(rows) == [
         "insight:late-1",
@@ -109,7 +110,7 @@ def test_explore_finds_the_shown_insights_of_served_gi_items_best_first_in_one_s
         "insight:late-none",
     ]
     assert rows[0] == {"item_id": late, "insight": "insight:late-1"}
-    by_time = explore.explore_insight_keys(conn, order="time", limit=3)
+    by_time = explore.explore_insight_keys(conn, order="time", limit=3, viewer=Viewer.ADMIN)
     assert _keys(by_time) == ["insight:dash-1", "insight:late-1", "insight:late-none"]
     conn.rollback()
 
@@ -120,7 +121,7 @@ def test_explore_orders_an_undated_item_last_by_time(conn: Connection) -> None: 
     dated, dated_doc = _gi(conn, source, "dated", "b", published_at=T0)
     _shown(conn, undated, undated_doc, "undated", 1)
     _shown(conn, dated, dated_doc, "dated", 1)
-    assert _keys(explore.explore_insight_keys(conn, order="time")) == [
+    assert _keys(explore.explore_insight_keys(conn, order="time", viewer=Viewer.ADMIN)) == [
         "insight:dated",
         "insight:undated",
     ]
@@ -151,10 +152,13 @@ def test_explore_topic_is_an_about_topics_written_label_or_the_insight_text(
     _about(conn, of_person, person, item)
     _shown(conn, item, doc, "text", 5, text="On CLIMATE and markets")
     _shown(conn, item, doc, "neither", 6)
-    found = explore.explore_insight_keys(conn, topic_substring="  cLiMaTe ")
+    found = explore.explore_insight_keys(conn, topic_substring="  cLiMaTe ", viewer=Viewer.ADMIN)
     assert sorted(_keys(found)) == ["insight:about", "insight:text"]
-    assert len(explore.explore_insight_keys(conn, topic_substring="   ")) == 6
-    assert explore.explore_insight_keys(conn, topic_substring="nothing-like-it") == []
+    assert len(explore.explore_insight_keys(conn, topic_substring="   ", viewer=Viewer.ADMIN)) == 6
+    assert (
+        explore.explore_insight_keys(conn, topic_substring="nothing-like-it", viewer=Viewer.ADMIN)
+        == []
+    )
     conn.rollback()
 
 
@@ -185,7 +189,7 @@ def test_explore_speaker_is_the_canonicals_id_or_shown_name_with_raw_labels_with
     _shown(conn, item, doc, "unspoken", 7)
 
     def by(**kw: Any) -> list[str]:
-        return sorted(_keys(explore.explore_insight_keys(conn, **kw)))
+        return sorted(_keys(explore.explore_insight_keys(conn, **kw, viewer=Viewer.ADMIN)))
 
     assert by(speaker_substring=" HOLLAND ") == ["insight:by-alias"]
     assert by(speaker_substring="tom-holland") == ["insight:by-alias"]
@@ -215,8 +219,8 @@ def test_explore_speaker_counts_only_a_current_quote(conn: Connection) -> None: 
     insight = _insight(conn, item, newer, "i", 1)
     _quote(conn, item, newer, "now", insight, 1)
     _quote(conn, item, doc, "then", insight, 2, speaker_id=ada)
-    assert _keys(explore.explore_insight_keys(conn)) == ["insight:i"]
-    assert explore.explore_insight_keys(conn, speaker_substring="ada") == []
+    assert _keys(explore.explore_insight_keys(conn, viewer=Viewer.ADMIN)) == ["insight:i"]
+    assert explore.explore_insight_keys(conn, speaker_substring="ada", viewer=Viewer.ADMIN) == []
     conn.rollback()
 
 
@@ -229,12 +233,15 @@ def test_explore_min_confidence_above_zero_keeps_those_that_reach_it(
     _shown(conn, item, doc, "edge", 2, grounding_confidence=0.5)
     _shown(conn, item, doc, "low", 3, grounding_confidence=0.2)
     _shown(conn, item, doc, "none", 4)
-    assert _keys(explore.explore_insight_keys(conn, min_confidence=0.5)) == [
+    assert _keys(explore.explore_insight_keys(conn, min_confidence=0.5, viewer=Viewer.ADMIN)) == [
         "insight:high",
         "insight:edge",
     ]
     for unbounded in (None, 0, -1.0):
-        assert len(explore.explore_insight_keys(conn, min_confidence=unbounded)) == 4
+        assert (
+            len(explore.explore_insight_keys(conn, min_confidence=unbounded, viewer=Viewer.ADMIN))
+            == 4
+        )
     conn.rollback()
 
 
@@ -244,11 +251,13 @@ def test_explore_and_the_leaderboard_refuse_a_limit_outside_1_to_500(
 ) -> None:
     with _statements(conn) as seen:
         with pytest.raises(ValueError, match=r"1\.\.500"):
-            explore.explore_insight_keys(conn, limit=limit)
+            explore.explore_insight_keys(conn, limit=limit, viewer=Viewer.ADMIN)
         with pytest.raises(ValueError, match=r"1\.\.500"):
-            explore.topic_insight_leaderboard(conn, {"podcast_episode"}, limit=limit)
+            explore.topic_insight_leaderboard(
+                conn, {"podcast_episode"}, limit=limit, viewer=Viewer.ADMIN
+            )
         with pytest.raises(ValueError, match="order"):
-            explore.explore_insight_keys(conn, order="salience")
+            explore.explore_insight_keys(conn, order="salience", viewer=Viewer.ADMIN)
     assert seen == []
 
 
@@ -280,7 +289,9 @@ def test_the_leaderboard_counts_each_insight_once_per_written_label_in_one_state
     hidden = _shown(conn, two, two_doc, "hidden", 5, visible=False)
     _about(conn, hidden, bio, two)
     with _statements(conn) as seen:
-        board = explore.topic_insight_leaderboard(conn, {"podcast_episode"}, limit=3)
+        board = explore.topic_insight_leaderboard(
+            conn, {"podcast_episode"}, limit=3, viewer=Viewer.ADMIN
+        )
     assert len(seen) == 1
     assert board == {
         "topics": [
@@ -292,7 +303,9 @@ def test_the_leaderboard_counts_each_insight_once_per_written_label_in_one_state
         "insight_count": 5,
         "item_count": 3,
     }
-    both = explore.topic_insight_leaderboard(conn, {"podcast_episode", "news_article"})
+    both = explore.topic_insight_leaderboard(
+        conn, {"podcast_episode", "news_article"}, viewer=Viewer.ADMIN
+    )
     assert both["item_count"] == 4 and both["topic_count"] == 4
     conn.rollback()
 
@@ -301,15 +314,15 @@ def test_the_leaderboard_and_the_count_of_no_items_run_nothing(
     conn: Connection,  # noqa: F811
 ) -> None:
     with _statements(conn) as seen:
-        assert explore.topic_insight_leaderboard(conn, set()) == {
+        assert explore.topic_insight_leaderboard(conn, set(), viewer=Viewer.ADMIN) == {
             "topics": [],
             "topic_count": 0,
             "insight_count": 0,
             "item_count": 0,
         }
-        assert explore.served_gi_count(conn, set()) == 0
+        assert explore.served_gi_count(conn, set(), viewer=Viewer.ADMIN) == 0
     assert seen == []
-    assert explore.topic_insight_leaderboard(conn, {"podcast_episode"}) == {
+    assert explore.topic_insight_leaderboard(conn, {"podcast_episode"}, viewer=Viewer.ADMIN) == {
         "topics": [],
         "topic_count": 0,
         "insight_count": 0,
@@ -326,9 +339,12 @@ def test_served_gi_count_counts_the_served_items_with_gi_of_the_types(
     _gi(conn, source, "unserved", "c", served=0)
     _gi(conn, source, "no-gi", "d", has_gi=False)
     with _statements(conn) as seen:
-        assert explore.served_gi_count(conn, {"podcast_episode", "news_article"}) == 2
+        assert (
+            explore.served_gi_count(conn, {"podcast_episode", "news_article"}, viewer=Viewer.ADMIN)
+            == 2
+        )
     assert len(seen) == 1
-    assert explore.served_gi_count(conn, {"news_article"}) == 1
+    assert explore.served_gi_count(conn, {"news_article"}, viewer=Viewer.ADMIN) == 1
     conn.rollback()
 
 

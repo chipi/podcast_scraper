@@ -9,7 +9,19 @@ Two modes, one rule (``podcast_scraper.quality.change_gate.check_edit``):
   ``git mv``, ``patch``, a formatter); a script that edits files names no target and is caught at
   the commit. A refusal is a ``deny`` with the reasons, so the agent sees what is missing.
 - ``--staged``: the git pre-commit hook. Checks the staged files, whatever wrote them (a script run
-  from elsewhere names no guarded path in its command line, so the commit is where it is caught).
+  from elsewhere names no guarded path in its command line, so the commit is where it is caught),
+  and every ``Dated:`` stamp the staged records add: zoned, and no later than now.
+- ``--range A..B``: every ``Dated:`` stamp the range adds, read as one diff from A to B (what
+  lands, not each commit's history), against B's author time (``change_gate.stamp_problems``).
+- ``--diff BASE`` (CI) and ``[--base BASE] --files PATH...`` (gates-changed, ``--files`` last on
+  the line): every content-code file changed from BASE to HEAD, or named, has a record listing it
+  that is open at HEAD or was open at BASE (``change_gate.unrecorded``). Neither hook above sees a
+  script that writes the file itself, and the pre-commit hook is only where it was installed
+  (database, 2026-12-19). ``--diff`` is two-dot (``git diff BASE HEAD``): exact in CI, where BASE is
+  the PR's base or the push's previous head, but run locally against a base that has moved on, it
+  also lists the files changed upstream since the branch left it.
+
+Any other flag, a flag missing its value, or a stdin that is not a tool call exits 2.
 
 Stdlib only. A call that writes no guarded file is never touched. A gate that errors on a call
 that does write one DENIES it (fails closed): a guard that silently stops guarding is the failure
@@ -24,7 +36,9 @@ import json
 import re
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Optional
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -48,14 +62,68 @@ def _gate(root: Path):
     return mod
 
 
-_PY_PATH = r"(?:[\w./-]*/)?src/\w+/[\w./*-]+\.py"
+#: Any file under a package's ``src/``: the config decides which are guarded (Common guards
+#: ``stages/prompts/*``, which are not Python).
+_SRC_PATH = r"(?:[\w./-]*/)?src/\w+/[\w./*-]+\.\w+"
 #: Commands that rewrite the files they name: every guarded path in such a command is a target.
 _IN_PLACE = re.compile(
     r"\bsed\s+(?:-[a-zA-Z]*\s+)*-i|\bperl\s+-[a-z]*i|\bblack\b(?!.*--check)|"
     r"\bisort\b(?!.*--check)|\bpatch\b|\bgit\s+mv\b|\bmv\b|\bcp\b|\btee\b|\btruncate\b|\brm\b"
 )
 #: A redirect's target (``> path`` / ``>> path``), not a file descriptor duplication like 2>&1.
-_REDIRECT = re.compile(r"(?<![0-9&])>>?\s*(" + _PY_PATH + ")")
+_REDIRECT = re.compile(r"(?<![0-9&])>>?\s*(" + _SRC_PATH + ")")
+_REDIRECT_TO_VAR = re.compile(r"(?<![0-9&])>>?\s*\$")
+#: ``NAME=value`` / ``export NAME=value`` anywhere in the command; ``$NAME`` / ``${NAME}``.
+_ASSIGN = re.compile(r"(?:^|[\s;&|(])(?:export\s+)?([A-Za-z_]\w*)=(\"[^\"]*\"|'[^']*'|[^\s;&|)]*)")
+_VAR = re.compile(r"\$\{(\w+)\}|\$(\w+)")
+_CD = re.compile(r"(?:^|[\s;&|(])cd\s+(\"[^\"]*\"|'[^']*'|[^\s;&|)]+)")
+#: A variable the command does not set, in front of a package path: the hook cannot tell where it
+#: points, so a write through it is refused rather than let through unjudged.
+_UNRESOLVED = re.compile(r"\$\{?(\w+)\}?[\w./-]*/(src/\w+/[\w./*-]+\.\w+)")
+
+
+def _expand(cmd: str) -> str:
+    """``cmd`` with the variables it assigns itself substituted, quotes dropped.
+
+    Batch 3, 2026-12-14: ``black "$P/src/..."`` and ``F=$P/src/...; sed -i ... $F`` named a guarded
+    file the old pattern never matched, and black and five sed edits rewrote migrations no open
+    record listed. Assignments are applied whatever their order, which can only add targets.
+    """
+    env = {m.group(1): m.group(2).strip("\"'") for m in _ASSIGN.finditer(cmd)}
+    for _ in range(5):  # F=$P/x then $F: each pass resolves one level
+        expanded = _VAR.sub(lambda m: env.get(m.group(1) or m.group(2), m.group(0)), cmd)
+        if expanded == cmd:
+            break
+        cmd = expanded
+    return cmd.replace('"', "").replace("'", "")
+
+
+def _writes(cmd: str) -> bool:
+    return bool(_IN_PLACE.search(cmd) or _REDIRECT.search(cmd) or _REDIRECT_TO_VAR.search(cmd))
+
+
+def _checkout_of(cwd: str) -> Optional[Path]:
+    for d in [Path(cwd or REPO).resolve(), *Path(cwd or REPO).resolve().parents]:
+        if (d / "config" / "corpus_change_gate.json").is_file():
+            return d
+    return None
+
+
+def _unresolved(call: dict) -> list:
+    """``[(variable, package path)]`` for a shell write through a variable the command does not set
+    in front of a path the session's checkout (or this one) guards."""
+    tool = str(call.get("tool_name") or "")
+    if not (tool.lower() == "bash" or tool.endswith("ctx_shell")):
+        return []
+    cmd = _expand(str((call.get("tool_input") or {}).get("command") or ""))
+    if not _writes(cmd):
+        return []
+    roots = {r for r in (_checkout_of(str(call.get("cwd") or "")), REPO) if r is not None}
+    return [
+        (m.group(1), m.group(2))
+        for m in _UNRESOLVED.finditer(cmd)
+        if any(_guarded(r, m.group(2)) for r in roots)
+    ]
 
 
 def _root_and_rel(path: str, cwd: str) -> tuple:
@@ -83,10 +151,20 @@ def _targets(call: dict) -> list:
     if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit") or tool.endswith("ctx_patch"):
         paths = [str(args.get(k)) for k in ("file_path", "notebook_path", "path") if args.get(k)]
     elif tool.lower() == "bash" or tool.endswith("ctx_shell"):
-        cmd = str(args.get("command") or "")
+        raw = str(args.get("command") or "")
+        cmd = _expand(raw)
         paths = [m.group(1) for m in _REDIRECT.finditer(cmd)]
         if _IN_PLACE.search(cmd):
-            paths += re.findall(_PY_PATH, cmd)
+            paths += re.findall(_SRC_PATH, cmd)
+        # A relative path after `cd <checkout> &&` is that checkout's: judge it against every
+        # directory the command enters as well as the session's.
+        dirs = [cwd] + [str(Path(cwd or REPO) / d) for d in _CD.findall(_expand(raw))]
+        out = []
+        for x in paths:
+            for d in [cwd] if Path(x).is_absolute() else dirs:
+                out.append(_root_and_rel(x, d))
+        found = [(root, rel) for root, rel in out if root is not None and _guarded(root, rel)]
+        return list(dict.fromkeys(found))
     out = [_root_and_rel(x, cwd) for x in paths]
     return [(root, rel) for root, rel in out if root is not None and _guarded(root, rel)]
 
@@ -113,10 +191,131 @@ def _deny(reason: str) -> None:
     )
 
 
+def _added_record_lines(root: Path, diff_args: list) -> dict:
+    """``{record path: [added line, ...]}`` for the change records a diff adds lines to."""
+    out = subprocess.run(
+        # The prefixes are pinned: diff.mnemonicPrefix (c/, i/, w/) would hide the b/ side.
+        [
+            "git",
+            "diff",
+            *diff_args,
+            "--unified=0",
+            "--no-color",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
+            "--",
+            "docs/wip/changes",
+        ],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    added: dict = {}
+    current = None
+    for line in out.splitlines():
+        if line.startswith("+++ "):
+            current = line[6:] if line.startswith("+++ b/") and line.endswith(".md") else None
+        elif current and line.startswith("+") and not line.startswith("+++"):
+            added.setdefault(current, []).append(line[1:])
+    return added
+
+
+def _stamp_problems(root: Path, gate, diff_args: list, at) -> list:
+    return [
+        p
+        for path, lines in sorted(_added_record_lines(root, diff_args).items())
+        for p in gate.stamp_problems(lines, at, path)
+    ]
+
+
+def _range_problems(root: Path, span: str) -> list:
+    """The stamps ``span`` adds as one diff (what lands), against its last commit's author time.
+
+    Not each commit on its own: a merged branch's history is immutable, so a stamp it wrote wrong
+    and corrected later kept the gate red over a line no file holds (ba6406897's 0080 record,
+    corrected by a63823bf1; 2026-12-15)."""
+    gate = _gate(root)
+    start, end = span.split("..", 1)
+    when = subprocess.run(
+        ["git", "log", "-1", "--format=%aI", end or "HEAD"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    at = gate.as_utc(datetime.fromisoformat(when))
+    return _stamp_problems(root, gate, [start, end or "HEAD"], at)
+
+
+#: Every flag the hook reads. Anything else once fell through to the tool-call path, which read an
+#: empty stdin and passed: Common's CI ran ``--diff`` against a lock hook without it (2026-12-20).
+_FLAGS = frozenset({"--root", "--range", "--diff", "--files", "--base", "--staged"})
+#: The flags that take the next argument as their value.
+_VALUED = ("--root", "--range", "--diff", "--base")
+
+
+def _refuse(why: str) -> int:
+    print(f"corpus change gate: {why}", file=sys.stderr)
+    return 2
+
+
+def _git_out(root: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=root, capture_output=True, text=True, check=True
+    ).stdout
+
+
+def _open_at(root: Path, gate, rev: str) -> list:
+    """The records open at ``rev``, read from git (the working tree holds HEAD's)."""
+    records_dir = gate.load_config(root)["records_dir"]
+    out = []
+    for name in _git_out(root, "ls-tree", "--name-only", rev, f"{records_dir}/").split():
+        if not name.endswith(".md") or Path(name).name in ("TEMPLATE.md", "README.md"):
+            continue
+        rec = gate.parse_record_text(root / name, _git_out(root, "show", f"{rev}:{name}"))
+        if rec is not None and rec.is_open:
+            out.append(rec)
+    return out
+
+
 def main() -> int:
+    args = sys.argv[1:]
+    unknown = [a for a in args if a.startswith("--") and a not in _FLAGS]
+    if unknown:
+        known = ", ".join(sorted(_FLAGS))
+        return _refuse(f"unknown flag {', '.join(unknown)}; the hook reads {known}")
+    value = {}
+    for flag in _VALUED:
+        if flag in args:
+            at = args.index(flag) + 1
+            if at >= len(args) or args[at].startswith("--"):
+                return _refuse(f"{flag} needs a value")
+            value[flag] = args[at]
+    # --root: an extension's own commit hook gates that checkout with this gate.
+    root = Path(value["--root"]) if "--root" in value else REPO
+    if "--range" in value:
+        problems = _range_problems(root, value["--range"])
+        for p in problems:
+            print(f"corpus change gate: {p}", file=sys.stderr)
+        return 1 if problems else 0
+    if "--diff" in value or "--files" in args:
+        if "--diff" in value:
+            base = value["--diff"]
+            names = _git_out(
+                root, "diff", "--name-only", "--diff-filter=ACMR", base, "HEAD"
+            ).split()
+        else:
+            base = value.get("--base", "")
+            names = args[args.index("--files") + 1 :]
+            if not names or any(n.startswith("--") for n in names):
+                return _refuse("--files takes one or more paths, last on the line")
+        gate = _gate(root)
+        problems = gate.unrecorded(root, names, _open_at(root, gate, base) if base else [])
+        for p in problems:
+            print(f"corpus change gate: {p}", file=sys.stderr)
+        return 1 if problems else 0
     if "--staged" in sys.argv:
-        # --root: an extension's own commit hook gates that checkout with this gate.
-        root = Path(sys.argv[sys.argv.index("--root") + 1]) if "--root" in sys.argv else REPO
         out = subprocess.run(
             ["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR"],
             cwd=root,
@@ -124,13 +323,26 @@ def main() -> int:
             text=True,
             check=True,
         ).stdout.split()
-        problems = _gate(root).check_edit(root, out)
+        gate = _gate(root)
+        problems = gate.check_edit(root, out)
+        problems += _stamp_problems(root, gate, ["--cached"], datetime.now(timezone.utc))
         for p in problems:
             print(f"corpus change gate: {p}", file=sys.stderr)
         return 1 if problems else 0
     try:
         call = json.load(sys.stdin)
     except ValueError:
+        return _refuse("no tool call on stdin and no mode flag; nothing was checked")
+    if not isinstance(call, dict) or not call.get("tool_name"):
+        return _refuse("stdin is not a tool call (no tool_name); nothing was checked")
+    unresolved = _unresolved(call)
+    if unresolved:
+        _deny(
+            "a shell write names "
+            + ", ".join(f"${var}/{path}" for var, path in unresolved)
+            + ": the command does not set that variable, so the hook cannot judge the file. Name "
+            "the path literally, or use Edit (only Edit for content code, 2026-12-14)."
+        )
         return 0
     targets = _targets(call)
     if not targets:

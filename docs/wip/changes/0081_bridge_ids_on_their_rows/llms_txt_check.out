@@ -1,0 +1,7 @@
+# Fail when llms.txt is stale, a link or anchor in it does not resolve, it is over its size
+# limit, or a per-type docs index (which llms.txt points to) misses a doc in its directory.
+.venv/bin/python scripts/llms_txt.py --check
+llms.txt up to date
+.venv/bin/python scripts/tools/check_doc_indexes.py
+doc indexes complete: docs/adr, docs/rfc, docs/prd, docs/guides, docs/architecture, docs/api
+EXIT=0

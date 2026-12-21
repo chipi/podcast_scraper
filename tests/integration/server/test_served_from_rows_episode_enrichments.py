@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.app import create_app
 from tests.integration.conftest import APP_VALIDATION_CORPUS
@@ -56,7 +57,7 @@ def test_an_episodes_enrichments_served_from_rows_are_the_files(
     monkeypatch.setattr(corpus_library, "episode_scope_enricher_ids", lambda: ENRICHERS)
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     files_flags, files = _served(APP_VALIDATION_CORPUS)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
@@ -98,7 +99,7 @@ def test_a_library_page_larger_than_one_intent_call_has_the_files_flags(
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     files_client = TestClient(create_app(APP_VALIDATION_CORPUS, static_dir=False))
     files_flags = _flags(files_client, APP_VALIDATION_CORPUS)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     monkeypatch.setattr(intents, "MAX_KEYS", 2)

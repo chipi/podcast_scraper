@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import corpus_search
 from podcast_scraper.search.episode_gi import episode_gi, file_gi_paths, RowsEpisodeGi
 from podcast_scraper.server import catalog_cache
@@ -25,14 +26,14 @@ def test_the_gi_map_from_rows_is_every_served_item_with_gi(
 ) -> None:
     from tests._corpus_rows import corpus_rows_settled
 
-    files = corpus_search.cached_episode_gi_paths(APP_VALIDATION_CORPUS)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    files = corpus_search.cached_episode_gi_paths(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
-        rows = corpus_search.cached_episode_gi_paths(missing)
+        rows = corpus_search.cached_episode_gi_paths(missing, viewer=Viewer.ADMIN)
         assert isinstance(rows, RowsEpisodeGi)
-        assert corpus_search.cached_episode_gi_paths(missing) is rows
+        assert corpus_search.cached_episode_gi_paths(missing, viewer=Viewer.ADMIN) is rows
         assert files and set(rows) == set(files)
         assert file_gi_paths(rows) == {}
         episode = sorted(rows)[0]

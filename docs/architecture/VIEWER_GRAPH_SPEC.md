@@ -164,11 +164,21 @@ Both update reactively.
 Examples:
 
 Showing all time · 22 episodes (capped) · 934 nodes · 3 components
+Showing last 30 days · 32 episodes (22 loaded + 10 related) · 2.3k nodes · 9 components
+No episodes in the last 7 days; showing the last 30 days · 22 episodes (capped) · …
 
 ```
 
 - Node count: use `k` suffix for counts ≥ 1000 (e.g. `1.2k`)
 - Episode count rounds down: show loaded count, not candidate pool size
+- Once the canvas has drawn, the counts are what it drew (`graphExplorer.drawnCounts`: the Degree
+  filter hides nodes on the canvas only); before that, the loaded artifact's
+- When more episodes are drawn than the auto-load selected (Studio's cluster siblings, an expand),
+  the count splits into loaded and related instead of "(capped)", which read as if the count were
+  the cap (database's ruling, 2026-12-13)
+- The lens auto-widens 7d → 30d → 90d → all while the window has no episodes. On a first visit it
+  does so silently; after an explicit lens choice the label says so in one line (database's ruling,
+  2026-12-13)
 
 #### Styling
 
@@ -200,6 +210,7 @@ data-testid="graph-status-line"               (summary row)
 data-testid="graph-status-lens-label"
 data-testid="graph-status-episode-count"
 data-testid="graph-status-capped"             (only when the auto-load was capped)
+data-testid="graph-status-episode-split"      (more drawn than the auto-load selected)
 data-testid="graph-status-node-count"
 data-testid="graph-status-component-count"
 data-testid="graph-status-line-controls"      (controls row)
@@ -256,7 +267,7 @@ When the user double-clicks an eligible node:
 - The status line updates: episode count and node count increase
 - The expanded node shows the blue ring (already in RFC-076 spec)
 - The status line does NOT show "(capped)" for expanded content — the
-  cap only applies to the initial auto-load
+  cap only applies to the initial auto-load; the expanded episodes count as related
 
 When the lens is changed (user selects a new window from the lens selector):
 
@@ -788,7 +799,10 @@ cy.on('unselect', 'node', () => {
 ```
 
 Transition: add `transition-opacity 0.15s` via Cytoscape transition
-properties so the dim/brighten animates smoothly rather than jumping.
+properties so the dim/brighten animates smoothly rather than jumping. Above
+`SELECTION_DIM_TRANSITION_MAX_NODES` (600, `cyGraphStylesheet.ts`) the dim snaps
+with no transition: a fade over that many nodes held the page. The stylesheet is
+rebuilt when an expand or collapse moves the node count across it.
 
 `prefers-reduced-motion`: skip transition, apply instantly.
 
@@ -854,6 +868,32 @@ not above the disc.
 then the most connected); every other overlapping label gets the `graph-label-collides` class,
 which the stylesheet uses to hide its text while the node stays. Overlap is recomputed when the
 label tier switches, when nodes move and when the selection moves the priorities.
+
+**Zoom-faded types** (`graphTypeTraits.zoomHidden`; Insights on the default build): below their
+`minZoom` they get `graph-node-zoom-hidden` (opacity 0, no events). Two operator decisions,
+2026-12-13, relayed by the database session, measured on the walk corpus (2334 nodes, 17,429 edges
+at first draw). The figures below were measured before edge ids came from their ends and type
+(`parsing.ts`): until then an append could leave an edge with stale ends, and 607 of the 17,429 drawn
+edges were wrong at first draw. The first draw was measured again after that fix (below); the others
+were not.
+
+- **Layout: an Insight lays out as a leaf of its episode.** fcose keeps only a faded type's edge to
+  an Episode and ignores its other edges (an Insight's ~10 `ABOUT` edges to topics), which are still
+  drawn (`fcoseDroppedEdges` in `GraphCanvas.vue`). Every fcose path does this: the full redraw, the
+  incremental redraw, Re-layout (which adds the faded nodes back, as opacity 0 is not `:visible`)
+  and the expand's append. A whole-graph layout after an expand took 58.7 s with every edge and
+  2.5 s this way; a full redraw after an expand went from about 64 s to 3 s. The alternative of
+  leaving Insights out of the layout and placing them afterwards (option B) is closed.
+- **Edges: a faded node's edges are not drawn.** Cytoscape hides an edge for its ends' `display`,
+  not their opacity, so the faded Insights' edges were drawn at fit zoom. They now get
+  `graph-edge-zoom-hidden` (opacity 0) with their node, recomputed when a node's class flips or after
+  a layout pass (`syncGraphNodeVisibilityTierClasses`). At fit zoom 1505 of 17,429 edges are drawn
+  and a frame renders in about 51 ms instead of 136 to 178 ms; the fit view loses the Insight-to-topic
+  fans and is much sparser. Fit, zoom to 100% and PNG export take `:visible`, so they no longer
+  stretch to the faded Insights' positions.
+- **First draw, measured again after the edge-id fix** (3 rounds, a production build, load under 5):
+  the graph shows at 10.4, 7.3 and 7.1 s and all 2334 nodes are drawn at 10.4 to 10.6 s; before
+  the fix it showed at about 7 s, all nodes at 9.3 to 11.4 s.
 
 ---
 
@@ -1623,6 +1663,14 @@ Three **UX triggers** were discussed for *when* to pull in sibling episodes:
 
 - Digest “open in graph” flows.
 - Library episode detail / “Open in graph” (unless we later wire the same merge helper behind an explicit control there).
+- **An expand** (double-tap, RFC-076): it does not trigger the merge (2026-12-13). An expand is
+  already a deliberate, capped request for one node's episodes; merging siblings on top of it grew
+  the walk graph by about 650 more nodes (2408 to 3058) about 15 s after the double-tap, a second
+  unrequested growth that moved the graph again. The viewer marks each load as it starts:
+  `graphExpansion.lastLoadWasExpand` is true for a load started while an expand is busy, and stays
+  true until a load outside an expand starts (the expand's last chunk can report the graph shown
+  after the expand ends). A build's merge hook returns early while it is true; Studio's
+  `maybeMergeClusterSiblingEpisodes` does. Every other graph load still merges.
 
 ### See also (layout, separate workstream)
 

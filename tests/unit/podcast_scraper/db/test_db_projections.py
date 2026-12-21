@@ -18,16 +18,21 @@ from podcast_scraper.db.schema import (
     cluster_members,
     cluster_reach,
     clusters,
+    content_items,
+    documents,
     entities,
     entity_item_counts,
+    entity_type_counts,
     entity_weeks,
     insight_mentions,
     person_rankings,
     projection_builds,
+    sources,
     topic_relations,
     topic_speakers,
 )
 from podcast_scraper.db.settings import normalize_url
+from podcast_scraper.db.viewer import Viewer
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_graph import _one, conn, Corpus  # noqa: F401
@@ -87,6 +92,47 @@ def test_weeks_are_utc_iso_weeks_whatever_the_session_zone(conn: Connection) -> 
         ("topic:ai", "topic", date(2026, 11, 9)): (1, 0),
         ("person:ann", "person", date(2026, 11, 16)): (1, 1),
     }
+
+
+def test_an_entity_only_insights_mention_is_counted_with_no_items(
+    conn: Connection,  # noqa: F811
+) -> None:
+    c = Corpus(conn)
+    c.entity("topic:only")
+    c.insight("n9", c.items["1"], 3, about=["topic:only"])
+    built = projections.build_in(conn)
+    assert _by_natural(c, entity_item_counts, built.build_id)["topic:only"] == (0, 1)
+    weeks = conn.execute(
+        select(entity_weeks.c.kind, entity_weeks.c["items"], entity_weeks.c.insights).where(
+            entity_weeks.c.build_id == built.build_id,
+            entity_weeks.c.entity_id == c.e["topic:only"],
+        )
+    ).all()
+    assert [tuple(w) for w in weeks] == [("topic", 0, 1)]
+
+
+def _plan_nodes(plan: dict[str, Any]) -> list[str]:
+    return [plan["Node Type"]] + [n for p in plan.get("Plans", []) for n in _plan_nodes(p)]
+
+
+@pytest.mark.parametrize("writer", ["_write_counts", "_write_weeks"])
+def test_the_counts_count_items_and_insights_each_on_its_own(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch, writer: str  # noqa: F811
+) -> None:
+    """Both distinct counts over the union of items and insights sorted every reached row on all
+    its columns (batch 3 item 42): no Append, so no union, under the counting."""
+    Corpus(conn)
+    seen: list[Any] = []
+
+    def kept(_conn: Connection, statement: Any) -> int:
+        seen.append(statement)
+        return 0
+
+    monkeypatch.setattr(projections, "_written", kept)
+    getattr(projections, writer)(conn, 1, viewer=Viewer.PUBLIC)
+    compiled = seen[0].compile(dialect=conn.dialect, compile_kwargs={"literal_binds": True})
+    plan = conn.exec_driver_sql(f"EXPLAIN (FORMAT JSON) {compiled}").scalar_one()
+    assert "Append" not in _plan_nodes(plan[0]["Plan"])
 
 
 def test_reach_per_group_kind_and_zero_for_a_group_that_reaches_nothing(
@@ -150,6 +196,35 @@ def test_a_build_is_published_as_graph_build_id_and_keeps_the_one_before(
     assert stored == third.stats
 
 
+def test_a_build_analyzes_the_tables_it_wrote_before_it_publishes(
+    conn: Connection,  # noqa: F811
+) -> None:
+    # Autoanalyze has not seen the new build's rows when a reader first queries them (the planner
+    # then estimates one row and nests loops: 15 minutes for 0070's verify on prod, 0.13 s with
+    # statistics), so the build analyzes in its own transaction. A manual ANALYZE sets
+    # last_analyze; autoanalyze sets only last_autoanalyze.
+    Corpus(conn)
+    started = conn.execute(text("SELECT clock_timestamp()")).scalar_one()
+    built = projections.build_in(conn)
+    # The transaction's own ANALYZE is in this session's pending stats until flushed.
+    conn.execute(text("SELECT pg_stat_force_next_flush()"))
+    conn.execute(text("SELECT pg_stat_clear_snapshot()"))
+    written = [name for name in built.stats if name not in ("builds_deleted", "analyzed")]
+    assert len(written) == 7
+    analyzed: dict[str, Any] = dict(
+        conn.execute(
+            text(
+                "SELECT relname, last_analyze FROM pg_stat_user_tables "
+                "WHERE schemaname = 'corpus' AND relname = ANY(:names)"
+            ),
+            {"names": written},
+        ).all()
+    )
+    stale = sorted(n for n in written if analyzed.get(n) is None or analyzed[n] < started)
+    assert not stale, f"not analyzed by the build: {stale}"
+    assert built.stats["analyzed"] == 7
+
+
 def test_after_batch_builds_on_the_pipeline_engine_and_is_refused_while_another_build_runs(
     pipeline_db: None, url: str, conn: Connection  # noqa: F811
 ) -> None:
@@ -163,6 +238,21 @@ def test_after_batch_builds_on_the_pipeline_engine_and_is_refused_while_another_
     assert conn.execute(text("SELECT count(*) FROM corpus.job_leases")).scalar_one() == 0
 
 
+def test_after_batch_builds_again_only_when_an_input_changed(
+    pipeline_db: None, url: str, conn: Connection  # noqa: F811
+) -> None:
+    assert projections.after_batch() == "published"
+    first = projections.graph_build_id(conn)
+    assert projections.after_batch() == "unchanged"
+    assert projections.graph_build_id(conn) == first
+    engine = create_engine(normalize_url(url))
+    with engine.begin() as bump:
+        bump.execute(text("UPDATE corpus.corpus_revision SET revision = revision + 1"))
+    engine.dispose()
+    assert projections.after_batch() == "published"
+    assert projections.graph_build_id(conn) != first
+
+
 def test_after_batch_counts_its_outcome_and_raises_only_when_strict(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -174,10 +264,10 @@ def test_after_batch_counts_its_outcome_and_raises_only_when_strict(
     monkeypatch.setattr(settings, "pipeline_is_configured", lambda: True)
     monkeypatch.setattr("podcast_scraper.db.engines.pipeline_rw_engine", lambda: object())
 
-    def refused(_engine: Any) -> None:
+    def refused(_engine: Any, **_options: Any) -> None:
         raise leases.LeaseRefused("held")
 
-    def broken(_engine: Any) -> None:
+    def broken(_engine: Any, **_options: Any) -> None:
         raise RuntimeError("database down")
 
     monkeypatch.setattr(projections, "build", refused)
@@ -512,3 +602,109 @@ def test_topic_speakers_rank_by_insights_then_the_speakers_natural_id(
         ("topic:other", "person:abe", 1, 1, 1),
         ("topic:other", "person:ann", 1, 1, 2),
     ]
+
+
+def article(c: Corpus, n: str, *, served: int = 1, audience: str = "public") -> tuple[int, int]:
+    """A news article (with its transcript document) on a news source of its own, to set beside
+    the corpus's podcast episodes."""
+    source = c.conn.execute(
+        select(sources.c.source_id).where(sources.c.natural_id == "news:s")
+    ).scalar_one_or_none()
+    if source is None:
+        source = _one(
+            c.conn,
+            sources,
+            natural_id="news:s",
+            content_type="news_article",
+            title="The Paper",
+            audience="public",
+        )
+    published = datetime(2026, 11, 18, 9, 0, tzinfo=timezone.utc)
+    item = _one(
+        c.conn,
+        content_items,
+        natural_id=f"article:{n}",
+        slug=f"slug-article-{n}",
+        source_id=source,
+        external_item_id=f"ext-article-{n}",
+        content_type="news_article",
+        title=f"Article {n}",
+        published_at=published,
+        served=served,
+        unusable=not served,
+        audience=audience,
+    )
+    document = _one(c.conn, documents, item_id=item, kind="transcript", variant="cleaned")
+    c._published[item] = published
+    return item, document
+
+
+def _types(c: Corpus, build_id: int) -> dict[str, dict[str, tuple[int, int]]]:
+    """``{entity: {content_type: (items, insights)}}`` of a build's ``entity_type_counts``."""
+    names = {v: k for k, v in c.e.items()}
+    out: dict[str, dict[str, tuple[int, int]]] = {}
+    for r in c.conn.execute(
+        select(entity_type_counts).where(entity_type_counts.c.build_id == build_id)
+    ).mappings():
+        out.setdefault(names[r["entity_id"]], {})[r["content_type"]] = (r["items"], r["insights"])
+    return out
+
+
+def test_an_entity_on_an_episode_and_an_article_has_a_row_per_type_that_sum_to_its_totals(
+    conn: Connection,  # noqa: F811
+) -> None:
+    c = Corpus(conn)
+    a_item, a_doc = article(c, "a")
+    c.mention(a_item, "topic:ai-2")
+    c.insight("a1", (a_item, a_doc), 0, about=["topic:ai"])
+    built = projections.build_in(conn)
+    types = _types(c, built.build_id)
+    # The corpus's own: topic:ai is on episodes 1 and 2 with insights n1 and n3; the article adds
+    # one item (written under the merged spelling) and one insight, under the canonical id.
+    assert types["topic:ai"] == {"podcast_episode": (2, 2), "news_article": (1, 1)}
+    assert types["person:ann"] == {"podcast_episode": (1, 1)}
+    totals = _by_natural(c, entity_item_counts, built.build_id)
+    assert totals["topic:ai"] == (3, 3)
+    for name, per_type in types.items():
+        assert tuple(sum(v[k] for v in per_type.values()) for k in (0, 1)) == totals[name]
+    assert built.stats["entity_type_counts"] == 3
+
+
+def test_an_item_in_review_or_unserved_counts_under_no_type(
+    conn: Connection,  # noqa: F811
+) -> None:
+    c = Corpus(conn)
+    review, review_doc = article(c, "r", audience="review")
+    unserved, unserved_doc = article(c, "u", served=0)
+    for item, doc, n in ((review, review_doc, "r1"), (unserved, unserved_doc, "u1")):
+        c.mention(item, "topic:other")
+        c.insight(n, (item, doc), 0, about=["topic:other"])
+    built = projections.build_in(conn)
+    assert "topic:other" not in _types(c, built.build_id)
+    assert "topic:other" not in _by_natural(c, entity_item_counts, built.build_id)
+
+
+def test_an_insight_counts_under_the_type_of_its_item_with_no_item_edge(
+    conn: Connection,  # noqa: F811
+) -> None:
+    c = Corpus(conn)
+    item, doc = article(c, "i")
+    c.entity("topic:only")
+    c.insight("i1", (item, doc), 0, about=["topic:only"])
+    built = projections.build_in(conn)
+    assert _types(c, built.build_id)["topic:only"] == {"news_article": (0, 1)}
+    assert _by_natural(c, entity_item_counts, built.build_id)["topic:only"] == (0, 1)
+
+
+def test_the_type_rows_of_every_entity_sum_to_its_counts_row(
+    conn: Connection,  # noqa: F811
+) -> None:
+    c = Corpus(conn)
+    item, doc = article(c, "s")
+    c.mention(item, "person:ann")
+    c.insight("s1", (item, doc), 0, people=["person:ann"])
+    built = projections.build_in(conn)
+    types = _types(c, built.build_id)
+    for name, totals in _by_natural(c, entity_item_counts, built.build_id).items():
+        got = tuple(sum(v[k] for v in types.get(name, {}).values()) for k in (0, 1))
+        assert got == totals, name

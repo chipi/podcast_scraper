@@ -254,3 +254,38 @@ describe('useArtifactsStore loadSelected single-flight', () => {
   })
 
 })
+
+describe('useGraphExpansionStore lastLoadWasExpand', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.mocked(fetchArtifactJson).mockReset()
+    vi.mocked(fetchArtifactJson).mockResolvedValue(emptyArtifact)
+  })
+
+  // S7 (2026-12-13): Studio's sibling merge runs on every graph load on the Graph tab, so after an
+  // expand too (~650 more nodes ~15 s later on the walk graph). It reads this to skip an expand's
+  // loads. It must hold after the expand ends: the last chunk's graph-shown hook can run after it.
+  it('is true for loads an expand starts, until a load outside an expand starts', async () => {
+    const store = useArtifactsStore()
+    const exp = useGraphExpansionStore()
+    store.setCorpusPath('/c')
+    store.selectAllListed(['a.kg.json'])
+    await store.loadSelected()
+    expect(exp.lastLoadWasExpand).toBe(false)
+
+    exp.setBusy('g:topic:x')
+    await store.appendRelativeArtifacts(['b.kg.json'])
+    expect(exp.lastLoadWasExpand).toBe(true)
+    exp.setBusy(null)
+    expect(exp.lastLoadWasExpand).toBe(true)
+
+    await store.appendRelativeArtifacts(['c.kg.json'])
+    expect(exp.lastLoadWasExpand).toBe(false)
+
+    exp.setBusy('g:topic:x')
+    await store.appendRelativeArtifacts(['d.kg.json'])
+    exp.setBusy(null)
+    await store.loadSelected()
+    expect(exp.lastLoadWasExpand).toBe(false)
+  })
+})

@@ -20,12 +20,13 @@ from fastapi.responses import JSONResponse
 from podcast_scraper import __version__, read_hooks
 from podcast_scraper.db.intents import ScopeTooBroad
 from podcast_scraper.extensions import load_extensions, run_app_configured, run_server_started
-from podcast_scraper.server import app_access_store, app_review_signin, app_roles
+from podcast_scraper.server import app_access_store, app_review_signin, app_roles, catalog_cache
 from podcast_scraper.server.app_access import policy_from_env
 from podcast_scraper.server.app_csrf import CrossSiteWriteGuard
 from podcast_scraper.server.app_oauth import providers_from_env
 from podcast_scraper.server.app_operator_guard import OperatorWriteGuard
 from podcast_scraper.server.app_user_seed import seed_from_env
+from podcast_scraper.server.files_listener_guard import FilesListenerGuard
 from podcast_scraper.server.pathutil import CorpusPathRequestError
 from podcast_scraper.server.pipeline_job_registry import JobRegistryBusy, JobStoreNotConfigured
 from podcast_scraper.server.routes import (
@@ -49,6 +50,7 @@ from podcast_scraper.server.routes import (
     corpus_text_file,
     enrichment as enrichment_route,
     enrichment_config as enrichment_config_route,
+    feed_audience,
     feed_overrides,
     feeds,
     graph as graph_routes,
@@ -62,6 +64,7 @@ from podcast_scraper.server.routes import (
     operator_config,
     ops,
     query_activity,
+    ranking_config as ranking_config_route,
     relational,
     resilience as resilience_routes,
     scheduled_jobs as scheduled_jobs_route,
@@ -864,6 +867,9 @@ def create_app(
 
     _install_cors(app)
 
+    # Added first so it runs last: a forged or unauthorised request is refused before this asks
+    # who the caller is. See files_listener_guard for the rule.
+    app.add_middleware(FilesListenerGuard)
     # Operator write-path authz (optional API key) + audit trail (#1071). Inert unless
     # APP_OPERATOR_API_KEY is set; consumer /api/app routes are never gated here.
     app.add_middleware(OperatorWriteGuard)
@@ -875,6 +881,10 @@ def create_app(
     _install_access_logging(app)
 
     _install_metrics(app)
+
+    # Outermost, so every middleware and handler of a request shares its catalog token, and the
+    # next request reads a new one (rights and audience get no window).
+    app.add_middleware(catalog_cache.RequestScope)
 
     # #1163 / ADR-116: app-only public serve mode. When ``PODCAST_SERVE_APP_ONLY``
     # is set, mount ONLY health + the consumer ``/api/app/*`` plane — none of the
@@ -898,6 +908,11 @@ def create_app(
     # Carried on state so the admin access-policy endpoint can refuse to open THIS deployment
     # at runtime — the boot guard below cannot help once the process is already up (#2190).
     app.state.operator_public = operator_public
+    # Who an operator-plane read is for (RFC-138 §3, ``viewer_access.operator_viewer``): only the
+    # tailnet operator serve, gated by tailnet privacy alone, reads as the admin.
+    app.state.serve_posture = (
+        "app_only" if app_only else "operator_public" if operator_public else "full"
+    )
 
     _mount_api_routers(app, app_only=app_only, operator_public=operator_public)
 
@@ -944,6 +959,10 @@ def create_app(
         app.include_router(feeds.router, prefix="/api")
         # Operator overrides (#2283) live beside the feed list, on the plane that owns the corpus.
         app.include_router(feed_overrides.router, prefix="/api")
+        # The discovery ranking config Studio edits and Player reads (batch 3), beside them.
+        app.include_router(ranking_config_route.router, prefix="/api")
+        # Publish / unpublish a show (RFC-138 §5): the spec entry, its rows and the revision.
+        app.include_router(feed_audience.router, prefix="/api")
     if enable_operator_config_api:
         app.include_router(operator_config.router, prefix="/api")
     if enable_jobs_api:

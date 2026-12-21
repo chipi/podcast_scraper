@@ -216,7 +216,7 @@ def withdraw(conn: Connection, item_id: int) -> bool:
     second call writes nothing.
     """
     from podcast_scraper.db.corpus_flags import FLAGS
-    from podcast_scraper.db.corpus_writer import merge_source
+    from podcast_scraper.db.corpus_writer import _registry, merge_source
     from podcast_scraper.db.schema import insight_mentions, item_entities
     from podcast_scraper.upgrade.rows import bump_corpus_revision
 
@@ -250,7 +250,7 @@ def withdraw(conn: Connection, item_id: int) -> bool:
     )
     conn.execute(item_entities.delete().where(item_entities.c.item_id == item_id))
     conn.execute(insight_mentions.delete().where(insight_mentions.c.item_id == item_id))
-    merge_source(conn, found.source_id)
+    merge_source(conn, found.source_id, registry=_registry())
     bump_corpus_revision(conn)
     return True
 

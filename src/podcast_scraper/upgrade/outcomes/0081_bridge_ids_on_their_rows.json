@@ -1,0 +1,58 @@
+{
+ "applied_before": [
+  "0055_seed_embeddings_from_lance",
+  "0063_podcasting_tags",
+  "0066_topic_ids_one_per_label",
+  "0068_summaries_from_stored_replies",
+  "0070_entity_type_counts",
+  "0071_source_publishers",
+  "0072_published_names_completed",
+  "0073_voice_records_agree",
+  "0074_quotes_inside_one_turn",
+  "0075_insight_voice_flags",
+  "0076_turns_from_rows",
+  "0077_summaries_from_unparsed_replies",
+  "0078_news_items_source_title",
+  "0079_operations_rows_from_files",
+  "0080_host_names_guarded"
+ ],
+ "code_digest": "93744e5f8d02360d3c96d6849d22a6f05c36927a97ba40aca6557e2c509f44c7",
+ "code_dirty": false,
+ "code_sha": "9ccdb4ad1c5b8ef0c0be5e220eca488be989f7b3",
+ "computed_class": "full",
+ "conditions": [
+  "- **C1** The constants and the stamp wording (met: Revision 1, \u00a74-\u00a76).",
+  "- **C2** Before the apply, the orphan SQLs, the list, plan and input hashes against the gate (met",
+  "- **C3** After the apply, `orphan_ids5` 0, `json_entity_ids` 0, the other checks and sidecars",
+  "- **C4** A Common holding 0080's hook pinned, and `verify_all` after 0078-0081 registered (the",
+  "- **C5** A test that a rewritten `gi_id` fails verify (met: Revision 1, `mutant_gi_id.out`)."
+ ],
+ "episode_deltas": {},
+ "migration": "0081_bridge_ids_on_their_rows",
+ "plan": [
+  {
+   "counts": {
+    "content_items": 1,
+    "item_sidecars": 1
+   },
+   "inputs_sha256": "1572e4614bda500528c7c5e7b0a0318c62d0f219b8e2464d79a199d9e336e532",
+   "meta": "tag:blogger.com,1999:blog-1793063735579568706.post-1515154927178009499",
+   "written_sha256": "aefcda60984aaeb512cb0108486726fb326103006c298aaa3d2b920738910a33"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "item_sidecars": 1
+   },
+   "inputs_sha256": "699c1ae2c6efa255f8ec1b9fe68d496de5d951d1319c7797634e66c33d3630d0",
+   "meta": "tag:blogger.com,1999:blog-1793063735579568706.post-7556576044575364143",
+   "written_sha256": "469c9707d7121694439c06d31eaa3719dfbefa4e50018e764dd35b30392e5b3a"
+  }
+ ],
+ "plan_sha256": "c1c4cc5275e0ac883c5976b6877af32991067055a30710c5ef979c4001245506",
+ "scoreboard_after": {},
+ "scoreboard_before": {},
+ "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
+ "verdict": "GO WITH CONDITIONS",
+ "verdicts_sha256": null
+}

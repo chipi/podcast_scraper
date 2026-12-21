@@ -540,7 +540,8 @@ class LanceDBBackend:
         return str(v).replace("'", "''")
 
     #: A filter key is ``<column>`` (equals) or ``<column>__<op>``: ``in`` (a list of values),
-    #: ``gte`` (string >=, e.g. an ISO date) or ``contains`` (case-insensitive substring). Column
+    #: ``notin`` (none of a list, or NULL: a row naming no episode is kept), ``gte`` (string >=,
+    #: e.g. an ISO date) or ``contains`` (case-insensitive substring). Column
     #: names are validated, values quoted — a key never reaches the SQL unchecked.
     _FILTER_COLUMN = re.compile(r"[a-z_][a-z0-9_]*")
 
@@ -559,6 +560,10 @@ class LanceDBBackend:
             elif op == "in":
                 values = [f"'{self._sql_str(v)}'" for v in value]
                 parts.append(f"{column} IN ({', '.join(values)})" if values else "1 = 0")
+            elif op == "notin":
+                values = [f"'{self._sql_str(v)}'" for v in value]
+                if values:
+                    parts.append(f"({column} IS NULL OR {column} NOT IN ({', '.join(values)}))")
             elif op == "gte":
                 parts.append(f"{column} >= '{self._sql_str(value)}'")
             elif op == "contains":
@@ -568,7 +573,7 @@ class LanceDBBackend:
                 parts.append(f"lower({column}) LIKE '%{needle}%'")
             else:
                 raise ValueError(f"invalid filter operator: {key!r}")
-        return " AND ".join(parts)
+        return " AND ".join(parts) or None
 
     def _where_for(self, query: SearchQuery, tier: str) -> str | None:
         """The shared filters AND this tier's own scope (``SearchQuery.tier_filters``)."""

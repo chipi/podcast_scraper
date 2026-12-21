@@ -7,6 +7,7 @@ from typing import Any, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from podcast_scraper.rss.licence import LicenceDeclaration, LicenceRecord
+from podcast_scraper.server.audience_filter import AUDIENCE_FIELD_DESCRIPTION
 
 
 class TranscriptSegment(BaseModel):
@@ -144,6 +145,9 @@ class AppEpisodeDetail(BaseModel):
     """Response for GET /api/app/episodes/{slug} — consumer episode detail."""
 
     slug: str = Field(description="Stable episode slug.")
+    audience: Optional[Literal["public", "review"]] = Field(
+        default=None, description=AUDIENCE_FIELD_DESCRIPTION
+    )
     licence_summary: str | None = Field(
         default=None,
         description=(
@@ -267,6 +271,9 @@ class AppEpisodeSummary(BaseModel):
     slug: str = Field(description="Stable episode slug.")
     title: str = Field(description="Episode title.")
     feed_id: str = Field(description="Owning feed id.")
+    audience: Optional[Literal["public", "review"]] = Field(
+        default=None, description=AUDIENCE_FIELD_DESCRIPTION
+    )
     language: str | None = Field(
         default=None,
         description=(
@@ -678,6 +685,9 @@ class AppEpisodeRecap(BaseModel):
     artwork_url: str | None = Field(
         default=None, description="Preferred artwork (our local copy, medium size) when present."
     )
+    audience: Optional[Literal["public", "review"]] = Field(
+        default=None, description=AUDIENCE_FIELD_DESCRIPTION
+    )
     key_points: list[str] = Field(
         default_factory=list, description="Summary bullet points — the gist to consolidate."
     )
@@ -779,6 +789,9 @@ class AppPersonShow(BaseModel):
         "role the person holds across this show's episodes. Null when unknown.",
     )
     episode_count: int = Field(ge=0, description="Episodes of this show the person appears in.")
+    audience: Optional[Literal["public", "review"]] = Field(
+        default=None, description=AUDIENCE_FIELD_DESCRIPTION
+    )
 
 
 class AppPersonWeb(BaseModel):
@@ -835,6 +848,14 @@ class AppPersonCard(BaseModel):
         "role there (host of one show, guest on another). Hosted shows first, then by footprint.",
     )
     episode_count: int = Field(ge=0, description="Episodes this person appears in.")
+    counts: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Items per source type (content_type to items), whatever the listener's Show news "
+            "setting (RFC-139 §1, §6); a type with none is absent. episode_count is its "
+            "podcast_episode entry, kept as a deprecated alias until Player moves."
+        ),
+    )
     episodes: list[AppEpisodeSummary] = Field(
         default_factory=list, description="Appears-in episode cards (newest-first)."
     )
@@ -901,6 +922,14 @@ class AppOrgCard(BaseModel):
     id: str = Field(description="Canonical org id (org:{slug}).")
     label: str = Field(description="Display name.")
     episode_count: int = Field(ge=0, description="Episodes this org is mentioned in.")
+    counts: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Items per source type (content_type to items), whatever the listener's Show news "
+            "setting (RFC-139 §1, §6); a type with none is absent. episode_count is its "
+            "podcast_episode entry, kept as a deprecated alias until Player moves."
+        ),
+    )
     episodes: list[AppEpisodeSummary] = Field(
         default_factory=list, description="Mentioned-in episode cards (newest-first)."
     )
@@ -1019,6 +1048,14 @@ class AppClusterCard(BaseModel):
     episode_count: int = Field(
         default=0, ge=0, description="Distinct episodes across ALL member topics."
     )
+    counts: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Items per source type (content_type to items), whatever the listener's Show news "
+            "setting (RFC-139 §1, §6); a type with none is absent. episode_count is its "
+            "podcast_episode entry, kept as a deprecated alias until Player moves."
+        ),
+    )
     episodes: list[AppEpisodeSummary] = Field(
         default_factory=list, description="Episodes discussing ANY member topic, newest first."
     )
@@ -1076,6 +1113,9 @@ class AppTopShow(BaseModel):
     count: int = Field(ge=0, description="Episodes of this show discussing the topic.")
     artwork_url: str | None = Field(default=None, description="The show's stored artwork, thumb.")
     image_url: str | None = Field(default=None, description="Feed-hosted image — fallback only.")
+    audience: Optional[Literal["public", "review"]] = Field(
+        default=None, description=AUDIENCE_FIELD_DESCRIPTION
+    )
 
 
 class AppTopicCard(BaseModel):
@@ -1118,6 +1158,14 @@ class AppTopicCard(BaseModel):
         description="Other topics in the same THEME ('discussed together') cluster.",
     )
     episode_count: int = Field(ge=0, description="Episodes this topic is discussed in.")
+    counts: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Items per source type (content_type to items), whatever the listener's Show news "
+            "setting (RFC-139 §1, §6); a type with none is absent. episode_count is its "
+            "podcast_episode entry, kept as a deprecated alias until Player moves."
+        ),
+    )
     episodes: list[AppEpisodeSummary] = Field(
         default_factory=list, description="Episodes-about cards (newest-first)."
     )
@@ -1196,6 +1244,14 @@ class AppInterestCluster(BaseModel):
     id: str = Field(description="Cluster id (graph_compound_parent_id, e.g. 'tc:…').")
     label: str = Field(description="Cluster canonical label.")
     size: int = Field(ge=0, description="Cross-corpus member count (prevalence).")
+    counts: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Items per source type (content_type to items), as the grouping's card counts them "
+            "(relational_view.grouping_counts); a rail leaves out a grouping whose every type the "
+            "listener's settings hide (RFC-139 §6)."
+        ),
+    )
 
 
 class AppInterestClustersResponse(BaseModel):
@@ -1213,6 +1269,14 @@ class AppStoryline(BaseModel):
 
     id: str = Field(description="Theme-cluster id (graph_compound_parent_id, 'thc:{slug}').")
     label: str = Field(description="Storyline canonical label.")
+    counts: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Items per source type (content_type to items), as the grouping's card counts them "
+            "(relational_view.grouping_counts); a rail leaves out a grouping whose every type the "
+            "listener's settings hide (RFC-139 §6)."
+        ),
+    )
     size: int = Field(ge=0, description="Member topic count.")
     anchor_topic_id: str = Field(description="Most-central member topic id — the card to open.")
 
@@ -3024,6 +3088,9 @@ class AppPodcastItem(BaseModel):
     """One show in the user's library (Home 'Your shows')."""
 
     feed_id: str = Field(description="Feed id.")
+    audience: Optional[Literal["public", "review"]] = Field(
+        default=None, description=AUDIENCE_FIELD_DESCRIPTION
+    )
     title: str | None = Field(default=None, description="Show display title.")
     artwork_url: str | None = Field(
         default=None, description="Preferred (local) show artwork, thumb size."
@@ -3055,8 +3122,11 @@ class AppPodcastItem(BaseModel):
         default=None,
         description=(
             "One line for the show page (#2325): a recognised licence's name, else the "
-            "publisher's own notice shortened, else 'No explicit licence found'. Null when the "
-            "feed was not checked. The full text is GET /api/app/podcasts/{feed_id}/licence."
+            "publisher's own notice shortened, else 'No licence declared'. A notice that names "
+            "no holder ends ' · Published by ' and the feed's itunes:author, labelled as the "
+            "publisher, never as the holder (batch 3 item 8), when the caller passes it. Null "
+            "when the feed was not checked. The full text is "
+            "GET /api/app/podcasts/{feed_id}/licence."
         ),
     )
 
@@ -3288,6 +3358,9 @@ class LibraryItem(BaseModel):
     feed_url: str | None = Field(default=None, description="RSS feed URL.")
     title: str | None = Field(default=None, description="Show title.")
     added_at: int | None = Field(default=None, description="Unix time subscribed.")
+    audience: Optional[Literal["public", "review"]] = Field(
+        default=None, description=AUDIENCE_FIELD_DESCRIPTION
+    )
 
 
 class LibraryAdd(BaseModel):
@@ -4298,6 +4371,9 @@ class CorpusFeedItem(BaseModel):
     """One feed row for GET /api/corpus/feeds."""
 
     feed_id: str = Field(description="Normalized feed id; empty string if missing in metadata.")
+    audience: Optional[Literal["public", "review"]] = Field(
+        default=None, description=AUDIENCE_FIELD_DESCRIPTION
+    )
     source_id: str | None = Field(
         default=None,
         description=(
@@ -4308,6 +4384,13 @@ class CorpusFeedItem(BaseModel):
     display_title: str | None = Field(
         default=None,
         description="Feed title from metadata when present.",
+    )
+    title_original: str | None = Field(
+        default=None,
+        description=(
+            "The show's name as published when ``display_title`` is its English translation "
+            "(#2776); null for an English show."
+        ),
     )
     episode_count: int = Field(ge=0, description="Episodes under this feed id in the catalog scan.")
     language: str | None = Field(
@@ -4347,6 +4430,13 @@ class CorpusFeedItem(BaseModel):
     description: str | None = Field(
         default=None,
         description="Feed description from ``feed.description`` in metadata when present.",
+    )
+    description_original: str | None = Field(
+        default=None,
+        description=(
+            "The show's description as published when ``description`` is its English translation "
+            "(#2776); null for an English show."
+        ),
     )
 
 
@@ -4567,6 +4657,9 @@ class CorpusEpisodeListItem(BaseModel):
     """Summary row for GET /api/corpus/episodes."""
 
     metadata_relative_path: str
+    audience: Optional[Literal["public", "review"]] = Field(
+        default=None, description=AUDIENCE_FIELD_DESCRIPTION
+    )
     feed_id: str
     source_id: str | None = Field(
         default=None,
@@ -4587,6 +4680,16 @@ class CorpusEpisodeListItem(BaseModel):
         default=None,
         description="From ``feed.description`` (this row or any episode in the feed).",
     )
+    feed_display_title_original: str | None = Field(
+        default=None,
+        description="The show's source name when feed_display_title is its English (#2776). "
+        "Null otherwise.",
+    )
+    feed_description_original: str | None = Field(
+        default=None,
+        description="The show's source description when feed_description is its English "
+        "(#2776). Null otherwise.",
+    )
     topics: list[str] = Field(
         default_factory=list,
         description="Summary-derived strings (capped); not used as list-row chips in the viewer.",
@@ -4605,6 +4708,11 @@ class CorpusEpisodeListItem(BaseModel):
     )
     episode_id: str | None = None
     episode_title: str
+    episode_title_original: str | None = Field(
+        default=None,
+        description="A translated episode's source title; episode_title is its English (#2776). "
+        "Null for an episode in English.",
+    )
     publish_date: str | None = Field(
         default=None,
         description="YYYY-MM-DD when parseable from metadata.",
@@ -4713,6 +4821,31 @@ class CorpusEpisodeDetailResponse(BaseModel):
     )
     episode_id: str | None = None
     episode_title: str
+    episode_title_original: str | None = Field(
+        default=None,
+        description="A translated episode's source title; episode_title is its English (#2776). "
+        "Null for an episode in English.",
+    )
+    episode_description: str | None = Field(
+        default=None,
+        description="The episode's description as served: its English when the translation kept "
+        "one (episode_description_original is then the source's), else the feed's text.",
+    )
+    episode_description_original: str | None = Field(
+        default=None,
+        description="A translated episode's source description, when its English was kept "
+        "(#2776). Null otherwise.",
+    )
+    podcast_title_original: str | None = Field(
+        default=None,
+        description="The show's source name when its feed's show.translation.json gave its "
+        "English (#2776). Null otherwise.",
+    )
+    podcast_description_original: str | None = Field(
+        default=None,
+        description="The show's source description when feed_description is its English "
+        "(#2776). Null otherwise.",
+    )
     publish_date: str | None = None
     published_at: str | None = Field(
         default=None,
@@ -4775,6 +4908,31 @@ class CorpusEpisodeDetailResponse(BaseModel):
             "the metadata omits the reference — for example on episodes that "
             "were ingested by a summary-only path. Consumers open the transcript "
             "via ``GET /api/corpus/text-file?path=<root>&relpath=<transcript>``."
+        ),
+    )
+    transcript_original_relative_path: str | None = Field(
+        default=None,
+        description=(
+            "A translated episode's transcript in its own language (``<stem>.<lang>.txt`` beside "
+            "``transcript_relative_path``, which is the English), opened the same way. ``None`` "
+            "for an episode served in one language (Studio walk S2)."
+        ),
+    )
+    audio_url: str | None = Field(
+        default=None,
+        description=(
+            "The episode's enclosure as the feed gives it (``content.media_url``; served from rows "
+            "the item's ``type_attrs.media_url``), unchanged: a client plays it directly. ``None`` "
+            "when the feed gives none."
+        ),
+    )
+    audio_relative_path: str | None = Field(
+        default=None,
+        description=(
+            "Corpus-root-relative path of the run's persisted audio file "
+            "(``content.audio_relpath`` under its run), only while that file exists: an offloaded "
+            "episode's local copy is evicted. Played through ``GET /api/corpus/media``. ``None`` "
+            "served from rows, which keep no media path."
         ),
     )
     bridge_partition: "BridgePartitionSummary | None" = Field(
@@ -4884,8 +5042,23 @@ class CorpusDigestRow(BaseModel):
         default=None,
         description="From ``feed.description`` (this row or any episode in the feed).",
     )
+    feed_display_title_original: str | None = Field(
+        default=None,
+        description="The show's source name when feed_display_title is its English (#2776). "
+        "Null otherwise.",
+    )
+    feed_description_original: str | None = Field(
+        default=None,
+        description="The show's source description when feed_description is its English "
+        "(#2776). Null otherwise.",
+    )
     episode_id: str | None = None
     episode_title: str
+    episode_title_original: str | None = Field(
+        default=None,
+        description="A translated episode's source title; episode_title is its English (#2776). "
+        "Null for an episode in English.",
+    )
     publish_date: str | None = None
     published_at: str | None = Field(
         default=None,
@@ -5410,6 +5583,13 @@ class NewsPublisher(BaseModel):
     )
 
 
+class NewsVia(BaseModel):
+    """The aggregator a news item came via: the publisher of its source (batch 3 item 6)."""
+
+    id: str
+    name: str
+
+
 class NewsItem(BaseModel):
     """A news item as a surface shows it (news-item-1.0.md; RFC-134 §10). Metadata only: no field
     carries the article body (ADR-179). ``summary`` is set only when ``serveable`` is ``summary``;
@@ -5421,6 +5601,15 @@ class NewsItem(BaseModel):
     url: Optional[str] = None
     source_id: Optional[str] = None
     publisher: Optional[NewsPublisher] = None
+    via: Optional[NewsVia] = Field(
+        default=None,
+        description=(
+            "The aggregator the item came via (batch 3 item 6): its source's publisher, when that "
+            "publisher did not write the article. A card reads '<publisher> · via <via.name>', or "
+            "'<site> · via <via.name>' when publisher is the aggregator itself (an unregistered "
+            "site). Null for a site's own feed."
+        ),
+    )
     site: Optional[str] = Field(
         default=None,
         description=(
@@ -5469,6 +5658,37 @@ class NewsSummaryResponse(BaseModel):
     publishers: int = 0
     teasers: int = 0
     paywalled: int = 0
+    via: int = Field(
+        default=0,
+        description=(
+            "Shown items that came via an aggregator (their via is set). Each is also counted "
+            "under its publisher, so this is a separate line, not part of the publisher total."
+        ),
+    )
+
+
+class NewsPublisherCount(NewsPublisher):
+    """A publisher with the shown items it publishes (the Library's News, Publishers view)."""
+
+    items: int = 0
+    latest_published_at: Optional[str] = None
+
+
+class NewsViaCount(NewsVia):
+    """An aggregator with the shown items it surfaced, whatever their publisher."""
+
+    items: int = 0
+
+
+class NewsPublishersResponse(BaseModel):
+    """Response for GET /api/corpus/news/publishers: every publisher a shown item names, most items
+    first; ``unattributed`` counts the shown items that name none; ``via`` lists the aggregators
+    with the items each surfaced (those items are also counted under their publishers)."""
+
+    path: str
+    publishers: List[NewsPublisherCount] = Field(default_factory=list)
+    unattributed: int = 0
+    via: List[NewsViaCount] = Field(default_factory=list)
 
 
 class NewsKgNode(BaseModel):
@@ -5492,7 +5712,8 @@ class NewsItemDetailResponse(BaseModel):
 
 class AppClusterCardWithNews(AppClusterCard):
     """A theme or storyline card with its news articles (asked for with ``news=1``; the news
-    release's piece F). Without the ask, the card is :class:`AppClusterCard`, byte for byte."""
+    release's piece F). Without the ask, the card is :class:`AppClusterCard`, which still counts
+    the articles in ``counts`` (RFC-139 §6: the setting hides them, the card says how many)."""
 
     articles: list[NewsItem] = Field(
         default_factory=list,
@@ -5507,13 +5728,26 @@ class AppClusterCardWithNews(AppClusterCard):
 class AppPersonCardWithNews(AppPersonCard):
     """A person card with the articles that name them (asked for with ``news=1``). One person
     whatever the source (the operator, 2026-12-10): asked with news, a person only articles name has
-    this card with no episodes. Without the ask, the card is :class:`AppPersonCard`, byte for
-    byte."""
+    this card with no episodes. Without the ask, the card is :class:`AppPersonCard`: no articles
+    listed, but counted in ``counts``, and a person only articles name still has a card (ADR-188:
+    the Show news setting filters what is shown, never what exists; RFC-139 §6)."""
 
     articles: list[NewsItem] = Field(
         default_factory=list,
         description="The served news items whose KG names this person, not as their byline "
         "author, newest first; never a serveable-none item and never body text.",
+    )
+    article_count: int = Field(default=0, description="len(articles); episode_count is unchanged.")
+
+
+class AppOrgCardWithNews(AppOrgCard):
+    """An organisation card with the articles that name it (asked for with ``news=1``); see
+    :class:`AppPersonCardWithNews`."""
+
+    articles: list[NewsItem] = Field(
+        default_factory=list,
+        description="The served news items whose KG names this organisation (a publisher is named "
+        "by its own articles), newest first; never a serveable-none item and never body text.",
     )
     article_count: int = Field(default=0, description="len(articles); episode_count is unchanged.")
 
@@ -5533,6 +5767,7 @@ class AppTopicCardWithNews(AppTopicCard):
 SearchHitModel.model_rebuild()
 AppClusterCardWithNews.model_rebuild()
 AppPersonCardWithNews.model_rebuild()
+AppOrgCardWithNews.model_rebuild()
 AppTopicCardWithNews.model_rebuild()
 CorpusNodeEpisodesResponse.model_rebuild()
 

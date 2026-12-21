@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from podcast_scraper.db.intents import TOPIC_PILL_CAP
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import groupings
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
 from podcast_scraper.server.schemas import CilDigestTopicPill
@@ -247,6 +248,8 @@ def row_matches_library_topic_cluster_filter(
     corpus_root: Path,
     row: CatalogEpisodeRow,
     index: TopicClusterIndex,
+    *,
+    viewer: Viewer,
 ) -> bool:
     """Library episode-list filter: bridge topic tied to this episode on a cluster member.
 
@@ -259,7 +262,7 @@ def row_matches_library_topic_cluster_filter(
     from podcast_scraper.db.settings import corpus_served_from_rows
 
     if corpus_served_from_rows():
-        return row.item_id is not None and row.item_id in _clustered_items_from_rows()
+        return row.item_id is not None and row.item_id in _clustered_items_from_rows(viewer=viewer)
     entries = _row_bridge_entries(corpus_root, row)
     if not entries:
         return False
@@ -270,7 +273,7 @@ def row_matches_library_topic_cluster_filter(
     return False
 
 
-def _clustered_items_from_rows() -> frozenset[int]:
+def _clustered_items_from_rows(*, viewer: Viewer) -> frozenset[int]:
     from podcast_scraper import perf_cache
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
@@ -278,9 +281,9 @@ def _clustered_items_from_rows() -> frozenset[int]:
 
     def compute() -> frozenset[int]:
         with read_connection(corpus_ro_engine()) as conn:
-            return frozenset(intents.items_with_cluster_topic(conn))
+            return frozenset(intents.items_with_cluster_topic(conn, viewer=viewer))
 
     found: frozenset[int] = perf_cache.get_or_compute(
-        _CLUSTERED_NS, "rows", catalog_token(), compute
+        _CLUSTERED_NS, viewer.value, catalog_token(), compute
     )
     return found

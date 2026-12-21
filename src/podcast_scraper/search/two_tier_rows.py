@@ -56,6 +56,7 @@ from ..db.settings import (  # noqa: F401 - NoCorpusDatabase is this module's to
     NoCorpusDatabase,
     require_pipeline_for_index,
 )
+from ..db.viewer import Viewer
 from ..language_withdrawal import EPISODE_TIERS
 from ..languages import primary_language, TARGET_LANGUAGE
 from .backends.lancedb_backend import LanceDBBackend
@@ -124,6 +125,9 @@ def embedding_key(doc_id: str, meta: dict, item_natural_id: str) -> Optional[Tup
     if doc_type == "summary":
         return "summary", f"{item_natural_id}#b{meta['source_id']}"
     if doc_type in _ITEM_KINDS:
+        if str(meta.get("matched_field") or "").endswith("_original"):
+            # A translated episode's source title or description, beside its English (#2776).
+            return str(doc_type), f"{item_natural_id}#original"
         return str(doc_type), item_natural_id
     if doc_type in _ENTITY_KINDS:
         return str(doc_type), f"{item_natural_id}#{meta['source_id']}"
@@ -247,13 +251,13 @@ def _stored_fingerprints(engine: Engine, scope: str, model_id: str) -> Dict[str,
     return {str(r[0]): str(r[1]) for r in found}
 
 
-def _served_items(engine: Engine) -> List[Tuple[int, str, str]]:
+def _served_items(engine: Engine, *, viewer: Viewer) -> List[Tuple[int, str, str]]:
     """``(item_id, natural_id, source natural id)`` of every served podcast item, by item id."""
     with engine.connect() as conn:
         found = conn.execute(
             select(content_items.c.item_id, content_items.c.natural_id, sources.c.natural_id)
             .join(sources, sources.c.source_id == content_items.c.source_id)
-            .where(and_(content_items.c.content_type == PODCAST, _served(content_items)))
+            .where(and_(content_items.c.content_type == PODCAST, _served(content_items, viewer)))
             .order_by(content_items.c.item_id)
         ).all()
     return [(int(r[0]), str(r[1]), str(r[2])) for r in found]
@@ -539,7 +543,8 @@ def build_two_tier_index_from_rows(
     present = _items_by_tier(writer, clear_requested)
     live: Set[Key] = set()
 
-    served = _served_items(engine)
+    # The index is audience-blind; hydration applies the visibility rule (RFC-138 §3).
+    served = _served_items(engine, viewer=Viewer.ADMIN)
     walked = served if limit_episodes is None else served[: max(0, limit_episodes)]
     chunk_outcomes: collections.Counter[str] = collections.Counter()
     for item_id, natural_id, source in walked:

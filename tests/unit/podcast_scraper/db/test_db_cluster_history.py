@@ -12,6 +12,7 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
 from podcast_scraper.db.importers.corpus_groupings import import_groupings
+from podcast_scraper.db.viewer import Viewer
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 
 _RUN_1 = {
@@ -47,6 +48,10 @@ def test_the_history_reads_from_rows_as_the_files_give_it(
     _lines(tmp_path, "clustering_history.jsonl", [_RUN_2, _THEME, _RUN_1])
     _lines(tmp_path, "clustering_history.backfill.jsonl", [_MONTH_2, _MONTH_1])
     assert import_groupings(conn, tmp_path).events == 5
-    assert intents.cluster_history(conn, "storyline") == [_MONTH_1, _RUN_1, _RUN_2]
-    assert intents.cluster_history(conn, "theme") == [_THEME]
-    assert intents.cluster_history(conn, "insight") == []
+    assert intents.cluster_history(conn, "storyline", viewer=Viewer.ADMIN) == [
+        _MONTH_1,
+        _RUN_1,
+        _RUN_2,
+    ]
+    assert intents.cluster_history(conn, "theme", viewer=Viewer.ADMIN) == [_THEME]
+    assert intents.cluster_history(conn, "insight", viewer=Viewer.ADMIN) == []

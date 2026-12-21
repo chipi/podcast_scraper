@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
+
 pytestmark = pytest.mark.integration
 
 pytest.importorskip("lancedb")
@@ -114,7 +116,9 @@ def test_corpus_search_scoped_to_an_episode_finds_it_on_a_crowded_corpus(tmp_pat
     monkeypatch.setattr(hybrid_search.embedding_loader, "encode", lambda *a, **k: list(QUERY_VEC))
     every_hit_has_a_row(monkeypatch)
 
-    out = structured_corpus_search(tmp_path, "risk", episode_id="ep-target", top_k=1)
+    out = structured_corpus_search(
+        tmp_path, "risk", episode_id="ep-target", top_k=1, viewer=Viewer.ADMIN
+    )
 
     assert not out.get("error"), out
     episodes = [r["metadata"].get("episode_id") for r in out["results"]]

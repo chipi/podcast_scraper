@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
+
 pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient
@@ -51,7 +53,7 @@ def test_on_rows_the_filter_holds_with_the_corpus_dir_absent(
     from tests._corpus_rows import corpus_rows_settled
     from tests.integration.conftest import APP_VALIDATION_CORPUS
 
-    files = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    files = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     video = sorted(str(r.episode_id) for r in files if r.has_video)
     assert video and len(video) < len(files)
     missing = tmp_path / "no-corpus-here"

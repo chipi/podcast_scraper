@@ -11,11 +11,12 @@ import {
   watch,
 } from 'vue'
 import { storeToRefs } from 'pinia'
-import { fetchCorpusEpisodes, fetchCorpusFeeds, type CorpusEpisodeListItem, type CorpusFeedItem } from '../../api/corpusLibraryApi'
+import { fetchCorpusEpisodes, fetchCorpusFeeds, type AudienceFilter, type CorpusEpisodeListItem, type CorpusFeedItem } from '../../api/corpusLibraryApi'
 import { corpusGraphBaselineLoaderKey } from '../../corpusGraphBaseline'
-import LibraryNewsList from './LibraryNewsList.vue'
 import LibraryFilterBar from './LibraryFilterBar.vue'
 import HelpTip from '../shared/HelpTip.vue'
+import InReviewBadge from '../shared/InReviewBadge.vue'
+import OriginalText from '../shared/OriginalText.vue'
 import PodcastCover from '../shared/PodcastCover.vue'
 import { useArtifactsStore } from '../../stores/artifacts'
 import { useCorpusLensStore } from '../../stores/corpusLens'
@@ -167,6 +168,8 @@ const titleQ = ref('')
 const topicQ = ref('')
 /** Only episodes whose bridge topics include at least one corpus multi-member cluster topic. */
 const topicClusterOnly = ref(false)
+/** RFC-138 §6.1 (d): the operator narrows both lists to the shows in review or the published ones. */
+const audience = ref<AudienceFilter>('all')
 
 /** Visible line in the feed list: title when present, else id (no redundant long id in parens). */
 // Feed-row display helpers (`feedRowVisibleLabel`, `feedRowTitleAttr`,
@@ -213,6 +216,7 @@ function clearAllLibraryFilters(): void {
   titleQ.value = ''
   topicQ.value = ''
   topicClusterOnly.value = false
+  audience.value = 'all'
   corpusLens.setPreset('all')
   applySinceDateReloadEpisodesNow()
 }
@@ -293,7 +297,7 @@ async function loadFeeds(): Promise<boolean> {
   }
   feedsLoading.value = true
   try {
-    const body = await fetchCorpusFeeds(root)
+    const body = await fetchCorpusFeeds(root, { audience: audience.value })
     if (libraryFeedsGate.isStale(seq)) {
       return false
     }
@@ -365,6 +369,7 @@ async function loadEpisodes(append: boolean): Promise<void> {
       since: sinceYmd.value.trim() || undefined,
       until: libraryUntilYmd.value.trim() || undefined,
       hasKg: libraryHasKgFilter.value,
+      audience: audience.value,
       extraParams: libraryExtraParams.value,
       limit: LIBRARY_EPISODES_PAGE_SIZE,
       cursor,
@@ -616,6 +621,20 @@ watch(
   { flush: 'post' },
 )
 
+/** RFC-138 §6.1 (d): the audience narrows the feed list too, so both reload. */
+watch(
+  audience,
+  () => {
+    if (!shell.corpusPath.trim() || !shell.healthStatus) {
+      return
+    }
+    subject.clearSubject()
+    void loadFeeds()
+    void loadEpisodes(false)
+  },
+  { flush: 'post' },
+)
+
 watch(sinceYmd, () => {
   scheduleReloadEpisodesFromCorpusLens()
 })
@@ -678,15 +697,6 @@ onBeforeUnmount(() => {
   teardownEpisodesInfiniteObserver()
 })
 
-/** UXS-019: Podcasts (the episode list below) or News (``LibraryNewsList``), when news exists. */
-const LIBRARY_MODES = [
-  { key: 'podcasts', label: 'Podcasts' },
-  { key: 'news', label: 'News' },
-] as const
-const libraryMode = computed({
-  get: () => shell.libraryMode,
-  set: (v: 'podcasts' | 'news') => (shell.libraryMode = v),
-})
 </script>
 
 <template>
@@ -715,29 +725,7 @@ const libraryMode = computed({
         Set <strong>Corpus path</strong> in the status bar below (same as List files).
       </p>
       <template v-else>
-      <div
-        v-if="shell.hasNews"
-        class="flex items-center gap-1 px-2"
-        role="tablist"
-        aria-label="Library content type"
-        data-testid="library-mode"
-      >
-        <button
-          v-for="m in LIBRARY_MODES"
-          :key="m.key"
-          type="button"
-          role="tab"
-          :aria-selected="libraryMode === m.key"
-          class="rounded border px-2 py-0.5 text-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          :class="libraryMode === m.key ? 'border-border font-medium text-surface-foreground' : 'border-transparent text-muted hover:bg-overlay'"
-          :data-testid="`library-mode-${m.key}`"
-          @click="libraryMode = m.key"
-        >
-          {{ m.label }}
-        </button>
-      </div>
-      <LibraryNewsList v-if="shell.hasNews && libraryMode === 'news'" />
-      <div v-else class="flex min-h-0 flex-1 flex-col gap-2">
+      <div class="flex min-h-0 flex-1 flex-col gap-2">
         <LibraryFilterBar
           :feed-filter-id="feedFilterId"
           :since-ymd="sinceYmd"
@@ -749,6 +737,8 @@ const libraryMode = computed({
           @update:feed-filter-id="(v) => (feedFilterId = v)"
           @update:since-ymd="(v) => (sinceYmd = v)"
           @update:topic-cluster-only="(v) => (topicClusterOnly = v)"
+          :audience="audience"
+          @update:audience="(v) => (audience = v)"
           @reset="clearAllLibraryFilters"
         />
         <div class="flex flex-wrap items-center gap-2 px-2 pb-2">
@@ -884,6 +874,7 @@ const libraryMode = computed({
                       <span class="min-w-0 flex-1 truncate font-medium text-surface-foreground">{{
                         e.episode_title
                       }}</span>
+                      <InReviewBadge :audience="e.audience" />
                     </div>
                     <div
                       class="flex min-w-0 max-w-[min(100%,14rem)] shrink-0 items-baseline justify-end gap-2 text-[10px] text-muted"
@@ -940,6 +931,7 @@ const libraryMode = computed({
                       </span>
                     </div>
                   </div>
+                  <OriginalText :title="e.episode_title_original" :show="e.feed_display_title_original" />
                   <p
                     v-if="episodeWhySnippet(e)"
                     data-testid="library-row-why"

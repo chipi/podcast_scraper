@@ -134,6 +134,9 @@ def get_current_user(request: Request) -> User:
     user = get_user(data_dir, str(user_id)) if user_id else None
     if user is None or user.disabled:
         raise HTTPException(status_code=401, detail="Not authenticated.")
+    # For a middleware outside the route: Player marks each response with the viewer class it was
+    # built for, and its service worker caches only the public one (RFC-138).
+    request.state.app_user = user
     return user
 
 

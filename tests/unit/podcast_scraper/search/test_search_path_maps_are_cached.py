@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from podcast_scraper import perf_cache
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import corpus_search
 
 pytestmark = pytest.mark.unit
@@ -52,17 +53,17 @@ def _new_generation(root: Path, stamp: float) -> None:
 def test_each_map_is_built_once_per_corpus_generation(tmp_path, counted) -> None:
     _new_generation(tmp_path, 1_000_000)
     for _ in range(3):
-        corpus_search.cached_episode_gi_paths(tmp_path)
+        corpus_search.cached_episode_gi_paths(tmp_path, viewer=Viewer.ADMIN)
         corpus_search.cached_metadata_relpath_by_scope(tmp_path)
     assert counted == {"gi": 1, "rel": 1}
 
 
 def test_an_ingest_rebuilds_them(tmp_path, counted) -> None:
     _new_generation(tmp_path, 1_000_000)
-    corpus_search.cached_episode_gi_paths(tmp_path)
+    corpus_search.cached_episode_gi_paths(tmp_path, viewer=Viewer.ADMIN)
     corpus_search.cached_metadata_relpath_by_scope(tmp_path)
     _new_generation(tmp_path, 1_000_500)
-    corpus_search.cached_episode_gi_paths(tmp_path)
+    corpus_search.cached_episode_gi_paths(tmp_path, viewer=Viewer.ADMIN)
     corpus_search.cached_metadata_relpath_by_scope(tmp_path)
     assert perf_cache.wait_for_rebuilds()
     assert counted == {"gi": 2, "rel": 2}
@@ -84,5 +85,6 @@ def test_two_searches_walk_the_corpus_once(tmp_path, counted) -> None:
             top_k=5,
             dedupe_kg_surfaces=True,
             collect_cap=5,
+            viewer=Viewer.ADMIN,
         )
     assert counted == {"gi": 1, "rel": 1}

@@ -40,7 +40,8 @@ const graphExpansion = useGraphExpansionStore()
 const artifacts = useArtifactsStore()
 const gf = useGraphFilterStore()
 
-const { sinceYmd, lastAutoLoadWasCapped } = storeToRefs(graphExplorer)
+const { sinceYmd, lastAutoLoadWasCapped, lastAutoLoadEpisodes, relatedEpisodes, lensWidenedNote, drawnCounts } =
+  storeToRefs(graphExplorer)
 const { expandedBySeed } = storeToRefs(graphExpansion)
 const { loading: artifactsLoading } = storeToRefs(artifacts)
 
@@ -56,8 +57,9 @@ const presetBtnClass =
 const presetBtnClassEmbedded =
   'rounded border border-border bg-surface px-1.5 py-px text-[9px] text-surface-foreground hover:bg-overlay/40'
 
-/** Episode anchors visible in the graph after toolbar type filters (matches canvas). */
+/** Episodes drawn; before the canvas has drawn, those in the filtered artifact. */
 const episodeCount = computed(() => {
+  if (drawnCounts.value) return drawnCounts.value.episodes
   const nodes = gf.filteredArtifact?.data?.nodes
   if (!Array.isArray(nodes)) return 0
   let n = 0
@@ -68,11 +70,33 @@ const episodeCount = computed(() => {
 })
 
 const nodeCount = computed(() => {
+  if (drawnCounts.value) return drawnCounts.value.nodes
   const nodes = gf.filteredArtifact?.data?.nodes
   return Array.isArray(nodes) ? nodes.length : 0
 })
 
-const componentCount = computed(() => weaklyConnectedComponentCount(gf.filteredArtifact))
+/**
+ * Episodes a build added on its own (Studio's cluster siblings) are "related", every other drawn
+ * episode "loaded", the operator's own additions included (database's rulings, 2026-12-13 and
+ * 2026-12-14). Related is capped at the episodes drawn: a filter can hide some of them.
+ */
+const episodeSplit = computed(() => {
+  if (lastAutoLoadEpisodes.value == null || artifacts.manualGraphSelection) return null
+  const related = Math.min(relatedEpisodes.value, episodeCount.value)
+  if (related <= 0) return null
+  return { loaded: episodeCount.value - related, related }
+})
+
+/** "(capped)" beside a count above the cap read as if the count were the cap. */
+const showCapped = computed(
+  () =>
+    lastAutoLoadWasCapped.value &&
+    (lastAutoLoadEpisodes.value == null || episodeCount.value <= lastAutoLoadEpisodes.value),
+)
+
+const componentCount = computed(() =>
+  drawnCounts.value ? drawnCounts.value.components : weaklyConnectedComponentCount(gf.filteredArtifact),
+)
 
 /** Cross-episode expand appended artifacts beyond the auto slice — offer one-click restore. */
 const showGraphFullReset = computed(() => Object.keys(expandedBySeed.value).length > 0)
@@ -90,12 +114,14 @@ watch(sinceYmd, () => {
 function applyPreset(days: 7 | 30 | 90): void {
   graphExplorer.setPresetDays(days)
   bumpSinceInputFromStore()
+  graphExplorer.markExplicitLensChoice()
   emit('request-reload')
 }
 
 function applyAll(): void {
   graphExplorer.setAllTime()
   bumpSinceInputFromStore()
+  graphExplorer.markExplicitLensChoice()
   emit('request-reload')
 }
 
@@ -105,6 +131,7 @@ function applySinceInput(): void {
     return
   }
   graphExplorer.setSinceYmd(raw)
+  graphExplorer.markExplicitLensChoice()
   emit('request-reload')
 }
 
@@ -128,11 +155,13 @@ const summaryRootClass = computed(() =>
   <!-- Counts only — top row; ``data-testid="graph-status-line"`` stays on this strip for E2E. -->
   <div v-if="props.variant === 'summary'" :class="summaryRootClass" data-testid="graph-status-line">
     <div class="leading-tight">
-      <span data-testid="graph-status-lens-label">Showing {{ lensLabel }}</span>
+      <span data-testid="graph-status-lens-label">{{ lensWidenedNote ?? `Showing ${lensLabel}` }}</span>
       <span class="text-border"> · </span>
       <span>
         <span data-testid="graph-status-episode-count">{{ episodeCount }}</span>
-        episodes<span v-if="lastAutoLoadWasCapped" data-testid="graph-status-capped"> (capped)</span>
+        episodes<span v-if="episodeSplit" data-testid="graph-status-episode-split">
+          ({{ episodeSplit.loaded }} loaded + {{ episodeSplit.related }} related)</span
+        ><span v-else-if="showCapped" data-testid="graph-status-capped"> (capped)</span>
       </span>
       <span class="text-border"> · </span>
       <span>

@@ -49,7 +49,7 @@ def test_a_new_corpus_token_serves_the_held_facts_while_one_builder_builds(
     builds: List[str] = []
     started, release = threading.Event(), threading.Event()
 
-    def build(root: Path) -> HostFacts:
+    def build(root: Path, *_viewer: object) -> HostFacts:
         if builds:
             started.set()
             assert release.wait(5)

@@ -1,0 +1,44 @@
+=== pair_read c_mv_b 954 SPEAKER_02 SPEAKER_00 'Bethany McLean'
+SPEAKER_02: 25 turns, 591 s, minutes 1.2-54.1; intros ["Capital Isn't"]; says 'Bethany' as vocative x0
+SPEAKER_00: 17 turns, 2046 s, minutes 0.0-42.3; intros []; says 'Bethany' as vocative x0
+others say 'Bethany' as vocative x3
+direct hand-overs between SPEAKER_02 and SPEAKER_00: 14 of 71
+  [3.5m] SPEAKER_02: ...' a way of making us all not pay attention to something really pivotally, pivotally important? And how did you get past that in your own way?'
+           SPEAKER_00: 'Yeah. Okay. So, two very, very interesting questions. Well, first of all, I was a philosophy major in college. Philosophy has a lot of questions like, you know,'
+  [5.5m] SPEAKER_02: ...'ates is misleading. In fact, willfully misleading. And why we should focus instead on taxable income. Can you explain this to our listeners?'
+           SPEAKER_00: "So much of the conversation around taxes has been about the fact that top tax rates have come down significantly since, let's say, the 1970s, 1980s, 1990s. Alth"
+  [6.4m] SPEAKER_02: ...' disingenuous. And I was shocked by this. So can you just back up and explain this? Because I think it really does illuminate your argument.'
+           SPEAKER_00: "Yes. So Warren Buffett published an op-ed called, like, It's Time to Soak the Rich or something like that. And he complained about the fact that his secretary p"
+  [10.9m] SPEAKER_02: ..."ate perhaps a point that you've you've made that it's very important that it stands in name only? In fact, that serves as yet another cloak."
+           SPEAKER_00: "Let's start by looking back about 40 years. Right. When the estate tax was just a normal, well-respected part of the tax system, it wasn't a big political issue"
+  [28.1m] SPEAKER_02: ..."And is it that Congress is captured by the very wealthy or is it that Congress is clueless and doesn't want to understand?"
+           SPEAKER_00: "I think it's three things. One is, sure, they're captured by the wealthy, as we know. I mean, they're always interested in serving the interests of the wealthy,"
+  [28.9m] SPEAKER_02: ..."s. I was once upon a time a math major. I'm supposed to somewhere in my deep, dark past like numbers, too. So let's talk about some numbers."
+           SPEAKER_00: "Thank you so much. You know, I've been wanting to. OK, I just want to throw a couple of numbers out there. And I'm going to use the most simplified version of t"
+rc=0
+=== pair_read c_mv_b 1661 SPEAKER_00 SPEAKER_03 'Casey Newton'
+SPEAKER_00: 33 turns, 1236 s, minutes 0.5-63.5; intros ['Kevin Russe', 'Casey Newn']; says 'Casey' as vocative x4
+SPEAKER_03: 14 turns, 435 s, minutes 25.7-53.3; intros []; says 'Casey' as vocative x1
+others say 'Casey' as vocative x7
+direct hand-overs between SPEAKER_00 and SPEAKER_03: 8 of 95
+  [29.4m] SPEAKER_00: ...'for you, Casey. I was wondering if she were gonna catch up. I appreciate that eye for fashion that you so rarely get in these tech profiles.'
+           SPEAKER_03: "Andrew was our fashionista in the Always. In the writer's room. Always. But that's the kind of thing where, you know, we didn't wanna make too much of that. Rig"
+  [32.4m] SPEAKER_00: ...'se this has, become, like, more salient over the past year as these rivalries heat up and you hear more and more of these scurrilous rumors.'
+           SPEAKER_03: "And while I do think this winds up being a pretty damning portrait of Sam on the whole, you do also point out that in some very real ways, he's the subject of l"
+  [40.7m] SPEAKER_03: ...'ess. Like, okay. So when you pitch this as a nonprofit safety focused research lab that would aggressively comply with all regulation, like,'
+           SPEAKER_00: "were the people who believed that naive to believe it at the time? Right? So that's when the defenses start to feel a little more, like, pressured to me. Yeah. "
+  [41.8m] SPEAKER_00: ..."my question for you guys, and now that you've sort of spent so much time immersed in this company, is what do you think it means for OpenAI?"
+           SPEAKER_03: 'Well, I mean, luckily, we have a really robust independent tech media to you know? So I was gonna tune into TBPN and see what their'
+  [46.9m] SPEAKER_00: ...'nyway, I I just sort of feel like we really are seeing the the the exact pattern that you guys are writing about now repeating in real time.'
+           SPEAKER_03: "Yeah. And, I mean, just to agree with all of this, I think the thing that Kevin's bringing up about given the power of this, why are we focusing on one personal"
+  [47.9m] SPEAKER_03: ..."sion about AGI dictators at all is insane. These guys know it's insane, and yet this seems to be the race that they see themselves being in."
+           SPEAKER_00: "When he was fired, he was brought back in part because I think no one could really imagine an OpenAI without Sam Altman. Do you think that's still the case?"
+rc=0
+=== pair_read c_mv_b 2312 SPEAKER_05 SPEAKER_04 'Michael Barbaro'
+SPEAKER_05: 31 turns, 354 s, minutes 2.4-27.1; intros []; says 'Michael' as vocative x0
+SPEAKER_04: 8 turns, 152 s, minutes 1.0-31.3; intros ['Michael Barbaro', 'The Daily', 'Michael Balboa']; says 'Michael' as vocative x0
+others say 'Michael' as vocative x2
+direct hand-overs between SPEAKER_05 and SPEAKER_04: 1 of 84
+  [1.9m] SPEAKER_04: ..."orter David Gillis, takes us on a tour of its impacts and explains why it could be a harbinger of things to come. It's Monday, December 7th."
+           SPEAKER_05: "David, welcome back to The Daily. Thanks for having me. So as you may remember, and here I'm going to use my theater trailer voice, previously on The Daily, we "
+rc=0

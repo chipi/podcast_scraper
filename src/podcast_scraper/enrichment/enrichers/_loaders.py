@@ -41,7 +41,7 @@ def load_kg(bundle: EpisodeArtifactBundle) -> dict[str, Any]:
     if bundle.item_id is not None:
         from podcast_scraper.enrichment import rows_inputs
 
-        return kg_read_view(rows_inputs.kg_doc(bundle.item_id))
+        return kg_read_view(rows_inputs.enricher_kg(bundle.item_id))
     return kg_read_view(_read_json(bundle.kg_path))
 
 
@@ -50,7 +50,7 @@ def load_gi(bundle: EpisodeArtifactBundle) -> dict[str, Any]:
     if bundle.item_id is not None:
         from podcast_scraper.enrichment import rows_inputs
 
-        return gi_read_view(rows_inputs.gi_doc(bundle.item_id))
+        return gi_read_view(rows_inputs.enricher_gi(bundle.item_id))
     return gi_read_view(_read_json(bundle.gi_path))
 
 

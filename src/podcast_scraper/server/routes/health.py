@@ -21,6 +21,7 @@ from podcast_scraper.corpus_version import (
     MIN_SUPPORTED_CORPUS_CODE_VERSION,
     parse_produced_by_from_manifest_doc,
 )
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search.corpus_scope import episode_artifact_kinds
 from podcast_scraper.server.app_release_store import (
     cache_generation,
@@ -204,7 +205,8 @@ def _rows_have_news() -> bool:
     from podcast_scraper.server.news_access import corpus_has_news
 
     try:
-        return corpus_has_news(Path())
+        # Health is anonymous: whether a shown news item exists, for everyone (RFC-138 §4).
+        return corpus_has_news(Path(), viewer=Viewer.PUBLIC)
     except (SQLAlchemyError, RuntimeError):
         logger.warning("health: the news rows could not be read", exc_info=True)
         return False
@@ -399,7 +401,8 @@ def _content_types(corpus_dir: Path | None) -> list[str]:
         from podcast_scraper.server.news_access import corpus_has_news
 
         try:
-            if corpus_has_news(Path(corpus_dir)):
+            # Anonymous (RFC-138 §4); viewer_access is not imported here, app_auth imports health.
+            if corpus_has_news(Path(corpus_dir), viewer=Viewer.PUBLIC):
                 types.append("news_article")
         except OSError:
             pass

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from podcast_scraper.workflow.token_usage_rollup import (
     rollup_events,
@@ -59,8 +59,14 @@ def usage_rollup_snapshot(
     *,
     group_by: Tuple[str, ...] = ("provider", "model"),
     run_id: Optional[str] = None,
+    keep_file: Optional[Callable[[Path], bool]] = None,
+    keep_event: Optional[Callable[[Dict[str, Any]], bool]] = None,
 ) -> Dict[str, Any]:
     """Roll up ``llm_cost`` telemetry under ``source`` (a corpus dir, run dir, or single log file).
+
+    ``keep_file`` and ``keep_event`` narrow what is read and counted: the route passes them for a
+    viewer who does not see review, so a show in review's files and events are left out (RFC-138
+    §3).
 
     ``group_by`` is validated against :func:`slice_dimensions`; unknown dims fall back to
     ``("provider", "model")``. Returns the rollup (total + per-group), the dimensions available to
@@ -81,9 +87,11 @@ def usage_rollup_snapshot(
     else:
         files = []
 
+    if keep_file is not None:
+        files = [f for f in files if keep_file(f)]
     events: List[Dict[str, Any]] = []
     for f in files:
-        events.extend(_iter_events_from_file(f))
+        events.extend(e for e in _iter_events_from_file(f) if keep_event is None or keep_event(e))
 
     result = rollup_events(events, group_by=gb)
     payload = result.as_dict()

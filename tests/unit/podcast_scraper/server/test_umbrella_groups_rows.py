@@ -31,7 +31,7 @@ def test_served_from_rows_a_theme_and_a_storyline_on_every_episode_are_umbrellas
     _corpus(tmp_path)
     _second_episode(tmp_path)
     _groupings(tmp_path)
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="public")
     shutil.rmtree(tmp_path)
     tmp_path.mkdir()
 

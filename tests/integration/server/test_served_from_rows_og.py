@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.og import build as og_build
 from tests.integration.conftest import APP_VALIDATION_CORPUS
@@ -16,7 +17,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.app]
 
 
 def _cards(root: Path) -> tuple:
-    rows = catalog_cache.cached_catalog(root)
+    rows = catalog_cache.cached_catalog(root, viewer=Viewer.ADMIN)
     rosters = [og_build._episode_roster(root, r) for r in rows]
     feeds = sorted({r.feed_id for r in rows})
     return rosters, [og_build._show_signals(root, f, rows) for f in feeds]

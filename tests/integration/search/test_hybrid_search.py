@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
+
 pytestmark = pytest.mark.integration
 
 pytest.importorskip("lancedb")
@@ -142,6 +144,8 @@ def test_a_search_embeds_its_query_once(corpus, monkeypatch, doc_types):
         return encode(text, *args, **kwargs)
 
     monkeypatch.setattr(hs.embedding_loader, "encode", _counted)
-    outcome = run_corpus_search(corpus, "AI scaling", doc_types=doc_types, top_k=5)
+    outcome = run_corpus_search(
+        corpus, "AI scaling", doc_types=doc_types, top_k=5, viewer=Viewer.ADMIN
+    )
     assert outcome.error is None
     assert calls == ["AI scaling"]

@@ -24,10 +24,13 @@ GUARDED = ("scripts/measure", "scripts/eval", "scripts/audit")
 
 #: Public for good: the corpus change method's tooling (docs/guides/CORPUS_CHANGE_METHOD.md),
 #: which public's upgrade framework runs, and the API memory measurement.
+#: ``m0082/list_from_rows.py`` builds 0082's shipped list from the rows (ids, shas and seqs only),
+#: and a public integration test runs it against the migration's own body rule.
 PUBLIC = {
     "scripts/measure/api_memory.py",
     "scripts/measure/build_outcome.py",
     "scripts/measure/corpus_change_gate.py",
+    "scripts/measure/m0082/list_from_rows.py",
     "scripts/measure/plan_diff_ro.py",
     "scripts/measure/review_verdicts_to_tsv.py",
     "scripts/measure/write_digest_ro.py",

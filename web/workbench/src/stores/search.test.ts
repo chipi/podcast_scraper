@@ -87,3 +87,16 @@ describe('search store: the Type chip on a corpus without news (review 2026-11-1
     expect(search.filters.contentTypes).toEqual(['podcast_episode'])
   })
 })
+
+describe('search store: audience (RFC-138 §6.1 (d))', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('sends the audience the operator picked, all by default', () => {
+    const search = useSearchStore()
+    expect(search.requestOptions('/c').audience).toBe('all')
+    search.filters.audience = 'review'
+    expect(search.requestOptions('/c').audience).toBe('review')
+  })
+})

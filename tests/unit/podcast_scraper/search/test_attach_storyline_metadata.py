@@ -64,3 +64,30 @@ def test_storyline_hits_are_joined_and_orphans_dropped(calls: list[str]) -> None
     assert out[2]["metadata"]["storyline_episode_ids"] == ["e1", "e2"]
     assert out[2]["metadata"]["storyline_label"] == "Alpha"
     assert calls == ["summaries", "episodes"]
+
+
+def test_a_storyline_names_no_episode_in_review_to_the_public(
+    calls: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RFC-138: a storyline is built over every audience, so its member list can hold an episode of
+    a show in review; for a viewer who does not see review that id is left out, and a storyline
+    whose every member is in review is not offered at all. The admin's lists are untouched."""
+    from podcast_scraper.db.viewer import Viewer
+
+    monkeypatch.setattr(corpus_search, "_not_public_episodes", lambda: frozenset({"e2", "e3"}))
+
+    def page() -> list[dict[str, Any]]:
+        return corpus_search._attach_storyline_metadata(
+            [_row("insight", "i1"), _row("storyline", "thc:a"), _row("storyline", "thc:b")],
+            Path("/c"),
+        )
+
+    public = corpus_search._hide_review_members(page(), viewer=Viewer.PUBLIC)
+    assert [r["id"] for r in public] == ["i1", "thc:a"]
+    assert public[1]["metadata"]["storyline_episode_ids"] == ["e1"]
+    admin = corpus_search._hide_review_members(page(), viewer=Viewer.ADMIN)
+    assert [r["metadata"].get("storyline_episode_ids") for r in admin] == [
+        None,
+        ["e1", "e2"],
+        ["e3"],
+    ]

@@ -34,7 +34,7 @@ def served(
     _corpus(tmp_path)
     _second_episode(tmp_path)
     _groupings(tmp_path)
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="public")
     shutil.rmtree(tmp_path)
     tmp_path.mkdir()
 

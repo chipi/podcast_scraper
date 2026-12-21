@@ -248,6 +248,17 @@ def _created_at() -> Column[datetime]:
     return Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
+#: Who sees a source's items (RFC-138 §2): everyone, or ``admin`` accounts only.
+AUDIENCES = ("public", "review")
+AUDIENCE_CHECK = "audience IN ('public', 'review')"
+
+
+def _audience() -> Column[str]:
+    """corpus_0034: ``review`` by default, so a row written before the spec's sync reaches it is
+    hidden, never shown (fail-closed)."""
+    return Column("audience", Text, nullable=False, server_default=text("'review'"))
+
+
 def _surrogate(name: str) -> Column[int]:
     return Column(name, BigInteger, Identity(), primary_key=True)
 
@@ -379,6 +390,12 @@ run_item_outcomes = Table(
     _created_at(),
     Index("run_item_outcomes_run_idx", "run_id"),
     Index("run_item_outcomes_item_idx", "item_id"),
+    # The skip gate's lookup of an episode's refusal, before its download (corpus_0036).
+    Index(
+        "run_item_outcomes_refused_idx",
+        text("(detail ->> 'episode_id')"),
+        postgresql_where=text("outcome = 'language_refused'"),
+    ),
 )
 
 # What produced a row (stage, method version, model, prompt hash, git sha, run).
@@ -502,6 +519,8 @@ sources = Table(
     Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     # corpus_0010: the feed fields the catalog row reads that no column holds.
     Column("type_attrs", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    _audience(),
+    CheckConstraint(AUDIENCE_CHECK, name="sources_audience_check"),
     UniqueConstraint("natural_id", name="sources_natural_id_key"),
     UniqueConstraint("raw_feed_id", name="sources_raw_feed_id_key"),
     Index("sources_artwork_idx", "artwork_asset_id"),
@@ -551,6 +570,9 @@ content_items = Table(
     Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     # corpus_0008: the source columns this item states; the source row is merged from them.
     Column("source_attrs", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    # corpus_0034: the source's audience, denormalised so the visibility rule needs no join.
+    _audience(),
+    CheckConstraint(AUDIENCE_CHECK, name="content_items_audience_check"),
     # corpus_0027: the episode's artwork, moved from the dropped item_cards; the assets importer
     # (row 14) links it.
     Column(
@@ -654,6 +676,36 @@ documents = Table(
         postgresql_where=text("supersedes_id IS NULL"),
     ),
     Index("documents_supersedes_idx", "item_id", "kind", "variant", "supersedes_id"),
+)
+
+# An (item, kind, variant) a migration took away and no writer may write again (corpus_0038):
+# the writers read it by its key before they write a document, so a stale file of the item cannot
+# bring back what the migration deleted. One row per series; it follows its item.
+documents_retired = Table(
+    "documents_retired",
+    corpus_metadata,
+    Column("item_id", BigInteger, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("variant", Text, nullable=False),
+    Column("migration_id", BigInteger, nullable=False),
+    Column("retired_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    PrimaryKeyConstraint("item_id", "kind", "variant", name="documents_retired_pkey"),
+    ForeignKeyConstraint(
+        ["item_id"],
+        ["content_items.item_id"],
+        name="documents_retired_item_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["migration_id"],
+        ["corpus_migrations.migration_id"],
+        name="documents_retired_migration_fkey",
+    ),
+    CheckConstraint("kind IN ('transcript', 'article')", name="documents_retired_kind_check"),
+    CheckConstraint(
+        "variant IN ('raw', 'cleaned', 'adfree', 'en')", name="documents_retired_variant_check"
+    ),
+    Index("documents_retired_migration_idx", "migration_id"),
 )
 
 _SCOPES = "'person', 'organisation', 'topic', 'object'"
@@ -872,6 +924,14 @@ segments = Table(
         f"voice_type IS NULL OR voice_type IN ({_VOICE_TYPES})", name="segments_voice_type_check"
     ),
     Index("segments_speaker_idx", "speaker_id"),
+    # The commercial segments a quote of the same document covers (corpus_0037).
+    Index(
+        "segments_commercial_idx",
+        "item_id",
+        "document_id",
+        "seq",
+        postgresql_where=text("voice_type = 'commercial'"),
+    ),
     postgresql_partition_by="HASH (item_id)",
 )
 
@@ -988,6 +1048,8 @@ corpus_incidents = Table(
     Column("feed_url", Text, nullable=True),
     Column("episode_id", Text, nullable=True),
     _created_at(),
+    # What a batch's rollup counts an episode with no id by (corpus_0036).
+    Column("episode_idx", Integer, nullable=True),
     Index("corpus_incidents_created_idx", text("created_at DESC")),
     Index("corpus_incidents_run_idx", "run_id"),
 )
@@ -1000,8 +1062,31 @@ parked_items = Table(
     Column("feed_url", Text, nullable=True),
     Column("stage", Text, nullable=True),
     Column("failures", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
-    Column("parked_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    # NULL while the item is counting failures below the threshold (corpus_0036).
+    Column("parked_at", DateTime(timezone=True), nullable=True),
     Column("released_at", DateTime(timezone=True), nullable=True),
+)
+
+# An episode's processing manifest in one run directory, ``<transcript-base>.manifest.json``
+# (corpus_0036): its block per stage and the roll-ups over them. A new run starts a new manifest, as
+# it starts a new file. ``processing_stages`` keeps each run's blocks.
+processing_manifests = Table(
+    "processing_manifests",
+    corpus_metadata,
+    Column("episode_id", Text, primary_key=True),
+    # The run directory's name, which the file's path holds.
+    Column("run_dir", Text, primary_key=True),
+    Column("feed_id", Text, nullable=True),
+    Column("run_id", Text, nullable=True),
+    Column("schema_version", Integer, nullable=False),
+    Column("stages", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    Column("quality_flags", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("cost_usd_total", DOUBLE_PRECISION, nullable=False, server_default=text("0")),
+    Column("pipeline_composition_version", Text, nullable=True),
+    Column("git_sha", Text, nullable=True),
+    Column("git_dirty", Boolean, nullable=True),
+    Column("generated_at", DateTime(timezone=True), nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
 )
 
 # A source's events, which ``show_metadata`` reads (``show_events/*.jsonl``).
@@ -1928,6 +2013,30 @@ entity_item_counts = Table(
         ["entity_id"], ["entities.entity_id"], name="entity_item_counts_entity_fkey"
     ),
     Index("entity_item_counts_entity_idx", "entity_id"),
+)
+# The same counts split by the type of the item they are on (``content_items.content_type``; an
+# insight counts under its item's type): per build and entity, the sums over the types are the
+# entity_item_counts row's items and insights (RFC-139 §1, corpus_0035). An umbrella with no items
+# has no row here.
+entity_type_counts = Table(
+    "entity_type_counts",
+    corpus_metadata,
+    Column("build_id", BigInteger, nullable=False),
+    Column("entity_id", BigInteger, nullable=False),
+    Column("content_type", Text, nullable=False),
+    Column("items", Integer, nullable=False),
+    Column("insights", Integer, nullable=False),
+    PrimaryKeyConstraint("build_id", "entity_id", "content_type", name="entity_type_counts_pkey"),
+    ForeignKeyConstraint(
+        ["build_id"],
+        ["projection_builds.build_id"],
+        name="entity_type_counts_build_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["entity_id"], ["entities.entity_id"], name="entity_type_counts_entity_fkey"
+    ),
+    Index("entity_type_counts_entity_idx", "entity_id"),
 )
 # The same per ISO week (the Monday, UTC), which replaces temporal_velocity's file.
 entity_weeks = Table(

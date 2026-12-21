@@ -50,6 +50,7 @@ from sqlalchemy import insert, or_, select, update
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.builders.bridge_artifact_paths import bridge_json_path_adjacent_to_metadata
+from podcast_scraper.db import audience
 from podcast_scraper.db.corpus_flags import item_flags
 from podcast_scraper.db.corpus_keys import is_news, KeyNotDerivable, source_natural_id
 from podcast_scraper.db.corpus_rows import (
@@ -60,7 +61,7 @@ from podcast_scraper.db.corpus_rows import (
     source_attrs,
     source_row_for,
 )
-from podcast_scraper.db.corpus_writer import mark_has_transcript
+from podcast_scraper.db.corpus_writer import mark_has_transcript, publisher_entity_id
 from podcast_scraper.db.importers.corpus_documents import (
     ARTICLE,
     DocumentRefused,
@@ -79,13 +80,21 @@ from podcast_scraper.db.importers.podcast_modules import (
     import_item_sidecars,
     import_podcast_modules,
     read_time_maps,
+    read_translation,
 )
 from podcast_scraper.db.schema import content_items, sources
 from podcast_scraper.languages import episode_language
 from podcast_scraper.publishers import load_registry, Registry
 from podcast_scraper.search.corpus_scope import discover_metadata_files
+from podcast_scraper.translation.english import show_translation
 
 _SUFFIX = ".metadata.json"
+
+
+class UnlistedSource(ValueError):
+    """A source the import would insert has no audience: no declared spec entry states one and
+    the caller named none for an unlisted source. A default here once put every show of a
+    restore with no spec in review, which empties every public read (RFC-138 §2)."""
 
 
 @dataclass
@@ -285,7 +294,8 @@ def _write_documents(
     else:
         files = transcript_files(directory, base, episode_language(dict(member.doc)))
         written = import_documents(conn, item_id, files)
-        modules = import_podcast_modules(conn, item_id, files, written)
+        live = [f for f in files if f.variant in {d.variant for d in written}]
+        modules = import_podcast_modules(conn, item_id, live, written)
         kind = TRANSCRIPT
     return written, kind, modules
 
@@ -314,19 +324,33 @@ def _upsert_item(conn: Connection, row: dict[str, Any]) -> int:
     if clash is not None:
         raise DocumentRefused(f"its slug or (source, external id) is {clash}'s")
     item_id = conn.execute(
-        insert(content_items).values(**row).returning(content_items.c.item_id)
+        insert(content_items)
+        .values(**row, audience=audience.of_source(row["source_id"]))
+        .returning(content_items.c.item_id)
     ).scalar_one()
     return item_id
 
 
-def _source_id(conn: Connection, row: dict[str, Any]) -> tuple[int, bool]:
+def _source_id(
+    conn: Connection, row: dict[str, Any], *, unlisted: Optional[str]
+) -> tuple[int, bool]:
+    """The source's id, inserting it when missing with its declared spec entry's audience
+    (``audience.declare``), else ``unlisted`` (RFC-138 §2); with neither, :class:`UnlistedSource`.
+    A stored source keeps its own."""
     found = conn.execute(
         select(sources.c.source_id).where(sources.c.natural_id == row["natural_id"])
     ).scalar_one_or_none()
     if found is not None:
         return found, False
+    named = audience.declared_for(row) or unlisted
+    if named is None:
+        raise UnlistedSource(
+            f"source {row['natural_id']} is new and no feeds spec entry names its audience: "
+            "pass the stamped spec (--feeds-spec) or the audience of a source no entry names "
+            "(--unlisted public|review)"
+        )
     source_id: int = conn.execute(
-        insert(sources).values(**row).returning(sources.c.source_id)
+        insert(sources).values(**row, audience=named).returning(sources.c.source_id)
     ).scalar_one()
     return source_id, True
 
@@ -337,11 +361,14 @@ def import_corpus(
     *,
     registry: Optional[Registry] = None,
     derived: bool = True,
+    unlisted: Optional[str] = None,
 ) -> ImportReport:
     """Write the corpus at ``corpus_root`` as sources, items and documents, in the caller's
     transaction; returns what was written and refused. ``derived`` False leaves the enricher
     outputs and the groupings to :func:`import_derived`, run after the identity and GI imports;
-    with ``derived`` the ``corpus_rows_imported`` stage hooks write those (Common's) first."""
+    with ``derived`` the ``corpus_rows_imported`` stage hooks write those (Common's) first. A
+    source it inserts is in its declared spec entry's audience, else ``unlisted``; with neither,
+    :class:`UnlistedSource` is raised and the caller's transaction writes nothing."""
     root = Path(corpus_root)
     report = ImportReport()
     members, report.refused = _members(root)
@@ -349,6 +376,7 @@ def import_corpus(
     time_maps = read_time_maps(root)
 
     sources_by_relpath: dict[str, int] = {}
+    source_keys: dict[str, int] = {}
     by_source: dict[str, list[_Member]] = collections.defaultdict(list)
     for member in members:
         try:
@@ -359,12 +387,15 @@ def import_corpus(
     for source_key in sorted(by_source):
         group = by_source[source_key]
         served = [m.doc for m in group if served_for(m.doc) == SERVED]
+        # One feed, one show file (#2776): its English name, description and category.
+        show = None if is_news(group[0].doc) else show_translation(group[0].path)
         try:
-            row = source_row_for(served or [m.doc for m in group], registry=registry)
+            row = source_row_for(served or [m.doc for m in group], registry=registry, show=show)
         except ValueError as exc:
             report.refused.extend((m.relpath, f"source {source_key}: {exc}") for m in group)
             continue
-        source_id, inserted = _source_id(conn, row)
+        source_id, inserted = _source_id(conn, row, unlisted=unlisted)
+        source_keys[source_key] = source_id
         report.sources += int(inserted)
         sources_by_relpath.update((m.relpath, source_id) for m in group)
         for member in group:
@@ -377,12 +408,17 @@ def import_corpus(
                         has_bridge=os.path.isfile(
                             bridge_json_path_adjacent_to_metadata(str(member.path))
                         ),
+                        translation=(
+                            None
+                            if is_news(member.doc)
+                            else read_translation(*_transcripts_of(member))
+                        ),
                     )
                 }
                 item["source_id"] = source_id
                 # The source columns this item states: the pipeline's writer merges a source again
                 # from its items' source_attrs, so an imported item must carry its own.
-                item["source_attrs"] = source_attrs(member.doc, registry=registry)
+                item["source_attrs"] = source_attrs(member.doc, registry=registry, show=show)
                 item_id = _upsert_item(conn, item)
                 written, kind, modules = _write_documents(conn, item_id, member)
                 sidecars, skipped = _write_sidecars(
@@ -413,6 +449,14 @@ def import_corpus(
                 report.kg_edges_unstored.update(written_kg.unstored)
             if kind:
                 report.by_kind[kind] += documents
+    # After the items' KG, which writes the publishers' org entities: as the pipeline's writer
+    # sets it (corpus_writer.merge_source), so a restore does not bring the NULLs back.
+    for source_key, source_id in sorted(source_keys.items()):
+        conn.execute(
+            update(sources)
+            .where(sources.c.source_id == source_id)
+            .values(publisher_id=publisher_entity_id(conn, registry, source_key))
+        )
     fingerprints = import_fingerprints(conn, root, sources_by_relpath)
     report.fingerprints = fingerprints.rows
     report.refused.extend(fingerprints.refused)
@@ -452,6 +496,10 @@ def import_derived(conn: Connection, corpus_root: Path) -> ImportReport:
         selected.append(member.relpath)
     _write_derived(conn, root, selected, report)
     _flags_from_rows(conn)
+    from podcast_scraper.upgrade.rows import bump_corpus_revision
+
+    # What is served changed (groupings, outputs, flags): last in the transaction (rule 7).
+    bump_corpus_revision(conn)
     return report
 
 

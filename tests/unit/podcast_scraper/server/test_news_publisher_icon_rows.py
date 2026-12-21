@@ -18,6 +18,7 @@ from podcast_scraper.db import engines
 from podcast_scraper.db.importers.corpus_items import import_corpus
 from podcast_scraper.db.schema import assets, entities
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.publishers import load_registry
 from tests._corpus_rows import corpus_rows_settled
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
@@ -41,7 +42,7 @@ def test_a_publisher_with_a_registered_logo_carries_its_icon_url(
     monkeypatch.setenv("PODCAST_PUBLISHERS_FILE", str(REGISTRY))
     root = tmp_path / "corpus"
     shutil.copytree(FIXTURE, root, ignore=shutil.ignore_patterns("lance_index"))
-    import_corpus(conn, root, registry=load_registry())
+    import_corpus(conn, root, registry=load_registry(), unlisted="public")
     shutil.rmtree(root)
     root.mkdir()
     conn.execute(
@@ -65,7 +66,7 @@ def test_a_publisher_with_a_registered_logo_carries_its_icon_url(
 
     perf_cache.clear()
     with corpus_rows_settled():
-        items = news_access.cached_served_items(root)
+        items = news_access.cached_served_items(root, viewer=Viewer.ADMIN)
     perf_cache.clear()
     conn.rollback()
     icons = {

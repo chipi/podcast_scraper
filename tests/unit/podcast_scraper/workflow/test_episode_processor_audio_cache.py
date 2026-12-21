@@ -99,6 +99,40 @@ class TestCacheAwareDownload:
         assert mine and mine[0]["origin"] == "pipeline_download"
         assert mine[0]["byte_identical_to_transcribed_audio"] is True
 
+    def test_an_unconfirmed_upload_stamps_no_provenance(self, tmp_path):
+        # Batch 3 item 37: a provenance row is the only thing that makes the audio reference say
+        # `archived: true` (Common reads the guids from this file). An upload that failed or timed
+        # out (prod 2026-12-11, the archive holding only a `.partial`) must leave no row, so the
+        # reference says `archived: false`; the download itself still succeeds.
+        import json
+
+        cfg = create_test_config(audio_cache_dir=str(tmp_path / "cache"))
+        episode = _episode_with_guid("g-unconfirmed")
+        corpus = tmp_path / "corpus"
+        (corpus / ".podcast_scraper").mkdir(parents=True)
+        prov = corpus / ".podcast_scraper" / "audio-archive-provenance.jsonl"
+        prov.write_text(json.dumps({"guid": "g-other", "origin": "backfill"}) + "\n")
+
+        def fake_download(url, ua, timeout, out_path):
+            os.makedirs(os.path.dirname(out_path), exist_ok=True)
+            with open(out_path, "wb") as fh:
+                fh.write(b"unconfirmed-audio" * 100)
+            return True, 1700
+
+        with (
+            patch.object(
+                episode_processor.downloader, "http_download_to_file", side_effect=fake_download
+            ),
+            patch("podcast_scraper.utils.audio_cache.store_via", return_value=None),
+        ):
+            ok, _, _ = episode_processor._download_or_reuse_media(
+                episode, cfg, str(tmp_path / "run1" / "ep.mp3"), None, str(corpus)
+            )
+
+        assert ok is True
+        rows = [json.loads(x) for x in prov.read_text().splitlines() if x.strip()]
+        assert [r["guid"] for r in rows] == ["g-other"]
+
     def test_refetch_with_preexisting_archive_object_is_not_byte_identical(self, tmp_path):
         # #1789 H1: when the archive already holds an object for this GUID, store_via dedupes
         # instead of uploading. The cold object may be a different (dynamic-ad re-encoded) copy,

@@ -444,6 +444,12 @@ def is_source_layer_chunk(meta: Mapping[str, Any]) -> bool:
     return meta.get(INDEX_LAYER_KEY) == INDEX_LAYER_SOURCE
 
 
+def is_source_layer_id(doc_id: str) -> bool:
+    """True when ``doc_id`` names a source-layer chunk (``…:src``). The LanceDB tables store no
+    :data:`INDEX_LAYER_KEY`, so a served hit takes its marker from its id."""
+    return doc_id.endswith(f":{_SOURCE_LAYER_ID_SUFFIX}")
+
+
 def _source_layer_body(
     episode_root: Path, doc: Dict[str, Any], indexed_language: Optional[str]
 ) -> "Optional[tuple[Path, str]]":
@@ -582,21 +588,32 @@ def _episode_text_rows(
     description: Any,
     short_summary: Any,
     bullets: Any,
+    title_original: Any = None,
+    description_original: Any = None,
 ) -> List[Tuple[str, str, Dict[str, Any]]]:
     """The episode-level metadata rows: title, description, short summary, then one per summary
     bullet, each only when it has text. A bullet's id is its index in ``bullets`` as given, empty
     ones included. The one place these become rows: the file build and ``search.rows_source`` both
-    call it."""
+    call it. A translated episode's source title and description (#2776) follow its English ones
+    as rows of the same kind, so a search in the original language finds it."""
     rows: List[Tuple[str, str, Dict[str, Any]]] = []
-    for doc_type, matched_field, source_id, raw in (
-        ("episode_title", "title", episode_id, title),
-        ("episode_description", "description", episode_id, description),
-        ("summary_short", "summary", "short_summary", short_summary),
+    for doc_type, matched_field, source_id, raw, suffix in (
+        ("episode_title", "title", episode_id, title, ""),
+        ("episode_title", "title_original", episode_id, title_original, ":original"),
+        ("episode_description", "description", episode_id, description, ""),
+        (
+            "episode_description",
+            "description_original",
+            episode_id,
+            description_original,
+            ":original",
+        ),
+        ("summary_short", "summary", "short_summary", short_summary, ""),
     ):
         if isinstance(raw, str) and raw.strip():
             rows.append(
                 (
-                    f"{doc_type}:{scope_tag}",
+                    f"{doc_type}:{scope_tag}{suffix}",
                     raw.strip(),
                     {
                         "doc_type": doc_type,
@@ -731,16 +748,28 @@ def _collect_docs_for_episode(  # noqa: C901
         if isinstance(ts_raw, list):
             chunk_ts = [cast(Dict[str, Any], x) for x in ts_raw if isinstance(x, dict)]
     summary_block: Dict[str, Any] = summary if isinstance(summary, dict) else {}
+    # English as the rows serve it (#2776): the same function over the translation file.
+    from podcast_scraper.translation.english import episode_translation, with_english
+
+    source_title = ep.get("title")
+    source_description = ep.get("description")
+    title, english_attrs = with_english(
+        source_title if isinstance(source_title, str) else "",
+        {"description": source_description} if isinstance(source_description, str) else {},
+        episode_translation(metadata_path, doc),
+    )
     rows.extend(
         _episode_text_rows(
             scope_tag,
             episode_id,
             raw_feed_id,
             published,
-            title=ep.get("title"),
-            description=ep.get("description"),
+            title=title or source_title,
+            description=english_attrs.get("description", source_description),
             short_summary=summary_block.get("short_summary"),
             bullets=summary_block.get("bullets") or [],
+            title_original=english_attrs.get("title_original"),
+            description_original=english_attrs.get("description_original"),
         )
     )
 

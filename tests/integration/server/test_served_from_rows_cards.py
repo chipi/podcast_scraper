@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
+
 pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient  # noqa: E402
@@ -34,7 +36,7 @@ def test_every_card_has_the_same_transcript_and_moments_flags_from_rows_as_from_
 ) -> None:
     from tests._corpus_rows import corpus_rows_settled
 
-    rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     assert rows
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     from_files = [row_to_summary(APP_VALIDATION_CORPUS, row) for row in rows]
@@ -66,7 +68,7 @@ def test_served_from_rows_the_cards_flags_are_the_rows_with_no_file_read(
 
     from podcast_scraper.server import content_source
 
-    row = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)[0]
+    row = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)[0]
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
 
     def _no_file(*_a: object, **_k: object) -> bool:
@@ -85,7 +87,7 @@ def test_the_episode_detail_is_served_with_the_corpus_dir_absent(
 ) -> None:
     from tests._corpus_rows import corpus_rows_settled
 
-    row = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)[0]
+    row = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)[0]
     params = {"metadata_relpath": row.metadata_relative_path}
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     with corpus_rows_settled():
@@ -132,7 +134,7 @@ def test_an_episode_not_in_the_rows_is_still_a_404(
 ) -> None:
     from tests._corpus_rows import corpus_rows_settled
 
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     client = TestClient(create_app(missing, static_dir=False))
     params = {"path": str(missing), "metadata_relpath": "feeds/x/run_1/metadata/nope.metadata.json"}
@@ -150,7 +152,7 @@ def test_similar_finds_its_source_episode_in_the_rows_with_the_corpus_dir_absent
     route answers 200 with its error, not the 404 the metadata gate gave."""
     from tests._corpus_rows import corpus_rows_settled
 
-    row = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)[0]
+    row = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)[0]
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     client = TestClient(create_app(missing, static_dir=False))
     with corpus_rows_settled():

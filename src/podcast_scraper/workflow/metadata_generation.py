@@ -55,17 +55,21 @@ if TYPE_CHECKING:
 else:
     Episode = models.Episode  # type: ignore[assignment]
     RssFeed = models.RssFeed  # type: ignore[assignment]
+from podcast_scraper.workflow.run_key import run_key_of
+
 from .. import stage_hooks
 from ..exceptions import (
     ProviderRuntimeError,
     RecoverableSummarizationError,
     TRANSIENT_SUMMARY_FAILURES,
 )
+from ..preprocessing.core import drop_furniture_bullets, sanitize_summary
 from ..providers.resilience import ResilienceFuseOpenError
-from ..schemas.summary_schema import parse_summary_output
+from ..schemas.summary_schema import parse_summary_output, ParseResult
 from ..utils import filesystem, llm_call_fuse
 from ..utils.log_redaction import format_exception_for_log, redact_for_log
 from ..utils.utc import utc_iso, utc_now
+from . import transcript_writes
 from .transcript_resolution import resolve_text_path, TranscriptPurpose
 from .worklist_report import mark_worklist_completed, rss_guid
 
@@ -210,7 +214,9 @@ def _recoverable_summary_content_reason(exc: BaseException) -> Optional[str]:
     genuine provider break that must still hard-fail.
 
     Recoverable content failures:
-      - GuardrailViolation (ADR-099) — e.g. finish_reason_length after the bounded re-rolls (#1409).
+      - GuardrailViolation (ADR-099) — e.g. finish_reason_length (#1409). The bullets summary's
+        length cut is retried once inside summarize unless it is a run-on (#193a); there is no
+        re-roll here for it (the ADR-148 re-roll is for a schema-parse failure).
       - provider content-inspection rejection — OpenAI 400 ``data_inspection_failed`` (#1480): the
         provider refused THIS input, so a retry cannot help; the episode should not be lost over it.
     """
@@ -1930,6 +1936,26 @@ def _check_summary_faithfulness(
         return False, []
 
 
+def parse_summary_reply(text: Any, provider: Any) -> ParseResult:
+    """A provider's summary reply, parsed as it came, then cleaned bullet by bullet.
+
+    Nothing is deleted from the reply before parsing: a pattern run over the raw JSON cut prod's
+    bullets at the word "transcript" (item 886, 2026-12-07). After parsing, a bullet that is page
+    furniture as a whole is dropped and the rest get their whitespace tidied. A reply whose every
+    bullet is furniture fails, so the episode re-rolls (ADR-148) instead of storing it.
+    """
+    result = parse_summary_output(text, provider, episode_title=None)
+    if result.schema is None or not result.schema.bullets:
+        return result
+    kept = [
+        b for b in (sanitize_summary(b) for b in drop_furniture_bullets(result.schema.bullets)) if b
+    ]
+    if not kept:
+        return ParseResult(schema=None, success=False, error="every bullet is page furniture")
+    result.schema.bullets = kept
+    return result
+
+
 def _auto_repair_summary(summary_text: str, out_of_source_entities: List[str], nlp: Any) -> str:
     """Auto-repair summary by removing sentences containing out-of-source entities.
 
@@ -2884,8 +2910,7 @@ def _generate_episode_summary(  # noqa: C901
                             cleaned_path = transcript_path_obj.parent / (
                                 transcript_path_obj.stem + ".cleaned" + transcript_path_obj.suffix
                             )
-                            with open(cleaned_path, "w", encoding="utf-8") as f:
-                                f.write(cleaned_for_file)
+                            transcript_writes.write_transcript_text(cleaned_path, cleaned_for_file)
                             logger.debug(
                                 "[%s] Saved cleaned transcript to: %s",
                                 episode_idx,
@@ -2962,8 +2987,7 @@ def _generate_episode_summary(  # noqa: C901
                         cleaned_path = transcript_path_obj.parent / (
                             transcript_path_obj.stem + ".cleaned" + transcript_path_obj.suffix
                         )
-                        with open(cleaned_path, "w", encoding="utf-8") as f:
-                            f.write(cleaned_text)
+                        transcript_writes.write_transcript_text(cleaned_path, cleaned_text)
                         logger.debug(
                             "[%s] Saved cleaned transcript to: %s",
                             episode_idx,
@@ -3048,17 +3072,6 @@ def _generate_episode_summary(  # noqa: C901
                     logger.error("%s", redact_for_log(error_msg))
                     raise RuntimeError(redact_for_log(error_msg))
 
-            # Sanitize summary to remove page furniture and artifacts (Issue #389)
-            # Only sanitize if we have a string
-            if short_summary and isinstance(short_summary, str):
-                from ..preprocessing.core import sanitize_summary
-
-                short_summary = sanitize_summary(short_summary)
-                logger.debug(
-                    "[%s] Applied post-summary sanitization to remove page furniture",
-                    episode_idx,
-                )
-
             # Safely get length - handle Mock objects in tests
             try:
                 summary_length = len(short_summary) if short_summary else 0
@@ -3109,7 +3122,7 @@ def _generate_episode_summary(  # noqa: C901
                         text_for_parsing = res["summary_text"]
                     elif "text" in res:
                         text_for_parsing = res["text"]
-                return parse_summary_output(text_for_parsing, summary_provider, episode_title=None)
+                return parse_summary_reply(text_for_parsing, summary_provider)
 
             # Parse using normalized schema - REQUIRED
             parse_result = _parse_summary(result, short_summary)
@@ -4220,6 +4233,7 @@ def _write_downstream_manifest_blocks(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
+            run_key=run_key_of(cfg),
         )
 
     if gi_meta is not None:
@@ -4245,6 +4259,7 @@ def _write_downstream_manifest_blocks(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
+            run_key=run_key_of(cfg),
         )
 
     if kg_meta is not None:
@@ -4267,6 +4282,7 @@ def _write_downstream_manifest_blocks(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
+            run_key=run_key_of(cfg),
         )
 
 
@@ -4380,6 +4396,7 @@ def _record_analysis_skipped(
                 episode_id=episode_id,
                 feed_id=getattr(cfg, "rss_url", None),
                 run_id=_resolved_run_id(cfg),
+                run_key=run_key_of(cfg),
             )
         except Exception:  # noqa: BLE001 — the manifest never fails the episode
             logger.debug("could not record %s as skipped", stage, exc_info=True)
@@ -4427,6 +4444,7 @@ def _record_type_skips(
                 episode_id=episode_id,
                 feed_id=getattr(cfg, "rss_url", None),
                 run_id=_resolved_run_id(cfg),
+                run_key=run_key_of(cfg),
             )
         except Exception:  # noqa: BLE001 — the manifest never fails the item
             logger.debug("could not record %s as skipped", stage, exc_info=True)
@@ -4501,16 +4519,23 @@ def _sync_corpus_rows(
     path is relative to ``output_dir`` or absolute (``/app/output/...``). A later transcript
     version records the change the run's ``pipeline_stage`` makes (``change_kind_for``).
     ``written`` (:func:`files_written`) is what the sync may replace an existing item's rows from
-    under rows (``corpus_writer.sync_episode``)."""
+    under rows (``corpus_writer.sync_episode``); the transcript files the episode's run wrote
+    through ``transcript_writes`` join it, and are cleared once the sync has taken them (a
+    deferred sync keeps them in its entry)."""
     from ..db.corpus_writer import change_kind_for, sync_episode
 
     transcript = Path(output_dir) / transcript_relpath if transcript_relpath else None
-    return sync_episode(
-        Path(metadata_path),
-        transcript,
-        change_kind=change_kind_for(pipeline_stage),
-        written=written,
-    )
+    transcripts = transcript_writes.written_transcripts(transcript) if transcript else []
+    try:
+        return sync_episode(
+            Path(metadata_path),
+            transcript,
+            change_kind=change_kind_for(pipeline_stage),
+            written=[*written, *transcripts],
+        )
+    finally:
+        if transcript:
+            transcript_writes.forget(transcript)
 
 
 def generate_episode_metadata(  # noqa: C901
@@ -4700,13 +4725,14 @@ def generate_episode_metadata(  # noqa: C901
             feed_id=feed_id,
             run_id=_resolved_run_id(cfg),
             # S2.4's title decision: the EPISODE title goes through the translator so the roster
-            # reads it in English (§5.4 C-6). The SHOW name deliberately does not — ADR-157
-            # measured the model renaming `Sesiones de Sendero` to `Trail Sessions`, and a show's
-            # name is its identity on every surface, in search, and in every listener's saved
-            # library.
+            # reads it in English (§5.4 C-6). The SHOW name is translated once per feed
+            # (`run_show_translation`, D-42 as amended 2026-12-10); here it only reaches the stage
+            # to be protected in the transcript.
             episode_title=getattr(episode, "title", None),
-            # The names the episode states about itself (`translation_protect_names`).
-            episode_description=getattr(episode, "description", None),
+            # The description this metadata stores, not the episode model's: the import serves
+            # its English only when the stage hashed that same string (#2776), and the model's
+            # keeps paragraphs this one does not.
+            episode_description=episode_description,
             feed_title=getattr(feed, "title", None),
         )
 

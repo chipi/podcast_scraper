@@ -28,6 +28,10 @@ export type CorpusDigestRow = {
   feed_description?: string | null
   episode_id: string | null
   episode_title: string
+  /** A translated item's source texts, beside their English (#2776); left out for English ones. */
+  episode_title_original?: string | null
+  feed_display_title_original?: string | null
+  feed_description_original?: string | null
   publish_date: string | null
   published_at?: string | null
   summary_title: string | null

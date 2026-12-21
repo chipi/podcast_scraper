@@ -24,8 +24,9 @@ def transcript_cache_stem(
     provider_name: Optional[str] = None,
     model: Optional[str] = None,
     preprocessing: Optional[str] = None,
+    speakers: Optional[str] = None,
 ) -> str:
-    """Cache filename stem: audio hash plus a provider/model/preprocessing fingerprint.
+    """Cache filename stem: audio hash plus a provider/model/preprocessing/speakers fingerprint.
 
     ``audio_hash`` is taken over the *original* media, but the transcriber never sees that file —
     it sees the **preprocessed** one. So the preprocessing settings are part of what produced the
@@ -33,10 +34,16 @@ def transcript_cache_stem(
     re-serves a transcript built under the old settings. That is exactly what happened in #1173,
     where transcripts cut from silence-stripped audio (and therefore carrying drifted timestamps)
     were replayed even after the preprocessor was fixed.
+
+    ``speakers`` names the speaker stage that ran after ASR (#2775). A hit returns before that
+    stage, so an entry without speakers replayed to a run that diarizes left the episode with no
+    speakers, and a non-English episode was never translated.
     """
-    if not provider_name and not model and not preprocessing:
+    if not provider_name and not model and not preprocessing and not speakers:
         return audio_hash
     fp_source = f"{provider_name or ''}|{model or ''}|{preprocessing or ''}"
+    if speakers:
+        fp_source += f"|{speakers}"
     fp = hashlib.sha256(fp_source.encode("utf-8")).hexdigest()[:8]
     return f"{audio_hash}_{fp}"
 
@@ -49,16 +56,20 @@ def _legacy_entry_matches(
     cache_data: Dict[str, Any],
     provider_name: Optional[str],
     model: Optional[str],
+    speakers: Optional[str] = None,
 ) -> bool:
     """True if a bare-hash (legacy) cache entry is safe to serve for this request.
 
     Only when the requested provider/model match the entry's recorded values. A
     pre-Wave-3 entry has no ``provider``/``model`` fields, so it does not match a
     fingerprinted request and is treated as a miss (regenerated once on upgrade).
+    No legacy entry records ``speakers``, so none is served to a request that names them.
     """
     if provider_name and cache_data.get("provider") != provider_name:
         return False
     if model and cache_data.get("model") != model:
+        return False
+    if speakers and cache_data.get("speakers") != speakers:
         return False
     return True
 
@@ -124,6 +135,7 @@ def get_cached_transcript_entry(
     provider_name: Optional[str] = None,
     model: Optional[str] = None,
     preprocessing: Optional[str] = None,
+    speakers: Optional[str] = None,
 ) -> Optional[Tuple[str, Optional[List[Dict[str, Any]]]]]:
     """Load transcript and optional segments from cache.
 
@@ -134,11 +146,12 @@ def get_cached_transcript_entry(
         model: Transcription model id for fingerprinted lookup
         preprocessing: Fingerprint of the audio-preprocessing settings (#1173) — the transcriber
             sees the preprocessed audio, so these settings are part of the transcript's identity
+        speakers: Fingerprint of the speaker stage after ASR (#2775)
 
     Returns:
         ``(transcript, segments)`` on hit (segments may be None), else None.
     """
-    stem = transcript_cache_stem(audio_hash, provider_name, model, preprocessing)
+    stem = transcript_cache_stem(audio_hash, provider_name, model, preprocessing, speakers)
     cache_path = _cache_path_for_stem(stem, cache_dir)
     used_legacy_fallback = False
     if not os.path.exists(cache_path) and stem != audio_hash:
@@ -151,7 +164,9 @@ def get_cached_transcript_entry(
     try:
         with open(cache_path, "r", encoding="utf-8") as f:
             cache_data: Dict[str, Any] = json.load(f)
-        if used_legacy_fallback and not _legacy_entry_matches(cache_data, provider_name, model):
+        if used_legacy_fallback and not _legacy_entry_matches(
+            cache_data, provider_name, model, speakers
+        ):
             # A bare-hash entry predates provider/model keying. Serving it for a
             # different provider/model would defeat the isolation the fingerprint
             # adds, so only trust it when its recorded metadata matches the request.
@@ -179,6 +194,7 @@ def get_cached_transcript(
     provider_name: Optional[str] = None,
     model: Optional[str] = None,
     preprocessing: Optional[str] = None,
+    speakers: Optional[str] = None,
 ) -> Optional[str]:
     """Check if transcript exists in cache.
 
@@ -195,6 +211,7 @@ def get_cached_transcript(
         provider_name=provider_name,
         model=model,
         preprocessing=preprocessing,
+        speakers=speakers,
     )
     if entry is None:
         return None
@@ -209,6 +226,7 @@ def save_transcript_to_cache(
     cache_dir: str = TRANSCRIPT_CACHE_DIR,
     segments: Optional[List[Dict[str, Any]]] = None,
     preprocessing: Optional[str] = None,
+    speakers: Optional[str] = None,
 ) -> str:
     """Save transcript to cache.
 
@@ -225,7 +243,7 @@ def save_transcript_to_cache(
         Path to cached transcript file
     """
     os.makedirs(cache_dir, exist_ok=True)
-    stem = transcript_cache_stem(audio_hash, provider_name, model, preprocessing)
+    stem = transcript_cache_stem(audio_hash, provider_name, model, preprocessing, speakers)
     cache_path = _cache_path_for_stem(stem, cache_dir)
 
     cache_data: Dict[str, Any] = {
@@ -234,6 +252,8 @@ def save_transcript_to_cache(
     }
     if preprocessing:
         cache_data["preprocessing"] = preprocessing
+    if speakers:
+        cache_data["speakers"] = speakers
     if provider_name:
         cache_data["provider"] = provider_name
     if model:

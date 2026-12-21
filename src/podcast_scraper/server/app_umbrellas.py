@@ -47,6 +47,7 @@ def corpus_episode_topics(root: Path) -> list[frozenset[str]]:
     version like the catalog. Shared by the show page's distinctiveness and the umbrella guard.
     """
     from podcast_scraper.db.settings import corpus_served_from_rows
+    from podcast_scraper.db.viewer import Viewer
     from podcast_scraper.enrichment.enrichers._loaders import nodes_of_type
     from podcast_scraper.server.feed_signals import _read_kg_artifact
     from podcast_scraper.server.kg_index import served_kg_nodes
@@ -55,9 +56,10 @@ def corpus_episode_topics(root: Path) -> list[frozenset[str]]:
         # Served from rows, an episode's nodes are its item_nodes rows: the same Topic nodes the
         # file holds, with no filler filter, as the file path here has none (the index filters
         # filler through entities_from_kg).
-        by_item = served_kg_nodes() if corpus_served_from_rows() else None
+        # The umbrella reach is one answer for everyone (RFC-138 §4): the public view.
+        by_item = served_kg_nodes(viewer=Viewer.PUBLIC) if corpus_served_from_rows() else None
         out: list[frozenset[str]] = []
-        for r in cached_catalog(root):
+        for r in cached_catalog(root, viewer=Viewer.PUBLIC):
             if by_item is not None:
                 if not r.has_kg or r.item_id is None:
                     continue

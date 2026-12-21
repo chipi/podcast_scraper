@@ -75,6 +75,18 @@ def test_aggregates_rows_doc_types_and_feeds(lance_dir):
     assert st.feeds_indexed == ["feed-A", "feed-B"]
 
 
+def test_counts_doc_types_per_feed(lance_dir):
+    # The route screens the totals per feed for a viewer who does not see review (database's
+    # ruling, 2026-12-13), from the same cached scan, without reading the index again.
+    st = read_lance_index_stats(lance_dir)
+    assert st is not None
+    assert st.counts_by_feed == {
+        "feed-A": {"transcript": 1, "insight": 1},
+        "feed-B": {"transcript": 1},
+    }
+    assert sum(sum(c.values()) for c in st.counts_by_feed.values()) == st.total_vectors
+
+
 def test_reports_on_disk_size_and_last_updated(lance_dir):
     st = read_lance_index_stats(lance_dir)
     assert st is not None
@@ -336,3 +348,11 @@ def test_stats_cached_per_dir_and_invalidate_on_mtime(lance_dir, monkeypatch):
     _os.utime(lance_dir, (future, future))
     read_lance_index_stats(lance_dir)
     assert opens["n"] == 3  # mtime changed (reindex) → recompute
+
+
+def test_doc_type_by_month_counts_only_the_shows_asked_for(lance_dir_dated):
+    """``/index/timeseries`` for a viewer who does not see review counts the public feeds' rows
+    only, as ``/index/stats`` does (the fable advisor's review, 2026-12-14)."""
+    out = read_lance_doc_type_by_month(lance_dir_dated, shows={"feed-A"})
+    assert out == {"2026-01": {"transcript": 1, "insight": 1}, "2026-02": {"transcript": 1}}
+    assert read_lance_doc_type_by_month(lance_dir_dated, shows=set()) == {}

@@ -1,0 +1,10 @@
+item 2312 segments 311 language en
+before: 85 turns
+stored sidecar: 85 turns
+stored equals built today: True
+listed voices: {'SPEAKER_05': ('David Gelles', 'Michael Barbaro'), 'SPEAKER_09': (None, 'David Gelles')}
+after: None
+after: re-render equals body: False first difference at 2047
+  body   : "ue, climate team reporter David Gillis, takes us on a tour of its impacts and explains why it could be a harbinger of things to come. It's Monday, December 7th.\nMichael Barbaro: David, welcome back to The Daily. Thanks for having me. So as "
+  render : "ue, climate team reporter David Gillis, takes us on a tour of its impacts and explains why it could be a harbinger of things to come. It's Monday, December 7th. David, welcome back to The Daily. Thanks for having me. So as you may remember,"
+after: adjacent rows of different voices sharing a label: [(21, 'SPEAKER_04', 22, 'SPEAKER_05')]

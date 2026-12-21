@@ -1846,6 +1846,15 @@ def _finalize_run_summary(
             summary=run_summary,
         )
         path = save_run_summary(run_summary, effective_output_dir)
+        from podcast_scraper.db.operations_rows import record_run_outcomes
+
+        from .run_index import _build_status_map
+
+        record_run_outcomes(
+            _run_key(cfg, effective_output_dir),
+            cfg.rss_url,
+            _build_status_map(getattr(pipeline_metrics, "episode_statuses", None)),
+        )
         return os.path.abspath(path)
     except Exception as e:
         logger.warning(
@@ -2555,6 +2564,7 @@ def _process_episodes_with_threading(
         transcription_resources,
         host_detection_result,
         pipeline_metrics,
+        feed_authors=list(getattr(feed, "authors", None) or []),
     )
     pipeline_metrics.record_stage("normalizing", time.time() - normalizing_start)
 
@@ -3129,7 +3139,15 @@ def _begin_run(
     # to feeds/<feed>/show_events/<run>.jsonl, folded into show.json at finalize.
     from .show_events import bind_show
 
-    bind_show(effective_output_dir)
+    bind_show(
+        effective_output_dir,
+        rss_url=cfg.rss_url,
+        run_key=_run_key(cfg, effective_output_dir),
+    )
+    # The same key for every row writer of the run (``workflow.run_key``, item 46).
+    from .run_key import bind_run
+
+    bind_run(_run_key(cfg, effective_output_dir))
 
     # GitHub #557: structured incident log (episode/feed scope); default beside run artifacts.
     if not (cfg.incident_log_path or "").strip():
@@ -3139,6 +3157,15 @@ def _begin_run(
             }
         )
     return cfg, effective_output_dir, run_suffix, full_config_string, pipeline_metrics
+
+
+def _end_run_bindings() -> None:
+    """What :func:`_begin_run` bound for the run: the show sidecar and the run key."""
+    from .run_key import bind_run
+    from .show_events import unbind_show
+
+    unbind_show()
+    bind_run(None)
 
 
 def _corpus_deferred(step: str, directory: Optional[str], **kwargs: Any) -> None:
@@ -3356,6 +3383,22 @@ def run_pipeline(cfg: config.Config) -> Tuple[int, str]:
             maybe_update_pipeline_status(cfg, effective_output_dir, stage="done")
             return 0, f"refused: {_language_refusal}"
 
+        # The show's name, description and category in English, once per feed and before the
+        # episodes, so one run gives a show one name (#2776; `translation.show_texts`).
+        from .show_metadata import feed_dir_for_run
+        from .translation_stage import run_show_translation
+
+        _show_dir = feed_dir_for_run(Path(effective_output_dir))
+        if _show_dir is not None:
+            run_show_translation(
+                cfg,
+                feed_dir=_show_dir,
+                feed_language=getattr(feed, "language", None),
+                title=getattr(feed, "title", None),
+                description=getattr(feed_metadata, "description", None),
+                category=getattr(feed_metadata, "category", None),
+            )
+
         # THE CONFIG IS NOW FINAL, AND NOTHING ABOVE THIS LINE MAY CAPTURE IT. Steps 1.5-1.8 used
         # to run before the RSS fetch, which put them before the `model_copy` above — so every
         # object built there held the PREVIOUS Config instance, the one without
@@ -3483,9 +3526,7 @@ def run_pipeline(cfg: config.Config) -> Tuple[int, str]:
         maybe_update_pipeline_status(cfg, effective_output_dir, stage="done")
         return result
     finally:
-        from .show_events import unbind_show
-
-        unbind_show()
+        _end_run_bindings()
         # GitHub #562: allow coercion INFO + screenplay warnings on the next Config / run.
         try:
             config.reset_screenplay_issue_562_gates()

@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from podcast_scraper import perf_cache
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import kg_index
 
 FIXTURE = Path("tests/fixtures/app-validation-corpus/v3")
@@ -29,16 +30,16 @@ def root() -> Path:
 def test_the_shared_index_equals_the_unshared_one(
     root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    shared = kg_index.build_kg_index(root)
+    shared = kg_index.build_kg_index(root, viewer=Viewer.ADMIN)
     monkeypatch.setattr(kg_index, "_pooled", lambda _pool, items: items)
     perf_cache.clear()
-    unshared = kg_index.build_kg_index(root)
+    unshared = kg_index.build_kg_index(root, viewer=Viewer.ADMIN)
     assert shared.episodes, "the fixture has no KG episodes"
     assert shared == unshared
 
 
 def test_equal_entities_are_one_object(root: Path) -> None:
-    index = kg_index.build_kg_index(root)
+    index = kg_index.build_kg_index(root, viewer=Viewer.ADMIN)
     first: dict[tuple[type, str], object] = {}
     recurring = 0
     for ep in index.episodes:

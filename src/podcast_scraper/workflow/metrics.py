@@ -150,6 +150,9 @@ class Metrics:
     gi_insight_salvage_events: int = 0
     gi_insight_salvage_lines_recovered: int = 0
     gi_insight_salvage_failed_events: int = 0
+    # #193b: of the cut replies, those whose reply was a decoding loop (a 12-gram repeated >= 50
+    # times), not a list that ran long. Bumped in Common's generate_insights.
+    gi_insight_salvage_loop_events: int = 0
     # Chunked extraction.
     gi_insight_chunks: int = 0  # Σ chunks the transcript was split into
     gi_insights_deduped: int = 0  # Σ insights dropped as near-duplicates across chunks
@@ -466,6 +469,9 @@ class Metrics:
     # the invariant's "grounder disconnected OR transient connection failure" was a false
     # dichotomy. The real dominant cause is the output budget.
     gi_quote_extraction_truncated_events: int = 0
+    # #193e: of those, the cuts that were a decoding loop (salvaged, not bisected) rather than a
+    # budget overrun. Bumped in Common's extract_quotes_bundled.
+    gi_quote_extraction_loop_events: int = 0
 
     # Audio preprocessing metrics
     preprocessing_times: List[float] = field(
@@ -1749,6 +1755,7 @@ class Metrics:
             "gi_insight_salvage_events": self.gi_insight_salvage_events,
             "gi_insight_salvage_lines_recovered": self.gi_insight_salvage_lines_recovered,
             "gi_insight_salvage_failed_events": self.gi_insight_salvage_failed_events,
+            "gi_insight_salvage_loop_events": self.gi_insight_salvage_loop_events,
             "gi_insight_chunks": self.gi_insight_chunks,
             "gi_insights_deduped": self.gi_insights_deduped,
             "gi_value_gate_calls": self.gi_value_gate_calls,
@@ -1998,6 +2005,7 @@ class Metrics:
             "llm_cleaning_rejected_events": self.llm_cleaning_rejected_events,
             "llm_cleaning_rejected_chars_lost": self.llm_cleaning_rejected_chars_lost,
             "gi_quote_extraction_truncated_events": (self.gi_quote_extraction_truncated_events),
+            "gi_quote_extraction_loop_events": self.gi_quote_extraction_loop_events,
             "total_episode_estimated_cost_usd": total_episode_estimated_cost_usd,
             "total_stage_cost_usd": total_stage_cost_usd,
             "total_episode_estimated_cost_usd_legacy": total_episode_estimated_cost_usd_legacy,

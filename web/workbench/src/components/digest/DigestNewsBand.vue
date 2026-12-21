@@ -11,6 +11,7 @@ import type { NewsItem } from '../../api/searchApi'
 import { useShellStore } from '../../stores/shell'
 import { useSubjectStore } from '../../stores/subject'
 import { formatRelativeShort } from '../../utils/relativeTime'
+import { newsOriginLine } from '../../utils/newsOrigin'
 import { StaleGeneration } from '../../utils/staleGeneration'
 
 const SHOWN = 10
@@ -47,7 +48,7 @@ watch(
 )
 
 function meta(item: NewsItem): string {
-  return [item.publisher?.name ?? item.site, formatRelativeShort(item.published_at, Date.now())]
+  return [newsOriginLine(item), formatRelativeShort(item.published_at, Date.now())]
     .filter((s) => !!s)
     .join(' · ')
 }
@@ -58,6 +59,7 @@ function open(item: NewsItem): void {
 
 function seeAll(): void {
   shell.libraryMode = 'news'
+  shell.libraryNewsView = 'articles'
   shell.libraryNewsPublisherId = ''
   emit('switch-main-tab', 'library')
 }

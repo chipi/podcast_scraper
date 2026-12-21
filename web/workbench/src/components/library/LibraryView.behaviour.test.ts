@@ -110,6 +110,24 @@ describe('LibraryView — the episode list', () => {
     expect(w.find('[role="region"][aria-label^="Episodes"]').attributes('aria-label')).toContain('more available')
   })
 
+  it("a translated episode's row shows its source title and show name under the English (#2776 step 7)", async () => {
+    serve([ep(1, { episode_title_original: 'Episodio uno', feed_display_title_original: 'El Hilo' }), ep(2)])
+    const w = await mountLibrary()
+    const originals = w.findAll('[data-testid="original-text"]')
+    expect(originals).toHaveLength(1)
+    expect(originals[0].text()).toContain('Original title: Episodio uno')
+    expect(originals[0].text()).toContain('Original show name: El Hilo')
+  })
+
+  it('marks an episode of a show in review "In review" (RFC-138 §6.1, an admin\'s answer)', async () => {
+    serve([ep(1, { audience: 'review' }), ep(2, { audience: 'public' }), ep(3)])
+    const w = await mountLibrary()
+    const badge = (i: number) => rows(w)[i].find('[data-testid="in-review-badge"]')
+    expect(badge(0).text()).toBe('In review')
+    expect(badge(1).exists()).toBe(false)
+    expect(badge(2).exists()).toBe(false)
+  })
+
   it('selects the first row on load, and a click or Enter selects another', async () => {
     serve([ep(1), ep(2), ep(3)])
     const w = await mountLibrary()
@@ -293,5 +311,20 @@ describe('LibraryView — search context and handoff', () => {
       hasKg: false,
       extraParams: { has_gi: 'false' },
     })
+  })
+})
+
+describe('LibraryView — audience (RFC-138 §6.1 (d))', () => {
+  it('In review narrows the feed list and the episode list, and reset widens them again', async () => {
+    serve([ep(1), ep(2)])
+    const w = await mountLibrary()
+    await w.get('[data-testid="library-chip-audience"] [data-testid="audience-option-review"]').trigger('click')
+    await flushPromises()
+    expect(vi.mocked(fetchCorpusFeeds).mock.calls.at(-1)![1]).toEqual({ audience: 'review' })
+    expect(lastEpisodesCall()[1]).toMatchObject({ audience: 'review' })
+    await w.get('[data-testid="library-chip-reset"]').trigger('click')
+    await flushPromises()
+    expect(vi.mocked(fetchCorpusFeeds).mock.calls.at(-1)![1]).toEqual({ audience: 'all' })
+    expect(lastEpisodesCall()[1]).toMatchObject({ audience: 'all' })
   })
 })

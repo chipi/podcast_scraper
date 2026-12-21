@@ -56,6 +56,9 @@ _OPERATOR_BASES = (
     # The health contract (plan row 37) names components, lease holders and revisions; it is for
     # the fleet's monitor (the read key), never the public edge (H8). /api/health stays open.
     "/api/health/ready",
+    # The discovery ranking config (batch 3): Studio's Admin panel writes it on the control
+    # plane, the only plane that mounts it (with the feeds API).
+    "/api/ranking-config",
 )
 
 

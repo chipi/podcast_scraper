@@ -17,7 +17,7 @@ def test_single_feeds_spec_with_corpus_output_dir_uses_feeds_subdir(tmp_path) ->
     corpus.mkdir()
     spec = corpus / FEEDS_SPEC_DEFAULT_BASENAME
     url = "https://example.com/show/feed.xml"
-    spec.write_text(f"feeds:\n  - url: {url}\n", encoding="utf-8")
+    spec.write_text(f"feeds:\n  - url: {url}\n    audience: public\n", encoding="utf-8")
     args = Namespace(output_dir=str(corpus), feeds_spec=str(spec))
     only = resolve_cli_feed_targets(args)[0]
     out = single_feeds_spec_output_dir(args, only)
@@ -29,7 +29,7 @@ def test_single_feeds_spec_with_corpus_output_dir_uses_feeds_subdir(tmp_path) ->
 def test_single_feeds_spec_without_output_dir_uses_legacy_derive(tmp_path) -> None:
     spec = tmp_path / "feeds.spec.yaml"
     url = "https://example.com/show/feed.xml"
-    spec.write_text(f"feeds:\n  - url: {url}\n", encoding="utf-8")
+    spec.write_text(f"feeds:\n  - url: {url}\n    audience: public\n", encoding="utf-8")
     args = Namespace(output_dir=None, feeds_spec=str(spec))
     only = resolve_cli_feed_targets(args)[0]
     out = single_feeds_spec_output_dir(args, only)

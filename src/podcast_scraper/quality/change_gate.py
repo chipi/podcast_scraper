@@ -17,7 +17,9 @@ alone: ``scripts/measure/corpus_change_gate.py`` measures both on a clone and th
 refuses a record that says ``light`` when the measurement says ``full``.
 
 A RECORD is ``<records_dir>/<id>.md``: a front matter block (``id``, ``class``, ``status``,
-``issue``, ``touches``) and one ``## N. <step>`` section per method step. A section still holding
+``issue``, ``touches``) and one ``## N. <step>`` section per method step. ``status`` is ``open``,
+``landed`` (applied on prod) or ``withdrawn`` (will never run); only an open record guards the
+paths it touches. A section still holding
 the template's ``_TODO_`` is not done. A step that was skipped is written ``MISSED:`` with what was
 skipped, and counts only once the record carries ``Operator accepted:`` with a date — the operator
 decides what a miss costs, not the builder. Stdlib only: the Claude hook runs on the system Python.
@@ -53,8 +55,13 @@ LANDING_STEPS = PRE_BUILD_STEPS + ("6", "7", "8")
 APPLIED_STEPS = ("10", "11")
 _DATED = re.compile(r"^Dated:\s*\d{4}-\d{2}-\d{2}", re.MULTILINE)
 _DATED_AT = re.compile(
-    r"^Dated:\s*(\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?)", re.MULTILINE
+    r"^Dated:\s*(\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})?)?)",
+    re.MULTILINE,
 )
+#: Any ``Dated:`` whose value starts with a digit, wherever it sits on a line (a heading may carry
+#: one in parentheses); a placeholder such as ``Dated: YYYY-...`` is not a stamp.
+_STAMP = re.compile(r"\bDated:\s*(\d[^\s,;)]*)")
+_ZONED = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})$")
 _INTEGER = re.compile(r"\b\d+\b")
 _ACCEPTED = re.compile(r"^Operator accepted:\s*\d{4}-\d{2}-\d{2}", re.MULTILINE)
 _SECTION = re.compile(r"^## (\d+)\.[^\n]*\n", re.MULTILINE)
@@ -103,8 +110,22 @@ class Record:
         return str(self.meta.get("class") or "")
 
     @property
+    def status(self) -> str:
+        return str(self.meta.get("status") or "open")
+
+    @property
     def is_open(self) -> bool:
-        return str(self.meta.get("status") or "open") != "landed"
+        """Open records guard their ``touches``. Landed and withdrawn ones do not: a withdrawn
+        change will never run (0057-0062 and 0064, operator 2026-12-02), so its files are free."""
+        return self.status not in ("landed", "withdrawn")
+
+    @property
+    def is_landed(self) -> bool:
+        return self.status == "landed"
+
+    @property
+    def is_withdrawn(self) -> bool:
+        return self.status == "withdrawn"
 
     def touches(self, rel_path: str) -> bool:
         """True when the repo-relative path matches one of the record's ``touches`` patterns."""
@@ -113,7 +134,11 @@ class Record:
 
 def parse_record(path: Path) -> Optional[Record]:
     """A record from its file, or None when it has no front matter."""
-    text = path.read_text(encoding="utf-8")
+    return parse_record_text(path, path.read_text(encoding="utf-8"))
+
+
+def parse_record_text(path: Path, text: str) -> Optional[Record]:
+    """A record from its text as it stood at ``path`` (a file, or a path at another revision)."""
     if not text.startswith("---\n"):
         return None
     end = text.find("\n---\n", 4)
@@ -189,16 +214,51 @@ def _revision_problems(rec: Record) -> List[str]:
         return []
     out = []
     for step, what in (("4", "prediction"), ("5", "acceptance (by the reviewer)")):
-        stamps = [
-            as_utc(datetime.fromisoformat(m.replace(" ", "T")))
-            for m in _DATED_AT.findall(rec.sections.get(step, ""))
-        ]
+        stamps = dated_stamps(rec.sections.get(step, ""))
         if not stamps or max(stamps) <= measured:
             out.append(
                 f"step {step}: the change was measured at "
                 f"{measured.isoformat(timespec='minutes')}; "
                 f"a revision needs a new {what} dated after it ('Dated: YYYY-MM-DDTHH:MM', UTC)"
             )
+    return out
+
+
+def dated_stamps(text: str) -> List[datetime]:
+    """Each line-leading ``Dated:`` stamp in ``text`` as a UTC datetime; one without a zone is read
+    as UTC (the records before 2026-12-14 wrote none)."""
+    return [
+        as_utc(datetime.fromisoformat(m.replace(" ", "T").replace("Z", "+00:00")))
+        for m in _DATED_AT.findall(text)
+    ]
+
+
+def stamp_problems(added_lines: Iterable[str], at: datetime, where: str) -> List[str]:
+    """What is wrong with the ``Dated:`` stamps a change adds: each is an ISO date-time with its
+    zone (``date -u +%Y-%m-%dT%H:%MZ``), no later than ``at``, the author time of the commit that
+    adds it (the clock, at the commit hook).
+
+    Batch 3, 2026-12-14: stamps were written from no clock, hours in the future, and a future stamp
+    passes :func:`_revision_problems` whatever came first. A bare date stays legal in prose, but
+    not as a stamp.
+    """
+    out: List[str] = []
+    limit = as_utc(at)
+    for line in added_lines:
+        for m in _STAMP.finditer(line):
+            value = m.group(1)
+            if not _ZONED.match(value):
+                out.append(
+                    f"{where}: stamp 'Dated: {value}' has no zone; write the UTC date-time from "
+                    "the clock (date -u +%Y-%m-%dT%H:%MZ)"
+                )
+                continue
+            stamp = as_utc(datetime.fromisoformat(value.replace("Z", "+00:00")))
+            if stamp > limit:
+                out.append(
+                    f"{where}: stamp 'Dated: {value}' is later than the commit that adds it "
+                    f"({limit.isoformat(timespec='seconds')}); read it from the clock"
+                )
     return out
 
 
@@ -268,6 +328,52 @@ def check_build_ready(rec: Record) -> List[str]:
     return problems + _revision_problems(rec)
 
 
+def _unrecorded_reason(rel: str, config: Dict[str, Any]) -> str:
+    return (
+        f"{rel} is content code and no open change record lists it under 'touches'. "
+        f"Start one from {config['records_dir']}/TEMPLATE.md "
+        "(docs/guides/CORPUS_CHANGE_METHOD.md §4) before writing code."
+    )
+
+
+def unrecorded(
+    repo_root: Path, rel_paths: Iterable[str], open_at_base: Iterable[Record] = ()
+) -> List[str]:
+    """Reasons for each content-code path that no open record lists: the part of ``check_edit``
+    that holds for a change already written. A shell or script write gets past the edit hook, so
+    gates-changed and CI run this over the diff (database, 2026-12-19, after d2005461b changed
+    ``upgrade/file_rewrite.py`` through a script with no record). The readiness half does not apply
+    there: a migration measured after its code was written must not fail for that code.
+
+    ``open_at_base``: the records open where the diff starts. A change that lands its code and
+    flips its record to ``landed`` is covered by the record as it stood before; one added already
+    landed covers nothing, since it was not written before the code (reviewer, 2026-12-20).
+    ``check_edit`` has no base: it judges a write now, and a landed record's change is finished,
+    so a new write is a new change.
+
+    A base record covers a file only while HEAD still has it, still listing the file, and not
+    withdrawn: a change that deletes its record, empties its ``touches`` or withdraws it covered
+    itself (reviewer of 2714271d1, 2026-12-20)."""
+    config = load_config(repo_root)
+    at_head = records(repo_root, config)
+    head_by_name = {r.path.name: r for r in at_head}
+
+    def covered(rel: str) -> bool:
+        if any(r.is_open and r.touches(rel) for r in at_head):
+            return True
+        for base in open_at_base:
+            now = head_by_name.get(base.path.name)
+            if base.touches(rel) and now and not now.is_withdrawn and now.touches(rel):
+                return True
+        return False
+
+    return [
+        _unrecorded_reason(rel, config)
+        for rel in sorted(set(rel_paths))
+        if is_content_code(rel, config) and not covered(rel)
+    ]
+
+
 def check_edit(repo_root: Path, rel_paths: Iterable[str]) -> List[str]:
     """Refusal reasons for writing ``rel_paths`` now; empty when every write is allowed."""
     config = load_config(repo_root)
@@ -278,11 +384,7 @@ def check_edit(repo_root: Path, rel_paths: Iterable[str]) -> List[str]:
             continue
         mine = [r for r in recs if r.touches(rel)]
         if not mine:
-            problems.append(
-                f"{rel} is content code and no open change record lists it under 'touches'. "
-                f"Start one from {config['records_dir']}/TEMPLATE.md "
-                "(docs/guides/CORPUS_CHANGE_METHOD.md §4) before writing code."
-            )
+            problems.append(_unrecorded_reason(rel, config))
             continue
         ready = [r for r in mine if not check_build_ready(r)]
         # A change already MEASURED guards its paths against edits made under another record:
@@ -308,6 +410,9 @@ def check_landing(repo_root: Path, registered_ids: Iterable[str]) -> List[str]:
         rec = by_id.get(mid)
         if rec is None:
             problems.append(f"{mid}: no change record {config['records_dir']}/{mid}.md")
+            continue
+        if rec.is_withdrawn:
+            problems.append(f"{mid}: the record is withdrawn; a withdrawn change never lands")
             continue
         gate = rec.path.with_suffix(".gate.json")
         if not gate.is_file():
@@ -364,7 +469,7 @@ def _outcome_problems(
             problems.append(f"{mid}: the outcome's {key} is not the gate report's")
     if out.get("code_dirty") or rep.get("code", {}).get("dirty"):
         problems.append(f"{mid}: the outcome was measured on uncommitted code")
-    if not rec.is_open:
+    if rec.is_landed:
         # Landed means applied on prod (steps 10 and 11 hold the apply's evidence). From then on
         # the hook (``upgrade/outcome_hook.py``) refuses a stale outcome at any later apply, so
         # main stops comparing it with today's code: otherwise every edit anywhere in the

@@ -1,0 +1,121 @@
+{
+ "applied_before": [
+  "0055_seed_embeddings_from_lance",
+  "0063_podcasting_tags",
+  "0066_topic_ids_one_per_label",
+  "0068_summaries_from_stored_replies",
+  "0070_entity_type_counts",
+  "0071_source_publishers",
+  "0072_published_names_completed",
+  "0073_voice_records_agree",
+  "0074_quotes_inside_one_turn",
+  "0075_insight_voice_flags",
+  "0076_turns_from_rows",
+  "0077_summaries_from_unparsed_replies",
+  "0078_news_items_source_title",
+  "0079_operations_rows_from_files",
+  "0080_host_names_guarded",
+  "0081_bridge_ids_on_their_rows",
+  "0082_adfree_cut_on_rows"
+ ],
+ "code_digest": "93744e5f8d02360d3c96d6849d22a6f05c36927a97ba40aca6557e2c509f44c7",
+ "code_dirty": false,
+ "code_sha": "f41cd4a52eecec287a9b3ccba018b50a2c1d1e18",
+ "computed_class": "full",
+ "conditions": [
+  "- **C1** Step-7 artefacts (met in \u00a77: spot checks (a) to (g), excerpts, the builder's verdict;",
+  "- **C2** The listener-visible label change named (met in \u00a73); whether it is accepted is the",
+  "- **C3** Stale lines 21-22 and \u00a77's rule-4 sentence corrected (met).",
+  "- **C4** Test gaps closed (met: 32 passed, each new guard shown failing with it disabled)."
+ ],
+ "episode_deltas": {},
+ "migration": "0083_segment_speakers_by_stored_label",
+ "plan": [
+  {
+   "counts": {
+    "content_items": 1,
+    "search_chunks": 58,
+    "segments": 1204
+   },
+   "inputs_sha256": "dca409dabbd12cd6387b6d4504f7d12d6aec72f833cb47a5cdcd1ca67cf54cc9",
+   "meta": "01a1c6f7-44d3-7eaf-95ea-cb9de51baff2",
+   "written_sha256": "2683fc0fc4d2d69ab9d554c134794c43fe4bf03d4a8d2c1b7f4e695042831626"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "search_chunks": 16,
+    "segments": 418
+   },
+   "inputs_sha256": "2d5308d62f74b6026259104388ad9e2b60293bc2d74e557f6559e8a08343c641",
+   "meta": "0f5fa6cc-9139-43f1-98fc-34b28f9e12c2",
+   "written_sha256": "2073d645ddba32c27e1a5b5b2e998fb4ab166b3490448d2d7ac00a22b4260a5e"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "search_chunks": 18,
+    "segments": 330
+   },
+   "inputs_sha256": "a981cfb1b85e2c35dab83102d32d1278056f9ce6125fb812deb3c25c9a1ee91a",
+   "meta": "1_2766140",
+   "written_sha256": "8e97f204f52bf9e649a4d25a7f29421b4aca1c05441ce4174e0d0f6a12955b6e"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "search_chunks": 19,
+    "segments": 386
+   },
+   "inputs_sha256": "5339b5d551f9d936988ea0aa02c9537e08c39ac9ef9c4134ca11f6248283ddb3",
+   "meta": "43627a93-796f-4805-89ae-76c7bed4997d",
+   "written_sha256": "c88fea0d597a1d4ee9a94385dad2c69874e8ca3cdf2c40c45f636f0f0df212b1"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "search_chunks": 22,
+    "segments": 128
+   },
+   "inputs_sha256": "091ee7467402393981eeccc54b11b887d0f5fdd11bcb3854bb92e3da7ba8f594",
+   "meta": "84e80865-2556-470a-9f62-d1106c5aede6",
+   "written_sha256": "46f8e19261ba24cf2f825478b5bf40c5300b57bffa379df16a9bd21153f62199"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "search_chunks": 45,
+    "segments": 1444
+   },
+   "inputs_sha256": "20b14430b87e62fad42cc771d65249d4fad4600d0b789d36dcb34b28783fd87b",
+   "meta": "ad9a591b-bcaa-40e6-8a1c-353e1bbb0704",
+   "written_sha256": "123ae6ed164358832ada1ac194ca93319a53a6957193261d3a4e160a95988df8"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "search_chunks": 52,
+    "segments": 680
+   },
+   "inputs_sha256": "c47295b99a7f727f06a232931988d9bb3fda88920cfa62db85e3090be4610bef",
+   "meta": "cbd19afe-4f0a-4c12-82b4-dd79afd8d5a5",
+   "written_sha256": "bb91ad7a9d173d36b6abeb01741a69b44ea11742418d1502a9da026439cb8f7d"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "search_chunks": 10,
+    "segments": 276
+   },
+   "inputs_sha256": "77c1604fbcbe0ecc84d40f068074adbc6774b4715d09faf5efe21247d0062b78",
+   "meta": "https://iono.fm/e/1732633",
+   "written_sha256": "666a447d1f1b8d07b4a2a95bc049a20362a2da2c3c362c8c0216e287b42ddd50"
+  }
+ ],
+ "plan_sha256": "c56604ad39b1f7d5ce9581f9713762141065d4061f98769a327b7f39e4308a0c",
+ "scoreboard_after": {},
+ "scoreboard_before": {},
+ "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
+ "verdict": "GO WITH CONDITIONS",
+ "verdicts_sha256": null
+}

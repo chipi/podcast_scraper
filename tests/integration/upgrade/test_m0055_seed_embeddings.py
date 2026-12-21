@@ -198,7 +198,7 @@ def test_a_chunk_in_another_language_has_no_vector_to_seed(
         body=_SPANISH,
     )
     with engine.begin() as c:
-        import_corpus(c, root, registry=_REGISTRY)
+        import_corpus(c, root, registry=_REGISTRY, unlisted="review")
     built = _as_the_file_build_left_it(engine, root, lance)
     counts = _seed(migrator, lance)
     assert counts["no_vector_kind"] > 0

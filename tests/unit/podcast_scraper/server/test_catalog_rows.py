@@ -74,6 +74,29 @@ def test_an_item_without_a_metadata_path_has_no_row() -> None:
     assert catalog_row(_item(type_attrs={})) is None
 
 
+def test_a_translated_items_row_carries_its_source_title_and_description() -> None:
+    """#2776: the stored title and description are English, the source's beside them."""
+    attrs = {
+        **_item()["type_attrs"],
+        "description": "How trails are built.",
+        "title_original": "Senderos que duran",
+        "description_original": "Cómo se construyen los senderos.",
+    }
+    row = catalog_row(_item(title="Trails That Last", type_attrs=attrs))
+    assert row is not None
+    assert (row.episode_title, row.episode_description) == (
+        "Trails That Last",
+        "How trails are built.",
+    )
+    assert (row.episode_title_original, row.episode_description_original) == (
+        "Senderos que duran",
+        "Cómo se construyen los senderos.",
+    )
+    english = catalog_row(_item())
+    assert english is not None
+    assert (english.episode_title_original, english.episode_description_original) == (None, None)
+
+
 def test_artwork_is_the_registered_asset_as_its_url_ref() -> None:
     """A registered asset (``assets.path`` through ``artwork_asset_id``) is local art, given as
     the corpus-relative ref the artwork URL carries; the type_attrs relpath alone is not read."""

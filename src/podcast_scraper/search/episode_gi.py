@@ -36,6 +36,7 @@ from typing import (
     Tuple,
 )
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.grounded_insights_view import gi_read_view
 
 #: Built artifacts a :class:`RowsEpisodeGi` keeps for :func:`episode_gi` before it starts over.
@@ -59,14 +60,18 @@ class RowsEpisodeGi(Mapping[str, Dict[str, Any]]):
     (one at a time, the last :data:`_KEPT` kept) or, iterating :meth:`items`, a batch at a time
     and not kept. The episodes are the served items with GI; ``topic_labels`` is
     :func:`~podcast_scraper.db.intents.topic_group_labels`; ``connect`` opens the read connection
-    (the corpus's read-only one unless given)."""
+    (the corpus's read-only one unless given). ``viewer`` is whose items they are (RFC-138 §3): the
+    map is built and cached per viewer, so a public reader never holds a show in review."""
 
     def __init__(
         self,
         item_ids: Mapping[str, int],
         topic_labels: Mapping[str, Sequence[str]],
         connect: Optional[Callable[[], ContextManager[Any]]] = None,
+        *,
+        viewer: Viewer,
     ):
+        self._viewer = viewer
         self._item_ids = dict(item_ids)
         self.topic_labels = {k: tuple(v) for k, v in topic_labels.items()}
         self._connect = connect or _read_connection
@@ -77,7 +82,7 @@ class RowsEpisodeGi(Mapping[str, Dict[str, Any]]):
 
         by_item = {self._item_ids[e]: e for e in episode_ids if e in self._item_ids}
         with self._connect() as conn:
-            built = gi_artifacts_from_rows(conn, sorted(by_item))
+            built = gi_artifacts_from_rows(conn, sorted(by_item), viewer=self._viewer)
         return {by_item[i]: gi_read_view(a) for i, a in built.items()}
 
     def __getitem__(self, episode_id: str) -> Dict[str, Any]:
@@ -115,7 +120,9 @@ class RowsEpisodeGi(Mapping[str, Dict[str, Any]]):
         with self._connect() as conn:
             keys = sorted(by_item)
             for start in range(0, len(keys), intents.MAX_KEYS):
-                built = gi_artifacts_from_rows(conn, keys[start : start + intents.MAX_KEYS])
+                built = gi_artifacts_from_rows(
+                    conn, keys[start : start + intents.MAX_KEYS], viewer=self._viewer
+                )
                 for item_id, artifact in built.items():
                     self._kept[by_item[item_id]] = gi_read_view(artifact)
 
@@ -135,7 +142,7 @@ class RowsEpisodeGi(Mapping[str, Dict[str, Any]]):
 
         with self._connect() as conn:
             found = intents.insight_scope_matches(
-                conn, speaker_key=speaker_key, topic_key=topic_key
+                conn, speaker_key=speaker_key, topic_key=topic_key, viewer=self._viewer
             )
         return {(e, i) for e, i in found if e in self._item_ids}
 
@@ -156,7 +163,7 @@ class RowsEpisodeGi(Mapping[str, Dict[str, Any]]):
         with self._connect() as conn:
             for start in range(0, len(keys), intents.MAX_KEYS):
                 for row in intents.shown_insights_among(
-                    conn, keys[start : start + intents.MAX_KEYS]
+                    conn, keys[start : start + intents.MAX_KEYS], viewer=self._viewer
                 ):
                     episode = episode_of.get(row["item_id"])
                     if row["attributed"] and episode is not None:
@@ -181,7 +188,7 @@ class RowsEpisodeGi(Mapping[str, Dict[str, Any]]):
             yield from self._build(episode_ids[start : start + intents.MAX_KEYS]).items()
 
 
-def rows_episode_gi() -> RowsEpisodeGi:
+def rows_episode_gi(*, viewer: Viewer) -> RowsEpisodeGi:
     """The served items with GI (podcast episodes and news articles) and the topic groups' labels,
     cached on the catalog token (a new :class:`RowsEpisodeGi` when an item row or a row migration
     is written)."""
@@ -192,14 +199,16 @@ def rows_episode_gi() -> RowsEpisodeGi:
 
     def _read() -> RowsEpisodeGi:
         with read_connection(corpus_ro_engine()) as conn:
-            items = intents.catalog_items(conn, ("podcast_episode", "news_article"))
+            items = intents.catalog_items(conn, ("podcast_episode", "news_article"), viewer=viewer)
             labels = intents.topic_group_labels(conn)
         return RowsEpisodeGi(
-            {str(i["natural_id"]): int(i["item_id"]) for i in items if i.get("has_gi")}, labels
+            {str(i["natural_id"]): int(i["item_id"]) for i in items if i.get("has_gi")},
+            labels,
+            viewer=viewer,
         )
 
     got: RowsEpisodeGi = perf_cache.get_or_compute(
-        "search_rows_episode_gi", "rows", catalog_cache.catalog_token(), _read, stale_ok=True
+        "search_rows_episode_gi", viewer.value, catalog_cache.catalog_token(), _read, stale_ok=True
     )
     return got
 

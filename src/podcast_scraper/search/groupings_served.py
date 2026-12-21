@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Sequence, Tuple
 
 from podcast_scraper import perf_cache
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import groupings, groupings_rows
 
 #: The extension's default floor on a storyline offered as a destination (its
@@ -37,10 +38,11 @@ def _clusters() -> _Clusters:
     from podcast_scraper.server import catalog_cache
 
     def _read() -> _Clusters:
+        # Themes and storylines are one answer for everyone (RFC-138 §4): the public view.
         with read_connection(corpus_ro_engine()) as conn:
-            return intents.clusters_of_kind(conn, "theme"), intents.clusters_of_kind(
-                conn, "storyline"
-            )
+            return intents.clusters_of_kind(
+                conn, "theme", viewer=Viewer.PUBLIC
+            ), intents.clusters_of_kind(conn, "storyline", viewer=Viewer.PUBLIC)
 
     found: _Clusters = perf_cache.get_or_compute(
         "groupings_served", "rows", catalog_cache.catalog_token(), _read, stale_ok=True

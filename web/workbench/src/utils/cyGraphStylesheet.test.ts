@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildGiKgCyStylesheet,
   estimateLabelHalfWidthPx,
+  SELECTION_DIM_TRANSITION_MAX_NODES,
   sideLabelTextMarginX,
   topicDegreeHeatBorderWidthPx,
 } from './cyGraphStylesheet'
@@ -67,6 +68,21 @@ describe('sideLabelTextMarginX', () => {
 })
 
 describe('buildGiKgCyStylesheet', () => {
+  it('drops the dim transition above SELECTION_DIM_TRANSITION_MAX_NODES nodes', () => {
+    // A select dims every node; with the 150 ms opacity transition each one animates and every
+    // frame redraws the graph. The walk graph (1640 nodes) opened the rail at 1.6 to 2.6 s with it
+    // and 0.8 to 1.1 s without; at 459 nodes the two were the same (S7, 2026-12-13).
+    const edgeRule = (sheet: ReturnType<typeof buildGiKgCyStylesheet>) =>
+      (sheet.find((r) => (r as { selector?: string }).selector === 'edge') as { style: Record<string, unknown> }).style
+    const at = (nodeCount?: number) => buildGiKgCyStylesheet({ compact: false, nodeCount })
+    const limit = SELECTION_DIM_TRANSITION_MAX_NODES
+    expect(nodeRuleStyle(at(limit))['transition-property']).toBeDefined()
+    expect(edgeRule(at(limit))['transition-property']).toBeDefined()
+    expect(nodeRuleStyle(at())['transition-property']).toBeDefined()
+    expect(nodeRuleStyle(at(limit + 1))['transition-property']).toBeUndefined()
+    expect(edgeRule(at(limit + 1))['transition-property']).toBeUndefined()
+  })
+
   it('default side: center halign, static margin-x 0 (dynamic callback supplies offset)', () => {
     const st = nodeRuleStyle(buildGiKgCyStylesheet({ compact: false }))
     expect(st['text-valign']).toBe('center')

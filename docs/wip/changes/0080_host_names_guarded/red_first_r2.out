@@ -1,0 +1,64 @@
+# Red-first evidence for 0080 Revision 2 (step-8 condition 3): tool results from this session's transcript
+# (c7059843-…jsonl), 2026-12-14 from 16:50Z, extracted by red_from_transcript.py; matching lines only.
+# A git-archive rerun on 1f95c5e83's src was refused by the corpus change gate hook (writes under src/), so none exists.
+== 2026-12-14T16:53:20.113Z
+  E       ImportError: cannot import name 'cleaned_decisions' from 'podcast_scraper.upgrade.migrations.m0080_host_names_guarded' (<scratchpad>/pub-0069n/src/…
+  E       ImportError: cannot import name 'cleaned_decisions' from 'podcast_scraper.upgrade.migrations.m0080_host_names_guarded' (<scratchpad>/pub-0069n/src/…
+  2 failed, 19 passed, 1 warning in 0.34s
+== 2026-12-14T16:55:58.838Z
+  41:        raise ValueError(f"Slug is empty after normalisation of: {original!r}")
+== 2026-12-14T16:56:14.447Z
+  E       TypeError: PipelineHooks.__init__() got an unexpected keyword argument 'turns_document_from_rows'
+== 2026-12-14T16:56:58.497Z
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_the_cleaned_variant_follows_every_voice_though_its_turns_differ_from_raw
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_a_cleaned_label_whose_voices_part_ways_is_decided_turn_by_turn
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_an_unaligned_prefix_on_a_swap_label_is_left
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_a_cleaned_prefix_already_saying_its_target_is_left
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_a_cleaned_prefix_aligned_to_an_unlisted_voice_is_left
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_cleaned_buckets_unlike_the_expected_fail_verify_and_write_nothing
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_the_turns_sidecar_takes_the_new_labels_and_undo_restores_it
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_with_no_turns_hook_the_run_is_refused_and_writes_nothing
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_an_item_the_builder_cannot_build_is_refused_unless_left
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_a_left_item_whose_turns_change_fails_verify
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_an_item_without_a_stored_turns_sidecar_gets_one_and_undo_removes_it
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_a_stored_person_whose_old_name_has_no_slug_is_refused_naming_it
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_a_stored_turns_body_unlike_the_build_before_fails_verify
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_verify_names_what_a_broken_writer_left_and_nothing_is_written[cleaned-rewritten prefix says]
+  14 failed, 29 passed, 1 warning in 18.67s
+== 2026-12-14T17:04:32.124Z
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_a_cleaned_label_whose_voices_part_ways_is_decided_turn_by_turn
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_the_turns_sidecar_takes_the_new_labels_and_undo_restores_it
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_an_item_without_a_stored_turns_sidecar_gets_one_and_undo_removes_it
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_a_stored_person_whose_old_name_has_no_slug_is_refused_naming_it
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_the_duplicate_name_the_list_expects_passes_verify
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_an_override_applies_on_an_item_whose_voices_are_all_as_listed
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_verify_names_what_a_broken_writer_left_and_nothing_is_written[null-a null label]
+== 2026-12-14T17:06:39.516Z
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_the_turns_sidecar_takes_the_new_labels_and_undo_restores_it
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_an_item_without_a_stored_turns_sidecar_gets_one_and_undo_removes_it
+== 2026-12-14T17:08:45.067Z
+  MUTANT KILLED: check exited 1. Last lines (read WHY it failed):
+== 2026-12-14T17:09:22.410Z
+  MUTANT KILLED: check exited 1. Last lines (read WHY it failed):
+== 2026-12-14T17:09:35.464Z
+  MUTANT KILLED: check exited 1. Last lines (read WHY it failed):
+    E           ValueError: Slug is empty after normalisation of: '!!!'
+== 2026-12-14T17:11:02.860Z
+  E   TypeError: PipelineHooks.__init__() got an unexpected keyword argument 'turns_document_from_rows'
+== 2026-12-14T17:20:02.099Z
+  FAILED tests/integration/upgrade/test_m0080_host_names_guarded.py::test_a_file_era_segments_digest_is_the_one_envelope_field_the_rows_cannot_know
+  1 failed, 1 passed, 43 deselected, 1 warning in 1.15s
+
+# How to read the entries above (which are red first and which are not):
+# 16:53:20  unit tests before any 0080 code: 2 failed (cleaned_decisions does not exist). Red first.
+# 16:55:58  reading person_id's source (slugify.py:41), not a test run.
+# 16:56:14  integration tests before any code: the fixture errors on PipelineHooks' missing field.
+# 16:56:58  the same tests with only the hook point added (stage_hooks.py), no migration code:
+#           14 failed. Red first, with one exception: the M8 test failed for the wrong reason
+#           (its first version broke evidence slicing; rewritten afterwards).
+# 17:04:32, 17:06:39  after the code: failures from test expectations being corrected (worked
+#           buckets, undo signature, corpus_revision); not red-first evidence.
+# 17:08:45 to 17:09:35  the M8 mutant (except ValueError -> except KeyError): killed, and the
+#           reason: "ValueError: Slug is empty after normalisation of: '!!!'".
+# 17:11:02  Common's runner against Public's committed HEAD, which lacked the field then.
+# 17:20:02  the envelope test, before the check change: 1 failed (its sibling passed). Red first.

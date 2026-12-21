@@ -134,6 +134,25 @@ def _feed_display_title(doc: dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _show_english_of(
+    metadata_path: str | Path, doc: dict[str, Any]
+) -> tuple[Optional[str], Optional[str], Optional[str], dict[str, Any]]:
+    """The show's name, description and category as served, English from the feed's
+    ``show.translation.json`` as the rows serve them (``translation.english.with_show_english``,
+    #2776), and the type_attrs holding each source it replaced (``title_original``,
+    ``feed_description_original``, ``category_original``)."""
+    from podcast_scraper.translation.english import show_translation, with_show_english
+
+    description = _feed_description(doc)
+    title, category, attrs = with_show_english(
+        _feed_display_title(doc),
+        _feed_category(doc),
+        {"feed_description": description} if description else {},
+        show_translation(metadata_path),
+    )
+    return title, attrs.get("feed_description"), category, attrs
+
+
 def _feed_rss_url(doc: dict[str, Any]) -> Optional[str]:
     feed = doc.get("feed")
     if isinstance(feed, dict):
@@ -163,6 +182,28 @@ def _episode_description(doc: dict[str, Any]) -> Optional[str]:
         if isinstance(d, str) and d.strip():
             return d.strip()
     return None
+
+
+def _english_of(
+    metadata_path: str | Path, doc: dict[str, Any]
+) -> tuple[str, Optional[str], Optional[str], Optional[str]]:
+    """The episode's title and description as served: English from the translation file beside
+    its transcript, as the rows serve them (``translation.english``, #2776); then the source title
+    and description each replaced, or None."""
+    from podcast_scraper.translation.english import episode_translation, with_english
+
+    description = _episode_description(doc)
+    title, attrs = with_english(
+        _episode_title(doc),
+        {"description": description} if description else {},
+        episode_translation(metadata_path, doc),
+    )
+    return (
+        title,
+        attrs.get("description"),
+        attrs.get("title_original"),
+        attrs.get("description_original"),
+    )
 
 
 def _feed_category(doc: dict[str, Any]) -> Optional[str]:
@@ -380,6 +421,15 @@ class CatalogEpisodeRow:
     feed_rss_url: Optional[str] = None
     feed_description: Optional[str] = None
     episode_description: Optional[str] = None
+    #: A translated episode's source title and description, served as English (#2776); None
+    #: for an episode in English. Studio shows them beside the English; Player does not.
+    episode_title_original: Optional[str] = None
+    episode_description_original: Optional[str] = None
+    #: The show's source name, description and category when the feed's show.translation.json
+    #: gave their English (#2776); None otherwise.
+    feed_title_original: Optional[str] = None
+    feed_description_original: Optional[str] = None
+    feed_category_original: Optional[str] = None
     feed_category: Optional[str] = None
     feed_authors: tuple[str, ...] = ()
     feed_language: Optional[str] = None
@@ -415,6 +465,10 @@ class CatalogEpisodeRow:
     #: writer of what the item serves moves (plan row 46); readers key per-item caches on it. None
     #: on a row built from files.
     updated_at: Optional[str] = None
+    #: The item's audience (RFC-138): ``review`` rows are shown to an admin only
+    #: (``catalog_cache.cached_catalog``'s ``viewer``). A row built from files is ``public``: files
+    #: have no audience.
+    audience: str = "public"
 
     @property
     def has_video(self) -> bool:
@@ -480,8 +534,8 @@ def build_catalog_rows(
             continue
         fid_norm, eid = _feed_and_episode_ids(doc)
         feed_id = fid_norm or ""
-        feed_title = _feed_display_title(doc)
-        episode_title = _episode_title(doc)
+        feed_title, feed_desc, feed_cat, show_attrs = _show_english_of(meta_path, doc)
+        episode_title, episode_desc, title_original, desc_original = _english_of(meta_path, doc)
         ep = doc.get("episode")
         pub_raw = None
         if isinstance(ep, dict):
@@ -492,8 +546,6 @@ def build_catalog_rows(
         sbody = _summary_body_text(doc)
         f_img, e_img, dur_s, ep_n, f_loc, e_loc = _visual_fields_from_doc(root, doc)
         feed_url = _feed_rss_url(doc)
-        feed_desc = _feed_description(doc)
-        feed_cat = _feed_category(doc)
         feed_authors = _feed_authors(doc)
         feed_lang = _feed_language(doc)
         feed_updated = _feed_last_updated(doc)
@@ -539,7 +591,12 @@ def build_catalog_rows(
                 episode_image_local_relpath=e_loc,
                 feed_rss_url=feed_url,
                 feed_description=feed_desc,
-                episode_description=_episode_description(doc),
+                episode_description=episode_desc,
+                episode_title_original=title_original,
+                episode_description_original=desc_original,
+                feed_title_original=show_attrs.get("title_original"),
+                feed_description_original=show_attrs.get("feed_description_original"),
+                feed_category_original=show_attrs.get("category_original"),
                 feed_category=feed_cat,
                 feed_authors=feed_authors,
                 feed_language=feed_lang,
@@ -596,8 +653,8 @@ def build_catalog_rows_cumulative(
             continue
         fid_norm, eid = _feed_and_episode_ids(doc)
         feed_id = fid_norm or ""
-        feed_title = _feed_display_title(doc)
-        episode_title = _episode_title(doc)
+        feed_title, feed_desc, feed_cat, show_attrs = _show_english_of(meta_path, doc)
+        episode_title, episode_desc, title_original, desc_original = _english_of(meta_path, doc)
         ep = doc.get("episode")
         pub_raw = None
         if isinstance(ep, dict):
@@ -608,8 +665,6 @@ def build_catalog_rows_cumulative(
         sbody = _summary_body_text(doc)
         f_img, e_img, dur_s, ep_n, f_loc, e_loc = _visual_fields_from_doc(root, doc)
         feed_url = _feed_rss_url(doc)
-        feed_desc = _feed_description(doc)
-        feed_cat = _feed_category(doc)
         feed_authors = _feed_authors(doc)
         feed_lang = _feed_language(doc)
         feed_updated = _feed_last_updated(doc)
@@ -655,7 +710,12 @@ def build_catalog_rows_cumulative(
                 episode_image_local_relpath=e_loc,
                 feed_rss_url=feed_url,
                 feed_description=feed_desc,
-                episode_description=_episode_description(doc),
+                episode_description=episode_desc,
+                episode_title_original=title_original,
+                episode_description_original=desc_original,
+                feed_title_original=show_attrs.get("title_original"),
+                feed_description_original=show_attrs.get("feed_description_original"),
+                feed_category_original=show_attrs.get("category_original"),
                 feed_category=feed_cat,
                 feed_authors=feed_authors,
                 feed_language=feed_lang,
@@ -723,8 +783,8 @@ def catalog_row_for_metadata_path(
         return None
     fid_norm, eid = _feed_and_episode_ids(doc)
     feed_id = fid_norm or ""
-    feed_title = _feed_display_title(doc)
-    episode_title = _episode_title(doc)
+    feed_title, feed_desc, feed_cat, show_attrs = _show_english_of(safe_meta, doc)
+    episode_title, episode_desc, title_original, desc_original = _english_of(safe_meta, doc)
     ep = doc.get("episode")
     pub_raw = None
     if isinstance(ep, dict):
@@ -735,8 +795,6 @@ def catalog_row_for_metadata_path(
     sbody = _summary_body_text(doc)
     f_img, e_img, dur_s, ep_n, f_loc, e_loc = _visual_fields_from_doc(root, doc)
     feed_url = _feed_rss_url(doc)
-    feed_desc = _feed_description(doc)
-    feed_cat = _feed_category(doc)
     feed_authors = _feed_authors(doc)
     feed_lang = _feed_language(doc)
     feed_updated = _feed_last_updated(doc)
@@ -781,7 +839,12 @@ def catalog_row_for_metadata_path(
         episode_image_local_relpath=e_loc,
         feed_rss_url=feed_url,
         feed_description=feed_desc,
-        episode_description=_episode_description(doc),
+        episode_description=episode_desc,
+        episode_title_original=title_original,
+        episode_description_original=desc_original,
+        feed_title_original=show_attrs.get("title_original"),
+        feed_description_original=show_attrs.get("feed_description_original"),
+        feed_category_original=show_attrs.get("category_original"),
         feed_category=feed_cat,
         feed_authors=feed_authors,
         feed_language=feed_lang,
@@ -828,11 +891,13 @@ def aggregate_feeds(rows: Iterable[CatalogEpisodeRow]) -> list[dict[str, Any]]:
             {
                 "feed_id": row.feed_id,
                 "display_title": None,
+                "title_original": None,
                 "episode_count": 0,
                 "image_url": None,
                 "image_local_relpath": None,
                 "rss_url": None,
                 "description": None,
+                "description_original": None,
                 "category": None,
                 "authors": (),
                 "language": None,
@@ -842,14 +907,21 @@ def aggregate_feeds(rows: Iterable[CatalogEpisodeRow]) -> list[dict[str, Any]]:
                 "podcast_ns": None,
                 "podcast_ns_episode_tags": {},
                 "has_video": False,
+                "audience": "review",
             },
         )
         bucket["episode_count"] = int(bucket["episode_count"]) + 1
         # PRD-049 FR1: a show with video says so on its page; any episode with a video will do.
         if not bucket["has_video"]:
             bucket["has_video"] = row.has_video
+        # RFC-138 §6.1: a show is in review until one of its episodes is published.
+        if row.audience == "public":
+            bucket["audience"] = "public"
         if bucket["display_title"] is None and row.feed_title:
             bucket["display_title"] = row.feed_title
+        # #2776: a translated show is found by the name its feed gives too.
+        if bucket["title_original"] is None and row.feed_title_original:
+            bucket["title_original"] = row.feed_title_original
         if bucket["image_url"] is None and row.feed_image_url:
             bucket["image_url"] = row.feed_image_url
         if bucket["image_local_relpath"] is None and row.feed_image_local_relpath:
@@ -858,6 +930,8 @@ def aggregate_feeds(rows: Iterable[CatalogEpisodeRow]) -> list[dict[str, Any]]:
             bucket["rss_url"] = row.feed_rss_url.strip() or None
         if bucket["description"] is None and row.feed_description:
             bucket["description"] = row.feed_description.strip() or None
+            # #2776: the original of the description shown, so from the same row.
+            bucket["description_original"] = row.feed_description_original
         if bucket["category"] is None and row.feed_category:
             bucket["category"] = row.feed_category.strip() or None
         if not bucket["authors"] and row.feed_authors:
@@ -1078,7 +1152,12 @@ def filter_rows(
         out = [r for r in out if r.feed_id == want]
     if title_q and title_q.strip():
         q = title_q.strip().lower()
-        out = [r for r in out if q in r.episode_title.lower()]
+        # The original title too: a translated episode is shown by its English one (#2776).
+        out = [
+            r
+            for r in out
+            if q in r.episode_title.lower() or q in (r.episode_title_original or "").lower()
+        ]
     if topic_q and topic_q.strip():
         tq = topic_q.strip().lower()
 

@@ -37,6 +37,8 @@ import asyncio
 import contextvars
 import json
 import logging
+import os
+import sys
 import threading
 import time
 import uuid
@@ -53,6 +55,10 @@ from podcast_scraper.corpus_delta import (
     FINGERPRINT_SCHEMA_VERSION,
 )
 from podcast_scraper.db.settings import corpus_served_from_rows
+from podcast_scraper.enrichment.child import (  # noqa: F401 - the prefix is part of this API
+    CHILD_APPLICATION_PREFIX,
+    run_in_child,
+)
 from podcast_scraper.enrichment.config_schema import EnrichmentConfigurationError
 from podcast_scraper.enrichment.envelope import build_envelope, utc_iso_now
 from podcast_scraper.enrichment.events import (
@@ -81,7 +87,9 @@ from podcast_scraper.enrichment.paths import (
     episode_enrichment_path,
 )
 from podcast_scraper.enrichment.protocol import (
+    aggregate_inputs,
     Enricher,
+    EnricherManifest,
     EnricherResult,
     EnricherScope,
     EnricherSet,
@@ -127,6 +135,26 @@ logger = logging.getLogger(__name__)
 # Default timeouts per scope (per chunk-1 plan body).
 DEFAULT_EPISODE_TIMEOUT_S = 60
 DEFAULT_CORPUS_TIMEOUT_S = 600
+
+#: The interpreter a child runs on (:mod:`podcast_scraper.enrichment.child`).
+CHILD_PYTHON = sys.executable
+#: How many corpus enrichers run as child processes at once; 0 runs them in-process.
+ENV_CHILD_PROCESSES = "PODCAST_ENRICH_CHILD_PROCESSES"
+#: Three children: the three largest measured on a rehearsal clone peak at 1,055 MB together
+#: against pipeline-llm's 6 GB limit and its 4,492 MiB nightly peak, and add 3 corpus_ro
+#: connections of 24 (docs/wip/ENRICHMENT-CORPUS-CHILD-PROCESSES.md).
+DEFAULT_CHILD_PROCESSES = 3
+
+
+def child_processes_from_env() -> int:
+    """:data:`ENV_CHILD_PROCESSES`, else :data:`DEFAULT_CHILD_PROCESSES`."""
+    raw = (os.environ.get(ENV_CHILD_PROCESSES) or "").strip()
+    if not raw:
+        return DEFAULT_CHILD_PROCESSES
+    value = int(raw)
+    if value < 0:
+        raise ValueError(f"{ENV_CHILD_PROCESSES} must be 0 or more, not {value}")
+    return value
 
 
 def _dependencies(enrichers: list[Enricher]) -> dict[str, list[str]]:
@@ -241,6 +269,46 @@ class _StalenessScan:
                 )
             return self._fingerprints[item_id]
 
+    def prefetch(
+        self, bundles: list[EpisodeArtifactBundle], cancel_event: asyncio.Event | None = None
+    ) -> None:
+        """The fingerprints of ``bundles``' items not yet taken, their documents built
+        ``rows_inputs.WINDOW`` items at a time (the same documents as one at a time: 0 of 3,842
+        differ on the rehearsal copy, docs/wip/item11/measure_reads.out), outside the lock. A
+        batch that fails leaves the rest to :meth:`_both`, an item at a time."""
+        from sqlalchemy.exc import OperationalError
+
+        from podcast_scraper.enrichment import rows_inputs
+
+        with self._lock:
+            todo = sorted(
+                {
+                    int(b.item_id)
+                    for b in bundles
+                    if b.item_id is not None and int(b.item_id) not in self._fingerprints
+                }
+            )
+        for start in range(0, len(todo), rows_inputs.WINDOW):
+            if cancel_event is not None and cancel_event.is_set():
+                return
+            keys = todo[start : start + rows_inputs.WINDOW]
+            try:
+                docs = rows_inputs.full_docs(keys)
+            except OperationalError as exc:
+                logger.warning(
+                    "enrichment: a fingerprint batch of %d failed (%s); the rest an item at a time",
+                    len(keys),
+                    exc,
+                )
+                return
+            taken = {
+                i: (item_input_fingerprint_of(gi, kg), derivation_fingerprint_of(gi, kg))
+                for i, (gi, kg) in docs.items()
+            }
+            with self._lock:
+                for i, fps in taken.items():
+                    self._fingerprints.setdefault(i, fps)
+
     def fingerprint(self, bundle: EpisodeArtifactBundle) -> str | None:
         """:func:`bundle_input_fingerprint`, the staleness input fingerprint."""
         if bundle.item_id is None:
@@ -254,6 +322,7 @@ class _StalenessScan:
         return self._both(bundle.item_id)[1]
 
     def derivations(self, bundles: list[EpisodeArtifactBundle]) -> dict[str, str]:
+        self.prefetch(bundles)
         return fingerprint_bundles(bundles, fingerprint=self.derivation)
 
     def published(self, enricher_id: str) -> Any:
@@ -307,8 +376,14 @@ class EnrichmentExecutor:
         corpus_root: Path,
         registry: EnricherRegistry,
         enricher_set: EnricherSet,
+        child_processes: int = 0,
     ) -> None:
+        """``child_processes``: how many corpus enrichers of the deterministic tier run at once,
+        each in a child process (:mod:`podcast_scraper.enrichment.child`); 0 runs them
+        in-process. The CLI passes :func:`child_processes_from_env`."""
         self._corpus_root = corpus_root
+        self._child_processes = child_processes
+        self._child_slots: tuple[asyncio.AbstractEventLoop, asyncio.Semaphore] | None = None
         self._registry = registry
         self._enricher_set = enricher_set
         # Enrichers that wrote an envelope in this run, each with the metadata files (relative to
@@ -487,7 +562,7 @@ class EnrichmentExecutor:
                     completed=completed,
                     schema_version=opts.enricher_schema_version,
                     cost_opts=opts,
-                    all_bundles=episode_bundles,
+                    all_bundles=aggregate_inputs(episode_bundles),
                 )
 
         except asyncio.CancelledError:
@@ -661,16 +736,18 @@ class EnrichmentExecutor:
                         count.stale_items.append(str(bundle.episode_id))
                 out.append(count)
                 continue
-            if manifest.supports_incremental and not opts.force and episode_bundles is not None:
-                incremental = self._incremental_delta_for(enricher, episode_bundles)
+            aggregate = aggregate_inputs(episode_bundles)
+            public = aggregate or []
+            if manifest.supports_incremental and not opts.force and aggregate is not None:
+                incremental = self._incremental_delta_for(enricher, aggregate)
                 if incremental is None:
                     out.append(
                         StaleCount(
                             manifest.id,
                             manifest.scope.value,
-                            len(bundles),
-                            len(bundles),
-                            {"full_pass": len(bundles)} if bundles else {},
+                            len(public),
+                            len(public),
+                            {"full_pass": len(public)} if public else {},
                         )
                     )
                     continue
@@ -688,7 +765,7 @@ class EnrichmentExecutor:
                     )
                 )
                 continue
-            out.append(StaleCount(manifest.id, manifest.scope.value, None, len(bundles)))
+            out.append(StaleCount(manifest.id, manifest.scope.value, None, len(public)))
         return out
 
     # ------------------------------------------------------------------ skip path
@@ -907,12 +984,54 @@ class EnrichmentExecutor:
         async with self._publish_slot():
             await asyncio.to_thread(publish)
 
+    def _runs_in_child(self, manifest: EnricherManifest) -> bool:
+        """A corpus-scope run of the deterministic tier, with children enabled. The web, ML and
+        LLM tiers wait on I/O or hold a model the parent loaded; they stay in-process."""
+        return (
+            self._child_processes > 0
+            and manifest.scope is EnricherScope.CORPUS
+            and manifest.tier is EnricherTier.DETERMINISTIC
+        )
+
+    def _child_slot(self) -> asyncio.Semaphore:
+        """The run's child-process semaphore (``child_processes``), one per event loop."""
+        loop = asyncio.get_running_loop()
+        if self._child_slots is None or self._child_slots[0] is not loop:
+            self._child_slots = (loop, asyncio.Semaphore(self._child_processes))
+        return self._child_slots[1]
+
     def _publish_slot(self) -> asyncio.Semaphore:
         """The run's publish semaphore (:func:`publish_concurrency`), one per event loop."""
         loop = asyncio.get_running_loop()
         if self._publish_slots is None or self._publish_slots[0] is not loop:
             self._publish_slots = (loop, asyncio.Semaphore(publish_concurrency()))
         return self._publish_slots[1]
+
+    @staticmethod
+    async def _capped(
+        awaitable: Any,
+        timeout_s: float,
+        run_cancel: asyncio.Event,
+        attempt_cancel: asyncio.Event,
+    ) -> Any:
+        """``awaitable`` under its cap. ``wait_for`` cancels only the awaiting coroutine, and a
+        body on a worker thread runs on, holding a core past its cap; so the attempt's event,
+        the one the body polls as ``ctx.cancel_event``, is set when the cap fires, when this is
+        cancelled, and when the run's event is set."""
+        link = asyncio.ensure_future(run_cancel.wait())
+
+        def _run_cancelled(f: asyncio.Future[Any]) -> None:
+            if not f.cancelled():
+                attempt_cancel.set()
+
+        link.add_done_callback(_run_cancelled)
+        try:
+            return await asyncio.wait_for(awaitable, timeout=timeout_s)
+        except (asyncio.TimeoutError, asyncio.CancelledError):
+            attempt_cancel.set()
+            raise
+        finally:
+            link.cancel()
 
     # ------------------------------------------------------------------ single enricher
 
@@ -1026,6 +1145,8 @@ class EnrichmentExecutor:
                 final_result = EnricherResult(status=STATUS_CANCELLED, error="cancel_requested")
                 break
 
+            # The attempt's own event: its cap sets it without cancelling the run (_capped).
+            attempt_cancel = asyncio.Event()
             ctx = RunContext(
                 run_id=run_id,
                 parent_run_id=parent_run_id,
@@ -1034,7 +1155,7 @@ class EnrichmentExecutor:
                 tier=manifest.tier.value,
                 attempt=attempt,
                 job_id=run_id,
-                cancel_event=cancel_event,
+                cancel_event=attempt_cancel,
             )
             stamp_sentry_correlation(ctx)
 
@@ -1047,22 +1168,34 @@ class EnrichmentExecutor:
             try:
                 if incremental is not None:
                     _delta, _prior = incremental
-                    coro = enricher.enrich_incremental(  # type: ignore[attr-defined]
-                        delta=_delta,
-                        prior_output=_prior,
-                        corpus_root=self._corpus_root,
-                        config=config,
-                        ctx=ctx,
-                    )
+                    method = "enrich_incremental"
+                    kwargs: dict[str, Any] = {
+                        "delta": _delta,
+                        "prior_output": _prior,
+                        "corpus_root": self._corpus_root,
+                        "config": config,
+                    }
                 else:
-                    coro = enricher.enrich(
-                        bundle=bundle,
-                        corpus_root=self._corpus_root,
-                        all_bundles=all_bundles,
-                        config=config,
-                        ctx=ctx,
-                    )
-                result = await asyncio.wait_for(coro, timeout=timeout_s)
+                    method = "enrich"
+                    kwargs = {
+                        "bundle": bundle,
+                        "corpus_root": self._corpus_root,
+                        "all_bundles": all_bundles,
+                        "config": config,
+                    }
+                if self._runs_in_child(manifest):
+                    # The slot is taken before the cap starts: a wait for it is not the run's.
+                    async with self._child_slot():
+                        t_start = time.monotonic()
+                        result = await self._capped(
+                            run_in_child(CHILD_PYTHON, enricher, method, kwargs, ctx),
+                            timeout_s,
+                            cancel_event,
+                            attempt_cancel,
+                        )
+                else:
+                    coro = getattr(enricher, method)(**kwargs, ctx=ctx)
+                    result = await self._capped(coro, timeout_s, cancel_event, attempt_cancel)
             except asyncio.TimeoutError:
                 # Hard timeout — non-retryable.
                 duration_ms = int((time.monotonic() - t_start) * 1000)
@@ -1216,7 +1349,7 @@ class EnrichmentExecutor:
         # Write envelope to disk on success (only after the per-enricher cap
         # check passed — see M30 above).
         if final_result.status == STATUS_OK:
-            self._write_envelope(
+            await self._write_envelope(
                 enricher=enricher,
                 bundle=bundle,
                 result=final_result,
@@ -1296,6 +1429,8 @@ class EnrichmentExecutor:
         """:meth:`_staleness_for` of each bundle, in order, sharing ``scan``; fewer when
         ``cancel_event`` is set part way."""
         decisions: list[StalenessDecision] = []
+        if not opts.force and getattr(enricher.manifest, "writes", None):
+            scan.prefetch(bundles, cancel_event)
         for bundle in bundles:
             if cancel_event is not None and cancel_event.is_set():
                 break
@@ -1616,7 +1751,7 @@ class EnrichmentExecutor:
             cooldown_until=None,
         )
 
-    def _write_envelope(
+    async def _write_envelope(
         self,
         *,
         enricher: Enricher,
@@ -1665,8 +1800,11 @@ class EnrichmentExecutor:
         try:
             # Atomic: a crash mid-write must leave the previous envelope, never a truncated one.
             # The next run reads its own previous output (the storyline registry lives
-            # in it), and a half-written file would read as "no previous run".
-            write_json_atomic(path, payload, indent=2)
+            # in it), and a half-written file would read as "no previous run". On a worker
+            # thread: its fsync held the loop 4.5 s and 8.4 s on a btrfs CI host, and every
+            # co-running enricher whose deadline fell inside was reported a timeout (Common CI
+            # 2026-12-21, jobs 156727702200 and 156775153667).
+            await asyncio.to_thread(write_json_atomic, path, payload, indent=2)
             touched = self._wrote.setdefault(manifest.id, set())
             if bundle is not None:
                 touched.update(self._metadata_relpath(bundle.metadata_path))

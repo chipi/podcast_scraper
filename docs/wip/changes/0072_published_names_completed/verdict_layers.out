@@ -1,0 +1,34 @@
+entries 610
+verdict rows 610
+('naming', 'CORRECT', 'addressed') 117
+('naming', 'CORRECT', 'continuity') 51
+('naming', 'CORRECT', 'self_intro') 135
+('rename', 'CORRECT', 'addressed') 22
+('rename', 'CORRECT', 'continuity') 6
+('rename', 'CORRECT', 'self_intro') 31
+('unnaming', 'WRONG_PERSON', 'ad_or_promo_not_own') 7
+('unnaming', 'WRONG_PERSON', 'another_person') 238
+('unnaming', 'WRONG_PERSON', 'merged_voices') 3
+not applied by m0035 rule: 0
+swap pairs 20
+   ('1062ebe0', 'SPEAKER_01', 'SPEAKER_00', 'Phelim Bradley')
+   ('1_276604', 'SPEAKER_00', 'SPEAKER_02', 'Steve Hatherly')
+   ('235130b4', 'SPEAKER_02', 'SPEAKER_03', 'Luigi Zingales')
+   ('670ca1cd', 'SPEAKER_00', 'SPEAKER_01', 'Casey Newton')
+   ('670ca1cd', 'SPEAKER_01', 'SPEAKER_04', 'Chris Painter')
+   ('67fac3b8', 'SPEAKER_03', 'SPEAKER_00', 'Justin Johnson')
+   ('853068cd', 'SPEAKER_00', 'SPEAKER_02', 'Sid Sridhar')
+   ('a02c151a', 'SPEAKER_00', 'SPEAKER_01', 'Casey Newton')
+   ('a4d77a26', 'SPEAKER_02', 'SPEAKER_03', 'Casey Newton')
+   ('b2a575f4', 'SPEAKER_08', 'SPEAKER_03', 'Erin Griffith')
+   ('bf077a0c', 'SPEAKER_01', 'SPEAKER_00', 'Casey Newton')
+   ('cf679038', 'SPEAKER_00', 'SPEAKER_01', 'Chris Orenay')
+   ('dff437a2', 'SPEAKER_01', 'SPEAKER_00', 'Prof Elaine Dennison')
+   ('e08d17d8', 'SPEAKER_02', 'SPEAKER_03', 'Daniel Schwartz')
+   ('e08d17d8', 'SPEAKER_03', 'SPEAKER_02', 'Alex Behring')
+   ('f31b896b', 'SPEAKER_01', 'SPEAKER_00', 'Matt Bornstein')
+   ('f31b896b', 'SPEAKER_03', 'SPEAKER_01', 'Simon Moe')
+   ('f6acce43', 'SPEAKER_01', 'SPEAKER_02', 'Scott Schambaugh')
+   ('substack', 'SPEAKER_00', 'SPEAKER_01', 'Elena Verna')
+   ('substack', 'SPEAKER_00', 'SPEAKER_01', 'Peter Mattis')
+listed without verdict 0

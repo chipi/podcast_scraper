@@ -24,6 +24,7 @@ from .llm_extract import (
     ENTITY_KIND_OBJECT,
     ENTITY_KIND_ORGANIZATION,
     ENTITY_KIND_PERSON,
+    KG_OUTCOME_PARAM,
 )
 
 #: entity_kind -> KG node type. ``Object`` is new in schema 2.1 (#2057): the catch-all for named
@@ -188,12 +189,42 @@ def _retry_extraction_on_fallback_chain(
     return result if isinstance(result, dict) else None
 
 
+def _record_kg_salvage(episode_id: str, model: Optional[str], outcome: Dict[str, Any]) -> None:
+    """A KG kept from a reply cut at its budget, on the show's events beside kg_extraction_failed
+    (#193d). With no show bound the event is a no-op, so this WARNING names the item either way."""
+    from ..workflow.show_events import record_show_event
+
+    logger.warning(
+        "kg: episode %s kept a KG from a reply cut at its budget (model=%s provider=%s "
+        "finish_reason=%s): %s topics and %s entities kept, %s partial dropped",
+        episode_id,
+        model,
+        outcome.get("provider"),
+        outcome.get("finish_reason"),
+        outcome.get("kept_topics"),
+        outcome.get("kept_entities"),
+        outcome.get("dropped"),
+    )
+
+    record_show_event(
+        "kg_reply_salvaged",
+        episode_id=episode_id,
+        model=model,
+        provider=outcome.get("provider"),
+        finish_reason=outcome.get("finish_reason"),
+        kept_topics=outcome.get("kept_topics"),
+        kept_entities=outcome.get("kept_entities"),
+        dropped=outcome.get("dropped"),
+    )
+
+
 def _try_provider_extraction(
     transcript_text: str,
     episode_title: str,
     cfg: Optional[Any],
     kg_extraction_provider: Any,
     pipeline_metrics: Optional[Any],
+    outcome: Optional[Dict[str, Any]] = None,
 ) -> Optional[Dict[str, Any]]:
     if kg_extraction_provider is None:
         return None
@@ -202,7 +233,11 @@ def _try_provider_extraction(
         return None
     max_t = _max_topics(cfg)
     max_e = _max_entities(cfg)
-    params: Dict[str, Any] = {}
+    # #193d: the provider writes how its reply ended into *outcome* (parse_kg_reply). Per call; a
+    # fallback tier gets the same params, so the last tier to answer wins. A failed parse returns
+    # None and so cannot carry it. Providers read only named keys from params, never send or
+    # store the dict, so none of it reaches the API call, the prompt or the written KG.
+    params: Dict[str, Any] = {KG_OUTCOME_PARAM: outcome if outcome is not None else {}}
     if cfg is not None and getattr(cfg, "kg_extraction_model", None):
         params["kg_extraction_model"] = cfg.kg_extraction_model
     ner_hints, prompt_version = stage_hooks.kg_prompt_hints(
@@ -333,6 +368,7 @@ def build_artifact(
 
     llm_partial: Optional[Dict[str, Any]] = None
     resolved_model = model_version
+    kg_outcome: Dict[str, Any] = {}
 
     # #643: prefilled from mega_bundled / extraction_bundled short-circuits
     # provider dispatch entirely. Normalize to the {label,...}/{name,entity_kind}
@@ -374,6 +410,7 @@ def build_artifact(
             cfg,
             kg_extraction_provider,
             pipeline_metrics,
+            kg_outcome,
         )
 
     if llm_partial:
@@ -415,6 +452,8 @@ def build_artifact(
                 mid = cfg.kg_extraction_model
             mid_s = mid or "unknown"
             resolved_model = f"provider:{mid_s}"
+        if kg_outcome.get("salvaged"):
+            _record_kg_salvage(episode_id, resolved_model, kg_outcome)
     elif source == "provider" and kg_extraction_provider is not None:
         # Provider extraction was ATTEMPTED and produced nothing.
         #
@@ -439,7 +478,13 @@ def build_artifact(
         )
         from ..workflow.show_events import record_show_event
 
-        record_show_event("kg_extraction_failed", episode_id=episode_id, model=resolved_model)
+        record_show_event(
+            "kg_extraction_failed",
+            episode_id=episode_id,
+            model=resolved_model,
+            provider=kg_outcome.get("provider"),
+            finish_reason=kg_outcome.get("finish_reason"),
+        )
         if resolved_model is None:
             resolved_model = "provider:extraction_failed"
     elif source != "metadata_only":

@@ -289,3 +289,44 @@ def test_the_service_runs_a_single_text_source_through_text_in(
     with use_extensions([_ext((TEXT,), (FEED,))]):
         result = service.run(cfg)
     assert seen == [TEXT], result
+
+
+def _episode_kg(show: str) -> dict:
+    return {
+        "episode_id": "e1",
+        "nodes": [{"id": "episode:e1", "type": "Episode", "properties": {"podcast_id": show}}],
+    }
+
+
+def _article_kg(publisher: str | None) -> dict:
+    edges = [{"type": "PUBLISHED_BY", "from": "source:s", "to": publisher}] if publisher else []
+    return {"item_id": "item:news_article:1", "content_type": "news_article", "edges": edges}
+
+
+def test_each_type_declares_its_join_scope() -> None:
+    """RFC-139 §2, ADR-186 decision 2: podcasts the show, news the publisher; an article with no
+    publisher has no scope, and a type that declares none has none."""
+    assert ct.join_scope(_episode_kg("show-a")) == "show-a"
+    assert ct.join_scope(_article_kg("org:pub")) == "org:pub"
+    assert ct.join_scope(_article_kg(None)) is None
+    with use_extensions([_ext((TEXT,), (FEED,))]):
+        assert ct.join_scope({"content_type": "test_text_item", "nodes": []}) is None
+        assert "test_text_item" in ct.entity_types()
+
+
+def test_each_type_says_whether_its_item_is_shown() -> None:
+    """Over files, the entity reader asks the item's own type (news: not ``serveable: none``, not
+    unusable); a podcast episode is always shown; an unregistered type's item never."""
+    assert ct.is_shown({"episode": {"episode_id": "e1"}})
+    news = {"content_type": "news_article", "serveable": "summary", "item_id": "item:news:1"}
+    assert ct.is_shown(news)
+    assert not ct.is_shown({**news, "serveable": "none"})
+    assert not ct.is_shown({**news, "unusable": True})
+    assert not ct.is_shown({"content_type": "no_such_type"})
+
+
+def test_each_type_declares_its_grouping_weight() -> None:
+    """RFC-139 O2: articles count below episodes in themes and storylines."""
+    assert ct.content_type("podcast_episode").group_weight == 1.0
+    assert 0.0 < ct.content_type("news_article").group_weight < 1.0
+    assert TEXT.group_weight == 1.0

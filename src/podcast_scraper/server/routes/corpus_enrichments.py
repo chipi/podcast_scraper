@@ -29,16 +29,18 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from podcast_scraper import perf_cache
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.identity.display import (
     person_display,
     PERSON_PAIR_ENRICHERS,
     spell_enrichment_people,
 )
-from podcast_scraper.server.corpus_signals import filtered_entity_signals
+from podcast_scraper.server.corpus_signals import filtered_entity_signals, screened_for
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
+from podcast_scraper.server.viewer_access import operator_viewer
 from podcast_scraper.utils.path_validation import (
     safe_fixed_file_under_root,
     safe_relpath_under_corpus_root,
@@ -101,6 +103,7 @@ def _read_envelope(envelope_path: Path) -> dict[str, Any]:
 def list_corpus_enrichments(
     request: Request,
     path: str | None = Query(default=None, description="Corpus output dir."),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> dict[str, Any]:
     """List every corpus-scope envelope present under ``enrichments/``.
 
@@ -113,19 +116,23 @@ def list_corpus_enrichments(
     one produced seconds ago: ``topic_cooccurrence_corpus.json`` was listed here for days
     after that enricher stopped running, still 1.5 MB, still looking live. Silent staleness is
     the same failure mode that let a 3 ms enrichment no-op pass for a working pass.
+
+    ``size_bytes`` is that of the envelope ``/corpus/enrichments/{id}`` serves the viewer: the
+    stored size told a creator a show in review was in an output (the fable advisor's router
+    sweep, 2026-12-14).
     """
     root = _resolve_corpus(request, path)
     from podcast_scraper.db.settings import corpus_served_from_rows
 
     if corpus_served_from_rows():
-        return _list_from_rows(root)
+        return _list_from_rows(root, viewer)
     enrichments_dir = root / "enrichments"
     if not enrichments_dir.is_dir():
         return {"enrichments": []}
 
     # Serve the parsed catalogue from cache when the enrichments dir hasn't changed since (mtime
     # token; see the module-level cache above). Checked BEFORE the loop so a hit skips every parse.
-    cache_key = os.path.normpath(str(enrichments_dir))
+    cache_key = f"{os.path.normpath(str(enrichments_dir))}::{viewer.value}"
     # root is _resolve_corpus-validated (resolve_corpus_path_param raises on escape); "enrichments"
     # is a constant segment and getmtime only stats it.
     # codeql[py/path-injection] -- enrichments_dir under a validated corpus root (Type 1).
@@ -179,7 +186,11 @@ def list_corpus_enrichments(
                 "enricher_version": parsed.get("enricher_version"),
                 "schema_version": parsed.get("schema_version"),
                 "file": envelope.name,
-                "size_bytes": envelope.stat().st_size,
+                "size_bytes": (
+                    envelope.stat().st_size
+                    if viewer.sees_review
+                    else _served_size(root, enricher_id, parsed, viewer)
+                ),
                 # When this artifact was computed — the field that makes staleness legible.
                 "computed_at": parsed.get("computed_at"),
                 # True / False / None (unknown: no run summary to compare against).
@@ -194,7 +205,13 @@ def list_corpus_enrichments(
     return result
 
 
-def _list_from_rows(root: Path) -> dict[str, Any]:
+def _served_size(root: Path, enricher_id: str, envelope: dict[str, Any], viewer: Viewer) -> int:
+    """The size of ``envelope`` as ``/corpus/enrichments/{id}`` serves it to ``viewer``."""
+    served = _screened(root, enricher_id, _spelled(root, enricher_id, envelope), viewer)
+    return len(json.dumps(served, ensure_ascii=False).encode("utf-8"))
+
+
+def _list_from_rows(root: Path, viewer: Viewer) -> dict[str, Any]:
     """Served from rows, each enricher with a published corpus build and the storyline file (the
     cluster build's kept envelope), as their reassembled envelopes, in enricher id order.
     ``schema_version`` is not kept by any row (None); ``produced_by_latest_run`` is read from the
@@ -228,7 +245,7 @@ def _list_from_rows(root: Path) -> dict[str, Any]:
                 "enricher_version": envelope.get("enricher_version"),
                 "schema_version": None,
                 "file": f"{enricher_id}.json",
-                "size_bytes": len(json.dumps(envelope, ensure_ascii=False).encode("utf-8")),
+                "size_bytes": _served_size(root, enricher_id, envelope, viewer),
                 "computed_at": envelope.get("computed_at"),
                 "produced_by_latest_run": (
                     None if latest_run_ids is None else enricher_id in latest_run_ids
@@ -261,8 +278,10 @@ def get_corpus_enrichment(
     enricher_id: str,
     request: Request,
     path: str | None = Query(default=None, description="Corpus output dir."),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> dict[str, Any]:
-    """Read a single corpus-scope enrichment envelope (404 if absent)."""
+    """Read a single corpus-scope enrichment envelope (404 if absent), less every row naming only a
+    show in review for a viewer who does not see review (:func:`screened_for`)."""
     import re
 
     if not re.match(_ENRICHER_ID_PATTERN, enricher_id):
@@ -277,7 +296,7 @@ def get_corpus_enrichment(
     if served:
         if from_rows is None:
             raise HTTPException(status_code=404, detail=f"no published build of {enricher_id}")
-        return _spelled(root, enricher_id, from_rows)
+        return _screened(root, enricher_id, _spelled(root, enricher_id, from_rows), viewer)
     # codeql[py/path-injection] — enricher_id passes the strict
     # ^[a-zA-Z0-9_]+$ regex above; safe_relpath_under_corpus_root then
     # normalises and rejects anything that would escape the corpus root.
@@ -304,7 +323,24 @@ def get_corpus_enrichment(
         token,
         lambda: _read_envelope(envelope_path),
     )
-    return _spelled(root, enricher_id, envelope)
+    return _screened(root, enricher_id, _spelled(root, enricher_id, envelope), viewer)
+
+
+def _screened(
+    root: Path, enricher_id: str, envelope: dict[str, Any], viewer: Viewer
+) -> dict[str, Any]:
+    """``envelope`` with its data screened for ``viewer``, held per catalog token: the screen reads
+    which ids the review shows alone carry, and that moves only with the catalog."""
+    if viewer.sees_review or not isinstance(envelope, dict):
+        return envelope
+    key = f"{root}::{enricher_id}::{envelope.get('computed_at')}::{viewer.value}"
+    data = perf_cache.get_or_compute(
+        "corpus_enrichment_screened",
+        key,
+        perf_cache.corpus_mtime(root),
+        lambda: screened_for(root, envelope.get("data"), viewer=viewer),
+    )
+    return envelope if data is envelope.get("data") else {**envelope, "data": data}
 
 
 def _spelled(root: Path, enricher_id: str, envelope: dict[str, Any]) -> dict[str, Any]:
@@ -316,7 +352,7 @@ def _spelled(root: Path, enricher_id: str, envelope: dict[str, Any]) -> dict[str
 
 
 def _episode_envelope_from_rows(
-    root: Path, metadata_relpath: str, enricher_id: str
+    root: Path, metadata_relpath: str, enricher_id: str, *, viewer: Viewer
 ) -> dict[str, Any]:
     """Served from rows: the item whose catalog row has this metadata path, and its envelope from
     its published build (``db.enrichment_envelopes.episode_envelope``); 404 as for a missing
@@ -331,7 +367,8 @@ def _episode_envelope_from_rows(
             status_code=400, detail="metadata_relpath must point at *.metadata.json"
         )
     item_id = next(
-        (r.item_id for r in cached_catalog(root) if r.metadata_relative_path == rel), None
+        (r.item_id for r in cached_catalog(root, viewer=viewer) if r.metadata_relative_path == rel),
+        None,
     )
     envelope = None
     if item_id is not None:
@@ -353,6 +390,7 @@ def get_episode_enrichment(
         ..., description="Episode metadata.json relpath (e.g. metadata/0001 - ep.metadata.json)."
     ),
     path: str | None = Query(default=None, description="Corpus output dir."),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> dict[str, Any]:
     """Read a single episode-scope enrichment envelope (404 if absent).
 
@@ -367,7 +405,7 @@ def get_episode_enrichment(
     from podcast_scraper.db.settings import corpus_served_from_rows
 
     if corpus_served_from_rows():
-        return _episode_envelope_from_rows(root, metadata_relpath, enricher_id)
+        return _episode_envelope_from_rows(root, metadata_relpath, enricher_id, viewer=viewer)
     # codeql[py/path-injection] — metadata_relpath is fed through
     # safe_relpath_under_corpus_root which rejects absolute paths,
     # empty paths, and ``..`` segments before any filesystem access.
@@ -398,6 +436,7 @@ def get_corpus_entity_signals(
     kind: str = Query(..., pattern="^(person|topic)$"),
     id: str = Query(..., min_length=1, description="Entity id — person:<...> or topic:<...>."),
     path: str | None = Query(default=None, description="Corpus output dir."),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> dict[str, Any]:
     """Corpus enrichers pre-filtered to ONE graph node's entity (``?path=``-scoped viewer plane).
 
@@ -409,7 +448,7 @@ def get_corpus_entity_signals(
     envelopes (they draw every edge), so this endpoint is only for the per-node card.
     """
     root = _resolve_corpus(request, path)
-    return {"signals": filtered_entity_signals(root, kind, id)}
+    return {"signals": filtered_entity_signals(root, kind, id, viewer=viewer)}
 
 
 _ = safe_fixed_file_under_root  # exported for future use

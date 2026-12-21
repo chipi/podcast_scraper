@@ -50,6 +50,8 @@ const props = defineProps<{
   sourceTier?: string | null
   /** Extra tooltip context, e.g. speaker name for a Quote. */
   subtitle?: string | null
+  /** ``source_id`` from the hit: a ``kg_entity`` row is a person or an organization. */
+  sourceId?: string | null
   /** When the row IS an episode (transcript cluster, kg_episode etc.),
    *  pass any cached artwork so we render a thumbnail instead of a
    *  letter. */
@@ -109,13 +111,17 @@ const meta = computed<IconMeta>((): IconMeta => {
         classes: 'bg-accent/15 text-accent',
         title: `${tierBit()}Topic${subtitleBit}`,
       }
-    case 'kg_entity':
+    case 'kg_entity': {
+      const id = props.sourceId ?? ''
+      const org = id.startsWith('org:')
+      const kind = org ? 'Organization' : id.startsWith('person:') ? 'Person' : 'Person / Entity'
       return {
         kind: 'letter',
-        letter: 'P',
+        letter: org ? 'O' : 'P',
         classes: 'bg-success/15 text-success',
-        title: `${tierBit()}Person / Entity${subtitleBit}`,
+        title: `${tierBit()}${kind}${subtitleBit}`,
       }
+    }
     case 'summary':
       return {
         kind: 'letter',

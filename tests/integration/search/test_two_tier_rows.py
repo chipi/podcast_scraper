@@ -92,7 +92,7 @@ def _corpus(engine: Engine, root: Path, episodes: int = 2) -> None:
             body=_transcript(),
         )
     with engine.begin() as c:
-        report = import_corpus(c, root, registry=_REGISTRY)
+        report = import_corpus(c, root, registry=_REGISTRY, unlisted="review")
     assert [r for r in report.refused if r[0].startswith("feeds/")] == []
 
 
@@ -400,7 +400,7 @@ def test_a_vector_stored_after_the_build_started_is_not_swept(
     _build(engine, root, lance, embed)
     real = two_tier_rows._served_items
 
-    def _served_then_written(eng: Engine) -> Any:
+    def _served_then_written(eng: Engine, **kw: Any) -> Any:
         with eng.begin() as c:
             c.execute(
                 embeddings.insert().values(
@@ -412,7 +412,7 @@ def test_a_vector_stored_after_the_build_started_is_not_swept(
                     vector=[0.1] * _DIM,
                 )
             )
-        return real(eng)
+        return real(eng, **kw)
 
     monkeypatch.setattr(two_tier_rows, "_served_items", _served_then_written)
     _build(engine, root, lance, embed)
@@ -717,7 +717,7 @@ def test_a_reindexed_item_in_another_language_keeps_its_untranslated_rows(
         body=_SPANISH,
     )
     with engine.begin() as c:
-        import_corpus(c, root, registry=_REGISTRY)
+        import_corpus(c, root, registry=_REGISTRY, unlisted="review")
     embed = _Embed()
     _build(engine, root, lance, embed)
     nonen = _ids(lance, "segment_nonen", "ep-1")
@@ -771,12 +771,47 @@ def test_each_row_kind_has_the_object_id_of_databases_verdicts() -> None:
     )
     for kind in ("summary_short", "episode_title", "episode_description"):
         assert embedding_key("x", {"doc_type": kind}, item) == (kind, item)
+    # A translated episode's source title and description, beside its English ones (#2776).
+    for kind, field in (
+        ("episode_title", "title_original"),
+        ("episode_description", "description_original"),
+    ):
+        meta = {"doc_type": kind, "matched_field": field}
+        assert embedding_key("x", meta, item) == (kind, "ep-1#original")
     assert embedding_key("x", {"doc_type": "kg_topic", "source_id": "topic:t"}, item) == (
         "kg_topic",
         "ep-1#topic:t",
     )
     with pytest.raises(ValueError, match="has no embeddings kind"):
         embedding_key("x", {"doc_type": "mystery"}, item)
+
+
+def test_a_translated_episode_stores_a_vector_for_its_english_and_its_original_title(
+    engine: Engine, tmp_path: Path
+) -> None:
+    """#2776: the index holds the source title and description beside the English ones, each with
+    its own vector; one object id for both raised in ``lookup_vectors``."""
+    base = "0001 - Episode 1"
+    doc = _full_doc(episode_id="ep-1", guid="guid-1", title="Senderos que duran", language="es")
+    doc["episode"]["description"] = "La reseña del editor."
+    root = tmp_path / "corpus"
+    _write(root, base, doc, body=_transcript())
+    transcripts = next(root.glob("feeds/*/*/transcripts"))
+    (transcripts / f"{base}.es.txt").write_text(_SPANISH, encoding="utf-8")
+    # A ledger whose swap happened: units, status translated.
+    english = {
+        "status": "translated",
+        "units": [{"unit_id": "t0000.u01"}],
+        "title_en": "Trails that last.",
+        "description_en": "The publisher's review.",
+    }
+    (transcripts / f"{base}.translation.json").write_text(json.dumps(english), encoding="utf-8")
+    with engine.begin() as c:
+        import_corpus(c, root, registry=_REGISTRY, unlisted="review")
+    _build(engine, root, tmp_path / "lance", _Embed())
+    stored = _vectors(engine)
+    for kind in ("episode_title", "episode_description"):
+        assert {(kind, "ep-1"), (kind, "ep-1#original")} <= stored, kind
 
 
 def _with_hooks(*hooks: Any) -> Any:
@@ -926,7 +961,7 @@ def test_the_build_stores_the_interest_index_the_file_build_writes_by_canonical_
             kg=_kg(f"ep-{n}", [trails, node]),
         )
     with engine.begin() as c:
-        import_corpus(c, root, registry=_REGISTRY)
+        import_corpus(c, root, registry=_REGISTRY, unlisted="review")
         c.execute(
             update(entities)
             .where(entities.c.natural_id == "person:ann-b")
@@ -987,7 +1022,7 @@ def test_a_full_build_stores_the_host_facts_and_a_limited_one_leaves_them(
     _build(engine, root, lance, _Embed())
     value = stored()
     assert value is not None and set(value) == {"identity_build", "catalog_token", "facts"}
-    assert set(value["facts"]) == {"roles", "demoted", "merges", "names", "notes"}
+    assert set(value["facts"]) == {"roles", "demoted", "merges", "names", "notes", "shows"}
 
 
 def test_a_host_facts_failure_keeps_the_stored_row_and_the_build_still_writes_the_news_index(
@@ -1047,7 +1082,7 @@ def test_a_topic_0066_re_ids_moves_its_index_rows_and_interest_key_with_no_new_e
             kg=_kg(f"ep-{n}", [old]),
         )
     with engine.begin() as c:
-        import_corpus(c, root, registry=_REGISTRY)
+        import_corpus(c, root, registry=_REGISTRY, unlisted="review")
     _build(engine, root, lance, _Embed())
     old_keys = {k for k in _vectors(engine) if k[1].endswith("#topic:trails-old")}
     assert old_keys == {

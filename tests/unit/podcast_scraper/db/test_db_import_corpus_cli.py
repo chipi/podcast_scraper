@@ -68,7 +68,10 @@ def test_it_writes_the_corpus_and_prints_what_it_refused(
     tmp_path: Path, _database_url: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     before = _items(_database_url)
-    code = run_db_cli(parse_db_argv(["import-corpus", "--root", str(_corpus(tmp_path))]), LOG)
+    code = run_db_cli(
+        parse_db_argv(["import-corpus", "--root", str(_corpus(tmp_path)), "--unlisted", "review"]),
+        LOG,
+    )
     out = capsys.readouterr().out
     assert code == 0
     assert "wrote sources 1, items 2," in out
@@ -81,7 +84,12 @@ def test_it_prints_each_skipped_sidecar_on_its_own_line(
 ) -> None:
     root = _corpus(tmp_path)
     (root / "metadata" / "a.context.json").write_text("[not json", encoding="utf-8")
-    assert run_db_cli(parse_db_argv(["import-corpus", "--root", str(root)]), LOG) == 0
+    assert (
+        run_db_cli(
+            parse_db_argv(["import-corpus", "--root", str(root), "--unlisted", "review"]), LOG
+        )
+        == 0
+    )
     out = capsys.readouterr().out
     assert "skipped: 1" in out and "SKIPPED metadata/a.metadata.json: context sidecar" in out
     assert "skipped [(" not in out
@@ -91,7 +99,9 @@ def test_a_dry_run_writes_nothing(
     tmp_path: Path, _database_url: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     before = _items(_database_url)
-    args = parse_db_argv(["import-corpus", "--root", str(_corpus(tmp_path)), "--dry-run"])
+    args = parse_db_argv(
+        ["import-corpus", "--root", str(_corpus(tmp_path)), "--dry-run", "--unlisted", "review"]
+    )
     assert run_db_cli(args, LOG) == 0
     assert "would write sources 1, items 2," in capsys.readouterr().out
     assert _items(_database_url) == before
@@ -120,7 +130,13 @@ def test_the_corpus_rows_hooks_write_in_the_import_after_its_items_and_only_with
     _hooked(monkeypatch, _hook)
     root = _corpus(tmp_path)
     assert (
-        run_db_cli(parse_db_argv(["import-corpus", "--root", str(root), "--no-derived"]), LOG) == 0
+        run_db_cli(
+            parse_db_argv(
+                ["import-corpus", "--root", str(root), "--no-derived", "--unlisted", "review"]
+            ),
+            LOG,
+        )
+        == 0
     )
     assert seen == []
     engine = create_engine(_database_url)
@@ -129,7 +145,12 @@ def test_the_corpus_rows_hooks_write_in_the_import_after_its_items_and_only_with
             _empty_corpus_tables(conn)
     finally:
         engine.dispose()
-    assert run_db_cli(parse_db_argv(["import-corpus", "--root", str(root)]), LOG) == 0
+    assert (
+        run_db_cli(
+            parse_db_argv(["import-corpus", "--root", str(root), "--unlisted", "review"]), LOG
+        )
+        == 0
+    )
     assert seen == [(2, root.resolve(), True)]
 
 
@@ -141,7 +162,9 @@ def test_a_hook_that_raises_rolls_the_whole_import_back(
 
     _hooked(monkeypatch, _refuse)
     before = _items(_database_url)
-    args = parse_db_argv(["import-corpus", "--root", str(_corpus(tmp_path))])
+    args = parse_db_argv(
+        ["import-corpus", "--root", str(_corpus(tmp_path)), "--unlisted", "review"]
+    )
     assert run_db_cli(args, LOG) != 0
     assert _items(_database_url) == before
 
@@ -156,7 +179,9 @@ def test_it_is_refused_while_another_holder_has_the_corpus_lease_and_releases_it
     try:
         leases.acquire(engine, [leases.LeaseRequest(leases.CORPUS, leases.SHARED)], "enricher:1")
         before = _items(_database_url)
-        args = parse_db_argv(["import-corpus", "--root", str(_corpus(tmp_path))])
+        args = parse_db_argv(
+            ["import-corpus", "--root", str(_corpus(tmp_path)), "--unlisted", "review"]
+        )
         assert run_db_cli(args, LOG) == 1
         assert _items(_database_url) == before
         leases.release(engine, "enricher:1")
@@ -169,7 +194,132 @@ def test_it_is_refused_while_another_holder_has_the_corpus_lease_and_releases_it
 
 
 def test_a_missing_root_is_an_error(tmp_path: Path) -> None:
-    assert run_db_cli(parse_db_argv(["import-corpus", "--root", str(tmp_path / "no")]), LOG) == 1
+    assert (
+        run_db_cli(
+            parse_db_argv(
+                ["import-corpus", "--root", str(tmp_path / "no"), "--unlisted", "review"]
+            ),
+            LOG,
+        )
+        == 1
+    )
+
+
+def _audiences(url: str) -> list[str]:
+    engine = create_engine(url)
+    try:
+        with engine.connect() as conn:
+            return list(conn.execute(text("SELECT audience FROM corpus.sources")).scalars())
+    finally:
+        engine.dispose()
+
+
+def test_a_new_source_no_spec_names_is_refused_without_unlisted_and_nothing_is_written(
+    tmp_path: Path, _database_url: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A restore with no spec would otherwise put every show in review, and every public read
+    would come back empty (RFC-138 §2): the import names both ways out and writes nothing."""
+    before = _items(_database_url)
+    with caplog.at_level(logging.ERROR):
+        code = run_db_cli(parse_db_argv(["import-corpus", "--root", str(_corpus(tmp_path))]), LOG)
+    assert code == 1
+    assert "--feeds-spec" in caplog.text and "--unlisted public|review" in caplog.text
+    assert _items(_database_url) == before
+
+
+#: Prod's spec shape (database, 2026-12-11: 79 plain URLs, 21 mappings with content_type,
+#: known_hosts, news, transport and url), with comments, as hand-edited.
+_PROD_SHAPED_SPEC = """\
+# the operator's feeds
+feeds:
+  - https://one.example/feed.xml
+  - https://two.example/rss  # a comment the stamp keeps
+  - url: https://three.example/podcast
+    transport: browser
+    known_hosts:
+      - Ada Host
+  - url: https://news.example/rss
+    content_type: news_article
+    news:
+      include_url_pattern: "/articles/"
+"""
+_PODCAST_URLS = (
+    "https://one.example/feed.xml",
+    "https://two.example/rss",
+    "https://three.example/podcast",
+)
+
+
+def test_a_restore_from_the_stamped_spec_imports_every_show_public_and_refuses_none(
+    tmp_path: Path, _database_url: str
+) -> None:
+    """RFC-138's restore path (database, 2026-12-11): prod's spec states no audience. Stamped
+    public, it parses to the same entries plus ``audience``, and ``import-corpus --feeds-spec``
+    with it on an empty database writes every show public, with no ``--unlisted``."""
+    import yaml
+
+    from podcast_scraper.rss.audience_stamp import stamp_file
+    from podcast_scraper.workflow.metadata_generation import generate_feed_id
+
+    spec = tmp_path / "feeds.spec.yaml"
+    spec.write_text(_PROD_SHAPED_SPEC, encoding="utf-8")
+    before = yaml.safe_load(_PROD_SHAPED_SPEC)
+    receipt = stamp_file(spec, "public", dry_run=False)
+    assert len(receipt.stamped) == 4 and receipt.kept == []
+    after = yaml.safe_load(spec.read_text(encoding="utf-8"))
+    as_mappings = [e if isinstance(e, dict) else {"url": e} for e in before["feeds"]]
+    assert after == {**before, "feeds": [{**e, "audience": "public"} for e in as_mappings]}
+    assert "# a comment the stamp keeps" in spec.read_text(encoding="utf-8")
+
+    meta = tmp_path / "corpus" / "metadata"
+    meta.mkdir(parents=True)
+    for n, url in enumerate(_PODCAST_URLS):
+        doc = {
+            "feed": {"feed_id": generate_feed_id(url), "title": f"Show {n}", "url": url},
+            "episode": {"episode_id": f"e{n}", "title": f"Episode {n}"},
+        }
+        (meta / f"e{n}.metadata.json").write_text(json.dumps(doc), encoding="utf-8")
+    root = str(tmp_path / "corpus")
+    args = parse_db_argv(["import-corpus", "--root", root, "--feeds-spec", str(spec)])
+    assert run_db_cli(args, LOG) == 0
+    assert _audiences(_database_url) == ["public"] * len(_PODCAST_URLS)
+    assert _items(_database_url) == len(_PODCAST_URLS)
+
+
+def test_the_unstamped_prod_shaped_spec_is_refused_without_unlisted(
+    tmp_path: Path, _database_url: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The same restore from the spec as prod holds it today: every show is new and no entry
+    names its audience, so nothing is written (the stamp, or ``--unlisted public``, is needed)."""
+    from podcast_scraper.workflow.metadata_generation import generate_feed_id
+
+    spec = tmp_path / "feeds.spec.yaml"
+    spec.write_text(_PROD_SHAPED_SPEC, encoding="utf-8")
+    meta = tmp_path / "corpus" / "metadata"
+    meta.mkdir(parents=True)
+    url = _PODCAST_URLS[0]
+    doc = {
+        "feed": {"feed_id": generate_feed_id(url), "title": "Show", "url": url},
+        "episode": {"episode_id": "e0", "title": "Episode"},
+    }
+    (meta / "e0.metadata.json").write_text(json.dumps(doc), encoding="utf-8")
+    before = _items(_database_url)
+    args = parse_db_argv(
+        ["import-corpus", "--root", str(tmp_path / "corpus"), "--feeds-spec", str(spec)]
+    )
+    with caplog.at_level(logging.ERROR):
+        assert run_db_cli(args, LOG) == 1
+    assert "no feeds spec entry names its audience" in caplog.text
+    assert _items(_database_url) == before
+
+
+def test_unlisted_review_puts_a_new_source_no_spec_names_in_review(
+    tmp_path: Path, _database_url: str
+) -> None:
+    root = str(_corpus(tmp_path))
+    args = parse_db_argv(["import-corpus", "--root", root, "--unlisted", "review"])
+    assert run_db_cli(args, LOG) == 0
+    assert _audiences(_database_url) == ["review"]
 
 
 def _chunks(url: str) -> int:
@@ -188,11 +338,18 @@ def test_it_writes_the_search_chunks_and_a_dry_run_leaves_none(
 
     _episode(tmp_path)
     before = _chunks(_database_url)
-    args = parse_db_argv(["import-corpus", "--root", str(tmp_path), "--dry-run"])
+    args = parse_db_argv(
+        ["import-corpus", "--root", str(tmp_path), "--dry-run", "--unlisted", "review"]
+    )
     assert run_db_cli(args, LOG) == 0
     assert "search chunks: written 1" in capsys.readouterr().out
     assert _chunks(_database_url) == before
-    assert run_db_cli(parse_db_argv(["import-corpus", "--root", str(tmp_path)]), LOG) == 0
+    assert (
+        run_db_cli(
+            parse_db_argv(["import-corpus", "--root", str(tmp_path), "--unlisted", "review"]), LOG
+        )
+        == 0
+    )
     assert "search chunks: written 1" in capsys.readouterr().out
     assert _chunks(_database_url) > before
 
@@ -202,7 +359,9 @@ def test_no_derived_writes_no_groupings_and_build_projections_publishes_one_buil
 ) -> None:
     from podcast_scraper.db.schema import cluster_builds, projection_builds
 
-    args = parse_db_argv(["import-corpus", "--root", str(_corpus(tmp_path)), "--no-derived"])
+    args = parse_db_argv(
+        ["import-corpus", "--root", str(_corpus(tmp_path)), "--no-derived", "--unlisted", "review"]
+    )
     assert run_db_cli(args, LOG) == 0
     assert "groups 0, group_members 0" in capsys.readouterr().out
     engine = create_engine(_database_url)
@@ -228,7 +387,9 @@ def test_it_analyzes_every_table_it_wrote_after_the_commit(
 ) -> None:
     """Rows a transaction commits have no statistics until ``ANALYZE`` (autovacuum comes later):
     a served KG read planned at 15.9 s on rows=1 estimates after a bulk re-import."""
-    args = parse_db_argv(["import-corpus", "--root", str(_corpus(tmp_path))])
+    args = parse_db_argv(
+        ["import-corpus", "--root", str(_corpus(tmp_path)), "--unlisted", "review"]
+    )
     with captured_statements() as seen:
         assert run_db_cli(args, LOG) == 0
     statements = [sql for sql, _ in seen]
@@ -250,7 +411,9 @@ def test_it_analyzes_every_table_it_wrote_after_the_commit(
 
 
 def test_a_dry_run_analyzes_nothing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    args = parse_db_argv(["import-corpus", "--root", str(_corpus(tmp_path)), "--dry-run"])
+    args = parse_db_argv(
+        ["import-corpus", "--root", str(_corpus(tmp_path)), "--dry-run", "--unlisted", "review"]
+    )
     with captured_statements() as seen:
         assert run_db_cli(args, LOG) == 0
     assert not [sql for sql, _ in seen if sql.startswith("ANALYZE ")]
@@ -270,7 +433,15 @@ def test_a_role_that_cannot_analyze_refuses_the_import_before_it_commits(
 
     monkeypatch.setattr(analyze, "require_maintain", refuse)
     before = _items(_database_url)
-    assert run_db_cli(parse_db_argv(["import-corpus", "--root", str(_corpus(tmp_path))]), LOG) == 1
+    assert (
+        run_db_cli(
+            parse_db_argv(
+                ["import-corpus", "--root", str(_corpus(tmp_path)), "--unlisted", "review"]
+            ),
+            LOG,
+        )
+        == 1
+    )
     assert "this role cannot ANALYZE corpus.content_items" in capsys.readouterr().err
     assert _items(_database_url) == before
 
@@ -295,7 +466,10 @@ def test_require_maintain_names_a_table_the_role_may_not_analyze(_database_url: 
 @pytest.mark.parametrize(
     "argv,variable",
     [
-        (["import-corpus", "--dry-run"], "PODCAST_DATABASE_PIPELINE_RW_URL"),
+        (
+            ["import-corpus", "--dry-run", "--unlisted", "review"],
+            "PODCAST_DATABASE_PIPELINE_RW_URL",
+        ),
         (["import-assets", "--dry-run"], "PODCAST_DATABASE_PIPELINE_RW_URL"),
         (["build-projections", "--dry-run"], "PODCAST_DATABASE_PIPELINE_RW_URL"),
     ],
@@ -337,7 +511,12 @@ def test_the_corpus_imports_write_no_ledger_table(
     corpus = Path(__file__).resolve().parents[3] / "fixtures" / "app-validation-corpus" / "v3"
     monkeypatch.setenv("PODCAST_ASSETS_ROOT", str(tmp_path / "assets"))
     with captured_statements() as seen:
-        assert run_db_cli(parse_db_argv(["import-corpus", "--root", str(corpus)]), LOG) == 0
+        assert (
+            run_db_cli(
+                parse_db_argv(["import-corpus", "--root", str(corpus), "--unlisted", "review"]), LOG
+            )
+            == 0
+        )
         run_db_cli(parse_db_argv(["import-assets", "--from", str(corpus)]), LOG)
     out = capsys.readouterr().out
     assert "wrote sources" in out and "items 0," not in out
@@ -361,7 +540,12 @@ def test_seed_enrichment_inputs_seeds_an_imported_build_once_and_a_dry_run_write
 
     _enriched(tmp_path)
     _episode_output(tmp_path, 1)
-    assert run_db_cli(parse_db_argv(["import-corpus", "--root", str(tmp_path)]), LOG) == 0
+    assert (
+        run_db_cli(
+            parse_db_argv(["import-corpus", "--root", str(tmp_path), "--unlisted", "review"]), LOG
+        )
+        == 0
+    )
     capsys.readouterr()
 
     def stored() -> Any:
@@ -394,7 +578,12 @@ def test_seed_enrichment_inputs_replace_overwrites_a_seeded_map_and_its_dry_run_
 
     _enriched(tmp_path)
     _episode_output(tmp_path, 1)
-    assert run_db_cli(parse_db_argv(["import-corpus", "--root", str(tmp_path)]), LOG) == 0
+    assert (
+        run_db_cli(
+            parse_db_argv(["import-corpus", "--root", str(tmp_path), "--unlisted", "review"]), LOG
+        )
+        == 0
+    )
     assert run_db_cli(parse_db_argv(["seed-enrichment-inputs"]), LOG) == 0
     capsys.readouterr()
     engine = create_engine(_database_url)

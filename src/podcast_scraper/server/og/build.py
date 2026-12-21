@@ -17,8 +17,9 @@ import statistics
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Mapping
+from typing import Any, Mapping
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.extensions import share_card_contributions
 from podcast_scraper.identity.display import person_display
 from podcast_scraper.languages import translated_from_label
@@ -30,6 +31,10 @@ logger = logging.getLogger(__name__)
 
 # The shareable entity kinds — mirrors the player's share surfaces + router names.
 OG_KINDS = frozenset({"topic", "person", "organization", "episode", "show", "storyline", "theme"})
+
+# OG cards and share pages are anonymous (RFC-138 §4): every read is the public view, so a show in
+# review has no card and no share page.
+_VIEWER = Viewer.PUBLIC
 
 _MAX_QUOTE = 200  # trim a runaway insight so the card stays a card, not a paragraph
 _MAX_BLURB = 160
@@ -45,6 +50,15 @@ class OgMeta:
 
 def _eps(n: int) -> str:
     return f"{n} episode" if n == 1 else f"{n} episodes"
+
+
+def _footprint(card: Any) -> str:
+    """The card's count line: its episodes, or its articles for an entity only news names (asked
+    with ``news=True``, a card for one has no episode)."""
+    if card.episode_count or not getattr(card, "article_count", 0):
+        return _eps(card.episode_count)
+    n = card.article_count
+    return f"{n} article" if n == 1 else f"{n} articles"
 
 
 def _clip(text: str | None, limit: int) -> str | None:
@@ -224,7 +238,7 @@ def _topic(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
         build_topic_perspectives,
     )
 
-    card = build_topic_card(root, ident)
+    card = build_topic_card(root, ident, news=True, viewer=_VIEWER)
     if card is None:
         return None
     quote: str | None = None
@@ -232,7 +246,9 @@ def _topic(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
     byline: str | None = None
     voices = len(card.related_people or [])
     # The card shows the leading voice's top take and the number of voices: one of each is read.
-    persp = build_topic_perspectives(root, ident, speakers_limit=1, insights_per_speaker=1)
+    persp = build_topic_perspectives(
+        root, ident, speakers_limit=1, insights_per_speaker=1, viewer=_VIEWER
+    )
     if persp and persp.perspectives:
         voices = persp.perspective_count or voices
         lead = persp.perspectives[0]
@@ -241,7 +257,7 @@ def _topic(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
             quote = _clip(lead.insights[0].text, _MAX_QUOTE)
             translated_from = lead.insights[0].translated_from
             byline = f"— {lead.person_name}" if lead.person_name else None
-    stats = _eps(card.episode_count)
+    stats = _footprint(card)
     if voices:
         stats += f" · {voices} {'voice' if voices == 1 else 'voices'}"
     hot, spark, mult = _trend(root, "topic", card.id)
@@ -264,7 +280,7 @@ def _person(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None
     from podcast_scraper.server.catalog_cache import cached_catalog
     from podcast_scraper.server.relational_view import build_person_card
 
-    card = build_person_card(root, ident)
+    card = build_person_card(root, ident, news=True, viewer=_VIEWER)
     if card is None:
         return None
     web = card.web
@@ -280,14 +296,16 @@ def _person(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None
         key=lambda e: e.publish_date or "",
         default=None,
     )
-    stats_parts = [_eps(card.episode_count)]
+    stats_parts = [_footprint(card)]
     byline: str | None = None
     tags: str | None = None
 
     if role == "host" and host_show:
         # Host: name the show + its key topics (from our KG of that show) in the footer.
         byline = f"Host of {host_show.title}"
-        _h, show_topics = _show_signals(root, host_show.feed_id, cached_catalog(root))
+        _h, show_topics = _show_signals(
+            root, host_show.feed_id, cached_catalog(root, viewer=_VIEWER)
+        )
         tags = " · ".join(show_topics[:3]) or None
     elif role == "guest":
         # Guest: role + how many shows / which show + when, and the topics. No single episode title
@@ -350,7 +368,7 @@ def _feed_artwork(root: Path, feed_id: str) -> bytes | None:
     from podcast_scraper.server.catalog_cache import cached_catalog
     from podcast_scraper.server.corpus_catalog import aggregate_feeds
 
-    feeds = aggregate_feeds(cached_catalog(root))
+    feeds = aggregate_feeds(cached_catalog(root, viewer=_VIEWER))
     feed = next((f for f in feeds if f.get("feed_id") == feed_id), None)
     return _artwork_bytes(root, feed.get("image_local_relpath")) if feed else None
 
@@ -366,7 +384,7 @@ def _show_tiles(root: Path, card: object) -> tuple[bytes, ...]:
 
     by_feed: dict[str, Any] = {}
     for e in getattr(card, "episodes", None) or []:
-        row = resolve_slug(root, e.slug)
+        row = resolve_slug(root, e.slug, viewer=_VIEWER)
         if row is None:
             continue
         fid = row.feed_id or ""
@@ -390,12 +408,12 @@ def _person_photo(root: Path, person_id: str) -> bytes | None:
 def _org(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
     from podcast_scraper.server.relational_view import build_org_card
 
-    card = build_org_card(root, ident)
+    card = build_org_card(root, ident, news=True, viewer=_VIEWER)
     if card is None:
         return None
     web = card.web
     blurb = (web.description or web.summary) if web else None
-    stats = _eps(card.episode_count)
+    stats = _footprint(card)
     if web and web.founded:
         stats += f" · founded {web.founded}"
     elif web and web.industry:
@@ -425,7 +443,9 @@ def _storyline(root: Path, ident: str, with_art: bool = True) -> OgCardModel | N
 
     if not groupings.available():
         return None  # no storylines installed: a topic card under a "Storyline" kicker would lie
-    card = build_topic_card(root, ident)
+    card = build_topic_card(
+        root, ident, news=True, viewer=_VIEWER
+    )  # an OG card has no listener (RFC-139)
     if card is None:
         return None
     members = [card.label] + [t.label for t in (card.storyline_sibling_topics or []) if t.label]
@@ -456,7 +476,7 @@ def _theme(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
     # storyline: which topics (blurb), how big (stats), and the trend when it is rising.
     from podcast_scraper.server.relational_view import build_theme_card
 
-    card = build_theme_card(root, ident)
+    card = build_theme_card(root, ident, viewer=_VIEWER)
     if card is None:
         return None
     members = [m.label for m in (card.member_topics or []) if m.label]
@@ -484,7 +504,7 @@ def _episode(root: Path, ident: str, with_art: bool = True) -> OgCardModel | Non
     from podcast_scraper.server.corpus_access import load_json_artifact
     from podcast_scraper.server.slugs import resolve_slug
 
-    row = resolve_slug(root, ident)
+    row = resolve_slug(root, ident, viewer=_VIEWER)
     if row is None:
         return None
     # Lede: the episode SUMMARY — a reliable "what this is about" (the surfaced GI insight is often
@@ -542,7 +562,11 @@ _MAX_HIGHLIGHT_QUOTE = 320
 
 
 def build_highlight_card(
-    root: Path, highlight: dict[str, object], *, with_art: bool = True
+    root: Path,
+    highlight: dict[str, object],
+    *,
+    with_art: bool = True,
+    viewer: Viewer = _VIEWER,
 ) -> OgCardModel | None:
     """The card for ONE of a user's highlights — the quote card (operator 2026-10-05).
 
@@ -552,11 +576,13 @@ def build_highlight_card(
     before its words were captured carries no quote; the card still names the episode and the time.
 
     Not an OG card: a highlight is private, so this is served signed-in, never unfurled. ``None``
-    when the episode has left the corpus.
+    when the episode has left the corpus, or is not ``viewer``'s: the signed-in caller passes its
+    viewer, so an admin's highlight on a show in review has its card (RFC-138 §3); without one it
+    is the public view.
     """
     from podcast_scraper.server.slugs import resolve_slug
 
-    row = resolve_slug(root, str(highlight.get("episode_slug") or ""))
+    row = resolve_slug(root, str(highlight.get("episode_slug") or ""), viewer=viewer)
     if row is None:
         return None
     quote = _clip(str(highlight.get("quote_text") or "") or None, _MAX_HIGHLIGHT_QUOTE)
@@ -609,7 +635,7 @@ def _show(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
     from podcast_scraper.server.catalog_cache import cached_catalog
     from podcast_scraper.server.corpus_catalog import aggregate_feeds
 
-    rows = cached_catalog(root)
+    rows = cached_catalog(root, viewer=_VIEWER)
     feed = next((f for f in aggregate_feeds(rows) if f.get("feed_id") == ident), None)
     if feed is None:
         return None

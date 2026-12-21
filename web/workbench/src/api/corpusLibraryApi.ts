@@ -12,17 +12,27 @@ function raiseCorpusHttpError(res: Response, bodyText: string): never {
   throw new Error(bodyText || `HTTP ${res.status}`)
 }
 
+/** RFC-138 §6.1: an item's audience, and the filter that narrows an admin's list by it. */
+export type Audience = 'public' | 'review'
+export type AudienceFilter = 'all' | Audience
+
 export type CorpusFeedItem = {
   feed_id: string
+  /** RFC-138 §6.1: `review` while the show is in review; sent to an admin only. */
+  audience?: Audience | null
   /** KG's id for the show: ``podcast:`` + the slug of ``feed_id`` (GI 4.0 R3b); omitted by older servers. */
   source_id?: string | null
   display_title: string | null
+  /** The show's name as published when ``display_title`` is its English (#2776); omitted for an English show. */
+  title_original?: string | null
   episode_count: number
   image_url?: string | null
   /** Verified corpus-relative path when feed art was downloaded (Phase 4). */
   image_local_relpath?: string | null
   rss_url?: string | null
   description?: string | null
+  /** The show's description as published when ``description`` is its English (#2776); omitted for an English show. */
+  description_original?: string | null
   /** Feed language as a normalized primary subtag ('en'), or null when unknown (#2176). */
   language?: string | null
   /** The show's Podcasting 2.0 tags (RFC-136); null when none are stored. */
@@ -47,6 +57,8 @@ export type CorpusFeedsResponse = {
 export type CorpusEpisodeListItem = {
   metadata_relative_path: string
   feed_id: string
+  /** RFC-138 §6.1: `review` while the show is in review; sent to an admin only. */
+  audience?: Audience | null
   /** KG's id for the row's show (GI 4.0 R3b); omitted by older servers. */
   source_id?: string | null
   /** Feed title from episode metadata when present (omitted on older APIs). */
@@ -63,6 +75,10 @@ export type CorpusEpisodeListItem = {
   summary_preview?: string | null
   episode_id: string | null
   episode_title: string
+  /** A translated item's source texts, beside their English (#2776); left out for English ones. */
+  episode_title_original?: string | null
+  feed_display_title_original?: string | null
+  feed_description_original?: string | null
   publish_date: string | null
   published_at?: string | null
   feed_image_url?: string | null
@@ -112,6 +128,13 @@ export type CorpusEpisodeDetailResponse = {
   feed_description?: string | null
   episode_id: string | null
   episode_title: string
+  /** A translated item's source texts, beside their English (#2776); left out for English ones. */
+  episode_title_original?: string | null
+  /** The description as served: the English when the translation kept one, else the feed's. */
+  episode_description?: string | null
+  episode_description_original?: string | null
+  podcast_title_original?: string | null
+  podcast_description_original?: string | null
   publish_date: string | null
   published_at?: string | null
   summary_title: string | null
@@ -135,11 +158,22 @@ export type CorpusEpisodeDetailResponse = {
    *  ingests. Client uses this to build a "View transcript" launcher on
    *  ``EpisodeDetailPanel`` (opens via ``GET /api/corpus/text-file``). */
   transcript_relative_path?: string | null
+  /** A translated episode's transcript in its own language (``<stem>.<lang>.txt``), opened the
+   *  same way; ``null`` for an episode served in one language (Studio walk S2). */
+  transcript_original_relative_path?: string | null
+  /** The episode's enclosure, as the feed gives it (``content.media_url`` / rows ``type_attrs``). */
+  audio_url?: string | null
+  /** The run's persisted audio, corpus-relative, only while the file is on disk. */
+  audio_relative_path?: string | null
   bridge_partition?: BridgePartitionSummary | null
 }
 
-export async function fetchCorpusFeeds(corpusPath: string): Promise<CorpusFeedsResponse> {
+export async function fetchCorpusFeeds(
+  corpusPath: string,
+  options: { audience?: AudienceFilter } = {},
+): Promise<CorpusFeedsResponse> {
   const q = new URLSearchParams({ path: corpusPath.trim() })
+  if (options.audience && options.audience !== 'all') q.set('audience', options.audience)
   const qs = q.toString()
   return dedupeInFlight(`GET|/api/corpus/feeds?${qs}`, async () => {
     const res = await fetchWithTimeout(`/api/corpus/feeds?${qs}`)
@@ -269,6 +303,8 @@ export async function fetchFeedSignals(
 export type FetchEpisodesOptions = {
   /** When set (including empty string for ungrouped episodes), filters by ``feed_id``. */
   feedId?: string
+  /** RFC-138 §6.1: narrow an admin's list to the shows in review or the published ones. */
+  audience?: AudienceFilter
   q?: string
   /** Case-insensitive match on summary title or any summary bullet. */
   topicQ?: string
@@ -297,6 +333,7 @@ export async function fetchCorpusEpisodes(
   if (options.feedId !== undefined) {
     q.set('feed_id', options.feedId)
   }
+  if (options.audience && options.audience !== 'all') q.set('audience', options.audience)
   if (options.q?.trim()) q.set('q', options.q.trim())
   if (options.topicQ?.trim()) q.set('topic_q', options.topicQ.trim())
   if (options.topicClusterOnly) q.set('topic_cluster_only', 'true')
@@ -464,11 +501,16 @@ export type CorpusNodeEpisodesResponse = {
 /** Default max episodes for cross-episode graph expand (viewer → ``POST /api/corpus/node-episodes``). */
 export const GRAPH_NODE_EPISODES_EXPAND_MAX = 2048
 
+/**
+ * ``signal`` aborts the request (the expand-hint probes, when their wave is superseded); a request
+ * with a signal is never shared with another caller's, so aborting it cancels only its own.
+ */
 export async function fetchNodeEpisodes(
   corpusPath: string,
   nodeId: string,
   maxEpisodes?: number | null,
   contentTypes?: string[],
+  signal?: AbortSignal,
 ): Promise<CorpusNodeEpisodesResponse> {
   const root = corpusPath.trim()
   if (!root) {
@@ -485,21 +527,21 @@ export async function fetchNodeEpisodes(
   if (contentTypes?.length) {
     body.content_types = contentTypes
   }
-  const capKey = maxEpisodes != null && maxEpisodes > 0 ? String(maxEpisodes) : 'all'
-  const typesKey = contentTypes?.length ? contentTypes.join(',') : 'podcast'
-  return dedupeInFlight(
-    `POST|/api/corpus/node-episodes|${root}|${id}|${capKey}|${typesKey}`,
-    async () => {
+  const request = async (): Promise<CorpusNodeEpisodesResponse> => {
     const res = await fetchWithTimeout('/api/corpus/node-episodes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      signal,
     })
     if (!res.ok) {
       const t = await res.text()
       raiseCorpusHttpError(res, t)
     }
     return (await res.json()) as CorpusNodeEpisodesResponse
-    },
-  )
+  }
+  if (signal) return request()
+  const capKey = maxEpisodes != null && maxEpisodes > 0 ? String(maxEpisodes) : 'all'
+  const typesKey = contentTypes?.length ? contentTypes.join(',') : 'podcast'
+  return dedupeInFlight(`POST|/api/corpus/node-episodes|${root}|${id}|${capKey}|${typesKey}`, request)
 }

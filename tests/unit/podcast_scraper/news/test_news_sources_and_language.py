@@ -263,6 +263,7 @@ def test_a_feeds_spec_entry_carries_its_news_settings() -> None:
             "feeds": [
                 {
                     "url": "https://news.test/feed.xml",
+                    "audience": "public",
                     "content_type": "news_article",
                     "news": {"max_items": 5, "text_status": "teaser"},
                 }

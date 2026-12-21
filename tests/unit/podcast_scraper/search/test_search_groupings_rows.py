@@ -43,7 +43,7 @@ def served(
     _corpus(tmp_path)
     _second_episode(tmp_path)
     _groupings(tmp_path)
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="public")
     shutil.rmtree(tmp_path)
     tmp_path.mkdir()
 
@@ -128,9 +128,9 @@ def test_search_and_the_served_groupings_read_the_clusters_once(
     calls: List[str] = []
     real = intents.clusters_of_kind
 
-    def counting(conn: Connection, kind: str) -> List[Dict[str, Any]]:  # noqa: F811
+    def counting(conn: Connection, kind: str, **kw: Any) -> List[Dict[str, Any]]:  # noqa: F811
         calls.append(kind)
-        return real(conn, kind)
+        return real(conn, kind, **kw)
 
     monkeypatch.setattr(intents, "clusters_of_kind", counting)
     corpus_search._served_groupings(served)

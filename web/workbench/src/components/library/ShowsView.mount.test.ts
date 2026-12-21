@@ -108,6 +108,20 @@ describe('ShowsView — mount + behaviour', () => {
     expect(w.find('[data-testid="shows-card-raw-id"]').text()).toContain('raw-id')
     expect(w.find('[data-testid="shows-card-raw-id"]').text()).toContain('1 episode')
   })
+
+  it("shows a translated show's original name under the English, and none for an English one (#2776)", async () => {
+    stubFeeds([
+      { feed_id: 'es', display_title: 'Trail Sessions', title_original: 'Sesiones de Sendero', episode_count: 1 },
+      { feed_id: 'en', display_title: 'English Show', episode_count: 1 },
+    ])
+    withCorpus()
+    const w = mount(ShowsView)
+    await flushPromises()
+
+    const original = w.find('[data-testid="shows-card-es"] [data-testid="original-text"]')
+    expect(original.text()).toContain('Original show name: Sesiones de Sendero')
+    expect(w.find('[data-testid="shows-card-en"] [data-testid="original-text"]').exists()).toBe(false)
+  })
 })
 
 describe('ShowsView — language badge (V2-C.1)', () => {
@@ -139,5 +153,21 @@ describe('ShowsView — language badge (V2-C.1)', () => {
     const w = mount(ShowsView)
     await flushPromises()
     expect(w.findAll('[data-testid="language-badge"]')).toHaveLength(0)
+  })
+
+  it('marks a show in review "In review" (RFC-138 §6.1, an admin\'s answer)', async () => {
+    stubFeeds([
+      { feed_id: 'held', display_title: 'Held', episode_count: 3, audience: 'review' },
+      { feed_id: 'live', display_title: 'Live', episode_count: 2, audience: 'public' },
+      { feed_id: 'anon', display_title: 'Anon', episode_count: 1 },
+    ])
+    withCorpus()
+    const w = mount(ShowsView)
+    await flushPromises()
+    const badgeOf = (id: string) =>
+      w.find(`[data-testid="shows-card-${id}"] [data-testid="in-review-badge"]`)
+    expect(badgeOf('held').text()).toBe('In review')
+    expect(badgeOf('live').exists()).toBe(false)
+    expect(badgeOf('anon').exists()).toBe(false)
   })
 })

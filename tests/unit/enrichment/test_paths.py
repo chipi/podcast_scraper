@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.enrichment.paths import (
     corpus_enrichment_path,
     discover_episode_bundles,
@@ -196,7 +197,7 @@ def test_discover_episode_bundles_multi_feed_layout(tmp_path: Path) -> None:
     _write_episode(feed_a, "0002 - ep two", guid="guid-A2")
     _write_episode(feed_b, "0001 - ep three", guid="guid-B1")
 
-    bundles = discover_episode_bundles(tmp_path)
+    bundles = discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
     stems = sorted(b.stem for b in bundles)
     assert stems == ["0001 - ep one", "0001 - ep three", "0002 - ep two"]
     guids = sorted(b.episode_id for b in bundles)
@@ -220,7 +221,7 @@ def test_discover_episode_bundles_reprocess_supersedes_older_run(tmp_path: Path)
     _write_episode(older, "0001 - stale", guid="guid-SAME")
     _write_episode(newer, "0001 - fresh", guid="guid-SAME")
 
-    bundles = discover_episode_bundles(tmp_path)
+    bundles = discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
     assert len(bundles) == 1
     assert bundles[0].episode_id == "guid-SAME"
     assert "run_20260601-000000" in bundles[0].metadata_path.parts
@@ -238,7 +239,7 @@ def test_discover_episode_bundles_missing_siblings_left_none(tmp_path: Path) -> 
         write_bridge=False,
     )
 
-    bundles = discover_episode_bundles(tmp_path)
+    bundles = discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
     assert len(bundles) == 1
     b = bundles[0]
     assert b.gi_path is None
@@ -247,7 +248,7 @@ def test_discover_episode_bundles_missing_siblings_left_none(tmp_path: Path) -> 
 
 
 def test_discover_episode_bundles_empty_corpus_returns_empty(tmp_path: Path) -> None:
-    bundles = discover_episode_bundles(tmp_path)
+    bundles = discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
     assert bundles == []
 
 
@@ -256,7 +257,7 @@ def test_discover_episode_bundles_falls_back_on_unreadable_metadata(tmp_path: Pa
     meta = tmp_path / "feeds" / "rss_feed" / "run_20260101-000000" / "metadata"
     meta.mkdir(parents=True)
     (meta / "0001 - corrupt.metadata.json").write_text("not json {", encoding="utf-8")
-    bundles = discover_episode_bundles(tmp_path)
+    bundles = discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
     assert len(bundles) == 1
     assert bundles[0].episode_id == "0001 - corrupt"
 
@@ -286,7 +287,7 @@ def test_bundle_id_uses_episode_id_when_there_is_no_guid(tmp_path) -> None:
     135 metadata files carried ``episode_id`` and no ``guid``.
     """
     _write_meta(tmp_path, "0001 - some episode", {"episode_id": "ep-abc123"})
-    (bundle,) = discover_episode_bundles(tmp_path)
+    (bundle,) = discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
     assert (
         bundle.episode_id == "ep-abc123"
     ), "fell back to the filename stem instead of the id the catalog joins on"
@@ -297,14 +298,14 @@ def test_guid_still_wins_when_both_are_present(tmp_path) -> None:
     corpus. Measured over the same 135 fixtures: where both keys exist they are equal (0
     mismatches), so the preference is only a tie-break in practice."""
     _write_meta(tmp_path, "0002 - another", {"guid": "guid-1", "episode_id": "eid-1"})
-    (bundle,) = discover_episode_bundles(tmp_path)
+    (bundle,) = discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
     assert bundle.episode_id == "guid-1"
 
 
 def test_stem_remains_the_last_resort(tmp_path) -> None:
     """An episode with neither id still gets a stable, non-empty key."""
     _write_meta(tmp_path, "0003 - no ids", {"title": "No ids here"})
-    (bundle,) = discover_episode_bundles(tmp_path)
+    (bundle,) = discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
     assert bundle.episode_id == "0003 - no ids"
 
 
@@ -330,4 +331,6 @@ def test_discover_episode_bundles_leaves_out_what_is_not_served(tmp_path: Path) 
     }
     for stem, doc in docs.items():
         (meta / f"{stem}.metadata.json").write_text(json.dumps(doc), encoding="utf-8")
-    assert [b.episode_id for b in discover_episode_bundles(tmp_path)] == ["kept"]
+    assert [b.episode_id for b in discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)] == [
+        "kept"
+    ]

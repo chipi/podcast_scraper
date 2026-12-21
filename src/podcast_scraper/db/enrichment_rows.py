@@ -48,6 +48,7 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import leases
 from podcast_scraper.db.schema import content_items
+from podcast_scraper.db.viewer import Viewer
 
 logger = logging.getLogger(__name__)
 
@@ -415,7 +416,10 @@ def _publish(
                 else:
                     envelopes = {**_carried(conn, enricher_id, run), **run.envelopes}
                     outputs = EnricherOutputs(envelopes=envelopes)
-                written = publish_enrichments(conn, outputs, enricher_id)
+                # One bump, last (rule 7): the enrichments' own would hold the revision's row
+                # through the groupings' writes (prod 2026-12-10: a bump waited 34.3 s on it).
+                written = publish_enrichments(conn, outputs, enricher_id, bump=False)
+                published = written.build_id is not None
                 if written.build_id is not None:
                     _write_inputs(conn, enricher_id, written.build_id, outputs)
                     registered, removed = _register_assets(conn, enricher_id, outputs)
@@ -432,9 +436,14 @@ def _publish(
                     handed = read_groupings(corpus_root) if run is None else run.groupings
                     if handed is not None:
                         groupings_written = publish_groupings(
-                            conn, handed, carry_over=run is not None
+                            conn, handed, carry_over=run is not None, bump=False
                         )
                         logger.info("groupings rows: published %s", groupings_written)
+                        published = published or groupings_written.build_id is not None
+                if published:
+                    from podcast_scraper.upgrade.rows import bump_corpus_revision
+
+                    bump_corpus_revision(conn)
         finally:
             with conn.begin():
                 leases.release_on(conn, holder)
@@ -450,9 +459,10 @@ def publish_after_run(
     run: Optional[RunOutputs] = None,
 ) -> str:
     """Publish ``enricher_id``'s outputs under ``corpus_root`` as its new build (and, after the
-    groupings' enricher, the groupings and then the projections); returns and counts the
-    outcome. ``touched`` is the metadata files (relative to the root) of the episodes the run
-    wrote an envelope for; the ones an earlier publish left out (:func:`left_out`) are checked
+    groupings' enricher, the groupings); returns and counts the outcome. The projections are built
+    once, at the run's end (``enrichment.cli.run_cli``), after the identity build too.
+    ``touched`` is the metadata files (relative to the root) of the episodes the run wrote an
+    envelope for; the ones an earlier publish left out (:func:`left_out`) are checked
     with them.
 
     - ``published`` clears :func:`pending`.
@@ -516,10 +526,6 @@ def publish_after_run(
         outcome = "published" if builds else "nothing_to_publish"
         mark(landed=True)
     OUTCOMES[outcome] += 1
-    if builds and enricher_id == GROUPINGS_ENRICHER:
-        from podcast_scraper.db import projections
-
-        projections.after_batch()
     return outcome
 
 
@@ -614,11 +620,13 @@ def seed_enrichment_inputs(
 
 def _seed_cursors(conn: Connection, seeded: InputsSeeded, *, replace: bool) -> None:
     """Write the delta cursor of each :data:`CURSOR_SEEDED` enricher with a published build and
-    no cursor (or any, with ``replace``): the fingerprints the executor computes over the served
-    episodes, at the build's enricher version, as if its run had consumed them."""
+    no cursor (or any, with ``replace``): the fingerprints the executor computes over the public
+    served episodes (``aggregate_inputs``, RFC-138 §4), at the build's enricher version, as if
+    its run had consumed them."""
     from podcast_scraper.corpus_delta import fingerprint_bundles, FINGERPRINT_SCHEMA_VERSION
     from podcast_scraper.db.schema import corpus_meta, enrichment_builds
     from podcast_scraper.enrichment.executor import EnrichmentExecutor
+    from podcast_scraper.enrichment.protocol import aggregate_inputs
     from podcast_scraper.enrichment.rows_inputs import bundles_from_rows
 
     b = enrichment_builds.c
@@ -636,7 +644,8 @@ def _seed_cursors(conn: Connection, seeded: InputsSeeded, *, replace: bool) -> N
         if stored is not None and not replace:
             continue
         if fingerprints is None:
-            fingerprints = fingerprint_bundles(bundles_from_rows(Path("."), conn), conn)
+            public = aggregate_inputs(bundles_from_rows(Path("."), conn, viewer=Viewer.ADMIN)) or []
+            fingerprints = fingerprint_bundles(public, conn)
         cursor = {
             "schema": EnrichmentExecutor._CURSOR_SCHEMA_VERSION,
             "fp_schema": FINGERPRINT_SCHEMA_VERSION,

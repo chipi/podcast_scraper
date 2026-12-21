@@ -1472,7 +1472,8 @@ You can target **one** feed with `rss` (string) or **multiple** feeds with **`fe
 parks an episode after that many counted transcription failures; later batches skip it before
 download until it is released with **`parked-episodes --release`**. A failure counts once per
 multi-feed batch and only when another episode in that batch transcribed, so an endpoint outage
-parks nothing. State is **`parked_episodes.json`** beside **`corpus_incidents.jsonl`**. See
+parks nothing. State is the **`parked_items`** rows with a pipeline database configured, else
+**`parked_episodes.json`** beside **`corpus_incidents.jsonl`**. See
 [CLI: parked episodes](CLI.md#parked-episodes-parked-episodes).
 
 **Deprecated key (file and dict validation only):** In YAML/JSON (and in dicts passed to **`Config.model_validate`**), **`multi_feed_soft_fail_exit_zero`** is still accepted and mapped to **`multi_feed_strict = not`** that boolean. Do not set both **`multi_feed_strict`** and the deprecated key. There is **no** environment variable for this flag; use YAML, JSON, or **`Config(multi_feed_strict=...)`**. **`Config(multi_feed_soft_fail_exit_zero=...)`** is **not** supported as a keyword argument because the legacy name is not a field on the model (**`extra=forbid`**).

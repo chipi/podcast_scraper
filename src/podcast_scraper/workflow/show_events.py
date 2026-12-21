@@ -21,6 +21,7 @@ Every path is best-effort. A sidecar must never fail the run it describes.
 
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 from typing import Any, Optional
@@ -36,6 +37,10 @@ _MAX_MESSAGE = 600
 
 _EVENTS_PATH: Optional[Path] = None
 _HANDLER: Optional[logging.Handler] = None
+#: The bound show's feed URL and its run's key: which ``sources`` and ``ingestion_runs`` rows an
+#: event's table row names (``db.operations_rows.record_source_event``).
+_RSS_URL: Optional[str] = None
+_RUN_KEY: Optional[str] = None
 
 
 def events_path() -> Optional[Path]:
@@ -43,17 +48,28 @@ def events_path() -> Optional[Path]:
     return _EVENTS_PATH
 
 
-def record_show_event(kind: str, **fields: Any) -> None:
-    """Append one event to the bound show's sidecar. A no-op when no show is bound."""
+def record_show_event(
+    kind: str, *, run_key: Optional[str] = None, rss_url: Optional[str] = None, **fields: Any
+) -> None:
+    """Append one event to the bound show's sidecar, and its row to ``source_events`` (the run
+    ``run_key`` names, else the bound run's; the feed ``rss_url`` names, else the bound show's).
+    A no-op when no show is bound. Neither is a field of the event."""
     path = _EVENTS_PATH
     if path is None:
         return
+    line: Optional[str] = None
     try:
         from ..obs.events import emit_event
 
-        emit_event(kind, sink="file", path=path, **fields)
+        line = emit_event(kind, sink="file", path=path, **fields)
     except Exception:  # noqa: BLE001 — the sidecar must never break the run
         logger.debug("show event %s not recorded", kind, exc_info=True)
+    if line:
+        from ..db.operations_rows import record_source_event
+
+        record_source_event(
+            json.loads(line), run_key=run_key or _RUN_KEY, rss_url=rss_url or _RSS_URL
+        )
 
 
 class _ErrorsToShow(logging.Handler):
@@ -69,6 +85,12 @@ class _ErrorsToShow(logging.Handler):
             message = record.getMessage()
         except Exception:  # noqa: BLE001 — a malformed record must not raise from logging
             message = str(record.msg)
+        try:
+            self._copy(record, message)
+        except Exception:  # noqa: BLE001 — a log call must not raise (the row writer, when strict)
+            logger.debug("show error event not recorded", exc_info=True)
+
+    def _copy(self, record: logging.LogRecord, message: str) -> None:
         record_show_event(
             "error",
             logger_name=record.name,
@@ -82,18 +104,22 @@ class _ErrorsToShow(logging.Handler):
         )
 
 
-def bind_show(run_dir: Path | str) -> Optional[Path]:
+def bind_show(
+    run_dir: Path | str, *, rss_url: Optional[str] = None, run_key: Optional[str] = None
+) -> Optional[Path]:
     """Start recording this run's show events. Returns the events file, or None (no feed layout).
 
-    Binding again (the next feed of a batch) replaces the previous binding.
+    ``rss_url`` and ``run_key`` (the run's ``ingestion_runs`` key) name the rows its events are
+    written to. Binding again (the next feed of a batch) replaces the previous binding.
     """
-    global _EVENTS_PATH, _HANDLER
+    global _EVENTS_PATH, _HANDLER, _RSS_URL, _RUN_KEY
     unbind_show()
     run = Path(run_dir)
     feed_dir = feed_dir_for_run(run)
     if feed_dir is None:
         return None
     _EVENTS_PATH = feed_dir / EVENTS_SUBDIR / f"{run.name}.jsonl"
+    _RSS_URL, _RUN_KEY = rss_url, run_key
     _HANDLER = _ErrorsToShow()
     logging.getLogger("podcast_scraper").addHandler(_HANDLER)
     return _EVENTS_PATH
@@ -101,7 +127,8 @@ def bind_show(run_dir: Path | str) -> Optional[Path]:
 
 def unbind_show() -> None:
     """Stop recording; remove the error handler."""
-    global _EVENTS_PATH, _HANDLER
+    global _EVENTS_PATH, _HANDLER, _RSS_URL, _RUN_KEY
+    _RSS_URL = _RUN_KEY = None
     if _HANDLER is not None:
         logging.getLogger("podcast_scraper").removeHandler(_HANDLER)
     _HANDLER = None

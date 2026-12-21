@@ -20,9 +20,12 @@ import type { ParsedArtifact } from '../types/artifact'
  * That DPR-1 trace called 50 ep (≈ 1.4k nodes at prod density) the smooth ceiling, but on a
  * retina / DPR-2 display the same node count repaints ~4× the pixels and the first paint felt
  * stuck. The default is therefore tuned for the worst common case (retina laptop): ~22 ep
- * (≈ 600–700 nodes) keeps first paint + pan/zoom responsive there. The full corpus is still one
- * step away via the time-lens widening / status-bar "List" load-more path — the cap only bounds
- * the *auto-load*, not what the user can opt into. Do NOT raise this toward the full corpus
+ * (≈ 600–700 nodes) keeps first paint + pan/zoom responsive there. The cap applies to every lens:
+ * widening the time lens does not load more, it picks the newest `cap` episodes of the wider window,
+ * so with `cap` or more episodes in the last 30 days, 90 days and All load the same ones (S7,
+ * 2026-12-13). More episodes come only from an explicit choice: the status bar's file list (a manual
+ * selection), an expand, or a build's hooks (Studio's cluster siblings add up to 10 after a load, so
+ * the status line can read "32 episodes (capped)"). Do NOT raise this toward the full corpus
  * (100+ ep) without interaction mitigations first (LOD-during-gesture, edge culling) — #967.
  */
 export const GRAPH_DEFAULT_EPISODE_CAP = 22
@@ -213,6 +216,26 @@ export function selectRelPathsForGraphLoad(
     wasCapped,
     episodeCount: chosen.length,
   }
+}
+
+/**
+ * The corpus graph's auto-load over a widening schedule (the requested window first, then wider):
+ * the first window with episodes, or the last one, empty. `widened` says the window used is not the
+ * requested one, so an explicit lens choice can say what it shows instead (S7, 2026-12-13).
+ */
+export function selectWithLensWidening<T extends { sinceYmd: string; label: string }>(
+  artifactRows: ArtifactListRowForGraph[],
+  schedule: readonly T[],
+  cap: number,
+): { selectedRelPaths: string[]; wasCapped: boolean; episodeCount: number; applied: T; widened: boolean } {
+  let result = { selectedRelPaths: [] as string[], wasCapped: false, episodeCount: 0 }
+  let applied = schedule[0]!
+  for (const step of schedule) {
+    result = selectRelPathsForGraphLoad(artifactRows, step.sinceYmd, cap)
+    applied = step
+    if (result.selectedRelPaths.length > 0) break
+  }
+  return { ...result, applied, widened: applied !== schedule[0] }
 }
 
 function publishMsFromEpisodeNode(art: ParsedArtifact): number | null {

@@ -1,0 +1,3082 @@
+attribution_added 94
+attribution_changed 729
+attribution_removed 409
+chunks_offsets_moved 482
+chunks_speakers_changed 1767
+chunks_written 1943
+cleaned_left_aligned_already_target 10
+cleaned_left_aligned_names_another 37
+cleaned_left_aligned_unlisted 1676
+cleaned_left_unaligned_label_unchanged 179
+cleaned_left_unaligned_swap_label 207
+cleaned_prefixes_known 4836
+cleaned_prefixes_rewritten 2727
+cleaned_rewritten_aligned 2602
+cleaned_rewritten_unaligned_by_label 125
+cleaned_segments_rewritten 2727
+content_items_written 58
+demotions_kept_known_host 40
+diagnostics_files_agreement 34
+diagnostics_files_writer 58
+diagnostics_receipts 92
+diagnostics_voices_agreement 35
+diagnostics_voices_writer 81
+documents_adfree_corrected 58
+documents_cleaned_corrected 58
+documents_raw_corrected 58
+evidence_offsets_moved 4317
+evidence_rows_written 4522
+evidence_speaker_changes 2315
+insights_written 544
+item_entities_inserted 11
+item_entities_updated 1
+item_nodes_inserted 9
+named_voices_segments_hold_entity 50
+person_roles_deleted 4
+person_roles_inserted 13
+records_changed 34
+records_older_shape 25
+segments_adfree_role_changes 1316
+segments_adfree_second_write 9170
+segments_adfree_second_write_total 0
+segments_adfree_speaker_id_changes 28573
+segments_adfree_text_rewritten 3481
+segments_adfree_type_changes 10486
+segments_adfree_written 28758
+segments_raw_role_changes 1316
+segments_raw_second_write 9182
+segments_raw_second_write_total 0
+segments_raw_speaker_id_changes 28595
+segments_raw_text_rewritten 3489
+segments_raw_type_changes 10498
+segments_raw_written 28780
+turns_from_body_spans 2
+turns_not_built_refuses 1
+turns_updated 57
+unlisted_segments_raw_adfree 46624
+[2312_roster_after] (1)
+  [["Michael Barbaro", ["SPEAKER_04"]], ["Michael Barbaro", ["SPEAKER_05"]], ["Natalie Kitroeff", []], ["Rachel Abrams", []], ["David Gelles", ["SPEAKER_09"]]]
+[cleaned_left_aligned_names_another] (37)
+  1658 seq 4 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 8 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 12 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 16 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 20 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 24 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 28 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 32 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 36 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 40 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 44 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 48 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 52 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 56 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 60 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 64 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 68 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 72 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 76 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 80 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 83 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 163 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 165 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 167 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 170 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 176 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 185 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 189 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 191 'SPEAKER_03' (aligned SPEAKER_01)
+  1658 seq 202 'SPEAKER_03' (aligned SPEAKER_01)
+  300 seq 90 'SPEAKER_05' (aligned SPEAKER_06)
+  1243 seq 24 'Martin Casado' (aligned SPEAKER_02)
+  3193 seq 4 'Francis Halzen' (aligned SPEAKER_02)
+  3193 seq 10 'Francis Halzen' (aligned SPEAKER_02)
+  3193 seq 40 'Francis Halzen' (aligned SPEAKER_02)
+  1622 seq 166 'Casey Newton' (aligned SPEAKER_00)
+  1622 seq 170 'Casey Newton' (aligned SPEAKER_00)
+[cleaned_left_aligned_unlisted_the_map_rewrote] (24)
+  1640 seq 20 'Kevin Roose' (aligned SPEAKER_02)
+  1640 seq 24 'Kevin Roose' (aligned SPEAKER_02)
+  1640 seq 28 'Kevin Roose' (aligned SPEAKER_02)
+  1640 seq 32 'Kevin Roose' (aligned SPEAKER_02)
+  1640 seq 36 'Kevin Roose' (aligned SPEAKER_02)
+  1640 seq 40 'Kevin Roose' (aligned SPEAKER_02)
+  1640 seq 44 'Kevin Roose' (aligned SPEAKER_02)
+  1640 seq 48 'Kevin Roose' (aligned SPEAKER_02)
+  1640 seq 52 'Kevin Roose' (aligned SPEAKER_02)
+  1640 seq 56 'Kevin Roose' (aligned SPEAKER_02)
+  1184 seq 16 'Ben Horowitz' (aligned SPEAKER_03)
+  966 seq 0 'Luigi Zingales' (aligned SPEAKER_00)
+  966 seq 28 'Luigi Zingales' (aligned SPEAKER_00)
+  966 seq 32 'Luigi Zingales' (aligned SPEAKER_00)
+  966 seq 35 'Luigi Zingales' (aligned SPEAKER_00)
+  966 seq 46 'Luigi Zingales' (aligned SPEAKER_00)
+  966 seq 50 'Luigi Zingales' (aligned SPEAKER_00)
+  966 seq 54 'Luigi Zingales' (aligned SPEAKER_00)
+  966 seq 57 'Luigi Zingales' (aligned SPEAKER_00)
+  966 seq 61 'Luigi Zingales' (aligned SPEAKER_00)
+  1669 seq 16 'Casey Newton' (aligned SPEAKER_02)
+  1243 seq 2 'Ben Horowitz' (aligned SPEAKER_01)
+  1243 seq 26 'Ben Horowitz' (aligned SPEAKER_03)
+  1672 seq 94 'Casey Newton' (aligned SPEAKER_03)
+[cleaned_left_unaligned_swap_label] (207)
+  274 seq 12 'Dominic Sandbrook'
+  274 seq 63 'Dominic Sandbrook'
+  274 seq 65 'Tom Holland'
+  274 seq 170 'Tom Holland'
+  274 seq 178 'Dominic Sandbrook'
+  274 seq 179 'Tom Holland'
+  274 seq 181 'Dominic Sandbrook'
+  274 seq 183 'Tom Holland'
+  274 seq 210 'Tom Holland'
+  1658 seq 89 'Casey Newton'
+  1658 seq 99 'Casey Newton'
+  1658 seq 123 'Casey Newton'
+  1658 seq 143 'Casey Newton'
+  1658 seq 147 'Casey Newton'
+  1658 seq 161 'Casey Newton'
+  1142 seq 22 'Martin Casado'
+  1142 seq 26 'Martin Casado'
+  1142 seq 30 'Martin Casado'
+  1142 seq 38 'Martin Casado'
+  1142 seq 94 'Martin Casado'
+  1142 seq 98 'Martin Casado'
+  1142 seq 102 'Martin Casado'
+  1142 seq 108 'Martin Casado'
+  1142 seq 225 'Martin Casado'
+  1142 seq 231 'Ali Ghodsi'
+  1142 seq 233 'Martin Casado'
+  1142 seq 254 'Ali Ghodsi'
+  1142 seq 258 'Martin Casado'
+  1142 seq 262 'Martin Casado'
+  1142 seq 266 'Martin Casado'
+  1142 seq 270 'Ali Ghodsi'
+  1142 seq 272 'Martin Casado'
+  1142 seq 274 'Ali Ghodsi'
+  1142 seq 276 'Martin Casado'
+  1142 seq 278 'Ali Ghodsi'
+  1142 seq 280 'Martin Casado'
+  1142 seq 282 'Ali Ghodsi'
+  1142 seq 284 'Martin Casado'
+  1142 seq 285 'Ali Ghodsi'
+  1142 seq 287 'Martin Casado'
+  1613 seq 8 'Casey Newton'
+  1613 seq 12 'Casey Newton'
+  1613 seq 14 'Kevin Roose'
+  1613 seq 16 'Casey Newton'
+  1613 seq 28 'Kevin Roose'
+  1613 seq 30 'Casey Newton'
+  1613 seq 33 'Kevin Roose'
+  1613 seq 35 'Casey Newton'
+  1613 seq 37 'Kevin Roose'
+  1613 seq 39 'Casey Newton'
+  1613 seq 41 'Kevin Roose'
+  1613 seq 43 'Casey Newton'
+  1613 seq 45 'Kevin Roose'
+  1613 seq 47 'Casey Newton'
+  1613 seq 49 'Kevin Roose'
+  1613 seq 51 'Casey Newton'
+  1613 seq 53 'Kevin Roose'
+  1613 seq 55 'Casey Newton'
+  1613 seq 57 'Kevin Roose'
+  1613 seq 59 'Casey Newton'
+  1613 seq 61 'Kevin Roose'
+  1613 seq 63 'Casey Newton'
+  1613 seq 65 'Kevin Roose'
+  1613 seq 67 'Casey Newton'
+  1613 seq 69 'Kevin Roose'
+  1613 seq 71 'Casey Newton'
+  1613 seq 79 'Kevin Roose'
+  1613 seq 87 'Casey Newton'
+  1613 seq 89 'Kevin Roose'
+  1613 seq 91 'Casey Newton'
+  1613 seq 97 'Kevin Roose'
+  1613 seq 116 'Kevin Roose'
+  1613 seq 118 'Casey Newton'
+  1613 seq 122 'Kevin Roose'
+  1613 seq 135 'Kevin Roose'
+  1613 seq 147 'Casey Newton'
+  1613 seq 166 'Casey Newton'
+  1613 seq 176 'Casey Newton'
+  1613 seq 178 'Kevin Roose'
+  1613 seq 186 'Kevin Roose'
+  1613 seq 205 'Kevin Roose'
+  2312 seq 60 'David Gelles'
+  2312 seq 67 'David Gelles'
+  2312 seq 85 'David Gelles'
+  2312 seq 103 'David Gelles'
+  3114 seq 8 'Hannah Fry'
+  3114 seq 10 'Michael Stevens'
+  3114 seq 12 'Hannah Fry'
+  3114 seq 14 'Michael Stevens'
+  3114 seq 16 'Hannah Fry'
+  3114 seq 18 'Michael Stevens'
+  3114 seq 20 'Hannah Fry'
+  3114 seq 22 'Michael Stevens'
+  3114 seq 24 'Hannah Fry'
+  3114 seq 26 'Michael Stevens'
+  3114 seq 28 'Hannah Fry'
+  3114 seq 30 'Michael Stevens'
+  3114 seq 31 'Michael Stevens'
+  3114 seq 41 'Michael Stevens'
+  3114 seq 43 'Hannah Fry'
+  3114 seq 45 'Michael Stevens'
+  3114 seq 47 'Hannah Fry'
+  3114 seq 49 'Michael Stevens'
+  3114 seq 51 'Hannah Fry'
+  3114 seq 53 'Michael Stevens'
+  3114 seq 55 'Hannah Fry'
+  3114 seq 63 'Hannah Fry'
+  3114 seq 65 'Michael Stevens'
+  3114 seq 73 'Michael Stevens'
+  3114 seq 75 'Hannah Fry'
+  3114 seq 133 'Michael Stevens'
+  3114 seq 134 'Hannah Fry'
+  3114 seq 135 'Michael Stevens'
+  3114 seq 136 'Hannah Fry'
+  3114 seq 137 'Michael Stevens'
+  3114 seq 138 'Hannah Fry'
+  3114 seq 139 'Michael Stevens'
+  3114 seq 140 'Hannah Fry'
+  3114 seq 141 'Michael Stevens'
+  3114 seq 142 'Hannah Fry'
+  3114 seq 143 'Michael Stevens'
+  3114 seq 144 'Hannah Fry'
+  3114 seq 145 'Michael Stevens'
+  3114 seq 146 'Hannah Fry'
+  3114 seq 147 'Michael Stevens'
+  3114 seq 148 'Hannah Fry'
+  3114 seq 149 'Michael Stevens'
+  3114 seq 150 'Hannah Fry'
+  3114 seq 151 'Michael Stevens'
+  3114 seq 167 'Hannah Fry'
+  3114 seq 168 'Michael Stevens'
+  1634 seq 114 'Kevin Roose'
+  3121 seq 118 'Hannah Fry'
+  3193 seq 34 'Chuck Nice'
+  3193 seq 64 'Chuck Nice'
+  1625 seq 8 'Casey Newton'
+  1625 seq 29 'Casey Newton'
+  1625 seq 31 'Kevin Roose'
+  1625 seq 33 'Casey Newton'
+  1625 seq 35 'Kevin Roose'
+  1625 seq 37 'Casey Newton'
+  1625 seq 39 'Kevin Roose'
+  1625 seq 40 'Casey Newton'
+  1625 seq 50 'Kevin Roose'
+  1625 seq 56 'Casey Newton'
+  1625 seq 64 'Casey Newton'
+  1625 seq 87 'Kevin Roose'
+  1625 seq 91 'Kevin Roose'
+  1625 seq 95 'Casey Newton'
+  1625 seq 113 'Casey Newton'
+  1625 seq 121 'Casey Newton'
+  1625 seq 141 'Kevin Roose'
+  1625 seq 147 'Kevin Roose'
+  1625 seq 151 'Kevin Roose'
+  1625 seq 153 'Casey Newton'
+  1625 seq 157 'Kevin Roose'
+  1625 seq 159 'Casey Newton'
+  1625 seq 161 'Kevin Roose'
+  1625 seq 163 'Casey Newton'
+  1625 seq 165 'Kevin Roose'
+  1625 seq 167 'Casey Newton'
+  1625 seq 169 'Kevin Roose'
+  1625 seq 173 'Casey Newton'
+  1625 seq 175 'Kevin Roose'
+  276 seq 12 'Dominic Sandbrook'
+  276 seq 18 'Dominic Sandbrook'
+  276 seq 37 'Dominic Sandbrook'
+  276 seq 43 'Dominic Sandbrook'
+  276 seq 49 'Dominic Sandbrook'
+  276 seq 53 'Dominic Sandbrook'
+  276 seq 189 'Dominic Sandbrook'
+  276 seq 213 'Dominic Sandbrook'
+  276 seq 217 'Dominic Sandbrook'
+  1659 seq 196 'Casey Newton'
+  1369 seq 4 'William Dalrymple'
+  1369 seq 6 'Anita Anand'
+  1369 seq 8 'William Dalrymple'
+  1369 seq 10 'Anita Anand'
+  1369 seq 12 'William Dalrymple'
+  1369 seq 14 'Anita Anand'
+  1369 seq 16 'William Dalrymple'
+  1369 seq 18 'Anita Anand'
+  1369 seq 20 'William Dalrymple'
+  1369 seq 22 'Anita Anand'
+  1369 seq 24 'William Dalrymple'
+  1369 seq 26 'Anita Anand'
+  1369 seq 28 'William Dalrymple'
+  1369 seq 30 'Anita Anand'
+  1369 seq 32 'William Dalrymple'
+  1369 seq 34 'Anita Anand'
+  1369 seq 35 'William Dalrymple'
+  1369 seq 63 'Anita Anand'
+  1369 seq 96 'Anita Anand'
+  1369 seq 102 'Anita Anand'
+  277 seq 2 'Tom Holland'
+  277 seq 6 'Tom Holland'
+  277 seq 8 'Dominic Sandbrook'
+  277 seq 14 'Tom Holland'
+  277 seq 55 'Dominic Sandbrook'
+  277 seq 61 'Dominic Sandbrook'
+  277 seq 63 'Tom Holland'
+  277 seq 87 'Dominic Sandbrook'
+  277 seq 89 'Tom Holland'
+  277 seq 104 'Tom Holland'
+  277 seq 190 'Tom Holland'
+  277 seq 202 'Dominic Sandbrook'
+  277 seq 291 'Dominic Sandbrook'
+[contributes_to_inserted] (11)
+  282 Tom Holland
+  285 Tom Holland
+  300 Tom Holland
+  1176 Sonal Chokshi
+  313 Dominic Sandbrook
+  280 Tom Holland
+  273 Dominic Sandbrook
+  6320 Tom Holland
+  3121 Michael Stevens
+  3193 Neil deGrasse Tyson
+  1261 Anish Acharya
+[item_nodes_inserted] (9)
+  282 Tom Holland
+  285 Tom Holland
+  300 Tom Holland
+  1176 Sonal Chokshi
+  313 Dominic Sandbrook
+  280 Tom Holland
+  273 Dominic Sandbrook
+  6320 Tom Holland
+  1261 Anish Acharya
+[kept_known_host] (40)
+  1679 Kevin Roose host
+  282 Dominic Sandbrook host
+  1640 Kevin Roose host
+  1608 Casey Newton host
+  1642 Kevin Roose host
+  3216 Jeremy Au host
+  1216 Ruby Justice Thelot host
+  285 Dominic Sandbrook host
+  300 Dominic Sandbrook host
+  1176 Robert Hackett host
+  1184 Ben Horowitz host
+  1648 Kevin Roose host
+  1615 Kevin Roose host
+  1639 Casey Newton host
+  1646 Casey Newton host
+  966 Luigi Zingales host
+  280 Dominic Sandbrook host
+  1666 Kevin Roose host
+  1603 Kevin Roose host
+  1637 Kevin Roose host
+  273 Tom Holland host
+  3179 Chuck Nice host
+  6320 Dominic Sandbrook host
+  1669 Casey Newton host
+  2040 Joe Peissel host
+  1243 Ben Horowitz host
+  1614 Kevin Roose host
+  1672 Casey Newton host
+  1651 Casey Newton host
+  1350 Anita Anand host
+  3153 Michael Stevens host
+  1664 Kevin Roose host
+  1261 Josh Elman host
+  1611 Kevin Roose host
+  1622 Kevin Roose host
+  948 Bethany McLean host
+  298 Dominic Sandbrook host
+  298 Tom Holland host
+  276 Tom Holland host
+  1610 Kevin Roose host
+[person_roles_set] (12)
+  282 Tom Holland None->host
+  285 Tom Holland None->host
+  300 Tom Holland None->host
+  1176 Sonal Chokshi None->host
+  313 Dominic Sandbrook None->host
+  280 Tom Holland None->host
+  273 Dominic Sandbrook None->host
+  6320 Tom Holland None->host
+  3121 Michael Stevens mentioned->host
+  3193 Neil deGrasse Tyson mentioned->host
+  1651 Kevin Roose mentioned->host
+  1261 Anish Acharya None->host
+[role_overrides] (1)
+  2312 David Gelles ['host']->guest edge [{'role': 'host'}]
+[segment_role_changes] (2632)
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  2312 SPEAKER_09 None->guest
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  313 SPEAKER_03 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3121 SPEAKER_01 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+  3193 SPEAKER_02 None->host
+[swap_voices] (37)
+  1640 SPEAKER_00 Kevin Roose->Casey Newton
+  274 SPEAKER_05 Dominic Sandbrook->Tom Holland
+  274 SPEAKER_06 Tom Holland->Dominic Sandbrook
+  1658 SPEAKER_01 Kevin Roose->Casey Newton
+  1658 SPEAKER_02 Casey Newton->Kevin Roose
+  1142 SPEAKER_01 Ali Ghodsi->Martin Casado
+  1142 SPEAKER_03 Martin Casado->Ali Ghodsi
+  1641 SPEAKER_02 Kevin Roose->Casey Newton
+  1641 SPEAKER_03 Casey Newton->Kevin Roose
+  1613 SPEAKER_01 Casey Newton->Kevin Roose
+  1613 SPEAKER_02 Kevin Roose->Casey Newton
+  1605 SPEAKER_00 Kevin Roose->Casey Newton
+  1605 SPEAKER_01 Casey Newton->Kevin Roose
+  2312 SPEAKER_09 None->David Gelles
+  313 SPEAKER_03 None->Tom Holland
+  1657 SPEAKER_01 Kevin Roose->Casey Newton
+  1657 SPEAKER_03 Casey Newton->Kevin Roose
+  1603 SPEAKER_01 Kevin Roose->Casey Newton
+  3114 SPEAKER_00 Michael Stevens->Hannah Fry
+  3114 SPEAKER_01 Hannah Fry->Michael Stevens
+  1634 SPEAKER_02 Casey Newton->Kevin Roose
+  1634 SPEAKER_03 Kevin Roose->Casey Newton
+  3121 SPEAKER_01 None->Hannah Fry
+  1676 SPEAKER_02 Casey Newton->Kevin Roose
+  1676 SPEAKER_03 Kevin Roose->Casey Newton
+  3193 SPEAKER_02 None->Chuck Nice
+  1665 SPEAKER_02 Casey Newton->Kevin Roose
+  1665 SPEAKER_03 Kevin Roose->Casey Newton
+  1625 SPEAKER_00 Kevin Roose->Casey Newton
+  1625 SPEAKER_01 Casey Newton->Kevin Roose
+  276 SPEAKER_04 Tom Holland->Dominic Sandbrook
+  1659 SPEAKER_01 Kevin Roose->Casey Newton
+  1659 SPEAKER_02 Casey Newton->Kevin Roose
+  1369 SPEAKER_00 William Dalrymple->Anita Anand
+  1369 SPEAKER_01 Anita Anand->William Dalrymple
+  277 SPEAKER_03 Tom Holland->Dominic Sandbrook
+  277 SPEAKER_04 Dominic Sandbrook->Tom Holland
+[turns_refused] (1)
+  2312 not built
+receipts_by_table {"content_items": 58, "documents": 174, "evidence": 4522, "insight_attribution": 1961, "insights": 544, "item_entities": 12, "item_nodes": 9, "item_sidecars": 149, "person_roles": 17, "search_chunks": 1943, "segments": 78617}
+receipts_total 88006

@@ -75,7 +75,7 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.builders.bridge_artifact_paths import bridge_json_path_adjacent_to_metadata
 from podcast_scraper.content_types import PODCAST_EPISODE
-from podcast_scraper.db import audio_fingerprints, leases
+from podcast_scraper.db import audience, audio_fingerprints, leases
 from podcast_scraper.db.corpus_flags import item_flags
 from podcast_scraper.db.corpus_keys import (
     external_item_id,
@@ -103,15 +103,17 @@ from podcast_scraper.db.importers.corpus_documents import (
     joined_body,
     read_body,
     read_segments,
+    refuse_retired,
     served_document,
     TRANSCRIPT,
     transcript_files,
     TranscriptFile,
 )
-from podcast_scraper.db.importers.podcast_modules import read_time_maps
+from podcast_scraper.db.importers.podcast_modules import read_time_maps, read_translation
 from podcast_scraper.db.schema import (
     content_items,
     documents,
+    entities,
     evidence,
     insights,
     item_entities,
@@ -129,6 +131,7 @@ from podcast_scraper.document_cut import cut_body, DocumentCutError, paragraph_c
 from podcast_scraper.languages import episode_language
 from podcast_scraper.publishers import load_registry, Registry
 from podcast_scraper.server.corpus_catalog import _gi_kg_relpaths_from_metadata
+from podcast_scraper.translation.english import show_translation
 from podcast_scraper.utils.corpus_walk import corpus_rglob
 
 logger = logging.getLogger(__name__)
@@ -270,12 +273,17 @@ def _next_version(conn: Connection, item_id: int, variant: str, kind: str) -> in
 
 
 def ensure_source(
-    conn: Connection, doc: Mapping[str, Any], *, registry: Optional[Registry] = None
+    conn: Connection,
+    doc: Mapping[str, Any],
+    *,
+    registry: Optional[Registry] = None,
+    show: Optional[Mapping[str, Any]] = None,
 ) -> int:
     """The ``source_id`` of item ``doc``'s source, inserting the row from ``doc`` when it is
     missing; :func:`merge_source` decides its columns once the item's row is written. A news
-    item's source needs ``registry`` for its title."""
-    wanted = source_row(doc, registry=registry)
+    item's source needs ``registry`` for its title; ``show`` is a podcast's
+    ``show.translation.json`` (:func:`corpus_rows.source_row`)."""
+    wanted = source_row(doc, registry=registry, show=show)
     stored = (
         conn.execute(
             select(sources.c.source_id, sources.c.content_type, sources.c.raw_feed_id).where(
@@ -298,6 +306,9 @@ def ensure_source(
             )
         if wanted["title"] is None:
             raise RowRefused(f"source {wanted['natural_id']}: the metadata names no source title")
+        stated = audience.declared_for(wanted)
+        if stated is not None:
+            wanted["audience"] = stated
         source_id: int = conn.execute(
             insert(sources).values(**wanted).returning(sources.c.source_id)
         ).scalar_one()
@@ -312,27 +323,43 @@ def ensure_source(
     return source_id
 
 
-def merge_source(conn: Connection, source_id: int) -> bool:
+def publisher_entity_id(conn: Connection, registry: Registry, natural_id: str) -> Optional[int]:
+    """The ``entities`` row of the publisher ``registry`` names for the source ``natural_id``
+    (a registry id is the org's entity ``natural_id``), for ``sources.publisher_id``. That row,
+    not its canonical: the rows graph follows a merge at read time. None when the registry names
+    no publisher or no entity row holds it; an entity is the KG writer's to create, never this."""
+    publisher = registry.for_source(natural_id)
+    if publisher is None:
+        return None
+    return conn.execute(
+        select(entities.c.entity_id).where(entities.c.natural_id == publisher.id)
+    ).scalar_one_or_none()
+
+
+def merge_source(conn: Connection, source_id: int, registry: Optional[Registry] = None) -> bool:
     """Set the source's columns to :func:`~podcast_scraper.db.corpus_rows.merge_source_attrs`
     over its served items' ``source_attrs``, newest first (``newest_key``); returns whether a
-    column changed. A source with no served item keeps its columns, and every source keeps the
+    column changed. A source with no served item keeps those columns, and every source keeps the
     feed attributes its items' KG wrote (``corpus_rows.KG_SOURCE_ATTRS``), which no item's
-    ``source_attrs`` holds."""
+    ``source_attrs`` holds. With ``registry``, ``publisher_id`` is set too
+    (:func:`publisher_entity_id`), served items or not; without one it is left as it is."""
+    stored = conn.execute(select(sources).where(sources.c.source_id == source_id)).mappings().one()
     rows = conn.execute(
         select(
             content_items.c.published_at, content_items.c.natural_id, content_items.c.source_attrs
         ).where(and_(content_items.c.source_id == source_id, content_items.c.served > 0))
     ).all()
-    if not rows:
-        return False
-    ordered = sorted(rows, key=lambda row: newest_key(row[0], row[1]), reverse=True)
-    wanted = merge_source_attrs(row[2] for row in ordered)
-    stored = conn.execute(select(sources).where(sources.c.source_id == source_id)).mappings().one()
-    from_kg = set(KG_SOURCE_ATTRS.values())
-    wanted["type_attrs"] = {
-        **{k: v for k, v in (stored["type_attrs"] or {}).items() if k in from_kg},
-        **wanted["type_attrs"],
-    }
+    wanted: dict[str, Any] = {}
+    if rows:
+        ordered = sorted(rows, key=lambda row: newest_key(row[0], row[1]), reverse=True)
+        wanted = merge_source_attrs(row[2] for row in ordered)
+        from_kg = set(KG_SOURCE_ATTRS.values())
+        wanted["type_attrs"] = {
+            **{k: v for k, v in (stored["type_attrs"] or {}).items() if k in from_kg},
+            **wanted["type_attrs"],
+        }
+    if registry is not None:
+        wanted["publisher_id"] = publisher_entity_id(conn, registry, stored["natural_id"])
     changes = {
         column: value
         for column, value in wanted.items()
@@ -371,16 +398,23 @@ def upsert_item(
     has_bridge: Optional[bool] = None,
     registry: Optional[Registry] = None,
     keep_migration_keys: bool = False,
+    translation: Optional[Mapping[str, Any]] = None,
+    show: Optional[Mapping[str, Any]] = None,
 ) -> int:
     """Insert or update the item row of ``doc`` under ``source_id``; returns its ``item_id``.
-    ``metadata_relpath`` and ``has_bridge`` go to :func:`item_row`; a news item's
+    ``metadata_relpath``, ``has_bridge`` and ``translation`` go to :func:`item_row`; a news item's
     ``source_attrs`` need ``registry``. With ``keep_migration_keys`` (an existing item under rows,
     :func:`sync_rows`) a :data:`ROWS_MIGRATION_KEYS` key the stored row holds and the metadata
     does not state is kept: a rows migration wrote it, and no file has it."""
     wanted = {
-        **item_row(doc, metadata_relpath=metadata_relpath, has_bridge=has_bridge),
+        **item_row(
+            doc,
+            metadata_relpath=metadata_relpath,
+            has_bridge=has_bridge,
+            translation=translation,
+        ),
         "source_id": source_id,
-        "source_attrs": source_attrs(doc, registry=registry),
+        "source_attrs": source_attrs(doc, registry=registry, show=show),
     }
     clash = conn.execute(
         select(content_items.c.natural_id)
@@ -409,13 +443,18 @@ def upsert_item(
     )
     if stored is None:
         item_id: int = conn.execute(
-            insert(content_items).values(**wanted).returning(content_items.c.item_id)
+            insert(content_items)
+            .values(**wanted, audience=audience.of_source(source_id))
+            .returning(content_items.c.item_id)
         ).scalar_one()
         return item_id
     if stored["source_id"] != source_id:
         raise RowRefused(f"item {wanted['natural_id']}: it is stored under another source")
     if keep_migration_keys:
         _keep_migration_keys(dict(stored), wanted)
+    _keep_english(dict(stored), wanted, ITEM_ENGLISH)
+    if wanted["source_attrs"] is not None:
+        _keep_english(stored["source_attrs"] or {}, wanted["source_attrs"], SHOW_ENGLISH)
     changes = {column: value for column, value in wanted.items() if stored[column] != value}
     if changes:
         conn.execute(
@@ -495,6 +534,40 @@ ROWS_MIGRATION_KEYS: Mapping[tuple[str, ...], str] = {
     ("type_attrs", "podcast_ns"): "0063_podcasting_tags",
     ("source_attrs", "type_attrs", "feed_podcast_ns"): "0063_podcasting_tags",
 }
+
+
+#: The English a sync puts in place of a source text, with the source kept beside it in
+#: ``type_attrs`` as ``<field>_original``: (field, whether the field is a ``type_attrs`` key).
+#: An item's own, then its show's, which ``source_attrs`` carries to :func:`merge_source`.
+ITEM_ENGLISH = (("title", False), ("description", True))
+SHOW_ENGLISH = (("title", False), ("feed_description", True), ("category", False))
+
+
+def _keep_english(
+    stored: Mapping[str, Any], wanted: dict[str, Any], fields: tuple[tuple[str, bool], ...]
+) -> None:
+    """A sync that read no English for a field (no transcript path; a translation or
+    ``show.translation.json`` missing, unreadable or with an empty English) keeps the stored
+    English and its ``<field>_original`` while the metadata's text is still that source: without
+    this the row went back to the source language at every such sync. A changed source is not
+    kept: its English is not known yet."""
+    stored_attrs = stored.get("type_attrs") or {}
+    attrs = dict(wanted.get("type_attrs") or {})
+    kept = False
+    for field, in_attrs in fields:
+        original = f"{field}_original"
+        source = stored_attrs.get(original)
+        english = (stored_attrs if in_attrs else stored).get(field)
+        served = (attrs if in_attrs else wanted).get(field)
+        if original in attrs or not source or not english or source != served:
+            continue
+        attrs[original], kept = source, True
+        if in_attrs:
+            attrs[field] = english
+        else:
+            wanted[field] = english
+    if kept:
+        wanted["type_attrs"] = attrs
 
 
 def _keep_migration_keys(stored: Mapping[str, Any], wanted: dict[str, Any]) -> None:
@@ -770,12 +843,19 @@ def sync_documents(
     caller's transaction. ``change_kind`` names why a later version exists; version 1 is
     ``created``. An ``article`` is cut into paragraphs (``paragraph_cuts``) and carries
     ``fetched_at``, ``extraction`` and ``extractor_version`` (G9), and its ``raw`` body must hash
-    to the metadata's ``body_sha256`` when one is given, as the importer writes it."""
+    to the metadata's ``body_sha256`` when one is given, as the importer writes it.
+
+    A file of a retired series (``documents_retired``: a migration deleted it for good) is not
+    written, whatever it holds: it is logged, counted in ``OUTCOMES['retired_document']`` and
+    left out of the result, and the item's other files sync. It is not an error."""
     if change_kind not in CHANGE_KINDS:
         raise ValueError(f"change_kind {change_kind!r} is not one of {CHANGE_KINDS}")
     versioned = keeps_versions(conn, item_id)
     synced: list[SyncedDocument] = []
     for file in files:
+        if refuse_retired(conn, item_id, kind, file):
+            OUTCOMES["retired_document"] += 1
+            continue
         body = read_body(file.path)
         digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
         if body_sha256 and file.variant == "raw" and digest != body_sha256:
@@ -944,6 +1024,32 @@ def _kept_kinds(
     }
 
 
+def _transcripts_of_this_run(
+    conn: Connection,
+    item_id: int,
+    files: Sequence[TranscriptFile],
+    written: frozenset[Path],
+    keeping: set[str],
+) -> list[TranscriptFile]:
+    """The transcript files an existing item's rows may take: those this run wrote, and those
+    whose body the served document already holds. A rows migration changes the rows and leaves the
+    files (0082 cuts ads from rows only; 0084 deletes a variant's document), so an older file would
+    undo it, a variant with no document included; a document kept so puts :data:`TRANSCRIPT` in
+    ``keeping``."""
+    out: list[TranscriptFile] = []
+    for file in files:
+        if file.path in written:
+            out.append(file)
+            continue
+        newest = served_document(conn, item_id, TRANSCRIPT, file.variant)
+        digest = hashlib.sha256(read_body(file.path).encode("utf-8")).hexdigest()
+        if newest is not None and newest[2] == digest:
+            out.append(file)
+        else:
+            keeping.add(TRANSCRIPT)
+    return out
+
+
 def _replaced_in_place(
     conn: Connection, item_id: int, files: Sequence[TranscriptFile], kind: str = TRANSCRIPT
 ) -> list[str]:
@@ -1001,6 +1107,12 @@ def sync_rows(
         doc = _load(metadata_path)
         news = is_news(doc)
         registry = _registry() if news else None
+        translation = (
+            None
+            if news or transcript_path is None
+            else read_translation(transcript_path.parent, _base(transcript_path))
+        )
+        show = None if news else show_translation(metadata_path)
         natural_id = item_natural_id(doc)
         source = source_natural_id(doc)
         relpath = corpus_relpath(metadata_path)
@@ -1032,7 +1144,7 @@ def sync_rows(
                 _DEFERRED.pop(str(metadata_path), None)
                 return _count("withdrawn")
             stored = corpus_served_from_rows() and item_id_for(conn, natural_id) is not None
-            source_id = ensure_source(conn, doc, registry=registry)
+            source_id = ensure_source(conn, doc, registry=registry, show=show)
             item_id = upsert_item(
                 conn,
                 doc,
@@ -1041,9 +1153,13 @@ def sync_rows(
                 has_bridge=has_bridge,
                 registry=registry,
                 keep_migration_keys=stored,
+                translation=translation,
+                show=show,
             )
             if stored:
                 keeping.update(_kept_kinds(conn, item_id, metadata_path, done))
+                if not news:
+                    files = _transcripts_of_this_run(conn, item_id, files, done, keeping)
                 replaced = _replaced_in_place(conn, item_id, files) if GI in keeping else []
                 if replaced:
                     # Replacing the document clears the evidence cut from it (_clear_cut_rows),
@@ -1060,11 +1176,12 @@ def sync_rows(
             fingerprints = audio_fingerprints.write_held(conn, feed, source_id)
             if not news:
                 audio_fingerprints.link_item(conn, source_id, external_item_id(doc), item_id)
-            merge_source(conn, source_id)
             if not news and relpath is not None:
                 _register_artwork(conn, metadata_path, relpath, doc, source_id, item_id)
             carded = False
-            item = item_row(doc, metadata_relpath=relpath or "", has_bridge=has_bridge)
+            item = item_row(
+                doc, metadata_relpath=relpath or "", has_bridge=has_bridge, translation=translation
+            )
             root = _corpus_root(metadata_path, relpath) if relpath is not None else None
             if news:
                 synced = sync_documents(
@@ -1087,8 +1204,10 @@ def sync_rows(
                         if root is not None and relpath is not None
                         else None
                     )
+                    # Pairs of file and document: a retired variant has neither.
+                    live = [f for f in files if f.variant in {d.variant for d in synced}]
                     carded |= write_modules(
-                        conn, item_id, files, synced, transcript_path, metadata_path, time_map
+                        conn, item_id, live, synced, transcript_path, metadata_path, time_map
                     )
             # Every item's KG, a news item's as an episode's (plan row 24, item 11: row 22 wrote
             # it for episodes only). Before the flags, which read the rows it writes.
@@ -1098,6 +1217,8 @@ def sync_rows(
                 carded |= write_flags(conn, root, relpath, item_id, item)
             if BRIDGE not in keeping:
                 carded |= write_bridge(conn, item_id, metadata_path)
+            # After the KG import, which writes the publisher's org entity publisher_id names.
+            merge_source(conn, source_id, registry=_registry())
             bump_revision(conn, item_id, source_id, carded or any(d.written for d in synced))
         audio_fingerprints.forget_held(feed, fingerprints)
         _DEFERRED.pop(str(metadata_path), None)

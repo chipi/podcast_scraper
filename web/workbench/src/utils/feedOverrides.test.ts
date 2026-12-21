@@ -127,3 +127,23 @@ describe('the news: block', () => {
     expect(s.extras).toEqual({ news: 'odd' })
   })
 })
+
+describe('the audience (RFC-138)', () => {
+  it('is carried through, never shown among the Other fields', () => {
+    const s = splitFeedEntry({ url: 'https://a.example/rss', audience: 'review', show_centric: true })
+    expect(s.audience).toBe('review')
+    expect(s.extras).toEqual({ show_centric: true })
+    expect(buildFeedEntry(s.urlKey, s.url, s.must, s.extras, {}, s.audience)).toEqual({
+      url: 'https://a.example/rss',
+      audience: 'review',
+      show_centric: true,
+    })
+  })
+
+  it('keeps an entry with only a URL and an audience an object', () => {
+    expect(buildFeedEntry('url', 'https://a.example/rss', {}, {}, {}, 'public')).toEqual({
+      url: 'https://a.example/rss',
+      audience: 'public',
+    })
+  })
+})

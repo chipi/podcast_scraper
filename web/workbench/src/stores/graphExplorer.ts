@@ -54,6 +54,29 @@ export const useGraphExplorerStore = defineStore('graphExplorer', () => {
   const graphTabOpenedThisSession = ref(false)
   /** Last corpus API auto-sync applied the episode cap (pool larger than cap). */
   const lastAutoLoadWasCapped = ref(false)
+  /** Episodes the last corpus auto-sync selected (`null` before one). */
+  const lastAutoLoadEpisodes = ref<number | null>(null)
+  /**
+   * Episodes a build added on its own since that auto-sync (Studio's cluster sibling merge): the
+   * status line's "related". An episode the operator asked for (an expand, the territory strip,
+   * Open in graph) is not counted here, so it reads as loaded (database's ruling, 2026-12-14).
+   */
+  const relatedEpisodes = ref(0)
+  /** Set when an explicit lens choice had no episodes and the sync widened it; else `null`. */
+  const lensWidenedNote = ref<string | null>(null)
+  /** A lens choice from the status line waits for the corpus sync it asked for. */
+  const explicitLensChoicePending = ref(false)
+  /**
+   * What the canvas drew (nodes whose display is not none, the Episodes among them, connected
+   * components of what is drawn), published after each layout pass and Degree change; `null`
+   * before a draw. The status line counts these, not the artifact: the Degree filter hides nodes on
+   * the canvas only (S7, 2026-12-13). Nodes faded below their zoom count: they are drawn zoomed in.
+   */
+  const drawnCounts = ref<{ nodes: number; episodes: number; components: number } | null>(null)
+
+  function setDrawnCounts(v: { nodes: number; episodes: number; components: number } | null): void {
+    drawnCounts.value = v
+  }
 
   function clearDegreeBucket(): void {
     activeDegreeBucket.value = null
@@ -117,6 +140,32 @@ export const useGraphExplorerStore = defineStore('graphExplorer', () => {
     lastAutoLoadWasCapped.value = v
   }
 
+  function setLastAutoLoad(v: { capped: boolean; episodes: number }): void {
+    lastAutoLoadWasCapped.value = v.capped
+    lastAutoLoadEpisodes.value = v.episodes
+    relatedEpisodes.value = 0
+  }
+
+  /** A build added `n` episodes of its own (see `relatedEpisodes`). */
+  function noteRelatedEpisodes(n: number): void {
+    if (Number.isFinite(n) && n > 0) relatedEpisodes.value += Math.floor(n)
+  }
+
+  function setLensWidenedNote(v: string | null): void {
+    lensWidenedNote.value = v
+  }
+
+  function markExplicitLensChoice(): void {
+    explicitLensChoicePending.value = true
+  }
+
+  /** Whether the sync now starting answers a lens choice (then cleared), or is a first visit. */
+  function takeExplicitLensChoice(): boolean {
+    const v = explicitLensChoicePending.value
+    explicitLensChoicePending.value = false
+    return v
+  }
+
   /** Advance ``preferredLayout`` to the next algorithm in ``GRAPH_LAYOUT_CYCLE_ORDER``. */
   function cyclePreferredLayout(): GraphLayoutName {
     const order = GRAPH_LAYOUT_CYCLE_ORDER as readonly GraphLayoutName[]
@@ -138,6 +187,10 @@ export const useGraphExplorerStore = defineStore('graphExplorer', () => {
     seeded,
     graphTabOpenedThisSession,
     lastAutoLoadWasCapped,
+    lastAutoLoadEpisodes,
+    lensWidenedNote,
+    drawnCounts,
+    setDrawnCounts,
     markGraphTabOpenedOnce,
     seedFromCorpusLensIfNeeded,
     resetSinceYmdToInitialCorpusSeed,
@@ -146,6 +199,12 @@ export const useGraphExplorerStore = defineStore('graphExplorer', () => {
     setPresetDays,
     setAllTime,
     setLastAutoLoadCapped,
+    setLastAutoLoad,
+    relatedEpisodes,
+    noteRelatedEpisodes,
+    setLensWidenedNote,
+    markExplicitLensChoice,
+    takeExplicitLensChoice,
     cyclePreferredLayout,
   }
 })

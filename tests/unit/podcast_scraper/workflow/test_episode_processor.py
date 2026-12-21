@@ -2719,7 +2719,7 @@ class TestUnusableTranscriptContainersAreRefused(unittest.TestCase):
             success, path, source, _n = self._run(tmpdir, "text/html")
             self.assertFalse(success, "an HTML page must not be accepted as a transcript")
             self.assertIsNone(path)
-            self.assertIsNone(source)
+            self.assertEqual(source, episode_processor.TRANSCRIPT_UNUSABLE_FORMAT)
             written = [
                 f for _r, _d, fs in os.walk(tmpdir) for f in fs if f.endswith((".html", ".txt"))
             ]
@@ -2727,9 +2727,38 @@ class TestUnusableTranscriptContainersAreRefused(unittest.TestCase):
 
     def test_json_payload_is_discarded_too(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            success, path, _s, _n = self._run(tmpdir, "application/json", b'{"segments": []}')
+            success, path, source, _n = self._run(tmpdir, "application/json", b'{"segments": []}')
             self.assertFalse(success)
             self.assertIsNone(path)
+            self.assertEqual(source, episode_processor.TRANSCRIPT_UNUSABLE_FORMAT)
+
+    def test_the_caller_reaches_transcription_after_an_html_refusal(self):
+        """The discard is only right if the audio path runs next. It did not: the refusal came
+        back with no source, the caller treated it as a plain failure, and Italiano ON-Air's
+        episode (Buzzsprout HTML transcript, 2026-12-10) ended "ok" with no transcript at all."""
+        import queue as _queue
+
+        reached = []
+        episode = create_test_episode(idx=1)
+        episode.transcript_urls = [
+            ("https://www.buzzsprout.com/1985114/20243813/transcript", "text/html")
+        ]
+        cfg = create_test_config(transcribe_missing=True, dry_run=False)
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            patch(
+                "podcast_scraper.workflow.episode_processor._fetch_transcript_content",
+                return_value=(b"<html><body>x</body></html>", "text/html"),
+            ),
+            patch(
+                "podcast_scraper.workflow.episode_processor.download_media_for_transcription",
+                side_effect=lambda *a, **k: reached.append("audio") or None,
+            ),
+        ):
+            episode_processor.process_episode_download(
+                episode, cfg, tmpdir, tmpdir, None, _queue.Queue(), None
+            )
+        self.assertEqual(reached, ["audio"], "a refused HTML transcript must be transcribed")
 
     def test_plain_text_is_still_accepted(self):
         """The guard must be narrow: plain text needs no normalisation and stays usable."""

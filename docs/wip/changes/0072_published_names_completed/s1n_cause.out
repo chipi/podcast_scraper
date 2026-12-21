@@ -1,0 +1,19 @@
+  voice_id  |   speaker_label   |  voice_type  | no_speaker_id | raw_segments 
+------------+-------------------+--------------+---------------+--------------
+ SPEAKER_00 | SPEAKER_00        | unidentified | t             |            6
+ SPEAKER_01 | William Dalrymple | unidentified | f             |           77
+ SPEAKER_02 | Fiona Hill        |              | f             |          356
+ SPEAKER_03 | Anita Anand       |              | f             |          103
+(4 rows)
+
+ insight_id | speaker_voice_type | surfaceable | routing_tag 
+------------+--------------------+-------------+-------------
+      63251 | unidentified       | f           | connect
+      63252 | unidentified       | f           | connect
+      63253 | unidentified       | f           | connect
+      63254 | unidentified       | f           | connect
+      63255 | unidentified       | f           | connect
+      63256 | unidentified       | f           | connect
+      63258 | unidentified       | f           | connect
+(7 rows)
+

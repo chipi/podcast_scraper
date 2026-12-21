@@ -3512,9 +3512,15 @@ Module-level ON PURPOSE: an allowlist nobody can inspect is how keys go missing.
 def _build_config(args: argparse.Namespace) -> config.Config:  # noqa: C901
     """Materialize a Config object from already-validated CLI arguments."""
     speaker_names_list = [s.strip() for s in (args.speaker_names or "").split(",") if s.strip()]
+    # One feed is one feed however it was named: by position, ``--rss`` or a one-line
+    # ``--rss-file``. Reading only the positional left the other two with no URL (2026-12-10).
+    rss = args.rss
+    if not rss:
+        named = collect_feed_urls(args)
+        rss = named[0] if len(named) == 1 else None
     payload: Dict[str, Any] = {
-        "rss_url": args.rss,
-        "output_dir": filesystem.derive_output_dir(args.rss, args.output_dir),
+        "rss_url": rss,
+        "output_dir": filesystem.derive_output_dir(rss, args.output_dir),
         "max_episodes": args.max_episodes,
         "episode_order": getattr(args, "episode_order", "newest"),
         "episode_offset": getattr(args, "episode_offset", 0),
@@ -4777,6 +4783,11 @@ def _main(  # noqa: C901 - main function handles multiple command paths
             return 1
 
     feed_targets = resolve_cli_feed_targets(args)
+    if getattr(args, "feeds_spec", None):
+        # Who sees each feed's items, from the spec onto the rows before any is ingested (RFC-138).
+        from .db.audience import sync_at_run_start
+
+        sync_at_run_start(feed_targets)
 
     from .monitor.memray_util import maybe_reexec_memray_cli
 
@@ -4845,6 +4856,9 @@ def _main(  # noqa: C901 - main function handles multiple command paths
                 _inc_start = (
                     Path(_inc_default).stat().st_size if Path(_inc_default).is_file() else 0
                 )
+                from .db.operations_rows import incident_high_water
+
+                _inc_high_water = incident_high_water()
                 # Work-list honesty (2026-08-28): declare the planned feed count so a
                 # cap-halted batch reports "not found in the N of M feeds searched"
                 # instead of claiming corpus-wide absence for feeds it never reached.
@@ -4870,6 +4884,7 @@ def _main(  # noqa: C901 - main function handles multiple command paths
                             exception_type=type(exc).__name__,
                             stage="pipeline",
                             feed_url=url,
+                            row_may_raise=False,
                         )
                         batch_results.append(
                             MultiFeedFeedResult(
@@ -4906,6 +4921,7 @@ def _main(  # noqa: C901 - main function handles multiple command paths
                             exception_type=type(exc).__name__,
                             stage="config",
                             feed_url=url,
+                            row_may_raise=False,
                         )
                         batch_results.append(
                             MultiFeedFeedResult(
@@ -4955,6 +4971,7 @@ def _main(  # noqa: C901 - main function handles multiple command paths
                             exception_type=type(exc).__name__,
                             stage="pipeline",
                             feed_url=url,
+                            row_may_raise=False,
                         )
                         batch_results.append(
                             MultiFeedFeedResult(
@@ -5015,11 +5032,13 @@ def _main(  # noqa: C901 - main function handles multiple command paths
                     batch_results,
                     incident_log_path=_inc_default,
                     incident_log_start_offset=_inc_start,
+                    incident_high_water=_inc_high_water,
                 )
+                hooks_ok = True
                 if batch_results:
                     from . import cli_hooks
 
-                    cli_hooks.batch_completed(corpus_parent, base_cfg, log)
+                    hooks_ok = cli_hooks.batch_completed(corpus_parent, base_cfg, log)
 
                 # DID THE REPAIR REPAIR WHAT IT WAS ASKED TO? A run given a work-list now says so
                 # against its own denominator instead of leaving it to a later audit. No-op when
@@ -5072,6 +5091,9 @@ def _main(  # noqa: C901 - main function handles multiple command paths
                         "Multi-feed run finished with soft failures only; exit 0 "
                         "(multi_feed_strict=False)."
                     )
+                if not hooks_ok:
+                    log.error("Multi-feed run finished with a failed batch-end refresh (above)")
+                    return 1
                 return 0
         except RuntimeError as exc:
             log.error("%s", exc)

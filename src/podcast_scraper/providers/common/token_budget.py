@@ -20,7 +20,10 @@ backends with no tokenizer, and is deliberately pessimistic there.
 from __future__ import annotations
 
 import logging
-from typing import Callable, Optional
+import math
+import threading
+from collections import OrderedDict
+from typing import Callable, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +40,57 @@ FALLBACK_CHARS_PER_TOKEN = 3.5
 FALLBACK_SAFETY_MARGIN = 0.9
 
 #: What the fallback actually sizes at. Strictly below the rate production exhibits, by design.
+#: "3.48" above is 106,905 chars over 30,721, and 30,721 is vLLM's own bound (limit - max_tokens +
+#: 1, vLLM #42474), not a count: the prompt held at least that many, so 3.48 is a ceiling (#192).
 FALLBACK_EFFECTIVE_CHARS_PER_TOKEN = FALLBACK_CHARS_PER_TOKEN * FALLBACK_SAFETY_MARGIN
+
+#: Tokens no count sees: the chat template around the counted contents, a stray special token.
+#: Every window budget and every reply clamp leaves this much unspent (#192).
+CONTEXT_MARGIN_TOKENS = 96
+
+
+def estimate_tokens(text: str) -> int:
+    """The pessimistic token count of *text* where nothing can count it."""
+    return math.ceil(len(text or "") / FALLBACK_EFFECTIVE_CHARS_PER_TOKEN)
+
+
+#: Exact counts a provider keeps, one per distinct (model, text). Bounded: a long-running process
+#: budgets every transcript it ever sees, and nothing else would let one go (#193a review).
+TOKEN_COUNT_CACHE_MAX = 4_096
+
+TokenCountKey = Tuple[str, int, int]
+
+# A lookup and its move_to_end are two steps: another thread could evict the key between them,
+# and the KeyError would fail the stage (#193a review). Held for dict work only, never for I/O.
+_TOKEN_COUNT_CACHE_LOCK = threading.Lock()
+
+
+def new_token_count_cache() -> "OrderedDict[TokenCountKey, int]":
+    """An empty least-recently-used token count cache."""
+    return OrderedDict()
+
+
+def cached_token_count(
+    cache: "OrderedDict[TokenCountKey, int]", key: TokenCountKey
+) -> Optional[int]:
+    """The cached count for *key*, marking it recently used, or None."""
+    with _TOKEN_COUNT_CACHE_LOCK:
+        count = cache.get(key)
+        if count is not None:
+            cache.move_to_end(key)
+        return count
+
+
+def remember_token_count(
+    cache: "OrderedDict[TokenCountKey, int]", key: TokenCountKey, count: int
+) -> None:
+    """Keep *count*, dropping the least recently used beyond ``TOKEN_COUNT_CACHE_MAX``."""
+    with _TOKEN_COUNT_CACHE_LOCK:
+        cache[key] = count
+        cache.move_to_end(key)
+        while len(cache) > TOKEN_COUNT_CACHE_MAX:
+            cache.popitem(last=False)
+
 
 #: How many measure-and-shrink rounds before giving up and taking the last safe clip. Convergence
 #: is fast because chars->tokens is very nearly linear within one document; 4 is generous.

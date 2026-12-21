@@ -25,7 +25,7 @@ try:
 except ImportError:
     OpenAI = None  # type: ignore
 
-from ... import config, config_constants
+from ... import config
 from ..common.summary_use_case import (
     build_use_case_prompts,
     reply_budget,
@@ -465,7 +465,7 @@ class GrokProvider(ExtensibleProvider):
                 )
 
             # Get prompt metadata for tracking
-            from ...prompts.store import get_prompt_metadata
+            from ...prompts.store import get_prompt_metadata, user_prompt_metadata
 
             prompt_metadata = {}
             if system_prompt_name:
@@ -477,7 +477,7 @@ class GrokProvider(ExtensibleProvider):
                 "paragraphs_max": paragraphs_max,
             }
             user_params.update(self.cfg.summary_prompt_params)
-            prompt_metadata["user"] = get_prompt_metadata(user_prompt_name, params=user_params)
+            prompt_metadata["user"] = user_prompt_metadata(user_prompt_name, params=user_params)
 
             # A use case records its own templates; the episode summary keeps the above.
             prompt_metadata = use_case_prompt_metadata("grok", use_case) or prompt_metadata
@@ -646,28 +646,26 @@ class GrokProvider(ExtensibleProvider):
         from ...kg.llm_extract import (
             build_kg_transcript_system_prompt,
             build_kg_user_prompt,
-            KG_RESPONSE_TOKENS,
-            parse_kg_graph_response,
+            clip_kg_text,
+            kg_response_tokens,
+            parse_kg_reply,
             resolve_kg_model_id,
-            truncate_transcript_for_kg,
         )
 
         max_topics = min(max(1, max_topics), 20)
         max_entities = min(max(1, max_entities), 50)
-        # #2050: derive the KG clip from this deployment's window, not a shared 120,000 literal
-        # that fit no model in particular. Char-derived rather than tokenizer-counted: the KG path
-        # accounts for 0 of the 565 measured context rejections, so a /tokenize round trip per
-        # call is not justified here.
-        text_slice = truncate_transcript_for_kg(
-            text or "",
-            limit=config_constants.transcript_budget_chars(
-                getattr(self, "max_context_tokens", None),
-                response_tokens=KG_RESPONSE_TOKENS,
-            ),
-        )
-        if not text_slice.strip():
-            return None
         model = resolve_kg_model_id(self, params)
+        text_slice = clip_kg_text(
+            self,
+            text,
+            model=model,
+            episode_title=episode_title,
+            max_topics=max_topics,
+            max_entities=max_entities,
+            params=params,
+        )
+        if not text_slice:
+            return None
         user_prompt = build_kg_user_prompt(
             text_slice,
             episode_title or "",
@@ -690,7 +688,7 @@ class GrokProvider(ExtensibleProvider):
                         text_slice, system_msg, user_prompt, enabled=self._cache_transcript_prefix
                     ),
                     temperature=0.1,
-                    max_tokens=2048,
+                    max_tokens=kg_response_tokens(max_topics, max_entities),
                 )
 
             response = retry_with_metrics(
@@ -718,7 +716,14 @@ class GrokProvider(ExtensibleProvider):
                 model=model,
             )
             raw = (response.choices[0].message.content or "").strip()
-            return parse_kg_graph_response(raw, max_topics=max_topics, max_entities=max_entities)
+            return parse_kg_reply(
+                raw,
+                finish_reason=getattr(response.choices[0], "finish_reason", None),
+                provider="grok",
+                max_topics=max_topics,
+                max_entities=max_entities,
+                params=params,
+            )
         except Exception as e:
             logger.debug("Grok extract_kg_graph failed: %s", e, exc_info=True)
             return None

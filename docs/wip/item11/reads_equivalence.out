@@ -1,0 +1,21 @@
+bundles 3842
+new loaders, one pass of load_gi + load_kg: 31.9 s
+projections compared: 53788; differing: 0 {}
+bundles with a non-empty projection, per read:
+  grounding_rate.gi: 3840
+  guest_coappearance.gi: 3842
+  insight_density.gi: 3842
+  insight_sentiment.gi: 3840
+  news_connection.kg: 3837
+  org_web.kg: 3757
+  person_web.gi: 3748
+  person_web.gi_people: 3748
+  person_web.kg: 3839
+  temporal_velocity.kg: 3842
+  topic_consensus.gi: 3842
+  topic_cooccurrence_corpus.kg: 3842
+  topic_similarity.kg: 3842
+  topic_theme_clusters.kg: 3842
+fingerprint prefetch, batched: 33.8 s
+fingerprints an item at a time: 49.9 s
+items whose batched fingerprints differ: 0 []

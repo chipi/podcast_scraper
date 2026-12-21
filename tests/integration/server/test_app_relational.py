@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
+
 pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient
@@ -201,7 +203,7 @@ def _named_only_in_news(root: Path, prefix: str) -> dict[str, int]:
     from podcast_scraper.server import news_access
     from podcast_scraper.server.kg_index import get_kg_index
 
-    index = get_kg_index(root)
+    index = get_kg_index(root, viewer=Viewer.ADMIN)
     in_episodes = set(index.person_to_eps) | set(index.topic_to_eps)
     out: dict[str, int] = {}
     for node_id, roles in news_access._node_index(root).items():
@@ -229,7 +231,7 @@ def test_a_topic_named_only_in_news_has_its_card_with_news(
     """One entity whatever its source (the operator, 2026-12-10): asked with its news, a topic only
     news names has a card carrying its articles, as one an episode names does (prod 1.2: a News
     "Who & what" chip opened ``/api/app/topics/topic:agency-china-spy -> 404``). Without the ask,
-    the card is what it was: none."""
+    the card still exists and counts its articles without listing them (ADR-188, RFC-139 §6)."""
     from podcast_scraper.server.relational_view import build_topic_card
 
     fixture = _news_fixture(tmp_path, monkeypatch)
@@ -237,13 +239,15 @@ def test_a_topic_named_only_in_news_has_its_card_with_news(
     assert news_only, "the fixture has no topic named only in news; nothing is tested"
     topic_id, articles = sorted(news_only.items())[0]
 
-    assert build_topic_card(fixture, topic_id) is None
-    card = build_topic_card(fixture, topic_id, news=True)
+    hidden = build_topic_card(fixture, topic_id, viewer=Viewer.PUBLIC)
+    assert hidden is not None and hidden.episodes == []
+    assert hidden.counts == {"news_article": articles}
+    card = build_topic_card(fixture, topic_id, news=True, viewer=Viewer.PUBLIC)
     assert card is not None, topic_id
     assert card.id == topic_id and card.label
     assert card.episodes == [] and card.episode_count == 0
     assert card.article_count == articles == len(card.articles)
-    assert build_topic_card(fixture, "topic:nobody", news=True) is None
+    assert build_topic_card(fixture, "topic:nobody", news=True, viewer=Viewer.PUBLIC) is None
 
 
 def test_a_person_in_episodes_and_news_is_one_card(
@@ -254,8 +258,8 @@ def test_a_person_in_episodes_and_news_is_one_card(
     from podcast_scraper.server.relational_view import build_person_card
 
     fixture = _news_fixture(tmp_path, monkeypatch)
-    plain = build_person_card(fixture, _NEWS_PERSON)
-    card = build_person_card(fixture, _NEWS_PERSON, news=True)
+    plain = build_person_card(fixture, _NEWS_PERSON, viewer=Viewer.PUBLIC)
+    card = build_person_card(fixture, _NEWS_PERSON, news=True, viewer=Viewer.PUBLIC)
     assert plain is not None and card is not None
     assert not hasattr(plain, "articles")
     assert [e.slug for e in card.episodes] == [e.slug for e in plain.episodes] != []
@@ -266,17 +270,42 @@ def test_a_person_named_only_in_news_has_its_card_with_news(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The fixture's news person, with no episode left (what Hilda Sirec is on prod): a card with his
-    articles, not None."""
+    articles, not None, and with news not shown a card counting them (ADR-188, RFC-139 §6)."""
     from podcast_scraper.server import relational_view
 
     fixture = _news_fixture(tmp_path, monkeypatch)
-    monkeypatch.setattr(relational_view, "_person_episodes", lambda *_a: [])
-    assert relational_view.build_person_card(fixture, _NEWS_PERSON) is None
-    card = relational_view.build_person_card(fixture, _NEWS_PERSON, news=True)
+    monkeypatch.setattr(relational_view, "_person_episodes", lambda *_a, **_k: [])
+    hidden = relational_view.build_person_card(fixture, _NEWS_PERSON, viewer=Viewer.PUBLIC)
+    assert hidden is not None and hidden.counts == {"news_article": 2}
+    card = relational_view.build_person_card(fixture, _NEWS_PERSON, news=True, viewer=Viewer.PUBLIC)
     assert card is not None
     assert card.label == "Skanda Amarnath"
     assert card.episodes == [] and card.episode_count == 0
     assert card.article_count == 2 == len(card.articles)
+
+
+def test_a_person_joined_under_another_id_is_one_card_with_every_ids_articles(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One person, one page (the operator, 2026-12-10): the identity build joins an id an article
+    writes to a canonical (prod: ``person:zohran-mamdani`` in news, joined to the podcast's "Zoran
+    Mamdani"). The canonical's card carries the articles naming either id, and the written id's
+    card is the canonical's, episodes and articles, not a second page with the articles alone."""
+    from podcast_scraper import perf_cache
+    from podcast_scraper.server import kg_index
+    from podcast_scraper.server.relational_view import build_person_card
+
+    fixture = _news_fixture(tmp_path, monkeypatch)
+    canonical = "person:skanda-amarnath-joined"
+    monkeypatch.setattr(kg_index, "_canonical_person_ids", lambda _root: {_NEWS_PERSON: canonical})
+    perf_cache.clear()
+
+    by_canonical = build_person_card(fixture, canonical, news=True, viewer=Viewer.PUBLIC)
+    by_written = build_person_card(fixture, _NEWS_PERSON, news=True, viewer=Viewer.PUBLIC)
+    assert by_canonical is not None and by_written is not None
+    assert by_canonical.episodes != [] and by_canonical.article_count == 2
+    assert by_written.model_dump() == by_canonical.model_dump()
+    assert by_written.id == canonical
 
 
 def _search(client: TestClient, kind: str, q: str) -> list[dict]:

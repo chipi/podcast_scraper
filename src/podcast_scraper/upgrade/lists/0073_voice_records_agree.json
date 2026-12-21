@@ -1,0 +1,13 @@
+{
+  "migration": "0073_voice_records_agree",
+  "columns": ["episode", "voice", "old", "new", "role", "why"],
+  "voices": [
+    ["urn:bbc:podcast:m0032qlc", "SPEAKER_03", "Wiz", "", "", "organisation label (corpus vote 7:0); operator 2026-11-30, go on the third organisation unnaming (0057 record lines 28-49)"],
+    ["1_2766026", "SPEAKER_02", "World Economic Forum", "", "", "organisation label (corpus vote 8:0); operator 2026-11-29, the 2 organisation unnamings (0057 record lines 28-49)"],
+    ["https://iono.fm/e/1727757", "SPEAKER_06", "JPMorgan Chase", "", "", "organisation label (corpus vote 10:0); operator 2026-11-29, the 2 organisation unnamings (0057 record lines 28-49)"],
+    ["6eb845ef-3075-4858-9dbf-4dda8eca28fd", "SPEAKER_01", "David Clark)", "David Clark", "host", "reviewer verdict 2026-12-12 RENAME (reviewer_verdicts.md): seq 13 intro, the ')' from the label"],
+    ["cf679038-5568-486d-9d41-d083486d42ce", "SPEAKER_01", "Chris Orenay", "Chris Odinet", "guest", "reviewer verdict 2026-12-12 RENAME (reviewer_verdicts.md): seq 19-20 self-introduction, Texas A&M in the description"],
+    ["c9a0b23a-bca8-11f1-963d-9ba4b3b6b413", "SPEAKER_01", "William Dalrymple", "William Dalrymple", "host", "named, yet typed unidentified in segments and diagnostics: the type follows the name (roster.py:1174; 0057 section 3)"],
+    ["substack:post:194810752", "SPEAKER_03", "", "", "", "the record places Ron Alfa on a voice its segments and diagnostics leave unnamed: the record follows the segments (0057 section 3)"]
+  ]
+}

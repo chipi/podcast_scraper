@@ -10,7 +10,9 @@ its own transaction; a failed step leaves the earlier ones where they got to.
 from __future__ import annotations
 
 import io
+import logging
 import re
+import time
 from dataclasses import dataclass
 from datetime import timezone
 from pathlib import Path
@@ -22,6 +24,7 @@ from alembic.script import ScriptDirectory
 from alembic.util import CommandError
 from sqlalchemy import Connection, create_engine, Engine, MetaData, select, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.schema import CreateSchema
 
 from podcast_scraper import build_info
@@ -34,6 +37,8 @@ from podcast_scraper.db.schema import (
 )
 from podcast_scraper.db.settings import normalize_url, PLANES, validate_plane
 
+logger = logging.getLogger(__name__)
+
 _HERE = Path(__file__).parent
 _PLANE_SCRIPTS = _HERE / "migrations"
 _SHARED_SCRIPTS = _HERE / "migrations_shared"
@@ -41,6 +46,33 @@ _CORPUS_SCRIPTS = _HERE / "migrations_corpus"
 _VERSION_TABLE = "alembic_version"
 _MODULE_NAME = re.compile(r"^[a-z][a-z0-9]{1,30}$")
 _RESERVED = frozenset({"kernel", "shared", "corpus", "alembic", "schema"})
+
+#: How long one statement of ``db upgrade`` waits for a table lock before the schema's transaction
+#: gives up and is retried (batch 3, the lock wait limit). A waiting ``ALTER TABLE`` queues every
+#: later reader of that table behind it, so this bounds their stall per attempt; it is under the
+#: corpus reads' 5 s statement timeout (``settings.DEFAULT_CORPUS_STATEMENT_TIMEOUT_MS``), so a read
+#: queued behind the wait is not itself timed out. Set after the advisory lock: waiting for the
+#: other plane's migrate there is the design, not a stall.
+LOCK_TIMEOUT_MS = 3_000
+#: The pauses between attempts: six attempts over about 80 s, longer than the 60 s
+#: idle-in-transaction timeout (``settings.DEFAULT_IDLE_TX_TIMEOUT_MS``), so a holder the server's
+#: own timeouts end is outlived, and far under the control plane's 600 s wait for head.
+LOCK_RETRY_BACKOFF_S: tuple[float, ...] = (2, 4, 8, 16, 32)
+_LOCK_NOT_AVAILABLE = "55P03"
+_LOCK_HOLDERS = text(
+    "SELECT DISTINCT a.pid, a.application_name, a.query_start, a.state,"
+    " l.relation::regclass::text AS relation, l.mode"
+    " FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid"
+    " WHERE l.granted AND a.pid <> pg_backend_pid() AND l.relation IN"
+    " (SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+    " WHERE n.nspname = :schema)"
+    " ORDER BY a.pid, relation"
+)
+
+
+class LockWaitExhausted(RuntimeError):
+    """``db upgrade`` got no table lock within its attempts; the schema's run was rolled back, so
+    nothing of it is applied."""
 
 
 @dataclass(frozen=True)
@@ -253,6 +285,57 @@ def migration_lock_name(schema: str) -> str:
 def _upgrade_schema(
     engine: Engine, schema: str, revision: str, history: History | None = None
 ) -> list[str]:
+    """:func:`_upgrade_schema_once`, tried again after a pause when a statement waited
+    :data:`LOCK_TIMEOUT_MS` for a table lock (the run was rolled back); after the last attempt,
+    :class:`LockWaitExhausted` naming the sessions that hold locks on the schema's tables."""
+    for attempt, pause in enumerate((*LOCK_RETRY_BACKOFF_S, None), start=1):
+        try:
+            return _upgrade_schema_once(engine, schema, revision, history)
+        except DBAPIError as exc:
+            code = getattr(exc.orig, "sqlstate", None) or getattr(exc.orig, "pgcode", None)
+            if code != _LOCK_NOT_AVAILABLE:
+                raise
+            if pause is None:
+                raise LockWaitExhausted(_lock_wait_message(engine, schema, attempt)) from exc
+            logger.warning(
+                "db upgrade %s: lock_timeout (%d ms) on attempt %d, rolled back; again in %s s",
+                schema,
+                LOCK_TIMEOUT_MS,
+                attempt,
+                pause,
+            )
+            time.sleep(pause)
+    raise AssertionError("unreachable: the last attempt returns or raises")
+
+
+def _lock_wait_message(engine: Engine, schema: str, attempts: int) -> str:
+    head = (
+        f"db upgrade {schema}: no table lock within {LOCK_TIMEOUT_MS} ms in {attempts} "
+        "attempts; nothing of this schema's run was applied."
+    )
+    try:
+        with engine.connect() as conn:
+            rows = conn.execute(_LOCK_HOLDERS, {"schema": schema}).mappings().all()
+    except DBAPIError as exc:
+        return f"{head} The lock holders could not be read: {exc.orig}"
+    if not rows:
+        return f"{head} No session holding a lock on {schema}'s tables is visible to this role."
+
+    def readable(value: object) -> str:
+        return "not readable by this role" if value is None else str(value)
+
+    holders = "; ".join(
+        f"pid {r['pid']} (application_name {readable(r['application_name'])}, query started "
+        f"{readable(r['query_start'])}, state {readable(r['state'])}) holds {r['mode']} on "
+        f"{r['relation']}"
+        for r in rows
+    )
+    return f"{head} Holding locks on {schema}'s tables: {holders}"
+
+
+def _upgrade_schema_once(
+    engine: Engine, schema: str, revision: str, history: History | None = None
+) -> list[str]:
     """One history on one schema, with its ``schema_history`` rows, in one transaction.
 
     The transaction first takes the schema's advisory lock: prod's plane deploys run their
@@ -264,6 +347,7 @@ def _upgrade_schema(
             text("SELECT pg_advisory_xact_lock(hashtextextended(:name, 0))"),
             {"name": migration_lock_name(schema)},
         )
+        conn.execute(text(f"SET LOCAL lock_timeout = {int(LOCK_TIMEOUT_MS)}"))
         _ensure_schema(conn, schema)
         _ensure_extensions(conn, (history or _default(schema)).extensions)
         cfg = _config(schema, conn, history)

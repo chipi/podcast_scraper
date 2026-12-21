@@ -31,7 +31,10 @@ only answer for (2026-10-02):
 - Ad excision (0 of 6) is a PATTERN problem, and patterns are data.
   :data:`podcast_scraper.gi.filters.AD_PATTERNS_BY_LANGUAGE` now carries a row per tier-1
   language, so the vocabulary exists. It is UNMEASURED — the rows are translations, not
-  observations — so this guard still refuses rather than trusting them.
+  observations — so this guard still refuses rather than trusting them. The German row is the
+  exception (Common's ``ad_regions.CUT_LANGUAGES``, 2026-12-13): observed on German radio spots
+  inside English shows, and the ad cut runs it on every episode. That is a cut of German ads in
+  English episodes, not German analysis: this guard's refusal is unchanged.
 - The sniff gate's over-count (98 vs 65) is likewise threshold-and-pattern shaped, and
   ``sniff_gate`` consults :func:`is_target_language` for exactly that reason.
 - NER precision (67% -> 18%) is MODEL-bound and nothing here changes it. The entity model is

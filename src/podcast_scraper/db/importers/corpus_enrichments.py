@@ -405,13 +405,14 @@ def import_enrichments(
 
 
 def publish_enrichments(
-    conn: Connection, outputs: EnricherOutputs, enricher_id: str
+    conn: Connection, outputs: EnricherOutputs, enricher_id: str, *, bump: bool = True
 ) -> EnrichmentsWritten:
     """After one enricher's run: write its envelopes in ``outputs`` as a new build, publish it in
     place of its published one (now ``retired``), and delete its retired builds but the newest, so
     undo can publish the previous build. Other enrichers' envelopes are read and not written.
     Nothing is published when the enricher has no ``ok`` envelope. Call it in the run's
-    transaction."""
+    transaction; ``bump`` False when that transaction writes more after it and bumps the corpus
+    revision last itself (rule 7: a bump holds the revision's row until the commit)."""
     written = EnrichmentsWritten(refused=list(outputs.refused))
     by_enricher, items = _envelopes(conn, outputs, written)
     if enricher_id not in by_enricher:
@@ -438,6 +439,7 @@ def publish_enrichments(
     )
     from podcast_scraper.upgrade.rows import bump_corpus_revision
 
-    # What is served changed: a reader cached on the catalog token must see it (rule 7).
-    bump_corpus_revision(conn)
+    if bump:
+        # What is served changed: a reader cached on the catalog token must see it (rule 7).
+        bump_corpus_revision(conn)
     return written

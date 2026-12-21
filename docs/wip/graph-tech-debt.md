@@ -166,6 +166,44 @@ issue #1211 fast path (seed), HD22 (topDown audit), HD23
 
 ---
 
+## Perf — the walk graph's full draw waits on 162 per-episode artifact GETs
+
+**Surfaced by:** batch 3, item 9's graph time-to-show question / 2026-12-16 (closed for batch 3 as
+a stale premise: the 25–32 s figure predated 19db2364f; later batch, no work now)
+**Category:** perf
+**Estimated cost:** M (a server-side timing first, then batching or concurrency, measured)
+**Blocking:** nothing; the first draw shows at 7.5–8.6 s
+**Context:** Studio production build (batch-3/studio 07a3d14) against public ce40e3715, the walk
+graph (rehearsal-dump DB, 30-day default lens), headless Chromium, three runs at 1-min load 9.7–10.9.
+Read-only stamps: Worker wrapped by an init script, Playwright request events, an in-page poll of
+`graph-layout-loading` and `graph-status-line`, long tasks, and the app's `flp:total`. First draw
+(1,640 nodes) at 7.5–8.6 s; full graph (2,334 nodes) at 13.2–14.3 s. Of the ~13.5 s to the full
+graph:
+
+- **the per-episode artifacts, about two thirds**: 162 GETs (54 each of `gi`, `kg`, `bridge`;
+  6.6 MB) start at 0.3–0.4 s and the last ends at 8.7–9.95 s; 1.8–2.4 s median each from the
+  page's side (p90 3.1–3.5 s), up to 96 pending at once;
+- **a 1.60–1.67 s main-thread task, about 12%**, starting as the last of those GETs ends;
+- **the second worker layout, about 15%**: 1.89–2.19 s for 2,334 nodes;
+- **the second `finishLayoutPass`, about 5%**: 615–676 ms.
+
+The first layout (2.25–2.37 s in the worker) and the first draw run while the GETs still load, so
+they are off the full graph's path. The expand-hint probes (870–887 POST
+`/api/corpus/node-episodes`, peak 18 in flight) end at 19.5–20.6 s and add no task over 200 ms.
+
+**Not measured:** the server-side time per artifact request (queueing against handling); what the
+1.6 s task does (no CPU profile). The two `flp:total` passes match the KG-second-wave item above,
+but that it is the same rebuild is not verified.
+
+**Why deferred:** not a batch 3 problem at these numbers (database, 2026-12-16).
+**Handle:** the per-episode artifact fetch in the graph load path (`/api/artifacts/feeds/…`), then
+the second-wave merge.
+
+Related: the KG-second-wave item above; 19db2364f (the layout fix that took the first draw from
+22–26 s to about 7 s on 12-13).
+
+---
+
 ## Perf — expand-on-tap fast path already fires (closed by HD23)
 
 **Surfaced + closed by:** HD22 → HD23 / 2026-07-19

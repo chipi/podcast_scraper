@@ -1,0 +1,16 @@
+{
+ "migration": "0081_bridge_ids_on_their_rows",
+ "measured_on": "c_mv_b",
+ "entries": [
+  {
+   "item": "tag:blogger.com,1999:blog-1793063735579568706.post-7556576044575364143",
+   "old": "topic:k-rt-sorunu",
+   "new": "topic:kurt-sorunu"
+  },
+  {
+   "item": "tag:blogger.com,1999:blog-1793063735579568706.post-1515154927178009499",
+   "old": "topic:merasimi-rifat-te",
+   "new": "topic:merasimi-tesrifat"
+  }
+ ]
+}

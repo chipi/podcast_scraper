@@ -1,0 +1,29 @@
+ ingest_month | episodes | voices | named_non_person | unnamed_person 
+--------------+----------+--------+------------------+----------------
+ 2026-08-01   |      545 |   2615 |               92 |            131
+ 2026-09-01   |     1240 |   5517 |              228 |            181
+ 2026-10-01   |     1304 |   6636 |              114 |            126
+ 2026-11-01   |      533 |   2824 |                8 |             68
+ 2026-12-01   |      220 |   1078 |                1 |             19
+(5 rows)
+
+ ingested_at | item_id |   voice    |    dname     | named |  vtype  |     rlabels      | rtypes 
+-------------+---------+------------+--------------+-------+---------+------------------+--------
+ 2026-12-08  |    1526 | SPEAKER_03 | SPEAKER_03   | f     | person  | {SPEAKER_03}     | {-}
+ 2026-12-08  |     517 | SPEAKER_08 | SPEAKER_08   | f     | person  | {SPEAKER_08}     | {-}
+ 2026-12-08  |    2312 | SPEAKER_12 | SPEAKER_12   | f     | person  | {SPEAKER_12}     | {-}
+ 2026-12-08  |    3429 | SPEAKER_00 | SPEAKER_00   | f     | person  | {SPEAKER_00}     | {-}
+ 2026-12-07  |    2024 | SPEAKER_03 | SPEAKER_03   | f     | person  | {SPEAKER_03}     | {-}
+ 2026-12-07  |    2331 | SPEAKER_11 | SPEAKER_11   | f     | person  | {SPEAKER_11}     | {-}
+ 2026-12-06  |    2277 | SPEAKER_05 | SPEAKER_05   | f     | person  | {SPEAKER_05}     | {-}
+ 2026-12-05  |    3763 | SPEAKER_01 | SPEAKER_01   | f     | person  | {SPEAKER_01}     | {-}
+ 2026-12-05  |    1753 | SPEAKER_00 | SPEAKER_00   | f     | person  | {SPEAKER_00}     | {-}
+ 2026-12-04  |    2645 | SPEAKER_01 | Michael Dell | t     | unknown | {"Michael Dell"} | {-}
+(10 rows)
+
+episodes ingested after the cut-over import (2026-12-09 on)
+ episodes | voices | named_non_person | unnamed_person 
+----------+--------+------------------+----------------
+       63 |    274 |                0 |              0
+(1 row)
+

@@ -137,7 +137,12 @@ function rowKey(row: CollapsedSearchRow, i: number): string {
  * the payload to the popup — same in-app viewer the episode rail uses.
  */
 const transcriptViewerRef = ref<InstanceType<typeof TranscriptViewerDialog> | null>(null)
-const transcriptRelpathByMetadataPath = new Map<string, string | null>()
+type TranscriptSource = {
+  rel: string | null
+  audioRelativePath: string | null
+  audioUrl: string | null
+}
+const transcriptSourceByMetadataPath = new Map<string, TranscriptSource>()
 
 async function openTranscriptAtChunk(payload: {
   metadataRelativePath: string
@@ -147,23 +152,30 @@ async function openTranscriptAtChunk(payload: {
 }): Promise<void> {
   const root = shell.corpusPath.trim()
   if (!root) return
-  let rel = transcriptRelpathByMetadataPath.get(payload.metadataRelativePath)
-  if (rel === undefined) {
+  let source = transcriptSourceByMetadataPath.get(payload.metadataRelativePath)
+  if (source === undefined) {
     try {
       const detail = await fetchCorpusEpisodeDetail(root, payload.metadataRelativePath)
-      rel = detail.transcript_relative_path?.trim() || null
+      source = {
+        rel: detail.transcript_relative_path?.trim() || null,
+        audioRelativePath: detail.audio_relative_path ?? null,
+        audioUrl: detail.audio_url ?? null,
+      }
     } catch {
-      rel = null
+      source = { rel: null, audioRelativePath: null, audioUrl: null }
     }
-    transcriptRelpathByMetadataPath.set(payload.metadataRelativePath, rel)
+    transcriptSourceByMetadataPath.set(payload.metadataRelativePath, source)
   }
+  const rel = source.rel
   if (!rel) return
   transcriptViewerRef.value?.open({
     corpusRoot: root,
     transcriptRelpath: rel,
-    rawTabUrl: corpusTextFileViewUrl(root, rel),
+    rawTabUrl: corpusTextFileViewUrl(root, rel, { shown: true }),
     subtitle: payload.episodeTitle,
     audioSeekStartMs: payload.audioSeekStartMs ?? undefined,
+    audioRelativePath: source.audioRelativePath,
+    audioUrl: source.audioUrl,
   })
 }
 
@@ -634,6 +646,7 @@ const advancedFeedCombinedTitle = computed(() =>
           <NewsResultRow
             v-else-if="row.content_type === 'news_article' && row.news_item"
             :item="row.news_item"
+            :audience="typeof row.metadata?.audience === 'string' ? row.metadata.audience : null"
             @open="onOpenNewsItem"
           />
           <ResultCard

@@ -1,0 +1,6 @@
+  voice_id  | speaker_label | voice_type | raw_segments 
+------------+---------------+------------+--------------
+ SPEAKER_00 |               | unknown    |          203
+ SPEAKER_01 | Chris Orenay  |            |          186
+(2 rows)
+

@@ -7,6 +7,7 @@ import {
   type CorpusSearchLiftStats,
   type SearchHit,
 } from '../api/searchApi'
+import type { AudienceFilter } from '../api/corpusLibraryApi'
 import { useGraphNavigationStore } from './graphNavigation'
 import { useActiveSearchContextStore } from './activeSearchContext'
 import { useSavedQueriesStore } from './savedQueries'
@@ -61,6 +62,8 @@ export const useSearchStore = defineStore('search', () => {
   const filters = reactive({
     topK: 10,
     feed: '',
+    /** RFC-138 §6.1 (d): the operator narrows the search to the shows in review or the published ones. */
+    audience: 'all' as AudienceFilter,
     since: '',
     speaker: '',
     /** Lowercase doc_type values matching the index (insight, quote, …). */
@@ -227,6 +230,7 @@ export const useSearchStore = defineStore('search', () => {
       path: root,
       types: filters.types.length ? filters.types : undefined,
       feed: filters.feed || undefined,
+      audience: filters.audience,
       since: filters.since || undefined,
       speaker: filters.speaker || undefined,
       topic: filters.topic || undefined,

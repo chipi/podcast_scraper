@@ -578,8 +578,8 @@ class TestSecretsPreflightCoversEveryProfileLayer:
         )
         (tmp_path / "feeds.spec.yaml").write_text(
             "feeds:\n"
-            "  - https://plain.example/f.xml\n"
-            f"  - url: https://pinned.example/f.xml\n    profile: {pinned_profile}\n",
+            "  - url: https://plain.example/f.xml\n    audience: public\n"
+            f"  - url: https://pinned.example/f.xml\n    audience: public\n    profile: {pinned_profile}\n",
             encoding="utf-8",
         )
         return tmp_path

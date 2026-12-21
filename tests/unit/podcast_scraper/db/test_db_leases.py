@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import logging
 import threading
+import time
 from collections.abc import Iterator
 from datetime import timedelta
 
@@ -10,11 +12,13 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
+from podcast_scraper.db import leases
 from podcast_scraper.db.leases import (
     acquire,
     CORPUS,
     EXCLUSIVE,
     heartbeat,
+    kept_alive,
     LeaseLost,
     LeaseRefused,
     LeaseRequest,
@@ -147,3 +151,140 @@ def test_two_takers_racing_for_one_exclusive_lease_get_one_winner(engine: Engine
             thread.join()
         assert len(won) == 1 and len(refused) == 1
         release(engine, won[0])
+
+
+# kept_alive (#189's review, 2026-12-20). Beat margins are generous: a loaded CI runner can delay a
+# 0.2 s beat by seconds, so each test waits on what it needs, never on a fixed beat count.
+
+
+def _beat_threads(holder: str) -> list[threading.Thread]:
+    return [t for t in threading.enumerate() if t.name == f"lease-heartbeat-{holder}"]
+
+
+def _heartbeat_at(engine: Engine, holder: str) -> set:
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text("SELECT heartbeat_at FROM corpus.job_leases WHERE holder = :h"), {"h": holder}
+        ).all()
+    return {r.heartbeat_at for r in rows}
+
+
+def _until(cond, limit_s: float = 20.0) -> bool:
+    end = time.monotonic() + limit_s
+    while time.monotonic() < end:
+        if cond():
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def test_kept_alive_joins_its_thread_on_exit_and_on_an_exception(engine: Engine) -> None:
+    held = acquire(engine, [LeaseRequest(CORPUS, EXCLUSIVE)], "identity:join")
+    with kept_alive(engine, "identity:join", held, every_s=0.2):
+        assert _beat_threads("identity:join")
+    assert not _beat_threads("identity:join")
+    with pytest.raises(RuntimeError, match="body"):
+        with kept_alive(engine, "identity:join", held, every_s=0.2):
+            raise RuntimeError("body")
+    assert not _beat_threads("identity:join")
+
+
+def test_a_lease_the_thread_finds_lost_is_raised_at_exit(engine: Engine) -> None:
+    held = acquire(engine, [LeaseRequest(CORPUS, EXCLUSIVE)], "identity:lost")
+    with pytest.raises(LeaseLost, match="identity:lost"):
+        with kept_alive(engine, "identity:lost", held, every_s=0.2):
+            with engine.begin() as conn:
+                conn.execute(
+                    text("UPDATE corpus.job_leases SET expires_at = now() - interval '1 second'")
+                )
+            assert _until(lambda: not _beat_threads("identity:lost"))
+
+
+def test_a_failed_beat_is_retried_and_the_lease_survives(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held = acquire(engine, [LeaseRequest(CORPUS, EXCLUSIVE)], "identity:retry")
+    first = _heartbeat_at(engine, "identity:retry")
+    real, calls = leases.heartbeat, []
+
+    def flaky(conn, holder, n, **kw):
+        calls.append(holder)
+        if len(calls) == 1:
+            raise RuntimeError("a transient beat failure")
+        return real(conn, holder, n, **kw)
+
+    monkeypatch.setattr(leases, "heartbeat", flaky)
+    with kept_alive(engine, "identity:retry", held, every_s=0.2):
+        assert _until(lambda: _heartbeat_at(engine, "identity:retry") != first)
+    assert len(calls) >= 2
+
+
+def test_the_beats_connection_gives_up_on_a_dead_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A blackholed connection must not hold a beat for ever: connect and statement time out."""
+    seen: dict = {}
+    real_create = leases.create_engine
+
+    def capture(url, **kw):
+        seen.update(kw.get("connect_args", {}))
+        return real_create(url, **kw)
+
+    monkeypatch.setattr(leases, "create_engine", capture)
+    with kept_alive(create_engine("postgresql://u@127.0.0.1:1/x"), "identity:args", 0, every_s=60):
+        pass
+    assert seen.get("connect_timeout") == leases.BEAT_CONNECT_TIMEOUT_S
+    assert f"statement_timeout={leases.BEAT_STATEMENT_TIMEOUT_MS}" in seen.get("options", "")
+    assert "lock_timeout=5000" in seen.get("options", "")
+
+
+def test_a_beat_that_blocks_does_not_hold_the_exit(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A beat stuck in libpq (a blackholed network) once held kept_alive's exit, and the release
+    after it, for ever: the join is bounded and an ERROR says the thread is still alive."""
+    held = acquire(engine, [LeaseRequest(CORPUS, EXCLUSIVE)], "identity:stuck")
+    entered, unblock = threading.Event(), threading.Event()
+
+    def stuck(conn, holder, n, **kw):
+        entered.set()
+        unblock.wait(60)
+
+    monkeypatch.setattr(leases, "heartbeat", stuck)
+    try:
+        started = time.monotonic()
+        with caplog.at_level(logging.ERROR, logger="podcast_scraper.db.leases"):
+            with kept_alive(engine, "identity:stuck", held, every_s=0.05, join_s=1.0):
+                assert entered.wait(20)
+        assert time.monotonic() - started < 25
+        assert "still alive" in caplog.text
+        assert release(engine, "identity:stuck") == 1
+    finally:
+        unblock.set()
+
+
+def test_a_blocked_beat_does_not_hold_the_exit_with_the_defaults(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The hang itself, through kept_alive's defaults (no join_s), as the old code is called: the
+    block runs in a helper thread, which must end within the join plus a margin."""
+    held = acquire(engine, [LeaseRequest(CORPUS, EXCLUSIVE)], "identity:hang")
+    entered, unblock, ended = threading.Event(), threading.Event(), threading.Event()
+
+    def stuck(conn, holder, n, **kw):
+        entered.set()
+        unblock.wait(60)
+
+    def block() -> None:
+        with kept_alive(engine, "identity:hang", held, every_s=0.05):
+            entered.wait(20)
+        ended.set()
+
+    monkeypatch.setattr(leases, "heartbeat", stuck)
+    monkeypatch.setattr(leases, "BEAT_JOIN_S", 1.0, raising=False)
+    helper = threading.Thread(target=block, daemon=True)
+    try:
+        helper.start()
+        assert entered.wait(20)
+        assert ended.wait(15), "kept_alive's exit is still waiting on a blocked beat"
+    finally:
+        unblock.set()
+        helper.join(70)

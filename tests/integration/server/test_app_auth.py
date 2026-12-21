@@ -515,3 +515,29 @@ def test_overlong_return_to_is_dropped_not_carried(tmp_path: Path) -> None:
     )
     assert cb.status_code == 307
     assert cb.headers["location"] == "/"  # dropped, not honoured
+
+
+def test_the_signed_in_user_is_on_the_request_state_for_middleware(tmp_path: Path) -> None:
+    """A middleware outside the route reads who the route answered (``scope["state"]``): Player's
+    marks each response with the viewer class it was built for, so the service worker caches only
+    the public one (RFC-138; Player's sw-cache-scope)."""
+    seen: list[object] = []
+
+    class _Peek:
+        def __init__(self, inner: object) -> None:
+            self.inner = inner
+
+        async def __call__(self, scope: dict, receive: object, send: object) -> None:
+            await self.inner(scope, receive, send)  # type: ignore[operator]
+            if scope["type"] == "http" and scope["path"] == "/api/app/me":
+                seen.append(scope.get("state", {}).get("app_user"))
+
+    app = _app(tmp_path)
+    app.add_middleware(_Peek)
+    client = TestClient(app)
+    client.get("/api/app/me")
+    state = _login_state(client)
+    client.get("/api/app/auth/callback", params={"code": "good", "state": state})
+    me = client.get("/api/app/me").json()
+    assert seen[0] is None
+    assert getattr(seen[1], "user_id", None) == me["user_id"]

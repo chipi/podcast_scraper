@@ -1,0 +1,18 @@
+ insights_read | insights_changed | type_changed | surfaceable_changed | shown_again | hidden | routing_changed | salience_changed | items 
+---------------+------------------+--------------+---------------------+-------------+--------+-----------------+------------------+-------
+        171691 |              825 |          824 |                 798 |         149 |    649 |             798 |              799 |   150
+(1 row)
+
+routing moves
+        move        | count 
+--------------------+-------
+ surface -> connect |   649
+ connect -> surface |   149
+(2 rows)
+
+salience changes with no flag change
+ count 
+-------
+     1
+(1 row)
+

@@ -196,6 +196,14 @@ def heartbeat(
         raise LeaseLost(f"{holder}: {extended} of its {held} leases are unexpired")
 
 
+#: A beat's connection and statement give up after these, so a blackholed network cannot hold the
+#: beat thread, and the caller's release after :func:`kept_alive`, until the TTL (#189's review).
+BEAT_CONNECT_TIMEOUT_S = 5
+BEAT_STATEMENT_TIMEOUT_MS = 10_000
+#: How long :func:`kept_alive`'s exit waits for its thread: past one beat's worst case above.
+BEAT_JOIN_S = 30.0
+
+
 @contextmanager
 def kept_alive(
     engine: Engine,
@@ -204,6 +212,7 @@ def kept_alive(
     *,
     every_s: float = 60.0,
     ttl: timedelta = timedelta(minutes=10),
+    join_s: Optional[float] = None,
 ) -> Iterator[None]:
     """Extend ``holder``'s ``held`` leases every ``every_s`` while the block runs, each beat
     committed on a connection of its own, so other sessions see the lease alive however long one
@@ -212,14 +221,22 @@ def kept_alive(
     just before the commit. A lease found lost is raised when the block exits.
 
     The beats use their own engine on ``engine``'s URL: a one-connection engine (``migrator``)
-    has no second connection to give them."""
+    has no second connection to give them.
+
+    The exit waits ``join_s`` (default :data:`BEAT_JOIN_S`, read when called) for the thread. One
+    still alive then (a beat stuck past its timeouts) is logged as an ERROR and left behind, a
+    daemon, so the caller's release runs."""
     from podcast_scraper.db.engines import application_name_args
 
     beats = create_engine(
         engine.url,
         poolclass=NullPool,
         hide_parameters=True,
-        connect_args={"options": "-c lock_timeout=5000", **application_name_args()},
+        connect_args={
+            "options": f"-c lock_timeout=5000 -c statement_timeout={BEAT_STATEMENT_TIMEOUT_MS}",
+            "connect_timeout": BEAT_CONNECT_TIMEOUT_S,
+            **application_name_args(),
+        },
     )
     stop = threading.Event()
     lost: List[LeaseLost] = []
@@ -241,8 +258,16 @@ def kept_alive(
         yield
     finally:
         stop.set()
-        thread.join()
-        beats.dispose()
+        wait_s = BEAT_JOIN_S if join_s is None else join_s
+        thread.join(timeout=wait_s)
+        if thread.is_alive():
+            logger.error(
+                "lease heartbeat of %s is still alive %.0f s after the block ended; leaving it",
+                holder,
+                wait_s,
+            )
+        else:
+            beats.dispose()
     if lost:
         raise lost[0]
 

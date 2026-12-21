@@ -10,3 +10,4 @@
 
 feeds:
   - url: http://mock-feeds/p01_fast_with_transcript.xml
+    audience: public

@@ -17,6 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import groupings
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.app import create_app
@@ -34,11 +35,13 @@ def _rule() -> tuple[Dict[int, List[Dict[str, Any]]], set[int]]:
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
-    item_ids = [r.item_id for r in catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)]
+    item_ids = [
+        r.item_id for r in catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    ]
     with read_connection(corpus_ro_engine()) as conn:
         return (
             intents.item_topic_pills(conn, [i for i in item_ids if i is not None]),
-            intents.items_with_cluster_topic(conn),
+            intents.items_with_cluster_topic(conn, viewer=Viewer.ADMIN),
         )
 
 
@@ -48,16 +51,18 @@ def test_every_rows_pills_and_library_filter_are_the_rule_with_no_extension(
     from tests._corpus_rows import corpus_rows_settled
 
     monkeypatch.setattr(groupings, "available", lambda: False)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     pills, clustered = _rule()
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
-        rows = catalog_cache.cached_catalog(missing)
+        rows = catalog_cache.cached_catalog(missing, viewer=Viewer.ADMIN)
         index = load_topic_cluster_index(missing)
         served = cil_digest_topics_for_rows(missing, rows, index)
         matched = {
-            r.item_id for r in rows if row_matches_library_topic_cluster_filter(missing, r, index)
+            r.item_id
+            for r in rows
+            if row_matches_library_topic_cluster_filter(missing, r, index, viewer=Viewer.ADMIN)
         }
     assert not missing.exists()
     assert len(rows) == 55
@@ -76,11 +81,11 @@ def test_the_library_routes_pills_and_filter_are_the_rule(
 ) -> None:
     from tests._corpus_rows import corpus_rows_settled
 
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     pills, clustered = _rule()
     by_path = {
         r.metadata_relative_path: r.item_id
-        for r in catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+        for r in catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
         if r.item_id is not None
     }
     missing = tmp_path / "no-corpus-here"

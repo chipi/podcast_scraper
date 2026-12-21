@@ -20,6 +20,7 @@ from typing import Any, Callable, Dict, List, Tuple
 import pytest
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.enrichment.enrichers import _loaders as L
 from podcast_scraper.enrichment.paths import discover_episode_bundles
 from podcast_scraper.enrichment.protocol import EpisodeArtifactBundle
@@ -157,13 +158,13 @@ def both(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-un
     from tests._corpus_rows import corpus_rows_settled
 
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    files = discover_episode_bundles(APP_VALIDATION_CORPUS)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    files = discover_episode_bundles(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     empty = tmp_path / "corpus"
     empty.mkdir()
     with corpus_rows_settled():
-        rows = discover_episode_bundles(empty)
+        rows = discover_episode_bundles(empty, viewer=Viewer.ADMIN)
     return files, rows, empty
 
 

@@ -145,7 +145,8 @@ tier / locally.
 
 The build reads corpus database rows, not the files, and needs `PODCAST_DATABASE_PIPELINE_RW_URL`
 (without it: `NoCorpusDatabase`). The corpus is imported first: `cli db upgrade --plane player`,
-then `cli db import-corpus --root <corpus>`. `make build-app-validation-index` does both in a
+then `cli db import-corpus --root <corpus> --unlisted public` (a fixture show is public).
+`make build-app-validation-index` does both in a
 throwaway database (`scripts/tools/dev_db.py`; outside CI it refuses when `PODCAST_DATABASE_URL`
 is set). `scripts/tools/count_indexed_episodes.py` counts podcast episodes only: news articles
 are indexed by the news build and are not recorded in `search/metadata.json`.

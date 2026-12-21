@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
+
 pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient
@@ -221,7 +223,7 @@ def test_a_consensus_pair_naming_a_hidden_insight_is_not_served(
         },
     )
     shown = {("ep-1", "insight:shown1"), ("ep-2", "insight:shown2")}
-    monkeypatch.setattr(corpus_search, "_visible_insights", lambda _root: shown)
+    monkeypatch.setattr(corpus_search, "_visible_insights", lambda _root, **_k: shown)
     body = (
         _client(tmp_path)
         .get(
@@ -230,7 +232,7 @@ def test_a_consensus_pair_naming_a_hidden_insight_is_not_served(
         )
         .json()
     )
-    served = filtered_entity_signals(tmp_path, "person", "person:jane")
+    served = filtered_entity_signals(tmp_path, "person", "person:jane", viewer=Viewer.ADMIN)
     for signals in (body["signals"], served):
         pairs = signals["topic_consensus"]["consensus"]
         assert [(p["insight_a_id"], p["insight_b_id"]) for p in pairs] == [

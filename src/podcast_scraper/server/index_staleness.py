@@ -51,9 +51,10 @@ def _source_state() -> Dict[str, Any]:
     module read before (plan row 22 search M5)."""
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.viewer import Viewer
 
     with read_connection(corpus_ro_engine()) as conn:
-        return intents.index_source_state(conn)
+        return intents.index_source_state(conn, viewer=Viewer.ADMIN)
 
 
 @dataclass(frozen=True)

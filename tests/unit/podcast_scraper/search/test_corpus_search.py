@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search.corpus_search import dedupe_kg_surface_rows, run_corpus_search
 from podcast_scraper.search.protocol import SearchResult
 
@@ -27,17 +28,17 @@ def _every_mocked_hit_is_visible(monkeypatch: pytest.MonkeyPatch) -> None:
     view shows) is tested in ``test_search_shows_what_episodes_show.py``."""
     from podcast_scraper.search import corpus_search as _cs
 
-    monkeypatch.setattr(_cs, "_visible_insights", lambda _root: _AllVisible())
+    monkeypatch.setattr(_cs, "_visible_insights", lambda _root, **_k: _AllVisible())
 
 
 def test_run_corpus_search_empty_query(tmp_path: Path) -> None:
-    out = run_corpus_search(tmp_path, "   ")
+    out = run_corpus_search(tmp_path, "   ", viewer=Viewer.ADMIN)
     assert out.error == "empty_query"
 
 
 def test_run_corpus_search_no_index(tmp_path: Path) -> None:
     # No LanceDB index on disk → hybrid_candidates returns None → no_index.
-    out = run_corpus_search(tmp_path, "climate")
+    out = run_corpus_search(tmp_path, "climate", viewer=Viewer.ADMIN)
     assert out.error == "no_index"
 
 
@@ -83,7 +84,7 @@ def test_run_corpus_search_success_mocked(mock_hybrid: object, tmp_path: Path) -
             metadata={"doc_type": "insight", "episode_id": "e1", "text": "hello"},
         ),
     ]
-    out = run_corpus_search(tmp_path, "q", top_k=5, dedupe_kg_surfaces=False)
+    out = run_corpus_search(tmp_path, "q", top_k=5, dedupe_kg_surfaces=False, viewer=Viewer.ADMIN)
     assert out.error is None
     assert len(out.results) == 1
     assert out.results[0]["doc_id"] == "d1"
@@ -95,7 +96,7 @@ def test_run_corpus_search_success_mocked(mock_hybrid: object, tmp_path: Path) -
 def test_run_corpus_search_no_index_when_hybrid_none(mock_hybrid: object, tmp_path: Path) -> None:
     # hybrid_candidates returns None for a missing/unusable index → no_index (no FAISS fallback).
     mock_hybrid.return_value = None
-    out = run_corpus_search(tmp_path, "q")
+    out = run_corpus_search(tmp_path, "q", viewer=Viewer.ADMIN)
     assert out.error == "no_index"
 
 
@@ -109,7 +110,7 @@ def test_run_corpus_search_embed_failed_when_query_embedding_error(
     from podcast_scraper.search.hybrid_search import QueryEmbeddingError
 
     mock_hybrid.side_effect = QueryEmbeddingError("model offline")
-    out = run_corpus_search(tmp_path, "q")
+    out = run_corpus_search(tmp_path, "q", viewer=Viewer.ADMIN)
     assert out.error == "embed_failed"
     assert "offline" in (out.detail or "")
 
@@ -127,6 +128,7 @@ def test_run_corpus_search_multi_doc_type_filter(mock_hybrid: object, tmp_path: 
         doc_types=["insight", "quote"],
         top_k=5,
         dedupe_kg_surfaces=False,
+        viewer=Viewer.ADMIN,
     )
     assert out.error is None
     dts = {r["metadata"]["doc_type"] for r in out.results}
@@ -183,7 +185,9 @@ def test_storyline_hit_for_a_vanished_cluster_is_dropped(tmp_path: Path) -> None
     )
     with patch(_HYBRID) as hybrid:
         hybrid.return_value = [_storyline_hit("thc:long-gone")]
-        out = run_corpus_search(tmp_path, "risk", top_k=5, dedupe_kg_surfaces=False)
+        out = run_corpus_search(
+            tmp_path, "risk", top_k=5, dedupe_kg_surfaces=False, viewer=Viewer.ADMIN
+        )
     assert out.error is None
     assert out.results == [], "an orphaned storyline row was served to the client"
 
@@ -199,5 +203,7 @@ def test_storyline_join_leaves_other_doc_types_alone(tmp_path: Path) -> None:
                 metadata={"doc_type": "insight", "episode_id": "e1", "text": "hello"},
             )
         ]
-        out = run_corpus_search(tmp_path, "q", top_k=5, dedupe_kg_surfaces=False)
+        out = run_corpus_search(
+            tmp_path, "q", top_k=5, dedupe_kg_surfaces=False, viewer=Viewer.ADMIN
+        )
     assert [r["doc_id"] for r in out.results] == ["d1"]

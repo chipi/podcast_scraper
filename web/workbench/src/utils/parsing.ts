@@ -267,13 +267,34 @@ export function findRawNodeInArtifact(
 ): RawGraphNode | null {
   if (!art?.data) return null
   const nodes = Array.isArray(art.data.nodes) ? art.data.nodes : []
-  const sid = String(nodeId)
+  return rawNodeIndex(nodes).get(String(nodeId)) ?? null
+}
+
+/**
+ * Raw nodes by id, built once per node list and again when its length changes (a node appended in
+ * place); the first node of a repeated id wins, as the scan it replaces did. The graph looks up
+ * every node at a time (expand hints, rail): a scan per lookup cost 3.4 s on the walk graph's first
+ * draw (S7, 2026-12-13).
+ *
+ * The invariant it rests on: a parsed node list is never edited in place except by appending. A
+ * node replaced, removed and re-added, or re-keyed at the same length would be served from the old
+ * index. No code writes a node list so (Workbench and Studio, 2026-12-14); a merge or rename builds
+ * a new list, which gets its own index.
+ */
+const rawNodeIndexes = new WeakMap<RawGraphNode[], { length: number; byId: Map<string, RawGraphNode> }>()
+
+function rawNodeIndex(nodes: RawGraphNode[]): Map<string, RawGraphNode> {
+  const cached = rawNodeIndexes.get(nodes)
+  if (cached && cached.length === nodes.length) return cached.byId
+  const byId = new Map<string, RawGraphNode>()
   for (const n of nodes) {
-    if (n && n.id != null && String(n.id) === sid) {
-      return n
+    if (n && n.id != null) {
+      const id = String(n.id)
+      if (!byId.has(id)) byId.set(id, n)
     }
   }
-  return null
+  rawNodeIndexes.set(nodes, { length: nodes.length, byId })
+  return byId
 }
 
 /**
@@ -998,16 +1019,21 @@ export function toGraphElements(art: ParsedArtifact): {
     }
   })
   const idSet = new Set(visNodes.map((x) => x.id))
+  // An edge's id comes from its ends and type (plus an occurrence count for parallel copies), not its
+  // index: the canvas's appends add only ids it lacks, so a positional id that shifted when the
+  // artifact grew kept its old ends (S7, 2026-12-13: 607 of 17,429 connections undrawn on the walk graph).
+  const seenEdgeKeys = new Map<string, number>()
   const visEdges = rawEdges.map((e, i) => {
     if (!e || typeof e !== 'object') {
       return { id: `e${i}`, from: '', to: '', label: '' }
     }
-    return {
-      id: `e${i}`,
-      from: e.from != null ? String(e.from) : '',
-      to: e.to != null ? String(e.to) : '',
-      label: canonicalArtifactEdgeType(e.type ? String(e.type) : undefined),
-    }
+    const from = e.from != null ? String(e.from) : ''
+    const to = e.to != null ? String(e.to) : ''
+    const label = canonicalArtifactEdgeType(e.type ? String(e.type) : undefined)
+    const key = `edge:${from}|${label}|${to}`
+    const n = seenEdgeKeys.get(key) ?? 0
+    seenEdgeKeys.set(key, n + 1)
+    return { id: n === 0 ? key : `${key}#${n}`, from, to, label }
   })
   return { visNodes, visEdges, idSet }
 }

@@ -54,7 +54,13 @@ def pending(
     limit: int = Query(default=50, ge=1, le=500),
 ) -> OutboxPendingResponse:
     """Pending envelopes for a channel — current-consent-filtered, non-expired, oldest-first."""
-    envelopes = app_outbox_store.list_pending(_data_dir(request), channel=channel, limit=limit)
+    anchor = getattr(request.app.state, "output_dir", None)
+    envelopes = app_outbox_store.list_pending(
+        _data_dir(request),
+        channel=channel,
+        limit=limit,
+        corpus_root=Path(anchor) if anchor is not None else None,
+    )
     return OutboxPendingResponse(envelopes=envelopes)
 
 

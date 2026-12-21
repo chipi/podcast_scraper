@@ -42,6 +42,7 @@ from typing import Any
 from podcast_scraper.enrichment.config_schema import EnrichmentConfigurationError
 from podcast_scraper.enrichment.enrichers import register_deterministic_enrichers
 from podcast_scraper.enrichment.executor import (
+    child_processes_from_env,
     EnrichmentExecutor,
     EnrichmentRunResult,
     ExecutorOptions,
@@ -403,6 +404,7 @@ async def run_cli(args: argparse.Namespace) -> int:
         corpus_root=corpus_root,
         registry=registry,
         enricher_set=enricher_set,
+        child_processes=child_processes_from_env(),
     )
 
     options = ExecutorOptions(
@@ -415,7 +417,10 @@ async def run_cli(args: argparse.Namespace) -> int:
     # Discover episode bundles unless --corpus-only is set (corpus-scope
     # enrichers still need them as ``all_bundles``, but --corpus-only
     # callers may want to skip the walk if they've already scoped down).
-    episode_bundles = discover_episode_bundles(corpus_root)
+    from podcast_scraper.db.viewer import Viewer
+
+    # The run reads every served episode; a corpus enricher is handed only the public ones.
+    episode_bundles = discover_episode_bundles(corpus_root, viewer=Viewer.ADMIN)
     logger.info(
         "enrichment: discovered %d episode bundle(s) under %s",
         len(episode_bundles),
@@ -447,12 +452,30 @@ async def run_cli(args: argparse.Namespace) -> int:
         f"enrichment: run_id={result.run_id} status={result.status} "
         f"duration_ms={result.duration_ms}"
     )
+    code = _refresh_identity(result, args, corpus_root)
+    # One projections build per run, last: after the groupings this run published and the
+    # identity build, which a build before it would serve a day late (batch 3 item 43). The
+    # identity refresh builds them when it publishes; this one builds when only the groupings
+    # changed, and finds its inputs unchanged otherwise.
+    from podcast_scraper.db import projections
+    from podcast_scraper.db.corpus_writer import SyncFailed
+
+    try:
+        projections.after_batch()
+    except SyncFailed as exc:
+        logger.error("enrichment: projections build failed: %s", exc)
+        print("enrichment: projections build FAILED; the published build stays")
+        return code or 4
+    return code
+
+
+def _refresh_identity(result: EnrichmentRunResult, args: argparse.Namespace, root: Path) -> int:
     if result.status not in ("ok", "skipped"):
         return 1
     if not getattr(args, "no_identity_ledger", False):
         from podcast_scraper import cli_hooks
 
-        if not cli_hooks.ledger_refresh(corpus_root, after="enrichment", log=logger):
+        if not cli_hooks.ledger_refresh(root, after="enrichment", log=logger):
             print("enrichment: identity ledger refresh FAILED; the previous ledger stays")
             return 4
     return 0

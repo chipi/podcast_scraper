@@ -17,6 +17,7 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
 from podcast_scraper.db.corpus_attribution import derive_attribution
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import corpus_search
 from podcast_scraper.search.episode_gi import RowsEpisodeGi, topic_key
 from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
@@ -100,7 +101,7 @@ def _fixture(conn: Connection) -> RowsEpisodeGi:  # noqa: F811
     # What every evidence writer stores for the items it touched (corpus_attribution).
     derive_attribution(conn)
     served = {n: i for n, i in items.items() if n not in ("item:4", "item:5")}
-    return RowsEpisodeGi(served, intents.topic_group_labels(conn), connect)
+    return RowsEpisodeGi(served, intents.topic_group_labels(conn), connect, viewer=Viewer.ADMIN)
 
 
 def _old(
@@ -244,7 +245,7 @@ def test_no_scope_matches_nothing_and_reads_nothing(
     conn: Connection,  # noqa: F811
     keys: dict,
 ) -> None:
-    assert intents.insight_scope_matches(conn, **keys) == set()
+    assert intents.insight_scope_matches(conn, **keys, viewer=Viewer.ADMIN) == set()
 
 
 def test_the_search_scope_builds_no_episode_gi(
@@ -258,16 +259,18 @@ def test_the_search_scope_builds_no_episode_gi(
         raise AssertionError("an episode's GI was built to resolve a scope")
 
     monkeypatch.setattr(gi, "_build", no_build)
-    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _root: gi)
-    scope = corpus_search._tier_scope(Path("/nowhere"), speaker="countess", topic="diet")
+    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _root, **_k: gi)
+    scope = corpus_search._tier_scope(
+        Path("/nowhere"), speaker="countess", topic="diet", viewer=Viewer.ADMIN
+    )
     assert scope is not None
     assert scope["insight"] == {
         "episode_id__in": ["item:1"],
         "source_id__in": ["insight:a1"],
     }
-    assert corpus_search._tier_scope(Path("/nowhere"), speaker="nobody", topic=None) == {
-        "insight": None
-    }
+    assert corpus_search._tier_scope(
+        Path("/nowhere"), speaker="nobody", topic=None, viewer=Viewer.ADMIN
+    ) == {"insight": None}
     conn.rollback()
 
 
@@ -282,8 +285,10 @@ def test_a_topic_scope_reads_the_kg_topic_rows_of_every_matching_group_by_its_ca
     from podcast_scraper.search.cli_handlers import _hit_passes_topic_filter
 
     gi = _fixture(conn)
-    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _root: gi)
-    scope = corpus_search._tier_scope(Path("/nowhere"), speaker=None, topic="model tuning")
+    monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _root, **_k: gi)
+    scope = corpus_search._tier_scope(
+        Path("/nowhere"), speaker=None, topic="model tuning", viewer=Viewer.ADMIN
+    )
     assert scope is not None
     assert scope["aux"] == {
         "doc_type": "kg_topic",

@@ -610,7 +610,7 @@ class AnthropicProvider(ExtensibleProvider):
                 )
 
             # Get prompt metadata for tracking
-            from ...prompts.store import get_prompt_metadata
+            from ...prompts.store import get_prompt_metadata, user_prompt_metadata
 
             prompt_metadata = {}
             if system_prompt_name:
@@ -622,7 +622,7 @@ class AnthropicProvider(ExtensibleProvider):
                 "paragraphs_max": paragraphs_max,
             }
             user_params.update(self.cfg.summary_prompt_params)
-            prompt_metadata["user"] = get_prompt_metadata(user_prompt_name, params=user_params)
+            prompt_metadata["user"] = user_prompt_metadata(user_prompt_name, params=user_params)
 
             # A use case records its own templates; the episode summary keeps the above.
             prompt_metadata = use_case_prompt_metadata("anthropic", use_case) or prompt_metadata
@@ -814,28 +814,26 @@ class AnthropicProvider(ExtensibleProvider):
         from ...kg.llm_extract import (
             build_kg_transcript_system_prompt,
             build_kg_user_prompt,
-            KG_RESPONSE_TOKENS,
-            parse_kg_graph_response,
+            clip_kg_text,
+            kg_response_tokens,
+            parse_kg_reply,
             resolve_kg_model_id,
-            truncate_transcript_for_kg,
         )
 
         max_topics = min(max(1, max_topics), 20)
         max_entities = min(max(1, max_entities), 50)
-        # #2050: derive the KG clip from this deployment's window, not a shared 120,000 literal
-        # that fit no model in particular. Char-derived rather than tokenizer-counted: the KG path
-        # accounts for 0 of the 565 measured context rejections, so a /tokenize round trip per
-        # call is not justified here.
-        text_slice = truncate_transcript_for_kg(
-            text or "",
-            limit=config_constants.transcript_budget_chars(
-                getattr(self, "max_context_tokens", None),
-                response_tokens=KG_RESPONSE_TOKENS,
-            ),
-        )
-        if not text_slice.strip():
-            return None
         model = resolve_kg_model_id(self, params)
+        text_slice = clip_kg_text(
+            self,
+            text,
+            model=model,
+            episode_title=episode_title,
+            max_topics=max_topics,
+            max_entities=max_entities,
+            params=params,
+        )
+        if not text_slice:
+            return None
         user_prompt = build_kg_user_prompt(
             text_slice,
             episode_title or "",
@@ -858,7 +856,7 @@ class AnthropicProvider(ExtensibleProvider):
             def _make_api_call():
                 return self._messages_create(
                     model=model,
-                    max_tokens=2048,
+                    max_tokens=kg_response_tokens(max_topics, max_entities),
                     temperature=0.1,
                     system=_sys,
                     messages=[{"role": "user", "content": _usr}],
@@ -893,10 +891,13 @@ class AnthropicProvider(ExtensibleProvider):
                 first = response.content[0]
                 raw = getattr(first, "text", None)
                 content = raw if isinstance(raw, str) else ""
-            return parse_kg_graph_response(
+            return parse_kg_reply(
                 (content or "").strip(),
+                finish_reason=_anthropic_finish_reason(response),
+                provider="anthropic",
                 max_topics=max_topics,
                 max_entities=max_entities,
+                params=params,
             )
         except Exception as e:
             logger.debug("Anthropic extract_kg_graph failed: %s", e, exc_info=True)

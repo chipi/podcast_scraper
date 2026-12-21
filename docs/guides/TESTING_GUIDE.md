@@ -754,6 +754,103 @@ make test-integration   # includes --cov
 make test-e2e           # includes --cov (E2E config)
 ```
 
+## Mutation checks: would the tests notice a break? {#mutation-checks}
+
+Coverage says a line **ran** under a test. It does not say any test **checked** what the line did.
+A mutation check answers the second question:
+
+1. Make one small, deliberate bug in the code under test: a **mutant**. Typical mutants are a
+   threshold moved, a condition removed (`if x` → `if False`), a branch swapped, or a call
+   deleted.
+2. Run the tests that claim to cover it.
+3. If something goes red, the mutant is **killed**: the tests guard that line. If everything stays
+   green, the mutant **survives**: nothing would notice if that line broke.
+
+A green suite with surviving mutants is green and blind. This repo has shipped that more than once:
+
+- GI invariants that were never called by the stage;
+- a wiring test that grepped for a symbol instead of checking its value;
+- two guards that compared a UI bar with itself.
+
+The cases are in [Test corpus fixture ladder](../architecture/TEST_CORPUS_FIXTURE_LADDER.md) §A and
+[Agent-navigable codebase](../architecture/AGENT_NAVIGABLE_CODEBASE.md) §6.
+
+### When a mutation check is required
+
+- **Every fix of a real bug.** After the failing test (repro-first) goes green, re-break the fix
+  and watch the test go red again. A test that stays green under the original bug is not its
+  repro.
+- **Every guard, gate and meta-check**: a check nobody exercises by accident (a doc-structure
+  check, a policy script, a refusal in a migration). "A guard that has never been red is not
+  evidence."
+- **Every corpus or naming change** under the
+  [corpus change method](CORPUS_CHANGE_METHOD.md): a mutation run at step 6. The tests carry the
+  weight the review no longer does.
+- **Every assertion added while splitting a surface** into a private repo
+  ([checklist](SPLITTING_A_SURFACE_INTO_A_PRIVATE_REPO.md)).
+
+### How to run one here
+
+No mutation tool is installed, and none is needed. Adding one (`mutmut`, `cosmic-ray`) is a new
+dependency and needs the operator's approval. Mutants are written by hand, one per condition the
+change introduces:
+
+- **A list, not a sweep.** For each mutant record `(file, correct code, broken code, tests to
+  run)`. A script writes each mutant into a scratch copy and asserts the original text occurs
+  exactly once, so the mutant is the change you meant.
+- **Prefer a scratch copy over editing the tree.** Point the harness at the mutant file when it can
+  take one (`roster_replay.py --new MODULE=PATH` can). When the file has to be swapped in place,
+  back it up first, restore it afterwards, and check the restore byte for byte (`cmp`). Never use
+  `git stash` for this.
+- **One mutant per condition.** Mutating several lines at once only proves that the set is
+  guarded, not that each condition is.
+- **Report a table**: each mutant, killed or survived, and by what.
+
+### Two layers: the unit tests, and the measurement over stored data
+
+A change that is measured by replaying stored data (a roster replay, a migration's dry run on a
+snapshot clone, a gate's scoreboard) gets its mutants run through **both**:
+
+- **The replay** shows whether a broken version would visibly change real episodes. It kills
+  mutants of the conditions that decide something in the stored data.
+- **The unit tests** cover the conditions the stored data never reaches.
+
+A mutant that survives the replay and is killed by a unit test is information, not a failure: that
+condition decides nothing on today's data, and its only evidence is the synthetic test. Write that
+down in the change record.
+
+Worked example (Common record `naming_b3_host_snap_talk_floor`, revision 2, 2026-12-12): a rule
+names an unnamed voice after the host when their fingerprints are at least 0.75 alike. Six
+mutants were run through a replay of 3,619 stored episodes (expected: 5 voices named), then
+through the unit tests:
+
+| mutant | replay | unit tests |
+| --- | --- | --- |
+| threshold 0.75 → 0.70 | killed: 11 named, one of them a different person | — |
+| threshold 0.75 → 0.80 | killed: 0 named | — |
+| no "only one named voice alike" check | survived: the same 5 | killed |
+| no "must be a host" check | killed: a guest's name put on a voice | — |
+| no "never called another name" check | survived: the same 5 | killed |
+| no minimum talk time | survived: the same 5 | killed |
+
+Every mutant was killed by one layer or the other. The three replay survivors name three
+conditions that never decide anything on today's data, so their unit tests are their only guard.
+
+### What to do with a survivor
+
+- **The condition matters and nothing tests it:** add the test that kills it, and run the mutant
+  again to see it go red.
+- **The test checks the wrong thing** (a symbol's presence, a mock's call count): do not sharpen the
+  assertion. Remove the degree of freedom the guard was policing, so the bug cannot be written
+  ([fixture ladder §A](../architecture/TEST_CORPUS_FIXTURE_LADDER.md)).
+- **The mutant is equivalent** (the change cannot alter behaviour, for example a threshold moved
+  inside a range no input reaches): say so in the report, with the reason. Do not count it as
+  killed.
+- **The code is dead:** delete it.
+
+Not covered yet: there is no checked-in mutant list or `make mutants` target. Mutants live in each
+change's scratch scripts and its record; the fixture ladder's tier 1 proposes the target.
+
 ## Test Count Targets
 
 - **Unit tests:** 200+
@@ -906,5 +1003,7 @@ first time, which three earlier audit findings had been written around.
 - [Testing Strategy](../architecture/TESTING_STRATEGY.md) - Overall testing philosophy (incl. Playwright layer)
 - [ADR-066: Playwright for UI E2E](../adr/ADR-066-playwright-for-ui-e2e-testing.md) - Why Playwright for viewer v2
 - [Critical Path Testing Guide](CRITICAL_PATH_TESTING_GUIDE.md) - Prioritization
+- [Mutation checks](#mutation-checks) - Whether the tests would notice a break; the two-layer
+  pattern for changes measured on stored data
 - [CI/CD Documentation](../ci/index.md) - GitHub Actions workflows
 - [Architecture](../architecture/ARCHITECTURE.md) - Testing Notes section

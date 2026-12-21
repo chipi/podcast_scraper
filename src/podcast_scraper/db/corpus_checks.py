@@ -39,6 +39,13 @@ class Check:
     params: Optional[Callable[[], Mapping[str, Any]]] = None
     #: The offending ids, for a rule that is a Python predicate, not a query.
     offenders: Optional[Callable[[Connection], Iterable[str]]] = None
+    #: Run first on the connection: raises :class:`CheckRefused` when the check cannot give a
+    #: meaningful answer here (a fact it reads from code is the wrong one for these rows).
+    guard: Optional[Callable[[Connection], None]] = None
+
+
+class CheckRefused(RuntimeError):
+    """A check that refuses to run, with the reason; the CLI prints it and exits 1."""
 
 
 @dataclass(frozen=True)
@@ -270,7 +277,10 @@ CHECKS: tuple[Check, ...] = (
         "natural_id_refs",
         "embeddings.object_id and index_fingerprints.object_id name a row of the table their "
         "kind or scope keys to (a storyline's is 'storyline:' and its cluster's natural id, as "
-        "the groupings writer keys it), and nli_scores.insight_a / insight_b name an insight",
+        "the groupings writer keys it; a translated episode's source title or description is its "
+        "natural id and '#original', two_tier_rows.embedding_key, on an item that keeps that "
+        "original in type_attrs), and nli_scores.insight_a / "
+        "insight_b name an insight",
         """
         SELECT 'embeddings ' || m.kind || ' ' || m.object_id AS id
         FROM corpus.embeddings m
@@ -282,7 +292,13 @@ CHECKS: tuple[Check, ...] = (
                 SELECT 1 FROM corpus.search_chunks x WHERE x.natural_id = m.object_id))
            OR (m.kind IN ('summary_short', 'episode_title', 'episode_description')
                AND NOT EXISTS (
-                SELECT 1 FROM corpus.content_items x WHERE x.natural_id = m.object_id))
+                SELECT 1 FROM corpus.content_items x
+                WHERE x.natural_id = regexp_replace(m.object_id, '#original$', '')
+                  AND (m.object_id NOT LIKE '%#original'
+                       OR coalesce(x.type_attrs ->> (CASE m.kind
+                              WHEN 'episode_title' THEN 'title_original'
+                              WHEN 'episode_description' THEN 'description_original'
+                           END), '') <> '')))
            OR (m.kind = 'summary' AND NOT EXISTS (
                 SELECT 1 FROM corpus.content_items x
                 WHERE x.natural_id = substring(m.object_id FROM '^(.*)#[^#]*$')))
@@ -365,6 +381,16 @@ CHECKS: tuple[Check, ...] = (
         """,
     ),
     Check(
+        "gi_labelled_segments_unnamed_for_a_shared_canonical",
+        "a labelled segment with no speaker and no voice type is not the voice of one person the "
+        "item's evidence names under two ids: when two or more evidence speakers of the item "
+        "answer to the segment's label (stored label or id slug, compared by `db.labels`, the GI "
+        "writer's own rule) and they share one canonical, the segment is that person's (a fresh "
+        "twin the GI write could not name before the identity publish)",
+        "",
+        offenders=lambda conn: _twin_label_offenders(conn),
+    ),
+    Check(
         "served_vs_flags",
         "content_items.served is 1 exactly when the item is not unusable, not withheld and its "
         "text is kept (the rule corpus_0027's CHECK holds)",
@@ -424,6 +450,7 @@ CHECKS: tuple[Check, ...] = (
           AND NOT ((x.type_attrs->>'publisher_id') = ANY(CAST(:publisher_ids AS text[])))
         """,
         params=lambda: {"publisher_ids": _registry_ids()},
+        guard=lambda conn: _refuse_example_registry(conn),
     ),
     Check(
         "cluster_member_positions",
@@ -602,6 +629,28 @@ CHECKS: tuple[Check, ...] = (
           )
         """,
     ),
+    Check(
+        "cleaned_documents_stay_deleted",
+        "once migration 0084 is applied, none of its listed items has a cleaned transcript "
+        "document: a sync or an import from an old file writes one back, naming labels the "
+        "migration deleted the document for",
+        "",
+        offenders=lambda conn: _cleaned_documents_back(conn),
+    ),
+    Check(
+        "retired_series_have_no_document",
+        "a series a migration retired (``documents_retired``) has no document: a writer that "
+        "skips the marker, or a row written around it, brings back what the migration deleted",
+        """
+        SELECT i.natural_id || ' ' || r.kind || ' ' || r.variant AS id
+        FROM corpus.documents_retired r
+        JOIN corpus.content_items i ON i.item_id = r.item_id
+        WHERE EXISTS (
+          SELECT 1 FROM corpus.documents d
+          WHERE d.item_id = r.item_id AND d.kind = r.kind AND d.variant = r.variant
+        )
+        """,
+    ),
 )
 
 #: A JSON path to every string shaped like an entity's written id, at any depth.
@@ -622,20 +671,85 @@ def _registry_ids() -> list[str]:
     return [p.id for p in load_registry().publishers]
 
 
+def _refuse_example_registry(conn: Connection) -> None:
+    """Refuse ``news_publisher_ids`` when the registry loaded is the shipped example one (or empty)
+    and the corpus has news items with a publisher id: every real item would fail against made-up
+    ``org:example-*`` publishers, thousands of false findings for a missing environment variable."""
+    from podcast_scraper.publishers import ENV_PATH, registry_path
+
+    ids = _registry_ids()
+    if ids and not all(i.startswith("org:example-") for i in ids):
+        return
+    found = conn.execute(
+        text(
+            "SELECT EXISTS (SELECT 1 FROM corpus.content_items "
+            "WHERE content_type = 'news_article' AND type_attrs ? 'publisher_id')"
+        )
+    ).scalar_one()
+    if found:
+        raise CheckRefused(
+            f"news_publisher_ids: the publisher registry loaded ({registry_path()}) holds "
+            f"{len(ids)} publisher(s), none of them a real one (the shipped example registry), "
+            f"and the corpus has news items with a publisher_id. Set {ENV_PATH} to the registry "
+            "the corpus is served with and run the check again."
+        )
+
+
+def _cleaned_documents_back(conn: Connection) -> list[str]:
+    """``<natural id> cleaned`` of each item migration 0084 lists that has a cleaned transcript
+    document, while 0084 reads ``applied``; nothing before the apply (the documents are there by
+    design) and nothing after an undo (it restored them). The list is the migration's shipped
+    one."""
+    from podcast_scraper.upgrade.migrations.m0084_cleaned_documents_deleted import (
+        load_list,
+        MIGRATION_ID,
+    )
+
+    applied = conn.execute(
+        text("SELECT 1 FROM corpus.corpus_migrations WHERE natural_id = :m AND status = 'applied'"),
+        {"m": MIGRATION_ID},
+    ).first()
+    if applied is None:
+        return []
+    return [
+        f"{row.natural_id} cleaned"
+        for row in conn.execute(
+            text(
+                "SELECT DISTINCT i.natural_id FROM corpus.content_items i "
+                "JOIN corpus.documents d ON d.item_id = i.item_id "
+                "AND d.kind = 'transcript' AND d.variant = 'cleaned' "
+                "WHERE i.natural_id = ANY(:items)"
+            ),
+            {"items": sorted(load_list())},
+        )
+    ]
+
+
 def _attribution_offenders(conn: Connection) -> list[str]:
     """The shown insights whose stored attribution is not :func:`graph.first_speaker` (see
-    ``attribution_is_first_speaker``): the rule's own expression, so the check cannot drift from
-    it."""
+    ``attribution_is_first_speaker``): the rule's own quotes and order, read for every insight in
+    one pass (:func:`graph.first_speakers`), so the check cannot drift from it."""
     from sqlalchemy import and_, select
 
-    from podcast_scraper.db.graph import first_speaker, insight_shown
-    from podcast_scraper.db.schema import insight_attribution, insights
+    from podcast_scraper.db.graph import first_speakers, insight_shown
 
-    i, a = insights.alias("i"), insight_attribution.alias("a")
+    # An operator check reads every served insight, a show in review included.
+    from podcast_scraper.db.schema import insight_attribution, insights
+    from podcast_scraper.db.viewer import Viewer
+
+    i, a, f = insights.alias("i"), insight_attribution.alias("a"), first_speakers()
     found = conn.execute(
         select(i.c.natural_id)
-        .select_from(i.outerjoin(a, a.c.insight_id == i.c.insight_id))
-        .where(and_(insight_shown(i), a.c.person_id.is_distinct_from(first_speaker(i))))
+        .select_from(
+            i.outerjoin(a, a.c.insight_id == i.c.insight_id).outerjoin(
+                f, f.c.insight_id == i.c.insight_id
+            )
+        )
+        .where(
+            and_(
+                insight_shown(i, viewer=Viewer.ADMIN), a.c.person_id.is_distinct_from(f.c.person_id)
+            )
+        )
     ).scalars()
     return [str(n) for n in found]
 
@@ -646,7 +760,10 @@ def _canonical_member_offenders(conn: Connection) -> list[str]:
     from sqlalchemy import and_, not_, select
 
     from podcast_scraper.db.graph import insight_shown
+
+    # An operator check reads every served insight, a show in review included.
     from podcast_scraper.db.schema import canonical_insight_members, cluster_builds, insights
+    from podcast_scraper.db.viewer import Viewer
 
     i, m, b = insights.alias("i"), canonical_insight_members.alias("m"), cluster_builds.alias("b")
     found = conn.execute(
@@ -656,9 +773,42 @@ def _canonical_member_offenders(conn: Connection) -> list[str]:
                 i, i.c.insight_id == m.c.insight_id
             )
         )
-        .where(not_(insight_shown(i)))
+        .where(not_(insight_shown(i, viewer=Viewer.ADMIN)))
     ).scalars()
     return [str(n) for n in found]
+
+
+def _twin_label_offenders(conn: Connection) -> list[str]:
+    """``<item natural id> <label>`` of each unnamed labelled segment group a shared canonical
+    names (see ``gi_labelled_segments_unnamed_for_a_shared_canonical``): the labels and the
+    evidence speakers are read, and compared in Python by ``db.labels.twin_canonical``."""
+    from podcast_scraper.db.labels import twin_canonical
+
+    unnamed = conn.execute(
+        text(
+            "SELECT DISTINCT g.item_id, i.natural_id, g.speaker_label FROM corpus.segments g "
+            "JOIN corpus.content_items i ON i.item_id = g.item_id "
+            "WHERE g.speaker_id IS NULL AND g.voice_type IS NULL AND g.speaker_label IS NOT NULL"
+        )
+    ).all()
+    if not unnamed:
+        return []
+    items = sorted({r.item_id for r in unnamed})
+    speakers: dict[int, list[tuple[int, str, str, int]]] = {}
+    for item_id, entity_id, natural_id, label, canonical in conn.execute(
+        text(
+            "SELECT DISTINCT v.item_id, e.entity_id, e.natural_id, e.label, e.canonical_id "
+            "FROM corpus.evidence v JOIN corpus.entities e ON e.entity_id = v.speaker_id "
+            "WHERE v.item_id = ANY(:items)"
+        ),
+        {"items": items},
+    ):
+        speakers.setdefault(item_id, []).append((entity_id, natural_id, label, canonical))
+    return [
+        f"{r.natural_id} {r.speaker_label}"
+        for r in unnamed
+        if twin_canonical(r.speaker_label, speakers.get(r.item_id, ())) is not None
+    ]
 
 
 def _item_flag_offenders(conn: Connection) -> list[str]:
@@ -734,6 +884,8 @@ def run_check(conn: Connection, check: Check) -> CheckResult:
     """Run one check's query on ``conn``: how many rows violate it, the first ``EXAMPLES`` of
     their ids by id, and the seconds it took."""
     started = time.monotonic()
+    if check.guard is not None:
+        check.guard(conn)
     if check.offenders is not None:
         ids = sorted(set(check.offenders(conn)))
         return CheckResult(check.name, len(ids), tuple(ids[:EXAMPLES]), time.monotonic() - started)

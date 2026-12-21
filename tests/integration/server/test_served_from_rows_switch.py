@@ -14,6 +14,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
+
 pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient  # noqa: E402
@@ -84,7 +86,7 @@ def test_on_the_catalog_is_served_with_the_corpus_dir_absent(
     exist and serves that corpus's episodes for ``path=`` the root, as the viewer sends it."""
     from tests._corpus_rows import corpus_rows_settled
 
-    expected = len(catalog_cache.cached_catalog(APP_VALIDATION_CORPUS))
+    expected = len(catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN))
     assert expected > 0
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     client = TestClient(create_app(missing, static_dir=False))
@@ -103,7 +105,7 @@ def test_on_the_app_starts_and_stops_with_the_corpus_dir_absent_and_serves_ops_u
     ``.viewer/jobs.jsonl`` before the registry became the ``corpus.jobs`` table (#2701)."""
     from tests._corpus_rows import corpus_rows_settled
 
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     monkeypatch.setenv("APP_DATA_DIR", str(missing.parent / "app-data"))
     app = create_app(
@@ -129,7 +131,7 @@ def test_on_ops_usage_is_the_corpus_tables_with_the_corpus_dir_absent(
     Served from rows it is each corpus table's size, indexes included, largest first."""
     from tests._corpus_rows import corpus_rows_settled
 
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     client = TestClient(create_app(missing, static_dir=False), raise_server_exceptions=False)
     with corpus_rows_settled():
@@ -188,7 +190,7 @@ def test_on_the_cache_token_is_the_rows_and_a_revision_bump_moves_it(
     from podcast_scraper.upgrade.rows import bump_corpus_revision
     from tests._corpus_rows import corpus_rows_settled
 
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
         with perf_cache.fresh():

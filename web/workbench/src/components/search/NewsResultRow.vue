@@ -10,9 +10,12 @@ import type { NewsItem } from '../../api/searchApi'
 import { useShellStore } from '../../stores/shell'
 import { formatRelativeShort } from '../../utils/relativeTime'
 import { primaryLanguage } from '../../utils/language'
+import { newsOrigin } from '../../utils/newsOrigin'
+import InReviewBadge from '../shared/InReviewBadge.vue'
 import LanguageBadge from '../shared/LanguageBadge.vue'
 
-const props = defineProps<{ item: NewsItem }>()
+/** ``audience``: the hit's ``metadata.audience``, an admin's answer only (RFC-138 §6.1). */
+const props = defineProps<{ item: NewsItem; audience?: string | null }>()
 const emit = defineEmits<{ open: [item: NewsItem] }>()
 const shell = useShellStore()
 const metaId = `news-meta-${useId()}`
@@ -25,9 +28,14 @@ const EDITORIAL_BADGES: Record<string, string> = {
 
 const when = computed(() => formatRelativeShort(props.item.published_at, Date.now()))
 const byline = computed(() => (props.item.byline?.length ? `By ${props.item.byline.join(', ')}` : ''))
-/** The publisher's name opens its page in the Library (UXS-019); a site is plain text. */
-const origin = computed(() => props.item.publisher?.name ?? props.item.site ?? '')
-const rest = computed(() => [byline.value, when.value].filter((s) => !!s).join(' · '))
+/**
+ * The publisher's name opens its page in the Library (UXS-019); a site is plain text. An item
+ * that came via an aggregator adds "via <aggregator>" (batch 3 item 6, D2 a).
+ */
+const originParts = computed(() => newsOrigin(props.item))
+const origin = computed(() => originParts.value.name)
+const via = computed(() => (originParts.value.via ? `via ${originParts.value.via}` : ''))
+const rest = computed(() => [via.value, byline.value, when.value].filter((s) => !!s).join(' · '))
 /** The domain the link out goes to, for its accessible name. */
 const domain = computed(() => props.item.publisher?.domain || props.item.site || '')
 const openLabel = computed(() =>
@@ -62,7 +70,7 @@ function openPublisher(): void {
       <span class="font-semibold uppercase tracking-wider text-news">News</span>
       <span :id="metaId" class="min-w-0 truncate" data-testid="search-result-news-meta">
         <button
-          v-if="item.publisher"
+          v-if="item.publisher && originParts.isPublisher"
           type="button"
           class="hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           data-testid="search-result-news-publisher"
@@ -79,6 +87,7 @@ function openPublisher(): void {
           data-testid="search-result-news-editorial"
         >{{ editorial }}</span>
         <LanguageBadge v-if="showLanguage" :lang="item.language" />
+        <InReviewBadge :audience="audience" />
       </span>
     </div>
     <button

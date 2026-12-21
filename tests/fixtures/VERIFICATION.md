@@ -97,7 +97,7 @@ and skipped entirely when the embedding model is unavailable.
 
 The index is built from corpus database rows, not the files: the corpus is imported
 into a database first (`cli db upgrade --plane player`, then `cli db import-corpus
---root <corpus>`) and `index-two-tier` runs with `PODCAST_DATABASE_PIPELINE_RW_URL`
+--root <corpus> --unlisted public`) and `index-two-tier` runs with `PODCAST_DATABASE_PIPELINE_RW_URL`
 set. `make build-app-validation-index` does both in a throwaway database. The
 incremental ledger is the `corpus.index_fingerprints` table (the old
 `search/episode_fingerprints.json` sidecar is gone); if you changed the episode set,

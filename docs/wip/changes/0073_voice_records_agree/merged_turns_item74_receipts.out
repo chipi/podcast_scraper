@@ -1,0 +1,6 @@
+           natural_id           |        b        |     a      |     v      | count 
+--------------------------------+-----------------+------------+------------+-------
+ 0072_published_names_completed | Maurice Glasman |            | SPEAKER_02 |    78
+ 0073_voice_records_agree       |                 | SPEAKER_02 | SPEAKER_02 |    78
+(2 rows)
+

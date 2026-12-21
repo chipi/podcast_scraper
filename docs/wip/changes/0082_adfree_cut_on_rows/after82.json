@@ -1,0 +1,11 @@
+{
+ "run": "after82.py, c_rc_walk (before) against c_m0082 (0082 applied), 2026-12-19",
+ "chunks_after": 4953,
+ "chunks_new_text": 352,
+ "chunks_rebounded_both_sides": 171,
+ "chunks_speakers_changed": 3,
+ "final_newline_handed_on": 71,
+ "prefix_changed": 89,
+ "segments_text_changed": 160,
+ "voices_wholly_cut": 51
+}

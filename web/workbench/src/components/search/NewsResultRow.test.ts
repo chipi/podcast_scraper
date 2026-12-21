@@ -31,6 +31,16 @@ function item(over: Partial<NewsItem> = {}): NewsItem {
 }
 
 describe('NewsResultRow (UXS-019)', () => {
+  it('marks an article from a source in review "In review" (RFC-138 §6.1, an admin\'s answer)', () => {
+    const badge = (audience?: 'public' | 'review' | null) =>
+      mount(NewsResultRow, { props: { item: item(), audience } }).find(
+        '[data-testid="in-review-badge"]',
+      )
+    expect(badge('review').text()).toBe('In review')
+    expect(badge('public').exists()).toBe(false)
+    expect(badge(undefined).exists()).toBe(false)
+  })
+
   it('shows the publisher, byline, title, summary and a link out', () => {
     const w = mount(NewsResultRow, { props: { item: item() } })
     expect(w.get('[data-testid="search-result-news-meta"]').text()).toContain('Daily Example')
@@ -115,5 +125,23 @@ describe('NewsResultRow, the spec points the review found missing (2026-11-19)',
     expect(shell.libraryNewsPublisherId).toBe('org:daily-example')
     const metaId = w.get('[data-testid="search-result-news-meta"]').attributes('id')
     expect(w.get('[data-testid="search-result-news-title"]').attributes('aria-describedby')).toBe(metaId)
+  })
+
+  it('names the aggregator an item came via, and an unregistered site by its host (item 6)', () => {
+    setActivePinia(createPinia())
+    const hn = { id: 'org:hacker-news', name: 'Hacker News' }
+    const known = mount(NewsResultRow, { props: { item: item({ via: hn }) } })
+    const knownMeta = known.get('[data-testid="search-result-news-meta"]').text()
+    expect(knownMeta).toContain('Daily Example')
+    expect(knownMeta).toContain('via Hacker News')
+    expect(known.find('[data-testid="search-result-news-publisher"]').exists()).toBe(true)
+    const unknown = mount(NewsResultRow, {
+      props: { item: item({ publisher: { ...hn, domain: 'news.ycombinator.com' }, via: hn, site: 'nowhere.test' }) },
+    })
+    const unknownMeta = unknown.get('[data-testid="search-result-news-meta"]').text()
+    expect(unknownMeta.startsWith('nowhere.test · via Hacker News')).toBe(true)
+    expect(unknown.find('[data-testid="search-result-news-publisher"]').exists()).toBe(false)
+    const own = mount(NewsResultRow, { props: { item: item({ via: null }) } })
+    expect(own.get('[data-testid="search-result-news-meta"]').text()).not.toContain('via')
   })
 })

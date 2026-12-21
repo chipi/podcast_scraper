@@ -1,0 +1,310 @@
+{
+ "after": {
+  "bridge_digest": "d9206d1b696c838f7ec93628570ccf0d653fe75e0c97d8dbf893487e628fd665",
+  "checks": {
+   "about_on_canonical": 0,
+   "array_entity_ids": 0,
+   "attribution_is_first_speaker": 0,
+   "attribution_on_canonical": 0,
+   "canonical_insight_counts": 0,
+   "canonical_insight_members_served": 0,
+   "canonical_insight_one_per_insight": 0,
+   "canonical_insight_representative": 0,
+   "canonical_no_chain": 0,
+   "canonical_target_same_type": 0,
+   "cluster_detail_ids": 0,
+   "cluster_member_count": 0,
+   "cluster_member_positions": 0,
+   "enrichment_json_ids": 0,
+   "evidence_ms": 0,
+   "index_is_the_served_items": 0,
+   "insight_grounded_is_quoted": 0,
+   "item_entities_copies": 0,
+   "item_flags": 0,
+   "json_entity_ids": 0,
+   "natural_id_refs": 363,
+   "news_mineable_only_false": 0,
+   "news_publisher_ids": 0,
+   "one_published_build": 0,
+   "one_served_document": 0,
+   "present_enrichment_build": 0,
+   "present_insights": 0,
+   "present_speakers": 0,
+   "present_theme_build": 0,
+   "present_typed_mentions": 0,
+   "segment_voice_ids": 0,
+   "served_bridge_has_its_sidecar": 0,
+   "served_vs_flags": 0,
+   "transcript_has_chunks": 0
+  },
+  "counts": {
+   "embeddings": 769937,
+   "entities": 141708,
+   "entity_identifiers": 0,
+   "identity_builds": 3,
+   "identity_changes": 47047,
+   "insight_mentions": 1747650,
+   "item_entities": 155859,
+   "item_nodes": 153962
+  },
+  "entities": "3848d29beeb7feb5becfea1029492d4a",
+  "entries": [
+   [
+    2559,
+    23,
+    {
+     "aliases": [
+      "topic:k-rt-sorunu"
+     ],
+     "display_name": "kürt sorunu",
+     "id": "topic:kurt-sorunu",
+     "sources": {
+      "gi": true,
+      "kg": true
+     },
+     "type": "topic"
+    }
+   ],
+   [
+    2565,
+    24,
+    {
+     "aliases": [
+      "topic:merasimi-rifat-te"
+     ],
+     "display_name": "teşrifat merasimi",
+     "id": "topic:merasimi-tesrifat",
+     "sources": {
+      "gi": true,
+      "kg": true
+     },
+     "type": "topic"
+    }
+   ]
+  ],
+  "fuzzy_merges": [
+   [
+    2559,
+    [
+     {
+      "gi_id": "topic:k-rt-sorunu",
+      "gi_name": "kürt sorunu",
+      "kg_id": "topic:kurt-sorunu",
+      "kg_name": "kürt sorunu",
+      "similarity": 1.0
+     }
+    ]
+   ],
+   [
+    2565,
+    [
+     {
+      "gi_id": "topic:merasimi-rifat-te",
+      "gi_name": "teşrifat merasimi",
+      "kg_id": "topic:merasimi-tesrifat",
+      "kg_name": "teşrifat merasimi",
+      "similarity": 1.0
+     }
+    ]
+   ]
+  ],
+  "items": [
+   2559,
+   2565
+  ],
+  "listed_bridges": "11c31abc57bcb1dba756f053457bf0c1",
+  "listed_items": "e96bd1a91b1bf12bf889a4353998faba",
+  "orphans": 0,
+  "other_items_stamps": "45fb06c3c6216320021593ebb85cf414",
+  "sidecars_all": "09f97ee8b69ca7d1935d8449363118fb",
+  "sidecars_other": "acb146815addab7e70e2d33ada6021a9",
+  "status": "applied"
+ },
+ "after_vs_before": {
+  "bridge_digest": true,
+  "counts": true,
+  "entities": true,
+  "fuzzy_merges": true,
+  "other_items_stamps": true,
+  "sidecars_other": true
+ },
+ "apply": {
+  "by_table": {
+   "content_items": 2,
+   "item_sidecars": 2
+  },
+  "corpus_revision_bumped": true,
+  "counts": {
+   "bridges": 2,
+   "entries": 2,
+   "refused": 0
+  },
+  "message": "2 bridge entr(ies) in 2 item(s) put on their row, as listed in 0081_bridge_ids_on_their_rows.json sha256 70a386a80f77f185eef7c9787ddef8f95a5374e57932e75deb682c3aad3372f1",
+  "receipts": 4,
+  "status": "ok",
+  "verify": {
+   "message": "2 bridge(s) as listed, each its before-image with one entry moved; 2 item(s) stamped; json_entity_ids passes",
+   "ok": true
+  }
+ },
+ "before": {
+  "bridge_digest": "d9206d1b696c838f7ec93628570ccf0d653fe75e0c97d8dbf893487e628fd665",
+  "checks": {
+   "about_on_canonical": 0,
+   "array_entity_ids": 0,
+   "attribution_is_first_speaker": 0,
+   "attribution_on_canonical": 0,
+   "canonical_insight_counts": 0,
+   "canonical_insight_members_served": 0,
+   "canonical_insight_one_per_insight": 0,
+   "canonical_insight_representative": 0,
+   "canonical_no_chain": 0,
+   "canonical_target_same_type": 0,
+   "cluster_detail_ids": 0,
+   "cluster_member_count": 0,
+   "cluster_member_positions": 0,
+   "enrichment_json_ids": 0,
+   "evidence_ms": 0,
+   "index_is_the_served_items": 0,
+   "insight_grounded_is_quoted": 0,
+   "item_entities_copies": 0,
+   "item_flags": 0,
+   "json_entity_ids": 2,
+   "natural_id_refs": 363,
+   "news_mineable_only_false": 0,
+   "news_publisher_ids": 0,
+   "one_published_build": 0,
+   "one_served_document": 0,
+   "present_enrichment_build": 0,
+   "present_insights": 0,
+   "present_speakers": 0,
+   "present_theme_build": 0,
+   "present_typed_mentions": 0,
+   "segment_voice_ids": 0,
+   "served_bridge_has_its_sidecar": 0,
+   "served_vs_flags": 0,
+   "transcript_has_chunks": 0
+  },
+  "counts": {
+   "embeddings": 769937,
+   "entities": 141708,
+   "entity_identifiers": 0,
+   "identity_builds": 3,
+   "identity_changes": 47047,
+   "insight_mentions": 1747650,
+   "item_entities": 155859,
+   "item_nodes": 153962
+  },
+  "entities": "3848d29beeb7feb5becfea1029492d4a",
+  "entries": [
+   [
+    2559,
+    23,
+    {
+     "aliases": [
+      "topic:kurt-sorunu"
+     ],
+     "display_name": "kürt sorunu",
+     "id": "topic:k-rt-sorunu",
+     "sources": {
+      "gi": true,
+      "kg": true
+     },
+     "type": "topic"
+    }
+   ],
+   [
+    2565,
+    24,
+    {
+     "aliases": [
+      "topic:merasimi-tesrifat"
+     ],
+     "display_name": "teşrifat merasimi",
+     "id": "topic:merasimi-rifat-te",
+     "sources": {
+      "gi": true,
+      "kg": true
+     },
+     "type": "topic"
+    }
+   ]
+  ],
+  "fuzzy_merges": [
+   [
+    2559,
+    [
+     {
+      "gi_id": "topic:k-rt-sorunu",
+      "gi_name": "kürt sorunu",
+      "kg_id": "topic:kurt-sorunu",
+      "kg_name": "kürt sorunu",
+      "similarity": 1.0
+     }
+    ]
+   ],
+   [
+    2565,
+    [
+     {
+      "gi_id": "topic:merasimi-rifat-te",
+      "gi_name": "teşrifat merasimi",
+      "kg_id": "topic:merasimi-tesrifat",
+      "kg_name": "teşrifat merasimi",
+      "similarity": 1.0
+     }
+    ]
+   ]
+  ],
+  "items": [
+   2559,
+   2565
+  ],
+  "listed_bridges": "eb66deab3870c9dab5c8ca39a3b58a92",
+  "listed_items": "3f18d00cb4a2715ca4b6b8134a4bec04",
+  "orphans": 2,
+  "other_items_stamps": "45fb06c3c6216320021593ebb85cf414",
+  "sidecars_all": "0d5c1a11fa05f9f222e025563ee8ea93",
+  "sidecars_other": "acb146815addab7e70e2d33ada6021a9",
+  "status": null
+ },
+ "checks_changed": {
+  "json_entity_ids": [
+   2,
+   0
+  ]
+ },
+ "gate_left_state": {
+  "listed_items": true,
+  "sidecars_all": true,
+  "status": true
+ },
+ "negative": {
+  "message": "0081_bridge_ids_on_their_rows: 2 bridge entr(ies) with no row the rule does not take: tag:blogger.com,1999:blog-1793063735579568706.post-1515154927178009499: topic:merasimi-rifat-te: its alias row topic:merasimi-tesrifat's label 'ceremonial protocol' is not its display name's; tag:blogger.com,1999:blog-1793063735579568706.post-7556576044575364143: topic:k-rt-sorunu: its alias row topic:kurt-sorunu is not its own canonical",
+  "nothing_written": {
+   "listed_items": true,
+   "other_items_stamps": true,
+   "sidecars_all": true,
+   "status": true
+  },
+  "refused": true
+ },
+ "reapply": {
+  "bodies_equal_first_apply": true,
+  "receipts": 4
+ },
+ "second_apply": "refused: 0081_bridge_ids_on_their_rows is applied already",
+ "undo": {
+  "receipts": 4,
+  "status": "ok"
+ },
+ "undo_status": "undone",
+ "undo_vs_before": {
+  "bridge_digest": true,
+  "entities": true,
+  "listed_items": true,
+  "orphans": true,
+  "other_items_stamps": true,
+  "sidecars_all": true
+ }
+}

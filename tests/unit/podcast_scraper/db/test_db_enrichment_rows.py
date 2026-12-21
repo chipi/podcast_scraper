@@ -20,6 +20,7 @@ from podcast_scraper.db import corpus_writer, enrichment_rows, leases, projectio
 from podcast_scraper.db.importers.corpus_enrichments import publish_enrichments, read_enrichments
 from podcast_scraper.db.importers.corpus_items import import_corpus
 from podcast_scraper.db.settings import normalize_url
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.enrichment.executor import EnrichmentExecutor
 from podcast_scraper.enrichment.protocol import (
     EnricherResult,
@@ -70,7 +71,7 @@ def test_a_publish_over_every_served_metadata_file_keeps_an_untouched_episode(
 ) -> None:
     _corpus(tmp_path)
     _episode_output(tmp_path, 1)
-    import_corpus(conn, tmp_path, registry=_REGISTRY)
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     relpaths = enrichment_rows.served_metadata_relpaths(conn)
     assert relpaths == [_META]
     # This run's episodes (none here) would drop the episode's output; every served one keeps it.
@@ -87,7 +88,7 @@ def test_publish_after_run_publishes_on_the_pipeline_engine_under_its_leases(
     _episode_output(tmp_path, 3)
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:
-        import_corpus(db, tmp_path, registry=_REGISTRY)
+        import_corpus(db, tmp_path, registry=_REGISTRY, unlisted="review")
     other = enrichment_rows.enricher_resource("episode_note")
     leases.acquire(engine, [leases.LeaseRequest(other, leases.EXCLUSIVE)], "another:t")
     assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "lease_refused"
@@ -117,8 +118,9 @@ def test_publish_after_run_counts_its_outcome_and_raises_only_when_strict(
     assert enrichment_rows.publish_after_run(tmp_path, "x") == "published"
     assert after == []
     assert enrichment_rows.publish_after_run(tmp_path, "topic_theme_clusters") == "published"
-    # The groupings' enricher is followed by the projections, so reach counts its new build.
-    assert after == ["built"]
+    # The groupings' publish builds no projections: the run builds them once, at its end, after
+    # the identity build too (batch 3 item 43; enrichment.cli.run_cli).
+    assert after == []
 
     def refused(root: Path, enricher_id: str, touched: set[str]) -> None:
         raise leases.LeaseRefused("held")
@@ -255,7 +257,7 @@ def test_a_left_out_episode_is_checked_again_by_a_retry_that_wrote_nothing(
     _episode_output(tmp_path, 4)
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:
-        import_corpus(db, tmp_path, registry=_REGISTRY)
+        import_corpus(db, tmp_path, registry=_REGISTRY, unlisted="review")
         db.execute(text("UPDATE corpus.content_items SET served = 0, unusable = true"))
     with caplog.at_level("WARNING", logger=enrichment_rows.__name__):
         got = enrichment_rows.publish_after_run(tmp_path, "episode_note", touched={_META})
@@ -327,7 +329,7 @@ def test_an_enricher_with_no_readable_output_publishes_nothing_and_is_no_longer_
     _corpus(tmp_path)
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:
-        import_corpus(db, tmp_path, registry=_REGISTRY)
+        import_corpus(db, tmp_path, registry=_REGISTRY, unlisted="review")
     engine.dispose()
     # Pending from a refused publish, with nothing left out: nothing to publish clears it, so
     # later runs stop reading every served envelope for nothing (database's review of #2632).
@@ -383,7 +385,7 @@ def _published_build(conn: Connection, enricher_id: str) -> Any:  # noqa: F811
 def _imported(url: str, root: Path) -> None:  # noqa: F811
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:
-        import_corpus(db, root, registry=_REGISTRY)
+        import_corpus(db, root, registry=_REGISTRY, unlisted="review")
     engine.dispose()
 
 
@@ -458,7 +460,7 @@ def test_a_published_build_and_its_map_mark_a_re_run_episode_current(
     _imported(url, tmp_path)
     note = _OkEnricher(_manifest("episode_note", scope=EnricherScope.EPISODE, writes=_NOTE_WRITES))
     executor = _build_executor(tmp_path, enrichers=[note])
-    [bundle] = discover_episode_bundles(tmp_path)
+    [bundle] = discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
     assert bundle.item_id is not None
     assert _decide(executor, note, bundle) == (True, "no_previous_output")
 
@@ -542,7 +544,7 @@ def test_the_seed_records_the_inputs_of_each_published_build_from_the_rows(
     _imported(url, tmp_path)
     note = _OkEnricher(_manifest("episode_note", scope=EnricherScope.EPISODE, writes=_NOTE_WRITES))
     executor = _build_executor(tmp_path, enrichers=[note])
-    [bundle] = discover_episode_bundles(tmp_path)
+    [bundle] = discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
     assert _decide(executor, note, bundle) == (True, "inputs_not_for_published_build")
 
     engine = create_engine(normalize_url(url))
@@ -578,7 +580,7 @@ def test_over_rows_the_derivation_manifest_and_the_fingerprints_are_rows(
 
     _corpus(tmp_path)
     _imported(url, tmp_path)
-    [bundle] = discover_episode_bundles(tmp_path)
+    [bundle] = discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
     fresh = corpus_delta.fingerprint_bundles([bundle])
     # The rows' KG is hashed, not two absent files.
     absent = corpus_delta.episode_derivation_fingerprint(
@@ -786,6 +788,50 @@ def test_over_rows_the_groupings_come_only_from_the_runs_payload(
         assert after == before
 
 
+def test_a_groupings_publish_bumps_the_revision_once_as_its_last_write(
+    over_rows: None,
+    url: str,  # noqa: F811
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Rule 7, the bump last in the transaction (batch 3 item 43): prod, 2026-12-10, a revision
+    bump waited 34.3 s on a groupings publish whose enrichments part had bumped first and then
+    held the row through the cluster_members copy-forward (23.5 s)."""
+    from sqlalchemy import event
+    from sqlalchemy.engine import Engine
+
+    from podcast_scraper.db.importers.corpus_groupings import read_groupings
+    from tests.unit.podcast_scraper.db.test_db_import_enrich import _groupings
+
+    _corpus(tmp_path)
+    _groupings(tmp_path)
+    _imported(url, tmp_path)
+    envelope = json.loads((tmp_path / "enrichments/topic_theme_clusters.json").read_text())
+    run = enrichment_rows.RunOutputs(
+        writes="topic_theme_clusters.json",
+        envelopes={"enrichments/topic_theme_clusters.json": envelope},
+        groupings=read_groupings(tmp_path),
+    )
+    writes: list[str] = []
+
+    def seen(_c: Any, _cursor: Any, statement: str, *_rest: Any) -> None:
+        head = statement.lstrip().split(None, 1)[0].upper()
+        if head in ("INSERT", "UPDATE", "DELETE", "WITH") and "job_leases" not in statement:
+            writes.append(statement)
+
+    event.listen(Engine, "before_cursor_execute", seen)
+    try:
+        assert enrichment_rows.publish_after_run(tmp_path, "topic_theme_clusters", run=run) == (
+            "published"
+        )
+    finally:
+        event.remove(Engine, "before_cursor_execute", seen)
+    bumps = [n for n, s in enumerate(writes) if "corpus_revision" in s]
+    assert any("cluster_members" in s for s in writes)
+    assert bumps == [len(writes) - 1]
+
+
 def test_the_seed_gives_an_item_with_neither_gi_nor_kg_its_fingerprint_and_it_stays_current(
     over_rows: None, url: str, conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
@@ -804,7 +850,7 @@ def test_the_seed_gives_an_item_with_neither_gi_nor_kg_its_fingerprint_and_it_st
     engine.dispose()
     note = _OkEnricher(_manifest("episode_note", scope=EnricherScope.EPISODE, writes=_NOTE_WRITES))
     executor = _build_executor(tmp_path, enrichers=[note])
-    [bundle] = discover_episode_bundles(tmp_path)
+    [bundle] = discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
     assert _decide(executor, note, bundle) == (False, "inputs_unchanged")
 
 
@@ -1151,7 +1197,7 @@ def test_a_reseed_after_the_kg_rows_change_keeps_the_old_map_unless_it_replaces_
     _imported(url, tmp_path)
     note = _OkEnricher(_manifest("episode_note", scope=EnricherScope.EPISODE, writes=_NOTE_WRITES))
     executor = _build_executor(tmp_path, enrichers=[note])
-    [bundle] = discover_episode_bundles(tmp_path)
+    [bundle] = discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)
     assert bundle.item_id is not None
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:

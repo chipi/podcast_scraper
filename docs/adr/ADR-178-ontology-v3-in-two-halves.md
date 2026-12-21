@@ -6,6 +6,11 @@
 - **Related**: [RFC-134](../rfc/RFC-134-news-as-the-second-content-type.md) (news as the second
   content type), `docs/architecture/kg/kg.schema.json`, `docs/architecture/gi/gi.schema.json`
 
+> **Read with RFC-139 (2026-12-11).** This ADR is kept. The entity model built on ontology v3 is
+> [RFC-139](../rfc/RFC-139-every-entity-every-source.md) and
+> [ADR-185](ADR-185-an-entity-is-source-agnostic.md): every source type contributes appearances to
+> the same people, organisations, topics and objects.
+
 ## Context & Problem Statement
 
 Ontology v3 (the R3 step of the terminology refactor; named by decision T-7, which also moves the

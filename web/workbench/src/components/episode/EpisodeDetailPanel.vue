@@ -15,6 +15,7 @@ import { copyTextToClipboard } from '../../utils/clipboard'
 import { episodeArtifactRelPaths } from '../../utils/episodeArtifactPaths'
 import DiagnosticRow from '../shared/DiagnosticRow.vue'
 import HelpTip from '../shared/HelpTip.vue'
+import OriginalText from '../shared/OriginalText.vue'
 import PodcastCover from '../shared/PodcastCover.vue'
 import TranscriptViewerDialog from '../shared/TranscriptViewerDialog.vue'
 import { useArtifactsStore } from '../../stores/artifacts'
@@ -217,7 +218,7 @@ const transcriptUrl = computed((): string => {
   const rel = detail.value?.transcript_relative_path
   const root = shell.corpusPath.trim()
   if (!rel || !root) return ''
-  return corpusTextFileViewUrl(root, rel)
+  return corpusTextFileViewUrl(root, rel, { shown: true })
 })
 
 const transcriptViewerRef = ref<InstanceType<typeof TranscriptViewerDialog> | null>(null)
@@ -232,11 +233,16 @@ function openTranscriptViewer(): void {
   const rel = detail.value?.transcript_relative_path
   const root = shell.corpusPath.trim()
   if (!rel || !root) return
+  const original = detail.value?.transcript_original_relative_path
   transcriptViewerRef.value?.open({
     corpusRoot: root,
     transcriptRelpath: rel,
     rawTabUrl: transcriptUrl.value,
     subtitle: detail.value?.episode_title || null,
+    audioRelativePath: detail.value?.audio_relative_path ?? null,
+    audioUrl: detail.value?.audio_url ?? null,
+    originalTranscriptRelpath: original || null,
+    originalLanguage: original?.match(/\.([a-z]{2,3})\.txt$/)?.[1] ?? null,
   })
 }
 
@@ -671,7 +677,12 @@ watch(
       No episode selected.
     </p>
     <template v-else>
-      <div class="shrink-0 border-b border-border px-2 py-2">
+      <!-- Capped and scrolling: a translated episode's originals made it taller than the window,
+           and the details below it (View transcript among them) were clipped out of reach. -->
+      <div
+        class="max-h-[40vh] shrink-0 overflow-y-auto border-b border-border px-2 py-2"
+        data-testid="episode-detail-header"
+      >
         <div class="flex min-w-0 items-start gap-3">
           <PodcastCover
             class="shrink-0"
@@ -721,6 +732,20 @@ watch(
                     </span>
                   </div>
                 </div>
+                <!-- A translated episode's English description, the original under it (#2776). An
+                     English episode shows the summary below and no description, as before. -->
+                <p
+                  v-if="detail.episode_description_original && detail.episode_description?.trim()"
+                  data-testid="episode-description"
+                  class="mt-1 line-clamp-3 min-w-0 break-words text-[11px] leading-snug"
+                  :title="detail.episode_description"
+                >{{ detail.episode_description.trim() }}</p>
+                <OriginalText
+                  :title="detail.episode_title_original"
+                  :show="detail.podcast_title_original"
+                  :description="detail.episode_description_original"
+                  :show-description="detail.podcast_description_original"
+                />
               </div>
               <div class="flex shrink-0 flex-col items-end gap-0.5 self-start pt-0.5">
                 <button

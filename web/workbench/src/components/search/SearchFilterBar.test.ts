@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useSearchStore } from '../../stores/search'
+import { useShellStore } from '../../stores/shell'
 import SearchFilterBar from './SearchFilterBar.vue'
 
 const BAR = '[data-testid="search-filter-bar"]'
@@ -121,10 +122,10 @@ describe('SearchFilterBar', () => {
   it('when disabled, applies disabled classes and the tooltip title', () => {
     const w = mountBar({ enabled: false, disabledTitle: 'Run a search first' })
     expect(w.get(BAR).attributes('title')).toBe('Run a search first')
-    // All six chip wrappers gain the disabled classes: Since, Top-k, Doc types, Topic,
-    // Speaker, More.
+    // All seven chip wrappers gain the disabled classes: Since, Top-k, Doc types, Topic,
+    // Speaker, Audience (shown with auth off), More.
     const disabled = w.findAll('.pointer-events-none')
-    expect(disabled).toHaveLength(6)
+    expect(disabled).toHaveLength(7)
     expect(
       disabled.every((d) => d.classes().includes('opacity-50')),
     ).toBe(true)
@@ -133,5 +134,39 @@ describe('SearchFilterBar', () => {
   it('omits the title attribute when disabled but no disabledTitle given', () => {
     const w = mountBar({ enabled: false })
     expect(w.get(BAR).attributes('title')).toBeUndefined()
+  })
+})
+
+describe('SearchFilterBar audience (RFC-138 §6.1 (d))', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('narrows the search by audience, with auth off (the tailnet operator serve)', async () => {
+    const w = mountBar({ enabled: true })
+    await w.get('[data-testid="search-chip-audience"] [data-testid="audience-option-public"]').trigger('click')
+    expect(useSearchStore().filters.audience).toBe('public')
+  })
+
+  it('re-runs the current query when the audience changes, as the Type chip does', async () => {
+    useShellStore().corpusPath = '/c'
+    const search = useSearchStore()
+    search.query = 'risk'
+    const run = vi.spyOn(search, 'runSearch').mockResolvedValue()
+    const w = mountBar({ enabled: true })
+    await w.get('[data-testid="search-chip-audience"] [data-testid="audience-option-review"]').trigger('click')
+    await flushPromises()
+    expect(search.filters.audience).toBe('review')
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(run).toHaveBeenCalledWith('/c')
+  })
+
+  it('runs nothing when there is no query to re-run', async () => {
+    useShellStore().corpusPath = '/c'
+    const search = useSearchStore()
+    const run = vi.spyOn(search, 'runSearch').mockResolvedValue()
+    const w = mountBar({ enabled: true })
+    await w.get('[data-testid="search-chip-audience"] [data-testid="audience-option-review"]').trigger('click')
+    await flushPromises()
+    expect(search.filters.audience).toBe('review')
+    expect(run).not.toHaveBeenCalled()
   })
 })

@@ -52,9 +52,12 @@ are natural ids; an entity's is its canonical row's.
 
 from __future__ import annotations
 
+import re
+import threading
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Iterable, Optional, Sequence, TypeVar
+from typing import Any, Callable, Collection, Iterable, Optional, Sequence, TypeVar
 
 from sqlalchemy import (
     and_,
@@ -74,10 +77,11 @@ from sqlalchemy import (
     true,
     union_all,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, distinct_on
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.sql import ColumnElement, Select
 
+from podcast_scraper.db.fk_free import fk_free
 from podcast_scraper.db.schema import (
     cluster_builds,
     cluster_ids,
@@ -102,6 +106,7 @@ from podcast_scraper.db.schema import (
     projection_builds,
     sources,
 )
+from podcast_scraper.db.viewer import Viewer
 
 FORMAT = "graph-slice/1"
 #: Membership: a topic or group to a group of the catalogue (decision 10).
@@ -175,23 +180,174 @@ def _frontier(p: str) -> Any:
     )
 
 
-def _served(c: Any) -> ColumnElement[bool]:
-    """The one served rule over ``content_items`` or an alias: ``served = 1``, which
+def _served(c: Any, viewer: Viewer) -> ColumnElement[bool]:
+    """The one visibility rule over ``content_items`` or an alias: ``served = 1``, which
     ``content_items_served_check`` sets only when the item is usable, kept and not withheld, so
-    no reader restates those (plan row 22, seam L2)."""
+    no reader restates those (plan row 22, seam L2); and, unless ``viewer`` is an admin, the
+    item's audience is ``public`` (RFC-138 §3). ``viewer`` has no default on purpose."""
     served: ColumnElement[bool] = c.c.served == 1
-    return served
+    if viewer.sees_review:
+        return served
+    return and_(served, c.c.audience == "public")
 
 
-def _shown(item_id: Any) -> ColumnElement[bool]:
-    """The item is served (:func:`_served`)."""
-    c = content_items.alias()
-    return exists().where(c.c.item_id == item_id, _served(c))
+def _shown(item_id: Any, viewer: Viewer) -> ColumnElement[bool]:
+    """The item is visible to ``viewer`` (:func:`_served`)."""
+    c = fk_free(content_items).alias()
+    return exists().where(c.c.item_id == item_id, _served(c, viewer))
+
+
+def _carried(canonical_id: Any, viewer: Viewer) -> ColumnElement[bool]:
+    """An item visible to ``viewer`` carries the entity ``canonical_id`` (or a member of it): it
+    names it (``item_entities``, ``insight_mentions``), has it as host, guest, author or speaker
+    (``person_roles``, ``insight_attribution``, a quote's ``evidence.speaker_id``), or its show is
+    published by it. RFC-138 §3: an entity only a show in review carries is the admin's alone, its
+    label too. Each branch has its own ``entities`` alias: one shared across them made a
+    cartesian product (SAWarning, Public's review)."""
+
+    def by(table: Any, column: str) -> ColumnElement[bool]:
+        k, t = fk_free(entities).alias(), fk_free(table).alias()
+        return exists(
+            select(literal(1))
+            .select_from(t.join(k, t.c[column] == k.c.entity_id))
+            .where(k.c.canonical_id == canonical_id, _shown(t.c.item_id, viewer))
+        )
+
+    k, so, c = fk_free(entities).alias(), fk_free(sources).alias(), fk_free(content_items).alias()
+    published = so.join(k, so.c.publisher_id == k.c.entity_id).join(
+        c, c.c.source_id == so.c.source_id
+    )
+    return or_(
+        by(item_entities, "entity_id"),
+        by(person_roles, "person_id"),
+        by(insight_mentions, "entity_id"),
+        by(insight_attribution, "person_id"),
+        by(evidence, "speaker_id"),
+        exists(
+            select(literal(1))
+            .select_from(published)
+            .where(k.c.canonical_id == canonical_id, _served(c, viewer))
+        ),
+    )
+
+
+#: Ids per statement of ``carried_by`` and ``_entity_types``: Postgres binds at most 65,535
+#: parameters in one, and an enrichment output can name more ids than that (40,764 in the walk
+#: corpus's temporal_velocity), as can a walk's last step.
+_CARRIED_CHUNK = 20_000
+
+
+def carried_by(conn: Connection, natural_ids: Collection[str], *, viewer: Viewer) -> set[str]:
+    """Of the entities ``natural_ids``, those an item ``viewer`` sees carries (:func:`_carried`):
+    what a reader that serves an entity by its id (its photo, its logo) may show. One
+    statement per :data:`_CARRIED_CHUNK` ids."""
+    wanted = sorted(set(natural_ids))
+    e = fk_free(entities).alias()
+    out: set[str] = set()
+    for start in range(0, len(wanted), _CARRIED_CHUNK):
+        statement = select(e.c.natural_id).where(
+            e.c.natural_id.in_(wanted[start : start + _CARRIED_CHUNK]),
+            _carried(e.c.canonical_id, viewer),
+        )
+        out.update(str(n) for n in conn.execute(statement).scalars())
+    return out
+
+
+_SLUG_RUN = re.compile(r"[^a-z0-9]+")
+_SLUG_SUFFIX = re.compile(r"-\d+$")
+
+
+def _slugs(label: str) -> set[str]:
+    """The slugs the cluster builders make of ``label``: a theme's (``slugify_label``), a
+    storyline's and a super-theme's (Common's plain run-of-non-alphanumerics)."""
+    from podcast_scraper.graph_id_utils import slugify_label
+
+    plain = _SLUG_RUN.sub("-", label.strip().lower()).strip("-")
+    return {s for s in (plain, slugify_label(label)) if s}
+
+
+_UNNAMED: dict[tuple[Any, ...], frozenset[str]] = {}
+_UNNAMED_LOCK = threading.Lock()
+
+
+def clusters_named_for_unseen(conn: Connection, *, viewer: Viewer) -> frozenset[str]:
+    """The published build's clusters whose id spells a name only items ``viewer`` does not see
+    carry: an id is ``<kind>:<slug of its label>`` (``-N`` on a clash), its label is its anchor's
+    or a member's name, and the build is made over every audience (RFC-138 §3; database's ruling
+    (a): such a cluster is not there for that viewer, as a review-only entity answers 404). A
+    name some carried member also has is public. Empty for a viewer who sees review.
+
+    Kept per process by a token of what it reads (the published build, the corpus revision, the
+    items' count and newest ``updated_at``, as the catalog's): one small statement a call, and
+    the reading (0.25 s on a full-size corpus, 2026-12-11) when the token moves."""
+    if viewer.sees_review:
+        return frozenset()
+    published = select(cluster_builds.c.build_id).where(cluster_builds.c.state == "published")
+    revision = select(corpus_revision.c.revision).where(corpus_revision.c.id == 1)
+    token = (
+        viewer,
+        *conn.execute(
+            select(
+                published.scalar_subquery(),
+                revision.scalar_subquery(),
+                func.count(),
+                func.max(content_items.c.updated_at),
+            ).select_from(content_items)
+        ).one(),
+    )
+    with _UNNAMED_LOCK:
+        if token in _UNNAMED:
+            return _UNNAMED[token]
+    found = _named_for_unseen(conn, viewer)
+    with _UNNAMED_LOCK:
+        _UNNAMED.clear()
+        _UNNAMED[token] = found
+    return found
+
+
+def _named_for_unseen(conn: Connection, viewer: Viewer) -> frozenset[str]:
+    """:func:`clusters_named_for_unseen`'s reading: the names, then :func:`carried_by` over the
+    ones an id spells."""
+    c, own = fk_free(clusters).alias("nc"), fk_free(cluster_ids).alias("no")
+    m, e, k = (
+        fk_free(cluster_members).alias("nm"),
+        fk_free(entities).alias("ne"),
+        fk_free(entities).alias("nk"),
+    )
+    build = (
+        select(cluster_builds.c.build_id)
+        .where(cluster_builds.c.state == "published")
+        .scalar_subquery()
+    )
+    groups = c.join(own, own.c.cluster_id == c.c.cluster_id)
+
+    def named(source: Any, entity: Any) -> Any:
+        return (
+            select(own.c.natural_id, e.c.label, k.c.label, k.c.natural_id)
+            .select_from(
+                source.join(e, e.c.entity_id == entity).join(k, k.c.entity_id == e.c.canonical_id)
+            )
+            .where(c.c.build_id == build)
+        )
+
+    with_members = groups.join(
+        m, and_(m.c.build_id == c.c.build_id, m.c.cluster_id == c.c.cluster_id)
+    )
+    spelled: dict[str, set[str]] = {}
+    for gid, label, canonical_label, canonical in conn.execute(
+        union_all(named(with_members, m.c.entity_id), named(groups, c.c.anchor_entity_id))
+    ):
+        slug = _SLUG_SUFFIX.sub("", str(gid).split(":", 1)[-1])
+        names = {str(n) for n in (label, canonical_label) if n}
+        if any(slug in _slugs(n) or str(gid).split(":", 1)[-1] in _slugs(n) for n in names):
+            spelled.setdefault(str(gid), set()).add(str(canonical))
+    seen = carried_by(conn, {n for ns in spelled.values() for n in ns}, viewer=viewer)
+    return frozenset(gid for gid, by in spelled.items() if not by & seen)
 
 
 def not_superseded(row: Any) -> ColumnElement[bool]:
     """The row was cut from its item's served document: nothing supersedes it."""
-    d = documents.alias()
+    d = fk_free(documents).alias()
     return ~exists().where(d.c.item_id == row.c.item_id, d.c.supersedes_id == row.c.document_id)
 
 
@@ -219,7 +375,7 @@ def _display_name(canonical_id: Any) -> Any:
 
 
 def _decided_names() -> Any:
-    cluster = identity_clusters.alias()
+    cluster = fk_free(identity_clusters).alias()
     published = (
         select(func.max(identity_builds.c.build_id))
         .where(identity_builds.c.state == "published")
@@ -280,32 +436,59 @@ def first_speaker(i: Any) -> Any:
     for a named quote has a person here. ``derive_attribution`` stores it; every speaker filter
     (``intents._spoken_by``, ``_spoken_by_any``) reads it, and ``topic_speakers`` and
     ``person_rankings`` read it and leave out a ``placeholder`` person besides, as they did."""
-    s, ev = insight_support.alias("fs"), evidence.alias("fe")
-    sp, k = entities.alias("fsp"), entities.alias("fsk")
-    shown = _shown_label_of(k)
+    s, named, k, tables = _named_quotes(lambda s: s.c.insight_id == i.c.insight_id)
     return (
-        select(k.c.entity_id)
+        named.add_columns(k.c.entity_id)
+        .order_by(s.c.ord, s.c.evidence_id)
+        .limit(1)
+        .correlate_except(*tables)
+        .scalar_subquery()
+    )
+
+
+def first_speakers() -> Any:
+    """:func:`first_speaker` for every insight at once, as a subquery of ``(insight_id,
+    person_id)``, one row per insight with a named quote: the same quotes in the same order, one
+    pass over them instead of a lookup per insight. A whole-corpus read takes this form: the
+    correlated one read 4.3 M buffers a call on prod for ``check-corpus``'s attribution check
+    (4.3 s against corpus_ro's 5 s timeout, batch 3 item 22)."""
+    s, named, k, _tables = _named_quotes()
+    return (
+        named.add_columns(s.c.insight_id, k.c.entity_id.label("person_id"))
+        .ext(distinct_on(s.c.insight_id))
+        .order_by(s.c.insight_id, s.c.ord, s.c.evidence_id)
+        .subquery("first_speakers")
+    )
+
+
+def _named_quotes(
+    first: Optional[Callable[[Any], ColumnElement[bool]]] = None,
+) -> tuple[Any, Select[Any], Any, tuple[Any, ...]]:
+    """The attribution rule's candidates, shared by :func:`first_speaker` and
+    :func:`first_speakers` so the two cannot differ: each current supporting quote whose speaker's
+    canonical person has a shown label that is not raw. ``first`` (given the ``insight_support``
+    alias) leads the WHERE, so :func:`first_speaker` compiles as it did before the split. Returns
+    the ``insight_support`` alias, the column-less select, the canonical ``entities`` alias, and
+    every alias the select reads."""
+    s, ev = fk_free(insight_support).alias("fs"), fk_free(evidence).alias("fe")
+    sp, k = fk_free(entities).alias("fsp"), fk_free(entities).alias("fsk")
+    shown = _shown_label_of(k)
+    leading = [] if first is None else [first(s)]
+    named = (
+        select()
         .select_from(
             s.join(ev, ev.c.evidence_id == s.c.evidence_id)
             .join(sp, and_(sp.c.entity_id == ev.c.speaker_id, sp.c.type == "person"))
             .join(k, k.c.entity_id == sp.c.canonical_id)
         )
-        .where(
-            s.c.insight_id == i.c.insight_id,
-            not_superseded(ev),
-            shown.is_not(None),
-            ~raw_speaker_label(shown),
-        )
-        .order_by(s.c.ord, s.c.evidence_id)
-        .limit(1)
-        .correlate_except(s, ev, sp, k)
-        .scalar_subquery()
+        .where(*leading, not_superseded(ev), shown.is_not(None), ~raw_speaker_label(shown))
     )
+    return s, named, k, (s, ev, sp, k)
 
 
 def _quoted(i: Any) -> ColumnElement[bool]:
     """The insight has a supporting quote cut from a document nothing supersedes."""
-    s, ev = insight_support.alias(), evidence.alias()
+    s, ev = fk_free(insight_support).alias(), fk_free(evidence).alias()
     # The join in the FROM, not the WHERE: inside a LATERAL the FROM linter does not see a WHERE
     # join and warns "cartesian product".
     return exists(
@@ -315,43 +498,45 @@ def _quoted(i: Any) -> ColumnElement[bool]:
     )
 
 
-def insight_current(i: Any) -> ColumnElement[bool]:
+def insight_current(i: Any, *, viewer: Viewer) -> ColumnElement[bool]:
     """The rule for an insight the enrichers read (plan row 31), over ``insights`` or an
     alias of it: current, visible, not routed ``drop``, on a shown item. Grounded or not and
     with a quote or not, as the GI file holds every insight GI wrote: an enricher that counts
     ungrounded insights (``grounding_rate``) reads them. :func:`insight_shown` is it and more."""
-    return and_(i.c.visible, _routed(i), not_superseded(i), _shown(i.c.item_id))
+    return and_(i.c.visible, _routed(i), not_superseded(i), _shown(i.c.item_id, viewer))
 
 
-def quote_current(ev: Any) -> ColumnElement[bool]:
+def quote_current(ev: Any, *, viewer: Viewer) -> ColumnElement[bool]:
     """The rule for a quote the enrichers read: current, on a shown item, whatever insight it
     supports (:func:`insight_current`)."""
-    return and_(not_superseded(ev), _shown(ev.c.item_id))
+    return and_(not_superseded(ev), _shown(ev.c.item_id, viewer))
 
 
-def insight_shown(i: Any) -> ColumnElement[bool]:
+def insight_shown(i: Any, *, viewer: Viewer) -> ColumnElement[bool]:
     """The one rule for an insight a surface may see (architecture review D5.1), over ``insights``
     or an alias of it: current (its document is not superseded), visible (editorial), not routed
     ``drop``, ``grounded`` (NULL is not) and with a current supporting quote (plan row 22,
     operator 2026-12-01: "we should not display ... no quote and not grounded insights"), on a
     shown item. ``item_insights``, every graph edge and every projection read it; Common imports
     it from ``db.intents`` rather than restate it."""
-    return and_(insight_current(i), i.c.grounded.is_(True), _quoted(i))
+    return and_(insight_current(i, viewer=viewer), i.c.grounded.is_(True), _quoted(i))
 
 
-def quote_shown(ev: Any) -> ColumnElement[bool]:
+def quote_shown(ev: Any, *, viewer: Viewer) -> ColumnElement[bool]:
     """The rule for a quote a surface may see, over ``evidence`` or an alias of it: current, on a
     shown item, and supporting an insight :func:`insight_shown` shows, so a hidden insight's words
     do not surface through its quotes (plan row 22)."""
-    s, i = insight_support.alias(), insights.alias()
+    s, i = fk_free(insight_support).alias(), fk_free(insights).alias()
     supports_shown = exists(
         select(1)
         .select_from(s.join(i, i.c.insight_id == s.c.insight_id))
-        .where(s.c.evidence_id == ev.c.evidence_id, insight_shown(i))
+        .where(s.c.evidence_id == ev.c.evidence_id, insight_shown(i, viewer=viewer))
     )
-    return and_(quote_current(ev), supports_shown)
+    return and_(quote_current(ev, viewer=viewer), supports_shown)
 
 
+# Common imports the two rules by these names (``insight_stage.index_rows_db``); each takes the
+# viewer as the rules do.
 _insight_ok = insight_shown
 _quote_ok = quote_shown
 
@@ -380,7 +565,7 @@ def _per_member(
     otherwise take two of the cap's rows, and a capped page would show fewer than
     :data:`FANOUT` distinct nodes (plan row 12; org:anthropic showed 199 on the drill)."""
     f = _frontier(p)
-    m = entities.alias("m")
+    m = fk_free(entities).alias("m")
     y = inner(m).limit(FANOUT + 1).lateral("y")
     first = (
         func.row_number().over(partition_by=reached(y), order_by=order(y)).label("first_of_node")
@@ -414,16 +599,16 @@ class EdgeType:
     source: str
     target: str
     item_scoped: bool
-    out: Callable[[str], Select[Any]]
-    in_: Callable[[str], Select[Any]]
+    out: Callable[[str, Viewer], Select[Any]]
+    in_: Callable[[str, Viewer], Select[Any]]
 
 
-def _has_item_out(p: str) -> Select[Any]:
+def _has_item_out(p: str, viewer: Viewer) -> Select[Any]:
     f = _frontier(p)
-    c = content_items.alias("c")
+    c = fk_free(content_items).alias("c")
     x = (
         select(c.c.item_id)
-        .where(c.c.source_id == f.c.id, _served(c))
+        .where(c.c.source_id == f.c.id, _served(c, viewer))
         .order_by(c.c.published_at.desc().nulls_last(), c.c.item_id.desc())
         .limit(FANOUT + 1)
         .lateral("x")
@@ -431,19 +616,19 @@ def _has_item_out(p: str) -> Select[Any]:
     return select(*_cols(f.c.id, x.c.item_id, x.c.item_id)).select_from(f.join(x, true()))
 
 
-def _has_item_in(p: str) -> Select[Any]:
+def _has_item_in(p: str, viewer: Viewer) -> Select[Any]:
     f = _frontier(p)
-    c = content_items.alias("c")
-    on = and_(c.c.item_id == f.c.id, _served(c))
+    c = fk_free(content_items).alias("c")
+    on = and_(c.c.item_id == f.c.id, _served(c, viewer))
     return select(*_cols(c.c.source_id, f.c.id, f.c.id)).select_from(f.join(c, on))
 
 
-def _has_insight_out(p: str) -> Select[Any]:
+def _has_insight_out(p: str, viewer: Viewer) -> Select[Any]:
     f = _frontier(p)
-    i = insights.alias("i")
+    i = fk_free(insights).alias("i")
     x = (
         select(i.c.insight_id)
-        .where(i.c.item_id == f.c.id, _insight_ok(i))
+        .where(i.c.item_id == f.c.id, insight_shown(i, viewer=viewer))
         .order_by(i.c.rank, i.c.insight_id)
         .limit(FANOUT + 1)
         .lateral("x")
@@ -451,24 +636,24 @@ def _has_insight_out(p: str) -> Select[Any]:
     return select(*_cols(f.c.id, x.c.insight_id, f.c.id)).select_from(f.join(x, true()))
 
 
-def _has_insight_in(p: str) -> Select[Any]:
+def _has_insight_in(p: str, viewer: Viewer) -> Select[Any]:
     f = _frontier(p)
-    i = insights.alias("i")
-    on = and_(i.c.insight_id == f.c.id, _insight_ok(i))
+    i = fk_free(insights).alias("i")
+    on = and_(i.c.insight_id == f.c.id, insight_shown(i, viewer=viewer))
     return select(*_cols(i.c.item_id, f.c.id, i.c.item_id)).select_from(f.join(i, on))
 
 
-def _published_by_out(p: str) -> Select[Any]:
+def _published_by_out(p: str, viewer: Viewer) -> Select[Any]:
     f = _frontier(p)
-    so = sources.alias("so")
-    k = entities.alias("k")
+    so = fk_free(sources).alias("so")
+    k = fk_free(entities).alias("k")
     return select(*_cols(f.c.id, k.c.canonical_id)).select_from(
         f.join(so, so.c.source_id == f.c.id).join(k, k.c.entity_id == so.c.publisher_id)
     )
 
 
-def _published_by_in(p: str) -> Select[Any]:
-    so = sources.alias("so")
+def _published_by_in(p: str, viewer: Viewer) -> Select[Any]:
+    so = fk_free(sources).alias("so")
     f, x = _per_member(
         p,
         lambda m: select(so.c.source_id)
@@ -480,13 +665,13 @@ def _published_by_in(p: str) -> Select[Any]:
     return select(*_cols(x.c.source_id, f.c.id)).select_from(f.join(x, true()))
 
 
-def _participates_out(p: str) -> Select[Any]:
-    r = person_roles.alias("r")
-    c = content_items.alias("c")
+def _participates_out(p: str, viewer: Viewer) -> Select[Any]:
+    r = fk_free(person_roles).alias("r")
+    c = fk_free(content_items).alias("c")
     f, x = _per_member(
         p,
         lambda m: select(r.c.item_id, r.c.role, c.c.published_at)
-        .join(c, and_(c.c.item_id == r.c.item_id, _served(c)))
+        .join(c, and_(c.c.item_id == r.c.item_id, _served(c, viewer)))
         .where(r.c.person_id == m.c.entity_id, r.c.role.in_(_PARTICIPANT_ROLES))
         .order_by(c.c.published_at.desc().nulls_last(), r.c.item_id.desc(), r.c.role),
         lambda y: [y.c.published_at.desc().nulls_last(), y.c.item_id.desc(), y.c.role],
@@ -495,10 +680,10 @@ def _participates_out(p: str) -> Select[Any]:
     return select(*_cols(f.c.id, x.c.item_id, x.c.item_id, x.c.role)).select_from(f.join(x, true()))
 
 
-def _participates_in(p: str) -> Select[Any]:
+def _participates_in(p: str, viewer: Viewer) -> Select[Any]:
     f = _frontier(p)
-    r = person_roles.alias("r")
-    k = entities.alias("k")
+    r = fk_free(person_roles).alias("r")
+    k = fk_free(entities).alias("k")
     x = (
         select(r.c.person_id, r.c.role)
         .where(r.c.item_id == f.c.id, r.c.role.in_(_PARTICIPANT_ROLES))
@@ -511,13 +696,15 @@ def _participates_in(p: str) -> Select[Any]:
     )
 
 
-def _mentions_out(p: str) -> Select[Any]:
-    ie = item_entities.alias("ie")
+def _mentions_out(p: str, viewer: Viewer) -> Select[Any]:
+    ie = fk_free(item_entities).alias("ie")
     # The index's order, (published_at DESC, item_id): Postgres puts undated rows first.
     f, x = _per_member(
         p,
         lambda m: select(ie.c.item_id, ie.c.published_at)
-        .where(ie.c.entity_id == m.c.entity_id, ie.c.role == "mentions", _shown(ie.c.item_id))
+        .where(
+            ie.c.entity_id == m.c.entity_id, ie.c.role == "mentions", _shown(ie.c.item_id, viewer)
+        )
         .order_by(ie.c.published_at.desc(), ie.c.item_id),
         lambda y: [y.c.published_at.desc(), y.c.item_id],
         lambda y: y.c.item_id,
@@ -525,10 +712,10 @@ def _mentions_out(p: str) -> Select[Any]:
     return select(*_cols(f.c.id, x.c.item_id, x.c.item_id)).select_from(f.join(x, true()))
 
 
-def _mentions_in(p: str) -> Select[Any]:
+def _mentions_in(p: str, viewer: Viewer) -> Select[Any]:
     f = _frontier(p)
-    ie = item_entities.alias("ie")
-    k = entities.alias("k")
+    ie = fk_free(item_entities).alias("ie")
+    k = fk_free(entities).alias("k")
     x = (
         select(ie.c.entity_id)
         .where(ie.c.item_id == f.c.id, ie.c.role == "mentions")
@@ -542,10 +729,10 @@ def _mentions_in(p: str) -> Select[Any]:
 
 
 def _mention(kind: str) -> EdgeType:
-    def out(p: str) -> Select[Any]:
+    def out(p: str, viewer: Viewer) -> Select[Any]:
         f = _frontier(p)
-        im = insight_mentions.alias("im")
-        k = entities.alias("k")
+        im = fk_free(insight_mentions).alias("im")
+        k = fk_free(entities).alias("k")
         x = (
             select(im.c.entity_id, im.c.item_id)
             .where(im.c.insight_id == f.c.id, im.c.kind == kind)
@@ -557,14 +744,16 @@ def _mention(kind: str) -> EdgeType:
             f.join(x, true()).join(k, k.c.entity_id == x.c.entity_id)
         )
 
-    def in_(p: str) -> Select[Any]:
-        im = insight_mentions.alias("im")
-        i = insights.alias("i")
+    def in_(p: str, viewer: Viewer) -> Select[Any]:
+        im = fk_free(insight_mentions).alias("im")
+        i = fk_free(insights).alias("i")
         f, x = _per_member(
             p,
             lambda m: select(im.c.insight_id, im.c.item_id, im.c.rank)
             .join(i, i.c.insight_id == im.c.insight_id)
-            .where(im.c.entity_id == m.c.entity_id, im.c.kind == kind, _insight_ok(i))
+            .where(
+                im.c.entity_id == m.c.entity_id, im.c.kind == kind, insight_shown(i, viewer=viewer)
+            )
             .order_by(im.c.rank, im.c.insight_id),
             lambda y: [y.c.rank, y.c.insight_id],
             lambda y: y.c.insight_id,
@@ -574,14 +763,14 @@ def _mention(kind: str) -> EdgeType:
     return EdgeType(kind, "descriptive", INSIGHT, ENTITY, True, out, in_)
 
 
-def _supported_out(p: str) -> Select[Any]:
+def _supported_out(p: str, viewer: Viewer) -> Select[Any]:
     f = _frontier(p)
-    s = insight_support.alias("s")
-    ev = evidence.alias("ev")
+    s = fk_free(insight_support).alias("s")
+    ev = fk_free(evidence).alias("ev")
     x = (
         select(s.c.evidence_id, ev.c.item_id)
         .join(ev, ev.c.evidence_id == s.c.evidence_id)
-        .where(s.c.insight_id == f.c.id, _quote_ok(ev))
+        .where(s.c.insight_id == f.c.id, quote_shown(ev, viewer=viewer))
         .order_by(s.c.ord, s.c.evidence_id)
         .limit(FANOUT + 1)
         .lateral("x")
@@ -589,14 +778,14 @@ def _supported_out(p: str) -> Select[Any]:
     return select(*_cols(f.c.id, x.c.evidence_id, x.c.item_id)).select_from(f.join(x, true()))
 
 
-def _supported_in(p: str) -> Select[Any]:
+def _supported_in(p: str, viewer: Viewer) -> Select[Any]:
     f = _frontier(p)
-    s = insight_support.alias("s")
-    i = insights.alias("i")
+    s = fk_free(insight_support).alias("s")
+    i = fk_free(insights).alias("i")
     x = (
         select(s.c.insight_id, i.c.item_id)
         .join(i, i.c.insight_id == s.c.insight_id)
-        .where(s.c.evidence_id == f.c.id, _insight_ok(i))
+        .where(s.c.evidence_id == f.c.id, insight_shown(i, viewer=viewer))
         .order_by(i.c.rank, s.c.insight_id)
         .limit(FANOUT + 1)
         .lateral("x")
@@ -604,22 +793,22 @@ def _supported_in(p: str) -> Select[Any]:
     return select(*_cols(x.c.insight_id, f.c.id, x.c.item_id)).select_from(f.join(x, true()))
 
 
-def _attributed_out(p: str) -> Select[Any]:
+def _attributed_out(p: str, viewer: Viewer) -> Select[Any]:
     f = _frontier(p)
-    ev = evidence.alias("ev")
-    k = entities.alias("k")
-    on = and_(ev.c.evidence_id == f.c.id, _quote_ok(ev))
+    ev = fk_free(evidence).alias("ev")
+    k = fk_free(entities).alias("k")
+    on = and_(ev.c.evidence_id == f.c.id, quote_shown(ev, viewer=viewer))
     return select(*_cols(f.c.id, k.c.canonical_id, ev.c.item_id)).select_from(
         f.join(ev, on).join(k, k.c.entity_id == ev.c.speaker_id)
     )
 
 
-def _attributed_in(p: str) -> Select[Any]:
-    ev = evidence.alias("ev")
+def _attributed_in(p: str, viewer: Viewer) -> Select[Any]:
+    ev = fk_free(evidence).alias("ev")
     f, x = _per_member(
         p,
         lambda m: select(ev.c.evidence_id, ev.c.item_id)
-        .where(ev.c.speaker_id == m.c.entity_id, _quote_ok(ev))
+        .where(ev.c.speaker_id == m.c.entity_id, quote_shown(ev, viewer=viewer))
         .order_by(ev.c.item_id.desc(), ev.c.evidence_id),
         lambda y: [y.c.item_id.desc(), y.c.evidence_id],
         lambda y: y.c.evidence_id,
@@ -627,23 +816,23 @@ def _attributed_in(p: str) -> Select[Any]:
     return select(*_cols(x.c.evidence_id, f.c.id, x.c.item_id)).select_from(f.join(x, true()))
 
 
-def _stated_out(p: str) -> Select[Any]:
+def _stated_out(p: str, viewer: Viewer) -> Select[Any]:
     f = _frontier(p)
-    a = insight_attribution.alias("a")
-    k = entities.alias("k")
+    a = fk_free(insight_attribution).alias("a")
+    k = fk_free(entities).alias("k")
     return select(*_cols(f.c.id, k.c.canonical_id, a.c.item_id)).select_from(
         f.join(a, a.c.insight_id == f.c.id).join(k, k.c.entity_id == a.c.person_id)
     )
 
 
-def _stated_in(p: str) -> Select[Any]:
-    a = insight_attribution.alias("a")
-    i = insights.alias("i")
+def _stated_in(p: str, viewer: Viewer) -> Select[Any]:
+    a = fk_free(insight_attribution).alias("a")
+    i = fk_free(insights).alias("i")
     f, x = _per_member(
         p,
         lambda m: select(a.c.insight_id, a.c.item_id)
         .join(i, i.c.insight_id == a.c.insight_id)
-        .where(a.c.person_id == m.c.entity_id, _insight_ok(i))
+        .where(a.c.person_id == m.c.entity_id, insight_shown(i, viewer=viewer))
         .order_by(a.c.item_id.desc(), a.c.insight_id),
         lambda y: [y.c.item_id.desc(), y.c.insight_id],
         lambda y: y.c.insight_id,
@@ -795,7 +984,9 @@ def _kind_end(edge: EdgeType, direction: str) -> tuple[str, str]:
 Parts = Sequence[tuple[str, str, Sequence[int]]]
 
 
-def _step(conn: Connection, parts: Parts) -> tuple[list[tuple[int, _Hit]], set[Ref]]:
+def _step(
+    conn: Connection, parts: Parts, viewer: Viewer
+) -> tuple[list[tuple[int, _Hit]], set[Ref]]:
     """One statement for a whole step: ``parts`` are ``(edge, direction, frontier ids)``. Each
     hit carries the index of its part; one edge between the same two nodes comes once (a person
     who is host and guest of one item, two merged members mentioning it). The second value is
@@ -805,7 +996,7 @@ def _step(conn: Connection, parts: Parts) -> tuple[list[tuple[int, _Hit]], set[R
     params: dict[str, list[int]] = {}
     for n, (name, direction, ids) in enumerate(parts):
         edge = EDGES[name]
-        q = (edge.out if direction == "out" else edge.in_)(f"p{n}").subquery(f"q{n}")
+        q = (edge.out if direction == "out" else edge.in_)(f"p{n}", viewer).subquery(f"q{n}")
         selects.append(select(literal(n, Integer).label("part"), *q.c))
         params[f"p{n}"] = list(ids)
     statement = selects[0] if len(selects) == 1 else union_all(*selects)
@@ -835,6 +1026,7 @@ class _Slice:
 
     preset: str
     params: dict[str, Any]
+    viewer: Viewer
     revision: Optional[int] = None
     graph_build_id: Optional[int] = None
     counts: bool = False
@@ -910,7 +1102,7 @@ def _exclude(s: "_Slice", exclude_items: Sequence[str]) -> list[str]:
 
 def _held_col(held: list[str]) -> Any:
     """The held items' keys, a column of the seed statement."""
-    hc = content_items.alias("hc")
+    hc = fk_free(content_items).alias("hc")
     return (
         select(func.array_agg(hc.c.item_id))
         .where(hc.c.natural_id == func.any(literal(held, ARRAY(Text))))
@@ -944,7 +1136,9 @@ def _fill_items(conn: Connection, s: _Slice, item_ids: Sequence[int]) -> None:
         return
     for item in items:
         s.admit((ITEM, item))
-    first, capped = _step(conn, [(name, direction, items) for name, direction in _ITEM_STEP])
+    first, capped = _step(
+        conn, [(name, direction, items) for name, direction in _ITEM_STEP], s.viewer
+    )
     s.capped(capped)
     kg: dict[int, list[Ref]] = {item: [] for item in items}
     ranked: dict[int, list[int]] = {item: [] for item in items}
@@ -957,7 +1151,7 @@ def _fill_items(conn: Connection, s: _Slice, item_ids: Sequence[int]) -> None:
     reach: dict[int, list[Ref]] = {i: [] for i in insights_}
     if insights_:
         second, capped = _step(
-            conn, [(name, direction, insights_) for name, direction in _INSIGHT_STEP]
+            conn, [(name, direction, insights_) for name, direction in _INSIGHT_STEP], s.viewer
         )
         s.capped(capped)
         for _, hit in second:
@@ -991,6 +1185,7 @@ def slice_items(
     *,
     budget: int = DEFAULT_BUDGET,
     edge_budget: int = DEFAULT_EDGE_BUDGET,
+    viewer: Viewer,
     with_: Sequence[str] = (),
     exclude_items: Sequence[str] = (),
 ) -> dict[str, Any]:
@@ -1000,14 +1195,14 @@ def slice_items(
     seeds = list(dict.fromkeys(natural_ids))
     if len(seeds) > MAX_ITEM_SEEDS:
         raise BadParameter(f"{len(seeds)} items is more than {MAX_ITEM_SEEDS}")
-    s = _Slice("slice.items", {"items": seeds}, budget=budget, edge_budget=edge_budget)
+    s = _Slice("slice.items", {"items": seeds}, viewer, budget=budget, edge_budget=edge_budget)
     _with(s, with_)
     held = _exclude(s, exclude_items)
     r = _revision()
-    c = content_items.alias("c")
+    c = fk_free(content_items).alias("c")
     x = (
         select(c.c.item_id, c.c.natural_id)
-        .where(c.c.natural_id.in_(seeds), _served(c))
+        .where(c.c.natural_id.in_(seeds), _served(c, s.viewer))
         .lateral("x")
     )
     rows = conn.execute(
@@ -1035,6 +1230,7 @@ def slice_recent(
     edge_budget: int = DEFAULT_EDGE_BUDGET,
     now: Optional[datetime] = None,
     with_: Sequence[str] = (),
+    viewer: Viewer,
     expand_groups: int = 0,
     exclude_items: Sequence[str] = (),
 ) -> dict[str, Any]:
@@ -1059,11 +1255,11 @@ def slice_recent(
     }
     if expand_groups:
         params["expand_groups"] = expand_groups
-    s = _Slice("slice.recent", params, budget=budget, edge_budget=edge_budget)
+    s = _Slice("slice.recent", params, viewer, budget=budget, edge_budget=edge_budget)
     _with(s, with_)
     held = _exclude(s, exclude_items)
-    c = content_items.alias("c")
-    conditions: list[Any] = [_served(c), _not_held(c.c.natural_id, held)]
+    c = fk_free(content_items).alias("c")
+    conditions: list[Any] = [_served(c, s.viewer), _not_held(c.c.natural_id, held)]
     if content_types is not None:
         conditions.append(c.c.content_type.in_(list(content_types)))
     if sources is not None:
@@ -1126,7 +1322,7 @@ def _expand_groups(conn: Connection, s: _Slice, n: int, conditions: list[Any], c
         .where(cluster_builds.c.state == "published")
         .scalar_subquery()
     )
-    m, k = cluster_members.alias("xm"), entities.alias("xk")
+    m, k = fk_free(cluster_members).alias("xm"), fk_free(entities).alias("xk")
     groups = (
         select(m.c.cluster_id)
         .select_from(m.join(k, k.c.entity_id == m.c.entity_id))
@@ -1137,14 +1333,14 @@ def _expand_groups(conn: Connection, s: _Slice, n: int, conditions: list[Any], c
         .distinct()
         .subquery("xg")
     )
-    gm, gk = cluster_members.alias("xgm"), entities.alias("xgk")
+    gm, gk = fk_free(cluster_members).alias("xgm"), fk_free(entities).alias("xgk")
     canon = (
         select(gk.c.canonical_id)
         .select_from(gm.join(gk, gk.c.entity_id == gm.c.entity_id))
         .where(gm.c.build_id == build, gm.c.cluster_id == groups.c.cluster_id)
         .correlate_except(gm, gk)
     )
-    ie, ke = item_entities.alias("xe"), entities.alias("xq")
+    ie, ke = fk_free(item_entities).alias("xe"), fk_free(entities).alias("xq")
     carriers = (
         select(ie.c.item_id)
         .select_from(ie.join(ke, ke.c.entity_id == ie.c.entity_id))
@@ -1162,7 +1358,7 @@ def _expand_groups(conn: Connection, s: _Slice, n: int, conditions: list[Any], c
         .limit(n)
         .lateral("xi")
     )
-    own = cluster_ids.alias("xo")
+    own = fk_free(cluster_ids).alias("xo")
     rows = conn.execute(
         select(own.c.natural_id, x.c.item_id)
         .select_from(groups.join(own, own.c.cluster_id == groups.c.cluster_id).join(x, true()))
@@ -1179,6 +1375,7 @@ def slice_group(
     *,
     budget: int = DEFAULT_BUDGET,
     edge_budget: int = DEFAULT_EDGE_BUDGET,
+    viewer: Viewer,
     with_: Sequence[str] = (),
     exclude_items: Sequence[str] = (),
 ) -> dict[str, Any]:
@@ -1189,7 +1386,7 @@ def slice_group(
     insight cluster's items are its shown insights'. The seed statement reads the group, its
     topics and its items; a group not in that build is ``unknown_seeds``."""
     _check_budgets(budget, edge_budget)
-    s = _Slice("slice.group", {"group": group_id}, budget=budget, edge_budget=edge_budget)
+    s = _Slice("slice.group", {"group": group_id}, viewer, budget=budget, edge_budget=edge_budget)
     _with(s, with_)
     held = _exclude(s, exclude_items)
     build = (
@@ -1197,50 +1394,53 @@ def slice_group(
         .where(cluster_builds.c.state == "published")
         .scalar_subquery()
     )
-    own = cluster_ids.alias("sg")
+    own = fk_free(cluster_ids).alias("sg")
     group = (
         select(clusters.c.cluster_id)
         .select_from(clusters.join(own, own.c.cluster_id == clusters.c.cluster_id))
         .where(clusters.c.build_id == build, own.c.natural_id == group_id)
         .scalar_subquery()
     )
-    sub = clusters.alias("sc")
+    sub = fk_free(clusters).alias("sc")
     scope = select(sub.c.cluster_id).where(
         sub.c.build_id == build, (sub.c.cluster_id == group) | (sub.c.parent_id == group)
     )
-    m, k = cluster_members.alias("sm"), entities.alias("sk")
+    m, k = fk_free(cluster_members).alias("sm"), fk_free(entities).alias("sk")
     topics = (
         select(k.c.canonical_id)
         .select_from(m.join(k, k.c.entity_id == m.c.entity_id))
         .where(m.c.build_id == build, m.c.cluster_id.in_(scope))
         .distinct()
     )
-    mi, i = cluster_members.alias("si"), insights.alias("sn")
-    ie, ke = item_entities.alias("se"), entities.alias("sq")
+    mi, i = fk_free(cluster_members).alias("si"), fk_free(insights).alias("sn")
+    ie, ke = fk_free(item_entities).alias("se"), fk_free(entities).alias("sq")
     carriers = union_all(
         select(ie.c.item_id)
         .select_from(ie.join(ke, ke.c.entity_id == ie.c.entity_id))
         .where(ke.c.canonical_id.in_(topics)),
         select(i.c.item_id)
         .select_from(mi.join(i, i.c.insight_id == mi.c.insight_id))
-        .where(mi.c.build_id == build, mi.c.cluster_id.in_(scope), _insight_ok(i)),
+        .where(mi.c.build_id == build, mi.c.cluster_id.in_(scope), insight_shown(i, viewer=viewer)),
     )
-    c = content_items.alias("c")
+    c = fk_free(content_items).alias("c")
     x = (
         select(c.c.item_id)
         .where(
             c.c.item_id.in_(carriers),
-            _served(c),
+            _served(c, s.viewer),
             _not_held(c.c.natural_id, held),
         )
         .order_by(c.c.published_at.desc().nulls_last(), c.c.item_id.desc())
         .limit(budget + 1)
         .lateral("x")
     )
-    tk = entities.alias("st")
-    members = (
-        select(func.array_agg(tk.c.entity_id)).where(tk.c.entity_id.in_(topics)).scalar_subquery()
-    )
+    tk = fk_free(entities).alias("st")
+    member: ColumnElement[bool] = tk.c.entity_id.in_(topics)
+    if not viewer.sees_review:
+        # The build is made over every audience: a member only a show in review carries is not
+        # the public's (RFC-138 §3), its label names that show's subject.
+        member = and_(member, _carried(tk.c.entity_id, viewer))
+    members = select(func.array_agg(tk.c.entity_id)).where(member).scalar_subquery()
     r = _revision()
     rows = conn.execute(
         select(
@@ -1255,7 +1455,19 @@ def slice_group(
     s.revision = rows[0].revision if rows else None
     s.graph_build_id = rows[0].graph_build_id if rows else None
     _set_held(s, rows[0].held if rows else None)
-    if not rows or rows[0].group is None:
+    # A group groups.summary does not show this viewer is answered as one that does not exist,
+    # not as an empty one: anything else says it exists (RFC-138 §3).
+    if (
+        not rows
+        or rows[0].group is None
+        or (
+            not viewer.sees_review
+            and (
+                group_id not in _groups_reaching(conn, build, viewer=viewer)[0]
+                or group_id in clusters_named_for_unseen(conn, viewer=viewer)
+            )
+        )
+    ):
         s.unknown_seeds = [group_id]
         return _finish(conn, s)
     # An item slice (CRFC-004 §5): the topics take at most half the budget while there are
@@ -1276,15 +1488,78 @@ def slice_group(
     return _finish(conn, s)
 
 
-def groups_summary(conn: Connection, kind: str) -> dict[str, Any]:
+def _groups_reaching(
+    conn: Connection, build: Any, *, viewer: Viewer
+) -> tuple[set[str], dict[str, Optional[str]]]:
+    """The groups of ``build``, of any kind, that ``viewer`` reaches: one with a member the viewer
+    reaches (an entity member whose canonical some item the viewer sees carries, by
+    ``item_entities``, or an insight member :func:`insight_shown` shows), and every ancestor of
+    one, so a super-theme with no members of its own is kept by its storylines; and every group's
+    parent. One statement."""
+    c, own, up = (
+        fk_free(clusters).alias("rc"),
+        fk_free(cluster_ids).alias("ro"),
+        fk_free(cluster_ids).alias("ru"),
+    )
+    m = fk_free(cluster_members).alias("rm")
+    me, e = fk_free(entities).alias("rme"), fk_free(entities).alias("re")
+    ie, i = fk_free(item_entities).alias("rie"), fk_free(insights).alias("ri")
+    by_entity = exists().where(
+        me.c.entity_id == m.c.entity_id,
+        e.c.canonical_id == me.c.canonical_id,
+        ie.c.entity_id == e.c.entity_id,
+        _shown(ie.c.item_id, viewer),
+    )
+    by_insight = exists().where(i.c.insight_id == m.c.insight_id, insight_shown(i, viewer=viewer))
+    member = exists().where(
+        m.c.build_id == c.c.build_id,
+        m.c.cluster_id == c.c.cluster_id,
+        or_(by_entity, by_insight),
+    )
+    statement = (
+        select(own.c.natural_id, up.c.natural_id.label("parent"), member.label("reached"))
+        .select_from(
+            c.join(own, own.c.cluster_id == c.c.cluster_id).outerjoin(
+                up, up.c.cluster_id == c.c.parent_id
+            )
+        )
+        .where(c.c.build_id == build)
+    )
+    parent_of: dict[str, Optional[str]] = {}
+    kept: set[str] = set()
+    for natural_id, parent, reached in conn.execute(statement).all():
+        parent_of[str(natural_id)] = str(parent) if parent else None
+        if reached:
+            kept.add(str(natural_id))
+    for gid in list(kept):
+        up_id = parent_of.get(gid)
+        while up_id and up_id not in kept:
+            kept.add(up_id)
+            up_id = parent_of.get(up_id)
+    return kept, parent_of
+
+
+def groups_summary(conn: Connection, kind: str, *, viewer: Viewer) -> dict[str, Any]:
     """``groups.summary``: every group of ``kind`` in the published cluster build (CRFC-004 §2,
-    the top-down bubbles and their links), in one statement with the revision and build ids: each
-    group's ``id``, ``kind``, ``label``, ``parent_id`` and ``child_count`` (the groups whose
-    parent it is), and ``links``, ``cluster_links``' weights between two groups of the kind, from
-    the same build, so the two never mix builds. Weights are corpus-wide, not the loaded graph's.
+    the top-down bubbles and their links), in one statement with the revision and build ids (for
+    themes, then the reads of the L3 rules below): each group's ``id``, ``kind``, ``label``,
+    ``parent_id`` and ``child_count`` (the groups whose parent it is), and ``links``,
+    ``cluster_links``' weights between two groups of the kind, from the same build, so the two
+    never mix builds. Weights are corpus-wide, not the loaded graph's.
     With no published build, both lists are empty. Nothing writes ``cluster_links`` yet (the
     viewer derives its top-down links itself, ``topDownSlice.ts``), so ``links`` is empty until
-    a writer exists; one would be the groupings importer's (CRFC-005 §8)."""
+    a writer exists; one would be the groupings importer's (CRFC-005 §8).
+
+    The build is made over every audience, so for a viewer who does not see review a second
+    statement keeps only the groups with a member that viewer reaches (:func:`_groups_reaching`)
+    and their parents (RFC-138 §3): a group made only of a show in review names that show's
+    topics in its label. ``child_count`` and ``links`` then count the kept groups only.
+
+    A theme is a bubble only if :func:`~podcast_scraper.db.intents.clusters_of_kind` serves it to
+    the viewer, the L3 read-time rules (M4, P1) included, so the bubbles and the lists agree
+    (database, 2026-12-13). Storylines and the super-theme parents, the bubbles' structure, are
+    not filtered by it. The preset is cached per revision, so the rules' reads run once per
+    revision and viewer."""
     if kind not in GROUP_KINDS:
         raise UnknownKind(f"grouping kind {kind!r} is not one of {list(GROUP_KINDS)}")
     build = (
@@ -1292,14 +1567,14 @@ def groups_summary(conn: Connection, kind: str) -> dict[str, Any]:
         .where(cluster_builds.c.state == "published")
         .scalar_subquery()
     )
-    c, child = clusters.alias("gc"), clusters.alias("gk")
-    own, up = cluster_ids.alias("go"), cluster_ids.alias("gu")
+    c, child = fk_free(clusters).alias("gc"), fk_free(clusters).alias("gk")
+    own, up = fk_free(cluster_ids).alias("go"), fk_free(cluster_ids).alias("gu")
     children = (
         select(func.count())
         .where(child.c.build_id == c.c.build_id, child.c.parent_id == c.c.cluster_id)
         .scalar_subquery()
     )
-    la, lb = cluster_ids.alias("la"), cluster_ids.alias("lb")
+    la, lb = fk_free(cluster_ids).alias("la"), fk_free(cluster_ids).alias("lb")
     links = cluster_links
     r = _revision()
     statement = union_all(
@@ -1360,6 +1635,26 @@ def groups_summary(conn: Connection, kind: str) -> dict[str, Any]:
         else:
             a, b = sorted((str(row.id), str(row.other)))
             weights.append({"a": a, "b": b, "weight": int(row.n)})
+    if groups and not viewer.sees_review:
+        kept, parent_of = _groups_reaching(conn, build, viewer=viewer)
+        # An id spelling a name only unseen items carry is that name (database's ruling (a)).
+        kept -= clusters_named_for_unseen(conn, viewer=viewer)
+        child_count = Counter(p for g in kept if (p := parent_of.get(g)) in kept)
+        groups = [g for g in groups if g["id"] in kept]
+        for g in groups:
+            g["child_count"] = child_count[g["id"]]
+            if g["parent_id"] not in kept:
+                g["parent_id"] = None
+        weights = [w for w in weights if w["a"] in kept and w["b"] in kept]
+        if groups:
+            _unname_unseen(conn, build, {g["id"]: g for g in groups}, viewer)
+    if groups and kind == "theme":
+        # intents imports this module, so the rule is imported where it is used.
+        from podcast_scraper.db.intents import clusters_of_kind
+
+        served = {c["natural_id"] for c in clusters_of_kind(conn, "theme", viewer=viewer)}
+        groups = [g for g in groups if g["id"] in served]
+        weights = [w for w in weights if w["a"] in served and w["b"] in served]
     return {
         "format": FORMAT,
         "corpus_revision": revision,
@@ -1381,6 +1676,7 @@ def slice_neighbourhood(
     *,
     budget: int = DEFAULT_BUDGET,
     edge_budget: int = DEFAULT_EDGE_BUDGET,
+    viewer: Viewer,
     with_: Sequence[str] = (),
     exclude_items: Sequence[str] = (),
 ) -> dict[str, Any]:
@@ -1395,18 +1691,24 @@ def slice_neighbourhood(
     s = _Slice(
         "slice.neighbourhood",
         {"node": node_id, "path": path},
+        viewer,
         budget=budget,
         edge_budget=edge_budget,
     )
     _with(s, with_)
     held = _exclude(s, exclude_items)
     r = _revision()
-    e = entities.alias("e")
-    k = entities.alias("k")
+    e = fk_free(entities).alias("e")
+    k = fk_free(entities).alias("k")
+    seed_found: ColumnElement[bool] = e.c.natural_id == node_id
+    if not viewer.sees_review:
+        # A seed no item this viewer sees carries is answered as no seed: a guessed id would
+        # otherwise come back with its label (RFC-138 §3).
+        seed_found = and_(seed_found, _carried(e.c.canonical_id, viewer))
     x = (
         select(e.c.canonical_id, k.c.type)
         .select_from(e.join(k, k.c.entity_id == e.c.canonical_id))
-        .where(e.c.natural_id == node_id)
+        .where(seed_found)
         .lateral("x")
     )
     row = conn.execute(
@@ -1462,7 +1764,7 @@ def _walk(conn: Connection, s: _Slice, seed: Ref, branches: Branches, keep: froz
                     owners.append(b)
         if not parts:
             break
-        hits, capped = _step(conn, parts)
+        hits, capped = _step(conn, parts, s.viewer)
         s.capped(capped)
         paths_at = {(fb, ref): (n, along) for fb, ref, n, along in frontier}
         nxt: dict[tuple[int, Ref], tuple[int, set[int]]] = {}
@@ -1512,15 +1814,19 @@ def _walk(conn: Connection, s: _Slice, seed: Ref, branches: Branches, keep: froz
 
 
 def _entity_types(conn: Connection, ids: Sequence[int]) -> dict[int, str]:
-    """The node type of each entity a path's last step reached, so ``keep`` can choose."""
-    if not ids:
-        return {}
-    rows = conn.execute(
-        select(entities.c.entity_id, entities.c.type).where(
-            entities.c.entity_id.in_(sorted(set(ids)))
+    """The node type of each entity a path's last step reached, so ``keep`` can choose. Up to
+    FANOUT entities from each of up to MAX_BUDGET frontier nodes, so one statement per
+    :data:`_CARRIED_CHUNK` ids."""
+    wanted = sorted(set(ids))
+    out: dict[int, str] = {}
+    for start in range(0, len(wanted), _CARRIED_CHUNK):
+        rows = conn.execute(
+            select(entities.c.entity_id, entities.c.type).where(
+                entities.c.entity_id.in_(wanted[start : start + _CARRIED_CHUNK])
+            )
         )
-    )
-    return {row.entity_id: ENTITY_TYPES.get(row.type, row.type) for row in rows}
+        out.update({row.entity_id: ENTITY_TYPES.get(row.type, row.type) for row in rows})
+    return out
 
 
 # --- the tail: nodes, items, induced edges ---------------------------------------------------
@@ -1566,14 +1872,16 @@ def _node_rows(conn: Connection, s: _Slice) -> dict[Ref, dict[str, Any]]:
             (insight_attribution, "person_id", "item_id"),
             (evidence, "speaker_id", "item_id"),
         ):
-            t, m = table.alias(f"h_{table.name}"), entities.alias(f"hm_{table.name}")
+            t, m = fk_free(table).alias(f"h_{table.name}"), fk_free(entities).alias(
+                f"hm_{table.name}"
+            )
             reaches.append(
                 exists()
                 .select_from(t.join(m, m.c.entity_id == t.c[ent]))
                 .where(m.c.canonical_id == entities.c.entity_id, t.c[item] == func.any(hl))
             )
         entity_held = or_(*reaches)
-        hs = content_items.alias("hs")
+        hs = fk_free(content_items).alias("hs")
         source_held = exists().where(hs.c.source_id == so.c.source_id, hs.c.item_id == func.any(hl))
     statement = union_all(
         select(
@@ -1665,7 +1973,7 @@ def _item_rows(conn: Connection, s: _Slice) -> dict[int, dict[str, Any]]:
             so.c.title.label("source_title"),
         )
         .join(so, so.c.source_id == c.c.source_id)
-        .where(c.c.item_id.in_(ids), _served(c))
+        .where(c.c.item_id.in_(ids), _served(c, s.viewer))
     )
     return {row.item_id: dict(row._mapping) for row in conn.execute(statement)}
 
@@ -1689,7 +1997,7 @@ def _induced(conn: Connection, s: _Slice) -> list[_Hit]:
     c, i, so = content_items, insights, sources
     r, ie, im = person_roles, item_entities, insight_mentions
     sp, ev, a = insight_support, evidence, insight_attribution
-    k = entities.alias("k")
+    k = fk_free(entities).alias("k")
     statement = union_all(
         select(*edge("HAS_ITEM", c.c.source_id, c.c.item_id, c.c.item_id)).where(
             c.c.item_id.in_(items), c.c.source_id.in_(srcs)
@@ -1751,7 +2059,7 @@ def _groups(conn: Connection, s: _Slice) -> tuple[dict[Ref, list[str]], dict[str
     ins = sorted(ref[1] for ref in s.nodes if ref[0] == INSIGHT)
     if not ents and not ins:
         return {}, {}
-    m, k = cluster_members, entities.alias("gk")
+    m, k = cluster_members, fk_free(entities).alias("gk")
     build = (
         select(cluster_builds.c.build_id)
         .where(cluster_builds.c.state == "published")
@@ -1773,7 +2081,7 @@ def _groups(conn: Connection, s: _Slice) -> tuple[dict[Ref, list[str]], dict[str
             m.c.insight_id == func.any(bindparam("group_ins", ins, type_=ARRAY(BigInteger))),
         ),
     ).cte("gm")
-    c, own, up = clusters, cluster_ids.alias("gi"), cluster_ids.alias("gp")
+    c, own, up = clusters, fk_free(cluster_ids).alias("gi"), fk_free(cluster_ids).alias("gp")
     referenced = select(members.c.cluster_id)
     parents = select(c.c.parent_id).where(
         c.c.build_id == build, c.c.cluster_id.in_(referenced), c.c.parent_id.is_not(None)
@@ -1819,7 +2127,65 @@ def _groups(conn: Connection, s: _Slice) -> tuple[dict[Ref, list[str]], dict[str
                 "label": row.label,
                 "parent_id": row.parent,
             }
+    if catalogue and not s.viewer.sees_review:
+        # A group whose id spells an unseen name is not there; a child of one keeps its place.
+        unnamed = clusters_named_for_unseen(conn, viewer=s.viewer)
+        catalogue = {gid: g for gid, g in catalogue.items() if gid not in unnamed}
+        for g in catalogue.values():
+            if g["parent_id"] in unnamed:
+                g["parent_id"] = None
+        of = {ref: ids - unnamed for ref, ids in of.items()}
+        _unname_unseen(conn, build, catalogue, s.viewer)
     return {ref: sorted(ids) for ref, ids in of.items()}, catalogue
+
+
+def _unname_unseen(
+    conn: Connection, build: Any, catalogue: dict[str, dict[str, Any]], viewer: Viewer
+) -> None:
+    """A group's stored label is its anchor's or a member's name, and the build is made over every
+    audience: a label that names an entity no item ``viewer`` sees carries becomes the first
+    carried member's name, else the group's id (RFC-138 §3; intents._without_unseen for the
+    theme and storyline lists). One statement."""
+    c, own = fk_free(clusters).alias("ul"), fk_free(cluster_ids).alias("uo")
+    m, e, k = (
+        fk_free(cluster_members).alias("um"),
+        fk_free(entities).alias("ue"),
+        fk_free(entities).alias("uk"),
+    )
+
+    def named(groups: Any, entity: Any, order: Any) -> Any:
+        return (
+            select(
+                own.c.natural_id, e.c.label, k.c.label, _carried(k.c.canonical_id, viewer), order
+            )
+            .select_from(
+                groups.join(e, e.c.entity_id == entity).join(k, k.c.entity_id == e.c.canonical_id)
+            )
+            .where(c.c.build_id == build, own.c.natural_id.in_(list(catalogue)))
+        )
+
+    groups = c.join(own, own.c.cluster_id == c.c.cluster_id)
+    with_members = groups.join(
+        m, and_(m.c.build_id == c.c.build_id, m.c.cluster_id == c.c.cluster_id)
+    )
+    statement = union_all(
+        named(with_members, m.c.entity_id, m.c.entity_id),
+        named(groups, c.c.anchor_entity_id, literal(-1)),
+    ).subquery()
+    hidden: dict[str, set[str]] = {}
+    shown: dict[str, str] = {}
+    for gid, label, canonical_label, seen, _ in conn.execute(
+        select(statement).order_by(*statement.c[0:1], statement.c[4])
+    ):
+        if seen:
+            shown.setdefault(gid, canonical_label or label)
+        else:
+            hidden.setdefault(gid, set()).update(
+                str(n).casefold() for n in (label, canonical_label) if n
+            )
+    for gid, group in catalogue.items():
+        if str(group["label"] or "").casefold() in hidden.get(gid, ()):
+            group["label"] = shown.get(gid, gid)
 
 
 def _item_counts(conn: Connection, s: _Slice) -> Optional[dict[int, int]]:

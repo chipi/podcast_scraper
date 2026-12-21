@@ -41,7 +41,7 @@ _TODO_
 
 ## 4. Prediction
 
-Dated: YYYY-MM-DD
+Dated: YYYY-MM-DDTHH:MMZ   (from the clock: date -u +%Y-%m-%dT%H:%MZ)
 
 Integers on the named snapshot for each gating number and the change's own numbers; population
 reached and not reached; trade-rule moves by identity; what must not move.

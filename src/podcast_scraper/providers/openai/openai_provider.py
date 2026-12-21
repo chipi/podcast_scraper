@@ -15,7 +15,7 @@ import logging
 import os
 import re
 import time
-from typing import Any, Dict, List, Optional, Set, TYPE_CHECKING
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple, TYPE_CHECKING
 
 from ... import config, config_constants, models
 
@@ -90,6 +90,13 @@ def _bump_metric(metrics: Optional[Any], name: str, amount: int = 1) -> None:
 #: to "succeed" with a budget that guarantees a truncated, unparsable answer.
 _MIN_USEFUL_OUTPUT_TOKENS = 256
 
+#: The bullets summary prompt whose reply gets a floor (#193a).
+SUMMARY_BULLETS_PROMPT = "openai/summarization/bullets_json_v1"
+#: Its reply floor. The prompt asks for 6-8 bullets of about 45 words, and stored replies run to
+#: 3,286 chars (2,472 since 12-08); 650, the LED reduce default every caller passed, cut two
+#: articles' summaries on prod. 1,536 tokens is 5,376 chars at 3.5 chars a token.
+SUMMARY_BULLETS_REPLY_TOKENS = 1536
+
 #: "maximum context length is 32768 tokens" — vLLM and the OpenAI API both phrase it this way.
 _CONTEXT_LIMIT_RE = re.compile(r"maximum context length is\s+(\d+)\s+tokens", re.IGNORECASE)
 #: "your prompt contains at least 30721 input tokens"
@@ -108,18 +115,56 @@ def _learn_context_limit_from_error(msg: str) -> Optional[int]:
     return n if n > 0 else None
 
 
+def _prompt_tokens_of(
+    kwargs: Dict[str, Any], count_tokens: Optional[Callable[[str], Optional[int]]]
+) -> int:
+    """The request's message contents, counted where *count_tokens* answers, else estimated."""
+    total = 0
+    for msg in kwargs.get("messages") or []:
+        content = str(msg.get("content") or "")
+        if not content:
+            continue
+        counted = count_tokens(content) if count_tokens is not None else None
+        total += counted if isinstance(counted, int) and counted > 0 else estimate_tokens(content)
+    return total
+
+
+def _fits_by_estimate(kwargs: Dict[str, Any], window: int) -> bool:
+    """Whether the request fits *window* on the pessimistic estimate alone, nothing counted."""
+    key = "max_completion_tokens" if "max_completion_tokens" in kwargs else "max_tokens"
+    requested = kwargs.get(key)
+    if not isinstance(requested, int) or requested <= 0:
+        return True
+    return _prompt_tokens_of(kwargs, None) + requested + CONTEXT_MARGIN_TOKENS <= window
+
+
+def _prompt_is_counted(
+    kwargs: Dict[str, Any], count_tokens: Callable[[str], Optional[int]]
+) -> bool:
+    """Whether the backend counts every message of this request, rather than us estimating."""
+    contents = [str(m.get("content") or "") for m in kwargs.get("messages") or []]
+    contents = [c for c in contents if c]
+    return bool(contents) and all(
+        isinstance(n, int) and n > 0 for n in (count_tokens(c) for c in contents)
+    )
+
+
 def _context_clamp_token_budget(
-    kwargs: Dict[str, Any], context_limit: Optional[int], prompt_hint: str = ""
+    kwargs: Dict[str, Any],
+    context_limit: Optional[int],
+    prompt_hint: str = "",
+    count_tokens: Optional[Callable[[str], Optional[int]]] = None,
 ) -> bool:
     """Shrink the request's output budget so prompt + output fits *context_limit*.
 
     Returns True when a clamp was applied (the caller may retry), False otherwise.
 
-    The prompt size is taken from the server's own error text when retrying, and otherwise
-    ESTIMATED from the message characters. The estimate is deliberately pessimistic (3.5
-    chars/token — real English is nearer 4): over-estimating shrinks the reply a little, while
-    under-estimating sends a request that 400s, and one of those two costs an entire episode's
-    stage while the other costs a few tokens of headroom.
+    The prompt is COUNTED with *count_tokens* where the backend can, else estimated at the
+    pessimistic fallback rate (3.15 chars/token). A refusal's "your prompt contains at least N
+    input tokens" is a floor, never the size: vLLM tokenizes only up to limit - max_tokens + 1 and
+    reports that bound (#192: 63,489 then 63,490 on 12-19, each limit - max_tokens + 1; vLLM
+    #42474), so the prompt is the larger of N and the count. ``CONTEXT_MARGIN_TOKENS`` is left for
+    the chat template no count sees.
 
     Refuses to clamp below ``_MIN_USEFUL_OUTPUT_TOKENS``. If the prompt alone leaves less room
     than that, no output budget makes the request valid — the input has to shrink instead, which
@@ -134,18 +179,12 @@ def _context_clamp_token_budget(
     if not isinstance(requested, int) or requested <= 0:
         return False
 
-    prompt_tokens: Optional[int] = None
+    prompt_tokens = _prompt_tokens_of(kwargs, count_tokens)
     m = _PROMPT_TOKENS_RE.search(prompt_hint or "")
     if m:
-        try:
-            prompt_tokens = int(m.group(1))
-        except (TypeError, ValueError):  # pragma: no cover
-            prompt_tokens = None
-    if prompt_tokens is None:
-        chars = sum(len(str(msg.get("content") or "")) for msg in kwargs.get("messages") or [])
-        prompt_tokens = int(chars / 3.5) if chars else 0
+        prompt_tokens = max(prompt_tokens, int(m.group(1)))
 
-    room = context_limit - prompt_tokens
+    room = context_limit - prompt_tokens - CONTEXT_MARGIN_TOKENS
     if room >= requested:
         return False
     if room < _MIN_USEFUL_OUTPUT_TOKENS:
@@ -199,7 +238,11 @@ from ..common.summary_use_case import (
     use_case_prompt_metadata,
     use_case_stage,
 )
-from ..common.token_budget import fit_text_to_token_budget
+from ..common.token_budget import (
+    CONTEXT_MARGIN_TOKENS,
+    estimate_tokens,
+    fit_text_to_token_budget,
+)
 
 # RFC-115: transcript-prefix caching lives in the shared, provider-family-agnostic module so every
 # provider (base siblings + grok/mistral/ollama/anthropic/gemini) relocates the transcript
@@ -544,7 +587,29 @@ class OpenAICompatibleProvider(ExtensibleProvider):
             kwargs.pop("temperature", None)
         # #1893: clamp the OUTPUT budget against a context limit we have learned for this model,
         # before the call. Prevention rather than reaction — see _learn_context_limit_from_error.
-        _context_clamp_token_budget(kwargs, self._context_limits.get(str(model or "")))
+        # #192: the prompt is counted where the backend can count it, not estimated.
+
+        def count(text: str) -> Optional[int]:
+            return self.count_tokens(text, model=str(model) if model else None)
+
+        limit = self._context_limits.get(str(model or ""))
+        # #193a: near the declared window, a COUNTED prompt is clamped against it too, so a call
+        # that will not fit is fixed before its first send. Two gates, cheapest first:
+        # - the pessimistic estimate clears the window: nothing to fix and nothing counted (prod
+        #   declares 65,536 and nearly every call is far under it; counting each one would be a
+        #   /tokenize round trip per call);
+        # - the backend cannot count every message: the 3.15 estimate overcounts 20-25% on corpus
+        #   text, so clamping on it would cut budgets that fit. Those calls keep learning the limit
+        #   from a 400 (#1893), as do calls whose text the estimate undercounts.
+        served = self.served_context_tokens(str(model) if model else None)
+        if (
+            served
+            and served != limit
+            and not _fits_by_estimate(kwargs, served)
+            and _prompt_is_counted(kwargs, count)
+        ):
+            limit = served
+        _context_clamp_token_budget(kwargs, limit, count_tokens=count)
         self._attach_join_metadata(kwargs, stage)
         try:
             return self.client.chat.completions.create(**kwargs)
@@ -583,8 +648,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                 # at most once per process.
                 #
                 # It is exactly backwards. Once the limit is known, a 400 means the up-front clamp
-                # UNDER-counted this particular prompt — and the server's message carries its exact
-                # token count, so that is when a retry is most likely to succeed, not least.
+                # UNDER-counted this particular prompt, so it is re-sized and retried.
                 newly_learned = (
                     isinstance(model, str) and self._context_limits.get(model) != learned
                 )
@@ -599,14 +663,16 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                         model,
                         learned,
                     )
-                # `prompt_hint=msg` makes the clamp use the server's EXACT prompt size instead of
-                # our 3.5 chars/token estimate — the one place the budget is measured, not guessed.
-                if _context_clamp_token_budget(kwargs, learned, prompt_hint=msg):
+                # The message's "at least N" is the server's bound, not the prompt (#192): the clamp
+                # takes the larger of N and the prompt counted (or estimated) here.
+                if _context_clamp_token_budget(
+                    kwargs, learned, prompt_hint=msg, count_tokens=count
+                ):
                     if not newly_learned:
                         logger.warning(
                             "%s: 400 on %s despite a known %d-token limit — the up-front estimate "
-                            "under-counted this prompt. Re-clamping from the server's exact count "
-                            "and retrying.",
+                            "under-counted this prompt. Re-clamping from the larger of the "
+                            "server's bound and the counted prompt, and retrying.",
                             self._PROVIDER_LABEL,
                             model,
                             learned,
@@ -627,7 +693,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                 return self.client.chat.completions.create(**kwargs)
             raise
 
-    def count_tokens(self, text: str) -> Optional[int]:
+    def count_tokens(self, text: str, model: Optional[str] = None) -> Optional[int]:
         """Exact token count from the backend's tokenizer, or ``None`` if it has none (#2050).
 
         ``None`` is not a failure — most backends expose no tokenizer, and the caller falls back
@@ -635,24 +701,19 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         """
         return None
 
-    def served_context_tokens(self) -> Optional[int]:
-        """The best available figure for this deployment's context window, in tokens.
+    def served_context_tokens(self, model: Optional[str] = None) -> Optional[int]:
+        """This deployment's context window for *model* (default the summary model), in tokens.
 
-        Three sources, most-authoritative first (#2050):
-
-        1. ``_context_limits[model]`` — learned from a 400 that named the real limit. The server
-           said this, so nothing beats it.
-        2. ``max_context_tokens`` — declared: discovered from ``GET /v1/models`` where the backend
-           advertises it (VLLMProvider), else configured, else the OpenAI-native default.
-
-        Before this existed the declared value was the hardcoded 128,000 on this class, the learned
-        value started empty and was consulted only inside the retry path, and neither was ever used
-        to size a prompt. So the transport knew the real window and budgeted from a constant anyway.
+        Two sources (#2050): ``_context_limits[model]``, learned from a 400 that named the limit,
+        and ``max_context_tokens``, declared (discovered from ``GET /v1/models`` where the backend
+        advertises it, else configured, else the OpenAI-native default). The smaller wins (#192):
+        a learned limit below the declared one is the server correcting us, while one above it
+        does not widen a window the deployment declared.
         """
-        learned = self._context_limits.get(self.summary_model) if self.summary_model else None
-        if isinstance(learned, int) and learned > 0:
-            return learned
-        return self.max_context_tokens
+        name = model or self.summary_model
+        learned = self._context_limits.get(name) if name else None
+        windows = [w for w in (self.max_context_tokens, learned) if isinstance(w, int) and w > 0]
+        return min(windows) if windows else None
 
     def clip_transcript_to_budget(
         self,
@@ -661,6 +722,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         response_tokens: int,
         instruction_tokens: int = config_constants.GI_QUOTE_INSTRUCTION_TOKEN_RESERVE,
         label: str = "transcript",
+        model: Optional[str] = None,
     ) -> str:
         """Clip *text* to what this deployment can actually hold — COUNTED where possible (#2050).
 
@@ -672,14 +734,14 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         Returns *text* unchanged when the served window is unknown: not knowing is self-correcting
         via the server's 400, whereas guessing is not.
         """
-        window = self.served_context_tokens()
+        window = self.served_context_tokens(model)
         if not window:
             return text
         max_prompt_tokens = window - response_tokens - instruction_tokens
         return fit_text_to_token_budget(
             text,
             max_prompt_tokens,
-            self.count_tokens,
+            lambda t: self.count_tokens(t, model=model),
             label=label,
         )
 
@@ -1325,14 +1387,10 @@ class OpenAICompatibleProvider(ExtensibleProvider):
             max_length,
             lambda n: cloud_structured_max_output_tokens(self.cfg, n, structured=False),
         )
-
-        # #2050: bound the transcript against the served window. `max_length` is the reply budget
-        # and is only known here, which is why the clip lives at this point and not at the caller.
-        # A None budget means the window is not known — send it, and let a 400 name the real limit
-        # for the retry path to clamp against. Never guess a window here.
-        text = self.clip_transcript_to_budget(
-            text, response_tokens=int(max_length), label="summarization transcript"
-        )
+        # #193a: the bullets summary's reply never gets less than its prompt asks for. The clip
+        # (in _fit_summary_prompts) reserves this first budget.
+        reply_floor = self._summary_reply_floor(custom_prompt, use_case)
+        max_length = max(int(max_length), reply_floor)
 
         logger.debug(
             "Summarizing text via OpenAI API (model: %s, max_tokens: %d)",
@@ -1341,22 +1399,22 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         )
 
         try:
-            # Build prompts using prompt_store
-            (
+            # Build prompts using prompt_store, the transcript clipped to the window
+            text, (
                 system_prompt,
                 user_prompt,
                 system_prompt_name,
                 user_prompt_name,
                 paragraphs_min,
                 paragraphs_max,
-            ) = self._build_summarization_prompts(
+            ) = self._fit_summary_prompts(
                 text,
                 episode_title,
                 episode_description,
-                max_length,
-                min_length,
+                int(max_length),
+                int(min_length),
                 custom_prompt,
-                use_case=use_case,
+                use_case,
             )
 
             # Track retries and rate limits
@@ -1412,6 +1470,53 @@ class OpenAICompatibleProvider(ExtensibleProvider):
 
             call_metrics.finalize()
 
+            max_length_retry: Optional[int] = None
+            cut_tokens = (0, 0)
+            if reply_floor and response.choices[0].finish_reason == "length":
+                source_tokens = self.count_tokens(text, model=self.summary_model) or (
+                    estimate_tokens(text)
+                )
+                if max_length >= source_tokens:
+                    # The reply outgrew its source: more budget would only lengthen it.
+                    logger.warning(
+                        "%s: summary run-on: cut at a %d-token reply budget that covers the "
+                        "%d-token source; not retried (#193a). Reply head: %r",
+                        self._PROVIDER_LABEL,
+                        max_length,
+                        source_tokens,
+                        (response.choices[0].message.content or "")[:200],
+                    )
+                elif self._summary_retry_room(messages) <= max_length:
+                    # A transcript clipped to the window leaves the retry no more room than the
+                    # first call had: the clamp would send the same budget again.
+                    logger.warning(
+                        "%s: summary retry skipped: no room past the %d-token budget in the "
+                        "window (#193a)",
+                        self._PROVIDER_LABEL,
+                        max_length,
+                    )
+                else:
+                    logger.warning(
+                        "%s: summary cut at its %d-token reply budget; retrying once at %d (#193a)",
+                        self._PROVIDER_LABEL,
+                        max_length,
+                        max_length * 2,
+                    )
+                    cut_tokens = self._record_cut_summary_cost(response, use_case, pipeline_metrics)
+                    max_length_retry = max_length * 2
+                    _token_kwarg = self._token_kwarg(max_length_retry)
+                    try:
+                        response = retry_with_metrics(
+                            _make_api_call,
+                            max_retries=3,
+                            initial_delay=1.0,
+                            max_delay=30.0,
+                            retryable_exceptions=_safe_openai_retryable(),
+                            metrics=call_metrics,
+                        )
+                    finally:
+                        call_metrics.finalize()
+
             warn_if_truncated(
                 response.choices[0].finish_reason,
                 "openai",
@@ -1435,7 +1540,10 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                     int(completion_tokens) if isinstance(completion_tokens, (int, float)) else 0
                 )
                 if input_tokens > 0 or output_tokens > 0:
-                    call_metrics.set_tokens(input_tokens, output_tokens)
+                    # A retried summary is two paid calls (#193a): the stage's tokens are both.
+                    call_metrics.set_tokens(
+                        input_tokens + cut_tokens[0], output_tokens + cut_tokens[1]
+                    )
 
             cost: Optional[float] = None
             if input_tokens is not None:
@@ -1500,7 +1608,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                 )
 
             # Get prompt metadata for tracking
-            from ...prompts.store import get_prompt_metadata
+            from ...prompts.store import get_prompt_metadata, user_prompt_metadata
 
             prompt_metadata = {}
             if system_prompt_name:
@@ -1514,7 +1622,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                 "paragraphs_max": paragraphs_max,
             }
             user_params.update(self.cfg.summary_prompt_params)
-            prompt_metadata["user"] = get_prompt_metadata(user_prompt_name, params=user_params)
+            prompt_metadata["user"] = user_prompt_metadata(user_prompt_name, params=user_params)
             # A use case records its own templates; the episode summary keeps the above.
             prompt_metadata = use_case_prompt_metadata(self._PROMPT_NS, use_case) or prompt_metadata
 
@@ -1528,6 +1636,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                     "max_length": max_length,
                     "min_length": min_length,
                     "prompts": prompt_metadata,
+                    **({"max_length_retry": max_length_retry} if max_length_retry else {}),
                 },
             }
 
@@ -1639,28 +1748,26 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         from ...kg.llm_extract import (
             build_kg_transcript_system_prompt,
             build_kg_user_prompt,
-            KG_RESPONSE_TOKENS,
-            parse_kg_graph_response,
+            clip_kg_text,
+            kg_response_tokens,
+            parse_kg_reply,
             resolve_kg_model_id,
-            truncate_transcript_for_kg,
         )
 
         max_topics = min(max(1, max_topics), 20)
         max_entities = min(max(1, max_entities), 50)
-        # #2050: derive the KG clip from this deployment's window, not a shared 120,000 literal
-        # that fit no model in particular. Char-derived rather than tokenizer-counted: the KG path
-        # accounts for 0 of the 565 measured context rejections, so a /tokenize round trip per
-        # call is not justified here.
-        text_slice = truncate_transcript_for_kg(
-            text or "",
-            limit=config_constants.transcript_budget_chars(
-                getattr(self, "max_context_tokens", None),
-                response_tokens=KG_RESPONSE_TOKENS,
-            ),
-        )
-        if not text_slice.strip():
-            return None
         model = resolve_kg_model_id(self, params)
+        text_slice = clip_kg_text(
+            self,
+            text,
+            model=model,
+            episode_title=episode_title,
+            max_topics=max_topics,
+            max_entities=max_entities,
+            params=params,
+        )
+        if not text_slice:
+            return None
         user_prompt = build_kg_user_prompt(
             text_slice,
             episode_title or "",
@@ -1688,7 +1795,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                         transcript=text_slice, system_prompt=system_msg, user_prompt=user_prompt
                     ),
                     temperature=0.1,
-                    **self._token_kwarg(2048),
+                    **self._token_kwarg(kg_response_tokens(max_topics, max_entities)),
                     _lf_stage="kg",
                 )
 
@@ -1724,11 +1831,17 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                 self._emit_stage_cost(stage="kg", capability="kg", model=model, response=response)
                 choice = response.choices[0]
                 reply = (choice.message.content or "").strip()
+                ended = getattr(choice, "finish_reason", None)
                 return (
                     reply,
-                    getattr(choice, "finish_reason", None),
-                    parse_kg_graph_response(
-                        reply, max_topics=max_topics, max_entities=max_entities
+                    ended,
+                    parse_kg_reply(
+                        reply,
+                        finish_reason=ended,
+                        provider=self._TELEMETRY_PROVIDER,
+                        max_topics=max_topics,
+                        max_entities=max_entities,
+                        params=params,
                     ),
                 )
 
@@ -1769,6 +1882,117 @@ class OpenAICompatibleProvider(ExtensibleProvider):
             )
             logger.debug("OpenAI extract_kg_graph traceback", exc_info=True)
             return None
+
+    def _summary_reply_floor(
+        self, custom_prompt: Optional[str], use_case: Optional[SummaryUseCase]
+    ) -> int:
+        """The bullets summary's reply floor, or 0 for any other prompt or use case (#193a)."""
+        if use_case is not None or custom_prompt:
+            return 0
+        name = getattr(self.cfg, f"{self._CONFIG_NS}_summary_user_prompt", None)
+        return SUMMARY_BULLETS_REPLY_TOKENS if name == SUMMARY_BULLETS_PROMPT else 0
+
+    def _fit_summary_prompts(
+        self,
+        text: str,
+        episode_title: Optional[str],
+        episode_description: Optional[str],
+        max_length: int,
+        min_length: int,
+        custom_prompt: Optional[str],
+        use_case: Optional[SummaryUseCase],
+    ) -> tuple[str, tuple[str, str, Optional[str], str, int, int]]:
+        """The transcript bounded to the served window, and the summary prompts built around it.
+
+        #2050: the clip lives here because the reply budget is only known in summarize. An
+        unknown window sends the transcript whole, and a 400 names the real limit for the retry
+        path to clamp against; never guess a window. #193a: the reserve beside the reply is this
+        request's own prompt, laid out as sent and counted without the transcript, plus the
+        margin. The fixed 1,024 was under the bullets prompt's overhead, so #192's clamp then cut
+        the floored reply below the floor. The prompts are rebuilt only when the clip cut.
+        """
+
+        def build(transcript: str) -> tuple[str, str, Optional[str], str, int, int]:
+            return self._build_summarization_prompts(
+                transcript,
+                episode_title,
+                episode_description,
+                max_length,
+                min_length,
+                custom_prompt,
+                use_case=use_case,
+            )
+
+        prompts = build(text)
+        if not self.served_context_tokens():
+            return text, prompts
+        messages = self._build_stage_messages(
+            transcript=text, system_prompt=prompts[0], user_prompt=prompts[1]
+        )
+        canonical = text.strip()
+        around = [{"content": str(m.get("content") or "").replace(canonical, "")} for m in messages]
+        overhead = _prompt_tokens_of(
+            {"messages": around}, lambda t: self.count_tokens(t, model=self.summary_model)
+        )
+        clipped = self.clip_transcript_to_budget(
+            text,
+            response_tokens=max_length,
+            instruction_tokens=overhead + CONTEXT_MARGIN_TOKENS,
+            label="summarization transcript",
+        )
+        if clipped == text:
+            return text, prompts
+        return clipped, build(clipped)
+
+    def _summary_retry_room(self, messages: List[Dict[str, Any]]) -> int:
+        """The reply room the window leaves after this request's prompt and the margin (#193a)."""
+        window = self.served_context_tokens(self.summary_model)
+        if not window:
+            return 1 << 30
+        prompt = _prompt_tokens_of(
+            {"messages": messages}, lambda t: self.count_tokens(t, model=self.summary_model)
+        )
+        return int(window) - prompt - CONTEXT_MARGIN_TOKENS
+
+    def _record_cut_summary_cost(
+        self,
+        response: Any,
+        use_case: Optional[SummaryUseCase],
+        pipeline_metrics: Optional[Any],
+    ) -> Tuple[int, int]:
+        """Account for a summary call that was cut and is about to be retried (#193a).
+
+        It is real spend: its own cost row (triggered_guardrail=True, as a call the guardrail
+        rejects would be) and its tokens in the stage aggregate. The retry then records its own.
+        Returns the cut call's (prompt, completion) tokens for the stage's call metrics.
+        """
+        from ...utils import provider_metrics
+
+        usage = getattr(response, "usage", None)
+        raw_in = getattr(usage, "prompt_tokens", None)
+        raw_out = getattr(usage, "completion_tokens", None)
+        prompt_tokens = raw_in if isinstance(raw_in, int) else 0
+        completion_tokens = raw_out if isinstance(raw_out, int) else 0
+        cut_metrics = provider_metrics.ProviderCallMetrics()
+        cut_metrics.set_provider_name(self._TELEMETRY_PROVIDER)
+        provider_metrics.record_provider_call_cost(
+            cut_metrics,
+            None,
+            cfg=self.cfg,
+            provider_type=self._TELEMETRY_PROVIDER,
+            capability="summarization",
+            model=self.summary_model,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            triggered_guardrail=True,
+            response=response,
+            stage=use_case_stage(use_case),
+        )
+        if pipeline_metrics is not None:
+            pipeline_metrics.record_llm_summarization_call(
+                prompt_tokens, completion_tokens, cost_usd=cut_metrics.estimated_cost
+            )
+        return prompt_tokens, completion_tokens
 
     def _build_summarization_prompts(
         self,

@@ -24,6 +24,7 @@ import pytest
 from sqlalchemy import select, update
 
 from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL, ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.enrichment.enrichers import _loaders as L, register_deterministic_enrichers
 from podcast_scraper.enrichment.executor import EnrichmentExecutor, ExecutorOptions
 from podcast_scraper.enrichment.paths import discover_episode_bundles
@@ -37,6 +38,7 @@ from podcast_scraper.enrichment.protocol import (
 )
 from podcast_scraper.enrichment.registry import EnricherRegistry
 from podcast_scraper.server import catalog_cache
+from tests._enrichment_run import assert_run_ok
 from tests.integration.conftest import APP_VALIDATION_CORPUS
 from tests.integration.enrichment.test_loaders_over_rows import _instant
 
@@ -45,13 +47,23 @@ pytestmark = [pytest.mark.integration, pytest.mark.app]
 #: The operator's files: what a corpus dir served from rows still holds.
 OPERATOR_FILES = {"viewer_operator.yaml": "profile: cloud_balanced\n"}
 #: What the run writes about itself there (its event log, summary, health and status, which the
-#: enrichment routes read): no envelope and no pending file.
+#: enrichment routes read): no envelope and no pending file. With Common's enrichers installed,
+#: also news_connection's history, an operator-plane run log that stays a file (Common
+#: docs/wip/enrichers_off_corpus_dir.md, row 24 item 10): no surface reads it back.
 RUN_STATE = [
     ".viewer/enrichment_health.json",
     ".viewer/enrichment_status.json",
     "enrichments/run.jsonl",
     "enrichments/run_summary.json",
 ]
+NEWS_CONNECTION_HISTORY = "enrichments/news_connection_history.jsonl"
+#: The clock both runs are given (each enricher's config ``now``).
+_NOW = "2026-12-01T00:00:00+00:00"
+
+
+def _run_state(enricher_ids: list[str]) -> list[str]:
+    """The run-state files a run of *enricher_ids* leaves in the corpus dir."""
+    return [*RUN_STATE, *([NEWS_CONNECTION_HISTORY] if "news_connection" in enricher_ids else [])]
 
 
 class _ProbeEnricher:
@@ -90,14 +102,19 @@ def _run(root: Path, *, force: bool) -> tuple[Dict[str, Any], list[str]]:
     register_deterministic_enrichers(registry)
     registry.register(_ProbeEnricher())
     ids = registry.all_ids()
+    # One clock for both runs: an enricher whose output depends on the time (a decay, a window,
+    # the instant it records) publishes the same output only at the same ``now`` (item 29).
+    clock = {eid: {"now": _NOW} for eid in ids}
     executor = EnrichmentExecutor(
-        corpus_root=root, registry=registry, enricher_set=EnricherSet(enabled_enrichers=ids)
+        corpus_root=root,
+        registry=registry,
+        enricher_set=EnricherSet(enabled_enrichers=ids, per_enricher_config=clock),
     )
-    bundles = discover_episode_bundles(root)
+    bundles = discover_episode_bundles(root, viewer=Viewer.ADMIN)
     result = asyncio.run(
         executor.run(episode_bundles=bundles, options=ExecutorOptions(force=force))
     )
-    assert result.status == "ok", result.run_summary
+    assert_run_ok(result)
     out: Dict[str, Any] = {}
     for e in map(registry.get, ids):
         writes = e.manifest.writes
@@ -169,10 +186,15 @@ def test_the_nightly_over_rows_publishes_the_outputs_the_files_run_writes(
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     files = tmp_path / "files"
     shutil.copytree(APP_VALIDATION_CORPUS, files)
-    episodes = len(discover_episode_bundles(files))
+    episodes = len(discover_episode_bundles(files, viewer=Viewer.ADMIN))
     by_path, ids = _run(files, force=True)
     want = _keyed(by_path, ids)
-    catalog_cache.cached_catalog(files)
+    # The rows start from what the files run started from: a fresh copy of the same corpus, not
+    # the files run's output. Imported after that run, its storyline registry would be the rows
+    # run's prior, a second run on top of the first (item 29).
+    pristine = tmp_path / "pristine"
+    shutil.copytree(APP_VALIDATION_CORPUS, pristine)
+    catalog_cache.cached_catalog(pristine, viewer=Viewer.ADMIN)
 
     served = _served(tmp_path)
     _over_rows(monkeypatch)
@@ -180,7 +202,7 @@ def test_the_nightly_over_rows_publishes_the_outputs_the_files_run_writes(
         assert _run(served, force=False)[0] == {}
         got = _built(ids)
 
-    assert _files(served) == sorted([*OPERATOR_FILES, *RUN_STATE])
+    assert _files(served) == sorted([*OPERATOR_FILES, *_run_state(ids)])
     assert sorted(got) == sorted(want)
     assert sorted(k for k in want if want[k] != got[k]) == []
     # Not vacuous: both scopes published, and the probe read topics and a duration.
@@ -218,7 +240,7 @@ def test_after_the_seed_the_first_nightly_over_rows_re_runs_only_a_changed_episo
 
     monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     served = _served(tmp_path)
     _over_rows(monkeypatch)
     b, c = enrichment_builds.c, content_items.c
@@ -275,9 +297,12 @@ def _run_one(root: Path, enricher: Any) -> None:
         enricher_set=EnricherSet(enabled_enrichers=[enricher.manifest.id]),
     )
     result = asyncio.run(
-        executor.run(episode_bundles=discover_episode_bundles(root), options=ExecutorOptions())
+        executor.run(
+            episode_bundles=discover_episode_bundles(root, viewer=Viewer.ADMIN),
+            options=ExecutorOptions(),
+        )
     )
-    assert result.status == "ok", result.run_summary
+    assert_run_ok(result)
 
 
 class _EntityLike:
@@ -350,7 +375,7 @@ def test_an_entity_enrichers_full_pass_over_rows_keeps_its_published_rows(
 
     monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     served = _served(tmp_path)
     _over_rows(monkeypatch)
     with corpus_rows_settled():
@@ -376,13 +401,13 @@ def test_after_the_seed_an_entity_enrichers_first_nightly_over_rows_is_a_delta(
 
     monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     served = _served(tmp_path)
     _over_rows(monkeypatch)
     with corpus_rows_settled():
         with rw_engine().begin() as conn:
             seeded = seed_enrichment_inputs(conn)
-        bundles = discover_episode_bundles(served)
+        bundles = discover_episode_bundles(served, viewer=Viewer.ADMIN)
         assert seeded.cursors.get("person_web") == len(bundles) > 0
         before = _published_persons()
         enricher = _EntityLike(_person_web_version())
@@ -440,7 +465,7 @@ def test_a_phase_of_more_publishes_than_pipeline_connections_lands_with_no_wait_
     )
     from tests._corpus_rows import corpus_rows_settled
 
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     served = _served(tmp_path)
     _over_rows(monkeypatch)
     for name, value in (
@@ -501,12 +526,13 @@ def test_a_phase_of_more_publishes_than_pipeline_connections_lands_with_no_wait_
     with corpus_rows_settled():
         result = asyncio.run(
             executor.run(
-                episode_bundles=discover_episode_bundles(served), options=ExecutorOptions()
+                episode_bundles=discover_episode_bundles(served, viewer=Viewer.ADMIN),
+                options=ExecutorOptions(),
             )
         )
         got = _built(ids)
 
-    assert result.status == "ok", result.run_summary
+    assert_run_ok(result)
     assert sorted(got) == sorted(ids), dict(enrichment_rows.OUTCOMES)
     assert outside_while_running[0] == 0
     assert most_by_one_thread[0] == 1

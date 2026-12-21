@@ -260,6 +260,7 @@ def process_transcription_jobs(
                 # ASR-garbled host surnames). cached_hosts already merges feed + config hosts.
                 # #2197: this episode's own authors, never another episode's (hosts_for_episode).
                 job.feed_hosts = sorted(_hosts_for_episode(host_detection_result, job))
+                job.feed_authors = list(getattr(feed, "authors", None) or [])
                 # Stage 2: Use provider if available, otherwise fall back to direct model
                 # For backward compatibility, we pass both provider and model
                 # transcribe_media_to_text will use provider if available
@@ -597,6 +598,7 @@ def process_transcription_jobs_concurrent(  # noqa: C901
             # Anchor the roster with the feed-stated hosts (see the sequential path above).
             # #2197: this episode's own authors, never another episode's (hosts_for_episode).
             job.feed_hosts = sorted(_hosts_for_episode(host_detection_result, job))
+            job.feed_authors = list(getattr(feed, "authors", None) or [])
             success, transcript_path, bytes_downloaded = transcribe_media_to_text(
                 job,
                 cfg,

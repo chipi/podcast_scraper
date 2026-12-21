@@ -37,6 +37,7 @@ else:
     Episode = models.Episode  # type: ignore[assignment]
     TranscriptionJob = models.TranscriptionJob  # type: ignore[assignment]
 from podcast_scraper.utils.corpus_walk import corpus_rglob
+from podcast_scraper.workflow.run_key import run_key_of
 
 from .. import stage_hooks
 from ..exceptions import ProviderError, ProviderRuntimeError
@@ -52,7 +53,7 @@ from ..utils import audio_fingerprint, filesystem
 from ..utils.audio_payload_limits import is_provider_audio_payload_limit_error
 from ..utils.corpus_incidents import append_corpus_incident
 from ..utils.log_redaction import format_exception_for_log, redact_for_log
-from . import episode_park, run_index
+from . import episode_park, run_index, transcript_writes
 
 logger = logging.getLogger(__name__)
 
@@ -814,7 +815,9 @@ def _save_transcript_file(
         job.idx, job.ep_title_safe, run_suffix, effective_output_dir
     )
     # write_file() now logs detailed I/O metrics: file path, bytes, elapsed time
-    filesystem.write_file(out_path, text.encode("utf-8"), pipeline_metrics=pipeline_metrics)
+    transcript_writes.write_transcript_bytes(
+        out_path, text.encode("utf-8"), pipeline_metrics=pipeline_metrics
+    )
     rel_path = os.path.relpath(out_path, effective_output_dir)
     return rel_path
 
@@ -841,8 +844,7 @@ def _save_transcript_segments_file(
     base, _ = os.path.splitext(full_path)
     segments_path = base + ".segments.json"
     try:
-        with open(segments_path, "w", encoding="utf-8") as f:
-            json.dump(segments, f, indent=0, allow_nan=False)
+        transcript_writes.write_transcript_json(segments_path, segments, indent=0, allow_nan=False)
         logger.debug("Saved transcription segments for GIL timestamps: %s", segments_path)
     except OSError as e:
         # WARNING, not debug: a missing .segments.json silently zeroes GI quote
@@ -1218,6 +1220,7 @@ def _write_processing_manifest(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
+            run_key=run_key_of(cfg),
         )
 
     # --- Diarization: speaker count + speech seconds, from the diarizer's own result ---
@@ -1239,6 +1242,7 @@ def _write_processing_manifest(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
+            run_key=run_key_of(cfg),
         )
     elif num_spk is not None or speech_s is not None:
         diar = pm.stage_block(
@@ -1271,6 +1275,7 @@ def _write_processing_manifest(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
+            run_key=run_key_of(cfg),
         )
 
     # --- Naming: detected-vs-named + attribution health, from the roster's own diagnostics ---
@@ -1334,6 +1339,7 @@ def _write_processing_manifest(
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
+            run_key=run_key_of(cfg),
         )
 
 
@@ -1490,9 +1496,9 @@ def _invalidate_translation(
                 continue
             if _os.path.isfile(canon_abs):
                 stale = f"{canon_abs}.stale.tmp"
-                _os.replace(canon_abs, stale)
+                transcript_writes.replace_transcript(canon_abs, stale)
                 stashed.append(stale)
-            _os.replace(src_abs, canon_abs)
+            transcript_writes.replace_transcript(src_abs, canon_abs)
             moved.append((canon_abs, src_abs))
     except OSError as exc:
         logger.warning(
@@ -1503,12 +1509,12 @@ def _invalidate_translation(
         )
         for canon_abs, src_abs in reversed(moved):
             try:
-                _os.replace(canon_abs, src_abs)
+                transcript_writes.restore_transcript(canon_abs, src_abs)
             except OSError:
                 logger.warning("    rollback failed for %s", canon_abs, exc_info=True)
         for stale in reversed(stashed):
             try:
-                _os.replace(stale, stale[: -len(".stale.tmp")])
+                transcript_writes.restore_transcript(stale, stale[: -len(".stale.tmp")])
             except OSError:
                 logger.warning("    could not restore %s", stale, exc_info=True)
         return
@@ -1516,6 +1522,7 @@ def _invalidate_translation(
     for stale in stashed:
         try:
             _os.remove(stale)
+            transcript_writes.discard(stale)
         except OSError:
             logger.warning("    stale translation left behind at %s", stale)
     logger.info(
@@ -1674,6 +1681,7 @@ def _check_transcript_cache(
         provider_name=provider_name,
         model=model,
         preprocessing=preprocessing_fingerprint(cfg),
+        speakers=_speaker_stage_fingerprint(cfg),
     )
     if cached_entry:
         cached_transcript, cached_segments = cached_entry
@@ -2242,6 +2250,18 @@ def _preprocess_audio_if_needed(
     return media_for_transcription
 
 
+def _speaker_stage_fingerprint(cfg: config.Config) -> str:
+    """What the speaker stage after ASR will do to this run's transcript, for the cache key (#2775).
+
+    A cache hit returns before that stage, so a stored result must have been through the same
+    one: ``dz=off`` when nothing diarizes (diarization off, or no stage loaded, as for Public
+    alone), else the diarization provider.
+    """
+    if cfg.diarize and stage_hooks.provides_speakers_after_asr():
+        return f"dz={cfg.diarization_provider}"
+    return "dz=off"
+
+
 def _transcript_cache_identity(
     transcription_provider: Any, cfg: config.Config, *, produced: bool
 ) -> Tuple[Optional[str], Optional[str]]:
@@ -2369,6 +2389,7 @@ def _save_transcript_to_cache_if_needed(
     segments: Optional[List[Dict[str, Any]]] = None,
     *,
     media_for_transcription: Optional[str],
+    diarization_error: Optional[str] = None,
 ) -> None:
     """Save transcript to cache if caching is enabled AND the cache key would be honest (#35).
 
@@ -2383,8 +2404,18 @@ def _save_transcript_to_cache_if_needed(
             required — no default — because a default is exactly how this bug got here: the
             helper was handed ``temp_media`` and had no way to know whether that was what the
             provider saw. A new call site must state it.
+        diarization_error: Set when the speaker stage failed (#2775). The result then has no
+            speakers, and a key naming the diarizer would replay it to every later run.
     """
     if not (cfg.transcript_cache_enabled and temp_media and os.path.exists(temp_media)):
+        return
+    if diarization_error:
+        logger.warning(
+            "[%s] Not caching transcript: diarization failed (%s), so it carries no speakers. "
+            "The transcript is still used for this run.",
+            job.idx,
+            diarization_error,
+        )
         return
     if _preprocessing_fingerprint_would_lie(cfg, temp_media, media_for_transcription):
         # The transcript is fine and this run uses it. It just must not be REPLAYED under a key
@@ -2413,6 +2444,7 @@ def _save_transcript_to_cache_if_needed(
             cache_dir=cache_dir,
             segments=segments,
             preprocessing=preprocessing_fingerprint(cfg),
+            speakers=_speaker_stage_fingerprint(cfg),
         )
         logger.debug("[%s] Saved transcript to cache (hash=%s)", job.idx, audio_hash)
     except Exception as exc:
@@ -2528,6 +2560,7 @@ def _append_transcription_incident(
         feed_url=cfg.rss_url,
         episode_id=episode_id,
         episode_idx=episode_idx,
+        run_key=run_key_of(cfg),
     )
     if category == "hard" and stage == "transcription":
         episode_park.note_failure(
@@ -2575,6 +2608,7 @@ def _skip_parked_episode(
         feed_url=cfg.rss_url,
         episode_id=episode_id,
         episode_idx=int(episode.idx),
+        run_key=run_key_of(cfg),
     )
     _mark_episode_skipped_existing(episode, cfg, pipeline_metrics, reason)
     return True
@@ -2602,6 +2636,7 @@ def _append_preprocessing_incident(
         feed_url=cfg.rss_url,
         episode_id=episode_id,
         episode_idx=episode_idx,
+        run_key=run_key_of(cfg),
     )
 
 
@@ -3372,9 +3407,10 @@ def _relabel_cleaned_transcript(
         return  # no speaker labels at all — nothing names anyone
     try:
         if exact:
-            cleaned.write_text("\n".join(out), encoding="utf-8")
+            transcript_writes.write_transcript_text(cleaned, "\n".join(out))
         else:
             cleaned.unlink()
+            transcript_writes.discard(cleaned)
             logger.info(
                 "[%s] relabel: removed %s — its speaker labels no longer map onto the transcript",
                 idx,
@@ -3500,8 +3536,6 @@ def _refetch_and_reparse_transcript(
     from the type would pick wrong; parsing each candidate and keeping the first that yields two or
     more distinct speakers cannot.
     """
-    import json as _json
-
     from ..transcript_formats import parse_srt, parse_webvtt
 
     txt_path = _existing_transcript_for(job, effective_output_dir, "retranscript_only")
@@ -3593,8 +3627,8 @@ def _refetch_and_reparse_transcript(
         return False, None, 0
 
     seg_path = txt_path.with_name(txt_path.name[: -len(".txt")] + ".segments.json")
-    txt_path.write_text(plain, encoding="utf-8")
-    seg_path.write_text(_json.dumps(segments, ensure_ascii=False), encoding="utf-8")
+    transcript_writes.write_transcript_text(txt_path, plain)
+    transcript_writes.write_transcript_json(seg_path, segments, ensure_ascii=False)
     logger.info(
         "[%s] retranscript_only: rewrote %s with %d speaker(s); relabelling",
         job.idx,
@@ -4050,7 +4084,9 @@ def _remove_stale_derivatives(txt_path: Path) -> None:
         ".adfree.turns.json",
     ):
         try:
-            txt_path.with_name(stem + suffix).unlink(missing_ok=True)
+            stale = txt_path.with_name(stem + suffix)
+            stale.unlink(missing_ok=True)
+            transcript_writes.discard(stale)
         except OSError as exc:
             logger.warning("repunctuate_only: could not remove stale %s%s: %s", stem, suffix, exc)
 
@@ -4091,18 +4127,22 @@ def _commit_repunctuated_transcript(
         _save_transcript_segments_file(segments, stage_rel, root)
         if not staged_segments.is_file():
             raise OSError(f"could not stage {staged_segments.name}")
-        staged_text.write_text(text, encoding="utf-8")
+        transcript_writes.write_transcript_text(staged_text, text)
         if language and primary_language(language) != "en":
             _invalidate_translation(rel, root, language)
-        os.replace(staged_segments, canonical_segments)
+        transcript_writes.replace_transcript(staged_segments, canonical_segments)
         try:
-            os.replace(staged_text, txt_path)
+            transcript_writes.replace_transcript(staged_text, txt_path)
         except OSError:
-            canonical_segments.write_bytes(source.raw)
+            # The old segments go back; the text never moved, so nothing of this run's is left.
+            transcript_writes.write_transcript_bytes(canonical_segments, source.raw)
+            transcript_writes.discard(canonical_segments)
             raise
     finally:
         staged_segments.unlink(missing_ok=True)
+        transcript_writes.discard(staged_segments)
         staged_text.unlink(missing_ok=True)
+        transcript_writes.discard(staged_text)
 
 
 def _patch_asr_provenance(
@@ -4154,7 +4194,8 @@ def _patch_manifest_asr_block(
 
     root = str(txt_path.parent.parent)
     rel = os.path.relpath(str(txt_path), root)
-    block = pm.read_stage(root, rel, "asr")
+    episode_id, _idx = _episode_id_and_idx_for_incident(job, cfg)
+    block = pm.read_stage(root, rel, "asr", episode_id=episode_id)
     if block is None:
         logger.info("repunctuate_only: no asr block in the manifest for %s; left alone", rel)
         return
@@ -4164,7 +4205,6 @@ def _patch_manifest_asr_block(
         metrics.get("punctuation_windows_repaired") or 0
     ) + int(repaired)
     block["metrics"] = metrics
-    episode_id, _idx = _episode_id_and_idx_for_incident(job, cfg)
     pm.update_stage(
         root,
         rel,
@@ -4173,6 +4213,7 @@ def _patch_manifest_asr_block(
         episode_id=episode_id,
         feed_id=getattr(cfg, "rss_url", None),
         run_id=run_id,
+        run_key=run_key_of(cfg),
         quality_flags=["asr_punctuation_repaired"] if repaired else (),
         drop_flags=() if remaining else ("asr_partly_unpunctuated",),
     )
@@ -4722,6 +4763,7 @@ def transcribe_media_to_text(
             # What the provider ACTUALLY received, which is not always what preprocessing was
             # asked to produce (#35).
             media_for_transcription=media_for_transcription,
+            diarization_error=dz_error,
         )
 
         # Record transcription time if metrics available
@@ -5083,7 +5125,8 @@ def _record_language_refusal(
     *,
     detected: Optional[str] = None,
 ) -> None:
-    """Record the refusal so the next run does not repeat it. Never raises (a failure path)."""
+    """Record the refusal so the next run does not repeat it, and its ``run_item_outcomes`` row.
+    Never raises (a failure path), except for the row under ``PODCAST_CORPUS_WRITE_STRICT``."""
     try:
         path = _language_refusal_path(episode, cfg)
         if path is None:
@@ -5104,6 +5147,29 @@ def _record_language_refusal(
             )
     except Exception:  # noqa: BLE001 - the refusal itself is already recorded and logged
         logger.warning("could not record the language refusal", exc_info=True)
+    try:
+        from podcast_scraper.workflow.helpers import get_episode_id_from_episode
+
+        episode_id, _ = get_episode_id_from_episode(episode, cfg.rss_url or "")
+    except Exception:  # noqa: BLE001 - no id, no row; the record file is written
+        return
+    # Outside the guard above: with PODCAST_CORPUS_WRITE_STRICT set a failed row is meant to raise.
+    from podcast_scraper.db.operations_rows import record_run_item_outcome
+
+    record_run_item_outcome(
+        run_key_of(cfg),
+        cfg.rss_url,
+        episode_id,
+        "language_refused",
+        # What the record file holds: the skip gate compares ``requested`` with the language
+        # declared now (item 46).
+        {
+            "requested": primary_language(transcription_language(cfg) or ""),
+            "detail": detail,
+            "title": getattr(episode, "title", None),
+            "detected": detected,
+        },
+    )
 
 
 def _withdraw_served_runs(
@@ -5151,11 +5217,34 @@ def _withdraw_served_runs(
 def _still_refused(
     episode: Episode, cfg: config.Config  # type: ignore[valid-type]
 ) -> Optional[str]:
-    """The refusal record's path when the episode was refused under the language declared NOW.
+    """Where the refusal is recorded, when the episode was refused under the language declared NOW.
 
     A changed declaration (an override, a corrected feed tag) is the operator's answer to the
     refusal, so the episode is tried again; an unreadable record is ignored rather than trusted.
+    With a pipeline database the record is the episode's newest ``language_refused`` outcome row
+    (batch 3 item 46), and the record file when it has none: a refusal written before item 46 that
+    migration 0079 could not tie to an episode id (the file is named by a hash of the id and does
+    not hold it) stays a refusal, so the DGX is not asked again (database, 2026-12-12).
     """
+    from podcast_scraper.db.settings import pipeline_is_configured
+
+    now = primary_language(transcription_language(cfg) or "")
+    if pipeline_is_configured():
+        from podcast_scraper.db.operations_rows import latest_refusal
+        from podcast_scraper.workflow.helpers import get_episode_id_from_episode
+
+        try:
+            episode_id, _ = get_episode_id_from_episode(episode, cfg.rss_url or "")
+            detail = latest_refusal(str(episode_id))
+        except Exception:  # noqa: BLE001 - no usable record: proceed as if none
+            logger.warning("could not read the language refusal row", exc_info=True)
+            return None
+        if detail is not None:
+            return (
+                f"run_item_outcomes language_refused {episode_id}"
+                if detail.get("requested") == now
+                else None
+            )
     try:
         path = _language_refusal_path(episode, cfg)
         if path is None or not os.path.exists(path):
@@ -5164,7 +5253,6 @@ def _still_refused(
             record = json.load(fh)
     except Exception:  # noqa: BLE001 - no usable record: proceed as if none
         return None
-    now = primary_language(transcription_language(cfg) or "")
     return path if record.get("requested") == now else None
 
 
@@ -5491,8 +5579,8 @@ def _write_transcript_file(
 
     try:
         # Note: pipeline_metrics not available in this function,
-        # but write_file will still log I/O time
-        filesystem.write_file(out_path, data, pipeline_metrics=None)
+        # but write_transcript_bytes will still log I/O time
+        transcript_writes.write_transcript_bytes(out_path, data, pipeline_metrics=None)
         logger.info(f"    saved: {out_path}")
         # Return relative path from output_dir
         rel_path = os.path.relpath(out_path, effective_output_dir)
@@ -5511,10 +5599,14 @@ TRANSCRIPT_LACKS_SPEAKERS = "rejected_no_speaker_turns"
 #: ends and no capitals degrades everything that needs sentences, and our own transcription of the
 #: audio does better. Same fall-through.
 TRANSCRIPT_UNPUNCTUATED = "rejected_unpunctuated"
+#: ...and when it is a container we cannot turn into text (.html, .json; #1975). Without its own
+#: source the caller read the refusal as a failed download and never transcribed the episode.
+TRANSCRIPT_UNUSABLE_FORMAT = "rejected_unusable_format"
 #: Every refusal, and the reason recorded for it in the show events.
 _REFUSED_TRANSCRIPT_REASONS = {
     TRANSCRIPT_LACKS_SPEAKERS: "no_speaker_turns",
     TRANSCRIPT_UNPUNCTUATED: "unpunctuated",
+    TRANSCRIPT_UNUSABLE_FORMAT: "unusable_format",
 }
 
 
@@ -5545,6 +5637,7 @@ def process_transcript_download(
     feed_hosts: Optional[List[str]] = None,
     speaker_detection_ran: Optional[bool] = None,
     pipeline_metrics: Any = None,
+    feed_authors: Optional[List[str]] = None,
 ) -> tuple[bool, Optional[str], Optional[str], int]:
     """Download and save a transcript file.
 
@@ -5735,6 +5828,7 @@ def process_transcript_download(
                 detected_speaker_names=detected_speaker_names,
                 metadata_named=metadata_named,
                 feed_hosts=feed_hosts,
+                feed_authors=feed_authors,
                 unbindable_hosts=getattr(episode, "unbindable_hosts", None),
                 detection_ran=speaker_detection_ran,
                 episode_title=getattr(episode, "title", None),
@@ -5836,7 +5930,7 @@ def process_transcript_download(
             ext,
             len(data),
         )
-        return False, None, None, bytes_downloaded
+        return False, None, TRANSCRIPT_UNUSABLE_FORMAT, bytes_downloaded
 
     if _refuse_unpunctuated(episode, data.decode("utf-8", errors="replace"), ext or "plain text"):
         return False, None, TRANSCRIPT_UNPUNCTUATED, bytes_downloaded
@@ -5875,6 +5969,7 @@ def process_episode_download(
     detected_speaker_names: Optional[List[str]] = None,
     metadata_named: Optional[List[str]] = None,
     feed_hosts: Optional[List[str]] = None,
+    feed_authors: Optional[List[str]] = None,
     pipeline_metrics=None,
 ) -> tuple[bool, Optional[str], Optional[str], int]:
     """Process a single episode: download transcript or prepare for Whisper transcription.
@@ -5946,6 +6041,7 @@ def process_episode_download(
             detected_speaker_names=detected_speaker_names,
             metadata_named=metadata_named,
             feed_hosts=feed_hosts,
+            feed_authors=feed_authors,
             speaker_detection_ran=detection_ran,
             pipeline_metrics=pipeline_metrics,
         )
@@ -5979,6 +6075,7 @@ def process_episode_download(
                     detected_speaker_names=detected_speaker_names,
                     metadata_named=metadata_named,
                     feed_hosts=feed_hosts,
+                    feed_authors=feed_authors,
                     speaker_detection_ran=detection_ran,
                     pipeline_metrics=pipeline_metrics,
                 )

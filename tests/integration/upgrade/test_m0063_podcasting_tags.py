@@ -63,7 +63,7 @@ def _corpus(engine: Engine, root: Path, docs: List[Dict[str, Any]]) -> None:
     for n, doc in enumerate(docs, 1):
         _write(root, f"000{n} - {doc['episode']['title']}", doc, body="Hello there. " * 20)
     with engine.begin() as c:
-        report = import_corpus(c, root, registry=_REGISTRY)
+        report = import_corpus(c, root, registry=_REGISTRY, unlisted="review")
     assert [r for r in report.refused if r[0].startswith("feeds/")] == []
 
 

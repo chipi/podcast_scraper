@@ -164,6 +164,9 @@ class TranscriptionJob:
     # diarization roster so an ASR-garbled host surname canonicalizes to the feed's spelling.
     # Set on the transcription path from host_detection_result.cached_hosts.
     feed_hosts: Optional[List[str]] = None
+    # The feed's ``itunes:author`` names, as parsed. The speaker stage reads a stated host from them
+    # when the episode's own host list is empty (P9-FAP). Set on the transcription path.
+    feed_authors: Optional[List[str]] = None
     # Did the speaker-detection stage actually run for this episode? (#1647)
     #
     # ``detected_speaker_names`` cannot answer this: it is empty both when detection ran and

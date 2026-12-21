@@ -16,6 +16,8 @@ from typing import Any, Dict, List, Tuple
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
+
 pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient  # noqa: E402
@@ -44,11 +46,11 @@ def test_a_shows_episodes_come_from_the_source_node_only_rows_have(
 ) -> None:
     from tests._corpus_rows import corpus_rows_settled
 
-    row = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)[0]
+    row = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)[0]
     podcast = f"podcast:{row.feed_id}"
     same_show = {
         f"episode:{r.episode_id}"
-        for r in catalog_cache.cached_catalog(APP_VALIDATION_CORPUS)
+        for r in catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
         if r.feed_id == row.feed_id
     }
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)

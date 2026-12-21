@@ -1,0 +1,19 @@
+-- spot_checks_r2.sql on c0080_r4 after the apply
+ item_id | seq |       label       |                text_head                 | ok 
+---------+-----+-------------------+------------------------------------------+----
+     277 | 134 | Dominic Sandbrook | Dominic Sandbrook: An artillery officer. | t
+     277 | 136 | Tom Holland       | Tom Holland: An artillery officer.      +| t
+         |     |                   |                                          | 
+    1640 |  40 | Kevin Roose       | Kevin Roose: hanging around 50%.        +| t
+         |     |                   |                                          | 
+(3 rows)
+
+-- the 18 file-era digests after (want 18 null)
+18|18
+-- their receipts hold the old digest (want 18)
+18
+-- 2312 turns md5 on c_mv_b and c0080_r4 (want equal)
+e73ac0f1c2477783265171643ebb03bc
+e73ac0f1c2477783265171643ebb03bc
+-- 280 SPEAKER_01 turn labels after (want Tom Holland only)
+Tom Holland|45

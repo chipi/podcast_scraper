@@ -21,7 +21,7 @@ pytestmark = [pytest.mark.unit]
 REPO = Path(__file__).resolve().parents[4]
 MIG = "src/podcast_scraper/upgrade/migrations/m0099_x.py"
 DONE = {s: f"done for step {s}" for s in cg.LANDING_STEPS}
-DONE["4"] = "Dated: 2026-10-18\n\nS1n 1786 -> 7."
+DONE["4"] = "Dated: 2026-10-18T06:00Z\n\nS1n 1786 -> 7."
 DONE["8"] = "Verdict: GO\n\nthe reviewer's reasons; outcome {sha}"
 
 
@@ -162,6 +162,37 @@ def test_a_landed_record_no_longer_opens_the_path(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     _record(root, "0099_x", "full", DONE, status="landed")
     assert "no open change record" in cg.check_edit(root, [MIG])[0]
+
+
+def _measured_with_another_ready(root: Path, status: str) -> None:
+    _record(root, "0099_x", "full", {s: DONE[s] for s in cg.PRE_BUILD_STEPS}, status=status)
+    gate = root / "docs/wip/changes/0099_x.gate.json"
+    gate.write_text(json.dumps({"computed_class": "full", "measured_at": "2026-10-18T08:00:00"}))
+    _record(root, "hook_y", "full", {s: DONE[s] for s in cg.PRE_BUILD_STEPS})
+
+
+def test_a_withdrawn_measured_record_no_longer_guards_its_paths(tmp_path: Path) -> None:
+    """Withdrawn: the change will never run (0057-0062 and 0064, operator 2026-12-02), so another
+    ready record may write its files; while it was open, it refused them."""
+    root = _repo(tmp_path)
+    _measured_with_another_ready(root, "open")
+    assert cg.check_edit(root, [MIG])
+    _measured_with_another_ready(root, "withdrawn")
+    assert cg.check_edit(root, [MIG]) == []
+
+
+def test_a_withdrawn_record_alone_does_not_open_the_path(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _record(root, "0099_x", "full", DONE, status="withdrawn")
+    assert "no open change record" in cg.check_edit(root, [MIG])[0]
+
+
+def test_a_withdrawn_migration_never_lands(tmp_path: Path) -> None:
+    """Withdrawn is not landed: a registered migration whose record is withdrawn is refused."""
+    root = _repo(tmp_path)
+    _record(root, "0099_x", "full", DONE, status="withdrawn")
+    _gate(root, "0099_x", "full")
+    assert "withdrawn" in cg.check_landing(root, ["0099_x"])[0]
 
 
 @pytest.mark.parametrize(
@@ -615,6 +646,7 @@ def test_the_hook_gates_a_checkout_that_has_no_gate_module_of_its_own(
     hook = _hook()
     call = {"tool_name": "Edit", "cwd": "/", "tool_input": {"file_path": str(root / EXT)}}
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(call)))
+    monkeypatch.setattr(sys, "argv", ["hook"])
     assert hook.main() == 0
     out = capsys.readouterr().out
     if with_record:
@@ -669,3 +701,197 @@ def test_measured_at_falls_back_to_the_gate_file_time_in_utc(tmp_path: Path) -> 
     got = cg._measured_at(cg.Record(path=record, meta={}))
     assert got == datetime.fromtimestamp(1763380000, timezone.utc)
     assert got is not None and got.tzinfo is not None
+
+
+def test_a_written_change_needs_only_an_open_record_listing_it(tmp_path: Path) -> None:
+    """What CI and gates-changed check over a diff: a record, not its readiness. A migration
+    measured after its code was written must not fail for that code; a landed record no longer
+    opens the path to a new change."""
+    root = _repo(tmp_path)
+    assert cg.unrecorded(root, ["src/podcast_scraper/server/app_cache_warm.py"]) == []
+    [why] = cg.unrecorded(root, [MIG])
+    assert "no open change record" in why
+    _record(root, "0099_x", "full", {s: cg.TODO for s in cg.PRE_BUILD_STEPS})
+    assert cg.unrecorded(root, [MIG]) == []
+    gate = root / "docs/wip/changes/0099_x.gate.json"
+    gate.write_text(json.dumps({"computed_class": "full", "measured_at": "2026-10-18T08:00:00"}))
+    assert cg.check_edit(root, [MIG]) and cg.unrecorded(root, [MIG]) == []
+    _record(root, "0099_x", "full", DONE, status="landed")
+    assert len(cg.unrecorded(root, [MIG])) == 1
+
+
+def _git(root: Path, *args: str) -> None:
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+        cwd=root,
+        check=True,
+        capture_output=True,
+    )
+
+
+def test_the_hook_fails_a_diff_that_changes_content_code_with_no_record(tmp_path: Path) -> None:
+    """d2005461b (2026-12-19): a script wrote ``upgrade/file_rewrite.py``, which neither the edit
+    hook nor an uninstalled pre-commit hook saw. ``--diff`` (CI) and ``--files`` (gates-changed)
+    catch it from the change itself."""
+    root = _repo(tmp_path)
+    _git(root, "init", "-q")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "base")
+    (root / MIG).parent.mkdir(parents=True)
+    (root / MIG).write_text("x = 1\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "an unrecorded change")
+    hook = [sys.executable, str(REPO / "scripts/hooks/corpus_change_gate_hook.py"), "--root"]
+    red = subprocess.run([*hook, str(root), "--diff", "HEAD^1"], capture_output=True, text=True)
+    assert red.returncode == 1 and f"{MIG} is content code" in red.stderr
+    named = subprocess.run([*hook, str(root), "--files", MIG], capture_output=True, text=True)
+    assert named.returncode == 1
+    _record(root, "0099_x", "light", {"0": "why light"})
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "its record")
+    green = subprocess.run([*hook, str(root), "--diff", "HEAD~2"], capture_output=True, text=True)
+    assert green.returncode == 0, green.stderr
+
+
+@pytest.mark.parametrize(
+    ("args", "stdin"),
+    [
+        (["--no-such-flag", "HEAD^1"], ""),
+        (["--no-such-flag", "HEAD^1"], '{"tool_name": "Bash", "tool_input": {"command": "ls"}}'),
+        ([], ""),
+        ([], "not json"),
+        ([], "{}"),
+        ([], '{"tool_input": {"command": "ls"}}'),
+        (["--files"], ""),
+        (["--files", "--base", "HEAD"], ""),
+        (["--diff"], ""),
+        (["--root"], ""),
+        (["--range"], ""),
+        (["--files", "x.py", "--base"], ""),
+        (["--diff", "--root", "."], ""),
+    ],
+    ids=[
+        "unknown-flag",
+        "unknown-flag-with-a-call",
+        "empty-input",
+        "invalid-input",
+        "empty-call",
+        "call-without-tool-name",
+        "files-without-paths",
+        "files-before-a-flag",
+        "diff-last",
+        "root-last",
+        "range-last",
+        "base-last",
+        "diff-without-a-value",
+    ],
+)
+def test_the_hook_fails_a_call_it_cannot_read(args: list, stdin: str) -> None:
+    """Common's CI ran ``--diff`` against a hook with no ``--diff`` (2026-12-20): the flag fell
+    through to the tool-call path, which read an empty stdin and passed. A flag the hook does not
+    know, or input that is not a tool call, is an error: exit 2, which also blocks a tool call."""
+    run = subprocess.run(
+        [sys.executable, str(REPO / "scripts/hooks/corpus_change_gate_hook.py"), *args],
+        input=stdin,
+        capture_output=True,
+        text=True,
+    )
+    assert run.returncode == 2, (run.returncode, run.stderr)
+    assert "corpus change gate:" in run.stderr
+    assert "Traceback" not in run.stderr
+
+
+def _flip_repo(tmp_path: Path, *, open_at_base: bool) -> Path:
+    """A base commit, then one change that adds ``MIG`` and leaves its record ``landed``: the
+    record either was open at the base (the change lands it) or is born landed in the change."""
+    root = _repo(tmp_path)
+    if open_at_base:
+        _record(root, "0099_x", "light", {"0": "why light"})
+    _git(root, "init", "-q")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "base")
+    (root / MIG).parent.mkdir(parents=True)
+    (root / MIG).write_text("x = 1\n", encoding="utf-8")
+    _record(root, "0099_x", "light", {"0": "why light"}, status="landed")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "the code, and its record landed")
+    return root
+
+
+@pytest.mark.parametrize("open_at_base", [True, False], ids=["landed-in-the-change", "born-landed"])
+def test_a_record_open_at_the_base_covers_a_change_that_lands_it(
+    tmp_path: Path, open_at_base: bool
+) -> None:
+    """Reviewer of 324a7181f (2026-12-20): a PR that lands its code and flips its record to
+    ``landed`` failed CI, the record listing the file (as a5191c102 and bc8ab25b9 would have). A
+    record open at the base covers; one added already landed does not (written before the code)."""
+    root = _flip_repo(tmp_path, open_at_base=open_at_base)
+    hook = [sys.executable, str(REPO / "scripts/hooks/corpus_change_gate_hook.py"), "--root"]
+    for args in (["--diff", "HEAD^1"], ["--base", "HEAD^1", "--files", MIG]):
+        run = subprocess.run([*hook, str(root), *args], capture_output=True, text=True)
+        assert run.returncode == (0 if open_at_base else 1), (args, run.stderr)
+
+
+def _ci_step() -> str:
+    import yaml
+
+    jobs = yaml.safe_load((REPO / ".github/workflows/python-app.yml").read_text(encoding="utf-8"))
+    for step in jobs["jobs"]["lint"]["steps"]:
+        if step.get("name") == "Content code changed under a change record":
+            return str(step["run"])
+    raise AssertionError("the change-record step is gone from python-app.yml")
+
+
+@pytest.mark.parametrize("event", ["workflow_dispatch", "push"])
+def test_ci_diffs_a_run_with_no_before_against_the_default_branch(
+    tmp_path: Path, event: str
+) -> None:
+    """Reviewer of 324a7181f: a dispatch or a new branch's first push printed "no base to diff" and
+    passed unchecked. It diffs against the merge base with the default branch instead."""
+    origin = tmp_path / "origin.git"
+    _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    (tmp_path / "work").mkdir()
+    root = _repo(tmp_path / "work")
+    _git(root, "init", "-q", "-b", "main")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "base")
+    _git(root, "remote", "add", "origin", str(origin))
+    _git(root, "push", "-q", "origin", "main")
+    _git(root, "checkout", "-qb", "feature")
+    (root / MIG).parent.mkdir(parents=True)
+    (root / MIG).write_text("x = 1\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "an unrecorded change")
+    hook = f'"{sys.executable}" "{REPO}/scripts/hooks/corpus_change_gate_hook.py" --root "$PWD"'
+    script = _ci_step().replace("python3 scripts/hooks/corpus_change_gate_hook.py", hook)
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "EVENT": event, "DEFAULT": "main"}
+    env["BEFORE"] = "" if event == "workflow_dispatch" else "0" * 40
+    run = subprocess.run(["bash", "-ec", script], cwd=root, env=env, capture_output=True, text=True)
+    assert run.returncode == 1 and f"{MIG} is content code" in run.stderr, (run.stdout, run.stderr)
+
+
+@pytest.mark.parametrize("undo", ["deleted", "touches-emptied", "withdrawn"])
+def test_a_base_record_the_change_undoes_covers_nothing(tmp_path: Path, undo: str) -> None:
+    """Reviewer of 2714271d1 (2026-12-20): a record open at the base covered a file even when the
+    same change deleted it, emptied its ``touches`` or withdrew it. It covers only while it still
+    exists at HEAD, still lists the file, and is open or landed."""
+    root = _repo(tmp_path)
+    _record(root, "0099_x", "light", {"0": "why light"})
+    _git(root, "init", "-q")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "base")
+    (root / MIG).parent.mkdir(parents=True)
+    (root / MIG).write_text("x = 1\n", encoding="utf-8")
+    rec = root / "docs/wip/changes/0099_x.md"
+    if undo == "deleted":
+        rec.unlink()
+    elif undo == "touches-emptied":
+        rec.write_text(rec.read_text(encoding="utf-8").replace(f"  - {MIG}\n", ""), "utf-8")
+    else:
+        _record(root, "0099_x", "light", {"0": "why light"}, status="withdrawn")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "the code, and its record undone")
+    hook = [sys.executable, str(REPO / "scripts/hooks/corpus_change_gate_hook.py"), "--root"]
+    for args in (["--diff", "HEAD^1"], ["--base", "HEAD^1", "--files", MIG]):
+        run = subprocess.run([*hook, str(root), *args], capture_output=True, text=True)
+        assert run.returncode == 1 and f"{MIG} is content code" in run.stderr, (args, run.stderr)

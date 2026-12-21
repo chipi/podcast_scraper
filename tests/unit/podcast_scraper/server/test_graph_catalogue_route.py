@@ -10,6 +10,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from podcast_scraper.db import graph
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.app import create_app
 from podcast_scraper.server.routes import graph as graph_routes, health
 
@@ -54,6 +55,9 @@ def test_the_player_serves_no_graph_api_and_health_says_so(
 ) -> None:
     monkeypatch.setenv("APP_DATA_DIR", str(tmp_path / "appdata"))
     monkeypatch.setenv("PODCAST_SERVE_APP_ONLY", "1")
+    # Rows, so the listener posture's files guard (files_listener_guard) stays out of a test of
+    # what the posture mounts and gates.
+    monkeypatch.setenv("PODCAST_CORPUS_SERVED_FROM_ROWS", "1")
     monkeypatch.setattr(health, "_corpus_revision", lambda: 7)
     client = TestClient(create_app(output_dir=tmp_path))
     assert client.get("/api/graph/catalogue").status_code == 404
@@ -137,9 +141,11 @@ def test_the_labels_route_names_each_id_it_knows_and_bounds_the_ask(
     that holds a topic only by id (plan row 22); an id it does not know is left out."""
     monkeypatch.setenv("APP_DATA_DIR", str(tmp_path / "appdata"))
     asked: list[list[str]] = []
+    viewers: list[Viewer] = []
 
-    def labels(ids: list[str]) -> dict[str, str]:
+    def labels(ids: list[str], *, viewer: Viewer) -> dict[str, str]:
         asked.append(ids)
+        viewers.append(viewer)
         return {"topic:integration-technology": "technology integration"}
 
     monkeypatch.setattr(graph_routes, "_shown_labels", labels)
@@ -154,3 +160,5 @@ def test_the_labels_route_names_each_id_it_knows_and_bounds_the_ask(
     too_many = [("ids", f"topic:{i}") for i in range(graph_routes.MAX_LABEL_IDS + 1)]
     assert client.get("/api/graph/labels", params=too_many).status_code == 422
     assert len(asked) == 1
+    # create_app's default posture is the tailnet operator serve: the admin (RFC-138 §3).
+    assert viewers == [Viewer.ADMIN]

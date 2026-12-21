@@ -12,9 +12,12 @@ vi.mock('../../lib/analytics', () => ({ track: vi.fn() }))
 // modules so dialog interactions exercise render + store wiring offline.
 const getFeeds = vi.fn()
 const putFeeds = vi.fn()
-vi.mock('../../api/feedsApi', () => ({
+const putFeedAudience = vi.fn()
+vi.mock('../../api/feedsApi', async (importOriginal) => ({
+  feedEntryAudience: (await importOriginal<typeof import('../../api/feedsApi')>()).feedEntryAudience,
   getFeeds: (...a: unknown[]) => getFeeds(...a),
   putFeeds: (...a: unknown[]) => putFeeds(...a),
+  putFeedAudience: (...a: unknown[]) => putFeedAudience(...a),
 }))
 
 const getOperatorConfig = vi.fn()
@@ -38,6 +41,12 @@ vi.mock('../../api/indexStatsApi', () => ({
   fetchIndexStats: (...a: unknown[]) => fetchIndexStats(...a),
   postIndexRebuild: (...a: unknown[]) => postIndexRebuild(...a),
   fetchIndexTimeseries: (...a: unknown[]) => fetchIndexTimeseries(...a),
+}))
+
+// The Feeds list reads each show's rows audience for an entry the spec leaves unstated.
+const fetchCorpusFeeds = vi.fn()
+vi.mock('../../api/corpusLibraryApi', () => ({
+  fetchCorpusFeeds: (...a: unknown[]) => fetchCorpusFeeds(...a),
 }))
 
 import StatusBar from './StatusBar.vue'
@@ -71,6 +80,7 @@ describe('StatusBar', () => {
     setActivePinia(createPinia())
     fetchIndexStats.mockResolvedValue(null)
     fetchIndexTimeseries.mockResolvedValue({ available: false, by_month: [], doc_types: [] })
+    fetchCorpusFeeds.mockResolvedValue({ path: '/corpus', feeds: [] })
   })
   afterEach(() => {
     vi.clearAllMocks()
@@ -409,7 +419,138 @@ describe('StatusBar', () => {
     await w.get('[data-testid="sources-dialog-feeds-add-btn"]').trigger('click')
     await w.vm.$nextTick()
     expect(putFeeds).toHaveBeenCalledTimes(1)
-    expect(putFeeds.mock.calls[0][1]).toContain('https://b.example/feed.xml')
+    // A new show starts in review (RFC-138 §2): the server refuses an entry with no audience.
+    expect(putFeeds.mock.calls[0][1]).toContainEqual({
+      url: 'https://b.example/feed.xml',
+      audience: 'review',
+    })
+  })
+
+  it.each([
+    ['an unstated entry', 'https://a.example/feed.xml'],
+    ['a public entry', { url: 'https://a.example/feed.xml', audience: 'public', timeout: 30 }],
+  ])('renaming %s writes the new URL in review, a new show (walk finding 7)', async (_, entry) => {
+    getFeeds.mockResolvedValue({ path: '/corpus', file_relpath: 'feeds.spec.yaml', feeds: [entry] })
+    putFeeds.mockResolvedValue({ path: '/corpus', file_relpath: 'feeds.spec.yaml', feeds: [] })
+    const w = mountBar()
+    const shell = useShellStore()
+    shell.healthStatus = 'ok'
+    shell.corpusPath = '/corpus'
+    shell.feedsApiAvailable = true
+    await w.vm.$nextTick()
+    await w.get(SOURCES_TRIGGER).trigger('click')
+    await flushPromises()
+    await w.get('[data-testid="sources-dialog-feeds-row-edit-0"]').trigger('click')
+    await w
+      .get('[data-testid="sources-dialog-feeds-row-edit-input-0"]')
+      .setValue('https://renamed.example/feed.xml')
+    await w.get('[data-testid="sources-dialog-feeds-row-save-0"]').trigger('click')
+    await flushPromises()
+    const written = putFeeds.mock.calls[0][1][0]
+    expect(written).toMatchObject({ url: 'https://renamed.example/feed.xml', audience: 'review' })
+    if (typeof entry !== 'string') expect(written).toMatchObject({ timeout: 30 })
+  })
+
+  it('an edit that keeps the URL leaves an unstated entry unstated', async () => {
+    getFeeds.mockResolvedValue({
+      path: '/corpus',
+      file_relpath: 'feeds.spec.yaml',
+      feeds: ['https://a.example/feed.xml'],
+    })
+    putFeeds.mockResolvedValue({ path: '/corpus', file_relpath: 'feeds.spec.yaml', feeds: [] })
+    const w = mountBar()
+    const shell = useShellStore()
+    shell.healthStatus = 'ok'
+    shell.corpusPath = '/corpus'
+    shell.feedsApiAvailable = true
+    await w.vm.$nextTick()
+    await w.get(SOURCES_TRIGGER).trigger('click')
+    await flushPromises()
+    await w.get('[data-testid="sources-dialog-feeds-row-edit-0"]').trigger('click')
+    await w.get('[data-testid="sources-dialog-feeds-row-save-0"]').trigger('click')
+    await flushPromises()
+    expect(putFeeds.mock.calls[0][1]).toEqual(['https://a.example/feed.xml'])
+  })
+
+  it('shows each feed\'s audience and publishes through the audience route', async () => {
+    const inReview = { url: 'https://a.example/feed.xml', audience: 'review' }
+    getFeeds
+      .mockResolvedValueOnce({ path: '/corpus', file_relpath: 'feeds.spec.yaml', feeds: [inReview] })
+      .mockResolvedValueOnce({
+        path: '/corpus',
+        file_relpath: 'feeds.spec.yaml',
+        feeds: [{ ...inReview, audience: 'public' }],
+      })
+    putFeedAudience.mockResolvedValue({ url: inReview.url, before: 'review', after: 'public' })
+    const w = mountBar()
+    const shell = useShellStore()
+    shell.healthStatus = 'ok'
+    shell.corpusPath = '/corpus'
+    shell.feedsApiAvailable = true
+    await w.vm.$nextTick()
+    await w.get(SOURCES_TRIGGER).trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="sources-dialog-feeds-row-audience-0"]').text()).toContain('In review')
+    expect(w.find('[data-testid="sources-dialog-feeds-row-0"]').text()).not.toContain('Overrides set')
+    const toggle = w.get('[data-testid="sources-dialog-feeds-row-audience-toggle-0"]')
+    expect(toggle.text()).toBe('Publish')
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(putFeedAudience).toHaveBeenCalledWith('/corpus', inReview.url, 'public')
+    expect(putFeeds).not.toHaveBeenCalled()
+    expect(w.get('[data-testid="sources-dialog-feeds-row-audience-0"]').text()).toBe('Public')
+    expect(w.get('[data-testid="sources-dialog-feeds-row-audience-toggle-0"]').text()).toBe(
+      'Unpublish',
+    )
+  })
+
+  it.each([
+    ['public', 'Public', 'Unpublish', 'review'],
+    ['review', 'In review', 'Publish', 'public'],
+  ] as const)(
+    'shows an unstated entry by its rows audience (%s) with the matching action (walk finding 6)',
+    async (rows, label, action, target) => {
+      const url = 'https://unstated.example/feed.xml'
+      getFeeds.mockResolvedValue({ path: '/corpus', file_relpath: 'feeds.spec.yaml', feeds: [url] })
+      fetchCorpusFeeds.mockResolvedValue({
+        path: '/corpus',
+        feeds: [{ feed_id: 'f1', audience: rows, rss_url: url, episode_count: 3 }],
+      })
+      putFeedAudience.mockResolvedValue({ url, before: null, after: target })
+      const w = mountBar()
+      const shell = useShellStore()
+      shell.healthStatus = 'ok'
+      shell.corpusPath = '/corpus'
+      shell.feedsApiAvailable = true
+      await w.vm.$nextTick()
+      await w.get(SOURCES_TRIGGER).trigger('click')
+      await flushPromises()
+      const shown = w.get('[data-testid="sources-dialog-feeds-row-audience-0"]').text()
+      expect(shown).toContain(label)
+      expect(shown).toContain('not stated in the spec')
+      const toggle = w.get('[data-testid="sources-dialog-feeds-row-audience-toggle-0"]')
+      expect(toggle.text()).toBe(action)
+      await toggle.trigger('click')
+      await flushPromises()
+      expect(putFeedAudience).toHaveBeenCalledWith('/corpus', url, target)
+    },
+  )
+
+  it('keeps "Audience not stated" with Publish for an unstated entry no row backs', async () => {
+    const url = 'https://new.example/feed.xml'
+    getFeeds.mockResolvedValue({ path: '/corpus', file_relpath: 'feeds.spec.yaml', feeds: [url] })
+    const w = mountBar()
+    const shell = useShellStore()
+    shell.healthStatus = 'ok'
+    shell.corpusPath = '/corpus'
+    shell.feedsApiAvailable = true
+    await w.vm.$nextTick()
+    await w.get(SOURCES_TRIGGER).trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="sources-dialog-feeds-row-audience-0"]').text()).toBe(
+      'Audience not stated',
+    )
+    expect(w.get('[data-testid="sources-dialog-feeds-row-audience-toggle-0"]').text()).toBe('Publish')
   })
 
   it('rejects a duplicate feed URL without calling putFeeds', async () => {

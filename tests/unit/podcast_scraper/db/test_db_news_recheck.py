@@ -360,3 +360,39 @@ def test_a_withdrawal_keeps_the_feed_attributes_the_items_kg_wrote_on_its_source
         ).scalar_one()
         == feed
     )
+
+
+def test_a_withdrawal_sets_the_sources_publisher_from_the_registry(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """The withdrawal's merge passes the registry, as an item's sync does: the source's
+    ``publisher_id`` is the registry's publisher's entity (corpus_writer.publisher_entity_id)."""
+    from podcast_scraper.db import corpus_writer
+    from podcast_scraper.db.schema import entities
+    from podcast_scraper.publishers import Publisher, Registry
+
+    source_id = _news_source(conn)
+    only = _item(
+        conn, source_id, "1", content_type="news_article", served=1, source_attrs={"title": "D"}
+    )
+    org = conn.execute(
+        insert(entities)
+        .values(
+            natural_id="org:desk",
+            type="org",
+            label="Desk",
+            normalized_label="desk",
+            canonical_id=0,
+        )
+        .returning(entities.c.entity_id)
+    ).scalar_one()
+    conn.execute(
+        text("UPDATE corpus.entities SET canonical_id = entity_id WHERE entity_id = :e"), {"e": org}
+    )
+    desk = Publisher(id="org:desk", name="Desk", sources=("source:news",))
+    monkeypatch.setattr(corpus_writer, "_REGISTRY", Registry(publishers=(desk,)))
+    assert rows.withdraw(conn, only) is True
+    publisher = conn.execute(
+        text("SELECT publisher_id FROM corpus.sources WHERE source_id = :s"), {"s": source_id}
+    ).scalar_one()
+    assert publisher == org

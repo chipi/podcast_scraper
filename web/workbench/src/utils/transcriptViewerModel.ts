@@ -10,6 +10,10 @@ export type TranscriptSegment = {
   startSec: number
   endSec: number
   text: string
+  /** The segment's voice label (``speaker_label``), when the sidecar carries one. */
+  speakerLabel?: string | null
+  /** The label the stored body's turn prefix carries (``label_in_text``), when not ``speakerLabel``. */
+  labelInText?: string | null
 }
 
 function toFiniteNumber(v: unknown): number | null {
@@ -64,13 +68,126 @@ export function parseTranscriptSegmentsJson(raw: unknown): TranscriptSegment[] |
     if (start == null && end == null) {
       continue
     }
-    out.push({
+    const seg: TranscriptSegment = {
       startSec: start ?? end ?? 0,
       endSec: end ?? start ?? 0,
       text,
-    })
+    }
+    if (typeof o.speaker_label === 'string' && o.speaker_label.trim()) {
+      seg.speakerLabel = o.speaker_label.trim()
+    }
+    if (typeof o.label_in_text === 'string' && o.label_in_text.trim()) {
+      seg.labelInText = o.label_in_text.trim()
+    }
+    out.push(seg)
   }
   return out.length > 0 ? out : null
+}
+
+/**
+ * An edit the viewer makes to the stored body at render: ``text`` goes in at ``at``, in place of the
+ * ``replace`` characters there (a turn line the text lacks: none; a prefix spelled as the speaker
+ * is shown: its label). ``at`` indexes the stored body, which highlights are measured on.
+ */
+export type TurnBreak = { at: number; text: string; replace?: number }
+
+const TURN_PREFIX_ONLY = /^\s*[^:\n]{1,80}:\s*$/
+
+/**
+ * Turn lines the text lacks (database, 2026-12-12): where two voices once carried one name, the
+ * stored text holds both in one turn line, and a later segment of the other voice has no
+ * ``Name:`` of its own. Each sidecar entry (its text without the prefix, in order) is found in
+ * ``body`` after the previous one; where its label differs from the previous entry's and the line
+ * before it holds no prefix, a break with its name goes before it. The breaks are display only:
+ * offsets into ``body`` (quote highlights) stay as they are. An entry not found in order (another
+ * variant, a body that changed) gives no breaks at all.
+ */
+export function turnBreaks(
+  body: string,
+  entries: ReadonlyArray<Pick<TranscriptSegment, 'text' | 'speakerLabel' | 'labelInText'>>,
+): TurnBreak[] {
+  const out: TurnBreak[] = []
+  let cursor = 0
+  let previous: string | null | undefined
+  for (const entry of entries) {
+    const words = entry.text.trim()
+    if (!words) continue
+    const at = body.indexOf(words, cursor)
+    if (at < 0) return []
+    const label = entry.speakerLabel?.trim() || null
+    const stored = entry.labelInText?.trim() || null
+    if (stored && label) {
+      // The body's own prefix, in the spelling it was stored with, shown as the speaker is.
+      const lineStart = body.lastIndexOf('\n', at - 1) + 1
+      const line = body.slice(lineStart, at)
+      const lead = line.length - line.trimStart().length
+      if (
+        lineStart >= cursor &&
+        TURN_PREFIX_ONLY.test(line) &&
+        line.slice(lead).startsWith(`${stored}:`)
+      ) {
+        out.push({ at: lineStart + lead, replace: stored.length, text: label })
+      }
+    }
+    if (previous !== undefined && label && previous && label !== previous) {
+      const lineStart = body.lastIndexOf('\n', at - 1) + 1
+      if (!TURN_PREFIX_ONLY.test(body.slice(lineStart, at))) {
+        let gap = at
+        while (gap > cursor && /[ \t]/.test(body[gap - 1])) gap--
+        out.push({ at: gap, text: `\n${label}:${gap === at ? ' ' : ''}` })
+      }
+    }
+    previous = label
+    cursor = at + words.length
+  }
+  return out
+}
+
+/** ``body`` with the breaks shown, as the viewer renders it. */
+export function applyTurnBreaks(body: string, breaks: ReadonlyArray<TurnBreak>): string {
+  let out = ''
+  let from = 0
+  for (const b of breaks) {
+    out += body.slice(from, b.at) + b.text
+    from = b.at + (b.replace ?? 0)
+  }
+  return out + body.slice(from)
+}
+
+/** Highlight runs over ``body`` with the breaks inserted as plain runs; marks keep their words. */
+export function runsWithTurnBreaks(
+  runs: ReadonlyArray<TranscriptHighlightSegment>,
+  breaks: ReadonlyArray<TurnBreak>,
+): TranscriptHighlightSegment[] {
+  const out: TranscriptHighlightSegment[] = []
+  let offset = 0
+  let next = 0
+  let skip = 0
+  for (const run of runs) {
+    let rest = run.text
+    for (;;) {
+      if (skip > 0) {
+        // The characters an edit replaces may run over into the next run (a mark over a prefix).
+        const dropped = Math.min(skip, rest.length)
+        rest = rest.slice(dropped)
+        offset += dropped
+        skip -= dropped
+        if (skip > 0) break
+      }
+      if (next >= breaks.length || breaks[next].at > offset + rest.length) break
+      const cut = breaks[next].at - offset
+      if (cut > 0) out.push({ type: run.type, text: rest.slice(0, cut) })
+      out.push({ type: 'text', text: breaks[next].text })
+      rest = rest.slice(cut)
+      offset += cut
+      skip = breaks[next].replace ?? 0
+      next++
+    }
+    if (rest) out.push({ type: run.type, text: rest })
+    offset += rest.length
+  }
+  for (; next < breaks.length; next++) out.push({ type: 'text', text: breaks[next].text })
+  return out
 }
 
 export function transcriptExceedsMaxBytes(

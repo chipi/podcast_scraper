@@ -75,6 +75,8 @@ const emit = defineEmits<{ save: [FeedApiEntry]; back: [] }>()
 
 const urlKey = ref<'url' | 'rss'>('url')
 const url = ref('')
+/** Carried through unchanged (RFC-138): Publish and Unpublish change it, not this editor. */
+const audience = ref<'public' | 'review' | undefined>(undefined)
 const maxEpisodesStr = ref('')
 const profile = ref('')
 const episodeOrder = ref<'' | EpisodeOrder>('')
@@ -141,6 +143,7 @@ watch(
     const s = splitFeedEntry(entry)
     urlKey.value = s.urlKey
     url.value = s.url
+    audience.value = s.audience
     maxEpisodesStr.value = s.must.max_episodes != null ? String(s.must.max_episodes) : ''
     profile.value = s.must.profile ?? ''
     contentType.value = s.must.content_type && s.must.content_type !== PODCAST ? s.must.content_type : ''
@@ -253,7 +256,17 @@ function onSave(): void {
   if (news === null) return
 
   // Advanced wins over any same-named unknown key (shouldn't overlap, but be safe).
-  emit('save', buildFeedEntry(urlKey.value, url.value, must, { ...unknown, ...advanced }, news))
+  emit(
+    'save',
+    buildFeedEntry(
+      urlKey.value,
+      url.value,
+      must,
+      { ...unknown, ...advanced },
+      news,
+      audience.value,
+    ),
+  )
 }
 
 /** The ``news:`` block from the fields: empty = absent (the server's default); null = invalid. */

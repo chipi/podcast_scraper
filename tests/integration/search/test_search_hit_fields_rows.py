@@ -12,6 +12,8 @@ from typing import Any, Iterator, List
 import pytest
 from sqlalchemy.engine import Connection, Engine
 
+from podcast_scraper.db.viewer import Viewer
+
 pytestmark = [pytest.mark.integration]
 pytest.importorskip("lancedb")
 
@@ -107,6 +109,7 @@ def test_a_hit_takes_its_path_and_titles_from_the_catalog_with_the_corpus_dir_go
         top_k=1000,
         dedupe_kg_surfaces=False,
         collect_cap=1000,
+        viewer=Viewer.ADMIN,
     )
     assert sorted(p.name for p in served.iterdir()) == ["search"]
     seen = {

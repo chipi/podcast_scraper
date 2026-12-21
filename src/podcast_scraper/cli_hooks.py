@@ -23,17 +23,19 @@ def cli_command(name: str) -> Any:
     return CLI_COMMANDS.get(name)
 
 
-def batch_completed(corpus_parent: Any, cfg: Any, log: Any) -> None:
-    """Once a multi-feed batch with results is finalized (the identity ledger refresh)."""
+def batch_completed(corpus_parent: Any, cfg: Any, log: Any) -> bool:
+    """Once a multi-feed batch with results is finalized (the identity ledger refresh). False when
+    a hook returned False (it logged why): the batch is then failed, after its worklist outcome and
+    run summary (batch 3, strict through each path's own exit). Every hook runs either way."""
     from .builtin_cli_hooks import BATCH_COMPLETED
     from .extensions import load_extensions
 
-    for hook in BATCH_COMPLETED:
-        hook(corpus_parent, cfg, log)
+    hooks = list(BATCH_COMPLETED)
     for ext in load_extensions():
         if ext.pipeline_hooks is not None:
-            for hook in ext.pipeline_hooks.batch_completed:
-                hook(corpus_parent, cfg, log)
+            hooks.extend(ext.pipeline_hooks.batch_completed)
+    results = [hook(corpus_parent, cfg, log) for hook in hooks]
+    return all(result is not False for result in results)
 
 
 def ledger_refresh(root: Path | str, *, after: str, log: Optional[Any] = None) -> bool:

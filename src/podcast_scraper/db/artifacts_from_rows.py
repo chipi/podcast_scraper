@@ -45,9 +45,10 @@ and the insights the rows do not serve (not current, not visible, or routed ``dr
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, any_, BigInteger, bindparam, func, select
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.engine import Connection
 from sqlalchemy.sql.expression import FromClause, Join
 
@@ -60,6 +61,7 @@ from podcast_scraper.db.schema import (
     person_roles,
     sources,
 )
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.news_items import NEWS_ARTICLE
 
 #: ``entities.type`` as a KG 3.0 node type.
@@ -120,6 +122,13 @@ def with_node_role(nodes: FromClause) -> Join:
     )
 
 
+def _written_title(item: Any) -> Any:
+    """The item's title as its KG and GI files write it: the source's, when the row serves an
+    English one in its place (``type_attrs.title_original``, #2776). The documents built here
+    are the files' (their fingerprints drive the enrichers), so they keep the evidence's text."""
+    return (getattr(item, "item_type_attrs", None) or {}).get("title_original") or item.title
+
+
 def _item_node_id(content_type: str, natural_id: str) -> str:
     return f"episode:{natural_id}" if content_type == "podcast_episode" else natural_id
 
@@ -161,6 +170,13 @@ def topic_spellings_from_rows(conn: Connection) -> Dict[str, Tuple[str, str]]:
     return {nid: (label, slug or nid.partition(":")[2]) for nid, label, slug in rows}
 
 
+def _keys(keys: Sequence[int]) -> Any:
+    """``keys`` as one ``bigint[]`` parameter for ``col = ANY(...)``: an IN list binds one
+    parameter per id, a statement may bind at most 65,535, and some callers pass every served
+    item (fable review C4)."""
+    return any_(bindparam("keys", list(keys), type_=ARRAY(BigInteger)))
+
+
 def kg_from_rows(conn: Connection, item_id: int) -> Optional[Dict[str, Any]]:
     """The item's KG 3.0 artifact from rows, or None when the item has no entity node."""
     return kg_artifacts_from_rows(conn, [item_id]).get(item_id)
@@ -189,7 +205,7 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
                 sources.c.type_attrs.label("source_type_attrs"),
             )
             .join(sources, sources.c.source_id == content_items.c.source_id)
-            .where(content_items.c.item_id.in_(keys))
+            .where(content_items.c.item_id == _keys(keys))
         )
     }
     nodes_of: Dict[int, List[Tuple[str, str, Dict[str, Any]]]] = {}
@@ -213,7 +229,7 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
                 item_nodes.join(entities, entities.c.entity_id == item_nodes.c.entity_id)
             )
         )
-        .where(item_nodes.c.item_id.in_(keys))
+        .where(item_nodes.c.item_id == _keys(keys))
         .order_by(item_nodes.c.item_id, item_nodes.c.position)
     ):
         nodes_of.setdefault(item_id, []).append(
@@ -229,7 +245,7 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
             item_entities.c.edge_props,
         ).where(
             and_(
-                item_entities.c.item_id.in_(keys),
+                item_entities.c.item_id == _keys(keys),
                 item_entities.c.role.in_(("mentions", "contributes_to")),
             )
         )
@@ -242,7 +258,7 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
     authors_of: Dict[int, List[str]] = {}
     for item_id, person_id in conn.execute(
         select(person_roles.c.item_id, person_roles.c.person_id).where(
-            and_(person_roles.c.item_id.in_(keys), person_roles.c.role == "author")
+            and_(person_roles.c.item_id == _keys(keys), person_roles.c.role == "author")
         )
     ):
         authors_of.setdefault(item_id, []).append(node_of[(item_id, person_id)][1])
@@ -266,7 +282,7 @@ def _kg(
     item_node = _item_node_id(str(item.content_type), str(item.natural_id))
     source_node = str(item.source_natural_id)
     item_props: Dict[str, Any] = {
-        "title": item.title,
+        "title": _written_title(item),
         "content_type": item.content_type,
         "source_id": source_node,
     }
@@ -360,7 +376,7 @@ _GI_QUOTE_PROPS = ("text", "start_ms", "end_ms", "char_start", "char_end")
 def _gi_item_node(item: Any) -> Dict[str, Any]:
     from podcast_scraper.graph_id_utils import episode_node_id
 
-    props: Dict[str, Any] = {"title": item.title, "content_type": item.content_type}
+    props: Dict[str, Any] = {"title": _written_title(item), "content_type": item.content_type}
     if item.published_at is not None:
         props["published_at"] = item.published_at.isoformat()
     if item.duration_s is not None:
@@ -438,22 +454,90 @@ def _gi_artifact(item: Any, rows: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def gi_from_rows(
-    conn: Connection, item_id: int, *, shown_only: bool = True
+    conn: Connection, item_id: int, *, viewer: Viewer, shown_only: bool = True
 ) -> Optional[Dict[str, Any]]:
     """The item's GI 4.0 artifact from rows, or None when the item has no GI."""
-    return gi_artifacts_from_rows(conn, [item_id], shown_only=shown_only).get(item_id)
+    return gi_artifacts_from_rows(conn, [item_id], viewer=viewer, shown_only=shown_only).get(
+        item_id
+    )
 
 
 def gi_artifacts_from_rows(
-    conn: Connection, item_ids: Sequence[int], *, shown_only: bool = True
+    conn: Connection, item_ids: Sequence[int], *, viewer: Viewer, shown_only: bool = True
 ) -> Dict[int, Dict[str, Any]]:
     """Each item's GI 4.0 artifact from rows, by item id, for the items with GI (``has_gi``),
     whatever their ``served``, as a file is read whatever the catalog serves; an item with GI and
     no insight the rows serve has its item node alone. One statement for the items and one per
     :data:`~podcast_scraper.db.intents.MAX_KEYS` items with GI for their insights.
+    ``viewer`` is who reads (RFC-138 §3): an item in review reads only for the admin.
     ``shown_only`` is :func:`~podcast_scraper.db.intents.item_insights`' (plan row 31): the
     enrichers' input (``enrichment.rows_inputs.gi_doc``) passes False, every serving read keeps
     the shown insights."""
+    from podcast_scraper.db import intents
+
+    return _gi_artifacts(
+        conn,
+        item_ids,
+        lambda chunk: intents.item_insights(conn, chunk, viewer=viewer, shown_only=shown_only),
+    )
+
+
+#: The quote fields the enrichers' GI is built from (batch 3 item 11): every one but the quote's
+#: text, segment range and character span, which no enricher reads
+#: (``tests/integration/enrichment/test_loaders_over_rows.py``'s ``READS``) and which are most of
+#: the document's bytes.
+ENRICHER_QUOTE_FIELDS = (
+    "natural_id",
+    "start_ms",
+    "end_ms",
+    "translated_from",
+    "speaker_natural_id",
+    "speaker",
+)
+
+
+def gi_enricher_artifacts_from_rows(
+    conn: Connection, item_ids: Sequence[int]
+) -> Dict[int, Dict[str, Any]]:
+    """The enrichers' GI (``enrichment.rows_inputs``): :func:`gi_artifacts_from_rows` for the
+    admin with every current insight, whose Quote nodes carry their times, speaker and
+    translation and not their text or character span (:data:`ENRICHER_QUOTE_FIELDS`). The input
+    fingerprints hash the whole document (``rows_inputs.gi_doc``), never this one."""
+    from podcast_scraper.db import intents
+
+    return _gi_artifacts(
+        conn,
+        item_ids,
+        lambda chunk: intents.item_insights(
+            conn,
+            chunk,
+            viewer=Viewer.ADMIN,
+            shown_only=False,
+            quote_fields=ENRICHER_QUOTE_FIELDS,
+        ),
+    )
+
+
+def gi_clip_artifacts_from_rows(
+    conn: Connection, item_ids: Sequence[int], *, viewer: Viewer
+) -> Dict[int, Dict[str, Any]]:
+    """:func:`gi_artifacts_from_rows` with what clip scoring reads and no more, for a reel's cold
+    read of many episodes (Player's ``app_goal_reel._episode_inputs``): the shown insights from
+    :func:`~podcast_scraper.db.intents.item_clip_insights`, so each Insight node carries
+    ``CLIP_INSIGHT_COLUMNS`` and ``attributed``, each Quote node its text and times and its
+    speaker, and the only mention edges are ``ABOUT`` (batch 3 item 40)."""
+    from podcast_scraper.db import intents
+
+    return _gi_artifacts(
+        conn, item_ids, lambda chunk: intents.item_clip_insights(conn, chunk, viewer=viewer)
+    )
+
+
+def _gi_artifacts(
+    conn: Connection,
+    item_ids: Sequence[int],
+    read: Callable[[List[int]], List[Dict[str, Any]]],
+) -> Dict[int, Dict[str, Any]]:
     from podcast_scraper.db import intents
 
     keys = sorted({int(i) for i in item_ids})
@@ -467,18 +551,19 @@ def gi_artifacts_from_rows(
                 content_items.c.natural_id,
                 content_items.c.content_type,
                 content_items.c.title,
+                content_items.c.type_attrs.label("item_type_attrs"),
                 content_items.c.published_at,
                 content_items.c.duration_s,
                 sources.c.raw_feed_id,
             )
             .join(sources, sources.c.source_id == content_items.c.source_id)
-            .where(content_items.c.item_id.in_(keys), content_items.c.has_gi.is_(True))
+            .where(content_items.c.item_id == _keys(keys), content_items.c.has_gi.is_(True))
         )
     }
     with_gi = sorted(items)
     by_item: Dict[int, List[Dict[str, Any]]] = {}
     for start in range(0, len(with_gi), intents.MAX_KEYS):
         chunk = with_gi[start : start + intents.MAX_KEYS]
-        for row in intents.item_insights(conn, chunk, shown_only=shown_only):
+        for row in read(chunk):
             by_item.setdefault(int(row["item_id"]), []).append(row)
     return {item_id: _gi_artifact(items[item_id], by_item.get(item_id, [])) for item_id in with_gi}

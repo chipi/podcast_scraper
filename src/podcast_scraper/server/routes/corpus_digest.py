@@ -7,9 +7,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from podcast_scraper import perf_cache
+from podcast_scraper.db.settings import corpus_served_from_rows
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.graph_id_utils import topic_node_id
 from podcast_scraper.search.corpus_search import run_corpus_search
 from podcast_scraper.server import catalog_cache
@@ -47,6 +49,7 @@ from podcast_scraper.server.schemas import (
     CorpusDigestTopicBand,
     CorpusDigestTopicHit,
 )
+from podcast_scraper.server.viewer_access import operator_viewer
 
 router = APIRouter(tags=["corpus"])
 
@@ -60,11 +63,23 @@ _MAX_HITS_PER_TOPIC = 8
 
 # Central perf_cache namespaces (see podcast_scraper.perf_cache):
 #  * digest_bands — the expensive topic-band searches (one hybrid LanceDB search
-#    per configured topic; only changes on REINDEX → lance-mtime token).
+#    per configured topic; changes on REINDEX, and served from rows on a catalog
+#    change too: :func:`_bands_token`).
 #  * the catalog rows come from the shared last-run catalog cache
 #    (``catalog_cache.cached_catalog_last_run``, corpus-mtime token): one copy for
 #    every route, not a second one here.
 _BANDS_NS = "digest_bands"
+_TOKEN_BITS = (1 << 52) - 1
+
+
+def _bands_token(lance_dir: Path) -> float:
+    """The bands' cache token: the index's mtime, and served from rows the catalog's token too.
+    An unpublish moves the corpus revision, not the index (RFC-138): on the mtime alone the
+    public's bands kept the unpublished show's hits until the next index build."""
+    lance = perf_cache.lance_mtime(lance_dir)
+    if not corpus_served_from_rows():
+        return lance
+    return float(hash((lance, catalog_cache.catalog_token())) & _TOKEN_BITS)
 
 
 def clear_digest_topics_cache() -> None:
@@ -94,7 +109,9 @@ def _iso_z(dt: datetime) -> str:
     return s.replace("+00:00", "Z")
 
 
-def _linkable_topic_id(root: Path, anchor: Path | str | None, graph_topic_id: str) -> str:
+def _linkable_topic_id(
+    root: Path, anchor: Path | str | None, graph_topic_id: str, *, viewer: Viewer
+) -> str:
     """*graph_topic_id* when at least one episode names it, else "": the band's heading opens the
     topic's rail, which shows nothing for a topic no episode names (the id is made from the band's
     label, so it need not exist). Asks the rail's own source, so both builds agree with their rail.
@@ -103,7 +120,7 @@ def _linkable_topic_id(root: Path, anchor: Path | str | None, graph_topic_id: st
         return ""
     from podcast_scraper.server.routes.corpus_library import node_episodes
 
-    _canon, rows, _truncated, _total = node_episodes(root, anchor, graph_topic_id, 1)
+    _canon, rows, _truncated, _total = node_episodes(root, anchor, graph_topic_id, 1, viewer=viewer)
     return graph_topic_id if rows else ""
 
 
@@ -121,6 +138,7 @@ def _topic_band_for_query(
     feed_titles_by_feed_id: dict[str, str],
     feed_rss_urls_by_feed_id: dict[str, str],
     feed_descriptions_by_feed_id: dict[str, str],
+    viewer: Viewer,
 ) -> CorpusDigestTopicBand | None:
     """Run one semantic search; map hits to catalog rows inside the digest window.
 
@@ -133,6 +151,7 @@ def _topic_band_for_query(
         since=since,
         top_k=DIGEST_TOPIC_SEARCH_TOP_K,
         dedupe_kg_surfaces=False,
+        viewer=viewer,
     )
 
     if outcome.error:
@@ -189,7 +208,7 @@ def _topic_band_for_query(
     if not hits:
         return None
     # #1933: READ path — the one topic mint GI and KG write with (CADR-003).
-    graph_topic_id = _linkable_topic_id(root, anchor, topic_node_id(label))
+    graph_topic_id = _linkable_topic_id(root, anchor, topic_node_id(label), viewer=viewer)
     return CorpusDigestTopicBand(
         topic_id=topic_id,
         label=label,
@@ -230,6 +249,7 @@ def corpus_digest(
         default=None,
         description="Optional row cap; server clamps to safe maximum.",
     ),
+    viewer: Viewer = Depends(operator_viewer),
 ) -> CorpusDigestResponse:
     """Return digest rows and optional semantic topic bands for the corpus window."""
     anchor = getattr(request.app.state, "output_dir", None)
@@ -263,7 +283,7 @@ def corpus_digest(
 
     # Catalog rows are a full metadata scan that only changes on INGEST: the shared
     # last-run cache (corpus-mtime token), the same rows build_catalog_rows returns.
-    catalog = catalog_cache.current_catalog_last_run(root)
+    catalog = catalog_cache.current_catalog_last_run(root, viewer=viewer)
     in_window = filter_rows_in_window(catalog, start, end)
     picked = diversify_digest_rows(
         in_window,
@@ -318,6 +338,7 @@ def corpus_digest(
                 eff_window,
                 since_s or "",
                 tuple((t["id"], t["query"]) for t in topics_cfg),
+                viewer.value,
             )
 
             def _compute_bands() -> list[CorpusDigestTopicBand]:
@@ -339,6 +360,7 @@ def corpus_digest(
                         feed_titles_by_feed_id=titles_by_feed,
                         feed_rss_urls_by_feed_id=rss_by_feed,
                         feed_descriptions_by_feed_id=desc_by_feed,
+                        viewer=viewer,
                     )
 
                 # #1205: warm the native search stack (query-embedding model + LanceDB) with ONE
@@ -355,7 +377,7 @@ def corpus_digest(
 
             topics = list(
                 perf_cache.get_or_compute(
-                    _BANDS_NS, cache_key, perf_cache.lance_mtime(lance_dir), _compute_bands
+                    _BANDS_NS, cache_key, _bands_token(lance_dir), _compute_bands
                 )
             )
 

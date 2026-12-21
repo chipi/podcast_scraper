@@ -13,21 +13,32 @@ type FakeNode = {
   empty?: () => boolean
   degree?: () => number
   classes: Set<string>
+  changes: number
+  hasClass: (c: string) => boolean
   addClass: (c: string) => void
   removeClass: (c: string) => void
 }
 
 function fakeNode(id: string, degree = 3): FakeNode {
   const classes = new Set<string>()
-  return {
+  const n: FakeNode = {
     id: () => id,
     isNode: () => true,
     empty: () => false,
     degree: () => degree,
     classes,
-    addClass: (c) => void classes.add(c),
-    removeClass: (c) => void classes.delete(c),
+    changes: 0,
+    hasClass: (c) => classes.has(c),
+    addClass: (c) => {
+      n.changes += 1
+      classes.add(c)
+    },
+    removeClass: (c) => {
+      n.changes += 1
+      classes.delete(c)
+    },
   }
+  return n
 }
 
 function fakeCore(nodes: FakeNode[]): Core {
@@ -188,5 +199,45 @@ describe('syncCrossEpisodeExpandNodeClasses', () => {
     })
     expect(notNode.classes.size).toBe(0)
     expect(good.classes.has('graph-expand-eligible')).toBe(true)
+  })
+
+  it('touches no node whose classes would not change', () => {
+    // Each class change restyles the node and redraws the canvas; the corpus probe wave re-ran
+    // this over every node after every probe: 280 full restyles on the walk graph (S7, 2026-12-13).
+    const seed = fakeNode('topic:seed')
+    const eligible = fakeNode('topic:yes')
+    const plain = fakeNode('topic:no')
+    const deps = {
+      isExpandedSeed: (id: string) => id === 'topic:seed',
+      rawNode: rawFor,
+      corpusWouldAppendOutsideGraph: (id: string) => id === 'topic:yes',
+    }
+    const core = fakeCore([seed, eligible, plain])
+    syncCrossEpisodeExpandNodeClasses(core, deps)
+    for (const n of [seed, eligible, plain]) n.changes = 0
+
+    syncCrossEpisodeExpandNodeClasses(core, deps)
+
+    expect([seed.changes, eligible.changes, plain.changes]).toEqual([0, 0, 0])
+    expect([...seed.classes]).toEqual(['graph-expand-seed'])
+    expect([...eligible.classes]).toEqual(['graph-expand-eligible'])
+    expect(plain.classes.size).toBe(0)
+  })
+
+  it('changes only the class whose hint changed', () => {
+    let would = false
+    const n = fakeNode('topic:ai')
+    const deps = {
+      isExpandedSeed: () => false,
+      rawNode: rawFor,
+      corpusWouldAppendOutsideGraph: () => would,
+    }
+    syncCrossEpisodeExpandNodeClasses(fakeCore([n]), deps)
+    would = true
+
+    syncCrossEpisodeExpandNodeClasses(fakeCore([n]), deps)
+
+    expect(n.changes).toBe(1)
+    expect([...n.classes]).toEqual(['graph-expand-eligible'])
   })
 })

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import type { Core, NodeSingular } from 'cytoscape'
+import type { Collection, Core, NodeSingular } from 'cytoscape'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import cytoscape from 'cytoscape'
 import { defineComponent, h, nextTick } from 'vue'
@@ -74,6 +74,7 @@ import { useArtifactsStore } from '../../stores/artifacts'
 import { useGraphAnalyticsStore } from '../../stores/graphAnalytics'
 import { useGraphExpansionStore } from '../../stores/graphExpansion'
 import { useGraphExplorerStore } from '../../stores/graphExplorer'
+import { useGraphFilterStore } from '../../stores/graphFilters'
 import { useGraphHandoffStore } from '../../stores/graphHandoff'
 import { useGraphLensesStore } from '../../stores/graphLenses'
 import { useGraphNavigationStore } from '../../stores/graphNavigation'
@@ -1110,6 +1111,91 @@ describe('GraphCanvas bottom-bar wiring', () => {
     expect(track).toHaveBeenCalledWith('graph_redraw', expect.anything())
   })
 
+  it('relayout below the zoom threshold still lays the zoom-hidden nodes out, by their episode edge', async () => {
+    // S7 (2026-12-13): Re-layout took `:visible`, and an Insight faded to opacity 0 is not visible,
+    // so a Re-layout while zoomed out left every Insight where it was.
+    graphTypeTraits.register({ id: 'zh', zoomHidden: { types: ['Insight'], minZoom: 1000 } })
+    const data = giData()
+    data.nodes = [...(data.nodes ?? []), { id: 'insight:one', type: 'Insight', properties: { text: 'One' } }]
+    data.edges = [
+      ...(data.edges ?? []),
+      { from: 'insight:one', to: 'episode:ep-1', type: 'HAS_INSIGHT' },
+      { from: 'insight:one', to: 'topic:ai', type: 'ABOUT' },
+    ]
+    const w = await mountTracked(data)
+    const core = liveCore()
+    const insight = core.nodes().filter((n) => n.data('type') === 'Insight')
+    expect(insight.hasClass('graph-node-zoom-hidden')).toBe(true)
+    // The class fades opacity through a transition the headless core never finishes: set its end.
+    insight.style('opacity', 0)
+    expect(insight.visible()).toBe(false)
+    const proto = Object.getPrototypeOf(cytoscape({ headless: true }).collection())
+    const laidOut: string[][] = []
+    const real = proto.layout
+    proto.layout = function (this: Collection, opts: unknown) {
+      laidOut.push(this.map((e) => (e.isNode() ? e.id() : `${e.source().data('type')}>${e.target().data('type')}`)))
+      return real.call(this, opts)
+    }
+    try {
+      barVm(w).vm.$emit('relayout')
+      await tick(SETTLE_MS)
+    } finally {
+      proto.layout = real
+    }
+    expect(laidOut.length).toBeGreaterThan(0)
+    const first = laidOut[0]!
+    expect(first).toContain(insight.id())
+    expect(first.filter((x) => x.includes('Insight'))).toEqual(['Insight>Episode'])
+  })
+
+  it('a drawn Quote with no speaker keeps its edge to its Insight in the layout', async () => {
+    // With Quote zoom-hidden too (Studio), an Insight's edges other than to its Episode were left
+    // out, its SUPPORTED_BY edges among them, and a Quote with no speaker reaches no Episode: fcose
+    // laid it out as a component of its own, away from its insight (advisor, database's ruling
+    // 2026-12-14).
+    graphTypeTraits.register({ id: 'zhq', zoomHidden: { types: ['Insight', 'Quote'], minZoom: 1000 } })
+    const data = giData()
+    data.nodes = [
+      ...(data.nodes ?? []),
+      { id: 'insight:one', type: 'Insight', properties: { text: 'One' } },
+      { id: 'quote:solo', type: 'Quote', properties: { text: 'Q' } },
+      { id: 'quote:spoken', type: 'Quote', properties: { text: 'R' } },
+    ]
+    data.edges = [
+      ...(data.edges ?? []),
+      { from: 'insight:one', to: 'episode:ep-1', type: 'HAS_INSIGHT' },
+      { from: 'insight:one', to: 'topic:ai', type: 'ABOUT' },
+      { from: 'insight:one', to: 'quote:solo', type: 'SUPPORTED_BY' },
+      { from: 'insight:one', to: 'quote:spoken', type: 'SUPPORTED_BY' },
+      { from: 'quote:spoken', to: 'person:ada', type: 'SPOKEN_BY' },
+    ]
+    const w = await mountTracked(data)
+    useGraphFilterStore().toggleAllowedType('Quote')
+    await tick(SETTLE_MS)
+    const core = liveCore()
+    expect(core.$id('quote:solo').nonempty()).toBe(true)
+    core.nodes('[type = "Insight"], [type = "Quote"]').style('opacity', 0)
+    const proto = Object.getPrototypeOf(cytoscape({ headless: true }).collection())
+    const laidOut: string[][] = []
+    const real = proto.layout
+    proto.layout = function (this: Collection, opts: unknown) {
+      laidOut.push(this.map((e) => (e.isNode() ? e.id() : `${e.source().id()}>${e.target().id()}`)))
+      return real.call(this, opts)
+    }
+    try {
+      barVm(w).vm.$emit('relayout')
+      await tick(SETTLE_MS)
+    } finally {
+      proto.layout = real
+    }
+    const first = laidOut[0]!
+    expect(first).toContain('quote:solo')
+    expect(first).toContain('insight:one>quote:solo')
+    expect(first).toContain('insight:one>quote:spoken')
+    // The Insight's other edges stay out: the 58.7 s whole-graph layout came from them.
+    expect(first.filter((x) => x.startsWith('insight:one>topic:'))).toEqual([])
+  })
+
   it('relayout keeps a selected node where it was on screen', async () => {
     const w = await mountTracked()
     emitOn('topic:ai', 'tap')
@@ -1583,6 +1669,22 @@ describe('GraphCanvas degree filter', () => {
     await tick()
     expect(cyNode('person:ada').style('display')).toBe('element')
     expect(liveCore().edges().filter((e) => e.style('display') === 'none')).toHaveLength(0)
+  })
+
+  it('publishes what it drew for the status line, after a draw and after the filter changes', async () => {
+    // S7 (2026-12-13): the status line counted the artifact, so a Degree bucket left it overcounting.
+    await mountTracked()
+    const ge = useGraphExplorerStore()
+    const all = liveCore().nodes()
+    expect(ge.drawnCounts).toEqual({
+      nodes: all.length,
+      episodes: all.filter((n) => n.data('type') === 'Episode').length,
+      components: liveCore().elements().components().length,
+    })
+    ge.activeDegreeBucket = '2-5'
+    await tick()
+    // topic:ai and episode:ep-1 stay, joined by their edge.
+    expect(ge.drawnCounts).toEqual({ nodes: 2, episodes: 1, components: 1 })
   })
 })
 
@@ -2318,6 +2420,12 @@ describe('GraphCanvas episode territory', () => {
   })
 })
 
+/** A node fcose held fixed comes back where it was, give or take float noise (about 1e-14). */
+function expectHeld(at: { x: number; y: number }, was: { x: number; y: number }): void {
+  expect(at.x).toBeCloseTo(was.x, 6)
+  expect(at.y).toBeCloseTo(was.y, 6)
+}
+
 /** giData plus a topic hanging off episode two. */
 function grownData(): ArtifactData {
   const d = giData()
@@ -2327,20 +2435,199 @@ function grownData(): ArtifactData {
 }
 
 describe('GraphCanvas artifact changes', () => {
-  it('adds appended nodes next to their neighbour without rebuilding the graph', async () => {
+  it('draws an artifact change that arrives while a layout is still running, once it stops', async () => {
+    // S7 finding A (2026-12-13): scheduleRedraw parks a redraw asked for mid-layout in
+    // redrawPending, which only the end of redraw() flushed, and redraw() returns before its layout
+    // stops. On the walk corpus the initial load's second wave (2334 nodes, 1640 drawn) was lost.
+    const proto = Object.getPrototypeOf(cytoscape({ headless: true }).collection())
+    const real = proto.layout
+    const held: (() => void)[] = []
+    proto.layout = function (this: Collection, opts: unknown) {
+      const lo = real.call(this, opts)
+      const run = lo.run.bind(lo)
+      lo.run = () => {
+        held.push(run)
+        return lo
+      }
+      return lo
+    }
+    try {
+      await mountTracked(giData(), { settle: false })
+      await tick(50)
+      expect(held.length).toBe(1)
+      const more = giData()
+      more.nodes = [...(more.nodes ?? []), { id: 'topic:late', type: 'Topic', properties: { label: 'Late' } }]
+      more.edges = [...(more.edges ?? []), { from: 'episode:ep-1', to: 'topic:late', type: 'ABOUT' }]
+      loadGi(more)
+      await tick(SETTLE_MS)
+      proto.layout = real
+      held.shift()!()
+      await tick(SETTLE_MS)
+      await tick(SETTLE_MS)
+      while (held.length) {
+        held.shift()!()
+        await tick(SETTLE_MS)
+      }
+    } finally {
+      proto.layout = real
+    }
+    expect(liveCore().nodes().filter((n) => String(n.id()).endsWith('topic:late')).length).toBe(1)
+  })
+
+  it('lays a zoom-hidden node out by its edge to its episode only, its other edges left to drawing', async () => {
+    // S7 (2026-12-13): an Insight's ~10 ABOUT edges made a whole-graph fcose take 58.7 s on the
+    // walk corpus; laid out as a leaf of its episode, 2.5 s, its space still reserved.
+    graphTypeTraits.register({ id: 'zh', zoomHidden: { types: ['Insight'], minZoom: 0.5 } })
+    const data = giData()
+    data.nodes = [...(data.nodes ?? []), { id: 'insight:one', type: 'Insight', properties: { text: 'One' } }]
+    data.edges = [
+      ...(data.edges ?? []),
+      { from: 'insight:one', to: 'episode:ep-1', type: 'HAS_INSIGHT' },
+      { from: 'insight:one', to: 'topic:ai', type: 'ABOUT' },
+    ]
+    const proto = Object.getPrototypeOf(cytoscape({ headless: true }).collection())
+    const laidOut: { nodes: string[]; edges: string[] }[] = []
+    const real = proto.layout
+    proto.layout = function (this: Collection, opts: unknown) {
+      laidOut.push({
+        nodes: this.nodes().map((n) => n.id()),
+        edges: this.edges().map((e) => `${e.source().data('type')}>${e.target().data('type')}`),
+      })
+      return real.call(this, opts)
+    }
+    try {
+      await mountCanvas(data)
+    } finally {
+      proto.layout = real
+    }
+    const core = liveCore()
+    const insight = core.nodes().filter((n) => n.data('type') === 'Insight')
+    expect(insight.length).toBe(1)
+    expect(insight.connectedEdges().length).toBe(2)
+    const full = laidOut.find((l) => l.nodes.includes(insight.id()))
+    expect(full).toBeDefined()
+    expect(full!.edges.filter((e) => e.includes('Insight'))).toEqual(['Insight>Episode'])
+  })
+
+  it('lays appended nodes out beside their neighbour, the drawn graph held, without rebuilding it', async () => {
+    // S7 (2026-12-13): the append was never laid out, each node left on a 40 px ring around one
+    // neighbour; now the appended nodes are laid out with every drawn node they touch fixed.
     await mountTracked()
     const core = liveCore()
     const kept = { ...cyNode('episode:ep-1').position() }
+    const neighbour = { ...cyNode('episode:ep-2').position() }
     loadGi(grownData())
     await tick(50)
     expect(cyKit.cores).toHaveLength(1)
     expect(liveCore()).toBe(core)
     expect(cyNode('topic:new').empty()).toBe(false)
+    expectHeld(cyNode('episode:ep-1').position(), kept)
+    expectHeld(cyNode('episode:ep-2').position(), neighbour)
     const a = cyNode('topic:new').position()
-    const b = cyNode('episode:ep-2').position()
-    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeCloseTo(40, 0)
-    expect(cyNode('episode:ep-1').position()).toEqual(kept)
+    const apart = Math.hypot(a.x - neighbour.x, a.y - neighbour.y)
+    expect(apart).not.toBeCloseTo(40, 0)
+    expect(apart).toBeGreaterThan(10)
     expect(useGraphHandoffStore().lastInvariant).toMatchObject({ missing: [] })
+  })
+
+  it('a Re-layout stops the append layout still running', async () => {
+    // runRelayout stopped only its own layout: an expand's append layout kept running beside the
+    // Re-layout, both moving the appended nodes (advisor, 08390e6cd).
+    const w = await mountTracked()
+    const proto = Object.getPrototypeOf(cytoscape({ headless: true }).collection())
+    const real = proto.layout
+    const held = { stop: vi.fn(), run: vi.fn(), one: vi.fn(), on: vi.fn() }
+    proto.layout = function (this: Collection, opts: Record<string, unknown>) {
+      if (opts && 'fixedNodeConstraint' in opts) {
+        held.run.mockReturnValue(held)
+        return held
+      }
+      return real.call(this, opts)
+    }
+    try {
+      loadGi(grownData())
+      await tick(50)
+      expect(held.run).toHaveBeenCalledTimes(1)
+      expect(held.stop).not.toHaveBeenCalled()
+      barVm(w).vm.$emit('relayout')
+      await tick(50)
+    } finally {
+      proto.layout = real
+    }
+    expect(held.stop).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a drawn node that a later artifact re-keys from KG to GI, in place, without rebuilding', async () => {
+    // S7 (2026-12-13): an expand's second chunk brought `k:org:national-treasury` as
+    // `g:org:national-treasury` (that episode's GI names it), and the whole graph was rebuilt.
+    await mountTracked()
+    const artifacts = useArtifactsStore()
+    const first = giData({
+      nodes: [...giData().nodes!, { id: 'k:org:treasury', type: 'Entity', properties: { name: 'Treasury' } }],
+      edges: [...giData().edges!, { from: 'episode:ep-1', to: 'k:org:treasury', type: 'MENTIONS' }],
+    } as never)
+    artifacts.parsedList = [parseArtifact('ep1.kg.json', first)]
+    await tick(SETTLE_MS)
+    const core = liveCore()
+    expect(core.$id('k:org:treasury').nonempty()).toBe(true)
+    const at = { ...core.$id('k:org:treasury').position() }
+    const later = giData({
+      episode_id: 'ep-9',
+      nodes: [
+        { id: 'g:org:treasury', type: 'Entity', properties: { name: 'Treasury' } },
+        { id: 'topic:new', type: 'Topic', properties: { label: 'New' } },
+      ],
+      edges: [{ from: 'g:org:treasury', to: 'topic:new', type: 'ABOUT' }],
+    } as never)
+    // The merge keeps an entity's first occurrence; the appended artifact sorts first here, as
+    // that chunk's did on the walk corpus, so the GI-keyed id wins.
+    artifacts.parsedList = [parseArtifact('ep0.kg.json', later), ...artifacts.parsedList]
+    await tick(50)
+    expect(liveCore()).toBe(core)
+    expect(core.$id('k:org:treasury').empty()).toBe(true)
+    expectHeld(core.$id('g:org:treasury').position(), at)
+    expect(core.$id('topic:new').nonempty()).toBe(true)
+  })
+
+  it('a re-keyed node keeps its selection, its graph classes and its expansion record', async () => {
+    // The re-key removed the node and added it under its new id: it lost :selected and the graph-*
+    // classes, and expandedBySeed stayed keyed by the old id, so the seed showed as unexpanded and
+    // could not be collapsed (advisor, 2b988edf1).
+    await mountTracked()
+    const artifacts = useArtifactsStore()
+    const first = giData({
+      nodes: [...giData().nodes!, { id: 'k:org:treasury', type: 'Entity', properties: { name: 'Treasury' } }],
+      edges: [
+        ...giData().edges!,
+        { from: 'episode:ep-1', to: 'k:org:treasury', type: 'MENTIONS' },
+        { from: 'episode:ep-2', to: 'k:org:treasury', type: 'MENTIONS' },
+      ],
+    } as never)
+    artifacts.parsedList = [parseArtifact('ep1.kg.json', first)]
+    await tick(SETTLE_MS)
+    const core = liveCore()
+    const expansion = useGraphExpansionStore()
+    expansion.recordExpand('k:org:treasury', ['a/ep9.kg.json'])
+    await tick()
+    core.$id('k:org:treasury').select()
+    core.$id('k:org:treasury').addClass('graph-search-hit')
+    expect(core.$id('k:org:treasury').hasClass('graph-expand-seed')).toBe(true)
+    const later = giData({
+      episode_id: 'ep-9',
+      nodes: [
+        { id: 'g:org:treasury', type: 'Entity', properties: { name: 'Treasury' } },
+        { id: 'topic:new', type: 'Topic', properties: { label: 'New' } },
+      ],
+      edges: [{ from: 'g:org:treasury', to: 'topic:new', type: 'ABOUT' }],
+    } as never)
+    artifacts.parsedList = [parseArtifact('ep0.kg.json', later), ...artifacts.parsedList]
+    await tick(50)
+    expect(liveCore()).toBe(core)
+    const renamed = core.$id('g:org:treasury')
+    expect(renamed.selected()).toBe(true)
+    expect(renamed.hasClass('graph-search-hit')).toBe(true)
+    expect(renamed.hasClass('graph-expand-seed')).toBe(true)
+    expect(Object.keys(expansion.expandedBySeed)).toEqual(['g:org:treasury'])
   })
 
   it('re-runs the layout-pass overlays after an in-place append', async () => {
@@ -2768,6 +3055,37 @@ describe('GraphCanvas layouts that are still running', () => {
     expect(w.find('[aria-busy]').attributes('aria-busy')).toBe('false')
   })
 
+  it('a Re-layout that never ends is stopped at its watchdog and the canvas shown', async () => {
+    // Full-redraw and Re-layout layouts had no time limit: a worker layout that never answers left
+    // the overlay up for good (advisor, 08390e6cd).
+    const { layoutWatchdog } = await import('../../utils/layoutWatchdog')
+    const w = await mountTracked()
+    const budget = vi.spyOn(layoutWatchdog, 'ms').mockReturnValue(30)
+    setLayout('hang' as never)
+    barVm(w).vm.$emit('relayout')
+    await tick()
+    expect(hangKit.started).toBe(1)
+    expect(w.find('[data-testid="graph-layout-loading"]').exists()).toBe(true)
+    await tick(SETTLE_MS)
+    expect(budget.mock.calls[0]![0]).toBeGreaterThan(0)
+    expect(hangKit.stopped).toBe(1)
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('layout watchdog after 30ms'))
+    expect(w.find('[data-testid="graph-layout-loading"]').exists()).toBe(false)
+  })
+
+  it('a full redraw whose layout never ends is stopped at its watchdog and the canvas shown', async () => {
+    const { layoutWatchdog } = await import('../../utils/layoutWatchdog')
+    const w = await mountTracked()
+    vi.spyOn(layoutWatchdog, 'ms').mockReturnValue(30)
+    setLayout('hang' as never)
+    ;(w.vm as unknown as { redraw: () => void }).redraw()
+    await tick()
+    expect(hangKit.started).toBe(1)
+    await tick(SETTLE_MS)
+    expect(hangKit.stopped).toBe(1)
+    expect(w.find('[data-testid="graph-layout-loading"]').exists()).toBe(false)
+  })
+
   it('stops a layout that is still running when the graph is rebuilt', async () => {
     const w = await mountTracked()
     setLayout('hang' as never)
@@ -2926,11 +3244,14 @@ describe('GraphCanvas redraw scheduling and in-place appends', () => {
     const data = giData()
     data.nodes = [...(data.nodes ?? []), { id: 'person:late', type: 'Person', properties: { name: 'Late' } }]
     data.edges = [...(data.edges ?? []), { from: 'person:late', to: 'topic:ai', type: 'SPOKE_IN' }]
+    const b = { ...cyNode('topic:ai').position() }
     loadGi(data)
     await tick(50)
     const a = cyNode('person:late').position()
-    const b = cyNode('topic:ai').position()
-    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeCloseTo(40, 0)
+    expectHeld(cyNode('topic:ai').position(), b)
+    const apart = Math.hypot(a.x - b.x, a.y - b.y)
+    expect(apart).not.toBeCloseTo(40, 0)
+    expect(apart).toBeGreaterThan(10)
   })
 
   it('adds an appended node that has no neighbour yet without positioning it', async () => {

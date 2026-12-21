@@ -22,8 +22,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from podcast_scraper.enrichment.protocol import EpisodeArtifactBundle
+
+if TYPE_CHECKING:
+    from podcast_scraper.db.viewer import Viewer
 
 
 def episode_enrichment_path(bundle: EpisodeArtifactBundle, writes: str) -> Path:
@@ -83,7 +87,7 @@ def enrichment_run_summary_path(corpus_root: Path) -> Path:
     return corpus_root / "enrichments" / "run_summary.json"
 
 
-def discover_episode_bundles(corpus_root: Path) -> list[EpisodeArtifactBundle]:
+def discover_episode_bundles(corpus_root: Path, *, viewer: Viewer) -> list[EpisodeArtifactBundle]:
     """Discover every episode bundle under *corpus_root* (latest run per feed).
 
     Walks the corpus using ``search.corpus_scope.discover_metadata_files`` so
@@ -98,6 +102,9 @@ def discover_episode_bundles(corpus_root: Path) -> list[EpisodeArtifactBundle]:
 
     Only what is served, as the walk keeps only that (plan row 22, 0061's trace). With the corpus
     served from rows, the served items instead (``rows_inputs.bundles_from_rows``).
+
+    ``viewer`` is whose served items the rows read keeps; files have no audience, so the files
+    walk ignores it.
     """
     from podcast_scraper.db.settings import corpus_served_from_rows
     from podcast_scraper.search.corpus_scope import discover_metadata_files
@@ -105,7 +112,7 @@ def discover_episode_bundles(corpus_root: Path) -> list[EpisodeArtifactBundle]:
     if corpus_served_from_rows():
         from podcast_scraper.enrichment.rows_inputs import bundles_from_rows
 
-        return bundles_from_rows(corpus_root)
+        return bundles_from_rows(corpus_root, viewer=viewer)
 
     bundles: list[EpisodeArtifactBundle] = []
     for meta_path in discover_metadata_files(corpus_root):

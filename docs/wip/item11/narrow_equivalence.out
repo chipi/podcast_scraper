@@ -1,0 +1,4 @@
+items 3842, with GI 3842, quote nodes 334188
+items whose narrow GI is not the full GI minus ('text', 'char_start', 'char_end'): 0 []
+full GI, 50 a batch: 23.5 s, 411.8 MB of JSON
+narrow GI, 50 a batch: 21.5 s, 342.0 MB of JSON

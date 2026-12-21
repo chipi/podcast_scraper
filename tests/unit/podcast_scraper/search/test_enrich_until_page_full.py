@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import corpus_search
 
 DROPPED = {1, 2, 3, 5, 8, 13, 21, 34}
@@ -51,7 +52,7 @@ def patched(monkeypatch: pytest.MonkeyPatch) -> list[int]:
 def _page(top_k: int, dedupe: bool, n: int = 200) -> list[dict]:
     hits: list[Any] = list(range(n))
     page, _stats = corpus_search._enrich_lift_and_slice(
-        hits, Path("/c"), {}, {}, top_k=top_k, dedupe_kg_surfaces=dedupe
+        hits, Path("/c"), {}, {}, top_k=top_k, dedupe_kg_surfaces=dedupe, viewer=Viewer.ADMIN
     )
     return page
 

@@ -4,6 +4,7 @@ import { resultCardBadges, resultCardSections } from '../../extensions'
 import type { SearchHit } from '../../api/searchApi'
 import { corpusGraphBaselineLoaderKey } from '../../corpusGraphBaseline'
 import SearchResultRowIcon from './SearchResultRowIcon.vue'
+import InReviewBadge from '../shared/InReviewBadge.vue'
 import { useArtifactsStore } from '../../stores/artifacts'
 import { useGraphExplorerStore } from '../../stores/graphExplorer'
 import { truncate } from '../../utils/formatting'
@@ -58,13 +59,13 @@ const TIER_LABELS: Record<string, string> = {
 const tierLabel = computed(() => TIER_LABELS[sourceTier.value] ?? 'Reference')
 
 /** FR1.5 — a kg_entity / kg_topic hit links its canonical id to its Detail panel. */
-const detailEntity = computed((): { id: string; kind: 'person' | 'topic' } | null => {
+const detailEntity = computed((): { id: string; kind: 'person' | 'org' | 'topic' } | null => {
   const dt = docType.value
   const sourceId = props.hit.metadata?.source_id
   const id = typeof sourceId === 'string' ? sourceId.trim() : ''
   if (!id) return null
   if (dt === 'kg_topic' || id.startsWith('topic:')) return { id, kind: 'topic' }
-  if (dt === 'kg_entity') return { id, kind: 'person' }
+  if (dt === 'kg_entity') return { id, kind: id.startsWith('org:') ? 'org' : 'person' }
   return null
 })
 
@@ -75,6 +76,8 @@ function focusDetailEntity(): void {
     // A kg_topic row's text is the topic's label; any other row's text is its passage.
     const label = docType.value === 'kg_topic' ? props.hit.text?.trim() : ''
     subject.focusTopic(e.id, label ? { uiTitle: label } : undefined)
+  } else if (e.kind === 'org') {
+    subject.focusEntity(e.id)
   } else {
     subject.focusPerson(e.id)
   }
@@ -130,7 +133,9 @@ const rowClickable = computed(
 const rowAriaLabel = computed<string | undefined>(() => {
   if (rowOpensDetailEntity.value) {
     const e = detailEntity.value!
-    return e.kind === 'topic' ? 'Open Topic panel' : 'Open Person panel'
+    return { topic: 'Open Topic panel', org: 'Open Organization panel', person: 'Open Person panel' }[
+      e.kind
+    ]
   }
   if (rowOpensLibrary.value) return 'Open episode in subject panel'
   return undefined
@@ -232,6 +237,7 @@ function onRowKeydown(ev: KeyboardEvent): void {
       <SearchResultRowIcon
         :doc-type="docType"
         :source-tier="sourceTier"
+        :source-id="typeof hit.metadata?.source_id === 'string' ? hit.metadata.source_id : null"
         data-testid="search-result-tier"
         :data-tier="tierLabel"
         :aria-label="`${tierLabel} · ${docType}`"
@@ -247,6 +253,9 @@ function onRowKeydown(ev: KeyboardEvent): void {
         :title="SEARCH_HIT_SCORE_TOOLTIP"
         :aria-label="`Similarity ${hit.score.toFixed(4)}. ${SEARCH_HIT_SCORE_TOOLTIP}`"
       >{{ hit.score.toFixed(4) }}</span>
+      <InReviewBadge
+        :audience="typeof hit.metadata?.audience === 'string' ? hit.metadata.audience : null"
+      />
       <div
         v-if="showRightChips"
         class="ml-auto flex shrink-0 items-center gap-1"

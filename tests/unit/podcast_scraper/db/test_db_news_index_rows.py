@@ -46,7 +46,7 @@ def test_the_rows_give_the_file_builds_news_rows(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     root, unmined = _corpus(tmp_path)
-    report = import_corpus(conn, root, registry=load_registry(PUBLISHERS))
+    report = import_corpus(conn, root, registry=load_registry(PUBLISHERS), unlisted="review")
     # The fixture's person_web names placeholder speakers with no entity: not news.
     assert [r for r in report.refused if "news_article" in r[0]] == []
     news, topics = news_index_rows_from_rows(conn)
@@ -69,7 +69,7 @@ def test_more_whole_texts_than_one_intent_call_takes_give_the_same_rows(
     from podcast_scraper.db import intents
 
     root, _unmined = _corpus(tmp_path)
-    import_corpus(conn, root, registry=load_registry(PUBLISHERS))
+    import_corpus(conn, root, registry=load_registry(PUBLISHERS), unlisted="review")
     monkeypatch.setattr(intents, "MAX_KEYS", 1)
     news, _topics = news_index_rows_from_rows(conn)
     whole = {r["item_id"] for r in news if r["id"].endswith("#p0")}

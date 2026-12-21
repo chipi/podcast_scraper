@@ -49,6 +49,16 @@ describe('ResultCard', () => {
     expect(w.text()).toContain('0.5000')
   })
 
+  it('marks a hit from a show in review "In review" (RFC-138 §6.1, an admin\'s answer)', () => {
+    const badge = (metadata: Record<string, unknown>) =>
+      mountCard({ hit: hitOf({ metadata: { doc_type: 'insight', ...metadata } }) }).find(
+        '[data-testid="in-review-badge"]',
+      )
+    expect(badge({ audience: 'review' }).text()).toBe('In review')
+    expect(badge({ audience: 'public' }).exists()).toBe(false)
+    expect(badge({}).exists()).toBe(false)
+  })
+
   it('shows "(no text)" placeholder when text is empty', () => {
     const w = mountCard({ hit: hitOf({ metadata: {}, text: '' }) })
     expect(w.text()).toContain('(no text)')
@@ -250,6 +260,18 @@ describe('ResultCard', () => {
     await row.trigger('click')
     expect(subject.kind).toBe('graph-node')
     expect(subject.graphNodeCyId).toBe('person:ada')
+  })
+
+  it('an organization kg_entity row says it opens the organization and focuses it', async () => {
+    const w = mountCard({
+      hit: hitOf({ metadata: { doc_type: 'kg_entity', source_id: 'org:acme' } }),
+    })
+    const row = w.get('article')
+    expect(row.attributes('aria-label')).toBe('Open Organization panel')
+    const subject = useSubjectStore()
+    await row.trigger('click')
+    expect(subject.kind).toBe('graph-node')
+    expect(subject.graphNodeCyId).toBe('org:acme')
   })
 
   it('treats an id starting with topic: as a topic entity even without a kg_topic doc_type', async () => {

@@ -27,6 +27,7 @@ import {
   type CorpusFeedSignalsResponse,
 } from '../../api/corpusLibraryApi'
 import LanguageBadge from '../shared/LanguageBadge.vue'
+import OriginalText from '../shared/OriginalText.vue'
 import PodcastCover from '../shared/PodcastCover.vue'
 import PodcastingTagsPanel from '../subject/PodcastingTagsPanel.vue'
 import { spansLanguages } from '../../utils/language'
@@ -289,6 +290,9 @@ watch(
               </svg>
             </button>
           </div>
+          <div data-testid="show-rail-header-original">
+            <OriginalText :show="feed?.title_original" />
+          </div>
           <p class="mt-0.5 text-xs text-muted">
             <LanguageBadge
               v-if="corpusSpansLanguages"
@@ -313,6 +317,9 @@ watch(
           >
             {{ description }}
           </p>
+          <div v-if="description" data-testid="show-rail-description-original">
+            <OriginalText :show-description="feed?.description_original" />
+          </div>
           <button
             v-if="descIsLong"
             type="button"
@@ -546,6 +553,7 @@ watch(
                     fmtDate(e)
                   }}</span>
                 </div>
+                <OriginalText :title="e.episode_title_original" />
                 <p v-if="episodeSummary(e)" class="mt-0.5 text-[11px] leading-snug text-muted">
                   {{ episodeSummary(e) }}
                 </p>

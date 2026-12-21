@@ -1,0 +1,30 @@
+segments
+ variant | listed_voice_rows | rule_label_to_voice | rule_typed_unknown | rows_changed_net | after_named_typed | after_null_label 
+---------+-------------------+---------------------+--------------------+------------------+-------------------+------------------
+ adfree  |               480 |               85679 |               5181 |            91277 |                 0 |                0
+ raw     |               504 |               89304 |               5194 |            94939 |                 0 |                0
+(2 rows)
+
+diagnostics
+ voices_changed | files_changed | to_person | from_person | unknown_to_commercial | voices_left_disagreeing_segments 
+----------------+---------------+-----------+-------------+-----------------------+----------------------------------
+           1019 |           835 |       443 |         528 |                    45 |                                0
+(1 row)
+
+diagnostics voices whose name changes and type does not
+ item_id |   voice    |      nm      |      nm      |   ty   
+---------+------------+--------------+--------------+--------
+    1148 | SPEAKER_01 | David Clark) | David Clark  | person
+    2893 | SPEAKER_01 | Chris Orenay | Chris Odinet | person
+(2 rows)
+
+            k            | count 
+-------------------------+-------
+ person -> unknown       |   528
+ unknown -> person       |   259
+ unidentified -> person  |   182
+ unknown -> commercial   |    45
+ commercial -> person    |     2
+ unidentified -> unknown |     1
+(6 rows)
+

@@ -199,6 +199,16 @@ describe('DigestView — Recent', () => {
     expect(w.emitted('open-library-episode')?.at(-1)).toEqual([{ metadata_relative_path: row(3).metadata_relative_path }])
   })
 
+  it("a translated row shows its source title and show name under the English (#2776 step 7)", async () => {
+    const { w } = await mountDigest(
+      digestOf({ rows: [row(1, { episode_title_original: 'Episodio uno', feed_display_title_original: 'El Hilo' }), row(2)] }),
+    )
+    const originals = w.findAll('[data-testid="original-text"]')
+    expect(originals).toHaveLength(1)
+    expect(originals[0].text()).toContain('Original title: Episodio uno')
+    expect(originals[0].text()).toContain('Original show name: El Hilo')
+  })
+
   it('arrow keys move through the rows', async () => {
     const { w } = await mountDigest()
     await recentRows(w)[0].trigger('keydown', { key: 'ArrowDown' })
@@ -232,6 +242,20 @@ describe('DigestView — Recent', () => {
   it('Recent shows the count alone when it lists the whole window', async () => {
     const { w } = await mountDigest(digestOf({ rows_in_window: 3 }))
     expect(w.get('[data-testid="digest-recent-count"]').text()).toBe('(3)')
+  })
+
+  it('the whole-corpus window reads "All time", not the epoch the API sends as its start', async () => {
+    const { w } = await mountDigest(digestOf({ window: 'all', window_start_utc: '1970-01-01T00:00:00Z' }))
+    const range = w.get('[data-testid="digest-window-range"]').text()
+    expect(range).toMatch(/^All time\s*→/)
+    expect(range).not.toContain('1970')
+  })
+
+  it('a since window still shows its start date', async () => {
+    const { w } = await mountDigest(digestOf({ window: 'since', window_start_utc: '2026-01-15T00:00:00Z' }))
+    const range = w.get('[data-testid="digest-window-range"]').text()
+    expect(range).not.toContain('All time')
+    expect(range).toContain('2026')
   })
 })
 

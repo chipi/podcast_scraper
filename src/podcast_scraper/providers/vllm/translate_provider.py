@@ -36,6 +36,11 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from ... import config
 from ...languages import language_registry, normalize_language_tag
 from ...prompts.store import get_prompt_metadata, render_prompt
+from ..common.token_budget import (
+    cached_token_count,
+    new_token_count_cache,
+    remember_token_count,
+)
 from ..openai.openai_provider import OpenAICompatibleProvider
 
 logger = logging.getLogger(__name__)
@@ -100,7 +105,7 @@ class GemmaTranslateProvider(OpenAICompatibleProvider):
         self._served_verified = False
         # (model, hash, len) -> exact token count. The same unit is budgeted then sent, and the
         # answer cannot change between them.
-        self._token_count_cache: Dict[Tuple[str, int, int], int] = {}
+        self._token_count_cache = new_token_count_cache()
         # The served model's context (prompt + completion), read once from /v1/models; False
         # once a lookup failed, so an unreachable endpoint is not asked again per unit.
         self._served_context: Optional[int] | bool = None
@@ -170,8 +175,9 @@ class GemmaTranslateProvider(OpenAICompatibleProvider):
         self._served_verified = True
 
     # -- token budgeting -------------------------------------------------------------------
-    def served_context_tokens(self) -> Optional[int]:
+    def served_context_tokens(self, model: Optional[str] = None) -> Optional[int]:
         """The served model's ``max_model_len`` (prompt + completion), or None when unknown.
+        *model* is accepted for the base signature (#192); this provider serves one model.
 
         Read from the server, not from a document: ADR-157 records 8192 while the endpoint
         reported 4096 on 2026-10-08, and a request sized for the documented window was refused
@@ -194,9 +200,10 @@ class GemmaTranslateProvider(OpenAICompatibleProvider):
                 )
         return self._served_context or None
 
-    def count_tokens(self, text: str) -> Optional[int]:
+    def count_tokens(self, text: str, model: Optional[str] = None) -> Optional[int]:
         """Exact token count from vLLM's own ``POST /tokenize`` (the same override VLLMProvider
-        has, against this provider's endpoint and model).
+        has, against this provider's endpoint and model; *model* is accepted for the base
+        signature, #192).
 
         This is the number the SERVER will use, so budgeting against it removes the guess.
         ``None`` on any failure — a tokenizer outage must degrade to the pessimistic estimate,
@@ -207,7 +214,7 @@ class GemmaTranslateProvider(OpenAICompatibleProvider):
         if not base or not model or not text:
             return None
         key = (str(model), hash(text), len(text))
-        cached = self._token_count_cache.get(key)
+        cached = cached_token_count(self._token_count_cache, key)
         if cached is not None:
             return cached
         # /tokenize is a vLLM extension at the server ROOT, not under /v1.
@@ -231,7 +238,7 @@ class GemmaTranslateProvider(OpenAICompatibleProvider):
             return None
         if not isinstance(count, int) or count <= 0:
             return None
-        self._token_count_cache[key] = count
+        remember_token_count(self._token_count_cache, key, count)
         return count
 
     def estimate_prompt_tokens(self, prompt: str) -> Tuple[int, str]:

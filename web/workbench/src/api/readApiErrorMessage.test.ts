@@ -208,3 +208,15 @@ describe('readApiErrorMessage', () => {
     expect(await readApiErrorMessage(res)).toBe(body)
   })
 })
+
+describe('the audience 409 (RFC-138)', () => {
+  it('tells the operator to use Publish or Unpublish, naming the feed', () => {
+    const detail =
+      "A feed's audience changes through PUT /api/feeds/audience (it moves the rows and the " +
+      'caches with the file); changed here: https://a.example/feed.xml'
+    const msg = formatFastApiDetail(detail, 409)
+    expect(msg).toContain('Publish or Unpublish')
+    expect(msg).toContain('https://a.example/feed.xml')
+    expect(msg).not.toContain('PUT /api')
+  })
+})

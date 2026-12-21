@@ -1,6 +1,6 @@
 ---
 name: local-gates
-description: Run the local checks that match what changed, and only those, each ending PASS or FAIL — black/isort/flake8/mypy/bandit/docstrings and the tests that name a changed module for Python, markdownlint with the repo config and the strict docs build for Markdown, vitest-related and vue-tsc for the viewer, actionlint for workflows. Use when about to commit or push, or asked to "run the gates", "lint what I changed", "check this before pushing", or "is this ready".
+description: Run the local checks that match what changed, and only those, each ending PASS or FAIL — black/isort/flake8/mypy/bandit/docstrings and the tests that name a changed module for Python, markdownlint with the repo config and the strict docs build for Markdown, vitest-related and vue-tsc for the viewer (workflows are not checked locally; CI's lint job runs actionlint). Use when about to commit or push, or asked to "run the gates", "lint what I changed", "check this before pushing", or "is this ready".
 ---
 
 # local-gates
@@ -21,10 +21,11 @@ rewrite files, `make format`.
 | `src/**/*.py` | + `make docstrings` |
 | `tests/**/*.py` | + `check_test_policy.py` (CI's lint job: no `importorskip` in a unit test, the tier rules) |
 | `*.py` | + pytest on the changed test files and every `tests/**/test_*.py` that names a changed module (dotted path or file stem) |
+| anything | + pytest on the whole-tree guards (`WHOLE_TREE_TESTS` in the script: 39 files that scan src, docs, config, fixtures or the git index; ~15 s), whatever changed |
 | `*.md` | markdownlint with `.markdownlint.json` |
 | `docs/**`, `mkdocs.yml` | `make docs` (strict) |
 | `web/workbench/{src,e2e}` | `vitest related --run`, vue-tsc (app config) |
-| `.github/workflows/*.yml` | actionlint |
+| `.github/workflows/*.yml` | none: only CI's lint job checks them (`actionlint`, not installed here) |
 
 `NODE_OPTIONS` is unset inside the script: an inherited `--require` shim path makes every node
 step die with MODULE_NOT_FOUND (see the top of the Makefile).
@@ -32,7 +33,8 @@ step die with MODULE_NOT_FOUND (see the top of the Makefile).
 ## When it is not enough
 
 - **The pytest gate is a name match, not coverage.** A test reaching a module through another one
-  is missed. The whole suite (`.venv/bin/python -m pytest tests/unit tests/integration -n 6`,
+  is missed. The whole-tree guards always run, since no changed module names them (two went red
+  unseen on batch-3/public, 2026-12-13); a new test that scans the tree goes in `WHOLE_TREE_TESTS`. The whole suite (`.venv/bin/python -m pytest tests/unit tests/integration -n 6`,
   ~6 min, ~21k tests) runs once at the end of an arc, before pushing, not after every edit.
 - **No viewer e2e** (Playwright) here: `make test-ui-e2e` when the change is under
   `web/workbench/`.
@@ -44,7 +46,8 @@ step die with MODULE_NOT_FOUND (see the top of the Makefile).
 
 - Over `75304e525~1..HEAD` (103 files: Python, Markdown, docs, player TS, a workflow): 11 gates,
   `GATES: PASS` in 5 min (192 test files matched).
-- Over only a Makefile and a shell hook: no gate applies, which it says.
+- Over only a Makefile and a shell hook: no gate applies, which it says. Since 2026-12-13 the
+  whole-tree guards run even then.
 
 ## Also
 

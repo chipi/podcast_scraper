@@ -1,0 +1,1661 @@
+{
+ "migration": "0078_news_items_source_title",
+ "measured_on": "c_mv_b",
+ "items": [
+  {
+   "item": "item:news_article:01cd599a81e4663d9b2c",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:0289ac04b719925d29be",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:030a9d5b67bf966614a6",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:0386d86e596acc2db46f",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:03926926333f8ebf2b4b",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:059cb6c328773e79fafa",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:067011c46fdc212a5e55",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:0798d40e0f2fd24d6249",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:08897543409bb26104e4",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:08bee0fe1cc4c96a62a9",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:09371aa900006e47752b",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:0af7d0b6836d58f19586",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:0b46032ba816a3c328cb",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:0c179031d1f4d108a156",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:0cc8ad6c16bce6743ae8",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:0f779e7fa16290655eb2",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:0feb5f006066733fcb17",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:10886014bf917685fd4d",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:124067d1f8103d8cd136",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:12ba9dedaf2371298b67",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:146b79248d0a360d545e",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:15943c5b5710cd4bf772",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:15dd289643d0022bed71",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:16cf32b57e272afe739e",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:16dc45523745c64d5c3e",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:16f0598f22a975ad00f8",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:18f8ecfc7947b0bbb1be",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:1bfb90103b3c1d8e3d87",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:1d1dee16c621017bd480",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:1de64629ab8b75e56cd0",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:1e6c80b96639f8b8666b",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:1f4d02273b9c81306422",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:204c9deb418e2e039faa",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:208f48561dcedcec298a",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:20c6adaf0b3a87394a33",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:21bf824d5c4dd378496c",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:22f7a46f7fe9f580e61c",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:23975f90e8151bd7184b",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:24778b3544eeb3f9b4cd",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:24a58ae8ba67fd26bad1",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:24a79709bbb3f9ad8b74",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:24f9350fcfdcd5e4ddbc",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:257e13f1801219c37d62",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:259ab2eb05b0186eda5b",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:290ceb91964241e542b4",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:2b64f422fe087af0d7cc",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:2d80f38ff9b5ec442559",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:2dc1405fdde7c5374255",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:2dfc2c3221a1dd9f563d",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:305e62040e8a734e17a1",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:30db554b6557e91b52bf",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:31a5d4a34c0336ace536",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:31c70c8ab4a2f4dc4e43",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:357aa989404c8c661d11",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:36851f2d40cfce223425",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:371bac428f27bd7c29a4",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:38e537f688c52c672dab",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:394475ebb23c8637e4f0",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:3a04439ef90209527d64",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:3b443485d171c2b9bdc3",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:3b99463b6254763db3b7",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:3dcb6ae8df635177e986",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:3e4bb2d70c398ed127d8",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:400c8653c5003f6b1cda",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:403b6f252c44073498cf",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:40cb249974695259a745",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:411e8c8ccbe332eda0f9",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:415333925118b1a867be",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:416e18296b6ef21593c2",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:41a6c39389e793884577",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:42b6c44ba3384d39e7e5",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:42df120ceb5f48c45312",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:42fdb509ddf1b3dcb6e9",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:430c650960e82f9a27ca",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:4317164a850b924a3520",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:43978ae20cd73081afd9",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:439b21b9ccd02b537dd9",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:4511ddf7ad702aacde60",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:45f5ef38c06234d43907",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:46d90d666bcaba4fce21",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:46e4d8170562b3f61428",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:475cf8967802eb27c931",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:479aad624a0c93775df3",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:484e4b7f9cf2a478f06e",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:48d9eacdef372ad0b6ae",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:48f77c7f1bb0ee4556cc",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:493fc0a6bad3415d5367",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:495c1e50cf81b3ab1143",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:49dac87288ed5897cd4b",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:4a0fd1ab16939d32e0e4",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:4ac9b6e9a133b2dfbeb4",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:4b62b0f1f6eeb10d8889",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:4b8f78ffde3403ce74dc",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:4bb03e9f104994e8b36e",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:4bd4e12af03766f1d3b4",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:4c446152dc18ca79e5de",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:4dc1b7a8c0508de0bbda",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:4e29e58aa45e3ab5a76b",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:505696335fa98c8c63f8",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:515d2233524557788c3b",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:51f17c9e819cda798345",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:523caa4c9a4070ab631d",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:5349a83562b24438f1f4",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:53e4de74a3828841121d",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:546361bbbb93f2ce89d3",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:54a23482e3b9956bf145",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:551c14c19c8e27ad1afa",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:5548c8606fa03707ad1d",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:55e2044b7b9eea2101da",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:5612e8041c8f4d597ee5",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:567321e0fee9a62cce13",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:577d91c08063c6e7abe3",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:57993858eb1cb0937999",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:57e59a9f5e749ee84dfb",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:597719c9c27e99595e83",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:59c0f36d0aeb3c3d6fbc",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:59c2494f80a9e3a864e5",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:5bd1befd09e03063d77c",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:5bdab5e98c1f9a8e7414",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:5c96c2cd7ab82d13195b",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:5ca1293a58f655f474b5",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:5cb5c1c4a293c9e90ed0",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:5ce53e2da3ef14f0861a",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:5cfa55849faedeb4e017",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:5d4e40965339866d119a",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:5d4fbf8ddc9ca1d0bc5d",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:5e20d17e7bf2cf33a6f8",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:5e3b6c9f20fc1150cd86",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:5e91394e5e1853add675",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:5f19a01659d1b1942c70",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:5f62aa2e4d71193f23ae",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:60360f65d74c9446c18c",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:6109e116e6bd814477bd",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:619778b05e1ce62fa758",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:636ec9fc5513c4d5c7ef",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:644303783aebc56ade5f",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:655e5ccffe18847372f7",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:65c1bf85bef5074ffd4f",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:65cc495b8f928125e1d8",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:662513d50a826ce6354d",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:67d586e9f8ecc6dcccad",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:6883534b81e937fbdac1",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:693902e89ac71d1986e6",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:699839fb3828135a7bab",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:69a7af6d9248e5adbec4",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:69b3bab9abed3f89648e",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:6a21788efd8db6516a90",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:6b62822d8d707d2175db",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:6b7d96a03f76c4b3ee7b",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:6b84cd9a834e497f3beb",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:6bfee4b6633aba4486eb",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:6c441d8851e2fd21fd3a",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:6c54eaa1795d28a12872",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:6c61f2abef1ed607e910",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:6cee240b885db9f9ffa7",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:6e076465e98516ffa08a",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:6e493b1acc66c59a9ba6",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:6ff727dd2257cc17e883",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:7137582ce07d7867c8bf",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:7307a9c47def3ad51234",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:738975293f0e33927864",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:76cb8a6d545b0cd1fc00",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:7823fede14c0f4a59700",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:788f1fc23eab2f5e65b8",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:7894c64dc70e906c996c",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:789c29ef34875baa0345",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:797f46c0549979bcee10",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:7a9742a2d62130aaf02b",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:7b98372ff934005fef82",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:7cb05b178f222d45334a",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:7dff9d272cc7e770aa13",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:7e1a5044e8787ca2727f",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:7e2258c27f963b23ff51",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:8027b82605caa4a8e9ce",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:80a050ce3ae348312bb7",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:82d0bb0ba0544254db31",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:82d791fb8b445f867df4",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:82e48de6d5fb94d10007",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:838c23a05f14a2dbca59",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:852bacbd09560a620a83",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:854fa538465856138a7f",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:885e5876e374d3282cac",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:88c48469bf1126fddea1",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:895b540db6a8889e694c",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:8a952e6dea4cd3758252",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:8b5e5c90fed6a947099a",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:8b7d75b5a6ae4fcff4bc",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:8bae220a554f20a497e7",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:8c8608987e1105c05d79",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:8eddceffee2a1ce5278d",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:8ff195f91ea553517ad0",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:9114ada6c35ce6b2b0c8",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:9142a8f6b9d8e5137e4a",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:927402cf20a7474f0409",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:931bd5b229cb4e8589ca",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:9383f146bc891ede2567",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:93b83a4453409f10a8f2",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:93d76462df70b8cadbac",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:9563586f0175f66878b4",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:9664a77cd54aa3989ae4",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:972336b98b976099dac6",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:98356b0beb3c783ee027",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:9a0cfaf3ff0963166695",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:9a36b64e1e928bff59aa",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:9a6d7dc1481ef9d7cffd",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:9a9ec8024826b4f18f49",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:9b601b3db57de6dc1b48",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:9d0b38f8973162846bfd",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:9daa23eed280a52b707c",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:9e82ce5322c787fbae52",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:9eb265224a222b59c5a5",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:9f183e9f9f75c876517d",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:9f5d5f614df7bb40ece0",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:9fe114407a53f7e29146",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:9fe6d8a79b682100406c",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:a01aee818330be8c2154",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:a0439c16159af772d6b3",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:a16025f567c98e66715e",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:a433a1cb678b1666646b",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:a470e9af0d17b05ad04e",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:a4d39acccb23486d2735",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:a589910bee441a57e4c7",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:a6a5b9a1d3287da2eed6",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:a8c4012dc79c8ae53898",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:a9213d3108e241db855e",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:a94fb36c5136298b6eda",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:ab39b552f5e91d191979",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:ab94efdc8b9d8e60419a",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:ac2f786b30f6d45772c4",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:acd1839cbac010dd245e",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:ad568bb678795196f49d",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:ad890860829d8c59fea1",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:aebfbe56731bd98a52c5",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:aefb1c9234289f7ff7c5",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:afdacab8dc32c5756f1c",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:b0689cf87ab570a441c8",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:b24a1e423eb45b034f76",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:b41ac3545b2253deea7c",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:b48e79ea5894210cdffb",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:b54d65a8f67a96bae2fa",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:b5c656f20056f3c178e8",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:b65eaa0d72de733c55b3",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:b7bcbd75411bbe9369f6",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:b7f18d41d591cfabe522",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:b9017c68347501e54991",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:b9a922b9838e4c7daa3f",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:bb047c710046aaa9e145",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:bb7d17bdebf7d9e2a047",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:be74cb2044710826ba93",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:be91896f26e194735576",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:bfa95f785c224519fd43",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:c0a5dafc574e3e80279f",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:c1d655d6897b00ffb114",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:c25ffb76decee548f8bc",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:c323da16e5377644064a",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:c38f09864b6b0af2b111",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:c3a65e76e7f3bf74c093",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:c4428119929b1e510bd5",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:c4fd98e6fce10a341e43",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:c5d0c4cbe360ccfd3b19",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:c656989f9fa2f6924760",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:c6785fa13be97c03e430",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:c6ad98147159ef5c5ac8",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:c6e613b428db9bfc9d83",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:c73fc7815b46231967ac",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:c7a84157260f30edbcae",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:c7f4e97f9ef11b7b27ad",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:c95369e8183e38d77dfe",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:ca552eb61db1724e31e6",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:cb84aa9c14cf50ee5f5f",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:cc1729875938751b41a6",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:cd689000854a794a4690",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:cf5b290de52fede133f9",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:cf5e8c817b7859f8bb4e",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:cfa038367e1960cc4d0d",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:d059f193e627ed60e8ce",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:d0f42301425834014aa9",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:d170094a463a0b7043f5",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:d1f862679a7f04dfe54b",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:d1fc227c961d22e92128",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:d355d91fa1d4f88c2025",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:d41c1bffcfa1219ba615",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:d42926b77486ada8f0e6",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:d4a88347296af20ba00b",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:d4afb9e7ceab0894fce3",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:d6d54fda6ec06c113f50",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:d7fc64141297a4b7c29d",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:d802703f8bb18bfcbf18",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:d9096c8585ec69778e02",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:db3c60c3333958818f23",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:db4ff40ee9788d83f752",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:dc9f384d01243eb3cbe3",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:e03d97fc25a0e7e71c18",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:e0e03f2247270836d6e8",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:e1eae35badcbcd78dc68",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:e2ac2e209969c35f750b",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:e39e47d51b6494182cf8",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:e42280f801bd704cf056",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:e7398d2446d88f07c83b",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:e766136043f95dd43350",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:e78807b5697078d3659d",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:e83e3f33e3f554d7a55a",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:e854310e2091cfc9a041",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:e85bddad496113adefd6",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:e8bd01b2f10bd64f51aa",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:e8f0a4315c6880edf1b4",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:e8f6999562a7e44efd1b",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:e93e9c8ddee8950e6313",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:e9ee4dff204a9915d38f",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:ea665ddf9de1c4b2fc21",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:ea9cca48b2799bb9bef4",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:ebef99856e914e4bc2e0",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:ed36a6f663ddfbb00cf6",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:edffef34954c00bcdf87",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:ee0c339dad6de95234b7",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:ee50829757f4186478af",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:ee6740167f5fd1a735f9",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:ee73c619e3bf0986096c",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:f0a76ef2a4653a8a2c74",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:f1dc97768139b3da0006",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:f357c446c39d1925ee66",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:f35cca35fb99f9a77965",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:f375d50975450aee6910",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:f39ce90b3934b9e37f31",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:f3f615421fe8c27e9062",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:f5a99fe173c931f51fed",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:f5ce7335958208badea8",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:f703b1cf507908784b33",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:fd31acbb6091555e5f25",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:fdc1d65e32e35fcae09a",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  },
+  {
+   "item": "item:news_article:ff46556d3568b91149ad",
+   "source": "source:a8c3140f4b866cb9bc76",
+   "title": "Hacker News"
+  }
+ ]
+}

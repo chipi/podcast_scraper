@@ -1,0 +1,248 @@
+{
+ "bundles": 3842,
+ "status": "ok",
+ "topics": 4310,
+ "partial_reason": null,
+ "top": [
+  {
+   "topic_id": "topic:improvement-recursive-self",
+   "label": "recursive self improvement",
+   "trend_score": 89.788,
+   "total": 55
+  },
+  {
+   "topic_id": "topic:ai-collaboration-human",
+   "label": "human-ai collaboration",
+   "trend_score": 57.9406,
+   "total": 35
+  },
+  {
+   "topic_id": "topic:ai-governance",
+   "label": "ai governance",
+   "trend_score": 52.5183,
+   "total": 34
+  },
+  {
+   "topic_id": "topic:adoption-ai-enterprise",
+   "label": "enterprise ai adoption",
+   "trend_score": 51.9651,
+   "total": 32
+  },
+  {
+   "topic_id": "topic:chain-resilience-supply",
+   "label": "supply chain resilience",
+   "trend_score": 45.4436,
+   "total": 31
+  },
+  {
+   "topic_id": "topic:border-cross-payment",
+   "label": "cross-border payments",
+   "trend_score": 44.3078,
+   "total": 23
+  },
+  {
+   "topic_id": "topic:financial-inclusion",
+   "label": "financial inclusion",
+   "trend_score": 42.6824,
+   "total": 23
+  },
+  {
+   "topic_id": "topic:concern-national-security",
+   "label": "national security concerns",
+   "trend_score": 40.1765,
+   "total": 24
+  },
+  {
+   "topic_id": "topic:ai-attribution-incident",
+   "label": "ai incident attribution",
+   "trend_score": 37.5274,
+   "total": 24
+  },
+  {
+   "topic_id": "topic:model-unreleased",
+   "label": "unreleased models",
+   "trend_score": 37.1014,
+   "total": 22
+  },
+  {
+   "topic_id": "topic:cryptography-post-quantum",
+   "label": "post-quantum cryptography",
+   "trend_score": 37.0181,
+   "total": 25
+  },
+  {
+   "topic_id": "topic:ai-security",
+   "label": "ai security",
+   "trend_score": 34.9068,
+   "total": 22
+  },
+  {
+   "topic_id": "topic:ai-concern-safety",
+   "label": "ai safety concerns",
+   "trend_score": 34.7736,
+   "total": 23
+  },
+  {
+   "topic_id": "topic:hacking-reward",
+   "label": "reward hacking",
+   "trend_score": 34.425,
+   "total": 32
+  },
+  {
+   "topic_id": "topic:accountability-political",
+   "label": "political accountability",
+   "trend_score": 33.119,
+   "total": 20
+  },
+  {
+   "topic_id": "topic:computing-quantum-threat",
+   "label": "quantum computing threat",
+   "trend_score": 32.9143,
+   "total": 20
+  },
+  {
+   "topic_id": "topic:national-risk-security",
+   "label": "national security risk",
+   "trend_score": 32.7048,
+   "total": 21
+  },
+  {
+   "topic_id": "topic:ai-policy-us",
+   "label": "us ai policy",
+   "trend_score": 29.0687,
+   "total": 19
+  },
+  {
+   "topic_id": "topic:market-volatility",
+   "label": "market volatility",
+   "trend_score": 28.3717,
+   "total": 18
+  },
+  {
+   "topic_id": "topic:model-open-source",
+   "label": "open source models",
+   "trend_score": 28.1882,
+   "total": 22
+  },
+  {
+   "topic_id": "topic:infrastructure-investment",
+   "label": "infrastructure investment",
+   "trend_score": 27.5406,
+   "total": 18
+  },
+  {
+   "topic_id": "topic:model-open-weight",
+   "label": "open weight models",
+   "trend_score": 26.6389,
+   "total": 16
+  },
+  {
+   "topic_id": "topic:industrial-policy",
+   "label": "industrial policy",
+   "trend_score": 26.4825,
+   "total": 20
+  },
+  {
+   "topic_id": "topic:ai-regulation",
+   "label": "ai regulation",
+   "trend_score": 26.0693,
+   "total": 25
+  },
+  {
+   "topic_id": "topic:economic-resilience",
+   "label": "economic resilience",
+   "trend_score": 26.0495,
+   "total": 16
+  },
+  {
+   "topic_id": "topic:coalition-negotiation",
+   "label": "coalition negotiations",
+   "trend_score": 25.62,
+   "total": 19
+  },
+  {
+   "topic_id": "topic:compliance-regulatory",
+   "label": "regulatory compliance",
+   "trend_score": 25.2508,
+   "total": 16
+  },
+  {
+   "topic_id": "topic:digital-sovereignty",
+   "label": "digital sovereignty",
+   "trend_score": 24.8577,
+   "total": 13
+  },
+  {
+   "topic_id": "topic:ai-discovery-drug",
+   "label": "ai in drug discovery",
+   "trend_score": 24.5525,
+   "total": 16
+  },
+  {
+   "topic_id": "topic:negotiation-peace",
+   "label": "peace negotiations",
+   "trend_score": 24.3206,
+   "total": 14
+  },
+  {
+   "topic_id": "topic:casualty-civilian",
+   "label": "civilian casualties",
+   "trend_score": 23.9169,
+   "total": 17
+  },
+  {
+   "topic_id": "topic:oversight-regulatory",
+   "label": "regulatory oversight",
+   "trend_score": 23.9051,
+   "total": 15
+  },
+  {
+   "topic_id": "topic:government-national-unity",
+   "label": "national unity government",
+   "trend_score": 23.621,
+   "total": 14
+  },
+  {
+   "topic_id": "topic:ai-education",
+   "label": "ai in education",
+   "trend_score": 23.4766,
+   "total": 22
+  },
+  {
+   "topic_id": "topic:accountability-public",
+   "label": "public accountability",
+   "trend_score": 22.4771,
+   "total": 14
+  },
+  {
+   "topic_id": "topic:financial-stability",
+   "label": "financial stability",
+   "trend_score": 22.3601,
+   "total": 14
+  },
+  {
+   "topic_id": "topic:expectation-inflation",
+   "label": "inflation expectations",
+   "trend_score": 22.1866,
+   "total": 20
+  },
+  {
+   "topic_id": "topic:digital-infrastructure",
+   "label": "digital infrastructure",
+   "trend_score": 21.9897,
+   "total": 14
+  },
+  {
+   "topic_id": "topic:chain-disruption-supply",
+   "label": "supply chain disruptions",
+   "trend_score": 21.9854,
+   "total": 14
+  },
+  {
+   "topic_id": "topic:coalition-politic",
+   "label": "coalition politics",
+   "trend_score": 21.9343,
+   "total": 13
+  }
+ ]
+}

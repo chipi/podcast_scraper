@@ -9,7 +9,12 @@ from typing import Any, Dict
 import pytest
 import yaml
 
-from podcast_scraper.news_items import iter_news_metadata, served_item, served_items
+from podcast_scraper.news_items import (
+    iter_news_metadata,
+    served_item,
+    served_items,
+    served_items_from_rows,
+)
 from podcast_scraper.publishers import load_registry, Registry
 
 pytestmark = pytest.mark.unit
@@ -71,6 +76,29 @@ def test_a_summary_item_shows_its_summary_and_its_source_publisher(tmp_path: Pat
     assert item["summary"] == "What the story says."
     assert item["byline"] == ["Ana Example", "Bo Example"]
     assert item["editorial_type"] == "analysis"
+
+
+def test_a_summary_stored_as_raw_json_is_served_as_title_and_link_only(tmp_path: Path) -> None:
+    """A reply the old sanitiser cut and stored whole (0068 condition 3): the row keeps it, the
+    reader is not shown it; ``serveable`` stays the rights fact."""
+    item = served_item(_doc(summary='\n {\n"title": "x", "bullets'), _registry(tmp_path))
+    assert item is not None
+    assert (item["serveable"], item["summary"]) == ("summary", None)
+
+
+def test_a_raw_json_summary_read_from_rows_is_not_served(tmp_path: Path) -> None:
+    row = {
+        "natural_id": "item:news_article:raw",
+        "title": "A story",
+        "source_natural_id": "source:example",
+        "type_attrs": {
+            "url": "https://dailyexample.test/story",
+            "serveable": "summary",
+            "summary": '{"title": "x"',
+        },
+    }
+    [item] = served_items_from_rows([row], _registry(tmp_path))
+    assert (item["serveable"], item["summary"]) == ("summary", None)
 
 
 @pytest.mark.parametrize("value", ["metadata", None, "bogus"])
@@ -152,6 +180,59 @@ def test_an_aggregated_story_keeps_a_known_sites_publisher_and_an_unknown_one_ge
         reg,
     )
     assert own is not None and own["publisher"]["id"] == "org:daily-example"
+
+
+LINK_AGGREGATOR = {"id": "org:link-aggregator", "name": "Link Aggregator"}
+
+
+def test_an_aggregated_story_names_the_aggregator_it_came_via(tmp_path: Path) -> None:
+    """Batch 3 item 6, D1 a and D2 a: ``via`` is the source's publisher when it did not write the
+    article. That covers another publisher's story (item 17 names the site) and an unregistered
+    site's (item 17 names the aggregator; the card reads "<site> · via <aggregator>").
+    ``publisher`` is unchanged."""
+    reg = _with_aggregator(tmp_path)
+    known = served_item(_doc(source_id=HN_SOURCE, url="https://m.otherwire.test/x"), reg)
+    assert known is not None and known["publisher"]["id"] == "org:other-wire"
+    assert known["via"] == LINK_AGGREGATOR
+    unknown = served_item(_doc(source_id=HN_SOURCE, url="https://nowhere.test/x"), reg)
+    assert unknown is not None and unknown["publisher"]["id"] == "org:link-aggregator"
+    assert unknown["via"] == LINK_AGGREGATOR and unknown["site"] == "nowhere.test"
+    own_page = served_item(_doc(source_id=HN_SOURCE, url="https://links.test/item?id=1"), reg)
+    assert own_page is not None and own_page["via"] is None, "the aggregator's own page"
+
+
+def test_a_sites_own_feed_and_an_unregistered_source_have_no_via(tmp_path: Path) -> None:
+    reg = _with_aggregator(tmp_path)
+    own_feed = served_item(_doc(), reg)
+    assert own_feed is not None and own_feed["via"] is None
+    no_source_publisher = served_item(
+        _doc(source_id="source:zz000000000000000000", url="https://otherwise.test/x"), reg
+    )
+    assert no_source_publisher is not None and no_source_publisher["via"] is None
+
+
+def test_a_source_publisher_with_no_domains_is_via_only_for_another_publishers_story(
+    tmp_path: Path,
+) -> None:
+    """With no domains, an article's host says nothing about who wrote it: ``via`` is set only
+    when item 17 named another publisher."""
+    path = tmp_path / "publishers.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "publishers": [
+                    {"id": "org:letter", "name": "A Letter", "sources": [HN_SOURCE]},
+                    {"id": "org:other-wire", "name": "Other Wire", "domains": ["otherwire.test"]},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    reg = load_registry(path)
+    unknown = served_item(_doc(source_id=HN_SOURCE, url="https://nowhere.test/x"), reg)
+    assert unknown is not None and unknown["via"] is None
+    known = served_item(_doc(source_id=HN_SOURCE, url="https://otherwire.test/x"), reg)
+    assert known is not None and known["via"] == {"id": "org:letter", "name": "A Letter"}
 
 
 def test_the_written_publisher_is_the_domains_before_the_sources(tmp_path: Path) -> None:

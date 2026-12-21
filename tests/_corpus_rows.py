@@ -12,9 +12,17 @@ anything else (the row token moved) empties the corpus tables, but the job and l
 imports again. ``import_corpus`` refuses a changed item rather than
 updating it, so it is never asked to.
 
+A corpus checked in under a ``tests/fixtures/`` directory (this repo's, or Common's or Player's) is
+stamped once a session and trusted after: re-walking the tree on every catalog token read took 607
+of 629 profiled seconds of one Player test (2026-12-15). So **a test must not write into a fixture
+corpus**; it copies the corpus to ``tmp_path`` first. The runtime outputs below (an index build, the
+jobs queue) are not counted. At the end of the session each fixture root is stamped again, and one
+that moved fails the session, naming the root: the rows tests read after the write were stale.
+
 A read that names no root (the catalog token, then a rows query) checks the root of the request
 it is read in: the app's ``output_dir``, or the root the request's own reads last named. Outside a
-request it checks the root imported last.
+request it checks the root imported last, on the test's own thread only: a server's background
+reader, which can run on into a later test, imports nothing.
 
 The patch is session-wide, so module-scoped fixtures that read the catalog get rows too;
 :func:`corpus_rows_fixture` clears the catalog caches around each test. The change check costs
@@ -26,6 +34,7 @@ conftest with its own, can register and use them too.
 
 from __future__ import annotations
 
+import fnmatch
 import threading
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -39,7 +48,7 @@ from sqlalchemy.engine import Connection, Engine
 from tests._database import worker_database_url
 
 _NO_DATABASE = "set PODCAST_TEST_DATABASE_URL (make test-db-up)"
-_NAMESPACES = ("app_catalog_rows", "app_slug_index")
+_NAMESPACES = ("app_catalog_rows", "app_catalog_not_public", "app_slug_index")
 #: The API's own catalog functions, while :func:`corpus_rows_patch` replaces them.
 _REAL: dict[str, Any] = {}
 #: Open :func:`corpus_rows_settled` blocks: while any is, the harness's catalog functions call the
@@ -74,22 +83,98 @@ _RUNTIME_OUTPUTS = (
     ".app/",
     ".viewer/jobs.jsonl",
     ".viewer/jobs.jsonl.lock",
+    # The index build's writer lock (9b417d98b). Missing here, it re-imported the corpus under
+    # Player's re-anchor test on 2026-12-11, whose batch read then found none of the old ids.
+    "search/.index-write.lock",
+    "search/query_log.jsonl",
+    "upgrade_ledger.json.lock",
+)
+#: The same, by pattern: a listener's play log, and the two enrichment files the importer skips
+#: (``corpus_enrichments._corpus_files``). Any other ``enrichments/`` file is an import input.
+_RUNTIME_PATTERNS = (
+    "users/*/listen.jsonl",
+    "enrichments/*.delta_cursor.json",
+    "enrichments/*.vectors_cache.json",
 )
 
 
-def _stamp(root: Path) -> int:
-    """Every file under ``root`` but :data:`_RUNTIME_OUTPUTS`, by path, size and mtime: the
-    importer reads more than metadata (transcripts, GI and KG, artwork, ``search/``'s themes), and
-    a delete or a same-mtime edit moves no newest mtime."""
-    files = []
+#: ``{path relative to the root: (size, mtime_ns)}``.
+Files = dict[str, tuple[int, int]]
+
+
+def _files(root: Path) -> Files:
+    """Every file under ``root`` but :data:`_RUNTIME_OUTPUTS` and :data:`_RUNTIME_PATTERNS`, by
+    path, size and mtime: the importer reads more than metadata (transcripts, GI and KG, artwork,
+    ``search/``'s themes), and a delete or a same-mtime edit moves no newest mtime."""
+    files: Files = {}
     for path in sorted(root.rglob("*")):
         if path.is_file():
             rel = path.relative_to(root).as_posix()
-            if rel.startswith(_RUNTIME_OUTPUTS):
+            if rel.startswith(_RUNTIME_OUTPUTS) or any(
+                fnmatch.fnmatchcase(rel, p) for p in _RUNTIME_PATTERNS
+            ):
                 continue
             stat = path.stat()
-            files.append((rel, stat.st_size, stat.st_mtime_ns))
-    return hash(tuple(files))
+            files[rel] = (stat.st_size, stat.st_mtime_ns)
+    return files
+
+
+def _digest(files: Files) -> int:
+    return hash(tuple(sorted(files.items())))
+
+
+def _stamp(root: Path) -> int:
+    """:func:`_files` of ``root`` as one number."""
+    return _digest(_files(root))
+
+
+#: Each checked-in fixture root's files, taken on its first read this session (module docstring),
+#: kept so a root that moved can be told file by file.
+_FIXTURE_FILES: dict[str, Files] = {}
+#: Their stamps.
+_FIXTURE_STAMPS: dict[str, int] = {}
+
+
+def _session_stamp(root: Path) -> int:
+    """:func:`_stamp` of ``root``, walked once a session for a fixture corpus."""
+    key = str(Path(root).resolve())
+    if "/tests/fixtures/" not in f"{key}/":
+        return _stamp(Path(root))
+    if key not in _FIXTURE_STAMPS:
+        _FIXTURE_FILES[key] = _files(Path(root))
+        _FIXTURE_STAMPS[key] = _digest(_FIXTURE_FILES[key])
+    return _FIXTURE_STAMPS[key]
+
+
+def _moves(before: Files, after: Files) -> list[str]:
+    """Each file added, removed or changed between ``before`` and ``after``, with size and mtime."""
+
+    def at(entry: tuple[int, int]) -> str:
+        return f"{entry[0]} bytes, mtime {entry[1]}"
+
+    lines = [f"added {rel} ({at(after[rel])})" for rel in sorted(after.keys() - before.keys())]
+    lines += [f"removed {rel} ({at(before[rel])})" for rel in sorted(before.keys() - after.keys())]
+    for rel in sorted(before.keys() & after.keys()):
+        (size, mtime), (size2, mtime2) = before[rel], after[rel]
+        if (size, mtime) != (size2, mtime2):
+            lines.append(f"changed {rel} ({size} -> {size2} bytes, mtime {mtime} -> {mtime2})")
+    return lines
+
+
+def _check_fixture_roots() -> None:
+    """Fail when a fixture root's files moved since its first read: tests read stale rows after.
+    The failure names each file that moved (Player's CI, 2026-12-16, had the root alone)."""
+    lines: list[str] = []
+    for key in sorted(_FIXTURE_STAMPS):
+        now = _files(Path(key))
+        if _digest(now) != _FIXTURE_STAMPS[key]:
+            lines.append(key)
+            lines.extend(f"  {line}" for line in _moves(_FIXTURE_FILES.get(key, {}), now))
+    if lines:
+        raise AssertionError(
+            "a test wrote into a fixture corpus, so the rows read after it were stale (copy it to "
+            "tmp_path first; tests/_corpus_rows.py):\n" + "\n".join(lines)
+        )
 
 
 def _empty_corpus_tables(conn: Connection) -> None:
@@ -138,12 +223,13 @@ def corpus_rows_patch() -> Iterator[None]:
         with _ENSURE:
             connect()
             key = str(Path(root).resolve())
-            stamp = _stamp(Path(root))
+            stamp = _session_stamp(Path(root))
             if (key, stamp, token()) == (loaded["root"], loaded["stamp"], loaded["token"]):
                 return
             with writer[0].begin() as conn:
                 _empty_corpus_tables(conn)
-                import_corpus(conn, Path(key))
+                # The fixture corpora stand for published shows (RFC-138): public, not review.
+                import_corpus(conn, Path(key), unlisted="public")
                 import_search_chunks(conn, Path(key))
                 # The corpus's art, registered in place (no assets root): the catalog's artwork
                 # is the registered asset (plan row 14).
@@ -175,8 +261,10 @@ def corpus_rows_patch() -> Iterator[None]:
 
     def search_rows(filtered: Any, output_dir: Path, *args: Any, **kwargs: Any) -> Any:
         # A search hydrates its transcript hits from search_chunks: the corpus it searches is
-        # imported first, as a catalog read imports it.
-        ensure(Path(output_dir))
+        # imported first, as a catalog read imports it. Not in a settled block, which promises no
+        # import: a test that wrote a row there would be re-imported mid-test.
+        if not _SETTLED[0]:
+            ensure(Path(output_dir))
         return hydrate(filtered, output_dir, *args, **kwargs)
 
     # A test of the search with no corpus database restores the real one.
@@ -188,8 +276,9 @@ def corpus_rows_patch() -> Iterator[None]:
 
     def index_rows(corpus_dir: Any, lance_path: Any, **kwargs: Any) -> Any:
         # The index is built from rows: the corpus a test indexes is imported first, as a catalog
-        # read imports it, and built on the test database.
-        ensure(Path(corpus_dir))
+        # read imports it, and built on the test database. Not in a settled block (search_rows).
+        if not _SETTLED[0]:
+            ensure(Path(corpus_dir))
         return build_from_rows(corpus_dir, lance_path, engine=writer[0], **kwargs)
 
     # A test of the build's own database check restores the real one.
@@ -205,7 +294,9 @@ def corpus_rows_patch() -> Iterator[None]:
         request = _REQUEST_ROOT.get()
         if request is not None and request["root"].is_dir():
             ensure(request["root"])
-        elif loaded["root"] is not None:
+        elif loaded["root"] is not None and threading.current_thread() is threading.main_thread():
+            # Only the test's own thread: a server's background reader (health's held values) has
+            # no request, and one still running into a later test would import over its rows.
             ensure(Path(str(loaded["root"])))
         return token()
 
@@ -236,18 +327,16 @@ def corpus_rows_patch() -> Iterator[None]:
     _REAL.clear()
     for engine in writer:
         engine.dispose()
+    _check_fixture_roots()
 
 
 @contextmanager
 def corpus_rows_settled() -> Iterator[None]:
-    """While open, the catalog runs the API's own functions: no import and no change check, and
-    the token's hold starts empty, so a request reads the token once as a cold API would. The
-    corpus must already be imported (a read before the block)."""
-    from podcast_scraper.server import catalog_cache
-
+    """While open, the catalog runs the API's own functions: no import and no change check, so a
+    request reads the token once, as the API does (``catalog_cache.request_scope``). The corpus
+    must already be imported (a read before the block)."""
     if not _REAL:
         raise RuntimeError("corpus_rows_settled needs corpus_rows_patch active")
-    catalog_cache._held_token._held = None
     _SETTLED[0] += 1
     try:
         yield
@@ -258,15 +347,19 @@ def corpus_rows_settled() -> Iterator[None]:
 def corpus_rows_fixture() -> Iterator[None]:
     """Register as a function-scoped autouse fixture after the database fixture."""
     from podcast_scraper import perf_cache
+    from podcast_scraper.server import news_access
 
     # The token moves on every import (the corpus revision is never reset), so a former test's
     # entry for the same root no longer reads as current; clearing still keeps its rows from being
-    # held by this test when the token is not read (a held or stale_ok read).
+    # held by this test when the token is not read (a held or stale_ok read). The news tokens'
+    # holds are dropped too, so no block memo of a former test's token is reused.
     for namespace in _NAMESPACES:
         perf_cache.clear(namespace)
+    news_access._HOLDS.clear()
     yield
     for namespace in _NAMESPACES:
         perf_cache.clear(namespace)
+    news_access._HOLDS.clear()
 
 
 def every_hit_has_a_row(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -282,12 +375,14 @@ def every_hit_has_a_row(monkeypatch: pytest.MonkeyPatch) -> None:
                 "natural_id": i,
                 "served": 1,
                 "withheld": False,
+                "audience": "public",
                 "text": "",
                 "start_ms": None,
                 "end_ms": None,
                 "title": None,
                 "source_title": None,
                 "speakers": [],
+                "speaker_names": {},
             }
             for i in ids
         ]

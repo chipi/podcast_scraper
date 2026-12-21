@@ -184,3 +184,14 @@ def test_auto_pick_source_is_marked(golden_path: Path) -> None:
     for item in _digest_items(env):
         if "source" in item:
             assert item["source"] in {"user", "auto"}
+
+
+def test_an_envelope_may_name_the_episodes_and_feeds_it_carries(schema: dict) -> None:
+    # RFC-138 §3: the app withdraws an envelope naming a show unpublished since enqueue, so the
+    # producer lists what it names; the field is optional and closed.
+    envelope = _load(_FIXTURE_DIR / "your-week-digest.v1.golden.json")
+    validator = Draft202012Validator(schema)
+    named = {**envelope, "names": {"episodes": ["show-a-1a2b3c4d5e"], "feeds": ["feed:a"]}}
+    assert not list(validator.iter_errors(named))
+    assert list(validator.iter_errors({**envelope, "names": {"shows": ["feed:a"]}}))
+    assert list(validator.iter_errors({**envelope, "names": {"episodes": [""]}}))

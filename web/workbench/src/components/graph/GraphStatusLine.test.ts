@@ -100,6 +100,80 @@ describe('GraphStatusLine', () => {
       expect(w.get('[data-testid="graph-status-component-count"]').text()).toBe('2')
     })
 
+    it('counts what the canvas drew once it has drawn, not the whole artifact (S7, 2026-12-13)', async () => {
+      // The Degree filter hides nodes on the canvas only; the artifact still holds them.
+      loadGiArtifact({
+        model_version: 'm',
+        prompt_version: 'p',
+        nodes: [
+          { id: 'e1', type: 'Episode' },
+          { id: 'e2', type: 'Episode' },
+          { id: 't1', type: 'Topic' },
+        ],
+        edges: [{ from: 'e1', to: 't1', type: 'mentions' }],
+      })
+      const w = mountSummary()
+      useGraphExplorerStore().setDrawnCounts({ nodes: 2, episodes: 1, components: 1 })
+      await w.vm.$nextTick()
+      expect(w.get('[data-testid="graph-status-episode-count"]').text()).toBe('1')
+      expect(w.get('[data-testid="graph-status-node-count"]').text()).toBe('2')
+      expect(w.get('[data-testid="graph-status-component-count"]').text()).toBe('1')
+      useGraphExplorerStore().setDrawnCounts(null)
+      await w.vm.$nextTick()
+      expect(w.get('[data-testid="graph-status-node-count"]').text()).toBe('3')
+    })
+
+    it("counts only the sibling merge's episodes as related; the rest are loaded", async () => {
+      // Database's ruling (2026-12-13): "32 episodes (capped)" read as if 32 were the cap (22);
+      // Studio's sibling merge had added 10. Its ruling of 2026-12-14: only those are related, and
+      // an episode the operator asked for (the territory strip, Open in graph) is loaded.
+      const ge = useGraphExplorerStore()
+      const w = mountSummary()
+      ge.setLastAutoLoad({ capped: true, episodes: 22 })
+      ge.noteRelatedEpisodes(10)
+      ge.setDrawnCounts({ nodes: 100, episodes: 35, components: 1 })
+      await w.vm.$nextTick()
+      expect(w.get(SUMMARY).text()).toContain('35 episodes (25 loaded + 10 related)')
+      expect(w.find('[data-testid="graph-status-capped"]').exists()).toBe(false)
+    })
+
+    it('shows no split when the operator alone added episodes, and no "(capped)" beside a count above the cap', async () => {
+      const ge = useGraphExplorerStore()
+      const w = mountSummary()
+      ge.setLastAutoLoad({ capped: true, episodes: 22 })
+      ge.setDrawnCounts({ nodes: 100, episodes: 24, components: 1 })
+      await w.vm.$nextTick()
+      expect(w.find('[data-testid="graph-status-episode-split"]').exists()).toBe(false)
+      expect(w.find('[data-testid="graph-status-capped"]').exists()).toBe(false)
+      ge.setDrawnCounts({ nodes: 100, episodes: 22, components: 1 })
+      await w.vm.$nextTick()
+      expect(w.get(SUMMARY).text()).toContain('22 episodes (capped)')
+    })
+
+    it('a new auto-load starts with nothing related', async () => {
+      const ge = useGraphExplorerStore()
+      const w = mountSummary()
+      ge.setLastAutoLoad({ capped: false, episodes: 20 })
+      ge.noteRelatedEpisodes(5)
+      ge.setLastAutoLoad({ capped: false, episodes: 20 })
+      ge.setDrawnCounts({ nodes: 100, episodes: 25, components: 1 })
+      await w.vm.$nextTick()
+      expect(w.find('[data-testid="graph-status-episode-split"]').exists()).toBe(false)
+    })
+
+    it('says so when an explicit lens choice was widened to find episodes', async () => {
+      const ge = useGraphExplorerStore()
+      const w = mountSummary()
+      ge.setLensWidenedNote('No episodes in the last 7 days; showing the last 30 days')
+      await w.vm.$nextTick()
+      expect(w.get('[data-testid="graph-status-lens-label"]').text()).toBe(
+        'No episodes in the last 7 days; showing the last 30 days',
+      )
+      ge.setLensWidenedNote(null)
+      await w.vm.$nextTick()
+      expect(w.get('[data-testid="graph-status-lens-label"]').text()).toMatch(/^Showing /)
+    })
+
     it('hidden-by-default Quote nodes are excluded from the node count', () => {
       loadGiArtifact({
         model_version: 'm',
@@ -216,6 +290,19 @@ describe('GraphStatusLine', () => {
       expect(w.emitted('request-reload')).toHaveLength(1)
     })
 
+    it('a preset or All marks the sync it asks for as an explicit lens choice, once', async () => {
+      // The corpus sync shows the widened-lens note only for an explicit choice; a first visit,
+      // which nothing here marks, widens silently (database's ruling, 2026-12-13).
+      const ge = useGraphExplorerStore()
+      expect(ge.takeExplicitLensChoice()).toBe(false)
+      await clickPreset('7d')
+      expect(ge.takeExplicitLensChoice()).toBe(true)
+      expect(ge.takeExplicitLensChoice()).toBe(false)
+      const w = mountControls()
+      await w.findAll('button').find((b) => b.text() === 'All')!.trigger('click')
+      expect(ge.takeExplicitLensChoice()).toBe(true)
+    })
+
     it('the active preset gets a ring-2 highlight', async () => {
       const ge = useGraphExplorerStore()
       ge.setPresetDays(7)
@@ -235,6 +322,7 @@ describe('GraphStatusLine', () => {
       await input.setValue('2021-06-01')
       expect(useGraphExplorerStore().sinceYmd).toBe('2021-06-01')
       expect(w.emitted('request-reload')).toHaveLength(1)
+      expect(useGraphExplorerStore().takeExplicitLensChoice()).toBe(true)
     })
 
     it('ignores a malformed date (no store write, no emit)', async () => {
@@ -244,6 +332,7 @@ describe('GraphStatusLine', () => {
       await input.trigger('change')
       expect(useGraphExplorerStore().sinceYmd).toBe('')
       expect(w.emitted('request-reload')).toBeUndefined()
+      expect(useGraphExplorerStore().takeExplicitLensChoice()).toBe(false)
     })
   })
 

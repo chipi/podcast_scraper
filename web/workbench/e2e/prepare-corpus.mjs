@@ -93,7 +93,9 @@ const cli = (...args) =>
 // The catalog and the search index both read the corpus rows, so the copy is imported before the
 // index is built from them (the index build has no file path since nf-w-public-search).
 cli("db", "upgrade", "--plane", "player")
-cli("db", "import-corpus", "--root", corpus)
+// The fixture's shows are public: a new source is in review unless a spec says so (RFC-138), and a
+// listener-facing spec reads as the public.
+cli("db", "import-corpus", "--root", corpus, "--unlisted", "public")
 
 const lanceDir = join(corpus, "search", "lance_index")
 if (existsSync(lanceDir) && readdirSync(lanceDir).length > 0) {

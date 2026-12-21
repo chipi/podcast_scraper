@@ -1,0 +1,16 @@
+walk metadata episode ids 3612
+lists: first 150 pre186 167 new 263
+(i) the first 150, in the pre-186 list with the same seqs: 150 of 150
+(ii) added by rhx's rows, before PR 186: 17 items, 311 seqs
+     in the rehearsal copy's metadata files: 0 []
+     not in them (newer prod episodes): 17
+     with a drop the cut does not make (inline label): {} of the added
+     the others' seqs: 311 real drops in 17 items
+(iii) added by PR 186: 96 items, 293 seqs
+      pre-186 items whose seqs PR 186 widens: 38 (of the 150: 35 ; of the added: 3 )
+      superset kept on every shared item: True
+      seqs PR 186 adds to them: 134
+seqs in the new list: the 150 2181 ; the added by rows 322 ; the 96 293 ; total 2796
+      of the first 150's seqs, today's list holds them all: True ; they gain 123 seqs on 35 items
+kg_removed pairs: first 39 ; pre-186 44 ; new 76 ; the first list's are all in the new one: True
+      in the new list, by item group: the 150 44 ; the added by rows 6 ; the 96 26 ; on items PR 186 widens 6 ; on its added items 26

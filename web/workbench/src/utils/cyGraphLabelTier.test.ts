@@ -1,4 +1,4 @@
-import type { Core } from 'cytoscape'
+import cytoscape, { type Core } from 'cytoscape'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   GRAPH_LABEL_ZOOM_NONE_MAX,
@@ -140,17 +140,76 @@ describe('cyGraphLabelTier', () => {
       expect(raw.batch).toHaveBeenCalledTimes(1)
     })
 
+    /* A real headless core: two Insights hang off an episode, one Insight edge reaches a topic. */
+    function realCore() {
+      const cy = cytoscape({ headless: true, styleEnabled: true })
+      cy.add([
+        { data: { id: 'ep', type: 'Episode' } },
+        { data: { id: 'topic', type: 'Topic' } },
+        { data: { id: 'i1', type: 'Insight' } },
+        { data: { id: 'i2', type: 'Insight' } },
+        { data: { id: 'e1', source: 'i1', target: 'ep' } },
+        { data: { id: 'e2', source: 'i2', target: 'ep' } },
+        { data: { id: 'e3', source: 'i1', target: 'topic' } },
+        { data: { id: 'e4', source: 'ep', target: 'topic' } },
+      ])
+      return cy
+    }
+    const hiddenEdges = (cy: Core) => cy.edges('.graph-edge-zoom-hidden').map((e) => e.id()).sort()
+
+    it('hides the edges of a faded node too, and shows them again above its zoom', async () => {
+      // S7 (2026-12-13): a node at opacity 0 does not hide its edges (cytoscape's edge visible()
+      // checks its ends' display, not their opacity), so a faded Insight's ~10 edges were drawn.
+      const { graphTypeTraits } = await import('../extensions')
+      graphTypeTraits.register({ id: 'zh', zoomHidden: { types: ['Insight'], minZoom: 1 } })
+      try {
+        const cy = realCore()
+        cy.zoom(0.5)
+        syncGraphNodeVisibilityTierClasses(cy)
+        expect(hiddenEdges(cy)).toEqual(['e1', 'e2', 'e3'])
+        cy.zoom(2)
+        syncGraphNodeVisibilityTierClasses(cy)
+        expect(hiddenEdges(cy)).toEqual([])
+        expect(cy.nodes('.graph-node-zoom-hidden').length).toBe(0)
+      } finally {
+        graphTypeTraits.reset()
+      }
+    })
+
+    it('with resyncEdges, hides an edge added to a node already faded', async () => {
+      const { graphTypeTraits } = await import('../extensions')
+      graphTypeTraits.register({ id: 'zh', zoomHidden: { types: ['Insight'], minZoom: 1 } })
+      try {
+        const cy = realCore()
+        cy.zoom(0.5)
+        syncGraphNodeVisibilityTierClasses(cy)
+        cy.add([{ data: { id: 'late', type: 'Topic' } }, { data: { id: 'e5', source: 'i2', target: 'late' } }])
+        syncGraphNodeVisibilityTierClasses(cy)
+        expect(hiddenEdges(cy)).not.toContain('e5')
+        syncGraphNodeVisibilityTierClasses(cy, { resyncEdges: true })
+        expect(hiddenEdges(cy)).toEqual(['e1', 'e2', 'e3', 'e5'])
+      } finally {
+        graphTypeTraits.reset()
+      }
+    })
+
     it('hides an extension’s types below its own zoom, and shows them above it', async () => {
       const { graphTypeTraits } = await import('../extensions')
       graphTypeTraits.register({ id: 't', zoomHidden: { types: ['Claim', 'Evidence'], minZoom: 1.5 } })
       try {
-        const below = makeVisibilityCore(1.2)
-        syncGraphNodeVisibilityTierClasses(below.core)
-        expect(below.nodesFn).toHaveBeenCalledWith('[type = "Claim"], [type = "Evidence"]')
-        expect(below.addClass).toHaveBeenCalledWith('graph-node-zoom-hidden')
-        const above = makeVisibilityCore(2.0)
-        syncGraphNodeVisibilityTierClasses(above.core)
-        expect(above.addClass).not.toHaveBeenCalled()
+        const cy = cytoscape({ headless: true, styleEnabled: true })
+        cy.add([
+          { data: { id: 'c', type: 'Claim' } },
+          { data: { id: 'v', type: 'Evidence' } },
+          { data: { id: 'o', type: 'Topic' } },
+        ])
+        const faded = () => cy.nodes('.graph-node-zoom-hidden').map((n) => n.id()).sort()
+        cy.zoom(1.2)
+        syncGraphNodeVisibilityTierClasses(cy)
+        expect(faded()).toEqual(['c', 'v'])
+        cy.zoom(2.0)
+        syncGraphNodeVisibilityTierClasses(cy)
+        expect(faded()).toEqual([])
       } finally {
         graphTypeTraits.reset()
       }

@@ -1,0 +1,35 @@
+    q     |             k              | insights | surfaceable_differs 
+----------+----------------------------+----------+---------------------
+ no quote | commercial -> -            |       53 |                  53
+ quoted   | - -> unknown               |      516 |                 516
+ quoted   | - -> unidentified          |      120 |                 120
+ quoted   | commercial -> -            |       38 |                  38
+ quoted   | commercial -> unidentified |        9 |                   0
+ quoted   | unknown -> unidentified    |        6 |                   0
+ quoted   | commercial -> unknown      |        6 |                   0
+ quoted   | commercial -> cameo        |        4 |                   4
+ quoted   | unknown -> cameo           |        1 |                   1
+ quoted   | - -> cameo                 |        1 |                   0
+(10 rows)
+
+ served_insights | untyped 
+-----------------+---------
+          171691 |  133904
+(1 row)
+
+disagreements by ingest day from 2026-12-01: ingested_at is the pipeline day, created_at the insert
+(2026-12-08 for every episode the cut-over imported)
+  ingested  |  created   | insights | episodes | disagreeing 
+------------+------------+----------+----------+-------------
+ 2026-12-01 | 2026-12-08 |      894 |       18 |           0
+ 2026-12-02 | 2026-12-08 |      973 |       23 |           0
+ 2026-12-03 | 2026-12-08 |     1201 |       26 |           0
+ 2026-12-04 | 2026-12-08 |     1262 |       27 |           0
+ 2026-12-05 | 2026-12-08 |     1098 |       24 |           1
+ 2026-12-06 | 2026-12-08 |      129 |        3 |           1
+ 2026-12-07 | 2026-12-08 |      675 |       13 |           0
+ 2026-12-08 | 2026-12-08 |     1162 |       23 |           0
+ 2026-12-10 | 2026-12-10 |     2171 |       47 |           0
+ 2026-12-11 | 2026-12-11 |      780 |       16 |           0
+(10 rows)
+
