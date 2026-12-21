@@ -839,6 +839,8 @@ add or rewrite; the outcome hook's plan diff names each difference for acceptanc
 
 **Outcome (2026-12-20, rebuild 2, run sheet §2):** the gate on `rhx_clone_rebuild2` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 5ecf0768a (clean trees), 2026-12-20T15:39:32Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 54, `code_digest` `9455c40a954b…`. `src/podcast_scraper/upgrade/outcomes/0068_summaries_from_stored_replies.json`, outcome d17452aa414de8688032aafaff129862ca31da7150322c6b0123dc5597af49ba. It replaces outcome c62c8a67.
 
+**Outcome (2026-12-21, rebuild 3, run sheet §2):** the gate on `rhx_clone_rebuild3` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 5fd3d0928 (clean trees), 2026-12-21T09:33:03Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 54, `code_digest` `f733da511ab2…`. `src/podcast_scraper/upgrade/outcomes/0068_summaries_from_stored_replies.json`, outcome 2b895abecc97e74e912b52820cc1bbc7de3a49e16babb61d2c9a9522a66f7dc1. It replaces outcome d17452aa.
+
 ## 9. Operator review
 
 _TODO_
