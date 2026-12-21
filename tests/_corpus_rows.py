@@ -21,7 +21,8 @@ that moved fails the session, naming the root: the rows tests read after the wri
 
 A read that names no root (the catalog token, then a rows query) checks the root of the request
 it is read in: the app's ``output_dir``, or the root the request's own reads last named. Outside a
-request it checks the root imported last.
+request it checks the root imported last, on the test's own thread only: a server's background
+reader, which can run on into a later test, imports nothing.
 
 The patch is session-wide, so module-scoped fixtures that read the catalog get rows too;
 :func:`corpus_rows_fixture` clears the catalog caches around each test. The change check costs
@@ -293,7 +294,9 @@ def corpus_rows_patch() -> Iterator[None]:
         request = _REQUEST_ROOT.get()
         if request is not None and request["root"].is_dir():
             ensure(request["root"])
-        elif loaded["root"] is not None:
+        elif loaded["root"] is not None and threading.current_thread() is threading.main_thread():
+            # Only the test's own thread: a server's background reader (health's held values) has
+            # no request, and one still running into a later test would import over its rows.
             ensure(Path(str(loaded["root"])))
         return token()
 
