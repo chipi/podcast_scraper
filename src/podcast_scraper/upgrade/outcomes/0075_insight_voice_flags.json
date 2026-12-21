@@ -10,9 +10,9 @@
   "0073_voice_records_agree",
   "0074_quotes_inside_one_turn"
  ],
- "code_digest": "9455c40a954bea6febfa40d60d316ac3681664baee3a78d1df53c5a520d868b5",
+ "code_digest": "f733da511ab206c423c9c4d885c0215f9db12de52eaf90b1eccbbb2a668792c0",
  "code_dirty": false,
- "code_sha": "ca31ad24252190735f24fc9b9b59a6e9363bcb33",
+ "code_sha": "b0a4dae7d5317b111ddc043d64167badd6878193",
  "computed_class": "full",
  "conditions": [
   "- **C1** A `Verdict:` line here and \u00a76's registration sentence fixed (met: this commit).",
