@@ -1,0 +1,65 @@
+"""The summary prompt: one spec, rendered the same into every summary prompt (#2818)."""
+
+from __future__ import annotations
+
+import pytest
+
+from podcast_scraper.summarization.summary_prompt import (
+    SUMMARY_FORMS,
+    summary_prompts,
+    summary_spec,
+)
+
+pytestmark = pytest.mark.unit
+
+
+def test_the_short_form_asks_for_one_paragraph_in_todays_length() -> None:
+    spec = summary_spec("short")
+    assert "one paragraph" in spec and "45 to 70 words" in spec
+    assert "paragraphs" not in spec
+
+
+def test_the_long_form_asks_for_paragraphs_in_order() -> None:
+    spec = summary_spec("long")
+    assert "4 to 6 paragraphs" in spec and "250 to 650 words" in spec
+    assert "in the order it comes up" in spec
+    assert "except recurring guests" in spec
+
+
+@pytest.mark.parametrize("form", SUMMARY_FORMS)
+def test_every_form_keeps_the_shared_rules(form: str) -> None:
+    spec = summary_spec(form)
+    for rule in (
+        "exactly as the transcript uses them",
+        "Use only what the transcript supports",
+        "Leave out sponsorships, ads",
+        "No lists, headings, bullet points or quotations",
+    ):
+        assert rule in spec
+
+
+def test_an_unknown_form_is_refused() -> None:
+    with pytest.raises(ValueError):
+        summary_spec("medium")
+
+
+@pytest.mark.parametrize("form", SUMMARY_FORMS)
+def test_the_user_prompt_puts_the_transcript_first_and_carries_the_spec(form: str) -> None:
+    system, user = summary_prompts(form, transcript="TRANSCRIPT-BODY", title="An episode")
+    assert user.startswith("Transcript:\nTRANSCRIPT-BODY")
+    assert summary_spec(form) in user
+    assert "Episode title: An episode" in user
+    assert "summary text only" in system
+
+
+def test_no_title_leaves_no_title_line() -> None:
+    _, user = summary_prompts("short", transcript="T", title=None)
+    assert "Episode title" not in user
+
+
+def test_the_summary_prompt_never_asks_for_bullets_or_json() -> None:
+    for form in SUMMARY_FORMS:
+        system, user = summary_prompts(form, transcript="T", title=None)
+        for text in (system, user):
+            assert "bullets" not in text.lower().replace("bullet points", "")
+            assert '{"' not in text
