@@ -101,6 +101,10 @@ ALLOWLIST: frozenset[str] = frozenset(
         # by that change, declared here (2026-11-30); OPAQUE_DICT_FIELDS below says why a dict.
         "episode.podcast_ns{}",
         "feed.podcast_ns{}",
+        # Batch 4 item 41: KG extraction attempted and produced nothing. Declared on the model
+        # with exclude=True, so it is never written; the walker reads declared fields, as it does
+        # for summary.prefilled_extraction (2026-12-22).
+        "knowledge_graph.extraction_failed",
         # #2325 / #2326: each show's and episode's licence and copyright declarations, as the
         # feed states them. Added on purpose by that change, declared here (2026-10-11).
         "episode.licence.conflicts[]",
