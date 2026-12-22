@@ -1208,6 +1208,11 @@ class EnrichmentExecutor:
                 )
                 break
             except asyncio.CancelledError:
+                # A cancel of the run task itself (Ctrl-C, a stopped job) stops the run here:
+                # caught, the enricher went on to its next bundles and wrote them (item 61).
+                task = asyncio.current_task()
+                if task is not None and task.cancelling():
+                    raise
                 final_result = EnricherResult(status=STATUS_CANCELLED, error="cancel_requested")
                 break
             except Exception as exc:  # pylint: disable=broad-except
