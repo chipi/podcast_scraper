@@ -9,8 +9,11 @@ Transcript:
 
 Output rules (strict):
 - Return ONLY valid JSON. Your response must start with `{` and end with `}`. No markdown, no code fences, no prose.
-- Required shape: {"title": null or string, "summary": "...", "bullets": ["...", ...]}
-- "summary" must be a focused prose summary of {{ paragraphs_min | default(4) }}-{{ paragraphs_max | default(6) }} paragraphs. Begin the first paragraph with a single sentence naming the episode's domain and its central argument or premise. Cover major topics in the order they appear; no filler. Separate paragraphs with \n\n.
+- Required shape: {"title": null or string, "summary": "...", "summary_long": "...", "bullets": ["...", ...]}
+- "summary" is the episode's short summary, written to these rules:
+{{ summary_spec | indent(2, true) }}
+- "summary_long" is the episode's long summary, written to these rules (separate its paragraphs with \n\n):
+{{ summary_long_spec | indent(2, true) }}
 - Include at least {{ bullet_min | default(3) }} distinct takeaway(s) when the transcript has enough substance; fewer only for very short or sparse content.
 - Aim for 6-8 bullets for a typical episode; fewer only if content is genuinely sparse.
 {% if bullet_max is defined and bullet_max %}
