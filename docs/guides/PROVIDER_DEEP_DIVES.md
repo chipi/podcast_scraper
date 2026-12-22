@@ -178,8 +178,8 @@ use) explicitly.
   (segment-level timestamps only, no word-level output). Config: `moss_port`, `moss_model`,
   `moss_request_timeout_sec`.
 - **`tailnet_dgx_whisper`:** faster-whisper on a GPU host on a private network, with a fallback
-  chain behind it (`transcription_fallback_provider`). ADR-096 and RFC-089 are not in this
-  repository.
+  chain behind it (`transcription_fallback_provider`). The chain must hold at least one
+  non-DGX tier.
 
 ---
 

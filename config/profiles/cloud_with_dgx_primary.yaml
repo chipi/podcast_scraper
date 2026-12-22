@@ -1,4 +1,4 @@
-# Profile: cloud_with_dgx_primary — prod Whisper + pyannote on DGX, cloud fallback (ADR-096 (not in this repository), #814, #926)
+# Profile: cloud_with_dgx_primary — prod Whisper + pyannote on DGX, cloud fallback (#814, #926)
 #
 # Renamed from cloud_with_dgx_whisper_primary on 2026-06-09 when pyannote
 # diarization on DGX (#926) joined Whisper on DGX (#814) as the second

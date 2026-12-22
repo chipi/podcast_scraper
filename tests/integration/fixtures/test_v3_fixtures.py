@@ -397,8 +397,8 @@ def test_v3_smoke_has_v2_shape_compatible_fields():
     v2_path = next((p for p in candidates if p.exists()), candidates[0])
     if not v2_path.exists():
         pytest.skip(
-            "v2 smoke dataset lives in the private eval repo; mount it at eval-data/ "
-            "(docs/guides/EVAL_RESEARCH_MOUNT.md) to run the v2/v3 shape comparison"
+            "v2 smoke dataset is not in this repository; put it under eval-data/ "
+            "to run the v2/v3 shape comparison"
         )
     v2 = json.loads(v2_path.read_text(encoding="utf-8"))
     v3 = json.loads(v3_path.read_text(encoding="utf-8"))

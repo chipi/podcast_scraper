@@ -1595,7 +1595,7 @@ class Config(BaseModel):
         alias="transcription_fallback_provider",
         description=(
             "Cloud/local fallback when transcription_provider is tailnet_dgx_whisper "
-            "(mandatory for DGX-primary prod profiles per ADR-096 (not in this repository))."
+            "(mandatory for DGX-primary prod profiles: the DGX-fallback rule)."
         ),
     )
     # RFC-106 (#1198): ordered per-stage failover ladders, registry-governed and emitted into the
@@ -2463,8 +2463,8 @@ class Config(BaseModel):
         alias="translation_max_concurrency",
         description="How many translation units are in flight at once. Each unit carries only "
         "its own context and the ledger is written in unit order either way; 1 sends them one at a "
-        "time, as before. Measured on the DGX (2026-10-09, El Hilo, 85 units): 4 in flight took "
-        "3.0 s per unit against 15.5 sequentially. The ENGLISH is not byte-identical to a "
+        "time, as before. Measured on the DGX (2026-10-09, a Spanish show, 85 units): 4 in flight "
+        "took 3.0 s per unit against 15.5 sequentially. The ENGLISH is not byte-identical to a "
         "sequential run — 65 of 84 units matched, the rest differed in wording only (same "
         "sentence counts, lengths within 1.5%) — the translator does not repeat itself exactly "
         "at temperature 0, sequential or not.",
@@ -2486,9 +2486,10 @@ class Config(BaseModel):
         alias="translation_max_unit_words",
         description="Cap on a unit's source words: a turn longer than this is packed into "
         "several units, split between sentences (translation.units.pack_units). 0 = off, a unit "
-        "fills the model's input limit, as before. On El Hilo (2026-10-10) units of 200+ words "
-        "were judged low 43-50% of the time against 12% for 50-100 words; the model condenses "
-        "long units. Words are whitespace-split, so the cap does not bind for unspaced scripts.",
+        "fills the model's input limit, as before. On a Spanish show (2026-10-10) units of 200+ "
+        "words were judged low 43-50% of the time against 12% for 50-100 words; the model "
+        "condenses long units. Words are whitespace-split, so the cap does not bind for unspaced "
+        "scripts.",
     )
     translation_max_sentence_words: int = Field(
         default=0,
@@ -2497,16 +2498,16 @@ class Config(BaseModel):
         description="Cut a sentence longer than this at the ASR segment ends inside it, for the "
         "translation's units only (turns.json is unchanged). 0 = off, punctuation is the only "
         "sentence boundary, as before. Unpunctuated speech made 'sentences' of 339 and 654 words "
-        "on El Hilo (2026-10-10), which translation_max_unit_words cannot split.",
+        "on a Spanish show (2026-10-10), which translation_max_unit_words cannot split.",
     )
     translation_protect_names: bool = Field(
         default=False,
         alias="translation_protect_names",
         description="Keep the show's own title out of the translator: replaced by a placeholder "
         "and put back, the unit re-translated unprotected when the placeholder does not come "
-        "back intact (translation.protected_terms). Off = as before. El Hilo's host says 'en el "
-        "hilo' and the model wrote 'the thread'. Protecting the episode metadata's other names "
-        "too was measured (2026-10-10) and was a net loss.",
+        "back intact (translation.protected_terms). Off = as before. A Spanish show's host said "
+        "its title as a phrase and the model translated it. Protecting the episode metadata's "
+        "other names too was measured (2026-10-10) and was a net loss.",
     )
     translate_verify_served_model: bool = Field(
         default=True,
@@ -4358,7 +4359,7 @@ class Config(BaseModel):
             "Minimum max_output_tokens enforced on cloud-LLM structured summary "
             "(non-bundled) calls. Prevents mid-JSON truncation on long transcripts "
             "when summary_reduce_params.max_new_tokens is sized for LED-base local "
-            "ML (~650). Discovered via Flightcast episode failure 2026-04-20 "
+            "ML (~650). Discovered via a long episode's failure on 2026-04-20 "
             "(Gemini truncated summary JSON at ~650 tokens). Providers that read "
             "params.max_length or summary_reduce_params.max_new_tokens should "
             "clamp the resulting value to at least this floor before calling the "
@@ -4956,8 +4957,8 @@ class Config(BaseModel):
         # validators in reverse definition order, making cross-validator ordering
         # fragile when one depends on the output of another.
         merged = cls._merge_audio_preprocessing_preset(merged)
-        # Same reasoning: nested ``transcription: {primary, fallback}`` (ADR-096 (not in this
-        # repository)) in the profile YAML needs flattening to flat fields, but the
+        # Same reasoning: nested ``transcription: {primary, fallback}`` (the DGX-fallback
+        # rule) in the profile YAML needs flattening to flat fields, but the
         # ``_flatten_dgx_stage_routing`` validator can't reliably observe the
         # merged dict in reverse-order. Call the plain helper here.
         merged = cls._apply_dgx_stage_routing_flatten(merged)
@@ -6799,30 +6800,30 @@ class Config(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _flatten_dgx_stage_routing(cls, data: Any) -> Any:
-        """Allow ADR-096 (not in this repository) nested transcription.primary / fallback in YAML
+        """Allow the DGX-fallback rule's nested transcription.primary / fallback in YAML
         profiles."""
         return cls._apply_dgx_stage_routing_flatten(data)
 
     @model_validator(mode="after")
     def _validate_tailnet_dgx_transcription_contract(self) -> "Config":
-        """ADR-096 (not in this repository): DGX-primary transcription requires a fallback and a
+        """The DGX-fallback rule: DGX-primary transcription requires a fallback and a
         host.
 
         RFC-106 (#1198): the requirement is satisfied by the plural
         ``transcription_fallback_providers`` chain as well as the legacy singular
         ``transcription_fallback_provider`` — either one keeps the "no hard-required-DGX path"
-        guarantee that ADR-096 (not in this repository) exists to enforce.
+        guarantee that the DGX-fallback rule exists to enforce.
         """
         if self.transcription_provider != "tailnet_dgx_whisper":
             return self
         if not self.transcription_fallback_provider and not self.transcription_fallback_providers:
             raise ValueError(
                 "A transcription fallback is required when transcription_provider is "
-                "tailnet_dgx_whisper (ADR-096 (not in this repository) / RFC-106): set "
+                "tailnet_dgx_whisper (the DGX-fallback rule / RFC-106): set "
                 "transcription_fallback_providers "
                 "(preferred) or the legacy transcription_fallback_provider."
             )
-        # ADR-096's (not in this repository) guarantee is a NON-DGX escape hatch. A plural chain
+        # The DGX-fallback rule's guarantee is a NON-DGX escape hatch. A plural chain
         # made only of DGX tiers (tailnet_dgx_whisper / moss) has "a fallback" on paper but
         # preserves a hard-required-DGX path in fact — reject it. The singular fallback is always a
         # non-DGX cloud/local provider.
@@ -6833,7 +6834,7 @@ class Config(BaseModel):
             raise ValueError(
                 "transcription_fallback_providers must include at least one non-DGX tier "
                 "(cloud or local whisper) — a DGX-only chain re-introduces the hard-required-DGX "
-                "path ADR-096 (not in this repository) forbids."
+                "path the DGX-fallback rule forbids."
             )
         _host = str(self.dgx_tailnet_host or "").strip()
         if not _host:

@@ -23,8 +23,8 @@ What a recovered clip must pass, because a short clip is where Whisper invents t
 six 80k A/B responses, 2026-10-08), so it cannot tell speech from silence there. The diarizer's
 speaker turn is what says the gap is speech.
 
-The diarizer misses a voice over a music bed: show intros, headlines, sign-offs ("Die Kriminellen.
-Von Beate Kroll.", "Le journal en français facile", "Es 25 de septiembre de 2026."). Those gaps
+The diarizer misses a voice over a music bed: show intros, headlines, sign-offs (a German credit
+line, a French show's title, a Spanish dateline). Those gaps
 have no speaker turn, so ``recover_silent_gaps`` cuts every transcript gap instead and, with no
 turn to say it is speech, keeps a gap's text only when it holds ``SILENT_GAP_MIN_WORDS`` words that
 are not fillers: a music gap decodes to an echo of the next word ("for", "Hmm.", "Episodio").
@@ -61,7 +61,7 @@ RECOVERY_MAX_WORDS_PER_S = 8.0
 #: rule, ``STRETCHED_MIN_EXTRA_WORDS``). Measured 2026-10-11 on 24 reference episodes (6 English,
 #: 18 non-English), every transcript gap of 3 s+ cut and decoded: main-voice adjusted errors
 #: 2861 -> 2780 keeping every gap, 2861 -> 2761 at 3 words, and the 1-2 word gaps were the only
-#: ones that made an episode worse (Throughline 09-29 +3, Radio Ambulante 09-10 +4).
+#: ones that made an episode worse (an English show's 09-29 episode +3, a Spanish show's 09-10 +4).
 SILENT_GAP_MIN_WORDS = 3
 
 ClipTranscriber = Callable[[str], Mapping[str, Any]]
@@ -146,9 +146,9 @@ _ATTACHES = "'\u2019-.,;:!?)\u00bb%"
 
 def join_words(words: Sequence[Mapping[str, Any]]) -> str:
     """Words as Whisper wrote them: a token's own leading space separates it, an elision's second
-    half has none. Stripping every token and re-spacing split each elision: Camera seduta 714
-    (2026-10-12) read "l 'ordine del giorno", RFI "l 'intégralité". A token with no leading space
-    from a provider that does not write one is still separated, unless it attaches.
+    half has none. Stripping every token and re-spacing split each elision: an Italian parliament
+    sitting (2026-10-12) read "l 'ordine", a French news show "l 'intégralité". A token with no
+    leading space from a provider that does not write one is still separated, unless it attaches.
     """
     out = ""
     for w in words:

@@ -41,7 +41,7 @@ transcription_provider: tailnet_dgx_whisper
 dgx_whisper_model: deepdml/faster-whisper-large-v3-turbo-ct2
 dgx_whisper_port: 8000
 transcript_cache_enabled: false
-# ADR-096 (not in this repository) requires a declared fallback for the DGX whisper provider. Under
+# The DGX-fallback rule requires a declared fallback for the DGX whisper provider. Under
 # the reprocess/hold posture below it is NEVER used — a DGX outage HALTS the batch (visible) rather
 # than silently degrading to local whisper and yielding a MIXED-BACKEND corpus, which would break
 # the single variable. So this is a config requirement, not an active failover path.

@@ -1,7 +1,7 @@
 """Public's own stage subcommands and batch-end refreshes on the CLI hooks (E04 S7): none today.
 
 The GI, identity-ledger, enrich-edges and clustering subcommands and the identity ledger refreshes
-moved to the Close Listening stages extension with the E04 move (``Extension.cli_commands``,
+moved to a stages extension with the E04 move (``Extension.cli_commands``,
 ``pipeline_hooks.batch_completed`` / ``ledger_refresh``).
 """
 

@@ -931,7 +931,7 @@ class GeminiProvider(ExtensibleProvider):
 
             # Truncation diagnostic: warn on MAX_TOKENS/SAFETY/RECITATION finish
             # reasons or near-budget output. Surfaces the class of silent
-            # truncation that caused Flightcast failure on 2026-04-20.
+            # truncation that caused the 2026-04-20 summary failure.
             try:
                 from ..common.output_tokens import warn_if_output_truncated
 

@@ -1,6 +1,6 @@
 """Public's own read-side owners on the read hooks (E04 S3): none today.
 
-The insight and identity read side moved to the Close Listening stages extension with the E04
+The insight and identity read side moved to a stages extension with the E04
 move (``Extension.read_hooks``, and its GI and person routes through ``Extension.routers``).
 Without it each read hook answers its plain default (``podcast_scraper.read_hooks``).
 """
