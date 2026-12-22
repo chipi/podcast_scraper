@@ -436,6 +436,10 @@ security-bandit:
 #                    deferred to a COORDINATED upgrade: it risks the diarization/whisper stack, the
 #                    torchcodec<0.15 cap, and divergence from the baked stack-test image. Do it as a
 #                    deliberate ML-stack pass, not a drive-by here.
+#   CVE-2026-137940 (pillow 13.0.0)    — ImageMath division and modulo; no fixed release, and no repo
+#                    uses ImageMath. Ignored for this deploy on the operator's ruling (2026-12-22);
+#                    the reason in full is beside make quality's ignore below.
+#                    TODO(CVE-2026-137940): batch 4; remove when pillow ships a fix.
 # Blocking on CI, advisory locally — decided by $CI, which every CI provider sets.
 #
 # The findings are identical either way; what differs is whether they halt the run. On CI they
@@ -477,6 +481,7 @@ security-audit:
 		--ignore-vuln PYSEC-2026-2447 \
 		--ignore-vuln PYSEC-2026-3624 \
 		--ignore-vuln PYSEC-2025-194 \
+		--ignore-vuln CVE-2026-137940 \
 		$$platform_ignores; \
 	rc=$$?; \
 	[ $$rc -eq 0 ] && exit 0; \
@@ -620,7 +625,25 @@ quality: complexity deadcode docstrings spelling
 		--ignore-vuln PYSEC-2026-161 \
 		--ignore-vuln MAL-2026-4750 \
 		--ignore-vuln PYSEC-2026-3624 \
-		--ignore-vuln CVE-2025-3000
+		--ignore-vuln CVE-2025-3000 \
+		--ignore-vuln CVE-2026-145808 \
+		--ignore-vuln CVE-2026-137940
+	# CVE-2026-145808 (transformers <5.25.0, GHSA-p9cj-vqc4-6qf6): the `transformers serve` CLI's
+	# /load_model and /v1/audio/transcriptions handlers do not enforce --force-model. Not reached
+	# here: no repo runs `transformers serve` or imports transformers.cli / cli.serving (git grep
+	# on Public, Common, Player and Studio main, infra and homelab, 2026-12-22); the DGX whisper
+	# server is infra's own app, not transformers serve. The fix is 5.25.0, past pyproject's
+	# transformers<5.14 cap (the SIGSEGV at interpreter teardown, 2026-07-17), and a bump moves
+	# ML outputs: it goes with the cap's own pass, not here.
+	# TODO(CVE-2026-145808): batch 4, lift the <5.14 cap to >=5.25 with a teardown check.
+	#
+	# CVE-2026-137940 (pillow <=13.0.0, GHSA-rr9w-vmjp-9cg9): ImageMath integer division and
+	# modulo can raise a hardware exception. Not reached here: no file uses ImageMath (git grep
+	# on Public, Common, Player and Studio main, infra and homelab, 2026-12-22); Public imports
+	# PIL for the OG card and corpus artwork only. No fixed release exists. Ignored for this
+	# deploy on the operator's ruling (2026-12-22).
+	# TODO(CVE-2026-137940): batch 4; remove when pillow ships a fix.
+	#
 	# PYSEC-2026-161 (starlette<1.0.1, Host-header URL-path poisoning, GHSA-86qp-5c8j-p5mr):
 	# Not exploitable in this codebase — grep -rn 'request.url.path' src/ is empty;
 	# FastAPI routing uses the real request path, not the reconstructed URL. Traefik
