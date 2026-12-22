@@ -134,9 +134,17 @@ if [ -n "$py" ]; then
     gate change-record python3 scripts/hooks/corpus_change_gate_hook.py \
       --base "$(git merge-base "$base" HEAD)" --files $src_py
   fi
-  # The flags of `make security-bandit`, which CI runs over the whole tree.
-  # shellcheck disable=SC2086
-  gate bandit "$PY" -m bandit -q --skip B113,B108,B110,B310 --severity-level medium $py
+  # The flags of `make security-bandit`, which CI runs over the whole tree. On a release branch, the
+  # whole tree too (about 27 s): branches merge there without this gate, and a B608 in a file none of
+  # them changed here surfaced only in PR CI (post-batch3 plan item 46). GATES_FULL_SECURITY=1 forces it.
+  branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)
+  if [ "${GATES_FULL_SECURITY:-0}" = 1 ] \
+    || [[ "$branch" =~ ^(release/|rc/|rehearsal/|batch-[0-9]+/|feat/.*-release$) ]]; then
+    gate "bandit (whole tree)" make --no-print-directory security-bandit
+  else
+    # shellcheck disable=SC2086
+    gate bandit "$PY" -m bandit -q --skip B113,B108,B110,B310 --severity-level medium $py
+  fi
 fi
 if [ -n "$src_py" ]; then
   gate docstrings make --no-print-directory docstrings
@@ -181,8 +189,9 @@ if [ -n "$tests" ]; then
   gate pytest "$PY" -m pytest -q -n 4 -p no:cacheprovider $tests
 fi
 if [ -n "$md" ]; then
-  # shellcheck disable=SC2086
-  gate markdownlint markdownlint --config .markdownlint.json $md
+  # With lint-markdown's ignores (docs/wip, fixtures, ...), as CI and the commit hook: a docs/wip edit
+  # failed here only (post-batch3 plan item 39).
+  gate markdownlint make --no-print-directory lint-markdown-files MD_FILES="${md//$'\n'/ }"
   # Each record stamp a commit adds: zoned, and no later than that commit (2026-12-14). Staged
   # stamps are checked by the commit hook against the clock.
   if [ "$mode" = since ] && printf '%s\n' $md | grep -q '^docs/wip/changes/'; then
