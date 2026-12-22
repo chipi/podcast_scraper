@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
@@ -241,16 +242,31 @@ def kept_alive(
     stop = threading.Event()
     lost: List[LeaseLost] = []
 
+    # Logged as they happen, not only at the block's exit: a stalled beat or a lost lease on prod
+    # otherwise left no trace (Common's CI on 23d36365; batch 4 item 51).
+    half_ttl_s = ttl.total_seconds() / 2
+
     def beat() -> None:
         while not stop.wait(every_s):
+            started = time.monotonic()
             try:
                 with beats.begin() as conn:
                     heartbeat(conn, holder, held, ttl=ttl)
             except LeaseLost as exc:
+                logger.error("lease heartbeat of %s found a lease lost: %s", holder, exc)
                 lost.append(exc)
                 return
             except Exception:  # noqa: BLE001 - a missed beat is retried on the next one
                 logger.warning("lease heartbeat of %s failed", holder, exc_info=True)
+            finally:
+                took_s = time.monotonic() - started
+                if took_s > half_ttl_s:
+                    logger.warning(
+                        "lease heartbeat of %s took %.1f s, over half its %.0f s TTL",
+                        holder,
+                        took_s,
+                        ttl.total_seconds(),
+                    )
 
     thread = threading.Thread(target=beat, name=f"lease-heartbeat-{holder}", daemon=True)
     thread.start()

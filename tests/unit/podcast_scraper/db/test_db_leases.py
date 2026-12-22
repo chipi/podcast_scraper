@@ -200,6 +200,54 @@ def test_a_lease_the_thread_finds_lost_is_raised_at_exit(engine: Engine) -> None
             assert _until(lambda: not _beat_threads("identity:lost"))
 
 
+def test_a_lease_the_thread_finds_lost_is_logged_when_found(
+    engine: Engine, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Batch 4 item 51: the thread ended on a LeaseLost with no log line, so a lost lease left no
+    trace until the block's exit (or none, on prod, if the exit's raise was swallowed)."""
+    held = acquire(engine, [LeaseRequest(CORPUS, EXCLUSIVE)], "identity:lostlog")
+    with caplog.at_level(logging.ERROR, logger="podcast_scraper.db.leases"):
+        with pytest.raises(LeaseLost):
+            with kept_alive(engine, "identity:lostlog", held, every_s=0.2):
+                with engine.begin() as conn:
+                    conn.execute(
+                        text(
+                            "UPDATE corpus.job_leases SET expires_at = now() - interval '1 second'"
+                            " WHERE holder = 'identity:lostlog'"
+                        )
+                    )
+                assert _until(lambda: not _beat_threads("identity:lostlog"))
+                found = [r for r in caplog.records if "identity:lostlog" in r.getMessage()]
+                assert found, "the lost lease was not logged when the thread found it"
+    assert found[0].levelno == logging.ERROR and "lost" in found[0].getMessage()
+
+
+def test_a_beat_slower_than_half_the_ttl_is_logged(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Batch 4 item 51: nothing recorded a slow beat; one past half the TTL leaves the lease that
+    close to expiring, and on prod it left no trace (Common's 23d36365 CI failure: one stalled beat
+    of 2.5 s expired a 5 s lease, with no log line)."""
+    held = acquire(
+        engine, [LeaseRequest(CORPUS, EXCLUSIVE)], "identity:slow", ttl=timedelta(seconds=2)
+    )
+    real, slowed = leases.heartbeat, []
+
+    def slow(conn, holder, n, **kw):
+        if not slowed:
+            slowed.append(holder)
+            time.sleep(1.2)
+        return real(conn, holder, n, **kw)
+
+    monkeypatch.setattr(leases, "heartbeat", slow)
+    with caplog.at_level(logging.WARNING, logger="podcast_scraper.db.leases"):
+        with kept_alive(engine, "identity:slow", held, every_s=0.1, ttl=timedelta(seconds=2)):
+            assert _until(lambda: "half" in caplog.text)
+    slow_lines = [r for r in caplog.records if "identity:slow" in r.getMessage()]
+    assert slow_lines and slow_lines[0].levelno == logging.WARNING
+    assert release(engine, "identity:slow") == 1
+
+
 def test_a_failed_beat_is_retried_and_the_lease_survives(
     engine: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
