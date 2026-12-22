@@ -11,7 +11,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.importers.corpus_items import import_corpus
-from podcast_scraper.db.schema import content_items, documents, sources
+from podcast_scraper.db.schema import content_items, documents, processing_stages, sources
 from podcast_scraper.publishers import Registry
 from tests.unit.podcast_scraper.db.test_corpus_rows import _episode
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
@@ -52,6 +52,34 @@ def test_a_corpus_becomes_one_source_its_items_and_their_documents(
         2,
     )
     assert conn.execute(select(sources.c.title)).scalar_one() == "A show"
+    conn.rollback()
+
+
+def test_an_imported_item_takes_the_stage_rows_written_before_it(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """A run that recorded stages for an episode whose metadata sync never created its item (a
+    failed or deferred write): the import that creates it fills their item_id (batch 4 item 42)."""
+    from podcast_scraper.db.corpus_rows import item_row
+
+    natural_id = item_row(_episode(), metadata_relpath="x")["natural_id"]
+    for episode_id in (natural_id, "another-episode"):
+        conn.execute(
+            processing_stages.insert().values(
+                stage="asr", status="ok", item_id=None, detail={"episode_id": episode_id}
+            )
+        )
+    _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
+    import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
+    item_id = conn.execute(
+        select(content_items.c.item_id).where(content_items.c.natural_id == natural_id)
+    ).scalar_one()
+    stages = dict(
+        conn.execute(
+            select(processing_stages.c.detail["episode_id"].astext, processing_stages.c.item_id)
+        ).all()
+    )
+    assert stages == {natural_id: item_id, "another-episode": None}
     conn.rollback()
 
 
