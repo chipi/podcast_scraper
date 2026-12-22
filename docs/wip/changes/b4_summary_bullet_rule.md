@@ -129,12 +129,56 @@ section 4 is written to that limit.
 
 ## 4. Prediction
 
-Dated: _pending Eval's measure_
+Dated: 2026-12-22T10:07Z
 
-Integers per option on Eval's named episode set for B1-B6, plus what must not move (B6; the
-summary's title; words per bullet within the 45 cap). Written after Eval's measure, before code.
+The operator chose D (2026-12-22). Eval measured every option on prod's model, on #2808's
+ad-free input, over the 80 episodes (qualifier 20 and final 60). The first table was scored with
+a stale parser; the corrected one is eval-data 65c92edb, scored with Public main's
+`parse_summary_output`:
 
-_TODO_
+| Option | Showable of 80 (stale count) | Mean bullets | Median | Max | Over 8 |
+| --- | --- | --- | --- | --- | --- |
+| base | 79 (79) | 8.05 | - | 10 | 2 |
+| A | 79 (77) | 6.37 | 5 | 14 | 18 |
+| B | 80 (79) | 9.97 | - | 12 | - |
+| C | 80 (78) | 8 | 8 | 8 | 0 |
+| D | 80 (75) | 6.11 | 6 | 12 | 2 |
+
+A dash is a figure Eval did not state.
+
+Why the stale count: Eval's harness put its own installed copy of `podcast_scraper` (2.7.0.dev0)
+ahead of `PYTHONPATH`. That copy lacks parse strategy 2c ("a complete reply with one JSON flaw
+parses", batch 3 item 30). D's five unparsed replies were four complete objects followed by
+`---` and one with a control character in a string; main's parser reads all five (4, 4, 6, 6 and
+6 bullets). Eval now refuses a run that imports the stale copy.
+
+**What the build predicts.** The build renders Eval's D prompt: line 15 becomes "Add one bullet
+per meaningful theme or beat. As a guide, aim for about N bullets for an episode of this length;
+use more or fewer if the episode's themes call for it;", with N = 4 under 3,000 transcript
+tokens, 6 from 3,000 to 24,999, 8 from 25,000. `bullet_max` stays unset. So on these 80 episodes,
+with prod's model and #2808's input:
+
+- **The prompt:** byte-identical to Eval's D arm on all 80, shown by a dry render against
+  eval-data's `adapters/summary_bullet_rule.py` (rule D). The token count must equal Eval's for
+  the same N, so the dry render compares N per item.
+- **Showable:** 80 of 80. Prod's parser reads every D reply. Its ADR-148 re-roll (one, and prod
+  configures no summary fallback) is not reached on these items.
+- **Bullets:** mean 6.11, median 6, max 12; 2 of 80 over 8; none at 15 or more.
+- **Strict-valid JSON (B6):** 74 of 80. Six replies need the parser's repair, which prod runs.
+- **Against today's prompt:** fewer bullets on most episodes, mean 8.05 down to 6.11. This is
+  the operator's choice: count is not a requirement, and the guide follows length.
+
+**The token count.** On prod the summary path already counts the whole transcript: the clip
+before the call (`clip_transcript_to_budget`) calls vLLM's `count_tokens`, which `/tokenize`s
+the text and caches it per (model, text) (`vllm_provider.py:136-160`). The guide reads the same
+count, so prod makes no new `/tokenize` call. A provider whose `count_tokens` returns None uses
+`estimate_tokens` (`token_budget.py:52`). That count is pessimistic, so an episode near 3,000 or
+25,000 tokens can get the next band's N there.
+
+**Where.** One helper, provider-agnostic, returns N for a count. Every provider that renders
+`bullets_json_v1` passes it as `bullet_guide`, so there is one template for every mode (database,
+2026-12-22). Item 64 later folds the per-provider prompt fields into one summary and one bullets
+prompt; the helper does not depend on them.
 
 ## 5. Acceptance
 
@@ -173,7 +217,13 @@ _TODO_
 
 ## Not covered
 
-- B3-B6 are not measured; the option is not chosen.
+- Coverage (B5, the pairwise judge) is not measured: whether 6 bullets cover what 8 did is
+  unknown.
+- The per-band means on the corrected table, and words per bullet on it: the first table gave
+  about 4.7, 6.1 and 8.1 by band and about 26 words per bullet without the five replies the stale
+  parser dropped. Not re-stated on 65c92edb.
+- Providers other than vllm: their N comes from the character estimate, not measured against
+  Eval's count.
 - Stored summaries over 8 bullets (104) are not changed by this record.
 - Whether the parser should cap or drop near-duplicates is left to Eval's measure.
 - The summary model change (#2799) is separate; a new model may change B1-B5 again.
