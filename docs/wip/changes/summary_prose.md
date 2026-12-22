@@ -86,7 +86,10 @@ of tuning rounds. The bars:
 - S2 length: the short summary 45-70 words; the long summary 250-750 words (the operator's
   decision, 2026-12-22, about 16:30Z). The 60's generation and judging had already run
   (13:43Z-15:34Z, under the earlier go); no S2 result on the 60 had been computed when the bar
-  was set (the evaluation's amendment). The long prompt still
+  was set. Who knew what then: the operator had not been told the 60's judge outcomes; the
+  evaluation had read the short-form judge outcomes and each arm's bullet shape, not the long-form
+  outcomes or any long lengths (the evaluation's amendment); this record's recommendation of
+  250-750 used the 20 only. The long prompt still
   asks for 250 to 650 words as frozen; the bar accepts up to 750 because, on the 20, the same
   rules gave the `staged` arm 508-742 words (11 of 20 within 650) and the bundles 254-491;
 - S3 independence (summary ≠ bullets joined);
