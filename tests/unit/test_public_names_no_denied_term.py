@@ -66,11 +66,6 @@ BINARY_SUFFIXES = {
 
 #: (path prefix, ceiling on lines with a hit, reason). First match wins.
 EXEMPT: tuple[tuple[str, int, str], ...] = (
-    (
-        "config/corpus-expansion.feeds.yaml",
-        2,
-        "the vetted feed list: each show sits beside its public feed URL, which names it anyway",
-    ),
     ("docs/wip/", 747, "working notes and change records; whether to scrub them is the operator's"),
     (
         "src/podcast_scraper/upgrade/outcomes/",
