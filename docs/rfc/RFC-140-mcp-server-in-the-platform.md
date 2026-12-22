@@ -169,6 +169,25 @@ platform's server with the private contribution installed, on the same fixture d
 equal JSON replies. These tests live in the private repo (they need both servers) and are deleted
 with the private copy at step C. A tool whose replies differ does not move until they match.
 
+### 6. After the move, not in it
+
+The move's rule is parity: every moved tool answers as it did. So nothing that changes an
+answer rides with it. These come after release C, as their own changes, each with its own tests:
+
+1. **The tools' reply shapes**, the first items after the move:
+   - `list_feeds` has a summary mode or a slimmer default. One page of 50 feeds measured 160,489
+     characters (licence blocks, podcast namespace tags), over an MCP client's tool-result limit.
+   - `search_corpus`, `insights_about_entity` and `who_said_about_topic` return the item's URL.
+   - `insights_about_entity` and `who_said_about_topic` return the item's title, date and show,
+     and the supporting quote, as `search_corpus` already does for `tier=insight` with
+     `grounded_only=true`.
+2. **Other content types.** Today the tools return podcast items only. A content-type filter on
+   `search_corpus`, and item listing and detail tools that cover every content type (ADR-177,
+   RFC-139), come after the move and after the reply shapes.
+
+These findings come from a client reading prod during a migration window, and each is
+re-checked on prod after that window before its change is written.
+
 ## Key Decisions
 
 1. **Hooks at the tool level, not per private function:** a tool that needs private code stays
