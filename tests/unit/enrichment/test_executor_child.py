@@ -49,20 +49,22 @@ def _manifest(eid: str, tier: EnricherTier = EnricherTier.DETERMINISTIC) -> Enri
 
 
 class Probe:
-    """Says where it ran, and on request holds its slot, starts a grandchild, sleeps in Postgres
-    or asks for a ``pipeline_rw`` engine."""
+    """Says where it ran, and on request waits for others to start, holds its slot, starts a
+    grandchild, sleeps in Postgres or asks for a ``pipeline_rw`` engine."""
 
     def __init__(
         self,
         eid: str,
         *,
         tier: EnricherTier = EnricherTier.DETERMINISTIC,
+        meet: int = 0,
         hold_s: float = 0.0,
         grandchild: bool = False,
         pg_sleep_s: float = 0.0,
         pipeline: bool = False,
     ) -> None:
         self._manifest = _manifest(eid, tier)
+        self.meet = meet
         self.hold_s = hold_s
         self.grandchild = grandchild
         self.pg_sleep_s = pg_sleep_s
@@ -94,6 +96,11 @@ class Probe:
         if self.pg_sleep_s:
             with engines.corpus_ro_engine().connect() as conn:
                 conn.execute(text("SELECT pg_sleep(:s)"), {"s": self.pg_sleep_s})
+        if self.meet:
+            (marks / f"{eid}.started").touch()
+            deadline = time.monotonic() + MEET_S
+            while len(list(marks.glob("*.started"))) < self.meet and time.monotonic() < deadline:
+                await asyncio.sleep(0.05)
         await asyncio.sleep(self.hold_s)
         data = {
             "pid": os.getpid(),
@@ -114,6 +121,10 @@ class Probe:
 # means to reach is CAP_S; one it must not reach is NO_CAP_S.
 CAP_S = 8
 NO_CAP_S = 120
+# A probe that meets others waits this long at most for them to start. On CI's runner children
+# started up to 2.8 s apart, so four 0.5 s holds never overlapped and the cap test saw 1 at once
+# (job 157473337031, 2026-12-22).
+MEET_S = 60
 
 
 def _executor(root: Path, probes: list[Probe], children: int, cap_s: int = 2) -> EnrichmentExecutor:
@@ -186,7 +197,9 @@ def test_other_tiers_stay_in_process(tmp_path: Path) -> None:
 
 
 def test_no_more_children_run_at_once_than_the_cap(tmp_path: Path) -> None:
-    probes = [Probe(f"p{i}", hold_s=0.5) for i in range(4)]
+    # Each waits until two have started, so the cap's two always overlap however slowly a child
+    # starts; a third at once overlaps them only within the 0.5 s hold.
+    probes = [Probe(f"p{i}", meet=2, hold_s=0.5) for i in range(4)]
     _run(tmp_path, probes, children=2)
     spans = [
         (_data(tmp_path, p.manifest.id)["started"], _data(tmp_path, p.manifest.id)["ended"])
