@@ -27,7 +27,9 @@
 # corpus untouched, and is therefore undone by an ordinary reindex. Read its docstring for what a
 # listener does and does not still see.
 #
-# `wer` is Whisper large-v3 FLEURS word error rate, %, from the published table (§6.2). It is
+# `wer` is Whisper large-v2 FLEURS word error rate, %, from the Whisper paper's Table 13
+# (MULTILINGUAL_ARC §6.2); the paper has no large-v3 or turbo figures, and the GPU host runs
+# large-v3-turbo, so read it as a conservative prior. It is
 # recorded to inform sequencing, NOT as a gate — the tiers below are ordered by editorial
 # intent, not by WER. Serbian at 33.9 sits in tier 2 because that is where it belongs
 # editorially; the number says it will need more care, not that it comes later.
