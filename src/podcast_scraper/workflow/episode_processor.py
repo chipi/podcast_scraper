@@ -1309,7 +1309,10 @@ def _write_processing_manifest(
         naming_cost = _episode_naming_cost(pipeline_metrics, job)
         naming = pm.stage_block(
             ran=True,
-            method_version=pm.METHOD_VERSIONS["naming"],
+            # The profile the roster ran (ADR-140), as the sidecar records it: the constant said
+            # naming-4 on episodes named under naming-7-p9 (batch 4 item 17). A roster that
+            # reports none keeps the constant.
+            method_version=summary.get("labeling_profile") or pm.METHOD_VERSIONS["naming"],
             duration_s=naming_elapsed,
             cost_usd=naming_cost,
             metrics={

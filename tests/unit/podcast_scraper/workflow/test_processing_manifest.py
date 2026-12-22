@@ -684,6 +684,25 @@ class TestAdvisorRegressions(unittest.TestCase):
         self.assertEqual(set(data["stages"]), {"naming"})  # only naming, no asr/diarization
         self.assertEqual(data["stages"]["naming"]["method_version"], pm.METHOD_VERSIONS["naming"])
 
+    def test_the_naming_block_stamps_the_labeling_profile_the_roster_used(self):
+        # batch 4 item 17: the block stamped METHOD_VERSIONS["naming"] ("naming-4") while the
+        # sidecar said the episode was named under naming-7-p9; the reprocess key must be the
+        # profile that ran. A result with no profile (an older roster) keeps the constant.
+        def naming_version(summary_extra):
+            d, rel = self._setup()
+            result = {
+                "speaker_diagnostics": {
+                    "summary": {"named": 1, "unbound_names": [], **summary_extra},
+                    "voices": [{"voice": "SPEAKER_00", "role": "host", "named": True}],
+                }
+            }
+            episode_processor._write_processing_manifest(result, self._cfg(), self._job(), rel, d)
+            data = json.load(open(pm.manifest_path(d, rel)))
+            return data["stages"]["naming"]["method_version"]
+
+        self.assertEqual(naming_version({"labeling_profile": "naming-7-p9"}), "naming-7-p9")
+        self.assertEqual(naming_version({}), pm.METHOD_VERSIONS["naming"])
+
     def test_feed_id_is_one_scheme_across_both_seams(self):
         # advisor #4: the ASR seam uses cfg.rss_url (raw url); the metadata seam must use the SAME
         # raw url (not the hashed generate_feed_id), so `sum by (feed_id)` never splits an episode's
