@@ -32,7 +32,7 @@ export default defineConfig({
   // see ``e2e/validation/real-corpus.spec.ts`` header), so the default
   // viewer-e2e GHA job must not pick them up. They run under their own
   // ``playwright.validation.config.ts`` invoked by ``make ci-ui-validation``.
-  // ``e2e/live/`` is the #43 post-deploy smoke vs the LIVE operator.closelistening.app — it
+  // ``e2e/live/`` is the #43 post-deploy smoke vs the LIVE operator host — it
   // runs under ``playwright.live.config.ts`` against the deployed origin, NOT this local stack.
   testIgnore: ['**/validation/**', '**/live/**'],
   fullyParallel: true,

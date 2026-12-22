@@ -1,9 +1,8 @@
 """A transcription that fails is recorded as a failed episode, not left "ok" from queueing.
 
-Camera seduta 717 (2026-10-12): Whisper returned 417 words for 66 minutes of speech, the reprocess
-policy surfaced its fuse-open error, nothing was written, and the feed reported
-``episodes=3 ok=3 failed=0``. Behaviour through ``transcribe_media_to_text``.
-"""
+An Italian parliament sitting (2026-10-12): Whisper returned 417 words for 66 minutes of speech, the
+reprocess policy surfaced its fuse-open error, nothing was written, and the feed reported
+``episodes=3 ok=3 failed=0``. Behaviour through ``transcribe_media_to_text``."""
 
 from __future__ import annotations
 

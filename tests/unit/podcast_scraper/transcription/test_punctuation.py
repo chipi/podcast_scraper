@@ -33,7 +33,7 @@ def test_a_punctuated_transcript_is_not() -> None:
 
 def test_sentences_glued_without_a_space_still_count() -> None:
     """Publisher transcripts that drop the space after a full stop ("factor.Now,") are punctuated;
-    37 In Moscow's Shadows / Explaining Brazil transcripts were falsely flagged without this."""
+    37 transcripts of two English feeds were falsely flagged without this."""
     assert not is_unpunctuated("The ports moved north.Then the families followed.Why?Trade. " * 40)
 
 

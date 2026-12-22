@@ -542,8 +542,8 @@ class GemmaTranslateProvider(OpenAICompatibleProvider):
 
         # A single-sentence unit needs no numbering: there is nothing to align.
         # A REFUSED output is retried once, on both paths. The refusals are not stable: two
-        # refused El Hilo units (2026-10-09) came back clean on two re-sends each, and one refused
-        # unit costs the episode its whole English set (§5.3).
+        # refused units of a Spanish show (2026-10-09) came back clean on two re-sends each, and one
+        # refused unit costs the episode its whole English set (§5.3).
         # Why each refused attempt was refused, kept in the ledger even when a retry passes.
         refusals: List[str] = []
         # Context lines (the previous turn, `attach_context`) are sent numbered ahead of the
@@ -752,7 +752,7 @@ _COMMENTARY_MARKERS: Tuple[str, ...] = (
 
 #: Recorded commentary phrases that are ALSO ordinary speech, so they count only when the same
 #: output narrates translating (`_TRANSLATOR_NARRATION`). "Según el contexto" translates to
-#: "depending on the context": El Hilo (2026-10-09) lost its whole English set to a faithful
+#: "depending on the context": a Spanish show (2026-10-09) lost its whole English set to a faithful
 #: sentence saying exactly that. "Vale, entiendo" is "Okay, I understand"; an AI researcher says
 #: "as an AI...". Every recorded commentary string that carried one of these also carried a
 #: narration word, so moving them here refuses nothing that was refused for a real reason.

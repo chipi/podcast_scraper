@@ -106,7 +106,6 @@ class TestCitationsArePublic:
         are listed in the eval project's evidence map, beside the reports they cite."""
         src = pathlib.Path("src/podcast_scraper/providers/ml/model_registry.py").read_text()
         for marker in (
-            "podcast-scraper-eval-data",
             "eval-data/",
             "private eval repo",
             "rationale/",

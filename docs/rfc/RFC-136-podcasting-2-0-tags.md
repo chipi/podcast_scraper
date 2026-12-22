@@ -74,12 +74,12 @@ catalogue), by a regex over the XML.
 | `txt` | 5 | 24 | `purpose="ai-content"` `false`; `purpose="verify"` |
 | `person` | 4 | 202 | `role="Host" href="…" img="…"` (Complex Systems 188) |
 | `funding` | 4 | 4 | `url="https://www.patreon.com/…"` "Support this Podcast" |
-| `alternateEnclosure` + `source` | 3 | 308 | BizNews, Business of Africa: `audio/x-m4a` "Low quality" 28 kbps (189); The Every Podcast: HLS video (119) |
+| `alternateEnclosure` + `source` | 3 | 308 | BizNews, Business of Africa: `audio/x-m4a` "Low quality" 28 kbps (189); one English feed: HLS video (119) |
 | `license` | 3 | 3 | one value is a person's name, not a licence id |
 | `updateFrequency` | 3 | 3 | `rrule="FREQ=MONTHLY;INTERVAL=1"` |
 | `location` | 2 | 38 | `rel="creator" geo="geo:-1.30,36.83" osm="R9185096" country="ke"` |
 | `podping` | 2 | 2 | `usesPodping="true"` |
-| `image` | 1 | 127 | `aspect-ratio="16/9"` (The Every Podcast) |
+| `image` | 1 | 127 | `aspect-ratio="16/9"` (one English feed) |
 | `images` (deprecated) | 1 | 17 | `srcset="… 3000w"` |
 | `chapters` | 1 | 49 | In Moscow's Shadows (Buzzsprout); JSON with `startTime` and `title` |
 | `contentLink` | 1 | 6 | "Watch on YouTube" |

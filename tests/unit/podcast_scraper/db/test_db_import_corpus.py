@@ -193,7 +193,7 @@ def test_an_episodes_kg_gives_its_entities_edges_and_roles(
 ) -> None:
     _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
     import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
-    natural_id = "flightcast:01"  # the root item_id; the ContentItem node is episode:<it>
+    natural_id = "examplecast:01"  # the root item_id; the ContentItem node is episode:<it>
     conn.rollback()
     _write_kg(tmp_path, "run_20261101-000000", "0001 - One", _kg(natural_id))
     report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
@@ -224,7 +224,7 @@ def test_each_edges_properties_are_kept_in_file_order_and_an_edge_no_row_holds_i
     _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
     import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     conn.rollback()
-    kg = _kg("flightcast:01")
+    kg = _kg("examplecast:01")
     kg["edges"] += [
         {
             "type": "CONTRIBUTES_TO",
@@ -262,7 +262,7 @@ def test_an_edge_with_no_stored_properties_is_served_with_none_not_its_nodes_rol
     _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
     import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     conn.rollback()
-    _write_kg(tmp_path, "run_20261101-000000", "0001 - One", _kg("flightcast:01"))
+    _write_kg(tmp_path, "run_20261101-000000", "0001 - One", _kg("examplecast:01"))
     import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     conn.execute(text("UPDATE corpus.item_entities SET edge_props = '[]'::jsonb"))
     item_id = conn.execute(select(content_items.c.item_id)).scalar_one()
@@ -282,7 +282,7 @@ def test_a_bylines_properties_beyond_its_role_are_counted_as_not_stored(
     """A byline is kept as its author role (``person_roles``) only: any other property on its
     ``PARTICIPATES_IN`` edge is counted, not dropped unseen (review of #2718, item 8)."""
     _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
-    natural_id = "flightcast:01"
+    natural_id = "examplecast:01"
     kg = _kg(natural_id)
     kg["nodes"] += [
         {"id": "person:bo", "type": "Person", "properties": {"name": "Bo"}},
@@ -322,7 +322,7 @@ def test_a_byline_author_is_a_person_role_from_its_participates_in_edge(
     from podcast_scraper.db import intents
 
     _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
-    natural_id = "flightcast:01"
+    natural_id = "examplecast:01"
     kg = _kg(natural_id)
     item = f"episode:{natural_id}"
     kg["nodes"] += [
@@ -396,7 +396,7 @@ def test_an_items_kg_nodes_keep_their_order_and_a_new_file_replaces_the_items_ro
     again is replaced (database, 2026-11-28): nodes, roles and edges the new file dropped go, the
     new order is taken, and the bridge's ``about`` rows, another writer's, stay."""
     _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
-    kg = _kg("flightcast:01")
+    kg = _kg("examplecast:01")
     _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
     import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert _kg_rows(conn) == {
@@ -449,7 +449,7 @@ def test_an_items_kg_nodes_keep_their_order_and_a_new_file_replaces_the_items_ro
         ),
         pytest.param(
             lambda kg, ep: kg["edges"].append({"type": "MENTIONS", "from": ep, "to": "topic:ml"}),
-            "KG MENTIONS episode:flightcast:01 -> topic:ml is not from an entity to the item",
+            "KG MENTIONS episode:examplecast:01 -> topic:ml is not from an entity to the item",
             id="MENTIONS from the item, the pipeline's before #2164",
         ),
         pytest.param(
@@ -467,8 +467,8 @@ def test_a_kg_in_no_shape_the_writer_writes_refuses_its_item(
     """Every imported KG file is 3.0 with MENTIONS from the entity to the item (0051 on prod, the
     fixtures rewritten 2026-11-29): an older or other shape is refused, never adapted."""
     _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
-    kg = _kg("flightcast:01")
-    change(kg, "episode:flightcast:01")
+    kg = _kg("examplecast:01")
+    change(kg, "episode:examplecast:01")
     _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
     report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert report.items == 0
@@ -483,7 +483,7 @@ def test_a_kg_with_a_node_id_twice_refuses_its_item(
     """A node id twice would leave no one position and one set of properties for it (#2669's
     review): the item is refused, as the file's other faults are."""
     _write(tmp_path, "run_20261101-000000", "0001 - One", _episode(), "Hello.\n")
-    kg = _kg("flightcast:01")
+    kg = _kg("examplecast:01")
     kg["nodes"].append({"id": "topic:ai", "type": "Topic", "properties": {"label": "AI again"}})
     _write_kg(tmp_path, "run_20261101-000000", "0001 - One", kg)
     report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
@@ -628,7 +628,7 @@ def test_an_unusable_episodes_gi_and_kg_flags_summarise_its_rows(
     doc = _episode(unusable=True, unusable_reason="language_refused")
     run = "run_20261101-000000"
     _write(tmp_path, run, "0001 - One", doc, "Hello.\n")
-    _write_kg(tmp_path, run, "0001 - One", _kg("flightcast:01"))
+    _write_kg(tmp_path, run, "0001 - One", _kg("examplecast:01"))
     import_corpus(conn, tmp_path, registry=_REGISTRY, derived=False, unlisted="review")
     flags = select(content_items.c.served, content_items.c.has_gi, content_items.c.has_kg)
     assert conn.execute(flags).one() == (0, False, True)
@@ -784,7 +784,7 @@ def test_an_import_sets_each_sources_publisher_after_its_kg(
     from podcast_scraper.publishers import Publisher
 
     doc = _episode()
-    natural_id = "flightcast:01"
+    natural_id = "examplecast:01"
     kg = _kg(natural_id)
     kg["nodes"].append({"id": "org:acme", "type": "Organization", "properties": {"name": "Acme"}})
     _write(tmp_path, "run_20261101-000000", "0001 - One", doc, "Hello.\n")

@@ -91,7 +91,7 @@ class TestDropInventedLines:
 @pytest.mark.parametrize(
     "text",
     [
-        # Rádio Novelo Apresenta (pt-BR, 2026-10-09): twice over the closing music, kept because
+        # A Portuguese show (pt-BR, 2026-10-09): twice over the closing music, kept because
         # of the stray leading "A".
         " A Sous-titrage Société Radio-Canada",
         "Sous-titrage Société Radio-Canada ok",

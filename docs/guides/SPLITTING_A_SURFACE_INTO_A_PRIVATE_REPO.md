@@ -9,7 +9,7 @@ its follow-ups). 2,146 files, −198,669 lines, plus a week of consequences. Eve
 rule below is here because breaking it cost something real, and the cost is
 named so you can judge whether it applies to you.
 
-The worked example is `chipi/podcast-scraper-eval-data`; see
+The worked example is the private eval repository; see
 [Mounting the private eval research repo](EVAL_RESEARCH_MOUNT.md) for what the
 result looks like from a user's seat.
 

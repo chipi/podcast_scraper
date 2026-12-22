@@ -335,7 +335,7 @@ def test_INCIDENT_3_worklist_ids_absent_from_EVERY_configured_feed(tmp_path, cap
     """The 2026-08-19 incident exactly: 32 wanted ids, 8 feeds, ZERO overlap.
 
     Forensics from the prod box: the work-list held 32 `substack:post` ids; the run processed 127
-    episodes across 8 mainstream feeds (megaphone x3, simplecast x2, npr, acast, flightcast); the
+    episodes across 8 mainstream feeds (megaphone x3, simplecast x2, npr, acast, one more host); the
     intersection was 0. So the ~$40 of Deepgram bought episodes nobody asked for, and the 32
     targets were never touched.
 

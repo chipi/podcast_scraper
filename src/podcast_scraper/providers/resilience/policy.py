@@ -206,8 +206,9 @@ class ResiliencePolicy:
             except GuardrailViolation:
                 # The endpoint answered; the answer failed a content check (ADR-099: no retry
                 # against the same endpoint). Not an outage, so neither a retry nor a breaker
-                # failure: Camera seduta 717 (2026-10-12) returned the same 417 words for 66
-                # minutes on every attempt and probe, and the hold blocked the episodes behind it.
+                # failure: an Italian parliament sitting (2026-10-12) returned the same 417 words
+                # for 66 minutes on every attempt and probe, and the hold blocked the episodes
+                # behind it.
                 raise
             except Exception as exc:  # noqa: BLE001 - retried below; re-raised once exhausted
                 last_exc = exc

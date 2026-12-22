@@ -227,12 +227,12 @@ class TestEveryAcceptancePathIsGuarded:
 
 
 class TestSpeechThatSoundsLikeCommentaryIsAccepted:
-    """Found on El Hilo (es, 2026-10-09): a correct 11-sentence unit was refused on both passes
-    because its first sentence — "Los resultados de las pruebas PISA pueden ser leídos de formas
-    bien distintas según el contexto" — translates to "...depending on the context". One refused
-    unit withholds the episode's whole English set (§5.3), so the episode lost summary, GI and KG
-    over a faithful translation. Phrases that are ordinary speech are commentary only when the
-    output also narrates translating."""
+    """Found on a Spanish show (es, 2026-10-09): a correct 11-sentence unit was refused on both
+    passes because its first sentence — "Los resultados de las pruebas PISA pueden ser leídos de
+    formas bien distintas según el contexto" — translates to "...depending on the context". One
+    refused unit withholds the episode's whole English set (§5.3), so the episode lost summary, GI
+    and KG over a faithful translation. Phrases that are ordinary speech are commentary only when
+    the output also narrates translating."""
 
     @pytest.mark.parametrize(
         "source,english",
@@ -259,7 +259,7 @@ class TestSpeechThatSoundsLikeCommentaryIsAccepted:
 
 
 class TestARefusedUnitIsRetried:
-    """The two other El Hilo refusals were one-off: re-sent, both units came back clean on two
+    """The two other refusals on that show were one-off: re-sent, both units came back clean on two
     passes. A refusal was final on the first attempt, and one refusal costs the episode its
     English set."""
 
@@ -288,8 +288,8 @@ class TestARefusedUnitIsRetried:
 
 class TestARefusedSentenceIsRetriedInTheNumberedForm:
     """The retest (2026-10-09) showed the plain retry repeats the refusal: at temperature 0 the
-    same request gets the same reply. Re-sent to the live translator, all three still-failing El
-    Hilo / Radio Ambulante units — one garbled line of a reggaeton promo — came back as "Here's the
+    same request gets the same reply. Re-sent to the live translator, all three still-failing units
+    of two Spanish shows — one garbled line of a reggaeton promo — came back as "Here's the
     translation:" (twice with an invented story after it) when sent plain, and as a clean single
     numbered line when sent as "1. <sentence>". The retry has to be a DIFFERENT request."""
 

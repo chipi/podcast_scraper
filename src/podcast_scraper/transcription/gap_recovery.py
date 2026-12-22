@@ -52,9 +52,10 @@ RECOVERY_PAD_S = 1.0
 RECOVERY_MIN_AVG_LOGPROB = -1.0
 #: Whisper's own loop threshold (``compression_ratio_threshold`` in openai-whisper).
 RECOVERY_MAX_COMPRESSION_RATIO = 2.4
-#: Nobody speaks faster than this. Real recoveries on Throughline 10-08 (DGX, 2026-10-11) ran
-#: 1.1-6.2 words/s; the invented ones packed words into a fraction of a second: "That's it for
-#: this." 15.4, "Stay warm." 16.7 and 100. Both passed the confidence and loop filters.
+#: Nobody speaks faster than this. Real recoveries on an English narrative show (10-08) (DGX,
+#: 2026-10-11) ran 1.1-6.2 words/s; the invented ones packed words into a fraction of a second:
+#: "That's it for this." 15.4, "Stay warm." 16.7 and 100. Both passed the confidence and loop
+#: filters.
 RECOVERY_MAX_WORDS_PER_S = 8.0
 
 #: A gap with no diarized speech keeps its text only from this many words, not fillers (the D16
@@ -287,8 +288,8 @@ def _recover_gaps(
     # clip and says nothing about the endpoint.
     call_failed = False
     # The digital silence cut off before ASR is not a gap to re-transcribe: Whisper invents a line
-    # there, and on Camera seduta 722 (2026-10-12) silent-gap recovery added two such lines in the
-    # 70 s of zeros at the end. Gaps are kept to the span ASR heard.
+    # there, and on an Italian parliament sitting (2026-10-12) silent-gap recovery added two such
+    # lines in the 70 s of zeros at the end. Gaps are kept to the span ASR heard.
     heard = transcribed_span(result)
     lo, hi = heard if heard else (0.0, float("inf"))
     try:
@@ -506,7 +507,7 @@ def recover_stretched_words(
     have beside it (``_new_speech``) -- never spliced beside it, never moving or deleting another
     word -- and only when they are ``STRETCHED_MIN_EXTRA_WORDS`` or more words that are not
     fillers. Scored against human references on 7 stretched words (2026-10-10): adjusted errors
-    -33 Radio Ambulante 07-21, -3 Novelo 10-08, -5 Novelo 09-24, 0 SWR (both declined).
+    -33 a Spanish show's 07-21, -3 a Portuguese show's 10-08, -5 its 09-24, 0 SWR (both declined).
     Reported as ``asr_stretched_word_recovery``.
     """
     if not stretched:

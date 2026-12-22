@@ -135,7 +135,7 @@ def _processing_job_key(job: Any) -> str:
     episode a reprocess cannot resolve a transcript for ("relabel_only: no
     on-disk transcript to work on") reaches this function with an empty path,
     and every such episode then shares the key ``"None"`` — the SAME wedge
-    through a different door. Measured on The Flip: 16 jobs, 3 of them
+    through a different door. Measured on one feed: 16 jobs, 3 of them
     transcript-less, so 14 distinct keys, ``16 == 14`` never holds, and the
     processing loop polled forever with both workers idle and all the work
     finished. Four other feeds in the same run had no transcript-less episode

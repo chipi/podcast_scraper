@@ -125,7 +125,7 @@ describe('EpisodeDetailPanel.vue', () => {
       detailOf({
         episode_title: 'Ten years of the accord',
         episode_title_original: 'Diez años del acuerdo',
-        podcast_title_original: 'El Hilo',
+        podcast_title_original: 'La Trama',
         episode_description_original: 'Una década después.',
         podcast_description_original: 'Historias de América Latina.',
       }),
@@ -133,7 +133,7 @@ describe('EpisodeDetailPanel.vue', () => {
     expect(w.find('.node-detail-primary-title').text()).toBe('Ten years of the accord')
     const original = w.get('[data-testid="original-text"]').text()
     expect(original).toContain('Original title: Diez años del acuerdo')
-    expect(original).toContain('Original show name: El Hilo')
+    expect(original).toContain('Original show name: La Trama')
     expect(original).toContain('Original description: Una década después.')
     expect(original).toContain('Original show description: Historias de América Latina.')
   })

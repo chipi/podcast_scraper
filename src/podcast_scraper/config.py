@@ -4301,7 +4301,7 @@ class Config(BaseModel):
             "(`transcript_formats.cues`) — so this refuses a file that carries none, never a "
             "format. It asks whether turns are SEPARATED, not whether the labels are names: "
             "anonymous `Speaker 1/2/3` is diarization obtained for free and is kept.\n\n"
-            "MEASURED on the corpus: of six feeds publishing transcripts, Explaining Brazil "
+            "MEASURED on the corpus: of six feeds publishing transcripts, an English one "
             "(397 entries) and every SRT feed currently carry zero turn labels. Default off "
             "because turning it on moves those feeds onto ASR, which costs GPU time; it also "
             "needs `transcribe_missing` on, or a refused episode ends with no transcript at all."
