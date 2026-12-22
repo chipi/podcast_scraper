@@ -352,7 +352,7 @@ _LABELLED_PLAIN = (
     b"Ben: And I'm Ben Carter. This week we talk about decision models.\n\n"
     b"Ana: Our guest has studied flattery in chatbots for years.\n"
 )
-#: The shape The Every Podcast publishes: many short timed cues, no voice span, no `Speaker N:`.
+#: The shape one English feed publishes: many short timed cues, no voice span, no `Speaker N:`.
 _SHORT_CUES_NO_SPEAKERS = """WEBVTT
 
 1
@@ -391,7 +391,7 @@ def test_a_plain_text_transcript_with_name_labels_is_refused_too(tmp_path, monke
 
 
 def test_short_timed_cues_with_no_speaker_are_refused(tmp_path, monkeypatch) -> None:
-    """The Every Podcast shape (prod 2026-10-02): a real caption file, every cue timed, and not one
+    """One English feed's shape (prod 2026-10-02): a real caption file, every cue timed, and not one
     of them says who is talking — a two-person conversation arrives as one voice."""
     ok, rel_path, source, _ = _download(
         tmp_path, monkeypatch, _SHORT_CUES_NO_SPEAKERS, require_transcript_speakers=True

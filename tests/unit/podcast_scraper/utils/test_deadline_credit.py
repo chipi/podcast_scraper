@@ -1,10 +1,9 @@
 """Translation's wall time is credited back to the metadata deadline (#2230, RFC-124).
 
-Found on El Hilo (es, 2026-10-09): with summaries, GI and KG all OFF, a 41-minute episode logged
-"DEADLINE EXCEEDED: metadata generation (summary+GI+KG)" at 1200 s — the whole overrun was
-translation, which runs inside that block. The design credited translation's time back so the
-alert keeps meaning "summary + GI + KG were slow"; the credit was never built.
-"""
+Found on a Spanish show (es, 2026-10-09): with summaries, GI and KG all OFF, a 41-minute episode
+logged "DEADLINE EXCEEDED: metadata generation (summary+GI+KG)" at 1200 s — the whole overrun was
+translation, which runs inside that block. The design credited translation's time back so the alert
+keeps meaning "summary + GI + KG were slow"; the credit was never built."""
 
 from __future__ import annotations
 
@@ -25,9 +24,9 @@ def test_uncredited_overrun_still_alerts_and_raises(caplog) -> None:
 
 
 # The credit above arrives only when translation ENDS. A translation longer than the deadline
-# itself therefore still fired the alarm mid-way: on 2026-10-12 every El Hilo, Radio Ambulante,
-# SWR, Rádio Novelo and Camera episode logged "DEADLINE EXCEEDED: metadata generation" with
-# summary, GI and KG all off. The exclusion counts while the excluded block is still running.
+# itself therefore still fired the alarm mid-way: on 2026-10-12 every episode of the two Spanish
+# shows, SWR, the Portuguese show and the Camera logged "DEADLINE EXCEEDED: metadata generation"
+# with summary, GI and KG all off. The exclusion counts while the excluded block is still running.
 
 
 @pytest.fixture

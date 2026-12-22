@@ -35,7 +35,7 @@ from tests.unit.podcast_scraper.db.test_db_import_corpus import _kg, _REGISTRY, 
 from tests.unit.podcast_scraper.db.test_db_intents import _statements
 
 _RUN = "run_20261101-000000"
-_ITEM = "flightcast:01"
+_ITEM = "examplecast:01"
 _EP = "ep-1"  # the item's natural id (episode.episode_id)
 
 
@@ -50,7 +50,7 @@ def _second_episode(root: Path) -> None:
     _write(
         root, _RUN, "0002 - Two", _episode(episode_id="ep-2", guid="guid-2", title="Two"), "Hi.\n"
     )
-    _write_kg(root, _RUN, "0002 - Two", _kg("flightcast:02"))
+    _write_kg(root, _RUN, "0002 - Two", _kg("examplecast:02"))
 
 
 def _json(root: Path, relpath: str, doc: Any) -> None:

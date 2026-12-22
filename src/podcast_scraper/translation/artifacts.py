@@ -431,7 +431,7 @@ def render_target_text(
     records = {r.unit_id: r for r in doc.units}
     turn_label = {str(t.get("turn_id")): str(t.get("speaker_label") or "") for t in turns}
     # The turn's voice rides along (record translated_segments_voice_fields): without it every
-    # reader of the English segments saw an untyped voice — El Hilo's ad as "Unidentified
+    # reader of the English segments saw an untyped voice — a Spanish show's ad as "Unidentified
     # speaker 1", GI's quotes as an unknown voice. The formatter passes these through as given.
     turn_voice = {
         str(t.get("turn_id")): {

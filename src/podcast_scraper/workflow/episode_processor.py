@@ -4846,8 +4846,8 @@ def transcribe_media_to_text(
             format_exception_for_log(exc),
         )
         _capture_stage_exception(exc, stage="transcription")
-        # Without this the episode stays "ok" from queueing: Camera seduta 717 (2026-10-12) failed
-        # here, wrote nothing, and its feed reported ok=3 failed=0.
+        # Without this the episode stays "ok" from queueing: an Italian parliament sitting
+        # (2026-10-12) failed here, wrote nothing, and its feed reported ok=3 failed=0.
         _record_unresolved_transcript(
             job,
             cfg,
@@ -5772,7 +5772,7 @@ def process_transcript_download(
         # voice, so no host, no guest, no Person node and no SPOKEN_BY on any quote — all to save
         # a transcription we would rather have paid for.
         #
-        # Measured across the six feeds in the corpus that publish transcripts: Explaining Brazil
+        # Measured across the six feeds in the corpus that publish transcripts: an English one
         # (397 entries) and every SRT feed carry zero spans; SRT has no span syntax at all.
         #
         # Rejected BEFORE anything is written, and reported with a distinct source so the caller

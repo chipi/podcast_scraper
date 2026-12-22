@@ -420,7 +420,7 @@ AuthKey_*.p8
 
 # ── the private eval research repo, mounted here ────────────────────────────
 #
-# chipi/podcast-scraper-eval-data is cloned into ./eval-data/ so one agent (or one
+# The private eval repository is cloned into ./eval-data/ so one agent (or one
 # person) has both the application and the research in a single tree. See
 # docs/guides/EVAL_RESEARCH_MOUNT.md for the setup.
 #

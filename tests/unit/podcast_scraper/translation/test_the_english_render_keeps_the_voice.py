@@ -1,10 +1,10 @@
 """The English render keeps each source turn's voice (record translated_segments_voice_fields).
 
-Batch 3 item 12: El Hilo's English view showed its ad as "Unidentified speaker 1" (the original:
-"Advertisement") and renumbered the next unidentified voice. The English pseudo-segments carried
-only the turn's ``speaker_label``; the turn's ``speaker``, ``speaker_role`` and ``voice_type``
-never reached them, so every reader of the English segments (the served labels, the rows import,
-GI's quote attribution, the ad-free base) saw an unnamed voice with no type.
+Batch 3 item 12: a Spanish show's English view showed its ad as "Unidentified speaker 1" (the
+original: "Advertisement") and renumbered the next unidentified voice. The English pseudo-segments
+carried only the turn's ``speaker_label``; the turn's ``speaker``, ``speaker_role`` and
+``voice_type`` never reached them, so every reader of the English segments (the served labels, the
+rows import, GI's quote attribution, the ad-free base) saw an unnamed voice with no type.
 
 These tests read the pseudo-segments ``render_target_text`` hands to the screenplay formatter,
 which writes the text from ``speaker_label`` alone and passes the three fields through.
@@ -105,7 +105,7 @@ VOICE = _turn(
     speaker="SPEAKER_08",
     voice_type="unidentified",
 )
-EL_HILO = [
+SPANISH_SHOW = [
     (AD, ["Een nieuw jaar.", "Start op shopify.com."], ["A new year.", "Start at shopify.com."]),
     (HOST, ["Antes de empezar."], ["Before we start."]),
     (VOICE, ["Yo sé que no es fácil."], ["I know it's not easy."]),
@@ -115,7 +115,7 @@ EL_HILO = [
 def test_a_commercial_turn_renders_english_segments_typed_commercial(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    segs = _render(monkeypatch, EL_HILO)
+    segs = _render(monkeypatch, SPANISH_SHOW)
     ad = [s for s in segs if s["unit_id"] == "t0000.u01"]
     assert [s["text"] for s in ad] == ["A new year.", "Start at shopify.com."]
     assert all(s["voice_type"] == "commercial" and s["speaker"] == "SPEAKER_00" for s in ad)
@@ -123,7 +123,7 @@ def test_a_commercial_turn_renders_english_segments_typed_commercial(
 
 def test_each_turn_keeps_its_own_voice(monkeypatch: pytest.MonkeyPatch) -> None:
     """Three turns, three different voices: none takes another turn's fields."""
-    by_unit = {s["unit_id"]: s for s in _render(monkeypatch, EL_HILO)}
+    by_unit = {s["unit_id"]: s for s in _render(monkeypatch, SPANISH_SHOW)}
     host, voice = by_unit["t0001.u01"], by_unit["t0002.u01"]
     assert (host["speaker"], host["speaker_role"]) == ("SPEAKER_05", "host")
     assert "voice_type" not in host
@@ -133,7 +133,7 @@ def test_each_turn_keeps_its_own_voice(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_the_label_is_still_the_turns_label(monkeypatch: pytest.MonkeyPatch) -> None:
     """The text is written from ``speaker_label``; the raw id must not replace the name."""
-    labels = {s["unit_id"]: s["speaker_label"] for s in _render(monkeypatch, EL_HILO)}
+    labels = {s["unit_id"]: s["speaker_label"] for s in _render(monkeypatch, SPANISH_SHOW)}
     assert labels == {
         "t0000.u01": "SPEAKER_00",
         "t0001.u01": "Elías Arbuda",
@@ -142,7 +142,7 @@ def test_the_label_is_still_the_turns_label(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_the_whole_unit_fallback_keeps_the_voice_too(monkeypatch: pytest.MonkeyPatch) -> None:
-    segs = _render(monkeypatch, EL_HILO, alignment="unit")
+    segs = _render(monkeypatch, SPANISH_SHOW, alignment="unit")
     by_unit = {s["unit_id"]: s for s in segs}
     assert len(segs) == 3
     assert by_unit["t0000.u01"]["voice_type"] == "commercial"

@@ -371,9 +371,9 @@ class TestRecoverSilentGaps:
 
 
 class TestSpeakingRate:
-    """Throughline 10-08 on the DGX (2026-10-11): two recoveries packed words faster than anyone
-    speaks ("That's it for this." in 0.26 s, "Stay warm." in 0.12 s) and passed the confidence and
-    loop filters; the real ones ran 1.1-6.2 words/s."""
+    """An English narrative show's 10-08 episode on the DGX (2026-10-11): two recoveries packed
+    words faster than anyone speaks ("That's it for this." in 0.26 s, "Stay warm." in 0.12 s) and
+    passed the confidence and loop filters; the real ones ran 1.1-6.2 words/s."""
 
     def _seg(self, text: str, start: float, end: float) -> Dict[str, Any]:
         return {"start": start, "end": end, "text": text, "avg_logprob": -0.4}
@@ -410,10 +410,9 @@ class TestSpeakingRate:
 def test_recovered_words_are_joined_as_whisper_wrote_them() -> None:
     """Whisper's word tokens carry their own leading space; an elision's second half has none.
 
-    Joining stripped words with spaces split every elision: Camera seduta 714 (2026-10-12) read
-    "l 'ordine del giorno", "dell 'economia"; RFI "l 'intégralité". Each split elision scores as
-    errors against the reference and reads wrong.
-    """
+    Joining stripped words with spaces split every elision: an Italian parliament sitting
+    (2026-10-12) read "l 'ordine del giorno", "dell 'economia"; RFI "l 'intégralité". Each split
+    elision scores as errors against the reference and reads wrong."""
     from podcast_scraper.transcription.gap_recovery import segments_inside_gap
 
     words = [

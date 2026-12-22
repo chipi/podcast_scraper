@@ -59,7 +59,7 @@ def _norm(text: str) -> str:
 _INVENTED = frozenset(_norm(line) for line in INVENTED_LINES)
 
 
-#: A stray token this short beside an invented line does not make it speech: Rádio Novelo's
+#: A stray token this short beside an invented line does not make it speech: a Portuguese show's
 #: closing music came out twice as "A Sous-titrage Société Radio-Canada" (2026-10-09). One such
 #: token, at either end; anything longer is a sentence around the words, which stays.
 _STRAY_TOKEN_MAX_CHARS = 2

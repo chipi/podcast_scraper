@@ -2,7 +2,7 @@
 
 Per-provider timing and cost capture profiles under a fixed E2E fixture
 (`make profile-freeze` is retired from this repository (#2134)). Frozen outputs land in
-`data/profiles/` per release tag — that tree moved to `chipi/podcast-scraper-eval-data`
+`data/profiles/` per release tag — that tree moved to the private eval repository
 in arc 2, since a frozen profile is a materialised research artifact.
 
 ## How it works

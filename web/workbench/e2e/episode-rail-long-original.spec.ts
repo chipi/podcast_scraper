@@ -15,14 +15,14 @@ import {
  * (capped at 40vh). Until this spec the fix was checked by hand only.
  *
  * The live episode's detail answer gets a long original description and titles added in flight, as
- * El Hilo's episode had: the fixture corpus has no translated episode with one. A plain click (no
+ * A Spanish show's episode had: the fixture corpus has no translated episode with one. A plain click (no
  * force) must open the transcript: Playwright refuses a click another element would receive.
  */
 
 const LONG = Array.from(
   { length: 14 },
   (_, i) =>
-    `Párrafo ${i + 1}: una descripción original larga, como la de El Hilo, que ocupa muchas líneas en el panel.`,
+    `Párrafo ${i + 1}: una descripción original larga, como la de La Trama, que ocupa muchas líneas en el panel.`,
 ).join('\n')
 
 async function openLongOriginalRail(page: Page): Promise<void> {

@@ -23,7 +23,7 @@ from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
 
 ITEM = SimpleNamespace(
     item_id=7,
-    natural_id="flightcast:01ABC",
+    natural_id="examplecast:01ABC",
     title="An episode",
     content_type="podcast_episode",
     published_at=datetime(2026, 11, 18, 18, 19, 30, tzinfo=timezone.utc),
@@ -79,7 +79,7 @@ def _row(**extra: Any) -> dict:
 def test_an_items_graph_has_its_item_insights_quotes_speakers_and_mentions() -> None:
     doc = afr._gi_artifact(ITEM, [_row()])
     nodes = {n["id"]: (n["type"], n["properties"]) for n in doc["nodes"]}
-    assert nodes["episode:flightcast:01ABC"] == (
+    assert nodes["episode:examplecast:01ABC"] == (
         "ContentItem",
         {
             "title": "An episode",
@@ -115,14 +115,14 @@ def test_an_items_graph_has_its_item_insights_quotes_speakers_and_mentions() -> 
         ("SUPPORTED_BY", "insight:a", "quote:a"),
         ("SPOKEN_BY", "quote:a", "person:jane-doe"),
         ("SUPPORTED_BY", "insight:a", "quote:b"),
-        ("HAS_INSIGHT", "episode:flightcast:01ABC", "insight:a"),
+        ("HAS_INSIGHT", "episode:examplecast:01ABC", "insight:a"),
         ("ABOUT", "insight:a", "topic:ai"),
         ("MENTIONS_PERSON", "insight:a", "person:jane-doe"),
         ("MENTIONS_ORG", "insight:a", "org:acme"),
     ]
     assert (doc["schema_version"], doc["item_id"], doc["content_type"]) == (
         "4.0",
-        "flightcast:01ABC",
+        "examplecast:01ABC",
         "podcast_episode",
     )
 
@@ -130,10 +130,10 @@ def test_an_items_graph_has_its_item_insights_quotes_speakers_and_mentions() -> 
 def test_the_read_view_gives_the_31_names_the_readers_use() -> None:
     view = gi_read_view(afr._gi_artifact(ITEM, [_row()]))
     nodes = {n["id"]: n for n in view["nodes"]}
-    assert view["episode_id"] == "flightcast:01ABC"
-    assert nodes["insight:a"]["properties"]["episode_id"] == "flightcast:01ABC"
-    assert nodes["quote:a"]["properties"]["episode_id"] == "flightcast:01ABC"
-    assert nodes["episode:flightcast:01ABC"]["type"] == "Episode"
+    assert view["episode_id"] == "examplecast:01ABC"
+    assert nodes["insight:a"]["properties"]["episode_id"] == "examplecast:01ABC"
+    assert nodes["quote:a"]["properties"]["episode_id"] == "examplecast:01ABC"
+    assert nodes["episode:examplecast:01ABC"]["type"] == "Episode"
     quote = nodes["quote:a"]["properties"]
     assert (quote["timestamp_start_ms"], quote["timestamp_end_ms"]) == (0, 900)
 
@@ -144,7 +144,7 @@ def test_the_graph_ingests_it_with_the_files_edge_types() -> None:
     graph = CorpusGraph()
     graph._ingest(afr._gi_artifact(ITEM, [_row()]), "gi")
     assert graph.typed_neighbors("insight:a", "ABOUT") == ["topic:ai"]
-    assert graph.typed_neighbors("episode:flightcast:01ABC", "HAS_INSIGHT") == ["insight:a"]
+    assert graph.typed_neighbors("episode:examplecast:01ABC", "HAS_INSIGHT") == ["insight:a"]
 
 
 def test_the_items_with_gi_are_read_and_an_item_without_insights_is_its_node(

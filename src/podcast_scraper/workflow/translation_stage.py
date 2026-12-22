@@ -525,7 +525,7 @@ def _translate_units(
     on the DGX, 4 in flight matched a sequential run byte-for-byte on 65 of 84 units, the rest
     differing in wording only. Sent
     one at a time, a 41-minute Spanish episode took over 20 minutes against a vLLM server that
-    batches concurrent requests (El Hilo, 2026-10-09). The FIRST unit always goes alone: the
+    batches concurrent requests (a Spanish show, 2026-10-09). The FIRST unit always goes alone: the
     provider resolves and caches its served-model and context checks on first use.
     """
     out: Dict[str, Dict[str, Any]] = {}
@@ -992,9 +992,10 @@ def _translate_episode(
         max_words=int(getattr(cfg, "translation_max_unit_words", 0) or 0),
     )
     if bool(getattr(cfg, "translation_protect_names", False)):
-        # The show's own title only. Measured 2026-10-10 (El Hilo): protecting the capitalised
-        # spans of the episode metadata too was a net loss -- places with an English name
-        # ("América Latina") came back untranslated, and a placeholder lost the grammar around it.
+        # The show's own title only. Measured 2026-10-10 (a Spanish show): protecting the
+        # capitalised spans of the episode metadata too was a net loss -- places with an English
+        # name ("América Latina") came back untranslated, and a placeholder lost the grammar around
+        # it.
         attach_protected_terms(
             units,
             candidate_terms(show_title=feed_title, language=language),
