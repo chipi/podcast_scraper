@@ -66,13 +66,14 @@ One cause, found by reading, not by a ranking script: the prompt gives two count
 Over-generation follows the theme rule on long transcripts (Eval's comparison); the parser keeps
 what the model writes. Not over-generation by a doubled reply (follow-up 1).
 
-## The three options (the registration chooses one after Eval's measure)
+## The four options (the registration chooses one after Eval's measure)
 
 | # | Option | Prompt | Config | What a long episode gets |
 | --- | --- | --- | --- | --- |
 | A | Drop "Aim for 6–8" | line 15 keeps "one bullet per meaningful theme or beat" only | `bullet_max` unset | as many bullets as themes; no limit |
 | B | A range that scales with length | line 15 gives a range by transcript length (for example 4-6 under N tokens, 6-8 to M, 8-12 above; N, M and the ranges are Eval's to propose) | `bullet_max` set to the top of the range as the hard limit | a count that grows with the episode, bounded |
 | C | 6-8 as the product rule | line 15 keeps "6–8", drops or softens "one bullet per theme" | `bullet_max: 8` in `prod_dgx_full.yaml` (the "Do not exceed" line renders) | at most 8 |
+| D | A soft guide by length (Eval's, 2026-12-22) | line 15: "Add one bullet per meaningful theme or beat. As a guide, aim for about {n} bullets for an episode of this length; use more or fewer if the episode's themes call for it." {n} is about 4 under 3k transcript tokens, about 6 for 3k-25k, about 8 over 25k | `bullet_max` unset | a count that grows with the episode; no hard limit |
 
 - A matches the operator's ruling (count is not a requirement) and removes the contradiction; it
   does not bound the count.
@@ -86,8 +87,20 @@ Eval's plan is eval-data 04e9e43b, `projects/summary-bullet-rule/PLAN.md`, with 
 beside it (`dry_render.txt`). Generation runs in the 2026-12-22 16:00-19:00Z window on prod's
 model, checked against the batch-3 deploy.
 
-- **Arms:** base (byte-identical to prod's request), plus A, B and C, which differ only in the
+- **Arms:** base (byte-identical to prod's request), plus A, B, C and D, which differ only in the
   count rule.
+- **Input** (database's ruling, 2026-12-22): the summary input #2808 builds, the ad-free text,
+  because #2808 lands before this change and production's bullets are built from it. Eval's
+  post-fix datasets (`real_podcasts_qualifier_postfix_v1`, `real_podcasts_final60_postfix_v1`)
+  are that input: C197 Part A's §7 found #2808's built input byte-identical to them on 80 of 80
+  (PA2, measured at Public 1f87a931c). #2808 at 75f3ad839 differs from 1f87a931c's patch in a
+  YAML comment and a docstring only, on bases with identical `src`, so PA2 carries over. Today's
+  input may run as a second arm to show #2808's own effect; the choice among A-D uses the ad-free
+  arm.
+- **Order** (database's ruling, 2026-12-22): #2808, then this change, then item 64 (#2818, a
+  separate prose summary call, ingestion's). If this change's code is not ready when item 64 is,
+  item 64 goes first and this change rebases onto it. Both edit `metadata_generation.py`'s
+  summary stage; item 64 leaves `bullets_json_v1.j2` to this change.
 - **B's bands**, by transcript tokens. They come from strong models' medians, since prod's own
   counts are flat:
 
@@ -168,3 +181,6 @@ _TODO_
   and Studio were not searched.
 - Whether an option removes over-generation: the measure cannot show it (base B1 and B2 read 0 on
   a replay; see Eval's measure plan).
+- Episodes with no ad-free file, where the summary reads the raw transcript (#2808 leaves that
+  fallback as it is; Eval's "not covered").
+- PA2 was not re-run at #2808's current head; it carries over by comparing the patch text.
