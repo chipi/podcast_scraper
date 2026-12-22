@@ -38,9 +38,14 @@ _STORYLINES = {
 }
 
 
+#: The tokens each cache is keyed on; a test bumps one to change what they stand for.
+_TOKENS = {"rows": 1.0, "corpus": 1.0, "catalog": 1.0}
+
+
 @pytest.fixture(autouse=True)
 def _rows(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     perf_cache.clear()
+    _TOKENS.update(rows=1.0, corpus=1.0, catalog=1.0)
     holders: list[str] = []
 
     def holder(root: Path, relpath: str, kind: str) -> dict[str, Any]:
@@ -49,11 +54,11 @@ def _rows(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     monkeypatch.setattr(news_access, "_from_rows", lambda: True)
     monkeypatch.setattr(news_access, "_served_rows", lambda root: {"items": _ITEMS, "ids": {}})
-    monkeypatch.setattr(news_access, "_rows_token", lambda root: 1.0)
+    monkeypatch.setattr(news_access, "_held", lambda root, read: _TOKENS["rows"])
     monkeypatch.setattr(news_access, "_holder", holder)
-    monkeypatch.setattr(perf_cache, "corpus_mtime", lambda root: 1.0)
+    monkeypatch.setattr(perf_cache, "corpus_mtime", lambda root: _TOKENS["corpus"])
     monkeypatch.setattr(groupings_served, "_from_rows", lambda: True)
-    monkeypatch.setattr(catalog_cache, "catalog_token", lambda: 1.0)
+    monkeypatch.setattr(catalog_cache, "catalog_token", lambda: _TOKENS["catalog"])
     return holders
 
 
@@ -101,3 +106,51 @@ def test_the_topic_maps_are_built_once_per_catalog(monkeypatch: pytest.MonkeyPat
         "topic:y": {"storyline_id": "thc:s", "storyline_label": "S", "storyline_size": 1}
     }
     assert built == ["cluster_id", "storyline_id"]
+
+
+def test_a_listeners_served_news_is_rebuilt_when_the_rows_change(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = news_access.cached_served_items(Path("."), viewer=Viewer.PUBLIC)
+    position = news_access._served_position(Path("."), Viewer.PUBLIC)
+    items = [*_ITEMS, {"item_id": "n:5", "audience": "public"}]
+    monkeypatch.setattr(news_access, "_served_rows", lambda root: {"items": items, "ids": {}})
+    _TOKENS["rows"] = 2.0
+    again = news_access.cached_served_items(Path("."), viewer=Viewer.PUBLIC)
+    assert again is not first
+    assert [i["item_id"] for i in again] == ["n:1", "n:3", "n:4", "n:5"]
+    assert news_access._served_position(Path("."), Viewer.PUBLIC) is not position
+    assert "n:5" in news_access._served_position(Path("."), Viewer.PUBLIC)
+
+
+def test_the_themes_and_storylines_are_read_again_when_the_corpus_changes(
+    _rows: list[str],
+) -> None:
+    news_access.news_items_in_cluster(Path("."), "tc:a", viewer=Viewer.ADMIN)
+    news_access.news_items_in_cluster(Path("."), "thc:s", viewer=Viewer.ADMIN)
+    _TOKENS["corpus"] = 2.0
+    news_access.news_items_in_cluster(Path("."), "tc:a", viewer=Viewer.ADMIN)
+    news_access.news_items_in_cluster(Path("."), "thc:s", viewer=Viewer.ADMIN)
+    assert sorted(_rows) == ["storyline", "storyline", "theme", "theme"]
+
+
+def test_the_topic_maps_are_rebuilt_when_the_catalog_changes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from podcast_scraper.server import relational_view
+
+    clusters: list[Any] = [
+        [{"natural_id": "tc:a", "label": "A", "members": [{"topic_id": "topic:x"}]}],
+        [],
+    ]
+    monkeypatch.setattr(groupings_served, "_clusters", lambda: clusters)
+    themes = groupings_served.theme_map_by_topic(Path("."))
+    by_grouping = relational_view._topics_by_grouping(themes, "cluster_id")
+    assert by_grouping == {"tc:a": ["topic:x"]}
+    clusters[0] = [{"natural_id": "tc:b", "label": "B", "members": [{"topic_id": "topic:y"}]}]
+    _TOKENS["catalog"] = 2.0
+    # Served stale while it rebuilds (stale_ok); a reader that needs it now gets the new map.
+    with perf_cache.fresh():
+        again = groupings_served.theme_map_by_topic(Path("."))
+    assert again == {"topic:y": {"cluster_id": "tc:b", "cluster_label": "B", "cluster_size": 1}}
+    assert relational_view._topics_by_grouping(again, "cluster_id") == {"tc:b": ["topic:y"]}

@@ -130,16 +130,18 @@ def cached_served_items(root: Path, *, viewer: Viewer) -> List[Dict[str, Any]]:
     registry changes (:func:`_news_token`); served from rows, the same items built from the
     rows."""
     if _from_rows():
-        rows_items: List[Dict[str, Any]] = _served_rows(root)["items"]
         if viewer.sees_review:
+            rows_items: List[Dict[str, Any]] = _served_rows(root)["items"]
             return rows_items
         # Cached with the rows: filtered on every call, each reader of a listener's list paid a
         # pass over every served item, and a cache keyed on the list never hit (prod 2026-12-22).
+        # The rows are read inside the build, after the token: rows read before it could be older
+        # than the token they would be stored under.
         public: List[Dict[str, Any]] = perf_cache.get_or_compute(
             _NS + "_public",
             str(root),
             _held(root, _rows_token),
-            lambda: [i for i in rows_items if i.get("audience") == "public"],
+            lambda: [i for i in _served_rows(root)["items"] if i.get("audience") == "public"],
         )
         return public
     items: List[Dict[str, Any]] = perf_cache.get_or_compute(
