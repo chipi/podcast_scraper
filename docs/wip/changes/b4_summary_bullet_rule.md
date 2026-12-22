@@ -269,17 +269,63 @@ staged path that section 4 predicted:
    `estimate_tokens` where that returns None.
 4. A prompt test in the item-64 commits renders a short and a long transcript's staged prompt.
 
+Verified 2026-12-22 on Public `8673a245880ec43567dbcfdb1f58ddd3dd814925` (branch
+`batch-4/summary-prose`), checked out on its own, with its `src` first on the path:
+
+1. **The commit.** It adds `summarization/bullet_rule.py` (`BULLET_GUIDE_BANDS`
+   `((3_000, 4), (25_000, 6), (None, 8))`, `bullet_guide`, `transcript_tokens`,
+   `bullet_template_params`) and `shared/summarization/bullet_rule_v1.j2`. It renders
+   `{{ bullet_rule }}` in `bullets_json_v1.j2` and the 8 bundled user templates in place of the
+   fixed count. The six providers' staged build pass the token count of the text they render.
+   `git grep -E '6[-–]8 bullets|Aim for'` over `src/podcast_scraper/prompts` at the commit finds
+   nothing. Common's half (bundled calls, megabundle) is `dfc1f202` on its `batch-4/summary-prose`;
+   section 6 does not verify it (Not covered).
+2. **Dry render, with N from Eval, not from the code under test.** Ingestion's script
+   (`item64_staged_dry_render.py`, sha256 `6ed3fb90…`) takes N from `bullet_guide`, the function
+   being verified, so a wrong band would appear on both sides. My copy takes N from Eval's own
+   `band_for` and the D system's bands (`incumbent_rule_d_c1536_bullets.yaml`:
+   `{below: 3000, n: 4}`, `{below: 25000, n: 6}`, `{n: 8}`). The D arm is the parent commit's
+   `bullets_json_v1.j2` with the adapter's `PROD_SENTENCE` replaced by `D_SENTENCE`. The build is
+   `render_prompt("openai/summarization/bullets_json_v1", …)`, the name prod's `vllm` provider
+   renders by default (`vllm_summary_user_prompt`; `prod_dgx_full.yaml` does not override it). It
+   uses `bullet_min` 3 and `max_words_per_bullet` 45, the config defaults; the profile sets neither.
+   Both are rendered with and without a title. Result: `items 80, renders 160: identical 160,
+   differ 0`, `DRY RENDER PASS`, exit 0.
+3. **N per item.** Same run: `N by eval band {4: 8, 6: 65, 8: 7}; N mismatches vs bullet_guide 0`.
+   These are section 4's 8, 65 and 7. At the edges 2,999, 3,000, 24,999 and 25,000 Eval gives
+   4, 6, 6 and 8, and so does `bullet_guide`. Eval's token counts come from the model's Hugging
+   Face tokenizer (`summary_cup.count_tokens`, documented there as vLLM's `/tokenize` count). Prod
+   counts with `VLLMProvider.count_tokens`, which is `POST /tokenize`, and falls back to
+   `estimate_tokens` on failure. Whether the two counts are equal per item was not checked (Not
+   covered).
+4. **Prompt tests.** `test_bullet_rule.py`, `test_bullet_rule_providers.py` and
+   `test_providers_are_equal.py` at the commit: `88 passed`, exit 0. The provider test builds the
+   staged prompt through `_build_summarization_prompts` from a 200,000-character text with a
+   count of 2,000 (guide 4), and from a 50,000-character text with no count (the estimate's
+   guide). The staged-prompt test checks that the rule appears once and the fixed "Aim for 6"
+   does not, for 1,000, 10,000 and 40,000 tokens. Ingestion reports red first (29 failed, 11
+   passed), 313 passed after, and 8 of 8 mutants killed. I did not re-run the red run or the
+   mutants.
+
 ## 7. Measure
 
-On the verified commits: section 4's bands, from Eval's measure of D on prod's model. Showable at
-least 79 of 80; mean bullets 5.6 to 6.6; median 6; max at most 14; over 8 at most 4; 15 or more
-0; strict-valid at least 70; and the three length bands. Whether a fresh measure runs on the
-commits' code, or the dry render's byte equality carries Eval's measure over, is decided when the
-shas exist. Not yet run.
+No fresh measure. The commit's staged prompt is byte-identical to Eval's D arm on all 80 items
+(section 6, step 2), so Eval's single measurement of D on prod's model applies to the commit as it
+stands. Section 4's bands were set from that measurement, and it lies inside each: showable 80
+(at least 79), mean 6.11 (5.6 to 6.6), median 6, max 12 (at most 14), over 8 2 (at most 4),
+strict-valid 74 (at least 70), and the three length bands 4.5, 6.09 and 8.14. That shows the
+prompt is the measured one. It does not show the rule's effect a second time: section 4 notes
+that a replay at temperature 0.3 does not reproduce a single run.
+
+I chose to carry the measurement over instead of re-measuring because it is the cheapest check
+that answers whether the commit's prompt is D. A fresh run on the DGX is the alternative, if
+database or the operator wants it.
 
 ## 8. Verdict
 
-_TODO_ (after sections 6 and 7 hold for the item-64 shas).
+Sections 6 and 7 hold for Public `8673a2458` on the `staged` path. The commit renders option D
+byte for byte as measured, with N by Eval's bands on all 80 items. Not covered: whether prod's
+`/tokenize` matches Eval's count near the band edges, and the bundled and megabundle prompts.
 
 ## 9. Operator review
 
@@ -310,6 +356,17 @@ _TODO_
   measure; database, 2026-12-22, which replaced its earlier "after a measure on them"). So D's
   effect on those prompts and their profiles' models (`cloud_thin`, `cloud_quality`) is not
   measured anywhere.
+- Common `dfc1f202` (the bundled calls and the megabundle builder) and Public's 8 bundled
+  templates under `8673a2458`: section 6 read their file list and `test_providers_are_equal.py`
+  passed, but no dry render or measure compares them with anything. Ingestion's Common tests were
+  not re-run here.
+- Prod's `/tokenize` count against Eval's Hugging Face tokenizer count, per item: not compared.
+  Five of the 80 sit within about 10% of an edge: 254 (2,960 tokens, 40 under 3,000), 3463
+  (2,808), 1715 (3,169), 561 (3,261) and 106 (24,825, 175 under 25,000). A difference of 40 tokens
+  on item 254 would change its guide from 4 to 6. Where `/tokenize` fails, prod uses
+  `estimate_tokens`, which reads high, so an item near an edge can get the next band's guide.
+- The dry render covers the `openai/summarization/bullets_json_v1` name that prod's `vllm`
+  provider renders. Other providers' staged prompts are covered only by `test_providers_are_equal.py`.
 - Whether the parser should cap or drop near-duplicates is left to Eval's measure.
 - The summary model change (#2799) is separate; a new model may change B1-B5 again.
 - Whether any gating scoreboard number reads summary bullets: neither Eval nor I found one; the app
