@@ -121,8 +121,8 @@ def _pattern(term: str) -> "re.Pattern[str]":
     """Whole-word occurrences of ``term``; a ONE-word term not where a sentence starts, since a
     capitalised word there is capitalised for its position ("Apoya", "Filho" in a transcript)."""
     if " " in term:
-        # Case-blind for a multi-word name: a host says "estamos de vuelta en la trama" of "La
-        # trama". A one-word name stays case-sensitive -- "Central" must not take "central".
+        # Case-blind for a multi-word name: a host says "estamos de vuelta en la ruta" of "La
+        # ruta". A one-word name stays case-sensitive -- "Central" must not take "central".
         return re.compile(rf"(?<!\w){re.escape(term)}(?!\w)", re.IGNORECASE)
     return re.compile(rf"(?<![.!?¿¡:;\n]\s)(?<![.!?¿¡:;\n])(?<!^)(?<!\w){re.escape(term)}(?!\w)")
 
