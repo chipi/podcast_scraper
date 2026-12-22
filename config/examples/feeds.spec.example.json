@@ -26,8 +26,8 @@
     {
       "url": "https://example.com/network-show.xml",
       "known_hosts": [
-        "Alexi Horowitz-Ghazi",
-        "Katie Martin"
+        "Alex Example",
+        "Sam Placeholder"
       ],
       "audience": "public"
     },

@@ -3,11 +3,11 @@ import { umamiOptOut } from './e2e/live/analytics-opt-out'
 
 /**
  * POST-DEPLOY LIVE SMOKE (#43) — runs against the DEPLOYED operator viewer at
- * operator.closelistening.app, NOT a local build. There is NO webServer: it targets the
+ * LIVE_BASE_URL, NOT a local build. There is NO webServer: it targets the
  * live origin directly. Mirrors the player's playwright.live.config.ts.
  *
  * The pre-launch coming-soon gate is passed with `httpCredentials` (the /preview basic-auth,
- * the SAME marko/guest doorman as the player). Playwright attaches that auth to EVERY request
+ * the SAME doorman as the player). Playwright attaches that auth to EVERY request
  * — navigations included — so the SPA + its /api calls all clear the gate; one spec still
  * asserts the public (no creds) sees coming-soon.
  *
@@ -18,15 +18,16 @@ import { umamiOptOut } from './e2e/live/analytics-opt-out'
  * redirect_uri_mismatch broke). The deep authed viewer flow lives in stack-test (mock provider).
  *
  * Env:
- *   LIVE_BASE_URL          default https://operator.closelistening.app
- *   OPERATOR_PREVIEW_USER  gate basic-auth user (default: marko)
+ *   LIVE_BASE_URL          the deployed operator origin (REQUIRED; no default)
+ *   OPERATOR_PREVIEW_USER  gate basic-auth user (skips gated specs if unset)
  *   OPERATOR_PREVIEW_PASS  gate basic-auth password (REQUIRED — falls back to PLAYER_PREVIEW_PASS,
  *                          the identical doorman; skips gated specs if neither is set)
  *
- * Run:  OPERATOR_PREVIEW_PASS='…' npm run test:e2e:live
+ * Run:  LIVE_BASE_URL='https://…' OPERATOR_PREVIEW_USER='…' OPERATOR_PREVIEW_PASS='…' npm run test:e2e:live
  */
-const baseURL = process.env.LIVE_BASE_URL || 'https://operator.closelistening.app'
-const username = process.env.OPERATOR_PREVIEW_USER || 'marko'
+const baseURL = process.env.LIVE_BASE_URL || ''
+if (!baseURL) throw new Error('set LIVE_BASE_URL to the deployed operator origin')
+const username = process.env.OPERATOR_PREVIEW_USER || ''
 // The operator doorman reuses the player's basic-auth hashes, so PLAYER_PREVIEW_PASS works too.
 const password = process.env.OPERATOR_PREVIEW_PASS || process.env.PLAYER_PREVIEW_PASS || ''
 
@@ -42,10 +43,10 @@ export default defineConfig({
     baseURL,
     // Never count the smoke in production analytics (see analytics-opt-out.ts).
     storageState: umamiOptOut(baseURL),
-    // Undefined when no password is provided so the gated specs skip cleanly instead of
+    // Undefined when no user or password is provided so the gated specs skip cleanly instead of
     // hammering the gate with empty creds. `origin`-scoped so the basic-auth is NOT sent to
     // cross-origin destinations (e.g. accounts.google.com during the OAuth redirect).
-    httpCredentials: password ? { username, password, origin: baseURL } : undefined,
+    httpCredentials: username && password ? { username, password, origin: baseURL } : undefined,
     trace: 'on-first-retry',
     // Block the PWA service worker so the smoke exercises the real network path.
     serviceWorkers: 'block',

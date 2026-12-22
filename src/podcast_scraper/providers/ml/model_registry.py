@@ -2304,8 +2304,8 @@ _PROFILE_PRESETS: Dict[str, ProfilePreset] = {
         # backends, so the chain is never traversed. ADR-122's 2026-07-21 update makes this
         # explicitly supported for a serve deployment. THE TRADE: a sustained DGX outage stops
         # ingest instead of degrading -- a halted run is recoverable, a corpus of confidently wrong
-        # transcripts is not. The chain stays populated to satisfy ADR-096 (not in this
-        # repository)'s non-DGX-escape-hatch validator; with `hold` it is inert.
+        # transcripts is not. The chain stays populated to satisfy the DGX-fallback
+        # rule's non-DGX-escape-hatch validator; with `hold` it is inert.
         resilience_failure_strategy="hold",
         # Gate V (#2169): TranslateGemma-12B, co-resident with the summary model on :8005.
         # #2342: through the LiteLLM gateway (exact pass-through routes to the DGX :8005), so
@@ -2381,8 +2381,8 @@ _PROFILE_PRESETS: Dict[str, ProfilePreset] = {
         # backends, so the chain is never traversed. ADR-122's 2026-07-21 update makes this
         # explicitly supported for a serve deployment. THE TRADE: a sustained DGX outage stops
         # ingest instead of degrading -- a halted run is recoverable, a corpus of confidently wrong
-        # transcripts is not. The chain stays populated to satisfy ADR-096 (not in this
-        # repository)'s non-DGX-escape-hatch validator; with `hold` it is inert.
+        # transcripts is not. The chain stays populated to satisfy the DGX-fallback
+        # rule's non-DGX-escape-hatch validator; with `hold` it is inert.
         resilience_failure_strategy="hold",
         # Gate V (#2169): TranslateGemma-12B, co-resident with the summary model on :8005.
         # #2342: through the LiteLLM gateway (exact pass-through routes to the DGX :8005), so
@@ -2397,7 +2397,7 @@ _PROFILE_PRESETS: Dict[str, ProfilePreset] = {
         clustering="topic_clusters_corpus_0_70",
         gi="provider_chunked_gated_v3",
         diarization="tailnet_dgx_diarization_community1",
-        # ADR-147: airgapped local-only transcription fallback (ADR-096 (not in this repository)
+        # ADR-147: airgapped local-only transcription fallback (the DGX-fallback rule
         # requires a fallback for tailnet_dgx_whisper); local in-process whisper, no cloud.
         transcription_fallback=("local_mps_large_v3",),
         notes=(
