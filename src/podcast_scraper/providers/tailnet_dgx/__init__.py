@@ -1,5 +1,5 @@
 """Tailnet-routed DGX providers (RFC-089 (not in this repository) /
-ADR-096 (not in this repository) / #814 / #926)."""
+the DGX-fallback rule / #814 / #926)."""
 
 from .health import (
     check_faster_whisper_health,

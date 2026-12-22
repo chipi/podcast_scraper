@@ -169,8 +169,7 @@ class GemmaTranslateProvider(OpenAICompatibleProvider):
             raise TranslateServedModelMismatch(
                 f"the translate endpoint serves {sorted(served)!r}, not {expected!r}. Refusing "
                 "to translate: a corpus attributed to the wrong translation model cannot be "
-                "distinguished from a correct one after the fact "
-                "(ADR-143/144, not in this repository)."
+                "distinguished from a correct one after the fact."
             )
         self._served_verified = True
 

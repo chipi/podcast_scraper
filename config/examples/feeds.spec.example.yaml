@@ -60,8 +60,8 @@ feeds:
   - url: https://example.com/network-show.xml
     audience: public
     known_hosts:
-      - Alexi Horowitz-Ghazi
-      - Katie Martin
+      - Alex Example
+      - Sam Placeholder
 
   # Feed D: a news desk where the show is the brand, not the host. show_centric marks an unnamed
   # host (rendered "Host") as the EXPECTED outcome, so it is not flagged as a detection failure.

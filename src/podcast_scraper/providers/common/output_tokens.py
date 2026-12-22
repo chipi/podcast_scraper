@@ -1,6 +1,6 @@
 """Shared helpers for cloud-LLM output-token budget enforcement.
 
-Discovered via Flightcast summary failure on 2026-04-20: all 6 cloud provider
+Discovered via a long episode's summary failure on 2026-04-20: all 6 cloud provider
 summarize() paths flow ``params.max_length or cfg.summary_reduce_params.max_new_tokens``
 (default 650, tuned for LED-base local ML) into the API's ``max_tokens`` /
 ``max_output_tokens`` cap. For long transcripts + structured JSON output, 650
@@ -35,7 +35,7 @@ def cloud_structured_max_output_tokens(
     Cloud LLMs emit proportionally larger structured JSON for longer transcripts
     (title + summary + bullets + schema overhead). Applying the LED-base 650-token
     default to cloud LLM calls causes mid-JSON truncation on long episodes
-    (observed 2026-04-20 on Flightcast with Gemini 2.5-flash-lite).
+    (observed 2026-04-20 on a long episode with Gemini 2.5-flash-lite).
 
     The floor was originally enforced unconditionally at every cloud-provider
     summarize() call site. That was wrong: only structured-JSON paths need the
@@ -49,7 +49,7 @@ def cloud_structured_max_output_tokens(
         requested: Caller-provided max_output_tokens (e.g. from
             params.max_length or cfg.summary_reduce_params.max_new_tokens).
         structured: Whether the caller is requesting structured JSON output.
-            ``True`` (default) preserves the original Flightcast 2026-04-20
+            ``True`` (default) preserves the original 2026-04-20
             anti-truncation behavior for bundled / structured paths.
             ``False`` bypasses the floor — required for plain-text summary
             paths where the harness's max_length is the spec, not a lower

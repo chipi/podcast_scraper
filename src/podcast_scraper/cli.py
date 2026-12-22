@@ -3904,7 +3904,7 @@ def _build_config(args: argparse.Namespace) -> config.Config:  # noqa: C901
     # only have come from the config. This kills the silent-default class of bugs where a key nobody
     # hand-copied reverted to its code default: this repo shipped resilience_* dropping to
     # serve/failover and transcript_cache_enabled un-disable-able, both via exactly this gap. The
-    # old curated allowlist (llm_pipeline_mode, the DGX routing + ADR-096 (not in this repository)
+    # old curated allowlist (llm_pipeline_mode, the DGX routing + DGX-fallback
     # fields, …) is subsumed. A key the file wrote as ``null`` is carried as None (D20): the profile
     # is resolved again by ``model_validate`` below, so leaving it out silently restored the
     # profile's value.

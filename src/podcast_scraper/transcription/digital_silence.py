@@ -1,18 +1,19 @@
 """Long digital silence at either end of an episode's audio, cut off before ASR.
 
 Whisper fills a long stretch of digital silence (true zeros) with an invented line and can carry
-that line through the whole file. Camera seduta 717 (2026-10-12) opens with 103 s of zeros: the
-whole 66-minute sitting came back as "Grazie a tutti." 139 times, 417 words, on every attempt;
-with the silence cut off the same audio gave 8,957 words against a reference of 8,836. Its two
-siblings, with 90 s of zeros, decoded, but with "Grazie a tutti." invented three times in the
+that line through the whole file. One Italian parliament sitting (2026-10-12) opens with 103 s of
+zeros: the whole 66-minute sitting came back as one short thank-you line 139 times, 417 words, on
+every attempt; with the silence cut off the same audio gave 8,957 words against a reference of
+8,836. Its two siblings, with 90 s of zeros, decoded, but with that line invented three times in the
 lead and silent-gap recovery adding invented words in the 70 s tail.
 
 Only digital silence, and only at the ends. ``silencedetect`` compares every sample's peak with
 the threshold: MP3 coding noise inside true zeros peaks just above -90 dB, so -90 found nothing
-on 717's preprocessed audio and -70 finds both ends; broadcast room tone sits near -50 to -60.
-Of the 30 preprocessed files of the 2026-10-12 reference runs, only the three Camera sittings are
-cut; every other lead is under 3 s. The cut keeps ``MARGIN_S`` of the silence so a word at the
-edge is not clipped; the ASR result is shifted back so every later stage reads episode time.
+on that sitting's preprocessed audio and -70 finds both ends; broadcast room tone sits near -50 to
+-60. Of the 30 preprocessed files of the 2026-10-12 reference runs, only the three parliament
+sittings are cut; every other lead is under 3 s. The cut keeps ``MARGIN_S`` of the silence so a
+word at the edge is not clipped; the ASR result is shifted back so every later stage reads
+episode time.
 """
 
 from __future__ import annotations
