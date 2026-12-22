@@ -42,6 +42,9 @@ Practical guides for using and developing Podcast Scraper.
 | ------- | ------------- |
 | [SRE book infra critique](SRE_BOOK_INFRA_CRITIQUE.md) | Reliability rubric (SRE themes): SLIs/SLOs, error budget, toil, alerting, change risk, incidents — for reviewing runbooks, workflows, and ops design |
 | [Corpus change method](CORPUS_CHANGE_METHOD.md) | How every change to what the corpus serves is planned, judged and shipped |
+| [Ship a change to what the corpus serves](CORPUS_CHANGE_HOWTO.md) | The method's procedure step by step, what a review is, and the report template |
+| [Corpus change scoreboard](CORPUS_CHANGE_SCOREBOARD.md) | Every number the method measures, its definition, whether it gates, and its last measured value |
+| [Corpus change method changelog](CORPUS_CHANGE_METHOD_CHANGELOG.md) | The method's version history |
 | [Corpus integrity repair runbook](CORPUS_INTEGRITY_REPAIR_RUNBOOK.md) | Ordered, gated sequence for repairing a corpus damaged by the defects fixed in epic #1657: which detector finds each, which repair fixes it, and which repairs fix nothing |
 | [Corpus reprocessing runbook](CORPUS_REPROCESSING.md) | How to rebuild an existing corpus's artifacts by re-running the real profile-driven pipeline (stages an installed extension provides, such as diarization, cleaning and GI, apply only with that extension) |
 | [News API keys](NEWS_API_KEYS.md) | How a news source that uses a keyed API (the Guardian, later others) gets its key: `api_key_env` per source, a gitignored `.env` locally, a `PROD_<NAME>_API_KEY` GitHub secret in production |
