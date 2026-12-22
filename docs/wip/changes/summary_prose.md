@@ -157,6 +157,13 @@ Not covered:
 - An episode with no ad-free file, which falls back to the raw transcript.
 - The ML summarizers. S1-S8 are defined on the LLM path only. The ML profiles' summary comes from
   the local model, and no bar measures it.
+- The bullet guide's length band on providers that cannot count tokens (D7). The gemini and
+  anthropic providers have no `count_tokens`, so the guide's band would come from `estimate_tokens`
+  (`ceil(chars / 3.15)`), which reads 1.10 to 1.56 times the evaluation's count on the 80 episodes
+  (median 1.37). Measured 2026-12-22 on the 80 qualifier and final episodes:
+  - within 10% of 3,000 or 25,000 tokens: 9 by the evaluation's count, 11 by `estimate_tokens`;
+  - in a higher band by `estimate_tokens` than by the count: 15 of 80, none lower. Bands under 3k,
+    3k-25k and 25k+ hold 8, 65 and 7 by the count, and 3, 60 and 17 by the estimate.
 
 ## 5. Acceptance
 
@@ -317,6 +324,23 @@ The evaluation's design for the comparison (registered with it, 2026-12-22):
 6. The interim rows migration: remove the joined-bullets `summary_text` and `summary_short` and
    their search rows. It has its own record, an outcome table, a reviewer and the operator's go.
 7. Regeneration of stored summaries, as discussed with the operator first.
+
+### D7. The bundled modes' bullet count
+
+Database's ruling, 2026-12-22: #2797's guide (about 4 bullets under 3,000 transcript tokens, 6 to
+25,000, 8 above) covers the `staged` prompt only. This change owns the bullet count in the two
+bundled prompts: the 16 `bundled_clean_summary` templates ("Aim for 6-8") and the private stages
+package's megabundle prompt ("4-6"). They take the guide through one shared bullet-rule part,
+rendered like `summary_template_params()`, only after a measure on them. No prompt text changes
+before it.
+
+- **`mega_bundled`** (the `cloud_thin` and `cloud_quality` profiles): today's count against the
+  guide, on gemini-2.5-flash-lite and claude-haiku-4-5. Paid: estimated $5.26 for the 80 episodes,
+  at most $11 (characters / 4 for input, an assumed 3,000-token reply; neither is measured).
+- **`bundled`** (the `local_dgx_balanced` and `local_dgx_full` profiles): the same arms on
+  qwen3.5:35b on the DGX, $0.
+- **Coverage:** the DGX-hosted judge agreed for this change.
+- **Waiting for:** the operator's go for both runs.
 
 ## 7. Measure
 
