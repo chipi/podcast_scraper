@@ -42,6 +42,7 @@ from ..common.token_budget import (
     remember_token_count,
 )
 from ..openai.openai_provider import OpenAICompatibleProvider
+from .vllm_provider import _TOKENIZE_OUTAGE_SECONDS
 
 logger = logging.getLogger(__name__)
 
@@ -216,6 +217,8 @@ class GemmaTranslateProvider(OpenAICompatibleProvider):
         cached = cached_token_count(self._token_count_cache, key)
         if cached is not None:
             return cached
+        if time.monotonic() < getattr(self, "_tokenize_down_until", 0.0):
+            return None
         # /tokenize is a vLLM extension at the server ROOT, not under /v1.
         root = str(base).rstrip("/")
         if root.endswith("/v1"):
@@ -233,7 +236,14 @@ class GemmaTranslateProvider(OpenAICompatibleProvider):
             with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310 — profile URL
                 count = json.loads(resp.read().decode("utf-8")).get("count")
         except Exception as exc:  # noqa: BLE001 — never fail a unit over a token count
-            logger.debug("translate: /tokenize unavailable (%s)", type(exc).__name__)
+            # As VLLMProvider (item 29): a hung server would cost every later count its timeout.
+            self._tokenize_down_until = time.monotonic() + _TOKENIZE_OUTAGE_SECONDS
+            logger.warning(
+                "translate: /tokenize unavailable (%s); budgeting falls back to the pessimistic "
+                "estimate for %ds",
+                type(exc).__name__,
+                int(_TOKENIZE_OUTAGE_SECONDS),
+            )
             return None
         if not isinstance(count, int) or count <= 0:
             return None
