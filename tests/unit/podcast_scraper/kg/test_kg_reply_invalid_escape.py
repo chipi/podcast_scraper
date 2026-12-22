@@ -20,7 +20,7 @@ import logging
 import os
 import tempfile
 from types import SimpleNamespace
-from typing import Any, Dict, Optional
+from typing import Any, cast, Dict, Optional
 
 import pytest
 
@@ -187,7 +187,7 @@ def _write_kg_block(kg_meta: Any) -> Dict[str, Any]:
         transcript_file_path=rel,
         feed_id="f",
         episode_id="e",
-        cfg=SimpleNamespace(run_id=None),
+        cfg=cast(Any, SimpleNamespace(run_id=None)),
         summary_metadata=None,
         summary_elapsed=None,
         summary_call_metrics=None,
@@ -199,7 +199,8 @@ def _write_kg_block(kg_meta: Any) -> Dict[str, Any]:
         kg_cost=0.0,
     )
     with open(pm.manifest_path(d, rel), encoding="utf-8") as fh:
-        return json.load(fh)
+        manifest: Dict[str, Any] = json.load(fh)
+    return manifest
 
 
 def test_a_kg_with_nothing_extracted_is_empty_not_ok():
@@ -228,6 +229,23 @@ def test_the_metadata_records_a_failed_extraction():
     assert fields["extraction_failed"].default is False
 
 
+def test_the_stored_metadata_never_carries_extraction_failed():
+    """The allowlist guard reads declared fields; this pins that the field stays off disk."""
+    from datetime import datetime, timezone
+
+    from podcast_scraper.workflow.metadata_generation import KnowledgeGraphMetadata
+
+    meta = KnowledgeGraphMetadata(
+        artifact_path="x.kg.json",
+        node_count=0,
+        edge_count=0,
+        generated_at=datetime(2026, 12, 22, tzinfo=timezone.utc),
+        extraction_failed=True,
+    )
+    assert meta.extraction_failed is True
+    assert "extraction_failed" not in json.loads(meta.model_dump_json(exclude_none=False))
+
+
 def _write_twice(first: Any, second: Any) -> Dict[str, Any]:
     from podcast_scraper.workflow import metadata_generation as mg
 
@@ -240,7 +258,7 @@ def _write_twice(first: Any, second: Any) -> Dict[str, Any]:
             transcript_file_path=rel,
             feed_id="f",
             episode_id="e",
-            cfg=SimpleNamespace(run_id=None),
+            cfg=cast(Any, SimpleNamespace(run_id=None)),
             summary_metadata=None,
             summary_elapsed=None,
             summary_call_metrics=None,
@@ -252,7 +270,8 @@ def _write_twice(first: Any, second: Any) -> Dict[str, Any]:
             kg_cost=0.0,
         )
     with open(pm.manifest_path(d, rel), encoding="utf-8") as fh:
-        return json.load(fh)
+        manifest: Dict[str, Any] = json.load(fh)
+    return manifest
 
 
 def test_a_good_rerun_clears_the_flag_and_the_empty_status():
