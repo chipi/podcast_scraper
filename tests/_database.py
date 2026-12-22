@@ -136,7 +136,16 @@ def empty_kernel_tables() -> None:
             for table in corpus_metadata.sorted_tables
             if table is not corpus_revision
         )
-        conn.execute(text("TRUNCATE " + ", ".join(dict.fromkeys(names)) + " CASCADE"))
+        # Only the tables that hold rows: a TRUNCATE of all of them cost ~36 ms a test against
+        # DELETE's ~5 ms, run after every one of the unit suite's ~14,500 tests, and #2804's
+        # test-unit hit its 25-minute timeout at 71% (job 157476929940). One probe finds them.
+        listed = list(dict.fromkeys(names))
+        probe = " UNION ALL ".join(
+            f"SELECT {i} WHERE EXISTS (SELECT 1 FROM {name})" for i, name in enumerate(listed)
+        )
+        held = [listed[i] for (i,) in conn.execute(text(probe))]
+        if held:
+            conn.execute(text("TRUNCATE " + ", ".join(held) + " CASCADE"))
     # In-process memory of what the emptied tables held (imported here: the server modules are
     # heavy and the window comment above applies to them too).
     from podcast_scraper.server import app_outbox_store, app_release_store
