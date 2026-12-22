@@ -279,6 +279,30 @@ def _open_at(root: Path, gate, rev: str) -> list:
     return out
 
 
+def _open_in(root: Path, gate, base: str) -> list:
+    """The records open at ``base``, and every open version a commit in ``base..HEAD`` wrote.
+
+    A release branch opens a record with its code and lands it before the branch reaches main
+    (Common #196, m0061): open at neither end of the diff, the record covered nothing and the PR
+    failed (batch 4 item 45). A version the diff itself wrote open was written before the landing,
+    as one open at the base was; a record born landed has no such version and still covers nothing.
+    ``unrecorded`` still requires HEAD's copy to exist, list the file and not be withdrawn."""
+    out = _open_at(root, gate, base)
+    records_dir = gate.load_config(root)["records_dir"]
+    for rev in _git_out(root, "rev-list", f"{base}..HEAD", "--", f"{records_dir}/").split():
+        for name in _git_out(
+            root, "diff-tree", "--no-commit-id", "--name-only", "-r", "--diff-filter=AM", rev
+        ).split():
+            if not name.startswith(f"{records_dir}/") or not name.endswith(".md"):
+                continue
+            if Path(name).name in ("TEMPLATE.md", "README.md"):
+                continue
+            rec = gate.parse_record_text(root / name, _git_out(root, "show", f"{rev}:{name}"))
+            if rec is not None and rec.is_open:
+                out.append(rec)
+    return out
+
+
 def main() -> int:
     args = sys.argv[1:]
     unknown = [a for a in args if a.startswith("--") and a not in _FLAGS]
@@ -311,7 +335,7 @@ def main() -> int:
             if not names or any(n.startswith("--") for n in names):
                 return _refuse("--files takes one or more paths, last on the line")
         gate = _gate(root)
-        problems = gate.unrecorded(root, names, _open_at(root, gate, base) if base else [])
+        problems = gate.unrecorded(root, names, _open_in(root, gate, base) if base else [])
         for p in problems:
             print(f"corpus change gate: {p}", file=sys.stderr)
         return 1 if problems else 0

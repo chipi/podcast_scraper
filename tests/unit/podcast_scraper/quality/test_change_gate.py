@@ -832,6 +832,38 @@ def test_a_record_open_at_the_base_covers_a_change_that_lands_it(
         assert run.returncode == (0 if open_at_base else 1), (args, run.stderr)
 
 
+@pytest.mark.parametrize("history", ["opened-then-landed", "born-landed-then-more"])
+def test_a_record_landed_inside_the_diff_covers_what_it_was_open_for(
+    tmp_path: Path, history: str
+) -> None:
+    """A release branch into main (Common #196, m0061): the record is absent on main, opened on the
+    branch with its code, then landed on the branch. Open at neither end of the diff, the gate
+    refused it (batch 4 item 45). A version open inside the diff covers, as one open at the base
+    does; a record born landed still covers nothing, however many commits follow it."""
+    root = _repo(tmp_path)
+    _git(root, "init", "-q")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "main: no record")
+    (root / MIG).parent.mkdir(parents=True)
+    (root / MIG).write_text("x = 1\n", encoding="utf-8")
+    landed_now = history == "born-landed-then-more"
+    _record(
+        root, "0099_x", "light", {"0": "why light"}, **({"status": "landed"} if landed_now else {})
+    )
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "the code under its record")
+    if landed_now:
+        (root / "README.md").write_text("more\n", encoding="utf-8")
+    else:
+        _record(root, "0099_x", "light", {"0": "why light"}, status="landed")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "the next commit")
+    hook = [sys.executable, str(REPO / "scripts/hooks/corpus_change_gate_hook.py"), "--root"]
+    for args in (["--diff", "HEAD~2"], ["--base", "HEAD~2", "--files", MIG]):
+        run = subprocess.run([*hook, str(root), *args], capture_output=True, text=True)
+        assert run.returncode == (1 if landed_now else 0), (args, run.stderr)
+
+
 def _ci_step() -> str:
     import yaml
 
