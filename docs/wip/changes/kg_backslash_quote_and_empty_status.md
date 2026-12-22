@@ -74,13 +74,33 @@ Dated: 2026-12-22T00:09Z
 
 Change:
 
-1. In `parse_kg_graph_response`, after both `json.loads` attempts fail with `Invalid \escape`, it
-   rewrites every `\'` that sits inside a JSON string (string-aware scan, so an escaped backslash
-   `\\` followed by `'` is left alone) to `'`, then parses once more. Nothing else is rewritten. The
-   count goes to the outcome as `escapes_repaired`, and a WARNING names it.
-2. `KnowledgeGraphMetadata` gains `extraction_failed: bool = False`, set from
-   `kg.io.is_failed_extraction(kg_payload)`. When it is true, the KG stage block gets
-   `status: "empty"` and the episode gets the quality flag `kg_extraction_failed`.
+1. In `parse_kg_graph_response`, when the parse that decides failure raised `Invalid \escape`, it
+   rewrites every `\'` that sits inside a JSON string to `'`, then parses once more.
+   - The deciding parse is the brace-block retry when that runs, so a fenced or prose-prefixed
+     reply whose first error is "Expecting value" is covered.
+   - The scan is string-aware: an escaped backslash `\\` followed by `'` is left alone, and `\'`
+     outside a string is left alone.
+   - Nothing else is rewritten (`\d`, `\_` and other invalid escapes stay).
+   - A WARNING names the count. If the re-parse still fails, its error is logged and the count is
+     not reported.
+
+   The count reaches the outcome as `escapes_repaired` through an internal helper that returns
+   `(parsed, repaired)`; `parse_kg_reply` always sets the key, 0 when nothing was repaired. Only
+   `salvaged` is read downstream (`kg/pipeline.py:455`) and the show event carries provider and
+   finish_reason, so `escapes_repaired` is not persisted: the WARNING line is the only durable
+   count.
+2. `KnowledgeGraphMetadata` gains `extraction_failed: bool = False`, built by a new helper
+   `_kg_metadata_from_payload(payload, kg_path=, output_dir=)` called at
+   `metadata_generation.py:5070` from `kg.io.is_failed_extraction(kg_payload)`. That is true for
+   both `provider:extraction_failed` and `no_extractor` (`kg/io.py:13`). When it is true:
+   - the KG stage block gets `status: "empty"`, set on the dict that `stage_block(ran=True, …)`
+     returns. `stage_block` has a `status` only through `error_class`, which means "failed".
+   - The flag `kg_extraction_failed` is added, and joins `QUALITY_FLAGS`
+     (`processing_manifest.py:77`).
+
+   When it is false, `update_stage` gets `drop_flags=("kg_extraction_failed",)`, as
+   `episode_processor.py:4218` does for its flag, so a good re-run clears a stale flag. The
+   kept-graph path (`kg_payload = _kg_kept`) has `extraction_failed` False and so no "empty".
 
 Predicted on the fixtures (`tests/unit/podcast_scraper/kg/test_kg_reply_invalid_escape.py`, 9
 tests; 4 red at 813901e9c for the right reasons, 5 green guards):
@@ -97,17 +117,34 @@ Predicted in production:
   both existing parses fail.
 - A reply that fails for any reason other than `\'` still fails.
 - Of the 2 rehearsal events, each recovers if its final reply has no other flaw. That is 0, 1
-  or 2, and it is unknown which; the next runs' WARNING lines and the `escapes_repaired` outcome
-  count it.
+  or 2, and it is unknown which. The next runs' WARNING lines count it; `escapes_repaired` lives
+  only in the in-call outcome.
+- A reply cut at its budget (finish_reason "length") that holds a `\'` before the cut is salvaged
+  after the change, where today the salvage's re-parse fails on the escape
+  (`kg/llm_extract.py:906-916`). This moves the #193d path for that shape only. How many: unknown,
+  because no logged reply has that shape.
+- The one retry after an unusable reply (`providers/openai/openai_provider.py`, `_attempt` and the
+  `parsed is None` branch, about `:1849-1857`) is skipped when the first reply is repaired, which
+  saves one LLM call. On the 2 rehearsal events: 0 saved, because the repairable reply was the
+  retry each time.
+- The disk-derived issue `ISSUE_KG_FAILED` (`workflow/show_metadata.py:119`, `:151`) falls with the
+  events, by the number recovered.
+- The `no_extractor` case (a misconfiguration; no prod run has it) also gets "empty" and the flag.
 - From the first run after deploy, the KG status of every episode whose extraction produced
-  nothing is "empty", not "ok". On the rehearsal corpus that would have been 2 rows.
+  nothing is "empty", not "ok". On the rehearsal corpus that is 2 minus the number recovered: 0,
+  1 or 2 rows (corrected 2026-12-22 after Eval's note 2; the first draft said 2).
+- `kg_extraction_failed` events fall by the number recovered, because a recovered reply emits no
+  event: the 2 rehearsal events become 0, 1 or 2. Every reply that still fails emits its event as
+  today (corrected after Eval's note 1; the first draft listed the events as must-not-move).
 
 Must not move:
 
 - GI, summary and the other stage blocks;
 - KGs that parse today;
-- `kg_extraction_failed` events;
-- the #193d salvage path for "length" replies.
+- the event of every reply that still fails;
+- the #193d salvage path for "length" replies with no `\'`;
+- `show_metadata`'s issues for kept graphs;
+- `parse_kg_reply`'s output on every reply that parses today (byte-identical).
 
 Not covered:
 
@@ -118,12 +155,49 @@ Not covered:
 
 ## 5. Acceptance
 
-_TODO_
+Read 2026-12-22 by a fresh agent (sonnet reviewer, `Review budget: minutes 5, tokens ~30k`):
+"ACCEPTANCE: rows to add". Its rows are added to §4 above:
+
+- the "length" plus `\'` move;
+- the `escapes_repaired` plumbing and what persists;
+- the events and `ISSUE_KG_FAILED` falling;
+- the flag vocabulary and drop path;
+- `no_extractor`;
+- how "empty" is set;
+- the retry call.
+
+Eval's two notes (27673a2d2) are the same as two of these.
+
+Its test gaps go into §6's tests before any source change:
+
+- a reply holding both a legitimate `\\'` and a bad `\'`, and one holding `\\\'`;
+- a bad `\'` inside a string next to one outside a string;
+- `\d` and `\_` unrepaired;
+- a fenced reply and a prose-prefixed reply;
+- a repair that still fails (no count, error logged);
+- a "length" reply holding `\'`;
+- a failed run, then a good run, leaving no flag and no "empty";
+- the kept-graph path;
+- `no_extractor`.
+
+Spot checks for step 8, from the same read:
+
+- a real `build_artifact` on a failed reply: the manifest status, the flag and the
+  `processing_stages` row all agree;
+- `parse_kg_reply` byte-identical on a sample of replies that parse today;
+- a `git grep` for status readers in Public, Common and the dashboard before "empty" ships;
+- the 2 rehearsal events replayed, recovered 0, 1 or 2 reported.
 
 ## 6. Build
 
 Tests first: `tests/unit/podcast_scraper/kg/test_kg_reply_invalid_escape.py` (written
-2026-12-22, red at 813901e9c: 4 failed, 5 passed). No source change until §5.
+2026-12-22). First draft at 813901e9c: "4 failed, 5 passed". After the §5 rows: "15 failed,
+7 passed". The 15 red: the repair cases, the always-present `escapes_repaired`, the "length"
+salvage, the "empty" status, the field, the flag vocabulary and the builder. The 7 green are guards
+that hold today and must still hold: the logged shape fails `json.loads`, `\'` outside a string
+and `\d`/`\_` stay unparsed, an unquoted value stays unparsed, an extracted KG has no status, and a
+good re-run leaves no flag. That last one becomes meaningful only once "empty" exists. No source
+change until Eval registers.
 
 _TODO_
 
