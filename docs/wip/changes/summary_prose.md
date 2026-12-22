@@ -383,7 +383,10 @@ The build:
   After: 271 passed with the summarization and provider-equality tests.
 - The dry render (#2797 §6): the built `staged` prompt against the evaluation's D arm (today's
   source with its count sentence replaced by the adapter's D sentence) on the 80 episodes, with and
-  without a title: identical on 160 of 160.
+  without a title: identical on 160 of 160. That run took N for both sides from `bullet_guide`, the
+  function under test, so a wrong band would have matched itself. Public re-ran it with N from the
+  evaluation's own band function and the D system's bands: 160 identical, 0 N mismatches (#2797
+  record, 5276b05c7).
 - Mutants: 8 of 8 killed (band edge, upper band, never the provider's count, no estimate, a
   provider unwired, the wrong text counted, the bundled template kept at 6-8, the rule's text).
 
