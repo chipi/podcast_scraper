@@ -221,9 +221,10 @@ bundled modes do not render `bullets_json_v1`:
 - `mega_bundled`: Common's `stages/prompting/megabundle.py:144`, "bullets: array of 4-6 strings".
 
 `cloud_thin` (`mega_bundled`) is one of prod's allowed profiles, and `cloud_quality` uses the same
-mode. Option D as measured covers the `staged` path only. Whether D's rule goes into the bundled
-templates and the megabundle prompt, as a shared bullet-rule part rendered into each (the way
-`summary_template_params()` renders item 64's summary lines), is open, and nothing here measured it.
+mode. Option D as measured covers the `staged` path only. The operator ruled one rule for every
+mode (database, 2026-12-22): item 64 renders D into the bundled templates and the megabundle
+prompt from one shared bullet-rule part, the way `summary_template_params()` renders its summary
+lines, with no separate measure. Nothing here measured D on those prompts.
 
 ## 5. Acceptance
 
@@ -245,21 +246,40 @@ templates and the megabundle prompt, as a shared bullet-rule part rendered into 
 - **Also checked by Public:** the table and the per-band figures recomputed from the two files'
   per-item counts (2026-12-22), equal to the record's.
 - **Next:** the build waits for #2808 (database's order).
+- **The build moved to item 64** (database, 2026-12-22, on the operator's ruling of one bullet rule
+  for every pipeline mode). Rule D has one implementation, Ingestion's, on item 64's branch
+  `batch-4/summary-prose`: the staged template line, the N helper (`bullet_guide`), the token
+  count, and the same rule in the bundled templates and Common's megabundle prompt. This record
+  writes no code. It keeps `touches`, so the staged template stays guarded by an open record
+  until the build is verified here.
 
 ## 6. Build
 
-The chosen option on this branch, `batch-4/summary-bullet-rule`, after section 5: a prompt test (the
-rendered prompt for a short and a long transcript) and, for B or C, a profile test.
+Not built here. The record verifies Ingestion's item-64 commits by sha, once they exist, on the
+staged path that section 4 predicted:
 
-_TODO_
+1. The commits, by sha, that change `bullets_json_v1.j2`, add the N helper and pass the token
+   count to it.
+2. The staged prompt, built for each of the 80 items with the commits' code, equals byte for byte
+   the D arm of the evaluation repository's adapter (the dry render, section 5 change 4).
+   Ingestion runs it before any commit that changes the staged prompt. One differing item stops
+   the build until it is explained.
+3. N per item equals the band rule: 4 under 3,000 transcript tokens, 6 from 3,000 to 24,999, 8
+   from 25,000. Tokens are the provider's `count_tokens` of the text the model reads, and
+   `estimate_tokens` where that returns None.
+4. A prompt test in the item-64 commits renders a short and a long transcript's staged prompt.
 
 ## 7. Measure
 
-_TODO_
+On the verified commits: section 4's bands, from Eval's measure of D on prod's model. Showable at
+least 79 of 80; mean bullets 5.6 to 6.6; median 6; max at most 14; over 8 at most 4; 15 or more
+0; strict-valid at least 70; and the three length bands. Whether a fresh measure runs on the
+commits' code, or the dry render's byte equality carries Eval's measure over, is decided when the
+shas exist. Not yet run.
 
 ## 8. Verdict
 
-_TODO_
+_TODO_ (after sections 6 and 7 hold for the item-64 shas).
 
 ## 9. Operator review
 
@@ -284,11 +304,12 @@ _TODO_
 - Providers other than vllm: their N comes from the character estimate, not measured against
   Eval's count.
 - Stored summaries over 8 bullets (104) are not changed by this record.
-- The `bundled` and `mega_bundled` pipeline modes: their prompts keep their own bullet counts
+- The `bundled` and `mega_bundled` pipeline modes: their prompts held their own bullet counts
   (6-8 and 4-6), and D was measured only on the `staged` prompt. They align under item 64, which
-  owns the bullet count in those prompts after a measure on them with their profiles' models
-  (`cloud_thin`, `cloud_quality`); no prompt text changes before that measure (database,
-  2026-12-22).
+  renders D in them too (the operator's ruling of one rule for every mode, with no separate
+  measure; database, 2026-12-22, which replaced its earlier "after a measure on them"). So D's
+  effect on those prompts and their profiles' models (`cloud_thin`, `cloud_quality`) is not
+  measured anywhere.
 - Whether the parser should cap or drop near-duplicates is left to Eval's measure.
 - The summary model change (#2799) is separate; a new model may change B1-B5 again.
 - Whether any gating scoreboard number reads summary bullets: neither Eval nor I found one; the app
