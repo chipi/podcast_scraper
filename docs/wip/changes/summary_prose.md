@@ -229,6 +229,42 @@ Each arm runs on production's model, on the same episodes and the same ad-free i
 The operator chooses production's arm from that table. The calls on production's model need the
 operator's go and a slot agreed with production.
 
+The evaluation's design for the comparison (registered with it, 2026-12-22):
+
+- **Splits:**
+  - The summary spec is tuned on the 20, on the new `staged` arm only, with every round counted.
+  - One form-only pass of `bundled` and `mega_bundled` on the 20 catches rendering or parsing
+    breakage. Nothing is judged and no prompt is edited from it; a breakage is a recorded code fix.
+  - The strategies are compared on the 60, with the spec frozen and all four arms judged in one
+    opening.
+  - The 20 is not used for the comparison, because it would favour the arm the spec was tuned
+    through.
+- **The decision rule, fixed before the 60 opens:**
+  - An arm is eligible only if it passes S1-S7.
+  - Among eligible arms, quality is the summary judge's pairwise win rate between the new arms
+    (both orders) and the bullets judge against today's bullets.
+  - Performance comes from the table.
+  - The operator's pick is recorded as a choice among pre-registered arms, so its numbers carry a
+    selection caveat (three arms on 60 episodes).
+- **Calls on production's model:** at most 460, about 2.5-4 hours, in a slot clear of the nightly:
+
+  | Part | Calls |
+  | --- | --- |
+  | Tuning (up to 3 rounds × 40) | ≤120 |
+  | The form-only pass | 40 |
+  | Today's arm on the 60 | 0 new (stored runs, re-scored) |
+  | New `staged` on the 60 | 180 |
+  | New `bundled` on the 60 | 60 |
+  | New `mega_bundled` on the 60 | 60 |
+
+- **Judging:** about $120 of Sonnet calls (tuning, pairwise both orders, head-to-head, pointwise,
+  bullets).
+- **Not yet decided by the operator:**
+  - how `mega_bundled`'s insights, topics and entities are compared with today's staged ones: (a)
+    120 more calls and a deterministic comparison; (b) a judged comparison; (c) not covered;
+  - the news set: a corpus-clone read, then 20 tuning and 40 held-out articles with their own S4
+    rubric, about 300 more calls.
+
 ### D6. Order of work
 
 1. Failing tests on the path (`metadata_generation` → `corpus_catalog` → `corpus_rows`), red on
