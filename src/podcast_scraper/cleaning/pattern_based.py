@@ -33,6 +33,7 @@ class PatternBasedCleaner:
         diarization_segments: Optional[list] = None,
         host_speaker_id: Optional[str] = None,
         crosspromo_cue_patterns: Optional[list] = None,
+        input_is_adfree: bool = False,
     ) -> str:
         """Clean transcript using pattern-based rules.
 
@@ -51,6 +52,8 @@ class PatternBasedCleaner:
             text: Raw transcript text
             diarization_segments: Optional timed segments with ``speaker`` ids
             host_speaker_id: Host pyannote speaker id for diarization signals
+            input_is_adfree: ``text`` is the ad-free body; the commercial detector is skipped
+                (C197). ``excise_ads`` still runs.
 
         Returns:
             Cleaned transcript text
@@ -64,6 +67,7 @@ class PatternBasedCleaner:
             host_speaker_id=host_speaker_id,
             confidence_threshold=self._confidence_threshold,
             crosspromo_cue_patterns=crosspromo_cue_patterns,
+            input_is_adfree=input_is_adfree,
         )
         cleaned, _, meta = stage_hooks.excise_ads(cleaned)
         if meta.chars_removed:

@@ -73,6 +73,8 @@ summary_provider: vllm
 # so the vLLM provider authenticates with the gateway key the pipeline already holds.
 vllm_api_key_env: LITELLM_API_KEY
 llm_pipeline_mode: staged
+# C197, mirrored from prod_dgx_full: the summary reads the ad-free text, no LLM cleaning pass.
+transcript_cleaning_strategy: pattern
 degradation_policy:
   continue_on_stage_failure: true
 

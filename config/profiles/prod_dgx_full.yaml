@@ -54,6 +54,9 @@ summary_provider: vllm
 # so the vLLM provider authenticates with the gateway key the pipeline already holds.
 vllm_api_key_env: LITELLM_API_KEY
 llm_pipeline_mode: staged
+# C197: the summary reads the ad-free text, so no LLM cleaning pass (hybrid's trigger fired on 41
+# of the eval cup's 60 dev items). Rollback: delete this line (the code default is hybrid).
+transcript_cleaning_strategy: pattern
 degradation_policy:
   continue_on_stage_failure: true
 
