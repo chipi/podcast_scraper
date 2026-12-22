@@ -7,7 +7,7 @@ one way to make a summary. Prompt names are fixed here: no setting selects a sum
 
 from __future__ import annotations
 
-from typing import Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 from ..prompts.store import render_prompt
 
@@ -36,6 +36,15 @@ def summary_spec(form: str) -> str:
     if form not in SUMMARY_FORMS:
         raise ValueError(f"unknown summary form {form!r}; expected one of {SUMMARY_FORMS}")
     return render_prompt(SUMMARY_SPEC_PROMPT, form=form).strip()
+
+
+def summary_template_params() -> Dict[str, str]:
+    """The spec variables every bundled prompt renders its summary fields from.
+
+    ``summary_long_spec`` is carried while the long summary is an arm of the measure; the bundles
+    then answer both forms in their one call.
+    """
+    return {"summary_spec": summary_spec("short"), "summary_long_spec": summary_spec("long")}
 
 
 def summary_prompts(form: str, *, transcript: str, title: Optional[str]) -> Tuple[str, str]:

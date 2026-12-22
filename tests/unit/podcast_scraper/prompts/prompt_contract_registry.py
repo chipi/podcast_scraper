@@ -109,7 +109,9 @@ def shared_render_kwargs(logical_name: str) -> dict[str, object]:
     if logical_name == "shared/summarization/bullets_json_v1":
         return {"transcript": marker, "title": "Contract Title"}
     if logical_name == "shared/summarization/bundled_clean_summary_user_v1":
-        return {"transcript": marker, "title": "Contract Title"}
+        from podcast_scraper.summarization.summary_prompt import summary_template_params
+
+        return {"transcript": marker, "title": "Contract Title", **summary_template_params()}
     if logical_name == "shared/kg_graph_extraction/v1":
         return {
             "title": "Contract Title",

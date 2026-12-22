@@ -18,6 +18,7 @@ from podcast_scraper.prompts.store import (
     render_prompt,
     set_prompt_dir,
 )
+from podcast_scraper.summarization.summary_prompt import summary_template_params
 
 pytestmark = [pytest.mark.unit, pytest.mark.module_utils]
 
@@ -369,6 +370,7 @@ class TestPromptStoreBundledSharedSummarization(unittest.TestCase):
         text = render_prompt(
             "anthropic/summarization/bundled_clean_summary_user_v1",
             transcript="hello world",
+            **summary_template_params(),
             title="Episode 1",
         )
         self.assertIn("hello world", text)
@@ -392,6 +394,7 @@ class TestPromptStoreBundledSharedSummarization(unittest.TestCase):
             user_text = render_prompt(
                 f"{provider}/summarization/" "bundled_clean_summary_user_v1",
                 transcript="t",
+                **summary_template_params(),
                 title="",
             )
             self.assertNotIn(

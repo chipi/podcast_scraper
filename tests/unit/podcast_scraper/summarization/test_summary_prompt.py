@@ -9,6 +9,7 @@ from podcast_scraper.summarization.summary_prompt import (
     summary_prompts,
     summary_reply_tokens,
     summary_spec,
+    summary_template_params,
 )
 
 pytestmark = pytest.mark.unit
@@ -71,3 +72,46 @@ def test_each_form_has_a_reply_budget_above_its_longest_reply() -> None:
     assert summary_reply_tokens("long") == 1536
     with pytest.raises(ValueError):
         summary_reply_tokens("medium")
+
+
+def test_the_bundle_params_carry_both_specs_for_the_measure() -> None:
+    params = summary_template_params()
+    assert params == {
+        "summary_spec": summary_spec("short"),
+        "summary_long_spec": summary_spec("long"),
+    }
+
+
+BUNDLE_PROVIDERS = (
+    "shared",
+    "anthropic",
+    "deepseek",
+    "gemini",
+    "grok",
+    "mistral",
+    "ollama",
+    "openai",
+)
+
+
+@pytest.mark.parametrize("provider", BUNDLE_PROVIDERS)
+def test_every_bundled_prompt_asks_for_the_summary_by_the_shared_spec(provider: str) -> None:
+    from podcast_scraper.prompts.store import render_prompt
+
+    params = summary_template_params()
+    user = render_prompt(
+        f"{provider}/summarization/bundled_clean_summary_user_v1",
+        transcript="T",
+        title=None,
+        **params,
+    )
+    system = render_prompt(f"{provider}/summarization/bundled_clean_summary_system_v1", **params)
+    for line in summary_spec("short").splitlines() + summary_spec("long").splitlines():
+        assert line in user
+    assert '"summary_long"' in user
+    for text in (system, user):
+        assert (
+            "paragraphs_min" not in text
+            and "2-4 paragraphs" not in text
+            and "4-6 paragraphs" not in text
+        )
