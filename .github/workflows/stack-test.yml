@@ -271,8 +271,8 @@ jobs:
     # Strict gate: only on main pushes (workflow_run from main) AND
     # when stack-test succeeded AND in the canonical repo (avoid
     # forks accidentally pushing). A hotfix branch (hotfix/<name>, cut from a released public
-    # commit) publishes by dispatch, :sha-<short> only: :main stays main's (docs/guides/HOTFIX.md
-    # in chipi/closelistening-integration).
+    # commit) publishes by dispatch, :sha-<short> only: :main stays main's (the release
+    # repository's hotfix runbook).
     if: |
       github.repository == 'chipi/podcast_scraper'
       && (
