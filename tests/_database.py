@@ -18,7 +18,7 @@ from typing import Any
 import psycopg.types.json  # noqa: F401
 import pytest
 import sqlalchemy.dialects.postgresql.psycopg  # noqa: F401
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import create_engine, event, Table, text
 from sqlalchemy.engine import Engine
 
 from podcast_scraper.db import (
@@ -90,6 +90,10 @@ def worker_database_url() -> str | None:
     return _state["url"]
 
 
+def _qualified(table: Table, plane: str | None = None) -> str:
+    return f'"{table.schema or plane}"."{table.name}"'
+
+
 def empty_kernel_tables() -> None:
     """Empty every kernel table and every installed module's tables that exist in each plane
     (a module table with no foreign key to ``users`` would otherwise outlive the test)."""
@@ -103,26 +107,46 @@ def empty_kernel_tables() -> None:
             "a perf-cache rebuild still runs after 30 s: the tables stay as they are"
         )
     modules = [ext.database for ext in load_extensions() if ext.database is not None]
+    # One TRUNCATE, not a DELETE per table: a DELETE leaves the table files at their peak size
+    # (the worker databases set vacuum_truncate off), and Player CI's 2 GB tmpfs ran out (run
+    # 50920496321). TRUNCATE gives the files back. It names every table at once, so foreign keys
+    # among them need no order. Sequences carry on, as after a DELETE (no RESTART IDENTITY).
+    # CASCADE: a test that stubs extension discovery (test_discovery_runs_once_per_process) is torn
+    # down while the stub holds, so a module's table that references users (identity_mcp_tokens)
+    # is not in the list, and TRUNCATE refuses users without it, empty or not. A DELETE got by only
+    # because that table had no rows. CASCADE empties it with users; the list is otherwise closed,
+    # so CASCADE adds nothing on any other run (corpus_revision has no foreign keys).
+    names: list[str] = []
     with rw_engine().begin() as conn:
         for plane in PLANES:
-            planed = conn.execution_options(schema_translate_map={None: plane})
             for module in modules:
                 if plane not in module.planes:
                     continue
-                for table in reversed(with_kernel(module.metadata).sorted_tables):
-                    if table.name in module.metadata.tables and _exists(planed, plane, table.name):
-                        planed.execute(table.delete())
-            for table in reversed(metadata.sorted_tables):
-                planed.execute(table.delete())
-        conn.execute(app_releases.delete())
-        for table in reversed(corpus_metadata.sorted_tables):
-            if table is corpus_revision:
-                # corpus_0007 seeds its one row, which stays: a test starts from that row, not
-                # from none. Its revision is never reset, so the catalog token (item count, newest
-                # ``updated_at``, revision) moves when the next test imports the same corpus again,
-                # whose item ids are new.
-                continue
-            conn.execute(table.delete())
+                for table in with_kernel(module.metadata).sorted_tables:
+                    if table.name in module.metadata.tables and _exists(conn, plane, table.name):
+                        names.append(_qualified(table, plane))
+            names.extend(_qualified(table, plane) for table in metadata.sorted_tables)
+        names.append(_qualified(app_releases))
+        # corpus_0007 seeds corpus_revision's one row, which stays: a test starts from that row,
+        # not from none. Its revision is never reset, so the catalog token (item count, newest
+        # ``updated_at``, revision) moves when the next test imports the same corpus again, whose
+        # item ids are new.
+        names.extend(
+            _qualified(table)
+            for table in corpus_metadata.sorted_tables
+            if table is not corpus_revision
+        )
+        # Only the tables that hold rows: a TRUNCATE of all of them cost ~36 ms a test against
+        # DELETE's ~5 ms, run after every one of the unit suite's ~14,500 tests, and #2804's
+        # test-unit hit its 25-minute timeout at 71% (job 157476929940). One probe finds them.
+        listed = list(dict.fromkeys(names))
+        probe = " UNION ALL ".join(
+            f"SELECT {i} WHERE EXISTS (SELECT 1 FROM {name})"  # nosec B608 - names from metadata
+            for i, name in enumerate(listed)
+        )
+        held = [listed[i] for (i,) in conn.execute(text(probe))]
+        if held:
+            conn.execute(text("TRUNCATE " + ", ".join(held) + " CASCADE"))
     # In-process memory of what the emptied tables held (imported here: the server modules are
     # heavy and the window comment above applies to them too).
     from podcast_scraper.server import app_outbox_store, app_release_store
