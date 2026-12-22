@@ -80,6 +80,40 @@ what the model writes. Not over-generation by a doubled reply (follow-up 1).
 - No option adds a parser cap: a cap drops content the model chose, and #2797's first options list
   had it only as a fallback. Eval may argue for it.
 
+### Eval's measure plan (2026-12-22)
+
+Eval's plan is eval-data 04e9e43b, `projects/summary-bullet-rule/PLAN.md`, with a dry render
+beside it (`dry_render.txt`). Generation runs in the 2026-12-22 16:00-19:00Z window on prod's
+model, checked against the batch-3 deploy.
+
+- **Arms:** base (byte-identical to prod's request), plus A, B and C, which differ only in the
+  count rule.
+- **B's bands**, by transcript tokens. They come from strong models' medians, since prod's own
+  counts are flat:
+
+  | Transcript tokens | Range | `bullet_max` |
+  | --- | --- | --- |
+  | under 3k | 6-8 | 8 |
+  | 3k-25k | 8-10 | 10 |
+  | 25k+ | 10-12 | 12 |
+
+- **Set:** the 20-item qualifier and the disjoint 60-item final, 80 in all. 20 alone cannot speak
+  to B2: at the stored rate of 0.10%, 0 of 20 bounds it only below 16%.
+- **B5:** a pairwise judge against base, with a coverage rubric and both orders (about $6.4 on the
+  20, $23 on the 80), and a judge-free embedding check beside it.
+- **Scoreboard:** Eval found no gating number that reads summary bullets: Common's
+  `corpus_scoreboard.py` `GATING_METRICS` (:278), Public's `quality/` and
+  `config/corpus_change_gate.json`. One reader that only informs,
+  `scripts/validate/pipeline_check/artifacts.py:71,182`, does not feed the exit code
+  (`cli.py:280`). Player and Studio were not searched.
+
+**The gap this leaves.** Eval replayed prod's model on items 1500 and 1643, where prod stored 16
+bullets, and got 8 on both, from our input and from prod's own stored input. At temperature 0.3 a
+single replay does not reproduce the 16-bullet cases. Base B1 and B2 will therefore read 0 or
+near it, and this measure cannot show that any option removes over-generation. It can show what
+each option does to count (B3), length (B4), coverage (B5) and validity (B6). The prediction in
+section 4 is written to that limit.
+
 ## 4. Prediction
 
 Dated: _pending Eval's measure_
@@ -130,4 +164,7 @@ _TODO_
 - Stored summaries over 8 bullets (104) are not changed by this record.
 - Whether the parser should cap or drop near-duplicates is left to Eval's measure.
 - The summary model change (#2799) is separate; a new model may change B1-B5 again.
-- Whether any gating scoreboard number reads summary bullets: I found none, not proven.
+- Whether any gating scoreboard number reads summary bullets: neither Eval nor I found one; Player
+  and Studio were not searched.
+- Whether an option removes over-generation: the measure cannot show it (base B1 and B2 read 0 on
+  a replay; see Eval's measure plan).
