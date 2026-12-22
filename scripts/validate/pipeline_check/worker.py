@@ -105,6 +105,13 @@ def run_real(args: argparse.Namespace, rec: recorder.Recorder) -> Dict[str, Any]
     }
 
 
+def _extensions() -> List[Any]:
+    # Imported here, after ``recorder.install``: the recorder wraps modules as they first load.
+    from podcast_scraper.extensions import load_extensions
+
+    return list(load_extensions())
+
+
 def main(argv: List[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument(
@@ -186,6 +193,10 @@ def main(argv: List[str]) -> int:
         "decision_points": {"maps": sorted(rec.maps), "functions": sorted(rec.functions)},
         "import_time_copies": recorder.import_time_copies(TRACED_PACKAGES),
         "skipped_modules": rec.skipped_modules,
+        # What a vacuous run is told: where no episode was found, and how many extensions loaded
+        # (stages that moved out of this repo, ADR-168, are reached through one or not at all).
+        "corpus_glob": str(args.corpus / drivers.EPISODE_GLOB),
+        "extensions_loaded": len(_extensions()),
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(payload, indent=1, sort_keys=True), encoding="utf-8")

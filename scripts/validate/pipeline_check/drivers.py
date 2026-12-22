@@ -107,10 +107,14 @@ def make_config(output_dir: str, variant: Dict[str, Any]) -> Any:
 # --- the corpus ----------------------------------------------------------------------------------
 
 
+#: Where :func:`load_episodes` looks under a corpus.
+EPISODE_GLOB = "feeds/*/run_*/metadata/*.metadata.json"
+
+
 def load_episodes(corpus: Path, feeds: Optional[List[str]]) -> List[Dict[str, Any]]:
     """Every served episode of *feeds* (all feeds when None), with what the drivers need."""
     out: List[Dict[str, Any]] = []
-    for meta_path in sorted(corpus.glob("feeds/*/run_*/metadata/*.metadata.json")):
+    for meta_path in sorted(corpus.glob(EPISODE_GLOB)):
         feed_id = meta_path.parts[-4]
         if feeds and feed_id not in feeds:
             continue
