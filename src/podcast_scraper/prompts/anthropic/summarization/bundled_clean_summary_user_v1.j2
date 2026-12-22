@@ -15,7 +15,7 @@ Output rules (strict):
 - "summary_long" is the episode's long summary, written to these rules (separate its paragraphs with \n\n):
 {{ summary_long_spec | indent(2, true) }}
 - Include at least {{ bullet_min | default(3) }} distinct takeaway(s) when the transcript has enough substance; fewer only for very short or sparse content.
-- Aim for 6-8 bullets for a typical episode; fewer only if content is genuinely sparse.
+{{ bullet_rule }}
 {% if bullet_max is defined and bullet_max %}
 - Do not exceed {{ bullet_max }} bullets total.
 {% endif %}

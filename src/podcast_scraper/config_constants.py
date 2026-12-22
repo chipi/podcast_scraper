@@ -13,7 +13,8 @@ from typing import Optional
 # General defaults
 DEFAULT_LOG_LEVEL = "INFO"
 
-# LLM JSON summaries: soft minimum in prompt; bullet count is not fixed (see bullets_json_v1.j2).
+# LLM JSON summaries: soft minimum in prompt; the count is a guide by length, not a limit
+# (summarization/bullet_rule.py).
 DEFAULT_SUMMARY_BULLET_MIN = 3
 # How many summary bullets GI/KG may consume by default (ceilings; lower to save grounding cost).
 DEFAULT_SUMMARY_BULLETS_DOWNSTREAM_MAX = 20

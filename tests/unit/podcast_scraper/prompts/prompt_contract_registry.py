@@ -107,11 +107,19 @@ def shared_render_kwargs(logical_name: str) -> dict[str, object]:
     """Minimal kwargs so ``render_prompt`` succeeds for contract checks."""
     marker = f"__contract_marker_{logical_name.replace('/', '_')}__"
     if logical_name == "shared/summarization/bullets_json_v1":
-        return {"transcript": marker, "title": "Contract Title"}
+        from podcast_scraper.summarization.bullet_rule import bullet_template_params
+
+        return {"transcript": marker, "title": "Contract Title", **bullet_template_params(10_000)}
     if logical_name == "shared/summarization/bundled_clean_summary_user_v1":
+        from podcast_scraper.summarization.bullet_rule import bullet_template_params
         from podcast_scraper.summarization.summary_prompt import summary_template_params
 
-        return {"transcript": marker, "title": "Contract Title", **summary_template_params()}
+        return {
+            "transcript": marker,
+            "title": "Contract Title",
+            **summary_template_params(),
+            **bullet_template_params(10_000),
+        }
     if logical_name == "shared/kg_graph_extraction/v1":
         return {
             "title": "Contract Title",
