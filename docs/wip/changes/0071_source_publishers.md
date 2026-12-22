@@ -384,7 +384,7 @@ The runbook, at the lock, after 0070 (registry order) and before 9b:
 The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs/wip/batch3-lock-rebuild land_receipts.sql, output sha256 31629c5d6e3ba45e), prod's run logs for each apply's span, and prod's transcript times for the operator's go; read by the prod session on 2026-12-22 and relayed by the database session):
 
 Applied on prod: 2026-12-22 08:23:29Z to 08:23:40Z, release b87eef2, migration run 20 ok, verify ok, 20 receipts, code digest 93744e5f8d02
-Operator go: 2026-12-22 08:15:21Z
+Operator go: 2026-12-22 08:01:53Z (the operator's instruction to run the batch-3 chain; chain plan answered at 08:15:21Z; no migration-specific go)
 Outcome sha256: 60d68b0f0f5b3e36ebef5f20f40454b3f0bfa6499daf3f4c48c10a24044c38df
 Module sha256: 62942762de827ee91ed044f49b1494f3ef66e27747a8657a3a85beaf6dd926fc
 

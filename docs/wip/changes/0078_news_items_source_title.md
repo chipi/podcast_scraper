@@ -291,7 +291,7 @@ _TODO_
 The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs/wip/batch3-lock-rebuild land_receipts.sql, output sha256 31629c5d6e3ba45e), prod's run logs for each apply's span, and prod's transcript times for the operator's go; read by the prod session on 2026-12-22 and relayed by the database session):
 
 Applied on prod: 2026-12-22 09:36:54Z to 09:37:07Z, release b87eef2, migration run 43 ok, verify ok, 331 receipts, code digest 93744e5f8d02
-Operator go: 2026-12-22 08:15:21Z
+Operator go: 2026-12-22 08:01:53Z (the operator's instruction to run the batch-3 chain; chain plan answered at 08:15:21Z; no migration-specific go)
 Outcome sha256: 6d62fcf272d259ab0649e32dbb14ad5f13e93091c44fb2b6ee6692a410b79d6b
 Module sha256: f40bc829afee71febd9cd999168be7907ab0026eed80c66b386dc21e09f6a738
 
