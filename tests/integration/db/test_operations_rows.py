@@ -20,6 +20,7 @@ from podcast_scraper import config
 from podcast_scraper.db import engines, ingestion_runs, operations_rows as rows
 from podcast_scraper.db.corpus_writer import ENV_STRICT
 from podcast_scraper.db.schema import (
+    content_items,
     corpus_incidents,
     ingestion_runs as runs_table,
     parked_items,
@@ -39,7 +40,12 @@ from podcast_scraper.workflow import (
     run_key as run_keys,
     show_events,
 )
-from tests.unit.podcast_scraper.db.test_corpus_writer import _empty_corpus
+from tests.unit.podcast_scraper.db.test_corpus_writer import (
+    _empty_corpus,
+    _metadata,
+    _write,
+    BASE,
+)
 from tests.unit.podcast_scraper.db.test_db_corpus import _item, _source, url  # noqa: F401
 
 pytestmark = [pytest.mark.integration, pytest.mark.app]
@@ -725,6 +731,33 @@ def test_a_stage_before_its_item_has_a_row_is_keyed_by_its_episode(db: Engine) -
     rows.record_stage("ep-1", "asr", {"ran": False}, run_key=None, rss_url=None)
     rows.record_stage("ep-2", "asr", {"ran": True}, run_key=None, rss_url=None)
     assert len(_all(db, processing_stages)) == 2
+
+
+def test_the_items_metadata_sync_fills_the_item_id_of_its_earlier_stages(
+    db: Engine, tmp_path: Path
+) -> None:
+    """Stages written before the item's row (asr, diarization, ...) had a NULL item_id that nothing
+    filled (batch 4 item 42): the sync that creates the row fills it, for that episode only."""
+    from podcast_scraper.db.corpus_writer import sync_episode
+
+    rows.record_stage("item:42", "asr", {"ran": True}, run_key=None, rss_url=None)
+    rows.record_stage("item:42", "diarization", {"ran": True}, run_key=None, rss_url=None)
+    rows.record_stage("item:43", "asr", {"ran": True}, run_key=None, rss_url=None)
+    assert [r.item_id for r in _all(db, processing_stages)] == [None, None, None]
+
+    transcript = _write(tmp_path, BASE + ".txt", "Raw one.\n")
+    assert sync_episode(_metadata(tmp_path, "item:42"), transcript) == "written"
+
+    with db.connect() as conn:
+        item_id = conn.execute(
+            select(content_items.c.item_id).where(content_items.c.natural_id == "item:42")
+        ).scalar_one()
+    by_episode = {(r.detail["episode_id"], r.stage): r.item_id for r in _all(db, processing_stages)}
+    assert by_episode == {
+        ("item:42", "asr"): item_id,
+        ("item:42", "diarization"): item_id,
+        ("item:43", "asr"): None,
+    }
 
 
 def test_a_stage_with_no_episode_writes_no_row(db: Engine) -> None:
