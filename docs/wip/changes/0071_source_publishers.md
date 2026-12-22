@@ -1,7 +1,7 @@
 ---
 id: 0071_source_publishers
 class: full
-status: open
+status: landed
 issue: none (the operator opens issues; batch 3, database's queue, 2026-12-11)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0071_source_publishers.py
@@ -381,9 +381,18 @@ The runbook, at the lock, after 0070 (registry order) and before 9b:
    `docker/pipeline-llm/Dockerfile:19`). Until 9b the nightly keeps what 0071 set, since both read
    the same file.
 
+The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs/wip/batch3-lock-rebuild land_receipts.sql, output sha256 31629c5d6e3ba45e), prod's run logs for each apply's span, and prod's transcript times for the operator's go; read by the prod session on 2026-12-22 and relayed by the database session):
+
+Applied on prod: 2026-12-22 08:23:29Z to 08:23:40Z, release b87eef2, migration run 20 ok, verify ok, 20 receipts, code digest 93744e5f8d02
+Operator go: 2026-12-22 08:15:21Z
+Outcome sha256: 60d68b0f0f5b3e36ebef5f20f40454b3f0bfa6499daf3f4c48c10a24044c38df
+Module sha256: 62942762de827ee91ed044f49b1494f3ef66e27747a8657a3a85beaf6dd926fc
+
 ## 11. After apply / deploy
 
 Not started.
+
+On prod on 2026-12-22: the apply run ok and its verify_rows ok (migration_runs.result.verify), and the shipped outcome sha256 equals the one the run was stamped with. When this was recorded, the identity step (run sheet 3.12c) had stopped at its dry build and section 4 steps 1 and 2 had not run; their after-measures, check-corpus at the end of section 4 among them, are added in a later commit.
 
 ## 12. Retrospective
 

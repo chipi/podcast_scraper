@@ -1,7 +1,7 @@
 ---
 id: 0084_cleaned_documents_deleted
 class: full
-status: open
+status: landed
 issue: none (database's ruling (2), 2026-12-19; the "Not covered" of 0072)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0084_cleaned_documents_deleted.py
@@ -1867,11 +1867,16 @@ _TODO_
 
 ## 10. Before apply / deploy
 
-_TODO_
+The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs/wip/batch3-lock-rebuild land_receipts.sql, output sha256 31629c5d6e3ba45e), prod's run logs for each apply's span, and prod's transcript times for the operator's go; read by the prod session on 2026-12-22 and relayed by the database session):
+
+Applied on prod: 2026-12-22 11:35:49Z to 11:36:09Z, release b87eef2, migration run 65 ok, verify ok, 3803 receipts, code digest 93744e5f8d02
+Operator go: 2026-12-22 09:54:40Z
+Outcome sha256: 0d3948883180afdcbfd90080307d66eebca30951fd869e0e3d05a1fe6644b840
+Module sha256: ac64549742185347987360e9559605b7dc604eae4512f303ccc6a5fc14c27c29
 
 ## 11. After apply / deploy
 
-_TODO_
+On prod on 2026-12-22: the apply run ok and its verify_rows ok (migration_runs.result.verify), and the shipped outcome sha256 equals the one the run was stamped with. When this was recorded, the identity step (run sheet 3.12c) had stopped at its dry build and section 4 steps 1 and 2 had not run; their after-measures, check-corpus at the end of section 4 among them, are added in a later commit.
 
 ## 12. Retrospective
 

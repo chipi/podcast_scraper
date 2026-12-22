@@ -1,7 +1,7 @@
 ---
 id: 0079_operations_rows_from_files
 class: full
-status: open
+status: landed
 issue: none (the operator opens issues; batch 3 item 46's backfill, 2026-12-12)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0079_operations_rows_from_files.py
@@ -497,6 +497,14 @@ So the sentence above holds for every other key.
 - Undo after the pipeline has run again deletes, with the history, any live update made to a
   history parked entry or manifest since: undo before the pipeline restarts, or not at all.
 
+The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs/wip/batch3-lock-rebuild land_receipts.sql, output sha256 31629c5d6e3ba45e), prod's run logs for each apply's span, and prod's transcript times for the operator's go; read by the prod session on 2026-12-22 and relayed by the database session):
+
+Applied on prod: 2026-12-22 09:54:35Z to 09:56:13Z, release b87eef2, migration run 48 ok, verify ok, 28294 receipts, code digest 93744e5f8d02
+Operator go: 2026-12-22 09:54:21Z
+Outcome sha256: 217f6913c7552d998b041d14fb3ccad4122b244ba628defb508384fa4dff0701
+Accept sha256: f2dd2cda0d28d51ccf43a6d35ccfce12ca445ba60e39fe8b904cb95a2195db6e
+Module sha256: df041561287cc6776fc681e3f3b12b5dd626b183a4733c67650e577d7932b4c3
+
 ## 11. After apply / deploy
 
 **Batch 3's lock rehearsal on rhx (2026-12-19), step 8's C2.** The image
@@ -512,6 +520,10 @@ So the sentence above holds for every other key.
   equal to the first.
 - Not run on rhx: an apply while 0079 is applied (refused "applied already" in the fixture test):
   with 0079 applied, `upgrade run` takes 0080 next.
+
+On prod on 2026-12-22: the apply run ok and its verify_rows ok (migration_runs.result.verify), and the shipped outcome sha256 equals the one the run was stamped with. When this was recorded, the identity step (run sheet 3.12c) had stopped at its dry build and section 4 steps 1 and 2 had not run; their after-measures, check-corpus at the end of section 4 among them, are added in a later commit.
+
+Accepted plan diff: post-dump prod_only items, f2dd2cda. Its receipts (28294) are the rehearsal's plan plus those items (rhx_clone_rebuild4: 26910).
 
 ## 12. Retrospective
 

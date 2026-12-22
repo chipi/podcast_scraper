@@ -1,7 +1,7 @@
 ---
 id: 0077_summaries_from_unparsed_replies
 class: full
-status: open
+status: landed
 issue: none (the operator opens issues; batch 3 item 30, 2026-12-12)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0077_summaries_from_unparsed_replies.py
@@ -462,9 +462,18 @@ this commit's tree, and nothing was run against `c0069_base`.
 4. Check, from rows, after the index build: 481's `embeddings` 38, its fingerprint changed, corpus
    `summary_short` 3,842; and that no row of the other 3,841 items' fingerprints moved.
 
+The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs/wip/batch3-lock-rebuild land_receipts.sql, output sha256 31629c5d6e3ba45e), prod's run logs for each apply's span, and prod's transcript times for the operator's go; read by the prod session on 2026-12-22 and relayed by the database session):
+
+Applied on prod: 2026-12-22 09:36:17Z to 09:36:40Z, release b87eef2, migration run 40 ok, verify ok, 6 receipts, code digest 93744e5f8d02
+Operator go: 2026-12-22 08:15:21Z
+Outcome sha256: a8171486244a80b2e5eee40c2e6d73f8f90c4c0894b09f3d805b7451f2d16e19
+Module sha256: c46743ab43297e394f10c7bdd95f189b12b91e7b89bac7f454503c39c0486882
+
 ## 11. After apply / deploy
 
 Not started.
+
+On prod on 2026-12-22: the apply run ok and its verify_rows ok (migration_runs.result.verify), and the shipped outcome sha256 equals the one the run was stamped with. When this was recorded, the identity step (run sheet 3.12c) had stopped at its dry build and section 4 steps 1 and 2 had not run; their after-measures, check-corpus at the end of section 4 among them, are added in a later commit.
 
 ## 12. Retrospective
 

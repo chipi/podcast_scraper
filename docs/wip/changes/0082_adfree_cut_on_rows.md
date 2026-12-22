@@ -1,7 +1,7 @@
 ---
 id: 0082_adfree_cut_on_rows
 class: full
-status: open
+status: landed
 issue: none (database's request, 2026-12-19; 0030's verify FAIL on the batch 3 lock)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0082_adfree_cut_on_rows.py
@@ -1244,9 +1244,19 @@ Outcome sha256: `f9d237aacdfa6fedfbcafd63a9ef0179532face54d1e1981bed66f2a75fe000
   takes the next pending migration, and none is registered after 0082 here); the full `upgrade
   verify`; the prod diff of the `reviewed` block against prod's rows (above, C5).
 
+The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs/wip/batch3-lock-rebuild land_receipts.sql, output sha256 31629c5d6e3ba45e), prod's run logs for each apply's span, and prod's transcript times for the operator's go; read by the prod session on 2026-12-22 and relayed by the database session):
+
+Applied on prod: 2026-12-22 11:11:34Z to 11:29:02Z, release b87eef2, migration run 59 ok, verify ok, 369933 receipts, code digest 93744e5f8d02
+Operator go: 2026-12-22 10:50:50Z (the accept file; the standing go for 0080 to 0084 at 09:54:40Z)
+Outcome sha256: d98bb9260147a70bc65ae42394367b8d9795748177f86afd66a2b83546bd6c7f
+Accept sha256: a7e2c171c9ca9904a839bd6537cdf1775ea8276b60640f3ba2e28b48a5f25b9e
+Module sha256: b4dac850de6c5fe50738b5851e597c063afbd580103554d1dbb6be0b40ab461b
+
 ## 11. After apply / deploy
 
-_TODO_
+On prod on 2026-12-22: the apply run ok and its verify_rows ok (migration_runs.result.verify), and the shipped outcome sha256 equals the one the run was stamped with. When this was recorded, the identity step (run sheet 3.12c) had stopped at its dry build and section 4 steps 1 and 2 had not run; their after-measures, check-corpus at the end of section 4 among them, are added in a later commit.
+
+Accepted plan diff: 1 entry, item 1860, the reviewed item's clusters rebuilt by the nightlies after the dump (builds 30/31); all 502 other rows hash-equal to the rehearsal; C5 equal to the record.
 
 ## 12. Retrospective
 
