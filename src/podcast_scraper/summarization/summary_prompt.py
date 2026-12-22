@@ -19,6 +19,17 @@ SUMMARY_USER_PROMPT = "shared/summarization/summary_v1"
 #: is the episode page's multi-paragraph form. Whether both ship is decided by the measure.
 SUMMARY_FORMS = ("short", "long")
 
+#: The reply budget per form. 70 words is about 100 tokens and 650 about 900 in English; the rest is
+#: room for languages that take more tokens a word, so a reply is never cut at its upper length.
+SUMMARY_REPLY_TOKENS = {"short": 512, "long": 1536}
+
+
+def summary_reply_tokens(form: str) -> int:
+    """The max_tokens a summary call of ``form`` sends."""
+    if form not in SUMMARY_FORMS:
+        raise ValueError(f"unknown summary form {form!r}; expected one of {SUMMARY_FORMS}")
+    return SUMMARY_REPLY_TOKENS[form]
+
 
 def summary_spec(form: str) -> str:
     """The summary rules for ``form``, as the text every summary prompt carries."""
