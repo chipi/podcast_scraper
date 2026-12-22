@@ -301,8 +301,9 @@ def record_stage(
     """The episode's ``processing_stages`` row for ``stage``: its status and ``block`` (the
     manifest's stage block, with the episode id) as ``detail``. One row per (run, item, stage): a
     second call updates it. The item's row may not exist yet when its stages are written (its
-    metadata sync comes after), so ``item_id`` is NULL until a later call finds it, and the row is
-    then matched by the episode id in ``detail``."""
+    metadata sync comes after), so ``item_id`` is NULL until the sync that creates the row fills
+    it (``corpus_writer._claim_earlier_stages``) or a later call finds it; until then the row is
+    matched by the episode id in ``detail``."""
 
     def body(conn: Connection) -> str:
         if not episode_id:
