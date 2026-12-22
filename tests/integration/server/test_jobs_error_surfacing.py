@@ -224,6 +224,36 @@ def test_parse_error_reason_max_length(tmp_path: Path) -> None:
     assert len(reason) <= 300
 
 
+def test_parse_error_reason_cuts_a_long_path_in_its_middle_not_the_reason(tmp_path: Path) -> None:
+    """Over 300 characters because of a path: the path's middle goes, the reason's words stay
+    (batch 4 item 10: a cut from the end left "... is unreadab")."""
+    deep = "/".join(f"segment-{i:02d}" for i in range(40))
+    path = f"/app/output/feeds/{deep}/metadata/0001 - an episode.json"
+    log = tmp_path / "j.log"
+    log.write_text(
+        "Traceback (most recent call last):\n"
+        '  File "x.py", line 1, in <module>\n'
+        f"ValueError: {path} is unreadable: Expecting value: line 1 column 1\n",
+        encoding="utf-8",
+    )
+    reason = _parse_error_reason_from_log(log)
+    assert reason is not None
+    assert len(reason) <= 300
+    assert reason.startswith("ValueError: /app/output/feeds/")
+    assert reason.endswith("0001 - an episode.json is unreadable: Expecting value: line 1 column 1")
+    assert "…" in reason
+
+
+def test_parse_error_reason_with_no_path_still_caps_at_300(tmp_path: Path) -> None:
+    """Nothing to shorten but words: the cap still holds."""
+    log = tmp_path / "j.log"
+    log.write_text("ERROR: " + "word " * 120 + "\n", encoding="utf-8")
+    reason = _parse_error_reason_from_log(log)
+    assert reason is not None
+    assert len(reason) <= 300
+    assert reason.startswith("ERROR: word word")
+
+
 def test_patch_error_reason_updates_exit_code_placeholder(tmp_path: Path) -> None:
     """_patch_error_reason_from_log replaces exit_code_N with parsed cause."""
     log_relpath = ".viewer/jobs/test-job.log"
