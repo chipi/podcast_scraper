@@ -1,0 +1,133 @@
+---
+id: b4_summary_bullet_rule
+class: full           # it changes the summary text new items are shown
+status: open
+issue: 2797
+touches:
+  - src/podcast_scraper/prompts/shared/summarization/bullets_json_v1.j2
+  - config/profiles/prod_dgx_full.yaml
+---
+
+# b4_summary_bullet_rule — one rule for how many bullets a summary has
+
+Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4. Batch 4, item 54 of the
+post-batch-3 plan; Public #2797. A code change for new items only: no migration, and stored
+summaries are not touched (fixing them is the operator's call under the stored-evidence rules).
+
+## 1. Intake
+
+- **#2797** (opened 2026-12-21): items 1500 and 1643 store 16 bullets each. The prompt asks for 6 to 8
+  and nothing enforces it.
+- **#2797, follow-up 1** (2026-12-21, Eval, counts only): 0 of bullets 9-16 repeat a bullet among 1-8
+  in either item (best match: character ratio 0.10-0.39, word Jaccard 0.00-0.11); both halves come
+  from the item's own transcript. Over-generation, not a doubled reply or a merge.
+- **#2797, follow-up 2** (the rate): 104 of 3,960 stored summaries on clone rhx0081q have more than 8
+  bullets; 4 have 15 or more (items 1499, 1500, 1643, 2312).
+- **#2797, comment 7920344335** (prod, 2026-12-21, read-only): the resolved config of the 12-18 run
+  and both 12-21 catch-up runs has `summary_prompt_params = {"bullet_min": 3, "max_words_per_bullet":
+  45}` and `summary_prompt = null`; no config on the box sets `bullet_max`.
+- **#2797, comment 7927630849** (Eval, summary model comparison): the prompt's count rule contradicts
+  itself. Line 15 says "Add one bullet per meaningful theme or beat" and "Aim for 6–8 bullets for a
+  typical episode". On long transcripts (15-37k tokens) stronger models follow the first: DeepSeek V4
+  Pro 10.25 bullets per episode (about 33 words each), Kimi K3.1 Pro 8.95.
+- **The operator's ruling for that comparison:** bullet count is not a product requirement.
+- **The code at Public 813901e9c** (read for this record):
+  - `prompts/shared/summarization/bullets_json_v1.j2:15-16`: the two count rules above. Lines 17-19
+    render "Do not exceed {{ bullet_max }} bullets total" only when `bullet_max` is set.
+  - `config.py:372-377`: the defaults set `bullet_min` and `max_words_per_bullet` only.
+  - `config/profiles/prod_dgx_full.yaml`: no `summary_prompt_params`.
+  - `schemas/summary_schema.py`: a JSON `bullets` list is kept whole; the 20-bullet cap applies to the
+    prose fallback only (#2797's first comment, at 9c5d66e; not re-read at 813901e9c).
+- **The prompt text** last changed 2026-04-05 (a59dd5a56); every stored summary since was made with
+  "Aim for 6–8".
+- **Related:** Public #2799 (item 59), the reply budget and prompt re-check before any summary model
+  change; batch 3's 1,536-token reply floor for the default bullets.
+
+## 2. Outcome and baseline
+
+The change's own numbers, per summary, on a named episode set (Eval's to fix; the baseline below is
+the stored corpus):
+
+| Number | Definition | Baseline (rhx0081q, stored) |
+| --- | --- | --- |
+| B1 | summaries with more than 8 bullets | 104 of 3,960 |
+| B2 | summaries with 15 or more bullets | 4 of 3,960 |
+| B3 | bullets per summary: mean, median, p95, max | to measure (Eval) |
+| B4 | words per bullet: mean and share over 45 | to measure (Eval) |
+| B5 | coverage: the share of the episode's themes the bullets reach, by Eval's comparison method | to measure (Eval) |
+| B6 | schema-valid replies (the JSON shape parses) | to measure (Eval) |
+
+Gating scoreboard numbers: none of the corpus scoreboard reads summary bullets, as far as I found
+(method §3 lists naming, roles, insights, ad cut). Eval confirms or names one.
+
+## 3. Diagnosis by loss
+
+One cause, found by reading, not by a ranking script: the prompt gives two count rules and no limit.
+Over-generation follows the theme rule on long transcripts (Eval's comparison); the parser keeps
+what the model writes. Not over-generation by a doubled reply (follow-up 1).
+
+## The three options (the registration chooses one after Eval's measure)
+
+| # | Option | Prompt | Config | What a long episode gets |
+| --- | --- | --- | --- | --- |
+| A | Drop "Aim for 6–8" | line 15 keeps "one bullet per meaningful theme or beat" only | `bullet_max` unset | as many bullets as themes; no limit |
+| B | A range that scales with length | line 15 gives a range by transcript length (for example 4-6 under N tokens, 6-8 to M, 8-12 above; N, M and the ranges are Eval's to propose) | `bullet_max` set to the top of the range as the hard limit | a count that grows with the episode, bounded |
+| C | 6-8 as the product rule | line 15 keeps "6–8", drops or softens "one bullet per theme" | `bullet_max: 8` in `prod_dgx_full.yaml` (the "Do not exceed" line renders) | at most 8 |
+
+- A matches the operator's ruling (count is not a requirement) and removes the contradiction; it
+  does not bound the count.
+- C contradicts that ruling unless the product decides 8 is a requirement.
+- No option adds a parser cap: a cap drops content the model chose, and #2797's first options list
+  had it only as a fallback. Eval may argue for it.
+
+## 4. Prediction
+
+Dated: _pending Eval's measure_
+
+Integers per option on Eval's named episode set for B1-B6, plus what must not move (B6; the
+summary's title; words per bullet within the 45 cap). Written after Eval's measure, before code.
+
+_TODO_
+
+## 5. Acceptance
+
+_TODO_
+
+## 6. Build
+
+The chosen option on this branch, `batch-4/summary-bullet-rule`, after section 5: a prompt test (the
+rendered prompt for a short and a long transcript) and, for B or C, a profile test.
+
+_TODO_
+
+## 7. Measure
+
+_TODO_
+
+## 8. Verdict
+
+_TODO_
+
+## 9. Operator review
+
+_TODO_
+
+## 10. Before apply / deploy
+
+_TODO_
+
+## 11. After apply / deploy
+
+_TODO_
+
+## 12. Retrospective
+
+_TODO_
+
+## Not covered
+
+- B3-B6 are not measured; the option is not chosen.
+- Stored summaries over 8 bullets (104) are not changed by this record.
+- Whether the parser should cap or drop near-duplicates is left to Eval's measure.
+- The summary model change (#2799) is separate; a new model may change B1-B5 again.
+- Whether any gating scoreboard number reads summary bullets: I found none, not proven.
