@@ -80,10 +80,13 @@ Dated: 2026-12-22T09:54Z
 
 Registered with the evaluation on 2026-12-22. The registration cites this record and #2818, and it
 pins the judge, the two sets, the scoring guard, S5's baseline, the calibration and a counted log
-of tuning rounds. The length ranges are pending the operator. The bars:
+of tuning rounds. The bars:
 
 - S1 form;
-- S2 length;
+- S2 length: the short summary 45-70 words; the long summary 250-750 words (the operator's
+  decision, 2026-12-22, fixed before any of the 60's results are read). The long prompt still
+  asks for 250 to 650 words as frozen; the bar accepts up to 750 because, on the 20, the same
+  rules gave the `staged` arm 508-742 words (11 of 20 within 650) and the bundles 254-491;
 - S3 independence (summary ≠ bullets joined);
 - S4 coverage;
 - S5 against today's shown text, pairwise;
@@ -325,8 +328,9 @@ The evaluation's design for the comparison (registered with it, 2026-12-22):
   entailment and the value gate. The evaluation's dry run (2026-12-22) gives about 9.8 calls an
   episode for `staged` (insights, quotes, entailment, value gate, KG) and about 6.7 for
   `mega_bundled` (quotes, entailment, value gate): about 990 calls and 2.75 hours of the DGX, and
-  the real `staged` count can be higher. The evaluation asked the operator for a go on that; the
-  generation (300) and judging (1,440 of 1,560) stay within the go.
+  the real `staged` count can be higher. The operator decided (2026-12-22): the generation (300)
+  and judging (1,440 of 1,560) run now within the go; this comparison runs only if a mega arm
+  passes S1-S7 and is in contention for production, then on the full 60, with a further go.
 - **Transcript clip in the bundled modes:** every provider's `summarize_mega_bundled` clips by a
   fixed character budget (`transcript_budget_chars(65536, 16384)`, 151,603 characters) and counts
   no tokens. `summarize_bundled` clips only on Ollama (the same function, at Ollama's window); the
@@ -406,4 +410,8 @@ The operator's answers (2026-12-22):
 3. **ML bullets:** the simplest sensible option: none (D2).
 4. **Short and long:** decided along the way.
 
-Still pending: the length ranges.
+5. **The long summary's length bar (S2):** 250-750 words, fixed before any of the 60's results
+   are read; the prompt text stays as frozen.
+6. **The GI/KG comparison:** summaries and judging run first, within the existing go. The
+   comparison of `mega_bundled`'s insights, topics and entities runs only if a mega arm passes
+   S1-S7 and is in contention for production, and then on the full 60, with a further go.
