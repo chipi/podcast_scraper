@@ -1,7 +1,7 @@
 ---
 id: 0068_summaries_from_stored_replies
 class: full
-status: open
+status: landed
 issue: none (the operator opens issues; batch 3 item 9, finding 3 revised, 2026-12-10)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0068_summaries_from_stored_replies.py
@@ -925,6 +925,13 @@ Module sha256: <sha256 of m0068_summaries_from_stored_replies.py>
 the rows from this apply's receipts alone, refuses if any row changed since, and keeps the receipts
 (section 8, open call 4).
 
+The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs/wip/batch3-lock-rebuild land_receipts.sql, output sha256 31629c5d6e3ba45e), prod's run logs for each apply's span, and prod's transcript times for the operator's go; read by the prod session on 2026-12-22 and relayed by the database session):
+
+Applied on prod: 2026-12-22 08:18:40Z to 08:18:51Z, release b87eef2, migration run 14 ok, verify ok, 54 receipts, code digest 93744e5f8d02
+Operator go: 2026-12-22 08:15:21Z
+Outcome sha256: a4ace97ba710241bf8d76837e682242a5033933775bffc6e7434d1d417bd228e
+Module sha256: b00019b8051d7b3e4f5c9cbb43f74642555644578497bb125611bb83a2804e1c
+
 ## 11. After apply / deploy
 
 **Condition 2, after the first nightly following the apply** (read-only, as `corpus_ro`):
@@ -949,6 +956,8 @@ Tried on `m0068_measure` (2026-12-11, 0068 undone, so read against apply run 19'
 
 The 36 changing docs are among the 227; after the apply and before the nightly they read stale,
 which is expected.
+
+On prod on 2026-12-22: the apply run ok and its verify_rows ok (migration_runs.result.verify), and the shipped outcome sha256 equals the one the run was stamped with. When this was recorded, the identity step (run sheet 3.12c) had stopped at its dry build and section 4 steps 1 and 2 had not run; their after-measures, check-corpus at the end of section 4 among them, are added in a later commit.
 
 ## 12. Retrospective
 

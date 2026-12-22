@@ -1,7 +1,7 @@
 ---
 id: 0083_segment_speakers_by_stored_label
 class: full
-status: open
+status: landed
 issue: none (database's ruling, 2026-12-18; Common's held branch fix/gi-segments-named-by-stored-label)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0083_segment_speakers_by_stored_label.py
@@ -655,9 +655,18 @@ Pending. Known so far:
   name ambiguous. 1046 (`Tatiana Teixeira` for "Tatiana") is not reached: that needs a prefix
   extension, which database excluded.
 
+The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs/wip/batch3-lock-rebuild land_receipts.sql, output sha256 31629c5d6e3ba45e), prod's run logs for each apply's span, and prod's transcript times for the operator's go; read by the prod session on 2026-12-22 and relayed by the database session):
+
+Applied on prod: 2026-12-22 11:34:41Z to 11:35:10Z, release b87eef2, migration run 62 ok, verify ok, 5114 receipts, code digest 93744e5f8d02
+Operator go: 2026-12-22 09:54:40Z
+Outcome sha256: 95d9c02d1ec95156bb10624a638d7cdfd0efc2e4c45a403909ab09d43130d1cf
+Module sha256: 2db64465c57d85d284aaa6bd085554aabcfc8872a5533cb666c7462fff43ea4b
+
 ## 11. After apply / deploy
 
 Pending.
+
+On prod on 2026-12-22: the apply run ok and its verify_rows ok (migration_runs.result.verify), and the shipped outcome sha256 equals the one the run was stamped with. When this was recorded, the identity step (run sheet 3.12c) had stopped at its dry build and section 4 steps 1 and 2 had not run; their after-measures, check-corpus at the end of section 4 among them, are added in a later commit.
 
 ## 12. Retrospective
 
