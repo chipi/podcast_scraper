@@ -245,14 +245,20 @@ stage in that run, taken at measure time.
 | # | Measure | Bar |
 | --- | --- | --- |
 | K1 | Parse identity: old vs new `parse_kg_graph_response` over replies that parse at 813901e9c | 0 differences. Zero-call check: the existing parse fixtures plus a differential test over `json.dumps` of generated payloads (nested, with `\\`, `"`, `'`, unicode), to be added at §6. I found no stored raw KG replies in `data/runs` (one KG run directory read: `run.json` and `scores/` only), so a stored-reply replay is not available |
-| K2 | `Invalid \escape` warnings with no `escapes_repaired` after them, per run | 0 where the reply holds a `\'`; any other cause is out of scope and stays failed |
-| K3 | `escapes_repaired` > 0 episodes vs `kg_extraction_failed` episodes, per run | each repaired episode has no `kg_extraction_failed` event and a non-empty KG (topics + entities > 0) |
-| K4 | Stage status "empty" rows vs `kg_extraction_failed` events in the same run | equal, 1:1 by episode id; a kept-graph re-run is excluded on both sides |
+| K2 | `Invalid \escape` warnings with no repair WARNING (the §4 count line) after them in the same call, per run, from the job logs | 0 where the reply holds a `\'`; any other cause is out of scope and stays failed |
+| K3 | Episodes with a repair WARNING vs `kg_extraction_failed` episodes, per run, from the job logs and show events | each repaired episode has no `kg_extraction_failed` event and a non-empty KG (topics + entities > 0) |
+| K4 | Stage status "empty" rows vs extractions that `kg.io.is_failed_extraction` marks failed, in the same run | equal, 1:1 by episode id; failed = `kg_extraction_failed` events plus `no_extractor` payloads (the latter emit no event); a kept-graph re-run is excluded on both sides |
 | K5 | Status "ok" with 0 Topic and 0 Entity nodes | 0 from the first run after deploy |
 | K6 | Unquoted-value replies (`Expecting value`) | still fail, still retried; count is reported, no bar |
 | K7 | GI, summary and other stage blocks, and KGs that parse today (node and edge counts) | unchanged on a same-input re-run; a re-run needs the DGX, so it is not asked here: K1 stands in |
+| K8 | Quality flag `kg_extraction_failed` vs "empty" rows | same episode set in the run; an episode whose later run extracts a graph has no flag (unit test of the `drop_flags` path, zero calls) |
+| K9 | "length" replies (finish_reason length) salvaged by #193d | with no `\'`: byte-identical salvage on the existing #193d fixtures (hard, zero calls); with a `\'` before the cut: now salvaged, count reported per run from the repair WARNING plus finish_reason, no bar |
+| K10 | The one retry after an unusable reply | retries per run reported; fewer only by first replies repaired; no bar (0 saved on the 2 rehearsal events) |
 
-Bars K1, K4 and K5 are hard. K2 and K3 are met when the set is empty of `\'` cases, so a run that
+`escapes_repaired` is not persisted (§4), so K2 and K3 read the repair WARNING line, which is the
+only durable count; the measure must match the exact WARNING text §6 ships, so §6 records it.
+
+Bars K1, K4, K5, K8 and K9's no-`\'` half are hard. K2 and K3 are met when the set is empty of `\'` cases, so a run that
 meets no `\'` reply proves nothing: it is reported "not exercised", not passed. The rate of `\'`
 replies is 2 of 2 final-failed replies with a recorded shape, in one run on one feed, so the
 expected count per run is small and unknown.
