@@ -137,7 +137,7 @@ The design. Each line marked **Proposed** is for the operator's review.
   `summary` is the short one and `summary_long` the long one; otherwise `summary` alone.
 - `raw_text` keeps one meaning, the reply that failed to parse, for diagnosis. No reader shows it.
 
-### D2. One summary call, in every scenario
+### D2. A summary in every scenario
 
 Prompts are fixed in code by name: `summarization/summary_v1`, and `summary_long_v1` if both
 ship. Each is provider-agnostic in `prompts/shared/summarization/`. There is no setting that
@@ -147,16 +147,20 @@ selects a summary prompt.
 | --- | --- | --- |
 | `staged` | the summary call | the bullets call (`bullets_json_v1`), as today |
 | `extraction_bundled` | the summary call (it already runs the staged path) | the bullets call |
-| `bundled` | **Proposed:** the summary call, beside the bundle | the bundle (clean, title, bullets); its `summary` field is removed from the bundle prompts |
-| `mega_bundled` | **Proposed:** the summary call, beside the bundle | the bundle; its `summary` field removed |
-| ML `transformers` | its prose, written to `summary` directly | **Proposed:** none (today they are the prose split into sentences, which is a summary turned into bullets) |
-| ML `summllama` | a paragraph-style call written to `summary` | **Proposed:** a bullets-style call, as its own call |
+| `bundled` | the bundle's own `summary` field, stored | the bundle's `bullets` |
+| `mega_bundled` | the bundle's own `summary` field, stored | the bundle's `bullets` |
+| ML `transformers` | its prose, written to `summary` directly | none |
+| ML `summllama` | a paragraph-style reply written to `summary` | none |
 
-**Proposed:** the bundled modes keep the summary out of the bundle. The operator's direction is
-two separate LLM calls for the summary and the bullets. The alternative is to keep the bundle's
-`summary` field and store it, which costs no extra call. It is rejected here because it gives
-three prompts for one concept: `summary_v1`, the bundled prompt's paragraphs, and the mega
-prompt's paragraphs.
+- **Bundled modes** (the operator, 2026-12-22): the purpose of bundling is to bundle everything, so
+  the summary stays inside the bundle as its own field and is stored. The bundle's summary
+  instruction is the same text as the staged summary prompt's, rendered from one shared template
+  part, so there is one summary spec. This also removes today's disagreement between the bundled
+  system prompt (4-6 paragraphs) and user prompt (2-4).
+- **ML bullets** (the operator left it to the simplest sensible option): none. Today's ML bullets
+  are the prose split into sentences, a summary turned into bullets. `SummaryMetadata.bullets`
+  becomes optional, and readers show no bullets when there are none.
+- **Short and long:** decided during the experiment.
 
 ### D3. Deleted (the operator's ruling)
 
@@ -166,7 +170,9 @@ prompt's paragraphs.
 - `_summary_short`, the `summary_short` `type_attrs` key and its search rows.
   **Proposed:** the search index gets one `summary` row from the prose; the `summary_short` kind
   goes, which needs the check constraint changed (`db/schema.py:973`).
-- `news/document.py:49-56`'s bullets join, if news is in scope (see §8, open question 2).
+- `news/document.py:49-56`'s bullets join. News is in scope (the operator, 2026-12-22): every
+  content type's summary works the same way, so news articles get the same `summary` from the same
+  call and the same readers' rules.
 - `summary_schema.py:310-314`, which splits prose into bullets when a reply has none.
 - The 24 per-provider `*_summary_system_prompt` and `*_summary_user_prompt` fields, the custom
   `summary_prompt` override (`metadata_generation.py:2788-2789`), and the prose alternatives
@@ -217,10 +223,12 @@ _TODO_.
 
 _TODO_.
 
-Open questions for the operator:
+The operator's answers (2026-12-22):
 
-1. **Bundled modes:** the summary call beside the bundle (proposed), or keep and store the
-   bundle's own prose?
-2. **News:** the news writer joins bullets 1-2 into the article's summary the same way. In scope?
-3. **ML bullets:** `transformers` produces no bullets (proposed), instead of sentence fragments?
-4. **Short and long:** whether both ship comes after the experiment.
+1. **Bundled modes:** bundling bundles everything. The summary stays in the bundle and is stored
+   (D2).
+2. **News:** in scope. Every content type's summary works the same way (D3).
+3. **ML bullets:** the simplest sensible option: none (D2).
+4. **Short and long:** decided along the way.
+
+Still pending: the length ranges.
