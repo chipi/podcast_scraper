@@ -305,9 +305,18 @@ The evaluation's design for the comparison (registered with it, 2026-12-22):
 
 - **Judging:** no paid judging (see the judging line above); the earlier estimate was about $120 of
   paid calls.
-- **Not yet decided by the operator:**
-  - how `mega_bundled`'s insights, topics and entities are compared with today's staged ones: (a)
-    120 more calls and a deterministic comparison; (b) a judged comparison; (c) not covered;
+- **`mega_bundled`'s insights, topics and entities** against today's staged ones: the operator
+  chose (a), a deterministic comparison, on 2026-12-22, at the 120 calls this record estimated.
+  The 120 was wrong: it counted one insight call and one KG call an episode and left out quotes,
+  entailment and the value gate. The evaluation's dry run (2026-12-22) gives about 9.8 calls an
+  episode for `staged` (insights, quotes, entailment, value gate, KG) and about 6.7 for
+  `mega_bundled` (quotes, entailment, value gate): about 990 calls and 2.75 hours of the DGX, and
+  the real `staged` count can be higher. The evaluation asked the operator for a go on that; the
+  generation (300) and judging (1,440 of 1,560) stay within the go.
+- **Transcript clip in the bundled modes:** `summarize_bundled` and `summarize_mega_bundled` clip by
+  a fixed character budget (`transcript_budget_chars(65536, 16384)`, 151,603 characters) and count
+  no tokens, as production does. On the 60, one episode is clipped (`mega_bundled`, 151,602 of
+  160,301 characters).
 - **News** (the operator, 2026-12-22): podcasts first; news is a follow-up measure after the
   podcast verdict. It needs a corpus-clone read (its own go), then 20 tuning and 40 held-out
   articles with their own S4 rubric, about 300 more calls.
