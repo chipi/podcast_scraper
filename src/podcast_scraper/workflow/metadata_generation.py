@@ -70,10 +70,16 @@ from ..utils import filesystem, llm_call_fuse
 from ..utils.log_redaction import format_exception_for_log, redact_for_log
 from ..utils.utc import utc_iso, utc_now
 from . import transcript_writes
-from .transcript_resolution import resolve_text_path, TranscriptPurpose
+from .transcript_resolution import is_adfree_body, resolve_text_path, TranscriptPurpose
 from .worklist_report import mark_worklist_completed, rss_guid
 
 logger = logging.getLogger(__name__)
+
+#: The body the summary reads, and the body its two faithfulness checks read, so all three see
+#: the same text. ANALYSIS is the ad-free body, falling back to the raw one. It was TIMELINE, so
+#: the pattern cleaner's commercial detector ran on raw text and cut real content (C197).
+#: Rollback: TIMELINE again; the detector flag follows the resolved file by itself.
+SUMMARY_INPUT_PURPOSE = TranscriptPurpose.ANALYSIS
 
 #: Why an item's enrichment stage did not run when its source may not be mined (ontology v3
 #: "Rights, per item"), as its processing manifest records it.
@@ -247,6 +253,37 @@ def _pattern_pre_clean(text: str, pattern_kwargs: Dict[str, Any]) -> str:
         return text
     cleaned: str = PatternBasedCleaner().clean(text, **pattern_kwargs)
     return cleaned
+
+
+def _cleaned_sibling(transcript_path: str) -> Path:
+    """``<dir>/<stem>.cleaned<suffix>`` beside a transcript."""
+    path = Path(transcript_path)
+    return path.parent / (path.stem + ".cleaned" + path.suffix)
+
+
+def _word_count(text: object) -> int:
+    """Words in a cleaner's output for the summary_input line; anything not text counts 0."""
+    return len(text.split()) if isinstance(text, str) else 0
+
+
+def _llm_clean_calls(processor: object) -> int:
+    """How many times ``processor`` has run its LLM cleaning stage; a cleaner without one says 0."""
+    calls = getattr(processor, "llm_clean_calls", 0)
+    return calls if isinstance(calls, int) else 0
+
+
+def _log_summary_input(
+    *, input_is_adfree: bool, llm_clean: bool, words_in: int, words_out: int
+) -> None:
+    """One line per summary, so a deploy can count what the summaries read (C197, A4)."""
+    logger.info(
+        "summary_input variant=%s detector=%s llm_clean=%s words_in=%d words_out=%d",
+        "adfree" if input_is_adfree else "raw",
+        "skipped" if input_is_adfree else "ran",
+        "on" if llm_clean else "off",
+        words_in,
+        words_out,
+    )
 
 
 def _reject_destroyed_cleaning(
@@ -2146,10 +2183,9 @@ def _build_content_metadata(
     transcript_text: Optional[str] = None
     if transcript_file_path and output_dir:
         try:
-            # TIMELINE: the summary being checked was written from the canonical body, so
-            # the check reads the same one (#2170).
+            # The body the summary was written from, so the check reads the same one (#2170).
             resolved = resolve_text_path(
-                output_dir, transcript_file_path, purpose=TranscriptPurpose.TIMELINE
+                output_dir, transcript_file_path, purpose=SUMMARY_INPUT_PURPOSE
             )
             if resolved is not None:
                 transcript_text = resolved.read_text(encoding="utf-8")
@@ -2670,17 +2706,25 @@ def _generate_episode_summary(  # noqa: C901
         )
         return None, call_metrics
 
-    # TIMELINE, i.e. the canonical body: the summariser has its OWN ad removal (the
-    # PatternBasedCleaner below, whose output it saves as `.cleaned.txt`), so it wants the
-    # full text rather than the ad-free base. That was previously true only because this
-    # joined the stored path with no variant logic at all; routing it through the resolver
-    # makes it a decision without changing the answer (#2170).
+    # The ad-free body when it exists (C197). The pattern cleaner below still runs on it,
+    # without its commercial detector: the ad cut already removed the ads, and the detector cut
+    # real content from what was left.
     resolved_transcript = resolve_text_path(
-        output_dir, transcript_file_path, purpose=TranscriptPurpose.TIMELINE
+        output_dir, transcript_file_path, purpose=SUMMARY_INPUT_PURPOSE
     )
     full_transcript_path = str(
         resolved_transcript
         if resolved_transcript is not None
+        else os.path.join(output_dir, transcript_file_path)
+    )
+    # `.cleaned.txt` keeps the canonical body's name (`<base>.cleaned.txt`, never
+    # `<base>.adfree.cleaned.txt`): only its text moved to the ad-free one.
+    canonical_transcript = resolve_text_path(
+        output_dir, transcript_file_path, purpose=TranscriptPurpose.TIMELINE
+    )
+    cleaned_transcript_path = _cleaned_sibling(
+        str(canonical_transcript)
+        if canonical_transcript is not None
         else os.path.join(output_dir, transcript_file_path)
     )
     try:
@@ -2706,6 +2750,12 @@ def _generate_episode_summary(  # noqa: C901
             "host_speaker_id": host_speaker_id,
             "crosspromo_cue_patterns": cfg.crosspromo_cue_patterns,
         }
+    # From the file that was read, never from the purpose: ANALYSIS falls back to the raw body,
+    # and the raw body still needs the detector.
+    input_is_adfree = resolved_transcript is not None and is_adfree_body(resolved_transcript)
+    if input_is_adfree:
+        pattern_clean_kwargs["input_is_adfree"] = True
+    words_in = _word_count(transcript_text)
 
     # Use provider if available (preferred path)
     if summary_provider is not None:
@@ -2804,6 +2854,12 @@ def _generate_episode_summary(  # noqa: C901
                     result = _mega_call()
                     if result is not None:
                         _resummarize = _mega_call
+                        _log_summary_input(
+                            input_is_adfree=input_is_adfree,
+                            llm_clean=False,
+                            words_in=words_in,
+                            words_out=_word_count(pattern_cleaned),
+                        )
                     else:
                         # Provider returned something unexpected (not a MegaBundleResult
                         # instance). Contract violation — warn so ops notices, fall
@@ -2903,13 +2959,17 @@ def _generate_episode_summary(  # noqa: C901
 
                     _resummarize = _bundled_call
                     result = _resummarize()
+                    if result is not None:
+                        _log_summary_input(
+                            input_is_adfree=input_is_adfree,
+                            llm_clean=False,
+                            words_in=words_in,
+                            words_out=_word_count(pattern_cleaned),
+                        )
                     cleaned_for_file = pattern_cleaned
                     if cfg.save_cleaned_transcript:
                         try:
-                            transcript_path_obj = Path(full_transcript_path)
-                            cleaned_path = transcript_path_obj.parent / (
-                                transcript_path_obj.stem + ".cleaned" + transcript_path_obj.suffix
-                            )
+                            cleaned_path = cleaned_transcript_path
                             transcript_writes.write_transcript_text(cleaned_path, cleaned_for_file)
                             logger.debug(
                                 "[%s] Saved cleaned transcript to: %s",
@@ -2947,6 +3007,7 @@ def _generate_episode_summary(  # noqa: C901
                     # Default to pattern-based cleaner
                     cleaning_processor = stage_hooks.transcript_cleaner("pattern")
 
+                llm_clean_calls_before = _llm_clean_calls(cleaning_processor)
                 cleaning_started = time.perf_counter()
                 try:
                     # Each kind of cleaner gets what it takes (the provider for the LLM ones).
@@ -2966,6 +3027,12 @@ def _generate_episode_summary(  # noqa: C901
                 cleaned_text = _reject_destroyed_cleaning(
                     transcript_text, cleaned_text, episode_idx, cleaning_processor
                 )
+                _log_summary_input(
+                    input_is_adfree=input_is_adfree,
+                    llm_clean=_llm_clean_calls(cleaning_processor) > llm_clean_calls_before,
+                    words_in=words_in,
+                    words_out=_word_count(cleaned_text),
+                )
                 # Safely get lengths for logging (handle Mock objects in tests)
                 try:
                     original_len = len(transcript_text) if transcript_text else 0
@@ -2983,10 +3050,7 @@ def _generate_episode_summary(  # noqa: C901
                 # Save cleaned transcript to separate file if configured
                 if cfg.save_cleaned_transcript:
                     try:
-                        transcript_path_obj = Path(full_transcript_path)
-                        cleaned_path = transcript_path_obj.parent / (
-                            transcript_path_obj.stem + ".cleaned" + transcript_path_obj.suffix
-                        )
+                        cleaned_path = cleaned_transcript_path
                         transcript_writes.write_transcript_text(cleaned_path, cleaned_text)
                         logger.debug(
                             "[%s] Saved cleaned transcript to: %s",
@@ -4079,9 +4143,9 @@ def _reconcile_entities_in_summary(
     transcript_text_for_check = None
     if transcript_file_path:
         try:
-            # TIMELINE, for the same reason as the other faithfulness read (#2170).
+            # The summary's own body, for the same reason as the other faithfulness read (#2170).
             resolved = resolve_text_path(
-                output_dir, transcript_file_path, purpose=TranscriptPurpose.TIMELINE
+                output_dir, transcript_file_path, purpose=SUMMARY_INPUT_PURPOSE
             )
             if resolved is None:
                 raise FileNotFoundError(os.path.join(output_dir, transcript_file_path))

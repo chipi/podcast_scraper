@@ -88,6 +88,15 @@ def adfree_transcript_relpath(transcript_relpath: str) -> str:
     return f"{base}{ADFREE_SUFFIX}{ext or '.txt'}"
 
 
+def is_adfree_body(path: Union[str, Path]) -> bool:
+    """Whether a resolved body is the ad-free one, read from its file name (``<base>.adfree.txt``).
+
+    The summary derives "skip the commercial detector" from this, never from the purpose it
+    asked for: ANALYSIS falls back to the raw body when no ad-free file exists (C197).
+    """
+    return os.path.splitext(str(path))[0].lower().endswith(ADFREE_SUFFIX)
+
+
 def anon_transcript_relpath(transcript_relpath: str) -> str:
     """``transcripts/01 - ep.txt`` -> ``transcripts/01 - ep.anon.txt`` (D-40)."""
     base, ext = os.path.splitext(transcript_relpath)
@@ -363,7 +372,7 @@ def load_transcript(
 
     chosen = root / chosen_rel
     base = os.path.splitext(str(chosen))[0]
-    is_adfree = os.path.splitext(chosen_rel)[0].lower().endswith(ADFREE_SUFFIX)
+    is_adfree = is_adfree_body(chosen_rel)
     return ProcessingTranscript(
         text=_read_text(chosen),
         segments=_segments_list(_read_json(base + ".segments.json")),

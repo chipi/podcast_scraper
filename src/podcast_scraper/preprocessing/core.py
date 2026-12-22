@@ -233,6 +233,7 @@ def remove_sponsor_blocks(
     diarization_segments: Optional[List[dict]] = None,
     host_speaker_id: Optional[str] = None,
     confidence_threshold: Optional[float] = None,
+    input_is_adfree: bool = False,
 ) -> str:
     """Remove sponsor/advertisement blocks from transcript.
 
@@ -244,10 +245,16 @@ def remove_sponsor_blocks(
         text: Transcript text potentially containing sponsor blocks
         diarization_segments: Optional timed segments with speaker ids
         host_speaker_id: Optional host speaker id for diarization-enhanced detection
+        input_is_adfree: The text is the ad-free body, so it is returned as it is. The detector
+            cut real content from text the ad cut had already cleaned, 5% or more of the words
+            on about a quarter of the eval cup's items (C197).
 
     Returns:
         Text with sponsor blocks removed
     """
+    if input_is_adfree:
+        return text
+
     from .. import stage_hooks
 
     return stage_hooks.remove_commercials(
@@ -582,6 +589,7 @@ def clean_for_summarization(
     host_speaker_id: Optional[str] = None,
     confidence_threshold: Optional[float] = None,
     crosspromo_cue_patterns: Optional[List[str]] = None,
+    input_is_adfree: bool = False,
 ) -> str:
     """High-level cleaner for BOTH:
       - offline .cleaned.txt generation
@@ -601,6 +609,8 @@ def clean_for_summarization(
 
     Args:
         text: Raw transcript text
+        input_is_adfree: The text is the ad-free body: step 4 (the commercial detector) is
+            skipped; every other step runs (C197).
 
     Returns:
         Cleaned transcript text ready for summarization
@@ -637,6 +647,7 @@ def clean_for_summarization(
         diarization_segments=diarization_segments,
         host_speaker_id=host_speaker_id,
         confidence_threshold=confidence_threshold,
+        input_is_adfree=input_is_adfree,
     )
     text = remove_outro_blocks(text)
     text = remove_summarization_artifacts(text)
