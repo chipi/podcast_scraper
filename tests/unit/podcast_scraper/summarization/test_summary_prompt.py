@@ -23,7 +23,7 @@ def test_the_short_form_asks_for_three_sentences_in_todays_length() -> None:
 
 def test_the_long_form_asks_for_paragraphs_in_order() -> None:
     spec = summary_spec("long")
-    assert "4 to 6 paragraphs" in spec and "250 to 650 words" in spec
+    assert "4 to 5 paragraphs of 3 to 4 sentences each" in spec and "250 to 650 words" in spec
     assert "in the order it comes up" in spec
     assert "except recurring guests" in spec
 
@@ -116,3 +116,10 @@ def test_every_bundled_prompt_asks_for_the_summary_by_the_shared_spec(provider: 
             and "2-4 paragraphs" not in text
             and "4-6 paragraphs" not in text
         )
+
+
+@pytest.mark.parametrize("form", SUMMARY_FORMS)
+def test_the_prompt_itself_uses_no_quotation_marks(form: str) -> None:
+    system, user = summary_prompts(form, transcript="T", title=None)
+    assert '"' not in system + user
+    assert "never use quotation marks" in system

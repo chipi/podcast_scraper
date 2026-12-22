@@ -1,14 +1,14 @@
 {% if form == "long" -%}
-- Write {{ paragraphs_min | default(4) }} to {{ paragraphs_max | default(6) }} paragraphs of plain prose, {{ words_min | default(250) }} to {{ words_max | default(650) }} words in total, with a blank line between paragraphs.
+- Write {{ paragraphs_min | default(4) }} to {{ paragraphs_max | default(5) }} paragraphs of {{ sentences_min | default(3) }} to {{ sentences_max | default(4) }} sentences each, {{ words_min | default(250) }} to {{ words_max | default(650) }} words in total, with a blank line between paragraphs.
 - Cover every major segment of the episode, in the order it comes up.
 - Anchor each paragraph in specific claims, data points or named things from the transcript.
 - Where a speaker explicitly changes position (they used to think one thing and now think another), say so as its own point.
 - Name recurring guests (anyone the host refers back to from an earlier episode).
 {%- else -%}
-- Write exactly {{ sentences | default(3) }} sentences in one paragraph, at most {{ words_max | default(70) }} words in total.
+- Write exactly {{ sentences | default(3) }} sentences in one paragraph, each under {{ sentence_words_max | default(20) }} words, at most {{ words_max | default(70) }} words in total.
 - Say what the episode is about and its main thread, so a reader can decide whether to listen.
 {%- endif %}
-- Begin with what the episode is about and its central argument or premise, not with "In this episode" or "The hosts discuss".
+- Begin with what the episode is about and its central argument or premise, not with a stock opener such as In this episode or The hosts discuss.
 - Keep the episode's own terms, concept names and product names exactly as the transcript uses them.
 - Use only what the transcript supports. Do not add facts, opinions or context from elsewhere.
 - Leave out sponsorships, ads, promotions and housekeeping.
