@@ -285,7 +285,10 @@ _TODO_
   Eval's count.
 - Stored summaries over 8 bullets (104) are not changed by this record.
 - The `bundled` and `mega_bundled` pipeline modes: their prompts keep their own bullet counts
-  (6-8 and 4-6), and D was measured only on the `staged` prompt.
+  (6-8 and 4-6), and D was measured only on the `staged` prompt. They align under item 64, which
+  owns the bullet count in those prompts after a measure on them with their profiles' models
+  (`cloud_thin`, `cloud_quality`); no prompt text changes before that measure (database,
+  2026-12-22).
 - Whether the parser should cap or drop near-duplicates is left to Eval's measure.
 - The summary model change (#2799) is separate; a new model may change B1-B5 again.
 - Whether any gating scoreboard number reads summary bullets: neither Eval nor I found one; the app
