@@ -260,6 +260,28 @@ def _embed(text: str, model_id: str, *, allow_download: bool) -> List[float]:
     return [float(x) for x in cast(List[float], vec)]
 
 
+def _embed_many(
+    texts: List[str], model_id: str, *, allow_download: bool, batch_size: int = 64
+) -> Any:
+    """``texts`` in one encode call, as a float32 array of shape ``(len(texts), dim)``: the news
+    tables' batch form of :func:`_embed`, whose per-row Python float lists cost about 12 KB a row
+    against 1.5 KB as float32 (rhx, 2026-12-22: 113,223 news rows held 2.5 GiB before the write)."""
+    import numpy as np
+
+    cfg = _config.Config()
+    vecs = embedding_loader.encode(
+        list(texts),
+        model_id,
+        return_numpy=True,
+        batch_size=batch_size,
+        allow_download=allow_download,
+        remote_endpoint=cfg.vector_embedding_endpoint,
+        provider=cfg.vector_embedding_provider,
+    )
+    arr = np.asarray(vecs, dtype=np.float32)
+    return arr.reshape(len(texts), -1)
+
+
 def _episode_fingerprint(rows: List[Tuple[str, str, dict]], model_id: str) -> str:
     """Content hash of an episode's embeddable rows (D8).
 
