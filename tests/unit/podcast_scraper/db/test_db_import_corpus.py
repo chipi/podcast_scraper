@@ -74,7 +74,7 @@ def test_an_imported_item_takes_the_stage_rows_written_before_it(
     item_id = conn.execute(
         select(content_items.c.item_id).where(content_items.c.natural_id == natural_id)
     ).scalar_one()
-    stages = dict(
+    stages: dict[str, int | None] = dict(
         conn.execute(
             select(processing_stages.c.detail["episode_id"].astext, processing_stages.c.item_id)
         ).all()
