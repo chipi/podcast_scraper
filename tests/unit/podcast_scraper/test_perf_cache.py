@@ -306,6 +306,33 @@ class TestStaleWhileRebuilding:
         assert peak[0] == 1
 
 
+class TestBuildCounts:
+    """Where each build ran, for a test that warms the caches and then asserts the requests after
+    it built nothing (database's stall plan, 2026-12-22, batch-4 test 1)."""
+
+    def test_a_miss_builds_on_the_callers_thread(self):
+        perf_cache.get_or_compute("b", "k", 1.0, lambda: "v")
+        perf_cache.get_or_compute("b", "k", 1.0, lambda: "v")
+        s = perf_cache.stats()["b"]
+        assert (s["inline_builds"], s["background_builds"], s["failed_builds"]) == (1, 0, 0)
+
+    def test_a_stale_rebuild_builds_on_the_background_thread(self):
+        perf_cache.get_or_compute("b", "k", 1.0, lambda: "old", stale_ok=True)
+        assert perf_cache.get_or_compute("b", "k", 2.0, lambda: "new", stale_ok=True) == "old"
+        assert perf_cache.wait_for_rebuilds()
+        s = perf_cache.stats()["b"]
+        assert (s["inline_builds"], s["background_builds"], s["failed_builds"]) == (1, 1, 0)
+
+    def test_a_build_that_raises_is_counted_as_failed(self):
+        def boom():
+            raise RuntimeError("canceled by statement timeout")
+
+        with pytest.raises(RuntimeError):
+            perf_cache.get_or_compute("b", "k", 1.0, boom)
+        s = perf_cache.stats()["b"]
+        assert (s["inline_builds"], s["background_builds"], s["failed_builds"]) == (1, 0, 1)
+
+
 class TestNoStaleValueAcrossAnUnpublish:
     """RFC-138 §3 (database, 2026-12-12): any stale_ok value built before an item became not
     public can show it to a listener, whatever it caches; the reader waits for the current one."""
@@ -329,8 +356,64 @@ class TestNoStaleValueAcrossAnUnpublish:
         assert perf_cache.wait_for_rebuilds()
 
     def test_with_nothing_known_at_the_values_token_the_reader_waits(self, hidden):
-        perf_cache.get_or_compute("swr", "k", 1.0, lambda: "old", stale_ok=True)
+        # Built without stale_ok, the value carries no record of what was hidden when it was built.
+        perf_cache.get_or_compute("swr", "k", 1.0, lambda: "old")
         assert perf_cache.get_or_compute("swr", "k", 2.0, lambda: "new", stale_ok=True) == "new"
+
+    def test_a_value_under_a_token_no_one_noted_serves_stale_by_what_it_was_built_under(
+        self, hidden
+    ):
+        # A cache on a hashed token (corpus_trending's) has no note_hidden entry: before
+        # 2026-12-22 every reader then waited for every rebuild, and a burst stacked behind it.
+        # The first value carries no record (nothing was read before it); the reader that waits
+        # for the next one has read what is hidden, and that value carries it.
+        perf_cache.get_or_compute("swr", "k", 1.0, lambda: "v1", stale_ok=True)
+        assert perf_cache.get_or_compute("swr", "k", 2.0, lambda: "v2", stale_ok=True) == "v2"
+        assert 2.0 not in perf_cache._HIDDEN_AT
+        assert perf_cache.get_or_compute("swr", "k", 3.0, lambda: "v3", stale_ok=True) == "v2"
+        assert perf_cache.wait_for_rebuilds()
+        assert perf_cache.cache_peek("swr", "k", 3.0) == "v3"
+
+    def test_an_unpublish_after_the_build_still_makes_the_reader_wait(self, hidden):
+        perf_cache.get_or_compute("swr", "k", 1.0, lambda: "v1", stale_ok=True)
+        assert perf_cache.get_or_compute("swr", "k", 2.0, lambda: "v2", stale_ok=True) == "v2"
+        hidden[0] = frozenset({7})
+        assert perf_cache.get_or_compute("swr", "k", 3.0, lambda: "v3", stale_ok=True) == "v3"
+
+    def test_what_was_hidden_is_read_before_the_build_reads_its_rows(self, hidden):
+        # An unpublish during the build is not counted as hidden at the build: the value can hold
+        # the item, so a reader that sees it hidden waits.
+        def compute():
+            hidden[0] = frozenset({7})
+            return "built-during-unpublish"
+
+        perf_cache.get_or_compute("swr", "k", 1.0, lambda: "v1", stale_ok=True)
+        perf_cache.get_or_compute("swr", "k", 2.0, compute, stale_ok=True)
+        assert perf_cache.get_or_compute("swr", "k", 3.0, lambda: "v3", stale_ok=True) == "v3"
+
+    def test_a_stale_rebuild_carries_what_its_caller_read(self, hidden):
+        perf_cache.get_or_compute("swr", "k", 1.0, lambda: "v1", stale_ok=True)
+        perf_cache.get_or_compute("swr", "k", 2.0, lambda: "v2", stale_ok=True)
+        assert perf_cache.get_or_compute("swr", "k", 3.0, lambda: "v3", stale_ok=True) == "v2"
+        assert perf_cache.wait_for_rebuilds()
+        # v3, built in the background, carries the caller's read: a later token serves it stale.
+        assert perf_cache.get_or_compute("swr", "k", 4.0, lambda: "v4", stale_ok=True) == "v3"
+        assert perf_cache.wait_for_rebuilds()
+
+    def test_a_build_reads_nothing_itself(self, monkeypatch):
+        # The record is what the caller already read: a build adds no read of its own (the read
+        # inside each build of 2026-12-22's first try reached the database from every build).
+        calls = [0]
+
+        def counted():
+            calls[0] += 1
+            return frozenset()
+
+        monkeypatch.setattr(perf_cache, "_hidden_now", counted)
+        perf_cache.get_or_compute("swr", "k", 1.0, lambda: "v1", stale_ok=True)
+        assert calls[0] == 0
+        perf_cache.get_or_compute("plain", "k", 1.0, lambda: "v")
+        assert calls[0] == 0
 
     def test_served_from_files_the_stale_value_is_served(self, monkeypatch):
         monkeypatch.setattr(perf_cache, "_hidden_now", lambda: None)
