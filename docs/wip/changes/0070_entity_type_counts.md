@@ -315,9 +315,27 @@ Module sha256: 97107fc3cc9354978f763ab94dec6ac811b07726ef2d1e4e2a3902da7409db9f
 
 ## 11. After apply / deploy
 
-Not started.
+On prod on 2026-12-22: the apply run ok and its verify_rows ok (migration_runs.result.verify), and the shipped outcome sha256 equals the one the run was stamped with.
 
-On prod on 2026-12-22: the apply run ok and its verify_rows ok (migration_runs.result.verify), and the shipped outcome sha256 equals the one the run was stamped with. When this was recorded, the identity step (run sheet 3.12c) had stopped at its dry build and section 4 steps 1 and 2 had not run; their after-measures, check-corpus at the end of section 4 among them, are added in a later commit.
+The lock's after-measures on prod, 2026-12-22 (the run sheet; prod's values, relayed by the database
+session):
+
+- **Identity step (run sheet 3.12c), 13:47:47Z to 14:08:52Z:** build 16 published, 119,949
+  clusters, 132 canonicals moved, twin repairs 0, `write_plan` 115.5 s, total 1,257.5 s;
+  projections build 33. The dry build had counted 110 moves; the other 22 are members created
+  after build 8, and each one's live canonical equals the dry build's target.
+- **Section 4 step 1, the incremental index, 14:51:19Z to 16:38:16Z:** exit 0, peak memory 2.73
+  GiB of 6 GiB. An earlier start at 14:20:51Z exited 2 on a command-line flag and wrote nothing.
+  `check-corpus` PASS 37 of 37, `natural_id_refs` PASS.
+- **Section 4 step 2:** the feeds spec 33ea4273; `enrich` 16:41:09Z to 16:53:01Z, status ok,
+  566.6 s (`insight_density` and `insight_sentiment` 662 of 662, `guest_coappearance` and
+  `grounding_rate` 1 of 1); projections build 34; `corpus_revision` 2874; `config_hosts_feeds` 1.
+  A dry identity build after it: 0 moves, rolled back. The identity step after it: inputs
+  unchanged, build 16 stays, twin repairs 0.
+- **Run sheet 3.13 spot checks:** pass on build 16. Two wrong merges are known (squire with
+  square; one canonical of kominers) and are batch 4's item 68.
+- **Not yet run:** the player smoke rerun and the first nightly's reads (the nightly is re-enabled
+  from 2026-12-23 00:00Z). A later commit adds them if a record needs them.
 
 ## 12. Retrospective
 
