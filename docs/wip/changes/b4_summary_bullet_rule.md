@@ -199,8 +199,9 @@ today's.
 - **No served window** (`served_context_tokens()` falsy, `openai_provider.py:1927`): the clip does
   not run, and the guide's count is the only one, still one call per transcript.
 - **A clip that cuts:** the prompts are rebuilt on the clipped text, so the guide counts what the
-  model reads, which costs one more call. On these 80 (at most about 37k tokens) against prod's
-  65,536-token window no clip cuts; this is inferred from the token counts, not observed.
+  model reads, which costs one more call. On these 80 no item reaches the clip budget: Eval built
+  every request at 5df13690a and at prod's 813901e9c and found them identical on 80 of 80, D
+  included (2026-12-22).
 - **Other providers:** where `count_tokens` returns None, `estimate_tokens` (`token_budget.py:52`)
   counts. That count is pessimistic, so an episode near 3,000 or 25,000 tokens can get the next
   band's N there.
