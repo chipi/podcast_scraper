@@ -133,7 +133,15 @@ def cached_served_items(root: Path, *, viewer: Viewer) -> List[Dict[str, Any]]:
         rows_items: List[Dict[str, Any]] = _served_rows(root)["items"]
         if viewer.sees_review:
             return rows_items
-        return [i for i in rows_items if i.get("audience") == "public"]
+        # Cached with the rows: filtered on every call, each reader of a listener's list paid a
+        # pass over every served item, and a cache keyed on the list never hit (prod 2026-12-22).
+        public: List[Dict[str, Any]] = perf_cache.get_or_compute(
+            _NS + "_public",
+            str(root),
+            _held(root, _rows_token),
+            lambda: [i for i in rows_items if i.get("audience") == "public"],
+        )
+        return public
     items: List[Dict[str, Any]] = perf_cache.get_or_compute(
         _NS,
         str(root),
@@ -318,11 +326,24 @@ def _holder(root: Path, relpath: str, kind: str) -> Dict[str, Any]:
 
 def _cluster_item_ids(root: Path, cluster_id: str) -> List[str]:
     """A theme's (``tc:``) members' ``news_item_ids``."""
+    found: Dict[str, List[str]] = perf_cache.get_or_compute(
+        _NS + "_theme_items",
+        str(root),
+        perf_cache.corpus_mtime(root),
+        lambda: _every_cluster_item_ids(root),
+    )
+    return found.get(cluster_id, [])
+
+
+def _every_cluster_item_ids(root: Path) -> Dict[str, List[str]]:
+    """Every theme's members' ``news_item_ids``, read in one pass: scanned per theme, a rail asking
+    for each of its themes scanned every theme for each (prod 2026-12-22)."""
     holder = _holder(root, _THEMES_FILE, "theme")
-    ids: Dict[str, None] = {}
+    out: Dict[str, List[str]] = {}
     for cluster in holder.get("clusters") or []:
-        if not isinstance(cluster, dict) or cluster.get("graph_compound_parent_id") != cluster_id:
+        if not isinstance(cluster, dict) or not cluster.get("graph_compound_parent_id"):
             continue
+        ids = dict.fromkeys(out.get(str(cluster["graph_compound_parent_id"]), []))
         # Podcast topics (members) and news-only topics that joined by meaning (news_members,
         # themes schema 3) both carry news_item_ids.
         for member in [*(cluster.get("members") or []), *(cluster.get("news_members") or [])]:
@@ -330,7 +351,8 @@ def _cluster_item_ids(root: Path, cluster_id: str) -> List[str]:
                 for item_id in member.get("news_item_ids") or []:
                     if isinstance(item_id, str) and item_id:
                         ids[item_id] = None
-    return list(ids)
+        out[str(cluster["graph_compound_parent_id"])] = list(ids)
+    return out
 
 
 #: The storylines' membership (Common's theme-clusters enrichment, under ``data``).
@@ -342,12 +364,28 @@ def _storyline_item_ids(root: Path, storyline_id: str) -> List[str]:
     operator 2026-12-02). It replaces the 2026-11-24 union over the member topics' articles for
     news only, which brought off-subject news in through one peripheral topic (l3-review W1);
     a storyline's episodes and voices keep that rule."""
+    found: Dict[str, List[str]] = perf_cache.get_or_compute(
+        _NS + "_storyline_items",
+        str(root),
+        perf_cache.corpus_mtime(root),
+        lambda: _every_storyline_item_ids(root),
+    )
+    return found.get(storyline_id, [])
+
+
+def _every_storyline_item_ids(root: Path) -> Dict[str, List[str]]:
+    """Every storyline's scored articles, read in one pass (the first cluster of an id wins)."""
     holder = _holder(root, _STORYLINES_FILE, "storyline")
+    out: Dict[str, List[str]] = {}
     for cluster in holder.get("clusters") or []:
-        if isinstance(cluster, dict) and cluster.get("graph_compound_parent_id") == storyline_id:
-            scores = cluster.get("news_scores")
-            return [k for k in scores if isinstance(k, str)] if isinstance(scores, dict) else []
-    return []
+        if not isinstance(cluster, dict) or not cluster.get("graph_compound_parent_id"):
+            continue
+        scores = cluster.get("news_scores")
+        out.setdefault(
+            str(cluster["graph_compound_parent_id"]),
+            [k for k in scores if isinstance(k, str)] if isinstance(scores, dict) else [],
+        )
+    return out
 
 
 def news_items_in_cluster(root: Path, cluster_id: str, *, viewer: Viewer) -> List[Dict[str, Any]]:
@@ -355,10 +393,30 @@ def news_items_in_cluster(root: Path, cluster_id: str, *, viewer: Viewer) -> Lis
     first: a theme's members' ``news_item_ids``; a storyline's scored set
     (``_storyline_item_ids``). A ``serveable: none`` item is never among them."""
     if cluster_id.startswith("thc:"):
-        wanted = set(_storyline_item_ids(root, cluster_id))
+        wanted = _storyline_item_ids(root, cluster_id)
     else:
-        wanted = set(_cluster_item_ids(root, cluster_id))
-    return [i for i in cached_served_items(root, viewer=viewer) if i["item_id"] in wanted]
+        wanted = _cluster_item_ids(root, cluster_id)
+    # The cluster's few ids looked up, not every served item scanned for each cluster.
+    position = _served_position(root, viewer)
+    return [item for _, item in sorted(position[i] for i in set(wanted) if i in position)]
+
+
+def _served_position(root: Path, viewer: Viewer) -> Dict[str, Tuple[int, Dict[str, Any]]]:
+    """``item_id -> (its place, the item)`` in ``viewer``'s served list, rebuilt with that list."""
+    served = cached_served_items(root, viewer=viewer)
+    key = (str(root), viewer.value)
+    with _POSITION_LOCK:
+        hit = _POSITION.get(key)
+        if hit is not None and hit[0] is served:
+            return hit[1]
+    position = {str(i["item_id"]): (n, i) for n, i in enumerate(served)}
+    with _POSITION_LOCK:
+        _POSITION[key] = (served, position)
+    return position
+
+
+_POSITION: Dict[Tuple[str, str], Tuple[object, Dict[str, Tuple[int, Dict[str, Any]]]]] = {}
+_POSITION_LOCK = threading.Lock()
 
 
 def corpus_has_news(root: Path, *, viewer: Viewer) -> bool:

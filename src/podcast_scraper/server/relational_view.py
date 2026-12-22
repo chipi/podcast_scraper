@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import re
+import threading
 import urllib.parse
 from collections import Counter, defaultdict
 from functools import lru_cache
@@ -1064,6 +1065,27 @@ def _grouping_counts(episodes: int, items: list[dict[str, Any]]) -> dict[str, in
     return {**({CATALOG_TYPE: episodes} if episodes else {}), **dict(sorted(others.items()))}
 
 
+_TOPICS_BY_GROUPING: dict[str, tuple[object, dict[str, list[str]]]] = {}
+_TOPICS_BY_GROUPING_LOCK = threading.Lock()
+
+
+def _topics_by_grouping(group_map: Mapping[str, Any], id_key: str) -> dict[str, list[str]]:
+    """``grouping id -> its member topics``, inverted once per map (the map is cached, so held and
+    compared by identity): a rail counting each of its groupings walked every topic for each."""
+    with _TOPICS_BY_GROUPING_LOCK:
+        hit = _TOPICS_BY_GROUPING.get(id_key)
+        if hit is not None and hit[0] is group_map:
+            return hit[1]
+    out: dict[str, list[str]] = {}
+    for tid, info in group_map.items():
+        gid = info.get(id_key)
+        if isinstance(gid, str):
+            out.setdefault(gid, []).append(tid)
+    with _TOPICS_BY_GROUPING_LOCK:
+        _TOPICS_BY_GROUPING[id_key] = (group_map, out)
+    return out
+
+
 def grouping_counts(
     root: Path, grouping_id: str, kind: Literal["theme", "storyline"]
 ) -> dict[str, int]:
@@ -1077,10 +1099,9 @@ def grouping_counts(
     id_key = "cluster_id" if kind == "theme" else "storyline_id"
     index = get_kg_index(root, viewer=Viewer.PUBLIC)
     episodes: set[str] = set()
-    for tid, info in group_map.items():
-        if info.get(id_key) == grouping_id:
-            tid = index.canonical_of.get(tid, tid)
-            episodes.update(e.row.metadata_relative_path for e in index.topic_episodes(tid))
+    for tid in _topics_by_grouping(group_map, id_key).get(grouping_id, ()):
+        tid = index.canonical_of.get(tid, tid)
+        episodes.update(e.row.metadata_relative_path for e in index.topic_episodes(tid))
     return _grouping_counts(
         len(episodes), news_items_in_cluster(root, grouping_id, viewer=Viewer.PUBLIC)
     )
