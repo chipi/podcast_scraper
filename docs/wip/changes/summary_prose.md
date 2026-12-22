@@ -202,6 +202,33 @@ selects a summary prompt.
 
   **Proposed** for the time before regeneration: episodes show bullets and no Summary tab.
 
+### D5b. Choosing production's strategy, by measurement
+
+The operator, 2026-12-22: before production changes, test which strategy production needs, and
+compare it with how production works today, on quality and on performance.
+
+| Arm | Calls per episode for summary and bullets |
+| --- | --- |
+| today (baseline) | `staged`, one bullets call; the shown summary is bullets 1-2 |
+| `staged` new | a summary call and a bullets call |
+| `bundled` new | one bundle carrying clean text, title, summary and bullets |
+| `mega_bundled` new | one bundle carrying the summary, the bullets, and the insights, topics and entities |
+
+Each arm runs on production's model, on the same episodes and the same ad-free input. Each reports:
+
+- **Quality:** the summary bars (S1-S7) for the new arms, and the bullets compared with today's
+  bullets, so that moving the summary into a bundle does not cost the bullets. For `mega_bundled`,
+  the insights, topics and entities are compared with today's staged ones.
+- **Performance:**
+  - input and output tokens;
+  - calls;
+  - wall time per episode;
+  - failure and retry rate (parse failures, cut replies);
+  - the projected nightly time at today's episode volume.
+
+The operator chooses production's arm from that table. The calls on production's model need the
+operator's go and a slot agreed with production.
+
 ### D6. Order of work
 
 1. Failing tests on the path (`metadata_generation` → `corpus_catalog` → `corpus_rows`), red on
@@ -209,7 +236,7 @@ selects a summary prompt.
 2. The summary field, the deletions and the readers (Public). The extension's provider methods,
    prompts and readers follow, then the clients outside this repository.
 3. The prompts, tuned with the evaluation on the 20 qualifier episodes.
-4. The verdict on the held-out 60.
+4. The verdict on the held-out 60, and the strategy comparison (D5b) for production's choice.
 5. Merge after #2808 and #2797 (or before #2797 if it is not ready; database's ruling).
 6. The interim rows migration: remove the joined-bullets `summary_text` and `summary_short` and
    their search rows. It has its own record, an outcome table, a reviewer and the operator's go.
