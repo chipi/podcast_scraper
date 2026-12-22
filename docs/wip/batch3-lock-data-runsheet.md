@@ -638,6 +638,11 @@ on 12-17, 12-18 and 12-19 (database, from prod's logs), so prod's ledger is stil
    - For 0079 only, `cmp` passes a difference in `apply_message`'s folder path alone.
    Every plan equals rebuild 2's (`plan_sha256` per migration), with `gatecmp` `diff=0`
    everywhere else.
+7. **The driver** (batch 4 item 11): [`batch3-lock-rebuild/`](batch3-lock-rebuild/README.md)
+   holds the scripts that ran rebuilds 2 to 4, with paths, hosts and names read from a config
+   file. Given rebuild 4's values, it builds the same chain, docker commands and file paths as
+   the copy that ran rebuild 4 (16 migrations, 0 differences beyond the script renames). It has
+   not run a rebuild in this form.
 
 ## 3. The steps
 
