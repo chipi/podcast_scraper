@@ -1,7 +1,7 @@
 ---
 id: 0073_voice_records_agree
 class: full
-status: open
+status: landed
 issue: none (the operator opens issues; batch 3 item 20, database's queue, 2026-12-11)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0073_voice_records_agree.py
@@ -428,6 +428,19 @@ Public and is not checked in this record.
 0072 leaves an unnamed voice's `speaker_label` NULL (the shape 0049 left on prod); 0073's rule then
 gives every such segment its voice id. The registry applies them in order (2.8.22, then 2.8.23),
 so the chain ends consistent; 0072 is left as it is (database, 2026-12-12).
+
+## 10. Before apply / deploy
+
+The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs/wip/batch3-lock-rebuild land_receipts.sql, output sha256 31629c5d6e3ba45e), prod's run logs for each apply's span, and prod's transcript times for the operator's go; read by the prod session on 2026-12-22 and relayed by the database session):
+
+Applied on prod: 2026-12-22 08:41:47Z to 08:54:31Z, release b87eef2, migration run 26 ok, verify ok, 203281 receipts, code digest 93744e5f8d02
+Operator go: 2026-12-22 08:15:21Z
+Outcome sha256: 26cbf6f2f9f141f72e1b8e4f27f25bd0a1bbe8c1984b94f983ab16ef82901ece
+Module sha256: 2fb3e38ca2ab67791db5ca1ef65ffca014b705c08c0bcac5a26bafd0c1ad280f
+
+## 11. After apply / deploy
+
+On prod on 2026-12-22: the apply run ok and its verify_rows ok (migration_runs.result.verify), and the shipped outcome sha256 equals the one the run was stamped with. When this was recorded, the identity step (run sheet 3.12c) had stopped at its dry build and section 4 steps 1 and 2 had not run; their after-measures, check-corpus at the end of section 4 among them, are added in a later commit.
 
 ## Not covered
 

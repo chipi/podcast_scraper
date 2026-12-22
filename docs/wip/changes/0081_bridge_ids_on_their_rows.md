@@ -1,7 +1,7 @@
 ---
 id: 0081_bridge_ids_on_their_rows
 class: full
-status: open
+status: landed
 issue: none (database's request, 2026-12-15; batch 3 lock, step 10's checks)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0081_bridge_ids_on_their_rows.py
@@ -643,7 +643,12 @@ _TODO_
 
 ## 10. Before apply / deploy
 
-_TODO_
+The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs/wip/batch3-lock-rebuild land_receipts.sql, output sha256 31629c5d6e3ba45e), prod's run logs for each apply's span, and prod's transcript times for the operator's go; read by the prod session on 2026-12-22 and relayed by the database session):
+
+Applied on prod: 2026-12-22 10:13:36Z to 10:14:05Z, release b87eef2, migration run 54 ok, verify ok, 4 receipts, code digest 93744e5f8d02
+Operator go: 2026-12-22 09:54:40Z
+Outcome sha256: 2252ac301b4c5e89d52c1d5d13eb2e57a708eefb9dcfa8b501afa9ba89a728ea
+Module sha256: 40ebc9216a4dbc5414231e51378c547d1a3f5ea8cde512a80fd3eade6fb6c242
 
 ## 11. After apply / deploy
 
@@ -658,6 +663,8 @@ items; apply, run 71, ok, 4 receipts, verify ok. After it, read-only:
 - the md5 of the other 23,808 sidecars equals before (03b449b0…).
 - Not run on rhx: the undo (the receipts' bodies are the old ones; tested on fixtures and on
   c_mv_81).
+
+On prod on 2026-12-22: the apply run ok and its verify_rows ok (migration_runs.result.verify), and the shipped outcome sha256 equals the one the run was stamped with. When this was recorded, the identity step (run sheet 3.12c) had stopped at its dry build and section 4 steps 1 and 2 had not run; their after-measures, check-corpus at the end of section 4 among them, are added in a later commit.
 
 ## 12. Retrospective
 

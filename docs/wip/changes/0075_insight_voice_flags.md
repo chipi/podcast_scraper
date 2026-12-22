@@ -1,7 +1,7 @@
 ---
 id: 0075_insight_voice_flags
 class: full
-status: open
+status: landed
 issue: none (the operator opens issues; batch 3 item 20, database's queue, 2026-12-12)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0075_insight_voice_flags.py
@@ -333,3 +333,16 @@ outcome c53f9b605ece9ed31bfa6c8ebecf67a67e10c91866d430c03c5eb913aa2d1fcf. It is 
 **Outcome (2026-12-21, rebuild 3, run sheet §2):** the gate on `rhx_clone_rebuild3` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at b0a4dae7d (clean trees), 2026-12-21T09:52:25Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 728, `code_digest` `f733da511ab2…`. `src/podcast_scraper/upgrade/outcomes/0075_insight_voice_flags.json`, outcome 1c318b5f3ba178fb6431fec32d81c1c6e73e3c4000d45f82bb6e0dfe0058b087. It replaces outcome f5595088.
 
 **Outcome (2026-12-21, rebuild 4, run sheet §2):** the gate on `rhx_clone_rebuild4` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 4b1b4be63 (clean trees), 2026-12-21T15:31:03Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 728, `code_digest` `93744e5f8d02…`. `src/podcast_scraper/upgrade/outcomes/0075_insight_voice_flags.json`, outcome 550487850c9a0ae897d61990a58880a0ab8144b6fdea8a79caffb5b1a3b19f48. It replaces outcome 1c318b5f.
+
+## 10. Before apply / deploy
+
+The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs/wip/batch3-lock-rebuild land_receipts.sql, output sha256 31629c5d6e3ba45e), prod's run logs for each apply's span, and prod's transcript times for the operator's go; read by the prod session on 2026-12-22 and relayed by the database session):
+
+Applied on prod: 2026-12-22 08:59:19Z to 09:00:07Z, release b87eef2, migration run 32 ok, verify ok, 728 receipts, code digest 93744e5f8d02
+Operator go: 2026-12-22 08:15:21Z
+Outcome sha256: 550487850c9a0ae897d61990a58880a0ab8144b6fdea8a79caffb5b1a3b19f48
+Module sha256: 2656bee226000cba4651f0efcfbd8dbb7df0c60bee6b779e86758686d6937264
+
+## 11. After apply / deploy
+
+On prod on 2026-12-22: the apply run ok and its verify_rows ok (migration_runs.result.verify), and the shipped outcome sha256 equals the one the run was stamped with. When this was recorded, the identity step (run sheet 3.12c) had stopped at its dry build and section 4 steps 1 and 2 had not run; their after-measures, check-corpus at the end of section 4 among them, are added in a later commit.

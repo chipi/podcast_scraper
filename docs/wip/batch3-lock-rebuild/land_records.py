@@ -124,7 +124,9 @@ def plan(root: Path, receipts: dict) -> dict:
         lines.append(f"Module sha256: {module}")
         step10 = f"The apply, from prod's logs ({source}):\n\n" + "\n".join(lines)
         text = _put(_put(_landed(text), "10", step10), "11", after)
-        texts[rec_path] = text
+        # A section appended at the end (0075's record ends at step 8) left two blank lines there:
+        # markdownlint's MD012.
+        texts[rec_path] = text.rstrip("\n") + "\n"
     if not texts:
         raise SystemExit("receipts: no migrations")
     return texts
