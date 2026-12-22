@@ -539,6 +539,34 @@ def test_enricher_marking_cancelled_flips_run_status(tmp_path: Path) -> None:
     assert result.status == "cancelled"
 
 
+def test_a_cancelled_run_stops_before_the_next_bundle(tmp_path: Path) -> None:
+    """A cancel of the run task (Ctrl-C, a stopped job) while an episode enricher's body runs on
+    the first of three bundles: the attempt loop turned the CancelledError into a cancelled
+    result, so the enricher went on to bundles 2 and 3 and wrote their envelopes before
+    ``run()`` raised (batch 4 item 61)."""
+    entered = asyncio.Event()
+
+    class _Sleeper(_OkEnricher):
+        async def enrich(self, **kw) -> EnricherResult:
+            entered.set()
+            await asyncio.sleep(0.5)
+            return await super().enrich(**kw)
+
+    enricher = _Sleeper(_manifest("sleeper", scope=EnricherScope.EPISODE, writes="sleeper.json"))
+    executor = _build_executor(tmp_path, enrichers=[enricher])
+    bundles = [_bundle(tmp_path, stem=f"000{i} - ep") for i in (1, 2, 3)]
+
+    async def cancel_during_the_first_body() -> None:
+        task = asyncio.ensure_future(executor.run(episode_bundles=bundles))
+        await entered.wait()
+        task.cancel()
+        await task
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(cancel_during_the_first_body())
+    assert sorted(p.name for p in tmp_path.rglob("*.sleeper.json")) == []
+
+
 def test_operator_config_expected_duration_overrides_manifest(tmp_path: Path) -> None:
     """2026-08-24 audit: per-enricher ``expected_duration_s`` in operator YAML was INERT.
 
