@@ -434,7 +434,7 @@ so the chain ends consistent; 0072 is left as it is (database, 2026-12-12).
 The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs/wip/batch3-lock-rebuild land_receipts.sql, output sha256 31629c5d6e3ba45e), prod's run logs for each apply's span, and prod's transcript times for the operator's go; read by the prod session on 2026-12-22 and relayed by the database session):
 
 Applied on prod: 2026-12-22 08:41:47Z to 08:54:31Z, release b87eef2, migration run 26 ok, verify ok, 203281 receipts, code digest 93744e5f8d02
-Operator go: 2026-12-22 08:15:21Z
+Operator go: 2026-12-22 08:01:53Z (the operator's instruction to run the batch-3 chain; chain plan answered at 08:15:21Z; no migration-specific go)
 Outcome sha256: 26cbf6f2f9f141f72e1b8e4f27f25bd0a1bbe8c1984b94f983ab16ef82901ece
 Module sha256: 2fb3e38ca2ab67791db5ca1ef65ffca014b705c08c0bcac5a26bafd0c1ad280f
 
