@@ -207,9 +207,23 @@ today's.
   band's N there.
 
 **Where.** One helper, provider-agnostic, returns N for a count. Every provider that renders
-`bullets_json_v1` passes it as `bullet_guide`, so there is one template for every mode (database,
-2026-12-22). Item 64 later folds the per-provider prompt fields into one summary and one bullets
-prompt; the helper does not depend on them.
+`bullets_json_v1` passes it as `bullet_guide`: one template for every provider in the `staged`
+pipeline mode (database, 2026-12-22). That is prod's mode: its default profile `prod_dgx_full`
+sets `llm_pipeline_mode: staged` with `summary_provider: vllm`. Item 64 later folds the
+per-provider prompt fields into one summary and one bullets prompt; the helper does not depend on
+them.
+
+**Not every mode** (Ingestion, 2026-12-22; this record had said "every mode", which was false). The
+bundled modes do not render `bullets_json_v1`:
+
+- `bundled`: the 16 `*/summarization/bundled_clean_summary_{system,user}_v1.j2` templates, which
+  carry their own bullet count ("Aim for 6-8 bullets") and per-provider style examples;
+- `mega_bundled`: Common's `stages/prompting/megabundle.py:144`, "bullets: array of 4-6 strings".
+
+`cloud_thin` (`mega_bundled`) is one of prod's allowed profiles, and `cloud_quality` uses the same
+mode. Option D as measured covers the `staged` path only. Whether D's rule goes into the bundled
+templates and the megabundle prompt, as a shared bullet-rule part rendered into each (the way
+`summary_template_params()` renders item 64's summary lines), is open, and nothing here measured it.
 
 ## 5. Acceptance
 
@@ -270,6 +284,8 @@ _TODO_
 - Providers other than vllm: their N comes from the character estimate, not measured against
   Eval's count.
 - Stored summaries over 8 bullets (104) are not changed by this record.
+- The `bundled` and `mega_bundled` pipeline modes: their prompts keep their own bullet counts
+  (6-8 and 4-6), and D was measured only on the `staged` prompt.
 - Whether the parser should cap or drop near-duplicates is left to Eval's measure.
 - The summary model change (#2799) is separate; a new model may change B1-B5 again.
 - Whether any gating scoreboard number reads summary bullets: neither Eval nor I found one; the app
