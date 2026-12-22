@@ -107,8 +107,22 @@ use #2808's ad-free input.
   Length is not merit inside the range. If calibration forces a change, the changed judge gets a
   new scorer id; the old one is never edited. The operator reads about 10 pairs blind before
   S4 and S5 are trusted.
-- **Length ranges:** pending the operator. Proposed: short, one paragraph of 60-180 words; long,
-  4-6 paragraphs of 250-650 words.
+- **Length ranges:**
+  - **Short:** matched to what readers are shown today (the operator, 2026-12-22). On the clone's
+    3,960 rows, today's shown text (bullets 1-2) runs 45 words at p10, 55 at the median and 66
+    at p90 (324, 389 and 464 characters), with only 32 rows over 80 words. The short range is set
+    from that. Proposed: one paragraph of 45-70 words, which also fits the briefs that clip at 400
+    characters.
+  - **Long:** only if there is a place to use it (the operator asked for that to be checked).
+    Full-text readers exist: the episode page's Summary tab, the recap panel, the card's hover
+    window, the notes, capture and knowledge-base exports, the email, and this repository's
+    Workbench episode detail. Whether those layouts suit 4-6 paragraphs is not checked.
+- **Judging** (the operator, 2026-12-22; no paid judging):
+  - the deterministic bars and the performance table;
+  - a judge hosted on the same hardware ranks the arms. Every arm runs production's model, so the
+    judge's same-family bias falls on all arms alike, but it still favours production's own style
+    against an absolute standard;
+  - the operator reads about 10 pairs blind, which checks that.
 - **Scoring:** runs only under the evaluation's guard, which refuses any installed copy of this
   package other than a named checkout of this repository. A stale install scored without that
   guard on 2026-12-22.
@@ -257,13 +271,14 @@ The evaluation's design for the comparison (registered with it, 2026-12-22):
   | New `bundled` on the 60 | 60 |
   | New `mega_bundled` on the 60 | 60 |
 
-- **Judging:** about $120 of Sonnet calls (tuning, pairwise both orders, head-to-head, pointwise,
-  bullets).
+- **Judging:** no paid judging (see the judging line above); the earlier estimate was about $120 of
+  paid calls.
 - **Not yet decided by the operator:**
   - how `mega_bundled`'s insights, topics and entities are compared with today's staged ones: (a)
     120 more calls and a deterministic comparison; (b) a judged comparison; (c) not covered;
-  - the news set: a corpus-clone read, then 20 tuning and 40 held-out articles with their own S4
-    rubric, about 300 more calls.
+- **News** (the operator, 2026-12-22): podcasts first; news is a follow-up measure after the
+  podcast verdict. It needs a corpus-clone read (its own go), then 20 tuning and 40 held-out
+  articles with their own S4 rubric, about 300 more calls.
 
 ### D6. Order of work
 
