@@ -36,8 +36,8 @@ This is a pipeline change for new runs. It writes no stored rows or files, and i
   `operations_rows.record_stage` (`db/operations_rows.py:312`) stores status "ok". The GI block
   already flags its own empty case (`gi_all_gated`, `:4242`).
 - `processing_stages.status` is free text: there is no check constraint (corpus_0020 added the
-  column). I found no reader that branches on its values in Public or Common (`git grep`, at
-  813901e9c and Common 634839034).
+  column). I found no reader that branches on its values in this repository or the installed
+  extensions (`git grep`, this repository at 813901e9c).
 
 ## 2. Outcome and baseline
 
@@ -186,7 +186,8 @@ Spot checks for step 8, from the same read:
 - a real `build_artifact` on a failed reply: the manifest status, the flag and the
   `processing_stages` row all agree;
 - `parse_kg_reply` byte-identical on a sample of replies that parse today;
-- a `git grep` for status readers in Public, Common and the dashboard before "empty" ships;
+- a `git grep` for status readers in this repository, the installed extensions and the dashboard
+  before "empty" ships;
 - the 2 rehearsal events replayed, recovered 0, 1 or 2 reported.
 
 ## 6. Build
