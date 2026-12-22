@@ -1,5 +1,5 @@
 {
-  "_doc": "Which changes go through docs/guides/CORPUS_CHANGE_METHOD.md in full (operator, 2026-10-18). Read by podcast_scraper.quality.change_gate.",
+  "_doc": "Which changes go through the corpus change method (docs/guides/CORPUS_CHANGE_METHOD.md, procedure in docs/guides/CORPUS_CHANGE_HOWTO.md) in full (operator, 2026-10-18). Read by podcast_scraper.quality.change_gate.",
   "records_dir": "docs/wip/changes",
   "regime_from_migration": "0031",
   "content_code": [
