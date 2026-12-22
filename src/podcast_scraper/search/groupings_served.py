@@ -79,11 +79,27 @@ def _siblings(clusters: Sequence[Mapping[str, Any]], topic_id: str) -> List[Dict
     return []
 
 
+def _cached_by_topic(kind: int, id_key: str, label_key: str, size_key: str) -> Dict[str, Any]:
+    """:func:`_by_topic` of the cached clusters, built once per catalog token: rebuilt on every
+    call, a rail that asked it per theme or storyline rebuilt it thousands of times a request
+    (prod 2026-12-22). Shared: callers read it and never change it."""
+    from podcast_scraper.server import catalog_cache
+
+    found: Dict[str, Any] = perf_cache.get_or_compute(
+        "groupings_served_by_topic",
+        id_key,
+        catalog_cache.catalog_token(),
+        lambda: _by_topic(_clusters()[kind], id_key, label_key, size_key),
+        stale_ok=True,
+    )
+    return found
+
+
 def theme_map_by_topic(corpus_root: Path) -> Dict[str, Dict[str, Any]]:
     """``topic_id -> {cluster_id, cluster_label, cluster_size}``."""
     if not _from_rows():
         return groupings.theme_map_by_topic(corpus_root)
-    return _by_topic(_clusters()[0], "cluster_id", "cluster_label", "cluster_size")
+    return _cached_by_topic(0, "cluster_id", "cluster_label", "cluster_size")
 
 
 def theme_siblings_by_topic(corpus_root: Path, topic_id: str) -> List[Dict[str, str]]:
@@ -109,7 +125,7 @@ def storyline_map_by_topic(corpus_root: Path) -> Dict[str, Dict[str, Any]]:
     """``topic_id -> {storyline_id, storyline_label, storyline_size}``."""
     if not _from_rows():
         return groupings.storyline_map_by_topic(corpus_root)
-    return _by_topic(_clusters()[1], "storyline_id", "storyline_label", "storyline_size")
+    return _cached_by_topic(1, "storyline_id", "storyline_label", "storyline_size")
 
 
 def storyline_siblings_by_topic(corpus_root: Path, topic_id: str) -> List[Dict[str, str]]:
