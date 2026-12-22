@@ -436,6 +436,10 @@ security-bandit:
 #                    deferred to a COORDINATED upgrade: it risks the diarization/whisper stack, the
 #                    torchcodec<0.15 cap, and divergence from the baked stack-test image. Do it as a
 #                    deliberate ML-stack pass, not a drive-by here.
+#   CVE-2026-137940 (pillow 13.0.0)    — ImageMath division and modulo; no fixed release, and no repo
+#                    uses ImageMath. Ignored for this deploy on the operator's ruling (2026-12-22);
+#                    the reason in full is beside make quality's ignore below.
+#                    TODO(CVE-2026-137940): batch 4; remove when pillow ships a fix.
 # Blocking on CI, advisory locally — decided by $CI, which every CI provider sets.
 #
 # The findings are identical either way; what differs is whether they halt the run. On CI they
@@ -477,6 +481,7 @@ security-audit:
 		--ignore-vuln PYSEC-2026-2447 \
 		--ignore-vuln PYSEC-2026-3624 \
 		--ignore-vuln PYSEC-2025-194 \
+		--ignore-vuln CVE-2026-137940 \
 		$$platform_ignores; \
 	rc=$$?; \
 	[ $$rc -eq 0 ] && exit 0; \
