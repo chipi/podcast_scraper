@@ -123,6 +123,31 @@ use #2808's ad-free input.
     judge's same-family bias falls on all arms alike, but it still favours production's own style
     against an absolute standard;
   - the operator reads about 10 pairs blind, which checks that.
+
+  The judge is production's own model, served in the same slot as the generation. It judges
+  pairwise, in both orders, from the transcript and the two texts. S4 pointwise is dropped: the
+  ranking and the blind reads replace it. That is at most 1,560 judge calls (1,680 with long
+  tuning), about 3.5-11 hours estimated. A single order on the non-deciding comparisons would save
+  about 360 calls. A 5-call timing probe measures a call before the operator approves the hours
+  (the probe's go: the operator, 2026-12-22).
+
+  **The probe** (2026-12-22 10:38Z; 5 sequential calls on production's model, a quiet server):
+
+  | Call | Episode | Prompt tokens | Output tokens | Wall time |
+  | --- | --- | --- | --- | --- |
+  | 1, cold | the longest of the 60 | 38,845 | 46 | 13.61 s |
+  | 2, candidates swapped | the same | 38,845 | 40 | 2.17 s |
+  | 3 | the same | 38,845 | 46 | 1.25 s |
+  | 4 | the shortest | 2,335 | 40 | 0.82 s |
+  | 5, swapped | the same | 2,335 | 40 | 0.72 s |
+
+  - **Prefix cache:** the server's counters show 81,056 of 121,205 prompt tokens hit (66.9%).
+  - **Projection:** with judge calls grouped by episode and the transcript first, judging takes
+    about 40-70 minutes, not the 3.5-11 hours estimated before.
+  - **Generation:** not probed. It is decode-bound, about 3-5 hours at the measured 10-30 s a call.
+  - **Not covered by the probe:** only two episodes; short candidates (long summaries add about
+    2,000 prompt tokens a call); longer judge replies; concurrency; production traffic evicting the
+    cache.
 - **Scoring:** runs only under the evaluation's guard, which refuses any installed copy of this
   package other than a named checkout of this repository. A stale install scored without that
   guard on 2026-12-22.
