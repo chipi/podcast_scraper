@@ -90,6 +90,7 @@ QUALITY_FLAGS = frozenset(
         "guest_in_title_not_placed",
         "empty_host_anchor",
         "gi_all_gated",
+        "kg_extraction_failed",  # backlog item 41: KG extraction attempted, nothing came back
     }
 )
 

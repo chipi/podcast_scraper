@@ -6,6 +6,7 @@ issue: batch 4 backlog item 41
 touches:
   - src/podcast_scraper/kg/llm_extract.py
   - src/podcast_scraper/workflow/metadata_generation.py
+  - src/podcast_scraper/workflow/processing_manifest.py
 ---
 
 # kg_backslash_quote_and_empty_status: a KG reply with a `\'` escape is read, and an empty KG says "empty"
@@ -199,7 +200,72 @@ and `\d`/`\_` stay unparsed, an unquoted value stays unparsed, an extracted KG h
 good re-run leaves no flag. That last one becomes meaningful only once "empty" exists. No source
 change until Eval registers.
 
-_TODO_
+Source, written after Eval's registration stood (c91afabeb), 2026-12-22:
+
+- `kg/llm_extract.py`:
+  - `_decode_kg_reply` parses the reply, then its trailing `{...}` block. It logs the deciding error
+    as before (`kg: reply is not valid JSON`). Only when that error is `Invalid \escape` does
+    `_read_backslash_quotes` read each `\'` inside a string as `'`, keeping every other escape pair
+    as written, and parse once more.
+  - `_parse_kg_graph` returns the graph and that count. `parse_kg_graph_response` keeps its
+    signature.
+  - `parse_kg_reply` runs the repair on the whole reply and on the #193d closed text. It sets
+    `outcome["escapes_repaired"]` on every call.
+- `workflow/metadata_generation.py`: `KnowledgeGraphMetadata.extraction_failed` (excluded from
+  the stored metadata), set by `_kg_metadata_from_payload` from `kg.io.is_failed_extraction`. When
+  it is true, the KG stage block gets status "empty" and the `kg_extraction_failed` flag. Otherwise
+  the flag is dropped.
+- `workflow/processing_manifest.py`: `kg_extraction_failed` joins `QUALITY_FLAGS`.
+
+The WARNING text it ships, which K2, K3 and K9 match (logger `podcast_scraper.kg.llm_extract`):
+
+- repaired: `kg: reply held <n> invalid \' escape(s) inside strings; read them as ' and parsed it`
+- repair failed: `kg: reply is still not valid JSON after the escape repair (<n> \' read as '):
+  <json error> (pos=<n>)`, on one line
+
+Neither line is written when json stopped on another error first, or when no `\'` sits inside a
+string. The count in the second line counts only escapes inside strings.
+
+Tests:
+
+- At c91afabeb's source, `test_kg_reply_invalid_escape.py` gives "16 failed, 7 passed". After the
+  mutants below, two tests were changed or added, so the counts differ from the 15/7 above. The
+  outside-string test now also pins the failure line's count (red today). The new test is a reply
+  json stops on before its `\'`, with no repair line (a guard, green today).
+- With the source: "23 passed".
+- All nine files that name a changed symbol: `test_metadata_corpus_sync.py`, seven kg unit files and
+  `test_processing_manifest.py`. Result: "225 passed" (2026-12-22).
+- `test_kg_reply_cut.py`'s four exact-outcome asserts gain `"escapes_repaired": 0`, as §4 said.
+
+Mutants (`replay-proven-fix` `mutate.py`, `--precheck py_compile`, over
+`test_kg_reply_invalid_escape.py` and `test_kg_reply_cut.py`). Each file was restored with a
+matching sha256, and each mutant was killed by the test named:
+
+| Mutant | Killed by |
+| --- | --- |
+| M1 `\d` repaired too | `test_other_invalid_escapes_are_not_repaired[\d]` |
+| M2 the count never rises | the 7 repair tests |
+| M3 not string-aware | `test_a_backslash_quote_outside_a_string_is_left_alone` |
+| M4 the other escape pairs lose their backslash | the two escaped-backslash tests |
+| M5 the outcome count is always 0 | `test_the_outcome_says_the_escape_was_repaired` |
+| M6 the salvage branch skips the repair | `test_a_reply_cut_at_its_budget_with_a_bad_escape_is_salvaged` |
+| M7 the status stays "ok" | `test_a_kg_with_nothing_extracted_is_empty_not_ok` |
+| M8 the flag is never dropped | `test_a_good_rerun_clears_the_flag_and_the_empty_status` |
+| M9 `extraction_failed` always false | `test_the_metadata_is_built_from_the_payload[*-True]` |
+| M10 the repair runs on any error | `test_a_reply_failing_before_its_bad_escape_is_not_repaired` |
+
+M3 and M10 first survived. Neither changes what is parsed: a `\'` outside a string is invalid JSON
+either way, and an earlier error survives the repair. Each changes only the WARNING lines K2 and K3
+count: M3 the failure line's count, M10 a false failure line. The two test changes above kill them.
+
+Not covered:
+
+- No real reply. Every reply is synthetic in the logged shape, and the two rehearsal replies were
+  not replayed (that needs the model).
+- No run through the pipeline. The status and flag are tested on the manifest builder and the
+  metadata builder, not on a pipeline run.
+- Stored metadata is not checked beyond the `exclude=True` field: no read of a stored
+  `kg` block after this change.
 
 ## 7. Measure
 

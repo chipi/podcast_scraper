@@ -254,9 +254,11 @@ def test_the_caller_is_told_how_the_reply_ended(
 ) -> None:
     params = _sink()
     _parse(raw_of(), finish=finish, params=params)
+    # escapes_repaired is always set since backlog item 41; none of these replies holds a \'.
     assert params[llm_extract.KG_OUTCOME_PARAM] == {
         "provider": "vllm",
         "finish_reason": finish,
+        "escapes_repaired": 0,
         **outcome,
     }
 
