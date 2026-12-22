@@ -229,7 +229,9 @@ def test_a_refused_projections_build_is_a_warning_naming_the_feed(
     rows: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     from podcast_scraper.db import projections
+    from podcast_scraper.server.routes import feed_audience
 
+    monkeypatch.setattr(feed_audience, "_RETRY_WAITS", (0.0, 0.0), raising=False)
     monkeypatch.setattr(projections, "after_batch", lambda: "lease_refused")
     with caplog.at_level("WARNING"):
         assert _put(rows, "public").status_code == 200
@@ -237,6 +239,73 @@ def test_a_refused_projections_build_is_a_warning_naming_the_feed(
         r.levelname == "WARNING" and _FEED in r.getMessage() and "lease_refused" in r.getMessage()
         for r in caplog.records
     )
+
+
+def test_flips_under_a_held_lease_end_with_the_last_flip_built(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Five flips 3 s apart (the rehearsal): the first build held the lease, the next four were
+    refused and never ran, so the counts missed the last flip until the next batch (batch 4 item
+    43). The flips now coalesce: one build after the lease frees, over the final state."""
+    import threading
+
+    from podcast_scraper.db import projections
+    from podcast_scraper.server.routes import feed_audience
+
+    monkeypatch.setattr(feed_audience, "_RETRY_WAITS", (0.0,), raising=False)
+    state = {"flips": 0}
+    lease = threading.Lock()
+    first_build_holds = threading.Event()
+    release = threading.Event()
+    built: list[int] = []
+
+    def after_batch() -> str:
+        if not lease.acquire(blocking=False):
+            return "lease_refused"
+        try:
+            seen = state["flips"]  # a build reads its inputs when it starts
+            if not built and not first_build_holds.is_set():
+                first_build_holds.set()
+                release.wait(10)
+            built.append(seen)
+            return "published"
+        finally:
+            lease.release()
+
+    monkeypatch.setattr(projections, "after_batch", after_batch)
+    workers = []
+    for flip in range(1, 6):
+        state["flips"] = flip
+        t = threading.Thread(
+            target=feed_audience._rebuild_projections,
+            args=(_FEED, "public" if flip % 2 else "review"),
+        )
+        t.start()
+        workers.append(t)
+        if flip == 1:
+            assert first_build_holds.wait(10)
+    release.set()
+    for t in workers:
+        t.join(10)
+    assert built[0] == 1
+    assert built[-1] == 5, f"the last flip was never built: {built}"
+    assert len(built) <= 2, f"the flips were not coalesced: {built}"
+
+
+def test_a_build_refused_by_another_holder_is_retried_not_dropped(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A batch's own build (another process) can hold the lease too: wait and build again."""
+    from podcast_scraper.db import projections
+    from podcast_scraper.server.routes import feed_audience
+
+    monkeypatch.setattr(feed_audience, "_RETRY_WAITS", (0.0, 0.0), raising=False)
+    outcomes = iter(["lease_refused", "lease_refused", "published"])
+    monkeypatch.setattr(projections, "after_batch", lambda: next(outcomes))
+    with caplog.at_level("WARNING"):
+        feed_audience._rebuild_projections(_FEED, "public")
+    assert next(outcomes, "drained") == "drained"
+    assert not [r for r in caplog.records if r.levelname == "WARNING"]
 
 
 def test_an_unpublished_show_is_gone_from_the_very_next_public_read(rows: Path) -> None:
