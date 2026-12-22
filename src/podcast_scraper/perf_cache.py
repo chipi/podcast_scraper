@@ -38,9 +38,18 @@ logger = logging.getLogger(__name__)
 _LOCK = threading.Lock()
 # namespace -> { key -> (token, value) }
 _STORE: Dict[str, Dict[Hashable, Tuple[float, Any]]] = {}
-# namespace -> [hits, misses, build_seconds_total, stale_served] — build time lets stats() report
-# whether the cache is actually EARNING its keep (time saved on hits) vs just being overhead.
+# namespace -> [hits, misses, build_seconds_total, stale_served, inline_builds, background_builds,
+# failed_builds] — build time lets stats() report whether the cache is actually EARNING its keep
+# (time saved on hits) vs just being overhead; where builds ran lets a test assert that requests
+# after a warm built nothing.
 _STATS: Dict[str, list] = {}
+_INLINE_BUILDS, _BACKGROUND_BUILDS, _FAILED_BUILDS = 4, 5, 6
+_BUILDER_NAME = "perf-cache-rebuild"
+# namespace -> { key -> the items not public when its value was built, as the caller that started
+# the build read them before it (no extra read) }; None when unknown or served from files.
+_BUILT_HIDDEN: Dict[str, Dict[Hashable, Optional[frozenset]]] = {}
+# Stale rebuilds queued: flight key -> what was hidden when the caller queued it.
+_QUEUED_HIDDEN: Dict[Tuple[str, Hashable, float], Any] = {}
 # (namespace, key, token) -> set when the build in progress for it finishes (single-flight).
 _IN_FLIGHT: Dict[Tuple[str, Hashable, float], threading.Event] = {}
 # depth > 0 on a thread inside fresh(): no stale values for it.
@@ -88,11 +97,16 @@ def _hidden_now() -> Optional[frozenset]:
     return hidden_items()
 
 
-def _may_serve_stale(token: float, hidden: Optional[frozenset]) -> bool:
-    """Call with ``_LOCK`` held."""
+def _may_serve_stale(token: float, hidden: Optional[frozenset], built: Optional[frozenset]) -> bool:
+    """Whether a value cached under ``token`` may be served stale while ``hidden`` is what is not
+    public now: only when every item hidden now was hidden when it was built. ``built`` is what
+    the value recorded at its build (:data:`_BUILT_HIDDEN`); without one, what was noted at its
+    token. A cache whose token is not the catalog's (a hash, a file's time) has nothing noted at
+    its token, so before the build record every reader of it waited for each rebuild (player-api,
+    2026-12-22). Call with ``_LOCK`` held."""
     if hidden is None:
         return True
-    then = _HIDDEN_AT.get(token)
+    then = built if built is not None else _HIDDEN_AT.get(token)
     return then is not None and hidden <= then
 
 
@@ -106,7 +120,7 @@ def _ns(namespace: str) -> Dict[Hashable, Tuple[float, Any]]:
     if store is None:
         store = {}
         _STORE[namespace] = store
-        _STATS[namespace] = [0, 0, 0.0, 0]
+        _STATS[namespace] = [0, 0, 0.0, 0, 0, 0, 0]
     return store
 
 
@@ -200,18 +214,23 @@ def get_or_compute(
                 return hit[1]
             stale = stale_ok and hit is not None and not getattr(_FRESH, "depth", 0)
             unread = stale and hidden is _UNREAD
-            if stale and not unread and hit is not None and _may_serve_stale(hit[0], hidden):
+            built = _BUILT_HIDDEN.get(namespace, {}).get(key)
+            if stale and not unread and hit is not None and _may_serve_stale(hit[0], hidden, built):
                 _STATS[namespace][3] += 1
                 if flight_key not in _IN_FLIGHT:
                     _STATS[namespace][1] += 1
                     _IN_FLIGHT[flight_key] = threading.Event()
                     _QUEUED[flight_key] = compute
+                    _QUEUED_HIDDEN[flight_key] = hidden
                     _ORDER.put(flight_key)
                     _ensure_builder()
                 return hit[1]
             in_flight = None if unread else _IN_FLIGHT.get(flight_key)
             if in_flight is not None and _QUEUED.pop(flight_key, None) is not None:
                 done = in_flight  # queued, not started: build it here rather than wait on it
+                queued_hidden = _QUEUED_HIDDEN.pop(flight_key, None)
+                if hidden is _UNREAD:
+                    hidden = queued_hidden
                 break
             if in_flight is None and not unread:
                 _STATS[namespace][1] += 1
@@ -233,7 +252,11 @@ def get_or_compute(
             done = threading.Event()
             _IN_FLIGHT[flight_key] = done
             break  # the build we waited on failed: compute ourselves
-    return _build(namespace, key, token, compute, flight_key, done)
+    # What was hidden when this caller decided to build, read before the build reads its rows; not
+    # read (nothing was cached, or no stale value was allowed): unknown, and no stale is served
+    # from the value unless its token was noted (:data:`_HIDDEN_AT`).
+    built_hidden = None if hidden is _UNREAD else hidden
+    return _build(namespace, key, token, compute, flight_key, done, built_hidden)
 
 
 def _build(
@@ -243,17 +266,28 @@ def _build(
     compute: Callable[[], Any],
     flight_key: Tuple[str, Hashable, float],
     done: threading.Event,
+    built_hidden: Optional[frozenset],
 ) -> Any:
     try:
         with _LOCK:
             generation = _generation(namespace)
+            _ns(namespace)
+            background = threading.current_thread().name == _BUILDER_NAME
+            _STATS[namespace][_BACKGROUND_BUILDS if background else _INLINE_BUILDS] += 1
         started = time.perf_counter()
-        with fresh():
-            value = compute()
+        try:
+            with fresh():
+                value = compute()
+        except BaseException:
+            with _LOCK:
+                _ns(namespace)
+                _STATS[namespace][_FAILED_BUILDS] += 1
+            raise
         elapsed = time.perf_counter() - started
         with _LOCK:
             if _generation(namespace) == generation:
                 _ns(namespace)[key] = (token, value)
+                _BUILT_HIDDEN.setdefault(namespace, {})[key] = built_hidden
                 _STATS[namespace][2] += elapsed
         return value
     finally:
@@ -266,7 +300,7 @@ def _ensure_builder() -> None:
     """Start the background builder if it is not running. Call with ``_LOCK`` held."""
     if _BUILDER and _BUILDER[0].is_alive():
         return
-    thread = threading.Thread(target=_builder_loop, name="perf-cache-rebuild", daemon=True)
+    thread = threading.Thread(target=_builder_loop, name=_BUILDER_NAME, daemon=True)
     _BUILDER[:] = [thread]
     thread.start()
 
@@ -276,12 +310,13 @@ def _builder_loop() -> None:
         flight_key = _ORDER.get()
         with _LOCK:
             compute = _QUEUED.pop(flight_key, None)
+            hidden = _QUEUED_HIDDEN.pop(flight_key, None)
             done = _IN_FLIGHT.get(flight_key)
         if compute is None or done is None:
             continue  # a caller that needed it now claimed it
         namespace, key, token = flight_key
         try:
-            _build(namespace, key, token, compute, flight_key, done)
+            _build(namespace, key, token, compute, flight_key, done, hidden)
         except Exception:  # noqa: BLE001 - the stale value keeps serving; the next caller retries
             logger.warning("perf_cache: background rebuild of %s failed", namespace, exc_info=True)
 
@@ -312,11 +347,13 @@ def clear(namespace: str | None = None) -> None:
     with _LOCK:
         if namespace is None:
             _STORE.clear()
+            _BUILT_HIDDEN.clear()
             _STATS.clear()
             _HIDDEN_AT.clear()
             _CLEARS_ALL[0] += 1
         else:
             _STORE.pop(namespace, None)
+            _BUILT_HIDDEN.pop(namespace, None)
             _STATS.pop(namespace, None)
             _CLEARS[namespace] = _CLEARS.get(namespace, 0) + 1
 
@@ -344,6 +381,11 @@ def stats() -> Dict[str, Dict[str, Any]]:
                 "avg_build_ms": round(avg_build_s * 1000.0, 1),
                 "est_saved_seconds": round(hits * avg_build_s, 2),
                 "stale_served": counters[3],
+                # Where builds ran: on the calling thread (a request, or a warmer), on the
+                # background builder (a stale value served meanwhile), and how many raised.
+                "inline_builds": counters[_INLINE_BUILDS],
+                "background_builds": counters[_BACKGROUND_BUILDS],
+                "failed_builds": counters[_FAILED_BUILDS],
             }
         return out
 
