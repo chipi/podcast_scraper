@@ -148,8 +148,8 @@ def repetitive_window(segments: Sequence[Mapping[str, Any]]) -> Optional[Dict[st
     First 10-09's last window reported 2.23 for segments whose text measures 1.47; a run where it
     passed 2.4 refused 160 s of good repair (2026-10-12). A line looping within a window is in
     the segments' text and still measures high. (A loop ACROSS windows, one line per window like
-    Camera seduta 717's "Grazie a tutti.", measures 0.65 on either count; the length guardrail is
-    what catches that.)
+    an Italian parliament sitting's invented thank-you line, measures 0.65 on either count; the
+    length guardrail is what catches that.)
     """
     windows = _decode_windows(segments)
     # Without ``seek`` the windows are unknown: each segment's reported ratio decides, as before.

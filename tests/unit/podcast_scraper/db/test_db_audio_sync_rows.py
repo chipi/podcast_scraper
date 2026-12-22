@@ -74,7 +74,7 @@ def served_as_written(
     engines.reset_engines()
     root = tmp_path / "corpus"
     _write(root, _RUN, "0001 - GUID", _episode(episode_id="guid-7", guid="guid-7"), "Hello.\n")
-    _write_kg(root, _RUN, "0001 - GUID", _kg("flightcast:07"))
+    _write_kg(root, _RUN, "0001 - GUID", _kg("examplecast:07"))
     _write(
         root,
         _RUN,
@@ -82,7 +82,7 @@ def served_as_written(
         _episode(episode_id=_NO_GUID_ID, guid=None, title="Two"),
         "Hi.\n",
     )
-    _write_kg(root, _RUN, "0002 - No GUID", _kg("flightcast:08"))
+    _write_kg(root, _RUN, "0002 - No GUID", _kg("examplecast:08"))
     _imported(url, root)
     yield root
     engines.reset_engines()

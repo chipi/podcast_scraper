@@ -9,9 +9,10 @@ a result read from one sample, a scorer that broke accents, a replay that change
 nothing on prod could trigger it. This page is the order of work and the traps, so the next
 language starts where this one ended.
 
-The measuring tools live in the private eval repo (`chipi/podcast-scraper-eval-data`; ask the
-operator for access). Paths below are relative to its root. Nothing from a publisher's transcript
-is quoted in this repo, in a commit message, or in an issue.
+The measuring tools live in the private eval repo (ask the operator for its name and
+access). Paths below are relative to its root. Nothing from a publisher's transcript
+is quoted in this repo, in a commit message, or in an issue. Four of the reference shows are
+named here by language and number (es-1, es-2, pt-1, en-1); the others by their broadcaster.
 
 ## Quick reference
 
@@ -122,7 +123,7 @@ real names twice (D12, D22's first model).
   narrow a copy.
 - GPU-host runs: 1-2 episodes; more needs approval. Before spending a GPU-host run on a
   phenomenon, check which episode carries it: the arc ran the stretched-word test on the wrong
-  Radio Ambulante episode once (D16).
+  es-2 episode once (D16).
 - A config `null` now unsets a profile value (D20); before `df5535a38` it was silently ignored.
 
 ## 4. ASR
@@ -140,7 +141,7 @@ real names twice (D12, D22's first model).
   scoring (`reference_words`, eval repo `842606a`): "[MÚSICA: …]", "[ri]", "(Laughter)",
   "(Speaking Arabic)", "(ph)" after a name spelled by ear, SWR's "(Atmo abblenden)", "[de]" words
   an editor added, "[Gabriela Llanos]" an inline speaker change. Every reference set had some;
-  Radio Ambulante 07-14 lost 30 main-voice errors to them.
+  es-2 07-14 lost 30 main-voice errors to them.
 - Measure each step's effect as `asr_bare` → `full` per episode (gap recovery, punctuation
   repair, stretched-word recovery). Whisper's sampling fallback makes two decodes differ slightly
   (ADR-161), so small deltas are noise.
@@ -154,31 +155,31 @@ real names twice (D12, D22's first model).
   it skipped. Scored against the references before shipping: adjusted errors -33, -3, -5, 0.
 - Silent gaps (`asr_silent_gap_recovery` in `.asr.json`). The diarizer misses a voice over a music
   bed, so a gap with no speaker turn was never retried: SWR's intro ("Die Kriminellen. Von Beate
-  Kroll."), RFI's ("Le journal en français facile. Adrien Delgrange."), El Hilo's date line, Rádio
-  Novelo's outro, a Throughline narrator line, all decoded word for word when cut out alone. Every
+  Kroll."), RFI's ("Le journal en français facile. Adrien Delgrange."), es-1's date line, Rádio
+  pt-1's outro, a en-1 narrator line, all decoded word for word when cut out alone. Every
   transcript gap of 3 s+ not already retried is now re-transcribed, and its text kept only when it
   holds 3+ words that are not fillers (the D16 rule; `transcription_recover_silent_gaps`). Measured
   2026-10-11 on the 24 reference episodes by cutting every gap and decoding it with the pipeline's
   clip transcriber, which on `prod_dgx_full` is the self-hosted Whisper server: main-voice adjusted errors
-  2861 -> 2761 (2780 keeping every gap); 8 episodes better (SWR 10-07 -23, Radio Ambulante 07-21
-  -26), 15 unchanged including 5 of 6 English, Rádio Novelo 09-24 +3. The 1-2 word decodes of
+  2861 -> 2761 (2780 keeping every gap); 8 episodes better (SWR 10-07 -23, es-2 07-21
+  -26), 15 unchanged including 5 of 6 English, pt-1 09-24 +3. The 1-2 word decodes of
   music gaps ("for", "Hmm.", "Episodio") were what made episodes worse without the floor. Of the
   26 gaps kept where the reference has nothing, about 18 read as real speech the publisher did not
   transcribe (foreign-language tape, songs, promos) and about 4 as invented ("That's it for this."
   over 18.6 s of music, "Bye! Bye! Bye! Bye!"); not listened to. Checked on the full chain on the
-  GPU host, main-voice adjusted: SWR 10-07 0.0454 -> 0.0402 (the estimate exactly), Throughline 10-08
+  GPU host, main-voice adjusted: SWR 10-07 0.0454 -> 0.0402 (the estimate exactly), en-1 10-08
   0.0389 -> 0.0379 (estimated 0.0362; run before the fix below). The first SWR run exposed a bug:
   a gap the diarized retry had partly covered (70.6-74.2 s of 74.0-81.2 s) was skipped whole, and
   the intro in its uncovered part was lost; retried stretches are now subtracted from a gap.
-  Two invented recoveries on Throughline packed words faster than anyone speaks ("That's it for
+  Two invented recoveries on en-1 packed words faster than anyone speaks ("That's it for
   this." in 0.26 s, 15.4 words/s; "Stay warm." 16.7 and 100) where the real ones ran 1.1-6.2,
   so a recovered segment over 8 words per second is rejected (`too_fast`), for both triggers.
 - Foreign-language tape in a recovered gap is decoded in the episode's declared language, as the
   whole episode is: the declared language is the truth, and a wrong one is caught by the language
   check (`asr_language_mismatch`), not by guessing per clip. Whisper then sometimes renders the
-  foreign speech in the episode language instead of transcribing it (Rádio Novelo 09-24: a Spanish
+  foreign speech in the episode language instead of transcribing it (pt-1 09-24: a Spanish
   bolero came back as Portuguese, "Já perfumado, e os seus lábios..."). That is the model's
-  behaviour, kept and recorded; it cost Novelo 09-24 3 main-voice errors in the measurement.
+  behaviour, kept and recorded; it cost pt-1 09-24 3 main-voice errors in the measurement.
 - To probe a span by hand, cut the episode audio at the transcript's times (preprocessing keeps
   the timeline, #1173) and compare the clip's words with the episode's words around the span,
   not with the stretched word: the episode text there is often what Whisper misheard.
@@ -201,10 +202,10 @@ messages, archive clips, songs, film. Four ways of finding them were tried; thre
 
 | tried | why it failed |
 | --- | --- |
-| a share of diarized speech (e.g. every voice >= 10%) | no cut works across shows: Senado has 6-7 reporters at 9-24% each, SWR one narrator at 70% and nothing above 6%, Radio Ambulante a long tail at 4-10%; any threshold is invented |
+| a share of diarized speech (e.g. every voice >= 10%) | no cut works across shows: Senado has 6-7 reporters at 9-24% each, SWR one narrator at 70% and nothing above 6%, es-2 a long tail at 4-10%; any threshold is invented |
 | the roster's host/guest roles | naming is tier 3 and still wrong off English (SWR's narrator, 73% of the speech, unseated); it would tie the ASR gate to a layer above it |
 | turn length (main voices speak in long turns) | field voices have 60 s turns, Senado reporters 6 s ones |
-| the publisher's labels ("Archivo de audio", "O-Ton", "Música") | works only where the publisher writes clips into the transcript (SWR, a little Radio Ambulante); named interviewees are labelled like presenters, and English publishers mark clips inconsistently (Freakonomics labels an archival clip "PRESIDENT OBAMA") |
+| the publisher's labels ("Archivo de audio", "O-Ton", "Música") | works only where the publisher writes clips into the transcript (SWR, a little es-2); named interviewees are labelled like presenters, and English publishers mark clips inconsistently (Freakonomics labels an archival clip "PRESIDENT OBAMA") |
 
 **What is used: hand tags, once per reference episode.** Every speaker label of a reference is
 tagged `main`, `tape` or `unsure` by reading the reference, in
@@ -236,7 +237,7 @@ absolute rate.
 
 - **Genre-matched, or it misleads.** On the first set French "beat the paper" because its only
   show is slowly read news, the genre closest to FLEURS; Portuguese read news (Senado) matched
-  English while Portuguese narrative (Novelo) did not. The same language spans 0.015-0.109
+  English while Portuguese narrative (pt-1) did not. The same language spans 0.015-0.109
   adjusted across shows. English must be measured on each kind of show a language is gated on:
   studio interview, read news, narrative journalism with tape.
 - **Speech rate, music share, voices and overlap per episode** are measured
@@ -244,7 +245,7 @@ absolute rate.
   voices' share), so a gate can be read against the show's nature, not only its language.
 - **No tolerance is invented.** A first proposal used "x 1.5"; it was a round number, not a
   measurement, and is withdrawn. The margin has to come from measured variation: re-decoding the
-  same audio is reproducible (Radio Ambulante 09-10 and SWR re-decoded on 2026-10-10 gave the
+  same audio is reproducible (es-2 09-10 and SWR re-decoded on 2026-10-10 gave the
   same adjusted WER to the fourth decimal), so the margin is the spread between episodes of the
   same show and genre, measured once English and each language have 3+ episodes per show.
 - **A language failing gate B only on plain misheard words** (gate A clean) gets one model
@@ -269,7 +270,7 @@ each with a human reference and its tags.
 
 | language | whole episode | main voices | note |
 | --- | --- | --- | --- |
-| es | 0.015-0.109 | 0.011-0.060 | Radio Ambulante 07-21: 0.109 whole, 0.035 main (0.033 with D16) |
+| es | 0.015-0.109 | 0.011-0.060 | es-2 07-21: 0.109 whole, 0.035 main (0.033 with D16) |
 | pt-BR | 0.023-0.068 | 0.023-0.053 | Senado unseparated |
 | de | 0.060-0.084 | 0.037-0.042 | SWR's "O-Ton" soundbites were the excess |
 | fr | 0.043-0.047 | 0.043-0.047 | unseparated |
@@ -279,7 +280,7 @@ The large whole-episode figures are tape; on main voices every language sits nea
 
 **Gate B, first result (2026-10-11): five shows pass; Senado sits on its bar (inconclusive).** English was
 measured on the two kinds of show the six non-English shows are: read news (NPR Up First) and
-narrative journalism with tape (NPR Throughline), 3 episodes each, with hand tags (eval dataset
+narrative journalism with tape (en-1), 3 episodes each, with hand tags (eval dataset
 `asr_publisher_ref_en_v1`). Each non-English show got a third episode
 (`asr_publisher_ref_nonen_v1b`). The rule, with nothing invented: a show passes when the
 **median** of its 3 episodes' main-voice adjusted WER is at most `(English median + English
@@ -289,20 +290,20 @@ that kind.
 | English, main-voice adjusted | episodes | median | range |
 | --- | --- | --- | --- |
 | read news (Up First) | 0.0217 / 0.0247 / 0.0281 | 0.0247 | 0.0064 |
-| narrative (Throughline) | 0.0224 / 0.0232 / 0.0382 | 0.0232 | 0.0158 |
+| narrative (en-1) | 0.0224 / 0.0232 / 0.0382 | 0.0232 | 0.0158 |
 | interview (80,000 Hours, for reference; no non-English show is this kind) | 0.028-0.034 | | |
 
 | show | language, ratio | kind | episodes | median | bar | margin |
 | --- | --- | --- | --- | --- | --- | --- |
-| El Hilo | es, 1.0 | narrative | 0.060 / 0.016 / 0.038 | 0.0377 | 0.0390 | 0.0013 |
-| Radio Ambulante | es, 1.0 | narrative | 0.034 / 0.011 / 0.048 | 0.0339 | 0.0390 | 0.0051 |
-| Rádio Novelo | pt, 1.02 | narrative | 0.035 / 0.029 / 0.060 | 0.0351 | 0.0399 | 0.0048 |
+| es-1 | es, 1.0 | narrative | 0.060 / 0.016 / 0.038 | 0.0377 | 0.0390 | 0.0013 |
+| es-2 | es, 1.0 | narrative | 0.034 / 0.011 / 0.048 | 0.0339 | 0.0390 | 0.0051 |
+| pt-1 | pt, 1.02 | narrative | 0.035 / 0.029 / 0.060 | 0.0351 | 0.0399 | 0.0048 |
 | SWR Wissen | de, 1.07 | narrative | 0.037 / 0.038 / 0.045 | 0.0378 | 0.0418 | 0.0040 |
 | RFI Journal en français facile | fr, 1.98 | news | 0.048 / 0.043 / 0.034 | 0.0427 | 0.0615 | 0.0188 |
 | Senado | pt, 1.02 | news | 0.053 / 0.023 / 0.032 | 0.0318 | 0.0318 | 0.00004 |
 
 Scored with the spoken and variant forms sourced from the data and the bracketed notes dropped.
-Each ruler fix helped English too (notes: Throughline 09-24 0.0254 -> 0.0224; "ok/okay": Up
+Each ruler fix helped English too (notes: en-1 09-24 0.0254 -> 0.0224; "ok/okay": Up
 First), so the bars fell with every one and Senado's margin went 0.0012 -> 0.0001 -> 0.00004.
 That last margin is inside the 4-decimal rounding of the stored WERs: Senado is ON its bar, not
 over or under it. These are the runs before the silent-gap trigger and the punctuation fix; the
@@ -310,31 +311,31 @@ one-version re-run of all 24 decides it.
 
 What this result does not show:
 
-- **The margins are inside the noise of 3 episodes.** Senado is on its bar, El Hilo 0.0013
+- **The margins are inside the noise of 3 episodes.** Senado is on its bar, es-1 0.0013
   under. One more English or non-English episode can move a median by more than that.
   The bar is as wide as English's own spread over 3 episodes, nothing more.
-- **Rádio Novelo passed only after the spoken-contraction rule.** Before it Novelo's median was
-  0.049 against 0.041. The rule was written after reading Novelo's errors (pra/para 43, tá/tava/tô
-  17 of 303 on 09-17), so it was checked on every episode: it fired on Novelo only (105, 54 and 51
+- **pt-1 passed only after the spoken-contraction rule.** Before it pt-1's median was
+  0.049 against 0.041. The rule was written after reading pt-1's errors (pra/para 43, tá/tava/tô
+  17 of 303 on 09-17), so it was checked on every episode: it fired on pt-1 only (105, 54 and 51
   words) and on no English, Spanish, French, German or Senado episode. Senado's newsreaders read
   standard Portuguese.
 - **Two code versions.** The first two episodes per show ran on 2026-10-09 code, the third on
   the branch at `23956c651` (the run records that build; the same commit is `5541acd7e` after the
   rebase onto main). Re-decoding the same audio was reproducible (above), but the chain changed
   between them; they were not re-run on one version.
-- **Residue left on the third episodes.** Novelo 09-17 (0.060 after the rule) is name spellings
+- **Residue left on the third episodes.** pt-1 09-17 (0.060 after the rule) is name spellings
   (Elder / Hélder 19, Adivaldo / Advaldo 7, Aurélio / Aurelio 7) and fillers the publisher edited
   out ("e", "né", "assim", "aí", "eu", about 60); its 20 "[ri]" notes sit in interviewees' tape
   turns, so dropping them moved the whole episode (0.097 -> 0.086), not the main voices. Senado
   10-07's 0.053 includes 10-word sign-offs ("Da Rádio Senado, …") that are in the script and not
   in the audio (a 0.12 s gap where two would be; the third, at 307 s, sits in a 5.2 s gap that
-  transcribed alone holds no words); without them it is about 0.045. Radio Ambulante 07-14
+  transcribed alone holds no words); without them it is about 0.045. es-2 07-14
   (0.048 after the notes) is about 25 name spellings (Iolany / Yolani, Azpiri / Aspiri, Annie /
   Ani), about 12 accent-only differences (cómo / como 6, sólo / solo 2), a word the reference
   spells letter by letter ("A-S-E-S-I-N-A-T-O", 9 errors), a line not in the audio ("Así lo
   afirma un hoy", no gap at 1480.86 s), and plain mishearings ("disc jokey" -> "dijoque y",
   "amoratado" -> "amor atado"). Senado 10-02's two-word deletion is the reading differing from
-  the script (order of "Câmara" and "Tribunal de Contas", and the technician's name). El Hilo
+  the script (order of "Câmara" and "Tribunal de Contas", and the technician's name). es-1
   10-09 quotes an English ad inside Spanish ("they/them"); Whisper, decoding Spanish, renders
   part of it in Spanish: a model limit.
 
@@ -342,18 +343,18 @@ What this result does not show:
 
 - Main-voice short errors (spans under 5 words) run 0.011-0.053 against English's 0.028-0.039,
   and the share that is a filler the publisher edited out is similar (2-29% against 9-23%): once
-  tape is excluded nothing is language-specific. The highest, El Hilo 09-25, is Rioplatense voseo
+  tape is excluded nothing is language-specific. The highest, es-1 09-25, is Rioplatense voseo
   written as standard Spanish ("sabés" -> "sabes"), brand names ("ChatGPT y Claude"), and fillers.
-- A long deletion can be text the publisher kept and the audio cut: El Hilo 09-25's 32 words sit
+- A long deletion can be text the publisher kept and the audio cut: es-1 09-25's 32 words sit
   where the transcript's segments run on without a gap (2126.98 s -> 2127.16 s), and appear
   nowhere else. Check the timeline before calling a deletion lost speech.
 - Untranscribed stretches left after recovery: jingles, songs, an old record, field tape, the
-  start of an interview clip. The last one (Novelo 09-24, 3609 s, on a main voice's diarized
+  start of an interview clip. The last one (pt-1 09-24, 3609 s, on a main voice's diarized
   cluster, recovery rejected as low confidence) was settled with one clip call: a German archive
   recording inside a Portuguese episode, decoded in Portuguese, which the diarizer had merged into
   a main voice. Tape. Gate A passes on the whole first set (2026-10-10).
 
-**Gate B, re-run of all 30 (2026-10-12): six shows pass; El Hilo and Camera are over.** All 30
+**Gate B, re-run of all 30 (2026-10-12): six shows pass; es-1 and Camera are over.** All 30
 reference episodes (English 6, Spanish, Portuguese, French and German 24, Italian 6) re-run on the
 branch (two builds, below), scored with `asr_publisher_reference_wer_v1.py`, gated with `asr_gate_report_v1.py`
 against the earlier runs re-scored with the same scorer.
@@ -361,27 +362,27 @@ against the earlier runs re-scored with the same scorer.
 | English, main-voice adjusted | episodes | median | range |
 | --- | --- | --- | --- |
 | read news (Up First) | 0.0217 / 0.0271 / 0.0281 | 0.0271 | 0.0064 |
-| narrative (Throughline) | 0.0224 / 0.0232 / 0.0346 | 0.0232 | 0.0122 |
+| narrative (en-1) | 0.0224 / 0.0232 / 0.0346 | 0.0232 | 0.0122 |
 
 | show | language, ratio | kind | episodes | median | bar | result |
 | --- | --- | --- | --- | --- | --- | --- |
 | Italiano ON-Air | it, 1.0 | news | 0.0074 / 0.0119 / 0.0113 | 0.0113 | 0.0335 | pass |
-| Radio Ambulante | es, 1.0 | narrative | 0.0271 / 0.0109 / 0.0475 | 0.0271 | 0.0354 | pass |
+| es-2 | es, 1.0 | narrative | 0.0271 / 0.0109 / 0.0475 | 0.0271 | 0.0354 | pass |
 | RFI Journal en français facile | fr, 1.98 | news | 0.0476 / 0.0427 / 0.0454 | 0.0454 | 0.0662 | pass |
 | SWR Wissen | de, 1.07 | narrative | 0.0287 / 0.0346 / 0.0402 | 0.0346 | 0.0379 | pass |
 | Senado | pt, 1.02 | news | 0.0534 / 0.0230 / 0.0318 | 0.0318 | 0.0343 | pass |
-| Rádio Novelo | pt, 1.02 | narrative | 0.0357 / 0.0289 / 0.0575 | 0.0357 | 0.0362 | pass by 0.0005: on the bar |
-| El Hilo | es, 1.0 | narrative | 0.0588 / 0.0157 / 0.0373 | 0.0373 | 0.0354 | over by 0.0019 |
+| pt-1 | pt, 1.02 | narrative | 0.0357 / 0.0289 / 0.0575 | 0.0357 | 0.0362 | pass by 0.0005: on the bar |
+| es-1 | es, 1.0 | narrative | 0.0588 / 0.0157 / 0.0373 | 0.0373 | 0.0354 | over by 0.0019 |
 | Camera, Question Time | it, 1.0 | news | 0.0896 / 0.0808 / 0.0919 | 0.0896 | 0.0335 | over (0.0883 with the Italian spoken forms added 2026-10-13; still over) |
 
-Against the earlier runs, main voices: 21 of 24 episodes equal or better (Radio Ambulante 07-21
+Against the earlier runs, main voices: 21 of 24 episodes equal or better (es-2 07-21
 0.0339 -> 0.0271 and SWR 0.0371 -> 0.0287 from stretched-word recovery). Worse: RFI 10-09
-(0.0344 -> 0.0454, the punctuation retry below), Up First 10-09 (53 -> 58 errors) and Novelo
+(0.0344 -> 0.0454, the punctuation retry below), Up First 10-09 (53 -> 58 errors) and pt-1
 09-24 (262 -> 267), the last two not separated from decode variance.
 
 Reading the two over:
 
-- **El Hilo** is over on one episode: 09-25 (0.0588; Rioplatense voseo written as standard
+- **es-1** is over on one episode: 09-25 (0.0588; Rioplatense voseo written as standard
   Spanish, brand names, fillers, as read on the first set). The other two are 0.0157 and 0.0373.
   A margin of 0.0019 on three episodes is inside the noise described above.
 - **Camera** is over by a factor of 2.7 and most of it is the reference. The stenographic record
@@ -455,7 +456,7 @@ out of the adjusted figures.
   `naming_publisher_reference_v1.py RUN --compare BASE`: correct / misspelled / wrong / unnamed,
   as fractions of the reference's speaking time.
 - **Repeat every relabel at least 5 times.** The LLM naming call runs at temperature 0 and still
-  answers differently between identical requests. One El Hilo episode gave correct 0.97, unnamed
+  answers differently between identical requests. One es-1 episode gave correct 0.97, unnamed
   0.53 and wrong 0.50 across 17 runs of the same code. A single run is not a result, and the arc
   reported one as one.
 - `wrong` must be 0 in every run (#876: a wrong name is worse than an unnamed voice).
@@ -477,18 +478,18 @@ out of the adjusted figures.
    - Check `units_unparsed` and `cut` before reading a mean: a reply that does not parse loses
      its whole window. 102 of 192 units on one episode were lost because claude-opus-5-5 counts
      its reasoning against `max_tokens`: at 4,096 it ran out mid-JSON (now 16,000; eval repo
-     `ad15018`). A partial score misleads: Radio Ambulante 07-21 read 4.26 with 37 units missing
+     `ad15018`). A partial score misleads: es-2 07-21 read 4.26 with 37 units missing
      and 4.10 complete.
    - Read the low units (`adequacy <= 3`), not only the mean: the errors' types say whether the
      fix is the model, the prompt, or how turns were cut into units.
    - The judge reads the ASR text as the source: it measures translation, not hearing.
-   - The judge varies too: the same El Hilo translations judged twice gave adequacy 3.58 and
+   - The judge varies too: the same es-1 translations judged twice gave adequacy 3.58 and
      3.44, low units 18 and 22 of 79. A difference of that size between two runs is the judge,
      not the translation; compare settings over repeated judgements or the same windows.
 3. **A setting that changes wording** (concurrency, model, prompt): compare against two runs of
    the unchanged setting first. If two identical serial runs already differ by N units, a
    difference of N under concurrency is not caused by concurrency.
-   - Measured for `translation_max_concurrency` (2026-10-10, El Hilo x2, two runs each, eval
+   - Measured for `translation_max_concurrency` (2026-10-10, es-1 x2, two runs each, eval
      variants `translate_fresh_serial` / `translate_fresh`): wording, serial against serial 68 of
      85 units identical, serial against 4 in flight 65-66; judged, serial 3.47-3.54 / 3.94-4.02
      adequacy, 4 in flight 3.55-3.61 / 3.97-4.02, low units 19-21 either way. No quality
@@ -496,7 +497,7 @@ out of the adjusted figures.
      1,782-2,062 s).
 4. **Anchor the judge on a human translation** before reading its numbers as good or bad:
    `translation_judge_human_v1.py DATASET` judges a publisher's own translation with the same
-   judge and windows. El Hilo (es, the one show of the first set that publishes one): adequacy
+   judge and windows. es-1 (es, the one show of the first set that publishes one): adequacy
    4.60-4.71, fluency 4.95-4.96, 0-2% low units. A careful human translation is the ceiling, not
    5. The pipeline on the same episodes: 3.45-4.12 adequacy, 18-28% low units; the gap (0.6-1.2)
    is many times the judge's noise and is where the tier-2 work is.
@@ -508,7 +509,7 @@ out of the adjusted figures.
    human anchor's main voices: 3.38-3.54 / 3.95-4.06 against 4.59 / 4.70 (five unchanged runs).
 6. **Sort the low units by cause before building a fix.** The model's output is the same run to
    run (31 of 51 low units low in all four baseline runs), so the errors are systematic and only a
-   change of input moves them. On El Hilo (2026-10-10):
+   change of input moves them. On es-1 (2026-10-10):
    - Unit length, NOT a cause after all. Units of 200+ source words were judged low 43-50% of
      the time against 12% for 50-100 words, but the judge grades a unit as a whole, so a long unit
      collects more errors per grade. Regrouping proved it (item 8): `translation_max_unit_words:
@@ -518,11 +519,11 @@ out of the adjusted figures.
    - Unpunctuated ASR text makes one "sentence" of hundreds of words (654, 339).
      `translation_max_sentence_words` cuts one at ASR segment ends; unmeasured, and with unit
      length not a cause its premise is gone.
-   - Names: the show's own title as a common noun ("en el hilo" as "the thread").
+   - Names: the show's own title as a common noun (its title, a common noun, translated as one).
    - Not fixable in code: idioms and slang the model does not know ("grandes ligas", "hacer
      agua"), and ASR errors the model invents around ("valesía").
 7. **Measure each switch alone against unchanged runs at the same code**, and repeat a run before
-   believing a single gain. Results so far (El Hilo, main-voice adequacy / low units, against
+   believing a single gain. Results so far (es-1, main-voice adequacy / low units, against
    3.38-3.54 / 11-14 and 3.95-4.06 / 7-8):
    - `translation_context_sentences: 2`: 3.42 / 12 and 4.19-4.21 / 4, two runs. A gain on
      10-02, none on 09-25. The two runs wrote identical English, so the repeat measures the
@@ -539,11 +540,11 @@ out of the adjusted figures.
    - Context and show-title protection together: 3.49 / 11 and 4.18 / 3, the fewest low units
      of any run on 10-02.
    - The same pair on the other five shows (2026-10-10, one run each, main-voice adequacy against
-     the switches-off run): Rádio Novelo 3.56/3.87 -> 3.74/3.91 (low units 47 -> 39), RFI
-     4.07/4.23 -> 3.93/4.54, Senado 4.37/4.78 -> 4.38/4.47, Radio Ambulante 4.47/4.33 ->
+     the switches-off run): pt-1 3.56/3.87 -> 3.74/3.91 (low units 47 -> 39), RFI
+     4.07/4.23 -> 3.93/4.54, Senado 4.37/4.78 -> 4.38/4.47, es-2 4.47/4.33 ->
      4.42/4.37, SWR 4.29/3.88 -> 4.28/3.79. Low units 90 -> 83 of 498. Mostly inside the 0.3 two
-     unchanged runs differ by: context helps conversational shows with short turns (El Hilo,
-     perhaps Rádio Novelo), not scripted news or documentary; show-title protection fixes its own
+     unchanged runs differ by: context helps conversational shows with short turns (es-1,
+     perhaps pt-1), not scripted news or documentary; show-title protection fixes its own
      case only. Both stay OFF in the profiles. What remains is the model's (vocabulary, idiom,
      meaning lost in long answers): the point where a model comparison is worth running.
 8. **A switch that changes how turns are cut into units changes the judge's ruler too.** The
@@ -557,9 +558,9 @@ out of the adjusted figures.
 9. **Italian, first judgement (2026-10-13)**, on the re-run of 2026-10-12, the first two episodes
    each show lists in the dataset, as for the other languages (2 per show): main-voice adequacy /
    fluency / low units: Italiano ON-Air 10-07 4.68 / 4.93 / 4 of 25, 07-01 4.24 / 4.77 / 4 of 35;
-   Camera seduta 717 3.64 / 4.56 / 12 of 56, seduta 722 3.42 / 4.50 / 29 of 62. Every unit
+   Camera sitting 717 3.64 / 4.56 / 12 of 56, seduta 722 3.42 / 4.50 / 29 of 62. Every unit
    parsed, none cut; 114,301 + 43,436 tokens. Scripted studio speech is among the best of any
-   language; the parliament is at the bottom with El Hilo 09-25. Camera's low units are the
+   language; the parliament is at the bottom with es-1 09-25. Camera's low units are the
    translator's, read on the source: invented acronym expansions ("PEFE" as an environmental
    assessment; it is the economic-financial plan; "iter" treated as an acronym; CIPES), the
    chamber's formulas taken literally ("ha facoltà di replicare" as "replicate statements",
@@ -568,8 +569,8 @@ out of the adjusted figures.
    later translation change is behind a switch that is off in the profiles, so the other
    languages' judgements stand. Outcome on the re-run: all 24 translated episodes complete
    (`units_failed: 0`). 6 units needed a retry and all passed: 3 refused as commentary ("here's
-   the translation"; El Hilo x2, Radio Ambulante), passed on the numbered retry; 3 returned fewer
-   lines than sentences (SWR x2, Rádio Novelo), passed on the third attempt.
+   the translation"; es-1 x2, es-2), passed on the numbered retry; 3 returned fewer
+   lines than sentences (SWR x2, pt-1), passed on the third attempt.
 
 ## 7. Anything that changes English output
 

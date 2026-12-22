@@ -9,7 +9,7 @@ a stage measurable you usually have to refactor it first; to fix a bug you often
 want a run on the side to prove the fix. Two windows and two contexts make that
 awkward, so the private repo mounts inside this one.
 
-The research lives in **`chipi/podcast-scraper-eval-data`** (private). It holds
+The research lives in a private repository (ask the operator for its name and access). It holds
 real episode transcripts, human-authored gold references, promoted baselines and
 run results — publisher copyright, retained for internal research. That is why it
 is a separate repo and why it is private.
@@ -18,7 +18,7 @@ is a separate repo and why it is private.
 
 ```bash
 # from the root of THIS repo
-git clone git@github.com:chipi/podcast-scraper-eval-data.git eval-data
+git clone <the eval repository's clone URL> eval-data
 
 # then read its README — it stands alone and explains the rest
 less eval-data/README.md
@@ -71,8 +71,8 @@ tempted to mount it somewhere else.
 If you would rather the private repo never sat inside this working tree at all:
 
 ```bash
-git clone git@github.com:chipi/podcast-scraper-eval-data.git ~/projects/podcast-scraper-eval-data
-ln -s ~/projects/podcast-scraper-eval-data eval-data   # still gitignored
+git clone <the eval repository's clone URL> ~/projects/eval-research
+ln -s ~/projects/eval-research eval-data   # still gitignored
 ```
 
 Same single-tree convenience, and the research is physically outside this repo —

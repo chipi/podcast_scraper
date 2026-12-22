@@ -65,7 +65,8 @@ EXPECTED_ERROR_TYPES = {
     # must be at least as loud as the plausible-wrong-language transcript it replaces.
     "UnsupportedLanguage",
     # Found by the guard once it stopped pinning the third element to 0: the transcription
-    # provider raising (Camera seduta 717, 2026-10-12, reported ok) and a validation failure.
+    # provider raising (an Italian parliament sitting, 2026-10-12, reported ok) and a validation
+    # failure.
     "TranscriptionFailed",
     "TranscriptionValidationFailed",
     # repunctuate_only: the refusals that are failures (the episode needs someone's attention)...
@@ -105,8 +106,8 @@ def _is_refusal_return(node: ast.AST) -> bool:
         return False
     # Any third element, not only the literal 0: a refusal after the download returns
     # ``False, None, bytes_downloaded``, and pinning ``0`` let the transcription-failure path
-    # through. Camera seduta 717 (2026-10-12): Whisper failed, nothing was written, and the feed
-    # reported ``episodes=3 ok=3 failed=0``.
+    # through. An Italian parliament sitting (2026-10-12): Whisper failed, nothing was written, and
+    # the feed reported ``episodes=3 ok=3 failed=0``.
     first, second, _third = elts
     return (
         isinstance(first, ast.Constant)

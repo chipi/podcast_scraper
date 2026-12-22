@@ -223,7 +223,7 @@ _OPERATOR_READ_ROUTES = (
     corpus_rollback,
 )
 # RFC-108 (not in this repository): the CURATED subset of operator-read routers safe for the PUBLIC
-# operator surface (operator.closelistening.app). This is ``_OPERATOR_READ_ROUTES`` MINUS the ones
+# operator surface (the operator host). This is ``_OPERATOR_READ_ROUTES`` MINUS the ones
 # that mutate / control:
 #   - ``index_rebuild`` (rebuilds the index — compute/write)
 #   - ``ops`` (operational controls)

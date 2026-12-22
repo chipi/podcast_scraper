@@ -284,7 +284,7 @@ class TestTranscriptlessJobsAreStillCountable(unittest.TestCase):
     resolve a transcript for ("relabel_only: no on-disk transcript to work on") arrives with an
     empty path, and every such episode then shares the key ``"None"``.
 
-    Measured on The Flip during the #2075 harness: 16 jobs, 3 of them transcript-less, 14 distinct
+    Measured on one feed during the #2075 harness: 16 jobs, 3 of them transcript-less, 14 distinct
     keys — so ``total_jobs == len(processed_job_indices)`` could never hold and the processing loop
     polled forever, both executor workers parked and all the work finished. A thread dump caught it
     at ``processing.py`` in ``_run_parallel_processing_loop`` with the main thread joined on it. The

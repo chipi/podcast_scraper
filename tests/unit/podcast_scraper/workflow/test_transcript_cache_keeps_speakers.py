@@ -2,10 +2,9 @@
 
 The cache is checked before ASR and returns before the speaker stage, so a hit skips diarization.
 Its key was audio, provider, model and preprocessing: nothing said whether the stored result had
-speakers. Batch 3 item 10 (2026-12-10): run 1 transcribed El Hilo with Public alone (no speaker
-stage), run 2 with Common loaded hit that entry, got no speakers, and translation skipped the
-episode as ``not_a_diarized_screenplay``; summary, GI and KG never ran.
-"""
+speakers. Batch 3 item 10 (2026-12-10): run 1 transcribed a Spanish show with Public alone (no
+speaker stage), run 2 with Common loaded hit that entry, got no speakers, and translation skipped
+the episode as ``not_a_diarized_screenplay``; summary, GI and KG never ran."""
 
 from __future__ import annotations
 

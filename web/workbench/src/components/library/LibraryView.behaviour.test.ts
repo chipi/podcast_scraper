@@ -111,12 +111,12 @@ describe('LibraryView — the episode list', () => {
   })
 
   it("a translated episode's row shows its source title and show name under the English (#2776 step 7)", async () => {
-    serve([ep(1, { episode_title_original: 'Episodio uno', feed_display_title_original: 'El Hilo' }), ep(2)])
+    serve([ep(1, { episode_title_original: 'Episodio uno', feed_display_title_original: 'La Trama' }), ep(2)])
     const w = await mountLibrary()
     const originals = w.findAll('[data-testid="original-text"]')
     expect(originals).toHaveLength(1)
     expect(originals[0].text()).toContain('Original title: Episodio uno')
-    expect(originals[0].text()).toContain('Original show name: El Hilo')
+    expect(originals[0].text()).toContain('Original show name: La Trama')
   })
 
   it('marks an episode of a show in review "In review" (RFC-138 §6.1, an admin\'s answer)', async () => {

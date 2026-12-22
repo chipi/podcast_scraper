@@ -1,12 +1,11 @@
 """A word stretched over speech is re-transcribed alone and replaced by the speech it hid (D16).
 
-Radio Ambulante 07-21: "¿no?" timed 15.6 s over 11.5 s of diarized speech hid a whole exchange
-the clip transcribes (about 35 words). SWR's "Europäer": the clip's words inside the span are the
-episode's NEXT words, timed later, so adding them would duplicate them. The clip and the episode's
-own words around the stretched one are aligned; only words the episode lacks replace the stretched
-word, and only when they are ``STRETCHED_MIN_EXTRA_WORDS`` or more, not fillers. Scored against
-the human references on 7 stretched words (2026-10-10): adjusted errors -33, -3, -5, 0.
-"""
+A Spanish show's 07-21 episode: "¿no?" timed 15.6 s over 11.5 s of diarized speech hid a whole
+exchange the clip transcribes (about 35 words). SWR's "Europäer": the clip's words inside the span
+are the episode's NEXT words, timed later, so adding them would duplicate them. The clip and the
+episode's own words around the stretched one are aligned; only words the episode lacks replace the
+stretched word, and only when they are ``STRETCHED_MIN_EXTRA_WORDS`` or more, not fillers. Scored
+against the human references on 7 stretched words (2026-10-10): adjusted errors -33, -3, -5, 0."""
 
 from __future__ import annotations
 
@@ -93,7 +92,7 @@ def test_a_stutter_with_fillers_is_not_more_speech(no_ffmpeg: List[tuple]) -> No
 
 
 def test_speech_the_episode_lacks_replaces_the_word_even_unheard(no_ffmpeg: List[tuple]) -> None:
-    """Radio Ambulante: the clip does not hear "¿no?" at all, only the exchange it covered."""
+    """The Spanish show: the clip does not hear "¿no?" at all, only the exchange it covered."""
     clip = _clip(
         (" Y", 2.0, 2.2), (" entonces", 2.2, 2.8), (" llegó", 2.8, 3.2), (" ella", 3.2, 3.6)
     )

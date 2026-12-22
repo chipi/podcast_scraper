@@ -208,7 +208,7 @@ def rebuild_topic_clusters(
     """Regenerate ``search/topic_clusters.json`` without a full reindex (operator surface only).
 
     Compute/write route: lives with ``index_rebuild`` so it is tailnet-only and NEVER mounted on
-    the public operator surface (``operator.closelistening.app``). Reuses the per-corpus rebuild
+    the public operator surface (the operator host). Reuses the per-corpus rebuild
     gate, so it is mutually exclusive with an index rebuild (both write ``search/``). Poll
     ``GET /api/corpus/topic-clusters`` for completion.
     """

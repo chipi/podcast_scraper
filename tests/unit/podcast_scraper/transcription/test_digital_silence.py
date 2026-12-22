@@ -1,4 +1,5 @@
-"""Digital silence at the ends of an episode is cut off before ASR (Camera seduta 717, 2026-10-12).
+"""Digital silence at the ends of an episode is cut off before ASR (an Italian parliament sitting,
+2026-10-12).
 
 717 opens with 103 s of zeros; Whisper wrote "Grazie a tutti." over the whole 66-minute sitting
 (417 words, every attempt). Cut, the same audio gave 8,957 words against a reference of 8,836.
@@ -54,7 +55,8 @@ def test_a_silence_in_the_middle_is_not_an_edge() -> None:
 
 def test_the_cut_keeps_a_margin_and_only_long_silence_counts() -> None:
     assert ds.kept_span(ds.SilentEdges(102.9, 66.0, 3972.1)) == pytest.approx((101.9, 3907.1))
-    # Throughline 10-08 opens with 2.2 s of zeros: under the minimum, nothing is cut.
+    # An English narrative show's 10-08 episode opens with 2.2 s of zeros: under the minimum,
+    # nothing is cut.
     assert ds.kept_span(ds.SilentEdges(2.2, 0.0, 2000.0)) is None
     assert ds.kept_span(ds.SilentEdges(12.0, 0.0, 2000.0)) == pytest.approx((11.0, 2000.0))
 
@@ -139,8 +141,8 @@ def test_a_real_file_is_measured_and_cut(tmp_path: Path) -> None:
 
 
 def test_gap_recovery_does_not_re_transcribe_the_cut_silence(tmp_path: Path) -> None:
-    """Camera seduta 722: silent-gap recovery added invented words in the 70 s of zeros at the
-    end."""
+    """A second parliament sitting: silent-gap recovery added invented words in the 70 s of zeros at
+    the end."""
     from podcast_scraper.transcription import gap_recovery
 
     clips: List[str] = []

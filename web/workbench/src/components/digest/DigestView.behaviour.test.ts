@@ -201,12 +201,12 @@ describe('DigestView — Recent', () => {
 
   it("a translated row shows its source title and show name under the English (#2776 step 7)", async () => {
     const { w } = await mountDigest(
-      digestOf({ rows: [row(1, { episode_title_original: 'Episodio uno', feed_display_title_original: 'El Hilo' }), row(2)] }),
+      digestOf({ rows: [row(1, { episode_title_original: 'Episodio uno', feed_display_title_original: 'La Trama' }), row(2)] }),
     )
     const originals = w.findAll('[data-testid="original-text"]')
     expect(originals).toHaveLength(1)
     expect(originals[0].text()).toContain('Original title: Episodio uno')
-    expect(originals[0].text()).toContain('Original show name: El Hilo')
+    expect(originals[0].text()).toContain('Original show name: La Trama')
   })
 
   it('arrow keys move through the rows', async () => {

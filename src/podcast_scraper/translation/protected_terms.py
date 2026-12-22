@@ -7,8 +7,8 @@ model's prompt is its own fixed template and cannot carry a glossary, so names a
 instead: each one is replaced by a numbered placeholder before the request and put back after.
 
 The translation stage protects the SHOW'S OWN TITLE only. Protecting the capitalised spans of the
-episode title and description as well (`candidate_terms` with texts) was measured on El Hilo
-(2026-10-10) and was a net loss: places that have an English name ("América Latina", "Latin
+episode title and description as well (`candidate_terms` with texts) was measured on a Spanish
+show (2026-10-10) and was a net loss: places that have an English name ("América Latina", "Latin
 America") came back untranslated, and a placeholder cost the grammar around it ("Desde [1]" as
 "Since"). The title is matched on whole words, case-blind when it has several words ("en el
 hilo"), case-sensitive when it has one ("Boca" is protected, "boca" is not).
@@ -121,8 +121,8 @@ def _pattern(term: str) -> "re.Pattern[str]":
     """Whole-word occurrences of ``term``; a ONE-word term not where a sentence starts, since a
     capitalised word there is capitalised for its position ("Apoya", "Filho" in a transcript)."""
     if " " in term:
-        # Case-blind for a multi-word name: a host says "estamos de vuelta en el hilo" of "El
-        # hilo". A one-word name stays case-sensitive -- "Central" must not take "central".
+        # Case-blind for a multi-word name: a host says "estamos de vuelta en la trama" of "La
+        # trama". A one-word name stays case-sensitive -- "Central" must not take "central".
         return re.compile(rf"(?<!\w){re.escape(term)}(?!\w)", re.IGNORECASE)
     return re.compile(rf"(?<![.!?¿¡:;\n]\s)(?<![.!?¿¡:;\n])(?<!^)(?<!\w){re.escape(term)}(?!\w)")
 

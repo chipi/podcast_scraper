@@ -31,10 +31,10 @@ def test_a_changed_source_is_served_until_the_next_run_translates_it() -> None:
 
 
 def test_no_english_an_english_equal_to_the_source_or_no_file_is_the_source() -> None:
-    assert english_of("title", "Radio Ambulante", _doc("title", "Radio Ambulante", "")) is None
-    assert english_of("title", "El Hilo", _doc("title", "El Hilo", "El Hilo")) is None
-    assert english_of("title", "El Hilo", None) is None
-    assert english_of("title", None, _doc("title", "El Hilo", "The Thread")) is None
+    assert english_of("title", "Radio Ejemplo", _doc("title", "Radio Ejemplo", "")) is None
+    assert english_of("title", "La Trama", _doc("title", "La Trama", "La Trama")) is None
+    assert english_of("title", "La Trama", None) is None
+    assert english_of("title", None, _doc("title", "La Trama", "The Plot")) is None
     assert english_of("licence", "x", _doc("licence", "x", "y")) is None
 
 

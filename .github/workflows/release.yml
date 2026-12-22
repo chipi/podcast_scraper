@@ -8,8 +8,8 @@
 #
 # The eval block is NO LONGER produced here. Steps 2-4 used to call
 # ai-experiment-pipeline.yml and ml-benchmark.yml and diff the result
-# against data/baselines/; all three moved to the private eval repo
-# (chipi/podcast-scraper-eval-data), which is where the research data
+# against data/baselines/; all three moved to the private eval repo,
+# which is where the research data
 # they read lives. The release notes now say so instead of embedding a
 # delta this repo cannot compute. Re-attaching it means running the
 # comparison there and pasting the block in, until someone wires a
@@ -108,8 +108,8 @@ jobs:
             echo "## Eval deltas"
             echo
             echo "Not computed here. The experiment runner, the benchmark and the"
-            echo "baselines they diff against live in the private eval repo"
-            echo "(chipi/podcast-scraper-eval-data). Run the comparison there and"
+            echo "baselines they diff against live in the private eval repo."
+            echo "Run the comparison there and"
             echo "paste the block in before publishing this draft."
           } > /tmp/release-notes.md
           echo "Composed /tmp/release-notes.md ($(wc -l </tmp/release-notes.md) lines)"

@@ -1,6 +1,6 @@
 """``PODCAST_SERVE_OPERATOR_PUBLIC`` — the public operator surface (RFC-108, not in this repository).
 
-`operator.closelistening.app` exposes a **curated read-only subset** of the operator
+The operator host exposes a **curated read-only subset** of the operator
 routes, each mounted with a **router-level ≥creator gate**. `index_rebuild`, `ops`, and
 the privileged flag-gated plane (jobs/operator-config/feeds) stay tailnet-only. This locks
 the exposed-vs-private split AND that the gate is enforced (unauthed → 401, never open).
@@ -18,7 +18,7 @@ from podcast_scraper.server import app as app_mod
 from podcast_scraper.server.app import create_app
 
 # critical_path so the public-surface route audit runs in test-integration-fast on PRs — not
-# just the push-to-main full suite. A mutating route leaking onto operator.closelistening.app
+# just the push-to-main full suite. A mutating route leaking onto the operator host
 # (the #1528 topic-clusters/rebuild + corpus_rollback leak) must be caught before merge, not after.
 # Pure route enumeration + a few TestClient calls; no ml_models, fits the fast-job budget.
 pytestmark = [pytest.mark.integration, pytest.mark.critical_path]

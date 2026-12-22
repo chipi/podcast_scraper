@@ -8,11 +8,11 @@ import OriginalText from './OriginalText.vue'
 describe('OriginalText (#2776 step 7)', () => {
   it('shows each source text it is given, labelled', () => {
     const w = mount(OriginalText, {
-      props: { title: 'Diez años del acuerdo', show: 'El Hilo', description: 'Una década después.' },
+      props: { title: 'Diez años del acuerdo', show: 'La Trama', description: 'Una década después.' },
     })
     const text = w.get('[data-testid="original-text"]').text()
     expect(text).toContain('Original title: Diez años del acuerdo')
-    expect(text).toContain('Original show name: El Hilo')
+    expect(text).toContain('Original show name: La Trama')
     expect(text).toContain('Original description: Una década después.')
   })
 
