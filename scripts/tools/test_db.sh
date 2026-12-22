@@ -34,14 +34,16 @@ case "${1:-}" in
     else
       # fsync off + tmpfs: the data is disposable and the suite is write-heavy.
       # log_statement=ddl: every e2e database on one of these vanished on 2026-12-20 and nothing recorded
-      # the DROP; `docker logs` now does (json-file, the engine's rotation).
+      # the DROP; `docker logs` now does (json-file, the engine's rotation), and the prefix names the
+      # user, database and application that issued it.
       docker run -d --name "$NAME" ${PODCAST_TEST_DB_NETWORK:+--network "$PODCAST_TEST_DB_NETWORK"} \
         -e POSTGRES_USER="$USER_NAME" -e POSTGRES_PASSWORD="$PASSWORD" \
         -p 127.0.0.1::5432 \
         --tmpfs /var/lib/postgresql \
         --label podcast-scraper-test-db=1 \
         "$IMAGE" -c fsync=off -c synchronous_commit=off -c full_page_writes=off \
-        -c max_connections=300 -c log_statement=ddl >/dev/null
+        -c max_connections=300 -c log_statement=ddl \
+        -c "log_line_prefix=%m [%p] %u@%d app=%a " >/dev/null
     fi
     for _ in $(seq 1 60); do
       if docker exec "$NAME" pg_isready -U "$USER_NAME" -h 127.0.0.1 >/dev/null 2>&1; then
