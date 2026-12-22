@@ -164,6 +164,11 @@ with prod's model and #2808's input:
 - **Showable:** 80 of 80. Prod's parser reads every D reply. Its ADR-148 re-roll (one, and prod
   configures no summary fallback) is not reached on these items.
 - **Bullets:** mean 6.11, median 6, max 12; 2 of 80 over 8; none at 15 or more.
+- **By band** (mean bullets, items in brackets, eval-data 65c92edb
+  `results/{qualifier20,final60}_mainparser.txt`): under 3k tokens 4.5 (8), max 6; 3k-25k 6.09
+  (65), max 12; 25k and over 8.14 (7), max 9. The two outer bands are thin (8 and 7 items).
+- **Words per bullet:** 26.09 on the qualifier, 26.59 on the final (not pooled; that needs
+  per-bullet weights), under the 45 cap.
 - **Strict-valid JSON (B6):** 74 of 80. Six replies need the parser's repair, which prod runs.
 - **Against today's prompt:** fewer bullets on most episodes, mean 8.05 down to 6.11. This is
   the operator's choice: count is not a requirement, and the guide follows length.
@@ -219,9 +224,6 @@ _TODO_
 
 - Coverage (B5, the pairwise judge) is not measured: whether 6 bullets cover what 8 did is
   unknown.
-- The per-band means on the corrected table, and words per bullet on it: the first table gave
-  about 4.7, 6.1 and 8.1 by band and about 26 words per bullet without the five replies the stale
-  parser dropped. Not re-stated on 65c92edb.
 - Providers other than vllm: their N comes from the character estimate, not measured against
   Eval's count.
 - Stored summaries over 8 bullets (104) are not changed by this record.
