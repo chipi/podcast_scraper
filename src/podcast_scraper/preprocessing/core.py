@@ -247,7 +247,7 @@ def remove_sponsor_blocks(
         host_speaker_id: Optional host speaker id for diarization-enhanced detection
         input_is_adfree: The text is the ad-free body, so it is returned as it is. The detector
             cut real content from text the ad cut had already cleaned, 5% or more of the words
-            on about a quarter of the eval cup's items (C197).
+            on about a quarter of the measured items (C197).
 
     Returns:
         Text with sponsor blocks removed

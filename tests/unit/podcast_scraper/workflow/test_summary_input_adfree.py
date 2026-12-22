@@ -1,10 +1,9 @@
 """The summary reads the ad-free text, and no commercial detector runs on it (C197, Part A).
 
-The eval cup (2026-12-21) measured the summary path: it read the canonical body (TIMELINE), so the
-pattern cleaner's CommercialDetector ran on text the ad cut had already cleaned, and cut real
-content (5% or more of the words on about a quarter of the dev items). Registration:
-``docs/wip/changes/summary_input_adfree.md`` in the platform repo, rows PA1, PA5, PA7, PA10 and
-PA11.
+A measurement on 2026-12-21 found the summary path reading the canonical body (TIMELINE), so the
+pattern cleaner's CommercialDetector ran on text the ad cut had already cleaned. It cut real
+content: 5% or more of the words on about a quarter of the measured dev items. The tests below
+pin the change's rows PA1, PA5, PA7, PA10 and PA11.
 
 - A1: the three reads that say TIMELINE today (the summary input and its two faithfulness checks)
   read ``SUMMARY_INPUT_PURPOSE`` = ANALYSIS, which falls back to the raw body.
