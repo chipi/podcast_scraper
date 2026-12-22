@@ -1,7 +1,7 @@
 ---
 id: 0080_host_names_guarded
 class: full
-status: open
+status: landed
 issue: none (the operator opens issues; batch 3, database's order 2026-12-12, the operator's choice of right.json)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0080_host_names_guarded.py
@@ -1212,9 +1212,16 @@ Run steps, after 0079 (database, 2026-12-12; 0079 runs after Common's m0062):
    not measured an index run for 0080's 2,077.
 4. Undo: `upgrade undo --migration 0080_host_names_guarded`, proven exact on the copy (§7).
 
+The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs/wip/batch3-lock-rebuild land_receipts.sql, output sha256 31629c5d6e3ba45e), prod's run logs for each apply's span, and prod's transcript times for the operator's go; read by the prod session on 2026-12-22 and relayed by the database session):
+
+Applied on prod: 2026-12-22 10:03:03Z to 10:09:07Z, release b87eef2, migration run 51 ok, verify ok, 87919 receipts, code digest 93744e5f8d02
+Operator go: 2026-12-22 09:54:40Z
+Outcome sha256: e0bc2ad25c1680353e64a7dec8bf5a841a084eb73de0eb238fdc23b4e8d991cf
+Module sha256: f00176c36cf4506dfbbb08dc21eeabd3e17366cdd8b78ec4b1d79c343bea770f
+
 ## 11. After apply / deploy
 
-_TODO_
+On prod on 2026-12-22: the apply run ok and its verify_rows ok (migration_runs.result.verify), and the shipped outcome sha256 equals the one the run was stamped with. When this was recorded, the identity step (run sheet 3.12c) had stopped at its dry build and section 4 steps 1 and 2 had not run; their after-measures, check-corpus at the end of section 4 among them, are added in a later commit.
 
 ## 12. Retrospective
 
