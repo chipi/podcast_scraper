@@ -1198,6 +1198,14 @@ class GeminiProvider(ExtensibleProvider):
             model=self.summary_model,
         )
         content = (getattr(response, "text", "") or "").strip()
+        # The same check every other provider's complete_text runs (item 29), after the call is
+        # priced, so a refused reply still counts against the budget.
+        _guardrails.check_chat_response(
+            content,
+            service="gemini",
+            expect_json=True,
+            finish_reason=_gemini_finish_reason(response),
+        )
         return _insight_salvage.strip_json_fence(content)
 
     def extract_kg_graph(
