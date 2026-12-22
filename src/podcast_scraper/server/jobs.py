@@ -259,6 +259,32 @@ _DOCKER_PULL_RE = re.compile(
 )
 
 _ERROR_REASON_MAX_LEN = 300
+#: A path-like run: non-space characters with at least one slash.
+_PATH_TOKEN = re.compile(r"[^\s'\"]*/[^\s'\"]*")
+_PATH_CUT = "\u2026"
+_PATH_KEEP_MIN = 16
+
+
+def _cap_reason(reason: str, max_len: int = _ERROR_REASON_MAX_LEN) -> str:
+    """At most ``max_len`` characters, the reason's words kept whole where a path made it long.
+
+    A cut from the end dropped the words after a long path ("... is unreadab", batch 4 item 10).
+    Over the cap, the longest path loses its middle first, keeping its start and more of its end
+    (the file name); only text with no path left to shorten is cut at the end.
+    """
+    while len(reason) > max_len:
+        paths = [m for m in _PATH_TOKEN.finditer(reason) if len(m.group()) > _PATH_KEEP_MIN + 1]
+        if not paths:
+            return reason[:max_len]
+        m = max(paths, key=lambda found: len(found.group()))
+        path = m.group()
+        keep = max(len(path) - (len(reason) - max_len) - len(_PATH_CUT), _PATH_KEEP_MIN)
+        head = keep // 3
+        shorter = path[:head] + _PATH_CUT + path[len(path) - (keep - head) :]
+        if len(shorter) >= len(path):
+            return reason[:max_len]
+        reason = reason[: m.start()] + shorter + reason[m.end() :]
+    return reason
 
 
 def _parse_error_reason_from_log(log_path: Path) -> str | None:
@@ -289,7 +315,7 @@ def _parse_error_reason_from_log(log_path: Path) -> str | None:
             and ("key" in ls.lower() or "provider" in ls.lower())
             and len(ls) < 400
         ):
-            return ls[:_ERROR_REASON_MAX_LEN]
+            return _cap_reason(ls)
 
     # Priority 2: last traceback final line (exception type + message).
     last_exc: str | None = None
@@ -309,13 +335,13 @@ def _parse_error_reason_from_log(log_path: Path) -> str | None:
             in_tb = False
 
     if last_exc:
-        return last_exc[:_ERROR_REASON_MAX_LEN]
+        return _cap_reason(last_exc)
 
     # Priority 3: last ERROR/CRITICAL line.
     for line in reversed(lines):
         ls = line.strip()
         if ls.startswith(("ERROR", "Error:", "CRITICAL")):
-            return ls[:_ERROR_REASON_MAX_LEN]
+            return _cap_reason(ls)
 
     return None
 
