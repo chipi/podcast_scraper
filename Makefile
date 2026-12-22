@@ -344,7 +344,11 @@ MARKDOWNLINT_CLI_ARGS = "**/*.md" \
 	".metrics/**/*.md" \
 	".ai-coding-guidelines.md" \
 	".ai-coding-guidelines-quick.md" \
-	--ignore node_modules \
+	$(MARKDOWNLINT_COMMON_ARGS)
+
+# One ignore list and config for `lint-markdown` and `lint-markdown-files` (gates_changed.sh):
+# markdownlint applies --ignore to files named on the command line too.
+MARKDOWNLINT_COMMON_ARGS = --ignore node_modules \
 	--ignore "**/node_modules/**" \
 	--ignore .venv \
 	--ignore "**/.venv/**" \
@@ -364,6 +368,11 @@ MARKDOWNLINT_CLI_ARGS = "**/*.md" \
 lint-markdown:
 	@command -v markdownlint >/dev/null 2>&1 || { echo "markdownlint not found. Install with: npm install -g markdownlint-cli"; exit 1; }
 	markdownlint $(MARKDOWNLINT_CLI_ARGS)
+
+# The named files only, with lint-markdown's ignores: `make lint-markdown-files MD_FILES="a.md b.md"`.
+lint-markdown-files:
+	@command -v markdownlint >/dev/null 2>&1 || { echo "markdownlint not found. Install with: npm install -g markdownlint-cli"; exit 1; }
+	markdownlint $(MARKDOWNLINT_COMMON_ARGS) $(MD_FILES)
 
 fix-md:
 	@command -v markdownlint >/dev/null 2>&1 || { echo "markdownlint not found. Install with: npm install -g markdownlint-cli"; exit 1; }
