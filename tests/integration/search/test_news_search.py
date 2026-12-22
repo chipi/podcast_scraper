@@ -194,6 +194,14 @@ def _fake_embed(text: str, model_id: str, *, allow_download: bool) -> list:
     return [float(len(text) % 7), 1.0, 0.5, 0.25]
 
 
+def _fake_embed_many(texts: list, model_id: str, *, allow_download: bool, **_kw):
+    import numpy as np
+
+    return np.array(
+        [_fake_embed(t, model_id, allow_download=allow_download) for t in texts], dtype=np.float32
+    )
+
+
 def test_a_failed_rebuild_keeps_the_old_news_table(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -208,19 +216,22 @@ def test_a_failed_rebuild_keeps_the_old_news_table(
     shutil.copytree(_FIXTURE / "v3", root, ignore=shutil.ignore_patterns("lance_index"))
     lance = tmp_path / "lance"
     lance.mkdir()
-    monkeypatch.setattr(two_tier_indexer, "_embed", _fake_embed)
+    from podcast_scraper.search import news_index
+
+    monkeypatch.setattr(two_tier_indexer, "_embed_many", _fake_embed_many)
     built = build_news_table(lance, news_rows(root), "fake", allow_download=False)
     assert built > 0
 
     calls = {"n": 0}
 
-    def flaky(text: str, model_id: str, *, allow_download: bool) -> list:
+    def flaky(texts: list, model_id: str, *, allow_download: bool, **_kw):
         calls["n"] += 1
-        if calls["n"] > 2:
+        if calls["n"] > 1:
             raise RuntimeError("model unavailable")
-        return _fake_embed(text, model_id, allow_download=allow_download)
+        return _fake_embed_many(texts, model_id, allow_download=allow_download)
 
-    monkeypatch.setattr(two_tier_indexer, "_embed", flaky)
+    monkeypatch.setattr(news_index, "EMBED_BATCH", 2)
+    monkeypatch.setattr(two_tier_indexer, "_embed_many", flaky)
     with pytest.raises(RuntimeError):
         build_news_table(lance, news_rows(root), "fake", allow_download=False)
     assert lancedb.connect(str(lance)).open_table(TABLE).count_rows() == built
