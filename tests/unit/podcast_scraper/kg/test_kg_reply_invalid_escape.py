@@ -108,10 +108,25 @@ def test_an_escaped_backslash_then_a_bad_escape_is_read_as_both():
     assert parsed["topics"][0]["description"] == "x\\'y"
 
 
-def test_a_backslash_quote_outside_a_string_is_left_alone():
+def test_a_backslash_quote_outside_a_string_is_left_alone(caplog):
     reply = _two_topics("it\\'s here", "plain").replace(', "entities"', ", \\'x\\' \"entities\"")
 
-    assert _parse(reply) is None
+    with caplog.at_level(logging.WARNING, logger=llm_extract.__name__):
+        assert _parse(reply) is None
+
+    # K3 reads this count: only the one escape inside a string is read, not the two outside.
+    assert "after the escape repair (1 \\' read as ')" in caplog.text
+
+
+def test_a_reply_failing_before_its_bad_escape_is_not_repaired(caplog):
+    reply = _two_topics("plain", "it\\'s here").replace('"topics": [', '"topics": [,', 1)
+
+    with caplog.at_level(logging.WARNING, logger=llm_extract.__name__):
+        assert _parse(reply) is None
+
+    # K2 and K3 count repair lines; a reply json stopped on another error is not one.
+    assert "escape repair" not in caplog.text
+    assert "invalid \\' escape" not in caplog.text
 
 
 @pytest.mark.parametrize("escape", ["\\d", "\\_"])

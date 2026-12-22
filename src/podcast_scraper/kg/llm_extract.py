@@ -718,6 +718,86 @@ def _warn_kg_reply_not_json(text: str, err: json.JSONDecodeError) -> None:
     )
 
 
+#: What `_decode_kg_reply` returns when no reading of the reply is JSON (a reply may be `null`).
+_NOT_JSON = object()
+
+#: json's message for a backslash before a character that is no JSON escape.
+_INVALID_ESCAPE = "Invalid \\escape"
+
+
+def _read_backslash_quotes(text: str) -> Tuple[str, int]:
+    """``text`` with each ``\\'`` inside a JSON string read as ``'``, and how many were read.
+
+    Rehearsal 2026-12-20 (backlog item 41): complete KG replies quoted a phrase in single quotes
+    as ``'Com\\'è?'``, and ``\\'`` is no JSON escape, so the whole graph was lost. Only that one
+    escape is read, and only inside a string: every other escape pair (``\\\\``, ``\\"``,
+    ``\\d``) is kept as written, so a ``\\\\`` before a quote stays an escaped backslash.
+    """
+    out: List[str] = []
+    in_string = False
+    read = 0
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if in_string and ch == "\\" and i + 1 < len(text):
+            nxt = text[i + 1]
+            if nxt == "'":
+                out.append("'")
+                read += 1
+            else:
+                out.append(ch + nxt)
+            i += 2
+            continue
+        if ch == '"':
+            in_string = not in_string
+        out.append(ch)
+        i += 1
+    return "".join(out), read
+
+
+def _decode_kg_reply(content: str) -> Tuple[Any, int]:
+    """The reply's JSON value and how many ``\\'`` escapes were read to get it.
+
+    The reply as a whole, then its trailing ``{...}`` block; the error of the last of those that
+    ran is the one logged. When that error is an invalid escape, the ``\\'`` escapes inside
+    strings are read as ``'`` and the text is parsed once more: the repair WARNING says so, and a
+    repair that still fails logs why and counts nothing.
+    """
+    try:
+        return json.loads(content), 0
+    except json.JSONDecodeError as first_err:
+        m = re.search(r"\{[\s\S]*\}\s*$", content)
+        if m is None:
+            text, err = content, first_err
+        else:
+            try:
+                return json.loads(m.group(0)), 0
+            except json.JSONDecodeError as brace_err:
+                text, err = m.group(0), brace_err
+    _warn_kg_reply_not_json(text, err)
+    if not err.msg.startswith(_INVALID_ESCAPE):
+        return _NOT_JSON, 0
+    repaired, read = _read_backslash_quotes(text)
+    if not read:
+        return _NOT_JSON, 0
+    try:
+        obj = json.loads(repaired)
+    except json.JSONDecodeError as after:
+        logger.warning(
+            "kg: reply is still not valid JSON after the escape repair (%d \\' read as '): %s "
+            "(pos=%d)",
+            read,
+            after.msg,
+            after.pos,
+        )
+        return _NOT_JSON, 0
+    logger.warning(
+        "kg: reply held %d invalid \\' escape(s) inside strings; read them as ' and parsed it",
+        read,
+    )
+    return obj, read
+
+
 def parse_kg_graph_response(
     raw: str,
     *,
@@ -729,27 +809,40 @@ def parse_kg_graph_response(
     When ``max_topics`` / ``max_entities`` are set, lists are truncated after parsing
     (defense in depth alongside pipeline caps).
     """
+    return _parse_kg_graph(raw, max_topics=max_topics, max_entities=max_entities)[0]
+
+
+def _parse_kg_graph(
+    raw: str,
+    *,
+    max_topics: Optional[int] = None,
+    max_entities: Optional[int] = None,
+) -> Tuple[Optional[Dict[str, Any]], int]:
+    """:func:`parse_kg_graph_response`, with how many ``\\'`` escapes were read to get it."""
     content = _strip_json_fence(raw)
     if not content:
-        return None
-    try:
-        obj = json.loads(content)
-    except json.JSONDecodeError as first_err:
-        m = re.search(r"\{[\s\S]*\}\s*$", content)
-        if not m:
-            _warn_kg_reply_not_json(content, first_err)
-            return None
-        try:
-            obj = json.loads(m.group(0))
-        except json.JSONDecodeError as brace_err:
-            _warn_kg_reply_not_json(m.group(0), brace_err)
-            return None
+        return None, 0
+    obj, read = _decode_kg_reply(content)
+    if obj is _NOT_JSON:
+        return None, 0
+    graph = _kg_graph_from_object(
+        obj, len(content), max_topics=max_topics, max_entities=max_entities
+    )
+    return graph, (read if graph is not None else 0)
 
+
+def _kg_graph_from_object(
+    obj: Any,
+    content_chars: int,
+    *,
+    max_topics: Optional[int],
+    max_entities: Optional[int],
+) -> Optional[Dict[str, Any]]:
     if not isinstance(obj, dict):
         logger.warning(
             "kg: reply is not a JSON object (got %s, reply %d chars)",
             type(obj).__name__,
-            len(content),
+            content_chars,
         )
         return None
 
@@ -903,7 +996,9 @@ def parse_kg_reply(
     malformed reply is not salvaged (the caller's own path, as before). How the reply ended goes
     into ``params[KG_OUTCOME_PARAM]`` when the caller passed one.
     """
-    parsed = parse_kg_graph_response(raw, max_topics=max_topics, max_entities=max_entities)
+    parsed, escapes_repaired = _parse_kg_graph(
+        raw, max_topics=max_topics, max_entities=max_entities
+    )
     outcome: Dict[str, Any] = {
         "provider": provider,
         "finish_reason": finish_reason,
@@ -913,7 +1008,7 @@ def parse_kg_reply(
         salvage = salvage_kg_reply(raw)
         if salvage is not None:
             closed_text, dropped = salvage
-            parsed = parse_kg_graph_response(
+            parsed, escapes_repaired = _parse_kg_graph(
                 closed_text, max_topics=max_topics, max_entities=max_entities
             )
             if parsed is not None:
@@ -933,6 +1028,7 @@ def parse_kg_reply(
                     kept_entities=kept_entities,
                     dropped=dropped,
                 )
+    outcome["escapes_repaired"] = escapes_repaired
     sink = (params or {}).get(KG_OUTCOME_PARAM)
     if isinstance(sink, dict):
         sink.clear()

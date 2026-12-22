@@ -963,6 +963,13 @@ class KnowledgeGraphMetadata(BaseModel):
     edge_count: int = Field(description="Number of edges in the KG artifact")
     generated_at: datetime = Field(description="When the KG artifact was generated")
     schema_version: str = Field(default="1.2", description="KG artifact schema version")
+    # In memory only (exclude): the stage block's "empty" status reads it, and the episode's
+    # stored metadata keeps its shape (backlog item 41).
+    extraction_failed: bool = Field(
+        default=False,
+        exclude=True,
+        description="Extraction was attempted and produced nothing (kg.io.is_failed_extraction)",
+    )
 
     @field_serializer("generated_at")
     def serialize_generated_at(self, value: datetime) -> str:
@@ -4243,6 +4250,22 @@ def _capture_stage_exception(
         pass
 
 
+def _kg_metadata_from_payload(
+    kg_payload: Dict[str, Any], *, kg_path: str, output_dir: str
+) -> "KnowledgeGraphMetadata":
+    """The episode's KG metadata from the payload just written or kept."""
+    from ..kg.io import is_failed_extraction
+
+    return KnowledgeGraphMetadata(
+        artifact_path=os.path.relpath(kg_path, output_dir),
+        node_count=len(kg_payload.get("nodes") or []),
+        edge_count=len(kg_payload.get("edges") or []),
+        generated_at=utc_now(),
+        schema_version=str(kg_payload.get("schema_version", "1.0")),
+        extraction_failed=is_failed_extraction(kg_payload),
+    )
+
+
 def _write_downstream_manifest_blocks(
     *,
     output_dir: str,
@@ -4338,11 +4361,18 @@ def _write_downstream_manifest_blocks(
                 "schema_version": getattr(kg_meta, "schema_version", None),
             },
         )
+        # Extraction attempted and nothing came back: the stage ran but its graph is empty, which
+        # "ok" hid (backlog item 41). A later good run drops the flag.
+        kg_failed = bool(getattr(kg_meta, "extraction_failed", False))
+        if kg_failed:
+            blk["status"] = "empty"
         update_stage(
             output_dir,
             transcript_file_path,
             "kg",
             blk,
+            quality_flags=["kg_extraction_failed"] if kg_failed else [],
+            drop_flags=() if kg_failed else ("kg_extraction_failed",),
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,
@@ -5129,14 +5159,8 @@ def generate_episode_metadata(  # noqa: C901
                 bridge_kg_payload = kg_payload
                 kg_elapsed = time.time() - kg_start
                 logger.debug("[%s] Generated KG artifact: %s", episode.idx, kg_path)
-                nodes_kg = kg_payload.get("nodes") or []
-                edges_kg = kg_payload.get("edges") or []
-                kg_meta = KnowledgeGraphMetadata(
-                    artifact_path=os.path.relpath(kg_path, output_dir),
-                    node_count=len(nodes_kg),
-                    edge_count=len(edges_kg),
-                    generated_at=utc_now(),
-                    schema_version=str(kg_payload.get("schema_version", "1.0")),
+                kg_meta = _kg_metadata_from_payload(
+                    kg_payload, kg_path=str(kg_path), output_dir=output_dir
                 )
                 if pipeline_metrics is not None:
                     if _kg_kept is None:
