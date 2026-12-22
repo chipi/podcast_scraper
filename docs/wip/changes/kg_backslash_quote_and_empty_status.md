@@ -129,7 +129,61 @@ _TODO_
 
 ## 7. Measure
 
-_TODO_
+### 7a. Eval registration (measure, bars, evidence check) - 2026-12-22
+
+Written by the eval role before §5 is read. No model call, no DGX, no prod read was used. §1-§4
+are untouched; the two notes below flag what in §4 does not hold together.
+
+**What "register" means here.** Neither `docs/wip/changes/README.md` nor
+`docs/guides/CORPUS_CHANGE_METHOD.md` defines a registration step or an eval role. The method
+gives step 4 (prediction, integers) to the builder and step 5 to a fresh agent. So eval
+registers what the method leaves open for a pipeline-only change: the measure, the bars, and
+the evidence check. The prediction in §4 stays ingestion's.
+
+**Evidence check (read-only, `/work/infra/rhx/corpus`).**
+
+- `.viewer/jobs/*.log`: 6 files, 4 lines `kg: reply is not valid JSON`, all in run 6286a913, the
+  rehearsal feed, source id 106, 2026-12-20: 21:46:21 and 21:52:22 `Expecting value`; 21:46:53
+  and 21:52:42 `Invalid \escape`. Matches §2. I read the error kind and the time only, not the
+  reply excerpts.
+- `feeds/**/show_events/*.jsonl`: 13 `kg_extraction_failed` lines in 12 files. Matches §2. Only the
+  two with `ts` 2026-12-20T21:46:53 and T21:52:42 carry `finish_reason`, both "stop"; their `ts`
+  equal the two `Invalid \escape` warnings to the second. Matches §2.
+- Tests at 1fa263ce4 (this branch), `pytest tests/unit/podcast_scraper/kg/test_kg_reply_invalid_escape.py`:
+  `4 failed, 5 passed`. The 4 red are the four named in §4's change list (the repair, the
+  outcome, the "empty" block, the metadata field). Matches §4.
+- Not checked: the full replies (not stored, per §3), what failed in the 11 older events, and
+  `d4033b373` (§1 says the path predates batch 3).
+
+**Notes on §4 (not edits).**
+
+- Note 1, a contradiction: "Must not move" lists `kg_extraction_failed` events, while the
+  prediction says each of the 2 rehearsal events recovers if its reply has no other flaw. A
+  recovered reply emits no event. The bar below reads the events by cause, not as a fixed count.
+- Note 2: "that would have been 2 rows" ("empty" status) holds only if neither of the 2 recovers.
+  Recovered, it is 0, 1 or 2 fewer. The two predictions are one population: events = recovered
+  failures removed, "empty" rows = events remaining.
+
+**Measure and bars.** All on the first prod run after deploy, and every later run, from stored
+evidence (job logs, show events, stage rows); the denominator is the episodes that ran the KG
+stage in that run, taken at measure time.
+
+| # | Measure | Bar |
+| --- | --- | --- |
+| K1 | Parse identity: old vs new `parse_kg_graph_response` over replies that parse at 813901e9c | 0 differences. Zero-call check: the existing parse fixtures plus a differential test over `json.dumps` of generated payloads (nested, with `\\`, `"`, `'`, unicode), to be added at §6. I found no stored raw KG replies in `data/runs` (one KG run directory read: `run.json` and `scores/` only), so a stored-reply replay is not available |
+| K2 | `Invalid \escape` warnings with no `escapes_repaired` after them, per run | 0 where the reply holds a `\'`; any other cause is out of scope and stays failed |
+| K3 | `escapes_repaired` > 0 episodes vs `kg_extraction_failed` episodes, per run | each repaired episode has no `kg_extraction_failed` event and a non-empty KG (topics + entities > 0) |
+| K4 | Stage status "empty" rows vs `kg_extraction_failed` events in the same run | equal, 1:1 by episode id; a kept-graph re-run is excluded on both sides |
+| K5 | Status "ok" with 0 Topic and 0 Entity nodes | 0 from the first run after deploy |
+| K6 | Unquoted-value replies (`Expecting value`) | still fail, still retried; count is reported, no bar |
+| K7 | GI, summary and other stage blocks, and KGs that parse today (node and edge counts) | unchanged on a same-input re-run; a re-run needs the DGX, so it is not asked here: K1 stands in |
+
+Bars K1, K4 and K5 are hard. K2 and K3 are met when the set is empty of `\'` cases, so a run that
+meets no `\'` reply proves nothing: it is reported "not exercised", not passed. The rate of `\'`
+replies is 2 of 2 final-failed replies with a recorded shape, in one run on one feed, so the
+expected count per run is small and unknown.
+
+_TODO: results after build._
 
 ## 8. Verdict
 
