@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 from .compare import AREAS, CheckResult
 
 _KIND_TITLE = {
+    "vacuous": "Checked nothing (a failure, never a pass)",
     "hole": "Decisions that did not resolve as expected",
     "variant": "Variants that should behave identically but do not",
     "value": "Pinned values that do not hold",

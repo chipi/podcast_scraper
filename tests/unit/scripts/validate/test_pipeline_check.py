@@ -181,3 +181,45 @@ def test_the_report_leads_with_the_verdict() -> None:
     page = report.render([res], base_label="main", candidate_label="HEAD")
     assert page.splitlines()[2].startswith("**Verdict: FAIL**")
     assert "en_gb" in page
+
+
+# --- a check that checks nothing fails, loudly (batch 4 item 30) ---------------------------------
+
+
+def test_a_run_that_loads_no_episode_fails_and_says_where_it_looked() -> None:
+    """0 episodes passed every check: the default corpus had moved and the glob matched nothing."""
+    cand = _worker({"en": {}})
+    cand["corpus_glob"] = "/c/feeds/*/run_*/metadata/*.metadata.json"
+    res = compare.evaluate("c", {"decisions_resolve_to": "en"}, cand, None)
+    assert [f.kind for f in res.findings] == ["vacuous"]
+    assert "0 episodes" in res.findings[0].detail
+    assert "/c/feeds/*/run_*/metadata/*.metadata.json" in res.findings[0].detail
+
+
+def test_a_stage_absent_on_every_episode_fails_and_says_when_no_extension_loaded() -> None:
+    """The host, naming and ad stages moved out of this repo; absent everywhere, they compared
+    equal."""
+    rec = {**_REC, "naming": {"absent": "apply_diarization_to_result or segments"}}
+    cand = _worker({"en": {"e1": rec, "e2": rec}})
+    cand["extensions_loaded"] = 0
+    res = compare.evaluate("c", {}, cand, None)
+    assert [(f.kind, f.where) for f in res.findings] == [("vacuous", "naming")]
+    assert "apply_diarization_to_result" in res.findings[0].detail
+    assert "no extension loaded" in res.findings[0].detail
+
+
+def test_a_stage_absent_on_one_episode_only_is_not_vacuous() -> None:
+    """One episode without segments is that episode's gap, not a stage that never ran."""
+    cand = _worker(
+        {"en": {"e1": _REC, "e2": {**_REC, "hosts": {"absent": "detect_hosts_from_feed"}}}}
+    )
+    assert compare.evaluate("c", {}, cand, None).passed
+
+
+def test_a_report_only_check_still_fails_when_it_checked_nothing() -> None:
+    cand = _worker({"en": {}})
+    res = compare.evaluate("c", {"report_only": True}, cand, None)
+    assert not res.passed
+    page = report.render([res], base_label="main", candidate_label="HEAD")
+    assert page.splitlines()[2].startswith("**Verdict: FAIL**")
+    assert "0 episodes" in page

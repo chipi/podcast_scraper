@@ -246,7 +246,32 @@ def evaluate(
         # Nothing is expected, so nothing can fail: the differences ARE the answer.
         res.report_only = _variant_differences(results)
         res.findings = []
+    # Last, and for report-only checks too: a run that checked nothing is not a pass.
+    _vacuous(res, candidate)
     return res
+
+
+def _vacuous(res: CheckResult, candidate: Dict[str, Any]) -> None:
+    """0 episodes, or a stage absent on every episode of every variant, is a failure, never a
+    match. Both passed for weeks: ``make pipeline-check`` ran on a corpus with no episode at the
+    glob, and the host, naming and ad stages had moved out of this repo (batch 4 item 30)."""
+    if not candidate["episodes"]:
+        where = candidate.get("corpus_glob") or "the corpus"
+        res.findings.append(
+            Finding("vacuous", "", "corpus", f"0 episodes loaded: nothing matched {where}")
+        )
+        return
+    records = [rec for per_ep in candidate["results"].values() for rec in per_ep.values()]
+    for stage in sorted({s for rec in records for s in rec}):
+        absent = [(rec.get(stage) or {}).get("absent") for rec in records]
+        if all(absent):
+            detail = f"absent on all {len(records)} episode run(s): {absent[0]}"
+            if candidate.get("extensions_loaded") == 0:
+                detail += (
+                    "; no extension loaded on the worker's path, and a stage that moved out of "
+                    "this repo (ADR-168) is reached only through one"
+                )
+            res.findings.append(Finding("vacuous", AREAS.get(stage, stage), stage, detail))
 
 
 def _variant_differences(results: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
