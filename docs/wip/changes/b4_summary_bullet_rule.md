@@ -21,7 +21,7 @@ summaries are not touched (fixing them is the operator's call under the stored-e
 - **#2797, follow-up 1** (2026-12-21, Eval, counts only): 0 of bullets 9-16 repeat a bullet among 1-8
   in either item (best match: character ratio 0.10-0.39, word Jaccard 0.00-0.11); both halves come
   from the item's own transcript. Over-generation, not a doubled reply or a merge.
-- **#2797, follow-up 2** (the rate): 104 of 3,960 stored summaries on clone rhx0081q have more than 8
+- **#2797, follow-up 2** (the rate): 104 of 3,960 stored summaries on a rehearsal clone have more than 8
   bullets; 4 have 15 or more (items 1499, 1500, 1643, 2312).
 - **#2797, comment 7920344335** (prod, 2026-12-21, read-only): the resolved config of the 12-18 run
   and both 12-21 catch-up runs has `summary_prompt_params = {"bullet_min": 3, "max_words_per_bullet":
@@ -48,7 +48,7 @@ summaries are not touched (fixing them is the operator's call under the stored-e
 The change's own numbers, per summary, on a named episode set (Eval's to fix; the baseline below is
 the stored corpus):
 
-| Number | Definition | Baseline (rhx0081q, stored) |
+| Number | Definition | Baseline (the rehearsal clone, stored) |
 | --- | --- | --- |
 | B1 | summaries with more than 8 bullets | 104 of 3,960 |
 | B2 | summaries with 15 or more bullets | 4 of 3,960 |
@@ -83,7 +83,7 @@ what the model writes. Not over-generation by a doubled reply (follow-up 1).
 
 ### Eval's measure plan (2026-12-22)
 
-Eval's plan is eval-data 04e9e43b, `projects/summary-bullet-rule/PLAN.md`, with a dry render
+Eval's plan is in the evaluation repository at 04e9e43b, `projects/summary-bullet-rule/PLAN.md`, with a dry render
 beside it (`dry_render.txt`). Generation runs in the 2026-12-22 16:00-19:00Z window on prod's
 model, checked against the batch-3 deploy.
 
@@ -114,11 +114,11 @@ model, checked against the batch-3 deploy.
   to B2: at the stored rate of 0.10%, 0 of 20 bounds it only below 16%.
 - **B5:** a pairwise judge against base, with a coverage rubric and both orders (about $6.4 on the
   20, $23 on the 80), and a judge-free embedding check beside it.
-- **Scoreboard:** Eval found no gating number that reads summary bullets: Common's
-  `corpus_scoreboard.py` `GATING_METRICS` (:278), Public's `quality/` and
+- **Scoreboard:** Eval found no gating number that reads summary bullets: the private stages
+  package's corpus scoreboard (its gating metrics list), Public's `quality/` and
   `config/corpus_change_gate.json`. One reader that only informs,
   `scripts/validate/pipeline_check/artifacts.py:71,182`, does not feed the exit code
-  (`cli.py:280`). Player and Studio were not searched.
+  (`cli.py:280`). The app repositories were not searched.
 
 **The gap this leaves.** Eval replayed prod's model on items 1500 and 1643, where prod stored 16
 bullets, and got 8 on both, from our input and from prod's own stored input. At temperature 0.3 a
@@ -133,18 +133,20 @@ Dated: 2026-12-22T10:07Z
 
 The operator chose D (2026-12-22). Eval measured every option on prod's model, on #2808's
 ad-free input, over the 80 episodes (qualifier 20 and final 60). The first table was scored with
-a stale parser; the corrected one is eval-data 65c92edb, scored with Public main's
+a stale parser; the corrected one is the evaluation repository at 65c92edb
+(`results/{qualifier20,final60}_mainparser.txt`), scored with Public main's
 `parse_summary_output`:
 
-| Option | Showable of 80 (stale count) | Mean bullets | Median | Max | Over 8 |
-| --- | --- | --- | --- | --- | --- |
-| base | 79 (79) | 8.05 | - | 10 | 2 |
-| A | 79 (77) | 6.37 | 5 | 14 | 18 |
-| B | 80 (79) | 9.97 | - | 12 | - |
-| C | 80 (78) | 8 | 8 | 8 | 0 |
-| D | 80 (75) | 6.11 | 6 | 12 | 2 |
+| Option | Showable of 80 (stale count) | Strict-valid | Mean bullets | Median | Max | Over 8 |
+| --- | --- | --- | --- | --- | --- | --- |
+| base | 79 (79) | 79 | 8.05 | 8 | 10 | 2 |
+| A | 79 (77) | 75 | 6.37 | 5 | 14 | 18 |
+| B | 80 (79) | 76 | 9.97 | 10 | 12 | 72 |
+| C | 80 (78) | 76 | 8 | 8 | 8 | 0 |
+| D | 80 (75) | 74 | 6.11 | 6 | 12 | 2 |
 
-A dash is a figure Eval did not state.
+Recomputed by Public from the two files' per-item counts (2026-12-22); every figure equals the
+files' and the reviewer's.
 
 Why the stale count: Eval's harness put its own installed copy of `podcast_scraper` (2.7.0.dev0)
 ahead of `PYTHONPATH`. That copy lacks parse strategy 2c ("a complete reply with one JSON flaw
@@ -158,27 +160,50 @@ use more or fewer if the episode's themes call for it;", with N = 4 under 3,000 
 tokens, 6 from 3,000 to 24,999, 8 from 25,000. `bullet_max` stays unset. So on these 80 episodes,
 with prod's model and #2808's input:
 
-- **The prompt:** byte-identical to Eval's D arm on all 80, shown by a dry render against
-  eval-data's `adapters/summary_bullet_rule.py` (rule D). The token count must equal Eval's for
-  the same N, so the dry render compares N per item.
-- **Showable:** 80 of 80. Prod's parser reads every D reply. Its ADR-148 re-roll (one, and prod
-  configures no summary fallback) is not reached on these items.
-- **Bullets:** mean 6.11, median 6, max 12; 2 of 80 over 8; none at 15 or more.
-- **By band** (mean bullets, items in brackets, eval-data 65c92edb
-  `results/{qualifier20,final60}_mainparser.txt`): under 3k tokens 4.5 (8), max 6; 3k-25k 6.09
-  (65), max 12; 25k and over 8.14 (7), max 9. The two outer bands are thin (8 and 7 items).
-- **Words per bullet:** 26.09 on the qualifier, 26.59 on the final (not pooled; that needs
-  per-bullet weights), under the 45 cap.
-- **Strict-valid JSON (B6):** 74 of 80. Six replies need the parser's repair, which prod runs.
+- **The prompt:** byte-identical to Eval's D arm on all 80. Public runs the dry render in section
+  6, before any model call: the built prompt against the evaluation repository's rule adapter
+  (`adapters/summary_bullet_rule.py`, rule D), item by item, comparing the prompt bytes and N.
+  A single item that differs stops the build until section 6 explains it; nothing is measured on
+  a prompt that differs.
+
+Measured once, D gave the figures in the table. A replay at temperature 0.3 does not reproduce a
+reply (section 3), so each prediction is a band a later run of the same 80 can check:
+
+| Prediction | Measured | Band | Width, and why |
+| --- | --- | --- | --- |
+| Showable | 80 of 80 | at least 79 | one unparsed reply in 80 is what base and A each had on the same parser; two would be a change |
+| Mean bullets | 6.11 | 5.6 to 6.6 | ±0.5: the qualifier and final means differ by 0.12 (6.0 and 6.12 in the middle band); four times that, and still clear of base's 8.05 |
+| Median | 6 | 6 | the guide's middle-band N, which holds 65 of the 80 |
+| Max | 12 | at most 14 | A's max with no guide at all was 14; above it the guide is not working |
+| Over 8 | 2 of 80 | at most 4 | 2 observed; a Poisson count with mean 2 exceeds 4 about 5% of the time |
+| 15 or more | 0 | 0 | the over-generation this change targets |
+| Under 3k tokens, mean | 4.5 (8 items), max 6 | 3.5 to 5.5 | ±1.0: twice the overall band, as 8 items move a mean twice as far |
+| 3k-25k, mean | 6.09 (65), max 12 | 5.6 to 6.6 | as the overall mean |
+| 25k and over, mean | 8.14 (7), max 9 | 7.1 to 9.1 | ±1.0, as the thin under-3k band |
+| Words per bullet | 26.09 qualifier, 26.59 final (not pooled; that needs per-bullet weights) | 23.5 to 29.5 each, and none over 45 | ±2.5 on either set's mean; the 45 cap is the prompt's own |
+| Strict-valid JSON (B6) | 74 of 80 | at least 70 | the arms that changed the prompt read 74 to 76; prod repairs the rest |
+
+- **Showable, on prod:** every D reply parses with prod's parser. Prod's ADR-148 re-roll (one;
+  prod configures no summary fallback) is not reached on these items.
 - **Against today's prompt:** fewer bullets on most episodes, mean 8.05 down to 6.11. This is
   the operator's choice: count is not a requirement, and the guide follows length.
 
-**The token count.** On prod the summary path already counts the whole transcript: the clip
-before the call (`clip_transcript_to_budget`) calls vLLM's `count_tokens`, which `/tokenize`s
-the text and caches it per (model, text) (`vllm_provider.py:136-160`). The guide reads the same
-count, so prod makes no new `/tokenize` call. A provider whose `count_tokens` returns None uses
-`estimate_tokens` (`token_budget.py:52`). That count is pessimistic, so an episode near 3,000 or
-25,000 tokens can get the next band's N there.
+**The token count.** On prod the summary path builds the prompt first
+(`openai_provider.py:1926`), then clips the transcript to the served window
+(`clip_transcript_to_budget`, `openai_provider.py:1937`), which counts the whole transcript with
+vLLM's `count_tokens`. That count `/tokenize`s the text and caches it per (model, text)
+(`vllm_provider.py:136-160`). So the guide's count, made while the prompt is built, is the
+transcript's one `/tokenize` call, and the clip's count reads it from the cache: no call beyond
+today's.
+
+- **No served window** (`served_context_tokens()` falsy, `openai_provider.py:1927`): the clip does
+  not run, and the guide's count is the only one, still one call per transcript.
+- **A clip that cuts:** the prompts are rebuilt on the clipped text, so the guide counts what the
+  model reads, which costs one more call. On these 80 (at most about 37k tokens) against prod's
+  65,536-token window no clip cuts; this is inferred from the token counts, not observed.
+- **Other providers:** where `count_tokens` returns None, `estimate_tokens` (`token_budget.py:52`)
+  counts. That count is pessimistic, so an episode near 3,000 or 25,000 tokens can get the next
+  band's N there.
 
 **Where.** One helper, provider-agnostic, returns N for a count. Every provider that renders
 `bullets_json_v1` passes it as `bullet_guide`, so there is one template for every mode (database,
@@ -187,7 +212,24 @@ prompt; the helper does not depend on them.
 
 ## 5. Acceptance
 
-_TODO_
+- **Reviewer:** an independent reviewer database started (read-only; not Eval, who measured), on
+  2026-12-22. It read sections 1-4 at 5fda7e099 against the evaluation repository's
+  `*_mainparser.txt` at 65c92edb, recomputed the 80-item table, and found every number equal and
+  the stale figures labelled stale. It then read 672fe25cb's per-band means and words per bullet,
+  pooled `by_length_band` and `B4_words` by item count, and got the record's figures.
+- **Verdict:** ACCEPT WITH CHANGES. The five changes, made in this revision:
+  1. each prediction in section 4 is a band with its width justified, not the measured value;
+  2. the table's missing figures are filled from the files (B over 8 is 72, B median 10, base
+     median 8), with strict-valid for every option (79, 75, 76, 76, 74);
+  3. names: the clone, the evaluation repository, the private package and its scoreboard, and the
+     app repositories are named generically;
+  4. who runs the dry render (Public, in section 6, before any model call), and that one
+     differing item stops the build until explained;
+  5. the clip call cited (`openai_provider.py:1937`), and what the guide counts when there is no
+     served window.
+- **Also checked by Public:** the table and the per-band figures recomputed from the two files'
+  per-item counts (2026-12-22), equal to the record's.
+- **Next:** the build waits for #2808 (database's order).
 
 ## 6. Build
 
@@ -229,8 +271,8 @@ _TODO_
 - Stored summaries over 8 bullets (104) are not changed by this record.
 - Whether the parser should cap or drop near-duplicates is left to Eval's measure.
 - The summary model change (#2799) is separate; a new model may change B1-B5 again.
-- Whether any gating scoreboard number reads summary bullets: neither Eval nor I found one; Player
-  and Studio were not searched.
+- Whether any gating scoreboard number reads summary bullets: neither Eval nor I found one; the app
+  repositories were not searched.
 - Whether an option removes over-generation: the measure cannot show it (base B1 and B2 read 0 on
   a replay; see Eval's measure plan).
 - Episodes with no ad-free file, where the summary reads the raw transcript (#2808 leaves that
