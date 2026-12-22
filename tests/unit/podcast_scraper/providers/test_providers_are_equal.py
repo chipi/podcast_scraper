@@ -228,3 +228,16 @@ def test_the_seq2seq_provider_runs_a_summary_use_case_too() -> None:
     for method, needed in hooks.items():
         missing = [h for h in needed if f"{h}(" not in funcs.get(method, "")]
         assert not missing, f"transformers.{method} does not call {missing}"
+
+
+@pytest.mark.parametrize("provider", LLM_PROVIDERS)
+def test_every_provider_asks_for_bullets_by_the_one_rule(provider: str) -> None:
+    """#2797: the bullets prompt's count comes from the transcript's length on every provider."""
+    body = _functions(provider).get("_build_summarization_prompts", "")
+    missing = [
+        hook for hook in ("bullet_template_params", "transcript_tokens") if f"{hook}(" not in body
+    ]
+    assert not missing, (
+        f"{provider}._build_summarization_prompts does not call {missing}: its bullets prompt "
+        "would carry no count rule."
+    )

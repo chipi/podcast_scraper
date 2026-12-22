@@ -1120,6 +1120,11 @@ class GeminiProvider(ExtensibleProvider):
                 "paragraphs_max": paragraphs_max,
             }
             template_params.update(self.cfg.summary_prompt_params)
+            from ...summarization.bullet_rule import bullet_template_params, transcript_tokens
+
+            template_params.update(
+                bullet_template_params(transcript_tokens(self, text, model=self.summary_model))
+            )
             user_prompt = render_prompt(user_prompt_name, **template_params)
 
         return (

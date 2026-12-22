@@ -164,6 +164,20 @@ Not covered:
   - within 10% of 3,000 or 25,000 tokens: 9 by the evaluation's count, 11 by `estimate_tokens`;
   - in a higher band by `estimate_tokens` than by the count: 15 of 80, none lower. Bands under 3k,
     3k-25k and 25k+ hold 8, 65 and 7 by the count, and 3, 60 and 17 by the estimate.
+- The bullet guide in the bundled and megabundle prompts is not measured there (D7: the operator's
+  decision). Only the `staged` prompt's text was measured.
+- The guide's N is not in the summary's prompt metadata: the metadata records the template's hash
+  and the configured parameters, not `bullet_rule`.
+- The prompt store renders a missing variable as empty, so a caller that does not pass
+  `bullet_rule` sends no count line and nothing fails. Every caller today is covered by a test
+  (the six providers' staged build, the private stages package's bundled calls and megabundle).
+- A `bundled` call on a very long transcript (no clip outside Ollama): only the `max_tokens` clamp
+  bounds it, and the clamp shrinks the reply as the prompt grows. Past some length the reply cannot
+  hold the short summary, the long summary and the bullets. None of the 80 reached it (on the 20,
+  the evaluation's bundled call sent a 191,277-character transcript whole and it finished
+  normally); the length where it starts is not measured.
+- The dry render used the evaluation's token count. Whether production's `/tokenize` count gives
+  the same band on every episode is not checked.
 
 ## 5. Acceptance
 
@@ -313,10 +327,13 @@ The evaluation's design for the comparison (registered with it, 2026-12-22):
   `mega_bundled` (quotes, entailment, value gate): about 990 calls and 2.75 hours of the DGX, and
   the real `staged` count can be higher. The evaluation asked the operator for a go on that; the
   generation (300) and judging (1,440 of 1,560) stay within the go.
-- **Transcript clip in the bundled modes:** `summarize_bundled` and `summarize_mega_bundled` clip by
-  a fixed character budget (`transcript_budget_chars(65536, 16384)`, 151,603 characters) and count
-  no tokens, as production does. On the 60, one episode is clipped (`mega_bundled`, 151,602 of
-  160,301 characters).
+- **Transcript clip in the bundled modes:** every provider's `summarize_mega_bundled` clips by a
+  fixed character budget (`transcript_budget_chars(65536, 16384)`, 151,603 characters) and counts
+  no tokens. `summarize_bundled` clips only on Ollama (the same function, at Ollama's window); the
+  other five providers, the OpenAI-compatible one included, send the whole transcript. On the 60,
+  one episode is clipped (`mega_bundled`, 151,602 of 160,301 characters). An earlier version of this
+  line said `summarize_bundled` clips too; that was wrong (read 2026-12-22 by AST over the private
+  stages package's six providers).
 - **News** (the operator, 2026-12-22): podcasts first; news is a follow-up measure after the
   podcast verdict. It needs a corpus-clone read (its own go), then 20 tuning and 40 held-out
   articles with their own S4 rubric, about 300 more calls.
@@ -336,20 +353,39 @@ The evaluation's design for the comparison (registered with it, 2026-12-22):
 
 ### D7. The bundled modes' bullet count
 
-Database's ruling, 2026-12-22: #2797's guide (about 4 bullets under 3,000 transcript tokens, 6 to
-25,000, 8 above) covers the `staged` prompt only. This change owns the bullet count in the two
-bundled prompts: the 16 `bundled_clean_summary` templates ("Aim for 6-8") and the private stages
-package's megabundle prompt ("4-6"). They take the guide through one shared bullet-rule part,
-rendered like `summary_template_params()`, only after a measure on them. No prompt text changes
-before it.
+The guide from #2797 (about 4 bullets under 3,000 transcript tokens, 6 to 25,000, 8 above) was
+measured on the `staged` prompt only. The operator decided on 2026-12-22 that what production's mode gets,
+every other mode gets too: no separate measure of the bundled prompts, and no paid or DGX runs for
+it. So one bullet-rule part, rendered from one place like `summary_template_params()`, gives the
+guide to:
 
-- **`mega_bundled`** (the `cloud_thin` and `cloud_quality` profiles): today's count against the
-  guide, on gemini-2.5-flash-lite and claude-haiku-4-5. Paid: estimated $5.26 for the 80 episodes,
-  at most $11 (characters / 4 for input, an assumed 3,000-token reply; neither is measured).
-- **`bundled`** (the `local_dgx_balanced` and `local_dgx_full` profiles): the same arms on
-  qwen3.5:35b on the DGX, $0.
-- **Coverage:** the DGX-hosted judge agreed for this change.
-- **Waiting for:** the operator's go for both runs.
+- the `staged` prompt (`bullets_json_v1`);
+- the 16 `bundled_clean_summary` templates (today "Aim for 6-8");
+- the private stages package's megabundle prompt (today "4-6").
+
+The part's text is the sentence the evaluation measured for #2797, so the `staged` prompt stays
+byte-identical to its D arm. An earlier plan here, a paid measure on the `cloud_thin` and
+`cloud_quality` models and a DGX one on qwen3.5:35b, was dropped by that decision. #2797 keeps its
+record only; its §6-§8 check this build by commit (database, 2026-12-22).
+
+The build:
+
+- `summarization/bullet_rule.py`: `bullet_guide(tokens)` (4 under 3,000, 6 to 24,999, 8 from
+  25,000), `transcript_tokens(provider, text)` (the provider's `count_tokens`, else
+  `estimate_tokens`), and `bullet_template_params(tokens)`, which renders
+  `shared/summarization/bullet_rule_v1.j2` as `bullet_rule`.
+- `bullets_json_v1.j2` and the 8 `bundled_clean_summary_user_v1.j2` render `{{ bullet_rule }}` in
+  place of their count lines. The 6 providers' `_build_summarization_prompts` pass it, counted on
+  the text they render (after Ollama's own clip).
+- Tests: `test_bullet_rule.py`, `test_bullet_rule_providers.py` and a check in
+  `test_providers_are_equal.py`. Before the template and provider edits, 29 failed (20 template
+  renders, 7 provider checks, 2 provider builds) and the 11 helper tests passed.
+  After: 271 passed with the summarization and provider-equality tests.
+- The dry render (#2797 §6): the built `staged` prompt against the evaluation's D arm (today's
+  source with its count sentence replaced by the adapter's D sentence) on the 80 episodes, with and
+  without a title: identical on 160 of 160.
+- Mutants: 8 of 8 killed (band edge, upper band, never the provider's count, no estimate, a
+  provider unwired, the wrong text counted, the bundled template kept at 6-8, the rule's text).
 
 ## 7. Measure
 
