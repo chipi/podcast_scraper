@@ -296,14 +296,43 @@ class TestTheSummaryInputLine:
         assert lines[0].startswith("summary_input variant=raw detector=ran llm_clean=on ")
 
 
-def test_only_prod_dgx_full_moves_to_the_pattern_strategy() -> None:
+def test_only_prod_dgx_full_and_its_dev_twin_move_to_the_pattern_strategy() -> None:
+    """PA11 as amended: the dev twin mirrors prod (test_dev_twin_profiles_track_prod)."""
     resolved = {
         p.stem: resolve_profile_layers(p.stem)[0].get("transcript_cleaning_strategy")
         for p in sorted(Path("config/profiles").glob("*.yaml"))
     }
     assert len(resolved) == 45
     assert {k: v for k, v in resolved.items() if v is not None} == {
+        "dev_dgx_full": "pattern",
         "experiment_dgx_moss": "pattern",
         "experiment_dgx_only": "pattern",
         "prod_dgx_full": "pattern",
     }
+
+
+@pytest.mark.parametrize("mode", ["staged", "bundled"])
+def test_the_cleaned_file_keeps_the_canonical_name(monkeypatch, tmp_path, mode: str) -> None:
+    """Only the text of `.cleaned.txt` moves to the ad-free body; its name stays the same."""
+    (tmp_path / "ep.txt").write_text(BODY + AD, encoding="utf-8")
+    (tmp_path / "ep.adfree.txt").write_text(BODY, encoding="utf-8")
+    monkeypatch.setattr(stage_hooks, "cleaning_context", lambda path: (None, None))
+
+    def stop(*_: Any, **__: Any) -> None:
+        raise _Stop
+
+    if mode == "staged":
+        provider: Any = SimpleNamespace(cleaning_processor=_CountingCleaner(False), summarize=stop)
+    else:
+        provider = SimpleNamespace(
+            summarize_bundled=lambda *_, **__: {"summary": "s"}, summarize=stop
+        )
+    cfg = _cfg(llm_pipeline_mode=mode, save_cleaned_transcript=True)
+    try:
+        mg._generate_episode_summary("ep.txt", str(tmp_path), cfg, 1, summary_provider=provider)
+    except _Stop:
+        pass
+
+    assert (tmp_path / "ep.cleaned.txt").exists()
+    assert not (tmp_path / "ep.adfree.cleaned.txt").exists()
+    assert "Acme" not in (tmp_path / "ep.cleaned.txt").read_text(encoding="utf-8")

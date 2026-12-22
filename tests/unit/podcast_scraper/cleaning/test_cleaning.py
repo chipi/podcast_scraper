@@ -36,6 +36,7 @@ class TestPatternBasedCleaner(unittest.TestCase):
             host_speaker_id=None,
             confidence_threshold=None,
             crosspromo_cue_patterns=None,
+            input_is_adfree=False,
         )
 
     @patch("podcast_scraper.preprocessing.remove_sponsor_blocks")
@@ -73,6 +74,7 @@ class TestPatternBasedCleanerEdgeCases(unittest.TestCase):
             host_speaker_id=None,
             confidence_threshold=None,
             crosspromo_cue_patterns=None,
+            input_is_adfree=False,
         )
         self.assertEqual(result, "")
 
@@ -87,6 +89,7 @@ class TestPatternBasedCleanerEdgeCases(unittest.TestCase):
             host_speaker_id=None,
             confidence_threshold=None,
             crosspromo_cue_patterns=None,
+            input_is_adfree=False,
         )
         self.assertEqual(result, "")
 
