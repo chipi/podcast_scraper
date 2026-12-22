@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 import { umamiOptOut } from './analytics-opt-out'
 
 /**
- * Post-deploy live smoke for the AUTHENTICATED operator surface at operator.closelistening.app.
+ * Post-deploy live smoke for the AUTHENTICATED operator surface at LIVE_BASE_URL.
  *
  * The operator viewer is a login wall behind the coming-soon gate (real Google OAuth on prod,
  * ≥creator role required — a headless smoke can't complete Google). So we authenticate as
@@ -35,6 +35,7 @@ const creatorId = process.env.OPERATOR_SMOKE_CREATOR_USER_ID || ''
 // the gate Set-Cookies cl_op_preview into the shared jar), then the Bearer calls pass the gate by
 // cookie. Needs the gate password present, hence it gates the skip.
 const gatePass = process.env.OPERATOR_PREVIEW_PASS || process.env.PLAYER_PREVIEW_PASS || ''
+const gateUser = process.env.OPERATOR_PREVIEW_USER || ''
 
 /** Mint the app's session token — byte-matches app_sessions.sign (urlsafe-b64, HMAC-SHA256,
  *  compact + sorted-keys JSON). Integer `iat` avoids any JS/Python float-repr mismatch. */
@@ -58,8 +59,8 @@ const CREATOR_READ_ROUTES = [
 
 test.describe('operator — authed as creator', () => {
   test.skip(
-    !(secret && creatorId && gatePass),
-    'set PLAYER_APP_SESSION_SECRET + OPERATOR_SMOKE_CREATOR_USER_ID + gate password to run',
+    !(secret && creatorId && gateUser && gatePass),
+    'set PLAYER_APP_SESSION_SECRET + OPERATOR_SMOKE_CREATOR_USER_ID + gate user and password to run',
   )
   // Seed the cl_op_preview gate cookie into the request jar so the Bearer calls below clear the gate.
   test.beforeEach(async ({ request }) => {
@@ -87,14 +88,14 @@ test.describe('operator — authed as creator', () => {
   })
 
   test('a creator session boots the viewer, not the login wall', async ({ browser, baseURL }) => {
-    const origin = baseURL || 'https://operator.closelistening.app'
+    const origin = baseURL || ''
     // A fresh context does NOT inherit the config's `use.httpCredentials`; pass the gate creds so
     // /preview's basic-auth challenge is satisfied and the gate sets cl_op_preview.
     const ctx = await browser.newContext({
       serviceWorkers: 'block',
       storageState: umamiOptOut(origin),
       httpCredentials: {
-        username: process.env.OPERATOR_PREVIEW_USER || 'marko',
+        username: gateUser,
         password: gatePass,
         origin,
       },

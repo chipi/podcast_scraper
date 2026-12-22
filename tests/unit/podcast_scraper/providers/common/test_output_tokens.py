@@ -81,7 +81,7 @@ class TestCloudStructuredMaxOutputTokens:
 
     def test_structured_true_default_still_applies_floor(self):
         """Backwards-compat: existing callers without structured=False kwarg
-        still get the floor (Flightcast 2026-04-20 behavior preserved for
+        still get the floor (the 2026-04-20 behavior preserved for
         bundled / structured-JSON paths)."""
         cfg = MagicMock()
         cfg.cloud_llm_structured_min_output_tokens = 4096

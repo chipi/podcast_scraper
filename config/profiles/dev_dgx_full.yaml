@@ -47,8 +47,8 @@ audio_preprocessing_profile: speech_optimal_v1
 speaker_detector_provider: vllm
 auto_speakers: true
 
-# Naming release (2026-10-23, podcast-scraper-eval-data NAMING-GATES / NAMING-RETHINK; ladder doc
-# v26-v31). Measured on held-out before any of it publishes:
+# Naming release (2026-10-23; naming gates and ladder v26-v31, measured outside this repo).
+# Measured on held-out before any of it publishes:
 # - talk floor 5%: a name on a voice under 5% of the talk is taken off (held out: 9 bad names
 #   removed, 0 right lost; on served names 84 bad / 6 right);
 # - E1d + S30s rescues: 8 fires, 8 right on 181 held-out episodes;
@@ -168,7 +168,7 @@ vllm_api_base: ${LITELLM_API_BASE}
 # 30B summary model at bf16.
 translate_api_base: ${LITELLM_API_BASE}/translate/v1
 translate_model: google/translategemma-12b-it
-# D8 (operator, 2026-10-13): 4 units in flight, ~3.5x faster (El Hilo: 525-574 s against
+# D8 (operator, 2026-10-13): 4 units in flight, ~3.5x faster (a Spanish show: 525-574 s against
 # 1,782-2,062 s serial). Wording varies run to run either way (serial vs serial 68 of 85 units
 # identical, serial vs 4 in flight 65-66) and the judged quality did not move.
 translation_max_concurrency: 4

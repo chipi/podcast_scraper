@@ -44,7 +44,7 @@ that extension, so you know what to expect when one is installed.
 | Provider | Config value | When to use |
 | -------- | ------------- | ----------- |
 | Local Whisper | `whisper` | Default local path; supports gap-based screenplay, and neural diarization when the extension is installed |
-| Self-hosted GPU Whisper (private network) | `tailnet_dgx_whisper` | Self-hosted GPU primary with cloud fallback (ADR-096, not in this repository); same diarize/screenplay rules as local Whisper |
+| Self-hosted GPU Whisper (private network) | `tailnet_dgx_whisper` | Self-hosted GPU primary with a required non-DGX fallback; same diarize/screenplay rules as local Whisper |
 | OpenAI | `openai` | Cloud STT (`whisper-1`) |
 | Gemini | `gemini` | Cloud STT; plain text output |
 | Mistral | `mistral` | Cloud STT; plain text output |

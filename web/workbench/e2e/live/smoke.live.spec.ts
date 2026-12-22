@@ -4,12 +4,12 @@ import { umamiOptOut } from './analytics-opt-out'
 
 /**
  * Post-deploy smoke vs the LIVE operator viewer (#43). Validates the deployed
- * operator.closelistening.app: the coming-soon gate holds for the public, preview users reach
+ * operator origin (LIVE_BASE_URL): the coming-soon gate holds for the public, preview users reach
  * the viewer (which is a login wall), the Google sign-in entrypoint is wired end-to-end with
  * the correct HTTPS callback, and the backend is healthy.
  *
  * Runs under playwright.live.config.ts (baseURL = the live origin; preview basic-auth via
- * httpCredentials). The gated specs skip when no preview password is set.
+ * httpCredentials). The gated specs skip when no preview user or password is set.
  *
  * SCOPE LIMIT (see the config header): the operator viewer renders nothing until a ≥creator
  * Google session exists, and prod runs the real provider (the mock ?as= login can never ship —
@@ -17,14 +17,17 @@ import { umamiOptOut } from './analytics-opt-out'
  * corpus flow is covered by stack-test under the mock provider.
  */
 
-const gated = Boolean(process.env.OPERATOR_PREVIEW_PASS || process.env.PLAYER_PREVIEW_PASS)
+const gated = Boolean(
+  process.env.OPERATOR_PREVIEW_USER &&
+    (process.env.OPERATOR_PREVIEW_PASS || process.env.PLAYER_PREVIEW_PASS),
+)
 
 test('coming-soon gate holds for the public (no preview creds)', async ({ browser, baseURL }) => {
   // A fresh context WITHOUT credentials must see the marketing gate, never the viewer.
   const ctx = await browser.newContext({
     httpCredentials: undefined,
     serviceWorkers: 'block',
-    storageState: umamiOptOut(baseURL || 'https://operator.closelistening.app'),
+    storageState: umamiOptOut(baseURL || ''),
   })
   try {
     const page = await ctx.newPage()
@@ -39,7 +42,10 @@ test('coming-soon gate holds for the public (no preview creds)', async ({ browse
 })
 
 test.describe('preview surface', () => {
-  test.skip(!gated, 'set OPERATOR_PREVIEW_PASS (or PLAYER_PREVIEW_PASS) to run the gated live specs')
+  test.skip(
+    !gated,
+    'set OPERATOR_PREVIEW_USER and OPERATOR_PREVIEW_PASS (or PLAYER_PREVIEW_PASS) to run the gated live specs',
+  )
 
   test('preview users reach the viewer login wall', async ({ page }) => {
     // /preview issues the basic-auth challenge (satisfied by httpCredentials), sets the preview
@@ -53,6 +59,7 @@ test.describe('preview surface', () => {
 
   test('sign-in entrypoint 307s to Google OAuth with the HTTPS operator callback', async ({
     page,
+    baseURL,
   }) => {
     // Through /preview first (sets the cookie + lands on the app), so the login wall renders.
     await page.goto('/preview')
@@ -71,9 +78,8 @@ test.describe('preview surface', () => {
     expect(location).toContain('accounts.google.com')
     // Regression guard for 2026-07-25: the callback must be HTTPS on the operator host. The
     // whole encoded scheme+host+path is asserted, so an http:// redirect (the bug) fails here.
-    expect(location).toContain(
-      'redirect_uri=https%3A%2F%2Foperator.closelistening.app%2Fapi%2Fapp%2Fauth%2Fcallback',
-    )
+    const callback = `https://${new URL(baseURL || '').host}/api/app/auth/callback`
+    expect(location).toContain(`redirect_uri=${encodeURIComponent(callback)}`)
   })
 
   test('backend health is green', async ({ request }) => {
