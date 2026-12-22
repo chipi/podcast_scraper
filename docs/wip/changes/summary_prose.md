@@ -84,7 +84,9 @@ of tuning rounds. The bars:
 
 - S1 form;
 - S2 length: the short summary 45-70 words; the long summary 250-750 words (the operator's
-  decision, 2026-12-22, fixed before any of the 60's results are read). The long prompt still
+  decision, 2026-12-22, about 16:30Z). The 60's generation and judging had already run
+  (13:43Z-15:34Z, under the earlier go); no S2 result on the 60 had been computed when the bar
+  was set (the evaluation's amendment). The long prompt still
   asks for 250 to 650 words as frozen; the bar accepts up to 750 because, on the 20, the same
   rules gave the `staged` arm 508-742 words (11 of 20 within 650) and the bundles 254-491;
 - S3 independence (summary ≠ bullets joined);
@@ -410,8 +412,8 @@ The operator's answers (2026-12-22):
 3. **ML bullets:** the simplest sensible option: none (D2).
 4. **Short and long:** decided along the way.
 
-5. **The long summary's length bar (S2):** 250-750 words, fixed before any of the 60's results
-   are read; the prompt text stays as frozen.
+5. **The long summary's length bar (S2):** 250-750 words, set before any S2 result on the 60 was
+   computed (its generation and judging had already run); the prompt text stays as frozen.
 6. **The GI/KG comparison:** summaries and judging run first, within the existing go. The
    comparison of `mega_bundled`'s insights, topics and entities runs only if a mega arm passes
    S1-S7 and is in contention for production, and then on the full 60, with a further go.
