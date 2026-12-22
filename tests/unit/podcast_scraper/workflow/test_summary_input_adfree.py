@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Dict, List, Optional
+from typing import Any, cast, Dict, List, Optional
 
 import pytest
 
@@ -111,11 +111,13 @@ class TestTheCleanersSkipTheDetectorOnAdfreeInput:
 
 
 def _cfg(**fields: Any) -> config.Config:
-    return config.Config(
-        rss_url="https://example.com/feed.xml",
-        generate_summaries=True,
-        generate_metadata=True,
-        **fields,
+    return config.Config.model_validate(
+        {
+            "rss_url": "https://example.com/feed.xml",
+            "generate_summaries": True,
+            "generate_metadata": True,
+            **fields,
+        }
     )
 
 
@@ -213,7 +215,7 @@ class TestTheFaithfulnessReadsFollowTheSummary:
         purpose = _purpose_at(
             monkeypatch,
             lambda: mg._build_content_metadata(
-                SimpleNamespace(idx=1, title="t"),
+                cast(Any, SimpleNamespace(idx=1, title="t")),
                 [],
                 None,
                 "ep.txt",
@@ -230,8 +232,8 @@ class TestTheFaithfulnessReadsFollowTheSummary:
         purpose = _purpose_at(
             monkeypatch,
             lambda: mg._reconcile_entities_in_summary(
-                SimpleNamespace(idx=1, title="t"),
-                SimpleNamespace(summary_provider="transformers"),
+                cast(Any, SimpleNamespace(idx=1, title="t")),
+                cast(Any, SimpleNamespace(summary_provider="transformers")),
                 object(),
                 "A summary.",
                 "ep.txt",
