@@ -16,6 +16,7 @@ Every reply here is synthetic, in the logged shape; no transcript text is copied
 from __future__ import annotations
 
 import json
+import logging
 import os
 import tempfile
 from types import SimpleNamespace
@@ -75,22 +76,82 @@ def test_the_outcome_says_the_escape_was_repaired():
     assert outcome["salvaged"] is False
 
 
-def test_a_valid_reply_with_an_escaped_backslash_before_a_quote_is_unchanged():
-    description = "A path written C:\\'s root, as said."
-    reply = json.dumps({"topics": [_topic(0, description)], "entities": []})
+def _two_topics(first: str, second: str) -> str:
+    """Valid JSON, then each marker replaced by raw reply text (so escapes are as written)."""
+    reply = json.dumps({"topics": [_topic(0, "FIRST"), _topic(1, "SECOND")], "entities": []})
+    return reply.replace('"FIRST"', f'"{first}"').replace('"SECOND"', f'"{second}"')
+
+
+def test_a_valid_reply_parses_as_today_and_counts_nothing():
     params: Dict[str, Any] = {llm_extract.KG_OUTCOME_PARAM: {}}
 
-    parsed = _parse(reply, params=params)
+    parsed = _parse(_two_topics("a plain line", "another"), params=params)
 
     assert parsed is not None
-    assert parsed["topics"][0]["description"] == description
-    assert params[llm_extract.KG_OUTCOME_PARAM].get("escapes_repaired", 0) == 0
+    assert params[llm_extract.KG_OUTCOME_PARAM]["escapes_repaired"] == 0
 
 
-def test_a_backslash_quote_outside_a_string_is_not_repaired():
-    reply = json.dumps({"topics": [_topic(0)], "entities": []}).replace('"topics"', "\\'topics\\'")
+def test_an_escaped_backslash_before_a_quote_survives_next_to_a_bad_escape():
+    # Raw text: a literal backslash then a quote (valid), and a bad \' in the next string.
+    parsed = _parse(_two_topics("C:\\\\'s root", "it\\'s here"))
+
+    assert parsed is not None
+    assert parsed["topics"][0]["description"] == "C:\\'s root"
+    assert parsed["topics"][1]["description"] == "it's here"
+
+
+def test_an_escaped_backslash_then_a_bad_escape_is_read_as_both():
+    # Raw text \\\' : an escaped backslash, then a bad \' escape.
+    parsed = _parse(_two_topics("x\\\\\\'y", "plain"))
+
+    assert parsed is not None
+    assert parsed["topics"][0]["description"] == "x\\'y"
+
+
+def test_a_backslash_quote_outside_a_string_is_left_alone():
+    reply = _two_topics("it\\'s here", "plain").replace(', "entities"', ", \\'x\\' \"entities\"")
 
     assert _parse(reply) is None
+
+
+@pytest.mark.parametrize("escape", ["\\d", "\\_"])
+def test_other_invalid_escapes_are_not_repaired(escape):
+    assert _parse(_two_topics(f"a {escape} b", "plain")) is None
+
+
+def test_a_repair_that_still_fails_counts_nothing_and_logs_why(caplog):
+    params: Dict[str, Any] = {llm_extract.KG_OUTCOME_PARAM: {}}
+    reply = _two_topics("it\\'s here", "plain").replace('"entities": []', '"entities": [,]')
+
+    with caplog.at_level(logging.WARNING, logger=llm_extract.__name__):
+        assert _parse(reply, params=params) is None
+
+    assert params[llm_extract.KG_OUTCOME_PARAM]["escapes_repaired"] == 0
+    assert "after the escape repair" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "wrap",
+    [lambda r: f"```json\n{r}\n```", lambda r: f"Here is the graph:\n{r}"],
+    ids=["fenced", "prose_prefixed"],
+)
+def test_a_wrapped_reply_with_a_bad_escape_is_read(wrap):
+    parsed = _parse(wrap(_two_topics("it\\'s here", "plain")))
+
+    assert parsed is not None
+    assert parsed["topics"][0]["description"] == "it's here"
+
+
+def test_a_reply_cut_at_its_budget_with_a_bad_escape_is_salvaged():
+    reply = _reply_with_bad_escape()
+    cut = reply[: reply.index('"entities"') + len('"entities": [') + 20]
+    params: Dict[str, Any] = {llm_extract.KG_OUTCOME_PARAM: {}}
+
+    parsed = _parse(cut, finish="length", params=params)
+
+    assert parsed is not None
+    assert len(parsed["topics"]) == 4
+    assert params[llm_extract.KG_OUTCOME_PARAM]["salvaged"] is True
 
 
 def test_an_unquoted_value_stays_unparsed():
@@ -150,3 +211,66 @@ def test_the_metadata_records_a_failed_extraction():
     fields = KnowledgeGraphMetadata.model_fields
     assert "extraction_failed" in fields
     assert fields["extraction_failed"].default is False
+
+
+def _write_twice(first: Any, second: Any) -> Dict[str, Any]:
+    from podcast_scraper.workflow import metadata_generation as mg
+
+    d = tempfile.mkdtemp()
+    os.makedirs(os.path.join(d, "transcripts"))
+    rel = "transcripts/0001 - X.txt"
+    for kg_meta in (first, second):
+        mg._write_downstream_manifest_blocks(
+            output_dir=d,
+            transcript_file_path=rel,
+            feed_id="f",
+            episode_id="e",
+            cfg=SimpleNamespace(run_id=None),
+            summary_metadata=None,
+            summary_elapsed=None,
+            summary_call_metrics=None,
+            gi_meta=None,
+            gi_elapsed=None,
+            gi_cost=None,
+            kg_meta=kg_meta,
+            kg_elapsed=1.0,
+            kg_cost=0.0,
+        )
+    with open(pm.manifest_path(d, rel), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def test_a_good_rerun_clears_the_flag_and_the_empty_status():
+    failed = SimpleNamespace(
+        node_count=3, edge_count=2, schema_version="3.0", extraction_failed=True
+    )
+    good = SimpleNamespace(
+        node_count=41, edge_count=88, schema_version="3.0", extraction_failed=False
+    )
+
+    data = _write_twice(failed, good)
+
+    assert "status" not in data["stages"]["kg"]
+    assert "kg_extraction_failed" not in data.get("quality_flags", [])
+
+
+def test_the_flag_is_in_the_vocabulary():
+    assert "kg_extraction_failed" in pm.QUALITY_FLAGS
+
+
+@pytest.mark.parametrize(
+    ("model_version", "failed"),
+    [("provider:extraction_failed", True), ("no_extractor", True), ("provider:some-model", False)],
+)
+def test_the_metadata_is_built_from_the_payload(model_version, failed):
+    from podcast_scraper.workflow import metadata_generation as mg
+
+    builder = getattr(mg, "_kg_metadata_from_payload", None)
+    if builder is None:
+        pytest.fail("metadata_generation._kg_metadata_from_payload does not exist yet")
+    payload = {"extraction": {"model_version": model_version}, "nodes": [{}], "edges": []}
+
+    meta = builder(payload, kg_path="/out/k.kg.json", output_dir="/out")
+
+    assert meta.extraction_failed is failed
+    assert meta.node_count == 1
