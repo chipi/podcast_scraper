@@ -15,9 +15,9 @@ from podcast_scraper.summarization.summary_prompt import (
 pytestmark = pytest.mark.unit
 
 
-def test_the_short_form_asks_for_one_paragraph_in_todays_length() -> None:
+def test_the_short_form_asks_for_three_sentences_in_todays_length() -> None:
     spec = summary_spec("short")
-    assert "one paragraph" in spec and "45 to 70 words" in spec
+    assert "exactly 3 sentences in one paragraph" in spec and "at most 70 words" in spec
     assert "paragraphs" not in spec
 
 
@@ -35,7 +35,8 @@ def test_every_form_keeps_the_shared_rules(form: str) -> None:
         "exactly as the transcript uses them",
         "Use only what the transcript supports",
         "Leave out sponsorships, ads",
-        "No lists, headings, bullet points or quotations",
+        "No lists, headings or bullet points",
+        "No quotation marks",
     ):
         assert rule in spec
 
