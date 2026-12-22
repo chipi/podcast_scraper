@@ -448,7 +448,7 @@ def upsert_item(
             .values(**wanted, audience=audience.of_source(source_id))
             .returning(content_items.c.item_id)
         ).scalar_one()
-        _claim_earlier_stages(conn, item_id, wanted["natural_id"])
+        claim_earlier_stages(conn, item_id, wanted["natural_id"])
         return item_id
     if stored["source_id"] != source_id:
         raise RowRefused(f"item {wanted['natural_id']}: it is stored under another source")
@@ -468,13 +468,15 @@ def upsert_item(
     return item_id
 
 
-def _claim_earlier_stages(conn: Connection, item_id: int, natural_id: str) -> None:
+def claim_earlier_stages(conn: Connection, item_id: int, natural_id: str) -> None:
     """Give the new item its ``processing_stages`` rows written before it existed.
 
     A stage that runs before the item's metadata sync (asr, diarization, naming, turns,
     translation) is written with a NULL ``item_id`` and the episode id in ``detail``
     (``operations_rows.record_stage``), and no later call fills it (batch 4 item 42). The row's
-    creation is the one point that knows both ids."""
+    creation is the one point that knows both ids: :func:`upsert_item` and the rows import
+    (``importers.corpus_items``), which creates an item whose run recorded stages but never synced
+    it (a failed or deferred write)."""
     conn.execute(
         update(processing_stages)
         .where(
