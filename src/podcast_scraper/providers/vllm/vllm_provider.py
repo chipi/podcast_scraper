@@ -267,7 +267,19 @@ class VLLMProvider(OpenAICompatibleProvider):
                     advertised_window = mml
         if advertised_window is None:
             advertised_window = self._window_from_gateway_model_info(base, expected)
-        if advertised_window is not None:
+        # A configured window is the deployment's own statement (item 28): a server advertising
+        # more does not widen it. The configured field, not the attribute, so that a default an
+        # undeclared provider starts from never caps what the server says it serves.
+        declared = int(getattr(self.cfg, "vllm_max_context_tokens", 0) or 0)
+        if advertised_window is not None and 0 < declared < advertised_window:
+            logger.info(
+                "vllm: served context window is %s tokens; the declared %s is smaller and is "
+                "kept, so every transcript budget derives from it",
+                advertised_window,
+                declared,
+            )
+            self.max_context_tokens = declared
+        elif advertised_window is not None:
             if advertised_window != self.max_context_tokens:
                 # %s, not %d: the declared window is Optional and is None when nothing declared
                 # one (#2050). Formatting None with %d raises inside logging and would take down
