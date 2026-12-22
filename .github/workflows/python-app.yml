@@ -42,7 +42,9 @@ on:
     # row migrations) run in no PR job, so the full test-integration runs on its pushes.
     # batch-3/**: a batch branch's integration and e2e suites run before the lock's push to main,
     # not first at it (2026-12-15).
-    branches: [ "main", "release/2.4", "release/2.5", "release/2.6", "feat/*-release", "batch-3/**" ]
+    # hotfix/**: a hotfix branch runs main's push suite, and Stack test chains after it to publish
+    # its images (by sha only), as for main.
+    branches: [ "main", "release/2.4", "release/2.5", "release/2.6", "feat/*-release", "batch-3/**", "hotfix/**" ]
     paths:
       # A regime migration's shipped outcome and its change record: the landing test
       # (quality/test_change_gate.py) refuses a stale or unbound one, so a commit that rebuilds
@@ -1039,7 +1041,7 @@ jobs:
       ((github.event_name == 'push' &&
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/2.4' || github.ref == 'refs/heads/release/2.5' || github.ref == 'refs/heads/release/2.6' ||
        (startsWith(github.ref, 'refs/heads/feat/') && endsWith(github.ref, '-release')) ||
-       startsWith(github.ref, 'refs/heads/batch-3/'))) ||
+       startsWith(github.ref, 'refs/heads/batch-3/') || startsWith(github.ref, 'refs/heads/hotfix/'))) ||
       (github.event_name == 'pull_request' && startsWith(github.base_ref, 'batch-3/')) ||
       (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/batch-3/'))) &&
       needs.detect-changes.outputs.python == 'true'
@@ -1480,7 +1482,7 @@ jobs:
     if: |
       ((github.event_name == 'push' &&
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/2.4' || github.ref == 'refs/heads/release/2.5' || github.ref == 'refs/heads/release/2.6' ||
-       startsWith(github.ref, 'refs/heads/batch-3/'))) ||
+       startsWith(github.ref, 'refs/heads/batch-3/') || startsWith(github.ref, 'refs/heads/hotfix/'))) ||
       (github.event_name == 'pull_request' && startsWith(github.base_ref, 'batch-3/')) ||
       (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/batch-3/'))) &&
       needs.detect-changes.outputs.python == 'true'
@@ -1649,7 +1651,7 @@ jobs:
       (
         (github.event_name == 'push' &&
         (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/2.4' || github.ref == 'refs/heads/release/2.5' || github.ref == 'refs/heads/release/2.6' ||
-         startsWith(github.ref, 'refs/heads/batch-3/'))) ||
+         startsWith(github.ref, 'refs/heads/batch-3/') || startsWith(github.ref, 'refs/heads/hotfix/'))) ||
         (github.event_name == 'pull_request' && startsWith(github.base_ref, 'batch-3/')) ||
         (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/batch-3/'))
       ) && needs.detect-changes.outputs.python == 'true' || (

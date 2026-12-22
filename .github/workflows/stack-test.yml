@@ -32,7 +32,9 @@ on:
   workflow_run:
     workflows: ["Python application"]
     types: [completed]
-    branches: [main, release/2.4, release/2.5, release/2.6]
+    # hotfix/**: a hotfix branch (cut from the released public commit) chains its tests, this
+    # stack test and its publish as main does; it publishes :sha-<short> only (see publish).
+    branches: [main, release/2.4, release/2.5, release/2.6, "hotfix/**"]
   workflow_dispatch:
 
 permissions:
@@ -268,15 +270,23 @@ jobs:
   publish:
     needs: stack-test
     runs-on: ubuntu-24.04
-    # Strict gate: only on main pushes (workflow_run from main) AND
-    # when stack-test succeeded AND in the canonical repo (avoid
-    # forks accidentally pushing).
+    # Strict gate: main or a hotfix/<name> branch, AND stack-test succeeded, AND the canonical
+    # repo. The branch is the upstream run's head_branch: under workflow_run, github.ref is always
+    # the default branch, so it cannot tell a hotfix run from main's. A workflow_run counts only
+    # for a push in this repository: a pull request's run (a fork's branch can be named main or
+    # hotfix/x) never publishes. A hotfix publishes :sha-<short> only, so the deployment can pin
+    # it while :main stays main's.
     if: |
       github.repository == 'chipi/podcast_scraper'
-      && github.ref == 'refs/heads/main'
       && (
-        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
-        || github.event_name == 'workflow_dispatch'
+        (github.event_name == 'workflow_run'
+          && github.event.workflow_run.conclusion == 'success'
+          && github.event.workflow_run.event == 'push'
+          && github.event.workflow_run.head_repository.full_name == github.repository
+          && (github.event.workflow_run.head_branch == 'main'
+            || startsWith(github.event.workflow_run.head_branch, 'hotfix/')))
+        || (github.event_name == 'workflow_dispatch'
+          && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/hotfix/')))
       )
     permissions:
       contents: read
@@ -372,6 +382,7 @@ jobs:
           DOCKERFILE: ${{ matrix.dockerfile }}
           MATRIX_IMAGE: ${{ matrix.image }}
           ALSO_IMAGE: ${{ matrix.also_repo && format('{0}/{1}/{2}', env.REGISTRY, env.OWNER, matrix.also_repo) || '' }}
+          BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
         run: |
           set -euo pipefail
 
@@ -427,10 +438,18 @@ jobs:
           fi
 
           # One push, so an image published under a second name has the same digest under both.
-          TAGS=(--tag "${IMAGE}:main" --tag "${IMAGE}:sha-${SHORT_SHA}")
-          if [ -n "${ALSO_IMAGE}" ]; then
-            TAGS+=(--tag "${ALSO_IMAGE}:main" --tag "${ALSO_IMAGE}:sha-${SHORT_SHA}")
+          # Only main moves :main; a hotfix branch's images are named by their sha alone.
+          SUFFIXES=("sha-${SHORT_SHA}")
+          if [ "${BRANCH}" = "main" ]; then
+            SUFFIXES+=(main)
           fi
+          TAGS=()
+          for suffix in "${SUFFIXES[@]}"; do
+            TAGS+=(--tag "${IMAGE}:${suffix}")
+            if [ -n "${ALSO_IMAGE}" ]; then
+              TAGS+=(--tag "${ALSO_IMAGE}:${suffix}")
+            fi
+          done
           docker buildx build \
             --platform linux/amd64 \
             "${TAGS[@]}" \
@@ -450,9 +469,8 @@ jobs:
   verify-manifests:
     needs: publish
     runs-on: ubuntu-24.04
-    if: |
-      github.repository == 'chipi/podcast_scraper'
-      && github.ref == 'refs/heads/main'
+    # publish's own gate decides; this only checks what it pushed.
+    if: github.repository == 'chipi/podcast_scraper'
     permissions:
       contents: read
       packages: read
@@ -499,9 +517,14 @@ jobs:
         run: |
           set -euo pipefail
           SHORT="${{ steps.tags.outputs.short_sha }}"
+          BRANCH="${{ github.event.workflow_run.head_branch || github.ref_name }}"
           {
             echo "## GHCR publish complete (amd64)"
             echo ""
+            if [ "${BRANCH}" != "main" ]; then
+              echo "**${BRANCH}: published \`:sha-${SHORT}\` only; \`:main\` was not moved.**"
+              echo ""
+            fi
             echo "Pushed four images (the Workbench under two names) with tags \`:main\` + \`:sha-${SHORT}\`,"
             echo "each linux/amd64 — the arch the prod VPS (Hetzner cx43) pulls."
             echo ""
