@@ -196,14 +196,52 @@ def news_index_rows_from_rows(
     return news, topics
 
 
+#: Rows per encode call in the news tables' build, and the model's batch inside that call. One call
+#: per row kept a Python float list per row (about 12 KB, against 1.5 KB as float32): a 3.5 GiB peak
+#: for 113,223 rows on rhx (2026-12-22). Paragraph lengths vary widely (mean 195 characters, max
+#: 4,393), so the encoder's default batch of 64 pads most rows to a long one: on 2,048 paragraphs,
+#: one thread, 64 took 51 s against 34 s per row; 1,024 rows a call at batch 16 took 25 s.
+EMBED_BATCH = 1024
+ENCODE_BATCH = 16
+
+
+def _embedded(rows: List[Dict[str, Any]], model_id: str, *, allow_download: bool) -> Any:
+    """Every row's ``text`` embedded, in ``EMBED_BATCH``-row encode calls, as one float32 array of
+    shape ``(len(rows), dim)`` in row order. The rows themselves are not changed."""
+    import numpy as np
+
+    from podcast_scraper.search.two_tier_indexer import _embed_many
+
+    texts = [str(row["text"]) for row in rows]
+    out = None
+    for start in range(0, len(texts), EMBED_BATCH):
+        part = _embed_many(
+            texts[start : start + EMBED_BATCH],
+            model_id,
+            allow_download=allow_download,
+            batch_size=ENCODE_BATCH,
+        )
+        if out is None:
+            out = np.empty((len(texts), part.shape[1]), dtype=np.float32)
+        out[start : start + len(part)] = part
+    return out
+
+
+def _vector_column(vectors: Any) -> Any:
+    """A float32 array of shape ``(n, dim)`` as the tables' ``embedding`` column type,
+    ``fixed_size_list<float>[dim]``, without a copy per row."""
+    import pyarrow as pa
+
+    return pa.FixedSizeListArray.from_arrays(pa.array(vectors.reshape(-1)), vectors.shape[1])
+
+
 def build_news_table(
     lance_dir: Path, rows: List[Dict[str, Any]], model_id: str, *, allow_download: bool
 ) -> int:
     """Rebuild the ``news`` table from ``rows`` (:func:`news_rows`); returns the row count. No
     rows drops it."""
     import lancedb  # type: ignore[import-untyped]
-
-    from podcast_scraper.search.two_tier_indexer import _embed
+    import pyarrow as pa
 
     db = lancedb.connect(str(lance_dir))
     if not rows:
@@ -211,9 +249,9 @@ def build_news_table(
             db.drop_table(TABLE)
         return 0
     # Embed everything before touching the table: a failure here keeps the old table serving.
-    for row in rows:
-        row["embedding"] = _embed(row["text"], model_id, allow_download=allow_download)
-    table = db.create_table(TABLE, data=rows, mode="overwrite")
+    vectors = _embedded(rows, model_id, allow_download=allow_download)
+    data = pa.Table.from_pylist(rows).append_column("embedding", _vector_column(vectors))
+    table = db.create_table(TABLE, data=data, mode="overwrite")
     try:
         table.create_fts_index("text", replace=True)
     except Exception as exc:  # noqa: BLE001 - keyword leg degrades to vector-only
@@ -227,9 +265,9 @@ def build_news_aux_table(
     """Rebuild the ``news_aux`` table (``aux`` schema) from ``rows`` (:func:`news_topic_rows`);
     returns the row count."""
     import lancedb
+    import pyarrow as pa
 
     from podcast_scraper.search.backends.lancedb_backend import _aux_schema
-    from podcast_scraper.search.two_tier_indexer import _embed
 
     db = lancedb.connect(str(lance_dir))
     if not rows:
@@ -237,12 +275,17 @@ def build_news_aux_table(
             db.drop_table(AUX_TABLE)
         return 0
     # Embed everything before touching the table: a failure here keeps the old table serving.
-    for row in rows:
-        row["embedding"] = _embed(row["text"], model_id, allow_download=allow_download)
-    dim = len(rows[0]["embedding"])
-    schema = _aux_schema(dim)
-    ordered = [{name: row[name] for name in schema.names} for row in rows]
-    db.create_table(AUX_TABLE, data=ordered, schema=schema, mode="overwrite")
+    vectors = _embedded(rows, model_id, allow_download=allow_download)
+    schema = _aux_schema(vectors.shape[1])
+    columns = [
+        (
+            _vector_column(vectors)
+            if field.name == "embedding"
+            else pa.array([row[field.name] for row in rows], type=field.type)
+        )
+        for field in schema
+    ]
+    db.create_table(AUX_TABLE, data=pa.Table.from_arrays(columns, schema=schema), mode="overwrite")
     return len(rows)
 
 

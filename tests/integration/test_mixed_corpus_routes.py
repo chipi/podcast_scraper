@@ -72,8 +72,12 @@ _ISO_TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\
 _EMBED_DIM = 8
 
 
-def _fake_encode(text: Any, *_args: Any, **_kwargs: Any) -> List[float]:
-    """A fixed, model-free embedding (no download): the same text gives the same vector."""
+def _fake_encode(text: Any, *_args: Any, **_kwargs: Any) -> Any:
+    """A fixed, model-free embedding (no download): the same text gives the same vector. A list
+    gets one vector per text, as ``embedding_loader.encode`` returns (the news tables encode in
+    batches)."""
+    if isinstance(text, list):
+        return [_fake_encode(t) for t in text]
     digest = hashlib.sha256(str(text).encode("utf-8")).digest()
     return [b / 255.0 for b in digest[:_EMBED_DIM]]
 
