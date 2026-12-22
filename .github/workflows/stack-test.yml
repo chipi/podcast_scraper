@@ -270,13 +270,18 @@ jobs:
     runs-on: ubuntu-24.04
     # Strict gate: only on main pushes (workflow_run from main) AND
     # when stack-test succeeded AND in the canonical repo (avoid
-    # forks accidentally pushing).
+    # forks accidentally pushing). A hotfix branch (hotfix/<name>, cut from a released public
+    # commit) publishes by dispatch, :sha-<short> only: :main stays main's (docs/guides/HOTFIX.md
+    # in chipi/closelistening-integration).
     if: |
       github.repository == 'chipi/podcast_scraper'
-      && github.ref == 'refs/heads/main'
       && (
-        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
-        || github.event_name == 'workflow_dispatch'
+        (github.ref == 'refs/heads/main'
+          && (
+            (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+            || github.event_name == 'workflow_dispatch'
+          ))
+        || (startsWith(github.ref, 'refs/heads/hotfix/') && github.event_name == 'workflow_dispatch')
       )
     permissions:
       contents: read
@@ -427,10 +432,18 @@ jobs:
           fi
 
           # One push, so an image published under a second name has the same digest under both.
-          TAGS=(--tag "${IMAGE}:main" --tag "${IMAGE}:sha-${SHORT_SHA}")
-          if [ -n "${ALSO_IMAGE}" ]; then
-            TAGS+=(--tag "${ALSO_IMAGE}:main" --tag "${ALSO_IMAGE}:sha-${SHORT_SHA}")
+          # Only main moves :main; a hotfix branch's images are named by their sha alone.
+          SUFFIXES=("sha-${SHORT_SHA}")
+          if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+            SUFFIXES+=(main)
           fi
+          TAGS=()
+          for suffix in "${SUFFIXES[@]}"; do
+            TAGS+=(--tag "${IMAGE}:${suffix}")
+            if [ -n "${ALSO_IMAGE}" ]; then
+              TAGS+=(--tag "${ALSO_IMAGE}:${suffix}")
+            fi
+          done
           docker buildx build \
             --platform linux/amd64 \
             "${TAGS[@]}" \
@@ -452,7 +465,7 @@ jobs:
     runs-on: ubuntu-24.04
     if: |
       github.repository == 'chipi/podcast_scraper'
-      && github.ref == 'refs/heads/main'
+      && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/hotfix/'))
     permissions:
       contents: read
       packages: read
