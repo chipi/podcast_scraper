@@ -7,6 +7,7 @@ import pytest
 from podcast_scraper.summarization.summary_prompt import (
     SUMMARY_FORMS,
     summary_prompts,
+    summary_reply_tokens,
     summary_spec,
 )
 
@@ -63,3 +64,10 @@ def test_the_summary_prompt_never_asks_for_bullets_or_json() -> None:
         for text in (system, user):
             assert "bullets" not in text.lower().replace("bullet points", "")
             assert '{"' not in text
+
+
+def test_each_form_has_a_reply_budget_above_its_longest_reply() -> None:
+    assert summary_reply_tokens("short") == 512
+    assert summary_reply_tokens("long") == 1536
+    with pytest.raises(ValueError):
+        summary_reply_tokens("medium")
