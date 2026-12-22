@@ -21,6 +21,8 @@ as ``/api/feeds/overrides/feed`` names it: a URL in a path segment would need do
 from __future__ import annotations
 
 import logging
+import threading
+import time
 from pathlib import Path
 from typing import Any, Dict, Literal
 
@@ -39,6 +41,18 @@ from podcast_scraper.server.routes.feed_overrides import _audit, _PATH_DOC, _roo
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["feeds"])
+
+#: Seconds to wait before each retry of a build another holder's lease refused (a batch's own
+#: build, in the pipeline's process). The last refusal is the WARNING.
+_RETRY_WAITS = (2.0, 5.0, 10.0)
+
+# Flips while a build runs coalesce (batch 4 item 43): the rehearsal's five flips 3 s apart got one
+# build, the other four refused by its lease, and the counts missed the last flip until the next
+# batch. A flip now records itself and returns when this process's loop is building; the loop
+# builds again after each build while flips came in, so the last build reads the final state.
+_flips_lock = threading.Lock()
+_flips: Dict[str, str] = {}
+_building = False
 
 
 class AudienceBody(BaseModel):
@@ -111,18 +125,51 @@ def set_audience(root: Path, url: str, audience: str) -> Dict[str, Any]:
 
 def _rebuild_projections(url: str, after: str) -> None:
     """The projections build after a publish; a build that does not publish is a WARNING naming
-    the feed, so counts that still miss (or still include) it are visible (database, 2026-12-10)."""
+    the feed, so counts that still miss (or still include) it are visible (database, 2026-12-10).
+    Flips while this process builds coalesce into one more build (``_flips``)."""
+    global _building
+    with _flips_lock:
+        _flips[url] = after
+        if _building:
+            return
+        _building = True
+    try:
+        while True:
+            with _flips_lock:
+                if not _flips:
+                    # Under the same lock as the flips: a flip after this starts its own loop.
+                    _building = False
+                    return
+                flipped = dict(_flips)
+                _flips.clear()
+            outcome = _build_retrying()
+            if outcome not in ("published", "unchanged"):
+                for feed, audience in flipped.items():
+                    logger.warning(
+                        "feed audience: %s set %s, but the projections build was %s; its counts "
+                        "follow at the next batch's build",
+                        feed,
+                        audience,
+                        outcome,
+                    )
+    except BaseException:
+        # A failed build must not leave later flips waiting on a loop that is gone.
+        with _flips_lock:
+            _building = False
+        raise
+
+
+def _build_retrying() -> str:
+    """One build; refused by another holder's lease, wait (``_RETRY_WAITS``) and build again."""
     from podcast_scraper.db import projections
 
     outcome = projections.after_batch()
-    if outcome != "published":
-        logger.warning(
-            "feed audience: %s set %s, but the projections build was %s; its counts follow at the "
-            "next batch's build",
-            url,
-            after,
-            outcome,
-        )
+    for wait in _RETRY_WAITS:
+        if outcome != "lease_refused":
+            break
+        time.sleep(wait)
+        outcome = projections.after_batch()
+    return outcome
 
 
 @router.put("/feeds/audience")
