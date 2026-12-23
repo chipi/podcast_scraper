@@ -35,9 +35,11 @@ Reading list:
   the 114 items whose ad-free segments match the raw ones over the loop.
 - **Eval's item list,** eval-data `docs/wip/asr_hallucination_items_2026-12-18.jsonl`: per item, the
   item id, natural id, the loop's raw segment range, its start and end, and GI counts. No text.
-- **Eval's detector scripts** (`asr/detect.py`, `hall/scan.py`, `hall/looprate.py`, `hall/lsum.py`)
-  are not in any repository yet. Asked of Eval, 2026-12-23, so that this record's scan and the
-  migration's verify run the same code.
+- **Eval's detector,** eval-data `28d40492`, `projects/asr_loops/` (committed 2026-12-23 at this
+  record's request, rebuilt from Eval's transcript after the originals were deleted; Eval reports
+  it reproduces the stored item list byte for byte on `rhx0081q`). Pipeline: `scan.py`,
+  `looprate15.py`, `final.py`, `gi_overlap.py`. This record's target list and the migration's
+  verify run this code.
 - **The guardrail inventory** in Eval's study, §2: no guardrail looks for repetition or words per
   second on the main transcript, and none of the loop signals is stored. The ingest-time guardrail
   is Ingestion's, in Common; this change repairs only what is stored.
@@ -47,7 +49,9 @@ Reading list:
   chunks, the ad map, the KG pairs only in the cut text), with receipts and an undo.
 - **Untranscribed speech** today: `transcription/gap_recovery.py` reports gaps under a diarized turn
   as `untranscribed_speech`, and `workflow/episode_processor.py:994-997` puts that list in the
-  episode's provenance. Where the rows hold it is not read yet (section "Not covered").
+  episode's provenance. On rows it is the `untranscribed_speech` array of the item's
+  `corpus.item_sidecars` row of kind `asr` (entries `{start, end, speaker, duration_s}`; an array on
+  1,509 of 3,762 asr sidecars on `rhx_clone_rebuild4`).
 - **Common #200,** `b4a646bb` on batch-4/common: a bundled GI quote string that is a decoding loop
   is cut at its onset. A different loop (the GI model's output, not the transcript); no overlap
   with this change's rows.
@@ -65,15 +69,49 @@ First re-scan, 2026-12-23, Public's own implementation of the rule from the stud
   19. This scan measures "past the end" as a segment's `end_ms` over `content_items.duration_s`,
   which is likely not what Eval measured against.
 
-The two implementations differ in details the text does not fix (tokenization, the 300-word
-window's anchor, the stretch's audio span, the unit test's denominator, what "last 5%" is measured
-against). The target list is the re-scan run on Eval's committed code, not this one.
+The two implementations differ in details the text does not fix. Eval's answer, from its code:
+tokenization by `norm_words` over the joined segment text, the 300-word window between 8-gram
+starts, the span from word indices, the unit test over periods up to 150, "last 5%" as a word-index
+fraction, and "past the end" as more than 1 s past `duration_s`. That first scan is superseded.
+
+Re-scan on Eval's code, 2026-12-23: `0085_asr_loops_cut/run_eval28.py` runs the four scripts of
+eval-data `28d40492` unchanged on `rhx_clone_rebuild4` as `corpus_ro` (it answers their
+`docker inspect` with a placeholder and hands them the read-only engine; no password is read).
+Output:
+
+```text
+episodes with an asr sidecar and a raw transcript: 3762
+flagged: 134  served: 133  sources: 44  models: {'faster-whisper-large-v3-turbo-ct2': 132, 'MOSS-Transcribe-Diarize:speech_coverage_failover': 2}
+ end (last 5%): 110  mid: 24  past audio end: 19  loop words: 6673
+ mid-episode audio under loops (s): 1210
+{"items": 134, "aligned": 111, "quotes": 7, "insights": 7, "insights_shown_approx": 7}
+```
+
+- `scan2.jsonl`, `loops15.jsonl` and `final_ids.json` have the sha256 Eval's README lists for
+  `rhx0081q` (`1b90556c…`, `df1beef3…`, `7cab0725…`): batch 3's migrations changed no raw
+  transcript row the scan reads.
+- `gi_overlap.jsonl` differs (`213f08b0…`, Eval's `626fa72e…`) on three rows only: items 1, 37 and
+  1045 are no longer ad-free-aligned over the loop (0082 cut their ad-free rows), so 111 items
+  align, not 114. The 7 quotes and 7 insights are the same.
+- **The target list is these 134 items,** `final_ids.json` sha256 `7cab0725…4499`. The rule keeps
+  one stretch per item (`loops15.jsonl` has one row per item).
 
 ## 2. Outcome and baseline
 
-_TODO: after Eval's detector is committed and re-run on `rhx_clone_rebuild4`._
+Baseline on `rhx_clone_rebuild4` (prod's 2026-12-18 dump with batch 3 applied), 2026-12-23, from
+the re-scan above and `0085_asr_loops_cut/l3_38.py`:
 
-The change's own numbers, defined here and measured then:
+| Number | Baseline | Source |
+| --- | --- | --- |
+| L1 loop words (raw) | 6,673 | `final.py` |
+| L2 loop items | 134, 133 served, 44 sources | `final.py` |
+| L2 by position | last 5% 110 (past the audio's end 19), mid 24 | `final.py` |
+| L3 mid windows without an `untranscribed_speech` entry | 24 of 24 (1,210 s) | `l3_38.py` |
+| L4 GI quotes on loop text | 7 quotes, 7 insights, on items 787 (1), 1013 (1), 2958 (1), 3181 (1), 3407 (3) | `gi_overlap.py` |
+
+L1 counts the whole stretch, the first unit included; the prediction will subtract the kept unit.
+
+The change's own numbers, defined:
 
 - **L1, loop words served:** words inside a flagged stretch of a served episode's current raw and
   ad-free documents, after each stretch's first unit.
@@ -141,5 +179,10 @@ _TODO._
   rebuilt under the ladder.
 - **Publisher transcripts** are not scanned.
 - **Loops under 15 words,** and loops whose repeats vary, are below the rule.
-- **Where the rows hold `untranscribed_speech`** is not read yet; step 2 of the ladder needs it.
+- **One stretch per item:** Eval's rule keeps one loop per episode. A second loop in a flagged
+  episode, or a loop in an episode whose flagged stretch fails the rule, is not counted.
+- **The gating scoreboard rows** (S1n, S1c, S12) are not measured yet; they come with the
+  prediction.
+- **The ad-free document's loop seqs** are not mapped yet for the 23 items that are not
+  ad-free-aligned over the loop (134 − 111).
 - **Items ingested after the 2026-12-18 dump** are not on the clone.
