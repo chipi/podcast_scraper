@@ -43,6 +43,26 @@ Reading list:
   into a Public module that 0085 and Common's ingest guardrail both use (database, 2026-12-23).
   The port must reproduce `scan2`, `loops15` and `final_ids` byte for byte on
   `rhx_clone_rebuild4`, and a test with a small fixture keeps it so.
+- **The port,** `src/podcast_scraper/transcription/asr_loops.py` (2026-12-23). Its equivalence
+  check, `0085_asr_loops_cut/equiv.py`, writes the three files with the port and the reference's
+  own queries and compares bytes with the reference run on `rhx_clone_rebuild4`:
+
+  ```text
+  SAME scan2.jsonl sha256 1b90556ce915afc62a3c47e7a6c8b1ff8a50f74b92829ad5684dfe914738533c
+  SAME loops15.jsonl sha256 df1beef347cb56a04e6c14b3a8b983322961796c71a3561b1485ad2c7ab7b98b
+  SAME final_ids.json sha256 7cab072589df458fc46bdd525228c639226d789e8c480880cd1b6610e7eb4499
+  flagged 134
+  EQUIVALENT
+  ```
+
+  `tests/unit/podcast_scraper/transcription/test_asr_loops.py` pins `signals` to the reference's
+  values on a fixture (an end loop, speech replayed within the window, a clean transcript).
+- **Two places the reference is imprecise, ported as they are:** the loop's start is carried from
+  the joined-text word list to the per-segment one as a fraction rounded to 3 places, and the two
+  lists differ by the speaker labels only the per-segment one strips. On a long transcript that
+  can move the placed stretch by a few words. The cut cannot inherit this: the migration places
+  the loop exactly on the per-segment words and records where that differs from the reference's
+  placement. Not built yet.
 - **The guardrail inventory** in Eval's study, §2: no guardrail looks for repetition or words per
   second on the main transcript, and none of the loop signals is stored. The ingest-time guardrail
   is Ingestion's, in Common; this change repairs only what is stored.
