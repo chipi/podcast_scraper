@@ -38,8 +38,11 @@ Reading list:
 - **Eval's detector,** eval-data `28d40492`, `projects/asr_loops/` (committed 2026-12-23 at this
   record's request, rebuilt from Eval's transcript after the originals were deleted; Eval reports
   it reproduces the stored item list byte for byte on `rhx0081q`). Pipeline: `scan.py`,
-  `looprate15.py`, `final.py`, `gi_overlap.py`. This record's target list and the migration's
-  verify run this code.
+  `looprate15.py`, `final.py`, `gi_overlap.py`. It is the reference. Public cannot import it
+  (eval-data is private, and prod's migrator has no checkout of it), so the rule is ported once
+  into a Public module that 0085 and Common's ingest guardrail both use (database, 2026-12-23).
+  The port must reproduce `scan2`, `loops15` and `final_ids` byte for byte on
+  `rhx_clone_rebuild4`, and a test with a small fixture keeps it so.
 - **The guardrail inventory** in Eval's study, §2: no guardrail looks for repetition or words per
   second on the main transcript, and none of the loop signals is stored. The ingest-time guardrail
   is Ingestion's, in Common; this change repairs only what is stored.
@@ -91,8 +94,22 @@ flagged: 134  served: 133  sources: 44  models: {'faster-whisper-large-v3-turbo-
   `rhx0081q` (`1b90556c…`, `df1beef3…`, `7cab0725…`): batch 3's migrations changed no raw
   transcript row the scan reads.
 - `gi_overlap.jsonl` differs (`213f08b0…`, Eval's `626fa72e…`) on three rows only: items 1, 37 and
-  1045 are no longer ad-free-aligned over the loop (0082 cut their ad-free rows), so 111 items
-  align, not 114. The 7 quotes and 7 insights are the same.
+  1045 are no longer ad-free-aligned over the loop, so 111 items align, not 114. The 7 quotes and
+  7 insights are the same.
+- **That difference is 0082's cut, not the clone** (Eval's check). Ad-free segment rows per item,
+  before and after 0082, from 0082's own list and its receipts on this clone (run 67, receipts
+  of `target_table = 'segments'`; the receipts cover the rows from the first cut seq on):
+
+  | Item | Raw rows | Ad-free before 0082 | 0082 dropped seqs | Ad-free after (now) |
+  | --- | --- | --- | --- | --- |
+  | 1 | 568 | 568 | 21 (0-20) | 547 |
+  | 37 | 517 | 517 | 7 (13-17, 246, 516) | 510 |
+  | 1045 | 2,036 | 2,036 | 1 (235) | 2,035 |
+
+  Before 0082 each ad-free document had the raw one's row count; after it, none does.
+- **Which count the cut uses:** neither. The plan is to find each loop's ad-free rows by matching
+  the raw loop segments' `(start_ms, end_ms, body)`, the way 0082 matches kept segments
+  (`comparable_bodies`), not by seq or row count. Not built yet.
 - **The target list is these 134 items,** `final_ids.json` sha256 `7cab0725…4499`. The rule keeps
   one stretch per item (`loops15.jsonl` has one row per item).
 
@@ -110,6 +127,11 @@ the re-scan above and `0085_asr_loops_cut/l3_38.py`:
 | L4 GI quotes on loop text | 7 quotes, 7 insights, on items 787 (1), 1013 (1), 2958 (1), 3181 (1), 3407 (3) | `gi_overlap.py` |
 
 L1 counts the whole stretch, the first unit included; the prediction will subtract the kept unit.
+
+The 7 quotes (database, 2026-12-23, on 0082's precedent of deleting evidence over cut ad copy):
+a quote whose text is the loop is deleted with the cut text, and an insight left with no
+supporting quote goes with it. The prediction lists each by id per item, with receipts so the
+undo restores them.
 
 The change's own numbers, defined:
 
