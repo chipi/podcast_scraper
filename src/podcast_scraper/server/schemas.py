@@ -413,6 +413,21 @@ class AppExitEntry(BaseModel):
     at: Optional[str] = Field(
         default=None, max_length=40, description="When it happened (or a MetricKit window end)."
     )
+    app_state: Optional[Literal["foreground", "background", "background_audio"]] = Field(
+        default=None, description="App state at the termination; background_audio = audio playing."
+    )
+    available_memory_mb: Optional[int] = Field(
+        default=None, ge=0, le=1_000_000, description="iOS os_proc_available_memory(), in MB."
+    )
+    uptime_s: Optional[int] = Field(
+        default=None, ge=0, le=31_536_000, description="App process uptime at the termination."
+    )
+    route: Optional[str] = Field(
+        default=None,
+        max_length=120,
+        pattern=r"^/[A-Za-z0-9_.:/-]*$",
+        description="Web route open at the termination: a path or pattern, no query or fragment.",
+    )
 
 
 class AppExitsBody(BaseModel):
