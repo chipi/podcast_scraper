@@ -65,7 +65,11 @@ from ..exceptions import (
 )
 from ..preprocessing.core import drop_furniture_bullets, sanitize_summary
 from ..providers.resilience import ResilienceFuseOpenError
-from ..schemas.summary_schema import parse_summary_output, ParseResult
+from ..schemas.summary_schema import (
+    describe_summary_reply_failure,
+    parse_summary_output,
+    ParseResult,
+)
 from ..summarization.summary_prompt import SUMMARY_FORM_FIELDS, SUMMARY_FORMS, summary_use_case
 from ..summarization.summary_prose import is_structured_reply, prose_fields
 from ..utils import filesystem, llm_call_fuse
@@ -2736,6 +2740,12 @@ def _build_processing_metadata(
     )
 
 
+def _summary_reply_failure(result: Any) -> str:
+    """The log's account of why a summary reply was refused (``describe_summary_reply_failure``)."""
+    raw = str(result.get("summary") or "") if isinstance(result, dict) else ""
+    return redact_for_log(describe_summary_reply_failure(raw)) if raw else "no reply text"
+
+
 def _generate_episode_summary(  # noqa: C901
     transcript_file_path: str,
     output_dir: str,
@@ -3293,9 +3303,10 @@ def _generate_episode_summary(  # noqa: C901
             # LLM-call fuse (bounded to one), then falls through to the hard fail.
             if (not parse_result.success or not parse_result.schema) and _resummarize is not None:
                 logger.warning(
-                    "[%s] Summary schema parse failed — one in-place re-roll " "(ADR-148): %s",
+                    "[%s] Summary schema parse failed — one in-place re-roll " "(ADR-148): %s (%s)",
                     episode_idx,
                     parse_result.error or "unknown",
+                    _summary_reply_failure(result),
                 )
                 try:
                     rerolled = _resummarize()
@@ -3385,11 +3396,12 @@ def _generate_episode_summary(  # noqa: C901
                 if raw_summary:
                     head, tail = raw_summary[:400], raw_summary[-200:]
                     logger.warning(
-                        "[%s] Unparsable summary payload (len=%d) head=%r tail=%r",
+                        "[%s] Unparsable summary payload (len=%d) head=%r tail=%r (%s)",
                         episode_idx,
                         len(raw_summary),
                         redact_for_log(head),
                         redact_for_log(tail),
+                        _summary_reply_failure(result),
                     )
                 raise RecoverableSummarizationError(
                     episode_idx=episode_idx,
