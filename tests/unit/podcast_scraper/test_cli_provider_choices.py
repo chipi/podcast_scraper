@@ -38,7 +38,8 @@ def _cli_choices(flag: str) -> set[str]:
     cli._add_summarization_arguments(parser)
     for action in parser._actions:
         if flag in action.option_strings:
-            return set(action.choices)
+            assert action.choices is not None, flag
+            return {str(c) for c in action.choices}
     raise AssertionError(f"{flag} not on the parser")
 
 

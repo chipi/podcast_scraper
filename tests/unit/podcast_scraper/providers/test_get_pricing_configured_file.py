@@ -47,7 +47,9 @@ def test_get_pricing_reads_configured_file(tmp_path, provider_cls, key, model) -
         f"        input_cost_per_1m_tokens: {_RATE}\n"
         f"        output_cost_per_1m_tokens: {_RATE}\n"
     )
-    cfg = Config(rss_url="https://example.com/feed.xml", pricing_assumptions_file=str(path))
+    cfg = Config.model_validate(
+        {"rss_url": "https://example.com/feed.xml", "pricing_assumptions_file": str(path)}
+    )
 
     rates = provider_cls.get_pricing(model, "summarization", cfg=cfg)
 
@@ -57,5 +59,7 @@ def test_get_pricing_reads_configured_file(tmp_path, provider_cls, key, model) -
 @pytest.mark.parametrize("provider_cls,key,model", CASES)
 def test_get_pricing_without_cfg_uses_the_default_file(provider_cls, key, model) -> None:
     assert provider_cls.get_pricing(model, "summarization") == provider_cls.get_pricing(
-        model, "summarization", cfg=Config(rss_url="https://example.com/feed.xml")
+        model,
+        "summarization",
+        cfg=Config.model_validate({"rss_url": "https://example.com/feed.xml"}),
     )
