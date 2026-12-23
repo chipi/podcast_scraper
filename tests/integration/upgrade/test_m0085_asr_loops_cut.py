@@ -1745,6 +1745,91 @@ def test_verify_fails_when_an_ad_map_breaks_its_rule(
     assert not ok and match in message
 
 
+def _b_map(engine: Engine, applied: Applied) -> Dict[str, Any]:
+    body: Dict[str, Any] = _rows(
+        engine,
+        "select body from corpus.podcast_ad_maps where item_id=:i",
+        i=applied.w["b"].item,
+    )[0].body
+    return body
+
+
+def _put_b_map(engine: Engine, applied: Applied, body: Dict[str, Any]) -> None:
+    _mutate(
+        engine,
+        "update corpus.podcast_ad_maps set body = cast(:b as jsonb) where item_id = :i",
+        b=json.dumps(body),
+        i=applied.w["b"].item,
+    )
+
+
+def test_verify_fails_when_the_shrunk_range_is_not_the_one_that_holds_the_cut(
+    engine: Engine, applied: Applied
+) -> None:
+    """The count of shrunk ranges stays one, but it is range 0, which does not hold the cut: the
+    receipts' old ranges say range 1 was already as short as it is now."""
+    b = applied.w["b"]
+    a1 = len(b.raw[0])
+    start = b.raw[0].index("Welcome to the show")
+    old_raw = "".join(b.raw)
+    with engine.connect() as c:
+        before = c.execute(
+            text(
+                "select receipt_id, before from corpus.migration_receipts"
+                " where target_table = 'podcast_ad_maps' and (before->>'item_id')::bigint = :i"
+            ),
+            {"i": b.item},
+        ).one()
+    row = copy.deepcopy(before.before)
+    body = row["body"]
+    body["excised_ranges"] = [[start, start + 20], [a1, a1 + len(B_TRIMMED_1)]]
+    body["excised_texts"] = [old_raw[start : start + 20], B_TRIMMED_1]
+    _mutate(
+        engine,
+        "update corpus.migration_receipts set before = cast(:b as jsonb) where receipt_id = :s",
+        b=json.dumps(row),
+        s=before.receipt_id,
+    )
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and "shrank but does not hold the cut" in message
+
+
+def test_verify_fails_when_a_range_the_cut_did_not_touch_changed_a_byte_of_its_text(
+    engine: Engine, applied: Applied
+) -> None:
+    body = _b_map(engine, applied)
+    t = body["excised_texts"][0]
+    body["excised_texts"][0] = t[:-1] + ("X" if t[-1] != "X" else "Y")
+    _put_b_map(engine, applied, body)
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and "range 0 is not unchanged" in message
+
+
+def test_verify_fails_when_the_shrunk_range_ends_where_the_cut_does_not_put_it(
+    engine: Engine, applied: Applied
+) -> None:
+    """The range and its text are cut one character short together, so each agrees with the other
+    and with the new raw, and the count of shrunk ranges is still one."""
+    body = _b_map(engine, applied)
+    body["excised_ranges"][1][1] -= 1
+    body["excised_texts"][1] = body["excised_texts"][1][:-1]
+    body["chars_removed"] -= 1
+    _put_b_map(engine, applied, body)
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and "range 1 is not where the cut puts it" in message
+
+
+def test_verify_fails_when_the_shrunk_ranges_text_is_not_the_new_raw_at_its_range(
+    engine: Engine, applied: Applied
+) -> None:
+    body = _b_map(engine, applied)
+    t = body["excised_texts"][1]
+    body["excised_texts"][1] = t[:-1] + ("X" if t[-1] != "X" else "Y")
+    _put_b_map(engine, applied, body)
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and "range 1: its text is not the new raw text" in message
+
+
 def test_verify_fails_when_a_turn_leaves_its_segments(engine: Engine, applied: Applied) -> None:
     body = _rows(
         engine,
