@@ -1665,7 +1665,8 @@ def test_verify_fails_and_nothing_lands_when_a_constant_differs(
 
 def _verify(engine: Engine, migration: m.AsrLoopsCutMigration) -> Tuple[bool, str]:
     with engine.connect() as c:
-        return migration.verify_rows(c)
+        ok, message = migration.verify_rows(c)
+    return bool(ok), str(message)
 
 
 def test_verify_passes_on_the_applied_rows(engine: Engine, applied: Applied) -> None:

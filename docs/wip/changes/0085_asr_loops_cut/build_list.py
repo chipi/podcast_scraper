@@ -8,6 +8,7 @@ the one listed. Read-only on the database; ids only.
 import json
 import sys
 from pathlib import Path
+from typing import Dict
 
 import ro38
 from sqlalchemy import create_engine, text
@@ -18,7 +19,7 @@ def main(loops_dir: Path, out: Path) -> None:
     engine = create_engine(ro38.url())
     with engine.connect() as c:
         c.execute(text("SET TRANSACTION READ ONLY"))
-        rows = dict(
+        rows: Dict[int, str] = dict(
             c.execute(
                 text(
                     "SELECT item_id, natural_id FROM corpus.content_items"
