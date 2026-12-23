@@ -58,6 +58,8 @@ class _Rclone:
         if sub == "lsjson":
             if "--include" in args:
                 return done(out="[]")
+            if self.opts.get("list_rc_on_real") and args[-1] == REAL:
+                return done(1, err="listing failed")
             data = self.store.get(args[-1])
             if data is None:
                 return done(out="[]")
@@ -178,6 +180,21 @@ class TestRcloneReplace:
         assert _be(fake).replace(str(_src(tmp_path)), KEY) is None
         assert fake.store == {REAL: OLD}
 
+    def test_an_unknown_size_refuses_before_any_upload(self, tmp_path, caplog):
+        # The listing fails while the object exists: the old bytes cannot be proved or backed up.
+        fake = _Rclone(list_rc_on_real=True)
+        assert _be(fake).replace(str(_src(tmp_path)), KEY) is None
+        assert fake.store == {REAL: OLD}
+        assert not any(c[1] in ("copyto", "moveto") for c in fake.calls)
+        assert "refus" in caplog.text
+
+    def test_a_key_that_holds_nothing_is_refused_too(self, tmp_path):
+        fake = _Rclone()
+        del fake.store[REAL]
+        assert _be(fake).replace(str(_src(tmp_path)), KEY) is None
+        assert fake.store == {}
+        assert not any(c[1] in ("copyto", "moveto") for c in fake.calls)
+
     def test_a_failed_backup_leaves_the_old_object_and_moves_nothing(self, tmp_path):
         fake = _Rclone(backup_rc=True)
         assert _be(fake).replace(str(_src(tmp_path)), KEY) is None
@@ -283,6 +300,12 @@ class TestLocalReplace:
         dest = tmp_path / "got.mp3"
         assert be.download(KEY, str(dest)) and dest.read_bytes() == OLD
         assert self._only_the_object(tmp_path) == ["abcd1234.mp3"]
+
+    def test_a_key_that_holds_nothing_is_refused_and_nothing_is_created(self, tmp_path):
+        be = LocalStorageBackend(tmp_path / "archive")
+        assert be.replace(str(_src(tmp_path)), KEY) is None
+        assert not (tmp_path / "archive" / KEY).exists()
+        assert not list((tmp_path / "archive").rglob("*.upload"))
 
     def test_a_success_leaves_no_backup(self, tmp_path):
         be = self._backend(tmp_path)

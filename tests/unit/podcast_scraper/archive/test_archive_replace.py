@@ -166,6 +166,17 @@ class TestGroupA:
         assert entry.status == rp.REFUSED and "extension" in entry.reason
         assert backend.replace_calls == [] and backend.store == {_key(): OLD}
 
+    def test_a_cold_object_that_cannot_be_read_at_apply_time_is_refused(
+        self, tmp_path: Path
+    ) -> None:
+        _run(tmp_path, "run_20260301-000000_bb", NEW)
+        backend = _FakeBackend({_key(): OLD})
+        entries = rp.plan_replace(str(tmp_path), backend)
+        backend.stat = lambda key: None  # type: ignore[method-assign]
+        rp.apply_replace(str(tmp_path), backend, entries)
+        assert entries[0].status == rp.REFUSED and "cannot be read" in entries[0].reason
+        assert backend.replace_calls == [] and backend.store == {_key(): OLD}
+
     def test_a_cold_object_that_changed_since_the_listing_is_refused(self, tmp_path: Path) -> None:
         _run(tmp_path, "run_20260301-000000_bb", NEW)
         backend = _FakeBackend({_key(): OLD})
