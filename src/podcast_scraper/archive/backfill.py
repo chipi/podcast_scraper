@@ -70,6 +70,14 @@ ALREADY_PRESENT = "already_present"
 ROLLED_OFF = "rolled_off"
 FETCH_FAILED = "fetch_failed"
 NO_MEDIA_URL = "no_media_url"
+SKIPPED_TRANSCRIPT_ONLY = "skipped_transcript_only"  # transcript came by direct download; no audio
+
+
+def _is_transcript_only(episode: Dict[str, Any]) -> bool:
+    """True when the episode never had audio fetched, so there is nothing to archive."""
+    return episode.get("transcript_source") == "direct_download" and not episode.get(
+        "audio_relpath"
+    )
 
 
 @dataclass
@@ -405,6 +413,9 @@ def backfill_episode(
     def _out(outcome: str, **kw: Any) -> EpisodeOutcome:
         return EpisodeOutcome(guid=guid, title=title, feed_title=feed_title, outcome=outcome, **kw)
 
+    if _is_transcript_only(episode):
+        return _out(SKIPPED_TRANSCRIPT_ONLY, detail="transcript-only episode; no audio fetched")
+
     if not force:
         existing = already_archived(backend, guid)
         if existing is not None:
@@ -492,6 +503,14 @@ def plan_backfill(
         feed_title = str(ep.get("feed_title") or "unknown feed")
         media_url = str(ep.get("media_url") or "")
 
+        if _is_transcript_only(ep):
+            report.outcomes.append(
+                EpisodeOutcome(
+                    guid, title, feed_title, SKIPPED_TRANSCRIPT_ONLY, detail="no audio fetched"
+                )
+            )
+            continue
+
         existing = already_archived(backend, guid)
         if existing is not None:
             report.outcomes.append(
@@ -544,7 +563,8 @@ def format_dry_run(report: BackfillReport) -> str:
         f"{counts.get(ALREADY_PRESENT, 0)} already in cold, "
         f"{counts.get(HARVESTED, 0)} to move from local, "
         f"{counts.get(STORED, 0)} to download, "
-        f"{counts.get(NO_MEDIA_URL, 0)} without a media_url"
+        f"{counts.get(NO_MEDIA_URL, 0)} without a media_url, "
+        f"{counts.get(SKIPPED_TRANSCRIPT_ONLY, 0)} transcript-only skipped"
     )
     if counts.get(HARVESTED, 0):
         lines.append(
@@ -574,7 +594,8 @@ def format_result(report: BackfillReport) -> str:
         f"{c.get(ALREADY_PRESENT, 0)} already present, "
         f"{c.get(ROLLED_OFF, 0)} rolled off, "
         f"{c.get(FETCH_FAILED, 0)} failed, "
-        f"{c.get(NO_MEDIA_URL, 0)} without media_url"
+        f"{c.get(NO_MEDIA_URL, 0)} without media_url, "
+        f"{c.get(SKIPPED_TRANSCRIPT_ONLY, 0)} skipped_transcript_only"
     ]
     harvested_bytes = sum(o.bytes_stored for o in report.outcomes if o.outcome == HARVESTED)
     downloaded_bytes = sum(o.bytes_stored for o in report.outcomes if o.outcome == STORED)

@@ -318,6 +318,37 @@ class TestDryRun:
         text = bf.format_dry_run(report)
         assert "Hard Fork" in text and "Planet Money" in text
 
+    def test_a_transcript_only_episode_is_skipped_and_counted(self) -> None:
+        report = bf.plan_backfill(
+            [_ep(guid="t", transcript_source="direct_download", audio_relpath=None), _ep()],
+            _FakeBackend(),
+        )
+        counts = report.counts()
+        assert counts["skipped_transcript_only"] == 1
+        assert counts[bf.STORED] == 1
+
+    def test_a_direct_download_episode_with_audio_is_still_planned(self) -> None:
+        report = bf.plan_backfill(
+            [_ep(transcript_source="direct_download", audio_relpath="media/ep1.mp3")],
+            _FakeBackend(),
+        )
+        assert report.counts() == {bf.STORED: 1}
+
+    def test_a_transcript_only_episode_is_not_fetched_by_the_real_run(self, tmp_path: Path) -> None:
+        backend = _FakeBackend()
+
+        def _explode(*_a: Any, **_k: Any):
+            raise AssertionError("must not fetch")
+
+        out = bf.backfill_episode(
+            _ep(transcript_source="direct_download", audio_relpath=""),
+            backend,
+            corpus_dir=str(tmp_path),
+            opener=_explode,
+        )
+        assert out.outcome == "skipped_transcript_only"
+        assert backend.uploads == []
+
     def test_it_says_rolloffs_cannot_be_predicted(self) -> None:
         """A dry run cannot know what a publisher still serves without asking, and must not
         imply otherwise."""
