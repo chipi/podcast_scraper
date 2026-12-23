@@ -435,6 +435,34 @@ lies inside the loop (`loop_share.py`, exact placement), so it is not loop text 
 insight 170989 keeps both supports. The other 7 quotes' loop shares on the exact placement:
 130326 35%, 152009 80%, 221456/221458/221483 98%, 240689 47%, 288188 92%.
 
+**Step-5 review, 2026-12-23** (a fresh reviewer, sonnet, read §1-4 and the full sheet: 55
+trims, 8 later cuts, evidence 332872). Verdict: GO WITH CONDITIONS. Every §4 integer reconciles,
+and no finding moves one. The rows it named:
+
+- **3484 seq 77** (round 2's trim): the stored continuation starts with `and`, then a real
+  sentence. The stretch ends on that `and`, because the loop's unit is `um, and then`, so the cut
+  takes it. Whether `and` is the loop's truncated last unit or the sentence's first word is a
+  ruling for database and Eval, and it is open. What keeping it would change is not measured:
+  the cut stops at the rule's stretch, and keeping the word is a new exception to that.
+- **The trim also dropped seq 77's leading space**, along with 4 other trims that start at a
+  continuation's first word. That is a defect in `plan_cut`: a continuation row is stored as
+  `" body"`. It is now fixed. Test `test_a_trim_at_a_continuation_s_start_keeps_its_leading_space`
+  failed first, and the regenerated sheet has 0 such trims. No count moves (`predict_0085.py`,
+  `reconcile_0085.py` re-run: same counts, `RECONCILE: PASS`).
+- **6667 seqs 675-676:** the cut removes a 17-word sentence that is not a repeating unit. It is
+  flagged on speed alone (5.2 w/s), and the sheet shows no earlier copy of it. The operator ruled
+  6667 cut (§1), so it stays. It is the weakest cut on the list.
+- **Edge remnants** (503 seq 376, 2648 seq 1377, 1370 seq 514, 273 seq 920, 1822 seq 591, 1835
+  seq 906, 1845 seq 3513, 2362 seq 532, 3576 seq 307, and the `Bye` rows): a trimmed segment's
+  kept text is a partial unit, because the stretch starts one gram in. The reviewer found no real
+  word lost and no label split or removed. It could not confirm that an earlier segment holds each
+  full first unit.
+- **Residue** (cosmetic, nothing real lost): 3609 seq 416 keeps `you get your thoughts on` twice;
+  936 seq 732 ends in `St`; 2599 seq 357 ends in `, J`; a few rows show `,,`.
+- **Part C** listed no cut segment for 332872. The sheet compared the evidence row's ad-free seqs
+  with raw seqs; the sheet is fixed, and it now shows raw 675 as ad-free 649, inside 645-649. The
+  quote ends with seq 675's kept prefix and holds no loop text, so it is kept.
+
 **Not yet split, and given by the dry run:** the 156 chunks into rebounded and deleted; the
 receipts per table; the number of `asr` sidecar rows the 31 `untranscribed_speech` entries go
 into (one entry per mid-episode round, so an item with several gets several; the row count is

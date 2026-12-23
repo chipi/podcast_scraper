@@ -326,7 +326,9 @@ def plan_cut(segments: Sequence[Segment], first: int, last: int) -> Dict[int, Op
         # its first spoken words.
         start = words[cut[0]].start
         end = words[cut[-1]].end if cut[-1] == last else len(body)
-        plan[seq] = _join(body[:start], body[end:])
+        lead = body[:start]
+        # A continuation row is stored as " body"; a cut from its first word keeps that space.
+        plan[seq] = lead + body[end:].lstrip() if not lead.strip() else _join(lead, body[end:])
     return plan
 
 

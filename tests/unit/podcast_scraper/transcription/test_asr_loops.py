@@ -181,6 +181,11 @@ def test_a_trim_of_a_labelled_turn_keeps_its_label():
     assert asr_loops.removed_words(LABELLED, 4, 8) == [4, 5, 8]
 
 
+def test_a_trim_at_a_continuation_s_start_keeps_its_leading_space():
+    # Words 10-13 are segment 2's; cutting 10-11 trims it from its first word.
+    assert asr_loops.plan_cut(LABELLED, 10, 11) == {2: " thank you"}
+
+
 def test_cut_until_clear_cuts_once_for_one_loop():
     result = asr_loops.cut_until_clear(_segments(END_LOOP), 40.0)
     assert [r.words for r in result.rounds] == [36]
