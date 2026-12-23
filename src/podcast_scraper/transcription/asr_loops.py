@@ -26,6 +26,7 @@ repeats at least ``MIN_REPEATS`` times. Each transcript has at most one: its lon
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -111,12 +112,24 @@ def signals(text: str, minutes: float) -> Dict[str, Any]:
 
 @dataclass(frozen=True)
 class Segment:
-    """One stored transcript segment: its seq, text and times."""
+    """One stored transcript segment: its seq, text and times, and its row's speaker label."""
 
     seq: int
     text: Optional[str]
     start_ms: Optional[int]
     end_ms: Optional[int]
+    label: Optional[str] = None
+
+    @property
+    def label_end(self) -> int:
+        """Where the turn's ``<label>: `` prefix ends in the text, 0 for none. ``norm_words``
+        keeps some labels as words (``SPEAKER_06`` is ``speaker``, ``06``); the cut never
+        removes them."""
+        body = self.text or ""
+        for prefix in (f"\n{self.label}:", f"{self.label}:"):
+            if self.label and body.startswith(prefix):
+                return len(prefix)
+        return 0
 
 
 @dataclass(frozen=True)
@@ -264,27 +277,53 @@ def _join(left: str, right: str) -> str:
     return left + right
 
 
-def plan_cut(segments: Sequence[Segment], first: int, last: int) -> Dict[int, Optional[str]]:
-    """The cut of words ``first`` to ``last`` (``exact_stretch``'s indices) as per-segment edits:
-    ``{seq: None}`` drops a segment all of whose words are cut, ``{seq: text}`` is a trimmed
-    segment's new text. A trimmed segment loses the characters from its first cut word's start
-    to its last cut word's end (to the text's end when the cut runs into the next segment, from
-    the first word's start when it runs in from the previous one); its label and every word
-    outside the cut stay as they are. Segments the cut does not reach are not in the result."""
+def _cut_by_segment(
+    segments: Sequence[Segment], first: int, last: int
+) -> Tuple[List[Word], Dict[int, Tuple[List[int], List[int]]]]:
+    """For each segment the cut reaches: its words, and those of them the cut removes. A label's
+    words are never removed on their own; they go only with a segment dropped whole."""
     words = segment_words(segments)
-    texts = {s.seq: s.text or "" for s in segments}
+    label_end = {s.seq: s.label_end for s in segments}
     by_seq: Dict[int, List[int]] = {}
     for k, w in enumerate(words):
         by_seq.setdefault(w.seq, []).append(k)
-    plan: Dict[int, Optional[str]] = {}
+    out: Dict[int, Tuple[List[int], List[int]]] = {}
     for seq in sorted({words[k].seq for k in range(first, last + 1)}):
         mine = by_seq[seq]
-        cut = [k for k in mine if first <= k <= last]
-        if len(cut) == len(mine):
+        spoken = [k for k in mine if words[k].start >= label_end[seq]]
+        cut = [k for k in spoken if first <= k <= last]
+        if cut == spoken and (spoken or all(first <= k <= last for k in mine)):
+            out[seq] = (mine, mine)
+        elif cut:
+            out[seq] = (mine, cut)
+    return words, out
+
+
+def removed_words(segments: Sequence[Segment], first: int, last: int) -> List[int]:
+    """The indices of the words ``plan_cut`` removes: the stretch less any label it keeps, plus
+    the label of a segment it drops."""
+    _, by_seq = _cut_by_segment(segments, first, last)
+    return sorted(k for _, cut in by_seq.values() for k in cut)
+
+
+def plan_cut(segments: Sequence[Segment], first: int, last: int) -> Dict[int, Optional[str]]:
+    """The cut of words ``first`` to ``last`` (``exact_stretch``'s indices) as per-segment edits:
+    ``{seq: None}`` drops a segment all of whose spoken words are cut, ``{seq: text}`` is a
+    trimmed segment's new text. A trimmed segment loses the characters from its first cut word's
+    start to its last cut word's end (to the text's end when the cut runs into the next segment,
+    from the first word's start when it runs in from the previous one); its label and every word
+    outside the cut stay as they are. Segments the cut does not reach, or reaches only in their
+    label, are not in the result."""
+    words, by_seq = _cut_by_segment(segments, first, last)
+    texts = {s.seq: s.text or "" for s in segments}
+    plan: Dict[int, Optional[str]] = {}
+    for seq, (mine, cut) in by_seq.items():
+        if cut == mine:
             plan[seq] = None
             continue
         body = texts[seq]
-        # The cut's words are contiguous, so in a segment it runs into they are its first words.
+        # The cut's words are contiguous past the label, so in a segment it runs into they are
+        # its first spoken words.
         start = words[cut[0]].start
         end = words[cut[-1]].end if cut[-1] == last else len(body)
         plan[seq] = _join(body[:start], body[end:])
@@ -307,16 +346,18 @@ LEFT_UNPLACED = "flagged, but no stretch on the segments' own words"
 @dataclass(frozen=True)
 class CutRound:
     """One round of the cut: the stretch (its first and last index in the per-segment words as
-    they stood that round), the rule's reading of it, and the per-segment edits (``plan_cut``)."""
+    they stood that round), the rule's reading of it, the per-segment edits (``plan_cut``) and the
+    indices of the words they remove (``removed_words``)."""
 
     first: int
     last: int
     loop: Loop
     plan: Dict[int, Optional[str]]
+    removed: Tuple[int, ...]
 
     @property
     def words(self) -> int:
-        """How many words the round cuts."""
+        """How many words the round's stretch holds, as the rule counts them."""
         return self.last - self.first + 1
 
     @property
@@ -344,7 +385,7 @@ class CutResult:
 def apply_plan(segments: Sequence[Segment], plan: Dict[int, Optional[str]]) -> List[Segment]:
     """The segments after ``plan``: dropped ones gone, trimmed ones with their new text."""
     return [
-        Segment(s.seq, plan[s.seq], s.start_ms, s.end_ms) if s.seq in plan else s
+        Segment(s.seq, plan[s.seq], s.start_ms, s.end_ms, s.label) if s.seq in plan else s
         for s in segments
         if not (s.seq in plan and plan[s.seq] is None)
     ]
@@ -373,12 +414,14 @@ def cut_until_clear(segments: Sequence[Segment], duration_s: float) -> CutResult
         if any(first < j <= last for j in joins):
             return CutResult(current, rounds, LEFT_ACROSS_JOIN, (first, last))
         plan = plan_cut(current, first, last)
-        rounds.append(CutRound(first, last, loop, plan))
+        removed = removed_words(current, first, last)
+        rounds.append(CutRound(first, last, loop, plan, tuple(removed)))
         current = apply_plan(current, plan)
-        # Joins after this cut move left by its length; one inside it lands on its own join.
-        cut = last - first + 1
-        moved = {j - cut if j > last else min(j, first) for j in joins}
-        joins = sorted(moved | {first})
+        # Every word moves left by the removed words before it. Each run of removed words is a
+        # join: a kept label inside the stretch splits the cut in two.
+        gone = set(removed)
+        starts = [k for k in removed if k - 1 not in gone]
+        joins = sorted({j - bisect_left(removed, j) for j in joins + starts})
 
 
 def find_loop(segments: Sequence[Segment], duration_s: float) -> Optional[Loop]:

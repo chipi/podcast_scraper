@@ -130,21 +130,44 @@ Reading list:
      words after as before;
   4. the step-5 reviewer reads all 57 trims, old text against new; a trim that eats a real word
      fails it.
+- **Speaker labels in the cut, found and fixed 2026-12-23 while building the step-5 sheet.**
+  `norm_words` strips a label only when `_LABEL` matches it (`^[A-Z][A-Za-z .'-]{0,40}:`), so a
+  label such as `SPEAKER_06`, `Dara Ó Briain`, `Matt O’Dowd` or `swyx` counts as words (`speaker`,
+  `06`). The flag decision must keep counting them, since that is the reference. But `plan_cut`
+  cut on those words too: a cut that ended or started inside a label left text such as
+  `'_06: Thank you.'` or a bare `'\nSPEAKER_02:'`. On the 134 items, 3,476 raw labelled turns
+  carry such a label. The fix (`Segment.label` from the row's `speaker_label`, `removed_words`,
+  `plan_cut`): the cut never removes a turn's `<label>:` prefix. A segment all of whose spoken
+  words are cut is dropped, label and all, as before. A segment the cut reaches only in its label
+  is left whole. Joins follow the words actually removed, so a label kept inside a stretch
+  leaves a join on either side. Four tests pin it, and two mutants (no label kept; one join per
+  cut) fail them. Round 1 on the raw rows, re-measured (`trim_cost.py`, `simulate.py`):
+  805 dropped, 57 trimmed before; **807 dropped, 53 trimmed** after. The changed segments:
+  - 687 seq 27 and 2565 seq 24: dropped. They were trimmed to a bare label.
+  - 687 seq 63 and 2325 seq 791: left whole. They lost part of their label before.
+
+  The 53 trims hold 2,868 loop words and 503 other words, and they touch the same 6 ad-free
+  evidence rows and 19 search chunks.
 - **The cut simulated** (`asr_loops.plan_cut`, `0085_asr_loops_cut/simulate.py`: in memory on the
   raw rows, read-only):
 
   ```text
   items 134; words cut 6673
-  segments dropped 805, trimmed 57
+  segments dropped 807, trimmed 53
   items whose other words are not exactly kept: 0 []
+  label words in the stretch, kept: [(687, 1), (2325, 1)]; outside it, dropped with their segment: [(687, 2), (2565, 2)]
   items the rule still flags after the cut: 6 [273, 687, 2565, 3185, 3407, 3484]
-  later rounds: items 6, rounds [(2, 4), (3, 1), (4, 1)], words 257, dropped 78, trimmed 6; each exact and same length as the rule's: True
+  later rounds: items 6, rounds [(2, 4), (3, 1), (4, 1)], words 252, dropped 77, trimmed 4; each exact and same length as the rule's: True
   items flagged after the last round: []
   ```
 
+  Re-run after the label fix. Before it: 805 dropped and 57 trimmed, and later rounds of 257
+  words, 78 dropped, 6 trimmed. "Exactly kept" now means the words before the cut, minus exactly
+  `removed_words`.
+
   The rule reports one stretch per item, and 6 items hold a second loop (687 a third and a
   fourth). Condition 3's "no loop left" needs them cut too: cutting again while the rule flags
-  the item clears all 6, for 257 more words (273: 15, 687: 114, 2565: 39, 3185: 18, 3407: 29,
+  the item clears all 6, for 252 more words (273: 15, 687: 114, 2565: 34, 3185: 18, 3407: 29,
   3484: 42). Each later round keeps every other word exactly. They touch no GI evidence beyond
   the 3 quotes of item 3407 already ruled for deletion (`later_gi.py`). Including the later
   rounds was proposed to database on 2026-12-23. Stretches of 15 words or more that the rule
@@ -159,22 +182,31 @@ Reading list:
   (tests: the cap, a stretch across a join, a join moved by a later cut; a mutant that does not
   move joins fails two of them).
 - **The cut, by round** (`0085_asr_loops_cut/rounds.py`, `cut_until_clear` on the raw rows in
-  memory; first and last are word indices as they stood that round):
+  memory; first and last are word indices as they stood that round). Re-run after the label fix
+  above:
 
   ```text
   items 134; cut at least once 134
-  round 1: words 6673, dropped 805, trimmed 57
-  later rounds: 8 on 6 items, words 237, dropped 58, trimmed 6
+  round 1: words 6673, dropped 807, trimmed 53
+  later rounds: 8 on 6 items, words 232, dropped 57, trimmed 4
     item 273 round 2: words 11717-11731 (15), loop_words 15, wps 30.0, period 4, match 0.75, repeats 3.0, fired speed, dropped 3, trimmed 1
-    item 687 round 2: words 142-189 (48), loop_words 48, wps 0.2, period 3, match 0.98, repeats 16.3, fired unit, dropped 16, trimmed 0
-    item 687 round 3: words 65-110 (46), loop_words 46, wps 0.1, period 2, match 1.0, repeats 23.5, fired unit, dropped 23, trimmed 0
-    item 2565 round 2: words 110-129 (20), loop_words 20, wps 0.2, period 3, match 0.78, repeats 7.0, fired unit, dropped 6, trimmed 1
-    item 2565 round 3: words 90-108 (19), loop_words 19, wps 0.1, period 3, match 0.82, repeats 6.7, fired unit, dropped 6, trimmed 1
+    item 687 round 2: words 141-188 (48), loop_words 48, wps 0.2, period 3, match 1.0, repeats 16.3, fired unit, dropped 16, trimmed 0
+    item 687 round 3: words 65-110 (46), loop_words 46, wps 0.0, period 2, match 0.98, repeats 23.5, fired unit, dropped 23, trimmed 0
+    item 2565 round 2: words 90-108 (19), loop_words 19, wps 0.2, period 3, match 0.82, repeats 6.7, fired unit, dropped 6, trimmed 0
+    item 2565 round 3: words 95-109 (15), loop_words 15, wps 0.3, period 3, match 0.92, repeats 5.3, fired unit, dropped 5, trimmed 0
     item 3185 round 2: words 167-184 (18), loop_words 18, wps 1.8, period 1, match 0.89, repeats 19.0, fired unit, dropped 4, trimmed 1
     item 3407 round 2: words 1124-1152 (29), loop_words 29, wps 1.1, period 1, match 1.0, repeats 30.0, fired unit, dropped 0, trimmed 1
     item 3484 round 2: words 1041-1082 (42), loop_words 42, wps 1.7, period 3, match 0.95, repeats 14.3, fired unit, dropped 0, trimmed 1
-    item 687 left: still flagged after the round cap, stretch (142, 161)
+    item 687 left: still flagged after the round cap, stretch (141, 160)
   ```
+
+  Before the fix, item 2565's rounds 2 and 3 were 20 and 19 words (raw seqs 18-24, then 12-18),
+  each also trimming seq 18's label. They are now 19 and 15 words: round 2 drops seqs 12-17 and
+  round 3 drops seqs 19-23, all of them in the segments the operator judged below. Seq 18
+  (`SPEAKER_02`, one more unit of the same phrase) is kept whole, because each stretch reaches it
+  only in its label. Item 687's later rounds drop the same segments; their indices and rounded
+  measures moved by one word: seq 27's drop now removes its 2 label words, and seq 63 keeps the 1
+label word the old cut took.
 
   No later stretch spans a join. Item 687's fourth stretch (20 words) is left by the cap. The
   later rounds' 8 stretches went to the operator as a junk/real sheet (kept in Public's
@@ -324,7 +356,10 @@ audio's end, mid-episode): what each costs a reader, from stored rows.
 
 ## 4. Prediction
 
-Dated: 2026-12-23T11:18Z
+Dated: 2026-12-23T11:18Z; revised 2026-12-23T11:38Z for the label fix (section 1), still before
+the migration exists. The 11:18Z numbers that moved: L1 6,910 cut (later rounds 237); 2565's
+later rounds 20 and 19 words; raw 863 dropped, 59 trimmed, 3,295 renumbered; ad-free 857
+dropped, 57 trimmed, 3,270 renumbered; item 687 left at stretch (142, 161). Nothing else moved.
 
 On `rhx_clone_rebuild4`, from `0085_asr_loops_cut/rounds.py` and `predict_0085.py` (the planned cut
 in memory, read-only). Written before the migration exists. The detector port, `exact_stretch`,
@@ -338,28 +373,27 @@ episodes, publisher transcripts, articles. A segment of a reached item is edited
 
 | Number | Before | After (predicted) |
 | --- | --- | --- |
-| L1 loop words served (raw), cut by round | 6,673 in the rule's stretches | 6,910 cut: round 1 6,673; later rounds 237 (8 rounds on 6 items) |
-| L2 items the rule flags | 134 | 1 (item 687: its fourth stretch, 20 words, left by the cap) |
+| L1 loop words served (raw), cut by round | 6,673 in the rule's stretches | 6,905 in the stretches cut: round 1 6,673; later rounds 232 (8 rounds on 6 items). Words removed (`removed_check.py`): 6,906, which is these less 3 label words kept (687 r1, 2325 r1, 2565 r2) plus 4 label words of dropped segments outside the stretches (687 r1, 2565 r1) |
+| L2 items the rule flags | 134 | 1 (item 687: its fourth stretch, words 141-160, 20 words, left by the cap) |
 | L3 round-1 mid-episode windows without an `untranscribed_speech` entry | 24 of 24 | 0; 31 entries added in all (round 1: 24, round 2: 5, round 3: 2) |
 | L4 GI quotes over loop text | 7 on 7 insights | 0: evidence 130326, 152009, 221456, 221458, 221483, 240689 and 288188 deleted; insights 147669 and 113090 deleted (no support left) |
 
-The later rounds, by item and round (words): 273 r2 (15); 687 r2 (48), r3 (46); 2565 r2 (20),
-r3 (19); 3185 r2 (18); 3407 r2 (29); 3484 r2 (42). Their positions, `loop_words`, `wps`,
+The later rounds, by item and round (words): 273 r2 (15); 687 r2 (48), r3 (46); 2565 r2 (19),
+r3 (15); 3185 r2 (18); 3407 r2 (29); 3484 r2 (42). Their positions, `loop_words`, `wps`,
 `period` and the test that fired are in section 1's table.
 
 **Rows, by document** (the cut's final edit per segment). Reconciled with the rounds
-(`rounds.jsonl`, raw): trims 57 in round 1 + 6 in later rounds = 63 edits. 3 segments are
-trimmed in two rounds (3407 seq 105 in rounds 1 and 2, 3484 seq 76 in rounds 1 and 2, 2565
-seq 18 in rounds 2 and 3) and count once, and 1 is trimmed and then dropped (2565 seq 24,
-trimmed in round 1, dropped in round 2), so it counts as dropped: 63 − 3 − 1 = 59 trimmed.
-Drops: 805 + 58 = 863, no segment dropped twice.
+(`rounds.jsonl`, raw): trims 53 in round 1 + 4 in later rounds = 57 edits. 2 segments are
+trimmed in two rounds (3407 seq 105 and 3484 seq 76, each in rounds 1 and 2) and count once;
+none is trimmed and then dropped: 57 − 2 = 55 trimmed. Drops: 807 + 57 = 864, no segment
+dropped twice.
 
 | Rows | Raw | Ad-free |
 | --- | --- | --- |
 | documents rewritten (body and sha follow the segments) | 134 | 132 (items 503 and 2601's loop segments are not in ad-free; their ad-free documents are not touched) |
-| segments dropped | 863 | 857 |
-| segments trimmed | 59 | 57 |
-| segments renumbered (a seq after a dropped one) | 3,295 | 3,270 |
+| segments dropped | 864 | 858 |
+| segments trimmed | 55 | 53 |
+| segments renumbered (a seq after a dropped one) | 3,294 | 3,269 |
 | evidence rows over a cut segment | 0 | 8: the 7 deleted, and 332872 kept with its offsets moved |
 | evidence rows after a cut (seq or offset moves) | 0 | 908 |
 | search chunks over a cut segment (rebounded, or deleted when every segment is cut) | 0 counted on raw | 156 |

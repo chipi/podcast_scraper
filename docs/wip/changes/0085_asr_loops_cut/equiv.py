@@ -33,13 +33,15 @@ ITEMS = text("""
 DOC_SEGS = text(
     "SELECT seq, text, start_ms, end_ms FROM corpus.segments WHERE document_id = :d ORDER BY seq"
 )
-ITEM_SEGS = text("""SELECT s.seq, s.text, s.start_ms, s.end_ms FROM corpus.segments s
+ITEM_SEGS = text(
+    """SELECT s.seq, s.text, s.start_ms, s.end_ms, s.speaker_label FROM corpus.segments s
     JOIN corpus.documents d ON d.document_id = s.document_id
-    WHERE d.item_id = :i AND d.kind = 'transcript' AND d.variant = 'raw' ORDER BY s.seq""")
+    WHERE d.item_id = :i AND d.kind = 'transcript' AND d.variant = 'raw' ORDER BY s.seq"""
+)
 
 
 def segs(rows):
-    return [asr_loops.Segment(r.seq, r.text, r.start_ms, r.end_ms) for r in rows]
+    return [asr_loops.Segment(r.seq, r.text, r.start_ms, r.end_ms, r.speaker_label) for r in rows]
 
 
 def main(ref: Path, out: Path) -> int:

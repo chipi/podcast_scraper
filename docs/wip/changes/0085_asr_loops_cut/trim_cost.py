@@ -1,8 +1,8 @@
 """0085 decision input: loop words left if only whole segments drop, and what a trim touches.
 
-Per trimmed segment (raw and ad-free alike, same text): the loop words inside it, its words outside
-the stretch, and the evidence rows and search chunks of the served ad-free document that start or
-end in it (their offsets would move with a trim). Read-only, counts only.
+Per segment `plan_cut` trims (raw and ad-free alike, same text): the loop words it removes, its
+other words (its label included), and the evidence rows and search chunks of the served ad-free
+document that start or end in it (their offsets would move with a trim). Read-only, counts only.
 """
 
 import json
@@ -14,7 +14,7 @@ from sqlalchemy import create_engine, text
 
 from podcast_scraper.transcription import asr_loops
 
-SEGS = text("""SELECT s.seq, s.text, s.start_ms, s.end_ms FROM corpus.segments s
+SEGS = text("""SELECT s.seq, s.text, s.start_ms, s.end_ms, s.speaker_label FROM corpus.segments s
     JOIN corpus.documents d ON d.document_id = s.document_id
     WHERE d.item_id = :i AND d.kind = 'transcript' AND d.variant = :v ORDER BY s.seq""")
 TOUCH = text("""SELECT
@@ -37,14 +37,16 @@ def main(loops_dir: Path) -> None:
                 (s.start_ms, s.end_ms, s.text): s.seq
                 for s in c.execute(SEGS, {"i": i, "v": "adfree"})
             }
-            segs = [asr_loops.Segment(r.seq, r.text, r.start_ms, r.end_ms) for r in raw]
+            segs = [
+                asr_loops.Segment(r.seq, r.text, r.start_ms, r.end_ms, r.speaker_label) for r in raw
+            ]
             words, a, b = asr_loops.exact_stretch(segs)
+            plan = asr_loops.plan_cut(segs, a, b)
+            gone = set(asr_loops.removed_words(segs, a, b))
             byseq = {r.seq: r for r in raw}
-            for q in sorted({w.seq for w in words[a : b + 1]}):
+            for q in sorted(q for q, t in plan.items() if t is not None):
                 mine = [k for k, w in enumerate(words) if w.seq == q]
-                inside = [k for k in mine if a <= k <= b]
-                if len(inside) == len(mine):
-                    continue
+                inside = [k for k in mine if k in gone]
                 segs_n += 1
                 left += len(inside)
                 outside += len(mine) - len(inside)

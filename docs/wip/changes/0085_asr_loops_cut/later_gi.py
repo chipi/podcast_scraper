@@ -11,7 +11,8 @@ from pathlib import Path
 import ro38
 from sqlalchemy import create_engine, text
 
-SEG = text("""SELECT s.seq, s.text, s.start_ms, s.end_ms, d.document_id FROM corpus.segments s
+SEG = text("""SELECT s.seq, s.text, s.start_ms, s.end_ms, s.speaker_label, d.document_id
+    FROM corpus.segments s
     JOIN corpus.documents d ON d.document_id = s.document_id
     WHERE d.item_id = :i AND d.kind = 'transcript' AND d.variant = :v ORDER BY s.seq""")
 EV = text("""SELECT e.evidence_id, e.start_seq, e.end_seq, u.insight_id,

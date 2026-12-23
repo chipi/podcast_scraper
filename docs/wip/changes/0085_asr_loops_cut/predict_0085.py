@@ -23,7 +23,7 @@ from podcast_scraper.transcription import asr_loops
 RULED_EVIDENCE = {130326, 288188, 240689, 152009, 221456, 221458, 221483}
 DOCS = text("""SELECT d.document_id, d.variant FROM corpus.documents d
     WHERE d.item_id = :i AND d.kind = 'transcript' AND d.variant IN ('raw', 'adfree')""")
-SEGS = text("""SELECT seq, text, start_ms, end_ms FROM corpus.segments
+SEGS = text("""SELECT seq, text, start_ms, end_ms, speaker_label FROM corpus.segments
     WHERE item_id = :i AND document_id = :d ORDER BY seq""")
 SPANS = {
     "evidence": text("""SELECT evidence_id AS id, start_seq, end_seq FROM corpus.evidence
@@ -48,7 +48,10 @@ def main(loops_dir: Path, out_path: Path) -> None:
         for i in ids:
             docs = {v: d for d, v in c.execute(DOCS, {"i": i})}
             rows = {v: c.execute(SEGS, {"i": i, "d": d}).fetchall() for v, d in docs.items()}
-            raw = [asr_loops.Segment(r.seq, r.text, r.start_ms, r.end_ms) for r in rows["raw"]]
+            raw = [
+                asr_loops.Segment(r.seq, r.text, r.start_ms, r.end_ms, r.speaker_label)
+                for r in rows["raw"]
+            ]
             res = asr_loops.cut_until_clear(raw, scan[i]["duration_s"] or 0)
             if res.left:
                 left.append((i, res.left, res.left_stretch))

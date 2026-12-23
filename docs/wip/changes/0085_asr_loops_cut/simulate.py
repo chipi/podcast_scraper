@@ -2,8 +2,9 @@
 
 For each item: ``plan_cut`` of the exact stretch, applied to the segments in memory, then:
 
-- the words after the cut are the words before it minus exactly the stretch (so the words
-  either side of every trim are unchanged, and no word outside the stretch is lost);
+- the words after the cut are the words before it minus exactly ``removed_words``: the stretch,
+  less the speaker labels it keeps, plus the label of a segment it drops (so the words either
+  side of every trim are unchanged, and no spoken word outside the stretch is lost);
 - the detector on the result: ``find_loop`` (the rule) and ``exact_stretch`` (the longest
   remaining stretch, at any length).
 
@@ -22,7 +23,7 @@ from sqlalchemy import create_engine, text
 
 from podcast_scraper.transcription import asr_loops
 
-SEGS = text("""SELECT s.seq, s.text, s.start_ms, s.end_ms FROM corpus.segments s
+SEGS = text("""SELECT s.seq, s.text, s.start_ms, s.end_ms, s.speaker_label FROM corpus.segments s
     JOIN corpus.documents d ON d.document_id = s.document_id
     WHERE d.item_id = :i AND d.kind = 'transcript' AND d.variant = 'raw' ORDER BY s.seq""")
 
@@ -39,17 +40,24 @@ def main(loops_dir: Path, out_path: Path) -> None:
         c.execute(text("SET TRANSACTION READ ONLY"))
         for i in ids:
             rows = c.execute(SEGS, {"i": i}).fetchall()
-            segs = [asr_loops.Segment(r.seq, r.text, r.start_ms, r.end_ms) for r in rows]
+            segs = [
+                asr_loops.Segment(r.seq, r.text, r.start_ms, r.end_ms, r.speaker_label)
+                for r in rows
+            ]
             words, a, b = asr_loops.exact_stretch(segs)
             plan = asr_loops.plan_cut(segs, a, b)
             after = [
-                asr_loops.Segment(s.seq, plan.get(s.seq, s.text), s.start_ms, s.end_ms)
+                asr_loops.Segment(s.seq, plan.get(s.seq, s.text), s.start_ms, s.end_ms, s.label)
                 for s in segs
                 if not (s.seq in plan and plan[s.seq] is None)
             ]
             before_words = [w.word for w in words]
             after_words = [w.word for w in asr_loops.segment_words(after)]
-            expected = before_words[:a] + before_words[b + 1 :]
+            removed = asr_loops.removed_words(segs, a, b)
+            gone = set(removed)
+            expected = [w for k, w in enumerate(before_words) if k not in gone]
+            labels_kept = sum(1 for k in range(a, b + 1) if k not in gone)
+            labels_dropped = sum(1 for k in removed if not a <= k <= b)
             dur = scan[i]["duration_s"] or 0
             left = asr_loops.find_loop(after, dur)
             first_round_flags = left is not None
@@ -60,10 +68,10 @@ def main(loops_dir: Path, out_path: Path) -> None:
                 w2, a2, b2 = asr_loops.exact_stretch(after)
                 same_len &= (b2 - a2 + 1) == left.loop_words
                 p2 = asr_loops.plan_cut(after, a2, b2)
-                exp2 = [w.word for w in w2]
-                exp2 = exp2[:a2] + exp2[b2 + 1 :]
+                gone2 = set(asr_loops.removed_words(after, a2, b2))
+                exp2 = [w.word for k, w in enumerate(w2) if k not in gone2]
                 after = [
-                    asr_loops.Segment(s.seq, p2.get(s.seq, s.text), s.start_ms, s.end_ms)
+                    asr_loops.Segment(s.seq, p2.get(s.seq, s.text), s.start_ms, s.end_ms, s.label)
                     for s in after
                     if not (s.seq in p2 and p2[s.seq] is None)
                 ]
@@ -82,6 +90,8 @@ def main(loops_dir: Path, out_path: Path) -> None:
                     "dropped": sorted(q for q, t in plan.items() if t is None),
                     "trimmed": sorted(q for q, t in plan.items() if t is not None),
                     "words_kept_exactly": after_words == expected,
+                    "label_words_kept": labels_kept,
+                    "label_words_dropped": labels_dropped,
                     "loop_after": first_round_flags,
                     "rounds": rounds,
                     "extra_words": extra_words,
@@ -103,6 +113,14 @@ def main(loops_dir: Path, out_path: Path) -> None:
     )
     bad = [r["item_id"] for r in results if not r["words_kept_exactly"]]
     print(f"items whose other words are not exactly kept: {len(bad)} {bad}")
+    kept = [(r["item_id"], r["label_words_kept"]) for r in results if r["label_words_kept"]]
+    dropped = [
+        (r["item_id"], r["label_words_dropped"]) for r in results if r["label_words_dropped"]
+    ]
+    print(
+        f"label words in the stretch, kept: {kept}; "
+        f"outside it, dropped with their segment: {dropped}"
+    )
     flagged = [r["item_id"] for r in results if r["loop_after"]]
     print(f"items the rule still flags after the cut: {len(flagged)} {flagged}")
     more = [r for r in results if r["rounds"] > 1]

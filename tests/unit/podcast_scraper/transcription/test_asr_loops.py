@@ -155,6 +155,32 @@ def test_a_trim_keeps_the_punctuation_after_the_cut_and_one_space_between_words(
     assert asr_loops._join("", "next") == "next"
 
 
+#: Turns whose label ``norm_words`` keeps as words (``speaker``, ``06``), as stored on the corpus.
+LABELLED = [
+    Segment(0, " we said thank you thank you", 0, 1000),
+    Segment(1, "\nSPEAKER_06: Thank you.", 1000, 2000, "SPEAKER_06"),
+    Segment(2, " thank you thank you", 2000, 3000),
+]
+
+
+def test_a_cut_ending_inside_a_label_leaves_the_labelled_turn_whole():
+    # Words 0-5 are segment 0's, 6-7 the label, 8-9 its body.
+    assert asr_loops.plan_cut(LABELLED, 2, 7) == {0: " we said"}
+    assert asr_loops.removed_words(LABELLED, 2, 7) == [2, 3, 4, 5]
+
+
+def test_a_cut_starting_inside_a_label_drops_the_turn_when_its_body_is_cut():
+    assert asr_loops.plan_cut(LABELLED, 7, 13) == {1: None, 2: None}
+    assert asr_loops.removed_words(LABELLED, 7, 13) == list(range(6, 14))
+
+
+def test_a_trim_of_a_labelled_turn_keeps_its_label():
+    assert asr_loops.plan_cut(LABELLED, 7, 8) == {1: "\nSPEAKER_06: you."}
+    assert asr_loops.removed_words(LABELLED, 7, 8) == [8]
+    assert asr_loops.plan_cut(LABELLED, 4, 8) == {0: " we said thank you", 1: "\nSPEAKER_06: you."}
+    assert asr_loops.removed_words(LABELLED, 4, 8) == [4, 5, 8]
+
+
 def test_cut_until_clear_cuts_once_for_one_loop():
     result = asr_loops.cut_until_clear(_segments(END_LOOP), 40.0)
     assert [r.words for r in result.rounds] == [36]
@@ -204,6 +230,22 @@ def test_joins_move_left_with_later_cuts(monkeypatch):
     result = asr_loops.cut_until_clear(_segments(SPEECH), 30.0)
     assert [(r.first, r.last) for r in result.rounds] == [(30, 34), (0, 9), (25, 32)]
     assert result.left == asr_loops.LEFT_AT_CAP
+
+
+def test_a_kept_label_inside_a_cut_leaves_a_join_either_side_of_it(monkeypatch):
+    # Round 1 removes 4-5 and 8 and keeps the label (6-7): joins at 4 and at 6 (old 8).
+    loop = asr_loops.Loop(30, 0.5, 0, 0, 0, 0, 1.0, 30.0, 0, 0.0, 0, 0.0)
+    plans = iter([(4, 8), (5, 6)])
+    monkeypatch.setattr(asr_loops, "find_loop", lambda segments, d: loop)
+    monkeypatch.setattr(
+        asr_loops,
+        "exact_stretch",
+        lambda segments: (asr_loops.segment_words(segments), *next(plans)),
+    )
+    result = asr_loops.cut_until_clear(LABELLED, 30.0)
+    assert [(r.first, r.last) for r in result.rounds] == [(4, 8)]
+    assert result.rounds[0].removed == (4, 5, 8)
+    assert (result.left, result.left_stretch) == (asr_loops.LEFT_ACROSS_JOIN, (5, 6))
 
 
 def test_a_stretch_across_a_moved_join_is_left(monkeypatch):

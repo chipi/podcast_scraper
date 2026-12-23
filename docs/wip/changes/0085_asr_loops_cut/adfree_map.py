@@ -18,7 +18,7 @@ from sqlalchemy import create_engine, text
 
 from podcast_scraper.transcription import asr_loops
 
-SEGS = text("""SELECT s.seq, s.text, s.start_ms, s.end_ms FROM corpus.segments s
+SEGS = text("""SELECT s.seq, s.text, s.start_ms, s.end_ms, s.speaker_label FROM corpus.segments s
     JOIN corpus.documents d ON d.document_id = s.document_id
     WHERE d.item_id = :i AND d.kind = 'transcript' AND d.variant = :v ORDER BY s.seq""")
 
@@ -32,7 +32,9 @@ def main(loops_dir: Path, out_path: Path) -> None:
         for i in ids:
             raw = c.execute(SEGS, {"i": i, "v": "raw"}).fetchall()
             adf = c.execute(SEGS, {"i": i, "v": "adfree"}).fetchall()
-            segs = [asr_loops.Segment(r.seq, r.text, r.start_ms, r.end_ms) for r in raw]
+            segs = [
+                asr_loops.Segment(r.seq, r.text, r.start_ms, r.end_ms, r.speaker_label) for r in raw
+            ]
             words, a, b = asr_loops.exact_stretch(segs)
             seqs = sorted({w.seq for w in words[a : b + 1]})
             by_full = {(s.start_ms, s.end_ms, s.text): s.seq for s in adf}

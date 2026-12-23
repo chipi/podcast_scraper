@@ -22,7 +22,7 @@ from podcast_scraper.transcription import asr_loops
 
 EV = text("""SELECT e.evidence_id, e.item_id, e.document_id, e.start_seq, e.start_offset,
     e.end_seq, e.end_offset, e.text FROM corpus.evidence e WHERE e.evidence_id = :e""")
-SEGS = text("""SELECT s.seq, s.text, s.start_ms, s.end_ms FROM corpus.segments s
+SEGS = text("""SELECT s.seq, s.text, s.start_ms, s.end_ms, s.speaker_label FROM corpus.segments s
     JOIN corpus.documents d ON d.document_id = s.document_id
     WHERE d.item_id = :i AND d.kind = 'transcript' AND d.variant = :v ORDER BY s.seq""")
 
@@ -43,7 +43,9 @@ def main(predict: Path) -> None:
                 if (a.start_ms, a.end_ms, a.text) == (r.start_ms, r.end_ms, r.text)
             }
             adf_text = {a.seq: a.text or "" for a in adf}
-            segs = [asr_loops.Segment(r.seq, r.text, r.start_ms, r.end_ms) for r in raw]
+            segs = [
+                asr_loops.Segment(r.seq, r.text, r.start_ms, r.end_ms, r.speaker_label) for r in raw
+            ]
             words, a, b = asr_loops.exact_stretch(segs)
             lo = (words[a].seq, words[a].start)
             hi = (words[b].seq, words[b].end)

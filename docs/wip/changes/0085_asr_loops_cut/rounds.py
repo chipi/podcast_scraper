@@ -17,7 +17,7 @@ from sqlalchemy import create_engine, text
 
 from podcast_scraper.transcription import asr_loops
 
-SEGS = text("""SELECT s.seq, s.text, s.start_ms, s.end_ms FROM corpus.segments s
+SEGS = text("""SELECT s.seq, s.text, s.start_ms, s.end_ms, s.speaker_label FROM corpus.segments s
     JOIN corpus.documents d ON d.document_id = s.document_id
     WHERE d.item_id = :i AND d.kind = 'transcript' AND d.variant = 'raw' ORDER BY s.seq""")
 
@@ -34,7 +34,10 @@ def main(loops_dir: Path, out_path: Path) -> None:
         c.execute(text("SET TRANSACTION READ ONLY"))
         for i in ids:
             rows = c.execute(SEGS, {"i": i}).fetchall()
-            segs = [asr_loops.Segment(r.seq, r.text, r.start_ms, r.end_ms) for r in rows]
+            segs = [
+                asr_loops.Segment(r.seq, r.text, r.start_ms, r.end_ms, r.speaker_label)
+                for r in rows
+            ]
             res = asr_loops.cut_until_clear(segs, scan[i]["duration_s"] or 0)
             results.append(
                 {
