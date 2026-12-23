@@ -157,9 +157,9 @@ def test_a_trim_keeps_the_punctuation_after_the_cut_and_one_space_between_words(
 
 #: Turns whose label ``norm_words`` keeps as words (``speaker``, ``06``), as stored on the corpus.
 LABELLED = [
-    Segment(0, " we said thank you thank you", 0, 1000),
-    Segment(1, "\nSPEAKER_06: Thank you.", 1000, 2000, "SPEAKER_06"),
-    Segment(2, " thank you thank you", 2000, 3000),
+    Segment(0, " we said go on go on", 0, 1000),
+    Segment(1, "\nSPEAKER_06: Go on.", 1000, 2000, "SPEAKER_06"),
+    Segment(2, " go on go on", 2000, 3000),
 ]
 
 
@@ -175,15 +175,15 @@ def test_a_cut_starting_inside_a_label_drops_the_turn_when_its_body_is_cut():
 
 
 def test_a_trim_of_a_labelled_turn_keeps_its_label():
-    assert asr_loops.plan_cut(LABELLED, 7, 8) == {1: "\nSPEAKER_06: you."}
+    assert asr_loops.plan_cut(LABELLED, 7, 8) == {1: "\nSPEAKER_06: on."}
     assert asr_loops.removed_words(LABELLED, 7, 8) == [8]
-    assert asr_loops.plan_cut(LABELLED, 4, 8) == {0: " we said thank you", 1: "\nSPEAKER_06: you."}
+    assert asr_loops.plan_cut(LABELLED, 4, 8) == {0: " we said go on", 1: "\nSPEAKER_06: on."}
     assert asr_loops.removed_words(LABELLED, 4, 8) == [4, 5, 8]
 
 
 def test_a_trim_at_a_continuation_s_start_keeps_its_leading_space():
     # Words 10-13 are segment 2's; cutting 10-11 trims it from its first word.
-    assert asr_loops.plan_cut(LABELLED, 10, 11) == {2: " thank you"}
+    assert asr_loops.plan_cut(LABELLED, 10, 11) == {2: " go on"}
 
 
 def test_cut_until_clear_cuts_once_for_one_loop():

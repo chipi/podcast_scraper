@@ -132,11 +132,11 @@ Reading list:
      fails it.
 - **Speaker labels in the cut, found and fixed 2026-12-23 while building the step-5 sheet.**
   `norm_words` strips a label only when `_LABEL` matches it (`^[A-Z][A-Za-z .'-]{0,40}:`), so a
-  label such as `SPEAKER_06`, `Dara Ó Briain`, `Matt O’Dowd` or `swyx` counts as words (`speaker`,
-  `06`). The flag decision must keep counting them, since that is the reference. But `plan_cut`
-  cut on those words too: a cut that ended or started inside a label left text such as
-  `'_06: Thank you.'` or a bare `'\nSPEAKER_02:'`. On the 134 items, 3,476 raw labelled turns
-  carry such a label. The fix (`Segment.label` from the row's `speaker_label`, `removed_words`,
+  label such as `SPEAKER_06` counts as words (`speaker`, `06`), as do names with a non-ASCII
+  letter, a curly apostrophe or a lowercase start. The flag decision must keep counting them,
+  since that is the reference. But `plan_cut` cut on those words too: a cut that ended or started
+  inside a label left a text that began `_06:`, or a bare label. On the 134 items, 3,476 raw
+  labelled turns carry such a label. The fix (`Segment.label` from the row's `speaker_label`, `removed_words`,
   `plan_cut`): the cut never removes a turn's `<label>:` prefix. A segment all of whose spoken
   words are cut is dropped, label and all, as before. A segment the cut reaches only in its label
   is left whole. Joins follow the words actually removed, so a label kept inside a stretch
@@ -439,26 +439,34 @@ insight 170989 keeps both supports. The other 7 quotes' loop shares on the exact
 trims, 8 later cuts, evidence 332872). Verdict: GO WITH CONDITIONS. Every §4 integer reconciles,
 and no finding moves one. The rows it named:
 
-- **3484 seq 77** (round 2's trim): the stored continuation starts with `and`, then a real
-  sentence. The stretch ends on that `and`, because the loop's unit is `um, and then`, so the cut
-  takes it. Whether `and` is the loop's truncated last unit or the sentence's first word is a
-  ruling for database and Eval, and it is open. What keeping it would change is not measured:
-  the cut stops at the rule's stretch, and keeping the word is a new exception to that.
+- **3484 seq 77** (round 2's trim): the stored continuation's first word is also the last word of
+  the loop's three-word unit, and a real sentence follows it. The stretch ends on that word, so
+  the cut takes it. Whether it is the loop's truncated last unit or the sentence's first word is a
+  ruling for database and Eval. **Ruled (database and Eval, 2026-12-23): cut as now, no
+  exception.** By the rule's own test the word closes an 8-gram seen within 300 words, so it is
+  loop text: the truncated last unit, with the same three words just before it. An exception
+  would be a new placement rule fitted to one case after the data was seen, and unmeasured
+  elsewhere. The kept text still reads as a sentence. Known edge: a stretch can end on the first
+  word of real speech when that word is also the unit's last.
 - **The trim also dropped seq 77's leading space**, along with 4 other trims that start at a
   continuation's first word. That is a defect in `plan_cut`: a continuation row is stored as
-  `" body"`. It is now fixed. Test `test_a_trim_at_a_continuation_s_start_keeps_its_leading_space`
+  `" body"`. It is fixed in edbd3ae00. Test `test_a_trim_at_a_continuation_s_start_keeps_its_leading_space`
   failed first, and the regenerated sheet has 0 such trims. No count moves (`predict_0085.py`,
   `reconcile_0085.py` re-run: same counts, `RECONCILE: PASS`).
 - **6667 seqs 675-676:** the cut removes a 17-word sentence that is not a repeating unit. It is
   flagged on speed alone (5.2 w/s), and the sheet shows no earlier copy of it. The operator ruled
   6667 cut (§1), so it stays. It is the weakest cut on the list.
 - **Edge remnants** (503 seq 376, 2648 seq 1377, 1370 seq 514, 273 seq 920, 1822 seq 591, 1835
-  seq 906, 1845 seq 3513, 2362 seq 532, 3576 seq 307, and the `Bye` rows): a trimmed segment's
+  seq 906, 1845 seq 3513, 2362 seq 532, 3576 seq 307, and the sign-off rows): a trimmed segment's
   kept text is a partial unit, because the stretch starts one gram in. The reviewer found no real
   word lost and no label split or removed. It could not confirm that an earlier segment holds each
   full first unit.
-- **Residue** (cosmetic, nothing real lost): 3609 seq 416 keeps `you get your thoughts on` twice;
-  936 seq 732 ends in `St`; 2599 seq 357 ends in `, J`; a few rows show `,,`.
+- **Residue** (cosmetic, nothing real lost): 3609 seq 416 keeps a five-word phrase twice; 936
+  seq 732 and 2599 seq 357 end in a word fragment; a few rows show a doubled comma.
+
+Transcript text stays out of this record: rows are named by item and seq, and the text is on the
+review sheet in Public's scratchpad. Earlier commits on batch-4/public quoted a few fragments
+here (d457e336a, edbd3ae00); this revision removes them.
 - **Part C** listed no cut segment for 332872. The sheet compared the evidence row's ad-free seqs
   with raw seqs; the sheet is fixed, and it now shows raw 675 as ad-free 649, inside 645-649. The
   quote ends with seq 675's kept prefix and holds no loop text, so it is kept.
