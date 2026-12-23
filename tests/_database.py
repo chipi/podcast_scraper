@@ -10,6 +10,7 @@ with the "start the test database" message from ``DatabaseSettings.from_env``.
 
 from __future__ import annotations
 
+import functools
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -18,8 +19,20 @@ from typing import Any
 import psycopg.types.json  # noqa: F401
 import pytest
 import sqlalchemy.dialects.postgresql.psycopg  # noqa: F401
-from sqlalchemy import create_engine, event, Table, text
+from sqlalchemy import (
+    create_engine,
+    event,
+    exists,
+    Integer,
+    literal,
+    select,
+    Table,
+    text,
+    union_all,
+)
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.engine import Engine
+from sqlalchemy.sql.expression import table as table_clause, TableClause
 
 from podcast_scraper.db import (
     engines as _engines,
@@ -90,8 +103,22 @@ def worker_database_url() -> str | None:
     return _state["url"]
 
 
-def _qualified(table: Table, plane: str | None = None) -> str:
-    return f'"{table.schema or plane}"."{table.name}"'
+def _qualified(table: Table, plane: str | None = None) -> TableClause:
+    return table_clause(table.name, schema=table.schema or plane)
+
+
+@functools.lru_cache(maxsize=None)
+def _probe_sql(listed: tuple[tuple[str, str], ...]) -> str:
+    """``SELECT i`` for each listed table that holds a row. Built in Core, so the dialect quotes
+    each name, and compiled once per list: building it took 5.8 ms against the join's 0.02 ms,
+    after every one of the unit suite's ~14,500 tests (D21)."""
+    probe = union_all(
+        *(
+            select(literal(i, Integer)).where(exists().select_from(table_clause(n, schema=s)))
+            for i, (s, n) in enumerate(listed)
+        )
+    )
+    return str(probe.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
 
 
 def empty_kernel_tables() -> None:
@@ -116,7 +143,7 @@ def empty_kernel_tables() -> None:
     # is not in the list, and TRUNCATE refuses users without it, empty or not. A DELETE got by only
     # because that table had no rows. CASCADE empties it with users; the list is otherwise closed,
     # so CASCADE adds nothing on any other run (corpus_revision has no foreign keys).
-    names: list[str] = []
+    names: list[TableClause] = []
     with rw_engine().begin() as conn:
         for plane in PLANES:
             for module in modules:
@@ -139,14 +166,12 @@ def empty_kernel_tables() -> None:
         # Only the tables that hold rows: a TRUNCATE of all of them cost ~36 ms a test against
         # DELETE's ~5 ms, run after every one of the unit suite's ~14,500 tests, and #2804's
         # test-unit hit its 25-minute timeout at 71% (job 157476929940). One probe finds them.
-        listed = list(dict.fromkeys(names))
-        probe = " UNION ALL ".join(
-            f"SELECT {i} WHERE EXISTS (SELECT 1 FROM {name})"  # nosec B608 - names from metadata
-            for i, name in enumerate(listed)
-        )
+        listed = list({(t.schema, t.name): t for t in names}.values())
+        probe = _probe_sql(tuple((str(t.schema), t.name) for t in listed))
         held = [listed[i] for (i,) in conn.execute(text(probe))]
         if held:
-            conn.execute(text("TRUNCATE " + ", ".join(held) + " CASCADE"))
+            quote = conn.dialect.identifier_preparer.format_table
+            conn.execute(text("TRUNCATE " + ", ".join(map(quote, held)) + " CASCADE"))
     # In-process memory of what the emptied tables held (imported here: the server modules are
     # heavy and the window comment above applies to them too).
     from podcast_scraper.server import app_outbox_store, app_release_store
