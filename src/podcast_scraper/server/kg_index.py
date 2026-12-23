@@ -46,6 +46,7 @@ from podcast_scraper.server.schemas import AppEntity, AppEntityRef, AppTopic
 from podcast_scraper.utils.path_validation import resolved_root
 
 _INDEX_NS = "app_kg_entity_index"
+_IDS_NS = "app_kg_entity_ids"
 _Kind = Literal["person", "topic", "organization"]
 
 
@@ -553,6 +554,66 @@ def build_kg_index(root: Path, *, viewer: Viewer) -> KgEntityIndex:
         org_to_arts=merged("organization"),
         other_item_entities=other_item_entities,
     )
+
+
+class KgEntityIds(NamedTuple):
+    """The ids :class:`KgEntityIndex` holds an entity of each kind under, episodes and other
+    items alike: the keys of its ``*_to_eps`` and ``*_to_arts`` maps."""
+
+    topics: frozenset[str]
+    persons: frozenset[str]
+    organizations: frozenset[str]
+
+
+def _build_entity_ids(root: Path, *, viewer: Viewer) -> KgEntityIds:
+    """:func:`build_kg_index`'s entities, each item through the same reads and
+    :func:`_canonical_entities`, with only their ids kept."""
+    canonical = _canonical_person_ids(root)
+    others = _canonical_topic_org_ids()
+    shown_of = _shown_topic_org_labels()
+    people = person_display(root)
+    topics: set[str] = set()
+    persons: set[str] = set()
+    orgs: set[str] = set()
+
+    def keep(
+        item_persons: list[AppEntity], item_orgs: list[AppEntity], item_topics: list[AppTopic]
+    ) -> None:
+        item_persons, item_orgs, item_topics = _canonical_entities(
+            item_persons,
+            item_orgs,
+            item_topics,
+            canonical=canonical,
+            others=others,
+            shown_of=shown_of,
+            people=people,
+        )
+        persons.update(p.id for p in item_persons)
+        orgs.update(o.id for o in item_orgs)
+        topics.update(t.id for t in item_topics)
+
+    for _row, item_persons, item_orgs, item_topics in iter_kg_entities(
+        root, cached_catalog(root, viewer=viewer)
+    ):
+        keep(item_persons, item_orgs, item_topics)
+    for _type, _item_id, item_persons, item_orgs, item_topics in _other_items(root, viewer, people):
+        keep(item_persons, item_orgs, item_topics)
+    return KgEntityIds(frozenset(topics), frozenset(persons), frozenset(orgs))
+
+
+def kg_entity_ids(root: Path, *, viewer: Viewer) -> KgEntityIds:
+    """The entity ids of what ``viewer`` may see, as :func:`get_kg_index` would hold them, cached
+    on the index's own key and token, without building or keeping the index: a caller that only
+    asks whether an id exists (the board summarizer's reference pass) held the 315 MiB index for
+    three sets of about 97,000 ids on the rehearsal clone (2026-12-23)."""
+    ids: KgEntityIds = perf_cache.get_or_compute(
+        _IDS_NS,
+        f"{resolved_root(root)}|{viewer.value}",
+        perf_cache.corpus_mtime(root),
+        lambda: _build_entity_ids(root, viewer=viewer),
+        stale_ok=True,
+    )
+    return ids
 
 
 def _groups(canonical_of: dict[str, str]) -> dict[str, tuple[str, ...]]:

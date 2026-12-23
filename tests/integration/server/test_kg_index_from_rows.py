@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from podcast_scraper import perf_cache
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.identity.display import plain_display
@@ -172,3 +173,38 @@ def test_every_shows_feed_signals_from_rows_equal_the_files(
 
     walk("", from_rows, from_files)
     assert differ == []
+
+
+def _index_ids(index: kg_index.KgEntityIndex) -> kg_index.KgEntityIds:
+    return kg_index.KgEntityIds(
+        topics=frozenset(index.topic_to_eps) | frozenset(index.topic_to_arts),
+        persons=frozenset(index.person_to_eps) | frozenset(index.person_to_arts),
+        organizations=frozenset(index.org_to_eps) | frozenset(index.org_to_arts),
+    )
+
+
+@pytest.mark.parametrize("viewer", [Viewer.PUBLIC, Viewer.ADMIN])
+@pytest.mark.parametrize("rows", [False, True])
+def test_the_entity_ids_are_the_kg_index_s_without_building_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, viewer: Viewer, rows: bool
+) -> None:
+    """``kg_entity_ids``: the ids the index holds an entity under, each kind, episodes and other
+    items alike, without the index (the board summarizer's reference pass, 2026-12-23: the index
+    was 315 of its 557 MiB on the rehearsal clone, for these three sets)."""
+    from tests._corpus_rows import corpus_rows_settled
+
+    monkeypatch.setattr(kg_index, "person_display", lambda root: plain_display(Path(root)))
+    assert catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    root = APP_VALIDATION_CORPUS
+    if rows:
+        monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+        monkeypatch.setattr(kg_index, "load_json_artifact", _no_file)
+        root = tmp_path / "no-corpus-here"
+    else:
+        monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
+    with corpus_rows_settled():
+        expected = _index_ids(kg_index.build_kg_index(root, viewer=viewer))
+        got = kg_index.kg_entity_ids(root, viewer=viewer)
+    assert expected.topics and expected.persons
+    assert got == expected
+    assert not perf_cache._STORE.get(kg_index._INDEX_NS)
