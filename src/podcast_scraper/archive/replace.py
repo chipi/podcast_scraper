@@ -30,7 +30,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from ..utils.storage_backend import StorageBackendError
-from .backfill import already_archived
+from .backfill import already_archived, record_replace_provenance
 from .runs import GuidRuns, index_runs
 
 logger = logging.getLogger(__name__)
@@ -202,6 +202,13 @@ def apply_replace(corpus_dir: str, backend: Any, entries: List[Entry]) -> List[E
         }
         try:
             _append_receipt(corpus_dir, row)
+            record_replace_provenance(
+                corpus_dir,
+                guid=entry.guid,
+                rel_key=entry.rel_key,
+                source_path=entry.local_path,
+                nbytes=after.size,
+            )
         except OSError as exc:
             entry.reason = f"REPLACED but the receipt could not be written ({exc}): {row}"
             entry.status = FAILED

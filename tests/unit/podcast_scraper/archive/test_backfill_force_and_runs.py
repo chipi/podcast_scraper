@@ -139,7 +139,7 @@ class TestForceIsHonest:
     def test_force_over_an_existing_key_does_not_report_a_harvest_it_did_not_make(
         self, tmp_path: Path
     ) -> None:
-        _run(tmp_path, "run_20260101T000000Z", GUID, b"local-original-bytes")
+        _run(tmp_path, "run_20260101-000000", GUID, b"local-original-bytes")
         lookup = bf.build_local_lookup(str(tmp_path))
         backend = _DedupeBackend({_key(): b"older-download"})
         out = bf.backfill_episode(
@@ -180,8 +180,8 @@ class TestForceIsHonest:
 
 class TestHarvestTakesTheLatestRun:
     def test_two_runs_of_one_guid_harvest_the_later_runs_file_only(self, tmp_path: Path) -> None:
-        _run(tmp_path, "run_20260101T000000Z_aaaaaaaa", GUID, b"old-download")
-        newer = _run(tmp_path, "run_20260301T000000Z_bbbbbbbb", GUID, b"newer-download-longer")
+        _run(tmp_path, "run_20260101-000000_aaaaaaaa", GUID, b"old-download")
+        newer = _run(tmp_path, "run_20260301-000000_bbbbbbbb", GUID, b"newer-download-longer")
         lookup = bf.build_local_lookup(str(tmp_path))
         assert lookup(GUID) == str(newer)
 
@@ -196,7 +196,7 @@ class TestHarvestTakesTheLatestRun:
     def test_when_the_latest_runs_file_is_gone_an_older_runs_is_not_harvested(
         self, tmp_path: Path
     ) -> None:
-        _run(tmp_path, "run_20260101T000000Z_aaaaaaaa", GUID, b"old-download")
-        _run(tmp_path, "run_20260301T000000Z_bbbbbbbb", GUID, b"", write_media=False)
+        _run(tmp_path, "run_20260101-000000_aaaaaaaa", GUID, b"old-download")
+        _run(tmp_path, "run_20260301-000000_bbbbbbbb", GUID, b"", write_media=False)
         lookup = bf.build_local_lookup(str(tmp_path))
         assert lookup(GUID) is None

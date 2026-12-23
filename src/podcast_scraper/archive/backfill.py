@@ -274,6 +274,31 @@ def record_harvest_provenance(
     )
 
 
+def record_replace_provenance(
+    corpus_dir: str, *, guid: str, rel_key: str, source_path: str, nbytes: int
+) -> None:
+    """Stamp a cold object REPLACED by the local original of the guid's latest run.
+
+    Written only after ``archive replace`` verified the stored size and sha256, so ``bytes`` is
+    what cold holds now and the claim is true; earlier rows for the key stay as the record of what
+    cold held before (the replacement receipt has the old size and modtime)."""
+    _append_provenance(
+        corpus_dir,
+        {
+            "guid": guid,
+            "rel_key": rel_key,
+            "source_path": source_path,
+            "bytes": nbytes,
+            "origin": "replace_latest_run_local",
+            "byte_identical_to_transcribed_audio": True,
+            "note": (
+                "Replaced the cold object with the local original of the guid's latest run "
+                "(verified by size and sha256), the file that produced the current transcript."
+            ),
+        },
+    )
+
+
 def build_local_lookup(corpus_dir: str) -> Callable[[str], Optional[str]]:
     """Return ``guid -> local original audio path`` (or None), indexing the corpus once.
 

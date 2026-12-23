@@ -107,8 +107,8 @@ class TestGroupA:
     def test_the_latest_runs_local_file_overwrites_a_differing_cold_object(
         self, tmp_path: Path
     ) -> None:
-        _run(tmp_path, "run_20260101T000000Z_aa", b"x" * 7)
-        newest = _run(tmp_path, "run_20260301T000000Z_bb", NEW)
+        _run(tmp_path, "run_20260101-000000_aa", b"x" * 7)
+        newest = _run(tmp_path, "run_20260301-000000_bb", NEW)
         backend = _FakeBackend({_key(): OLD})
 
         entries = rp.plan_replace(str(tmp_path), backend)
@@ -124,7 +124,7 @@ class TestGroupA:
     def test_a_receipt_records_what_was_overwritten_and_what_was_written(
         self, tmp_path: Path
     ) -> None:
-        newest = _run(tmp_path, "run_20260301T000000Z_bb", NEW)
+        newest = _run(tmp_path, "run_20260301-000000_bb", NEW)
         backend = _FakeBackend({_key(): OLD})
         rp.apply_replace(str(tmp_path), backend, rp.plan_replace(str(tmp_path), backend))
         (row,) = _receipts(tmp_path)
@@ -135,16 +135,28 @@ class TestGroupA:
         assert row["new_sha256"] == hashlib.sha256(NEW).hexdigest()
         assert row["source_path"] == str(newest)
 
+    def test_a_replace_appends_a_provenance_row_a_failed_one_does_not(self, tmp_path: Path) -> None:
+        _run(tmp_path, "run_20260301-000000_bb", NEW)
+        prov = tmp_path / ".podcast_scraper" / "audio-archive-provenance.jsonl"
+        failing = _FakeBackend({_key(): OLD}, fail=True)
+        rp.apply_replace(str(tmp_path), failing, rp.plan_replace(str(tmp_path), failing))
+        assert not prov.exists()
+        backend = _FakeBackend({_key(): OLD})
+        rp.apply_replace(str(tmp_path), backend, rp.plan_replace(str(tmp_path), backend))
+        (row,) = [json.loads(x) for x in prov.read_text().splitlines()]
+        assert row["origin"] == "replace_latest_run_local" and row["rel_key"] == _key()
+        assert row["bytes"] == len(NEW) and row["byte_identical_to_transcribed_audio"] is True
+
     def test_a_local_file_the_size_of_cold_is_not_listed(self, tmp_path: Path) -> None:
-        _run(tmp_path, "run_20260301T000000Z_bb", OLD)
+        _run(tmp_path, "run_20260301-000000_bb", OLD)
         assert rp.plan_replace(str(tmp_path), _FakeBackend({_key(): OLD})) == []
 
     def test_a_key_cold_does_not_hold_is_not_listed(self, tmp_path: Path) -> None:
-        _run(tmp_path, "run_20260301T000000Z_bb", NEW)
+        _run(tmp_path, "run_20260301-000000_bb", NEW)
         assert rp.plan_replace(str(tmp_path), _FakeBackend()) == []
 
     def test_an_extension_other_than_the_cold_keys_is_refused(self, tmp_path: Path) -> None:
-        _run(tmp_path, "run_20260301T000000Z_bb", NEW, ext=".m4a")
+        _run(tmp_path, "run_20260301-000000_bb", NEW, ext=".m4a")
         backend = _FakeBackend({_key(): OLD})
         entries = rp.plan_replace(str(tmp_path), backend)
         rp.apply_replace(str(tmp_path), backend, entries)
@@ -153,7 +165,7 @@ class TestGroupA:
         assert backend.replace_calls == [] and backend.store == {_key(): OLD}
 
     def test_a_cold_object_that_changed_since_the_listing_is_refused(self, tmp_path: Path) -> None:
-        _run(tmp_path, "run_20260301T000000Z_bb", NEW)
+        _run(tmp_path, "run_20260301-000000_bb", NEW)
         backend = _FakeBackend({_key(): OLD})
         entries = rp.plan_replace(str(tmp_path), backend)
         backend.store[_key()] = b"someone-else-wrote-this"
@@ -165,8 +177,8 @@ class TestGroupA:
 
 class TestGroupBAndDuplicates:
     def test_an_older_runs_file_is_refused_and_reported(self, tmp_path: Path) -> None:
-        older = _run(tmp_path, "run_20260101T000000Z_aa", b"older-runs-file")
-        _run(tmp_path, "run_20260301T000000Z_bb", None)  # the latest run's file is gone
+        older = _run(tmp_path, "run_20260101-000000_aa", b"older-runs-file")
+        _run(tmp_path, "run_20260301-000000_bb", None)  # the latest run's file is gone
         backend = _FakeBackend({_key(): OLD})
 
         entries = rp.plan_replace(str(tmp_path), backend)
@@ -181,8 +193,8 @@ class TestGroupBAndDuplicates:
     def test_two_runs_of_one_guid_replace_with_the_latest_file_only_once(
         self, tmp_path: Path
     ) -> None:
-        older = _run(tmp_path, "run_20260101T000000Z_aa", b"older-runs-file")
-        newest = _run(tmp_path, "run_20260301T000000Z_bb", NEW)
+        older = _run(tmp_path, "run_20260101-000000_aa", b"older-runs-file")
+        newest = _run(tmp_path, "run_20260301-000000_bb", NEW)
         backend = _FakeBackend({_key(): OLD})
 
         entries = rp.plan_replace(str(tmp_path), backend)
@@ -199,7 +211,7 @@ class TestGroupBAndDuplicates:
     def test_an_unreferenced_file_in_the_latest_run_is_not_the_latest_runs_file(
         self, tmp_path: Path
     ) -> None:
-        run_file = _run(tmp_path, "run_20260301T000000Z_bb", NEW, stem="0001 - Ep")
+        run_file = _run(tmp_path, "run_20260301-000000_bb", NEW, stem="0001 - Ep")
         orphan = run_file.parent / "0001 - Ep (variant).mp3"
         orphan.write_bytes(b"leftover-variant-bytes")
         backend = _FakeBackend({_key(): OLD})
@@ -211,7 +223,7 @@ class TestGroupBAndDuplicates:
 
     def test_run_names_and_stamps_that_disagree_refuse_the_key(self, tmp_path: Path) -> None:
         _run(tmp_path, "run_zzz_custom", b"one-file", stamp="2026-01-01T00:00:00Z", stem="a")
-        _run(tmp_path, "run_20260301T000000Z_bb", NEW, stamp="2026-03-01T00:00:00Z", stem="a")
+        _run(tmp_path, "run_20260301-000000_bb", NEW, stamp="2026-03-01T00:00:00Z", stem="a")
         backend = _FakeBackend({_key(): OLD})
         entries = rp.plan_replace(str(tmp_path), backend)
         rp.apply_replace(str(tmp_path), backend, entries)
@@ -220,8 +232,8 @@ class TestGroupBAndDuplicates:
         assert backend.replace_calls == [] and backend.store == {_key(): OLD}
 
     def test_stamps_that_agree_with_the_names_pick_the_latest(self, tmp_path: Path) -> None:
-        _run(tmp_path, "run_20260101T000000Z_aa", b"older", stamp="2026-01-01T00:00:00Z")
-        newest = _run(tmp_path, "run_20260301T000000Z_bb", NEW, stamp="2026-03-01T00:00:00Z")
+        _run(tmp_path, "run_20260101-000000_aa", b"older", stamp="2026-01-01T00:00:00Z")
+        newest = _run(tmp_path, "run_20260301-000000_bb", NEW, stamp="2026-03-01T00:00:00Z")
         entries = rp.plan_replace(str(tmp_path), _FakeBackend({_key(): OLD}))
         assert [e.local_path for e in entries if e.group == "A"] == [str(newest)]
 
@@ -230,7 +242,7 @@ class TestFailuresAndDryRun:
     def test_a_failed_replace_leaves_cold_untouched_and_writes_no_receipt(
         self, tmp_path: Path
     ) -> None:
-        _run(tmp_path, "run_20260301T000000Z_bb", NEW)
+        _run(tmp_path, "run_20260301-000000_bb", NEW)
         backend = _FakeBackend({_key(): OLD}, fail=True)
         entries = rp.plan_replace(str(tmp_path), backend)
         rp.apply_replace(str(tmp_path), backend, entries)
@@ -239,7 +251,7 @@ class TestFailuresAndDryRun:
         assert _receipts(tmp_path) == []
 
     def test_a_backend_error_is_reported_with_its_message(self, tmp_path: Path) -> None:
-        _run(tmp_path, "run_20260301T000000Z_bb", NEW)
+        _run(tmp_path, "run_20260301-000000_bb", NEW)
         backend = _FakeBackend({_key(): OLD}, raises=True)
         entries = rp.plan_replace(str(tmp_path), backend)
         rp.apply_replace(str(tmp_path), backend, entries)
@@ -247,7 +259,7 @@ class TestFailuresAndDryRun:
         assert _receipts(tmp_path) == []
 
     def test_planning_alone_writes_nothing(self, tmp_path: Path) -> None:
-        _run(tmp_path, "run_20260301T000000Z_bb", NEW)
+        _run(tmp_path, "run_20260301-000000_bb", NEW)
         backend = _FakeBackend({_key(): OLD})
         entries = rp.plan_replace(str(tmp_path), backend)
         assert entries[0].status == rp.WOULD_REPLACE
@@ -258,7 +270,7 @@ class TestFailuresAndDryRun:
 class TestCli:
     def _corpus(self, tmp_path: Path):
         corpus = tmp_path / "corpus"
-        _run(corpus, "run_20260301T000000Z_bb", NEW)
+        _run(corpus, "run_20260301-000000_bb", NEW)
         archive = tmp_path / "archive"
         key = _key()
         (archive / key).parent.mkdir(parents=True)

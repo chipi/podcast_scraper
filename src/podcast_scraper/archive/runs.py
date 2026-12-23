@@ -6,11 +6,13 @@ is ``sha256(guid)``, so every run's download maps to the same cold key, and whic
 holds is decided by whichever uploaded first. The run that produced the episode's current
 transcript is the LATEST run, and its audio is the one that belongs under the key.
 
-The latest run is read from what the corpus already records, in the order the archive code already
-uses (``cli_handlers._iter_corpus_episodes``: a lexically later ``run_<ts>`` wins), checked against
-each metadata record's own ``processing.processing_timestamp`` when every run of the guid has one.
-When the two disagree, or two runs tie, or the latest run names two different files, the guid's
-order is ambiguous and nothing is chosen for it: no caller takes a file for an ambiguous guid.
+The latest run is the one whose dir name holds the greatest timestamp token (the format
+``utils.filesystem.TIMESTAMP_FORMAT`` writes, wherever it sits in the name: a run id, a uuid on
+prod, may come before it). Lexical order of the whole name is not used, it orders by run id. It is
+checked against each metadata record's ``processing.processing_timestamp``. When a run has no
+token, two runs share the greatest, the processing timestamps order two runs against their tokens,
+or the latest run names two different files, the guid's order is ambiguous and nothing is chosen
+for it: no caller takes a file for an ambiguous guid. A guid with one run is not ambiguous.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from ..utils.filesystem import TIMESTAMP_FORMAT
 from .offload import _find_run_dirs, _metadata_dir, _METADATA_SUFFIX, _safe_media_path
 
 logger = logging.getLogger(__name__)
@@ -82,28 +85,55 @@ def _parse_stamp(value: Any) -> Optional[datetime]:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
+def run_time(run_name: str) -> Optional[datetime]:
+    """The time token of a run dir name, or None when it has none or more than one.
+
+    ``run_<timestamp>[_<hash>]`` and ``run_<run_id>_<timestamp>[_<hash>]`` both hold one
+    ``TIMESTAMP_FORMAT`` token between underscores; a uuid run id, a config hash and a counter
+    suffix do not parse as one, and an ``append`` dir has none."""
+    found = []
+    for part in run_name.split("_"):
+        try:
+            found.append(datetime.strptime(part, TIMESTAMP_FORMAT))
+        except ValueError:
+            continue
+    return found[0] if len(found) == 1 else None
+
+
 def _decide(item: GuidRuns) -> None:
-    """Set ``latest`` (or ``ambiguous``) from the records: lexically greatest run name, checked
-    against the greatest processing timestamp when every run has one."""
+    """Set ``latest`` (or ``ambiguous``) from the records: the run whose name holds the greatest
+    timestamp token. A guid with several runs is ambiguous when a run has no token, two runs share
+    the greatest one, or the processing timestamps order two runs against their tokens."""
     by_run: Dict[str, List[RunRecord]] = {}
     for rec in item.records:
         by_run.setdefault(rec.run_dir, []).append(rec)
-    top_name = max(os.path.basename(d) for d in by_run)
-    tops = [d for d in by_run if os.path.basename(d) == top_name]
-    if len(tops) > 1:
-        item.ambiguous = f"two runs named {top_name}"
-        return
-    top_dir = tops[0]
-    stamps: Dict[str, datetime] = {}
-    for run_dir, recs in by_run.items():
-        found = [r.stamp for r in recs if r.stamp is not None]
-        if found:
-            stamps[run_dir] = max(found)
-    if len(by_run) > 1 and len(stamps) == len(by_run):
-        newest = max(stamps.values())
-        if [d for d, s in stamps.items() if s == newest] != [top_dir]:
-            item.ambiguous = "run names and processing timestamps disagree on the latest run"
+    if len(by_run) == 1:
+        top_dir = next(iter(by_run))
+    else:
+        tokens: Dict[str, datetime] = {}
+        for run_dir in by_run:
+            token = run_time(os.path.basename(run_dir))
+            if token is None:
+                item.ambiguous = f"run {os.path.basename(run_dir)} has no timestamp in its name"
+                return
+            tokens[run_dir] = token
+        newest_token = max(tokens.values())
+        tops = [d for d, t in tokens.items() if t == newest_token]
+        if len(tops) > 1:
+            item.ambiguous = "two runs have the same timestamp in their names, the greatest"
             return
+        top_dir = tops[0]
+        stamps: Dict[str, datetime] = {}
+        for run_dir, recs in by_run.items():
+            found = [r.stamp for r in recs if r.stamp is not None]
+            if found:
+                stamps[run_dir] = max(found)
+        for a, sa in stamps.items():
+            for b, sb in stamps.items():
+                if tokens[a] < tokens[b] and sa >= sb:
+                    item.ambiguous = "run names and processing timestamps disagree on the order"
+                    return
+    top_name = os.path.basename(top_dir)
     files = {str(r.path) for r in by_run[top_dir] if r.path is not None}
     if len(files) > 1:
         item.ambiguous = f"the latest run {top_name} names {len(files)} different files"

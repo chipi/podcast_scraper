@@ -32,8 +32,8 @@ def test_replace_overwrites_with_the_latest_runs_file_and_leaves_no_temporary(
     assert key is not None
     corpus = tmp_path / "corpus"
     for name, payload in (
-        ("run_20260101T000000Z_aa", b"older-run"),
-        ("run_20260301T000000Z_bb", NEW),
+        ("run_20260101-000000_aa", b"older-run"),
+        ("run_20260301-000000_bb", NEW),
     ):
         run = corpus / "feeds" / "f" / name
         (run / "media").mkdir(parents=True)
