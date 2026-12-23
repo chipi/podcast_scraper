@@ -238,7 +238,9 @@ class OllamaProvider(ExtensibleProvider):
         self._requires_separate_instances = False
 
     @staticmethod
-    def get_pricing(model: str, capability: str) -> Dict[str, float]:
+    def get_pricing(
+        model: str, capability: str, cfg: Optional[config.Config] = None
+    ) -> Dict[str, float]:
         """Read pricing from ``config/pricing_assumptions.yaml`` (#651).
 
         Ollama runs locally at zero API cost — YAML rows are all 0.0 but the
@@ -248,9 +250,10 @@ class OllamaProvider(ExtensibleProvider):
         from podcast_scraper.pricing_assumptions import (
             get_loaded_table,
             lookup_external_pricing,
+            pricing_file_for,
         )
 
-        table, _ = get_loaded_table("config/pricing_assumptions.yaml")
+        table, _ = get_loaded_table(pricing_file_for(cfg))
         if not table:
             return {"input_cost_per_1m_tokens": 0.0, "output_cost_per_1m_tokens": 0.0}
         ext = lookup_external_pricing(table, "ollama", capability, model)

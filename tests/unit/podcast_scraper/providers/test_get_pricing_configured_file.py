@@ -9,6 +9,9 @@ from podcast_scraper import pricing_assumptions as pa
 from podcast_scraper.config import Config
 from podcast_scraper.providers.anthropic.anthropic_provider import AnthropicProvider
 from podcast_scraper.providers.gemini.gemini_provider import GeminiProvider
+from podcast_scraper.providers.grok.grok_provider import GrokProvider
+from podcast_scraper.providers.mistral.mistral_provider import MistralProvider
+from podcast_scraper.providers.ollama.ollama_provider import OllamaProvider
 from podcast_scraper.providers.openai.openai_provider import OpenAIProvider
 
 pytestmark = [pytest.mark.unit]
@@ -19,6 +22,9 @@ CASES = [
     (OpenAIProvider, "openai", "gpt-distinct"),
     (AnthropicProvider, "anthropic", "claude-distinct"),
     (GeminiProvider, "gemini", "gemini-distinct"),
+    (GrokProvider, "grok", "grok-distinct"),
+    (MistralProvider, "mistral", "mistral-distinct"),
+    (OllamaProvider, "ollama", "ollama-distinct"),
 ]
 
 
