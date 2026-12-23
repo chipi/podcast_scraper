@@ -231,7 +231,8 @@ def test_a_beat_slower_than_half_the_ttl_is_logged(
     held = acquire(
         engine, [LeaseRequest(CORPUS, EXCLUSIVE)], "identity:slow", ttl=timedelta(seconds=2)
     )
-    real, slowed = leases.heartbeat, []
+    real = leases.heartbeat
+    slowed: list[object] = []
 
     def slow(conn, holder, n, **kw):
         if not slowed:

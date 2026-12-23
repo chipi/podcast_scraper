@@ -86,7 +86,7 @@ KEYS = (
     "publishers_run",
 )
 
-C: dict = {}
+C: dict[str, str] = {}
 
 
 def cfg(key: str) -> str:
@@ -448,7 +448,7 @@ def only_corpus_path_differs(gate, mig) -> bool:
         return False
     head_ = "copied from the files under "
     frozen, live = cfg("frozen_corpus"), cfg("live_corpus")
-    return (
+    return bool(
         new["apply_message"].replace(f"{head_}{frozen},", f"{head_}{live},") == old["apply_message"]
     )
 
@@ -578,7 +578,7 @@ def restore(mig) -> None:
 
 def load_config(path: str) -> dict:
     with open(path, encoding="utf-8") as fh:
-        data = json.load(fh)
+        data: dict = json.load(fh)
     missing = [k for k in KEYS if not data.get(k)]
     if missing:
         raise SystemExit(f"config {path} lacks {missing}")
