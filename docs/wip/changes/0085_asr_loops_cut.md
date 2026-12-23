@@ -471,6 +471,67 @@ here (d457e336a, edbd3ae00); this revision removes them.
   with raw seqs; the sheet is fixed, and it now shows raw 675 as ad-free 649, inside 645-649. The
   quote ends with seq 675's kept prefix and holds no loop text, so it is kept.
 
+**Amendment, 2026-12-23: every surface the raw and ad-free cut moves** (found by schema while
+building the migration, after step 5; database's and Eval's conditions: list by schema, explain
+the 2 ad maps, check the excised ranges, measure the alignment; a fresh reader reads this
+amendment). `0085_asr_loops_cut/surfaces.py` lists every foreign key to `documents` or
+`segments` (`pg_constraint`), every column named like a seq, offset, length or index, and every
+JSONB column's keys on the 134 items (per sidecar kind and enricher). Then `surface_index.py`,
+`surface_checks.py` and `admap_cause.py` measure the ones that could move.
+
+| Surface | Holds | Moved by the cut | How, or why not |
+| --- | --- | --- | --- |
+| `segments` (raw, ad-free) | seq, text, times | yes | the cut (above) |
+| `documents` | body sha, version | yes | corrected, as 0082 |
+| `evidence` | seqs, offsets, char span | yes (ad-free) | above: 7 deleted, 332872 and 908 moved |
+| `search_chunks` | seqs, offsets | yes (ad-free) | above: 156 over, 360 after |
+| `insights` | FK to the document, `position_hint` | 2 deleted | the rest have no seq or offset: not moved |
+| `podcast_word_timings.words` | one list per raw segment: `[start, end, word, p]` | yes, 123 raw documents | dropped segments' lists removed and the list re-indexed; trimmed segments' wholly cut words removed |
+| `podcast_ad_maps.body` | `source_length`, `excised_ranges` (raw character ranges), pre- and post-roll cut points | yes, 134 | `source_length` less the removed characters; each range and cut point after a cut shifts by the characters removed before it; an overlap with a cut (items 503 and 2601, below) is open |
+| `item_sidecars` kind `turns` | `segment_idx` lists, `char_start`/`char_end` on the raw body, `source.segments_sha256` | yes, 132 | not designed yet (below) |
+| `item_sidecars` kind `asr` | times only (`untranscribed_speech`, `stretched_words`, `unpunctuated_windows`) | 31 entries added | times are unchanged by the cut |
+| `enrichment_outputs` `insight_density`, `insight_sentiment` | insight ids; `segment` is early/mid/late by time | the 2 deleted insights' entries | not designed yet (below) |
+| `item_sidecars` `bridge`, `context`, `speaker_diagnostics`; `item_nodes`, `item_entities`; `content_items` attrs | names, ids, talk time | no | no seq, offset or length |
+
+Measured on `rhx_clone_rebuild4`:
+
+- **Word timings align on every trim that has them:** 55 trimmed raw segments; 1 is on an item
+  with no timings; on the other 54 the timing words' `norm_words` reproduce the segment's spoken
+  words exactly, and an in-order diff of the words before and after the cut cuts no timing word
+  in two (2,942 wholly cut, 433 wholly kept). No item is refused for alignment.
+- **Excised ranges are raw-body character ranges:** 47 of 48 ranges equal the raw body's
+  `[a, b)`. The 48th is item 273's first range.
+- **The 2 ad maps whose `source_length` is not the raw length** (`admap_cause.py`):
+  - item 273: the map says 65,977 characters and the raw body has 66,307. 0080
+    (`host_names_guarded`) rewrote 228 of its raw segments, and the body grew.
+  - item 2974: 59,396 against 59,390. 0072 (`published_names_completed`) rewrote 154 of its raw
+    segments, and the body shrank.
+  - Both migrations renamed speaker labels after the map was built and left the map as it was,
+    so the two maps were stale before 0085, and item 273's first range now names text the raw
+    body no longer holds. Shifting their offsets would compound the error. Ruled (database,
+    2026-12-23): refused until explained; the explanation is above, and the ruling on what
+    0085 does with them is open.
+- **Ad map ranges the cut reaches** (`surface_checks.py`, raw characters removed against each
+  excised range and pre/post-roll point): items 503 and 2601, range 2 on each. These are the two
+  items whose loop segments are not in the ad-free document (section 1): the loop lies inside an
+  ad the ad cut already removed. Under "an overlap refuses the item", both are refused and their
+  raw documents keep the loop. Open: refuse, or shrink the range by the characters cut inside it
+  (its `excised_texts` entry then changes with it).
+- **The turns sidecar indexes the raw document:** its `source` names the raw segments file, and
+  on all 132 its character spans sit inside their `segment_idx` segments' raw range. Common's
+  `m0076_turns_from_rows` derives it from rows, so it may be re-derived for the 134 items (ladder
+  rung 4) instead of shifted. Open: which one.
+- **Enrichment outputs:** `insight_density` and `insight_sentiment` list insight ids, so the 2
+  deleted insights leave entries behind. Open: drop those entries by migration, or re-run the two
+  deterministic enrichers for items 1013 and 3407 (rung 4).
+
+Readers outside this repo: Common's `stages/gi/ad_regions.py` reads `excised_ranges`, and
+`m0076_turns_from_rows` writes the turns sidecar (Common at 52ac36d0, read only).
+
+What must not move, added: every timing word outside the cut keeps its values and its place
+among its segment's words; every excised range covers the same raw text before and after; each
+word-timings list's length equals its document's new raw segment count, on all 123.
+
 **Not yet split, and given by the dry run:** the 156 chunks into rebounded and deleted; the
 receipts per table; the number of `asr` sidecar rows the 31 `untranscribed_speech` entries go
 into (one entry per mid-episode round, so an item with several gets several; the row count is
