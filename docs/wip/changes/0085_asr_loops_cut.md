@@ -487,10 +487,10 @@ JSONB column's keys on the 134 items (per sidecar kind and enricher). Then `surf
 | `search_chunks` | seqs, offsets | yes (ad-free) | above: 156 over, 360 after |
 | `insights` | FK to the document, `position_hint` | 2 deleted | the rest have no seq or offset: not moved |
 | `podcast_word_timings.words` | one list per raw segment: `[start, end, word, p]` | yes, 123 raw documents | dropped segments' lists removed and the list re-indexed; trimmed segments' wholly cut words removed |
-| `podcast_ad_maps.body` | `source_length`, `excised_ranges` (raw character ranges), pre- and post-roll cut points | yes, 134 | `source_length` less the removed characters; each range and cut point after a cut shifts by the characters removed before it; an overlap with a cut (items 503 and 2601, below) is open |
-| `item_sidecars` kind `turns` | `segment_idx` lists, `char_start`/`char_end` on the raw body, `source.segments_sha256` | yes, 132 | not designed yet (below) |
+| `podcast_ad_maps.body` | `source_length`, `excised_ranges` (raw character ranges), pre- and post-roll cut points | yes, 134 | `source_length` less the removed characters; each range and cut point after a cut shifts by the characters removed before it; items 503 and 2601 shrink range 2, and items 273 and 2974 are left untouched (below) |
+| `item_sidecars` kind `turns` | `segment_idx` lists, `char_start`/`char_end` on the raw body, `source.segments_sha256` | yes, 132 | re-derived for the cut items through `stage_hooks.turns_document_from_rows` (below) |
 | `item_sidecars` kind `asr` | times only (`untranscribed_speech`, `stretched_words`, `unpunctuated_windows`) | 31 entries added | times are unchanged by the cut |
-| `enrichment_outputs` `insight_density`, `insight_sentiment` | insight ids; `segment` is early/mid/late by time | the 2 deleted insights' entries | not designed yet (below) |
+| `enrichment_outputs` `insight_density`, `insight_sentiment` | insight ids; `segment` is early/mid/late by time | the 2 deleted insights' entries | the two enrichers re-run for items 1013 and 3407 (below) |
 | `item_sidecars` `bridge`, `context`, `speaker_diagnostics`; `item_nodes`, `item_entities`; `content_items` attrs | names, ids, talk time | no | no seq, offset or length |
 
 Measured on `rhx_clone_rebuild4`:
@@ -508,25 +508,106 @@ Measured on `rhx_clone_rebuild4`:
     segments, and the body shrank.
   - Both migrations renamed speaker labels after the map was built and left the map as it was,
     so the two maps were stale before 0085, and item 273's first range now names text the raw
-    body no longer holds. Shifting their offsets would compound the error. Ruled (database,
-    2026-12-23): refused until explained; the explanation is above, and the ruling on what
-    0085 does with them is open.
+    body no longer holds. Shifting their offsets would compound the error.
+  - **Ruled (database and Eval, 2026-12-23): cut both loops and leave both ad maps untouched.**
+    0085 writes neither map, and a verify checks that their bodies are byte-identical before
+    and after. Item 80 rebuilds both later, from the current raw and ad-free documents. No
+    integer moves.
+  - The maps' readers (Common at 52ac36d0, read only; Public has none outside migrations):
+    - `insight_stage/episode.py` reads the stored row and writes it beside the served ad-free
+      base when a GI run rebuilds that base;
+    - `gi/ad_regions.py` and `workflow/adfree_transcript.py` write maps when the ad cut runs;
+    - `ad_time_intervals` re-detects ads from segment text on each call and reads no stored
+      map;
+    - `upgrade/migrations/voice_rewrite_derived.py` moves a map's offsets on a raw change,
+      and skips a map whose `source_length` is not the raw length.
+  - **The reader check's result** (Eval's trace at Common 52ac36d0, accepted by database):
+    - GI uses the stored map only for a run counter, never for offsets into text.
+      `insight_stage/episode.py:355-360` reads `chars_removed`, `preroll_cut_end`,
+      `postroll_cut_start` and `source_length`, for
+      `pipeline_metrics.record_ad_region_excision`.
+    - So the only effect of the two stale maps is on a GI re-run of 273 or 2974: that run's
+      post-roll character count is off by about the characters cut. No quote, segment or
+      served text uses the maps' ranges, and nothing serves them to a user.
+    - Prod re-runs no GI on stored items, under the stored-evidence rule.
+    - That skew is the known effect until item 80, and it is there today, before 0085.
 - **Ad map ranges the cut reaches** (`surface_checks.py`, raw characters removed against each
   excised range and pre/post-roll point): items 503 and 2601, range 2 on each. These are the two
   items whose loop segments are not in the ad-free document (section 1): the loop lies inside an
-  ad the ad cut already removed. Under "an overlap refuses the item", both are refused and their
-  raw documents keep the loop. Open: refuse, or shrink the range by the characters cut inside it
-  (its `excised_texts` entry then changes with it).
+  ad the ad cut already removed. **Ruled (database and Eval, 2026-12-23): shrink the range** by
+  the characters cut inside it, with its `excised_texts` entry changed to match. The verify
+  checks that the range equals the new raw text at `[a, b')`, and that the ad-free document is
+  byte-identical before and after.
 - **The turns sidecar indexes the raw document:** its `source` names the raw segments file, and
-  on all 132 its character spans sit inside their `segment_idx` segments' raw range. Common's
-  `m0076_turns_from_rows` derives it from rows, so it may be re-derived for the 134 items (ladder
-  rung 4) instead of shifted. Open: which one.
-- **Enrichment outputs:** `insight_density` and `insight_sentiment` list insight ids, so the 2
-  deleted insights leave entries behind. Open: drop those entries by migration, or re-run the two
-  deterministic enrichers for items 1013 and 3407 (rung 4).
+  on all 132 its character spans sit inside their `segment_idx` segments' raw range. The turns
+  derivation (0076's, which Ingestion owns) builds it from rows. **Ruled (database and Eval,
+  2026-12-23): ladder rung 4.** After the cut, 0085 re-derives the turns document for each cut
+  item, rather than shifting another module's indexes by hand.
+  - **The route** (Ingestion, 2026-12-23): the public hook
+    `stage_hooks.turns_document_from_rows(rows, language, transcript_path)`, which returns
+    `(doc, how)`, as 0080 already uses it (`m0080_host_names_guarded.py:580` and `:735`). 0085
+    refuses to run when `stage_hooks.provides_turns_document_from_rows()` is false, and imports
+    no private package (ADR-170). The installed stage answers it with 0076's own build; Common's
+    `test_turns_document_from_rows_hook.py` pins that the two are equal.
+  - **The inputs 0085 passes**, the ones 0076 reads: the item's latest raw transcript rows
+    (`item_id, seq, start_ms, end_ms, speaker_label, text, voice_id, speaker_role, voice_type`,
+    `ORDER BY seq`), `content_items.language`, and the latest
+    `audio_fingerprints.transcript_path` (by `recorded_at DESC NULLS LAST`, then digest).
+  - The new document is written through `ctx.rows` on the `item_sidecars` row
+    `{item_id, kind: "turns"}`, so the old one is in the receipts and the undo restores it.
+  - The verify checks:
+    - every span sits inside its segment and every `segment_idx` exists, on all 132;
+    - the derivation's own shape check (`shape_problems(body, rows)`) passes on each new
+      document, and a second build from the same rows equals it;
+    - the uncut items' turns are byte-identical;
+    - re-deriving an uncut item reproduces its stored turns, a check that fails if the
+      derivation has drifted.
+- **Turn ids and the translation surfaces** (Ingestion's and database's point, 2026-12-23):
+  turn ids are ordinal (`t0001`, ...), so a cut that drops or joins a turn renumbers every later
+  `turn_id`. A translation's units are `<turn_id>.uNN`, so a non-English item's translation
+  sidecar and English render would keep the old ids. Measured (`translation_check.py`):
+  - all 134 cut items are English (`content_items.language` = `en` on 134, none other);
+  - their sidecar kinds are `asr`, `bridge`, `context`, `speaker_diagnostics` (134 each) and
+    `turns` (132): no translation sidecar;
+  - their documents are `transcript` `raw` and `adfree` (134) and `cleaned` (132): no English
+    render;
+  - of the JSONB columns `surfaces.py` lists on the 134, only the turns sidecar holds `turn_id`.
 
-Readers outside this repo: Common's `stages/gi/ad_regions.py` reads `excised_ranges`, and
-`m0076_turns_from_rows` writes the turns sidecar (Common at 52ac36d0, read only).
+  So no translation surface carries the ids on any cut item, and renumbering moves nothing
+  outside the turns document. **Proposed handling: refuse.** 0085 refuses any item that has a
+  translation sidecar or a non-English language, and a verify checks that none of the cut items
+  has one. That refuses 0 of the 134 today. Prod is checked by the same rule at apply time.
+- **Reviewer verdict files** (database's point, 2026-12-23): the step-8 files
+  `upgrade/verdicts/<id>.tsv` (Public 0072; Common 0031 to 0064) carry `segment_idx` and
+  `line_sha256`.
+  - **What reads them:** only a list migration when it applies (`reviewer_verdicts.load`, from
+    0072's `_applied` in Public and each list migration in Common). `load` checks each row's
+    format: a basis from the closed set, an integer `segment_idx`, a 64-hex `line_sha256`. It
+    never compares the hash with a stored segment. No server, API or viewer code reads them
+    (`grep reviewer_verdicts` in Public's `src` and `web`, and Common's `src` outside its
+    migrations).
+  - **What 0085 reaches** (`verdict_overlap.py`, the 15 files against the 134): 61 rows name a
+    cut item and a `segment_idx`. Measured against the simulated raw cut, 60 are untouched. One
+    is renumbered: item 2325 at `segment_idx` 832, which moves down by 6. The same row appears in
+    Public's 0072 file and Common's 0049 file. No row's segment is dropped or trimmed.
+  - **The hashes already differ from today's rows:** in a sample of 6 of 0072's rows, 1
+    segment's text hashes to its row's `line_sha256` at that seq. Item 2325's row matches no
+    segment within 10 seqs of 832 in either variant. The files record what the reviewer read at
+    their `reviewed_commit`, before later migrations renamed labels. They do not point into live
+    rows.
+  - **Proposed handling: leave the files as they are.** They are frozen inputs of applied
+    migrations, and 0085 changes no file under `upgrade/verdicts/`. The one renumbered row is
+    named here.
+- **Enrichment outputs:** `insight_density` and `insight_sentiment` list insight ids, so the 2
+  deleted insights leave entries behind. **Ruled (database and Eval, 2026-12-23): ladder rung
+  4.** After the apply, the two deterministic enrichers (`insight_density` and
+  `insight_sentiment`) are re-run for items 1013 and 3407. The verify diffs each against its
+  stored output: only the deleted insights' entries go, plus the counts that follow from them,
+  and no deleted insight id is left. Anything else that moves stops the run, to be reported.
+
+Readers outside this repo (Common at 52ac36d0, read only): `insight_stage/episode.py` reads the
+stored ad map, for a run counter only (above); `gi/ad_regions.py` writes ad maps and reads none;
+0076's derivation writes the turns sidecar and answers `turns_document_from_rows`.
 
 What must not move, added: every timing word outside the cut keeps its values and its place
 among its segment's words; every excised range covers the same raw text before and after; each
