@@ -83,7 +83,8 @@ pins the judge, the two sets, the scoring guard, S5's baseline, the calibration 
 of tuning rounds. The bars:
 
 - S1 form;
-- S2 length: the short summary 45-70 words; the long summary 250-750 words (the operator's
+- S2 length: the short summary 45-70 words, amended to 40-80 words in one paragraph by the operator
+  after the 60's results were known (§7); the long summary 250-750 words (the operator's
   decision, 2026-12-22, about 16:30Z). The 60's generation and judging had already run
   (13:43Z-15:34Z, under the earlier go); no S2 result on the 60 had been computed when the bar
   was set. Who knew what then: the operator had not been told the 60's judge outcomes; the
@@ -401,7 +402,59 @@ The build:
 
 ## 7. Measure
 
-_TODO_.
+Dated: 2026-12-23T00:13Z
+
+The evaluation's results on the 60 held-out episodes (reported 2026-12-22; not re-run here). The
+bundled and mega arms ran on the private stages package before its bullet-rule commit (D7), so
+their bullet counts describe the old asks ("Aim for 6-8" and "4-6"), not the rule production would
+get.
+
+**The judge is not used.** The operator read 6 short pairs; the judge agreed on 0 of 6 (4 ties in
+both orders, 2 leaning the other way), so, as registered, its ranking does not count. The
+operator's 6 picks, recorded as given and not as rates: `bundled` won all 3 of its pairs (against
+today, `staged` and `mega_bundled`); today beat `staged` short 2 of 2 and `mega_bundled` 1 of 1. The
+operator gave no opinion on the long form. Bullet quality is not judged.
+
+**The short bar moved after the results were known.** The registered S2 short bar was 45-70 words
+at 57 of 60. On it every arm failed (`staged` 44, `bundled` 46, `mega_bundled` 35). The operator
+then set it to 40-80 words in one paragraph, still 57 of 60, in the evaluation's chat, with the
+60's results known. Unlike the long bar (§4), this bar was set after its own results.
+
+| Arm | S2 short, 40-80 (≥57/60) | short median words | S2 long, 250-750 in 4-6 paragraphs (≥57/60) | S1 long, no quote marks (≥59/60) | S7 ads | parse |
+| --- | --- | --- | --- | --- | --- | --- |
+| `staged` | 57 pass | 63 | 57 pass | 28 FAIL | 0 | n/a |
+| `bundled` | 57 pass | 51.5 | 58 pass | 60 pass | 0 | 60/60 |
+| `mega_bundled` | 49 FAIL | 65.5 | 58 pass | 60 pass | 0 | 60/60 |
+
+- Every arm writes prose on both forms (60 of 60); none is the bullets joined (S3).
+- The 3 ad-keyword hits were read in context and are false positives: content about advertising.
+- Long medians: `staged` 642 words, `bundled` 336, `mega_bundled` 348.
+
+**Performance**, 60 episodes in sequence:
+
+| Arm | Calls | Wall time | Tokens in / out |
+| --- | --- | --- | --- |
+| `staged` (short, long, bullets) | 180 | about 29 min (about 29 s an episode) | not reported |
+| `bundled` | 60 | 999 s (about 17 s an episode) | 799k / 45k |
+| `mega_bundled` | 60 | 1,883 s (about 31 s an episode) | 784k / 94k |
+
+`mega_bundled` also writes insights and the KG; those were not compared.
+
+**Bullets:** `bundled` 7 (5-8) of about 26 words; `staged` 8 of 26; today 8 of 26; `mega_bundled`
+always 6 of about 14 (see the code note above).
+
+**Reading.** Under the amended short bar, `bundled` is the only arm that passes every deterministic
+bar, and it passes S2 short exactly at the bar. `staged` fails S1 (quote marks in the long form, 28
+of 60) and `mega_bundled` fails S2 short. The comparison of mega's insights, topics and entities
+does not run (the operator's answer 6: mega is not eligible). The operator chose `bundled` for
+production (answer 7 below).
+
+Not covered:
+
+- the bundled and mega bullets under the bullet rule (they ran before it);
+- the judge's quality ranking (unusable as calibrated), so quality rests on the operator's 6 picks;
+- `staged`'s token counts;
+- the 4-6 paragraph layout in the full-text readers (§4).
 
 ## 8. Verdict
 
@@ -420,3 +473,19 @@ The operator's answers (2026-12-22):
 6. **The GI/KG comparison:** summaries and judging run first, within the existing go. The
    comparison of `mega_bundled`'s insights, topics and entities runs only if a mega arm passes
    S1-S7 and is in contention for production, and then on the full 60, with a further go.
+7. **Production's arm** (2026-12-23, in the evaluation's chat, from §7's table): `bundled`. It is the
+   only arm that passes every deterministic bar on the 60 (short 57 of 60 at 40-80 words, exactly
+   at the bar after the bar moved; long 58 of 60; no quote marks; no ads), and the operator's
+   preferred arm in all 3 of its blind pairs. The pipeline code starts from it.
+
+   Known gaps the build carries:
+
+   - bullet quality under `bundled` is not measured (the judge is unusable, and the operator picked
+     no bullets pair);
+   - the `bundled` run used the private stages package before its bullet-rule commit, so
+     production's `bundled` bullets will differ from what was measured;
+   - `summarize_bundled` clips only on Ollama (D5b); on production's provider a very long
+     transcript relies on the `max_tokens` clamp;
+   - production's profile (`prod_dgx_full`) is `staged` today, so the switch is a profile change,
+     and it shifts the nightly's timing (measured about 17 s an episode for `bundled`, against about
+     29 s for `staged`'s short, long and bullets calls).
