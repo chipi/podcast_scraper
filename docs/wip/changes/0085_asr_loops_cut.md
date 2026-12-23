@@ -75,6 +75,28 @@ Reading list:
   Every exact stretch has the reference's length for its item and overlaps the reference's
   placement; 121 of 134 sit 1 to 8 words away from it. The flagging decision stays the
   reference's; the cut's words are the exact stretch's.
+
+  **Pending Eval's decision** (database, 2026-12-23: a placement other than the reference's is a
+  change to the registered method, asked of Eval with three examples). The evidence sent, from
+  `0085_asr_loops_cut/placement_evidence.py` ("loop text" being a word inside a gram that already
+  occurred within 300 words, the rule's own test):
+
+  ```text
+  items 134
+  exact stretch words not loop text: 0
+  reference range: speech words it would cut 205 on 91 items; loop words it would leave 215 on 85 items
+  ```
+
+  Also asked: whether item 6667 (17 words, 5.2 words/s, no repeating unit: one sentence that
+  recurs once) stays on the list.
+- **The loops in the ad-free document** (`0085_asr_loops_cut/adfree_map.py`, on the exact
+  placement): of the 862 raw segments the 134 loops touch, 854 are in the current ad-free document
+  with the same `(start_ms, end_ms, text)`, and 8 are not there at all, the ad cut having dropped
+  them (item 503, raw seqs 376-382, and item 2601, raw seq 716). 111 items keep the raw seqs; 21
+  sit at other seqs because an earlier ad cut renumbered them, which is why Eval's seq-by-seq
+  test counted 23 items as unaligned. No loop segment is in the ad-free document with other text.
+  So the ad-free cut matches segments by times and text, and items 503 and 2601 are cut in raw
+  only.
 - **What the cut keeps:** the stretch's first gram is the first one seen before, so it starts one
   repeating unit into the passage. Cutting exactly the stretch keeps the passage's first unit, for
   the 27 loops flagged on speed alone too (2 of them have no unit). The fixture test pins this.
