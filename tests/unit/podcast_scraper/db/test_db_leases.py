@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import Engine
 
 from podcast_scraper.db import leases
@@ -266,6 +266,62 @@ def test_a_failed_beat_is_retried_and_the_lease_survives(
     with kept_alive(engine, "identity:retry", held, every_s=0.2):
         assert _until(lambda: _heartbeat_at(engine, "identity:retry") != first)
     assert len(calls) >= 2
+
+
+def _counting_beats(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """The backend pid of every connection the beats engine opens, in order."""
+    pids: list[int] = []
+    real_create = leases.create_engine
+
+    def counted(url, **kw):
+        made = real_create(url, **kw)
+        event.listen(made, "connect", lambda dbapi, _rec: pids.append(dbapi.info.backend_pid))
+        return made
+
+    monkeypatch.setattr(leases, "create_engine", counted)
+    return pids
+
+
+def test_the_beats_share_one_kept_connection(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Batch 4 item 51(b): a connect per beat is the step that stalled under load (Common's CI on
+    23d36365, a 2.5 s beat); the beats keep one connection."""
+    held = acquire(engine, [LeaseRequest(CORPUS, EXCLUSIVE)], "identity:kept")
+    pids = _counting_beats(monkeypatch)
+    seen: set = set()
+    with kept_alive(engine, "identity:kept", held, every_s=0.05):
+        assert _until(lambda: len(seen.__ior__(_heartbeat_at(engine, "identity:kept"))) >= 5)
+    assert len(pids) == 1
+
+
+def test_a_kept_connection_that_dies_is_replaced_in_the_same_beat(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    held = acquire(engine, [LeaseRequest(CORPUS, EXCLUSIVE)], "identity:redial")
+    pids = _counting_beats(monkeypatch)
+    real, results = leases.heartbeat, []
+
+    def recorded(conn, holder, n, **kw):
+        try:
+            results.append(real(conn, holder, n, **kw))
+        except Exception:
+            results.append("failed")
+            raise
+        return results[-1]
+
+    monkeypatch.setattr(leases, "heartbeat", recorded)
+    with caplog.at_level(logging.WARNING, logger="podcast_scraper.db.leases"):
+        with kept_alive(engine, "identity:redial", held, every_s=0.2):
+            assert _until(lambda: len(pids) == 1 and len(results) >= 1)
+            with engine.begin() as conn:
+                conn.execute(text("SELECT pg_terminate_backend(:p)"), {"p": pids[0]})
+            assert _until(lambda: len(pids) == 2 and len(results) >= 3)
+    # The try on the killed connection fails; the same beat's try on the new one succeeds.
+    assert len(pids) == 2
+    assert results.count("failed") == 1
+    assert results[results.index("failed") + 1] != "failed"
+    assert "lease heartbeat of identity:redial failed" not in caplog.text
 
 
 def test_the_beats_connection_gives_up_on_a_dead_network(monkeypatch: pytest.MonkeyPatch) -> None:

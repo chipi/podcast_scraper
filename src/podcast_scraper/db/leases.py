@@ -216,13 +216,15 @@ def kept_alive(
     join_s: Optional[float] = None,
 ) -> Iterator[None]:
     """Extend ``holder``'s ``held`` leases every ``every_s`` while the block runs, each beat
-    committed on a connection of its own, so other sessions see the lease alive however long one
-    transaction of the block takes. A heartbeat inside that transaction is not seen until it
-    commits, and its row lock would hold these beats back: inside, call :func:`heartbeat` only
+    committed on a connection of the beats' own, so other sessions see the lease alive however
+    long one transaction of the block takes. A heartbeat inside that transaction is not seen until
+    it commits, and its row lock would hold these beats back: inside, call :func:`heartbeat` only
     just before the commit. A lease found lost is raised when the block exits.
 
     The beats use their own engine on ``engine``'s URL: a one-connection engine (``migrator``)
-    has no second connection to give them.
+    has no second connection to give them. They keep one connection, as a connect per beat is the
+    step that stalled under load (batch 4 item 51(b)); a beat that fails on it drops it and tries
+    once more on a new one, so a connection the server closed costs no beat.
 
     The exit waits ``join_s`` (default :data:`BEAT_JOIN_S`, read when called) for the thread. One
     still alive then (a beat stuck past its timeouts) is logged as an ERROR and left behind, a
@@ -246,12 +248,36 @@ def kept_alive(
     # otherwise left no trace (Common's CI on 23d36365; batch 4 item 51).
     half_ttl_s = ttl.total_seconds() / 2
 
+    kept: List[Connection] = []
+
+    def once() -> None:
+        while True:
+            fresh = not kept
+            if fresh:
+                kept.append(beats.connect())
+            try:
+                with kept[0].begin():
+                    heartbeat(kept[0], holder, held, ttl=ttl)
+                return
+            except LeaseLost:
+                raise
+            except Exception:
+                kept.pop().invalidate()
+                if fresh:
+                    raise
+
     def beat() -> None:
+        try:
+            beat_until_stopped()
+        finally:
+            if kept:
+                kept.pop().close()
+
+    def beat_until_stopped() -> None:
         while not stop.wait(every_s):
             started = time.monotonic()
             try:
-                with beats.begin() as conn:
-                    heartbeat(conn, holder, held, ttl=ttl)
+                once()
             except LeaseLost as exc:
                 logger.error("lease heartbeat of %s found a lease lost: %s", holder, exc)
                 lost.append(exc)
