@@ -53,15 +53,22 @@ def _envelope(version: str, computed_at: str) -> dict[str, Any]:
 
 @contextlib.contextmanager
 def _served_by(conn: Connection, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:  # noqa: F811
-    """The file view's reads go to the test's connection (its transaction is never committed)."""
+    """The file view's reads go to the test's connection (its transaction is never committed).
+
+    Settled: the rows harness neither imports nor checks for change. Its import runs on its own
+    connection, and after an earlier test left a root imported it bumped the corpus revision this
+    uncommitted transaction holds, waiting on it for good (gates-changed hung 57 min, 2026-12-23).
+    """
     from podcast_scraper.db import engines
+    from tests._corpus_rows import corpus_rows_settled
 
     monkeypatch.setattr(engines, "corpus_ro_engine", lambda: None)
     monkeypatch.setattr(engines, "read_connection", lambda _engine: contextlib.nullcontext(conn))
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     perf_cache.clear(corpus_access._ARTIFACT_NS)
     try:
-        yield
+        with corpus_rows_settled():
+            yield
     finally:
         perf_cache.clear(corpus_access._ARTIFACT_NS)
 
