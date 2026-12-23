@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 from typing import Dict, List, Optional
 
@@ -62,10 +63,18 @@ class _Rclone:
                 return done(out="[]")
             entry = {"Size": len(data), "IsDir": False, "ModTime": "2026-08-25T03:00:00Z"}
             if "--hash" in args and not self.opts.get("remote_has_no_hash"):
-                entry["Hashes"] = {"sha256": self.opts.get("reported_sha") or _sha(data)}
+                bad = self.opts.get("bad_hash_on_real") and args[-1] == REAL
+                entry["Hashes"] = {
+                    "sha256": "0" * 64 if bad else self.opts.get("reported_sha") or _sha(data)
+                }
             return done(out=json.dumps([entry]))
         if sub == "copyto":
             a, b = args[2], args[3]
+            if ":" in a and ":" in b:  # server-side copy, the backup of the old object
+                if a not in self.store or self.opts.get("backup_rc"):
+                    return done(1, err="backup failed")
+                self.store[b] = self.store[a]
+                return done()
             if ":" in b:
                 if self.opts.get("upload_rc"):
                     return done(1, err="connection reset")
@@ -81,10 +90,14 @@ class _Rclone:
                 return done()
             return done(1, err="not found")
         if sub == "moveto":
-            if self.opts.get("move_drops_target"):
-                self.store.pop(args[3], None)
-            if self.opts.get("move_rc"):
-                return done(1, err="move failed")
+            if args[2].endswith(".backup"):  # the restore of the old object
+                if self.opts.get("restore_rc"):
+                    return done(1, err="restore failed")
+            else:
+                if self.opts.get("move_drops_target"):
+                    self.store.pop(args[3], None)
+                if self.opts.get("move_rc"):
+                    return done(1, err="move failed")
             self.store[args[3]] = self.store.pop(args[2])
             return done()
         if sub == "deletefile":
@@ -153,12 +166,41 @@ class TestRcloneReplace:
         assert _be(fake).replace(str(_src(tmp_path)), KEY) is None
         assert fake.store == {REAL: OLD}
 
-    def test_a_failed_move_after_the_old_object_went_keeps_the_verified_temporary(self, tmp_path):
+    def test_a_move_that_fails_after_the_delete_ends_with_the_old_bytes_and_no_leftover(
+        self, tmp_path
+    ):
         fake = _Rclone(move_rc=True, move_drops_target=True)
-        with pytest.raises(StorageBackendError, match="kept at"):
+        assert _be(fake).replace(str(_src(tmp_path)), KEY) is None
+        assert fake.store == {REAL: OLD}
+
+    def test_a_failed_final_verification_restores_the_old_bytes(self, tmp_path):
+        fake = _Rclone(bad_hash_on_real=True)
+        assert _be(fake).replace(str(_src(tmp_path)), KEY) is None
+        assert fake.store == {REAL: OLD}
+
+    def test_a_failed_backup_leaves_the_old_object_and_moves_nothing(self, tmp_path):
+        fake = _Rclone(backup_rc=True)
+        assert _be(fake).replace(str(_src(tmp_path)), KEY) is None
+        assert fake.store == {REAL: OLD}
+        assert not any(c[1] == "moveto" for c in fake.calls)
+
+    def test_a_success_takes_a_backup_first_and_leaves_none(self, tmp_path):
+        fake = _Rclone()
+        assert _be(fake).replace(str(_src(tmp_path)), KEY)
+        assert fake.store == {REAL: NEW}
+        subs = [c[1] for c in fake.calls]
+        backup = next(i for i, c in enumerate(fake.calls) if c[1] == "copyto" and ":" in c[2])
+        assert backup < subs.index("moveto")
+
+    def test_a_restore_that_fails_raises_naming_the_temporary_and_the_backup(self, tmp_path):
+        fake = _Rclone(move_rc=True, move_drops_target=True, restore_rc=True)
+        with pytest.raises(StorageBackendError) as err:
             _be(fake).replace(str(_src(tmp_path)), KEY)
+        message = str(err.value)
+        kept = sorted(k for k in fake.store if k != REAL)
+        assert len(kept) == 2 and all(k.split(":", 1)[1] in message for k in kept)
         assert REAL not in fake.store
-        assert [fake.store[k] for k in fake.temporaries()] == [NEW]
+        assert {fake.store[k] for k in kept} == {OLD, NEW}
 
     def test_upload_still_dedupes_on_existence(self, tmp_path):
         fake = _Rclone()
@@ -208,6 +250,44 @@ class TestLocalReplace:
         assert sorted(p.name for p in (tmp_path / "archive" / "sha256/ab/cd").iterdir()) == [
             "abcd1234.mp3"
         ]
+
+    def _only_the_object(self, tmp_path):
+        return sorted(p.name for p in (tmp_path / "archive" / "sha256/ab/cd").iterdir())
+
+    def test_a_move_that_fails_after_the_old_file_went_restores_it(self, tmp_path, monkeypatch):
+        be = self._backend(tmp_path)
+        real = storage_backend.os.replace
+        calls = []
+
+        def broken(src, dst):
+            calls.append(dst)
+            if len(calls) == 1:
+                os.unlink(dst)
+                raise OSError("rename failed after the delete")
+            return real(src, dst)
+
+        monkeypatch.setattr(storage_backend.os, "replace", broken)
+        assert be.replace(str(_src(tmp_path)), KEY) is None
+        dest = tmp_path / "got.mp3"
+        assert be.download(KEY, str(dest)) and dest.read_bytes() == OLD
+        assert self._only_the_object(tmp_path) == ["abcd1234.mp3"]
+
+    def test_a_failed_final_verification_restores_the_old_bytes(self, tmp_path, monkeypatch):
+        be = self._backend(tmp_path)
+        real = storage_backend.file_sha256
+        final = str(tmp_path / "archive" / KEY)
+        monkeypatch.setattr(
+            storage_backend, "file_sha256", lambda p: "bad" if p == final else real(p)
+        )
+        assert be.replace(str(_src(tmp_path)), KEY) is None
+        dest = tmp_path / "got.mp3"
+        assert be.download(KEY, str(dest)) and dest.read_bytes() == OLD
+        assert self._only_the_object(tmp_path) == ["abcd1234.mp3"]
+
+    def test_a_success_leaves_no_backup(self, tmp_path):
+        be = self._backend(tmp_path)
+        assert be.replace(str(_src(tmp_path)), KEY)
+        assert self._only_the_object(tmp_path) == ["abcd1234.mp3"]
 
     def test_stat_reports_size_and_a_utc_modtime(self, tmp_path):
         st: Optional[ColdStat] = self._backend(tmp_path).stat(KEY)
