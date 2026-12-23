@@ -131,3 +131,25 @@ def test_the_exact_stretch_keeps_the_first_unit():
 def test_no_stretch_is_minus_one():
     _, first, last = asr_loops.exact_stretch(_segments(SPEECH))
     assert (first, last) == (-1, -1)
+
+
+def test_the_cut_drops_whole_loop_segments_and_trims_a_mixed_one():
+    segments = _segments(END_LOOP)
+    words, first, last = asr_loops.exact_stretch(segments)
+    plan = asr_loops.plan_cut(segments, first, last)
+    # Segment 4 holds the first unit and two repeats: trimmed to its label and the first unit.
+    assert plan == {4: f"Host: {LOOP}", 5: None}
+    kept = [
+        Segment(s.seq, plan.get(s.seq, s.text), s.start_ms, s.end_ms)
+        for s in segments
+        if plan.get(s.seq, "") is not None
+    ]
+    before = [w.word for w in words]
+    assert [w.word for w in asr_loops.segment_words(kept)] == before[:first] + before[last + 1 :]
+    assert asr_loops.find_loop(kept, 40.0) is None
+
+
+def test_a_trim_keeps_the_punctuation_after_the_cut_and_one_space_between_words():
+    assert asr_loops._join("we said, ", " . and then") == "we said,. and then"
+    assert asr_loops._join("we said ", "  next") == "we said next"
+    assert asr_loops._join("", "next") == "next"

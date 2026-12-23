@@ -119,6 +119,36 @@ Reading list:
   words (43%) in those 57 segments, which also hold 515 other words. Trimming touches the 6
   ad-free evidence rows and 19 search chunks that start or end in them (offsets move). 0082
   never trimmed a segment's text, so this is a new operation: asked of database 2026-12-23.
+
+  **Ruling (database, 2026-12-23): trim the 57,** on the numbers above, with four conditions:
+  1. each trim has a receipt holding the old text and offsets; the undo restores both exactly,
+     proven on the clone by apply, undo and a byte compare of every touched row;
+  2. the 6 evidence rows' and 19 chunks' offsets move in the same transaction; the chunks get
+     targeted search-row updates for those items, no rebuild;
+  3. SQL assertions: no loop is left in a served segment of the 134 by the agreed detector; the
+     words either side of each trim are unchanged; every evidence row and chunk names the same
+     words after as before;
+  4. the step-5 reviewer reads all 57 trims, old text against new; a trim that eats a real word
+     fails it.
+- **The cut simulated** (`asr_loops.plan_cut`, `0085_asr_loops_cut/simulate.py`: in memory on the
+  raw rows, read-only):
+
+  ```text
+  items 134; words cut 6673
+  segments dropped 805, trimmed 57
+  items whose other words are not exactly kept: 0 []
+  items the rule still flags after the cut: 6 [273, 687, 2565, 3185, 3407, 3484]
+  later rounds: items 6, rounds [(2, 4), (3, 1), (4, 1)], words 257, dropped 78, trimmed 6; each exact and same length as the rule's: True
+  items flagged after the last round: []
+  ```
+
+  The rule reports one stretch per item, and 6 items hold a second loop (687 a third and a
+  fourth). Condition 3's "no loop left" needs them cut too: cutting again while the rule flags
+  the item clears all 6, for 257 more words (273: 15, 687: 114, 2565: 39, 3185: 18, 3407: 29,
+  3484: 42). Each later round keeps every other word exactly. They touch no GI evidence beyond
+  the 3 quotes of item 3407 already ruled for deletion (`later_gi.py`). Including the later
+  rounds was proposed to database on 2026-12-23. Stretches of 15 words or more that the rule
+  does not flag stay (no unit and not fast).
 - **The loops in the ad-free document** (`0085_asr_loops_cut/adfree_map.py`, on the exact
   placement): of the 862 raw segments the 134 loops touch, 854 are in the current ad-free document
   with the same `(start_ms, end_ms, text)`, and 8 are not there at all, the ad cut having dropped

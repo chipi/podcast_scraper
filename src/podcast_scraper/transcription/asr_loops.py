@@ -256,6 +256,41 @@ def exact_stretch(segments: Sequence[Segment]) -> Tuple[List[Word], int, int]:
     return words, start, start + count - 1
 
 
+def _join(left: str, right: str) -> str:
+    """The text either side of a cut, joined: one space between words, none before punctuation."""
+    left, right = left.rstrip(), right.lstrip()
+    if left and right and (right[0].isalnum() or right[0] in "'\"("):
+        return f"{left} {right}"
+    return left + right
+
+
+def plan_cut(segments: Sequence[Segment], first: int, last: int) -> Dict[int, Optional[str]]:
+    """The cut of words ``first`` to ``last`` (``exact_stretch``'s indices) as per-segment edits:
+    ``{seq: None}`` drops a segment all of whose words are cut, ``{seq: text}`` is a trimmed
+    segment's new text. A trimmed segment loses the characters from its first cut word's start
+    to its last cut word's end (to the text's end when the cut runs into the next segment, from
+    the first word's start when it runs in from the previous one); its label and every word
+    outside the cut stay as they are. Segments the cut does not reach are not in the result."""
+    words = segment_words(segments)
+    texts = {s.seq: s.text or "" for s in segments}
+    by_seq: Dict[int, List[int]] = {}
+    for k, w in enumerate(words):
+        by_seq.setdefault(w.seq, []).append(k)
+    plan: Dict[int, Optional[str]] = {}
+    for seq in sorted({words[k].seq for k in range(first, last + 1)}):
+        mine = by_seq[seq]
+        cut = [k for k in mine if first <= k <= last]
+        if len(cut) == len(mine):
+            plan[seq] = None
+            continue
+        body = texts[seq]
+        # The cut's words are contiguous, so in a segment it runs into they are its first words.
+        start = words[cut[0]].start
+        end = words[cut[-1]].end if cut[-1] == last else len(body)
+        plan[seq] = _join(body[:start], body[end:])
+    return plan
+
+
 def find_loop(segments: Sequence[Segment], duration_s: float) -> Optional[Loop]:
     """The transcript's loop by the rule, or None (no stretch, too short, or not a loop)."""
     scan = signals(" ".join(s.text or "" for s in segments), duration_s / 60 if duration_s else 0)
