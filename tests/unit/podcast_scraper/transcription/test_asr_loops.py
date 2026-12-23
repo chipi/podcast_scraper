@@ -153,3 +153,61 @@ def test_a_trim_keeps_the_punctuation_after_the_cut_and_one_space_between_words(
     assert asr_loops._join("we said, ", " . and then") == "we said,. and then"
     assert asr_loops._join("we said ", "  next") == "we said next"
     assert asr_loops._join("", "next") == "next"
+
+
+def test_cut_until_clear_cuts_once_for_one_loop():
+    result = asr_loops.cut_until_clear(_segments(END_LOOP), 40.0)
+    assert [r.words for r in result.rounds] == [36]
+    assert result.rounds[0].fired == "unit"
+    assert result.left is None
+    assert asr_loops.find_loop(result.segments, 40.0) is None
+    clean = asr_loops.cut_until_clear(_segments(SPEECH), 30.0)
+    assert (clean.segments, clean.rounds, clean.left) == (_segments(SPEECH), [], None)
+
+
+def test_cut_until_clear_leaves_a_transcript_still_flagged_at_the_cap(monkeypatch):
+    monkeypatch.setattr(asr_loops, "MAX_CUT_ROUNDS", 0)
+    result = asr_loops.cut_until_clear(_segments(END_LOOP), 40.0)
+    assert result.rounds == [] and result.segments == _segments(END_LOOP)
+    assert result.left == asr_loops.LEFT_AT_CAP
+    assert result.left_stretch is not None
+
+
+def _scripted(monkeypatch, stretches):
+    """Drive cut_until_clear with stretches chosen by the test: the rule flags every round."""
+    loop = asr_loops.find_loop(_segments(END_LOOP), 40.0)
+    script = iter(stretches)
+    real = asr_loops.exact_stretch
+
+    def stretch(segments):
+        words, _, _ = real(segments)
+        first, last = next(script)
+        return words, first, last
+
+    monkeypatch.setattr(asr_loops, "find_loop", lambda segments, d: loop)
+    monkeypatch.setattr(asr_loops, "exact_stretch", stretch)
+
+
+def test_a_later_stretch_across_an_earlier_join_is_left(monkeypatch):
+    # Round 1 cuts words 10-19, so word 20 becomes word 10: the join. Words 5-12 span it.
+    _scripted(monkeypatch, [(10, 19), (5, 12)])
+    result = asr_loops.cut_until_clear(_segments(SPEECH), 30.0)
+    assert [(r.first, r.last) for r in result.rounds] == [(10, 19)]
+    assert (result.left, result.left_stretch) == (asr_loops.LEFT_ACROSS_JOIN, (5, 12))
+
+
+def test_joins_move_left_with_later_cuts(monkeypatch):
+    # Join at 30 after round 1; round 2 cuts 0-9 before it, so it moves to 20 (round 2 adds its
+    # own at 0). 25-32 would span a join left at 30, so it is cut only if the join moved; then
+    # the cap stops the item.
+    _scripted(monkeypatch, [(30, 34), (0, 9), (25, 32), (15, 25)])
+    result = asr_loops.cut_until_clear(_segments(SPEECH), 30.0)
+    assert [(r.first, r.last) for r in result.rounds] == [(30, 34), (0, 9), (25, 32)]
+    assert result.left == asr_loops.LEFT_AT_CAP
+
+
+def test_a_stretch_across_a_moved_join_is_left(monkeypatch):
+    # As above, the join moves from 30 to 20: 15-25 spans it.
+    _scripted(monkeypatch, [(30, 34), (0, 9), (15, 25)])
+    result = asr_loops.cut_until_clear(_segments(SPEECH), 30.0)
+    assert (result.left, result.left_stretch) == (asr_loops.LEFT_ACROSS_JOIN, (15, 25))

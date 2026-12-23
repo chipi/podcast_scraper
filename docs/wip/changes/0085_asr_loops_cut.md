@@ -149,6 +149,37 @@ Reading list:
   the 3 quotes of item 3407 already ruled for deletion (`later_gi.py`). Including the later
   rounds was proposed to database on 2026-12-23. Stretches of 15 words or more that the rule
   does not flag stay (no unit and not fast).
+
+  **Ruling (database, 2026-12-23): include the later rounds,** under Eval's conditions
+  (eval-data `a4492e79`, the study's amendment): later-round stretches are outside the validated
+  set, so each is read in full by the step-5 reviewer and put to the operator as junk or real; a
+  later stretch spanning an earlier cut's join is not cut, and is listed; the cap is 3 rounds in
+  all, and an item still flagged after it is listed and left. In the code:
+  `asr_loops.cut_until_clear`, `MAX_CUT_ROUNDS = 3`, with `LEFT_AT_CAP` and `LEFT_ACROSS_JOIN`
+  (tests: the cap, a stretch across a join, a join moved by a later cut; a mutant that does not
+  move joins fails two of them).
+- **The cut, by round** (`0085_asr_loops_cut/rounds.py`, `cut_until_clear` on the raw rows in
+  memory; first and last are word indices as they stood that round):
+
+  ```text
+  items 134; cut at least once 134
+  round 1: words 6673, dropped 805, trimmed 57
+  later rounds: 8 on 6 items, words 237, dropped 58, trimmed 6
+    item 273 round 2: words 11717-11731 (15), loop_words 15, wps 30.0, period 4, match 0.75, repeats 3.0, fired speed, dropped 3, trimmed 1
+    item 687 round 2: words 142-189 (48), loop_words 48, wps 0.2, period 3, match 0.98, repeats 16.3, fired unit, dropped 16, trimmed 0
+    item 687 round 3: words 65-110 (46), loop_words 46, wps 0.1, period 2, match 1.0, repeats 23.5, fired unit, dropped 23, trimmed 0
+    item 2565 round 2: words 110-129 (20), loop_words 20, wps 0.2, period 3, match 0.78, repeats 7.0, fired unit, dropped 6, trimmed 1
+    item 2565 round 3: words 90-108 (19), loop_words 19, wps 0.1, period 3, match 0.82, repeats 6.7, fired unit, dropped 6, trimmed 1
+    item 3185 round 2: words 167-184 (18), loop_words 18, wps 1.8, period 1, match 0.89, repeats 19.0, fired unit, dropped 4, trimmed 1
+    item 3407 round 2: words 1124-1152 (29), loop_words 29, wps 1.1, period 1, match 1.0, repeats 30.0, fired unit, dropped 0, trimmed 1
+    item 3484 round 2: words 1041-1082 (42), loop_words 42, wps 1.7, period 3, match 0.95, repeats 14.3, fired unit, dropped 0, trimmed 1
+    item 687 left: still flagged after the round cap, stretch (142, 161)
+  ```
+
+  No later stretch spans a join. Item 687's fourth stretch (20 words) is left by the cap. The
+  later rounds' 8 stretches went to the operator as a junk/real sheet (kept in Public's
+  scratchpad, since it holds transcript text); a stretch called real is excluded, so the
+  operator's answers can only remove rows from the prediction.
 - **The loops in the ad-free document** (`0085_asr_loops_cut/adfree_map.py`, on the exact
   placement): of the 862 raw segments the 134 loops touch, 854 are in the current ad-free document
   with the same `(start_ms, end_ms, text)`, and 8 are not there at all, the ad cut having dropped

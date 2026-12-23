@@ -291,6 +291,96 @@ def plan_cut(segments: Sequence[Segment], first: int, last: int) -> Dict[int, Op
     return plan
 
 
+#: How many times one transcript is cut. The rule reports one stretch at a time, so a transcript
+#: with a second loop is flagged again after the first cut. Eval's condition for the later rounds
+#: (eval-data a4492e79): two after the first, because a later round's stretch is outside the
+#: validated set; on prod's 2026-12-18 dump one transcript wanted a fourth (change record 0085).
+#: A transcript still flagged after this many is reported and left as it is.
+MAX_CUT_ROUNDS = 3
+
+#: Why a transcript the rule still flags was left: the cap, or a stretch across an earlier cut.
+LEFT_AT_CAP = "still flagged after the round cap"
+LEFT_ACROSS_JOIN = "the next stretch spans an earlier cut's join"
+LEFT_UNPLACED = "flagged, but no stretch on the segments' own words"
+
+
+@dataclass(frozen=True)
+class CutRound:
+    """One round of the cut: the stretch (its first and last index in the per-segment words as
+    they stood that round), the rule's reading of it, and the per-segment edits (``plan_cut``)."""
+
+    first: int
+    last: int
+    loop: Loop
+    plan: Dict[int, Optional[str]]
+
+    @property
+    def words(self) -> int:
+        """How many words the round cuts."""
+        return self.last - self.first + 1
+
+    @property
+    def fired(self) -> str:
+        """Which of the rule's two tests flagged it: ``speed``, ``unit`` or ``both``."""
+        speed = self.loop.wps > MAX_WORDS_PER_S
+        unit = (
+            0 < self.loop.period <= MAX_PERIOD
+            and self.loop.period_match >= MIN_PERIOD_MATCH
+            and self.loop.repeats >= MIN_REPEATS
+        )
+        return "both" if speed and unit else "speed" if speed else "unit"
+
+
+@dataclass(frozen=True)
+class CutResult:
+    """The segments after the cut, each round's cut, and why a still-flagged one was left."""
+
+    segments: List[Segment]
+    rounds: List[CutRound]
+    left: Optional[str] = None
+    left_stretch: Optional[Tuple[int, int]] = None
+
+
+def apply_plan(segments: Sequence[Segment], plan: Dict[int, Optional[str]]) -> List[Segment]:
+    """The segments after ``plan``: dropped ones gone, trimmed ones with their new text."""
+    return [
+        Segment(s.seq, plan[s.seq], s.start_ms, s.end_ms) if s.seq in plan else s
+        for s in segments
+        if not (s.seq in plan and plan[s.seq] is None)
+    ]
+
+
+def cut_until_clear(segments: Sequence[Segment], duration_s: float) -> CutResult:
+    """Cut the rule's loop, then again while the rule still flags the transcript.
+
+    Stops, leaving the transcript as the rounds so far made it, when ``MAX_CUT_ROUNDS`` are cut,
+    or when the next stretch spans a join: the point where an earlier round removed words, which
+    can put side by side words that never were (Eval's condition, eval-data a4492e79). The result
+    says which, and where the stretch it did not cut lies.
+    """
+    current: List[Segment] = list(segments)
+    rounds: List[CutRound] = []
+    joins: List[int] = []  # each join's index: the first word after a cut, in current words
+    while True:
+        loop = find_loop(current, duration_s)
+        if loop is None:
+            return CutResult(current, rounds)
+        _, first, last = exact_stretch(current)
+        if first < 0:
+            return CutResult(current, rounds, LEFT_UNPLACED)
+        if len(rounds) == MAX_CUT_ROUNDS:
+            return CutResult(current, rounds, LEFT_AT_CAP, (first, last))
+        if any(first < j <= last for j in joins):
+            return CutResult(current, rounds, LEFT_ACROSS_JOIN, (first, last))
+        plan = plan_cut(current, first, last)
+        rounds.append(CutRound(first, last, loop, plan))
+        current = apply_plan(current, plan)
+        # Joins after this cut move left by its length; one inside it lands on its own join.
+        cut = last - first + 1
+        moved = {j - cut if j > last else min(j, first) for j in joins}
+        joins = sorted(moved | {first})
+
+
 def find_loop(segments: Sequence[Segment], duration_s: float) -> Optional[Loop]:
     """The transcript's loop by the rule, or None (no stretch, too short, or not a loop)."""
     scan = signals(" ".join(s.text or "" for s in segments), duration_s / 60 if duration_s else 0)
