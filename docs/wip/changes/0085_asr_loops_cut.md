@@ -180,6 +180,10 @@ Reading list:
   later rounds' 8 stretches went to the operator as a junk/real sheet (kept in Public's
   scratchpad, since it holds transcript text); a stretch called real is excluded, so the
   operator's answers can only remove rows from the prediction.
+
+  **Operator's call, 2026-12-23** (in database's chat): all 8 later-round stretches are junk and
+  are cut; none is excluded (273 round 2, 687 rounds 2 and 3, 2565 rounds 2 and 3, 3185 round 2,
+  3407 round 2, 3484 round 2).
 - **The loops in the ad-free document** (`0085_asr_loops_cut/adfree_map.py`, on the exact
   placement): of the 862 raw segments the 134 loops touch, 854 are in the current ad-free document
   with the same `(start_ms, end_ms, text)`, and 8 are not there at all, the ad cut having dropped
@@ -320,7 +324,69 @@ audio's end, mid-episode): what each costs a reader, from stored rows.
 
 ## 4. Prediction
 
-_TODO: integers after section 2's baseline._
+Dated: 2026-12-23T11:18Z
+
+On `rhx_clone_rebuild4`, from `0085_asr_loops_cut/rounds.py` and `predict_0085.py` (the planned cut
+in memory, read-only). Written before the migration exists. The detector port, `exact_stretch`,
+`plan_cut` and `cut_until_clear` came first, on database's rulings (section 1).
+
+**Population.** Reached: the 134 flagged items (133 served). Not reached: the other 3,628 ASR
+episodes, publisher transcripts, articles. A segment of a reached item is edited only when
+`cut_until_clear` cuts words in it.
+
+**The change's own numbers:**
+
+| Number | Before | After (predicted) |
+| --- | --- | --- |
+| L1 loop words served (raw), cut by round | 6,673 in the rule's stretches | 6,910 cut: round 1 6,673; later rounds 237 (8 rounds on 6 items) |
+| L2 items the rule flags | 134 | 1 (item 687: its fourth stretch, 20 words, left by the cap) |
+| L3 round-1 mid-episode windows without an `untranscribed_speech` entry | 24 of 24 | 0; 31 entries added in all (round 1: 24, round 2: 5, round 3: 2) |
+| L4 GI quotes over loop text | 7 on 7 insights | 0: evidence 130326, 152009, 221456, 221458, 221483, 240689 and 288188 deleted; insights 147669 and 113090 deleted (no support left) |
+
+The later rounds, by item and round (words): 273 r2 (15); 687 r2 (48), r3 (46); 2565 r2 (20),
+r3 (19); 3185 r2 (18); 3407 r2 (29); 3484 r2 (42). Their positions, `loop_words`, `wps`,
+`period` and the test that fired are in section 1's table.
+
+**Rows, by document** (the cut's final edit per segment; 4 segments are trimmed in two rounds
+and count once):
+
+| Rows | Raw | Ad-free |
+| --- | --- | --- |
+| documents rewritten (body and sha follow the segments) | 134 | 132 (items 503 and 2601's loop segments are not in ad-free; their ad-free documents are not touched) |
+| segments dropped | 863 | 857 |
+| segments trimmed | 59 | 57 |
+| segments renumbered (a seq after a dropped one) | 3,295 | 3,270 |
+| evidence rows over a cut segment | 0 | 8: the 7 deleted, and 332872 kept with its offsets moved |
+| evidence rows after a cut (seq or offset moves) | 0 | 908 |
+| search chunks over a cut segment (rebounded, or deleted when every segment is cut) | 0 counted on raw | 156 |
+| search chunks after a cut (seq or offset moves) | 0 counted on raw | 360 |
+
+Evidence 332872 (item 6667, seqs 645-649) shares a cut segment, but none of its 366 characters
+lies inside the loop (`loop_share.py`, exact placement), so it is not loop text and stays. Its
+insight 170989 keeps both supports. The other 7 quotes' loop shares on the exact placement:
+130326 35%, 152009 80%, 221456/221458/221483 98%, 240689 47%, 288188 92%.
+
+**Not yet split, and given by the dry run:** the 156 chunks into rebounded and deleted; the
+receipts per table; the number of `asr` sidecar rows the 31 `untranscribed_speech` entries go
+into (one entry per mid-episode round, so an item with several gets several; the row count is
+not measured).
+
+**Trade-rule moves:** none. This change names no voice and hides no insight beyond the 2 above.
+
+**What must not move:**
+
+- every row of every item outside the 134 (digests per table, before and after);
+- inside the 134: every segment the plan does not edit keeps its text and times, the documents'
+  other variants (`cleaned`) are untouched, and insights other than 147669 and 113090 keep their
+  rows, support and attribution;
+- every evidence row and chunk names the same words after as before (condition 3 of the trim
+  ruling);
+- after the apply, the rule flags exactly 1 of the 134 (item 687), and no word outside the cut
+  stretches is lost (`simulate.py`'s check, run again on the clone's rows).
+
+**Gating rows:** as for 0082 on rows, the change gate reports "no row scoreboard registered:
+gated on the plan only". S1n, S1c and S12 are not measured on rows, and this record does not
+claim them.
 
 ## 5. Acceptance
 
