@@ -494,6 +494,11 @@ class AsrLoopsCutMigration(RowMigration):
                 f"{self.id}: no loaded stage owns the turns_document_from_rows hook, so the "
                 "turns of the cut items cannot be derived again"
             )
+        if not stage_hooks.provides_turns_shape_problems():
+            raise RowsRefused(
+                f"{self.id}: no loaded stage owns the turns_shape_problems hook, so verify cannot "
+                "check the shape of the cut items' turns (record §4b bar 6)"
+            )
         listed = {i for i, _n in items}
         stray = {i for i in (*self.ruled_evidence, *self.ruled_insights) if i not in listed}
         if stray:
@@ -1016,6 +1021,19 @@ class _Verify:
                 lo, hi = starts[idx[0]], starts[idx[-1]] + lens[idx[-1]]
                 if not lo <= turn["char_start"] <= turn["char_end"] <= hi:
                     out.append(f"turns of item {item}: turn {k} leaves its segments' raw range")
+            rows = self.conn.execute(
+                text(
+                    "SELECT s.item_id, s.seq, s.start_ms, s.end_ms, s.speaker_label, s.text,"
+                    " s.voice_id, s.speaker_role, s.voice_type FROM corpus.segments s"
+                    " WHERE s.item_id = :i AND s.document_id = :d ORDER BY s.seq"
+                ),
+                {"i": item, "d": raw_doc},
+            ).all()
+            broken = stage_hooks.turns_shape_problems(body, rows)
+            if broken is None:
+                out.append(f"turns of item {item}: no stage owns turns_shape_problems")
+            elif broken:
+                out.append(f"turns of item {item}: breaks the shape rules {sorted(broken)}")
         return out
 
     def asr(self) -> List[str]:
