@@ -1603,7 +1603,10 @@ def _add_speaker_detection_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--ner-model",
         default=None,
-        help="spaCy NER model to use (default: derived from language)",
+        help=(
+            f"spaCy NER model to use (default: {config.PROD_DEFAULT_NER_MODEL}, a fixed "
+            "default that does not depend on --language)"
+        ),
     )
     parser.add_argument(
         "--speaker-detector-provider",
