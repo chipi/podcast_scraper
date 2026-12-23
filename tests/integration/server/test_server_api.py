@@ -170,7 +170,18 @@ class TestIndexStats:
         assert body["available"] is False
         assert body["reason"] == "no_index"
 
-    def test_uses_app_state_fallback(self, client: TestClient) -> None:
+    def test_uses_app_state_fallback(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from podcast_scraper.db import engines
+        from podcast_scraper.db.settings import ENV_CORPUS_RO_URL
+        from tests._database import worker_database_url
+
+        url = worker_database_url()
+        if url is None:
+            pytest.fail("set PODCAST_TEST_DATABASE_URL (make test-db-up)")
+        monkeypatch.setenv(ENV_CORPUS_RO_URL, url)
+        engines.reset_engines()
         resp = client.get("/api/index/stats")
         assert resp.status_code == 200
         body = resp.json()
