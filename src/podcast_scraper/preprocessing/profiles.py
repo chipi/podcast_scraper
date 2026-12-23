@@ -473,8 +473,6 @@ register_profile("cleaning_v5", _cleaning_v5)
 register_profile("cleaning_hybrid_after_pattern", _cleaning_hybrid_after_pattern)
 register_profile("cleaning_none", _cleaning_none)
 
-# Default profile (matches current production behavior)
-# Note: Production baseline (baseline_ml_prod_authority_v1) uses cleaning_v4
-# Default changed to cleaning_v4 to match production baseline
-# Flipped 2026-06-13 (#989) — 15/15 v3 wins per cleaning_v3_vs_v4_broader_judge_v1.
+# Default profile: cleaning_v3. It was cleaning_v4 until 2026-06-13 (#989), when it was flipped
+# back to v3 — 15/15 v3 wins per cleaning_v3_vs_v4_broader_judge_v1.
 DEFAULT_PROFILE = "cleaning_v3"

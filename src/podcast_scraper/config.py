@@ -4217,14 +4217,13 @@ class Config(BaseModel):
         ge=512,
         alias="cloud_llm_structured_min_output_tokens",
         description=(
-            "Minimum max_output_tokens enforced on cloud-LLM structured summary "
-            "(non-bundled) calls. Prevents mid-JSON truncation on long transcripts "
-            "when summary_reduce_params.max_new_tokens is sized for LED-base local "
-            "ML (~650). Discovered via a long episode's failure on 2026-04-20 "
-            "(Gemini truncated summary JSON at ~650 tokens). Providers that read "
-            "params.max_length or summary_reduce_params.max_new_tokens should "
-            "clamp the resulting value to at least this floor before calling the "
-            "API. Applies to: openai, anthropic, gemini, deepseek, mistral, grok."
+            "Minimum max_output_tokens for cloud-LLM structured-JSON calls "
+            "(cloud_structured_max_output_tokens(structured=True)). Prevents mid-JSON "
+            "truncation on long transcripts when summary_reduce_params.max_new_tokens is "
+            "sized for LED-base local ML (~650). Discovered via a long episode's failure "
+            "on 2026-04-20 (Gemini truncated summary JSON at ~650 tokens). The floor does "
+            "NOT apply to summaries: every provider's summarize() calls the helper with "
+            "structured=False (#1016), so the summary's cap is the requested max_length."
         ),
     )
     profile_overrides_feed_pins: bool = Field(

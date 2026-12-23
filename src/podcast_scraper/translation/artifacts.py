@@ -193,14 +193,14 @@ class TranslationDocument:
     english_withdrawn: bool = False
     #: The EPISODE title in English, when it was translated (S2.4's title decision).
     #:
-    #: THE EPISODE TITLE IS TRANSLATED; THE SHOW NAME IS NOT. The deployed model turns
-    #: `Sesiones de Sendero` into `Trail Sessions` (ADR-157's evidence), and a show's name is its
-    #: identity — renaming it would change what the feed IS on every surface, in search, and in
-    #: every person's saved library. An EPISODE title is a description of that episode's content,
-    #: which is exactly the kind of thing translation is for, and §5.4 C-6 needs it in English:
-    #: the roster reads the title and description for host/guest context and for NER candidate
-    #: discovery, so a Spanish title feeding an English NER is the §5.2 hazard (recall 2/2,
-    #: precision 67% -> 18%) pointed at the one input naming trusts most.
+    #: THE SHOW NAME IS TRANSLATED TOO, but not here: it is translated once per feed into
+    #: ``show.translation.json`` (``translation/show_texts.py``, #2776), so this ledger holds only
+    #: the episode's own texts. The deployed model turns `Sesiones de Sendero` into
+    #: `Trail Sessions` (ADR-157's evidence). An EPISODE title is a description of that episode's
+    #: content, which is exactly the kind of thing translation is for, and §5.4 C-6 needs it in
+    #: English: the roster reads the title and description for host/guest context and for NER
+    #: candidate discovery, so a Spanish title feeding an English NER is the §5.2 hazard (recall
+    #: 2/2, precision 67% -> 18%) pointed at the one input naming trusts most.
     #:
     #: ``None`` means it was not translated — an English episode, or a title that failed. The
     #: naming stage falls back to the source title in that case rather than passing nothing,

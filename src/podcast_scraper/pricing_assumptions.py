@@ -1,8 +1,9 @@
 """Load external USD pricing assumptions for LLM cost estimates (optional YAML).
 
-Edit ``config/pricing_assumptions.yaml`` or set ``pricing_assumptions_file`` /
-``PRICING_ASSUMPTIONS_FILE`` to change rates without code changes. When unset or the file is
-missing, estimates use built-in provider constants only.
+The YAML is the single source of truth for rates (#651); provider code holds no rate constants.
+Edit ``config/pricing_assumptions.yaml`` (default; the wheel packages a fallback copy) or set
+``pricing_assumptions_file`` / ``PRICING_ASSUMPTIONS_FILE`` to change rates without code changes.
+When no file resolves, no rates are found and cost estimates are unpriced (empty rate dicts).
 """
 
 from __future__ import annotations
