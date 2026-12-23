@@ -340,6 +340,36 @@ meets no `\'` reply proves nothing: it is reported "not exercised", not passed. 
 replies is 2 of 2 final-failed replies with a recorded shape, in one run on one feed, so the
 expected count per run is small and unknown.
 
+**Re-registered 2026-12-23 (eval), before any measure, on batch 4 item 6.2** (f10db2140, the
+operator's go). The repair now reads every backslash inside a string that starts no JSON escape,
+through the shared `read_stray_backslashes`, not only `\'`. So the WARNING lines §6 ships changed,
+and the population the bars name widens from `\'` to any such backslash. The matchers, on logger
+`podcast_scraper.kg.llm_extract`, read from batch-4/public `kg/llm_extract.py`:
+
+- repair line: `kg: reply held (\d+) backslash\(es\) inside strings that start no JSON escape; read
+  them as text and parsed it`
+- repair-failed line: `kg: reply is still not valid JSON after the escape repair \((\d+)
+  backslash\(es\) read as text\): (.+) \(pos=(\d+)\)`
+- the deciding error, unchanged: `kg: reply is not valid JSON: Invalid \\escape`
+
+The bars read:
+
+- **K2:** `Invalid \escape` warnings followed by neither the repair line nor the repair-failed line
+  in the same call: 0. Repair-failed lines are counted and listed with their error; any cause other
+  than the backslash is out of scope and stays failed.
+- **K3:** each episode with a repair line has no `kg_extraction_failed` event and a non-empty KG
+  (topics + entities > 0).
+- **K9:** the half with no stray backslash stays byte-identical on the #193d fixtures (hard, zero
+  calls). With a stray backslash before the cut, the reply is now salvaged; the count comes from
+  the repair line plus `finish_reason` length, reported per run, no bar.
+- **K1 gains a hard row:** replies that held `\d`, `\_`, `\in` or `/\` inside a string, which
+  failed at 813901e9c, now parse with the backslash kept as text. Zero-call check:
+  `test_other_invalid_escapes_are_read_as_text` (`\d`, `\_`, `\in`, `/\`, `\A`, `\user`); at
+  989fd3c8a the file gives "29 passed".
+
+A run's logs from before f10db2140 carry the old lines (§6), and the measure matches those as the
+same events. The "not exercised" rule stands for a run with no such reply.
+
 _TODO: results after build._
 
 ## 8. Verdict
