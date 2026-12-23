@@ -187,7 +187,7 @@ amendment records:
   `_translate_title` sends it with no protected terms (`attach_protected_terms` runs on the
   transcript units only). `english_of` (`translation/show_texts.py`) returns None when the
   English equals the source, so the app serves the source name with no "Original" line, which is
-  the intended display for such a name. El Hilo ("The Thread") and A Voz do Brasil ("The Voice of
+  the intended display for such a name. es-1 ("The Thread") and A Voz do Brasil ("The Voice of
   Brazil"), unquoted, were translated.
 
 The amendment goes into `MULTILINGUAL_ARC.md` as D-42's successor, and ADR-157's evidence section
@@ -284,7 +284,7 @@ way it is served.
    the source, and every quote "Translated from <language>" (43 of 43). Item 10 ran before the
    description and show stages, so its descriptions and show names are the source's. For those,
    a hand-written English show name and episode description (marked SYNTHETIC, in the copy only,
-   hashed over the stored strings) were added to El Hilo: the page and the About sheet show both
+   hashed over the stored strings) were added to es-1: the page and the About sheet show both
    in English and no original, as decided (§8 item 2). Not covered: no baseline on the old code,
    Studio (step 7), a phone, and real translator output for descriptions and show names.
 7. Studio: the original beside the English (§8 item 2). **Done (2026-12-11, Player)**: a
@@ -308,7 +308,7 @@ way it is served.
      Studio was batch-3/studio 0ff18f2, walked in headless Chromium.
    - Shown in English, each with its "Original …" line: the Library rows (title, show name), the
      Shows grid (name, description, language badge) and the episode details (title, show name).
-     El Hilo reads "The Thread", A Voz do Brasil "The Voice of Brazil". SWR's show stays
+     es-1 reads "The Thread", A Voz do Brasil "The Voice of Brazil". SWR's show stays
      `"Das Wissen" | SWR`, as the translator returned it.
    - The transcript dialog offers "English" and "Original (ES)", and each shows its own text. On
      12-11 it had no switch.
@@ -319,7 +319,7 @@ way it is served.
      `EpisodeDetailPanel.vue` renders only the originals. The show's English description is served
      (`feed_description`) and shown in the Shows grid. **Fixed in 218eb0e22**: the route serves
      `episode_description` and the details show it above the original; seen on corpus4.
-   - Seen in passing, a stored ASR artifact, not a display fault: El Hilo's first segment (0 to
+   - Seen in passing, a stored ASR artifact, not a display fault: es-1's first segment (0 to
      29.6 s, an English-language ad) is Dutch in the Spanish transcript (`.es.txt`,
      `.es.segments.json`; requested and reported language `es`). The Original view shows it.
      **Measured (2026-12-13): one ad, not a pattern.** The tree's own detector
@@ -331,13 +331,13 @@ way it is served.
      | show (requested) | requested | undecided | other |
      | --- | --- | --- | --- |
      | Italiano ON-Air (it) | 54 | 23 | 6 |
-     | El Hilo (es) | 313 | 58 | 3 |
+     | es-1 (es) | 313 | 58 | 3 |
      | RFI (fr) | 65 | 6 | 0 |
      | SWR (de) | 176 | 4 | 0 |
      | Voz do Brasil (pt) | 211 | 150 | 31 |
 
      Of each of the 40 "other" windows, the first 70 characters were read by eye (not the whole
-     window). One is another language: El Hilo's 0 to 30 s ad. In the other 39 those characters
+     window). One is another language: es-1's 0 to 30 s ad. In the other 39 those characters
      are the requested language, misread by the detector, which tells Portuguese and
      Italian from Spanish poorly on short windows. No window reads as English. Not covered: the
      241 undecided windows (a short passage in another language could sit there); one episode

@@ -3583,7 +3583,7 @@ index 07055627b..86d78f0d3 100644
  
  
 +def test_this_is_a_stated_person_then_he_is_presenting_them_not_a_self_intro() -> None:
-+    """'This is Ada Rook. She built...' is the narrator presenting the guest (#2276, The Flip);
++    """'This is Ada Rook. She built...' is the narrator presenting the guest (#2276, en-3);
 +    the stated-person 'This is Ada Rook.' with no third-person follow-on still binds."""
 +    from podcast_scraper.providers.ml.diarization.roster import _self_intros_by_voice
 +

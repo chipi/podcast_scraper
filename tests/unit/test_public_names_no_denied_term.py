@@ -20,9 +20,8 @@ Limit: a hash hides a term from reading and from grep, not from a determined gue
 names can be recovered by hashing candidate words (a list of podcast titles, say). The list is
 kept out of the repository; it is not secret.
 
-Exempt areas are named below with their reason and a ceiling on their current hit count. The
-count is printed on every run, and a count above its ceiling fails, so a new name cannot slip
-into an exempt area. Lower a ceiling when an area is cleaned.
+No area is exempt (the operator, 2026-12-23: "clean all"): working notes, change records, gate
+reports, shipped migration outcomes and reviewer verdicts included.
 """
 
 from __future__ import annotations
@@ -30,7 +29,6 @@ from __future__ import annotations
 import hashlib
 import re
 import subprocess
-from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -63,17 +61,6 @@ BINARY_SUFFIXES = {
     ".db",
     ".sqlite",
 }
-
-#: (path prefix, ceiling on lines with a hit, reason). First match wins.
-EXEMPT: tuple[tuple[str, int, str], ...] = (
-    ("docs/wip/", 747, "working notes and change records; whether to scrub them is the operator's"),
-    (
-        "src/podcast_scraper/upgrade/outcomes/",
-        303,
-        "recorded outcomes under the code digest; editing one changes what was measured",
-    ),
-    ("src/podcast_scraper/upgrade/verdicts/", 9, "recorded reviewer verdicts of landed migrations"),
-)
 
 
 class Terms:
@@ -145,17 +132,9 @@ def _tracked_text_files() -> list[str]:
     return [p for p in out.split("\0") if p and Path(p).suffix.lower() not in BINARY_SUFFIXES]
 
 
-def _exemption(rel: str) -> str | None:
-    for prefix, _ceiling, _reason in EXEMPT:
-        if rel == prefix or (prefix.endswith("/") and rel.startswith(prefix)):
-            return prefix
-    return None
-
-
 def test_no_tracked_file_names_a_denied_term() -> None:
     terms = Terms.load(HASH_FILE)
     offenders: list[str] = []
-    exempt_lines: Counter[str] = Counter()
     for rel in _tracked_text_files():
         if rel == HASH_FILE.relative_to(ROOT).as_posix():
             continue
@@ -163,23 +142,13 @@ def test_no_tracked_file_names_a_denied_term() -> None:
             text = (ROOT / rel).read_text(encoding="utf-8")
         except (UnicodeDecodeError, FileNotFoundError, IsADirectoryError):
             continue
-        area = _exemption(rel)
         for n, line in enumerate(text.splitlines(), 1):
             found = hits_in(line, terms)
-            if not found:
-                continue
-            if area is not None:
-                exempt_lines[area] += 1
-            else:
+            if found:
                 offenders.append(f"{rel}:{n}: term {found[0][:12]}")
-    over = []
-    for prefix, ceiling, reason in EXEMPT:
-        print(f"exempt {prefix}: {exempt_lines[prefix]} line(s), ceiling {ceiling} ({reason})")
-        if exempt_lines[prefix] > ceiling:
-            over.append(f"{prefix}: {exempt_lines[prefix]} line(s), above its ceiling {ceiling}")
-    assert not offenders and not over, (
+    assert not offenders, (
         "a denied name (a real show, incident, private repository or operator host) in public;"
-        " the term is not printed, find it on the line:\n" + "\n".join(over + offenders)
+        " the term is not printed, find it on the line:\n" + "\n".join(offenders)
     )
 
 
@@ -199,7 +168,3 @@ _SHOW = "Zyxw Quorble"  # made-up names: this file must not hold a real term
 )
 def test_a_term_matches_by_words_casefolded_or_exact(line: str, hit: bool) -> None:
     assert bool(hits_in(line, terms_of((_SHOW, False), ("The Plonk", True)))) is hit
-
-
-def test_every_exemption_names_its_reason() -> None:
-    assert all(reason for _prefix, _ceiling, reason in EXEMPT)

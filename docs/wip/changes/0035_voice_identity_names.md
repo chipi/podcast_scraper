@@ -726,7 +726,7 @@ at step 9, and the integers above become the prediction prod's step 11 is held t
   transcribed guests now share one roster entry. Round 1's `ce8e9a37` SP04 is now applied with a stronger line
   than the stored one (the voice says "take it away" to the person whose name it carried).
 - **38 Left renames: 1 of 30 missed (bar 3).** Population is 46, not 62-67, because the readers added 36.
-  Seeded 30 of 46: I would add one with a positive line: `flightcast:01M4BDW19ZFPED9TQ4S5DP60PY` SP00 (the
+  Seeded 30 of 46: I would add one with a positive line: `feedhost:01M4BDW19ZFPED9TQ4S5DP60PY` SP00 (the
   episode description names one host and the guest; the readers used the feed description's two co-hosts).
   Two more would be added by closure within a two-person show (`9ee5a39d` SP00, `93208e83` SP02); the
   operator's rule says elimination never counts, so I count them as left correctly.

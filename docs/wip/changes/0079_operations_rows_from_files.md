@@ -475,7 +475,7 @@ stopped the run. On the copy it reads 9081 and `plan_sha256` `765216d4…`, equa
 One key besides those named above differs: `apply_message`, in the folder path it names only.
 So the sentence above holds for every other key.
 
-**Outcome (2026-12-21, rebuild 4, run sheet §2):** the gate on `rhx_clone_rebuild4` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 706df2890 (clean trees), 2026-12-21T15:41:06Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 26910, `code_digest` `93744e5f8d02…`. `src/podcast_scraper/upgrade/outcomes/0079_operations_rows_from_files.json`, outcome 217f6913c7552d998b041d14fb3ccad4122b244ba628defb508384fa4dff0701. It replaces outcome bd61694d.
+**Outcome (2026-12-21, rebuild 4, run sheet §2):** the gate on `rhx_clone_rebuild4` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 706df2890 (clean trees), 2026-12-21T15:41:06Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 26910, `code_digest` `93744e5f8d02…`. `src/podcast_scraper/upgrade/outcomes/0079_operations_rows_from_files.json`, outcome 8638aa5c08ca9f9a4c1b2a4425d8c290e689b7d4a1a5946da40119538c1e5c4f. It replaces outcome bd61694d.
 
 ## 9. Operator review
 
@@ -501,7 +501,7 @@ The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs
 
 Applied on prod: 2026-12-22 09:54:35Z to 09:56:13Z, release b87eef2, migration run 48 ok, verify ok, 28294 receipts, code digest 93744e5f8d02
 Operator go: 2026-12-22 09:54:21Z
-Outcome sha256: 217f6913c7552d998b041d14fb3ccad4122b244ba628defb508384fa4dff0701
+Outcome sha256: 8638aa5c08ca9f9a4c1b2a4425d8c290e689b7d4a1a5946da40119538c1e5c4f
 Accept sha256: f2dd2cda0d28d51ccf43a6d35ccfce12ca445ba60e39fe8b904cb95a2195db6e
 Module sha256: df041561287cc6776fc681e3f3b12b5dd626b183a4733c67650e577d7932b4c3
 

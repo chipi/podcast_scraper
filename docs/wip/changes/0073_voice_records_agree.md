@@ -399,7 +399,7 @@ outcome 192a923bfb0570fbf1221ea5888abea1160a1f24cd52bf6ae1a8c49f6a782f8f. It is 
 
 **Outcome (2026-12-21, rebuild 3, run sheet §2):** the gate on `rhx_clone_rebuild3` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 721f4084f (clean trees), 2026-12-21T09:41:34Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 203281, `code_digest` `f733da511ab2…`. `src/podcast_scraper/upgrade/outcomes/0073_voice_records_agree.json`, outcome 09cc2ba01ee49e1a45eb37a44498f962a96ad41bb6f3cc3e69d2b8da9419f232. It replaces outcome f80682b8.
 
-**Outcome (2026-12-21, rebuild 4, run sheet §2):** the gate on `rhx_clone_rebuild4` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 5531534f3 (clean trees), 2026-12-21T15:20:32Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 203281, `code_digest` `93744e5f8d02…`. `src/podcast_scraper/upgrade/outcomes/0073_voice_records_agree.json`, outcome 26cbf6f2f9f141f72e1b8e4f27f25bd0a1bbe8c1984b94f983ab16ef82901ece. It replaces outcome 09cc2ba0.
+**Outcome (2026-12-21, rebuild 4, run sheet §2):** the gate on `rhx_clone_rebuild4` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 5531534f3 (clean trees), 2026-12-21T15:20:32Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 203281, `code_digest` `93744e5f8d02…`. `src/podcast_scraper/upgrade/outcomes/0073_voice_records_agree.json`, outcome 03728cc604b11eac3b9eb50a5897b8412398631e5a970842dc965ae6695420f6. It replaces outcome 09cc2ba0.
 
 ## Derived surfaces
 
@@ -435,7 +435,7 @@ The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs
 
 Applied on prod: 2026-12-22 08:41:47Z to 08:54:31Z, release b87eef2, migration run 26 ok, verify ok, 203281 receipts, code digest 93744e5f8d02
 Operator go: 2026-12-22 08:01:53Z (the operator's instruction to run the batch-3 chain; chain plan answered at 08:15:21Z; no migration-specific go)
-Outcome sha256: 26cbf6f2f9f141f72e1b8e4f27f25bd0a1bbe8c1984b94f983ab16ef82901ece
+Outcome sha256: 03728cc604b11eac3b9eb50a5897b8412398631e5a970842dc965ae6695420f6
 Module sha256: 2fb3e38ca2ab67791db5ca1ef65ffca014b705c08c0bcac5a26bafd0c1ad280f
 
 ## 11. After apply / deploy

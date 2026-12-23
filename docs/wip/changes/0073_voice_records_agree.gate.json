@@ -7660,7 +7660,7 @@
         "item_sidecars": 1
       },
       "inputs_sha256": "5492a8cd9f171fb5bae1bc802563d08854dfdf652920d295be019d6d38702e24",
-      "meta": "flightcast:01M3SP9F8QKB4V4J9RPKX41XFM",
+      "meta": "feedhost:01M3SP9F8QKB4V4J9RPKX41XFM",
       "written_sha256": "97f8a0c2cc0ba0573ed40447e1da365b43316ace6dd6ed8c45bcac1f376b674a"
     },
     {
@@ -7669,7 +7669,7 @@
         "segments": 28
       },
       "inputs_sha256": "1896fd711aa456e2f47ca62a1453376d9560806d3b1c0671c15aae319497a780",
-      "meta": "flightcast:01M8YG05PW7WNP53KK12D62GD3",
+      "meta": "feedhost:01M8YG05PW7WNP53KK12D62GD3",
       "written_sha256": "5a2db5ed5ba088d7fb867a45e46405b22c55a5a33c24bb23be7b5eaf8cf0f73d"
     },
     {

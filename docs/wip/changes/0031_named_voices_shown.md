@@ -44,7 +44,7 @@ MISSED: no reading list was written before the build. Written after it, 2026-10-
 **Revision B (2026-10-18), read before its code:**
 
 - Step-8 review of 97c551101 (`scratchpad/reviewer4/`, verdicts file `verdicts_0031.tsv`, 78 reads):
-  NO-GO, condition A: The Flip "Unlocking Gender-Smart Capital At Scale", SPEAKER_00 is Jessica
+  NO-GO, condition A: en-3 "Unlocking Gender-Smart Capital At Scale", SPEAKER_00 is Jessica
   Espinoza, not 0029's "Justin Norman" (re-read by the builder: the voice holds 65% of the talk; the
   host voice introduces "Jessica Espinoza, the CEO of 2X Global"; the co-host says "Jessica, I've
   got a comment"). Conditions E (unguarded mutation paths) and #2380's "verify fails on insights".

@@ -19,12 +19,12 @@ more than one episode per show.
 
 | lang | show | feed | transcript | sample episode | words vs expected | fit |
 | --- | --- | --- | --- | --- | --- | --- |
-| es | **El Hilo** (Radio Ambulante Studios) | `omnycontent.com/.../e4eb1040-260e-4556-a9c7-b1ea01352a67/podcast.rss` | human, edited, named speakers; inline "Transcripción" on elhilo.audio (page also has an English version, AI-assisted — cut at "Transcript: The following") | "Marco Rubio en Los Andes", 47:51 | 7,759 vs 6.2-8.1k | good: LatAm geopolitics |
-| es | **Radio Ambulante** (NPR) | `feeds.npr.org/510315/podcast.xml` | human, near-verbatim ("o sea", false starts kept); `radioambulante.org/transcripcion/<slug>-transcripcion` (the RSS tag points at Omny auto text on 47 of 369 items — do not use that) | "Bogotá pintada", 60:25 | 11,058 (incl. labels, a membership ad) vs 7.9-10.3k | ok: LatAm narrative journalism |
+| es | **es-1** (es-2 Studios) | `omnycontent.com/.../e4eb1040-260e-4556-a9c7-b1ea01352a67/podcast.rss` | human, edited, named speakers; inline "Transcripción" on elhilo.audio (page also has an English version, AI-assisted — cut at "Transcript: The following") | "Marco Rubio en Los Andes", 47:51 | 7,759 vs 6.2-8.1k | good: LatAm geopolitics |
+| es | **es-2** (NPR) | `feeds.npr.org/510315/podcast.xml` | human, near-verbatim ("o sea", false starts kept); `radioambulante.org/transcripcion/<slug>-transcripcion` (the RSS tag points at Omny auto text on 47 of 369 items — do not use that) | "Bogotá pintada", 60:25 | 11,058 (incl. labels, a membership ad) vs 7.9-10.3k | ok: LatAm narrative journalism |
 | fr | **RFI Journal en français facile** | `rfi.fr/fr/podcasts/journal-français-facile/podcast` | human; inline on francaisfacile.rfi.fr (PDF too); interview clips keep hesitations | 07/10/2026, 10:00 | 1,535 vs 1.3-1.7k | ok: international news, slow and clear |
 | de | **SWR Das Wissen** | `swr.de/~podcast/swrkultur/programm/podcast-swr-das-wissen-102.xml` | human broadcast manuscript, PDF from the episode page; strip "Autorin:/O-Ton" labels, cover page, sources | "Organisierte Kriminalität in Europa (1/3)", 28:42 | 4,626 raw vs 3.7-4.9k | good: science, history, politics <!-- codespell:ignore programm --> |
 | de | DW Langsam gesprochene Nachrichten (backup) | `rss.dw.com/xml/DKpodcast_lgn_de` | human read script, in the page's embedded `__APOLLO_STATE__` | 07.10.2026, 9:13 | 586 (64 wpm) | ok: news; coverage unconfirmed, very slow speech |
-| pt-BR | **Rádio Novelo Apresenta** | `feeds.megaphone.fm/NPP6869883964` | human, edited, named speakers; PDF from radionovelo.com.br | ep 198 "Recado recebido", 70:58 | 10,313 vs 9.2-12.1k | ok: narrative journalism |
+| pt-BR | **pt-1 Apresenta** | `feeds.megaphone.fm/NPP6869883964` | human, edited, named speakers; PDF from radionovelo.com.br | ep 198 "Recado recebido", 70:58 | 10,313 vs 9.2-12.1k | ok: narrative journalism |
 | pt-BR | **Rádio Senado – Jornal do Senado** | `www12.senado.leg.br/radio/1/voz-do-brasil/podcast.xml` | human broadcast script, "Transcrição" on the episode page (anchor lines in capitals); the 60-min "Íntegra" items have none | 08/10/2026, 10:01 | ~1,350 vs 1.3-1.7k | good: Brazilian politics <!-- codespell:ignore jornal --> |
 | it | Podcast Italiano (Davide Gemello) | `rss.buzzsprout.com/2413795.rss` | human prepared monologue; the page asks for a free login but the full text is in the HTML | "6 differenze tra italiano del nord e del sud", 12:19 | ~1,630 vs 1.6-2.1k | not used (gated, one voice; see below) |
 | it | **Italiano ON-Air** (Scuola Leonardo da Vinci) | `rss.buzzsprout.com/1985114.rss` | human, two hosts labelled, hesitations kept; `<podcast:transcript>` in the feed, ungated | "Ci vediamo in Piazza!", 8:11 | 998 (122 wpm) | ok: language and culture, scripted conversation |
@@ -86,7 +86,7 @@ narration anyway), Portuguese With Carla, Italy Made Easy.
   (`asr_publisher_reference_wer_v1.py`, `translation_judge_v1.py`). Dataset
   `asr_publisher_ref_nonen_v1`, 12 episodes, committed to the private repo (`2692309`, not pushed); run outputs under its
   ignored `cache/dataset_runs/`.
-- Audio over GitHub's 100 MiB file limit (one Rádio Novelo episode) is not committed: the dataset
+- Audio over GitHub's 100 MiB file limit (one pt-1 episode) is not committed: the dataset
   records URL, sha256 and size and the runner re-fetches and verifies it (2026-10-09).
 - Everything found while onboarding these feeds is fixed in this arc, on this branch, whether or
   not it is about translation (2026-10-09) — see "Defects found" below.
@@ -105,9 +105,9 @@ narration anyway), Portuguese With Carla, Italy Made Easy.
 **Handover (2026-10-13): where this arc stands.** The measuring is done; what is left is decisions.
 
 - **Done and measured** (runbook sections 4 and 6; Results below):
-  - ASR gate B passes for Italiano ON-Air (it), Radio Ambulante (es), RFI (fr), SWR (de), Senado and
-    Rádio Novelo (pt-BR; Novelo on its bar).
-  - El Hilo (es) is over by 0.0019, on one episode. Camera (it) is over, mostly from its edited
+  - ASR gate B passes for Italiano ON-Air (it), es-2 (es), RFI (fr), SWR (de), Senado and
+    pt-1 (pt-BR; pt-1 on its bar).
+  - es-1 (es) is over by 0.0019, on one episode. Camera (it) is over, mostly from its edited
     stenographic reference. It stays in the gate.
   - Gate A: no language mismatch; what is left is read and recorded.
   - Translation: every episode of the re-run is complete. Quality is judged for all five languages:
@@ -180,7 +180,7 @@ narration anyway), Portuguese With Carla, Italy Made Easy.
 human reference, and which gaps block enabling that language.
 
 1. **Reference harness (no GPU host).** Per show: fetch the transcript, strip what was not spoken
-   (labels, cover pages, source lists, ads, the English half on El Hilo), normalise. Reuse the eval
+   (labels, cover pages, source lists, ads, the English half on es-1), normalise. Reuse the eval
    repo's WER scorer (`eval-data/scripts/eval/moss/score_transcription_wer.py` or
    `score/whisper_accent_wer_v1.py`) rather than writing one; keep the trigram bar/floor from the
    English check as the second view, because edited transcripts drop filler.
@@ -195,7 +195,7 @@ human reference, and which gaps block enabling that language.
    - ASR: WER per episode and language against the reference, and against the English baseline
      (80k set raw WER 8.4-10.6%); per step: does punctuation repair / gap recovery move WER here as
      it did in English; error classes (names, numbers, code-switching, music beds).
-   - Speaker naming: El Hilo, Radio Ambulante, Novelo and SWR name their speakers in the text —
+   - Speaker naming: es-1, es-2, pt-1 and SWR name their speakers in the text —
      score who-said-what, the defects in item 3 above.
    - Translation: no English reference exists for most of these. First measure what ASR errors
      cost the translation (translate the human reference and our transcript, compare the two
@@ -223,11 +223,11 @@ on the branch: `59d3c29cc`/`d43559417` → `8c97914ee`, `86ed99c84`/`22ea34a55` 
 | --- | --- | --- |
 | `20261009T131355Z_full` | `d43559417` | baseline, full chain |
 | `20261009T170818Z_asr_bare` | `d43559417` | ASR without gap recovery or punctuation repair, translation off |
-| `20261009T174336Z_translate_fresh` | `22ea34a55` | El Hilo x2, translation from scratch, `translation_max_concurrency: 4` (D8 timing) |
+| `20261009T174336Z_translate_fresh` | `22ea34a55` | es-1 x2, translation from scratch, `translation_max_concurrency: 4` (D8 timing) |
 | `20261009T175048Z_translate` | `283038972` | translate_only of the 4 Spanish episodes (D10, D10b) |
 | `20261009T174920Z_relabel` | `283038972` | relabel_only of all 12 episodes (D1-D21 naming) |
 | `20261009T230028Z_translate_fresh` | `36f8eefb0` | the 4 Spanish episodes translated from scratch (memory discarded, 4 in flight) |
-| `20261009T233119Z_relabel` | `8ba7e8e1c` | relabel_only of El Hilo x2 (D22 + the "help" verb) |
+| `20261009T233119Z_relabel` | `8ba7e8e1c` | relabel_only of es-1 x2 (D22 + the "help" verb) |
 
 **ASR.** Adjusted WER: numbers, long insertions and long deletions are split out (`wer_breakdown`),
 normalisation unicode-v1. Baseline full chain: es 0.059, pt-BR 0.065, fr 0.045, de 0.071. Each
@@ -235,12 +235,12 @@ step's effect is measured as ASR alone (`asr_bare`) → full chain:
 
 | episode | adjusted WER | long-deletion words |
 | --- | --- | --- |
-| El Hilo 09-25 | 0.0609 → 0.0591 | 53 → 51 |
-| El Hilo 10-02 | 0.0183 → 0.0154 | 19 → 6 |
-| Radio Ambulante 07-21 | 0.1136 → 0.1085 | 364 → 321 |
-| Radio Ambulante 09-10 | 0.0515 → 0.0447 | 44 → 6 |
-| Rádio Novelo 09-24 | 0.1060 → 0.0681 | 379 → 40 |
-| Rádio Novelo 10-08 | 0.0792 → 0.0681 | 230 → 78 |
+| es-1 09-25 | 0.0609 → 0.0591 | 53 → 51 |
+| es-1 10-02 | 0.0183 → 0.0154 | 19 → 6 |
+| es-2 07-21 | 0.1136 → 0.1085 | 364 → 321 |
+| es-2 09-10 | 0.0515 → 0.0447 | 44 → 6 |
+| pt-1 09-24 | 0.1060 → 0.0681 | 379 → 40 |
+| pt-1 10-08 | 0.0792 → 0.0681 | 230 → 78 |
 | RFI 10-07 | 0.0452 → 0.0473 | 0 |
 | RFI 10-08 | 0.0427 → 0.0427 | 0 |
 | Senado 10-07 | 0.0534 → 0.0534 | 10 → 10 |
@@ -250,7 +250,7 @@ step's effect is measured as ASR alone (`asr_bare`) → full chain:
 
 Gap recovery and punctuation repair lower adjusted WER on 8 of 12 episodes. They leave 3 unchanged
 (RFI 10-08 and both Senado bulletins, which had 0-10 long-deleted words to begin with) and raise 1 (RFI 10-07, +0.002).
-Most of the gain is recovered speech: Novelo 09-24 goes from 379 long-deleted words to 40.
+Most of the gain is recovered speech: pt-1 09-24 goes from 379 long-deleted words to 40.
 
 **Translation.** Baseline: 3 of 4 Spanish episodes had no English (D10), so 9 of 12 episodes had
 English. At `283038972`: 4 of 4 Spanish episodes are translated, 488 units, `units_failed: 0`, so 12
@@ -260,45 +260,45 @@ came from translation memory (`attempts: 0`). D10 only relaxes the guard, so uni
 before it still accepts. From scratch at `36f8eefb0` (memory discarded): the same 488 units,
 `units_failed: 0`, all 4 episodes translated; 3 units were refused once as commentary and passed
 on the numbered retry (`attempts: 2`). The earlier fresh run at `22ea34a55`, before D10b, lost 1
-unit on each El Hilo episode. The translation itself is not judged yet: the judge waits for its key.
+unit on each es-1 episode. The translation itself is not judged yet: the judge waits for its key.
 
 **Naming** (relabel at `283038972` against the baseline; fraction of the reference's speaking time
 per outcome; two episodes per show):
 
 | show | correct | misspelled | unnamed | wrong, after |
 | --- | --- | --- | --- | --- |
-| Radio Ambulante | 0 / 0 → 0.49 / 0.19 | — | 1.0 / 1.0 → 0.51 / 0.74 | 0 |
-| El Hilo | 0.19 / 0.68 → unchanged | 0 → 0.28 / 0.30 (host, named as ASR heard him) | 0.81 / 0.32 → 0.53 / 0.03 | 0 |
-| Rádio Novelo | 0.41 / 0.09 → 0.84 / 0.16 | — | 0.59 / 0.91 → 0.17 / 0.79 | 0 |
+| es-2 | 0 / 0 → 0.49 / 0.19 | — | 1.0 / 1.0 → 0.51 / 0.74 | 0 |
+| es-1 | 0.19 / 0.68 → unchanged | 0 → 0.28 / 0.30 (host, named as ASR heard him) | 0.81 / 0.32 → 0.53 / 0.03 | 0 |
+| pt-1 | 0.41 / 0.09 → 0.84 / 0.16 | — | 0.59 / 0.91 → 0.17 / 0.79 | 0 |
 
 "Zentrum" (SWR) and "France Médias Monde" (RFI) are gone.
 
 **Each figure above is ONE run of a step that is not deterministic, and an earlier version of this
-section reported them as results ("no voice is named as a different person", El Hilo 10-02
+section reported them as results ("no voice is named as a different person", es-1 10-02
 "correct 0.97").** The LLM naming call runs at temperature 0, but the vLLM server's answers vary
 between identical requests. Measured 2026-10-10 by repeating the relabel: five 12-episode relabels
 at `d619fa099` and five at `664334560` give identical figures for every scored episode except El
-Hilo 10-02. That episode, over 17 runs (the ten above, six El Hilo-only runs at `8ba7e8e1c` and
+Hilo 10-02. That episode, over 17 runs (the ten above, six es-1-only runs at `8ba7e8e1c` and
 `d619fa099`, and the `8ba7e8e1c` run): correct 0.97 in 2, unnamed 0.53 in 10, and **wrong 0.50 in
 5**: the guest's voice (Vanessa Torres) named "Silvia Viñas", a feed-stated host who is not on
 the episode. D27 refuses the form where the model calls her a guest; the same error with the role
 "host" remains (D29, open).
 
-El Hilo 09-25 stays at its host "Elias Erbuda Sof", a three-token garbling the canonicaliser cannot
+es-1 09-25 stays at its host "Elias Erbuda Sof", a three-token garbling the canonicaliser cannot
 match.
 
 **Why the rest stays unnamed (read on the transcripts, 2026-10-10):**
 
-- Novelo 10-08's reporter (Vitor Hugo Brandalise, 5,288 words) and Radio Ambulante's (Mariano
+- pt-1 10-08's reporter (Vitor Hugo Brandalise, 5,288 words) and es-2's (Mariano
   Pagella 2,436, Marco Avilés 1,642) are never introduced on air: they appear only in the credits
-  ("Esta serie fue producida por…") and, for Novelo, the description's by-line ("Por Vitor Hugo <!-- codespell:ignore serie -->
+  ("Esta serie fue producida por…") and, for pt-1, the description's by-line ("Por Vitor Hugo <!-- codespell:ignore serie -->
   Brandalise."). Naming them needs a new rule binding a credited or by-lined name to the dominant
   non-host voice. Operator decision.
 - SWR's interview clips are named only by the narration, verb first ("…, erklärt Oliver Huth.",
   then his clip); the metadata names none of them. The roster binds report-form names only to
   stated people (#876), so this needs binding UNSTATED names from narration attribution. Operator
   decision.
-- El Hilo 09-25's "Elias Erbuda Sof" resembles the stated "Eliezer Budasoff" (ratio 0.75); the
+- es-1 09-25's "Elias Erbuda Sof" resembles the stated "Eliezer Budasoff" (ratio 0.75); the
   resemblance rule only ever refuses. Options: keep publishing the misspelling, or refuse it
   (unnamed). Operator decision.
 
@@ -315,15 +315,15 @@ diarizer's turns meet at 374.18 s, so there is no untranscribed speech where the
 English of each still holds the iHeart pre-roll, mid-rolls and post-roll: `chars_removed: 0` in all
 four `.adfree.admap.json` files. At `7f7b8fb81` (D15, D30) the pre-roll and post-roll are cut in
 all four (7,858 characters), with fragments left at the edges (a post-roll's first lines, which
-precede its first tagged sentence; on El Hilo 10-02 a trailer's lines after the first cut); the
+precede its first tagged sentence; on es-1 10-02 a trailer's lines after the first cut); the
 mid-rolls stay, since the region detector stays out of the middle by design.
 
 ## Results of the re-run (2026-10-12) and the Italian judgement (2026-10-13)
 
 All 30 reference episodes were re-run on the branch and gated; the figures, what they do not show
 and the fixes found live in the onboarding runbook (section 4, "Gate B, re-run of all 30", and
-section 6, item 9). In short: gate B passes for Italiano ON-Air, Radio Ambulante, RFI, SWR,
-Senado and Rádio Novelo (on its bar); El Hilo is over by 0.0019 on one episode; Camera is over,
+section 6, item 9). In short: gate B passes for Italiano ON-Air, es-2, RFI, SWR,
+Senado and pt-1 (on its bar); es-1 is over by 0.0019 on one episode; Camera is over,
 mostly by its edited stenographic reference. Every translated episode is complete; Italian
 translation, judged for the first time, is among the best on scripted studio speech (4.24-4.68
 adequacy) and at the bottom on the parliament (3.42-3.64), from the model. D31-D37 below.
@@ -336,42 +336,42 @@ commit against the baseline run.
 
 | # | found on | defect | cause | status |
 | --- | --- | --- | --- | --- |
-| D1 | El Hilo (es) | host's "Soy <Name>" read as no self-introduction; 0 of 16 voices | `hosts.extract_self_introduced_host` / `distinct_self_introductions` compiled the English row only; the roster held the language and did not pass it | fixed `b28cbc120` |
-| D2 | El Hilo (es) | same | every non-English cue in `HOST_SELF_INTRO`, `HOST_BRANDED_INTRO`, `HOST_WITH_ME_INTRO` lowercase in a case-sensitive pattern: sentence-initial "Soy", "Je suis", "Ich bin" never matched | fixed `b28cbc120` |
+| D1 | es-1 (es) | host's "Soy <Name>" read as no self-introduction; 0 of 16 voices | `hosts.extract_self_introduced_host` / `distinct_self_introductions` compiled the English row only; the roster held the language and did not pass it | fixed `b28cbc120` |
+| D2 | es-1 (es) | same | every non-English cue in `HOST_SELF_INTRO`, `HOST_BRANDED_INTRO`, `HOST_WITH_ME_INTRO` lowercase in a case-sensitive pattern: sentence-initial "Soy", "Je suis", "Ich bin" never matched | fixed `b28cbc120` |
 | D3 | (review of D2) | es/pt "with me" rows could never match | rows read "con migo" / "com igo"; the words are "conmigo" / "comigo" | fixed `b28cbc120` |
-| D4 | El Hilo (es) | both real guests rejected as "named but never introduced as speaking" | guest corroboration read English cues, on the premise that the feed description is in the analysis language; D-44 translates the transcript, not the feed | fixed `b28cbc120` |
-| D5 | El Hilo (es) | an organisation ("My Cultura", from the author tag "My Cultura and iHeartPodcasts") detected as the host | the org filter drops the known network and keeps the co-publisher, which has no organisation marker | no effect on naming: dropped before the roster (`known_hosts: []` in the diagnostics); only the `DETECTED HOSTS` log line misleads |
-| D7 | El Hilo (es) | "DEADLINE EXCEEDED: metadata generation (summary+GI+KG)" at 1200 s with summary, GI and KG all off | translation runs inside that observed block; the credit #2230 designed was never built | fixed: the translation stage runs inside `excluded_from_deadline`, which pauses the deadline while it runs. The first fix (`credit_deadline`) credited the time only once translation ended, so a translation longer than 1200 s still alarmed: every long es/pt/de/it episode of the 2026-10-12 re-run did |
-| D8 | El Hilo (es) | translation of a 41-minute episode took over 20 minutes (~14 s per unit) | units sent one at a time to a vLLM server that batches concurrent requests | built: `translation_max_concurrency` (default 1 = unchanged). MEASURED (El Hilo, 85 units): 4 in flight = 3.0 s/unit vs 15.5 sequential (5x). NOT byte-identical: 65 of 84 units matched, the rest differ in wording only (same sentence counts, lengths within 1.5%); the D8 commit's "changes wall time and nothing else" held for the pipeline, not for the server. Prod value: **4** (2026-10-13), in `prod_dgx_full` and its dev twin |
-| D9 | (scoring El Hilo) | `Turn.to_dict` said `speaker_label` is anonymous and `speaker` resolved; on disk it is the reverse, as in `.segments.json` | docstring left from D-34 (naming after translation), reverted in #2234 | fixed: docstring states what the files hold |
-| D10 | El Hilo (es) | BOTH episodes ended with no English, so no summary, GI or KG: 1 of 85 and 2 of 79 units refused as "model commentary" and the §5.3 gate withholds the whole set | (a) a FALSE refusal: the source said "según el contexto" and the faithful English "depending on the context" matched a marker; (b) two one-off commentary replies (on garbled ad audio) were never retried — re-sent, both came back clean twice | fixed: speech-like markers count only beside translator narration; a refused unit is retried once on both paths, then the whole-unit fallback |
+| D4 | es-1 (es) | both real guests rejected as "named but never introduced as speaking" | guest corroboration read English cues, on the premise that the feed description is in the analysis language; D-44 translates the transcript, not the feed | fixed `b28cbc120` |
+| D5 | es-1 (es) | an organisation ("My Cultura", from the author tag "My Cultura and iHeartPodcasts") detected as the host | the org filter drops the known network and keeps the co-publisher, which has no organisation marker | no effect on naming: dropped before the roster (`known_hosts: []` in the diagnostics); only the `DETECTED HOSTS` log line misleads |
+| D7 | es-1 (es) | "DEADLINE EXCEEDED: metadata generation (summary+GI+KG)" at 1200 s with summary, GI and KG all off | translation runs inside that observed block; the credit #2230 designed was never built | fixed: the translation stage runs inside `excluded_from_deadline`, which pauses the deadline while it runs. The first fix (`credit_deadline`) credited the time only once translation ended, so a translation longer than 1200 s still alarmed: every long es/pt/de/it episode of the 2026-10-12 re-run did |
+| D8 | es-1 (es) | translation of a 41-minute episode took over 20 minutes (~14 s per unit) | units sent one at a time to a vLLM server that batches concurrent requests | built: `translation_max_concurrency` (default 1 = unchanged). MEASURED (es-1, 85 units): 4 in flight = 3.0 s/unit vs 15.5 sequential (5x). NOT byte-identical: 65 of 84 units matched, the rest differ in wording only (same sentence counts, lengths within 1.5%); the D8 commit's "changes wall time and nothing else" held for the pipeline, not for the server. Prod value: **4** (2026-10-13), in `prod_dgx_full` and its dev twin |
+| D9 | (scoring es-1) | `Turn.to_dict` said `speaker_label` is anonymous and `speaker` resolved; on disk it is the reverse, as in `.segments.json` | docstring left from D-34 (naming after translation), reverted in #2234 | fixed: docstring states what the files hold |
+| D10 | es-1 (es) | BOTH episodes ended with no English, so no summary, GI or KG: 1 of 85 and 2 of 79 units refused as "model commentary" and the §5.3 gate withholds the whole set | (a) a FALSE refusal: the source said "según el contexto" and the faithful English "depending on the context" matched a marker; (b) two one-off commentary replies (on garbled ad audio) were never retried — re-sent, both came back clean twice | fixed: speech-like markers count only beside translator narration; a refused unit is retried once on both paths, then the whole-unit fallback |
 | D10b | translation retest at `22ea34a55` | the D10 retry did not help: all three remaining failed units were refused on both attempts, so the three Spanish episodes still have no English | at temperature 0 the identical plain request gets the identical reply. Live translator: sent plain, all three (one garbled line of the "La Bestia" reggaeton promo) came back "Here's the translation:", twice followed by an invented story; sent numbered ("1. <sentence>"), a clean single line every time | fixed: the single-sentence retry sends the numbered form and reads one line (an unnumbered one-line answer is accepted) |
-| D11 | El Hilo (es), probe over 714 descriptions | the second of two guests ("hablamos con A, de X, y con B") never introduced | the es leading-cue row had no coordinated form; English has "(?:and\|along) with" | fixed: `(?:y\|también) con`; measured: 34 new introductions, 24 real guests, 10 organisations (refused by the person check), 0 merely-mentioned people |
+| D11 | es-1 (es), probe over 714 descriptions | the second of two guests ("hablamos con A, de X, y con B") never introduced | the es leading-cue row had no coordinated form; English has "(?:and\|along) with" | fixed: `(?:y\|también) con`; measured: 34 new introductions, 24 real guests, 10 organisations (refused by the person check), 0 merely-mentioned people |
 | D12 | SWR Das Wissen (de) | the narrator (95% of the episode's words) named "Zentrum" | baseline: the English row read German "Im Zentrum steht…" as "I'm Zentrum" (closed by D1); the German row then opened "Ich bin Polizist." → "Polizist" (a regression in `b28cbc120`): German capitalises every noun | fixed: one-word self-introductions refused in noun-capitalising languages (de); full names still read |
 | D13 | RFI (fr) | "France Médias Monde" (the author tag, RFI's parent company) seated on the anchor's voice as host, in baseline and relabel | the author-tag organisation filter read the English markers only; the French row's `médias` was never consulted | fixed: English plus the feed's row (markers only refuse). The claim "every pipeline call passes the feed language" was FALSE: only `processing.py`'s calls did; eleven others did not, and Senado seated "Rádio Senado" as its host. Completed in D22 |
-| D14 | Rádio Novelo (pt-BR), self-introduction probe over all labelled human turns | the host's "Eu sou a Branca Vianna" not read, in both episodes | the pt row allowed the article only before a role word, never before the name | fixed: optional `o`/`a` before the name; the probe read 11 introductions correctly and refused all 18 non-introductions |
-| D17 | (code reading, after D1/D4) | a Spanish host's "Bienvenidos a El Hilo" or "nos acompaña hoy <name>" could never mark the host or name the guest | `roles_from_conversation` and `guests_introduced_by_the_host` read the English rows only, and the roster imported the English host-introduction pattern directly — the third instance of a per-language map built and then read in English | fixed: both take the language; every roster call passes it (AST delivery test); the English pin records the move |
-| D18 | sweep of every `X_BY_LANGUAGE[TARGET_LANGUAGE]` alias (67) | the roster's guest/host speech-act checks (`_guests_by_their_own_words`, `_rescued_from_bleed`, `_name_host_voices`, `_presenter_voices_by_evidence`) and `performs_show_intro` read English on source-language text: "Esto es Radio Ambulante" was no show intro | same class as D1/D13/D17 | fixed: each reads its language's row; AST delivery test; English pin records the moves |
-| D19 | Rádio Novelo (pt-BR) | "A Sous-titrage Société Radio-Canada" kept twice over the closing music | the invented-line filter drops a segment only when its WHOLE text is a known line; a stray leading "A" defeated it | fixed: one stray token of at most two characters at either end is allowed; a real sentence around the words is still speech |
+| D14 | pt-1 (pt-BR), self-introduction probe over all labelled human turns | the host's "Eu sou a Branca Vianna" not read, in both episodes | the pt row allowed the article only before a role word, never before the name | fixed: optional `o`/`a` before the name; the probe read 11 introductions correctly and refused all 18 non-introductions |
+| D17 | (code reading, after D1/D4) | a Spanish host's "Bienvenidos a es-1" or "nos acompaña hoy <name>" could never mark the host or name the guest | `roles_from_conversation` and `guests_introduced_by_the_host` read the English rows only, and the roster imported the English host-introduction pattern directly — the third instance of a per-language map built and then read in English | fixed: both take the language; every roster call passes it (AST delivery test); the English pin records the move |
+| D18 | sweep of every `X_BY_LANGUAGE[TARGET_LANGUAGE]` alias (67) | the roster's guest/host speech-act checks (`_guests_by_their_own_words`, `_rescued_from_bleed`, `_name_host_voices`, `_presenter_voices_by_evidence`) and `performs_show_intro` read English on source-language text: "Esto es es-2" was no show intro | same class as D1/D13/D17 | fixed: each reads its language's row; AST delivery test; English pin records the moves |
+| D19 | pt-1 (pt-BR) | "A Sous-titrage Société Radio-Canada" kept twice over the closing music | the invented-line filter drops a segment only when its WHOLE text is a known line; a stray leading "A" defeated it | fixed: one stray token of at most two characters at either end is allowed; a real sentence around the words is still speech |
 | D20 | (measurement run) | `translate_api_base: null` in a run config does not switch translation off; the profile's translator stays | the CLI keeps only non-None values from a config file, so `null` cannot unset a key a profile sets — silently. `""` does (measured with `_build_config` on prod_dgx_full) | fixed `0252e8b97`: a key the file writes as `null` is carried as None, so it unsets the profile's value (option a: what an operator writing null means). Committed configs: the only explicit nulls are the profiles' own `transcription_coverage_failover_*`, which their profile layer already resolves to None; configs that exist only on prod were not checked |
-| D21 | relabel at `22ea34a55`, Radio Ambulante (es) | relabel_only of a TRANSLATED episode ended with 0 named entries; the LLM proposed "Daniel Alarcón" from English text | relabel read `<base>.txt` — the English render under D-44 — named speakers on it with the source vocabulary, and the post-processing swap-back then moved that English aside, discarding the relabel's work. Every translated non-English episode is affected, and relabel is the repair path for naming fixes | fixed: relabel_only swaps the source back BEFORE reading (as translate_only already did); the memory is kept, so the English re-render costs no GPU |
+| D21 | relabel at `22ea34a55`, es-2 (es) | relabel_only of a TRANSLATED episode ended with 0 named entries; the LLM proposed "Daniel Alarcón" from English text | relabel read `<base>.txt` — the English render under D-44 — named speakers on it with the source vocabulary, and the post-processing swap-back then moved that English aside, discarding the relabel's work. Every translated non-English episode is affected, and relabel is the repair path for naming fixes | fixed: relabel_only swaps the source back BEFORE reading (as translate_only already did); the memory is kept, so the English re-render costs no GPU |
 | D22 | Senado (pt-BR) feed host; 585 chart feeds (es, mx, fr, de, br, it), eval repo `metadata_name_readers_probe_v1.py` | the metadata name readers read English only: a German cast "A und B" stayed one composite person (127 tags), a publisher with an article read as a person ("El País", "Le Monde", "Il Post"), an accented one-word name was refused ("Zoé", "Müller": an ASCII-only check); "Rádio Senado" / "RadioAgência Senado" seated as Senado's host | `split_author_names`, `names_the_show`, `looks_like_a_person_name`, `is_plausible_mononym`, the honorific list read the English row of per-language maps; eleven org-check calls never received the language (D13); markers glued into one token ("RadioAgência", "iHeartPodcasts") match no row | fixed: each takes the feed language, English plus that row; a name particle inside a name stays ("de la Garza", "von der Tann": the first model of the change refused them, so the probe's changed cases were read before building); glued markers refuse on non-English feeds (2,693 names: 11 refused, all organisations); AST test asserts every call passes the language, with four named English-by-design exceptions. The arc's 12 episodes: transcript-side naming unchanged; Senado's feed host goes from an organisation to none |
 | D23 | translate_fresh run's events | every manifest and event of a pinned eval run recorded `"git_sha": "ced3bcf"`, the EVAL repo's commit | an export has no `.git`, so the pipeline's git probe walked up into the eval repo; and `corpus_version.resolve_git_commit_sha` (the `corpus_manifest.json` stamp) never read the image's `PODCAST_GIT_SHA`, so in the pipeline image (no git) it writes "unknown" | fixed: the stamp prefers `PODCAST_GIT_SHA` (one constant shared with the run manifest); the eval runner passes it. Prod's existing manifests were not inspected (no filesystem access) |
 | D24 | (code reading after D22) | in the roster: the bleed rescue read guest replies in English only, so off English its first safeguard always passed; the show-mononym check dropped only an English article; name matching kept "Sra." / "Dott." / "Herr" as a given name; the greeting reclaim and turn scan used hosts' English greeting aliases | the same class as D17/D18 | fixed: each reads the feed's language (title stripping is one shared list, applied only while a given name and surname remain, with `m`/`general`/`colonel` kept out for English); English pin records the move. On the 12 episodes' 1,144 turns no guest act and no greeting row matches, so the effect there is nil; titled names do occur ("senador Paulo Paim") and are not measured without a relabel |
-| D25 | El Hilo (es) | the feed states its hosts and the pipeline found none, so the host was named as the recogniser spelt him | no presenting verb in the Romance rows means "help" ("…te ayudan a entender") | fixed: `ayuda(n)`, `ajuda(m)`, `aiuta(no)`, `aide(nt)`; 585 chart feeds: one statement gained (El Hilo), none wrong; German `hilft/helfen` made two false hosts, so not added |
+| D25 | es-1 (es) | the feed states its hosts and the pipeline found none, so the host was named as the recogniser spelt him | no presenting verb in the Romance rows means "help" ("…te ayudan a entender") | fixed: `ayuda(n)`, `ajuda(m)`, `aiuta(no)`, `aide(nt)`; 585 chart feeds: one statement gained (es-1), none wrong; German `hilft/helfen` made two false hosts, so not added |
 | D26 | the re-run alias sweep; 29,410 chart-feed item descriptions | `hosts_from_episode_description` read only the English host cue; `is_known_network` had no language ("ARD Kultur", "Deutschlandfunk Nova" seated as feed hosts); the one-word person check, `_first_name_presenters` and `guests_introduced_by_the_host` read English rows | the D17/D18 class, in readers the D18 sweep did not list | fixed: each reads English plus the feed's row; the cue's own row carries guards measured on the descriptions (a guest "with us", a manner after the cue, a capture inside a longer name, a genitive before it, the feed host's first name after the cue). Episode hosts: 0 items before, 178 after (35 feeds), about 6 wrong by reading — a news item, a guest where the feed states no host. Networks: 5 feeds lose a broadcaster seated as host. The 12 episodes: unchanged |
-| D27 | El Hilo 10-02 relabels (es); corpus snapshot 2026-10-09 | the LLM named a feed-stated HOST with the role "guest": "Silvia Viñas, guest" on the guest's voice (El Hilo, 42% of the episode), "Tom Holland, guest" on Dominic Sandbrook's voice (The Rest Is History, published on prod), "Elena Burger, guest" (a16z) | the verdict check refused invented and third-person names, not a self-contradicting one | fixed `664334560`: neither name nor role is kept. Prod: 2 of 507 recorded verdicts have this form, both wrong when read on the transcript |
+| D27 | es-1 10-02 relabels (es); corpus snapshot 2026-10-09 | the LLM named a feed-stated HOST with the role "guest": "Silvia Viñas, guest" on the guest's voice (es-1, 42% of the episode), "Tom Holland, guest" on Dominic Sandbrook's voice (The Rest Is History, published on prod), "Elena Burger, guest" (a16z) | the verdict check refused invented and third-person names, not a self-contradicting one | fixed `664334560`: neither name nor role is kept. Prod: 2 of 507 recorded verdicts have this form, both wrong when read on the transcript |
 | D28 | (writing the D27 test) | a voice saying "Soy Eliezer Budasoff" was refused the name it gave itself whenever the LLM named it | `_introduces_itself_as` read English cues only | fixed `664334560`: also the text language's `HOST_SELF_INTRO` row; English unchanged |
-| D29 | El Hilo 10-02 relabels (es) | the same wrong name as D27 with the role "host" (in 2 of 5 runs at `664334560`) | the model's answer varies between identical requests at temperature 0; Silvia Viñas is uttered in the episode (the credits), so "never uttered" cannot refuse it, and "a stated guest left unbound while a second feed host is placed" fires on 7 prod episodes that are real two-host shows | OPEN: no deterministic signal found that separates it from correct answers |
-| D30 | El Hilo (D15 measurement); corpus snapshot | an ad cut that ends a screenplay turn took the next speaker's first sentence | the snap to a sentence end knew ". ", "! ", "? " and not the line break that ends a turn | fixed `7f7b8fb81`. Prod replay: 134 of 3,235 episodes move a boundary; read: 119 spans now kept, mostly sign-offs and openers, 3 of them ad sentences; 32 spans now cut, outro calls to action plus one closing line (Colombia Calling) |
-| D15 | Radio Ambulante, El Hilo (es; English analysis base) | four iHeart network cross-promos (~750 source words: pre-roll, mid-rolls at 44% and 83%, post-roll) stay in the ad-free English that summary, GI and KG read: `chars_removed: 0` | the sponsor patterns do not match cross-promo wording ("Listen on iHeart Radio, Apple Podcasts, or wherever you listen to podcasts"); `detect_opening_crosspromo` handles only the OPENING and needs a voice that never recurs past 50% — the same promo as post-roll makes its voices "recur" (measured: SPEAKER_01/14 at 0-1% and 98-99%; detector returns None) | partly fixed `7f7b8fb81`: the iHeart network tags ("This is an iHeart Podcast", "Download the iHeart Radio app", "on iHeart Radio, Apple Podcasts") are English ad cues; pre-roll and post-roll cut on all four episodes, edge fragments left, mid-rolls kept (the detector stays out of the middle by design). Replayed on the corpus snapshot of 2026-10-09 (3,235 stored episodes): the tags change none. Generic cues ("wherever you get your podcasts", "listen on Apple Podcasts") were measured and dropped: 106 episodes, 139k characters, including Hard Fork's and The Rest Is Science's own intros, cut whole from the start |
-| D16 | Radio Ambulante (es), SWR (de) | narration lost under a "stretched word": "¿no?" timed 15.6 s over 11.5 s of speech at 20:31 hid 55 reference words; SWR's "einige" (3.9 s) hid 13 | by design (`stretched_words_over_speech`): recorded, never re-transcribed — 3 of 11 measured on 2026-10-08 hid speech and a splice would duplicate the word at an unknown position. This set: 2 of 4 hid speech (0 for "entonces" 3.1 s, "Europäer" 5.1 s) | fixed `d2f7c7dd2` (first version `216844484` declined every real case: it demanded the clip hear the stretched word, and "¿no?" was a word Whisper invented over the speech it skipped). The span is re-transcribed alone, aligned against the episode's own words around it, and the word is replaced by the clip words the episode lacks (3+ non-fillers). Offline on the 7 stretched words with saved clip answers, adjusted errors -33 / -3 / -5 / 0. End to end on Radio Ambulante 07-21 (`20261010T104222Z_full`, run at `2f166c0f8`, the same tree before its message was reworded): both words replaced (36 and 7 words), none left stretched, adjusted WER 0.1085 -> 0.1034; record in `.asr.json` (`stretched_word_recovery`) and the manifest (`33b31fabf`) |
-| D6 | El Hilo, Radio Ambulante | feed items carry `<podcast:transcript>` (Omny SRT/VTT/text); a deployment would download those and never run our ASR | by design (feed transcript first) | measured 2026-10-10, same scorer (unicode-v1, `wer_breakdown`): feed transcript WER 0.054 / 0.019 (El Hilo), 0.119 / 0.066 (Radio Ambulante); ours 0.172 / 0.160 / 0.223 / 0.180, all of the difference ~750-785 words of ads in our audio that neither the reference nor the feed transcript holds. Adjusted: feed 0.052 / 0.018 / 0.113 / 0.065, ours 0.059 / 0.015 / 0.109 / 0.045 (ours better on 3 of 4; Radio Ambulante 07-21 is 0.103 with D16, `d2f7c7dd2`). The figures this row gave before (0.044 / 0.069 / 0.115 / 0.149) were not from this scorer and are withdrawn. Decided 2026-10-13 (operator): **our ASR for non-English feeds**, the path the gates measured, set per feed with `use_publisher_transcripts: false` in `feeds.spec.yaml` (no language branch, D-39); English feeds keep publisher-first |
-| D31 | Camera seduta 717 (it), re-run 2026-10-12 | Whisper wrote "Grazie a tutti." 139 times over the 66-minute sitting, 417 words, on three attempts and three probes; the two other sittings carried the same line three times in their lead and silent-gap recovery added invented words in one's tail | the sitting opens with 103 s of true zeros (digital silence); Whisper fills it with an invented line and keeps it | fixed: digital silence at either end (-70 dB peak, 10 s+) is cut before ASR and the result shifted back; gap recovery keeps out of the cut. 8,980 words after (reference 8,836); only the three Camera files of 30 are cut |
-| D32 | Camera seduta 717, run summary | the feed reported `episodes=3 ok=3 failed=0` with 717 failed and nothing written | an episode's status starts "ok" at queueing; the transcription-failure paths never wrote it, and the guard test only recognised a literal `0` as a refusal's third value | fixed: those paths write the ledger row (`TranscriptionFailed`, `TranscriptionValidationFailed`); the guard takes any third value |
-| D33 | Camera seduta 717, reprocess policy | 15 minutes of hold and probe, "endpoint did not recover", the episodes behind it blocked | a guardrail violation (the endpoint answered; the answer failed a content check) was treated as an outage | fixed: raised at once, no retry, no breaker failure (ADR-099's contract) |
+| D29 | es-1 10-02 relabels (es) | the same wrong name as D27 with the role "host" (in 2 of 5 runs at `664334560`) | the model's answer varies between identical requests at temperature 0; Silvia Viñas is uttered in the episode (the credits), so "never uttered" cannot refuse it, and "a stated guest left unbound while a second feed host is placed" fires on 7 prod episodes that are real two-host shows | OPEN: no deterministic signal found that separates it from correct answers |
+| D30 | es-1 (D15 measurement); corpus snapshot | an ad cut that ends a screenplay turn took the next speaker's first sentence | the snap to a sentence end knew ". ", "! ", "? " and not the line break that ends a turn | fixed `7f7b8fb81`. Prod replay: 134 of 3,235 episodes move a boundary; read: 119 spans now kept, mostly sign-offs and openers, 3 of them ad sentences; 32 spans now cut, outro calls to action plus one closing line (Colombia Calling) |
+| D15 | es-2, es-1 (es; English analysis base) | four iHeart network cross-promos (~750 source words: pre-roll, mid-rolls at 44% and 83%, post-roll) stay in the ad-free English that summary, GI and KG read: `chars_removed: 0` | the sponsor patterns do not match cross-promo wording ("Listen on iHeart Radio, Apple Podcasts, or wherever you listen to podcasts"); `detect_opening_crosspromo` handles only the OPENING and needs a voice that never recurs past 50% — the same promo as post-roll makes its voices "recur" (measured: SPEAKER_01/14 at 0-1% and 98-99%; detector returns None) | partly fixed `7f7b8fb81`: the iHeart network tags ("This is an iHeart Podcast", "Download the iHeart Radio app", "on iHeart Radio, Apple Podcasts") are English ad cues; pre-roll and post-roll cut on all four episodes, edge fragments left, mid-rolls kept (the detector stays out of the middle by design). Replayed on the corpus snapshot of 2026-10-09 (3,235 stored episodes): the tags change none. Generic cues ("wherever you get your podcasts", "listen on Apple Podcasts") were measured and dropped: 106 episodes, 139k characters, including Hard Fork's and The Rest Is Science's own intros, cut whole from the start |
+| D16 | es-2 (es), SWR (de) | narration lost under a "stretched word": "¿no?" timed 15.6 s over 11.5 s of speech at 20:31 hid 55 reference words; SWR's "einige" (3.9 s) hid 13 | by design (`stretched_words_over_speech`): recorded, never re-transcribed — 3 of 11 measured on 2026-10-08 hid speech and a splice would duplicate the word at an unknown position. This set: 2 of 4 hid speech (0 for "entonces" 3.1 s, "Europäer" 5.1 s) | fixed `d2f7c7dd2` (first version `216844484` declined every real case: it demanded the clip hear the stretched word, and "¿no?" was a word Whisper invented over the speech it skipped). The span is re-transcribed alone, aligned against the episode's own words around it, and the word is replaced by the clip words the episode lacks (3+ non-fillers). Offline on the 7 stretched words with saved clip answers, adjusted errors -33 / -3 / -5 / 0. End to end on es-2 07-21 (`20261010T104222Z_full`, run at `2f166c0f8`, the same tree before its message was reworded): both words replaced (36 and 7 words), none left stretched, adjusted WER 0.1085 -> 0.1034; record in `.asr.json` (`stretched_word_recovery`) and the manifest (`33b31fabf`) |
+| D6 | es-1, es-2 | feed items carry `<podcast:transcript>` (Omny SRT/VTT/text); a deployment would download those and never run our ASR | by design (feed transcript first) | measured 2026-10-10, same scorer (unicode-v1, `wer_breakdown`): feed transcript WER 0.054 / 0.019 (es-1), 0.119 / 0.066 (es-2); ours 0.172 / 0.160 / 0.223 / 0.180, all of the difference ~750-785 words of ads in our audio that neither the reference nor the feed transcript holds. Adjusted: feed 0.052 / 0.018 / 0.113 / 0.065, ours 0.059 / 0.015 / 0.109 / 0.045 (ours better on 3 of 4; es-2 07-21 is 0.103 with D16, `d2f7c7dd2`). The figures this row gave before (0.044 / 0.069 / 0.115 / 0.149) were not from this scorer and are withdrawn. Decided 2026-10-13 (operator): **our ASR for non-English feeds**, the path the gates measured, set per feed with `use_publisher_transcripts: false` in `feeds.spec.yaml` (no language branch, D-39); English feeds keep publisher-first |
+| D31 | it-1 717 (it), re-run 2026-10-12 | Whisper wrote "Grazie a tutti." 139 times over the 66-minute sitting, 417 words, on three attempts and three probes; the two other sittings carried the same line three times in their lead and silent-gap recovery added invented words in one's tail | the sitting opens with 103 s of true zeros (digital silence); Whisper fills it with an invented line and keeps it | fixed: digital silence at either end (-70 dB peak, 10 s+) is cut before ASR and the result shifted back; gap recovery keeps out of the cut. 8,980 words after (reference 8,836); only the three Camera files of 30 are cut |
+| D32 | it-1 717, run summary | the feed reported `episodes=3 ok=3 failed=0` with 717 failed and nothing written | an episode's status starts "ok" at queueing; the transcription-failure paths never wrote it, and the guard test only recognised a literal `0` as a refusal's third value | fixed: those paths write the ledger row (`TranscriptionFailed`, `TranscriptionValidationFailed`); the guard takes any third value |
+| D33 | it-1 717, reprocess policy | 15 minutes of hold and probe, "endpoint did not recover", the episodes behind it blocked | a guardrail violation (the endpoint answered; the answer failed a content check) was treated as an outage | fixed: raised at once, no retry, no breaker failure (ADR-099's contract) |
 | D34 | Up First 10-09 (en) | a punctuation repair of 602-768 s refused as repetitive, the window left unpunctuated | Whisper's reported ratio for the clip's last decode window counts lines it re-emitted over the silent end and never put in a segment | fixed: lines an earlier window holds are dropped from the last window; repetitive needs the reported ratio and the segments' own text both over 2.4. Repaired on the re-run |
-| D35 | Camera seduta 714 (it), RFI 10-09 (fr) | recovered text read "l 'ordine", "l 'intégralité" | recovered words were stripped and re-spaced, splitting every elision | fixed: joined as Whisper wrote them. Replay: 11 recovered segments change, Camera 714 0.0896 -> 0.0882 |
+| D35 | it-1 714 (it), RFI 10-09 (fr) | recovered text read "l 'ordine", "l 'intégralité" | recovered words were stripped and re-spaced, splitting every elision | fixed: joined as Whisper wrote them. Replay: 11 recovered segments change, Camera 714 0.0896 -> 0.0882 |
 | D36 | Italiano ON-Air (it), eval runner | the three episodes scored as absent | Buzzsprout redeclares Atom as the default namespace on one element; registering that empty prefix moved the served feed's item and guid into Atom; the pipeline read no guid (and no date or link) | fixed in the eval repo; the scorer now names every episode the run was given and wrote nothing for |
 | D37 | Up First 10-08 (en), RFI 10-09, SWR 10-07 | invented lines at the end of a first-pass transcript ("and we'll see you next time" x13 in one segment) | Whisper repeats outro lines over the end of a file | OPEN: text and timing alone do not separate them from real repeated speech on the prod corpus (829 matches in 337 of 2,628 transcripts, mixed); the generalising signal is the audio (no diarized voice under the line). Long insertions are out of the adjusted figures. #2353 |
 
@@ -394,7 +394,7 @@ of 2026-10-09 (2,454 English episodes; a no-op replay changed 0): each changes 0
 The inputs are rare there, which is why: 2 accented one-word self-introductions in 3,236
 transcripts, and of 89 author tags one ("BizNews") newly marked, already refused by the one-word
 rule. Applied to English in `b5fc95281`. Kept English by design: `show_name_pattern` (the article is part of what a voice
-says: "Esto es El Hilo"), the KG and GI readers of the English body, the ad patterns that build the
+says: "Esto es es-1"), the KG and GI readers of the English body, the ad patterns that build the
 English ad-free base, and main's frozen migrations m0015/m0017/m0025.
 
 Measurement tooling defects found on the way (eval repo, fixed there): the runner first served a

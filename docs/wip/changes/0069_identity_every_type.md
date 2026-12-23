@@ -347,7 +347,7 @@ that saw only labels and stored descriptions, blind and shuffled
 | title strip | Maj Gen Turki al-Malki -> Turki al-Maliki (canonical only; joined in the base) | BBC 4220 | none | same | same |
 | title + family | Chancellor Merz -> Friedrich Merz | Rest Is Politics 3060; 3094, 3092; Sinica 1436 | none | same | same |
 | title + family | Mayor Mamdani -> Zohran Mamdani | The Daily 2269; Odd Lots 422, Sinica 1426 | 231 unsure | same | same |
-| title + family | Secretary Gaertner -> Francisco Gaertner | Explaining Brazil 367 (both) | none | same | same |
+| title + family | Secretary Gaertner -> Francisco Gaertner | en-2 367 (both) | none | same | same |
 | apart | "Ali" split from Muhammad Ali | Philosophy For Our Times 69, 92 | 65 different | different | different |
 
 Restored as reviewed groups (proposals in the outcome table; with them the build keeps build 3's
@@ -356,7 +356,7 @@ join):
 | group | deciding items | ingestion | second reader |
 | --- | --- | --- | --- |
 | General Allenby + "Allenby" (new group) | Empire 1345 (episode 412), 1399 (episode 413) | same | same |
-| President Lula + "Lula" (added to the existing Lula group) | Explaining Brazil 366, 387, 390 | same | same |
+| President Lula + "Lula" (added to the existing Lula group) | en-2 366, 387, 390 | same | same |
 | General Mkhwanazi + "Mkhwanazi" (new group) | BizNews Radio 3346, 6332, 3470 | same | same, **on outside knowledge**: the bare side's description (3470, "a public figure whose press conference …") does not name him |
 
 The gendered-pair refusal moves nothing here: "Prince of Wales" and "Princess of Wales" are
