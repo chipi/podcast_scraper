@@ -6,6 +6,9 @@ issue: none (batch 4 item 38, on the operator's word through database, 2026-12-2
 touches:
   - src/podcast_scraper/upgrade/migrations/m0085_asr_loops_cut.py
   - src/podcast_scraper/upgrade/lists/0085_asr_loops_cut.json
+  - src/podcast_scraper/upgrade/registry.py
+  - tests/unit/upgrade/test_batch3_registry_order.py
+  - docs/guides/CORPUS_UPGRADE.md
 ---
 
 # 0085: ASR transcript loops cut from the served rows, from stored evidence
@@ -788,6 +791,18 @@ for a run counter only); the four surface rulings.
    insights' entries and the counts that follow change. Every other re-run output is unchanged,
    or the run stops.
 8. **The undo,** run on the clone after the apply, restores every table's digest to before.
+
+**Amended 2026-12-23 (eval), before the clone dry run:**
+
+- `touches` adds `upgrade/registry.py`, `tests/unit/upgrade/test_batch3_registry_order.py` and
+  `docs/guides/CORPUS_UPGRADE.md`, the paths that registering any migration needs. No other
+  source path is added.
+- Item 2565 (`unusable` true, `served` 0 on the clone) stays in the 134, and every §4 integer
+  stands. Bar 4 adds: every item's `served` and `unusable` flags are identical before and after.
+- Turns' `shape_problems` (Common 0076; a Public migration may not import it, ADR-170) runs on
+  the clone after the apply, as a run-step check outside the migration, and again after the
+  prod apply. Bar 6 adds: 0 shape problems on the cut items, or each one listed and the run
+  stopped.
 
 ### Not covered by these bars
 
