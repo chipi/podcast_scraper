@@ -207,7 +207,8 @@ class TestLEDSummarizationThresholdAnalysis:
                         metadata = json.load(f)
                     summary_data = metadata.get("summary")
                     if summary_data and isinstance(summary_data, dict):
-                        summary_text = summary_data.get("short_summary", "")
+                        # The ML prose is `summary` (record summary_prose, D2).
+                        summary_text = summary_data.get("summary") or ""
                     else:
                         summary_text = ""
                     summary_length = len(summary_text)
@@ -342,7 +343,8 @@ class TestLEDSummarizationThresholdAnalysis:
                         metadata = json.load(f)
                     summary_data = metadata.get("summary")
                     if summary_data and isinstance(summary_data, dict):
-                        summary_text = summary_data.get("short_summary", "")
+                        # The ML prose is `summary` (record summary_prose, D2).
+                        summary_text = summary_data.get("summary") or ""
                     else:
                         summary_text = ""
                     summary_length = len(summary_text)

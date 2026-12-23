@@ -62,10 +62,10 @@ class TestCapabilitiesE2E:
                     metadata = json.load(f)
 
                 if "summary" in metadata and metadata["summary"]:
-                    # Summary should have normalized schema fields
-                    assert "bullets" in metadata["summary"], "Summary should use normalized schema"
-                    assert isinstance(metadata["summary"]["bullets"], list)
-                    assert len(metadata["summary"]["bullets"]) > 0
+                    # The ML prose is the summary, with no bullets (summary_prose, D2).
+                    assert isinstance(metadata["summary"]["summary"], str)
+                    assert len(metadata["summary"]["summary"]) > 0
+                    assert metadata["summary"]["bullets"] == []
 
     def test_local_vs_api_provider_detection_e2e(self, e2e_server):
         """Test that pipeline correctly detects local vs API providers."""
