@@ -191,7 +191,7 @@ Use the centralized `prompt_store` for LLM prompts:
 from ..prompts.store import render_prompt, get_prompt_metadata
 
 # Render a versioned prompt
-system_prompt = render_prompt("summarization/system_v1")
+system_prompt = render_prompt("summarization/system_bullets_v1")
 ```
 
 ### Step 3: Register in Factory

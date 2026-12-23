@@ -90,6 +90,7 @@ class DeepSeekProvider(OpenAICompatibleProvider):
 
     _CONFIG_NS: str = "deepseek"
     _TELEMETRY_PROVIDER: str = "deepseek"
+    _SUMMARY_PROMPT_NS: str = "deepseek"
     _PROVIDER_LABEL: str = "DeepSeek"
     # Direct endpoint so "no gateway" needs zero config; deepseek_api_base overrides it.
     _DEFAULT_API_BASE: str = "https://api.deepseek.com"

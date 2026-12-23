@@ -314,7 +314,6 @@ class TestMLProviderSummarizationViaFactory(unittest.TestCase):
             "min_length": 50,
             "chunk_size": 512,
             "chunk_parallelism": 4,  # Use chunk_parallelism instead of batch_size
-            "prompt": "Custom prompt",
         }
         provider.summarize("Test transcript", params=params)
 
@@ -325,7 +324,6 @@ class TestMLProviderSummarizationViaFactory(unittest.TestCase):
         self.assertEqual(call_args[1]["chunk_size"], 512)
         # chunk_parallelism is converted to batch_size internally (for CPU device)
         self.assertEqual(call_args[1]["batch_size"], 4)
-        self.assertEqual(call_args[1]["prompt"], "Custom prompt")
 
 
 class TestSummarizationProviderProtocol(unittest.TestCase):

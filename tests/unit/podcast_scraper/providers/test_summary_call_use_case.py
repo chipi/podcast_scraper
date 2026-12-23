@@ -144,7 +144,7 @@ def test_every_chat_provider_renders_its_own_transcript_into_the_use_case(cls: A
         provider.cfg = Config(rss="https://example.com/feed.xml", summary_provider="ollama")
         provider.summary_model = "llama3.1:8b"
     prompts = cls._build_summarization_prompts(
-        provider, "THE CLIPPED ONE", None, None, 512, 0, None, use_case=case
+        provider, "THE CLIPPED ONE", None, None, 512, 0, use_case=case
     )
     assert "THE CLIPPED ONE" in prompts[1] and "THE WHOLE TRANSCRIPT" not in prompts[1]
 
@@ -180,6 +180,6 @@ def test_a_cut_summary_reply_is_retried_once_at_twice_the_budget(form: str) -> N
 
 def test_the_board_use_case_still_has_no_floor() -> None:
     provider = _vllm()
-    assert provider._summary_reply_floor(None, _BOARD) == 0
+    assert provider._summary_reply_floor(_BOARD) == 0
     case = summary_use_case("short", transcript=_LONG, title=None)
-    assert provider._summary_reply_floor(None, case) == summary_reply_tokens("short")
+    assert provider._summary_reply_floor(case) == summary_reply_tokens("short")

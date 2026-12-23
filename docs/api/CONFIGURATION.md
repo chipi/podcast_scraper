@@ -793,7 +793,7 @@ podcast-scraper --rss https://example.com/feed.xml \
 | `litellm_verify_served_model` | bool | `true` | Same start-up check as `vllm_verify_served_model`, for the alias. |
 | `llm_served_context_tokens` | int | `0` | Provider-independent copy of the served context window. The episode gate needs the window before any provider exists. `0` means undeclared, and the gate then skips no episode. |
 
-Both providers also have `*_summary_system_prompt`, `*_summary_user_prompt`, `*_speaker_system_prompt`, `*_speaker_user_prompt` and `*_summary_seed` fields with the same meaning as the other providers. The `<provider>_max_context_tokens` fields exist for the providers marked in the field-suffix matrix at the end of this page, plus `litellm`, `qwen`, `groq` and `vllm`; a value of `0` means the provider uses its published vendor window. When a server rejects a prompt and names its real limit, the provider keeps the smaller of the declared and the learned window.
+Both providers also have `*_speaker_system_prompt`, `*_speaker_user_prompt` and `*_summary_seed` fields with the same meaning as the other providers. The `<provider>_max_context_tokens` fields exist for the providers marked in the field-suffix matrix at the end of this page, plus `litellm`, `qwen`, `groq` and `vllm`; a value of `0` means the provider uses its published vendor window. When a server rejects a prompt and names its real limit, the provider keeps the smaller of the declared and the learned window.
 
 #### Translation
 
@@ -2060,8 +2060,6 @@ tasks). "Y" means the field is defined on that provider.
 |`_speaker_user_prompt`|||Y|||||Y|
 |`_summary_model`|Y||Y|Y|Y|Y|Y|Y|
 |`_summary_seed`||||||||Y|
-|`_summary_system_prompt`|Y||Y|Y|Y|Y|Y|Y|
-|`_summary_user_prompt`|Y||Y|Y|Y|Y|Y|Y|
 |`_temperature`|Y||Y|Y|Y|Y|Y|Y|
 |`_timeout`|||Y||Y||Y||
 |`_transcription_model`|Y|||Y||Y||Y|

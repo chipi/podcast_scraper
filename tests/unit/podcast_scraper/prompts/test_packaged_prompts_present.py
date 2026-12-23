@@ -39,19 +39,6 @@ def _prompts_root() -> Path:
         "shared/summarization/board_system_v1.j2",
         "shared/summarization/board_user_v1.j2",
         "shared/summarization/board_document_v1.j2",
-        # Cloud providers — exercised by the stack-test cloud-thin run.
-        "gemini/summarization/long_v1.j2",
-        "gemini/summarization/system_v1.j2",
-        # Long-form paragraph summary v2 (#985) — five providers, one file each.
-        # Each preserves its own v1 baseline + adds position-change + recurring-
-        # guest beats. Regression guard: if any port drops from packaging,
-        # paragraph-mode runs against that provider silently fall back to
-        # v1 (or PromptNotFoundError when no v1 ships either).
-        "anthropic/summarization/long_v2.j2",
-        "openai/summarization/long_v2.j2",
-        "gemini/summarization/long_v2.j2",
-        "deepseek/summarization/long_v2.j2",
-        "ollama/summarization/long_v2.j2",
         # Shared (KG extraction). Used by all providers.
         "shared/kg_graph_extraction/v1.j2",
     ],

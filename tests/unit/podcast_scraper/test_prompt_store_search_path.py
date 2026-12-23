@@ -17,7 +17,7 @@ from podcast_scraper.prompts import store
 
 pytestmark = pytest.mark.unit
 
-PUBLIC_NAME = "openai/summarization/long_v1"
+PUBLIC_NAME = "openai/summarization/bundled_clean_summary_user_v1"
 
 
 @pytest.fixture(autouse=True)
@@ -62,7 +62,7 @@ def test_an_extensions_exact_template_comes_before_this_packages(tmp_path: Path)
 
 def test_this_packages_exact_template_beats_an_extensions_shared_fallback(tmp_path: Path) -> None:
     # The shared summarization fallback is only tried once no directory has the exact name.
-    _write(tmp_path, "shared/summarization/long_v1.j2", "extension shared")
+    _write(tmp_path, "shared/summarization/bundled_clean_summary_user_v1.j2", "extension shared")
     public = store.get_prompt_dir() / f"{PUBLIC_NAME}.j2"
     with use_extensions([_ext(tmp_path)]):
         assert store.get_prompt_source(PUBLIC_NAME) == public.read_text(encoding="utf-8")

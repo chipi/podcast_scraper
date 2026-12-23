@@ -2,7 +2,7 @@
 
 Features:
 - File-based prompts (Jinja2 templates)
-- Loading by logical name (e.g. "openai/summarization/long_v1")
+- Loading by logical name (e.g. "openai/summarization/bullets_json_v1")
 - In-memory caching to avoid repeated disk I/O
 - Optional templating parameters via Jinja2
 - SHA256 hashes for reproducible experiment metadata
@@ -154,7 +154,8 @@ def _load_template(name: str) -> Template:
     Load and cache a Jinja2 template by logical name.
 
     Example:
-        name="openai/summarization/long_v1" -> prompts/openai/summarization/long_v1.j2
+        name="openai/summarization/bundled_clean_summary_user_v1"
+            -> prompts/openai/summarization/bundled_clean_summary_user_v1.j2
 
     Args:
         name: Logical name without .j2 extension
@@ -179,14 +180,14 @@ def render_prompt(name: str, **params: Any) -> str:
     Render a prompt template with optional parameters.
 
     Args:
-        name: Logical name, e.g. "openai/summarization/long_v1"
+        name: Logical name, e.g. "openai/summarization/bullets_json_v1"
         **params: Template parameters passed to Jinja2 .render()
 
     Returns:
         Rendered prompt string (stripped of leading/trailing whitespace).
 
     Example:
-        >>> render_prompt("openai/summarization/long_v1", paragraphs_min=3, paragraphs_max=6)
+        >>> render_prompt("openai/summarization/bullets_json_v1", transcript="...")
         "Summarize the following podcast episode transcript..."
 
     Raises:
@@ -202,7 +203,7 @@ def get_prompt_source(name: str) -> str:
     Useful for hashing / metadata.
 
     Args:
-        name: Logical name, e.g. "openai/summarization/long_v1"
+        name: Logical name, e.g. "openai/summarization/bullets_json_v1"
 
     Returns:
         Raw template source as string
@@ -236,13 +237,13 @@ def get_prompt_metadata(
     Return metadata describing a prompt configuration.
 
     Includes:
-        - logical name ("openai/summarization/long_v1")
+        - logical name ("openai/summarization/bullets_json_v1")
         - filename (relative path)
         - sha256 hash of template source
         - params used for rendering (if any)
 
     Args:
-        name: Logical name, e.g. "openai/summarization/long_v1"
+        name: Logical name, e.g. "openai/summarization/bullets_json_v1"
         params: Optional template parameters
 
     Returns:
@@ -265,20 +266,6 @@ def get_prompt_metadata(
         metadata["params"] = params
 
     return metadata
-
-
-#: The name a summary provider gives a prompt passed inline (``params["prompt"]``, from
-#: ``cfg.summary_prompt``): no template in the store has it.
-CUSTOM_PROMPT = "custom"
-
-
-def user_prompt_metadata(name: str, params: Dict[str, Any] | None = None) -> Dict[str, Any]:
-    """:func:`get_prompt_metadata` for a summary's user prompt, which may be the inline custom
-    one: that has no file to name or hash, and looking it up would raise after the summary was
-    paid for."""
-    if name == CUSTOM_PROMPT:
-        return {"name": CUSTOM_PROMPT, "file": None, "sha256": None}
-    return get_prompt_metadata(name, params=params)
 
 
 def clear_cache() -> None:

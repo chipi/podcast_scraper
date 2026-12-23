@@ -162,14 +162,24 @@ def test_thin_sibling_prompts_reuse_a_parity_covered_namespace(provider: str) ->
     prompt with no parity guard — how ``qwen`` slipped past the finale (not in ``LLM_PROVIDERS``,
     covered only because its defaults happen to point at ``openai/``).
     """
+    import importlib
+
     from podcast_scraper.config import Config
 
-    for field in (
-        f"{provider}_summary_system_prompt",
-        f"{provider}_summary_user_prompt",
-        f"{provider}_speaker_user_prompt",
-    ):
-        default = Config.model_fields[field].default
+    module = importlib.import_module(f"podcast_scraper.providers.{provider}.{provider}_provider")
+    cls = next(
+        c
+        for c in vars(module).values()
+        if isinstance(c, type) and vars(c).get("_CONFIG_NS") == provider
+    )
+    # The summary prompt names follow the class's _SUMMARY_PROMPT_NS; no setting selects them.
+    defaults = {
+        f"{cls.__name__}._SUMMARY_PROMPT_NS": cls._SUMMARY_PROMPT_NS,
+        f"{provider}_speaker_user_prompt": Config.model_fields[
+            f"{provider}_speaker_user_prompt"
+        ].default,
+    }
+    for field, default in defaults.items():
         if not default:  # e.g. a speaker_system_prompt that defaults None — nothing to cover
             continue
         namespace = str(default).split("/", 1)[0]

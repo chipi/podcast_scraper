@@ -601,7 +601,6 @@ class MistralProvider(ExtensibleProvider):
             or self.cfg.summary_reduce_params.get("min_new_tokens")
             or 100
         )
-        custom_prompt = params.get("prompt") if params else None
         # A summary other than the episode's (a board's) runs this same flow with its
         # own prompts, stage and budget; absent, this is the episode summary exactly as before.
         use_case = use_case_from_params(params)
@@ -632,7 +631,6 @@ class MistralProvider(ExtensibleProvider):
                 episode_description,
                 max_length,
                 min_length,
-                custom_prompt,
                 use_case=use_case,
             )
 
@@ -752,7 +750,7 @@ class MistralProvider(ExtensibleProvider):
                 )
 
             # Get prompt metadata for tracking
-            from ...prompts.store import get_prompt_metadata, user_prompt_metadata
+            from ...prompts.store import get_prompt_metadata
 
             prompt_metadata = {}
             if system_prompt_name:
@@ -764,7 +762,7 @@ class MistralProvider(ExtensibleProvider):
                 "paragraphs_max": paragraphs_max,
             }
             user_params.update(self.cfg.summary_prompt_params)
-            prompt_metadata["user"] = user_prompt_metadata(user_prompt_name, params=user_params)
+            prompt_metadata["user"] = get_prompt_metadata(user_prompt_name, params=user_params)
 
             # A use case records its own templates; the episode summary keeps the above.
             prompt_metadata = use_case_prompt_metadata("mistral", use_case) or prompt_metadata
@@ -823,7 +821,6 @@ class MistralProvider(ExtensibleProvider):
         episode_description: Optional[str],
         max_length: int,
         min_length: int,
-        custom_prompt: Optional[str],
         use_case: Optional[SummaryUseCase] = None,
     ) -> tuple[str, str, Optional[str], str, int, int]:
         """Build system and user prompts for summarization using prompt_store."""
@@ -835,35 +832,27 @@ class MistralProvider(ExtensibleProvider):
             )
             return system, user, system_name, user_name, 0, 0
 
-        system_prompt_name = (
-            self.cfg.mistral_summary_system_prompt or "mistral/summarization/system_v1"
-        )
-        user_prompt_name = self.cfg.mistral_summary_user_prompt
+        system_prompt_name = "mistral/summarization/system_bullets_v1"
+        user_prompt_name = "mistral/summarization/bullets_json_v1"
 
         system_prompt = render_prompt(system_prompt_name)
 
         paragraphs_min = max(1, min_length // 100)
         paragraphs_max = max(paragraphs_min, max_length // 100)
 
-        if custom_prompt:
-            user_prompt = custom_prompt.replace("{{ transcript }}", text)
-            if episode_title:
-                user_prompt = user_prompt.replace("{{ title }}", episode_title)
-            user_prompt_name = "custom"
-        else:
-            template_params = {
-                "transcript": text,
-                "title": episode_title or "",
-                "paragraphs_min": paragraphs_min,
-                "paragraphs_max": paragraphs_max,
-            }
-            template_params.update(self.cfg.summary_prompt_params)
-            from ...summarization.bullet_rule import bullet_template_params, transcript_tokens
+        template_params = {
+            "transcript": text,
+            "title": episode_title or "",
+            "paragraphs_min": paragraphs_min,
+            "paragraphs_max": paragraphs_max,
+        }
+        template_params.update(self.cfg.summary_prompt_params)
+        from ...summarization.bullet_rule import bullet_template_params, transcript_tokens
 
-            template_params.update(
-                bullet_template_params(transcript_tokens(self, text, model=self.summary_model))
-            )
-            user_prompt = render_prompt(user_prompt_name, **template_params)
+        template_params.update(
+            bullet_template_params(transcript_tokens(self, text, model=self.summary_model))
+        )
+        user_prompt = render_prompt(user_prompt_name, **template_params)
 
         return (
             system_prompt,

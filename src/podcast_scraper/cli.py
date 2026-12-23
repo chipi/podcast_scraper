@@ -1807,12 +1807,6 @@ def _add_summarization_arguments(parser: argparse.ArgumentParser) -> None:
         help="Chunk size for long transcripts in tokens (default: model max length)",
     )
     parser.add_argument(
-        "--summary-prompt",
-        type=str,
-        default=None,
-        help="Custom prompt/instruction to guide summarization (default: built-in prompt)",
-    )
-    parser.add_argument(
         "--save-cleaned-transcript",
         action="store_true",
         default=True,
@@ -3619,7 +3613,6 @@ def _build_config(args: argparse.Namespace) -> config.Config:  # noqa: C901
         "summary_batch_size": config.DEFAULT_SUMMARY_BATCH_SIZE,  # Not exposed in CLI yet
         "summary_chunk_size": args.summary_chunk_size,
         "summary_cache_dir": None,  # Not exposed in CLI yet
-        "summary_prompt": args.summary_prompt,
         "save_cleaned_transcript": args.save_cleaned_transcript,
         "save_adfree_transcript": getattr(args, "save_adfree_transcript", True),
         "preprocessing_enabled": getattr(args, "preprocessing_enabled", False),
@@ -4139,8 +4132,6 @@ def _log_configuration_detail(cfg: config.Config, logger: logging.Logger) -> Non
                 cfg.summary_map_params.get("num_beams"),
                 cfg.summary_reduce_params.get("num_beams"),
             )
-        if cfg.summary_prompt:
-            d(f"  Summary Prompt: {cfg.summary_prompt[:80]}...")
 
     # Grounded Insights (GIL) — warnings logged separately at WARNING
     d("Grounded Insights (GIL):")

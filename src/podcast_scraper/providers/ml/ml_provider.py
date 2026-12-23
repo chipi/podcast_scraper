@@ -1194,7 +1194,6 @@ class MLProvider(ExtensibleProvider):
                 - use_word_chunking: Use word-based chunking (default: auto-detected)
                 - word_chunk_size: Chunk size in words (default from config)
                 - word_overlap: Overlap in words (default from config)
-                - prompt: Optional instruction/prompt
             pipeline_metrics: Optional pipeline metrics tracker (unused for local ML)
             call_metrics: Required ProviderCallMetrics for tracking (local ML has no tokens/retries)
 
@@ -1292,7 +1291,6 @@ class MLProvider(ExtensibleProvider):
             params.get("word_chunk_size") if params else None
         ) or default_word_chunk_size
         word_overlap = (params.get("word_overlap") if params else None) or default_word_overlap
-        prompt = params.get("prompt") if params else None
         # Extract max_length and min_length from params (for backward compatibility)
         # These are legacy params that map to map_max_new_tokens/min_new_tokens
         max_length = params.get("max_length") if params else None
@@ -1491,7 +1489,6 @@ class MLProvider(ExtensibleProvider):
                 max_length=max_length if max_length is not None else 150,
                 min_length=min_length if min_length is not None else 30,
                 batch_size=batch_size if self._map_model.device == "cpu" else None,
-                prompt=prompt,
                 use_word_chunking=use_word_chunking,
                 word_chunk_size=word_chunk_size or summarizer.DEFAULT_WORD_CHUNK_SIZE,
                 word_overlap=word_overlap or summarizer.DEFAULT_WORD_OVERLAP,

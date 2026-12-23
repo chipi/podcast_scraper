@@ -82,9 +82,8 @@ kg_extraction_source: provider
 kg_max_topics: 10
 # Default LLM summaries: JSON bullets (e.g. openai/summarization/bullets_json_v1 → shared templates).
 # summary_prompt_params defaults: bullet_min (3), max_words_per_bullet; optional bullet_max caps count.
-# Paragraph mode: <provider>_summary_user_prompt */long_v2 + system */system_v1.
-# (anthropic / openai / gemini / ollama: long_v2 — adds position-change + recurring-guest beats.
-#  deepseek stays on long_v1: 3-2 in the cross-provider sweep, below the ≥4/5 gate.)
+# The episode summary's prose comes from one shared spec; no setting selects a summary prompt, and
+# the per-provider *_summary_system_prompt / *_summary_user_prompt keys are gone (a config that sets one fails).
 metadata_format: json  # json or yaml (json recommended for database ingestion)
 # metadata_subdirectory: metadata  # Optional: subdirectory for metadata files (null = same as transcripts)
 
@@ -229,7 +228,6 @@ metadata_format: json  # json or yaml (json recommended for database ingestion)
 # Use summary_map_params and summary_reduce_params instead (see below)
 # summary_chunk_size: 2048  # Chunk size for long transcripts in tokens (null = model max length)
 # summary_cache_dir: ~/.cache/huggingface/hub  # Custom cache directory for transformer models. Can also be set via SUMMARY_CACHE_DIR or CACHE_DIR env var
-# summary_prompt: null  # Optional: custom prompt/instruction to guide summarization
 
 # Hybrid MAP-REDUCE summarization
 # summary_provider: hybrid_ml

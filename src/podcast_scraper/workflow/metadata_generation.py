@@ -2856,8 +2856,6 @@ def _generate_episode_summary(  # noqa: C901
                 params["word_overlap"] = cfg.summary_word_overlap
             if cfg.summary_chunk_parallelism:
                 params["chunk_parallelism"] = cfg.summary_chunk_parallelism
-            if cfg.summary_prompt:
-                params["prompt"] = str(cfg.summary_prompt)
 
             result: Optional[Dict[str, Any]] = None
             pipeline_mode = getattr(cfg, "llm_pipeline_mode", "staged")

@@ -23,7 +23,7 @@ def _load_find_impacted_tests_module():
 def test_prompts_src_path_maps_to_module_prompts() -> None:
     mod = _load_find_impacted_tests_module()
     marker = mod.extract_module_marker(
-        "src/podcast_scraper/prompts/gemini/summarization/long_v1.j2",
+        "src/podcast_scraper/prompts/gemini/summarization/bundled_clean_summary_user_v1.j2",
     )
     assert marker == "module_prompts"
 

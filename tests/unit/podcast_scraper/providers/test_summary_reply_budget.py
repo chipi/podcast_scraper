@@ -217,24 +217,6 @@ def test_another_guardrail_violation_is_not_retried() -> None:
     assert len(sent) == 1
 
 
-def test_a_custom_prompt_keeps_its_budget() -> None:
-    # Asserted on the floor decision, not through summarize: a custom prompt fails before the
-    # call on the base already (get_prompt_metadata("custom"), openai_provider.py:1537).
-    provider = _vllm()
-    assert provider._summary_reply_floor("Summarize: {{ transcript }}", None) == 0
-    assert provider._summary_reply_floor(None, None) == 1_536
-
-
-def test_another_summary_prompt_keeps_its_budget() -> None:
-    provider = _vllm()
-    provider.cfg = provider.cfg.model_copy(
-        update={"vllm_summary_user_prompt": "openai/summarization/long_v2"}
-    )
-    sent = _serve(provider, _reply("A summary in paragraphs.", "stop"))
-    provider.summarize(text=_LONG, params={"max_length": 650})
-    assert [_budget(k) for k in sent] == [650]
-
-
 def test_a_use_case_keeps_its_budget() -> None:
     provider = _vllm()
     sent = _serve(provider, _reply(_GOOD, "stop"))

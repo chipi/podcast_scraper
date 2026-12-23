@@ -97,6 +97,12 @@ SUMMARY_BULLETS_PROMPT = "openai/summarization/bullets_json_v1"
 #: articles' summaries on prod. 1,536 tokens is 5,376 chars at 3.5 chars a token.
 SUMMARY_BULLETS_REPLY_TOKENS = 1536
 
+
+def _bullets_prompt_names(ns: str) -> tuple[str, str]:
+    """The bullets summary's system and user prompt names under ``ns``; no setting selects them."""
+    return f"{ns}/summarization/system_bullets_v1", f"{ns}/summarization/bullets_json_v1"
+
+
 #: "maximum context length is 32768 tokens" — vLLM and the OpenAI API both phrase it this way.
 _CONTEXT_LIMIT_RE = re.compile(r"maximum context length is\s+(\d+)\s+tokens", re.IGNORECASE)
 #: "your prompt contains at least 30721 input tokens"
@@ -276,6 +282,9 @@ class OpenAICompatibleProvider(ExtensibleProvider):
     # The prompt folder a use case's logical prompt names resolve under; the family's
     # summarization prompts live under openai/ too, whatever the sibling.
     _PROMPT_NS: str = "openai"
+    # The folder the bullets summary's two prompt names carry. Both resolve to the shared template
+    # (prompts/shared/summarization/) when the folder has none of its own.
+    _SUMMARY_PROMPT_NS: str = "openai"
     _PROVIDER_LABEL: str = "OpenAI"  # human label for log_provider_metadata
     # Output-token cap for transcript cleaning. OpenAI's per-model output cap is conservative;
     # gateway subclasses (litellm) route to models that support more, so they raise this. A cap
@@ -1378,7 +1387,6 @@ class OpenAICompatibleProvider(ExtensibleProvider):
             or self.cfg.summary_reduce_params.get("min_new_tokens")
             or 100
         )
-        custom_prompt = params.get("prompt") if params else None
         # A summary other than the episode's (a board's) runs this same flow with its own
         # prompts, stage and budget; absent, this is the episode summary exactly as before.
         use_case = use_case_from_params(params)
@@ -1389,7 +1397,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         )
         # #193a: the bullets summary's reply never gets less than its prompt asks for. The clip
         # (in _fit_summary_prompts) reserves this first budget.
-        reply_floor = self._summary_reply_floor(custom_prompt, use_case)
+        reply_floor = self._summary_reply_floor(use_case)
         max_length = max(int(max_length), reply_floor)
 
         logger.debug(
@@ -1413,7 +1421,6 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                 episode_description,
                 int(max_length),
                 int(min_length),
-                custom_prompt,
                 use_case,
             )
 
@@ -1608,7 +1615,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                 )
 
             # Get prompt metadata for tracking
-            from ...prompts.store import get_prompt_metadata, user_prompt_metadata
+            from ...prompts.store import get_prompt_metadata
 
             prompt_metadata = {}
             if system_prompt_name:
@@ -1622,7 +1629,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                 "paragraphs_max": paragraphs_max,
             }
             user_params.update(self.cfg.summary_prompt_params)
-            prompt_metadata["user"] = user_prompt_metadata(user_prompt_name, params=user_params)
+            prompt_metadata["user"] = get_prompt_metadata(user_prompt_name, params=user_params)
             # A use case records its own templates; the episode summary keeps the above.
             prompt_metadata = use_case_prompt_metadata(self._PROMPT_NS, use_case) or prompt_metadata
 
@@ -1883,17 +1890,13 @@ class OpenAICompatibleProvider(ExtensibleProvider):
             logger.debug("OpenAI extract_kg_graph traceback", exc_info=True)
             return None
 
-    def _summary_reply_floor(
-        self, custom_prompt: Optional[str], use_case: Optional[SummaryUseCase]
-    ) -> int:
+    def _summary_reply_floor(self, use_case: Optional[SummaryUseCase]) -> int:
         """The bullets summary's reply floor, a use case's own budget when it asks for the cut-retry
-        (the episode summary's prose), or 0 for any other prompt or use case (#193a)."""
+        (the episode summary's prose), or 0 for any other use case (#193a)."""
         if use_case is not None:
             return use_case.max_length if use_case.retry_when_cut else 0
-        if custom_prompt:
-            return 0
-        name = getattr(self.cfg, f"{self._CONFIG_NS}_summary_user_prompt", None)
-        return SUMMARY_BULLETS_REPLY_TOKENS if name == SUMMARY_BULLETS_PROMPT else 0
+        _system, user = _bullets_prompt_names(self._SUMMARY_PROMPT_NS)
+        return SUMMARY_BULLETS_REPLY_TOKENS if user == SUMMARY_BULLETS_PROMPT else 0
 
     def _fit_summary_prompts(
         self,
@@ -1902,7 +1905,6 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         episode_description: Optional[str],
         max_length: int,
         min_length: int,
-        custom_prompt: Optional[str],
         use_case: Optional[SummaryUseCase],
     ) -> tuple[str, tuple[str, str, Optional[str], str, int, int]]:
         """The transcript bounded to the served window, and the summary prompts built around it.
@@ -1922,7 +1924,6 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                 episode_description,
                 max_length,
                 min_length,
-                custom_prompt,
                 use_case=use_case,
             )
 
@@ -2004,7 +2005,6 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         episode_description: Optional[str],
         max_length: int,
         min_length: int,
-        custom_prompt: Optional[str],
         use_case: Optional[SummaryUseCase] = None,
     ) -> tuple[str, str, Optional[str], str, int, int]:
         """Build system and user prompts for summarization using prompt_store.
@@ -2015,7 +2015,6 @@ class OpenAICompatibleProvider(ExtensibleProvider):
             episode_description: Optional episode description
             max_length: Maximum summary length in tokens
             min_length: Minimum summary length in tokens
-            custom_prompt: Optional custom prompt (overrides default)
             use_case: A summary other than the episode's: its own prompts
 
         Returns:
@@ -2030,12 +2029,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
             )
             return system, user, system_name, user_name, 0, 0
 
-        # Use prompt_store to load versioned prompt templates
-        system_prompt_name = (
-            getattr(self.cfg, f"{self._CONFIG_NS}_summary_system_prompt", None)
-            or "openai/summarization/system_v1"
-        )
-        user_prompt_name: str = getattr(self.cfg, f"{self._CONFIG_NS}_summary_user_prompt")
+        system_prompt_name, user_prompt_name = _bullets_prompt_names(self._SUMMARY_PROMPT_NS)
 
         # Render system prompt
         system_prompt = render_prompt(system_prompt_name)
@@ -2044,31 +2038,21 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         paragraphs_min = max(1, min_length // 100)
         paragraphs_max = max(paragraphs_min, max_length // 100)
 
-        # Render user prompt
-        if custom_prompt:
-            # Use custom prompt if provided
-            user_prompt = custom_prompt.replace("{{ transcript }}", text)
-            if episode_title:
-                user_prompt = user_prompt.replace("{{ title }}", episode_title)
-            # For custom prompts, use a placeholder name
-            user_prompt_name = "custom"
-        else:
-            # Use prompt_store template
-            # Merge config params with template params
-            template_params = {
-                "transcript": text,
-                "title": episode_title or "",
-                "paragraphs_min": paragraphs_min,
-                "paragraphs_max": paragraphs_max,
-            }
-            template_params.update(self.cfg.summary_prompt_params)
-            from ...summarization.bullet_rule import bullet_template_params, transcript_tokens
+        # Merge config params with template params
+        template_params = {
+            "transcript": text,
+            "title": episode_title or "",
+            "paragraphs_min": paragraphs_min,
+            "paragraphs_max": paragraphs_max,
+        }
+        template_params.update(self.cfg.summary_prompt_params)
+        from ...summarization.bullet_rule import bullet_template_params, transcript_tokens
 
-            template_params.update(
-                bullet_template_params(transcript_tokens(self, text, model=self.summary_model))
-            )
+        template_params.update(
+            bullet_template_params(transcript_tokens(self, text, model=self.summary_model))
+        )
 
-            user_prompt = render_prompt(user_prompt_name, **template_params)
+        user_prompt = render_prompt(user_prompt_name, **template_params)
 
         return (
             system_prompt,

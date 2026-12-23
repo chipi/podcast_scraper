@@ -800,7 +800,6 @@ class Config(BaseModel):
         summary_word_chunk_size: Chunk size in words for word-based chunking.
         summary_word_overlap: Overlap in words for word-based chunking.
         summary_cache_dir: Custom cache directory for transformer models.
-        summary_prompt: Optional custom prompt for summarization.
         save_cleaned_transcript: Save cleaned transcript to separate file.
         speaker_detector_provider: Speaker detection provider type
             ("spacy" or "openai").
@@ -2103,23 +2102,6 @@ class Config(BaseModel):
         description="Max tokens for OpenAI generation (None = model default)",
     )
     # Prompt configuration
-    openai_summary_system_prompt: str = Field(
-        default="openai/summarization/system_bullets_v1",
-        alias="openai_summary_system_prompt",
-        description=(
-            "System prompt for summarization (default: JSON bullet schema). "
-            "Set to 'openai/summarization/system_v1' for legacy paragraph-style. "
-            "Uses prompt_store; shared templates: prompts/shared/summarization/."
-        ),
-    )
-    openai_summary_user_prompt: str = Field(
-        default="openai/summarization/bullets_json_v1",
-        alias="openai_summary_user_prompt",
-        description=(
-            "User prompt for summarization (default: JSON bullets). "
-            "Use 'openai/summarization/long_v1' for paragraphs. Uses prompt_store."
-        ),
-    )
     summary_prompt_params: Dict[str, Any] = Field(
         default_factory=_default_summary_prompt_params,
         alias="summary_prompt_params",
@@ -2418,16 +2400,6 @@ class Config(BaseModel):
         alias="vllm_max_tokens",
         description="Max tokens for vLLM generation (None = model/server default).",
     )
-    vllm_summary_system_prompt: str = Field(
-        default="openai/summarization/system_bullets_v1",
-        alias="vllm_summary_system_prompt",
-        description="System prompt for vLLM summarization (shared prompt_store template).",
-    )
-    vllm_summary_user_prompt: str = Field(
-        default="openai/summarization/bullets_json_v1",
-        alias="vllm_summary_user_prompt",
-        description="User prompt for vLLM summarization (shared prompt_store template).",
-    )
     vllm_speaker_system_prompt: Optional[str] = Field(
         default=None,
         alias="vllm_speaker_system_prompt",
@@ -2612,16 +2584,6 @@ class Config(BaseModel):
         alias="qwen_max_tokens",
         description="Max tokens for Qwen generation (None = model/server default).",
     )
-    qwen_summary_system_prompt: str = Field(
-        default="openai/summarization/system_bullets_v1",
-        alias="qwen_summary_system_prompt",
-        description="System prompt for Qwen summarization (shared prompt_store template).",
-    )
-    qwen_summary_user_prompt: str = Field(
-        default="openai/summarization/bullets_json_v1",
-        alias="qwen_summary_user_prompt",
-        description="User prompt for Qwen summarization (shared prompt_store template).",
-    )
     qwen_speaker_system_prompt: Optional[str] = Field(
         default=None,
         alias="qwen_speaker_system_prompt",
@@ -2714,17 +2676,6 @@ class Config(BaseModel):
         default=None,
         alias="groq_max_tokens",
         description="Max tokens for Groq generation (None = model/server default).",
-    )
-    groq_summary_system_prompt: str = Field(
-        default="openai/summarization/system_bullets_v1",
-        alias="groq_summary_system_prompt",
-        description="System prompt for Groq summarization (shared prompt_store template; Groq "
-        "hosts many vendors' models so there is no dedicated groq/* template family).",
-    )
-    groq_summary_user_prompt: str = Field(
-        default="openai/summarization/bullets_json_v1",
-        alias="groq_summary_user_prompt",
-        description="User prompt for Groq summarization (shared prompt_store template).",
     )
     groq_speaker_system_prompt: Optional[str] = Field(
         default=None,
@@ -2822,16 +2773,6 @@ class Config(BaseModel):
         alias="litellm_max_tokens",
         description="Max tokens for gateway generation (None = model/server default).",
     )
-    litellm_summary_system_prompt: str = Field(
-        default="openai/summarization/system_bullets_v1",
-        alias="litellm_summary_system_prompt",
-        description="System prompt for gateway summarization (shared prompt_store template).",
-    )
-    litellm_summary_user_prompt: str = Field(
-        default="openai/summarization/bullets_json_v1",
-        alias="litellm_summary_user_prompt",
-        description="User prompt for gateway summarization (shared prompt_store template).",
-    )
     litellm_speaker_system_prompt: Optional[str] = Field(
         default=None,
         alias="litellm_speaker_system_prompt",
@@ -2923,20 +2864,6 @@ class Config(BaseModel):
         alias="gemini_max_tokens",
         description="Max tokens for Gemini generation (None = model default)",
     )
-    # Gemini Prompt Configuration (following OpenAI pattern)
-    gemini_summary_system_prompt: str = Field(
-        default="gemini/summarization/system_bullets_v1",
-        alias="gemini_summary_system_prompt",
-        description=(
-            "Gemini system prompt for summarization (default: JSON bullets). "
-            "Uses prompt_store; resolves shared/summarization/ when provider file absent."
-        ),
-    )
-    gemini_summary_user_prompt: str = Field(
-        default="gemini/summarization/bullets_json_v1",
-        alias="gemini_summary_user_prompt",
-        description="Gemini user prompt for summarization. Uses prompt_store.",
-    )
     gemini_retry_max_retries: int = Field(
         default=6,
         alias="gemini_retry_max_retries",
@@ -3009,20 +2936,6 @@ class Config(BaseModel):
         default=None,
         alias="anthropic_max_tokens",
         description="Max tokens for Anthropic generation (None = model default)",
-    )
-    # Anthropic Prompt Configuration (following OpenAI/Gemini pattern)
-    anthropic_summary_system_prompt: str = Field(
-        default="anthropic/summarization/system_bullets_v1",
-        alias="anthropic_summary_system_prompt",
-        description=(
-            "Anthropic system prompt for summarization (default: JSON bullets). "
-            "Uses prompt_store."
-        ),
-    )
-    anthropic_summary_user_prompt: str = Field(
-        default="anthropic/summarization/bullets_json_v1",
-        alias="anthropic_summary_user_prompt",
-        description="Anthropic user prompt for summarization. Uses prompt_store.",
     )
     # Ollama API configuration (Issue #196)
     ollama_api_base: Optional[str] = Field(
@@ -3098,19 +3011,6 @@ class Config(BaseModel):
         alias="ollama_timeout",
         description="Timeout in seconds for Ollama API calls (local inference can be slow)",
     )
-    # Ollama Prompt Configuration (following OpenAI pattern)
-    ollama_summary_system_prompt: str = Field(
-        default="ollama/summarization/system_bullets_v1",
-        alias="ollama_summary_system_prompt",
-        description=(
-            "Ollama system prompt for summarization (default: JSON bullets). " "Uses prompt_store."
-        ),
-    )
-    ollama_summary_user_prompt: str = Field(
-        default="ollama/summarization/bullets_json_v1",
-        alias="ollama_summary_user_prompt",
-        description="Ollama user prompt for summarization. Uses prompt_store.",
-    )
     # DeepSeek API configuration (Issue #107)
     deepseek_api_key: Optional[str] = Field(
         default=None,
@@ -3173,19 +3073,6 @@ class Config(BaseModel):
         ),
     )
     # DeepSeek Prompt Configuration (following OpenAI pattern)
-    deepseek_summary_system_prompt: str = Field(
-        default="deepseek/summarization/system_bullets_v1",
-        alias="deepseek_summary_system_prompt",
-        description=(
-            "DeepSeek system prompt for summarization (default: JSON bullets). "
-            "Uses prompt_store."
-        ),
-    )
-    deepseek_summary_user_prompt: str = Field(
-        default="deepseek/summarization/bullets_json_v1",
-        alias="deepseek_summary_user_prompt",
-        description="DeepSeek user prompt for summarization. Uses prompt_store.",
-    )
     deepseek_speaker_system_prompt: Optional[str] = Field(
         default=None,
         alias="deepseek_speaker_system_prompt",
@@ -3253,18 +3140,6 @@ class Config(BaseModel):
         default=None,
         alias="grok_max_tokens",
         description="Max tokens for Grok generation (None = model default)",
-    )
-    grok_summary_system_prompt: str = Field(
-        default="grok/summarization/system_bullets_v1",
-        alias="grok_summary_system_prompt",
-        description=(
-            "Grok system prompt for summarization (default: JSON bullets). " "Uses prompt_store."
-        ),
-    )
-    grok_summary_user_prompt: str = Field(
-        default="grok/summarization/bullets_json_v1",
-        alias="grok_summary_user_prompt",
-        description="Grok user prompt for summarization. Uses prompt_store.",
     )
     # Mistral API configuration (Issue #106)
     mistral_api_key: Optional[str] = Field(
@@ -3343,19 +3218,6 @@ class Config(BaseModel):
         default=None,
         alias="mistral_max_tokens",
         description="Max tokens for Mistral generation (None = model default)",
-    )
-    # Mistral Prompt Configuration (following OpenAI pattern)
-    mistral_summary_system_prompt: str = Field(
-        default="mistral/summarization/system_bullets_v1",
-        alias="mistral_summary_system_prompt",
-        description=(
-            "Mistral system prompt for summarization (default: JSON bullets). " "Uses prompt_store."
-        ),
-    )
-    mistral_summary_user_prompt: str = Field(
-        default="mistral/summarization/bullets_json_v1",
-        alias="mistral_summary_user_prompt",
-        description="Mistral user prompt for summarization. Uses prompt_store.",
     )
     generate_metadata: bool = Field(
         default=True,
@@ -4246,7 +4108,6 @@ class Config(BaseModel):
         description="Custom cache directory for transformer models. "
         "Can be set via SUMMARY_CACHE_DIR or CACHE_DIR environment variable.",
     )
-    summary_prompt: Optional[str] = Field(default=None, alias="summary_prompt")
     save_cleaned_transcript: bool = Field(
         default=True, alias="save_cleaned_transcript"
     )  # Save cleaned transcript to separate file for testing (default: True)

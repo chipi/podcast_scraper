@@ -72,7 +72,7 @@ ollama_num_ctx: 32768 # transcripts are long; a smaller window truncates them si
 # bundled clean+summary call (falls back to staged) or — worse — emits VALID JSON containing the
 # prompt's few-shot style examples verbatim, so an episode about Tim Cook was summarised as
 # "Speed gains come from braking earlier...". A silent success with the wrong content is far
-# more dangerous than a loud failure. The staged prompt (long_v1) carries no such examples.
+# more dangerous than a loud failure. The staged prompts (bullets_json_v1, summary_v1) carry no such examples.
 llm_pipeline_mode: staged
 
 

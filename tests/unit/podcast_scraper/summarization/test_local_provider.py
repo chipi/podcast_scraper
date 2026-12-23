@@ -390,7 +390,7 @@ class TestTransformersSummarizationProvider(unittest.TestCase):
     @patch("podcast_scraper.providers.ml.ml_provider.summarizer.SummaryModel")
     @patch("podcast_scraper.providers.ml.ml_provider.summarizer.select_reduce_model")
     @patch("podcast_scraper.providers.ml.ml_provider.summarizer.select_summary_model")
-    def test_summarize_with_prompt(
+    def test_summarize_passes_no_prompt(
         self, mock_select_model, mock_select_reduce, mock_summary_model, mock_summarize
     ):
         """Test summarize with custom prompt."""
@@ -405,11 +405,10 @@ class TestTransformersSummarizationProvider(unittest.TestCase):
         provider = create_summarization_provider(self.cfg)
         provider.initialize()
 
-        params = {"prompt": "Summarize this podcast episode"}
-        provider.summarize("Text", params=params)
+        provider.summarize("Text", params={})
 
         call_args = mock_summarize.call_args
-        self.assertEqual(call_args.kwargs["prompt"], "Summarize this podcast episode")
+        self.assertNotIn("prompt", call_args.kwargs)
 
 
 if __name__ == "__main__":

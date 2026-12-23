@@ -28,6 +28,7 @@ def _build(cls: Any, ns: str, text: str, count: Optional[int]) -> str:
         cfg=_cfg(ns),
         _CONFIG_NS=ns,
         _PROMPT_NS=ns,
+        _SUMMARY_PROMPT_NS=ns,
         summary_model="m",
         count_tokens=lambda t, model=None: count,
     )

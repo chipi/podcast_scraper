@@ -243,10 +243,22 @@ selects a summary prompt.
   content type's summary works the same way, so news articles get the same `summary` from the same
   call and the same readers' rules.
 - `summary_schema.py:310-314`, which splits prose into bullets when a reply has none.
-- The 24 per-provider `*_summary_system_prompt` and `*_summary_user_prompt` fields, the custom
-  `summary_prompt` override (`metadata_generation.py:2788-2789`), and the prose alternatives
-  `long_v1`, `long_v1_substantive_focus_v1` and `system_v1`. **Proposed:** `long_v2` too, once its
-  asks are in `summary_long_v1`.
+- The 22 per-provider `*_summary_system_prompt` and `*_summary_user_prompt` fields (11
+  providers; an earlier count here said 24), the custom `summary_prompt` override
+  (`metadata_generation.py:2788-2789`), and the prose alternatives `long_v1`,
+  `long_v1_substantive_focus_v1` and `system_v1`. **Proposed:** `long_v2` too, once its asks are in
+  `summary_long_v1`.
+
+  As built (commit 6; the operator, 2026-12-23: "Delete; old keys fail loudly"): the 22 fields,
+  `summary_prompt`, `--summary-prompt`, the `prompt` summarize param and the 20 templates
+  (`long_v1`, `long_v2`, `long_v1_substantive_focus_v1`, `system_v1`) are gone. `Config` is
+  `extra="forbid"`, so a config that still sets one fails validation by name. The board and
+  storyline `*_summary_*_prompt` fields stay: they select a use case's prompt, not the episode
+  summary's. Each provider builds the bullets prompt from `_SUMMARY_PROMPT_NS` (`openai`, and
+  `deepseek` for DeepSeek). Not changed: DeepSeek's reply floor stays 0, and `SummarizationParams`
+  ignores unknown keys, so a stale `prompt` param is dropped without an error. Outside this
+  repository, the private evaluation harness's experiment runner sets the removed fields; it pins
+  this library at an older commit and breaks only when that pin moves past this one.
 - `context_digest_builder.py:109-118`'s `summary`, `long_summary`, `short_summary` chain, which
   becomes `summary`. `append_resume.py:36-43` and `show_metadata.py:161-166` read `summary` and
   `bullets` explicitly.

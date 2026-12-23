@@ -274,7 +274,6 @@ See [RFC-042 — Layered transcript cleaning](../rfc/RFC-042-hybrid-summarizatio
 - `--summary-reduce-model MODEL` - Summary reduce model to use (REDUCE-phase, `transformers` provider)
 - `--summary-mode-id ID` - Summarization mode id from the model registry (for example `ml_prod_authority_v1`); with `--summary-mode-precedence {mode,config}` choosing whether the mode or the config wins
 - `--summary-chunk-size TOKENS` - Chunk size for long transcripts (default: the model's maximum length)
-- `--summary-prompt TEXT` - Custom instruction that guides summarization (default: the built-in prompt)
 - `--summary-device DEVICE` / `--summarization-device DEVICE` - Device for summarization (`cuda`, `mps`, `cpu`, `auto`); `--summarization-device` is the stage-level setting and wins over `--summary-device`
 - `--save-cleaned-transcript` / `--no-save-cleaned-transcript` - Persist `.cleaned` transcript alongside source (default: save)
 - `--save-adfree-transcript` / `--no-save-adfree-transcript` - Produce the ad-free processing base `*.adfree.txt` + `*.adfree.segments.json` (exact char offsets) + `*.adfree.admap.json`; search/enrichment/viewer prefer it for stable offsets, raw `.txt` stays canonical (default: save). The files are written only when ads were excised, and ad cleaning is a stage an installed extension provides; without one nothing is excised and no `.adfree.*` files appear.

@@ -33,7 +33,6 @@ _TRANSCRIPT_SNIP: Final[str] = "{{ transcript }}"
 # Under ``prompts/**/summarization/*.j2`` but not ``shared/`` (covered above).
 SUMMARIZATION_TRANSCRIPT_EXCLUDE_FILENAMES: Final[frozenset[str]] = frozenset(
     {
-        "system_v1.j2",
         "bundled_clean_summary_system_v1.j2",
         "system_bullets_v1.j2",
         # Board summaries: material, not a transcript, in a provider's own copy too.

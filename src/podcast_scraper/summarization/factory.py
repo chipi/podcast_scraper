@@ -256,10 +256,6 @@ def create_summarization_provider(  # noqa: C901
                 openai_api_key=os.getenv("OPENAI_API_KEY"),  # Load from env
                 openai_max_tokens=params.max_length if params.max_length else None,
             )
-            if params.user_prompt is not None:
-                cfg_kwargs["openai_summary_user_prompt"] = params.user_prompt
-            if params.system_prompt is not None:
-                cfg_kwargs["openai_summary_system_prompt"] = params.system_prompt
             cfg = Config(**cfg_kwargs)
             provider = OpenAIProvider(cfg)
         else:

@@ -30,7 +30,6 @@ class SummarizationParams(BaseModel):
         use_word_chunking: Use word-based chunking instead of token-based (None = auto-detect)
         word_chunk_size: Chunk size in words for word-based chunking
         word_overlap: Overlap in words for word-based chunking
-        prompt: Optional custom prompt/instruction
         temperature: Temperature for generation (0.0-2.0, OpenAI/Gemini only)
         device: Device for model execution ("cpu", "cuda", "mps", or None for auto)
         reduce_model: Optional separate model for REDUCE phase (transformers only)
@@ -83,10 +82,6 @@ class SummarizationParams(BaseModel):
         ge=0,
         description="Overlap in words for word-based chunking",
     )
-    prompt: Optional[str] = Field(
-        default=None,
-        description="Optional custom prompt/instruction",
-    )
     temperature: float = Field(
         default=0.3,
         ge=0.0,
@@ -132,21 +127,6 @@ class SummarizationParams(BaseModel):
     cache_dir: Optional[str] = Field(
         default=None,
         description="Custom cache directory for transformer models (None = default)",
-    )
-    user_prompt: Optional[str] = Field(
-        default=None,
-        description=(
-            "Prompt store name for the user prompt (OpenAI/Anthropic/etc. only). "
-            "Overrides the provider default (e.g. 'openai/summarization/long_v1'). "
-            "None = use provider default."
-        ),
-    )
-    system_prompt: Optional[str] = Field(
-        default=None,
-        description=(
-            "Prompt store name for the system prompt (OpenAI/Anthropic/etc. only). "
-            "None = use provider default."
-        ),
     )
 
     @field_validator("device")
