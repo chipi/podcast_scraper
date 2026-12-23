@@ -1327,7 +1327,7 @@ def test_a_none_answer_for_an_item_without_turns_is_not_a_refusal(
     assert not _rows(engine, "select 1 from corpus.item_sidecars where kind='turns'")
 
 
-@pytest.mark.parametrize("what", ["translation", "language"])
+@pytest.mark.parametrize("what", ["translation", "language", "rendered"])
 def test_an_item_with_a_translation_sidecar_or_a_non_english_language_is_refused(
     engine: Engine,
     migrator: Engine,
@@ -1341,6 +1341,17 @@ def test_an_item_with_a_translation_sidecar_or_a_non_english_language_is_refused
         if what == "translation":
             c.execute(
                 insert(item_sidecars).values(item_id=w["d"].item, kind="translation", body={})
+            )
+        elif what == "rendered":
+            c.execute(
+                insert(documents).values(
+                    item_id=w["d"].item,
+                    kind="transcript",
+                    variant="en",
+                    version=1,
+                    change_kind="created",
+                    body_sha256=_sha([]),
+                )
             )
         else:
             c.execute(

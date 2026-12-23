@@ -58,9 +58,9 @@ from ..rows import RowContext, RowMigration, RowResult, RowsRefused
 MIGRATION_ID = "0085_asr_loops_cut"
 LIST_FILE = Path(__file__).resolve().parents[1] / "lists" / f"{MIGRATION_ID}.json"
 
-#: The sha256 of the shipped list file's bytes. None until the list is built from Eval's
-#: ``final_ids.json`` (sha256 ``7cab0725…4499``): the run refuses without a pinned list.
-LIST_SHA256: Optional[str] = None
+#: The sha256 of the shipped list file's bytes, built from Eval's ``final_ids.json`` (sha256
+#: ``7cab0725…``) by ``docs/wip/changes/0085_asr_loops_cut/build_list.py``.
+LIST_SHA256: Optional[str] = "814ad2c30203c33801dc79272be1832519eb7036185537e367421885950866ee"
 EXPECTED_ITEMS = 134
 
 #: The evidence rows the record ruled to be loop text, by item id, and the insights left with no
@@ -964,6 +964,17 @@ class _ItemCut:
         ).first():
             raise self._refuse(
                 "it has a translation sidecar: a cut renumbers the turns its units are keyed by"
+            )
+        if self.conn.execute(
+            text(
+                "SELECT 1 FROM corpus.documents WHERE item_id = :i AND kind = 'transcript'"
+                " AND variant NOT IN ('raw', 'adfree', 'cleaned')"
+            ),
+            {"i": self.item},
+        ).first():
+            raise self._refuse(
+                "it has a rendered transcript (an English render of a translation): a cut "
+                "renumbers the turns its units are keyed by"
             )
 
     def _count_rounds(self, rounds: Sequence[asr_loops.CutRound]) -> None:
