@@ -133,6 +133,37 @@ class TestCacheAwareDownload:
         rows = [json.loads(x) for x in prov.read_text().splitlines() if x.strip()]
         assert [r["guid"] for r in rows] == ["g-other"]
 
+    @pytest.mark.parametrize("stored, failures", [(None, 1), ("sha256/aa/bb/x.mp3", 0)])
+    def test_a_final_upload_failure_bumps_the_metric_once(self, tmp_path, stored, failures):
+        # batch 4 item 216: the nightly's failed cold uploads only logged, so they
+        # could not be counted. The backend retries inside store_via; a None from it is the final
+        # failure, counted once.
+        from podcast_scraper.workflow.metrics import Metrics
+
+        cfg = create_test_config(audio_cache_dir=str(tmp_path / "cache"))
+        episode = _episode_with_guid("g-metric")
+        metrics = Metrics()
+
+        def fake_download(url, ua, timeout, out_path):
+            os.makedirs(os.path.dirname(out_path), exist_ok=True)
+            with open(out_path, "wb") as fh:
+                fh.write(b"metric-audio" * 100)
+            return True, 1200
+
+        with (
+            patch.object(
+                episode_processor.downloader, "http_download_to_file", side_effect=fake_download
+            ),
+            patch("podcast_scraper.utils.audio_cache.store_via", return_value=stored),
+        ):
+            ok, _, _ = episode_processor._download_or_reuse_media(
+                episode, cfg, str(tmp_path / "run1" / "ep.mp3"), metrics, str(tmp_path / "c")
+            )
+
+        assert ok is True
+        assert metrics.audio_archive_upload_failures == failures
+        assert metrics.finish()["audio_archive_upload_failures"] == failures
+
     def test_refetch_with_preexisting_archive_object_is_not_byte_identical(self, tmp_path):
         # #1789 H1: when the archive already holds an object for this GUID, store_via dedupes
         # instead of uploading. The cold object may be a different (dynamic-ad re-encoded) copy,

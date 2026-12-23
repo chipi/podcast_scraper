@@ -414,6 +414,7 @@ class TestFinish(unittest.TestCase):
             "rss_conditional_miss",
             "episode_download_retries",
             "episode_download_retry_sleep_seconds",
+            "audio_archive_upload_failures",
             "transcripts_downloaded",
             "transcripts_transcribed",
             "episodes_summarized",

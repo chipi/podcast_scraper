@@ -11,10 +11,12 @@ import subprocess
 
 import pytest
 
+from podcast_scraper.utils import storage_backend
 from podcast_scraper.utils.storage_backend import (
     LocalStorageBackend,
     RcloneStorageBackend,
     StorageBackendError,
+    upload_timeout_s,
 )
 
 pytestmark = pytest.mark.unit
@@ -86,6 +88,15 @@ class FakeRclone:
                     fh.write(self.store[a])
                 return subprocess.CompletedProcess(args, 0, "", "")
             return subprocess.CompletedProcess(args, 1, "", "not found")
+        if sub == "moveto":
+            a, b = args[2], args[3]
+            if a not in self.store:
+                return subprocess.CompletedProcess(args, 1, "", "not found")
+            self.store[b] = self.store.pop(a)
+            return subprocess.CompletedProcess(args, 0, "", "")
+        if sub == "deletefile":
+            self.store.pop(args[2], None)
+            return subprocess.CompletedProcess(args, 0, "", "")
         return subprocess.CompletedProcess(args, 1, "", "unknown")
 
 
@@ -115,22 +126,177 @@ class _PartialRclone(FakeRclone):
                 raise subprocess.TimeoutExpired(args, timeout)
             if self.fail == "rc":
                 return subprocess.CompletedProcess(args, 1, "", "connection reset")
-            self.store[args[3]] = self.store.pop(partial)
+            del self.store[partial]
+            with open(args[2], "rb") as fh:
+                self.store[args[3]] = fh.read()
             return subprocess.CompletedProcess(args, 0, "", "")
-        if args[1] == "delete":
+        if args[1] in ("delete", "lsjson") and "--include" in args:
             self.calls.append(args)
-            folder, glob = args[2], args[args.index("--include") + 1]
+            folder, glob = args[-1], args[args.index("--include") + 1]
             assert glob.startswith("/") and args[args.index("--max-depth") + 1] == "1"
-            for key in [k for k in self.store if k.startswith(folder + "/")]:
-                if fnmatch.fnmatchcase(key[len(folder) :], glob):
-                    del self.store[key]
+            hits = [
+                k
+                for k in self.store
+                if k.startswith(folder + "/") and fnmatch.fnmatchcase(k[len(folder) :], glob)
+            ]
+            if args[1] == "lsjson":
+                out = [{"Name": k.rsplit("/", 1)[1], "Size": len(self.store[k])} for k in hits]
+                return subprocess.CompletedProcess(args, 0, json.dumps(out), "")
+            for key in hits:
+                del self.store[key]
             return subprocess.CompletedProcess(args, 0, "", "")
         return super().__call__(args, timeout)
 
 
+class _ScriptedRclone(FakeRclone):
+    """Each upload attempt follows the next entry of ``attempts``: ``"ok"``, ``"timeout"`` (the
+    runner raises, as a killed rclone does), ``"rc"`` (non-zero exit), or ``"short"`` (exit 0
+    with fewer bytes stored than the file has). ``fail_move`` makes every ``moveto`` exit
+    non-zero; ``on_copy`` runs after each upload attempt, to stand in for a concurrent writer.
+    Records each remote call's timeout."""
+
+    def __init__(self, attempts, fail_move=False, on_copy=None):
+        super().__init__()
+        self.attempts = list(attempts)
+        self.fail_move = fail_move
+        self.on_copy = on_copy
+        self.timeouts: list[tuple[str, int]] = []
+
+    def __call__(self, args, timeout):
+        args = list(args)
+        self.timeouts.append((args[1], timeout))
+        if args[1] == "copyto" and ":" in args[3]:
+            self.calls.append(args)
+            mode = self.attempts.pop(0) if self.attempts else "ok"
+            with open(args[2], "rb") as fh:
+                data = fh.read()
+            if mode == "ok":
+                self.store[args[3]] = data
+            elif mode == "short":
+                self.store[args[3]] = data[: len(data) // 2]
+            if self.on_copy:
+                self.on_copy(self)
+            if mode == "timeout":
+                raise subprocess.TimeoutExpired(args, timeout)
+            if mode == "rc":
+                return subprocess.CompletedProcess(args, 1, "", "connection reset")
+            return subprocess.CompletedProcess(args, 0, "", "")
+        if args[1] == "moveto" and self.fail_move:
+            self.calls.append(args)
+            return subprocess.CompletedProcess(args, 1, "", "move failed")
+        if args[1] == "delete":
+            self.calls.append(args)
+            return subprocess.CompletedProcess(args, 0, "", "")
+        return super().__call__(args, timeout)
+
+
+REAL = "testremote:archive/" + KEY
+
+
+class TestUploadTimeoutRetryAndPlacement:
+    """batch 4 item 216: 10 cold-archive uploads timed out in December under a
+    flat 300 s with no retry, and a timed-out upload could leave a partial object behind."""
+
+    def _be(self, runner):
+        self.slept: list[float] = []
+        return RcloneStorageBackend("testremote", "archive", runner=runner, sleep=self.slept.append)
+
+    def _src(self, tmp_path, size=1000):
+        src = tmp_path / "s.mp3"
+        src.write_bytes(b"a" * size)
+        return src
+
+    def test_the_upload_timeout_scales_with_size_between_a_floor_and_a_cap(self):
+        floor, cap, rate = (
+            storage_backend.UPLOAD_TIMEOUT_FLOOR_S,
+            storage_backend.UPLOAD_TIMEOUT_CAP_S,
+            storage_backend.UPLOAD_MIN_BYTES_PER_S,
+        )
+        assert upload_timeout_s(0) == floor
+        assert upload_timeout_s(1) == floor
+        mid = (floor + cap) // 2
+        assert upload_timeout_s(mid * rate) == mid
+        assert upload_timeout_s(cap * rate * 10) == cap
+
+    def test_the_copy_gets_the_scaled_timeout_and_other_calls_keep_theirs(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.setattr(storage_backend, "UPLOAD_MIN_BYTES_PER_S", 10)
+        size = (storage_backend.UPLOAD_TIMEOUT_FLOOR_S + 100) * 10
+        fake = _ScriptedRclone(["ok"])
+        be = self._be(fake)
+        assert be.upload(str(self._src(tmp_path, size)), KEY) is True
+        copies = [t for sub, t in fake.timeouts if sub == "copyto"]
+        assert copies == [storage_backend.UPLOAD_TIMEOUT_FLOOR_S + 100]
+        assert all(t == be.timeout_s for sub, t in fake.timeouts if sub != "copyto")
+
+    def test_the_copy_ends_a_stalled_transfer_with_rclones_idle_timeout(self, tmp_path):
+        """Prod, December: the 10 timeouts were stalls in one night-time window at ordinary sizes
+        (11-126 MB), while 2.5-2.9 GB files finished in about a minute. rclone's ``--timeout`` ends
+        a transfer that moves no data for that long; the wall timeout is only the backstop."""
+        fake = _ScriptedRclone(["ok"])
+        be = self._be(fake)
+        assert be.upload(str(self._src(tmp_path)), KEY) is True
+        copy = next(c for c in fake.calls if c[1] == "copyto")
+        assert copy[copy.index("--timeout") + 1] == f"{storage_backend.UPLOAD_IDLE_TIMEOUT_S}s"
+        assert storage_backend.UPLOAD_IDLE_TIMEOUT_S < storage_backend.UPLOAD_TIMEOUT_FLOOR_S
+
+    def test_a_stall_cut_by_the_idle_timeout_is_retried(self, tmp_path):
+        # rclone exits non-zero when its idle timeout fires; the next attempt lands.
+        fake = _ScriptedRclone(["rc", "ok"])
+        be = self._be(fake)
+        assert be.upload(str(self._src(tmp_path)), KEY) is True
+        assert fake.store == {REAL: b"a" * 1000}
+
+    def test_a_timed_out_attempt_is_retried_and_the_retry_lands(self, tmp_path):
+        fake = _ScriptedRclone(["timeout", "ok"])
+        be = self._be(fake)
+        assert be.upload(str(self._src(tmp_path)), KEY) is True
+        assert fake.store == {REAL: b"a" * 1000}
+        assert self.slept == [storage_backend.UPLOAD_BACKOFF_S[0]]
+
+    def test_retries_give_up_after_the_last_attempt_and_leave_nothing(self, tmp_path):
+        fake = _ScriptedRclone(["timeout", "rc", "timeout", "ok"])
+        be = self._be(fake)
+        assert be.upload(str(self._src(tmp_path)), KEY) is False
+        assert sum(1 for c in fake.calls if c[1] == "copyto") == storage_backend.UPLOAD_ATTEMPTS
+        assert self.slept == list(storage_backend.UPLOAD_BACKOFF_S)
+        assert fake.store == {}
+
+    def test_each_attempt_uploads_to_its_own_temporary_key(self, tmp_path):
+        fake = _ScriptedRclone(["rc", "rc", "ok"])
+        be = self._be(fake)
+        assert be.upload(str(self._src(tmp_path)), KEY) is True
+        targets = [c[3] for c in fake.calls if c[1] == "copyto"]
+        assert len(set(targets)) == 3
+        assert all(t.startswith(REAL + ".") and t != REAL for t in targets)
+
+    def test_a_short_temporary_object_is_never_moved_into_place(self, tmp_path):
+        fake = _ScriptedRclone(["short", "short", "short"])
+        be = self._be(fake)
+        assert be.upload(str(self._src(tmp_path)), KEY) is False
+        assert not any(c[1] == "moveto" for c in fake.calls)
+        assert fake.store == {}
+
+    def test_a_failed_move_leaves_the_real_key_intact_and_removes_the_temporary(self, tmp_path):
+        def concurrent_writer(fake):
+            fake.store.setdefault(REAL, b"another upload's bytes")
+
+        fake = _ScriptedRclone(["ok"], fail_move=True, on_copy=concurrent_writer)
+        be = self._be(fake)
+        be.upload(str(self._src(tmp_path)), KEY)
+        assert fake.store == {REAL: b"another upload's bytes"}
+
+    def test_a_failed_move_with_nothing_at_the_key_leaves_nothing(self, tmp_path):
+        fake = _ScriptedRclone(["ok", "ok", "ok"], fail_move=True)
+        be = self._be(fake)
+        assert be.upload(str(self._src(tmp_path)), KEY) is False
+        assert fake.store == {}
+
+
 class TestRcloneStorageBackend:
     def _be(self, runner, base="archive"):
-        return RcloneStorageBackend("testremote", base, runner=runner)
+        return RcloneStorageBackend("testremote", base, runner=runner, sleep=lambda s: None)
 
     def test_roundtrip_via_fake_rclone(self, tmp_path):
         fake = FakeRclone()
@@ -192,6 +358,36 @@ class TestRcloneStorageBackend:
         src.write_bytes(b"y" * 10)
         assert be.upload(str(src), KEY) is False
         assert fake.store == {}
+
+    def test_removing_a_partial_logs_it_once_with_its_bytes_and_attempt(self, tmp_path, caplog):
+        """#216: prod's 12-23 timeout left no `.partial`, but the clean-up logged nothing, so that
+        was an inference. Each attempt's clean-up now says what it removed, or that there was
+        nothing."""
+        fake = _PartialRclone(fail="rc")
+        be = self._be(fake)
+        src = tmp_path / "s.mp3"
+        src.write_bytes(b"y" * 10)
+        with caplog.at_level("INFO", logger="podcast_scraper.utils.storage_backend"):
+            be.upload(str(src), KEY)
+        removed = [r.getMessage() for r in caplog.records if "removed 1 partial" in r.getMessage()]
+        assert len(removed) == storage_backend.UPLOAD_ATTEMPTS
+        assert "4 bytes" in removed[0] and "attempt 1" in removed[0]
+        assert "abcd1234" in removed[0]
+
+    def test_a_clean_up_with_nothing_to_remove_says_so_once(self, tmp_path, caplog):
+        def failing(args, timeout):
+            if args[1] == "lsjson":
+                return subprocess.CompletedProcess(args, 0, "[]", "")
+            return subprocess.CompletedProcess(args, 1, "", "boom")
+
+        be = self._be(failing)
+        src = tmp_path / "s.mp3"
+        src.write_bytes(b"y")
+        with caplog.at_level("INFO", logger="podcast_scraper.utils.storage_backend"):
+            be.upload(str(src), KEY)
+        nothing = [r for r in caplog.records if "no partial" in r.getMessage()]
+        assert len(nothing) == storage_backend.UPLOAD_ATTEMPTS
+        assert "attempt 1" in nothing[0].getMessage()
 
     def test_a_confirmed_upload_leaves_only_the_object(self, tmp_path):
         fake = _PartialRclone(fail=None)

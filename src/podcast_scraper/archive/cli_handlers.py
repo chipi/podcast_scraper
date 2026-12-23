@@ -130,10 +130,49 @@ def run_archive(args: argparse.Namespace) -> int:
         return _run_backfill(args)
     if sub == "sweep":
         return _run_sweep(args)
+    if sub == "strays":
+        return _run_strays(args)
     if sub != "pull":
-        print(f"archive: unsupported subcommand {sub!r} (expected 'pull', 'backfill' or 'sweep')")
+        print(
+            f"archive: unsupported subcommand {sub!r} "
+            "(expected 'pull', 'backfill', 'sweep' or 'strays')"
+        )
         return 2
     return _run_pull(args)
+
+
+def _run_strays(args: argparse.Namespace) -> int:
+    """Execute ``archive strays``: list leftover upload objects, and with ``--apply`` delete
+    exactly that list. Exit 0 when the listing (and any delete) completed, 1 if a delete
+    failed, 2 if the backend cannot list."""
+    from datetime import datetime, timezone
+
+    from ..utils.storage_backend import StorageBackendError
+    from . import strays
+
+    backend = _backend_from_args(args)
+    if not hasattr(backend, "list_strays"):
+        print("archive strays: needs an rclone backend (--rclone-remote)")
+        return 2
+    try:
+        entries = backend.list_strays()
+    except StorageBackendError as exc:
+        print(f"archive strays: {exc}")
+        return 2
+    report = strays.find_strays(
+        entries, now=datetime.now(timezone.utc), min_age_s=int(args.min_age_hours * 3600)
+    )
+    for s in report.listed:
+        print(f"  {s.size:>12}  {s.modtime}  {s.rel_key}")
+    if args.apply:
+        strays.remove_strays(backend, report)
+        for s in report.failed:
+            print(f"  NOT REMOVED  {s.rel_key}")
+    print(
+        ("archive strays: " if args.apply else "archive strays (list only): ")
+        + report.summary(applied=bool(args.apply))
+    )
+    return 1 if report.failed else 0
 
 
 def _run_sweep(args: argparse.Namespace) -> int:
@@ -275,7 +314,8 @@ def _add_archive_selector_args(p: argparse.ArgumentParser) -> None:
 
 
 def parse_archive_argv(argv: List[str]) -> argparse.Namespace:
-    """Parse ``archive <subcommand>`` — ``pull`` (read), ``backfill`` + ``sweep`` (write)."""
+    """Parse ``archive <subcommand>``: ``pull`` (read), ``backfill`` + ``sweep`` (write),
+    ``strays`` (lists; ``--apply`` deletes)."""
     parser = argparse.ArgumentParser(prog="podcast_scraper archive")
     sub = parser.add_subparsers(dest="archive_subcommand", required=True)
 
@@ -368,6 +408,28 @@ def parse_archive_argv(argv: List[str]) -> argparse.Namespace:
         "--dry-run",
         action="store_true",
         help="Report what would be reclaimed and how much. Deletes nothing.",
+    )
+
+    strays_p = sub.add_parser(
+        "strays",
+        help="List leftover upload objects in the cold archive; --apply deletes that list",
+        description=(
+            "List every `.partial` rclone left and every attempt's `.upload` temporary under "
+            "the base path that is older than --min-age-hours (#216). Without --apply nothing "
+            "is deleted. With --apply, exactly the objects listed in this run are deleted, one "
+            "at a time. Run --apply only on the operator's go, after reading the list."
+        ),
+    )
+    _add_archive_source_args(strays_p, label="source")
+    strays_p.add_argument(
+        "--min-age-hours",
+        dest="min_age_hours",
+        type=float,
+        default=24.0,
+        help="List only objects older than this (default 24), so no live upload is touched.",
+    )
+    strays_p.add_argument(
+        "--apply", action="store_true", help="Delete the listed objects. Default: list only."
     )
 
     ns = parser.parse_args(argv)

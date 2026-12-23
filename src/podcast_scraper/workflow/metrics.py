@@ -296,6 +296,8 @@ class Metrics:
     _episode_download_retry_lock: threading.Lock = field(
         default_factory=threading.Lock, init=False, repr=False
     )
+    # Cold-archive uploads that failed after every attempt (batch 4 item 216).
+    audio_archive_upload_failures: int = 0
     transcribe_time_by_episode: Dict[int, float] = field(
         default_factory=dict
     )  # Actual transcription only; omitted when transcript cache hit (no API transcribe)
@@ -831,6 +833,11 @@ class Metrics:
         with self._episode_download_retry_lock:
             self.episode_download_retries += 1
             self.episode_download_retry_sleep_seconds += max(0.0, sleep_sec)
+
+    def record_audio_archive_upload_failure(self) -> None:
+        """Record one cold-archive upload that failed after its last attempt."""
+        with self._episode_download_retry_lock:
+            self.audio_archive_upload_failures += 1
 
     def record_download_media_time(self, duration: float, episode_idx: int) -> None:
         """Record time spent downloading media for an episode (by episode.idx).
@@ -1752,6 +1759,7 @@ class Metrics:
             "episode_download_retry_sleep_seconds": round(
                 self.episode_download_retry_sleep_seconds, 3
             ),
+            "audio_archive_upload_failures": self.audio_archive_upload_failures,
             "transcripts_downloaded": self.transcripts_downloaded,
             "transcripts_transcribed": self.transcripts_transcribed,
             "episodes_summarized": self.episodes_summarized,

@@ -33,10 +33,11 @@ import os
 import re
 import shutil
 import subprocess
+import time
 import uuid
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Callable, List, Optional, Sequence
+from typing import Callable, List, Optional, Sequence, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +45,27 @@ logger = logging.getLogger(__name__)
 # single-object copy of a ~50 MB episode is well under this; the ceiling guards
 # against a hung network mount stalling the pipeline.
 DEFAULT_RCLONE_TIMEOUT_S = 300
+
+# Uploads (batch 4 item 216). Prod's 390 December uploads: a median of 4.2 s, and
+# 2.47 GB and 2.92 GB files in 105.6 s and 57.1 s; the 10 that timed out were 11-126 MB, all in
+# one night-time window (00:36-02:38Z). They were stalls, not large files, so rclone's own idle
+# timeout ends a transfer that moves no data for this long, and the wall timeout is a backstop.
+UPLOAD_IDLE_TIMEOUT_S = 60
+# The wall timeout: the file's size at 5 Mbit/s, a rate far below every measured upload, with the
+# old flat 300 s as its floor. The cap bounds what one episode can hold the pipeline for; the two
+# largest December files finished in under 2% of it.
+UPLOAD_MIN_BYTES_PER_S = 625_000
+UPLOAD_TIMEOUT_FLOOR_S = DEFAULT_RCLONE_TIMEOUT_S
+UPLOAD_TIMEOUT_CAP_S = 7200
+# Stalls cluster in a window, so the waits between attempts are long enough to leave it.
+UPLOAD_ATTEMPTS = 3
+UPLOAD_BACKOFF_S = (60, 300)
+
+
+def upload_timeout_s(size_bytes: int) -> int:
+    """The wall timeout for uploading ``size_bytes``: see ``UPLOAD_MIN_BYTES_PER_S``."""
+    scaled = -(-max(0, int(size_bytes)) // UPLOAD_MIN_BYTES_PER_S)
+    return min(UPLOAD_TIMEOUT_CAP_S, max(UPLOAD_TIMEOUT_FLOOR_S, scaled))
 
 
 class StorageBackendError(RuntimeError):
@@ -188,6 +210,7 @@ class RcloneStorageBackend(StorageBackend):
         timeout_s: int = DEFAULT_RCLONE_TIMEOUT_S,
         extra_args: Optional[Sequence[str]] = None,
         runner: Optional[RcloneRunner] = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         if not remote or not str(remote).strip():
             raise StorageBackendError(
@@ -218,6 +241,7 @@ class RcloneStorageBackend(StorageBackend):
         self.timeout_s = int(timeout_s)
         self.extra_args: List[str] = list(extra_args or [])
         self._run = runner or _default_runner
+        self._sleep = sleep
         # Fail loud on a missing binary — never silently degrade to "no archive".
         # Skipped when a runner is injected (tests supply their own rclone).
         if runner is None and shutil.which(self.rclone_bin) is None:
@@ -235,9 +259,9 @@ class RcloneStorageBackend(StorageBackend):
         path = f"{self.base_path}/{key}" if self.base_path else key
         return f"{self.remote}:{path}"
 
-    def _rclone(self, *args: str) -> "subprocess.CompletedProcess":
+    def _rclone(self, *args: str, timeout: Optional[int] = None) -> "subprocess.CompletedProcess":
         cmd = [self.rclone_bin, *args, *self.extra_args]
-        return self._run(cmd, self.timeout_s)
+        return self._run(cmd, timeout or self.timeout_s)
 
     def _lsjson_size(self, rel_key: str) -> Optional[int]:
         """Positive byte size of the object at ``rel_key`` via ``rclone lsjson``, else None.
@@ -276,57 +300,149 @@ class RcloneStorageBackend(StorageBackend):
         return self._lsjson_size(rel_key)
 
     def upload(self, src_path: str, rel_key: str) -> bool:
-        """``rclone copyto`` ``src_path`` to ``rel_key`` (dedupe by existence). Return success."""
+        """Put ``src_path`` at ``rel_key`` (dedupe by existence), in up to ``UPLOAD_ATTEMPTS``
+        attempts. Each attempt uploads to a temporary key of its own, checks the stored size
+        against the file, and only then moves it into place, so the real key never holds a part
+        of a file. Return success."""
         if not src_path or not os.path.isfile(src_path):
             return False
         try:
-            if os.path.getsize(src_path) <= 0:
-                return False
+            size = os.path.getsize(src_path)
         except OSError:
             return False
-        if self.exists(rel_key):
-            return True  # already archived (dedupe)
+        if size <= 0:
+            return False
+        wall = upload_timeout_s(size)
+        for attempt in range(1, UPLOAD_ATTEMPTS + 1):
+            # Checked before every attempt: a concurrent upload of the same guid may have landed.
+            if self.exists(rel_key):
+                return True
+            if self._upload_attempt(src_path, rel_key, size, wall, attempt):
+                return True
+            if attempt < UPLOAD_ATTEMPTS:
+                self._sleep(UPLOAD_BACKOFF_S[attempt - 1])
+        logger.error(
+            "audio archive (rclone): upload of %s -> %s failed after %d attempts",
+            src_path,
+            self._target(rel_key),
+            UPLOAD_ATTEMPTS,
+        )
+        return False
+
+    def _upload_attempt(
+        self, src_path: str, rel_key: str, size: int, wall: int, attempt: int
+    ) -> bool:
         target = self._target(rel_key)
+        # Unique per attempt, so concurrent uploads of one guid never share a temporary object.
+        temp_key = f"{str(rel_key).strip().lstrip('/')}.{uuid.uuid4().hex[:8]}.upload"
+        temp = self._target(temp_key)
         # rclone (v1.75.2, the image's pin) uploads to `<name>.<8 hex><suffix>` and renames it
         # when done. Killed by our timeout it cannot clean up, and the partial stays in the
         # archive (prod, 2026-12-11: `2dd77cea….bin.931ee77b.partial`, batch 3 item 37). A suffix
         # of this upload's own lets a failure delete exactly its partial, never another upload's.
         # rclone refuses a suffix longer than 16 characters: `.` + 7 hex + `.partial` is 16.
         suffix = f".{uuid.uuid4().hex[:7]}.partial"
+        idle = f"{UPLOAD_IDLE_TIMEOUT_S}s"
         try:
-            proc = self._rclone("copyto", src_path, target, "--partial-suffix", suffix)
+            proc = self._rclone(
+                "copyto",
+                src_path,
+                temp,
+                "--partial-suffix",
+                suffix,
+                "--timeout",
+                idle,
+                timeout=wall,
+            )
         except (subprocess.TimeoutExpired, OSError) as exc:
             logger.error(
-                "audio archive (rclone): upload timed out/failed %s -> %s: %s",
+                "audio archive (rclone): upload attempt %d timed out/failed %s -> %s: %s",
+                attempt,
                 src_path,
                 target,
                 exc,
             )
-            self._remove_partial(rel_key, suffix)
+            self._discard(temp_key, suffix, attempt)
             return False
         if proc.returncode != 0:
             logger.error(
-                "audio archive (rclone): upload failed %s -> %s (rc=%s): %s",
+                "audio archive (rclone): upload attempt %d failed %s -> %s (rc=%s): %s",
+                attempt,
                 src_path,
                 target,
                 proc.returncode,
                 (proc.stderr or "").strip()[:400],
             )
-            self._remove_partial(rel_key, suffix)
+            self._discard(temp_key, suffix, attempt)
+            return False
+        stored = self.size(temp_key)
+        if stored != size:
+            logger.error(
+                "audio archive (rclone): upload attempt %d stored %s bytes of %d for %s; not moved",
+                attempt,
+                stored,
+                size,
+                target,
+            )
+            self._discard(temp_key, suffix, attempt)
+            return False
+        try:
+            proc = self._rclone("moveto", temp, target)
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            logger.error(
+                "audio archive (rclone): move into place failed, attempt %d %s: %s",
+                attempt,
+                target,
+                exc,
+            )
+            self._discard(temp_key, suffix, attempt)
+            return False
+        if proc.returncode != 0:
+            logger.error(
+                "audio archive (rclone): move into place failed, attempt %d %s (rc=%s): %s",
+                attempt,
+                target,
+                proc.returncode,
+                (proc.stderr or "").strip()[:400],
+            )
+            self._discard(temp_key, suffix, attempt)
             return False
         return True
 
-    def _remove_partial(self, rel_key: str, suffix: str) -> None:
-        """Delete what a failed upload to ``rel_key`` left under its own partial *suffix*. A
-        failure here is logged with the path pattern, so the stray can be found by hand."""
+    def _discard(self, temp_key: str, suffix: str, attempt: int) -> None:
+        """Delete a failed attempt's temporary object, if it was written, and its partial."""
+        if self.exists(temp_key):
+            temp = self._target(temp_key)
+            try:
+                proc = self._rclone("deletefile", temp)
+                failed = proc.returncode != 0
+            except (subprocess.TimeoutExpired, OSError):
+                failed = True
+            if failed:
+                logger.error("audio archive (rclone): could not delete the temporary %s", temp)
+        self._remove_partial(temp_key, suffix, attempt)
+
+    def _remove_partial(self, rel_key: str, suffix: str, attempt: int = 1) -> None:
+        """Delete what a failed upload to ``rel_key`` left under its own partial *suffix*, and log
+        what it removed, or that there was nothing. A failure here is logged with the path
+        pattern, so the stray can be found by hand."""
         key = str(rel_key).strip().lstrip("/")
         folder, _, name = key.rpartition("/")
         # rclone filter globs treat * ? [ ] { } and \ as special; the archive's names are a hex
         # digest and an extension, escaped anyway so a name can never widen the match.
         pattern = "/" + re.sub(r"([*?\[\]{}\\])", r"\\\1", name) + ".*" + suffix
         where = self._target(folder) if folder else f"{self.remote}:{self.base_path}"
+        scope = ("--include", pattern, "--max-depth", "1")
+        found = self._list_partials(scope, where)
+        if found == []:
+            logger.info(
+                "audio archive (rclone): no partial left by upload attempt %d of %s",
+                attempt,
+                name[:16],
+            )
+            return
         try:
-            proc = self._rclone("delete", where, "--include", pattern, "--max-depth", "1")
+            proc = self._rclone("delete", *scope, where)
         except (subprocess.TimeoutExpired, OSError) as exc:
             logger.error(
                 "audio archive (rclone): could not remove the failed upload's partial %s%s: %s",
@@ -344,6 +460,58 @@ class RcloneStorageBackend(StorageBackend):
                 proc.returncode,
                 (proc.stderr or "").strip()[:400],
             )
+            return
+        if found:
+            logger.info(
+                "audio archive (rclone): removed %d partial(s) of %s, %d bytes, upload attempt %d",
+                len(found),
+                name[:16],
+                sum(found),
+                attempt,
+            )
+
+    def list_strays(self) -> List[Tuple[str, int, str]]:
+        """Every leftover upload object under the base path: a ``.partial`` rclone left, or an
+        attempt's ``.upload`` temporary. ``(rel_key, size, modtime)``; raises
+        ``StorageBackendError`` when the listing fails, so a failed listing never reads as
+        "nothing to remove"."""
+        root = f"{self.remote}:{self.base_path}"
+        args = ["lsjson", "-R", "--files-only", "--include", "*.partial", "--include", "*.upload"]
+        try:
+            proc = self._rclone(*args, root)
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            raise StorageBackendError(f"listing {root} failed: {exc}") from exc
+        if proc.returncode != 0:
+            raise StorageBackendError(f"listing {root} failed (rc={proc.returncode})")
+        try:
+            entries = json.loads(proc.stdout or "[]")
+        except (ValueError, TypeError) as exc:
+            raise StorageBackendError(f"listing {root} was not JSON") from exc
+        return [
+            (str(e["Path"]), int(e.get("Size", 0) or 0), str(e.get("ModTime", "")))
+            for e in entries
+            if isinstance(e, dict) and e.get("Path") and not e.get("IsDir", False)
+        ]
+
+    def delete_key(self, rel_key: str) -> bool:
+        """``rclone deletefile`` the one object at ``rel_key``. Return success."""
+        try:
+            proc = self._rclone("deletefile", self._target(rel_key))
+        except (subprocess.TimeoutExpired, OSError):
+            return False
+        return proc.returncode == 0
+
+    def _list_partials(self, scope: Sequence[str], where: str) -> Optional[List[int]]:
+        """The sizes of the objects ``scope`` names in ``where``; None when the listing failed,
+        in which case the delete still runs and only its failure is logged."""
+        try:
+            proc = self._rclone("lsjson", "--files-only", *scope, where)
+            entries = json.loads(proc.stdout or "[]") if proc.returncode == 0 else None
+        except (subprocess.TimeoutExpired, OSError, ValueError, TypeError):
+            return None
+        if not isinstance(entries, list):
+            return None
+        return [int(e.get("Size", 0) or 0) for e in entries if isinstance(e, dict)]
 
     def download(self, rel_key: str, dest_path: str) -> bool:
         """``rclone copyto`` the object at ``rel_key`` into ``dest_path``. Return success."""

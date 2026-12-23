@@ -370,6 +370,9 @@ def _download_or_reuse_media(
             pre_existing = False
 
         stored = audio_cache.store_via(archive, guid, temp_media)
+        if not stored and pipeline_metrics is not None:
+            # The backend has retried; this is the final failure, counted once (#216).
+            pipeline_metrics.record_audio_archive_upload_failure()
         if stored:
             logger.info(
                 "    [#947] audio archive STORE (guid=%s) -> %s via %s",
