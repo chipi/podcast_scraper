@@ -1235,6 +1235,44 @@ def test_verify_fails_when_a_rebuilt_map_is_not_the_record_s(
     assert not ok and f"ad map of item {c}" in message
 
 
+def test_verify_fails_when_a_rebuilt_maps_ad_free_body_is_not_raw_less_its_ranges(
+    engine: Engine, applied: Applied
+) -> None:
+    c = applied.w["c"]
+    _mutate(
+        engine,
+        "update corpus.segments set text = text || 'x' where document_id = :d and seq = 0",
+        d=c.docs["adfree"],
+    )
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and f"ad map of item {c.item}: the ad-free body is not the raw body" in message
+
+
+def test_verify_fails_when_a_map_the_record_rebuilds_was_not_written(
+    engine: Engine, applied: Applied
+) -> None:
+    d = applied.w["d"].item
+    applied.migration.rebuilt_maps = {**applied.migration.rebuilt_maps, d: dict(REBUILT_C)}
+    ok, message = _verify(engine, applied.migration)
+    assert (
+        not ok and f"ad map of item {d}: the record rebuilds it, and it was not written" in message
+    )
+
+
+def test_verify_fails_when_a_rebuilt_maps_roll_point_is_not_the_records(
+    engine: Engine, applied: Applied
+) -> None:
+    c = applied.w["c"].item
+    _mutate(
+        engine,
+        "update corpus.podcast_ad_maps set body = jsonb_set(body, '{preroll_cut_end}', '3')"
+        " where item_id = :i",
+        i=c,
+    )
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and f"ad map of item {c}: preroll_cut_end" in message
+
+
 # Item 273 on the clone (admap_273.py): a pre-roll range [0, 88) built before 0080 renamed seq 0's
 # label 6 characters longer; today's ad-free body is the raw one without its first 94.
 _STALE_273 = {
@@ -1243,7 +1281,7 @@ _STALE_273 = {
     "excised_ranges": [[0, 3]],
     "excised_texts": ["A: "],
     "preroll_cut_end": 3,
-    "postroll_cut_start": None,
+    "postroll_cut_start": 8,
     "preroll_pattern_hits": 1,
 }
 _RAW_273 = "Ad: buy boots. Host: Real talk begins."

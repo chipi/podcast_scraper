@@ -207,6 +207,23 @@ def body_sha256(texts: Sequence[str]) -> str:
     return hashlib.sha256("".join(texts).encode("utf-8")).hexdigest()
 
 
+def _rebuilt_points(
+    item: int, body: Mapping[str, Any], spec: Mapping[str, Any], ranges: Sequence[Sequence[int]]
+) -> List[str]:
+    """A rebuilt map's pre- and post-roll points after the cut: each is the edge of the range the
+    record named it on, as that range now stands, or None where the record has none."""
+    out = []
+    for key, side in (("preroll_cut_end", 1), ("postroll_cut_start", 0)):
+        named = spec[key]
+        edges = [r[side] for r in spec["excised_ranges"]]
+        want = (
+            None if named is None or len(ranges) != len(edges) else ranges[edges.index(named)][side]
+        )
+        if body.get(key) != want:
+            out.append(f"ad map of item {item}: {key} is {body.get(key)}, the record's is {want}")
+    return out
+
+
 def rebuilt_map(
     body: Mapping[str, Any], spec: Mapping[str, Any], raw: str, adfree: str
 ) -> Dict[str, Any]:
@@ -986,6 +1003,7 @@ class _Verify:
                 old_ranges = [list(r) for r in spec["excised_ranges"]]
                 old_texts = [old_raw[a:b] for a, b in old_ranges]
                 out += self._adfree_is_raw_less(item, raw, ranges, int(before["document_id"]))
+                out += _rebuilt_points(item, body, spec, ranges)
             if raw_doc is None or not len(ranges) == len(texts) == len(old_ranges) == len(
                 old_texts
             ):
