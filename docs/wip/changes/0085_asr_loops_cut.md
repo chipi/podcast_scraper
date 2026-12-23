@@ -102,7 +102,23 @@ Reading list:
   follow the registered rule as it stands). It is flagged on speed alone (`final.py:7`,
   `wps > 5`, at 5.2) with no repeating unit, and it is not among the 185 labelled cases. The other
   no-unit item, 3243 (9.8 words/s), is labelled a hallucination by both labellers. The speed bar
-  is 5 words per second (`final.py:7`); the study's line 15 still gives the first draft's 6.
+  is 5 words per second (`final.py:7`); the study's §1 says so since eval-data `f6d979e8`, and
+  names the code as the rule wherever the text differs.
+- **The cut's shape on the raw rows** (`0085_asr_loops_cut/cut_shape.py`, exact placement):
+
+  ```text
+  items 134; segments touched 862
+  dropped whole 805
+  trimmed 57 on 53 items
+  items by trimmed segments: [(0, 81), (1, 49), (2, 4)]
+  items with no segment dropped 30; rows renumbered after a drop 2258; loops reaching the document's last segment 65
+  ```
+
+  A trimmed segment holds loop words and other words: the passage's first unit, or speech
+  before or after the loop. Dropping only whole segments would leave 2,875 of the 6,673 loop
+  words (43%) in those 57 segments, which also hold 515 other words. Trimming touches the 6
+  ad-free evidence rows and 19 search chunks that start or end in them (offsets move). 0082
+  never trimmed a segment's text, so this is a new operation: asked of database 2026-12-23.
 - **The loops in the ad-free document** (`0085_asr_loops_cut/adfree_map.py`, on the exact
   placement): of the 862 raw segments the 134 loops touch, 854 are in the current ad-free document
   with the same `(start_ms, end_ms, text)`, and 8 are not there at all, the ad cut having dropped
