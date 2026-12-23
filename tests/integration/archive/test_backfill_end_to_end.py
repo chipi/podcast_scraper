@@ -128,6 +128,21 @@ class TestRealRun:
         assert audio_cache.fetch_into(LocalStorageBackend(archive), "guid-1", str(dest))
         assert dest.read_bytes() == _AUDIO
 
+    def test_a_transcript_only_episode_is_skipped_and_counted(
+        self, corpus: Path, tmp_path: Path, cdn: str, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        meta = next(corpus.glob("feeds/Hard Fork/run_*/metadata/*.metadata.json"))
+        doc = json.loads(meta.read_text(encoding="utf-8"))
+        doc["content"].update(transcript_source="direct_download", audio_relpath=None)
+        meta.write_text(json.dumps(doc), encoding="utf-8")
+        archive = tmp_path / "archive"
+        assert _run(corpus, archive) == 0
+        assert "1 skipped_transcript_only" in capsys.readouterr().out
+        key = rel_key_for_guid("guid-1", ".mp3")
+        assert key is not None and not (archive / key).exists()
+        other = rel_key_for_guid("guid-2", ".mp3")
+        assert other is not None and (archive / other).is_file()
+
     def test_a_second_run_stores_nothing_new(self, corpus: Path, tmp_path: Path) -> None:
         archive = tmp_path / "archive"
         assert _run(corpus, archive) == 0

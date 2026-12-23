@@ -82,6 +82,8 @@ def _iter_corpus_episodes(corpus_dir: str) -> List[Dict[str, Any]]:
             "feed_id": feed.get("feed_id") or "",
             "media_url": content.get("media_url") or "",
             "media_type": content.get("media_type") or "",
+            "transcript_source": content.get("transcript_source"),
+            "audio_relpath": content.get("audio_relpath"),
         }
     return list(by_guid.values())
 
