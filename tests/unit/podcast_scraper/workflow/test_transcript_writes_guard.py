@@ -482,6 +482,10 @@ ALLOWED_BY_CATEGORY: Dict[str, Dict[Tuple[str, str], str]] = {
             "appends to `<corpus_dir>/.podcast_scraper/audio-archive-provenance.jsonl` "
             "(_provenance_path); a constant name."
         ),
+        ("archive/replace.py", "_append_receipt"): (
+            "appends to `<corpus_dir>/.podcast_scraper/audio-archive-replacements.jsonl` "
+            "(_receipts_path); a constant name."
+        ),
         ("archive/backfill.py", "_download"): (
             "writes the audio fetched from a URL to dest_path, which the caller builds as "
             "`<mkdtemp>/audio<ext>`."
@@ -516,6 +520,10 @@ ALLOWED_BY_CATEGORY: Dict[str, Dict[Tuple[str, str], str]] = {
         ),
         ("utils/storage_backend.py", "LocalStorageBackend.download"): (
             "copies an archived audio object to dest_path, the run's temp media path."
+        ),
+        ("utils/storage_backend.py", "LocalStorageBackend.replace"): (
+            "copies a media file over the archive key `_path(rel_key)` through a `.upload` "
+            "sibling, after a size and sha256 check; audio archive objects."
         ),
         ("utils/storage_backend.py", "LocalStorageBackend.upload"): (
             "copies a media file to the archive key `_path(rel_key)` through a `.tmp`; "
@@ -768,6 +776,10 @@ ALLOWED_BY_CATEGORY: Dict[str, Dict[Tuple[str, str], str]] = {
             "writes each stored LLM reply to `<out_dir>/<_file_name(natural_id)>` (mode "
             "0600) and `<out_dir>/<MANIFEST>`; snapshot files in the `out_dir` the caller "
             "passes."
+        ),
+        ("upgrade/migrations/m0086_audio_provenance_cold_mismatch.py", "_write"): (
+            "rewrites `<root>/.podcast_scraper/audio-archive-provenance.jsonl` "
+            "(PROVENANCE_REL) through `<name>.tmp`; a constant name."
         ),
         ("upgrade/outcome_hook.py", "_accepted"): (
             "writes `<root>/<OUT_DIR>/<name>.plan-diff.json` (OUT_DIR is "
