@@ -21,6 +21,8 @@ from typing import (
     Callable,
     cast,
     Dict,
+    get_args,
+    get_origin,
     Iterator,
     List,
     Mapping,
@@ -649,6 +651,14 @@ def validate_args(args: argparse.Namespace) -> None:
 
     if errors:
         raise ValueError("Invalid input parameters:\n  " + "\n  ".join(errors))
+
+
+def _config_choices(field: str) -> List[str]:
+    """Values ``Config`` accepts for a provider field, so the CLI cannot drift from it."""
+    annotation = config.Config.model_fields[field].annotation
+    if get_origin(annotation) is Union:
+        (annotation,) = [a for a in get_args(annotation) if a is not type(None)]
+    return list(get_args(annotation))
 
 
 def _add_cache_arguments(parser: argparse.ArgumentParser) -> None:
@@ -1358,15 +1368,7 @@ def _add_transcription_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--transcription-provider",
-        choices=[
-            "whisper",
-            "openai",
-            "gemini",
-            "mistral",
-            "deepgram",
-            "groq",
-            "tailnet_dgx_whisper",
-        ],
+        choices=_config_choices("transcription_provider"),
         default="whisper",
         help=(
             "Transcription provider to use (default: whisper). "
@@ -1530,16 +1532,7 @@ def _add_metadata_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--kg-extraction-provider",
-        choices=[
-            "transformers",
-            "openai",
-            "gemini",
-            "grok",
-            "mistral",
-            "deepseek",
-            "anthropic",
-            "ollama",
-        ],
+        choices=_config_choices("kg_extraction_provider"),
         default=None,
         dest="kg_extraction_provider",
         help="When kg_extraction_source is provider, which backend runs extract_kg_graph "
@@ -1554,32 +1547,14 @@ def _add_metadata_arguments(parser: argparse.ArgumentParser) -> None:
     parser.set_defaults(kg_merge_pipeline_entities=True)
     parser.add_argument(
         "--quote-extraction-provider",
-        choices=[
-            "transformers",
-            "openai",
-            "gemini",
-            "grok",
-            "mistral",
-            "deepseek",
-            "anthropic",
-            "ollama",
-        ],
+        choices=_config_choices("quote_extraction_provider"),
         default=None,
         dest="quote_extraction_provider",
         help="GIL quote extraction (QA) provider; same as summary (default: transformers).",
     )
     parser.add_argument(
         "--entailment-provider",
-        choices=[
-            "transformers",
-            "openai",
-            "gemini",
-            "grok",
-            "mistral",
-            "deepseek",
-            "anthropic",
-            "ollama",
-        ],
+        choices=_config_choices("entailment_provider"),
         default=None,
         dest="entailment_provider",
         help="Provider for GIL entailment (NLI). Same backends as summary (default: transformers).",
@@ -1632,7 +1607,7 @@ def _add_speaker_detection_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--speaker-detector-provider",
-        choices=["spacy", "openai", "gemini", "anthropic", "mistral", "grok", "deepseek", "ollama"],
+        choices=_config_choices("speaker_detector_provider"),
         default="spacy",
         help="Speaker detection provider to use (default: spacy)",
     )
@@ -1738,16 +1713,7 @@ def _add_summarization_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--summary-provider",
-        choices=[
-            "transformers",
-            "openai",
-            "gemini",
-            "anthropic",
-            "mistral",
-            "grok",
-            "deepseek",
-            "ollama",
-        ],
+        choices=_config_choices("summary_provider"),
         default="transformers",
         help="Summary provider to use (default: transformers)",
     )
