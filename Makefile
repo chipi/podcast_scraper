@@ -446,9 +446,9 @@ security-bandit:
 #                    torchcodec<0.15 cap, and divergence from the baked stack-test image. Do it as a
 #                    deliberate ML-stack pass, not a drive-by here.
 #   CVE-2026-137940 (pillow 13.0.0)    — ImageMath division and modulo; no fixed release, and no repo
-#                    uses ImageMath. Ignored for this deploy on the operator's ruling (2026-12-22);
-#                    the reason in full is beside make quality's ignore below.
-#                    TODO(CVE-2026-137940): batch 4; remove when pillow ships a fix.
+#                    uses ImageMath. Ignored on the operator's ruling (2026-12-23) until pillow
+#                    ships a fix; the reason in full is beside make quality's ignore below.
+#                    TODO(CVE-2026-137940): remove when pillow ships a fix.
 # Blocking on CI, advisory locally — decided by $CI, which every CI provider sets.
 #
 # The findings are identical either way; what differs is whether they halt the run. On CI they
@@ -639,9 +639,10 @@ quality: complexity deadcode docstrings spelling
 	# CVE-2026-137940 (pillow <=13.0.0, GHSA-rr9w-vmjp-9cg9): ImageMath integer division and
 	# modulo can raise a hardware exception. Not reached here: no file uses ImageMath (git grep
 	# on Public, Common, Player and Studio main, infra and homelab, 2026-12-22); Public imports
-	# PIL for the OG card and corpus artwork only. No fixed release exists. Ignored for this
-	# deploy on the operator's ruling (2026-12-22).
-	# TODO(CVE-2026-137940): batch 4; remove when pillow ships a fix.
+	# PIL for the OG card and corpus artwork only, and tests/unit/podcast_scraper/
+	# test_no_pil_imagemath.py fails if src/ ever names ImageMath. No fixed release exists
+	# (13.0.0 is the latest). Ignored on the operator's ruling (2026-12-23) until one ships.
+	# TODO(CVE-2026-137940): remove when pillow ships a fix.
 	#
 	# PYSEC-2026-161 (starlette<1.0.1, Host-header URL-path poisoning, GHSA-86qp-5c8j-p5mr):
 	# Not exploitable in this codebase — grep -rn 'request.url.path' src/ is empty;
