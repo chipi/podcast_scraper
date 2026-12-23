@@ -347,8 +347,12 @@ The later rounds, by item and round (words): 273 r2 (15); 687 r2 (48), r3 (46); 
 r3 (19); 3185 r2 (18); 3407 r2 (29); 3484 r2 (42). Their positions, `loop_words`, `wps`,
 `period` and the test that fired are in section 1's table.
 
-**Rows, by document** (the cut's final edit per segment; 4 segments are trimmed in two rounds
-and count once):
+**Rows, by document** (the cut's final edit per segment). Reconciled with the rounds
+(`rounds.jsonl`, raw): trims 57 in round 1 + 6 in later rounds = 63 edits. 3 segments are
+trimmed in two rounds (3407 seq 105 in rounds 1 and 2, 3484 seq 76 in rounds 1 and 2, 2565
+seq 18 in rounds 2 and 3) and count once, and 1 is trimmed and then dropped (2565 seq 24,
+trimmed in round 1, dropped in round 2), so it counts as dropped: 63 − 3 − 1 = 59 trimmed.
+Drops: 805 + 58 = 863, no segment dropped twice.
 
 | Rows | Raw | Ad-free |
 | --- | --- | --- |
