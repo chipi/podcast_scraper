@@ -7,6 +7,8 @@ concurrent-cold-init segfault).
 
 from __future__ import annotations
 
+import os
+import shutil
 import threading
 from pathlib import Path
 
@@ -53,6 +55,11 @@ def test_prewarm_opens_read_tables(tmp_path: Path) -> None:
     assert set(b.opened) == {"segment", "insight", "aux"}
 
 
+def _bump_mtime(path: Path) -> None:
+    st = path.stat()
+    os.utime(path, (st.st_atime, st.st_mtime + 10))
+
+
 def test_rebuilds_when_index_dir_changes(tmp_path: Path) -> None:
     calls = {"n": 0}
 
@@ -61,14 +68,84 @@ def test_rebuilds_when_index_dir_changes(tmp_path: Path) -> None:
         return _FakeBackend(f"b{calls['n']}")
 
     b1 = index_pool.get_lance_backend(tmp_path, build)
-    # Bump the dir mtime to simulate a reindex; the pool must rebuild.
-    import os
-
-    st = tmp_path.stat()
-    os.utime(tmp_path, (st.st_atime, st.st_mtime + 10))
+    # Bump the dir mtime to simulate a reindex; the pool must rebuild, off the request.
+    _bump_mtime(tmp_path)
+    index_pool.get_lance_backend(tmp_path, build)
+    assert index_pool.wait_for_rewarms(5.0)
     b2 = index_pool.get_lance_backend(tmp_path, build)
     assert b1 is not b2
     assert calls["n"] == 2
+
+
+def test_a_request_after_an_index_change_answers_without_building(tmp_path: Path) -> None:
+    """Prod 2026-12-23: a search waited 11.3 s, an MCP call 20 s, on a rebuild after a reindex.
+
+    The reindex rewrites the tables in place (LanceDB versions, #1206), so the old handle
+    stays readable; the request gets it at once and one background build replaces it.
+    """
+    old = _FakeBackend("old")
+    index_pool.get_lance_backend(tmp_path, lambda: old)
+    _bump_mtime(tmp_path)
+    release = threading.Event()
+    builder_threads: list[threading.Thread] = []
+
+    def slow_build():
+        builder_threads.append(threading.current_thread())
+        release.wait(5.0)
+        return _FakeBackend("new")
+
+    got = index_pool.get_lance_backend(tmp_path, slow_build)
+    again = index_pool.get_lance_backend(tmp_path, slow_build)
+    release.set()
+    assert got is old and again is old
+    assert index_pool.wait_for_rewarms(5.0)
+    assert len(builder_threads) == 1  # one rebuild, not one per request
+    assert builder_threads[0] is not threading.current_thread()
+    assert index_pool.get_lance_backend(tmp_path, slow_build).tag == "new"
+
+
+def test_a_failed_rewarm_keeps_the_old_handle_and_retries(tmp_path: Path) -> None:
+    old = _FakeBackend("old")
+    index_pool.get_lance_backend(tmp_path, lambda: old)
+    _bump_mtime(tmp_path)
+
+    def broken():
+        raise RuntimeError("index mid-write")
+
+    assert index_pool.get_lance_backend(tmp_path, broken) is old
+    assert index_pool.wait_for_rewarms(5.0)
+    assert index_pool.get_lance_backend(tmp_path, lambda: _FakeBackend("new")) is old
+    assert index_pool.wait_for_rewarms(5.0)
+    assert index_pool.get_lance_backend(tmp_path, broken).tag == "new"
+
+
+def test_a_replaced_index_dir_is_rebuilt_on_the_request(tmp_path: Path) -> None:
+    """``index_corpus(rebuild=True)`` deletes the dir: the old handle's files are gone."""
+    index_dir = tmp_path / "lance"
+    index_dir.mkdir()
+    old = _FakeBackend("old")
+    index_pool.get_lance_backend(index_dir, lambda: old)
+    shutil.rmtree(index_dir)
+    (tmp_path / "keep-the-inode-busy").mkdir()
+    index_dir.mkdir()
+    got = index_pool.get_lance_backend(index_dir, lambda: _FakeBackend("new"))
+    assert got.tag == "new"
+
+
+def test_clear_drops_a_rewarm_in_flight(tmp_path: Path) -> None:
+    index_pool.get_lance_backend(tmp_path, lambda: _FakeBackend("old"))
+    _bump_mtime(tmp_path)
+    release = threading.Event()
+
+    def slow_build():
+        release.wait(5.0)
+        return _FakeBackend("late")
+
+    index_pool.get_lance_backend(tmp_path, slow_build)
+    index_pool.clear()
+    release.set()
+    assert index_pool.wait_for_rewarms(5.0)
+    assert index_pool.get_lance_backend(tmp_path, lambda: _FakeBackend("fresh")).tag == "fresh"
 
 
 def test_clear_forces_rebuild(tmp_path: Path) -> None:
