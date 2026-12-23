@@ -388,6 +388,28 @@ renumbered. Item 687 has no word timings and no evidence or chunk over seqs 111-
 timing, evidence and chunk numbers do not move. D1: ad maps written 132 → 134, the 2 stale maps
 rebuilt (section "The 2 ad maps" below). Nothing else moved.
 
+**Amended 2026-12-24 (eval's C11, the operator's calls in Public's chat 2026-12-23), before the
+clone dry run.** The same probes re-run with the C11 code, not a run of the migration:
+
+- **Rule 2, measured first (`partial_tail.py`):** of 143 stretches over all rounds on the 134,
+  141 have a period, and 15 end on a partial final repetition with a word after it (15 items,
+  1-9 words each, 53 in all; 3484 seq 77 is one). The operator: keep the tails. The cut now ends
+  at the last whole repetition (`asr_loops.whole_units_end`); a stretch shorter than its unit, or
+  ending the transcript, is cut whole. After it the same probe finds 0.
+- **Item 3576** keeps round 1's 2 tail words, and the rule then flags the promo line once more
+  (raw seqs 306-307, 18 words, fired on speed): a new later round, judged junk by the operator.
+  Its kept tail is followed by a 10-word remnant of the loop, under the rule's 15-word minimum;
+  the operator kept rule 2's "a word follows" test as built, and the remnant is a known residue.
+- **Rule 1:** a stretch across a join is cut when every 8-gram in it occurs in the uncut
+  transcript, and left (`LEFT_ACROSS_JOIN`, listed) when one gram exists only because of the
+  join, or when it is shorter than a gram. On the 134 at cap 4: 0 stretches across a join.
+- **What moved, cap 4 → C11** (`rounds_cap.py` 4, `predict_0085.py`, `removed_check.py`,
+  `surface_checks.py`, `reconcile_0085.py` "RECONCILE: PASS"): 15 items. Stretch words 6,925 →
+  6,890, words removed 6,926 → 6,891; later rounds 9 on 6 items → 10 on 7; raw 884 → 881
+  dropped, 55 → 56 trimmed, 3,274 → 3,189 renumbered; ad-free 878 → 875, 53 → 54, 3,249 →
+  3,164; timing words wholly cut 2,942 → 2,913. Evidence and chunks over and after a cut,
+  untranscribed entries (32), the ruled insights and quotes, and the ad maps do not move.
+
 On `rhx_clone_rebuild4`, from `0085_asr_loops_cut/rounds.py` and `predict_0085.py` (the planned cut
 in memory, read-only). Written before the migration exists. The detector port, `exact_stretch`,
 `plan_cut` and `cut_until_clear` came first, on database's rulings (section 1).
@@ -813,11 +835,45 @@ rounds with a cap of 3, all 8 stretches judged junk (the operator, database's ch
 join; the 3484 `and` cut; 273 and 2974 cut with their ad maps left for item 80 (the map is read
 for a run counter only); the four surface rulings.
 
-**Pending Eval's re-registration (2026-12-23):** database's D1 and D2 changed two of those
-rulings after this registration: the cap is 4, with item 687's fourth stretch judged junk by the
-operator, and 273 and 2974's maps are rebuilt in 0085, not left (§4's amendment). Bars 2 and 3
-below name the cap-3 integers (6,905, 864/858, 3,294/3,269, "flags exactly 1"); §4's amendment
-has the cap-4 values. The bars are Eval's to restate.
+**Re-registered 2026-12-23 (eval, the operator's go in the eval chat), before the clone dry run,
+on D1 and D2:** these replace bars 2, 3 and 5's map line below.
+
+- **Bar 2:** the dry run reproduces §4's amendment exactly:
+  - stretch words 6,925, words removed 6,926;
+  - raw 884 dropped, 55 trimmed, 3,274 renumbered; ad-free 878, 53, 3,249;
+  - later rounds 9 on 6 items, per item as listed;
+  - untranscribed entries 32; the 2 insights and 7 quotes with 7 support, 1 attribution and 20
+    mention rows; ad maps written 134; the enrichment stale set.
+
+  Off by one, and the record comes back here.
+- **Bar 3:** the reference detector, re-run on the clone's rows after the apply, flags 0 of the
+  134 and no item that wasn't flagged before.
+- **Bar 5**, replacing "273's and 2974's maps are byte-identical": each of the two rebuilt maps
+  equals an independent rebuild from the current raw and ad-free documents, made by a script
+  other than the migration's. Every excised range covers its `excised_texts` text in the new raw
+  body, and the ad-free body is byte-identical to before.
+
+C11 (eval's rules, built, predicted and tested before the dry run):
+
+1. **A stretch across a join is cut by a rule, not left.** The later-round stretch is mapped
+   back to its words' original raw positions. It is a genuine loop, and cut, if every 8-gram in
+   it also occurs, contiguous, in the uncut transcript. If any 8-gram exists only because of the
+   join, it is an artifact: not cut, listed with its id. Tests: a synthetic join artifact
+   refused; a genuine loop that spans a join cut. The count on the 134 at cap 4 is reported.
+2. **3484 seq 77's class is measured, then ruled.** Over all stretches of all rounds on the 134,
+   count those whose unit is periodic and whose stretch ends on a partial final repetition, with
+   continuing speech after it; list each by item, seq and words at stake (ids and counts only).
+   If 3484 is the only one, the 12-23 ruling stands (cut as now, a known edge). If there are
+   more, the general rule (end the cut at the last complete repetition, keep the tail) goes to
+   the operator with the count before it is built.
+3. Nothing else: C11 was those two, plus the 8-22 "no cut across a join" condition, which rule 1
+   replaces.
+
+Bars 1, 4 and 6-8 and the earlier amendments stand.
+
+**Pending Eval's restatement (2026-12-24):** C11 as built moves bar 2's integers (§4's C11
+amendment: 6,890 / 6,891; raw 881 / 56 / 3,189; ad-free 875 / 54 / 3,164; later rounds 10 on 7
+items). Bar 2 above names the pre-C11 values; it is Eval's to restate.
 
 ### Bars, measured on rhx_clone_rebuild4 before any prod step
 

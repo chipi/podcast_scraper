@@ -29,7 +29,7 @@ import re
 from bisect import bisect_left
 from collections import Counter
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 GRAM = 8
 NEAR = 300
@@ -343,7 +343,7 @@ MAX_CUT_ROUNDS = 4
 
 #: Why a transcript the rule still flags was left: the cap, or a stretch across an earlier cut.
 LEFT_AT_CAP = "still flagged after the round cap"
-LEFT_ACROSS_JOIN = "the next stretch spans an earlier cut's join"
+LEFT_ACROSS_JOIN = "the next stretch holds a gram only an earlier cut's join made"
 LEFT_UNPLACED = "flagged, but no stretch on the segments' own words"
 
 
@@ -399,23 +399,28 @@ def cut_until_clear(segments: Sequence[Segment], duration_s: float) -> CutResult
     """Cut the rule's loop, then again while the rule still flags the transcript.
 
     Stops, leaving the transcript as the rounds so far made it, when ``MAX_CUT_ROUNDS`` are cut,
-    or when the next stretch spans a join: the point where an earlier round removed words, which
-    can put side by side words that never were (Eval's condition, eval-data a4492e79). The result
-    says which, and where the stretch it did not cut lies.
+    or when the next stretch spans a join (the point where an earlier round removed words) and
+    holds a gram that only the join made: words side by side that never were (Eval's C11 rule 1,
+    record 0085). The result says which, and where the stretch it did not cut lies. A stretch
+    ending on a partial repetition with speech after it keeps that partial one
+    (:func:`whole_units_end`).
     """
     current: List[Segment] = list(segments)
     rounds: List[CutRound] = []
+    uncut = [w.word for w in segment_words(current)]
+    grams = set(zip(*[uncut[i:] for i in range(GRAM)]))
     joins: List[int] = []  # each join's index: the first word after a cut, in current words
     while True:
         loop = find_loop(current, duration_s)
         if loop is None:
             return CutResult(current, rounds)
-        _, first, last = exact_stretch(current)
+        words, first, last = exact_stretch(current)
         if first < 0:
             return CutResult(current, rounds, LEFT_UNPLACED)
+        last = whole_units_end(words, first, last, loop.period)
         if len(rounds) == MAX_CUT_ROUNDS:
             return CutResult(current, rounds, LEFT_AT_CAP, (first, last))
-        if any(first < j <= last for j in joins):
+        if any(first < j <= last for j in joins) and not _grams_in(words, first, last, grams):
             return CutResult(current, rounds, LEFT_ACROSS_JOIN, (first, last))
         plan = plan_cut(current, first, last)
         removed = removed_words(current, first, last)
@@ -426,6 +431,31 @@ def cut_until_clear(segments: Sequence[Segment], duration_s: float) -> CutResult
         gone = set(removed)
         starts = [k for k in removed if k - 1 not in gone]
         joins = sorted({j - bisect_left(removed, j) for j in joins + starts})
+
+
+def _grams_in(words: Sequence[Word], first: int, last: int, grams: Set[Tuple[str, ...]]) -> bool:
+    """Whether every ``GRAM``-gram of the stretch occurs, contiguous, in the uncut transcript: a
+    stretch across a join is then a genuine loop and is cut; one gram that only the join made is
+    an artifact (Eval's C11 rule 1, record 0085)."""
+    stretch = [w.word for w in words[first : last + 1]]
+    # Shorter than a gram, nothing shows it genuine: it is left.
+    return len(stretch) >= GRAM and all(
+        g in grams for g in zip(*[stretch[i:] for i in range(GRAM)])
+    )
+
+
+def whole_units_end(words: Sequence[Word], first: int, last: int, period: int) -> int:
+    """The stretch's last word, moved back to the end of its last whole repetition when it ends
+    on a partial one (its last ``n mod period`` words are the unit's first ones) and speech
+    follows it: those words are kept (Eval's C11 rule 2; the operator's call 2026-12-23, change
+    record 0085). A stretch that ends the transcript is cut whole."""
+    n = last - first + 1
+    tail = n % period if period > 0 else 0
+    # Shorter than one unit, the tail is the whole stretch and trivially its own start.
+    if not tail or tail == n or last + 1 >= len(words):
+        return last
+    end = [w.word for w in words[last - tail + 1 : last + 1]]
+    return last - tail if end == [w.word for w in words[first : first + tail]] else last
 
 
 def find_loop(segments: Sequence[Segment], duration_s: float) -> Optional[Loop]:

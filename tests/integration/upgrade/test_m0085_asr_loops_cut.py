@@ -2425,12 +2425,12 @@ def test_the_shipped_constants_are_the_records_integers_and_ids() -> None:
     assert m.EXPECTED_FLAGGED == ()
     assert m.SHRUNK_RANGE_ITEMS == (503, 2601)
     expected = m.EXPECTED_COUNTS
-    assert expected["stretch_words"] == 6925 and expected["words_removed"] == 6926
-    assert (expected["raw_segments_dropped"], expected["raw_segments_trimmed"]) == (884, 55)
-    assert (expected["adfree_segments_dropped"], expected["adfree_segments_trimmed"]) == (878, 53)
+    assert expected["stretch_words"] == 6890 and expected["words_removed"] == 6891
+    assert (expected["raw_segments_dropped"], expected["raw_segments_trimmed"]) == (881, 56)
+    assert (expected["adfree_segments_dropped"], expected["adfree_segments_trimmed"]) == (875, 54)
     assert (expected["raw_segments_renumbered"], expected["adfree_segments_renumbered"]) == (
-        3274,
-        3249,
+        3189,
+        3164,
     )
     assert (expected["raw_documents"], expected["adfree_documents"]) == (134, 132)
     assert (expected["evidence_over_cut"], expected["evidence_after_cut"]) == (8, 908)
@@ -2444,8 +2444,8 @@ def test_the_shipped_constants_are_the_records_integers_and_ids() -> None:
     assert expected["untranscribed_entries"] == 32
     assert (expected["admaps_written"], expected["admaps_rebuilt"]) == (134, 2)
     assert expected["items_left_at_cap"] == 0
-    assert (expected["admap_ranges_shrunk"], expected["timing_words_removed"]) == (2, 2942)
-    assert expected["later_rounds"] == 9
+    assert (expected["admap_ranges_shrunk"], expected["timing_words_removed"]) == (2, 2913)
+    assert expected["later_rounds"] == 10
     assert sum(len(v) for v in m.RULED_EVIDENCE.values()) == 7
 
 

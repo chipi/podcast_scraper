@@ -196,6 +196,37 @@ def test_cut_until_clear_cuts_once_for_one_loop():
     assert (clean.segments, clean.rounds, clean.left) == (_segments(SPEECH), [], None)
 
 
+#: A loop of "go on" whose last repetition stops after "go", then speech the loop did not say.
+TRUNCATED = SPEECH + ["Guest: " + "go on " * 12 + "go and then the river flooded the old town."]
+
+
+def test_a_cut_ends_at_the_last_whole_repetition_and_keeps_a_truncated_one():
+    # Eval's C11 rule 2, the operator's call 2026-12-23 (record 0085): the words of a partial
+    # last unit, with speech after them, are kept.
+    words, first, last = asr_loops.exact_stretch(_segments(TRUNCATED))
+    loop = asr_loops.find_loop(_segments(TRUNCATED), 30.0)
+    assert loop is not None and loop.period == 2
+    assert (last - first + 1) % 2 == 1 and words[last].word == "go"
+    result = asr_loops.cut_until_clear(_segments(TRUNCATED), 30.0)
+    cut = result.rounds[0]
+    assert (cut.first, cut.last) == (first, last - 1)
+    assert result.segments[-1].text.endswith("go on go and then the river flooded the old town.")
+
+
+def test_a_stretch_shorter_than_its_unit_is_cut_whole():
+    words = asr_loops.segment_words(_segments(SPEECH))
+    assert asr_loops.whole_units_end(words, 10, 14, 7) == 14
+
+
+def test_a_stretch_ending_the_transcript_is_cut_whole():
+    words, first, last = asr_loops.exact_stretch(_segments(END_LOOP))
+    result = asr_loops.cut_until_clear(_segments(END_LOOP), 40.0)
+    assert last == len(words) - 1 and (result.rounds[0].first, result.rounds[0].last) == (
+        first,
+        last,
+    )
+
+
 def test_cut_until_clear_leaves_a_transcript_still_flagged_at_the_cap(monkeypatch):
     monkeypatch.setattr(asr_loops, "MAX_CUT_ROUNDS", 0)
     result = asr_loops.cut_until_clear(_segments(END_LOOP), 40.0)
@@ -225,6 +256,19 @@ def test_a_later_stretch_across_an_earlier_join_is_left(monkeypatch):
     result = asr_loops.cut_until_clear(_segments(SPEECH), 30.0)
     assert [(r.first, r.last) for r in result.rounds] == [(10, 19)]
     assert (result.left, result.left_stretch) == (asr_loops.LEFT_ACROSS_JOIN, (5, 12))
+
+
+def test_a_later_stretch_across_a_join_is_cut_when_each_gram_was_in_the_uncut_transcript(
+    monkeypatch,
+):
+    # Eval's C11 rule 1 (record 0085): round 1 cuts one whole unit (6 words) from the end loop,
+    # so the words either side of its join were side by side in the transcript already, and the
+    # stretch across it is a genuine loop.
+    _scripted(monkeypatch, [(70, 75), (63, 90), (0, 0)])
+    monkeypatch.setattr(asr_loops, "MAX_CUT_ROUNDS", 2)
+    result = asr_loops.cut_until_clear(_segments(END_LOOP), 40.0)
+    assert [r.first for r in result.rounds] == [70, 63]
+    assert result.left == asr_loops.LEFT_AT_CAP
 
 
 def test_joins_move_left_with_later_cuts(monkeypatch):

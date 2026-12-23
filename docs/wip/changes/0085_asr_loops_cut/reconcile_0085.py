@@ -3,8 +3,9 @@
 1. Reconciliation: each round's drops and trims, less the segments touched in more than one
    round, equal the final per-document counts (raw, and ad-free by times and text).
 2. No segment the cut trims is left empty or holding only its speaker label.
-3. Every segment a later round edits is in the 9 later-round stretches the operator judged junk
-   (2026-12-23, on the sheet from before the label fix), per item, by raw seq.
+3. Every segment a later round edits is in the 10 later-round stretches the operator judged junk
+   (2026-12-23: 9 on the sheet from before the label fix, and 3576's round 2 after C11), per
+   item, by raw seq.
 
     python reconcile_0085.py LOOPS_DIR
 """
@@ -35,6 +36,9 @@ JUDGED = {
     3185: set(range(27, 32)),
     3407: {105},
     3484: {76},
+    # C11 rule 2 keeps round 1's tail, and the rule then flags the promo line once more: the
+    # operator judged it junk (2026-12-23, in Public's chat).
+    3576: {306, 307},
 }
 _SPOKEN = re.compile(r"\w")
 
