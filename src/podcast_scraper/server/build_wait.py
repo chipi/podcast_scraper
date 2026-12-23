@@ -135,7 +135,10 @@ def _waits_text(waits: Dict[str, float]) -> str:
 
 def _replay(receive: Any) -> Any:
     """The request again: its (empty) body once, then the real channel, which reports a
-    disconnect."""
+    disconnect. A body still on the real channel, which an attempt that parked before reading it
+    left there, is dropped: handed on after the replayed one, a FileResponse's disconnect listener
+    raised "Unexpected message received: http.request" and the file was cut short (every parked
+    /api/app/artwork rerun on a cold api, e2e 2026-12-23)."""
     sent = False
 
     async def again() -> Any:
@@ -143,6 +146,9 @@ def _replay(receive: Any) -> Any:
         if not sent:
             sent = True
             return {"type": "http.request", "body": b"", "more_body": False}
-        return await receive()
+        message = await receive()
+        while message["type"] == "http.request":
+            message = await receive()
+        return message
 
     return again

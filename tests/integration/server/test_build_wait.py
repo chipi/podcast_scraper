@@ -181,3 +181,60 @@ def test_the_line_lists_at_most_eight_builds() -> None:
     text = _waits_text(waits)
     assert text.split(", ")[:8] == [f"ns_{i} {float(i):.1f}" for i in range(8)]
     assert text.endswith("+3 more 27.0"), text
+
+
+def test_a_rerun_is_not_handed_the_body_the_first_attempt_left_unread() -> None:
+    """e2e 2026-12-23: every parked /api/app/artwork rerun failed. The first attempt never read
+    the body, so after the replayed one the real channel handed FileResponse's disconnect
+    listener the real ``http.request``: "Unexpected message received: http.request", or "Response
+    content shorter than Content-Length", and the browser waited on the image for good."""
+    from podcast_scraper.server.build_wait import _replay
+
+    channel: list[dict] = [
+        {"type": "http.request", "body": b"", "more_body": False},
+        {"type": "http.disconnect"},
+    ]
+
+    async def real() -> dict:
+        return channel.pop(0)
+
+    async def main() -> list:
+        again = _replay(real)
+        return [(await again())["type"], (await again())["type"]]
+
+    assert asyncio.run(main()) == ["http.request", "http.disconnect"]
+
+
+def test_a_parked_file_response_is_sent_whole(tmp_path) -> None:
+    from starlette.responses import FileResponse
+
+    art = tmp_path / "art.jpg"
+    art.write_bytes(b"x" * 200_000)
+    started, release = threading.Event(), threading.Event()
+
+    def build() -> str:
+        started.set()
+        release.wait(10)
+        return str(art)
+
+    app = FastAPI()
+
+    @app.get("/art")
+    def serve() -> FileResponse:
+        return FileResponse(perf_cache.get_or_compute("ns", "art", 1.0, build))
+
+    app.add_middleware(_Passthrough)
+    app.add_middleware(BuildWaitMiddleware)
+
+    async def main() -> list:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+            builder = asyncio.ensure_future(client.get("/art"))
+            assert await asyncio.to_thread(started.wait, 5)
+            parked = asyncio.ensure_future(client.get("/art"))
+            await asyncio.sleep(0.3)
+            release.set()
+            return list(await asyncio.wait_for(asyncio.gather(builder, parked), 10))
+
+    answers = asyncio.run(main())
+    assert [(a.status_code, len(a.content)) for a in answers] == [(200, 200_000)] * 2
