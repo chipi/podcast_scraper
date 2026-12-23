@@ -51,3 +51,28 @@ Found 2026-12-23 while folding `docs/batch-3-statuses` (4f1205e01) onto batch-4/
   missing is wording for an outside reader, not a leak found by those tests.
 - **Next step:** re-apply the three commits' edits to the four pages, section by section
   (`git show 52dc200cc -- docs/guides/CORPUS_CHANGE_METHOD.md` and the same for the other two).
+
+## Item 53: an envelope a cancelled run wrote is published by the next run (closed)
+
+Closed 2026-12-23 by d7b64fe17 (audit D35/A12; item 53 was closed by mistake on 12-23 from notes,
+with no ruling).
+
+- **The defect, over files:** a cancel of the run task while an envelope write ran on its worker
+  thread (since 7d0bdc7c7) let the file land and skipped the run's publish. The next run read the
+  file as current, skipped the episode, and never published it. The same followed a cancel or
+  crash after any of the run's envelopes landed, before its publish.
+- **The fix:** before an enricher's first envelope write of a run, the executor marks it pending
+  (`enrichment_rows.keep_pending`); the publish that lands clears it. No mark without a pipeline
+  database. Over rows nothing changes: no file is written.
+- **Existing damage: none.** Over rows (prod since the cut-over, run sheet
+  `batch3-lock-data-runsheet.md:846`) the executor writes no envelope file. Before the cut-over,
+  a files-mode publish read every envelope file of its enricher (`enrichment_rows._publish`,
+  `read_enrichments`), and the cut-over's import read every envelope file on disk again:
+  `import-intelligence` calls `import_enrichments` (`db/importers/corpus_enrichments.py:388-404`),
+  which reads the files through `read_enrichments` (`:127-147`, the `<stem>.*.json` and
+  `enrichments/*.json` globs) and writes every enricher with no published build. The import ran
+  on empty corpus tables (database `cut-over-prod-steps-20261201.md` step 2, "The import needs
+  empty corpus tables"), so it wrote every enricher.
+- **Outcomes:** the change moves the code digest of all 28 registered migrations. The 17 shipped
+  outcomes are on landed records, so a re-apply of any (a rebuild, a drill) re-measures it. 0085's
+  closure holds both changed files, so its gate report is measured on a tree with d7b64fe17.
