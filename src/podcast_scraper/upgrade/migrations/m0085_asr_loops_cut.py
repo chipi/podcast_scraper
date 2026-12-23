@@ -11,8 +11,8 @@ document's rows. Its edits (a segment dropped, or trimmed to a new text that kee
 applied to the raw rows and, matched by ``(start_ms, end_ms, text)``, to the served ad-free rows;
 an edit with no ad-free segment of the same times and text (an ad the ad cut already removed) is
 raw only, and an item with no such match leaves its ad-free document alone. Segments are
-renumbered 0..n-1 and each document's ``body_sha256`` is corrected in place. Then, in one
-transaction:
+renumbered 0..n-1 and each document's ``body_sha256`` is corrected in place; a document that ended
+in a newline keeps it on its new last segment, as 0082 does. Then, in one transaction:
 
 - the ad-free evidence and search chunks move with the text (an offset inside a trimmed segment
   follows the characters kept; a chunk over a dropped segment is rebounded or, when nothing of it is
@@ -43,6 +43,7 @@ import json
 import re
 from bisect import bisect_right
 from dataclasses import dataclass, field
+from itertools import accumulate
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
@@ -78,8 +79,13 @@ RULED_INSIGHTS: Dict[int, List[int]] = {1013: [147669], 3407: [113090]}
 #: the ad cut removed). Verify checks both against this run's receipts.
 UNTOUCHED_MAPS: Tuple[int, ...] = (273, 2974)
 UNTOUCHED_ADFREE: Tuple[int, ...] = (503, 2601)
-#: Items the rule still flags after the cut (record §4: item 687, left by the round cap).
-EXPECTED_STILL_FLAGGED = 1
+#: The items whose ad map shrinks one range with the cut (record §4: the loop lies inside an ad
+#: the ad cut already removed, "range 2" of each; the record does not say whether that is the
+#: second or the third range, so verify counts the ranges that shrank per item, not which).
+SHRUNK_RANGE_ITEMS: Tuple[int, ...] = (503, 2601)
+#: The items the rule still flags after the cut (record §4: item 687, its fourth stretch left by
+#: the round cap), and no other.
+EXPECTED_FLAGGED: Tuple[int, ...] = (687,)
 
 #: The integers of the record's §4 prediction, by the names of ``counts`` below. Any one off
 #: refuses the run, writing nothing (record §4b bar 2).
@@ -108,6 +114,8 @@ EXPECTED_COUNTS: Dict[str, int] = {
     "untranscribed_entries": 31,
     "admaps_written": 132,
     "admaps_left_stale": 2,
+    "admap_ranges_shrunk": 2,
+    "timing_words_removed": 2942,
     "items_left_at_cap": 1,
 }
 
@@ -129,6 +137,7 @@ _COUNTS = (
     "adfree_segments_dropped",
     "adfree_segments_trimmed",
     "adfree_segments_renumbered",
+    "last_segment_cut",
     "segments_deleted",
     "segments_reinserted",
     "segments_text_updated",
@@ -290,6 +299,11 @@ class _Edit:
             pos += len(new)
         if not self.new_text:
             raise RowsRefused(f"{who}: the cut leaves no segment")
+        # The final newline rides on the last segment, as in m0082. Appended, so offsets inside
+        # that segment do not move, and outside every removed range: ``body_end`` of the old end
+        # stops before it.
+        if texts[-1].endswith("\n") and not self.new_text[-1].endswith("\n"):
+            self.new_text[-1] += "\n"
         self.joined = "".join(self.new_text)
         self._kept_starts = [self.new_start[q] for q in self._kept_old]
 
@@ -394,6 +408,14 @@ def _timings_follow(before: Sequence[Any], after: Sequence[Any]) -> bool:
     return True
 
 
+def _span_words(texts: Sequence[str], at: Mapping[str, Any]) -> List[str]:
+    """The plain words (lowercase letters, digits, apostrophes) of the text from ``at``'s start
+    seq and offset to its end seq and offset."""
+    start = sum(len(t) for t in texts[: at["start_seq"]]) + at["start_offset"]
+    end = sum(len(t) for t in texts[: at["end_seq"]]) + at["end_offset"]
+    return re.findall(r"[a-z0-9']+", "".join(texts)[start:end].lower())
+
+
 def _has_words(segment_text: str, label: Optional[str]) -> bool:
     body = segment_text[asr_loops.Segment(0, segment_text, None, None, label).label_end :]
     return bool(re.search(r"\w", body))
@@ -425,7 +447,8 @@ class AsrLoopsCutMigration(RowMigration):
     ruled_insights: Dict[int, List[int]] = RULED_INSIGHTS
     untouched_maps: Sequence[int] = UNTOUCHED_MAPS
     untouched_adfree: Sequence[int] = UNTOUCHED_ADFREE
-    expected_still_flagged: int = EXPECTED_STILL_FLAGGED
+    shrunk_range_items: Sequence[int] = SHRUNK_RANGE_ITEMS
+    expected_flagged: Sequence[int] = EXPECTED_FLAGGED
 
     def apply_rows(self, ctx: RowContext) -> RowResult:
         """Cut every listed item; refused, writing nothing, on the first item whose rows are not
@@ -488,8 +511,10 @@ class AsrLoopsCutMigration(RowMigration):
         items was written."""
         if self.list_sha256 is None:
             return False, "the list's sha256 is not pinned"
-        if hashlib.sha256(self.list_file.read_bytes()).hexdigest() != self.list_sha256:
+        raw = self.list_file.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != self.list_sha256:
             return False, f"the list file read is not the measured one ({self.list_sha256})"
+        listed = [i for i, _natural in parse_list(raw)]
         mid = conn.execute(
             select(corpus_migrations.c.migration_id).where(
                 corpus_migrations.c.natural_id == MIGRATION_ID
@@ -521,6 +546,9 @@ class AsrLoopsCutMigration(RowMigration):
         )
         if len(stamped) != self.expected_items:
             return False, f"{len(stamped)} item(s) stamped, expected {self.expected_items}"
+        if stamped != listed:
+            missing, extra = sorted(set(listed) - set(stamped)), sorted(set(stamped) - set(listed))
+            return False, f"the stamped items are not the list's: missing {missing}, extra {extra}"
         if mid is None or run is None:
             return False, "this migration has no run"
         bad = _Verify(conn, (int(mid), int(run)), stamped, self).problems()
@@ -543,6 +571,7 @@ class _Verify:
         migration: AsrLoopsCutMigration,
     ) -> None:
         self.conn, self.run, self.items, self.cfg = conn, run, items, migration
+        self._old: Dict[int, Dict[int, str]] = {}
         self.here = (
             migration_receipts.c.migration_id == run[0],
             migration_receipts.c.run_id == run[1],
@@ -573,6 +602,28 @@ class _Verify:
             )
         ]
 
+    def old_texts(self, doc: int) -> Dict[int, str]:
+        """A cut document's segment texts as they stood before the apply, by old seq: the old rows
+        in the receipts, and the rows no receipt touches (a seq with a receipt, before or after,
+        is not an untouched one)."""
+        if doc in self._old:
+            return self._old[doc]
+        old: Dict[int, str] = {}
+        touched: Set[int] = set()
+        for before, after in self.receipts("segments"):
+            for state in (before, after):
+                if state and int(state["document_id"]) == doc:
+                    touched.add(int(state["seq"]))
+            if before and int(before["document_id"]) == doc:
+                old[int(before["seq"])] = before["text"]
+        for r in self.conn.execute(
+            text("SELECT seq, text FROM corpus.segments WHERE document_id = :d"), {"d": doc}
+        ):
+            if r.seq not in touched:
+                old[int(r.seq)] = r.text
+        self._old[doc] = old
+        return old
+
     def problems(self) -> List[str]:
         bad: List[str] = []
         bad += self.outside()
@@ -584,7 +635,11 @@ class _Verify:
             bad += self.document(int(before["document_id"]), int(before["item_id"]))
         bad += self.trims()
         bad += self.timings()
+        bad += self.timing_words()
+        bad += self.chunk_words()
         bad += self.ad_maps()
+        bad += self.flags()
+        bad += self.renders()
         bad += self.turns()
         bad += self.asr()
         bad += self.untouched()
@@ -619,11 +674,17 @@ class _Verify:
         ).scalar_one()
         if stored != hashlib.sha256(body.encode("utf-8")).hexdigest():
             out.append(f"document {doc}: body_sha256 is not its segments'")
+        old = self.old_texts(doc)
+        if old and old[max(old)].endswith("\n") != body.endswith("\n"):
+            had = old[max(old)].endswith("\n")
+            out.append(f"document {doc}: the final newline is {'lost' if had else 'gained'}")
         last = len(segs) - 1
+        lens = [len(s.text) for s in segs]
+        starts = [0, *accumulate(lens)]
         for e in self.conn.execute(
             text(
-                "SELECT evidence_id, start_seq, end_seq, char_start, char_end, text"
-                " FROM corpus.evidence WHERE document_id = :d"
+                "SELECT evidence_id, start_seq, start_offset, end_seq, end_offset, char_start,"
+                " char_end, text FROM corpus.evidence WHERE document_id = :d"
             ),
             {"d": doc},
         ):
@@ -631,15 +692,26 @@ class _Verify:
                 out.append(f"evidence {e.evidence_id}: its seqs leave 0..{last}")
             elif e.char_start is None or body[e.char_start : e.char_end] != e.text:
                 out.append(f"evidence {e.evidence_id}: not its char slice")
+            elif (e.char_start, e.char_end) != (
+                starts[e.start_seq] + e.start_offset,
+                starts[e.end_seq] + e.end_offset,
+            ):
+                out.append(f"evidence {e.evidence_id}: its seq and offsets are not its char span")
         for k in self.conn.execute(
             text(
-                "SELECT chunk_id, start_seq, end_seq FROM corpus.search_chunks"
-                " WHERE document_id = :d"
+                "SELECT chunk_id, start_seq, start_offset, end_seq, end_offset"
+                " FROM corpus.search_chunks WHERE document_id = :d"
             ),
             {"d": doc},
         ):
             if not 0 <= k.start_seq <= k.end_seq <= last:
                 out.append(f"chunk {k.chunk_id}: its seqs leave 0..{last}")
+            elif (
+                not 0 <= k.start_offset <= lens[k.start_seq]
+                or not 0 <= k.end_offset <= lens[k.end_seq]
+                or (k.start_seq == k.end_seq and k.start_offset >= k.end_offset)
+            ):
+                out.append(f"chunk {k.chunk_id}: its offsets leave its segments' text")
         words = self.conn.execute(
             text(
                 "SELECT words FROM corpus.podcast_word_timings WHERE item_id = :i"
@@ -692,8 +764,116 @@ class _Verify:
                 out.append(f"timing words of item {before['item_id']} are not the old ones cut")
         return out
 
+    def timing_words(self) -> List[str]:
+        """Each segment of a cut item's raw document with timings spells its text: the timing
+        words' normalised words are the segment's spoken words (an empty one, a punctuation token,
+        adds none), so a list kept for the wrong segment, or cut by the wrong words, shows."""
+        out: List[str] = []
+        for item in self.items:
+            doc = self.served(item, "raw")
+            lists = (
+                None
+                if doc is None
+                else self.conn.execute(
+                    text(
+                        "SELECT words FROM corpus.podcast_word_timings WHERE item_id = :i"
+                        " AND document_id = :d"
+                    ),
+                    {"i": item, "d": doc},
+                ).scalar_one_or_none()
+            )
+            if lists is None:
+                continue
+            rows = self.conn.execute(
+                text(
+                    "SELECT text, speaker_label FROM corpus.segments WHERE document_id = :d"
+                    " ORDER BY seq"
+                ),
+                {"d": doc},
+            ).all()
+            if len(rows) != len(lists):  # reported by ``document``
+                continue
+            wrong = [
+                seq
+                for seq, (row, lst) in enumerate(zip(rows, lists))
+                if [x for w in lst for x in asr_loops.norm_words(str(w[2]))]
+                != asr_loops.norm_words(
+                    row.text[
+                        asr_loops.Segment(seq, row.text, None, None, row.speaker_label).label_end :
+                    ]
+                )
+            ]
+            if wrong:
+                out.append(
+                    f"timing words of item {item} do not spell their segments' text, e.g. raw "
+                    f"seq {wrong[:3]} ({len(wrong)})"
+                )
+        return out
+
+    def chunk_words(self) -> List[str]:
+        """A chunk moved by the cut names words it named before: its new text's words are a
+        subsequence of its old text's (equal for one that only moved)."""
+        out: List[str] = []
+        for before, after in self.receipts("search_chunks"):
+            if before is None or after is None:
+                continue
+            now = self.conn.execute(
+                text(
+                    "SELECT start_seq, start_offset, end_seq, end_offset FROM corpus.search_chunks"
+                    " WHERE chunk_id = :c"
+                ),
+                {"c": before["chunk_id"]},
+            ).one_or_none()
+            if now is None:
+                continue
+            doc = int(before["document_id"])
+            old = self.old_texts(doc)
+            then = _span_words([old.get(q, "") for q in range(max(old) + 1)], before)
+            new = _span_words(self.texts(doc), dict(now._mapping))
+            if not _subsequence(new, then):
+                out.append(f"chunk {before['chunk_id']}: it names words it did not name before")
+        return out
+
+    def flags(self) -> List[str]:
+        """Bar 4: an item's ``served`` and ``unusable`` are what they were (the cut writes
+        neither; the receipts hold each item's row before)."""
+        out: List[str] = []
+        for before, _after in self.receipts("content_items"):
+            assert before is not None
+            now = self.conn.execute(
+                text("SELECT served, unusable FROM corpus.content_items WHERE item_id = :i"),
+                {"i": before["item_id"]},
+            ).one()
+            for column in ("served", "unusable"):
+                if before[column] != getattr(now, column):
+                    out.append(f"item {before['item_id']}: {column} is not what it was")
+        return out
+
+    def renders(self) -> List[str]:
+        """None of the cut items holds a translation or a rendered transcript (the apply refuses
+        both: a cut renumbers the turns their units are keyed by)."""
+        out: List[str] = []
+        translated = self.conn.execute(
+            text(
+                "SELECT DISTINCT item_id FROM corpus.item_sidecars WHERE kind = 'translation'"
+                " AND item_id = ANY(:i)"
+            ),
+            {"i": self.items},
+        ).scalars()
+        out += [f"item {i}: it has a translation sidecar" for i in sorted(translated)]
+        rendered = self.conn.execute(
+            text(
+                "SELECT DISTINCT item_id FROM corpus.documents WHERE kind = 'transcript'"
+                " AND variant NOT IN ('raw', 'adfree', 'cleaned') AND item_id = ANY(:i)"
+            ),
+            {"i": self.items},
+        ).scalars()
+        out += [f"item {i}: it has a rendered transcript" for i in sorted(rendered)]
+        return out
+
     def ad_maps(self) -> List[str]:
         out: List[str] = []
+        shrunk: Dict[int, int] = {}
         for before, _after in self.receipts("podcast_ad_maps"):
             assert before is not None
             item = int(before["item_id"])
@@ -724,6 +904,14 @@ class _Verify:
                 same = (r[1] - r[0]) == (old_r[1] - old_r[0])
                 if same and k < len(texts) and texts[k] != old_t:
                     out.append(f"ad map of item {item}: range {k} covers other text than before")
+                shrunk[item] = shrunk.get(item, 0) + (r[1] - r[0] < old_r[1] - old_r[0])
+        for item in sorted(set(shrunk) | set(self.cfg.shrunk_range_items)):
+            want = 1 if item in self.cfg.shrunk_range_items else 0
+            if shrunk.get(item, 0) != want:
+                out.append(
+                    f"ad map of item {item}: {shrunk.get(item, 0)} range(s) shrank, the record's "
+                    f"rule is {want}"
+                )
         return out
 
     def turns(self) -> List[str]:
@@ -824,8 +1012,9 @@ class _Verify:
         return out
 
     def flagged(self) -> List[str]:
-        """The rule, run on each cut item's rows as they stand, flags the expected number."""
-        n = 0
+        """The rule, run on each cut item's rows as they stand, flags the expected items and no
+        other: the others are the ones it cleared."""
+        flagged: List[int] = []
         for item in self.items:
             doc = self.served(item, "raw")
             if doc is None:
@@ -844,10 +1033,12 @@ class _Verify:
                 asr_loops.Segment(r.seq, r.text, r.start_ms, r.end_ms, r.speaker_label)
                 for r in rows
             ]
-            n += asr_loops.find_loop(segs, duration or 0) is not None
-        if n != self.cfg.expected_still_flagged:
+            if asr_loops.find_loop(segs, duration or 0) is not None:
+                flagged.append(item)
+        if sorted(flagged) != sorted(self.cfg.expected_flagged):
             return [
-                f"{n} item(s) still flagged by the rule, expected {self.cfg.expected_still_flagged}"
+                f"still flagged by the rule: items {sorted(flagged)}, "
+                f"expected {sorted(self.cfg.expected_flagged)}"
             ]
         return []
 
@@ -945,7 +1136,10 @@ class _ItemCut:
             for r in self.raw_segs
         ]
         duration = asr_loops.duration_of(row.duration_s, asr_body["body"] if asr_body else None)
-        result = asr_loops.cut_until_clear(segs, duration)
+        try:
+            result = asr_loops.cut_until_clear(segs, duration)
+        except ValueError as exc:
+            raise self._refuse(f"its words cannot be placed: {exc}") from exc
         self.left = result.left
         if result.left:
             self.counts[_LEFT_COUNT[result.left]] += 1
@@ -1050,6 +1244,9 @@ class _ItemCut:
 
     def _count_doc(self, variant: str, rows: Sequence[Mapping[str, Any]], cut: _Edit) -> None:
         self.counts[f"{variant}_documents"] += 1
+        # Reported, not one of the record's integers (the clone's dry run measures it): the
+        # documents whose last segment is cut, where the final newline has to be carried over.
+        self.counts["last_segment_cut"] += (len(rows) - 1) in (cut.dropped | cut.trimmed)
         self.counts[f"{variant}_segments_dropped"] += len(cut.dropped)
         self.counts[f"{variant}_segments_trimmed"] += len(cut.trimmed)
         self.counts[f"{variant}_segments_renumbered"] += _renumbered(

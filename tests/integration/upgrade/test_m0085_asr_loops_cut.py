@@ -362,6 +362,13 @@ A_TIMINGS_NEW = [A_TIMINGS[k] for k in (0, 1, 2, 3)] + [A_TIMING_4[:20]]
 A_TIMINGS_NEW += [A_TIMINGS[k] for k in (7, 8, 9)]
 
 
+# D's timing words, one list per raw segment. D is cut in two rounds, so which of the original
+# words the second round removes depends on the first's: seq 1 keeps "ok" and one unit (7 words) of
+# 25, seq 4 "well" and one unit of 31, and seqs 2 and 5 go.
+D_TIMINGS: List[List[List[Any]]] = [_words(_spoken(t)) for _, t in D_RAW]
+D_TIMINGS_NEW = [D_TIMINGS[0], D_TIMINGS[1][:7], D_TIMINGS[3], D_TIMINGS[4][:7], D_TIMINGS[6]]
+
+
 def _seed(engine: Engine, tmp_path: Path) -> World:
     with engine.begin() as c:
         source = ensure_source(
@@ -668,6 +675,11 @@ def _seed_d(c: Any, w: World) -> None:
             body={"model": "m", "untranscribed_speech": []},
         )
     )
+    c.execute(
+        insert(podcast_word_timings).values(
+            item_id=d.item, document_id=d.docs["raw"], words=copy.deepcopy(D_TIMINGS)
+        )
+    )
 
 
 def _migration(w: World, **over: Any) -> m.AsrLoopsCutMigration:
@@ -683,7 +695,8 @@ def _migration(w: World, **over: Any) -> m.AsrLoopsCutMigration:
     migration.ruled_insights = {w["a"].item: [w.ids["loop_only"]]}
     migration.untouched_maps = (w["c"].item,)
     migration.untouched_adfree = (w["b"].item,)
-    migration.expected_still_flagged = 0
+    migration.expected_flagged = ()
+    migration.shrunk_range_items = (w["b"].item,)
     for k, v in over.items():
         setattr(migration, k, v)
     return migration
@@ -719,9 +732,9 @@ WORLD_COUNTS: Dict[str, int] = {
     "admaps_written": 2,
     "admaps_left_stale": 1,
     "admap_ranges_shrunk": 1,
-    "timing_lists_dropped": 2,
-    "timing_lists_trimmed": 1,
-    "timing_words_removed": 8,
+    "timing_lists_dropped": 4,
+    "timing_lists_trimmed": 3,
+    "timing_words_removed": 8 + 18 + 24,
     "turns_written": 2,
     "turns_absent": 2,
 }
@@ -1101,9 +1114,23 @@ def test_timings_of_dropped_segments_go_and_a_trimmed_segments_cut_words_with_th
         counts["timing_lists_dropped"],
         counts["timing_lists_trimmed"],
         counts["timing_words_removed"],
-    ) == (2, 1, 8)
-    # No other item has timings, so none is written.
-    assert _rows(engine, "select count(*) from corpus.podcast_word_timings")[0][0] == 1
+    ) == (4, 3, 8 + 18 + 24)
+    # Only A and D have timings; B and C have none, so none is written for them.
+    assert _rows(engine, "select count(*) from corpus.podcast_word_timings")[0][0] == 2
+
+
+def test_the_timing_words_of_an_item_cut_in_two_rounds_are_the_ones_the_rounds_kept(
+    engine: Engine, applied: Applied
+) -> None:
+    d = applied.w["d"]
+    got = _rows(
+        engine,
+        "select words from corpus.podcast_word_timings where item_id=:i and document_id=:d",
+        i=d.item,
+        d=d.docs["raw"],
+    )[0].words
+    assert got == D_TIMINGS_NEW
+    assert [x[2] for x in got[1]][:2] == ["ok", "we"]
 
 
 # -- ad maps
@@ -1374,6 +1401,20 @@ def test_an_item_with_a_translation_sidecar_or_a_non_english_language_is_refused
     assert "ep-d" in message
 
 
+def test_a_planner_that_cannot_place_an_items_words_refuses_with_the_item(
+    engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w = _seed(engine, tmp_path)
+    _hooks(monkeypatch, _Turns())
+
+    def cannot(segments: Any, duration: float) -> Any:
+        raise ValueError("segment 3: word positions do not reproduce norm_words")
+
+    monkeypatch.setattr(asr_loops, "cut_until_clear", cannot)
+    message = _refused(engine, migrator, _migration(w), "cannot be placed")
+    assert "ep-a" in message and "word positions" in message
+
+
 def test_timing_words_that_do_not_align_with_the_segment_refuse_the_item(
     engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1590,11 +1631,22 @@ def test_counts_that_are_off_by_one_refuse_and_write_nothing(
         lambda w: {"expected_receipts": {"segments": 7}},
         lambda w: {"expected_items": 5},
         lambda w: {"list_sha256": "0" * 64},
-        lambda w: {"expected_still_flagged": 1},
+        lambda w: {"expected_flagged": (w["a"].item,)},
+        lambda w: {"shrunk_range_items": ()},
+        lambda w: {"shrunk_range_items": (w["a"].item, w["b"].item)},
         lambda w: {"untouched_maps": (w["a"].item,)},
         lambda w: {"untouched_adfree": (w["a"].item,)},
     ],
-    ids=["receipts", "items", "list", "still_flagged", "untouched_map", "untouched_adfree"],
+    ids=[
+        "receipts",
+        "items",
+        "list",
+        "flagged_item",
+        "no_shrunk_range",
+        "extra_shrunk_item",
+        "untouched_map",
+        "untouched_adfree",
+    ],
 )
 def test_verify_fails_and_nothing_lands_when_a_constant_differs(
     engine: Engine,
@@ -1774,6 +1826,134 @@ def test_verify_fails_when_a_document_gains_a_final_newline_it_did_not_have(
     )
     ok, message = _verify(engine, applied.migration)
     assert not ok and "final newline" in message
+
+
+def test_verify_fails_when_a_kept_timing_list_lost_a_word_the_cut_did_not_remove(
+    engine: Engine, applied: Applied
+) -> None:
+    # D's second trimmed segment keeps 7 timing words; 6 is still one of the old list's words in
+    # order, so only the segment's own text shows the loss.
+    short = copy.deepcopy(D_TIMINGS_NEW)
+    short[3] = short[3][:-1]
+    _mutate(
+        engine,
+        "update corpus.podcast_word_timings set words = cast(:w as jsonb) where item_id = :i",
+        w=json.dumps(short),
+        i=applied.w["d"].item,
+    )
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and "do not spell" in message and "[3]" in message
+
+
+def test_verify_fails_when_a_chunk_leaves_its_segments_text(
+    engine: Engine, applied: Applied
+) -> None:
+    _mutate(
+        engine,
+        "update corpus.search_chunks set end_offset = 100000 where natural_id = 'ep-a:c_after'",
+    )
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and "offsets leave" in message
+
+
+def test_verify_fails_when_a_chunk_names_words_it_did_not_name_before(
+    engine: Engine, applied: Applied
+) -> None:
+    _mutate(
+        engine,
+        "update corpus.search_chunks set start_offset = start_offset + 1"
+        " where natural_id = 'ep-a:c_after'",
+    )
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and "words it did not name before" in message
+
+
+def test_verify_fails_when_an_evidence_rows_seq_and_offsets_are_not_its_char_span(
+    engine: Engine, applied: Applied
+) -> None:
+    # Its characters still slice to its text; only the seq and offset pair has moved.
+    _mutate(
+        engine,
+        "update corpus.evidence set start_offset = start_offset + 1"
+        " where natural_id = 'ep-a:after'",
+    )
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and "seq and offsets" in message
+
+
+def test_verify_fails_when_the_flagged_item_is_not_the_recorded_one(
+    engine: Engine, applied: Applied
+) -> None:
+    # One item flagged, as expected in number, but D and not A.
+    d = applied.w["d"]
+    looped = f"\nGuest: ok {U} {U} {U} {U} {U} {U} {U}"
+    texts = [D_RAW_NEW[0], looped, *D_RAW_NEW[2:]]
+    _mutate(
+        engine,
+        "update corpus.segments set text = :t where document_id = :d and seq = 1",
+        t=looped,
+        d=d.docs["raw"],
+    )
+    _mutate(
+        engine,
+        "update corpus.documents set body_sha256 = :s where document_id = :d",
+        s=_sha(texts),
+        d=d.docs["raw"],
+    )
+    applied.migration.expected_flagged = (applied.w["a"].item,)
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and f"[{d.item}]" in message and f"[{applied.w['a'].item}]" in message
+
+
+def test_verify_fails_when_the_stamped_items_are_not_the_lists(
+    engine: Engine, applied: Applied
+) -> None:
+    # The same number of items, one of them not the list's: E, in place of D.
+    path = applied.w.list_path
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    for entry in doc["items"]:
+        if entry["item_id"] == applied.w["d"].item:
+            entry.update(item_id=applied.w["e"].item, natural_id=applied.w["e"].natural)
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    applied.migration.list_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and "not the list's" in message
+    assert str(applied.w["d"].item) in message and str(applied.w["e"].item) in message
+
+
+def test_verify_fails_when_an_items_served_or_unusable_flag_changed(
+    engine: Engine, applied: Applied
+) -> None:
+    _mutate(
+        engine,
+        "update corpus.content_items set unusable = true, served = 0 where item_id = :i",
+        i=applied.w["b"].item,
+    )
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and "served is not what it was" in message
+
+
+@pytest.mark.parametrize("what", ["translation", "rendered"])
+def test_verify_fails_when_a_cut_item_holds_a_translation_or_a_rendered_transcript(
+    engine: Engine, applied: Applied, what: str
+) -> None:
+    item = applied.w["a"].item
+    with engine.begin() as c:
+        if what == "translation":
+            c.execute(insert(item_sidecars).values(item_id=item, kind="translation", body={}))
+        else:
+            c.execute(
+                insert(documents).values(
+                    item_id=item,
+                    kind="transcript",
+                    variant="en",
+                    version=1,
+                    change_kind="created",
+                    body_sha256=_sha([]),
+                )
+            )
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and what in message.replace("translation sidecar", "translation")
 
 
 @pytest.mark.parametrize("table, key", [("insights", "insight_id"), ("evidence", "evidence_id")])
@@ -1979,7 +2159,8 @@ def test_the_shipped_constants_are_the_records_integers_and_ids() -> None:
     assert m.RULED_INSIGHTS == {1013: [147669], 3407: [113090]}
     assert m.UNTOUCHED_MAPS == (273, 2974)
     assert m.UNTOUCHED_ADFREE == (503, 2601)
-    assert m.EXPECTED_STILL_FLAGGED == 1
+    assert m.EXPECTED_FLAGGED == (687,)
+    assert m.SHRUNK_RANGE_ITEMS == (503, 2601)
     expected = m.EXPECTED_COUNTS
     assert expected["stretch_words"] == 6905 and expected["words_removed"] == 6906
     assert (expected["raw_segments_dropped"], expected["raw_segments_trimmed"]) == (864, 55)
@@ -1999,6 +2180,7 @@ def test_the_shipped_constants_are_the_records_integers_and_ids() -> None:
     ) == (7, 1, 20)
     assert expected["untranscribed_entries"] == 31
     assert (expected["admaps_written"], expected["admaps_left_stale"]) == (132, 2)
+    assert (expected["admap_ranges_shrunk"], expected["timing_words_removed"]) == (2, 2942)
     assert expected["later_rounds"] == 8
     assert sum(len(v) for v in m.RULED_EVIDENCE.values()) == 7
 
