@@ -1487,7 +1487,8 @@ def _add_metadata_arguments(parser: argparse.ArgumentParser) -> None:
         default=None,
         metavar="N",
         dest="gi_max_insights",
-        help="Max number of insights when using provider (default: 5).",
+        help="Max number of insights (a hard cap, not a target). Default: 20 on the CLI path "
+        "(the Config field's own default is 50).",
     )
     parser.add_argument(
         "--generate-kg",
@@ -1511,7 +1512,7 @@ def _add_metadata_arguments(parser: argparse.ArgumentParser) -> None:
         default=None,
         metavar="N",
         dest="kg_max_topics",
-        help="Max topic nodes (provider extraction). Default: 5.",
+        help="Max topic nodes (provider extraction). Default: 20 (schema max 20).",
     )
     parser.add_argument(
         "--kg-max-entities",

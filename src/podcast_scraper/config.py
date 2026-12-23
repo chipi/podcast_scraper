@@ -3324,11 +3324,12 @@ class Config(BaseModel):
         default="bundled",
         alias="gil_evidence_quote_mode",
         description=(
-            "GIL evidence-stack extract_quotes mode (#698). ``staged`` (default) issues one "
+            "GIL evidence-stack extract_quotes mode (#698). ``staged`` issues one "
             "extract_quotes LLM call per insight, matching pre-#698 behaviour. ``bundled`` "
-            "issues a single bundled call across all insights when the provider implements "
-            "``extract_quotes_bundled`` (Gemini in V1; other providers fall back to ``staged`` "
-            "transparently). Falls back to ``staged`` for that episode on parser/provider failure."
+            "(default) issues a single bundled call across all insights when the provider "
+            "implements ``extract_quotes_bundled`` (Gemini in V1; other providers fall back to "
+            "``staged`` transparently). Falls back to ``staged`` for that episode on "
+            "parser/provider failure."
         ),
     )
     gil_evidence_nli_mode: Literal["staged", "bundled"] = Field(
@@ -3336,8 +3337,8 @@ class Config(BaseModel):
         default="bundled",
         alias="gil_evidence_nli_mode",
         description=(
-            "GIL evidence-stack score_entailment mode (#698 Layer B). ``staged`` (default) "
-            "issues one NLI LLM call per (insight, quote_candidate) pair. ``bundled`` "
+            "GIL evidence-stack score_entailment mode (#698 Layer B). ``staged`` "
+            "issues one NLI LLM call per (insight, quote_candidate) pair. ``bundled`` (default) "
             "collects all pairs across insights and issues chunked bundled calls (chunk size "
             "controlled by ``gil_evidence_nli_chunk_size``) when the provider implements "
             "``score_entailment_bundled``. Per-pair fallback runs for any pair the bundled "
@@ -3813,8 +3814,8 @@ class Config(BaseModel):
             "summary_provider; ML providers no-op). This is the production code "
             "path. "
             "'metadata_only' = episode + pipeline hosts/guests only, no LLM call and no "
-            "summary topics. This is a REAL reduced mode that emits real nodes — it was called "
-            "renamed in #1657, because the old name kept being mistaken for the fabricated GI "
+            "summary topics. This is a REAL reduced mode that emits real nodes — it was labelled "
+            "'stub' until #1657, because that name kept being mistaken for the fabricated GI "
             "placeholder it has nothing to do with. "
             "The legacy 'summary_bullets' option was removed in #1034 (per the "
             "#1033 audit) — it routed extraction through name-stripped summary "

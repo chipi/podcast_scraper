@@ -60,8 +60,8 @@ languages:
     #
     # What has to be true for this to be safe, and is: translation is deployed and reachable
     # (`:8005`, ADR-157); the §5.3 completeness gate withholds `.en.*` from an incomplete
-    # translation so no English stage ever reads Spanish; naming runs AFTER translation (D-34)
-    # so guests are named and positions exist; ad excision runs on the English render, not the
+    # translation so no English stage ever reads Spanish; naming runs BEFORE translation, on
+    # the source transcript (D-8; D-34's after-translation order was built and reversed); ad excision runs on the English render, not the
     # Spanish source (S2.7); and both chunk layers are indexed so a Spanish query reaches the
     # episode (RFC-124 §6.2).
   it:
