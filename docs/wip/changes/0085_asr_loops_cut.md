@@ -89,6 +89,20 @@ Reading list:
 
   Also asked: whether item 6667 (17 words, 5.2 words/s, no repeating unit: one sentence that
   recurs once) stays on the list.
+
+  **Eval's decision, 2026-12-23: approved.** The port deviates from the reference on purpose, for
+  the cut's placement only: flagging stays byte-identical with eval-data `28d40492`
+  (`equiv.py`), and the cut's words are `exact_stretch`'s (`placement.py`,
+  `placement_evidence.py`). The reference's placement was written to measure loops' rate and
+  position, not to cut. Its `wps`, `period` and `past_end_s` were computed on the placed range,
+  and the flag decision rests on those values as stored; they are not recomputed on the exact
+  range.
+
+  **Item 6667 stays on the list and is cut** (the operator's ruling in Eval's chat, 2026-12-23:
+  follow the registered rule as it stands). It is flagged on speed alone (`final.py:7`,
+  `wps > 5`, at 5.2) with no repeating unit, and it is not among the 185 labelled cases. The other
+  no-unit item, 3243 (9.8 words/s), is labelled a hallucination by both labellers. The speed bar
+  is 5 words per second (`final.py:7`); the study's line 15 still gives the first draft's 6.
 - **The loops in the ad-free document** (`0085_asr_loops_cut/adfree_map.py`, on the exact
   placement): of the 862 raw segments the 134 loops touch, 854 are in the current ad-free document
   with the same `(start_ms, end_ms, text)`, and 8 are not there at all, the ad cut having dropped
