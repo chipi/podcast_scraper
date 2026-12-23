@@ -46,6 +46,7 @@ from .migrations.m0083_segment_speakers_by_stored_label import (
     SegmentSpeakersByStoredLabelMigration,
 )
 from .migrations.m0084_cleaned_documents_deleted import CleanedDocumentsDeletedMigration
+from .migrations.m0085_asr_loops_cut import AsrLoopsCutMigration
 from .migrations.m0087_unquoted_insights_not_surfaceable import (
     UnquotedInsightsNotSurfaceableMigration,
 )
@@ -161,6 +162,9 @@ _MIGRATIONS: List[Migration] = [
     AdfreeCutOnRowsMigration(),
     SegmentSpeakersByStoredLabelMigration(),
     CleanedDocumentsDeletedMigration(),
+    # 0085 cuts the recogniser's loops from the served raw and ad-free rows of 134 listed items
+    # (docs/wip/changes/0085_asr_loops_cut.md), at 2.8.35.
+    AsrLoopsCutMigration(),
     UnquotedInsightsNotSurfaceableMigration(),
 ]
 

@@ -336,6 +336,9 @@ is the source of truth:
   label's person.
 - `0084_cleaned_documents_deleted` — delete the cleaned transcript documents of listed items
   whose turn prefixes still name an old speaker label.
+- `0085_asr_loops_cut` — cut the recogniser's repeating loops from the served raw and ad-free
+  rows of listed items, and move the evidence, search chunks, word timings, ad maps and turns
+  built on them.
 
 The GI v3 typed-mentions migration (`0003`) and the speaker, naming and ad-cut repairs are not
 registered here: they ship with the installed extension that owns those artifacts.
