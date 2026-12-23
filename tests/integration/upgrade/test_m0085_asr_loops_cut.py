@@ -9,7 +9,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Set, Tuple
 
 import pytest
 from sqlalchemy import create_engine, insert, select, text, update
@@ -787,8 +787,16 @@ class _Turns:
         return {"turns": turns, "source": {"rows": len(rows)}}, "built"
 
 
-def _hooks(monkeypatch: pytest.MonkeyPatch, fake: Optional[Callable[..., Any]]) -> None:
-    hooks = PipelineHooks(name="t", turns_document_from_rows=fake)
+def _no_shape_problems(body: Any, rows: Any) -> Set[str]:
+    return set()
+
+
+def _hooks(
+    monkeypatch: pytest.MonkeyPatch,
+    fake: Optional[Callable[..., Any]],
+    shape: Optional[Callable[..., Set[str]]] = _no_shape_problems,
+) -> None:
+    hooks = PipelineHooks(name="t", turns_document_from_rows=fake, turns_shape_problems=shape)
     monkeypatch.setattr(stage_hooks, "_all", lambda: iter([hooks]))
 
 
@@ -2017,6 +2025,46 @@ def test_verify_fails_when_an_items_served_or_unusable_flag_changed(
     )
     ok, message = _verify(engine, applied.migration)
     assert not ok and "served is not what it was" in message
+
+
+def test_verify_runs_the_owners_shape_rules_on_each_cut_items_turns_and_rows(
+    engine: Engine, applied: Applied, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: List[Tuple[Any, Any]] = []
+
+    def shape(body: Any, rows: Any) -> Set[str]:
+        calls.append((body, list(rows)))
+        return set()
+
+    _hooks(monkeypatch, applied.turns, shape)
+    ok, message = _verify(engine, applied.migration)
+    assert ok, message
+    assert calls and all(isinstance(b.get("turns"), list) for b, _r in calls)
+    assert all(rows and hasattr(rows[0], "voice_type") for _b, rows in calls)
+
+
+def test_verify_fails_when_the_owners_shape_rules_find_a_broken_turn(
+    engine: Engine, applied: Applied, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _hooks(monkeypatch, applied.turns, lambda body, rows: {"slice"})
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and "breaks the shape rules ['slice']" in message
+
+
+def test_verify_fails_when_no_stage_owns_the_shape_hook(
+    engine: Engine, applied: Applied, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _hooks(monkeypatch, applied.turns, None)
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and "turns_shape_problems" in message
+
+
+def test_no_owner_of_the_shape_hook_refuses_the_run(
+    engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w = _seed(engine, tmp_path)
+    _hooks(monkeypatch, _Turns(), None)
+    _refused(engine, migrator, _migration(w), "turns_shape_problems")
 
 
 @pytest.mark.parametrize("what", ["translation", "rendered"])
