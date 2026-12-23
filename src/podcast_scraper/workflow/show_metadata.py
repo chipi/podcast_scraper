@@ -35,7 +35,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from ..summarization.summary_prose import shown_summary
+from ..summarization.summary_prose import prose_summary
 
 logger = logging.getLogger(__name__)
 
@@ -161,7 +161,9 @@ def _episode_issues(meta_path: Path, doc: Dict[str, Any]) -> List[str]:
     elif not any(n.get("type") == "Insight" for n in gi.get("nodes") or [] if isinstance(n, dict)):
         issues.append(ISSUE_GI_EMPTY)
     summary = doc.get("summary")
-    if not isinstance(summary, dict) or shown_summary(summary) is None:
+    if not isinstance(summary, dict) or not (
+        summary.get("short_summary") or summary.get("bullets") or prose_summary(summary)
+    ):
         issues.append(ISSUE_SUMMARY_MISSING)
     elif summary.get("schema_status") not in (None, "valid"):
         issues.append(ISSUE_SUMMARY_INVALID)

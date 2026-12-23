@@ -93,6 +93,7 @@ def catalog_row(item: Mapping[str, Any]) -> Optional[CatalogEpisodeRow]:
         summary_title=_text(attrs, "summary_title"),
         summary_bullets=_texts(attrs, "summary_bullets"),
         summary_text=_text(attrs, "summary_text"),
+        summary_is_prose=attrs.get("summary_is_prose") is True,
         gi_relative_path=gi_rel,
         kg_relative_path=kg_rel,
         bridge_relative_path=bridge_json_path_adjacent_to_metadata(relpath),

@@ -27,7 +27,7 @@ from podcast_scraper.search.corpus_scope import (
     run_recency_epoch,
     source_dir_and_run_segment_from_relpath,
 )
-from podcast_scraper.summarization.summary_prose import shown_summary
+from podcast_scraper.summarization.summary_prose import prose_summary
 from podcast_scraper.utils.corpus_artwork import art_file
 from podcast_scraper.utils.path_validation import (
     normpath_if_under_root,
@@ -381,9 +381,9 @@ def _summary_fields(doc: dict[str, Any]) -> tuple[Optional[str], list[str]]:
 
 
 def _summary_body_text(doc: dict[str, Any]) -> Optional[str]:
-    """``raw_text``, else ``short_summary``: the shown summary before item 64, kept for the
-    m0068 / m0077 migrations, which replay it. Readers take
-    :func:`~podcast_scraper.summarization.summary_prose.shown_summary`."""
+    """``raw_text``, else ``short_summary``: what an episode without prose shows (item 64 keeps
+    it until the prose is backfilled); the readers put
+    :func:`~podcast_scraper.summarization.summary_prose.prose_summary` first."""
     summary = doc.get("summary")
     if not isinstance(summary, dict):
         return None
@@ -458,6 +458,9 @@ class CatalogEpisodeRow:
     #: None when the metadata stores no time of day (operator, 2026-11-26: UTC in the data, local
     #: time only on display).
     published_at: Optional[str] = None
+    #: ``summary_text`` is the episode's prose summary, not the text it showed before the prose
+    #: (item 64): the OG blurb shows the prose, else the first bullet as before.
+    summary_is_prose: bool = False
     #: From the corpus rows (``catalog_rows``); None on a row built from files. ``has_transcript``
     #: is the item's: a transcript document exists. ``has_moments`` is the item's flag the card
     #: writer sets.
@@ -546,7 +549,8 @@ def build_catalog_rows(
         publish_date = _parse_publish_date_str(pub_raw)
         published_at = _parse_published_at(pub_raw)
         stitle, sbullets = _summary_fields(doc)
-        sbody = shown_summary(doc.get("summary"))
+        sprose = prose_summary(doc.get("summary"))
+        sbody = sprose or _summary_body_text(doc)
         f_img, e_img, dur_s, ep_n, f_loc, e_loc = _visual_fields_from_doc(root, doc)
         feed_url = _feed_rss_url(doc)
         feed_authors = _feed_authors(doc)
@@ -580,6 +584,7 @@ def build_catalog_rows(
                 summary_title=stitle,
                 summary_bullets=tuple(sbullets),
                 summary_text=sbody,
+                summary_is_prose=sprose is not None,
                 gi_relative_path=gi_rel,
                 kg_relative_path=kg_rel,
                 bridge_relative_path=bridge_rel,
@@ -665,7 +670,8 @@ def build_catalog_rows_cumulative(
         publish_date = _parse_publish_date_str(pub_raw)
         published_at = _parse_published_at(pub_raw)
         stitle, sbullets = _summary_fields(doc)
-        sbody = shown_summary(doc.get("summary"))
+        sprose = prose_summary(doc.get("summary"))
+        sbody = sprose or _summary_body_text(doc)
         f_img, e_img, dur_s, ep_n, f_loc, e_loc = _visual_fields_from_doc(root, doc)
         feed_url = _feed_rss_url(doc)
         feed_authors = _feed_authors(doc)
@@ -699,6 +705,7 @@ def build_catalog_rows_cumulative(
                 summary_title=stitle,
                 summary_bullets=tuple(sbullets),
                 summary_text=sbody,
+                summary_is_prose=sprose is not None,
                 gi_relative_path=gi_rel,
                 kg_relative_path=kg_rel,
                 bridge_relative_path=bridge_rel,
@@ -795,7 +802,8 @@ def catalog_row_for_metadata_path(
     publish_date = _parse_publish_date_str(pub_raw)
     published_at = _parse_published_at(pub_raw)
     stitle, sbullets = _summary_fields(doc)
-    sbody = shown_summary(doc.get("summary"))
+    sprose = prose_summary(doc.get("summary"))
+    sbody = sprose or _summary_body_text(doc)
     f_img, e_img, dur_s, ep_n, f_loc, e_loc = _visual_fields_from_doc(root, doc)
     feed_url = _feed_rss_url(doc)
     feed_authors = _feed_authors(doc)
@@ -828,6 +836,7 @@ def catalog_row_for_metadata_path(
         summary_title=stitle,
         summary_bullets=tuple(sbullets),
         summary_text=sbody,
+        summary_is_prose=sprose is not None,
         gi_relative_path=gi_rel,
         kg_relative_path=kg_rel,
         bridge_relative_path=bridge_rel,

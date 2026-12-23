@@ -62,9 +62,9 @@ def _episode(
         "content": {"transcript_file_path": rel, "speakers": []},
     }
     if summary == "ok":
-        doc["summary"] = {"summary": "A summary.", "schema_status": "valid"}
+        doc["summary"] = {"short_summary": "A summary.", "schema_status": "valid"}
     elif summary == "invalid":
-        doc["summary"] = {"summary": "A summary.", "schema_status": "invalid"}
+        doc["summary"] = {"short_summary": "A summary.", "schema_status": "invalid"}
     (meta / f"ep{n}.metadata.json").write_text(json.dumps(doc))
     if kg == "ok":
         (meta / f"ep{n}.kg.json").write_text(

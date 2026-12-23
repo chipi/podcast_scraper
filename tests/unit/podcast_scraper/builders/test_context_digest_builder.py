@@ -40,7 +40,7 @@ _METADATA = {
         "episode_id": "ep-1",
     },
     "content": {"detected_hosts": ["Mary Childs"], "detected_guests": ["Pete Stavros"]},
-    "summary": {"summary": "A worker-ownership experiment in private equity."},
+    "summary": {"long_summary": "A worker-ownership experiment in private equity."},
 }
 
 

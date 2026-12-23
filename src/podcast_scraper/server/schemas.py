@@ -4857,7 +4857,7 @@ class CorpusEpisodeDetailResponse(BaseModel):
     summary_bullets: list[str] = Field(default_factory=list)
     summary_text: str | None = Field(
         default=None,
-        description="The shown summary: the prose summary, else the first two bullets joined.",
+        description="The prose summary; without prose, raw_text or short_summary as before.",
     )
     gi_relative_path: str
     kg_relative_path: str

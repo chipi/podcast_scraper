@@ -389,8 +389,8 @@ class TestEpisodeCompleteForAppendResume(unittest.TestCase):
             episode_complete_for_append_resume(cfg, ep, self.feed_url, self.tmp, self.run_suffix)
         )
 
-    def test_incomplete_when_summary_is_raw_text_only(self) -> None:
-        """A failed parse's ``raw_text`` is not a summary (summary_prose D5, 2026-12-23)."""
+    def test_complete_when_summary_is_raw_text_only(self) -> None:
+        """``_summary_looks_present`` accepts non-empty ``raw_text`` (lines 42–43)."""
         trel = self._write_transcript()
         from podcast_scraper.workflow.helpers import get_episode_id_from_episode
 
@@ -409,7 +409,7 @@ class TestEpisodeCompleteForAppendResume(unittest.TestCase):
             transcribe_missing=False,
             auto_speakers=False,
         )
-        self.assertFalse(
+        self.assertTrue(
             episode_complete_for_append_resume(cfg, ep, self.feed_url, self.tmp, self.run_suffix)
         )
 

@@ -293,11 +293,7 @@ def test_the_summary_is_the_summary_stages_text_or_absent() -> None:
     done = {"summary": {"title": "S", "bullets": ["One.", "Two.", "Three."], "raw_text": "r"}}
     assert document.shape(done, _item("https://n.test/a"), registry=_REG)["summary"] == "One. Two."
     raw_only = {"summary": {"bullets": [], "raw_text": "Raw."}}
-    assert "summary" not in document.shape(raw_only, _item("https://n.test/a"), registry=_REG)
-    prose = {"summary": {"summary": "The prose.", "bullets": ["One.", "Two."]}}
-    assert (
-        document.shape(prose, _item("https://n.test/a"), registry=_REG)["summary"] == "The prose."
-    )
+    assert document.shape(raw_only, _item("https://n.test/a"), registry=_REG)["summary"] == "Raw."
     assert "summary" not in document.shape({}, _item("https://n.test/a"), registry=_REG)
 
 

@@ -35,7 +35,7 @@ from ..news_items import (
     SERVEABLE_METADATA,
 )
 from ..publishers import load_registry, Publisher, Registry
-from ..summarization.summary_prose import shown_summary
+from ..summarization.summary_prose import prose_summary
 from ..utils.canonical_url import canonical_url
 from . import byline
 
@@ -48,9 +48,7 @@ def _now() -> str:
 
 
 def _summary_text(doc: Mapping[str, Any]) -> Optional[str]:
-    """The bullets join, else ``raw_text``: the news summary before item 64, kept for the m0068
-    migration, which replays it. :func:`shape` takes
-    :func:`~podcast_scraper.summarization.summary_prose.shown_summary`."""
+    """The summary the platform wrote, as one string (the summary stage's ``short_summary``)."""
     summary = doc.get("summary")
     if not isinstance(summary, Mapping):
         return None
@@ -164,7 +162,7 @@ def shape(
         out[F_SOURCE_URL] = item.source_url
     if pub is not None:
         out[F_PUBLISHER_ID] = pub.id
-    summary = shown_summary(doc.get("summary"))
+    summary = prose_summary(doc.get("summary")) or _summary_text(doc)
     if summary:
         out[F_SUMMARY] = summary
     out["fetched_at"] = f.get("fetched_at")

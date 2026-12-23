@@ -65,21 +65,14 @@ def prose_fields(text: Any) -> Dict[str, str]:
     return {}
 
 
-def shown_summary(summary: Any) -> Optional[str]:
-    """The summary an episode shows, from its stored ``summary`` block; every reader takes it here.
+def prose_summary(summary: Any) -> Optional[str]:
+    """The stored prose ``summary`` of a ``summary`` block, stripped; ``None`` when it has none.
 
-    The prose ``summary``; an episode without prose shows its first two stored bullets joined, as
-    before the prose existed (the operator's decision of 2026-12-23). ``raw_text`` and
-    ``short_summary`` are not read: the first is a failed parse's reply, the second a copy of the
-    join.
+    Every reader shows it when present, and its own rule from before the prose otherwise: an
+    episode keeps today's display until its prose is backfilled, and the prose takes over
+    wherever it lands (the operator, 2026-12-23).
     """
     if not isinstance(summary, Mapping):
         return None
     prose = summary.get("summary")
-    if isinstance(prose, str) and prose.strip():
-        return prose.strip()
-    bullets = summary.get("bullets")
-    if not isinstance(bullets, list):
-        return None
-    kept = [b.strip() for b in bullets if isinstance(b, str) and b.strip()]
-    return " ".join(kept[:2]) or None
+    return prose.strip() if isinstance(prose, str) and prose.strip() else None

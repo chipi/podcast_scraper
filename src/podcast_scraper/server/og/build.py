@@ -500,9 +500,13 @@ def _theme(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
 
 
 def _summary_blurb(row: Any) -> str | None:
-    """The row's shown summary (``summary_text``, from
-    :func:`~podcast_scraper.summarization.summary_prose.shown_summary`), not its first bullet."""
-    return row.summary_text or None
+    """The prose summary when the row has one; else, as before the prose, the first bullet,
+    else ``summary_text`` (item 64)."""
+    text: str | None = row.summary_text or None
+    if row.summary_is_prose or not row.summary_bullets:
+        return text
+    first: str = row.summary_bullets[0]
+    return first
 
 
 def _episode(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
