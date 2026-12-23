@@ -43,7 +43,9 @@ import json
 import re
 from bisect import bisect_right
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 from itertools import accumulate
+from os.path import commonprefix
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
@@ -380,6 +382,33 @@ class _Edit:
     def seq_at(self, new_pos: int) -> int:
         """The old seq of the kept segment holding new body index ``new_pos``."""
         return self._kept_old[bisect_right(self._kept_starts, new_pos) - 1]
+
+
+#: A stretch the cut removed from a raw document: ``(old start, old end, new start, new end)``.
+Stretch = Tuple[int, int, int, int]
+
+
+def removed_stretches(old: Sequence[str], new: Sequence[str]) -> List[Stretch]:
+    """Where the cut changed a document, from its segment texts before and after: for each run of
+    segments that differ, the characters between the text they still share at the front and the
+    text they share at the back. Segments are aligned whole, so a loop of equal segments cannot
+    pull the match across the document."""
+    out: List[Stretch] = []
+    for tag, i1, i2, j1, j2 in SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        if tag == "equal":
+            continue
+        was, now = "".join(old[i1:i2]), "".join(new[j1:j2])
+        o0, n0 = len("".join(old[:i1])), len("".join(new[:j1]))
+        lead = len(commonprefix([was, now]))
+        tail = len(commonprefix([was[::-1], now[::-1]]))
+        tail = min(tail, len(was) - lead, len(now) - lead)
+        out.append((o0 + lead, o0 + len(was) - tail, n0 + lead, n0 + len(now) - tail))
+    return out
+
+
+def _shift(stretches: Sequence[Stretch], p: int) -> int:
+    """How far an old position left of every removed stretch that ends at or before it moves."""
+    return sum((oe - os) - (ne - ns) for os, oe, ns, ne in stretches if oe <= p)
 
 
 def _renumbered(seqs: Sequence[int], dropped: Set[int]) -> int:
@@ -873,7 +902,7 @@ class _Verify:
 
     def ad_maps(self) -> List[str]:
         out: List[str] = []
-        shrunk: Dict[int, int] = {}
+        seen: Set[int] = set()
         for before, _after in self.receipts("podcast_ad_maps"):
             assert before is not None
             item = int(before["item_id"])
@@ -900,18 +929,63 @@ class _Verify:
                 )
             old_ranges = before["body"].get("excised_ranges") or []
             old_texts = before["body"].get("excised_texts") or []
-            for k, (r, old_r, old_t) in enumerate(zip(ranges, old_ranges, old_texts)):
-                same = (r[1] - r[0]) == (old_r[1] - old_r[0])
-                if same and k < len(texts) and texts[k] != old_t:
-                    out.append(f"ad map of item {item}: range {k} covers other text than before")
-                shrunk[item] = shrunk.get(item, 0) + (r[1] - r[0] < old_r[1] - old_r[0])
-        for item in sorted(set(shrunk) | set(self.cfg.shrunk_range_items)):
-            want = 1 if item in self.cfg.shrunk_range_items else 0
-            if shrunk.get(item, 0) != want:
-                out.append(
-                    f"ad map of item {item}: {shrunk.get(item, 0)} range(s) shrank, the record's "
-                    f"rule is {want}"
-                )
+            if raw_doc is None or not len(ranges) == len(texts) == len(old_ranges) == len(
+                old_texts
+            ):
+                out.append(f"ad map of item {item}: its ranges and texts are not the ones it had")
+                continue
+            seen.add(item)
+            old_segs = self.old_texts(raw_doc)
+            cut = removed_stretches([old_segs[q] for q in sorted(old_segs)], self.texts(raw_doc))
+            out += self._ranges_follow_cut(item, cut, raw, old_ranges, old_texts, ranges, texts)
+        for item in sorted(set(self.cfg.shrunk_range_items) - seen):
+            out.append(f"ad map of item {item}: 0 range(s) shrank, the record's rule is 1")
+        return out
+
+    def _ranges_follow_cut(
+        self,
+        item: int,
+        cut: Sequence[Stretch],
+        raw: str,
+        old_ranges: Sequence[Sequence[int]],
+        old_texts: Sequence[str],
+        ranges: Sequence[Sequence[int]],
+        texts: Sequence[str],
+    ) -> List[str]:
+        """Each range of an item's ad map against the stretches the cut removed from its raw
+        document: a range that overlaps none is as it was (its text and length, its offsets
+        moved by the characters removed before it), and the one range that holds the cut shrinks,
+        on the items the record names, and no other does."""
+        out: List[str] = []
+        pre = f"ad map of item {item}"
+        shrank = []
+        for k, ((a, b, *_o), (na, nb, *_n)) in enumerate(zip(old_ranges, ranges)):
+            hit = [s for s in cut if a < s[1] and s[0] < b]
+            if nb - na < b - a:
+                shrank.append(k)
+                lost = [s for s in hit if not a <= s[0] <= s[1] <= b] or [
+                    s for s in cut if not a <= s[0] <= s[1] <= b
+                ]
+                if lost:
+                    out.append(f"{pre}: range {k} shrank but does not hold the cut {lost[0][:2]}")
+                inside = [s for s in cut if a <= s[0] and s[1] <= b]
+                kept_in = sum(ne - ns for _os, _oe, ns, ne in inside)
+                top = b - _shift(cut, b)
+                if na != a - _shift(cut, a) or not top - kept_in <= nb <= top:
+                    out.append(f"{pre}: range {k} is not where the cut puts it")
+                if raw[na:nb] != texts[k]:
+                    out.append(
+                        f"{pre}: range {k}: its text is not the new raw text at [{na}, {nb})"
+                    )
+            elif hit:
+                out.append(f"{pre}: range {k} overlaps the cut but did not shrink")
+            elif (na, nb) != (a - _shift(cut, a), b - _shift(cut, b)) or (
+                texts[k] != old_texts[k] or nb - na != b - a
+            ):
+                out.append(f"{pre}: range {k} is not unchanged by the cut")
+        want = 1 if item in self.cfg.shrunk_range_items else 0
+        if len(shrank) != want:
+            out.append(f"{pre}: {len(shrank)} range(s) shrank, the record's rule is {want}")
         return out
 
     def turns(self) -> List[str]:
