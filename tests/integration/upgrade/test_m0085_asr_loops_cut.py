@@ -1782,7 +1782,20 @@ def test_verify_fails_when_a_clusters_count_is_not_its_members(
 # -- the character map of a trimmed segment
 
 
-def _repeated_tail() -> Tuple[List[str], Dict[int, Optional[str]]]:
+def _round(
+    segs: Sequence[asr_loops.Segment], first: int, last: int
+) -> Tuple[asr_loops.CutRound, List[asr_loops.Word]]:
+    """The planner's cut of words ``first`` to ``last`` as a round (the rule's reading is not
+    needed here), with the segments' words."""
+    plan = asr_loops.plan_cut(segs, first, last)
+    removed = asr_loops.removed_words(segs, first, last)
+    loop = asr_loops.Loop(0, 0.0, first, last, 0, 0, 0.0, 0.0, 0, 0.0, 0.0, 0.0)
+    return asr_loops.CutRound(first, last, loop, plan, tuple(removed)), asr_loops.segment_words(
+        segs
+    )
+
+
+def _edit_of_repeated_tail() -> m._Edit:
     """A segment of three copies of one unit, of which the cut removes the first two (it runs in
     from the segment before): what is kept, the third copy, is also what is removed, twice."""
     segs = [
@@ -1790,15 +1803,9 @@ def _repeated_tail() -> Tuple[List[str], Dict[int, Optional[str]]]:
         asr_loops.Segment(1, f" {U} {U} {U}", 1000, 1900, None),
         asr_loops.Segment(2, "\nHost: after the loop", 2000, 2900, "Host"),
     ]
-    first, last = 3, 14  # the words of the first two copies, after the three of seg 0
-    plan = asr_loops.plan_cut(segs, first, last)
-    assert plan == {1: f" {U}"}
-    return [s.text or "" for s in segs], plan
-
-
-def _edit_of_repeated_tail() -> m._Edit:
-    texts, plan = _repeated_tail()
-    return m._Edit("t", texts, plan)
+    rnd, words = _round(segs, 3, 14)  # the words of the first two copies, after seg 0's three
+    assert rnd.plan == {1: f" {U}"}
+    return m._Edit("t", [s.text or "" for s in segs], rnd.plan, m.trim_blocks(segs, words, rnd))
 
 
 def test_an_edit_keeps_the_third_copy_the_planner_kept_not_the_first_it_equals() -> None:
@@ -1832,6 +1839,45 @@ def test_an_ad_map_range_and_point_in_the_kept_tail_of_an_edit_follow_the_kept_c
     # A range that is the kept tail alone keeps its length; one over the removed copies is cut away.
     assert cut.body_end(base + 78) - cut.body_start(base + 53) == len(U)
     assert cut.body_end(base + 53) == new_base + 1
+
+
+def test_the_kept_characters_of_a_segment_trimmed_in_two_rounds_compose() -> None:
+    body = (
+        f"\nGuest: ok {U} {U} {U} {U} {U} {U} {_filler(40, 'h')} well {V} {V} {V} {V} {V} {V} end"
+    )
+    segs = [
+        asr_loops.Segment(0, "Host: " + _filler(30, "g"), 0, 900, "Host"),
+        asr_loops.Segment(1, body, 1000, 1900, "Guest"),
+    ]
+    result = asr_loops.cut_until_clear(segs, 1000.0)
+    assert len(result.rounds) == 2 and result.left is None
+    current, kept = list(segs), [(0, 0, len(body))]
+    for rnd in result.rounds:
+        words = asr_loops.segment_words(current)
+        kept = m._compose(kept, m.trim_blocks(current, words, rnd)[1])
+        current = asr_loops.apply_plan(current, rnd.plan)
+    new = current[1].text or ""
+    assert all(body[a : a + n] == new[b : b + n] for a, b, n in kept)
+    # Every kept block is from the original, in order, and what the blocks leave out of the new
+    # text is the spaces the joins put in.
+    assert kept == sorted(kept) and kept[0][:2] == (0, 0)
+    left_out = list(new)
+    for _a, b, n in kept:
+        left_out[b : b + n] = [""] * n
+    assert set(left_out) <= {"", " "}
+    assert "".join(body[a : a + n] for a, _b, n in kept).replace(" ", "") == new.replace(" ", "")
+    assert new.count(U) == 1 and new.count(V) == 1
+
+
+def test_a_trim_that_is_not_the_text_less_the_removed_words_is_refused_not_guessed() -> None:
+    segs = [asr_loops.Segment(0, f"Host: {_filler(5, 'g')} {U} {U}", 0, 900, "Host")]
+    rnd, words = _round(segs, 11, 16)
+    with pytest.raises(ValueError, match="not the old text"):
+        m.trim_blocks(
+            segs, words, asr_loops.CutRound(11, 16, rnd.loop, {0: "Host: other"}, rnd.removed)
+        )
+    with pytest.raises(RowsRefused, match="kept characters"):
+        m._Edit("t", ["abc"], {0: "ab"}, {0: [(0, 0, 3)]})
 
 
 # -- the shipped constants and the list

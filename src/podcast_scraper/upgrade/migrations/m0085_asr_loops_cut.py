@@ -38,7 +38,6 @@ left for the targeted index step.
 from __future__ import annotations
 
 import copy
-import difflib
 import hashlib
 import json
 import re
@@ -189,16 +188,74 @@ def body_sha256(texts: Sequence[str]) -> str:
     return hashlib.sha256("".join(texts).encode("utf-8")).hexdigest()
 
 
+#: A run of characters a trimmed segment keeps: ``(old offset, new offset, length)``.
+Block = Tuple[int, int, int]
+
+
+def _kept_blocks(old: str, new: str, start: int, end: int) -> List[Block]:
+    """The characters ``plan_cut`` kept of ``old``, given the span ``[start, end)`` of the words it
+    removed: what is left of the text before the span and after it, whitespace at the join
+    dropped, and one space put between them or none. Raises ValueError when ``new`` is not that."""
+    lead = old[:start]
+    before = start if not lead.strip() else len(lead.rstrip())
+    after = len(old) - len(old[end:].lstrip())
+    for sep in ("", " "):
+        if new == old[:before] + sep + old[after:]:
+            blocks = [(0, 0, before), (after, before + len(sep), len(old) - after)]
+            return [b for b in blocks if b[2]]
+    raise ValueError("the trimmed text is not the old text less the removed words' span")
+
+
+def trim_blocks(
+    current: Sequence[asr_loops.Segment], words: Sequence[asr_loops.Word], rnd: asr_loops.CutRound
+) -> Dict[int, List[Block]]:
+    """For each segment the round trims: the characters it kept, from the words the planner
+    removed (``rnd.removed``, placed by ``words``, the segments' ``segment_words``) rather than
+    from comparing the texts, which cannot tell which of two equal runs was kept."""
+    text = {s.seq: s.text or "" for s in current}
+    cut: Dict[int, List[int]] = {}
+    for k in rnd.removed:
+        cut.setdefault(words[k].seq, []).append(k)
+    out: Dict[int, List[Block]] = {}
+    for seq, new in rnd.plan.items():
+        if new is None:
+            continue
+        mine = cut.get(seq)
+        if not mine:
+            raise ValueError(f"segment {seq} is trimmed with no word removed from it")
+        old = text[seq]
+        end = words[mine[-1]].end if mine[-1] == rnd.last else len(old)
+        out[seq] = _kept_blocks(old, new, words[mine[0]].start, end)
+    return out
+
+
+def _compose(first: Sequence[Block], then: Sequence[Block]) -> List[Block]:
+    """The blocks of two trims in a row: what ``first`` kept of the original that ``then`` kept
+    of the result."""
+    out: List[Block] = []
+    for a1, b1, n1 in first:
+        for a2, b2, n2 in then:
+            lo, hi = max(b1, a2), min(b1 + n1, a2 + n2)
+            if lo < hi:
+                out.append((a1 + lo - b1, b2 + lo - a2, hi - lo))
+    return sorted(out)
+
+
 class _Edit:
     """One document's cut: which segments are dropped, which trimmed, where each kept one goes
     (new seq, new character start), and how a position in the old text moves in the new.
 
-    A trimmed segment's characters are matched old to new (the planner removes a contiguous stretch
-    and joins what is left, so the kept characters are the equal blocks), and a position inside a
-    removed stretch moves to the nearest kept character: the first at or after a start, the last
-    before an end."""
+    A trimmed segment's kept characters are the blocks the planner's removed words give
+    (``trim_blocks``), and a position inside a removed stretch moves to the nearest kept
+    character: the first at or after a start, the last before an end."""
 
-    def __init__(self, who: str, texts: Sequence[str], edits: Mapping[int, Optional[str]]) -> None:
+    def __init__(
+        self,
+        who: str,
+        texts: Sequence[str],
+        edits: Mapping[int, Optional[str]],
+        kept: Mapping[int, Sequence[Block]],
+    ) -> None:
         self.old = list(texts)
         self.dropped = {q for q, t in edits.items() if t is None}
         self.trimmed = {q for q, t in edits.items() if t is not None}
@@ -212,7 +269,7 @@ class _Edit:
         self.new_start: Dict[int, int] = {}
         self.new_text: List[str] = []
         self._kept_old: List[int] = []
-        self._blocks: Dict[int, List[Tuple[int, int, int]]] = {}
+        self._blocks: Dict[int, List[Block]] = {}
         pos = 0
         for old, t in enumerate(texts):
             if old in self.dropped:
@@ -220,8 +277,12 @@ class _Edit:
             new = edits[old] if old in self.trimmed else t
             assert new is not None
             if old in self.trimmed:
-                found = difflib.SequenceMatcher(None, t, new, autojunk=False).get_matching_blocks()
-                self._blocks[old] = [(a, b, n) for a, b, n in found if n]
+                blocks = sorted(kept.get(old, ()))
+                if not blocks or any(t[a : a + n] != new[b : b + n] for a, b, n in blocks):
+                    raise RowsRefused(
+                        f"{who}: segment {old}: the kept characters are not its new text's"
+                    )
+                self._blocks[old] = blocks
             self.new_seq[old] = len(self.new_text)
             self.new_start[old] = pos
             self._kept_old.append(old)
@@ -898,12 +959,12 @@ class _ItemCut:
             if r["seq"] not in final or final[r["seq"]] != r["text"]
         }
         self._count_rounds(result.rounds)
+        windows, gone, words, kept = self._rounds(segs, result.rounds)
         raw_cut = _Edit(
-            f"{self.cfg.id}: {self.natural}", [r["text"] for r in self.raw_segs], raw_edits
+            f"{self.cfg.id}: {self.natural}", [r["text"] for r in self.raw_segs], raw_edits, kept
         )
         self.raw_cut = raw_cut
         self._count_doc("raw", self.raw_segs, raw_cut)
-        windows, gone, words = self._rounds(segs, result.rounds)
         timings_plan = self._plan_timings(segs, words, gone)
         ad_map_plan = self._plan_ad_map()
         asr_plan = self._plan_asr(asr_body, windows)
@@ -915,10 +976,13 @@ class _ItemCut:
         chunk_plan: List[Tuple[str, int, Dict[str, Any]]] = []
         if self.adfree_doc is not None:
             self.ad_segs = self._segment_rows(self.adfree_doc)
-            ad_edits = self._match_adfree(raw_edits)
+            ad_edits, ad_kept = self._match_adfree(raw_edits, kept)
             if ad_edits:
                 self.ad_cut = _Edit(
-                    f"{self.cfg.id}: {self.natural}", [r["text"] for r in self.ad_segs], ad_edits
+                    f"{self.cfg.id}: {self.natural}",
+                    [r["text"] for r in self.ad_segs],
+                    ad_edits,
+                    ad_kept,
                 )
                 self._count_doc("adfree", self.ad_segs, self.ad_cut)
                 evidence_plan, deleted = self._plan_evidence(self.ad_cut)
@@ -994,9 +1058,10 @@ class _ItemCut:
 
     def _rounds(
         self, segs: List[asr_loops.Segment], rounds: Sequence[asr_loops.CutRound]
-    ) -> Tuple[List[_Window], Set[int], List[asr_loops.Word]]:
-        """Each mid-episode round's audio window, and which of the original segments' words (by
-        index in ``segment_words``) the rounds remove together."""
+    ) -> Tuple[List[_Window], Set[int], List[asr_loops.Word], Dict[int, List[Block]]]:
+        """Each mid-episode round's audio window, which of the original segments' words (by index
+        in ``segment_words``) the rounds remove together, and the characters each trimmed segment
+        keeps of its original text, by seq."""
         try:
             first_words = asr_loops.segment_words(segs)
         except ValueError as exc:
@@ -1005,9 +1070,17 @@ class _ItemCut:
         alive = list(range(len(first_words)))
         gone: Set[int] = set()
         windows: List[_Window] = []
+        kept: Dict[int, List[Block]] = {}
         current = list(segs)
         for rnd in rounds:
             words = asr_loops.segment_words(current)
+            try:
+                trimmed = trim_blocks(current, words, rnd)
+            except ValueError as exc:
+                raise self._refuse(f"a trim cannot be placed on its characters: {exc}") from exc
+            for seq, blocks in trimmed.items():
+                whole = [(0, 0, len(by_seq[seq]["text"]))]
+                kept[seq] = _compose(kept.get(seq, whole), blocks)
             if not rnd.loop.at_end:
                 a, b = by_seq[words[rnd.first].seq], by_seq[words[rnd.last].seq]
                 start = round((a["start_ms"] or 0) / 1000, 3)
@@ -1017,7 +1090,7 @@ class _ItemCut:
             gone |= {alive[k] for k in drop}
             alive = [x for k, x in enumerate(alive) if k not in drop]
             current = asr_loops.apply_plan(current, rnd.plan)
-        return windows, gone, first_words
+        return windows, gone, first_words, kept
 
     def _plan_timings(
         self, segs: List[asr_loops.Segment], words: List[asr_loops.Word], gone: Set[int]
@@ -1170,13 +1243,18 @@ class _ItemCut:
         self.counts["untranscribed_entries"] += added
         return new
 
-    def _match_adfree(self, raw_edits: Mapping[int, Optional[str]]) -> Dict[int, Optional[str]]:
-        """The raw edits on the ad-free rows: each raw segment is found there by ``(start_ms,
-        end_ms, text)``; one the ad cut removed is not there, and one found twice is refused."""
+    def _match_adfree(
+        self, raw_edits: Mapping[int, Optional[str]], kept: Mapping[int, Sequence[Block]]
+    ) -> Tuple[Dict[int, Optional[str]], Dict[int, Sequence[Block]]]:
+        """The raw edits on the ad-free rows, and the characters each trimmed one keeps (a matched
+        segment has the raw one's text, so the raw blocks hold): each raw segment is found there by
+        ``(start_ms, end_ms, text)``; one the ad cut removed is not there, and one found twice is
+        refused."""
         by_key: Dict[Tuple[Any, Any, str], List[int]] = {}
         for r in self.ad_segs:
             by_key.setdefault((r["start_ms"], r["end_ms"], r["text"]), []).append(r["seq"])
         out: Dict[int, Optional[str]] = {}
+        out_kept: Dict[int, Sequence[Block]] = {}
         for q, new in raw_edits.items():
             r = self.raw_segs[q]
             hits = by_key.get((r["start_ms"], r["end_ms"], r["text"]), [])
@@ -1188,7 +1266,9 @@ class _ItemCut:
                 if hits[0] in out:
                     raise self._refuse(f"ad-free seq {hits[0]} matches more than one raw edit")
                 out[hits[0]] = new
-        return out
+                if new is not None:
+                    out_kept[hits[0]] = kept[q]
+        return out, out_kept
 
     def _plan_evidence(self, cut: _Edit) -> Tuple[List[Tuple[int, Dict[str, Any]]], List[int]]:
         """``(moves, deletions)``: the evidence to move onto the new text, and the ruled rows over
