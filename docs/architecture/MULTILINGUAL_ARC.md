@@ -314,8 +314,10 @@ are v2 ([turns consumers](MULTILINGUAL_ARC_V2.md#6-turns-consumers)).
   Spanish (0 patterns against 6), the sniff gate over-counts (98 entities against 65), and naming
   finds both real names but ships four phantom people past `_looks_like_person`. English NLP on
   non-English text is confidently wrong, not blind, which is why the guard below exists.
-- **ASR on real non-English audio** ran as part of onboarding the first languages; the method and gates
-  are in the [language onboarding guide](../guides/LANGUAGE_ONBOARDING_RUNBOOK.md).
+- **ASR on real non-English audio is still to be measured**, one run per language
+  ([#2187](https://github.com/chipi/podcast_scraper/issues/2187), V.6b). Until that run, the
+  non-English detector vocabulary is a starting vocabulary, not a measured one. The method and gates
+  for a language's ASR check are in the [language onboarding guide](../guides/LANGUAGE_ONBOARDING_RUNBOOK.md).
 - **The language decision is not a gate.** Which language to enable next follows the tier roadmap (D-29)
   and the cost measurement below.
 
