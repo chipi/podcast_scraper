@@ -400,9 +400,15 @@ clone dry run.** The same probes re-run with the C11 code, not a run of the migr
   (raw seqs 306-307, 18 words, fired on speed): a new later round, judged junk by the operator.
   Its kept tail is followed by a 10-word remnant of the loop, under the rule's 15-word minimum;
   the operator kept rule 2's "a word follows" test as built, and the remnant is a known residue.
-- **Rule 1:** a stretch across a join is cut when every 8-gram in it occurs in the uncut
-  transcript, and left (`LEFT_ACROSS_JOIN`, listed) when one gram exists only because of the
-  join, or when it is shorter than a gram. On the 134 at cap 4: 0 stretches across a join.
+- **Rule 1:** a stretch across a join is cut when every 8-gram in it occurs, contiguous, anywhere
+  in the uncut transcript (a set of the uncut 8-grams, `asr_loops._grams_in`), and left
+  (`LEFT_ACROSS_JOIN`, listed) when one gram exists only because of the join, or when it is
+  shorter than a gram. "Anywhere" is the step-5 review's reading of the rule's words: a gram a
+  join made also passes if the same 8 words occur elsewhere (a repeated ad read). Eval to confirm
+  that reading. On the 134 at cap 4: 0 stretches across a join, so it changes nothing here.
+- **Step-5 review of C11** (fresh Sonnet reviewer, read-only, 7 mutants): GO WITH CONDITIONS.
+  The transcript-ending guard of rule 2 survived its mutant, and the prefix check was pinned only
+  by scripted join tests. Two direct tests added; the guard's mutant now fails a test.
 - **What moved, cap 4 → C11** (`rounds_cap.py` 4, `predict_0085.py`, `removed_check.py`,
   `surface_checks.py`, `reconcile_0085.py` "RECONCILE: PASS"): 15 items. Stretch words 6,925 →
   6,890, words removed 6,926 → 6,891; later rounds 9 on 6 items → 10 on 7; raw 884 → 881

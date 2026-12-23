@@ -218,6 +218,20 @@ def test_a_stretch_shorter_than_its_unit_is_cut_whole():
     assert asr_loops.whole_units_end(words, 10, 14, 7) == 14
 
 
+def test_a_partial_last_unit_that_ends_the_transcript_is_cut():
+    # The step-5 review: END_LOOP ends on a whole unit, so it never reached this guard.
+    words = asr_loops.segment_words(_segments(SPEECH + ["Guest: " + "go on " * 11 + "go"]))
+    first, last = len(words) - 23, len(words) - 1
+    assert (last - first + 1) % 2 == 1 and words[last].word == words[first].word == "go"
+    assert asr_loops.whole_units_end(words, first, last, 2) == last
+
+
+def test_a_tail_that_is_not_the_units_start_is_cut():
+    words = asr_loops.segment_words(_segments(SPEECH))
+    assert words[6].word != words[0].word
+    assert asr_loops.whole_units_end(words, 0, 6, 3) == 6
+
+
 def test_a_stretch_ending_the_transcript_is_cut_whole():
     words, first, last = asr_loops.exact_stretch(_segments(END_LOOP))
     result = asr_loops.cut_until_clear(_segments(END_LOOP), 40.0)

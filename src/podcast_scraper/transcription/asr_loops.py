@@ -403,7 +403,8 @@ def cut_until_clear(segments: Sequence[Segment], duration_s: float) -> CutResult
     holds a gram that only the join made: words side by side that never were (Eval's C11 rule 1,
     record 0085). The result says which, and where the stretch it did not cut lies. A stretch
     ending on a partial repetition with speech after it keeps that partial one
-    (:func:`whole_units_end`).
+    (:func:`whole_units_end`); the cap, the join test and ``left_stretch`` all see the stretch so
+    shortened, as that is what would be cut.
     """
     current: List[Segment] = list(segments)
     rounds: List[CutRound] = []
