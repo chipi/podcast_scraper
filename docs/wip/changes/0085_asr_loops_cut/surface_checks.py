@@ -93,23 +93,40 @@ def check_admap(c: Any, i: int, raw_doc: Any, body: str, removed: list, t: Tally
         t.overlaps.append((i, hits, points))
 
 
-def timing_split(tw: List[list], before: list, after: list) -> Optional[Tuple[int, int, int]]:
-    """``(wholly cut, wholly kept, split)`` timing words, or None when the diff is not deletes."""
+def timing_split(tw: List[list], before: list, after: list) -> Optional[Tuple[int, ...]]:
+    """``(wholly cut, wholly kept, split, empty inside a cut, empty outside, empty at an edge)``
+    timing words, or None when the diff is not deletes. An empty word normalises to no spoken
+    word (a punctuation token); it is inside a cut when the nearest worded neighbours on both
+    sides are cut, outside when neither is, and at an edge otherwise."""
     ops = difflib.SequenceMatcher(a=before, b=after, autojunk=False).get_opcodes()
     if any(op not in ("equal", "delete") for op, *_ in ops):
         return None
     gone = {k for op, a1, a2, _b1, _b2 in ops if op == "delete" for k in range(a1, a2)}
     cut = kept = parted = pos = 0
+    states: List[Optional[bool]] = []
     for ws in tw:
         span = set(range(pos, pos + len(ws)))
         pos += len(ws)
         if span and span <= gone:
             cut += 1
+            states.append(True)
         elif span and not span & gone:
             kept += 1
+            states.append(False)
         elif span:
             parted += 1
-    return cut, kept, parted
+            states.append(False)
+        else:
+            states.append(None)
+    empty = [0, 0, 0]
+    for k, s in enumerate(states):
+        if s is not None:
+            continue
+        left = next((x for x in reversed(states[:k]) if x is not None), None)
+        right = next((x for x in states[k + 1 :] if x is not None), None)
+        sides = {x for x in (left, right) if x is not None}
+        empty[0 if sides == {True} else 1 if sides <= {False} else 2] += 1
+    return (cut, kept, parted, *empty)
 
 
 def check_timings(c: Any, i: int, raw_doc: Any, segs: list, res: Any, t: Tally) -> None:
@@ -134,6 +151,9 @@ def check_timings(c: Any, i: int, raw_doc: Any, segs: list, res: Any, t: Tally) 
             continue
         t.n["timing words wholly cut"] += split[0]
         t.n["timing words wholly kept"] += split[1]
+        t.n["empty timing words inside a cut"] += split[3]
+        t.n["empty timing words outside a cut"] += split[4]
+        t.n["empty timing words at a cut's edge"] += split[5]
         if split[2]:
             t.split.append((i, q, split[2]))
 
@@ -153,7 +173,7 @@ def check_turns(c: Any, i: int, rows: Sequence[Any], t: Tally) -> None:
         if not idx or turn.get("char_start") is None:
             continue
         lo, hi = starts[idx[0]], starts[idx[-1]] + len(rows[idx[-1]].text or "")
-        agree &= lo <= turn["char_start"] <= turn["char_end"] <= hi + 1
+        agree &= lo <= turn["char_start"] <= turn["char_end"] <= hi
     t.n[f"turns char span inside its raw segments: {agree}"] += 1
 
 

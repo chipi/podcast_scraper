@@ -483,11 +483,14 @@ JSONB column's keys on the 134 items (per sidecar kind and enricher). Then `surf
 | --- | --- | --- | --- |
 | `segments` (raw, ad-free) | seq, text, times | yes | the cut (above) |
 | `documents` | body sha, version | yes | corrected, as 0082 |
-| `evidence` | seqs, offsets, char span | yes (ad-free) | above: 7 deleted, 332872 and 908 moved |
+| `evidence` | seqs, offsets, char span | yes (ad-free) | above: 7 deleted; evidence 332872 kept with its offsets moved; 908 rows after a cut moved |
 | `search_chunks` | seqs, offsets | yes (ad-free) | above: 156 over, 360 after |
-| `insights` | FK to the document, `position_hint` | 2 deleted | the rest have no seq or offset: not moved |
+| `insights` | FK to the document, `position_hint` | 2 deleted | the rest have no seq or offset: not moved; their dependents in the next rows |
+| `insight_support`, `insight_attribution`, `insight_mentions` | FKs to the deleted insights and evidence (cascade) | 7 support rows (the 2 insights' 2 among them), 1 attribution, 20 mentions | deleted through `ctx.rows` before their parents, as 0082 does (below) |
+| `cluster_members`, `clusters.member_count`, `canonical_insight_members`, `canonical_insights` | FKs to insights | 0 rows on the 2 insights | none to write; a row found at apply time is a refusal, as in 0082 |
+| `embeddings` (kind `insight`, `quote`, `transcript`), `nli_scores` | text ids, no FK | 2 `insight` and 7 `quote` rows; `nli_scores` 0; the deleted chunks' `transcript` rows are counted by the dry run | left for the targeted index step (rung 3), as 0082 left its 5 (below) |
 | `podcast_word_timings.words` | one list per raw segment: `[start, end, word, p]` | yes, 123 raw documents | dropped segments' lists removed and the list re-indexed; trimmed segments' wholly cut words removed |
-| `podcast_ad_maps.body` | `source_length`, `excised_ranges` (raw character ranges), pre- and post-roll cut points | yes, 134 | `source_length` less the removed characters; each range and cut point after a cut shifts by the characters removed before it; items 503 and 2601 shrink range 2, and items 273 and 2974 are left untouched (below) |
+| `podcast_ad_maps.body` | `source_length`, `chars_removed`, `excised_ranges` (raw character ranges) and `excised_texts`, pre- and post-roll cut points | yes, 132 of the 134 maps (273 and 2974 untouched) | `source_length` less the removed characters; each range and cut point after a cut shifts by the characters removed before it; items 503 and 2601 shrink range 2, and items 273 and 2974 are left untouched (below) |
 | `item_sidecars` kind `turns` | `segment_idx` lists, `char_start`/`char_end` on the raw body, `source.segments_sha256` | yes, 132 | re-derived for the cut items through `stage_hooks.turns_document_from_rows` (below) |
 | `item_sidecars` kind `asr` | times only (`untranscribed_speech`, `stretched_words`, `unpunctuated_windows`) | 31 entries added | times are unchanged by the cut |
 | `enrichment_outputs` `insight_density`, `insight_sentiment` | insight ids; `segment` is early/mid/late by time | the 2 deleted insights' entries | the two enrichers re-run for items 1013 and 3407 (below) |
@@ -499,6 +502,10 @@ Measured on `rhx_clone_rebuild4`:
   with no timings; on the other 54 the timing words' `norm_words` reproduce the segment's spoken
   words exactly, and an in-order diff of the words before and after the cut cuts no timing word
   in two (2,942 wholly cut, 433 wholly kept). No item is refused for alignment.
+  - Those counts leave out the 2 timing words whose text normalises to no spoken word (a
+    punctuation token), counted by where they sit (`surface_checks.py`): 1 outside every cut and
+    1 at a cut's edge, 0 inside a cut. **The rule:** an empty word is removed only when the nearest
+    worded neighbours on both sides are cut; otherwise it is kept. Both are kept.
 - **Excised ranges are raw-body character ranges:** 47 of 48 ranges equal the raw body's
   `[a, b)`. The 48th is item 273's first range.
 - **The 2 ad maps whose `source_length` is not the raw length** (`admap_cause.py`):
@@ -513,7 +520,14 @@ Measured on `rhx_clone_rebuild4`:
     0085 writes neither map, and a verify checks that their bodies are byte-identical before
     and after. Item 80 rebuilds both later, from the current raw and ad-free documents. No
     integer moves.
-  - The maps' readers (Common at 52ac36d0, read only; Public has none outside migrations):
+  - **0085 writes every row through `ctx.rows`, never through the corpus writer.** The writer
+    replaces a document's body by clearing its derived rows (`db/corpus_writer.py`
+    `_clear_cut_rows`, `_CUT_FROM_BODY`), and those rows include the ad map and the word
+    timings. Going through it would delete the 273 and 2974 maps, which the byte-identical
+    verify would then catch. 0082 writes the same way (`m0082_adfree_cut_on_rows.py`).
+  - The maps' readers (Common at 52ac36d0, read only). In Public no code reads a map's offsets
+    outside migrations; `db/corpus_writer.py` and `db/importers/podcast_modules.py` write and
+    delete maps:
     - `insight_stage/episode.py` reads the stored row and writes it beside the served ad-free
       base when a GI run rebuilds that base;
     - `gi/ad_regions.py` and `workflow/adfree_transcript.py` write maps when the ad cut runs;
@@ -538,6 +552,15 @@ Measured on `rhx_clone_rebuild4`:
   the characters cut inside it, with its `excised_texts` entry changed to match. The verify
   checks that the range equals the new raw text at `[a, b')`, and that the ad-free document is
   byte-identical before and after.
+- **`chars_removed` and `source_length`** (`admap_fields.py`): all 134 cut items have an ad map.
+  On all 134, `chars_removed` equals the sum of the `excised_ranges` lengths. `source_length`
+  equals the raw body's length on 132; the other 2 are 273 and 2974 (above).
+  - **The rule:** on the 132 maps 0085 writes, `source_length` becomes the new raw length.
+    `chars_removed` stays the sum of the range lengths, so it is unchanged except on 503 and
+    2601, where it drops by the characters the range-2 shrink removes.
+  - **The verify, on the 132:** `chars_removed` equals the sum of the range lengths, and
+    `source_length` equals the new raw length. Each range's `excised_texts` entry equals the
+    new raw text at that range.
 - **The turns sidecar indexes the raw document:** its `source` names the raw segments file, and
   on all 132 its character spans sit inside their `segment_idx` segments' raw range. The turns
   derivation (0076's, which Ingestion owns) builds it from rows. **Ruled (database and Eval,
@@ -545,10 +568,16 @@ Measured on `rhx_clone_rebuild4`:
   item, rather than shifting another module's indexes by hand.
   - **The route** (Ingestion, 2026-12-23): the public hook
     `stage_hooks.turns_document_from_rows(rows, language, transcript_path)`, which returns
-    `(doc, how)`, as 0080 already uses it (`m0080_host_names_guarded.py:580` and `:735`). 0085
-    refuses to run when `stage_hooks.provides_turns_document_from_rows()` is false, and imports
-    no private package (ADR-170). The installed stage answers it with 0076's own build; Common's
-    `test_turns_document_from_rows_hook.py` pins that the two are equal.
+    `(doc, how)`, as 0080 already uses it (the refusal in `apply_rows` just after
+    `m0080_host_names_guarded.py:580`, the call at `:735`). 0085 refuses to run when
+    `stage_hooks.provides_turns_document_from_rows()` is false, and imports no private package
+    (ADR-170). The installed stage answers it with 0076's own build. Common pins that the two
+    are equal in `tests/unit/upgrade/test_turns_document_from_rows_hook.py`, and in
+    `tests/integration/upgrade/test_turns_hook_equals_0076.py` (batch-4/common 93dd16e76). The
+    second test compares the hook with what 0076's apply stored, on seeded rows.
+  - **A cut item whose hook answer is `(None, how)`** while it has a stored turns document is
+    refused, with `how` in the refusal. 0085 never deletes a turns sidecar. The 2 cut items with
+    no turns document stay without one.
   - **The inputs 0085 passes**, the ones 0076 reads: the item's latest raw transcript rows
     (`item_id, seq, start_ms, end_ms, speaker_label, text, voice_id, speaker_role, voice_type`,
     `ORDER BY seq`), `content_items.language`, and the latest
@@ -556,9 +585,11 @@ Measured on `rhx_clone_rebuild4`:
   - The new document is written through `ctx.rows` on the `item_sidecars` row
     `{item_id, kind: "turns"}`, so the old one is in the receipts and the undo restores it.
   - The verify checks:
-    - every span sits inside its segment and every `segment_idx` exists, on all 132;
+    - every span sits inside its segments' raw range (strictly: `surface_checks.py` measures
+      the 132 stored documents this way, all inside), and every `segment_idx` exists, on all 132;
     - the derivation's own shape check (`shape_problems(body, rows)`) passes on each new
-      document, and a second build from the same rows equals it;
+      document. This is the independent check. A second build from the same rows only shows
+      the build is deterministic;
     - the uncut items' turns are byte-identical;
     - re-deriving an uncut item reproduces its stored turns, a check that fails if the
       derivation has drifted.
@@ -571,10 +602,13 @@ Measured on `rhx_clone_rebuild4`:
     `turns` (132): no translation sidecar;
   - their documents are `transcript` `raw` and `adfree` (134) and `cleaned` (132): no English
     render;
-  - of the JSONB columns `surfaces.py` lists on the 134, only the turns sidecar holds `turn_id`.
+  - of the JSONB keys `surfaces.py` lists on the 134 (the top level, and one level into lists),
+    only the turns sidecar's hold `turn_id`. That is a key listing, not a search for the id
+    values; the refusal rule above does not depend on it.
+  - all three counts are on the clone. Prod is checked by the refusal at apply time.
 
   So no translation surface carries the ids on any cut item, and renumbering moves nothing
-  outside the turns document. **Proposed handling: refuse.** 0085 refuses any item that has a
+  outside the turns document. **Accepted (database, 2026-12-23): refuse.** 0085 refuses any item that has a
   translation sidecar or a non-English language, and a verify checks that none of the cut items
   has one. That refuses 0 of the 134 today. Prod is checked by the same rule at apply time.
 - **Reviewer verdict files** (database's point, 2026-12-23): the step-8 files
@@ -586,24 +620,65 @@ Measured on `rhx_clone_rebuild4`:
     never compares the hash with a stored segment. No server, API or viewer code reads them
     (`grep reviewer_verdicts` in Public's `src` and `web`, and Common's `src` outside its
     migrations).
-  - **What 0085 reaches** (`verdict_overlap.py`, the 15 files against the 134): 61 rows name a
-    cut item and a `segment_idx`. Measured against the simulated raw cut, 60 are untouched. One
-    is renumbered: item 2325 at `segment_idx` 832, which moves down by 6. The same row appears in
-    Public's 0072 file and Common's 0049 file. No row's segment is dropped or trimmed.
-  - **The hashes already differ from today's rows:** in a sample of 6 of 0072's rows, 1
-    segment's text hashes to its row's `line_sha256` at that seq. Item 2325's row matches no
-    segment within 10 seqs of 832 in either variant. The files record what the reviewer read at
-    their `reviewed_commit`, before later migrations renamed labels. They do not point into live
-    rows.
-  - **Proposed handling: leave the files as they are.** They are frozen inputs of applied
-    migrations, and 0085 changes no file under `upgrade/verdicts/`. The one renumbered row is
-    named here.
+  - **What 0085 reaches:** `verdict_overlap.py` over both directories in one run (Public
+    `src/podcast_scraper/upgrade/verdicts`, and Common's) reads 15 files. 61 rows name a cut
+    item and a `segment_idx`. `verdict_shift.py` sets those against the simulated raw cut
+    (`simulate.py`'s output):
+    - 59 rows are untouched;
+    - 2 are renumbered, both item 2325 at `segment_idx` 832, one in Common's 0049 file and one
+      in Public's 0072 file. Each moves down by 6.
+    - No row's segment is dropped or trimmed.
+  - **The hashes already differ from today's rows** (`verdict_coord.py`, which hashes each
+    variant's segments within 10 seqs of a row's `segment_idx` and prints the matches):
+    - on the first 6 rows of Public's 0072 file that carry a `segment_idx`, 1 matches, at its
+      own seq in both variants;
+    - item 2325's row matches no segment in either variant.
+
+    So the files record what the reviewer read at their `reviewed_commit`, before later
+    migrations renamed labels, and they do not point into today's rows. This is a sample of 6
+    plus the renumbered row, not all 61.
+  - **Accepted (database, 2026-12-23): leave the files as they are.** They are frozen inputs of
+    applied migrations, and 0085 changes no file under `upgrade/verdicts/`. The 2 renumbered
+    rows are named here.
+- **What depends on the 2 deleted insights and 7 deleted evidence rows** (`insight_surfaces.py`,
+  every foreign key to `insights` and `evidence` from `pg_constraint`, all `ON DELETE CASCADE`,
+  plus the text-id tables). `surfaces.py`'s scan covers only keys to `documents` and `segments`,
+  so it could not see these.
+  - `insight_support`: 7 rows on the 7 evidence rows, the 2 insights' 2 among them;
+    `insight_attribution`: 1; `insight_mentions`: 20. 0085 deletes each through `ctx.rows`
+    before its parent, with `item=` on a table without `item_id`, as 0082 does (the framework
+    refuses a delete that would carry rows away by cascade).
+  - `cluster_members`, `canonical_insight_members`, `canonical_insights` (as representative):
+    0 rows. No `clusters.member_count` is lowered. A row found at apply time is a refusal, as in
+    0082.
+  - `embeddings`: 2 `insight` rows and 7 `quote` rows; `nli_scores`: 0. The table has no foreign
+    key and is insert-only for a migration (`PROJECTED_RECEIPTS`, `upgrade/rows.py`). So these
+    rows stay, unreferenced, until the targeted index step (rung 3) drops them, as 0082 left its
+    5 `insight` rows. Until then `corpus_checks`' `natural_id_refs` check reports them. The
+    `transcript` rows of the chunks the cut deletes are in the same position; the dry run counts
+    them, since the 156 chunks are not yet split into rebounded and deleted.
 - **Enrichment outputs:** `insight_density` and `insight_sentiment` list insight ids, so the 2
   deleted insights leave entries behind. **Ruled (database and Eval, 2026-12-23): ladder rung
-  4.** After the apply, the two deterministic enrichers (`insight_density` and
-  `insight_sentiment`) are re-run for items 1013 and 3407. The verify diffs each against its
-  stored output: only the deleted insights' entries go, plus the counts that follow from them,
-  and no deleted insight id is left. Anything else that moves stops the run, to be reported.
+  4.** After the apply, the two enrichers are re-run, outside the migration's transaction.
+  - **Both are deterministic.** `insight_density` works from the insights' positions;
+    `insight_sentiment` uses VADER's bundled lexicon, with no model download and no network
+    (Common `stages/enrichment/enrichers/`).
+  - **The route:** they are Common's enrichers, so a Public migration cannot call them
+    (ADR-170). The run step is Public's enrich command,
+    `enrich --only insight_density,insight_sentiment`, which runs the installed enrichers on the
+    stale items only. An item is stale when the input fingerprint changes: the canonical JSON of
+    the GI and KG built from its rows (`enrichment/staleness.py`, `item_input_fingerprint`).
+  - **The stale set is wider than 1013 and 3407.** Every item whose GI the cut changes (deleted
+    evidence, or evidence whose offsets move) has a new fingerprint, for every enricher. The
+    clone dry run measures it: `enrich --dry-run` after the apply prints each enricher's stale
+    count, and the run step goes ahead only when the stale items are all cut items.
+  - **The verify** diffs each re-run output against its stored output. On 1013 and 3407 only
+    the deleted insights' entries go, plus the counts that follow from them, and no deleted
+    insight id is left. On every other re-run item the output is unchanged. Anything else that
+    moves stops the run, to be reported.
+  - **Open for database:** the nightly's enrich also sees these items as stale, for every
+    enricher it runs. Whether the nightly re-runs any non-deterministic enricher on them is not
+    checked here.
 
 Readers outside this repo (Common at 52ac36d0, read only): `insight_stage/episode.py` reads the
 stored ad map, for a run counter only (above); `gi/ad_regions.py` writes ad maps and reads none;

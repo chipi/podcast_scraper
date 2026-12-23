@@ -1,24 +1,25 @@
 """0085: which shipped reviewer verdict rows (``upgrade/verdicts/*.tsv``) name a cut item and a
 ``segment_idx``. Read-only; ids and indexes only.
 
-    python verdict_overlap.py LOOPS_DIR VERDICTS_DIR
+    python verdict_overlap.py LOOPS_DIR VERDICTS_DIR [VERDICTS_DIR ...]
 """
 
 import csv
 import json
 import sys
 from pathlib import Path
+from typing import List
 
 import ro38
 from sqlalchemy import create_engine, text
 
 
-def main(loops_dir: Path, verdicts_dir: Path) -> None:
+def main(loops_dir: Path, verdicts_dirs: List[Path]) -> None:
     ids = set(json.loads((loops_dir / "final_ids.json").read_text()))
     engine = create_engine(ro38.url())
     with engine.connect() as c:
         c.execute(text("SET TRANSACTION READ ONLY"))
-        for tsv in sorted(verdicts_dir.glob("*.tsv")):
+        for tsv in sorted(p for d in verdicts_dirs for p in d.glob("*.tsv")):
             lines = [ln for ln in tsv.read_text().splitlines() if not ln.startswith("#")]
             rows = list(csv.DictReader(lines, delimiter="\t"))
             hits = []
@@ -40,4 +41,4 @@ def main(loops_dir: Path, verdicts_dir: Path) -> None:
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    main(Path(sys.argv[1]), [Path(a) for a in sys.argv[2:]])
