@@ -194,7 +194,10 @@ ml = [
   # 0.2.2, torchcodec 0.15.0). Cap below the crashing builds until the upstream
   # teardown regression is isolated + fixed. macOS/arm64 can't mirror the linux
   # crash (it segfaults even on the green stack), so CI is the only valid oracle.
-  "transformers>=5.0.0,<5.14",
+  # >=5.25: CVE-2026-145808 (GHSA-p9cj-vqc4-6qf6). 5.27.1 (2026-12-23, linux): the real-model
+  # e2e files exit 0 with no teardown crash, and the NLI, QA, embedding and bart/led beam
+  # outputs at the pinned revisions are bit-identical to 5.13.1's. <5.28: the tested ceiling.
+  "transformers>=5.25.0,<5.28",
   "sentencepiece>=0.2.1,<0.2.2",
   # sentence-transformers 5.6.0 fixes silent causal-LM reranker scoring bug + restores
   # TSDAE on transformers v5. Dual v4/v5 compat since ST 5.2.1 — safe floor for #382.
@@ -235,8 +238,8 @@ search = [
   # Lift the cap when curated-transformers supports torch 2.16.
   "torch>=2.11.0,<2.16",
   # Kept aligned with [ml] pin (#382): transformers v5 + sentence-transformers 5.6+.
-  # Native-wheel drift caps mirror [ml] (2026-07-17 teardown SIGSEGV; see note there).
-  "transformers>=5.0.0,<5.14",
+  # Native-wheel drift caps and the CVE floor mirror [ml] (see the notes there).
+  "transformers>=5.25.0,<5.28",
   "sentencepiece>=0.2.1,<0.2.2",
   "sentence-transformers>=5.6.0,<6.0.0",
   # RFC-090 two-tier hybrid backend: embedded vector + native FTS (BM25) in one store.
