@@ -163,7 +163,9 @@ C_RAW: List[Tuple[str, str]] = [
     ("SPEAKER_00", f" {U} {U} {U}\n"),
 ]
 C_TRIMMED_2 = f"\nHost: Goodbye for now and {U}"
-C_RAW_NEW = [C_RAW[0][1], C_RAW[1][1], C_TRIMMED_2]
+# The old last segment, which ended the document with a newline, is dropped: the newline rides on
+# the new last one.
+C_RAW_NEW = [C_RAW[0][1], C_RAW[1][1], C_TRIMMED_2 + "\n"]
 
 # D: two loops, so two rounds; no ad-free document, no timings, no ad map, no turns.
 D_RAW: List[Tuple[str, str]] = [
@@ -1245,6 +1247,14 @@ def test_the_counts_are_the_ones_worked_out_from_the_rows(applied: Applied) -> N
     assert counts["items_clear"] == 0
 
 
+def test_the_documents_whose_last_segment_was_cut_are_counted_but_not_expected(
+    applied: Applied,
+) -> None:
+    # C's raw and ad-free documents lose their last segment; no other document's last is cut.
+    assert applied.outcome.result["counts"]["last_segment_cut"] == 2
+    assert "last_segment_cut" not in m.EXPECTED_COUNTS
+
+
 def test_a_dry_run_writes_nothing(
     engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1732,6 +1742,40 @@ def test_verify_fails_when_a_loop_is_left_in_a_cut_item(engine: Engine, applied:
     assert not ok and "still flagged" in message
 
 
+def test_verify_fails_when_a_document_loses_its_final_newline(
+    engine: Engine, applied: Applied
+) -> None:
+    a = applied.w["a"]
+    texts = A_RAW_NEW[:-1] + [A_RAW_NEW[-1].rstrip("\n")]
+    with engine.begin() as c:
+        c.execute(
+            text("update corpus.segments set text = :t where document_id = :d and seq = :s"),
+            {"t": texts[-1], "d": a.docs["raw"], "s": len(texts) - 1},
+        )
+        c.execute(
+            text("update corpus.documents set body_sha256 = :s where document_id = :d"),
+            {"s": _sha(texts), "d": a.docs["raw"]},
+        )
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and "final newline" in message
+
+
+def test_verify_fails_when_a_document_gains_a_final_newline_it_did_not_have(
+    engine: Engine, applied: Applied
+) -> None:
+    # A's old last segment (raw seq 9) is in the receipts as it was: without its newline, the
+    # document did not end in one, and now does.
+    _mutate(
+        engine,
+        "update corpus.migration_receipts set before = jsonb_set(before, '{text}',"
+        " to_jsonb(rtrim(before->>'text', E'\\n'))) where target_table = 'segments'"
+        " and before->>'document_id' = :d and before->>'seq' = '9'",
+        d=str(applied.w["a"].docs["raw"]),
+    )
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and "final newline" in message
+
+
 @pytest.mark.parametrize("table, key", [("insights", "insight_id"), ("evidence", "evidence_id")])
 def test_verify_fails_when_a_deleted_row_is_put_back(
     engine: Engine,
@@ -1867,6 +1911,46 @@ def test_the_kept_characters_of_a_segment_trimmed_in_two_rounds_compose() -> Non
     assert set(left_out) <= {"", " "}
     assert "".join(body[a : a + n] for a, _b, n in kept).replace(" ", "") == new.replace(" ", "")
     assert new.count(U) == 1 and new.count(V) == 1
+
+
+def _edit_ending_in_a_loop(trimmed_last: bool) -> m._Edit:
+    """Segments whose last one ends the document with a newline, and is cut: dropped whole, or
+    (``trimmed_last``) trimmed down to its first copy of the unit."""
+    last = f" {U} {U} {U}\n" if trimmed_last else f" {U}\n"
+    segs = [
+        asr_loops.Segment(0, "Host: before the loop", 0, 900, "Host"),
+        asr_loops.Segment(1, f" {U} {U} {U}", 1000, 1900, None),
+        asr_loops.Segment(2, last, 2000, 2900, None),
+    ]
+    # The words: 3 before the loop, 3 copies of 6 in seg 1 (3-20), then seg 2's (21-26, or 21-38).
+    rnd, words = _round(segs, *((27, 38) if trimmed_last else (9, 26)))
+    assert (rnd.plan[2] is None) != trimmed_last
+    return m._Edit("t", [s.text or "" for s in segs], rnd.plan, m.trim_blocks(segs, words, rnd))
+
+
+@pytest.mark.parametrize("trimmed_last", [False, True], ids=["dropped", "trimmed"])
+def test_the_final_newline_stays_on_the_documents_last_segment_after_a_cut(
+    trimmed_last: bool,
+) -> None:
+    cut = _edit_ending_in_a_loop(trimmed_last)
+    assert cut.old[-1].endswith("\n")
+    assert cut.joined.endswith(f" {U}\n") and cut.joined.count("\n") == 1
+    assert cut.new_text[-1] == f" {U}\n"
+    # Appended, and outside every removed range: the kept characters keep their places, and the
+    # end of the old text maps to just before it.
+    assert cut.body_end(cut.old_len) == len(cut.joined) - 1
+
+
+def test_a_final_newline_the_cut_does_not_remove_is_not_doubled_and_none_is_made() -> None:
+    cut = m._Edit("t", ["Host: a", "\nGuest: b\n", "\nGuest: c"], {2: None}, {})
+    assert cut.new_text == ["Host: a", "\nGuest: b\n"]
+    cut = m._Edit("t", ["Host: a", "\nGuest: b", "\nGuest: c\n"], {2: None}, {})
+    assert cut.new_text == ["Host: a", "\nGuest: b\n"]
+    cut = m._Edit("t", ["Host: a", "\nGuest: b\n", "\nGuest: c"], {1: None}, {})
+    assert cut.new_text == [
+        "Host: a",
+        "\nGuest: c",
+    ], "a document that did not end in one gains none"
 
 
 def test_a_trim_that_is_not_the_text_less_the_removed_words_is_refused_not_guessed() -> None:
