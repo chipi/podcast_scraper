@@ -100,3 +100,34 @@ def test_a_clean_transcript_has_no_loop():
 def test_a_loop_past_the_audio_is_marked_so():
     loop = asr_loops.find_loop(_segments(END_LOOP), 20.0)
     assert loop is not None and loop.past_end
+
+
+def test_word_positions_point_at_the_characters_they_came_from():
+    seg = Segment(0, "Host: İstanbul at 10:30, and we'll see", 0, 1000)
+    words = asr_loops.segment_words([seg])
+    # İ lowercases to "i" and a combining dot, which norm_words splits on: "i", "stanbul".
+    assert [w.word for w in words] == ["i", "stanbul", "at", "and", "we'll", "see"]
+    assert [w.word for w in words] == asr_loops.norm_words(seg.text)
+    assert [seg.text[w.start : w.end] for w in words] == [
+        "İ",
+        "stanbul",
+        "at",
+        "and",
+        "we'll",
+        "see",
+    ]
+
+
+def test_the_exact_stretch_keeps_the_first_unit():
+    segments = _segments(END_LOOP)
+    words, first, last = asr_loops.exact_stretch(segments)
+    unit = asr_loops.norm_words(LOOP)
+    loop_start = len(asr_loops.segment_words(_segments(SPEECH)))
+    assert [w.word for w in words[loop_start:first]] == unit
+    assert last == len(words) - 1
+    assert last - first + 1 == asr_loops.signals(" ".join(END_LOOP), 2.0)["loop_words"]
+
+
+def test_no_stretch_is_minus_one():
+    _, first, last = asr_loops.exact_stretch(_segments(SPEECH))
+    assert (first, last) == (-1, -1)

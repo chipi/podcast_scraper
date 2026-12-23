@@ -60,9 +60,24 @@ Reading list:
 - **Two places the reference is imprecise, ported as they are:** the loop's start is carried from
   the joined-text word list to the per-segment one as a fraction rounded to 3 places, and the two
   lists differ by the speaker labels only the per-segment one strips. On a long transcript that
-  can move the placed stretch by a few words. The cut cannot inherit this: the migration places
-  the loop exactly on the per-segment words and records where that differs from the reference's
-  placement. Not built yet.
+  can move the placed stretch by a few words. The cut cannot inherit this, so it uses
+  `asr_loops.exact_stretch`: the same search run on the per-segment words, with each word's
+  characters in its segment (`segment_words`). Measured on the 134 (`0085_asr_loops_cut/placement.py`):
+
+  ```text
+  items 134; same word range 13; disjoint 0 []
+  exact stretch under 15 words: 0 []
+  start shift: [(-7, 1), (-6, 2), (-5, 2), (-4, 6), (-3, 9), (-2, 11), (-1, 16), (0, 26), (1, 23), (2, 13), (3, 10), (4, 6), (5, 3), (6, 3), (7, 2), (8, 1)]
+  end shift: [(-6, 1), (-4, 1), (-3, 4), (-2, 9), (-1, 21), (0, 60), (1, 13), (2, 10), (3, 6), (4, 3), (5, 3), (6, 2), (7, 1)]
+  exact words in all: 6673
+  ```
+
+  Every exact stretch has the reference's length for its item and overlaps the reference's
+  placement; 121 of 134 sit 1 to 8 words away from it. The flagging decision stays the
+  reference's; the cut's words are the exact stretch's.
+- **What the cut keeps:** the stretch's first gram is the first one seen before, so it starts one
+  repeating unit into the passage. Cutting exactly the stretch keeps the passage's first unit, for
+  the 27 loops flagged on speed alone too (2 of them have no unit). The fixture test pins this.
 - **The guardrail inventory** in Eval's study, §2: no guardrail looks for repetition or words per
   second on the main transcript, and none of the loop signals is stored. The ingest-time guardrail
   is Ingestion's, in Common; this change repairs only what is stored.
@@ -167,8 +182,13 @@ exact word span. Each quote's stored span reproduces its stored text.
 | 3407 | 221458 | 99% (311 of 315) | 113070 | 1 |
 | 3407 | 221483 | 99% (311 of 315) | 113090 | 0 |
 
-All 7 insights are grounded and visible. Open: the share at which a quote counts as "the loop"
-(items 787 and 2958 sit at 35% and 50%), asked of database 2026-12-23.
+All 7 insights are grounded and visible.
+
+Ruling (database, 2026-12-23, on this table): **all 7 quotes are deleted, none trimmed.** Trimming
+a quote's span would be a new operation with its own undo and verify, to save two partly real
+quotes (787 at 35%, 2958 at 50%) whose insights keep 2 other supports each. The insights left
+with no support, 147669 (item 1013) and 113090 (item 3407), are deleted with them; 66129, 123047,
+77124, 113069 and 113070 keep theirs.
 
 The change's own numbers, defined:
 

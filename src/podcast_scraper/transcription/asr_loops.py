@@ -60,6 +60,28 @@ def norm_words(text: str) -> List[str]:
     return [w for w in _NORM.sub(" ", text.lower()).split() if w]
 
 
+def longest_stretch(words: Sequence[str]) -> Tuple[int, int]:
+    """The longest run of words in which every gram already occurred within ``NEAR`` words:
+    ``(first word, word count)``, or ``(0, 0)``. Its first gram is the first one seen before, so
+    the run starts one repeating unit into the passage: cutting exactly these words keeps the
+    passage's first unit."""
+    grams = zip(*[words[i:] for i in range(GRAM)])
+    last: Dict[Tuple[str, ...], int] = {}
+    cur = loop_len = loop_at = loop_start = 0
+    for i, g in enumerate(grams):
+        j = last.get(g)
+        if j is not None and i - j <= NEAR:
+            if cur == 0:
+                loop_start = i
+            cur += 1
+            if cur > loop_len:
+                loop_len, loop_at = cur, loop_start
+        else:
+            cur = 0
+        last[g] = i
+    return loop_at, (loop_len + GRAM - 1 if loop_len else 0)
+
+
 def signals(text: str, minutes: float) -> Dict[str, Any]:
     """Repetition and rate signals of one transcript text; ``loop_words`` is the longest stretch
     where every gram recurred within ``NEAR`` words, ``loop_at_frac`` where it starts."""
@@ -75,21 +97,9 @@ def signals(text: str, minutes: float) -> Dict[str, Any]:
         run = run + 1 if g in seen else 0
         best = max(best, run)
         seen.add(g)
-    last: Dict[Tuple[str, ...], int] = {}
-    cur = loop_len = loop_at = loop_start = 0
-    for i, g in enumerate(grams):
-        j = last.get(g)
-        if j is not None and i - j <= NEAR:
-            if cur == 0:
-                loop_start = i
-            cur += 1
-            if cur > loop_len:
-                loop_len, loop_at = cur, loop_start
-        else:
-            cur = 0
-        last[g] = i
+    loop_at, loop_words = longest_stretch(t)
     return {
-        "loop_words": loop_len + GRAM - 1 if loop_len else 0,
+        "loop_words": loop_words,
         "loop_at_frac": round(loop_at / n, 3) if n else None,
         "words": n,
         "wpm": n / minutes if minutes else None,
@@ -192,6 +202,58 @@ def locate(
         past_end_s=round(at[b][1] / 1000 - (duration_s or 0), 1),
     )
     return loop, words
+
+
+_WORD = re.compile(r"[a-z0-9']+")
+
+
+@dataclass(frozen=True)
+class Word:
+    """One word of a segment, with its place in the segment's text."""
+
+    word: str
+    seq: int
+    start: int
+    end: int
+
+
+def segment_words(segments: Sequence[Segment]) -> List[Word]:
+    """Each segment's ``norm_words``, in order, with the characters each word came from.
+
+    Labels and timestamps are blanked to spaces of the same length, so positions hold. A
+    character can lowercase to two (``İ``), so each lowercased character keeps the index of the
+    one it came from. A segment whose words then differ from ``norm_words`` raises ValueError
+    rather than placing a cut on the wrong characters.
+    """
+    out: List[Word] = []
+    for s in segments:
+        body = s.text or ""
+        blank = _LABEL.sub(lambda m: " " * len(m.group(0)), body)
+        blank = _TS.sub(lambda m: " " * len(m.group(0)), blank)
+        low, src = [], []
+        for k, ch in enumerate(blank):
+            for lc in ch.lower():
+                low.append(lc)
+                src.append(k)
+        lowered = "".join(low)
+        found = [
+            Word(m.group(0), s.seq, src[m.start()], src[m.end() - 1] + 1)
+            for m in _WORD.finditer(lowered)
+        ]
+        if [w.word for w in found] != norm_words(body):
+            raise ValueError(f"segment {s.seq}: word positions do not reproduce norm_words")
+        out += found
+    return out
+
+
+def exact_stretch(segments: Sequence[Segment]) -> Tuple[List[Word], int, int]:
+    """``longest_stretch`` over the segments' own words (labels stripped per segment, no rounded
+    fraction): the words, and the stretch's first and last word index (``-1, -1`` for none)."""
+    words = segment_words(segments)
+    start, count = longest_stretch([w.word for w in words])
+    if not count:
+        return words, -1, -1
+    return words, start, start + count - 1
 
 
 def find_loop(segments: Sequence[Segment], duration_s: float) -> Optional[Loop]:
