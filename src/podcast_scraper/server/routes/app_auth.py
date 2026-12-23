@@ -486,6 +486,9 @@ def _user_dict(user: User) -> dict[str, object]:
         "username": user.username,  # immutable handle (Area E)
         "image": user.image,  # avatar URL (OAuth-captured or uploaded)
         "role": user.role,
+        # Batch 4: an admin's "Show items in review"; off, they read as the public. The client keys
+        # its viewer caches by it, as by the role.
+        "shows_review": user.shows_review,
         "disabled": user.disabled,
         "mcp_access": user.mcp_access,  # gates the MCP connection UI
         # #2267: which OAuth provider this identity came from, for the `auth_completed` analytics

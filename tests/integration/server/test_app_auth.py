@@ -541,3 +541,20 @@ def test_the_signed_in_user_is_on_the_request_state_for_middleware(tmp_path: Pat
     me = client.get("/api/app/me").json()
     assert seen[0] is None
     assert getattr(seen[1], "user_id", None) == me["user_id"]
+
+
+@pytest.mark.parametrize("admin", [True, False])
+def test_me_says_whether_an_admin_shows_items_in_review(tmp_path: Path, admin: bool) -> None:
+    """Batch 4: the client keys its caches by the class it reads as, so /me says whether "Show
+    items in review" is on; it is off by default and never on for anyone but an admin."""
+    app = _app(tmp_path)
+    app.state.admin_emails = frozenset({"jane@example.com"} if admin else set())
+    client = TestClient(app)
+    state = _login_state(client)
+    client.get("/api/app/auth/callback", params={"code": "good", "state": state})
+    me = client.get("/api/app/me").json()
+    assert (me["role"] == "admin", me["shows_review"]) == (admin, False)
+
+    on = {"preferences": {"show_items_in_review": True}}
+    assert client.patch("/api/app/preferences", json=on).status_code == 200
+    assert client.get("/api/app/me").json()["shows_review"] is admin
