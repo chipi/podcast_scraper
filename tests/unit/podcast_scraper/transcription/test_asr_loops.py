@@ -230,11 +230,22 @@ def test_a_later_stretch_across_an_earlier_join_is_left(monkeypatch):
 def test_joins_move_left_with_later_cuts(monkeypatch):
     # Join at 30 after round 1; round 2 cuts 0-9 before it, so it moves to 20 (round 2 adds its
     # own at 0). 25-32 would span a join left at 30, so it is cut only if the join moved; then
-    # the cap stops the item.
+    # a cap of three stops the item.
+    monkeypatch.setattr(asr_loops, "MAX_CUT_ROUNDS", 3)
     _scripted(monkeypatch, [(30, 34), (0, 9), (25, 32), (15, 25)])
     result = asr_loops.cut_until_clear(_segments(SPEECH), 30.0)
     assert [(r.first, r.last) for r in result.rounds] == [(30, 34), (0, 9), (25, 32)]
     assert result.left == asr_loops.LEFT_AT_CAP
+
+
+def test_the_cut_takes_four_rounds_and_leaves_a_fifth(monkeypatch):
+    # 0085's item 687 needs a fourth round to clear (record §4, database D2 2026-12-23); a cap of
+    # four leaves no item flagged, and caps of six and ten cut exactly what four does.
+    assert asr_loops.MAX_CUT_ROUNDS == 4
+    _scripted(monkeypatch, [(40, 44), (30, 34), (20, 24), (10, 14), (0, 4)])
+    result = asr_loops.cut_until_clear(_segments(SPEECH), 30.0)
+    assert [(r.first, r.last) for r in result.rounds] == [(40, 44), (30, 34), (20, 24), (10, 14)]
+    assert (result.left, result.left_stretch) == (asr_loops.LEFT_AT_CAP, (0, 4))
 
 
 def test_a_kept_label_inside_a_cut_leaves_a_join_either_side_of_it(monkeypatch):

@@ -11,6 +11,8 @@ touches:
   - docs/guides/CORPUS_UPGRADE.md
   - src/podcast_scraper/stage_hooks.py
   - tests/unit/podcast_scraper/workflow/test_stage_hooks.py
+  - src/podcast_scraper/transcription/asr_loops.py
+  - tests/unit/podcast_scraper/transcription/test_asr_loops.py
 ---
 
 # 0085: ASR transcript loops cut from the served rows, from stored evidence
@@ -181,19 +183,27 @@ Reading list:
   **Ruling (database, 2026-12-23): include the later rounds,** under Eval's conditions
   (eval-data `a4492e79`, the study's amendment): later-round stretches are outside the validated
   set, so each is read in full by the step-5 reviewer and put to the operator as junk or real; a
-  later stretch spanning an earlier cut's join is not cut, and is listed; the cap is 3 rounds in
+  later stretch spanning an earlier cut's join is not cut, and is listed; the cap was 3 rounds in
   all, and an item still flagged after it is listed and left. In the code:
-  `asr_loops.cut_until_clear`, `MAX_CUT_ROUNDS = 3`, with `LEFT_AT_CAP` and `LEFT_ACROSS_JOIN`
+  `asr_loops.cut_until_clear`, `MAX_CUT_ROUNDS`, with `LEFT_AT_CAP` and `LEFT_ACROSS_JOIN`
   (tests: the cap, a stretch across a join, a join moved by a later cut; a mutant that does not
   move joins fails two of them).
+
+  **Ruling (database D2, 2026-12-23): no loop is left.** The cap of 3 left item 687's fourth
+  stretch served, so the cap is 4 (`MAX_CUT_ROUNDS = 4`). `rounds_cap.py` (`rounds.py` with the
+  cap set) on the 134: caps 4, 6 and 10 give byte-identical output (sha256 `2c846e98…`), every
+  item but 687 is as at cap 3, and 687's fourth round clears it (20 words, raw seqs 111-130
+  dropped, nothing left). Every later round still goes to the operator as junk or real.
 - **The cut, by round** (`0085_asr_loops_cut/rounds.py`, `cut_until_clear` on the raw rows in
   memory; first and last are word indices as they stood that round). Re-run after the label fix
-  above:
+  above, at cap 3 (the cap of 4 adds the item 687 round 4 line below it, and removes the `left`
+  line):
 
   ```text
   items 134; cut at least once 134
   round 1: words 6673, dropped 807, trimmed 53
   later rounds: 8 on 6 items, words 232, dropped 57, trimmed 4
+    (cap 4: 9 on 6 items, words 252, dropped 77, trimmed 4)
     item 273 round 2: words 11717-11731 (15), loop_words 15, wps 30.0, period 4, match 0.75, repeats 3.0, fired speed, dropped 3, trimmed 1
     item 687 round 2: words 141-188 (48), loop_words 48, wps 0.2, period 3, match 1.0, repeats 16.3, fired unit, dropped 16, trimmed 0
     item 687 round 3: words 65-110 (46), loop_words 46, wps 0.0, period 2, match 0.98, repeats 23.5, fired unit, dropped 23, trimmed 0
@@ -203,6 +213,7 @@ Reading list:
     item 3407 round 2: words 1124-1152 (29), loop_words 29, wps 1.1, period 1, match 1.0, repeats 30.0, fired unit, dropped 0, trimmed 1
     item 3484 round 2: words 1041-1082 (42), loop_words 42, wps 1.7, period 3, match 0.95, repeats 14.3, fired unit, dropped 0, trimmed 1
     item 687 left: still flagged after the round cap, stretch (141, 160)
+    (cap 4) item 687 round 4: words 141-160 (20), loop_words 20, wps 0.0, period 1, match 1.0, repeats 21.0, fired unit, dropped 20, trimmed 0
   ```
 
   Before the fix, item 2565's rounds 2 and 3 were 20 and 19 words (raw seqs 18-24, then 12-18),
@@ -213,14 +224,15 @@ Reading list:
   measures moved by one word: seq 27's drop now removes its 2 label words, and seq 63 keeps the 1
 label word the old cut took.
 
-  No later stretch spans a join. Item 687's fourth stretch (20 words) is left by the cap. The
-  later rounds' 8 stretches went to the operator as a junk/real sheet (kept in Public's
+  No later stretch spans a join. At cap 3, item 687's fourth stretch (20 words) was left by the
+  cap; at cap 4 it is cut. The later rounds' 8 stretches (9 at cap 4) went to the operator as a junk/real sheet (kept in Public's
   scratchpad, since it holds transcript text); a stretch called real is excluded, so the
   operator's answers can only remove rows from the prediction.
 
   **Operator's call, 2026-12-23** (in database's chat): all 8 later-round stretches are junk and
   are cut; none is excluded (273 round 2, 687 rounds 2 and 3, 2565 rounds 2 and 3, 3185 round 2,
-  3407 round 2, 3484 round 2).
+  3407 round 2, 3484 round 2). **And in Public's chat, 2026-12-23,** on the cap-4 sheet
+  (`later_sheet.py`, scratchpad): item 687 round 4, raw seqs 111-130, is junk, cut it.
 - **The loops in the ad-free document** (`0085_asr_loops_cut/adfree_map.py`, on the exact
   placement): of the 862 raw segments the 134 loops touch, 854 are in the current ad-free document
   with the same `(start_ms, end_ms, text)`, and 8 are not there at all, the ad cut having dropped
@@ -366,6 +378,16 @@ the migration exists. The 11:18Z numbers that moved: L1 6,910 cut (later rounds 
 later rounds 20 and 19 words; raw 863 dropped, 59 trimmed, 3,295 renumbered; ad-free 857
 dropped, 57 trimmed, 3,270 renumbered; item 687 left at stretch (142, 161). Nothing else moved.
 
+**Amended 2026-12-23 (database D1 and D2), before the clone dry run.** The migration and its
+tests existed by then; the amendment's integers come from the same read-only probes, re-run with
+the new code (`predict_0085.py`, `removed_check.py`, `reconcile_0085.py`, `rounds_cap.py`), not
+from a run of the migration. What moved, cap 3 → cap 4: L1 6,905 → 6,925 cut (later rounds 232 →
+252, 8 → 9 rounds), words removed 6,906 → 6,926; L2 1 → 0; L3 entries 31 → 32 (round 4: 1); raw
+864 → 884 dropped, 3,294 → 3,274 renumbered; ad-free 858 → 878 dropped, 3,269 → 3,249
+renumbered. Item 687 has no word timings and no evidence or chunk over seqs 111-130, so the
+timing, evidence and chunk numbers do not move. D1: ad maps written 132 → 134, the 2 stale maps
+rebuilt (section "The 2 ad maps" below). Nothing else moved.
+
 On `rhx_clone_rebuild4`, from `0085_asr_loops_cut/rounds.py` and `predict_0085.py` (the planned cut
 in memory, read-only). Written before the migration exists. The detector port, `exact_stretch`,
 `plan_cut` and `cut_until_clear` came first, on database's rulings (section 1).
@@ -378,21 +400,21 @@ episodes, publisher transcripts, articles. A segment of a reached item is edited
 
 | Number | Before | After (predicted) |
 | --- | --- | --- |
-| L1 loop words served (raw), cut by round | 6,673 in the rule's stretches | 6,905 in the stretches cut: round 1 6,673; later rounds 232 (8 rounds on 6 items). Words removed (`removed_check.py`): 6,906, which is these less 3 label words kept (687 r1, 2325 r1, 2565 r2) plus 4 label words of dropped segments outside the stretches (687 r1, 2565 r1) |
-| L2 items the rule flags | 134 | 1 (item 687: its fourth stretch, words 141-160, 20 words, left by the cap) |
-| L3 round-1 mid-episode windows without an `untranscribed_speech` entry | 24 of 24 | 0; 31 entries added in all (round 1: 24, round 2: 5, round 3: 2) |
+| L1 loop words served (raw), cut by round | 6,673 in the rule's stretches | 6,925 in the stretches cut: round 1 6,673; later rounds 252 (9 rounds on 6 items). Words removed (`removed_check.py`): 6,926, which is these less 3 label words kept (687 r1, 2325 r1, 2565 r2) plus 4 label words of dropped segments outside the stretches (687 r1, 2565 r1) |
+| L2 items the rule flags | 134 | 0 (item 687's fourth stretch, words 141-160, 20 words, is cut in round 4) |
+| L3 round-1 mid-episode windows without an `untranscribed_speech` entry | 24 of 24 | 0; 32 entries added in all (round 1: 24, round 2: 5, round 3: 2, round 4: 1) |
 | L4 GI quotes over loop text | 7 on 7 insights | 0: evidence 130326, 152009, 221456, 221458, 221483, 240689 and 288188 deleted; insights 147669 and 113090 deleted (no support left) |
 
-The later rounds, by item and round (words): 273 r2 (15); 687 r2 (48), r3 (46); 2565 r2 (19),
-r3 (15); 3185 r2 (18); 3407 r2 (29); 3484 r2 (42). Their positions, `loop_words`, `wps`,
+The later rounds, by item and round (words): 273 r2 (15); 687 r2 (48), r3 (46), r4 (20); 2565
+r2 (19), r3 (15); 3185 r2 (18); 3407 r2 (29); 3484 r2 (42). Their positions, `loop_words`, `wps`,
 `period` and the test that fired are in section 1's table.
 
 **Rows, by document** (the cut's final edit per segment). Reconciled with the rounds
 (`rounds.jsonl`, raw): trims 53 in round 1 + 4 in later rounds = 57 edits. 2 segments are
 trimmed in two rounds (3407 seq 105 and 3484 seq 76, each in rounds 1 and 2) and count once;
-none is trimmed and then dropped: 57 − 2 = 55 trimmed. Drops: 807 + 57 = 864, no segment
+none is trimmed and then dropped: 57 − 2 = 55 trimmed. Drops: 807 + 77 = 884, no segment
 dropped twice. Ad-free: 8 of the raw edits have no ad-free segment with the same times and text
-(item 503 seq 376 trimmed and seqs 377-382 dropped; item 2601 seq 716 trimmed), so 864 − 6 = 858
+(item 503 seq 376 trimmed and seqs 377-382 dropped; item 2601 seq 716 trimmed), so 884 − 6 = 878
 dropped and 55 − 2 = 53 trimmed.
 
 The step-5 checks that can fail (`0085_asr_loops_cut/reconcile_0085.py`, read-only, exit 1 on a
@@ -400,22 +422,26 @@ failure):
 
 ```text
 item 273: later rounds edit raw seqs [920, 921, 922, 923]; outside the judged stretches: none
-item 687: later rounds edit raw seqs [4, ..., 26, 71, ..., 86]; outside the judged stretches: none
+item 687: later rounds edit raw seqs [4, ..., 26, 71, ..., 86, 111, ..., 130]; outside the judged stretches: none
 item 2565: later rounds edit raw seqs [12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23]; outside the judged stretches: none
 item 3185: later rounds edit raw seqs [27, 28, 29, 30, 31]; outside the judged stretches: none
 item 3407: later rounds edit raw seqs [105]; outside the judged stretches: none
 item 3484: later rounds edit raw seqs [76]; outside the judged stretches: none
-raw drops: round 1 807 + later 57 = 864; final 864
+raw drops: round 1 807 + later 77 = 884; final 884
 raw trims: round 1 53 + later 4 = 57, less 2 repeat trims, less 0 trimmed then dropped = 55; final 55
-ad-free: raw 864 dropped / 55 trimmed, less the raw edits with no ad-free segment (6 / 2) = 858 / 53
+ad-free: raw 884 dropped / 55 trimmed, less the raw edits with no ad-free segment (6 / 2) = 878 / 53
 RECONCILE: PASS
 ```
+
+At cap 4, before the operator's call on round 4, the same script printed `FAIL item 687: later
+rounds edit unjudged seqs [111, ..., 130]` and `RECONCILE: FAIL`; seqs 111-130 joined `JUDGED`
+only after that call.
 
 - **Reconciliation:** the round sums, less repeat touches, against the final counts above.
 - **No trim left empty or label-only:** each trimmed segment must keep a word character past its
   label prefix. A probe gives `False` for `'\nSPEAKER_02:'` and for `''`.
 - **Later rounds stay inside the operator's call:** every raw seq a later round edits must be
-  among the seqs the 8 judged stretches edited on the pre-fix sheet (the script's `JUDGED`). A copy
+  among the seqs the 9 judged stretches edited (the script's `JUDGED`). A copy
   with seq 12 taken out of 2565's judged set prints
   `FAIL item 2565: later rounds edit unjudged seqs [12]` and `RECONCILE: FAIL`.
 
@@ -427,9 +453,9 @@ spoken words only.
 | Rows | Raw | Ad-free |
 | --- | --- | --- |
 | documents rewritten (body and sha follow the segments) | 134 | 132 (items 503 and 2601's loop segments are not in ad-free; their ad-free documents are not touched) |
-| segments dropped | 864 | 858 |
+| segments dropped | 884 | 878 |
 | segments trimmed | 55 | 53 |
-| segments renumbered (a seq after a dropped one) | 3,294 | 3,269 |
+| segments renumbered (a seq after a dropped one) | 3,274 | 3,249 |
 | evidence rows over a cut segment | 0 | 8: the 7 deleted, and 332872 kept with its offsets moved |
 | evidence rows after a cut (seq or offset moves) | 0 | 908 |
 | search chunks over a cut segment (rebounded, or deleted when every segment is cut) | 0 counted on raw | 156 |
@@ -472,6 +498,7 @@ and no finding moves one. The rows it named:
 Transcript text stays out of this record: rows are named by item and seq, and the text is on the
 review sheet in Public's scratchpad. Earlier commits on batch-4/public quoted a few fragments
 here (d457e336a, edbd3ae00); this revision removes them.
+
 - **Part C** listed no cut segment for 332872. The sheet compared the evidence row's ad-free seqs
   with raw seqs; the sheet is fixed, and it now shows raw 675 as ad-free 649, inside 645-649. The
   quote ends with seq 675's kept prefix and holds no loop text, so it is kept.
@@ -495,9 +522,9 @@ JSONB column's keys on the 134 items (per sidecar kind and enricher). Then `surf
 | `cluster_members`, `clusters.member_count`, `canonical_insight_members`, `canonical_insights` | FKs to insights | 0 rows on the 2 insights | as 0082: a `cluster_members` row found at apply time is deleted and its cluster's `member_count` lowered; a canonical row is a refusal |
 | `embeddings` (kind `insight`, `quote`, `transcript`), `nli_scores` | text ids, no FK | 2 `insight` and 7 `quote` rows; `nli_scores` 0; the deleted chunks' `transcript` rows: reported by m0085's dry run, not yet measured | left for the targeted index step (rung 3), as 0082 left its 5 (below) |
 | `podcast_word_timings.words` | one list per raw segment: `[start, end, word, p]` | yes, 123 raw documents | dropped segments' lists removed and the list re-indexed; trimmed segments' wholly cut words removed |
-| `podcast_ad_maps.body` | `source_length`, `chars_removed`, `excised_ranges` (raw character ranges) and `excised_texts`, pre- and post-roll cut points | yes, 132 of the 134 maps (273 and 2974 untouched) | `source_length` less the removed characters; each range and cut point after a cut shifts by the characters removed before it; items 503 and 2601 shrink range 2, and items 273 and 2974 are left untouched (below) |
+| `podcast_ad_maps.body` | `source_length`, `chars_removed`, `excised_ranges` (raw character ranges) and `excised_texts`, pre- and post-roll cut points | yes, all 134 maps | `source_length` less the removed characters; each range and cut point after a cut shifts by the characters removed before it; items 503 and 2601 shrink range 2; items 273 and 2974 are first rebuilt from the current documents (below) |
 | `item_sidecars` kind `turns` | `segment_idx` lists, `char_start`/`char_end` on the raw body, `source.segments_sha256` | yes, 132 | re-derived for the cut items through `stage_hooks.turns_document_from_rows` (below) |
-| `item_sidecars` kind `asr` | times only (`untranscribed_speech`, `stretched_words`, `unpunctuated_windows`) | 31 entries added | times are unchanged by the cut |
+| `item_sidecars` kind `asr` | times only (`untranscribed_speech`, `stretched_words`, `unpunctuated_windows`) | 32 entries added | times are unchanged by the cut |
 | `enrichment_outputs` `insight_density`, `insight_sentiment` | insight ids; `segment` is early/mid/late by time | the 2 deleted insights' entries | the two enrichers re-run for items 1013 and 3407 (below) |
 | `item_sidecars` `bridge`, `context`, `speaker_diagnostics`; `item_nodes`, `item_entities`; `content_items` attrs | names, ids, talk time | no | no seq, offset or length |
 
@@ -522,15 +549,35 @@ Measured on `rhx_clone_rebuild4`:
   - Both migrations renamed speaker labels after the map was built and left the map as it was,
     so the two maps were stale before 0085, and item 273's first range now names text the raw
     body no longer holds. Shifting their offsets would compound the error.
-  - **Ruled (database and Eval, 2026-12-23): cut both loops and leave both ad maps untouched.**
-    0085 writes neither map, and a verify checks that their bodies are byte-identical before
-    and after. Item 80 rebuilds both later, from the current raw and ad-free documents. No
-    integer moves.
+  - ~~Ruled (database and Eval, 2026-12-23): cut both loops and leave both ad maps untouched.~~
+    Superseded the same day by database's D1: **0085 rebuilds both maps from the current
+    documents, then moves them with the cut like the other 132.**
+  - **How the two are rebuilt, from stored evidence only.** A general rebuild (the ad-free body
+    aligned into the raw body, `admap_rebuild.py`) is not exact: on the 132 good maps it gives
+    the stored ranges on 114 and differs on 18 (a range edge one character off where a space
+    could go either side, and ad cuts inside segments). So 0085 names each map's ranges in
+    `REBUILT_MAPS` and checks them, instead of deriving them:
+    - **item 2974:** the map holds no range (`chars_removed` 0, no pre- or post-roll point), and
+      today's ad-free body is today's raw body whole. Rebuilt: no range, `source_length` the raw
+      length.
+    - **item 273** (`admap_273.py`): the stored range `[0, 88)` ended 1 character into old seq 1,
+      which started at 87. 0080's only receipt before seq 2 is its label rename of seq 0, and
+      today seq 1 starts at 93, so the same point is 94. Today's ad-free body is the raw body
+      without its first 94 characters, and 94 is the only prefix length for which that holds.
+      Rebuilt: range `[0, 94)` with its current text, `preroll_cut_end` 94.
+    - **The apply refuses** (`rebuilt_map`) unless the map is stale, its ranges are in order
+      inside the raw body, each pre/post-roll point is a range edge, the map is on the served
+      ad-free document, and that document is the raw body without exactly those ranges. A stale
+      map not in `REBUILT_MAPS` refuses the run. The other keys (`preroll_pattern_hits`,
+      `postroll_pattern_hits`) are kept as stored.
+    - **Verify** checks each rebuilt map against the record's ranges moved by the cut, that its
+      ad-free document is the raw body less its ranges after the cut, and that both were
+      written.
   - **0085 writes every row through `ctx.rows`, never through the corpus writer.** The writer
     replaces a document's body by clearing its derived rows (`db/corpus_writer.py`
     `_clear_cut_rows`, `_CUT_FROM_BODY`), and those rows include the ad map and the word
-    timings. Going through it would delete the 273 and 2974 maps, which the byte-identical
-    verify would then catch. 0082 writes the same way (`m0082_adfree_cut_on_rows.py`).
+    timings. Going through it would delete the 273 and 2974 maps, which verify would then catch
+    (each must be written with the record's ranges). 0082 writes the same way (`m0082_adfree_cut_on_rows.py`).
   - The maps' readers (Common at 52ac36d0, read only). In Public no code reads a map's offsets
     outside migrations; `db/corpus_writer.py` and `db/importers/podcast_modules.py` write and
     delete maps:
@@ -550,7 +597,7 @@ Measured on `rhx_clone_rebuild4`:
       post-roll character count is off by about the characters cut. No quote, segment or
       served text uses the maps' ranges, and nothing serves them to a user.
     - Prod re-runs no GI on stored items, under the stored-evidence rule.
-    - That skew is the known effect until item 80, and it is there today, before 0085.
+    - That skew was there before 0085; the rebuild above removes it.
 - **Ad map ranges the cut reaches** (`surface_checks.py`, raw characters removed against each
   excised range and pre/post-roll point): items 503 and 2601, range 2 on each. These are the two
   items whose loop segments are not in the ad-free document (section 1): the loop lies inside an
@@ -560,8 +607,8 @@ Measured on `rhx_clone_rebuild4`:
   byte-identical before and after.
 - **`chars_removed` and `source_length`** (`admap_fields.py`): all 134 cut items have an ad map.
   On all 134, `chars_removed` equals the sum of the `excised_ranges` lengths. `source_length`
-  equals the raw body's length on 132; the other 2 are 273 and 2974 (above).
-  - **The rule:** on the 132 maps 0085 writes, `source_length` becomes the new raw length.
+  equals the raw body's length on 132; the other 2 are 273 and 2974 (above), rebuilt first.
+  - **The rule:** on the 134 maps 0085 writes, `source_length` becomes the new raw length.
     `chars_removed` stays the sum of the range lengths, so it is unchanged except on 503 and
     2601, where it drops by the characters the range-2 shrink removes.
   - **The verify, on the 132:** `chars_removed` equals the sum of the range lengths, and
@@ -735,7 +782,7 @@ among its segment's words; every excised range covers the same raw text before a
 word-timings list's length equals its document's new raw segment count, on all 123.
 
 **Not yet split, and given by the dry run:** the 156 chunks into rebounded and deleted; the
-receipts per table; the number of `asr` sidecar rows the 31 `untranscribed_speech` entries go
+receipts per table; the number of `asr` sidecar rows the 32 `untranscribed_speech` entries go
 into (one entry per mid-episode round, so an item with several gets several; the row count is
 not measured).
 
@@ -749,7 +796,7 @@ not measured).
   rows, support and attribution;
 - every evidence row and chunk names the same words after as before (condition 3 of the trim
   ruling);
-- after the apply, the rule flags exactly 1 of the 134 (item 687), and no word outside the cut
+- after the apply, the rule flags none of the 134, and no word outside the cut
   stretches is lost (`simulate.py`'s check, run again on the clone's rows).
 
 **Gating rows:** as for 0082 on rows, the change gate reports "no row scoreboard registered:
@@ -765,6 +812,12 @@ already carries, as given: exact-stretch placement; 6667 cut (the operator, eval
 rounds with a cap of 3, all 8 stretches judged junk (the operator, database's chat); no cut across a
 join; the 3484 `and` cut; 273 and 2974 cut with their ad maps left for item 80 (the map is read
 for a run counter only); the four surface rulings.
+
+**Pending Eval's re-registration (2026-12-23):** database's D1 and D2 changed two of those
+rulings after this registration: the cap is 4, with item 687's fourth stretch judged junk by the
+operator, and 273 and 2974's maps are rebuilt in 0085, not left (§4's amendment). Bars 2 and 3
+below name the cap-3 integers (6,905, 864/858, 3,294/3,269, "flags exactly 1"); §4's amendment
+has the cap-4 values. The bars are Eval's to restate.
 
 ### Bars, measured on rhx_clone_rebuild4 before any prod step
 

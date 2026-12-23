@@ -650,6 +650,13 @@ STALE_MAP_C = {
     "preroll_cut_end": 5,
     "postroll_cut_start": None,
 }
+#: What the record names C's map rebuilt to: C's ad-free document is its raw one whole, so no
+#: range (item 2974's case on the clone).
+REBUILT_C: Dict[str, Any] = {
+    "excised_ranges": [],
+    "preroll_cut_end": None,
+    "postroll_cut_start": None,
+}
 
 
 def _seed_c(c: Any, w: World) -> None:
@@ -693,7 +700,7 @@ def _migration(w: World, **over: Any) -> m.AsrLoopsCutMigration:
     migration.expected_counts = dict(WORLD_COUNTS)
     migration.ruled_evidence = {w["a"].item: [w.ids["loop_ruled"], w.ids["loop_ruled_tail"]]}
     migration.ruled_insights = {w["a"].item: [w.ids["loop_only"]]}
-    migration.untouched_maps = (w["c"].item,)
+    migration.rebuilt_maps = {w["c"].item: dict(REBUILT_C)}
     migration.untouched_adfree = (w["b"].item,)
     migration.expected_flagged = ()
     migration.shrunk_range_items = (w["b"].item,)
@@ -729,8 +736,8 @@ WORLD_COUNTS: Dict[str, int] = {
     "cluster_members": 1,
     "clusters_lowered": 1,
     "untranscribed_entries": 4,
-    "admaps_written": 2,
-    "admaps_left_stale": 1,
+    "admaps_written": 3,
+    "admaps_rebuilt": 1,
     "admap_ranges_shrunk": 1,
     "timing_lists_dropped": 4,
     "timing_lists_trimmed": 3,
@@ -1184,13 +1191,96 @@ def test_a_range_that_holds_the_cut_shrinks_with_its_text_and_chars_removed(
     assert applied.outcome.result["counts"]["admap_ranges_shrunk"] == 1
 
 
-def test_a_stale_ad_map_is_left_byte_identical(engine: Engine, applied: Applied) -> None:
+def test_a_stale_ad_map_the_record_names_is_rebuilt_from_the_documents(
+    engine: Engine, applied: Applied
+) -> None:
     c = applied.w["c"]
     got = _rows(engine, "select body from corpus.podcast_ad_maps where item_id=:i", i=c.item)[
         0
     ].body
-    assert got == STALE_MAP_C
-    assert applied.outcome.result["counts"]["admaps_left_stale"] == 1
+    assert got == {
+        "source_length": len("".join(C_RAW_NEW)),
+        "chars_removed": 0,
+        "excised_ranges": [],
+        "excised_texts": [],
+        "preroll_cut_end": None,
+        "postroll_cut_start": None,
+    }
+    assert applied.outcome.result["counts"]["admaps_rebuilt"] == 1
+
+
+def test_a_stale_ad_map_the_record_does_not_name_refuses_the_run(
+    engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w = _seed(engine, tmp_path)
+    _hooks(monkeypatch, _Turns())
+    _refused(engine, migrator, _migration(w, rebuilt_maps={}), "stale")
+
+
+def test_a_named_map_whose_ad_free_document_is_not_raw_less_its_ranges_refuses_the_run(
+    engine: Engine, migrator: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w = _seed(engine, tmp_path)
+    _hooks(monkeypatch, _Turns())
+    spec = dict(REBUILT_C, excised_ranges=[[0, 3]], preroll_cut_end=3)
+    _refused(engine, migrator, _migration(w, rebuilt_maps={w["c"].item: spec}), "without")
+
+
+def test_verify_fails_when_a_rebuilt_map_is_not_the_record_s(
+    engine: Engine, applied: Applied
+) -> None:
+    c = applied.w["c"].item
+    applied.migration.rebuilt_maps = {c: dict(REBUILT_C, excised_ranges=[[0, 1]])}
+    ok, message = _verify(engine, applied.migration)
+    assert not ok and f"ad map of item {c}" in message
+
+
+# Item 273 on the clone (admap_273.py): a pre-roll range [0, 88) built before 0080 renamed seq 0's
+# label 6 characters longer; today's ad-free body is the raw one without its first 94.
+_STALE_273 = {
+    "source_length": 10,
+    "chars_removed": 3,
+    "excised_ranges": [[0, 3]],
+    "excised_texts": ["A: "],
+    "preroll_cut_end": 3,
+    "postroll_cut_start": None,
+    "preroll_pattern_hits": 1,
+}
+_RAW_273 = "Ad: buy boots. Host: Real talk begins."
+_ADFREE_273 = "Host: Real talk begins."
+_SPEC_273 = {"excised_ranges": [[0, 15]], "preroll_cut_end": 15, "postroll_cut_start": None}
+
+
+def test_rebuilt_map_takes_the_named_ranges_texts_and_points_from_the_current_raw() -> None:
+    got = m.rebuilt_map(_STALE_273, _SPEC_273, _RAW_273, _ADFREE_273)
+    assert got == {
+        "source_length": len(_RAW_273),
+        "chars_removed": 15,
+        "excised_ranges": [[0, 15]],
+        "excised_texts": ["Ad: buy boots. "],
+        "preroll_cut_end": 15,
+        "postroll_cut_start": None,
+        "preroll_pattern_hits": 1,
+    }
+    assert _STALE_273["excised_ranges"] == [[0, 3]], "the stored body is not changed in place"
+
+
+@pytest.mark.parametrize(
+    ("body", "spec", "adfree", "why"),
+    [
+        (dict(_STALE_273, source_length=len(_RAW_273)), _SPEC_273, _ADFREE_273, "not stale"),
+        (_STALE_273, _SPEC_273, "Host: Real talk begins!", "without"),
+        (_STALE_273, dict(_SPEC_273, excised_ranges=[[0, 15], [10, 20]]), _ADFREE_273, "ranges"),
+        (_STALE_273, dict(_SPEC_273, excised_ranges=[[30, 99]]), _ADFREE_273, "ranges"),
+        (_STALE_273, dict(_SPEC_273, preroll_cut_end=14), _ADFREE_273, "preroll_cut_end"),
+    ],
+    ids=["not-stale", "adfree-differs", "overlap", "past-the-end", "preroll-off-a-range"],
+)
+def test_rebuilt_map_refuses_what_the_documents_do_not_bear_out(
+    body: Dict[str, Any], spec: Dict[str, Any], adfree: str, why: str
+) -> None:
+    with pytest.raises(ValueError, match=why):
+        m.rebuilt_map(body, spec, _RAW_273, adfree)
 
 
 # -- the asr sidecar
@@ -1642,7 +1732,6 @@ def test_counts_that_are_off_by_one_refuse_and_write_nothing(
         lambda w: {"expected_flagged": (w["a"].item,)},
         lambda w: {"shrunk_range_items": ()},
         lambda w: {"shrunk_range_items": (w["a"].item, w["b"].item)},
-        lambda w: {"untouched_maps": (w["a"].item,)},
         lambda w: {"untouched_adfree": (w["a"].item,)},
     ],
     ids=[
@@ -1652,7 +1741,6 @@ def test_counts_that_are_off_by_one_refuse_and_write_nothing(
         "flagged_item",
         "no_shrunk_range",
         "extra_shrunk_item",
-        "untouched_map",
         "untouched_adfree",
     ],
 )
@@ -2291,17 +2379,20 @@ def test_the_shipped_constants_are_the_records_integers_and_ids() -> None:
         3407: [221456, 221458, 221483],
     }
     assert m.RULED_INSIGHTS == {1013: [147669], 3407: [113090]}
-    assert m.UNTOUCHED_MAPS == (273, 2974)
+    assert m.REBUILT_MAPS == {
+        273: {"excised_ranges": [[0, 94]], "preroll_cut_end": 94, "postroll_cut_start": None},
+        2974: {"excised_ranges": [], "preroll_cut_end": None, "postroll_cut_start": None},
+    }
     assert m.UNTOUCHED_ADFREE == (503, 2601)
-    assert m.EXPECTED_FLAGGED == (687,)
+    assert m.EXPECTED_FLAGGED == ()
     assert m.SHRUNK_RANGE_ITEMS == (503, 2601)
     expected = m.EXPECTED_COUNTS
-    assert expected["stretch_words"] == 6905 and expected["words_removed"] == 6906
-    assert (expected["raw_segments_dropped"], expected["raw_segments_trimmed"]) == (864, 55)
-    assert (expected["adfree_segments_dropped"], expected["adfree_segments_trimmed"]) == (858, 53)
+    assert expected["stretch_words"] == 6925 and expected["words_removed"] == 6926
+    assert (expected["raw_segments_dropped"], expected["raw_segments_trimmed"]) == (884, 55)
+    assert (expected["adfree_segments_dropped"], expected["adfree_segments_trimmed"]) == (878, 53)
     assert (expected["raw_segments_renumbered"], expected["adfree_segments_renumbered"]) == (
-        3294,
-        3269,
+        3274,
+        3249,
     )
     assert (expected["raw_documents"], expected["adfree_documents"]) == (134, 132)
     assert (expected["evidence_over_cut"], expected["evidence_after_cut"]) == (8, 908)
@@ -2312,10 +2403,11 @@ def test_the_shipped_constants_are_the_records_integers_and_ids() -> None:
         expected["insight_attribution"],
         expected["insight_mentions"],
     ) == (7, 1, 20)
-    assert expected["untranscribed_entries"] == 31
-    assert (expected["admaps_written"], expected["admaps_left_stale"]) == (132, 2)
+    assert expected["untranscribed_entries"] == 32
+    assert (expected["admaps_written"], expected["admaps_rebuilt"]) == (134, 2)
+    assert expected["items_left_at_cap"] == 0
     assert (expected["admap_ranges_shrunk"], expected["timing_words_removed"]) == (2, 2942)
-    assert expected["later_rounds"] == 8
+    assert expected["later_rounds"] == 9
     assert sum(len(v) for v in m.RULED_EVIDENCE.values()) == 7
 
 
