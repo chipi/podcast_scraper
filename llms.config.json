@@ -23,7 +23,7 @@
         {"path": "docs/guides/CORPUS_CHANGE_HOWTO.md", "name": "Ship a change to what the corpus serves", "note": "the procedure, what a review is and the report template"},
         {"path": "docs/guides/CORPUS_CHANGE_SCOREBOARD.md", "name": "Corpus change scoreboard", "note": "every number the method measures, what it measures and its last value"},
         {"path": "docs/guides/CORPUS_CHANGE_METHOD_CHANGELOG.md", "name": "Corpus change method changelog", "note": "the method's version history"},
-        {"path": "docs/wip/changes/README.md", "name": "Change records", "note": "one record per corpus change, full or light, and what enforces it"},
+        {"path": "docs/guides/CORPUS_CHANGE_RECORDS.md", "name": "Change records", "note": "one record per corpus change, full or light, and what enforces it"},
         {"path": "docs/guides/ENGINEERING_PROCESS.md", "name": "Engineering process"},
         {"path": "docs/architecture/AGENT_NAVIGABLE_CODEBASE.md", "name": "Agent-navigable codebase", "note": "how the code and docs are laid out for agents"},
         {"path": "docs/guides/GLOSSARY.md", "name": "Glossary"}
@@ -83,7 +83,7 @@
       "items": [
         {"path": "docs/ROADMAP.md", "name": "Roadmap"},
         {"path": "docs/api/index.md", "name": "API reference index"},
-        {"path": "docs/wip/changes/TEMPLATE.md", "name": "Change record template"}
+        {"path": "docs/guides/CORPUS_CHANGE_RECORD_TEMPLATE.md", "name": "Change record template"}
       ]
     }
   ]

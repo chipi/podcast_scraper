@@ -44,7 +44,7 @@ What it writes, and why none of it changes what a listener or reader is shown:
 - **The sync** (spec to `sources.audience` to `content_items.audience`) after the stamp changes no
   row; its dry run on prod must report 0, which is the check that stamp and columns agree.
 
-The rule that decides it (`docs/wip/changes/README.md`, "Full or light"): full is a change that
+The rule that decides it (`docs/guides/CORPUS_CHANGE_RECORDS.md`, "Full or light"): full is a change that
 "can alter what a listener or reader is shown about what was said and who said it", in files "a
 migration that writes any of" the content files, in code "the paths listed under `content_code`";
 light is "everything else, such as ... version stamps or index layout". Against

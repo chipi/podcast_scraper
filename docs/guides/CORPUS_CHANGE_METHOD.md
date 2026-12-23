@@ -161,8 +161,8 @@ change. The step-by-step instructions are in
 
 On 2026-10-18 a change of exactly this kind (0031, the repair of 0029) was built straight from the
 task: steps 1, 4 and 5 skipped, the method written the day before. So every step now leaves its
-artefact in a **change record**, `docs/wip/changes/<id>.md` ([README](../wip/changes/README.md),
-[template](../wip/changes/TEMPLATE.md)), and three checks refuse the change without it:
+artefact in a **change record**, `docs/wip/changes/<id>.md` ([how records work](CORPUS_CHANGE_RECORDS.md),
+[template](CORPUS_CHANGE_RECORD_TEMPLATE.md)), and three checks refuse the change without it:
 
 - **Before code:** a Claude Code hook refuses an edit to content code (`content_code` in
   `config/corpus_change_gate.json`: here, the migrations) until an open record lists the path and

@@ -951,3 +951,19 @@ def test_a_push_is_judged_over_every_commit_it_brings(tmp_path: Path) -> None:
     assert push.returncode == 1 and f"{MIG} is content code" in push.stderr
     last_only = subprocess.run([*hook, str(root), "--diff", "HEAD^1"], capture_output=True)
     assert last_only.returncode == 0  # what a last-commit diff would have let through
+
+
+def test_the_refusal_names_the_configured_template_and_it_exists() -> None:
+    """Batch 4 audit D6 (item 27): public's record template and README live in docs/guides, not
+    docs/wip; the refusal must name the template where it is."""
+    config = cg.load_config(REPO)
+    assert (REPO / config["template"]).is_file()
+    assert f"Start one from {config['template']} " in cg._unrecorded_reason("x.py", config)
+    assert not (REPO / config["records_dir"] / "TEMPLATE.md").exists()
+    assert not (REPO / config["records_dir"] / "README.md").exists()
+
+
+def test_without_a_template_key_the_refusal_names_the_records_dir_template() -> None:
+    """Common's config has no ``template``: its template stays in its records directory."""
+    reason = cg._unrecorded_reason("x.py", {"records_dir": "docs/wip/changes"})
+    assert "Start one from docs/wip/changes/TEMPLATE.md " in reason

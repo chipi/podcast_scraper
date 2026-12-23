@@ -275,7 +275,7 @@ Not covered:
 Written by the eval role before §5 is read. No model call, no DGX, no prod read was used. §1-§4
 are untouched; the two notes below flag what in §4 does not hold together.
 
-**What "register" means here.** Neither `docs/wip/changes/README.md` nor
+**What "register" means here.** Neither `docs/guides/CORPUS_CHANGE_RECORDS.md` nor
 `docs/guides/CORPUS_CHANGE_METHOD.md` defines a registration step or an eval role. The method
 gives step 4 (prediction, integers) to the builder and step 5 to a fresh agent. So eval
 registers what the method leaves open for a pipeline-only change: the measure, the bars, and

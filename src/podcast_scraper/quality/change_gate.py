@@ -166,7 +166,8 @@ def parse_record_text(path: Path, text: str) -> Optional[Record]:
 
 
 def records(repo_root: Path, config: Dict[str, Any]) -> List[Record]:
-    """Every parseable record under the records directory (the template excluded)."""
+    """Every parseable record under the records directory. A template or README there is not one:
+    public's live in docs/guides (config ``template``); Common keeps its own in its records dir."""
     out = []
     for p in sorted((repo_root / config["records_dir"]).glob("*.md")):
         if p.name in ("TEMPLATE.md", "README.md"):
@@ -331,7 +332,7 @@ def check_build_ready(rec: Record) -> List[str]:
 def _unrecorded_reason(rel: str, config: Dict[str, Any]) -> str:
     return (
         f"{rel} is content code and no open change record lists it under 'touches'. "
-        f"Start one from {config['records_dir']}/TEMPLATE.md "
+        f"Start one from {config.get('template') or config['records_dir'] + '/TEMPLATE.md'} "
         "(docs/guides/CORPUS_CHANGE_METHOD.md §4) before writing code."
     )
 

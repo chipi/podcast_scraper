@@ -15,8 +15,8 @@ you can apply. Why each step exists is in
   (defect D12 in the method).
 - The corpus scoreboard command, S7 and S8 measured by the gold-insights measure, and the migration
   outcome hook (step 0).
-- A change record started from `docs/wip/changes/TEMPLATE.md` as `docs/wip/changes/<id>.md`. The
-  [record README](../wip/changes/README.md) says how. A hook refuses edits to content code until
+- A change record started from the [template](CORPUS_CHANGE_RECORD_TEMPLATE.md) as
+  `docs/wip/changes/<id>.md`. [Corpus change records](CORPUS_CHANGE_RECORDS.md) says how. A hook refuses edits to content code until
   the record lists the path and has steps 1 to 5 done.
 - `<id>` below is the migration's full id, for example `0031_named_voices_shown`. A migration is
   *on files* or *on rows*; each step says where they differ.

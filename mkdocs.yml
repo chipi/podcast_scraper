@@ -39,6 +39,8 @@ nav:
       - Validating corpus fixes fast: guides/VALIDATING_CORPUS_FIXES_FAST.md
       - "Corpus change method (how every corpus change is judged)": guides/CORPUS_CHANGE_METHOD.md
       - "Ship a change to what the corpus serves": guides/CORPUS_CHANGE_HOWTO.md
+      - "Corpus change records (one per change, and what enforces it)": guides/CORPUS_CHANGE_RECORDS.md
+      - "Corpus change record template": guides/CORPUS_CHANGE_RECORD_TEMPLATE.md
       - "Corpus change scoreboard (every number and its value)": guides/CORPUS_CHANGE_SCOREBOARD.md
       - "Corpus change method changelog": guides/CORPUS_CHANGE_METHOD_CHANGELOG.md
       - "Onboard a new language": guides/LANGUAGE_ONBOARDING_RUNBOOK.md

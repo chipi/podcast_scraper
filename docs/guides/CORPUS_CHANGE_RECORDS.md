@@ -1,8 +1,8 @@
 # Change records
 
 One record per change to what the corpus serves, so every change goes through
-[the corpus change method](../../guides/CORPUS_CHANGE_METHOD.md) step by step. Start from
-[TEMPLATE.md](TEMPLATE.md) and name the file after the change (`0031_named_voices_shown.md`).
+[the corpus change method](CORPUS_CHANGE_METHOD.md) step by step. Start from
+[TEMPLATE.md](CORPUS_CHANGE_RECORD_TEMPLATE.md) and name the file after the change (`0031_named_voices_shown.md`).
 
 ## Full or light
 
