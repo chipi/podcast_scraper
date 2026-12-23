@@ -146,14 +146,17 @@ class TestIdempotence:
         assert second.outcome == bf.ALREADY_PRESENT
         assert len(backend.uploads) == 1
 
-    def test_force_refetches_a_present_episode(self, tmp_path: Path) -> None:
+    def test_force_does_not_overwrite_a_present_episode(self, tmp_path: Path) -> None:
+        # This passed while it asserted STORED: the fake overwrites on upload, the real backends
+        # dedupe on existence. Overwriting is `archive replace`'s job; see
+        # test_backfill_force_and_runs for a backend that dedupes.
         backend = _FakeBackend({_key("guid-abc", ".mp3"): b"old"})
         out = bf.backfill_episode(
             _ep(), backend, corpus_dir=str(tmp_path), force=True, opener=_opener(b"new")
         )
-        assert out.outcome == bf.STORED
-        assert out.rel_key is not None, "a STORED outcome must carry the key it stored under"
-        assert backend.store[out.rel_key] == b"new"
+        assert out.outcome == bf.REFUSED_EXISTS
+        assert backend.store == {_key("guid-abc", ".mp3"): b"old"}
+        assert backend.uploads == []
 
     def test_the_archived_extension_is_honoured_not_guessed(self, tmp_path: Path) -> None:
         """Archived as .m4a; the URL says .mp3. Guessing from the URL would re-download it."""

@@ -357,7 +357,12 @@ def parse_archive_argv(argv: List[str]) -> argparse.Namespace:
     back.add_argument(
         "--force",
         action="store_true",
-        help="Re-fetch and overwrite even when the archive already holds the episode.",
+        help=(
+            "Does NOT overwrite. An episode whose key cold already holds is reported "
+            "'refused_exists' and nothing is written, no provenance row either (the cold "
+            "backends skip an upload to an existing key, so this flag used to report a store "
+            "it had not made). To replace a cold object use `archive replace`."
+        ),
     )
     back.add_argument(
         "--rate-limit",

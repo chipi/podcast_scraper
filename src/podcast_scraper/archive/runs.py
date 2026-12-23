@@ -1,0 +1,155 @@
+"""Which local audio belongs to which run of an episode, and which run is the latest (item 76).
+
+An episode (a guid) is processed again and again; each run dir (``feeds/<feed>/run_*/``) holds that
+run's ``metadata/<stem>.metadata.json`` and the ``media/`` file the run downloaded. The archive key
+is ``sha256(guid)``, so every run's download maps to the same cold key, and which run's bytes cold
+holds is decided by whichever uploaded first. The run that produced the episode's current
+transcript is the LATEST run, and its audio is the one that belongs under the key.
+
+The latest run is read from what the corpus already records, in the order the archive code already
+uses (``cli_handlers._iter_corpus_episodes``: a lexically later ``run_<ts>`` wins), checked against
+each metadata record's own ``processing.processing_timestamp`` when every run of the guid has one.
+When the two disagree, or two runs tie, or the latest run names two different files, the guid's
+order is ambiguous and nothing is chosen for it: no caller takes a file for an ambiguous guid.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from .offload import _find_run_dirs, _metadata_dir, _METADATA_SUFFIX, _safe_media_path
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class RunRecord:
+    """One run's metadata record of an episode: the run, its stamp, and the media file it names
+    (``path`` is the resolved file when it exists, else None)."""
+
+    run_dir: str
+    stamp: Optional[datetime]
+    path: Optional[Path]
+
+    @property
+    def run_name(self) -> str:
+        return os.path.basename(self.run_dir)
+
+
+@dataclass
+class GuidRuns:
+    """Every run record of one guid, the unreferenced media files of its runs, and the verdict."""
+
+    guid: str
+    records: List[RunRecord] = field(default_factory=list)
+    orphans: List[Path] = field(default_factory=list)
+    latest: Optional[RunRecord] = None
+    ambiguous: str = ""
+
+    def latest_file(self) -> Optional[Path]:
+        """The file the latest run names, when the order is unambiguous and the file exists."""
+        if self.ambiguous or self.latest is None:
+            return None
+        return self.latest.path
+
+    def other_files(self) -> List[Path]:
+        """Local files of this guid that are not the latest run's file: older runs' referenced
+        files, and unreferenced ``media/`` files of any run."""
+        latest = self.latest_file()
+        seen = {str(latest)} if latest else set()
+        out: List[Path] = []
+        for path in [r.path for r in self.records if r.path is not None] + self.orphans:
+            if str(path) not in seen:
+                seen.add(str(path))
+                out.append(path)
+        return sorted(out)
+
+
+def _parse_stamp(value: Any) -> Optional[datetime]:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def _decide(item: GuidRuns) -> None:
+    """Set ``latest`` (or ``ambiguous``) from the records: lexically greatest run name, checked
+    against the greatest processing timestamp when every run has one."""
+    by_run: Dict[str, List[RunRecord]] = {}
+    for rec in item.records:
+        by_run.setdefault(rec.run_dir, []).append(rec)
+    top_name = max(os.path.basename(d) for d in by_run)
+    tops = [d for d in by_run if os.path.basename(d) == top_name]
+    if len(tops) > 1:
+        item.ambiguous = f"two runs named {top_name}"
+        return
+    top_dir = tops[0]
+    stamps: Dict[str, datetime] = {}
+    for run_dir, recs in by_run.items():
+        found = [r.stamp for r in recs if r.stamp is not None]
+        if found:
+            stamps[run_dir] = max(found)
+    if len(by_run) > 1 and len(stamps) == len(by_run):
+        newest = max(stamps.values())
+        if [d for d, s in stamps.items() if s == newest] != [top_dir]:
+            item.ambiguous = "run names and processing timestamps disagree on the latest run"
+            return
+    files = {str(r.path) for r in by_run[top_dir] if r.path is not None}
+    if len(files) > 1:
+        item.ambiguous = f"the latest run {top_name} names {len(files)} different files"
+        return
+    item.latest = next((r for r in by_run[top_dir] if r.path is not None), by_run[top_dir][0])
+
+
+def index_runs(corpus_dir: str) -> Dict[str, GuidRuns]:
+    """``guid -> GuidRuns`` over every run dir of the corpus, read once."""
+    from .offload import _episode_guid_by_idx_prefix, _media_root
+
+    out: Dict[str, GuidRuns] = {}
+    for run_dir in _find_run_dirs(corpus_dir):
+        referenced = set()
+        md = _metadata_dir(run_dir)
+        for meta_path in sorted(md.glob(f"*{_METADATA_SUFFIX}")):
+            try:
+                doc: Any = json.loads(meta_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                logger.warning("archive runs: unreadable metadata %s: %s", meta_path, exc)
+                continue
+            if not isinstance(doc, dict):
+                continue
+            guid = str((doc.get("episode") or {}).get("guid") or "").strip()
+            if not guid:
+                continue
+            relpath = str((doc.get("content") or {}).get("audio_relpath") or "").strip()
+            media = _safe_media_path(run_dir, relpath) if relpath else None
+            file = media if media is not None and media.is_file() else None
+            if file is not None:
+                referenced.add(str(file))
+            stamp = _parse_stamp((doc.get("processing") or {}).get("processing_timestamp"))
+            item = out.setdefault(guid, GuidRuns(guid))
+            item.records.append(RunRecord(run_dir, stamp, file))
+        media_root = _media_root(run_dir)
+        if not media_root.is_dir():
+            continue
+        for media_abs in sorted(p for p in media_root.iterdir() if p.is_file()):
+            if str(media_abs.resolve()) in referenced:
+                continue
+            guid = _episode_guid_by_idx_prefix(run_dir, media_abs.name) or ""
+            if guid:
+                out.setdefault(guid, GuidRuns(guid)).orphans.append(media_abs.resolve())
+    for item in out.values():
+        if item.records:
+            _decide(item)
+        else:
+            item.ambiguous = "no run names this episode's audio"
+    return out
