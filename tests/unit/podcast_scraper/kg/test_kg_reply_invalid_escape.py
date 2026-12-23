@@ -8,6 +8,9 @@ the KG stage block still said "ok".
 
 - the parser reads ``\\'`` inside a string as ``'`` and parses again; nothing else is repaired
   (an unquoted value, the other failure in the same log, stays unparsed);
+- since batch 4 item 6.2 (operator's go, 2026-12-23) it reads every backslash inside a string that
+  starts no JSON escape as text, through the shared reader (``utils.json_parsing``): prod lost a
+  summary to TLA+'s ``\\in``, and KG replies have the same exposure;
 - the KG stage block of an episode whose extraction produced nothing has status "empty".
 
 Every reply here is synthetic, in the logged shape; no transcript text is copied.
@@ -115,7 +118,7 @@ def test_a_backslash_quote_outside_a_string_is_left_alone(caplog):
         assert _parse(reply) is None
 
     # K3 reads this count: only the one escape inside a string is read, not the two outside.
-    assert "after the escape repair (1 \\' read as ')" in caplog.text
+    assert "after the escape repair (1 backslash(es) read as text)" in caplog.text
 
 
 def test_a_reply_failing_before_its_bad_escape_is_not_repaired(caplog):
@@ -126,12 +129,28 @@ def test_a_reply_failing_before_its_bad_escape_is_not_repaired(caplog):
 
     # K2 and K3 count repair lines; a reply json stopped on another error is not one.
     assert "escape repair" not in caplog.text
-    assert "invalid \\' escape" not in caplog.text
+    assert "start no JSON escape" not in caplog.text
 
 
-@pytest.mark.parametrize("escape", ["\\d", "\\_"])
-def test_other_invalid_escapes_are_not_repaired(escape):
-    assert _parse(_two_topics(f"a {escape} b", "plain")) is None
+@pytest.mark.parametrize("escape", ["\\d", "\\_", "\\in", "/\\", "\\A", "\\user"])
+def test_other_invalid_escapes_are_read_as_text(escape, caplog):
+    params: Dict[str, Any] = {llm_extract.KG_OUTCOME_PARAM: {}}
+
+    with caplog.at_level(logging.WARNING, logger=llm_extract.__name__):
+        parsed = _parse(_two_topics(f"a {escape} b", "plain"), params=params)
+
+    assert parsed is not None
+    assert parsed["topics"][0]["description"] == f"a {escape} b"
+    assert params[llm_extract.KG_OUTCOME_PARAM]["escapes_repaired"] == 1
+    assert "reply held 1 backslash(es) inside strings that start no JSON escape" in caplog.text
+
+
+def test_a_tla_description_is_read():
+    # The prod summary's shape, in a KG reply: TLA+ operators written with one backslash.
+    parsed = _parse(_two_topics("x \\in S and P /\\ Q", "\\A x : P(x)"))
+
+    assert parsed is not None
+    assert [t["description"] for t in parsed["topics"]] == ["x \\in S and P /\\ Q", "\\A x : P(x)"]
 
 
 def test_a_repair_that_still_fails_counts_nothing_and_logs_why(caplog):

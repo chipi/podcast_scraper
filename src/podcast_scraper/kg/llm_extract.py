@@ -9,6 +9,8 @@ import re
 import threading
 from typing import Any, Dict, List, Optional, Tuple
 
+from ..utils.json_parsing import INVALID_ESCAPE_ERRORS, read_stray_backslashes
+
 logger = logging.getLogger(__name__)
 
 # Whisper / subword summarizer artifacts at bullet starts (non-exhaustive; conservative).
@@ -711,47 +713,15 @@ def _warn_kg_reply_not_json(text: str, err: json.JSONDecodeError) -> None:
 #: What `_decode_kg_reply` returns when no reading of the reply is JSON (a reply may be `null`).
 _NOT_JSON = object()
 
-#: json's message for a backslash before a character that is no JSON escape.
-_INVALID_ESCAPE = "Invalid \\escape"
-
-
-def _read_backslash_quotes(text: str) -> Tuple[str, int]:
-    """``text`` with each ``\\'`` inside a JSON string read as ``'``, and how many were read.
-
-    Rehearsal 2026-12-20 (backlog item 41): complete KG replies quoted a phrase in single quotes
-    as ``'Com\\'è?'``, and ``\\'`` is no JSON escape, so the whole graph was lost. Only that one
-    escape is read, and only inside a string: every other escape pair (``\\\\``, ``\\"``,
-    ``\\d``) is kept as written, so a ``\\\\`` before a quote stays an escaped backslash.
-    """
-    out: List[str] = []
-    in_string = False
-    read = 0
-    i = 0
-    while i < len(text):
-        ch = text[i]
-        if in_string and ch == "\\" and i + 1 < len(text):
-            nxt = text[i + 1]
-            if nxt == "'":
-                out.append("'")
-                read += 1
-            else:
-                out.append(ch + nxt)
-            i += 2
-            continue
-        if ch == '"':
-            in_string = not in_string
-        out.append(ch)
-        i += 1
-    return "".join(out), read
-
 
 def _decode_kg_reply(content: str) -> Tuple[Any, int]:
-    """The reply's JSON value and how many ``\\'`` escapes were read to get it.
+    """The reply's JSON value and how many stray backslashes were read to get it.
 
     The reply as a whole, then its trailing ``{...}`` block; the error of the last of those that
-    ran is the one logged. When that error is an invalid escape, the ``\\'`` escapes inside
-    strings are read as ``'`` and the text is parsed once more: the repair WARNING says so, and a
-    repair that still fails logs why and counts nothing.
+    ran is the one logged. When that error is an invalid escape, each backslash inside a string
+    that starts no JSON escape is read as text (``read_stray_backslashes``: ``\\'`` as ``'``) and
+    the text is parsed once more: the repair WARNING says so, and a repair that still fails logs
+    why and counts nothing.
     """
     try:
         return json.loads(content), 0
@@ -765,16 +735,17 @@ def _decode_kg_reply(content: str) -> Tuple[Any, int]:
             except json.JSONDecodeError as brace_err:
                 text, err = m.group(0), brace_err
     _warn_kg_reply_not_json(text, err)
-    if not err.msg.startswith(_INVALID_ESCAPE):
+    if not err.msg.startswith(INVALID_ESCAPE_ERRORS):
         return _NOT_JSON, 0
-    repaired, read = _read_backslash_quotes(text)
+    repaired, read = read_stray_backslashes(text)
     if not read:
         return _NOT_JSON, 0
     try:
         obj = json.loads(repaired)
     except json.JSONDecodeError as after:
         logger.warning(
-            "kg: reply is still not valid JSON after the escape repair (%d \\' read as '): %s "
+            "kg: reply is still not valid JSON after the escape repair (%d backslash(es) read as "
+            "text): %s "
             "(pos=%d)",
             read,
             after.msg,
@@ -782,7 +753,8 @@ def _decode_kg_reply(content: str) -> Tuple[Any, int]:
         )
         return _NOT_JSON, 0
     logger.warning(
-        "kg: reply held %d invalid \\' escape(s) inside strings; read them as ' and parsed it",
+        "kg: reply held %d backslash(es) inside strings that start no JSON escape; read them as "
+        "text and parsed it",
         read,
     )
     return obj, read

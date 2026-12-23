@@ -218,14 +218,24 @@ Source, written after Eval's registration stood (c91afabeb), 2026-12-22:
   the flag is dropped.
 - `workflow/processing_manifest.py`: `kg_extraction_failed` joins `QUALITY_FLAGS`.
 
-The WARNING text it ships, which K2, K3 and K9 match (logger `podcast_scraper.kg.llm_extract`):
+The WARNING text it ships, which K2, K3 and K9 match (logger `podcast_scraper.kg.llm_extract`).
+Since batch 4 item 6.2 (operator's go, 2026-12-23) the repair reads every backslash inside a
+string that starts no JSON escape, not only `\'`: `\'` reads as `'`, any other (`\d`, `\_`, TLA+'s
+`\in`, `/\`) stays a backslash. It uses the reader every reply parser shares
+(`utils/json_parsing.read_stray_backslashes`). Prod lost a summary to TLA+'s `\in` on 2026-12-23,
+and KG replies have the same exposure. The lines are now:
 
-- repaired: `kg: reply held <n> invalid \' escape(s) inside strings; read them as ' and parsed it`
-- repair failed: `kg: reply is still not valid JSON after the escape repair (<n> \' read as '):
-  <json error> (pos=<n>)`, on one line
+- repaired: `kg: reply held <n> backslash(es) inside strings that start no JSON escape; read them
+  as text and parsed it`, on one line
+- repair failed: `kg: reply is still not valid JSON after the escape repair (<n> backslash(es) read
+  as text): <json error> (pos=<n>)`, on one line
 
-Neither line is written when json stopped on another error first, or when no `\'` sits inside a
-string. The count in the second line counts only escapes inside strings.
+Until 2026-12-23 they read `kg: reply held <n> invalid \' escape(s) inside strings; read them as '
+and parsed it` and `... after the escape repair (<n> \' read as '): ...`; a measure over logs from
+before the change matches those. Neither line is written when json stopped on another error first,
+or when no such backslash sits inside a string. The count in the second line counts only
+backslashes inside strings. Eval's K2, K3 and K9 matchers (§7a) are registered against the old
+text, so they need Eval to re-register them against these lines; `\d`/`\_` now parse.
 
 Tests:
 
