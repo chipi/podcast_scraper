@@ -26,6 +26,8 @@ import logging
 from pathlib import Path
 from typing import Any, Optional
 
+from podcast_scraper.utils.reason_text import cap_reason
+
 from .show_metadata import feed_dir_for_run
 
 logger = logging.getLogger(__name__)
@@ -95,7 +97,7 @@ class _ErrorsToShow(logging.Handler):
             "error",
             logger_name=record.name,
             level=record.levelname,
-            message=message[:_MAX_MESSAGE],
+            message=cap_reason(message, _MAX_MESSAGE),
             exception=(
                 record.exc_info[0].__name__
                 if record.exc_info and record.exc_info[0] is not None

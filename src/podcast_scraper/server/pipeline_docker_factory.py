@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from podcast_scraper.server.operator_yaml_profile import parse_pipeline_install_extras
+from podcast_scraper.utils.reason_text import cap_reason
 
 logger = logging.getLogger(__name__)
 
@@ -225,7 +226,7 @@ def docker_job_alive(job_id: str) -> bool | None:
             "docker ps probe returned %s job=%s: %s",
             proc.returncode,
             job_id,
-            (proc.stderr or "").strip()[:200],
+            cap_reason((proc.stderr or "").strip(), 200),
         )
         return None
     return bool(proc.stdout.strip())
@@ -268,7 +269,7 @@ def docker_stop_job(job_id: str) -> bool:
             "docker stop returned %s job=%s: %s",
             stopped.returncode,
             job_id,
-            (stopped.stderr or "").strip()[:200],
+            cap_reason((stopped.stderr or "").strip(), 200),
         )
         return False
     logger.info("stopped %d container(s) for job=%s", len(ids), job_id)

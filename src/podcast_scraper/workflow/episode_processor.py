@@ -37,6 +37,7 @@ else:
     Episode = models.Episode  # type: ignore[assignment]
     TranscriptionJob = models.TranscriptionJob  # type: ignore[assignment]
 from podcast_scraper.utils.corpus_walk import corpus_rglob
+from podcast_scraper.utils.reason_text import cap_reason
 from podcast_scraper.workflow.run_key import run_key_of
 
 from .. import stage_hooks
@@ -5551,7 +5552,7 @@ def _record_transcript_write_failure(
             status="failed",
             stage="transcript_write",
             error_type=type(exc).__name__,
-            error_message=format_exception_for_log(exc)[:500],
+            error_message=cap_reason(format_exception_for_log(exc), 500),
         )
         update_metric_safely(pipeline_metrics, "errors_total", 1)
     except Exception:  # noqa: BLE001 — accounting must never break the run

@@ -36,6 +36,8 @@ from urllib.parse import urlparse
 
 from pydantic import ValidationError
 
+from podcast_scraper.utils.reason_text import cap_reason
+
 from . import __version__, config, config_constants, content_types
 from .languages import transcription_language
 from .rss.feeds_spec import load_feeds_spec_file, merge_feed_entry_into_config, RssFeedEntry
@@ -5035,7 +5037,7 @@ def _main(  # noqa: C901 - main function handles multiple command paths
                     _failed = [fr for fr in batch_results if not fr.ok]
                     _detail = "; ".join(
                         f"{fr.feed_url} ({fr.failure_kind or 'unknown'}: "
-                        f"{str(fr.error or '')[:200]})"
+                        f"{cap_reason(str(fr.error or ''), 200)})"
                         for fr in _failed
                     )
                     log.error(

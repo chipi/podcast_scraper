@@ -43,6 +43,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, List, Optional, Sequence, Tuple
 
+from podcast_scraper.utils.reason_text import cap_reason
+
 logger = logging.getLogger(__name__)
 
 # Default per-operation timeout for a single rclone invocation (seconds). A
@@ -550,7 +552,7 @@ class RcloneStorageBackend(StorageBackend):
                 attempt,
                 target,
                 proc.returncode,
-                (proc.stderr or "").strip()[:400],
+                cap_reason((proc.stderr or "").strip(), 400),
             )
             self._discard(temp_key, suffix, attempt)
             return False
@@ -607,7 +609,7 @@ class RcloneStorageBackend(StorageBackend):
                 src_path,
                 target,
                 proc.returncode,
-                (proc.stderr or "").strip()[:400],
+                cap_reason((proc.stderr or "").strip(), 400),
             )
             self._discard(temp_key, suffix, attempt)
             return None
@@ -694,7 +696,7 @@ class RcloneStorageBackend(StorageBackend):
         if proc.returncode != 0:
             return (
                 f"the move failed on attempt {attempt} (rc={proc.returncode}): "
-                f"{(proc.stderr or '').strip()[:400]}"
+                f"{cap_reason((proc.stderr or '').strip(), 400)}"
             )
         stored = self.size(rel_key)
         if stored != size:
@@ -776,7 +778,7 @@ class RcloneStorageBackend(StorageBackend):
                 where,
                 pattern,
                 proc.returncode,
-                (proc.stderr or "").strip()[:400],
+                cap_reason((proc.stderr or "").strip(), 400),
             )
             return
         if found:
@@ -851,7 +853,7 @@ class RcloneStorageBackend(StorageBackend):
                 target,
                 dest_path,
                 proc.returncode,
-                (proc.stderr or "").strip()[:400],
+                cap_reason((proc.stderr or "").strip(), 400),
             )
             return False
         try:

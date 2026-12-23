@@ -46,6 +46,7 @@ from podcast_scraper.db.schema import (
     sources,
 )
 from podcast_scraper.db.settings import pipeline_is_configured
+from podcast_scraper.utils.reason_text import cap_reason
 
 logger = logging.getLogger(__name__)
 
@@ -713,6 +714,6 @@ def source_run_status(*, conn: Optional[Connection] = None) -> list[dict[str, An
         doc["run_at"] = _iso(doc["run_at"])
         doc["failed_episodes"] = int(doc["failed_episodes"] or 0)
         if doc["sample_error"]:
-            doc["sample_error"] = str(doc["sample_error"])[:200]
+            doc["sample_error"] = cap_reason(str(doc["sample_error"]), 200)
         out.append(doc)
     return out

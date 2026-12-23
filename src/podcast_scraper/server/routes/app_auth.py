@@ -34,6 +34,7 @@ from podcast_scraper.server.app_audit import audit_event
 from podcast_scraper.server.app_oauth import OAuthError, OAuthProvider
 from podcast_scraper.server.app_user_store import get_or_create_user, get_user, set_role, User
 from podcast_scraper.server.routes.health import player_client_health
+from podcast_scraper.utils.reason_text import cap_reason
 
 logger = logging.getLogger(__name__)
 
@@ -384,7 +385,7 @@ def _complete_callback(
             outcome="exchange_failed",
             provider=provider.name,
             platform=platform_kind,
-            reason=str(exc)[:300],
+            reason=cap_reason(str(exc), 300),
         )
         raise HTTPException(status_code=502, detail="OAuth exchange failed.") from exc
     # Resolved PER SIGN-IN, not once at startup: the persisted policy (admin endpoint, #2190) wins
@@ -533,7 +534,7 @@ def delete_user_account(request: Request, user: User) -> dict[str, object]:
                 apple.revoke(token)
                 apple_revoked = True
             except OAuthError as exc:
-                apple_revoked, apple_reason = False, str(exc)[:300]
+                apple_revoked, apple_reason = False, cap_reason(str(exc), 300)
                 logger.warning("Apple token revocation failed on account deletion: %s", exc)
     report = app_account_deletion.delete_account(data_dir, user)
     return {

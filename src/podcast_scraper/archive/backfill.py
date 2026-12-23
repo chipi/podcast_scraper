@@ -40,6 +40,8 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Iterable, List, Optional
 from urllib.parse import urlsplit
 
+from podcast_scraper.utils.reason_text import cap_reason
+
 logger = logging.getLogger(__name__)
 
 #: Identifies us to publishers. A bare urllib default on hundreds of requests across a handful
@@ -506,7 +508,7 @@ def backfill_episode(
             if status in _ROLLED_OFF_STATUSES:
                 # Expected and normal: the episode aged out of the publisher's window.
                 return _out(ROLLED_OFF, detail=f"HTTP {status}")
-            return _out(FETCH_FAILED, detail=f"{type(exc).__name__}: {exc}"[:200])
+            return _out(FETCH_FAILED, detail=cap_reason(f"{type(exc).__name__}: {exc}", 200))
 
         if written <= 0:
             return _out(FETCH_FAILED, detail="empty response body")

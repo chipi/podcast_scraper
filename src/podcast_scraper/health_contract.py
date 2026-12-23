@@ -22,6 +22,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable, Iterator
 
+from podcast_scraper.utils.reason_text import cap_reason
+
 CONTRACT = "flotilla.health/1"
 SYSTEM = "closelistening"
 
@@ -118,7 +120,7 @@ class ComponentProbe:
             )
             return
         except Exception as exc:  # noqa: BLE001 — a failed check is a reading, not a crash
-            self._failed(f"{type(exc).__name__}: {exc}"[:300])
+            self._failed(cap_reason(f"{type(exc).__name__}: {exc}", 300))
             return
         self._succeeded(reading)
 

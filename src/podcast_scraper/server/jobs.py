@@ -64,6 +64,7 @@ TERMINAL = frozenset(
 # Imported lazily-safe at module scope: config has no server imports, so no cycle.
 from podcast_scraper.config import DEPRECATED_PIPELINE_STAGE_ALIASES as _CONFIG_STAGE_ALIASES
 from podcast_scraper.utils.path_validation import safe_resolve_directory
+from podcast_scraper.utils.reason_text import cap_reason
 
 PIPELINE_STAGES_REPROCESS = frozenset(
     {
@@ -259,32 +260,11 @@ _DOCKER_PULL_RE = re.compile(
 )
 
 _ERROR_REASON_MAX_LEN = 300
-#: A path-like run: non-space characters with at least one slash.
-_PATH_TOKEN = re.compile(r"[^\s'\"]*/[^\s'\"]*")
-_PATH_CUT = "\u2026"
-_PATH_KEEP_MIN = 16
 
 
 def _cap_reason(reason: str, max_len: int = _ERROR_REASON_MAX_LEN) -> str:
-    """At most ``max_len`` characters, the reason's words kept whole where a path made it long.
-
-    A cut from the end dropped the words after a long path ("... is unreadab", batch 4 item 10).
-    Over the cap, the longest path loses its middle first, keeping its start and more of its end
-    (the file name); only text with no path left to shorten is cut at the end.
-    """
-    while len(reason) > max_len:
-        paths = [m for m in _PATH_TOKEN.finditer(reason) if len(m.group()) > _PATH_KEEP_MIN + 1]
-        if not paths:
-            return reason[:max_len]
-        m = max(paths, key=lambda found: len(found.group()))
-        path = m.group()
-        keep = max(len(path) - (len(reason) - max_len) - len(_PATH_CUT), _PATH_KEEP_MIN)
-        head = keep // 3
-        shorter = path[:head] + _PATH_CUT + path[len(path) - (keep - head) :]
-        if len(shorter) >= len(path):
-            return reason[:max_len]
-        reason = reason[: m.start()] + shorter + reason[m.end() :]
-    return reason
+    """:func:`~podcast_scraper.utils.reason_text.cap_reason` at the job row's cap."""
+    return cap_reason(reason, max_len)
 
 
 def _parse_error_reason_from_log(log_path: Path) -> str | None:

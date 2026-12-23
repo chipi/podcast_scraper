@@ -13,6 +13,7 @@ from podcast_scraper import __version__, stage_hooks
 from podcast_scraper.corpus_version import build_produced_by
 from podcast_scraper.utils import filesystem
 from podcast_scraper.utils.audio_payload_limits import is_provider_audio_payload_limit_error
+from podcast_scraper.utils.reason_text import cap_reason
 
 if TYPE_CHECKING:
     from podcast_scraper import config
@@ -583,7 +584,7 @@ def collect_corpus_status(corpus_parent: str) -> Dict[str, Any]:
                                     and ep.get("status") == "failed"
                                     and ep.get("error_message")
                                 ):
-                                    idx_err = str(ep.get("error_message"))[:200]
+                                    idx_err = cap_reason(str(ep.get("error_message")), 200)
                                     break
                 except json.JSONDecodeError:
                     idx_err = "index.json: invalid JSON"

@@ -27,6 +27,8 @@ import enum
 import re
 from typing import Optional
 
+from podcast_scraper.utils.reason_text import cap_reason
+
 
 class LLMErrorClass(enum.Enum):
     """How the retry layer should treat an LLM API error."""
@@ -186,5 +188,6 @@ def terminal_message(provider: str, error: Exception) -> str:
         why = "a terminal account condition"
     return (
         f"{provider}: {why} — this is NOT retryable, so the run is hard-stopping (the resilience "
-        f"fuse for money/access, same as the call-count fuse). Raw provider error: {text[:200]}"
+        f"fuse for money/access, same as the call-count fuse). Raw provider error:"
+        f" {cap_reason(text, 200)}"
     )

@@ -27,6 +27,8 @@ import os
 import re
 from typing import Literal, Optional
 
+from podcast_scraper.utils.reason_text import cap_reason
+
 _LOGGER = logging.getLogger(__name__)
 
 Component = Literal["api", "pipeline", "mcp"]
@@ -159,7 +161,7 @@ def _group_database_error(event: dict, raised: BaseException, driver: BaseExcept
     """
     sqlstate = str(getattr(driver, "sqlstate", "") or "")
     event["fingerprint"] = ["database", type(driver).__name__, sqlstate]
-    summary = (str(driver).strip().splitlines() or [""])[0][:200]
+    summary = cap_reason((str(driver).strip().splitlines() or [""])[0], 200)
     for value in (event.get("exception") or {}).get("values") or []:
         if value.get("type") in (type(raised).__name__, type(driver).__name__):
             value["value"] = f"[{sqlstate}] {summary}" if sqlstate else summary
