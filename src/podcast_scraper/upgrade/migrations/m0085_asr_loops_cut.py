@@ -1,0 +1,1520 @@
+"""0085 — ASR transcript loops cut from the served rows, from stored evidence (batch 4, rows).
+
+The recogniser sometimes loops, writing one short passage over and over, and the loop is served as
+transcript. ``transcription/asr_loops.py`` holds Eval's rule and the cut (``cut_until_clear``: the
+loop's words after its first unit, again while the rule still flags the transcript, three rounds
+at most); this migration applies that cut to the served rows of the listed items and moves every
+surface built on them. Record: ``docs/wip/changes/0085_asr_loops_cut.md``.
+
+Per listed item (``upgrade/lists/0085_asr_loops_cut.json``, item ids), the planner runs on the raw
+document's rows. Its edits (a segment dropped, or trimmed to a new text that keeps its label) are
+applied to the raw rows and, matched by ``(start_ms, end_ms, text)``, to the served ad-free rows;
+an edit with no ad-free segment of the same times and text (an ad the ad cut already removed) is
+raw only, and an item with no such match leaves its ad-free document alone. Segments are
+renumbered 0..n-1 and each document's ``body_sha256`` is corrected in place. Then, in one
+transaction:
+
+- the ad-free evidence and search chunks move with the text (an offset inside a trimmed segment
+  follows the characters kept; a chunk over a dropped segment is rebounded or, when nothing of it is
+  left, deleted); the evidence rows the record ruled to be loop text are deleted with the support
+  rows on them, and so are the insights left with no support (their dependents first);
+- ``podcast_word_timings``: a dropped segment's list goes, a trimmed segment's wholly cut timing
+  words with it (an empty one only when its worded neighbours are all cut);
+- ``podcast_ad_maps``: ranges and cut points shift, ``source_length`` becomes the new raw length,
+  and a range holding the cut shrinks with its text; a map whose ``source_length`` is not the raw
+  body's (stale since 0072 or 0080) is left as it is;
+- the ``asr`` sidecar gains one ``untranscribed_speech`` entry for each round in the middle of the
+  episode (the speech under the loop was never transcribed);
+- the ``turns`` sidecar, when the item holds one, is derived again from the cut rows through the
+  stage hook that owns the builder (``stage_hooks.turns_document_from_rows``).
+
+An item with a translation sidecar or a language other than English is refused: a cut renumbers
+turns, and a translation's units are keyed by them. Every write goes through ``ctx.rows`` (the
+corpus writer would clear the ad map and the timings with a body replace), so the receipts hold the
+old rows and the undo restores them. The embeddings of the deleted insights, quotes and chunks are
+left for the targeted index step.
+"""
+
+from __future__ import annotations
+
+import copy
+import difflib
+import hashlib
+import json
+import re
+from bisect import bisect_right
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
+
+from sqlalchemy import func, select, text
+from sqlalchemy.engine import Connection
+
+from ... import stage_hooks
+from ...db.schema import content_items, corpus_migrations, migration_receipts, segments
+from ...transcription import asr_loops
+from ..rows import RowContext, RowMigration, RowResult, RowsRefused
+
+MIGRATION_ID = "0085_asr_loops_cut"
+LIST_FILE = Path(__file__).resolve().parents[1] / "lists" / f"{MIGRATION_ID}.json"
+
+#: The sha256 of the shipped list file's bytes. None until the list is built from Eval's
+#: ``final_ids.json`` (sha256 ``7cab0725…4499``): the run refuses without a pinned list.
+LIST_SHA256: Optional[str] = None
+EXPECTED_ITEMS = 134
+
+#: The evidence rows the record ruled to be loop text, by item id, and the insights left with no
+#: support, which go with them (record §2, database 2026-12-23).
+RULED_EVIDENCE: Dict[int, List[int]] = {
+    787: [130326],
+    1013: [288188],
+    2958: [240689],
+    3181: [152009],
+    3407: [221456, 221458, 221483],
+}
+RULED_INSIGHTS: Dict[int, List[int]] = {1013: [147669], 3407: [113090]}
+
+#: Items whose ad map the record rules to leave as it is (stale since 0072 and 0080: item 80
+#: rebuilds them), and whose ad-free document the cut does not reach (the loop lies inside an ad
+#: the ad cut removed). Verify checks both against this run's receipts.
+UNTOUCHED_MAPS: Tuple[int, ...] = (273, 2974)
+UNTOUCHED_ADFREE: Tuple[int, ...] = (503, 2601)
+#: Items the rule still flags after the cut (record §4: item 687, left by the round cap).
+EXPECTED_STILL_FLAGGED = 1
+
+#: The integers of the record's §4 prediction, by the names of ``counts`` below. Any one off
+#: refuses the run, writing nothing (record §4b bar 2).
+EXPECTED_COUNTS: Dict[str, int] = {
+    "items_cut": 134,
+    "later_rounds": 8,
+    "stretch_words": 6905,
+    "words_removed": 6906,
+    "raw_documents": 134,
+    "raw_segments_dropped": 864,
+    "raw_segments_trimmed": 55,
+    "raw_segments_renumbered": 3294,
+    "adfree_documents": 132,
+    "adfree_segments_dropped": 858,
+    "adfree_segments_trimmed": 53,
+    "adfree_segments_renumbered": 3269,
+    "evidence_over_cut": 8,
+    "evidence_after_cut": 908,
+    "chunks_over_cut": 156,
+    "chunks_after_cut": 360,
+    "evidence_deleted": 7,
+    "insights_deleted": 2,
+    "insight_support": 7,
+    "insight_attribution": 1,
+    "insight_mentions": 20,
+    "untranscribed_entries": 31,
+    "admaps_written": 132,
+    "admaps_left_stale": 2,
+    "items_left_at_cap": 1,
+}
+
+_COUNTS = (
+    "items_cut",
+    "items_clear",
+    "items_left_at_cap",
+    "items_left_across_join",
+    "items_left_unplaced",
+    "rounds",
+    "later_rounds",
+    "stretch_words",
+    "words_removed",
+    "raw_documents",
+    "raw_segments_dropped",
+    "raw_segments_trimmed",
+    "raw_segments_renumbered",
+    "adfree_documents",
+    "adfree_segments_dropped",
+    "adfree_segments_trimmed",
+    "adfree_segments_renumbered",
+    "segments_deleted",
+    "segments_reinserted",
+    "segments_text_updated",
+    "documents_corrected",
+    "evidence_over_cut",
+    "evidence_after_cut",
+    "evidence_moved",
+    "evidence_deleted",
+    "chunks_over_cut",
+    "chunks_after_cut",
+    "chunks_moved",
+    "chunks_rebounded",
+    "chunks_deleted",
+    "insights_deleted",
+    "insight_support",
+    "insight_attribution",
+    "insight_mentions",
+    "cluster_members",
+    "clusters_lowered",
+    "timing_lists_dropped",
+    "timing_lists_trimmed",
+    "timing_words_removed",
+    "admaps_written",
+    "admaps_left_stale",
+    "admaps_absent",
+    "admap_ranges_shrunk",
+    "untranscribed_entries",
+    "turns_written",
+    "turns_unchanged",
+    "turns_absent",
+)
+
+_LEFT_COUNT = {
+    asr_loops.LEFT_AT_CAP: "items_left_at_cap",
+    asr_loops.LEFT_ACROSS_JOIN: "items_left_across_join",
+    asr_loops.LEFT_UNPLACED: "items_left_unplaced",
+}
+
+#: ``(item id, natural id or None)``: a natural id, when listed, is checked against the row.
+Listed = Tuple[int, Optional[str]]
+
+
+def parse_list(raw: bytes) -> List[Listed]:
+    """The list's items, in item-id order."""
+    items: Dict[int, Optional[str]] = {}
+    for entry in json.loads(raw.decode("utf-8"))["items"]:
+        item = int(entry["item_id"])
+        if item in items:
+            raise RowsRefused(f"{MIGRATION_ID}: item {item} is listed twice")
+        natural = entry.get("natural_id")
+        items[item] = None if natural is None else str(natural)
+    return sorted(items.items())
+
+
+def body_sha256(texts: Sequence[str]) -> str:
+    """A document's ``body_sha256``: the sha256 of its joined segment text."""
+    return hashlib.sha256("".join(texts).encode("utf-8")).hexdigest()
+
+
+class _Edit:
+    """One document's cut: which segments are dropped, which trimmed, where each kept one goes
+    (new seq, new character start), and how a position in the old text moves in the new.
+
+    A trimmed segment's characters are matched old to new (the planner removes a contiguous stretch
+    and joins what is left, so the kept characters are the equal blocks), and a position inside a
+    removed stretch moves to the nearest kept character: the first at or after a start, the last
+    before an end."""
+
+    def __init__(self, who: str, texts: Sequence[str], edits: Mapping[int, Optional[str]]) -> None:
+        self.old = list(texts)
+        self.dropped = {q for q, t in edits.items() if t is None}
+        self.trimmed = {q for q, t in edits.items() if t is not None}
+        self.old_start: List[int] = []
+        pos = 0
+        for t in texts:
+            self.old_start.append(pos)
+            pos += len(t)
+        self.old_len = pos
+        self.new_seq: Dict[int, int] = {}
+        self.new_start: Dict[int, int] = {}
+        self.new_text: List[str] = []
+        self._kept_old: List[int] = []
+        self._blocks: Dict[int, List[Tuple[int, int, int]]] = {}
+        pos = 0
+        for old, t in enumerate(texts):
+            if old in self.dropped:
+                continue
+            new = edits[old] if old in self.trimmed else t
+            assert new is not None
+            if old in self.trimmed:
+                found = difflib.SequenceMatcher(None, t, new, autojunk=False).get_matching_blocks()
+                self._blocks[old] = [(a, b, n) for a, b, n in found if n]
+            self.new_seq[old] = len(self.new_text)
+            self.new_start[old] = pos
+            self._kept_old.append(old)
+            self.new_text.append(new)
+            pos += len(new)
+        if not self.new_text:
+            raise RowsRefused(f"{who}: the cut leaves no segment")
+        self.joined = "".join(self.new_text)
+        self._kept_starts = [self.new_start[q] for q in self._kept_old]
+
+    def text_of(self, old: int) -> str:
+        return self.new_text[self.new_seq[old]]
+
+    def touched(self, first: int, last: int) -> bool:
+        return any(x in self.dropped or x in self.trimmed for x in range(first, last + 1))
+
+    def local_start(self, seq: int, off: int) -> Optional[int]:
+        """The new offset in the segment of the first kept character at or after ``off``; None when
+        the cut left none."""
+        if seq not in self.trimmed:
+            return off
+        for a, b, n in self._blocks[seq]:
+            if off < a + n:
+                return b + max(off - a, 0)
+        return None
+
+    def local_end(self, seq: int, off: int) -> Optional[int]:
+        """The new offset just past the last kept character before ``off``; None when none."""
+        if seq not in self.trimmed:
+            return off
+        for a, b, n in reversed(self._blocks[seq]):
+            if a < off:
+                return b + min(off, a + n) - a
+        return None
+
+    def kept(self, i: int) -> bool:
+        """Whether the character at old body index ``i`` stays."""
+        q = bisect_right(self.old_start, i) - 1
+        if q in self.dropped:
+            return False
+        if q not in self.trimmed:
+            return True
+        off = i - self.old_start[q]
+        return any(a <= off < a + n for a, _b, n in self._blocks[q])
+
+    def inside_removed(self, p: int) -> bool:
+        """Whether a position between two characters has a removed one on both sides."""
+        return 0 < p < self.old_len and not self.kept(p - 1) and not self.kept(p)
+
+    def body_start(self, p: int) -> int:
+        """The new body index of the first kept character at or after old body index ``p``."""
+        if p >= self.old_len:
+            return len(self.joined)
+        q = max(bisect_right(self.old_start, p) - 1, 0)
+        off = p - self.old_start[q]
+        while q < len(self.old):
+            if q not in self.dropped:
+                loc = self.local_start(q, off) if q in self.trimmed else off
+                if loc is not None and loc < len(self.text_of(q)):
+                    return self.new_start[q] + loc
+            q += 1
+            off = 0
+        return len(self.joined)
+
+    def body_end(self, p: int) -> int:
+        """The new body index just past the last kept character before old body index ``p``."""
+        if p <= 0:
+            return 0
+        p = min(p, self.old_len)
+        q = bisect_right(self.old_start, p - 1) - 1
+        end = p - self.old_start[q]
+        while q >= 0:
+            if q not in self.dropped:
+                loc = self.local_end(q, end) if q in self.trimmed else end
+                if loc:
+                    return self.new_start[q] + loc
+            q -= 1
+            end = len(self.old[q]) if q >= 0 else 0
+        return 0
+
+    def seq_at(self, new_pos: int) -> int:
+        """The old seq of the kept segment holding new body index ``new_pos``."""
+        return self._kept_old[bisect_right(self._kept_starts, new_pos) - 1]
+
+
+def _renumbered(seqs: Sequence[int], dropped: Set[int]) -> int:
+    """Kept segments after the first dropped one: those whose seq changes."""
+    if not dropped:
+        return 0
+    first = min(dropped)
+    return sum(1 for q in seqs if q > first and q not in dropped)
+
+
+def _subsequence(small: Sequence[Any], big: Sequence[Any]) -> bool:
+    it = iter(big)
+    return all(any(x == y for y in it) for x in small)
+
+
+def _timings_follow(before: Sequence[Any], after: Sequence[Any]) -> bool:
+    """Whether each list of ``after`` is one of ``before``'s with words removed, in order: a list
+    goes whole or loses words, and no word is changed or moved."""
+    j = 0
+    for lst in after:
+        while j < len(before) and not _subsequence(lst, before[j]):
+            j += 1
+        if j == len(before):
+            return False
+        j += 1
+    return True
+
+
+def _has_words(segment_text: str, label: Optional[str]) -> bool:
+    body = segment_text[asr_loops.Segment(0, segment_text, None, None, label).label_end :]
+    return bool(re.search(r"\w", body))
+
+
+_SERVED = text("""
+    SELECT d.document_id FROM corpus.documents d
+    WHERE d.item_id = :item AND d.kind = 'transcript' AND d.variant = :variant
+      AND NOT EXISTS (SELECT 1 FROM corpus.documents s WHERE s.supersedes_id = d.document_id)
+    """)
+
+
+class AsrLoopsCutMigration(RowMigration):
+    """0085: the ASR loops of the listed items cut from their served raw and ad-free rows."""
+
+    id = MIGRATION_ID
+    # 2.8.(number - 50), as 0051 to 0084.
+    to_version = "2.8.35"
+    description = "Cut the recogniser's loops from the served raw and ad-free rows of listed items"
+
+    list_file: Path = LIST_FILE
+    list_sha256: Optional[str] = LIST_SHA256
+    expected_items: int = EXPECTED_ITEMS
+    #: Receipts per table; None until the clone's dry run gives them (record §4: "given by the
+    #: dry run").
+    expected_receipts: Optional[Dict[str, int]] = None
+    expected_counts: Optional[Dict[str, int]] = EXPECTED_COUNTS
+    ruled_evidence: Dict[int, List[int]] = RULED_EVIDENCE
+    ruled_insights: Dict[int, List[int]] = RULED_INSIGHTS
+    untouched_maps: Sequence[int] = UNTOUCHED_MAPS
+    untouched_adfree: Sequence[int] = UNTOUCHED_ADFREE
+    expected_still_flagged: int = EXPECTED_STILL_FLAGGED
+
+    def apply_rows(self, ctx: RowContext) -> RowResult:
+        """Cut every listed item; refused, writing nothing, on the first item whose rows are not
+        the record's, and when the counts are not its integers."""
+        if self.list_sha256 is None:
+            raise RowsRefused(f"{self.id}: the list's sha256 is not pinned (record §4b)")
+        try:
+            raw = self.list_file.read_bytes()
+        except OSError as exc:
+            raise RowsRefused(f"{self.id}: the list file {self.list_file.name}: {exc}") from exc
+        items = parse_list(raw)
+        if not stage_hooks.provides_turns_document_from_rows():
+            raise RowsRefused(
+                f"{self.id}: no loaded stage owns the turns_document_from_rows hook, so the "
+                "turns of the cut items cannot be derived again"
+            )
+        listed = {i for i, _n in items}
+        stray = {i for i in (*self.ruled_evidence, *self.ruled_insights) if i not in listed}
+        if stray:
+            raise RowsRefused(
+                f"{self.id}: ruled rows name items {sorted(stray)} that are not listed"
+            )
+        counts = dict.fromkeys(_COUNTS, 0)
+        done: Set[int] = set()
+        left: List[str] = []
+        for item, natural in items:
+            cut = _ItemCut(self, ctx, item, natural, counts)
+            if cut.run():
+                done.add(item)
+            if cut.left:
+                left.append(f"{item}: {cut.left}")
+        self._check_counts(counts)
+        return RowResult(
+            item_ids=done,
+            message=(
+                f"{len(done)} item(s) cut, as listed in {self.list_file.name} "
+                f"sha256 {hashlib.sha256(raw).hexdigest()}; left as the rule still flags them: "
+                f"{left or 'none'}"
+            ),
+            counts=counts,
+        )
+
+    def _check_counts(self, counts: Mapping[str, int]) -> None:
+        if self.expected_counts is None:
+            return
+        off = [
+            f"{k} {counts.get(k)} (expected {want})"
+            for k, want in sorted(self.expected_counts.items())
+            if counts.get(k) != want
+        ]
+        if off:
+            raise RowsRefused(f"{self.id}: counts differ from the record's: {'; '.join(off)}")
+
+    def verify_rows(self, conn: Connection) -> Tuple[bool, str]:
+        """In the apply's transaction, from this run's receipts, the current rows and the constants
+        above: the list read is the pinned one, the cut items are the expected number, each
+        document's segments are seq 0..n-1 whose joined text is its ``body_sha256`` with its
+        evidence, chunks and timings inside it, the ad maps and turns follow their rules, the
+        ruled rows are gone, the rule flags the expected items only, and nothing outside the cut
+        items was written."""
+        if self.list_sha256 is None:
+            return False, "the list's sha256 is not pinned"
+        if hashlib.sha256(self.list_file.read_bytes()).hexdigest() != self.list_sha256:
+            return False, f"the list file read is not the measured one ({self.list_sha256})"
+        mid = conn.execute(
+            select(corpus_migrations.c.migration_id).where(
+                corpus_migrations.c.natural_id == MIGRATION_ID
+            )
+        ).scalar_one_or_none()
+        run = conn.execute(
+            select(func.max(migration_receipts.c.run_id)).where(
+                migration_receipts.c.migration_id == mid
+            )
+        ).scalar_one_or_none()
+        here = (migration_receipts.c.migration_id == mid, migration_receipts.c.run_id == run)
+        by_table = {
+            str(r[0]): int(r[1])
+            for r in conn.execute(
+                select(migration_receipts.c.target_table, func.count())
+                .where(*here)
+                .group_by(migration_receipts.c.target_table)
+            )
+        }
+        if self.expected_receipts is not None and by_table != self.expected_receipts:
+            return False, f"receipts per table {by_table}, expected {self.expected_receipts}"
+        stamped = sorted(
+            int(b["item_id"])
+            for b in conn.execute(
+                select(migration_receipts.c.before).where(
+                    *here, migration_receipts.c.target_table == "content_items"
+                )
+            ).scalars()
+        )
+        if len(stamped) != self.expected_items:
+            return False, f"{len(stamped)} item(s) stamped, expected {self.expected_items}"
+        if mid is None or run is None:
+            return False, "this migration has no run"
+        bad = _Verify(conn, (int(mid), int(run)), stamped, self).problems()
+        if bad:
+            return False, f"{len(bad)} problem(s), e.g. {bad[:3]}"
+        return True, (
+            f"{len(stamped)} item(s): their documents hold their segments' text, evidence, chunks "
+            "and timings inside, and the rule flags the expected items only"
+        )
+
+
+class _Verify:
+    """The checks of ``verify_rows``, each reading current rows against this run's receipts."""
+
+    def __init__(
+        self,
+        conn: Connection,
+        run: Tuple[int, int],
+        items: List[int],
+        migration: AsrLoopsCutMigration,
+    ) -> None:
+        self.conn, self.run, self.items, self.cfg = conn, run, items, migration
+        self.here = (
+            migration_receipts.c.migration_id == run[0],
+            migration_receipts.c.run_id == run[1],
+        )
+
+    def receipts(
+        self, table: str
+    ) -> List[Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]]:
+        return [
+            (r[0], r[1])
+            for r in self.conn.execute(
+                select(migration_receipts.c.before, migration_receipts.c.after)
+                .where(*self.here, migration_receipts.c.target_table == table)
+                .order_by(migration_receipts.c.seq)
+            )
+        ]
+
+    def served(self, item: int, variant: str) -> Optional[int]:
+        got = self.conn.execute(_SERVED, {"item": item, "variant": variant}).scalar_one_or_none()
+        return None if got is None else int(got)
+
+    def texts(self, doc: int) -> List[str]:
+        return [
+            r[0]
+            for r in self.conn.execute(
+                text("SELECT text FROM corpus.segments WHERE document_id = :d ORDER BY seq"),
+                {"d": doc},
+            )
+        ]
+
+    def problems(self) -> List[str]:
+        bad: List[str] = []
+        bad += self.outside()
+        for before, _after in self.receipts("documents"):
+            assert before is not None
+            if before.get("kind") != "transcript" or before.get("variant") not in ("raw", "adfree"):
+                bad.append(f"document {before.get('document_id')}: not a raw or ad-free transcript")
+                continue
+            bad += self.document(int(before["document_id"]), int(before["item_id"]))
+        bad += self.trims()
+        bad += self.timings()
+        bad += self.ad_maps()
+        bad += self.turns()
+        bad += self.asr()
+        bad += self.untouched()
+        bad += self.deleted()
+        bad += self.clusters()
+        bad += self.flagged()
+        return bad
+
+    def outside(self) -> List[str]:
+        n = self.conn.execute(
+            text(
+                "SELECT count(*) FROM corpus.migration_receipts r WHERE r.migration_id ="
+                " :m AND r.run_id = :r AND coalesce(r.before->>'item_id', r.after->>'item_id')"
+                " IS NOT NULL AND coalesce(r.before->>'item_id', r.after->>'item_id')::bigint"
+                " <> ALL(:items)"
+            ),
+            {"m": self.run[0], "r": self.run[1], "items": self.items},
+        ).scalar_one()
+        return [f"{n} receipt(s) name an item the cut did not reach"] if n else []
+
+    def document(self, doc: int, item: int) -> List[str]:
+        segs = self.conn.execute(
+            text("SELECT seq, text FROM corpus.segments WHERE document_id = :d ORDER BY seq"),
+            {"d": doc},
+        ).all()
+        if [s.seq for s in segs] != list(range(len(segs))):
+            return [f"document {doc}: segment seqs are not 0..{len(segs) - 1}"]
+        body = "".join(s.text for s in segs)
+        out: List[str] = []
+        stored = self.conn.execute(
+            text("SELECT body_sha256 FROM corpus.documents WHERE document_id = :d"), {"d": doc}
+        ).scalar_one()
+        if stored != hashlib.sha256(body.encode("utf-8")).hexdigest():
+            out.append(f"document {doc}: body_sha256 is not its segments'")
+        last = len(segs) - 1
+        for e in self.conn.execute(
+            text(
+                "SELECT evidence_id, start_seq, end_seq, char_start, char_end, text"
+                " FROM corpus.evidence WHERE document_id = :d"
+            ),
+            {"d": doc},
+        ):
+            if not 0 <= e.start_seq <= e.end_seq <= last:
+                out.append(f"evidence {e.evidence_id}: its seqs leave 0..{last}")
+            elif e.char_start is None or body[e.char_start : e.char_end] != e.text:
+                out.append(f"evidence {e.evidence_id}: not its char slice")
+        for k in self.conn.execute(
+            text(
+                "SELECT chunk_id, start_seq, end_seq FROM corpus.search_chunks"
+                " WHERE document_id = :d"
+            ),
+            {"d": doc},
+        ):
+            if not 0 <= k.start_seq <= k.end_seq <= last:
+                out.append(f"chunk {k.chunk_id}: its seqs leave 0..{last}")
+        words = self.conn.execute(
+            text(
+                "SELECT words FROM corpus.podcast_word_timings WHERE item_id = :i"
+                " AND document_id = :d"
+            ),
+            {"i": item, "d": doc},
+        ).scalar_one_or_none()
+        if words is not None and len(words) != len(segs):
+            out.append(
+                f"word timings of document {doc}: {len(words)} list(s), {len(segs)} segments"
+            )
+        return out
+
+    def trims(self) -> List[str]:
+        """No segment the cut changed is left empty or with only its label."""
+        gone: Dict[Tuple[Any, Any, Any], str] = {}
+        written: List[Tuple[Optional[str], Dict[str, Any]]] = []
+        for before, aft in self.receipts("segments"):
+            if aft is None:
+                assert before is not None
+                gone[(before["document_id"], before["start_ms"], before["end_ms"])] = before["text"]
+            else:
+                written.append((None if before is None else before["text"], aft))
+        out = []
+        for old, seg in written:
+            if old is None:  # a renumbered segment: its old row is the deleted one with its times
+                old = gone.get((seg["document_id"], seg["start_ms"], seg["end_ms"]))
+            if (
+                old is not None
+                and old != seg["text"]
+                and not _has_words(seg["text"], seg.get("speaker_label"))
+            ):
+                out.append(
+                    f"segment {seg['document_id']}/{seg['seq']}: no word left after its label"
+                )
+        return out
+
+    def timings(self) -> List[str]:
+        out = []
+        for before, _after in self.receipts("podcast_word_timings"):
+            assert before is not None
+            now = self.conn.execute(
+                text(
+                    "SELECT words FROM corpus.podcast_word_timings WHERE item_id = :i"
+                    " AND document_id = :d"
+                ),
+                {"i": before["item_id"], "d": before["document_id"]},
+            ).scalar_one_or_none()
+            if now is None or not _timings_follow(before["words"], now):
+                out.append(f"timing words of item {before['item_id']} are not the old ones cut")
+        return out
+
+    def ad_maps(self) -> List[str]:
+        out: List[str] = []
+        for before, _after in self.receipts("podcast_ad_maps"):
+            assert before is not None
+            item = int(before["item_id"])
+            body = self.conn.execute(
+                text(
+                    "SELECT body FROM corpus.podcast_ad_maps"
+                    " WHERE item_id = :i AND document_id = :d"
+                ),
+                {"i": item, "d": before["document_id"]},
+            ).scalar_one()
+            raw_doc = self.served(item, "raw")
+            raw = "".join(self.texts(raw_doc)) if raw_doc is not None else ""
+            ranges = body.get("excised_ranges") or []
+            texts = body.get("excised_texts") or []
+            if body.get("source_length") != len(raw):
+                out.append(f"ad map of item {item}: source_length is not the raw length {len(raw)}")
+            if body.get("chars_removed") != sum(b - a for a, b, *_r in ranges):
+                out.append(f"ad map of item {item}: chars_removed is not the sum of its ranges")
+            if len(texts) != len(ranges) or any(
+                raw[a:b] != t for (a, b, *_r), t in zip(ranges, texts)
+            ):
+                out.append(
+                    f"ad map of item {item}: an excised text is not the raw text at its range"
+                )
+            old_ranges = before["body"].get("excised_ranges") or []
+            old_texts = before["body"].get("excised_texts") or []
+            for k, (r, old_r, old_t) in enumerate(zip(ranges, old_ranges, old_texts)):
+                same = (r[1] - r[0]) == (old_r[1] - old_r[0])
+                if same and k < len(texts) and texts[k] != old_t:
+                    out.append(f"ad map of item {item}: range {k} covers other text than before")
+        return out
+
+    def turns(self) -> List[str]:
+        out: List[str] = []
+        for before, after in self.receipts("item_sidecars"):
+            state = after or before
+            if not state or state.get("kind") != "turns":
+                continue
+            item = int(state["item_id"])
+            raw_doc = self.served(item, "raw")
+            if raw_doc is None:
+                out.append(f"turns of item {item}: no raw document")
+                continue
+            lens = [len(t) for t in self.texts(raw_doc)]
+            starts = [sum(lens[:k]) for k in range(len(lens))]
+            body = self.conn.execute(
+                text("SELECT body FROM corpus.item_sidecars WHERE item_id = :i AND kind = 'turns'"),
+                {"i": item},
+            ).scalar_one()
+            for k, turn in enumerate(body.get("turns") or []):
+                idx = turn.get("segment_idx") or []
+                idx = idx if isinstance(idx, list) else [idx]
+                if not idx or turn.get("char_start") is None:
+                    continue
+                if any(not isinstance(i, int) or not 0 <= i < len(lens) for i in idx):
+                    out.append(f"turns of item {item}: turn {k} names a segment that is not there")
+                    continue
+                lo, hi = starts[idx[0]], starts[idx[-1]] + lens[idx[-1]]
+                if not lo <= turn["char_start"] <= turn["char_end"] <= hi:
+                    out.append(f"turns of item {item}: turn {k} leaves its segments' raw range")
+        return out
+
+    def asr(self) -> List[str]:
+        out: List[str] = []
+        for before, after in self.receipts("item_sidecars"):
+            if not before or not after or after.get("kind") != "asr":
+                continue
+            old = dict(before["body"])
+            new = dict(after["body"])
+            old_list = old.pop("untranscribed_speech", None) or []
+            new_list = new.pop("untranscribed_speech", None) or []
+            if old != new or new_list[: len(old_list)] != old_list:
+                out.append(f"asr sidecar of item {after['item_id']}: more than entries was added")
+            if any(
+                not {"start", "end", "speaker", "duration_s"} <= set(e) or e["end"] < e["start"]
+                for e in new_list[len(old_list) :]
+            ):
+                out.append(f"asr sidecar of item {after['item_id']}: a malformed entry")
+        return out
+
+    def untouched(self) -> List[str]:
+        out = []
+        maps = {int(b["item_id"]) for b, _a in self.receipts("podcast_ad_maps") if b}
+        out += [
+            f"the ad map of item {i} was written, the record leaves it as it is"
+            for i in sorted(maps & set(self.cfg.untouched_maps))
+        ]
+        written = {
+            (int(s["item_id"]), int(s["document_id"]))
+            for table in ("documents", "segments")
+            for b, a in self.receipts(table)
+            if (s := b or a)
+        }
+        for item in self.cfg.untouched_adfree:
+            doc = self.served(item, "adfree")
+            if doc is not None and (item, doc) in written:
+                out.append(f"the ad-free document of item {item} was written, the record leaves it")
+        return out
+
+    def deleted(self) -> List[str]:
+        out = []
+        for table, column in (("insights", "insight_id"), ("evidence", "evidence_id")):
+            gone = [int(b[column]) for b, a in self.receipts(table) if b and a is None]
+            if (
+                gone
+                and self.conn.execute(
+                    text(f"SELECT count(*) FROM corpus.{table} WHERE {column} = ANY(:g)"),
+                    {"g": gone},
+                ).scalar_one()
+            ):
+                out.append(f"a deleted {table} row is back")
+        return out
+
+    def clusters(self) -> List[str]:
+        out = []
+        for before, _after in self.receipts("clusters"):
+            assert before is not None
+            count, members = self.conn.execute(
+                text(
+                    "SELECT c.member_count, (SELECT count(*) FROM corpus.cluster_members m"
+                    " WHERE m.build_id = c.build_id AND m.cluster_id = c.cluster_id)"
+                    " FROM corpus.clusters c WHERE c.build_id = :b AND c.cluster_id = :c"
+                ),
+                {"b": before["build_id"], "c": before["cluster_id"]},
+            ).one()
+            if count != members:
+                out.append(f"cluster {before['build_id']}/{before['cluster_id']}: count {count}")
+        return out
+
+    def flagged(self) -> List[str]:
+        """The rule, run on each cut item's rows as they stand, flags the expected number."""
+        n = 0
+        for item in self.items:
+            doc = self.served(item, "raw")
+            if doc is None:
+                continue
+            rows = self.conn.execute(
+                text(
+                    "SELECT seq, text, start_ms, end_ms, speaker_label FROM corpus.segments"
+                    " WHERE item_id = :i AND document_id = :d ORDER BY seq"
+                ),
+                {"i": item, "d": doc},
+            ).all()
+            duration = self.conn.execute(
+                select(content_items.c.duration_s).where(content_items.c.item_id == item)
+            ).scalar_one()
+            segs = [
+                asr_loops.Segment(r.seq, r.text, r.start_ms, r.end_ms, r.speaker_label)
+                for r in rows
+            ]
+            n += asr_loops.find_loop(segs, duration or 0) is not None
+        if n != self.cfg.expected_still_flagged:
+            return [
+                f"{n} item(s) still flagged by the rule, expected {self.cfg.expected_still_flagged}"
+            ]
+        return []
+
+
+@dataclass
+class _RuledPlan:
+    """What deleting an item's ruled evidence writes, in the order it is written."""
+
+    gone: List[int]
+    evidence: List[int]
+    supports: List[Dict[str, Any]] = field(default_factory=list)
+    members: List[int] = field(default_factory=list)
+    lowered: Dict[Tuple[int, int], int] = field(default_factory=dict)
+    old_count: Dict[Tuple[int, int], int] = field(default_factory=dict)
+    mentions: List[Dict[str, Any]] = field(default_factory=list)
+    attribution: List[Dict[str, Any]] = field(default_factory=list)
+
+
+@dataclass
+class _Window:
+    """A mid-episode round's audio: where the loop's stretch starts and ends, and whose voice."""
+
+    start: float
+    end: float
+    speaker: Optional[str]
+
+    def entry(self) -> Dict[str, Any]:
+        return {
+            "start": self.start,
+            "end": self.end,
+            "speaker": self.speaker,
+            "duration_s": round(self.end - self.start, 3),
+        }
+
+
+class _ItemCut:
+    """One item's cut: everything is read and checked first (a refusal writes nothing), then
+    written in dependency order: raw segments, document, timings, ad map, ad-free segments,
+    document, evidence, chunks, the ruled evidence and what hangs on it, the asr sidecar, turns,
+    stamp."""
+
+    def __init__(
+        self,
+        cfg: AsrLoopsCutMigration,
+        ctx: RowContext,
+        item: int,
+        natural: Optional[str],
+        counts: Dict[str, int],
+    ) -> None:
+        self.cfg, self.ctx, self.conn, self.rows = cfg, ctx, ctx.conn, ctx.rows
+        self.item, self.listed_natural, self.counts = item, natural, counts
+        self.natural = natural or str(item)
+        self.left: Optional[str] = None
+
+    def _refuse(self, why: str) -> RowsRefused:
+        return RowsRefused(f"{self.cfg.id}: {self.natural}: {why}")
+
+    def _served(self, variant: str, required: bool) -> Optional[int]:
+        found = self.conn.execute(_SERVED, {"item": self.item, "variant": variant}).all()
+        if len(found) > 1 or (required and not found):
+            raise self._refuse(f"{len(found)} served {variant} transcript document(s), not 1")
+        return int(found[0][0]) if found else None
+
+    def _segment_rows(self, doc: int) -> List[Dict[str, Any]]:
+        out = [
+            dict(r)
+            for r in self.conn.execute(
+                select(segments)
+                .where(segments.c.item_id == self.item, segments.c.document_id == doc)
+                .order_by(segments.c.seq)
+            ).mappings()
+        ]
+        if [s["seq"] for s in out] != list(range(len(out))):
+            raise self._refuse(f"the segments of document {doc} are not seq 0..n-1")
+        return out
+
+    def run(self) -> bool:
+        """Cut the item; False when the rule no longer flags it."""
+        row = self.conn.execute(
+            select(
+                content_items.c.natural_id, content_items.c.language, content_items.c.duration_s
+            ).where(content_items.c.item_id == self.item)
+        ).one_or_none()
+        if row is None:
+            raise self._refuse("names no item (no content_items row)")
+        self.natural = str(row.natural_id)
+        if self.listed_natural is not None and self.listed_natural != self.natural:
+            raise self._refuse(f"its natural id is not the list's {self.listed_natural}")
+        self._check_translation(row.language)
+        self.raw_doc = int(self._served("raw", True) or 0)
+        self.raw_segs = self._segment_rows(self.raw_doc)
+        asr_body = self.rows.get("item_sidecars", item_id=self.item, kind="asr")
+        segs = [
+            asr_loops.Segment(r["seq"], r["text"], r["start_ms"], r["end_ms"], r["speaker_label"])
+            for r in self.raw_segs
+        ]
+        duration = asr_loops.duration_of(row.duration_s, asr_body["body"] if asr_body else None)
+        result = asr_loops.cut_until_clear(segs, duration)
+        self.left = result.left
+        if result.left:
+            self.counts[_LEFT_COUNT[result.left]] += 1
+        if not result.rounds:
+            self.counts["items_clear"] += 1
+            return False
+        final = {s.seq: s.text for s in result.segments}
+        raw_edits: Dict[int, Optional[str]] = {
+            r["seq"]: final.get(r["seq"])
+            for r in self.raw_segs
+            if r["seq"] not in final or final[r["seq"]] != r["text"]
+        }
+        self._count_rounds(result.rounds)
+        raw_cut = _Edit(
+            f"{self.cfg.id}: {self.natural}", [r["text"] for r in self.raw_segs], raw_edits
+        )
+        self.raw_cut = raw_cut
+        self._count_doc("raw", self.raw_segs, raw_cut)
+        windows, gone, words = self._rounds(segs, result.rounds)
+        timings_plan = self._plan_timings(segs, words, gone)
+        ad_map_plan = self._plan_ad_map()
+        asr_plan = self._plan_asr(asr_body, windows)
+
+        self.adfree_doc = self._served("adfree", False)
+        self.ad_cut: Optional[_Edit] = None
+        evidence_plan: List[Tuple[int, Dict[str, Any]]] = []
+        ruled_plan: Optional[_RuledPlan] = None
+        chunk_plan: List[Tuple[str, int, Dict[str, Any]]] = []
+        if self.adfree_doc is not None:
+            self.ad_segs = self._segment_rows(self.adfree_doc)
+            ad_edits = self._match_adfree(raw_edits)
+            if ad_edits:
+                self.ad_cut = _Edit(
+                    f"{self.cfg.id}: {self.natural}", [r["text"] for r in self.ad_segs], ad_edits
+                )
+                self._count_doc("adfree", self.ad_segs, self.ad_cut)
+                evidence_plan, deleted = self._plan_evidence(self.ad_cut)
+                ruled_plan = self._plan_ruled(deleted)
+                chunk_plan = self._plan_chunks(self.ad_cut)
+        if self.ad_cut is None and (
+            self.cfg.ruled_evidence.get(self.item) or self.cfg.ruled_insights.get(self.item)
+        ):
+            raise self._refuse("it has ruled evidence but no ad-free cut to delete it with")
+
+        self._write_document_rows(self.raw_doc, self.raw_segs, raw_cut)
+        if timings_plan is not None:
+            self._write_timings(timings_plan)
+        if ad_map_plan is not None:
+            self._write_ad_map(ad_map_plan)
+        if self.ad_cut is not None and self.adfree_doc is not None:
+            self._write_document_rows(self.adfree_doc, self.ad_segs, self.ad_cut)
+            for evidence_id, values in evidence_plan:
+                if self.rows.update("evidence", {"evidence_id": evidence_id}, values):
+                    self.counts["evidence_moved"] += 1
+            self._write_chunks(chunk_plan)
+            if ruled_plan is not None:
+                self._write_ruled(ruled_plan)
+        if asr_plan is not None:
+            self._write_asr(asr_plan)
+        self._turns()
+        self.rows.update("content_items", {"item_id": self.item}, {"updated_at": func.now()})
+        self.counts["items_cut"] += 1
+        return True
+
+    # -- reads that decide what is written
+
+    def _check_translation(self, language: Optional[str]) -> None:
+        """A cut renumbers turns, and a translation's units are keyed by their ids."""
+        if not language or language.lower().split("-")[0].split("_")[0] != "en":
+            raise self._refuse(
+                f"language {language!r} is not English: a cut renumbers the turns its translation "
+                "units are keyed by"
+            )
+        if self.conn.execute(
+            text("SELECT 1 FROM corpus.item_sidecars WHERE item_id = :i AND kind = 'translation'"),
+            {"i": self.item},
+        ).first():
+            raise self._refuse(
+                "it has a translation sidecar: a cut renumbers the turns its units are keyed by"
+            )
+
+    def _count_rounds(self, rounds: Sequence[asr_loops.CutRound]) -> None:
+        self.counts["rounds"] += len(rounds)
+        self.counts["later_rounds"] += len(rounds) - 1
+        for rnd in rounds:
+            self.counts["stretch_words"] += rnd.words
+            self.counts["words_removed"] += len(rnd.removed)
+
+    def _count_doc(self, variant: str, rows: Sequence[Mapping[str, Any]], cut: _Edit) -> None:
+        self.counts[f"{variant}_documents"] += 1
+        self.counts[f"{variant}_segments_dropped"] += len(cut.dropped)
+        self.counts[f"{variant}_segments_trimmed"] += len(cut.trimmed)
+        self.counts[f"{variant}_segments_renumbered"] += _renumbered(
+            [r["seq"] for r in rows], cut.dropped
+        )
+
+    def _rounds(
+        self, segs: List[asr_loops.Segment], rounds: Sequence[asr_loops.CutRound]
+    ) -> Tuple[List[_Window], Set[int], List[asr_loops.Word]]:
+        """Each mid-episode round's audio window, and which of the original segments' words (by
+        index in ``segment_words``) the rounds remove together."""
+        try:
+            first_words = asr_loops.segment_words(segs)
+        except ValueError as exc:
+            raise self._refuse(f"its words cannot be placed: {exc}") from exc
+        by_seq = {r["seq"]: r for r in self.raw_segs}
+        alive = list(range(len(first_words)))
+        gone: Set[int] = set()
+        windows: List[_Window] = []
+        current = list(segs)
+        for rnd in rounds:
+            words = asr_loops.segment_words(current)
+            if not rnd.loop.at_end:
+                a, b = by_seq[words[rnd.first].seq], by_seq[words[rnd.last].seq]
+                start = round((a["start_ms"] or 0) / 1000, 3)
+                end = max(start, round((b["end_ms"] or 0) / 1000, 3))
+                windows.append(_Window(start, end, a["voice_id"]))
+            drop = set(rnd.removed)
+            gone |= {alive[k] for k in drop}
+            alive = [x for k, x in enumerate(alive) if k not in drop]
+            current = asr_loops.apply_plan(current, rnd.plan)
+        return windows, gone, first_words
+
+    def _plan_timings(
+        self, segs: List[asr_loops.Segment], words: List[asr_loops.Word], gone: Set[int]
+    ) -> Optional[List[Any]]:
+        """The new timing lists, or None when the item has none."""
+        row = self.rows.get("podcast_word_timings", item_id=self.item, document_id=self.raw_doc)
+        if row is None:
+            return None
+        lists = row["words"]
+        if not isinstance(lists, list) or len(lists) != len(segs):
+            raise self._refuse(
+                f"its word timings are not one list per raw segment ({len(lists)} for {len(segs)})"
+            )
+        by_seq: Dict[int, List[int]] = {}
+        for k, w in enumerate(words):
+            by_seq.setdefault(w.seq, []).append(k)
+        out: List[Any] = []
+        for seg, lst in zip(segs, lists):
+            q = seg.seq
+            if q in self.raw_cut.dropped:
+                self.counts["timing_lists_dropped"] += 1
+                continue
+            if q not in self.raw_cut.trimmed:
+                out.append(lst)
+                continue
+            kept = self._trim_timings(seg, lst, by_seq.get(q, []), gone, words)
+            self.counts["timing_lists_trimmed"] += 1
+            self.counts["timing_words_removed"] += len(lst) - len(kept)
+            out.append(kept)
+        return out
+
+    def _trim_timings(
+        self,
+        seg: asr_loops.Segment,
+        lst: List[Any],
+        mine: List[int],
+        cut: Set[int],
+        words: List[asr_loops.Word],
+    ) -> List[Any]:
+        """A trimmed segment's timing words without those wholly cut. An empty one (a punctuation
+        token that normalises to no word) goes only when its nearest worded neighbours (one at an
+        end of the list, else two) are all wholly cut."""
+        body = seg.text or ""
+        spoken = [k for k in mine if words[k].start >= seg.label_end]
+        tw = [asr_loops.norm_words(str(w[2])) for w in lst]
+        flat = [x for ws in tw for x in ws]
+        if flat != asr_loops.norm_words(body[seg.label_end :]) or flat != [
+            words[k].word for k in spoken
+        ]:
+            raise self._refuse(f"the timing words of raw seq {seg.seq} do not align with its text")
+        pos = 0
+        states: List[Optional[bool]] = []
+        for ws in tw:
+            span = spoken[pos : pos + len(ws)]
+            pos += len(ws)
+            if not span:
+                states.append(None)
+            elif all(k in cut for k in span):
+                states.append(True)
+            elif not any(k in cut for k in span):
+                states.append(False)
+            else:
+                raise self._refuse(f"a timing word of raw seq {seg.seq} is split by the cut")
+        out = []
+        for k, (w, state) in enumerate(zip(lst, states)):
+            if state is None:
+                left = next((x for x in reversed(states[:k]) if x is not None), None)
+                right = next((x for x in states[k + 1 :] if x is not None), None)
+                state = {x for x in (left, right) if x is not None} == {True}
+            if not state:
+                out.append(w)
+        return out
+
+    def _plan_ad_map(self) -> Optional[Dict[str, Any]]:
+        """The ad map after the cut, or None when it is left as it is or there is none."""
+        keys = self.conn.execute(
+            text("SELECT document_id FROM corpus.podcast_ad_maps WHERE item_id = :i"),
+            {"i": self.item},
+        ).all()
+        if not keys:
+            self.counts["admaps_absent"] += 1
+            return None
+        if len(keys) > 1:
+            raise self._refuse("it has more than one ad map")
+        self.map_key = {"item_id": self.item, "document_id": int(keys[0][0])}
+        row = self.rows.get("podcast_ad_maps", **self.map_key)
+        assert row is not None
+        body: Dict[str, Any] = row["body"]
+        old_raw = "".join(self.raw_cut.old)
+        if body.get("source_length") != len(old_raw):
+            self.counts["admaps_left_stale"] += 1
+            return None
+        ranges = body.get("excised_ranges") or []
+        texts = body.get("excised_texts") or []
+        if (
+            len(texts) != len(ranges)
+            or body.get("chars_removed") != sum(b - a for a, b, *_r in ranges)
+            or any(old_raw[a:b] != t for (a, b, *_r), t in zip(ranges, texts))
+        ):
+            raise self._refuse("its ad map is not what the record measured (ranges, texts, length)")
+        cut = self.raw_cut
+        new = copy.deepcopy(body)
+        new_ranges = []
+        for a, b, *rest in ranges:
+            na, nb = cut.body_start(a), cut.body_end(b)
+            if nb <= na:
+                raise self._refuse(f"the cut removes all of its ad map's range [{a}, {b})")
+            if nb - na != b - a:
+                self.counts["admap_ranges_shrunk"] += 1
+            new_ranges.append([na, nb, *rest])
+        for key, mapped in (
+            ("preroll_cut_end", cut.body_end),
+            ("postroll_cut_start", cut.body_start),
+        ):
+            point = body.get(key)
+            if isinstance(point, int):
+                if cut.inside_removed(point):
+                    raise self._refuse(f"the cut removes the characters round its ad map's {key}")
+                new[key] = mapped(point)
+        new["excised_ranges"] = new_ranges
+        new["excised_texts"] = [cut.joined[a:b] for a, b, *_r in new_ranges]
+        new["chars_removed"] = sum(b - a for a, b, *_r in new_ranges)
+        new["source_length"] = len(cut.joined)
+        return new
+
+    def _plan_asr(
+        self, asr_body: Optional[Dict[str, Any]], windows: List[_Window]
+    ) -> Optional[Dict[str, Any]]:
+        """The asr sidecar's new body: an ``untranscribed_speech`` entry per mid-episode round."""
+        if not windows:
+            return None
+        if asr_body is None:
+            raise self._refuse(
+                "it has no asr sidecar to hold the untranscribed_speech entries of its "
+                "mid-episode loops"
+            )
+        new: Dict[str, Any] = copy.deepcopy(asr_body["body"])
+        entries = list(new.get("untranscribed_speech") or [])
+        added = 0
+        for window in windows:
+            entry = window.entry()
+            if not any(
+                e.get("start") == entry["start"] and e.get("end") == entry["end"] for e in entries
+            ):
+                entries.append(entry)
+                added += 1
+        if not added:
+            return None
+        new["untranscribed_speech"] = entries
+        self.counts["untranscribed_entries"] += added
+        return new
+
+    def _match_adfree(self, raw_edits: Mapping[int, Optional[str]]) -> Dict[int, Optional[str]]:
+        """The raw edits on the ad-free rows: each raw segment is found there by ``(start_ms,
+        end_ms, text)``; one the ad cut removed is not there, and one found twice is refused."""
+        by_key: Dict[Tuple[Any, Any, str], List[int]] = {}
+        for r in self.ad_segs:
+            by_key.setdefault((r["start_ms"], r["end_ms"], r["text"]), []).append(r["seq"])
+        out: Dict[int, Optional[str]] = {}
+        for q, new in raw_edits.items():
+            r = self.raw_segs[q]
+            hits = by_key.get((r["start_ms"], r["end_ms"], r["text"]), [])
+            if len(hits) > 1:
+                raise self._refuse(
+                    f"raw seq {q} matches more than one ad-free segment by its times and text"
+                )
+            if hits:
+                if hits[0] in out:
+                    raise self._refuse(f"ad-free seq {hits[0]} matches more than one raw edit")
+                out[hits[0]] = new
+        return out
+
+    def _plan_evidence(self, cut: _Edit) -> Tuple[List[Tuple[int, Dict[str, Any]]], List[int]]:
+        """``(moves, deletions)``: the evidence to move onto the new text, and the ruled rows over
+        a cut segment, to delete. One over a dropped segment that is not ruled refuses, and so does
+        a ruled one that is not over a cut."""
+        ruled = set(self.cfg.ruled_evidence.get(self.item, ()))
+        first_touch = min(cut.dropped | cut.trimmed)
+        plan: List[Tuple[int, Dict[str, Any]]] = []
+        deleted: List[int] = []
+        for e in self.conn.execute(
+            text(
+                "SELECT evidence_id, start_seq, start_offset, end_seq, end_offset, char_start,"
+                " char_end, text FROM corpus.evidence"
+                " WHERE item_id = :i AND document_id = :d ORDER BY evidence_id"
+            ),
+            {"i": self.item, "d": self.adfree_doc},
+        ):
+            over = cut.touched(e.start_seq, e.end_seq)
+            if over:
+                self.counts["evidence_over_cut"] += 1
+            elif e.start_seq > first_touch:
+                self.counts["evidence_after_cut"] += 1
+            if e.evidence_id in ruled:
+                if not over:
+                    raise self._refuse(f"ruled evidence {e.evidence_id} is not over a cut segment")
+                deleted.append(int(e.evidence_id))
+                continue
+            if any(x in cut.dropped for x in range(e.start_seq, e.end_seq + 1)):
+                raise self._refuse(f"evidence {e.evidence_id} includes a dropped segment")
+            so = cut.local_start(e.start_seq, e.start_offset)
+            eo = cut.local_end(e.end_seq, e.end_offset)
+            if so is None or eo is None:
+                raise self._refuse(f"evidence {e.evidence_id} does not slice to its text after")
+            cs = cut.new_start[e.start_seq] + so
+            ce = cut.new_start[e.end_seq] + eo
+            if cut.joined[cs:ce] != e.text:
+                raise self._refuse(f"evidence {e.evidence_id} does not slice to its text after")
+            now = {
+                "start_seq": cut.new_seq[e.start_seq],
+                "end_seq": cut.new_seq[e.end_seq],
+                "start_offset": so,
+                "end_offset": eo,
+                "char_start": cs,
+                "char_end": ce,
+            }
+            values = {k: v for k, v in now.items() if v != getattr(e, k)}
+            if values:
+                plan.append((int(e.evidence_id), values))
+        if len(deleted) != len(ruled):
+            raise self._refuse("a ruled evidence row is not over a cut segment of this item")
+        return plan, deleted
+
+    def _plan_ruled(self, deleted: List[int]) -> Optional[_RuledPlan]:
+        """What deleting the ruled evidence takes with it, read and checked before any write: the
+        support rows on it, and the insights left with no support at all, with their rows. An
+        insight that keeps a support stays. The insights that lose everything must be the ruled
+        ones; a canonical representative or member is refused, and so is a cluster whose count is
+        not its members or would be left empty (as 0082)."""
+        ruled_insights = set(self.cfg.ruled_insights.get(self.item, ()))
+        if not deleted:
+            if ruled_insights:
+                raise self._refuse("a ruled insight has no ruled evidence to go with")
+            return None
+        doomed = set(deleted)
+        supports: Dict[int, Set[int]] = {}
+        for insight_id, evidence_id in self.conn.execute(
+            text(
+                "SELECT insight_id, evidence_id FROM corpus.insight_support WHERE insight_id IN"
+                " (SELECT insight_id FROM corpus.insight_support WHERE evidence_id = ANY(:e))"
+            ),
+            {"e": deleted},
+        ):
+            supports.setdefault(int(insight_id), set()).add(int(evidence_id))
+        gone = sorted(i for i, held in supports.items() if held <= doomed)
+        if set(gone) != ruled_insights:
+            raise self._refuse(f"the insights that lose all support {gone} are not the ruled ones")
+        foreign = self.conn.execute(
+            text(
+                "SELECT count(*) FROM corpus.insights WHERE insight_id = ANY(:i) AND item_id <> :it"
+            ),
+            {"i": gone, "it": self.item},
+        ).scalar_one()
+        if foreign:
+            raise self._refuse("a ruled insight belongs to another item")
+        for table, query in (
+            (
+                "canonical_insight_members",
+                "SELECT count(*) FROM corpus.canonical_insight_members WHERE insight_id = ANY(:i)",
+            ),
+            (
+                "canonical_insights",
+                "SELECT count(*) FROM corpus.canonical_insights"
+                " WHERE representative_insight_id = ANY(:i)",
+            ),
+        ):
+            n = self.conn.execute(text(query), {"i": gone}).scalar_one()
+            if n:
+                raise self._refuse(f"{n} {table} row(s) name a ruled insight")
+        plan = _RuledPlan(gone=gone, evidence=list(deleted))
+        plan.supports = [
+            {"insight_id": i, "evidence_id": e}
+            for i in sorted(supports)
+            for e in sorted(supports[i] & doomed)
+        ]
+        for r in self.conn.execute(
+            text(
+                "SELECT member_id, build_id, cluster_id FROM corpus.cluster_members"
+                " WHERE insight_id = ANY(:i) ORDER BY member_id"
+            ),
+            {"i": gone},
+        ):
+            plan.members.append(int(r.member_id))
+            key = (int(r.build_id), int(r.cluster_id))
+            plan.lowered[key] = plan.lowered.get(key, 0) + 1
+        for build, cluster in sorted(plan.lowered):
+            count, members = self.conn.execute(
+                text(
+                    "SELECT c.member_count, (SELECT count(*) FROM corpus.cluster_members m"
+                    " WHERE m.build_id = c.build_id AND m.cluster_id = c.cluster_id)"
+                    " FROM corpus.clusters c WHERE c.build_id = :b AND c.cluster_id = :c"
+                ),
+                {"b": build, "c": cluster},
+            ).one()
+            if count != members or members - plan.lowered[(build, cluster)] < 1:
+                raise self._refuse(
+                    f"cluster {build}/{cluster} has member_count {count} for {members} member(s), "
+                    f"and loses {plan.lowered[(build, cluster)]}"
+                )
+            plan.old_count[(build, cluster)] = int(count)
+        plan.mentions = [
+            {"insight_id": r.insight_id, "kind": r.kind, "entity_id": r.entity_id}
+            for r in self.conn.execute(
+                text(
+                    "SELECT insight_id, kind, entity_id FROM corpus.insight_mentions"
+                    " WHERE insight_id = ANY(:i) ORDER BY insight_id, kind, entity_id"
+                ),
+                {"i": gone},
+            )
+        ]
+        plan.attribution = [
+            {"insight_id": r.insight_id, "person_id": r.person_id}
+            for r in self.conn.execute(
+                text(
+                    "SELECT insight_id, person_id FROM corpus.insight_attribution"
+                    " WHERE insight_id = ANY(:i) ORDER BY insight_id, person_id"
+                ),
+                {"i": gone},
+            )
+        ]
+        return plan
+
+    def _plan_chunks(self, cut: _Edit) -> List[Tuple[str, int, Dict[str, Any]]]:
+        """``(what, chunk_id, values)``: what is ``moved``, ``rebounded`` or ``deleted``. A chunk
+        with no dropped segment moves by its segments' offsets; one over a dropped segment takes
+        the first and last kept character of its old span, and is deleted when none is left."""
+        first_touch = min(cut.dropped | cut.trimmed)
+        speaker = {s["seq"]: s["speaker_id"] for s in self.ad_segs}
+        plan: List[Tuple[str, int, Dict[str, Any]]] = []
+        for k in self.conn.execute(
+            text(
+                "SELECT chunk_id, start_seq, start_offset, end_seq, end_offset FROM"
+                " corpus.search_chunks WHERE item_id = :i AND document_id = :d ORDER BY chunk_id"
+            ),
+            {"i": self.item, "d": self.adfree_doc},
+        ):
+            if cut.touched(k.start_seq, k.end_seq):
+                self.counts["chunks_over_cut"] += 1
+            elif k.start_seq > first_touch:
+                self.counts["chunks_after_cut"] += 1
+            if not any(x in cut.dropped for x in range(k.start_seq, k.end_seq + 1)):
+                so = cut.local_start(k.start_seq, k.start_offset)
+                eo = cut.local_end(k.end_seq, k.end_offset)
+                if so is not None and eo is not None and (k.start_seq != k.end_seq or so < eo):
+                    plan.append(
+                        (
+                            "moved",
+                            int(k.chunk_id),
+                            {
+                                "start_seq": cut.new_seq[k.start_seq],
+                                "end_seq": cut.new_seq[k.end_seq],
+                                "start_offset": so,
+                                "end_offset": eo,
+                            },
+                        )
+                    )
+                    continue
+            ns = cut.body_start(cut.old_start[k.start_seq] + k.start_offset)
+            ne = cut.body_end(cut.old_start[k.end_seq] + k.end_offset)
+            if ne <= ns:
+                plan.append(("deleted", int(k.chunk_id), {}))
+                continue
+            first, last = cut.seq_at(ns), cut.seq_at(ne - 1)
+            kept = [x for x in range(first, last + 1) if x not in cut.dropped]
+            plan.append(
+                (
+                    "rebounded",
+                    int(k.chunk_id),
+                    {
+                        "start_seq": cut.new_seq[first],
+                        "end_seq": cut.new_seq[last],
+                        "start_offset": ns - cut.new_start[first],
+                        "end_offset": ne - cut.new_start[last],
+                        "speakers": sorted({speaker[x] for x in kept if speaker[x] is not None}),
+                    },
+                )
+            )
+        return plan
+
+    # -- writes
+
+    def _write_document_rows(self, doc: int, rows: Sequence[Mapping[str, Any]], cut: _Edit) -> None:
+        """The segments (dropped deleted, kept ones renumbered or their text updated) and the
+        document's version, hash and change kind."""
+        key = {"item_id": self.item, "document_id": doc}
+        for seq in sorted(cut.dropped):
+            self.rows.delete("segments", {**key, "seq": seq})
+            self.counts["segments_deleted"] += 1
+        # Ascending: a kept segment's new seq is its rank among the kept, never above its old seq,
+        # so the key it moves to is free (a lower one was a cut segment or moved already).
+        for old in (r["seq"] for r in rows if r["seq"] not in cut.dropped):
+            row, new_text = rows[old], cut.text_of(old)
+            if cut.new_seq[old] != old:
+                self.rows.delete("segments", {**key, "seq": old})
+                self.rows.insert("segments", {**row, "seq": cut.new_seq[old], "text": new_text})
+                self.counts["segments_reinserted"] += 1
+            elif new_text != row["text"]:
+                self.rows.update("segments", {**key, "seq": old}, {"text": new_text})
+                self.counts["segments_text_updated"] += 1
+        version = self.conn.execute(
+            text("SELECT version FROM corpus.documents WHERE document_id = :d"), {"d": doc}
+        ).scalar_one()
+        self.rows.update(
+            "documents",
+            {"document_id": doc},
+            {
+                "version": version + 1,
+                "change_kind": "corrected",
+                "body_sha256": body_sha256(cut.new_text),
+                "updated_at": func.now(),
+            },
+        )
+        self.counts["documents_corrected"] += 1
+
+    def _write_timings(self, lists: List[Any]) -> None:
+        self.rows.update(
+            "podcast_word_timings",
+            {"item_id": self.item, "document_id": self.raw_doc},
+            {"words": lists},
+        )
+
+    def _write_ad_map(self, body: Dict[str, Any]) -> None:
+        if self.rows.update("podcast_ad_maps", self.map_key, {"body": body}):
+            self.counts["admaps_written"] += 1
+
+    def _write_chunks(self, plan: List[Tuple[str, int, Dict[str, Any]]]) -> None:
+        for what, chunk_id, values in plan:
+            key = {"chunk_id": chunk_id}
+            if what == "deleted":
+                self.rows.delete("search_chunks", key)
+                self.counts["chunks_deleted"] += 1
+            elif self.rows.update("search_chunks", key, values):
+                self.counts[f"chunks_{what}"] += 1
+
+    def _write_ruled(self, plan: _RuledPlan) -> None:
+        """Cascade-safe: the foreign keys to ``insights`` and ``evidence`` cascade, and the
+        framework refuses a delete that would carry rows away, so each dependent goes first. A
+        table with no ``item_id`` is written with ``item=``."""
+        rows, item = self.rows, self.item
+        for member in plan.members:
+            if rows.delete("cluster_members", {"member_id": member}, item=item):
+                self.counts["cluster_members"] += 1
+        for (build, cluster), lowered in sorted(plan.lowered.items()):
+            key = {"build_id": build, "cluster_id": cluster}
+            if rows.update(
+                "clusters",
+                key,
+                {"member_count": plan.old_count[(build, cluster)] - lowered},
+                item=item,
+            ):
+                self.counts["clusters_lowered"] += 1
+        for key in plan.mentions:
+            if rows.delete("insight_mentions", key):
+                self.counts["insight_mentions"] += 1
+        for key in plan.attribution:
+            if rows.delete("insight_attribution", key):
+                self.counts["insight_attribution"] += 1
+        for key in plan.supports:
+            if rows.delete("insight_support", key, item=item):
+                self.counts["insight_support"] += 1
+        for insight_id in plan.gone:
+            if rows.delete("insights", {"insight_id": insight_id}):
+                self.counts["insights_deleted"] += 1
+        for evidence_id in plan.evidence:
+            if rows.delete("evidence", {"evidence_id": evidence_id}):
+                self.counts["evidence_deleted"] += 1
+
+    def _write_asr(self, body: Dict[str, Any]) -> None:
+        self.rows.update(
+            "item_sidecars",
+            {"item_id": self.item, "kind": "asr"},
+            {"body": body, "updated_at": func.now()},
+        )
+
+    def _turns(self) -> None:
+        """The item's turns document derived again from the cut raw rows, through the hook that
+        owns the builder. An item with no turns document stays without one; one whose hook answers
+        None while it holds one is refused (a sidecar is never deleted)."""
+        stored = self.rows.get("item_sidecars", item_id=self.item, kind="turns")
+        if stored is None:
+            self.counts["turns_absent"] += 1
+            return
+        meta = self.conn.execute(
+            text(
+                "SELECT ci.language, (SELECT f.transcript_path FROM corpus.audio_fingerprints f"
+                " WHERE f.item_id = ci.item_id AND f.transcript_path IS NOT NULL"
+                " ORDER BY f.recorded_at DESC NULLS LAST, f.digest LIMIT 1) AS transcript_path"
+                " FROM corpus.content_items ci WHERE ci.item_id = :i"
+            ),
+            {"i": self.item},
+        ).one()
+        rows = self.conn.execute(
+            text(
+                "SELECT s.item_id, s.seq, s.start_ms, s.end_ms, s.speaker_label, s.text,"
+                " s.voice_id, s.speaker_role, s.voice_type FROM corpus.segments s"
+                " WHERE s.item_id = :i AND s.document_id = :d ORDER BY s.seq"
+            ),
+            {"i": self.item, "d": self.raw_doc},
+        ).all()
+        doc, how = stage_hooks.turns_document_from_rows(rows, meta.language, meta.transcript_path)
+        if doc is None:
+            raise self._refuse(f"its turns document cannot be derived again ({how})")
+        if json.dumps(doc, sort_keys=True) == json.dumps(stored["body"], sort_keys=True):
+            self.counts["turns_unchanged"] += 1
+            return
+        self.rows.update(
+            "item_sidecars",
+            {"item_id": self.item, "kind": "turns"},
+            {"body": doc, "updated_at": func.now()},
+        )
+        self.counts["turns_written"] += 1

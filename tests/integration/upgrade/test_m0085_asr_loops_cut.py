@@ -1541,7 +1541,7 @@ def test_a_listed_item_that_is_not_in_the_rows_or_is_listed_twice_refuses(
     twice["items"].append(twice["items"][0])
     w.list_path.write_text(json.dumps(twice), encoding="utf-8")
     _refused(engine, migrator, _migration(w), "listed twice")
-    doc["items"][0]["item_id"] = 10**9
+    doc["items"][-1]["item_id"] = 10**9
     w.list_path.write_text(json.dumps(doc), encoding="utf-8")
     _refused(engine, migrator, _migration(w), "no content_items row")
 
