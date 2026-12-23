@@ -34,7 +34,9 @@ _FROZEN = {
 }
 # Moved for batch 3 item 30 (2026-12-12): its repairs run only where the guard refused the reply;
 # over the 4,114 stored Langfuse replies, 0 that bbafb89c0's parser parsed parse differently.
-_PARSER_SHA256 = "57fa6c13d7beb2fc3da4be9e15ae68787b8a88ad2c3b36935439cbdd4256227e"
+# Moved for batch 4 item 6.2 (2026-12-23, operator's go), the stray-backslash read: over the same
+# 4,114 replies, 0 differ in the parse, m0068's old and new summary, or the prose fields.
+_PARSER_SHA256 = "8c987cd98f7a71a326a71b506b8fc1040fe9a28688e95bfd3bf22e6cbcc39bbe"
 
 
 def _segment(source: str, name: str) -> str:
