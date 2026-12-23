@@ -172,7 +172,7 @@ class TestGroupA:
         _run(tmp_path, "run_20260301-000000_bb", NEW)
         backend = _FakeBackend({_key(): OLD})
         entries = rp.plan_replace(str(tmp_path), backend)
-        backend.stat = lambda key: None  # type: ignore[method-assign]
+        setattr(backend, "stat", lambda rel_key: None)
         rp.apply_replace(str(tmp_path), backend, entries)
         assert entries[0].status == rp.REFUSED and "cannot be read" in entries[0].reason
         assert backend.replace_calls == [] and backend.store == {_key(): OLD}
