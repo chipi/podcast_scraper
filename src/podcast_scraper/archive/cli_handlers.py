@@ -132,13 +132,36 @@ def run_archive(args: argparse.Namespace) -> int:
         return _run_sweep(args)
     if sub == "strays":
         return _run_strays(args)
+    if sub == "replace":
+        return _run_replace(args)
     if sub != "pull":
         print(
             f"archive: unsupported subcommand {sub!r} "
-            "(expected 'pull', 'backfill', 'sweep' or 'strays')"
+            "(expected 'pull', 'backfill', 'sweep', 'strays' or 'replace')"
         )
         return 2
     return _run_pull(args)
+
+
+def _run_replace(args: argparse.Namespace) -> int:
+    """Execute ``archive replace``: list the keys whose latest-run local file differs from cold's
+    object (group A) and, report-only, those whose older-run local file does (group B); with
+    ``--apply``, replace exactly the group A keys listed, each verified. Exit 0 when the listing
+    (and any replace) completed, 1 if a replace failed or was refused."""
+    from ..utils.storage_backend import StorageBackendError
+    from . import replace
+
+    backend = _backend_from_args(args)
+    try:
+        entries = replace.plan_replace(args.corpus, backend)
+    except StorageBackendError as exc:
+        print(f"archive replace: {exc}")
+        return 2
+    if args.apply:
+        replace.apply_replace(args.corpus, backend, entries)
+    print(replace.format_report(entries, applied=bool(args.apply)))
+    bad = (replace.FAILED, replace.REFUSED) if args.apply else (replace.FAILED,)
+    return 1 if any(e.group == replace.GROUP_A and e.status in bad for e in entries) else 0
 
 
 def _run_strays(args: argparse.Namespace) -> int:
@@ -315,7 +338,7 @@ def _add_archive_selector_args(p: argparse.ArgumentParser) -> None:
 
 def parse_archive_argv(argv: List[str]) -> argparse.Namespace:
     """Parse ``archive <subcommand>``: ``pull`` (read), ``backfill`` + ``sweep`` (write),
-    ``strays`` (lists; ``--apply`` deletes)."""
+    ``strays`` (lists; ``--apply`` deletes), ``replace`` (lists; ``--apply`` overwrites)."""
     parser = argparse.ArgumentParser(prog="podcast_scraper archive")
     sub = parser.add_subparsers(dest="archive_subcommand", required=True)
 
@@ -435,6 +458,27 @@ def parse_archive_argv(argv: List[str]) -> argparse.Namespace:
     )
     strays_p.add_argument(
         "--apply", action="store_true", help="Delete the listed objects. Default: list only."
+    )
+
+    replace_p = sub.add_parser(
+        "replace",
+        help="Replace cold objects with the latest run's local audio; dry run unless --apply",
+        description=(
+            "For each episode whose cold object differs in size from a local file: group A, the "
+            "local file is the one the episode's LATEST run names; --apply overwrites the cold "
+            "object with it through a temporary key, a size check and a sha256 check, and "
+            "appends a receipt (old size and modtime, new size and sha256) to "
+            ".podcast_scraper/audio-archive-replacements.jsonl. Group B, the local file is an "
+            "older run's: listed, never written. An episode whose latest run cannot be told, or "
+            "whose local file has another extension than the cold key, is refused. Without "
+            "--apply nothing is written. Run --apply only on the operator's go, after reading "
+            "the list."
+        ),
+    )
+    replace_p.add_argument("--corpus", required=True, help="Corpus root (parent of feeds/).")
+    _add_archive_source_args(replace_p, label="destination")
+    replace_p.add_argument(
+        "--apply", action="store_true", help="Replace the listed group A objects. Default: list."
     )
 
     ns = parser.parse_args(argv)

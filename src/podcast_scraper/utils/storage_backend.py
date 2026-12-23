@@ -27,15 +27,19 @@ break ingestion.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 import uuid
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, List, Optional, Sequence, Tuple
 
@@ -72,6 +76,24 @@ class StorageBackendError(RuntimeError):
     """A storage backend is misconfigured or unusable — raised loud, never swallowed."""
 
 
+@dataclass(frozen=True)
+class ColdStat:
+    """What a backend reports of one stored object: its bytes and its modification time as the
+    backend prints it (RFC 3339 for rclone, ``""`` when it does not say)."""
+
+    size: int
+    modtime: str
+
+
+def file_sha256(path: str) -> str:
+    """sha256 hex digest of the file at ``path``, read in 1 MiB blocks."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 class StorageBackend(ABC):
     """Key-addressed blob store for the raw-audio archive."""
 
@@ -95,6 +117,22 @@ class StorageBackend(ABC):
         confirm" and keep the file. Local + rclone override with a real stat.
         """
         return None
+
+    def stat(self, rel_key: str) -> Optional[ColdStat]:
+        """Size and modification time of the object at ``rel_key``, or None if absent or
+        unknowable. Used for the receipt of a replace, which records what it overwrote."""
+        return None
+
+    def replace(self, src_path: str, rel_key: str) -> Optional[str]:
+        """Overwrite the object at ``rel_key`` with ``src_path``, and return the sha256 of the
+        bytes now stored, or None when nothing was written.
+
+        Unlike ``upload`` this does NOT dedupe on existence: it is the only operation that
+        changes an object already in the archive. An implementation writes to a temporary key,
+        checks the stored size and the stored content hash against the local file, and only then
+        moves it over the old object; any failure leaves the old object as it was. A backend that
+        cannot do that raises ``StorageBackendError`` rather than writing less safely."""
+        raise StorageBackendError(f"{type(self).__name__} cannot replace a stored object")
 
     def describe(self) -> str:
         """Short human label for logs."""
@@ -174,6 +212,44 @@ class LocalStorageBackend(StorageBackend):
         except OSError:
             return None
         return None
+
+    def stat(self, rel_key: str) -> Optional[ColdStat]:
+        """Size and mtime (UTC, RFC 3339) of the file at ``rel_key``, or None if absent."""
+        p = self._path(rel_key)
+        try:
+            if p.is_file() and p.stat().st_size > 0:
+                st = p.stat()
+                when = datetime.fromtimestamp(st.st_mtime, tz=timezone.utc)
+                return ColdStat(st.st_size, when.isoformat().replace("+00:00", "Z"))
+        except OSError:
+            return None
+        return None
+
+    def replace(self, src_path: str, rel_key: str) -> Optional[str]:
+        """Copy ``src_path`` to a sibling temporary, check its size and sha256 against the
+        source, then rename it over ``rel_key``. A failed check removes the temporary and leaves
+        the old file as it was."""
+        if not src_path or not os.path.isfile(src_path):
+            return None
+        dest = self._path(rel_key)
+        tmp = dest.with_name(f"{dest.name}.{uuid.uuid4().hex[:8]}.upload")
+        try:
+            size = os.path.getsize(src_path)
+            if size <= 0:
+                return None
+            want = file_sha256(src_path)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src_path, tmp)
+            if tmp.stat().st_size != size or file_sha256(str(tmp)) != want:
+                logger.error("audio archive (local): replace of %s did not verify; kept old", dest)
+                return None
+            os.replace(tmp, dest)
+            return want
+        except OSError as exc:
+            logger.error("audio archive (local): failed to replace %s: %s", dest, exc)
+            return None
+        finally:
+            tmp.unlink(missing_ok=True)
 
 
 # A command runner is injectable so tests can drive rclone deterministically
@@ -299,6 +375,74 @@ class RcloneStorageBackend(StorageBackend):
         """Positive byte size of the object at ``rel_key``, or None if absent/unknowable."""
         return self._lsjson_size(rel_key)
 
+    def _lsjson_entry(self, rel_key: str, *flags: str) -> Optional[dict]:
+        """The one non-empty file entry ``rclone lsjson`` lists at ``rel_key``, else None."""
+        target = self._target(rel_key)
+        try:
+            proc = self._rclone("lsjson", "--files-only", *flags, target)
+            entries = json.loads(proc.stdout or "[]") if proc.returncode == 0 else None
+        except (subprocess.TimeoutExpired, OSError, ValueError, TypeError):
+            return None
+        for e in entries if isinstance(entries, list) else []:
+            if isinstance(e, dict) and not e.get("IsDir", False):
+                n = e.get("Size", 0)
+                if isinstance(n, int) and n > 0:
+                    return e
+        return None
+
+    def stat(self, rel_key: str) -> Optional[ColdStat]:
+        """Size and modification time of the object at ``rel_key``, or None if absent."""
+        entry = self._lsjson_entry(rel_key)
+        if entry is None:
+            return None
+        return ColdStat(int(entry["Size"]), str(entry.get("ModTime", "")))
+
+    def sha256_of(self, rel_key: str) -> Optional[str]:
+        """sha256 of the stored object: the hash the remote reports when it has one, else the
+        hash of the object downloaded (SFTP reports none unless the server runs ``sha256sum``).
+        None when it cannot be read."""
+        entry = self._lsjson_entry(rel_key, "--hash", "--hash-type", "sha256", "--no-modtime")
+        if entry is None:
+            return None
+        reported = str((entry.get("Hashes") or {}).get("sha256") or "").strip().lower()
+        if reported:
+            return reported
+        with tempfile.TemporaryDirectory(prefix="ps-cold-hash-") as scratch:
+            dest = os.path.join(scratch, "object")
+            if not self.download(rel_key, dest):
+                return None
+            return file_sha256(dest)
+
+    def replace(self, src_path: str, rel_key: str) -> Optional[str]:
+        """Overwrite the object at ``rel_key`` with ``src_path``: the upload path of ``upload``
+        (a temporary key, a size check) without its dedupe, plus a check of the stored sha256
+        against the file's, before the move over the old object. Return that sha256, or None when
+        every attempt failed, with the old object untouched and the temporary removed. Raises
+        ``StorageBackendError`` in the one case that cannot leave both: the move failed after
+        rclone had removed the old object, so the verified new bytes stay at the temporary key."""
+        if not src_path or not os.path.isfile(src_path):
+            return None
+        try:
+            size = os.path.getsize(src_path)
+            want = file_sha256(src_path)
+        except OSError:
+            return None
+        if size <= 0:
+            return None
+        wall = upload_timeout_s(size)
+        for attempt in range(1, UPLOAD_ATTEMPTS + 1):
+            if self._upload_attempt(src_path, rel_key, size, wall, attempt, expect_sha256=want):
+                return want
+            if attempt < UPLOAD_ATTEMPTS:
+                self._sleep(UPLOAD_BACKOFF_S[attempt - 1])
+        logger.error(
+            "audio archive (rclone): replace of %s with %s failed after %d attempts",
+            self._target(rel_key),
+            src_path,
+            UPLOAD_ATTEMPTS,
+        )
+        return None
+
     def upload(self, src_path: str, rel_key: str) -> bool:
         """Put ``src_path`` at ``rel_key`` (dedupe by existence), in up to ``UPLOAD_ATTEMPTS``
         attempts. Each attempt uploads to a temporary key of its own, checks the stored size
@@ -330,7 +474,13 @@ class RcloneStorageBackend(StorageBackend):
         return False
 
     def _upload_attempt(
-        self, src_path: str, rel_key: str, size: int, wall: int, attempt: int
+        self,
+        src_path: str,
+        rel_key: str,
+        size: int,
+        wall: int,
+        attempt: int,
+        expect_sha256: Optional[str] = None,
     ) -> bool:
         target = self._target(rel_key)
         # Unique per attempt, so concurrent uploads of one guid never share a temporary object.
@@ -386,6 +536,19 @@ class RcloneStorageBackend(StorageBackend):
             )
             self._discard(temp_key, suffix, attempt)
             return False
+        if expect_sha256 is not None:
+            stored_sha = self.sha256_of(temp_key)
+            if stored_sha != expect_sha256:
+                logger.error(
+                    "audio archive (rclone): upload attempt %d stored sha256 %s, expected %s, "
+                    "for %s; not moved",
+                    attempt,
+                    stored_sha,
+                    expect_sha256,
+                    target,
+                )
+                self._discard(temp_key, suffix, attempt)
+                return False
         try:
             proc = self._rclone("moveto", temp, target)
         except (subprocess.TimeoutExpired, OSError) as exc:
@@ -405,6 +568,14 @@ class RcloneStorageBackend(StorageBackend):
                 proc.returncode,
                 (proc.stderr or "").strip()[:400],
             )
+            if expect_sha256 is not None and self.size(rel_key) is None:
+                # rclone moves over an existing object by deleting it first, then moving; a move
+                # that fails in between leaves no object at the key. The temporary holds the only
+                # verified copy of the new bytes, so it is kept and named, not discarded.
+                raise StorageBackendError(
+                    f"replace of {target} failed after the old object went; the verified new "
+                    f"bytes are kept at {temp}"
+                )
             self._discard(temp_key, suffix, attempt)
             return False
         return True
