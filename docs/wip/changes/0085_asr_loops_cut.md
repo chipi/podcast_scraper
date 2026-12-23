@@ -713,7 +713,13 @@ Measured on `rhx_clone_rebuild4`:
       limited by id to items 1013 and 3407. **The CLI has no item filter today:** its flags are
       `--output-dir`, `--only`, `--skip`, `--corpus-only`, `--force`, `--dry-run`, the
       re-enable pair and the profile and tier flags (`enrichment/cli.py`). Without one, the run
-      covers every item stale for those two enrichers. How to limit it is open with database.
+      covers every item stale for those two enrichers.
+    - **Ruled (database, 2026-12-23): run it over every item stale for the two, with no CLI
+      change.** The clone's dry run lists every item whose output changes, with its diff, and
+      records the stale count. 1013 and 3407 lose the deleted insights' entries. Any other
+      change must be explained by the cut (an evidence row whose segment moved, for example),
+      or the run stops. Whether prod's profile enables enrichment, so that the nightly would
+      have run this anyway, is Ingestion's to answer and does not block 0085.
 
 Readers outside this repo (Common at 52ac36d0, read only): `insight_stage/episode.py` reads the
 stored ad map, for a run counter only (above); `gi/ad_regions.py` writes ad maps and reads none;
