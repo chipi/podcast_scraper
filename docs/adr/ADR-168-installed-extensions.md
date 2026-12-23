@@ -32,8 +32,9 @@ through the discovery below.
 ### 3. Discovery through entry points
 
 A package registers in the `podcast_scraper.extensions` entry-point group. Each entry point names
-a module that exposes one `EXTENSION` object (`podcast_scraper.extensions.Extension`). The
-platform loads them once, at first use.
+the extension object itself, `module:EXTENSION` (a `podcast_scraper.extensions.Extension`), or a
+callable that returns one. An entry point that names only a module is refused with a `TypeError`
+(`extensions._discover`). The platform loads them once, at first use.
 
 ### 4. Extension interface
 

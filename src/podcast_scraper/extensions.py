@@ -156,6 +156,8 @@ class DbModule:
     ``name`` prefixes every table and every revision id (``<name>_…``) and names the version table
     (``alembic_version_<name>``) in each plane schema in ``planes``. Tables carry no schema; they
     may reference kernel tables (``users`` with ``ON DELETE CASCADE``), never the other way round.
+    The engine places them only in Core statements built from the tables; raw ``text()`` SQL is
+    sent as written, so an extension never names its tables in raw SQL (ADR-172 decision 4).
     ``scripts`` is the history's directory: an ``env.py`` that calls
     ``podcast_scraper.db.migrations._env.run(metadata)`` and a ``versions/`` folder.
     ``importers`` returns ``podcast_scraper.db.importers.Importer`` objects, run after the kernel's.

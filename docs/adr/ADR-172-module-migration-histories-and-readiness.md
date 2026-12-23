@@ -38,7 +38,11 @@ of their own, so they will own tables of their own. Two things follow.
 4. **Extension tables and revision ids carry the extension's prefix** (`<name>_`, checked by
    `validate_module`; tables name no schema) in the plane schema and may reference
    kernel tables (`users` with `ON DELETE CASCADE`), so account deletion stays one transaction
-   across every installed extension. Kernel tables never reference extension tables.
+   across every installed extension. Kernel tables never reference extension tables. The plane
+   engine's `schema_translate_map` places them only in statements built from the `Table`
+   objects (SQLAlchemy Core). A raw `text()` statement is sent as written, and the platform sets
+   no `search_path`, so an extension reads and writes its tables through Core, never by name in
+   raw SQL.
 5. **Readiness, per history**: a process starts when, for each history it knows, the database is
    at the code's head **or ahead of it**. Ahead means the database's revision is one the code does
    not ship and the code's head has a `schema_history` row in that schema (the code cannot walk
