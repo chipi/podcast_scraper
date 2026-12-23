@@ -153,6 +153,23 @@ a quote whose text is the loop is deleted with the cut text, and an insight left
 supporting quote goes with it. The prediction lists each by id per item, with receipts so the
 undo restores them.
 
+The 7 quotes by id (`0085_asr_loops_cut/gi_ids.py`, `loop_share.py`, read-only on
+`rhx_clone_rebuild4`). "Loop share" is the share of the quote's characters inside the loop's
+exact word span. Each quote's stored span reproduces its stored text.
+
+| Item | Evidence | Loop share | Insight | Its other supports |
+| --- | --- | --- | --- | --- |
+| 787 | 130326 | 35% (91 of 263) | 66129 | 2 |
+| 1013 | 288188 | 92% (58 of 63) | 147669 | 0 |
+| 2958 | 240689 | 50% (67 of 133) | 123047 | 2 |
+| 3181 | 152009 | 81% (139 of 172) | 77124 | 2 |
+| 3407 | 221456 | 99% (311 of 315) | 113069 | 2 |
+| 3407 | 221458 | 99% (311 of 315) | 113070 | 1 |
+| 3407 | 221483 | 99% (311 of 315) | 113090 | 0 |
+
+All 7 insights are grounded and visible. Open: the share at which a quote counts as "the loop"
+(items 787 and 2958 sit at 35% and 50%), asked of database 2026-12-23.
+
 The change's own numbers, defined:
 
 - **L1, loop words served:** words inside a flagged stretch of a served episode's current raw and
