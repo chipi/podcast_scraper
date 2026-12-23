@@ -1811,9 +1811,15 @@ class EnrichmentExecutor:
             # thread: its fsync held the loop 4.5 s and 8.4 s on a btrfs CI host, and every
             # co-running enricher whose deadline fell inside was reported a timeout (Common CI
             # 2026-12-21, jobs 156727702200 and 156775153667).
-            mark = manifest.id not in self._marked_pending and pipeline_is_configured()
+            if manifest.id not in self._marked_pending and pipeline_is_configured():
+                # Pending before the file can land: a cancel or crash after it skips this run's
+                # publish, and the next run reads the file as current and skips the episode, so
+                # only the mark makes it publish (batch 4 item 53). The publish clears it.
+                from podcast_scraper.db.enrichment_rows import keep_pending
+
+                await asyncio.to_thread(keep_pending, self._corpus_root, manifest.id)
             self._marked_pending.add(manifest.id)
-            await asyncio.to_thread(self._write_envelope_file, manifest.id, path, payload, mark)
+            await asyncio.to_thread(write_json_atomic, path, payload, indent=2)
             touched = self._wrote.setdefault(manifest.id, set())
             if bundle is not None:
                 touched.update(self._metadata_relpath(bundle.metadata_path))
@@ -1824,19 +1830,6 @@ class EnrichmentExecutor:
                 manifest.id,
                 path,
             )
-
-    def _write_envelope_file(
-        self, enricher_id: str, path: Path, payload: dict[str, Any], mark: bool
-    ) -> None:
-        """The envelope file, after marking its enricher pending when ``mark``: a cancel or crash
-        once the file can land skips this run's publish, and the next run reads the file as
-        current and skips the episode, so only the mark makes it publish (batch 4 item 53). The
-        publish that lands clears it."""
-        if mark:
-            from podcast_scraper.db.enrichment_rows import keep_pending
-
-            keep_pending(self._corpus_root, enricher_id)
-        write_json_atomic(path, payload, indent=2)
 
     @staticmethod
     def _mark_quarantined(metrics: EnrichmentMetrics, *, reason: str) -> None:
