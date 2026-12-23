@@ -43,6 +43,7 @@ _patch_ollama.start()
 
 from podcast_scraper import config
 from podcast_scraper.summarization.factory import create_summarization_provider
+from tests._render_prompt_mock import prompt_replies
 
 # Restore real ``sys.modules`` after the imports captured the mocks.
 _patch_ollama.stop()
@@ -153,7 +154,7 @@ class TestOllamaSummarizationProviderFactory(unittest.TestCase):
         mock_client.chat.completions.create.return_value = mock_api_response
 
         # Mock prompt rendering
-        mock_render_prompt.side_effect = ["System prompt", "User prompt"]
+        mock_render_prompt.side_effect = prompt_replies("System prompt", "User prompt")
 
         provider = create_summarization_provider(self.cfg)
         provider.initialize()

@@ -38,6 +38,7 @@ def tearDownModule():
 from podcast_scraper import config
 from podcast_scraper.summarization.factory import create_summarization_provider
 from podcast_scraper.transcription.factory import create_transcription_provider
+from tests._render_prompt_mock import prompt_replies
 
 pytestmark = [pytest.mark.integration, pytest.mark.module_openai_providers]
 
@@ -179,10 +180,10 @@ class TestOpenAISummarizationProviderFactory(unittest.TestCase):
         mock_openai_class.return_value = mock_client
 
         # Mock prompt rendering
-        mock_render_prompt.side_effect = [
+        mock_render_prompt.side_effect = prompt_replies(
             "System prompt",  # system prompt
             "User prompt with transcript",  # user prompt
-        ]
+        )
 
         # Mock API response
         mock_response = Mock()

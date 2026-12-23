@@ -11,6 +11,7 @@ import pytest
 
 from podcast_scraper import config
 from podcast_scraper.summarization.factory import create_summarization_provider
+from tests._render_prompt_mock import prompt_replies
 
 pytestmark = [pytest.mark.integration, pytest.mark.module_ollama_providers]
 
@@ -76,7 +77,7 @@ class TestPhi3MiniSummarization(unittest.TestCase):
         mock_httpx.get.return_value = mock_httpx_response
 
         # Mock prompts - verify model-specific prompts are used
-        mock_render_prompt.side_effect = ["Phi-3 System Prompt", "Phi-3 User Prompt"]
+        mock_render_prompt.side_effect = prompt_replies("Phi-3 System Prompt", "Phi-3 User Prompt")
         mock_get_metadata.return_value = {"name": "ollama/phi3_mini/summarization/system_v1"}
 
         # Mock OpenAI client

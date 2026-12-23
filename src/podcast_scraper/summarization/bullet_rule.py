@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
-from ..prompts.store import render_prompt
+from ..prompts import store
 from ..providers.common.token_budget import estimate_tokens
 
 BULLET_RULE_PROMPT = "shared/summarization/bullet_rule_v1"
@@ -40,7 +40,9 @@ def transcript_tokens(provider: Any, text: str, model: Optional[str] = None) -> 
 
 def bullet_rule(tokens: int) -> str:
     """The bullet-count rule as the list item every bullets prompt carries."""
-    return render_prompt(BULLET_RULE_PROMPT, n=bullet_guide(tokens)).strip()
+    # Through the module, not a name bound at import: a caller's patch of the store is then the
+    # rule's too, and only while it lasts.
+    return store.render_prompt(BULLET_RULE_PROMPT, n=bullet_guide(tokens)).strip()
 
 
 def bullet_template_params(tokens: int) -> Dict[str, str]:

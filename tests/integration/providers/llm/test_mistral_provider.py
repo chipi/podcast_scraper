@@ -20,6 +20,7 @@ import pytest
 from podcast_scraper import config
 from podcast_scraper.providers.mistral import mistral_provider as mistral_provider_mod
 from podcast_scraper.providers.mistral.mistral_provider import MistralProvider
+from tests._render_prompt_mock import prompt_replies
 
 
 class _DummyMistralUploadFile:
@@ -587,7 +588,7 @@ class TestMistralProviderSummarization(unittest.TestCase):
     def test_summarize_success(self, mock_render_prompt, mock_mistral_class):
         """Test successful summarization."""
         # Mock render_prompt to return prompts (called twice: system and user)
-        mock_render_prompt.side_effect = ["System Prompt", "User Prompt"]
+        mock_render_prompt.side_effect = prompt_replies("System Prompt", "User Prompt")
 
         mock_response = Mock()
         mock_response.choices = [Mock()]

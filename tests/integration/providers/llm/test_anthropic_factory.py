@@ -14,6 +14,7 @@ import pytest
 
 from podcast_scraper import config
 from podcast_scraper.summarization.factory import create_summarization_provider
+from tests._render_prompt_mock import prompt_replies
 
 pytestmark = [pytest.mark.integration, pytest.mark.module_anthropic_providers]
 
@@ -96,7 +97,7 @@ class TestAnthropicSummarizationProviderFactory(unittest.TestCase):
         mock_client.messages.create.return_value = mock_response
 
         # Mock prompt rendering
-        mock_render_prompt.side_effect = ["System prompt", "User prompt"]
+        mock_render_prompt.side_effect = prompt_replies("System prompt", "User prompt")
 
         provider = create_summarization_provider(self.cfg)
         provider.initialize()

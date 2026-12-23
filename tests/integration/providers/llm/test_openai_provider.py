@@ -46,6 +46,7 @@ from podcast_scraper.providers.openai.openai_provider import (
     _openai_chat_usage_tokens,
     OpenAIProvider,
 )
+from tests._render_prompt_mock import prompt_replies
 
 
 def setUpModule():
@@ -571,7 +572,7 @@ class TestOpenAIProviderSummarization(unittest.TestCase):
     def test_summarize_success(self, mock_render_prompt):
         """Test successful summarization."""
         # Mock render_prompt to return prompts (called twice: system and user)
-        mock_render_prompt.side_effect = ["System Prompt", "User Prompt"]
+        mock_render_prompt.side_effect = prompt_replies("System Prompt", "User Prompt")
 
         mock_response = Mock()
         mock_response.choices = [Mock()]

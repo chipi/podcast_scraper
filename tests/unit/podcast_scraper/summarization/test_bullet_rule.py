@@ -117,3 +117,15 @@ def test_the_staged_prompt_is_todays_with_only_the_count_sentence_replaced() -> 
     before, after = source.split(MEASURED.format(n=6))
     assert before.endswith("fewer is acceptable only for very short or sparse content.\n")
     assert after.startswith("\n\n- Write each bullet as a single, complete sentence;")
+
+
+def test_the_rule_renders_through_the_store_at_call_time() -> None:
+    """A test that patches the store's ``render_prompt`` patches the rule too, and only while the
+    patch lasts: the rule does not keep a copy bound at its first import, which made the providers'
+    summarize tests pass or fail by which test imported the rule first."""
+    from unittest.mock import patch
+
+    with patch("podcast_scraper.prompts.store.render_prompt", return_value=" patched ") as mock:
+        assert bullet_rule(100) == "patched"
+    mock.assert_called_once_with("shared/summarization/bullet_rule_v1", n=4)
+    assert bullet_rule(100) == MEASURED.format(n=4)
