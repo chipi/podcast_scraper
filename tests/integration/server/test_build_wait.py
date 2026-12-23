@@ -105,3 +105,79 @@ def test_a_post_is_not_rerun() -> None:
 
     assert asyncio.run(main()) == 200
     assert calls == [1]
+
+
+def test_a_request_that_waited_logs_its_attempts_and_each_build_it_waited_on(caplog) -> None:
+    """One INFO line for a request that waited: route template (no ids), attempts, time parked,
+    and each build by namespace in the order it waited (load gate 2026-12-23: build-bound routes
+    took 10-20 s longer cold under build_wait, and the samples could not say on which builds)."""
+    gates = {"ns_a": threading.Event(), "ns_b": threading.Event()}
+    started = {"ns_a": threading.Event(), "ns_b": threading.Event()}
+
+    def build_of(ns: str):
+        def build() -> str:
+            started[ns].set()
+            gates[ns].wait(10)
+            return ns
+
+        return build
+
+    app = FastAPI()
+
+    @app.get("/build/{ns}")
+    def builder(ns: str) -> dict:
+        return {"value": perf_cache.get_or_compute(ns, "k", 1.0, build_of(ns))}
+
+    @app.get("/item/{item_id}")
+    def item(item_id: str) -> dict:
+        a = perf_cache.get_or_compute("ns_a", "k", 1.0, build_of("ns_a"))
+        b = perf_cache.get_or_compute("ns_b", "k", 1.0, build_of("ns_b"))
+        return {"value": [a, b]}
+
+    @app.get("/version")
+    def version() -> dict:
+        return {"ok": True}
+
+    app.add_middleware(_Passthrough)
+    app.add_middleware(BuildWaitMiddleware)
+
+    async def main() -> dict:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+            builders = [asyncio.ensure_future(client.get(f"/build/{ns}")) for ns in gates]
+            for ns in gates:
+                assert await asyncio.to_thread(started[ns].wait, 5)
+            waiter = asyncio.ensure_future(client.get("/item/item-42"))
+            await asyncio.sleep(0.3)
+            gates["ns_a"].set()
+            await asyncio.sleep(0.3)
+            gates["ns_b"].set()
+            answer = await asyncio.wait_for(waiter, 10)
+            await asyncio.gather(*builders)
+            assert (await client.get("/version")).status_code == 200
+            body: dict = answer.json()
+            return body
+
+    with caplog.at_level("INFO", logger="podcast_scraper.server.build_wait"):
+        assert asyncio.run(main()) == {"value": ["ns_a", "ns_b"]}
+    lines = [
+        r.getMessage() for r in caplog.records if r.name == "podcast_scraper.server.build_wait"
+    ]
+    assert len(lines) == 1, lines
+    line = lines[0]
+    assert line.startswith("build_wait GET /item/{item_id}: 3 attempts, "), line
+    assert "item-42" not in line
+    head, waits = line.split(" s parked: ")
+    assert float(head.rsplit(", ", 1)[1]) >= 0.5
+    names = [w.rsplit(" ", 1)[0] for w in waits.split(", ")]
+    assert names == ["ns_a", "ns_b"], line
+    assert all(float(w.rsplit(" ", 1)[1]) >= 0.2 for w in waits.split(", ")), line
+
+
+def test_the_line_lists_at_most_eight_builds() -> None:
+    from podcast_scraper.server.build_wait import _waits_text
+
+    waits = {f"ns_{i}": float(i) for i in range(11)}
+    text = _waits_text(waits)
+    assert text.split(", ")[:8] == [f"ns_{i} {float(i):.1f}" for i in range(8)]
+    assert text.endswith("+3 more 27.0"), text

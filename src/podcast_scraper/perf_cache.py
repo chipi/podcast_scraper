@@ -82,8 +82,11 @@ class Flight(threading.Event):
     """A build in progress: set when it ends, however it ends. A thread waits on it as on any
     event; a coroutine awaits :meth:`wait_async`, which holds no thread while it waits."""
 
-    def __init__(self) -> None:
+    def __init__(self, name: str = "unnamed") -> None:
         super().__init__()
+        #: What is being built (a perf_cache namespace): ``server.build_wait`` logs the builds a
+        #: request waited on by it.
+        self.name = name
         self._async_lock = threading.Lock()
         self._async_waiters: list[Tuple[asyncio.AbstractEventLoop, "asyncio.Future[None]"]] = []
 
@@ -314,7 +317,7 @@ def get_or_compute(
                 _STATS[namespace][3] += 1
                 if flight_key not in _IN_FLIGHT:
                     _STATS[namespace][1] += 1
-                    _IN_FLIGHT[flight_key] = Flight()
+                    _IN_FLIGHT[flight_key] = Flight(namespace)
                     _QUEUED[flight_key] = compute
                     _QUEUED_HIDDEN[flight_key] = hidden
                     _ORDER.put(flight_key)
@@ -329,7 +332,7 @@ def get_or_compute(
                 break
             if in_flight is None and not unread:
                 _STATS[namespace][1] += 1
-                done = Flight()
+                done = Flight(namespace)
                 _IN_FLIGHT[flight_key] = done
                 break
         if in_flight is None:
@@ -344,7 +347,7 @@ def get_or_compute(
             if flight_key in _IN_FLIGHT:
                 continue  # another waiter already took over the build, or it is queued
             _STATS[namespace][1] += 1
-            done = Flight()
+            done = Flight(namespace)
             _IN_FLIGHT[flight_key] = done
             break  # the build we waited on failed: compute ourselves
     # What was hidden when this caller decided to build, read before the build reads its rows; not
