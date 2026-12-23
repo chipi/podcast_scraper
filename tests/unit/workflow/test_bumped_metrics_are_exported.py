@@ -188,3 +188,15 @@ def test_defaults_are_zero_not_absent():
         "selected_episodes_produced_no_jobs",
     ):
         assert s[n] == 0
+
+
+def test_the_refused_ad_quote_counter_is_exported():
+    """Item 25: Common's GI builder bumps it, so this package's scan above cannot see the site.
+
+    GI_4.0.md says a metric counts the quote spans refused as advertisements; until 2026-12-23
+    only an INFO log did.
+    """
+    assert Metrics().finish()["gi_ad_quotes_refused"] == 0
+    m = Metrics()
+    m.gi_ad_quotes_refused = 2
+    assert m.finish()["gi_ad_quotes_refused"] == 2
