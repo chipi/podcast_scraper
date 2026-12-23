@@ -499,6 +499,12 @@ def _theme(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
     )
 
 
+def _summary_blurb(row: Any) -> str | None:
+    """The row's shown summary (``summary_text``, from
+    :func:`~podcast_scraper.summarization.summary_prose.shown_summary`), not its first bullet."""
+    return row.summary_text or None
+
+
 def _episode(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
     from podcast_scraper.read_hooks import insights_from_gi
     from podcast_scraper.server.corpus_access import load_json_artifact
@@ -509,11 +515,7 @@ def _episode(root: Path, ident: str, with_art: bool = True) -> OgCardModel | Non
         return None
     # Lede: the episode SUMMARY — a reliable "what this is about" (the surfaced GI insight is often
     # filler, so the summary sells the listen better + frees the byline to name the guest).
-    blurb = None
-    if row.summary_bullets:
-        blurb = row.summary_bullets[0]
-    elif row.summary_text:
-        blurb = row.summary_text
+    blurb = _summary_blurb(row)
     # Byline names both voices as one natural phrase: "Sam in conversation with Dr. Elena Fischer"
     # (host + guest), degrading to just the guest or just the host when only one is named.
     hosts, guests, topics = _episode_roster(root, row)

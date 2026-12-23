@@ -23,6 +23,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Mapping, Optional
 
 from ..graph_id_utils import is_bare_speaker_label
+from ..summarization.summary_prose import shown_summary
 
 CONTEXT_SCHEMA_VERSION = "1.0"
 
@@ -107,15 +108,7 @@ def _placed_names(content: Mapping[str, Any], role: str) -> List[str]:
 
 
 def _summary_text(metadata: Mapping[str, Any]) -> Optional[str]:
-    summ = metadata.get("summary")
-    if isinstance(summ, dict):
-        for key in ("summary", "long_summary", "short_summary"):
-            val = summ.get(key)
-            if isinstance(val, str) and val.strip():
-                return val.strip()
-    elif isinstance(summ, str) and summ.strip():
-        return summ.strip()
-    return None
+    return shown_summary(metadata.get("summary"))
 
 
 def _voices_block(

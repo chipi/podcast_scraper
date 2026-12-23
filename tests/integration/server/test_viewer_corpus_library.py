@@ -39,7 +39,7 @@ def _episode_doc(
         "summary": {
             "title": "Sum",
             "bullets": ["a", "b"],
-            "short_summary": "Full paragraph summary.",
+            "summary": "Full paragraph summary.",
         },
     }
 

@@ -282,7 +282,60 @@ Not covered:
 - The staged path now makes 3 calls per episode where it made 1. Its cost is not measured.
   Production moves to `bundled` in the last commit.
 
-### D5. Readers show the summary or nothing
+### D5. Readers show the summary, else the first two bullets
+
+**The operator's decision of 2026-12-23** (relayed by database), replacing "the summary or
+nothing" for stored episodes: an episode with no prose `summary` shows what it shows today, its
+first two bullets joined. An episode with prose shows the prose. The fallback reads only the
+stored bullets: never `raw_text` (a failed parse's reply) or `short_summary` (a stored copy of the
+join).
+
+As built (commit 4), one function holds that rule:
+`summarization/summary_prose.shown_summary(summary_block)`. It returns the prose stripped; else the
+first two non-blank string bullets, each stripped and joined with a space (one bullet shows as
+itself); else `None`. Every reader takes it:
+
+| Reader | Before | Now |
+| --- | --- | --- |
+| Catalog `summary_text` (`corpus_catalog`, three builders) and the rows writer (`corpus_rows`) | `raw_text`, else `short_summary` | `shown_summary` |
+| News `summary` (`news/document.shape`) | first two bullets, else `raw_text` | `shown_summary` |
+| Digest `summary` (`context_digest_builder`) | `summary`, `long_summary`, `short_summary`, or a bare string | `shown_summary` |
+| OG blurb (`server/og/build._summary_blurb`) | the first bullet, else `summary_text` | `summary_text` |
+| `has_summary` (`content_source.row_to_summary`) | title, bullets or `summary_text` | unchanged: a bullets-only episode stays `true` |
+| `append_resume`, `show_metadata` presence | bullets or `raw_text`; `short_summary` or bullets | `shown_summary` is not `None` |
+
+The old builders (`_summary_body_text`, `_summary_short`, news `_summary_text`) stay unchanged,
+called only by m0068 and m0077, which replay them. The Workbench panel needs no change: it shows
+`summary_text`, then the bullets, as before.
+
+What this moves for stored episodes:
+
+- An episode whose summary failed to parse (only `raw_text`, no bullets) now shows no summary in
+  the catalog, the news document and the digest. `has_summary` stays `true` only if it has a title.
+- An episode with bullets and a `raw_text` now shows the bullets join, where the catalog showed
+  `raw_text`.
+- The OG blurb of a bullets-only episode is now two bullets, not one, clipped to `_MAX_BLURB` as
+  before.
+- `append_resume` no longer counts a `raw_text`-only summary as present, so `--append` regenerates
+  it. `show_metadata` flags a `short_summary`-only block as missing.
+
+Tests: `test_summary_prose_readers.py` (30 cases; 22 failed and 8 passed on 8d13d97bb with the two
+new names bound to today's rules; 30 passed after), and 12 mutants, all killed. Twelve existing
+tests pinned the old rules. Public's changed-file gate showed them red, and on the operator's yes
+in my chat (2026-12-23) they moved to the new rule:
+
+- `test_show_sidecar_events.py` (7): the fixture's `short_summary` is `summary`;
+- `test_corpus_catalog.py`: renamed `test_summary_text_is_the_prose_else_the_bullets_never_raw_or_short`,
+  with a prose case;
+- `test_viewer_corpus_library.py`: the fixture's paragraph is `summary`;
+- `test_news_writer_parts.py`: a `raw_text`-only reply gives no summary, plus a prose case;
+- `test_append_resume.py`: a `raw_text`-only summary is incomplete;
+- `test_context_digest_builder.py`: the fixture's `long_summary` is `summary`.
+
+Rows already in the database keep the `summary_text` they were written with until the interim
+rows migration (D6 step 6) rewrites them with `shown_summary`. That record carries the counts.
+
+The reader list this decision covers:
 
 - **Public:**
   - the catalog and the episode detail route (`summary_text`);
@@ -294,7 +347,8 @@ Not covered:
   panel shows its Summary tab only when `summary_text` exists, and the bullets in their own tab as
   today.
 
-  **Proposed** for the time before regeneration: episodes show bullets and no Summary tab.
+  ~~**Proposed** for the time before regeneration: episodes show bullets and no Summary tab.~~
+  Dropped by the operator's decision above: until regeneration, they show the bullets join.
 
 ### D5b. Choosing production's strategy, by measurement
 

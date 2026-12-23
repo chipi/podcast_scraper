@@ -7,7 +7,7 @@ the prose is read here from the same reply text, beside that parser, which keeps
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, Iterator
+from typing import Any, Dict, Iterator, Mapping, Optional
 
 from ..schemas.summary_schema import (
     _closer_had_to_close_a_string,
@@ -63,3 +63,23 @@ def prose_fields(text: Any) -> Dict[str, str]:
                 if isinstance(data.get(key), str) and data[key].strip()
             }
     return {}
+
+
+def shown_summary(summary: Any) -> Optional[str]:
+    """The summary an episode shows, from its stored ``summary`` block; every reader takes it here.
+
+    The prose ``summary``; an episode without prose shows its first two stored bullets joined, as
+    before the prose existed (the operator's decision of 2026-12-23). ``raw_text`` and
+    ``short_summary`` are not read: the first is a failed parse's reply, the second a copy of the
+    join.
+    """
+    if not isinstance(summary, Mapping):
+        return None
+    prose = summary.get("summary")
+    if isinstance(prose, str) and prose.strip():
+        return prose.strip()
+    bullets = summary.get("bullets")
+    if not isinstance(bullets, list):
+        return None
+    kept = [b.strip() for b in bullets if isinstance(b, str) and b.strip()]
+    return " ".join(kept[:2]) or None

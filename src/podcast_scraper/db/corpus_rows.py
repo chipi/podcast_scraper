@@ -101,9 +101,9 @@ from podcast_scraper.server.corpus_catalog import (
     _optional_image_url,
     _optional_non_negative_int,
     _optional_relpath_field,
-    _summary_body_text,
     _summary_fields,
 )
+from podcast_scraper.summarization.summary_prose import shown_summary
 from podcast_scraper.translation.english import with_english, with_show_english
 
 logger = logging.getLogger(__name__)
@@ -392,7 +392,7 @@ def _catalog_type_attrs(
         "metadata_relative_path": metadata_relpath or None,
         "summary_title": summary_title,
         "summary_bullets": summary_bullets or None,
-        "summary_text": _summary_body_text(podcast),
+        "summary_text": shown_summary(doc.get("summary")),
         "summary_short": _summary_short(doc),
         "has_bridge": has_bridge,
         "episode_image_local_relpath": _optional_relpath_field(episode.get("image_local_relpath")),

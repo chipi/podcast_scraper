@@ -65,7 +65,8 @@ def _write_meta(
     meta.write_text(json.dumps(doc), encoding="utf-8")
 
 
-def test_summary_text_prefers_raw_then_short(tmp_path: Path) -> None:
+def test_summary_text_is_the_prose_else_the_bullets_never_raw_or_short(tmp_path: Path) -> None:
+    """The operator's decision of 2026-12-23 (summary_prose D5)."""
     root = tmp_path
     mdir = root / "metadata"
     mdir.mkdir(parents=True, exist_ok=True)
@@ -74,14 +75,14 @@ def test_summary_text_prefers_raw_then_short(tmp_path: Path) -> None:
         "episode": {"episode_id": "e", "title": "T", "published_date": "2024-01-01"},
         "summary": {
             "title": "Head",
-            "bullets": ["b"],
+            "bullets": ["b", "c", "d"],
             "short_summary": "  short body  ",
         },
     }
     (mdir / "x.metadata.json").write_text(json.dumps(doc), encoding="utf-8")
     rows = build_catalog_rows(root)
     assert len(rows) == 1
-    assert rows[0].summary_text == "short body"
+    assert rows[0].summary_text == "b c"
     doc2 = {
         "feed": {"feed_id": "f", "title": "S"},
         "episode": {"episode_id": "e2", "title": "T2", "published_date": "2024-02-01"},
@@ -95,7 +96,15 @@ def test_summary_text_prefers_raw_then_short(tmp_path: Path) -> None:
     (mdir / "y.metadata.json").write_text(json.dumps(doc2), encoding="utf-8")
     rows2 = build_catalog_rows(root)
     by_path = {r.metadata_relative_path: r for r in rows2}
-    assert by_path["metadata/y.metadata.json"].summary_text == "raw"
+    assert by_path["metadata/y.metadata.json"].summary_text is None
+    doc3 = {
+        "feed": {"feed_id": "f", "title": "S"},
+        "episode": {"episode_id": "e3", "title": "T3", "published_date": "2024-03-01"},
+        "summary": {"bullets": ["b", "c"], "raw_text": "raw", "summary": "  The prose.  "},
+    }
+    (mdir / "z.metadata.json").write_text(json.dumps(doc3), encoding="utf-8")
+    by_path = {r.metadata_relative_path: r for r in build_catalog_rows(root)}
+    assert by_path["metadata/z.metadata.json"].summary_text == "The prose."
 
 
 def test_build_catalog_rows_sorts_newest_first(tmp_path: Path) -> None:

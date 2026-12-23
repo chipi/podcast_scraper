@@ -14,6 +14,7 @@ from typing import Any, Dict, Optional
 import yaml
 
 from .. import config
+from ..summarization.summary_prose import shown_summary
 from .helpers import get_episode_id_from_episode
 from .run_index import find_episode_metadata_relative_path
 
@@ -34,13 +35,7 @@ def _load_metadata_doc(path: str, metadata_format: str) -> Optional[Dict[str, An
 
 
 def _summary_looks_present(summary_block: Any) -> bool:
-    if not isinstance(summary_block, dict):
-        return False
-    bullets = summary_block.get("bullets")
-    if isinstance(bullets, list) and bullets:
-        return True
-    raw = summary_block.get("raw_text")
-    return isinstance(raw, str) and bool(raw.strip())
+    return shown_summary(summary_block) is not None
 
 
 def episode_complete_for_append_resume(
