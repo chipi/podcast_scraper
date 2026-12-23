@@ -1489,8 +1489,8 @@ def _add_metadata_arguments(parser: argparse.ArgumentParser) -> None:
         default=None,
         metavar="N",
         dest="gi_max_insights",
-        help="Max number of insights (a hard cap, not a target). Default: 20 on the CLI path "
-        "(the Config field's own default is 50).",
+        help="Max number of insights (a hard cap, not a target). Default: 50, the Config "
+        "field's default.",
     )
     parser.add_argument(
         "--generate-kg",
@@ -3566,11 +3566,6 @@ def _build_config(args: argparse.Namespace) -> config.Config:  # noqa: C901
         "kg_extraction_model": getattr(args, "kg_extraction_model", None),
         "kg_extraction_provider": getattr(args, "kg_extraction_provider", None),
         "kg_merge_pipeline_entities": getattr(args, "kg_merge_pipeline_entities", True),
-        "gi_max_insights": (
-            config_constants.DEFAULT_SUMMARY_BULLETS_DOWNSTREAM_MAX
-            if getattr(args, "gi_max_insights", None) is None
-            else args.gi_max_insights
-        ),
         "quote_extraction_provider": getattr(args, "quote_extraction_provider", None),
         "entailment_provider": getattr(args, "entailment_provider", None),
         "generate_summaries": args.generate_summaries,
