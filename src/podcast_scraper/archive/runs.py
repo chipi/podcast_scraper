@@ -23,7 +23,7 @@ import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from ..utils.filesystem import TIMESTAMP_FORMAT
 from .offload import _find_run_dirs, _metadata_dir, _METADATA_SUFFIX, _safe_media_path
@@ -39,6 +39,7 @@ class RunRecord:
     run_dir: str
     stamp: Optional[datetime]
     path: Optional[Path]
+    payload: Any = None  # what the caller keeps per record (the episode dict of the CLI)
 
     @property
     def run_name(self) -> str:
@@ -183,3 +184,11 @@ def index_runs(corpus_dir: str) -> Dict[str, GuidRuns]:
         else:
             item.ambiguous = "no run names this episode's audio"
     return out
+
+
+def latest_record(records: List[RunRecord]) -> Tuple[Optional[RunRecord], str]:
+    """The record of the latest run among ``records`` (one guid's), by the rule of ``_decide``, or
+    ``(None, reason)`` when the order cannot be told."""
+    item = GuidRuns("", records=list(records))
+    _decide(item)
+    return (None, item.ambiguous) if item.ambiguous else (item.latest, "")

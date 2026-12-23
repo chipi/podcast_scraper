@@ -18,7 +18,7 @@ import glob
 import json
 import os
 import re
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 from ..utils.utc import utc_day
 from .offload import sweep_corpus
@@ -55,11 +55,19 @@ def _ext_from(media_url: str, media_type: str) -> str:
     return ".mp3"
 
 
-def _iter_corpus_episodes(corpus_dir: str) -> List[Dict[str, Any]]:
-    """Unique episodes under ``corpus_dir`` (dedup by guid, keep the latest run)."""
+def _iter_corpus_episodes(
+    corpus_dir: str, refused: Optional[List[Tuple[str, str]]] = None
+) -> List[Dict[str, Any]]:
+    """Unique episodes under ``corpus_dir``, each read from the guid's latest run.
+
+    The latest run is the one whose dir name holds the greatest timestamp token
+    (``runs.latest_record``); the whole name is not ordered, because a run id comes first and is
+    a uuid on prod. A guid whose runs cannot be ordered is left out and appended to ``refused``
+    as ``(guid, reason)``, never picked."""
+    from .runs import _parse_stamp, latest_record, RunRecord
+
     pattern = os.path.join(corpus_dir, "feeds", "*", "run_*", "metadata", "*.metadata.json")
-    by_guid: Dict[str, Dict[str, Any]] = {}
-    # Sort so a later run (lexically greater ``run_<ts>``) wins the dedup.
+    records: Dict[str, List[RunRecord]] = {}
     for path in sorted(glob.glob(pattern)):
         try:
             with open(path, "r", encoding="utf-8") as fh:
@@ -72,7 +80,7 @@ def _iter_corpus_episodes(corpus_dir: str) -> List[Dict[str, Any]]:
             continue
         feed = doc.get("feed", {}) or {}
         content = doc.get("content", {}) or {}
-        by_guid[guid] = {
+        episode = {
             "guid": guid,
             "episode_id": ep.get("episode_id") or guid,
             "title": ep.get("title") or "",
@@ -85,7 +93,29 @@ def _iter_corpus_episodes(corpus_dir: str) -> List[Dict[str, Any]]:
             "transcript_source": content.get("transcript_source"),
             "audio_relpath": content.get("audio_relpath"),
         }
-    return list(by_guid.values())
+        stamp = _parse_stamp((doc.get("processing") or {}).get("processing_timestamp"))
+        run_dir = os.path.dirname(os.path.dirname(path))
+        records.setdefault(guid, []).append(RunRecord(run_dir, stamp, None, episode))
+    episodes: List[Dict[str, Any]] = []
+    for guid, recs in records.items():
+        latest, why = latest_record(recs)
+        if latest is None:
+            if refused is not None:
+                refused.append((guid, why))
+            continue
+        episodes.append(latest.payload)
+    return episodes
+
+
+def _report_refused(label: str, refused: List[Tuple[str, str]]) -> None:
+    """Say which episodes were left out because their runs cannot be ordered."""
+    if not refused:
+        return
+    print(f"{label}: {len(refused)} episode(s) refused, the latest run cannot be told:")
+    for guid, why in refused[:10]:
+        print(f"  - guid={guid}: {why}")
+    if len(refused) > 10:
+        print(f"  ... and {len(refused) - 10} more")
 
 
 def _select(episodes: List[Dict[str, Any]], args: argparse.Namespace) -> List[Dict[str, Any]]:
@@ -236,7 +266,9 @@ def _run_backfill(args: argparse.Namespace) -> int:
     """
     from . import backfill as bf
 
-    episodes = _select(_iter_corpus_episodes(args.corpus), args)
+    refused: List[Tuple[str, str]] = []
+    episodes = _select(_iter_corpus_episodes(args.corpus, refused), args)
+    _report_refused("archive backfill", refused)
     if not episodes:
         print("archive backfill: no matching episodes in corpus")
         return 0
@@ -280,10 +312,12 @@ def _run_pull(args: argparse.Namespace) -> int:
     """Execute ``archive pull``: select episodes, then fetch each from the backend."""
     from ..utils import audio_cache
 
-    episodes = _select(_iter_corpus_episodes(args.corpus), args)
+    refused: List[Tuple[str, str]] = []
+    episodes = _select(_iter_corpus_episodes(args.corpus, refused), args)
+    _report_refused("archive pull", refused)
     if not episodes:
         print("archive pull: no matching episodes in corpus")
-        return 0
+        return 1 if refused else 0
 
     if args.dry_run:
         total = sum(int(m.group(1)) for e in episodes if (m := _SIZE_RE.search(e["media_url"])))
@@ -292,7 +326,7 @@ def _run_pull(args: argparse.Namespace) -> int:
             print(f"  estimated size (from feed enclosure hints): {total / 1e9:.2f} GB")
         for i, e in enumerate(episodes):
             print(f"  - {_dest_path(args.dest, e, i)}  (guid={e['guid']})")
-        return 0
+        return 1 if refused else 0
 
     backend = _backend_from_args(args)
     ok = miss = skipped = 0
@@ -308,7 +342,7 @@ def _run_pull(args: argparse.Namespace) -> int:
             miss += 1
             print(f"  MISS   {e['title'][:60]} (guid={e['guid']}) — not in archive")
     print(f"archive pull: {ok} pulled, {skipped} skipped (exists), {miss} not-in-archive")
-    return 0 if miss == 0 else 1
+    return 0 if miss == 0 and not refused else 1
 
 
 def _add_archive_source_args(p: argparse.ArgumentParser, *, label: str) -> None:
