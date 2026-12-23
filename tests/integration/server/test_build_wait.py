@@ -12,6 +12,7 @@ import anyio.to_thread
 import httpx
 import pytest
 from fastapi import FastAPI
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from podcast_scraper import perf_cache
 from podcast_scraper.server.build_wait import BuildWaitMiddleware
@@ -26,6 +27,15 @@ def _clean():
     perf_cache.clear()
 
 
+class _Passthrough(BaseHTTPMiddleware):
+    """As app_csrf's guard: a BaseHTTPMiddleware inside BuildWaitMiddleware. It wraps a
+    BuildPending in a task group's exception group beside "No response returned." (load gate
+    2026-12-23: the first build_wait answered that request 500)."""
+
+    async def dispatch(self, request, call_next):
+        return await call_next(request)
+
+
 def _app(build) -> FastAPI:
     app = FastAPI()
 
@@ -37,6 +47,7 @@ def _app(build) -> FastAPI:
     def version() -> dict:
         return {"ok": True}
 
+    app.add_middleware(_Passthrough)
     app.add_middleware(BuildWaitMiddleware)
     return app
 

@@ -125,12 +125,16 @@ class BuildPending(BaseException):
 
 class _Yielding:
     """The request's switch: on until its response starts. Shared, not copied, by the worker
-    threads that copy the request's context, so turning it off reaches them."""
+    threads that copy the request's context, so turning it off reaches them. ``pending`` is the
+    build its last :class:`BuildPending` named: what the request awaits whatever became of the
+    exception on its way out (a BaseHTTPMiddleware wraps it in an exception group beside "No
+    response returned.")."""
 
-    __slots__ = ("on",)
+    __slots__ = ("on", "pending")
 
     def __init__(self) -> None:
         self.on = True
+        self.pending: Optional[Flight] = None
 
     def stop(self) -> None:
         """The response has started: waits from here on block as before."""
@@ -157,17 +161,12 @@ def yielding() -> Iterator[_Yielding]:
         _YIELDING.reset(token)
 
 
-def _yields() -> bool:
-    """Whether a wait here raises :class:`BuildPending` (inside :func:`yielding`, before the
-    response started)."""
-    state = _YIELDING.get()
-    return state is not None and state.on
-
-
 def wait_for(flight: Flight) -> None:
-    """Wait for ``flight``, or raise :class:`BuildPending` inside :func:`yielding`: for a caller
-    with its own single-flight build (Player's Mine pages)."""
-    if not flight.is_set() and _yields():
+    """Wait for ``flight``, or raise :class:`BuildPending` inside :func:`yielding` before the
+    response started: for a caller with its own single-flight build (Player's Mine pages)."""
+    state = _YIELDING.get()
+    if not flight.is_set() and state is not None and state.on:
+        state.pending = flight
         raise BuildPending(flight)
     flight.wait()
 

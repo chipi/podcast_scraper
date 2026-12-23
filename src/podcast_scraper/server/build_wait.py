@@ -28,20 +28,6 @@ MAX_WAITS = 50
 WAIT_TIMEOUT_S = 300.0
 
 
-def _pending(exc: BaseException) -> Optional[perf_cache.BuildPending]:
-    """The :class:`BuildPending` ``exc`` is, or the one it groups alone (a task group's)."""
-    if isinstance(exc, perf_cache.BuildPending):
-        return exc
-    if isinstance(exc, BaseExceptionGroup):
-        match, rest = exc.split(perf_cache.BuildPending)
-        if match is not None and rest is None:
-            leaf: BaseException = match
-            while isinstance(leaf, BaseExceptionGroup):
-                leaf = leaf.exceptions[0]
-            return leaf if isinstance(leaf, perf_cache.BuildPending) else None
-    return None
-
-
 class BuildWaitMiddleware:
     """Pure ASGI. Inside the access log, so a request that waited logs once, with its whole time."""
 
@@ -52,27 +38,13 @@ class BuildWaitMiddleware:
         if scope.get("type") != "http" or scope.get("method") not in ("GET", "HEAD"):
             await self.app(scope, receive, send)
             return
-        started = False
-
-        async def guarded(message: Any) -> None:
-            nonlocal started
-            if message["type"] == "http.response.start":
-                started = True
-                state.stop()
-            await send(message)
-
         attempt_receive = receive
         for _ in range(MAX_WAITS):
-            with perf_cache.yielding() as state:
-                try:
-                    await self.app(scope, attempt_receive, guarded)
-                    return
-                except BaseException as exc:  # noqa: BLE001 - re-raised unless it is ours
-                    pending = _pending(exc)
-                    if pending is None or started:
-                        raise
+            pending = await self._attempt(scope, attempt_receive, send)
+            if pending is None:
+                return
             try:
-                await asyncio.wait_for(pending.flight.wait_async(), WAIT_TIMEOUT_S)
+                await asyncio.wait_for(pending.wait_async(), WAIT_TIMEOUT_S)
             except asyncio.TimeoutError:
                 logger.warning(
                     "build_wait: a build ran past %.0f s; %s waits on a thread",
@@ -88,6 +60,33 @@ class BuildWaitMiddleware:
                 MAX_WAITS,
             )
         await self.app(scope, _replay(receive), send)
+
+    async def _attempt(self, scope: Any, receive: Any, send: Any) -> Optional[perf_cache.Flight]:
+        """Run the request once: ``None`` when it answered, else the build it must wait for.
+        Decided by what :func:`perf_cache.wait_for` recorded, not by the exception's shape: a
+        BaseHTTPMiddleware inside turns a BuildPending into an exception group, and an answer
+        made from one (a 500) is not sent."""
+        with perf_cache.yielding() as state:
+            sending = False
+
+            async def guarded(message: Any) -> None:
+                nonlocal sending
+                if message["type"] == "http.response.start":
+                    if state.pending is not None:
+                        return
+                    sending = True
+                    state.stop()
+                if sending:
+                    await send(message)
+
+            try:
+                await self.app(scope, receive, guarded)
+            except BaseException:  # noqa: BLE001 - re-raised unless a build is pending
+                if state.pending is None or sending:
+                    raise
+            if sending or state.pending is None:
+                return None
+            return state.pending
 
 
 def _replay(receive: Any) -> Any:
