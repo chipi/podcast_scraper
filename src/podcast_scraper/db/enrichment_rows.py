@@ -119,6 +119,12 @@ def left_out(corpus_root: Path, enricher_id: str) -> set[str]:
     return set(entry.get("left_out", []))
 
 
+def keep_pending(corpus_root: Path, enricher_id: str) -> None:
+    """Mark ``enricher_id`` pending before its run writes an output file, so a run stopped
+    before its publish leaves the next run to publish what landed; the publish clears it."""
+    _mark(corpus_root, enricher_id, landed=False)
+
+
 def take_unreadable(corpus_root: Path) -> bool:
     """Set an unreadable pending file aside (``<name>.unreadable``, the last one kept) and return
     ``True``: which enrichers it named is lost, so the caller publishes every enricher it runs.

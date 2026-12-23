@@ -10,6 +10,7 @@ state machine + the integration of every chunk-1 module.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 from pathlib import Path
 
@@ -565,6 +566,83 @@ def test_a_cancelled_run_stops_before_the_next_bundle(tmp_path: Path) -> None:
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(cancel_during_the_first_body())
     assert sorted(p.name for p in tmp_path.rglob("*.sleeper.json")) == []
+
+
+def test_an_envelope_that_lands_after_its_run_is_cancelled_is_published_by_the_next_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A cancel of the run task while an envelope write runs on its worker thread: the thread
+    finishes and the file lands, but the run never publishes it. The next run reads the file as
+    current (its GI is unchanged) and skips the episode, so unless it publishes anyway, the rows
+    keep the build from before that file (batch 4 item 53)."""
+    import threading
+
+    from podcast_scraper.db import enrichment_rows
+    from podcast_scraper.enrichment import executor as executor_module
+
+    monkeypatch.setattr(executor_module, "corpus_served_from_rows", lambda: False)
+    monkeypatch.setattr(executor_module, "pipeline_is_configured", lambda: True)
+    published: list[str] = []
+
+    def record(_root: Path, enricher_id: str, **_kw) -> str:
+        published.append(enricher_id)
+        return "published"
+
+    monkeypatch.setattr(enrichment_rows, "publish_after_run", record)
+    real_write = executor_module.write_json_atomic
+    writing, release = threading.Event(), threading.Event()
+
+    def held_write(*a, **kw) -> None:
+        writing.set()
+        release.wait(5)
+        real_write(*a, **kw)
+
+    monkeypatch.setattr(executor_module, "write_json_atomic", held_write)
+    enricher = _OkEnricher(_manifest("writer", scope=EnricherScope.EPISODE, writes="writer.json"))
+    gi = tmp_path / "metadata" / "0001 - ep.gi.json"
+    gi.parent.mkdir(parents=True, exist_ok=True)
+    gi.write_text('{"nodes": []}', encoding="utf-8")
+    bundles = [dataclasses.replace(_bundle(tmp_path), gi_path=gi)]
+
+    async def cancel_during_the_write() -> None:
+        task = asyncio.ensure_future(
+            _build_executor(tmp_path, enrichers=[enricher]).run(episode_bundles=bundles)
+        )
+        while not writing.is_set():
+            await asyncio.sleep(0.01)
+        task.cancel()
+        release.set()
+        await task
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(cancel_during_the_write())
+    landed = tmp_path / "metadata" / "enrichments" / "0001 - ep.writer.json"
+    for _ in range(500):
+        if landed.is_file():
+            break
+        threading.Event().wait(0.01)
+    assert landed.is_file() and published == []
+    assert enrichment_rows.pending(tmp_path) == {"writer"}
+    monkeypatch.setattr(executor_module, "write_json_atomic", real_write)
+    asyncio.run(_build_executor(tmp_path, enrichers=[enricher]).run(episode_bundles=bundles))
+    assert published == ["writer"]
+
+
+def test_without_a_pipeline_database_an_envelope_write_marks_nothing_pending(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No publish could clear the mark, so none is written (batch 4 item 53)."""
+    from podcast_scraper.db import enrichment_rows
+    from podcast_scraper.enrichment import executor as executor_module
+
+    monkeypatch.setattr(executor_module, "corpus_served_from_rows", lambda: False)
+    monkeypatch.setattr(executor_module, "pipeline_is_configured", lambda: False)
+    enricher = _OkEnricher(_manifest("writer", scope=EnricherScope.EPISODE, writes="writer.json"))
+    asyncio.run(
+        _build_executor(tmp_path, enrichers=[enricher]).run(episode_bundles=[_bundle(tmp_path)])
+    )
+    assert (tmp_path / "metadata" / "enrichments" / "0001 - ep.writer.json").is_file()
+    assert not enrichment_rows.pending_path(tmp_path).exists()
 
 
 def test_operator_config_expected_duration_overrides_manifest(tmp_path: Path) -> None:
