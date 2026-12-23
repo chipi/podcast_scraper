@@ -487,8 +487,8 @@ JSONB column's keys on the 134 items (per sidecar kind and enricher). Then `surf
 | `search_chunks` | seqs, offsets | yes (ad-free) | above: 156 over, 360 after |
 | `insights` | FK to the document, `position_hint` | 2 deleted | the rest have no seq or offset: not moved; their dependents in the next rows |
 | `insight_support`, `insight_attribution`, `insight_mentions` | FKs to the deleted insights and evidence (cascade) | 7 support rows (the 2 insights' 2 among them), 1 attribution, 20 mentions | deleted through `ctx.rows` before their parents, as 0082 does (below) |
-| `cluster_members`, `clusters.member_count`, `canonical_insight_members`, `canonical_insights` | FKs to insights | 0 rows on the 2 insights | none to write; a row found at apply time is a refusal, as in 0082 |
-| `embeddings` (kind `insight`, `quote`, `transcript`), `nli_scores` | text ids, no FK | 2 `insight` and 7 `quote` rows; `nli_scores` 0; the deleted chunks' `transcript` rows are counted by the dry run | left for the targeted index step (rung 3), as 0082 left its 5 (below) |
+| `cluster_members`, `clusters.member_count`, `canonical_insight_members`, `canonical_insights` | FKs to insights | 0 rows on the 2 insights | as 0082: a `cluster_members` row found at apply time is deleted and its cluster's `member_count` lowered; a canonical row is a refusal |
+| `embeddings` (kind `insight`, `quote`, `transcript`), `nli_scores` | text ids, no FK | 2 `insight` and 7 `quote` rows; `nli_scores` 0; the deleted chunks' `transcript` rows: reported by m0085's dry run, not yet measured | left for the targeted index step (rung 3), as 0082 left its 5 (below) |
 | `podcast_word_timings.words` | one list per raw segment: `[start, end, word, p]` | yes, 123 raw documents | dropped segments' lists removed and the list re-indexed; trimmed segments' wholly cut words removed |
 | `podcast_ad_maps.body` | `source_length`, `chars_removed`, `excised_ranges` (raw character ranges) and `excised_texts`, pre- and post-roll cut points | yes, 132 of the 134 maps (273 and 2974 untouched) | `source_length` less the removed characters; each range and cut point after a cut shifts by the characters removed before it; items 503 and 2601 shrink range 2, and items 273 and 2974 are left untouched (below) |
 | `item_sidecars` kind `turns` | `segment_idx` lists, `char_start`/`char_end` on the raw body, `source.segments_sha256` | yes, 132 | re-derived for the cut items through `stage_hooks.turns_document_from_rows` (below) |
@@ -505,7 +505,8 @@ Measured on `rhx_clone_rebuild4`:
   - Those counts leave out the 2 timing words whose text normalises to no spoken word (a
     punctuation token), counted by where they sit (`surface_checks.py`): 1 outside every cut and
     1 at a cut's edge, 0 inside a cut. **The rule:** an empty word is removed only when the nearest
-    worded neighbours on both sides are cut; otherwise it is kept. Both are kept.
+    worded neighbours it has (one at a list end, else two) are all wholly cut; otherwise it is
+    kept. A partly cut neighbour counts as kept. Both are kept.
 - **Excised ranges are raw-body character ranges:** 47 of 48 ranges equal the raw body's
   `[a, b)`. The 48th is item 273's first range.
 - **The 2 ad maps whose `source_length` is not the raw length** (`admap_cause.py`):
@@ -630,8 +631,8 @@ Measured on `rhx_clone_rebuild4`:
     - No row's segment is dropped or trimmed.
   - **The hashes already differ from today's rows** (`verdict_coord.py`, which hashes each
     variant's segments within 10 seqs of a row's `segment_idx` and prints the matches):
-    - on the first 6 rows of Public's 0072 file that carry a `segment_idx`, 1 matches, at its
-      own seq in both variants;
+    - on the first 6 rows of Public's 0072 file that carry a `segment_idx` (`--first 6`), 1
+      matches, at its own seq in both variants;
     - item 2325's row matches no segment in either variant.
 
     So the files record what the reviewer read at their `reviewed_commit`, before later
@@ -649,18 +650,28 @@ Measured on `rhx_clone_rebuild4`:
     before its parent, with `item=` on a table without `item_id`, as 0082 does (the framework
     refuses a delete that would carry rows away by cascade).
   - `cluster_members`, `canonical_insight_members`, `canonical_insights` (as representative):
-    0 rows. No `clusters.member_count` is lowered. A row found at apply time is a refusal, as in
-    0082.
+    0 rows on the clone, so no `clusters.member_count` is lowered there. At apply time 0085
+    handles them as 0082 does (`m0082_adfree_cut_on_rows.py`, the reviewed plan):
+    - a `cluster_members` row is deleted and its cluster's `member_count` lowered;
+    - 0082's refusals hold: a cluster whose `member_count` is not its member count, or one left
+      empty;
+    - a `canonical_insight_members` or `canonical_insights` row naming a deleted insight is a
+      refusal.
+  - The script's insight and evidence ids are the record's 2 and 7, written into it.
   - `embeddings`: 2 `insight` rows and 7 `quote` rows; `nli_scores`: 0. The table has no foreign
     key and is insert-only for a migration (`PROJECTED_RECEIPTS`, `upgrade/rows.py`). So these
     rows stay, unreferenced, until the targeted index step (rung 3) drops them, as 0082 left its
     5 `insight` rows. Until then `corpus_checks`' `natural_id_refs` check reports them. The
-    `transcript` rows of the chunks the cut deletes are in the same position; the dry run counts
-    them, since the 156 chunks are not yet split into rebounded and deleted.
+    `transcript` rows of the chunks the cut deletes are in the same position. m0085's dry run
+    will report their count (no script here measures it),
+    because the 156 chunks are not yet split into rebounded and deleted.
 - **Enrichment outputs:** `insight_density` and `insight_sentiment` list insight ids, so the 2
   deleted insights leave entries behind. **Ruled (database and Eval, 2026-12-23): ladder rung
   4.** After the apply, the two enrichers are re-run, outside the migration's transaction.
-  - **Both are deterministic.** `insight_density` works from the insights' positions;
+  - **Both are deterministic.** `insight_density` splits each insight's supporting quotes by
+    their start time into thirds of the episode, falling back to `position_hint` order only when
+    times are missing. A cut moves offsets, not times, so on the items that keep their insights
+    its output does not change;
     `insight_sentiment` uses VADER's bundled lexicon, with no model download and no network
     (Common `stages/enrichment/enrichers/`).
   - **The route:** they are Common's enrichers, so a Public migration cannot call them
@@ -676,9 +687,33 @@ Measured on `rhx_clone_rebuild4`:
     the deleted insights' entries go, plus the counts that follow from them, and no deleted
     insight id is left. On every other re-run item the output is unchanged. Anything else that
     moves stops the run, to be reported.
-  - **Open for database:** the nightly's enrich also sees these items as stale, for every
-    enricher it runs. Whether the nightly re-runs any non-deterministic enricher on them is not
-    checked here.
+  - **What the stale set can set off** (database's questions, answered from Public and Common's
+    code; prod's installed packages and profile are not checked here):
+    - **Every enricher and its tier** (each manifest's `tier`):
+      - deterministic: `topic_cooccurrence_corpus` (Public); `grounding_rate`,
+        `guest_coappearance`, `insight_density`, `insight_sentiment` (Common stages);
+        `news_connection`, `temporal_velocity`, `topic_theme_clusters` (Common intelligence);
+      - ML: `topic_consensus`, CPU-local MiniLM and DeBERTa through an injected provider, with a
+        pair cache;
+      - embedding: `topic_similarity`;
+      - web: `org_web`, `person_web`;
+      - LLM: none.
+    - **Per-item staleness reaches episode-scope enrichers only.** The episode-scope ones are
+      `insight_density` and `insight_sentiment`, both deterministic. Corpus- and entity-scope
+      enrichers run once per enrich pass with every bundle, in the executor's second phase
+      (`enrichment/executor.py`, "Phase 2 — corpus-scope"). So they run on every nightly pass
+      whatever an item's staleness, and 0085 adds no run of them. I read that phase, but I did
+      not trace `_run_phase` for a corpus-level skip.
+    - **The nightly:** when the profile sets `enrichment.enabled`, the pipeline queues one
+      `corpus_enrichment` job after it finishes (`workflow/orchestration.py`,
+      `_maybe_spawn_enrichment_after_pipeline`). It passes `--with-ml` when the profile enables
+      an enricher with a `provider_requirement`. Whether prod's profile enables enrichment, and
+      with which enrichers, is in prod's configuration, which I have not read.
+    - **Database's run step** (2026-12-23): `enrich --only insight_density,insight_sentiment`,
+      limited by id to items 1013 and 3407. **The CLI has no item filter today:** its flags are
+      `--output-dir`, `--only`, `--skip`, `--corpus-only`, `--force`, `--dry-run`, the
+      re-enable pair and the profile and tier flags (`enrichment/cli.py`). Without one, the run
+      covers every item stale for those two enrichers. How to limit it is open with database.
 
 Readers outside this repo (Common at 52ac36d0, read only): `insight_stage/episode.py` reads the
 stored ad map, for a run counter only (above); `gi/ad_regions.py` writes ad maps and reads none;
