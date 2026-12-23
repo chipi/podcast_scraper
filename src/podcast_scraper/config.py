@@ -790,7 +790,7 @@ class Config(BaseModel):
         metadata_subdirectory: Optional subdirectory for metadata files.
         generate_summaries: Generate episode summaries using AI models.
         summary_provider: Summary generation provider ("transformers" or "openai").
-        summary_model: Model identifier for MAP-phase summarization.
+        summary_model: MAP-phase model for the transformers provider (see the field).
         summary_reduce_model: Optional separate model for REDUCE-phase summarization.
         summary_device: Device for model execution ("cpu", "cuda", "mps", or None).
         summary_batch_size: Batch size for episode-level parallel processing (episodes in parallel).
@@ -4016,11 +4016,24 @@ class Config(BaseModel):
         description=(
             "When summary_mode_id is set, controls precedence between the promoted "
             "ModeConfiguration and explicit config fields. "
-            "'mode' = mode overrides config; 'config' = config overrides mode. "
-            "Params dict passed at runtime always overrides both."
+            "'mode' = mode overrides config; 'config' = config overrides mode, and the mode "
+            "fills what config leaves unset. Params dict passed at runtime always overrides "
+            "both. summary_mode_id defaults to the PROD mode, so when neither it nor this field "
+            "is set and summary_model or summary_reduce_model is, the set model wins ('config')."
         ),
     )
-    summary_model: Optional[str] = Field(default=None, alias="summary_model")
+    summary_model: Optional[str] = Field(
+        default=None,
+        alias="summary_model",
+        description=(
+            "MAP-phase model for the transformers summary provider (an alias such as "
+            "'pegasus-cnn' or a HuggingFace id); LLM providers read their own "
+            "<provider>_summary_model. It wins over the default mode; an explicitly set "
+            "summary_mode_id wins over it unless summary_mode_precedence is 'config'. With no "
+            "mode and no model the map model is Pegasus-CNN, which is not production's: "
+            "production's is the PROD mode's (PROD_DEFAULT_SUMMARY_MODE_ID)."
+        ),
+    )
     # Optional separate model for reduce phase (e.g., BART for map, LED for reduce).
     # If not set, the same model is used for both map and reduce.
     summary_reduce_model: Optional[str] = Field(

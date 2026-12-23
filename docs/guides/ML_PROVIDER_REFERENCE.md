@@ -226,7 +226,7 @@ The system dynamically selects a synthesis strategy based on the total token cou
   * `long-fast`: `allenai/led-base-16384` (16k context, ~1GB). The REDUCE model of both modes above, and the fallback when neither a mode nor `summary_reduce_model` is set.
   * `long`: `allenai/led-large-16384` (16k context, ~2.5GB)
 
-The default `summary_mode_id` is `ml_bart_led_autoresearch_v1`. While a mode is set, the mode's models override `summary_model` and `summary_reduce_model`, unless `summary_mode_precedence` is `config`.
+The default `summary_mode_id` is `ml_bart_led_autoresearch_v1`. The default mode never overrides a model you set: with `summary_model` or `summary_reduce_model` set and both `summary_mode_id` and `summary_mode_precedence` left unset, your model wins and the mode fills only what you leave unset. A mode you set yourself overrides your models, unless `summary_mode_precedence` is `config`.
 
 ---
 

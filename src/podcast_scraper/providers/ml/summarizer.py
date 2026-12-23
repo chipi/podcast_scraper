@@ -393,7 +393,7 @@ DEFAULT_SUMMARY_MODELS = {
     "fast": "sshleifer/distilbart-cnn-12-6",
     # PEGASUS-large (trained for summarization ~2.5GB), 1024 tokens
     "pegasus": "google/pegasus-large",
-    # PEGASUS-CNN (production baseline, trained on CNN/DailyMail ~2.5GB), 1024 tokens
+    # PEGASUS-CNN (trained on CNN/DailyMail ~2.5GB), 1024 tokens; the fallback map model
     "pegasus-cnn": "google/pegasus-cnn_dailymail",
     # PEGASUS-xsum (short summaries ~2.5GB), 1024 tokens
     "pegasus-xsum": "google/pegasus-xsum",
@@ -401,7 +401,7 @@ DEFAULT_SUMMARY_MODELS = {
     "long": "allenai/led-large-16384",
     # LED-large alias (explicit name for clarity)
     "long-large": "allenai/led-large-16384",
-    # LED-base (long docs 16k tokens, ~1GB), NO chunking (production baseline reduce model)
+    # LED-base (long docs 16k tokens, ~1GB), NO chunking; the fallback reduce model
     "long-fast": "allenai/led-base-16384",
     # LongT5 (8k tokens, ~1GB/2.5GB), medium-long docs
     "longt5-base": "google/long-t5-tglobal-base",
@@ -531,15 +531,35 @@ def remove_sponsor_blocks(text: str) -> str:
     return _remove(text)
 
 
+def effective_mode_precedence(cfg: Any) -> str:
+    """``summary_mode_precedence``, except that a mode nobody chose never overrides a model someone
+    did (batch 4 item 32).
+
+    ``summary_mode_id`` defaults to the PROD mode and the precedence to ``mode``, so an explicit
+    ``summary_model`` or ``summary_reduce_model`` was replaced by the default mode's models with no
+    word. With the mode id and the precedence both left at their defaults and a model set, the set
+    model wins (``config``: the mode still fills what the config leaves unset). A mode or a
+    precedence set explicitly decides as documented.
+    """
+    precedence = str(getattr(cfg, "summary_mode_precedence", "mode") or "mode")
+    fields_set = getattr(cfg, "model_fields_set", None)
+    if not isinstance(fields_set, (set, frozenset)):
+        return precedence
+    if "summary_mode_precedence" in fields_set or "summary_mode_id" in fields_set:
+        return precedence
+    if getattr(cfg, "summary_model", None) or getattr(cfg, "summary_reduce_model", None):
+        return "config"
+    return precedence
+
+
 def select_summary_model(cfg) -> str:
-    """Select MAP-phase model based on configuration.
+    """Select the MAP-phase model: the chunk summarizer.
 
-    Defaults to Pegasus-CNN for production quality chunk summarization
-    (baseline_ml_prod_authority_v1). This is the MAP model used to summarize
-    individual chunks.
-
-    Note: Tests typically use "facebook/bart-base" (smaller, faster) for speed,
-    but production defaults to "google/pegasus-cnn_dailymail" (production baseline).
+    In order: an explicit ``summary_model`` when the effective precedence is ``config``
+    (:func:`effective_mode_precedence`); else the mode's map model when ``summary_mode_id`` is
+    set (by default the PROD mode, ``PROD_DEFAULT_SUMMARY_MODE_ID``); else ``summary_model``;
+    else Pegasus-CNN (``google/pegasus-cnn_dailymail``), the fallback when there is neither a mode
+    nor a model. Pegasus-CNN is not what production runs: the PROD mode's map model is.
 
     Args:
         cfg: Configuration object with summary_model field
@@ -547,7 +567,7 @@ def select_summary_model(cfg) -> str:
     Returns:
         Model identifier string (resolved from DEFAULT_SUMMARY_MODELS if key provided)
     """
-    mode_precedence = getattr(cfg, "summary_mode_precedence", "mode")
+    mode_precedence = effective_mode_precedence(cfg)
     if mode_precedence == "config" and cfg.summary_model:
         model_key = cast(str, cfg.summary_model)
         return resolve_model_name(model_key)
@@ -568,7 +588,7 @@ def select_summary_model(cfg) -> str:
         model_key = cast(str, cfg.summary_model)
         return resolve_model_name(model_key)
 
-    # Default to Pegasus-CNN for MAP phase (production baseline: baseline_ml_prod_authority_v1)
+    # No mode and no model: Pegasus-CNN.
     default_model = DEFAULT_SUMMARY_MODELS.get("pegasus-cnn")
     if not default_model:
         raise ValueError("DEFAULT_SUMMARY_MODELS['pegasus-cnn'] is not defined")
@@ -576,15 +596,11 @@ def select_summary_model(cfg) -> str:
 
 
 def select_reduce_model(cfg, _default_model_name: str) -> str:
-    """Select reduce-phase model based on configuration.
+    """Select the REDUCE-phase model: the final summarizer over the chunk summaries.
 
-    Defaults to LED-base for accurate, long-context final summarization
-    (baseline_ml_prod_authority_v1). This hybrid approach is the production baseline:
-    - MAP with Pegasus-CNN (production-optimized chunk summaries)
-    - REDUCE with LED-base (accurate, handles long combined summaries without hallucination)
-
-    If ``cfg.summary_reduce_model`` is not set, defaults to LED-base instead
-    of falling back to the map model. This provides the production baseline quality by default.
+    In the same order as :func:`select_summary_model`: an explicit ``summary_reduce_model`` when
+    the effective precedence is ``config``; else the mode's reduce model; else
+    ``summary_reduce_model``; else LED-base (``allenai/led-base-16384``), not the map model.
 
     Args:
         cfg: Configuration object with summary_reduce_model field
@@ -594,7 +610,7 @@ def select_reduce_model(cfg, _default_model_name: str) -> str:
         Model identifier string (resolved from DEFAULT_SUMMARY_MODELS if key provided)
     """
     reduce_key = getattr(cfg, "summary_reduce_model", None)
-    mode_precedence = getattr(cfg, "summary_mode_precedence", "mode")
+    mode_precedence = effective_mode_precedence(cfg)
     if mode_precedence == "config" and reduce_key:
         reduce_key = cast(str, reduce_key)
         return resolve_model_name(reduce_key)
@@ -617,7 +633,7 @@ def select_reduce_model(cfg, _default_model_name: str) -> str:
         # Use resolve_model_name for consistent alias resolution and raw HF ID passthrough
         return resolve_model_name(reduce_key)
 
-    # Default to LED-base for reduce phase (production baseline: baseline_ml_prod_authority_v1)
+    # No mode and no reduce model: LED-base.
     default_model = DEFAULT_SUMMARY_MODELS.get("long-fast")
     if not default_model:
         raise ValueError("DEFAULT_SUMMARY_MODELS['long-fast'] is not defined")

@@ -1245,7 +1245,7 @@ class MLProvider(ExtensibleProvider):
         effective_map_params = self.cfg.summary_map_params
         effective_reduce_params = self.cfg.summary_reduce_params
         effective_tokenize = self.cfg.summary_tokenize
-        mode_precedence = getattr(self.cfg, "summary_mode_precedence", "mode")
+        mode_precedence = summarizer.effective_mode_precedence(self.cfg)
 
         default_word_chunk_size = self.cfg.summary_word_chunk_size
         default_word_overlap = self.cfg.summary_word_overlap
