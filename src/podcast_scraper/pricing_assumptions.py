@@ -265,7 +265,9 @@ def format_status_report(
     lines.append(f"Configured path: {configured_path!r}")
     payload, resolved = get_loaded_table(configured_path, cwd=cwd)
     if resolved is None:
-        lines.append("Resolved file: (not found — no rates are loaded, so cost estimates are unpriced)")
+        lines.append(
+            "Resolved file: (not found — no rates are loaded, so cost estimates are unpriced)"
+        )
         return "\n".join(lines) + "\n"
     lines.append(f"Resolved file: {resolved}")
     if payload:
