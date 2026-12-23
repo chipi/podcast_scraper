@@ -325,6 +325,11 @@ Tests: `test_summary_prose_readers.py`, 33 cases. On 6a8d22623 (commit 4), 16 fa
 (before item 64), 14 failed, each a prose case or a test of the new flag: every no-prose case that
 does not read the new flag passes there. After: 33 passed.
 
+**The long form, the operator's decision of 2026-12-23** (relayed by Database): `summary_long` is
+generated and stored (rows `type_attrs` key `summary_long`, API `summary_long_text`) and shown
+nowhere for now; where it is used comes later (backlog item 78). Checked at 68498cdd4: no Public
+reader displays it, and the API field does not exist yet.
+
 **The search row (commit 5).** The `summary_short:<scope>` row keeps its id and `source_id`. Its
 text is the prose where the episode has prose, else today's `short_summary`. The incremental index
 therefore re-embeds only the episodes whose text changed.
