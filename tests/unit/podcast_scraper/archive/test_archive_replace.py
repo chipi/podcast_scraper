@@ -39,12 +39,14 @@ def _key(guid: str = GUID, ext: str = ".mp3") -> str:
 
 class _FakeBackend:
     """Stores bytes by key; ``replace`` follows the real contract: it writes, or it changes nothing.
-    ``fail`` makes it write nothing; ``raises`` makes it raise; ``on_replace`` runs first."""
+    ``fail`` makes it write nothing; ``raises`` makes it raise; ``on_replace`` runs first.
+    ``unreadable`` set makes ``stat`` answer ``None``, as a cold object that cannot be read."""
 
     def __init__(self, preloaded: Optional[Dict[str, bytes]] = None, **opts: Any) -> None:
         self.store: Dict[str, bytes] = dict(preloaded or {})
         self.replace_calls: List[str] = []
         self.opts = opts
+        self.unreadable = False
 
     def exists(self, rel_key: str) -> bool:
         return rel_key in self.store
@@ -54,6 +56,8 @@ class _FakeBackend:
         return len(blob) if blob else None
 
     def stat(self, rel_key: str) -> Optional[ColdStat]:
+        if self.unreadable:
+            return None
         blob = self.store.get(rel_key)
         return ColdStat(len(blob), "2026-08-25T03:00:00Z") if blob else None
 
@@ -172,7 +176,7 @@ class TestGroupA:
         _run(tmp_path, "run_20260301-000000_bb", NEW)
         backend = _FakeBackend({_key(): OLD})
         entries = rp.plan_replace(str(tmp_path), backend)
-        setattr(backend, "stat", lambda rel_key: None)
+        backend.unreadable = True
         rp.apply_replace(str(tmp_path), backend, entries)
         assert entries[0].status == rp.REFUSED and "cannot be read" in entries[0].reason
         assert backend.replace_calls == [] and backend.store == {_key(): OLD}
