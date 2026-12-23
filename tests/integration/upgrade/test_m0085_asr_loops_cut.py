@@ -43,6 +43,7 @@ from podcast_scraper.db.schema import (
 )
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.stage_hooks import PipelineHooks
+from podcast_scraper.transcription import asr_loops
 from podcast_scraper.upgrade.migrations import m0085_asr_loops_cut as m
 from podcast_scraper.upgrade.rows import (
     migrator_engine,
@@ -1776,6 +1777,61 @@ def test_verify_fails_when_a_clusters_count_is_not_its_members(
     monkeypatch.setattr(m._ItemCut, "_write_ruled", two_too_high)
     with pytest.raises(VerifyFailed, match=r"cluster \d+/\d+: count 3"):
         _run(migrator, _migration(w))
+
+
+# -- the character map of a trimmed segment
+
+
+def _repeated_tail() -> Tuple[List[str], Dict[int, Optional[str]]]:
+    """A segment of three copies of one unit, of which the cut removes the first two (it runs in
+    from the segment before): what is kept, the third copy, is also what is removed, twice."""
+    segs = [
+        asr_loops.Segment(0, "Host: before the loop", 0, 900, "Host"),
+        asr_loops.Segment(1, f" {U} {U} {U}", 1000, 1900, None),
+        asr_loops.Segment(2, "\nHost: after the loop", 2000, 2900, "Host"),
+    ]
+    first, last = 3, 14  # the words of the first two copies, after the three of seg 0
+    plan = asr_loops.plan_cut(segs, first, last)
+    assert plan == {1: f" {U}"}
+    return [s.text or "" for s in segs], plan
+
+
+def _edit_of_repeated_tail() -> m._Edit:
+    texts, plan = _repeated_tail()
+    return m._Edit("t", texts, plan)
+
+
+def test_an_edit_keeps_the_third_copy_the_planner_kept_not_the_first_it_equals() -> None:
+    cut = _edit_of_repeated_tail()
+    base = cut.old_start[1]
+    assert [cut.kept(base + i) for i in (0, 1, 25, 26, 52, 53, 77)] == [
+        True,
+        False,
+        False,
+        False,
+        False,
+        True,
+        True,
+    ]
+    assert cut.inside_removed(base + 30)
+
+
+def test_chunk_offsets_in_the_kept_tail_of_an_edit_follow_the_kept_characters() -> None:
+    cut = _edit_of_repeated_tail()
+    assert cut.local_start(1, 53) == 1  # the third copy starts one character into the segment
+    assert cut.local_end(1, 78) == 1 + len(U)
+    assert cut.local_start(1, 30) == 1  # inside the removed copies: the first kept character after
+    assert cut.local_end(1, 30) == 1  # ... and the last one before
+
+
+def test_an_ad_map_range_and_point_in_the_kept_tail_of_an_edit_follow_the_kept_characters() -> None:
+    cut = _edit_of_repeated_tail()
+    base, new_base = cut.old_start[1], cut.new_start[1]
+    assert cut.body_start(base + 53) == new_base + 1
+    assert cut.body_end(base + 78) == new_base + 1 + len(U)
+    # A range that is the kept tail alone keeps its length; one over the removed copies is cut away.
+    assert cut.body_end(base + 78) - cut.body_start(base + 53) == len(U)
+    assert cut.body_end(base + 53) == new_base + 1
 
 
 # -- the shipped constants and the list
