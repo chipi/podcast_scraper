@@ -1,6 +1,6 @@
 # RFC-141: Non-text content types
 
-- **Status**: Draft
+- **Status**: Accepted (2026-12-23); not built
 - **Date**: 2026-12-23
 - **Authors**: Marko Dragoljevic
 - **Stakeholders**: the maintainers (decide the open questions and the amendments in "Changes to
@@ -461,7 +461,7 @@ for a new process and not the app-only one:
   this engine.
 
 A worker that reads the corpus also needs `corpus_ro` (`init_corpus_engine`, `db/engines.py:252`).
-Whether `SchedulerService` and the job runner start with no app is open question 12.
+`SchedulerService` runs with no app, and the worker runs data jobs only (open question 12, decided).
 
 A data job is a new field, `Extension.data_jobs: Mapping[str, DataJob]`, with
 `DataJob = Callable[[JobRun], None]`. `JobRun` carries `name`, `corpus_root`, `attempt` and a
@@ -778,8 +778,8 @@ needs restoring.
 
 ## Open questions
 
-Each question says what would decide it. Twelve questions are numbered; six are open (1, 2, 5, 6,
-9, 12) and six are decided (3, 4, 7, 8, 10, 11). The decided ones stay listed so the numbers other
+Each question says what would decide it. Twelve questions are numbered; five are open (1, 2, 5, 6,
+9) and seven are decided (3, 4, 7, 8, 10, 11, 12). The decided ones stay listed so the numbers other
 sections cite keep meaning.
 
 1. **Item grain: measurement.** File grain is the proposal: one item per dataset,
@@ -817,18 +817,23 @@ sections cite keep meaning.
     decision 2). The downstream data consumer tells such places apart in its own catalogue. A
     qualified id is rejected, because it would stop a text mention matching the entity and so empty
     R8's mention clause.
-12. **The worker without routes.** §7 says which engines the worker opens. The code does not show
-    whether `SchedulerService` (`server/scheduler.py:277`), which is built per FastAPI app, can run
-    with no app: its spawn callback and the extension `JobRunner` take the app
-    (`server/scheduler.py:590`, `extensions.py:71`). A spike in phase 1a decides it.
+12. **The worker without routes. Decided: the worker runs `data_jobs` only.**
+    `SchedulerService(corpus_root, operator_yaml, spawn)` takes no app
+    (`server/scheduler.py:277`). A spike started it in a process with no FastAPI app and a spawn of
+    its own, and on the next minute it fired a job of an extension's kind with `app=None`. Only the
+    server's spawn callback is bound to an app (`make_app_spawn_callback`,
+    `server/scheduler.py:590`): it needs the app's event loop for the platform's pipeline and
+    enrichment kinds. An existing `JobRunner` (`extensions.py:71`) receives the app and may read
+    `app.state`, so `job_kinds` stay in the app process. A `DataJob` takes a `JobRun` and no app
+    (§7), so the worker needs no app and no fallback such as a CLI on cron.
 
 ## Not covered
 
 - **Not measured:** every R9 number is a target. No row of this design has run on a database. The
   cost of keeping superseded value rows (§6) and the choice of file grain (open question 1) are not
   measured either.
-- **Not settled:** whether the scheduler and the extension job runner start in a process with no app
-  (open question 12). Only the engine facts in §7 come from the code.
+- **Spike only:** the scheduler without an app (open question 12) was shown by a throwaway script,
+  not a test. Phase 1a's R7 test is what proves the worker.
 - **Not designed:** geometry and point-in-polygon (R10); the type filter and `listed_in_reads` for
   data types in catalog and API reads beyond what §10 states (R11); the player and viewer cards for
   data items; MCP tools over data; a retention sweep's schedule.
