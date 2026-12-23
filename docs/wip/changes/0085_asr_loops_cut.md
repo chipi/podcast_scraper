@@ -751,6 +751,53 @@ not measured).
 gated on the plan only". S1n, S1c and S12 are not measured on rows, and this record does not
 claim them.
 
+## 4b. Eval registration (2026-12-23)
+
+Registered by the eval session on §1 to §4 at 88c5281eb, after both step-5 reads and their fixes
+(f4b76c219, 4fc39912b). The flagging rule is eval-data `projects/asr_loops/` at 28d40492 (the port
+reproduces it byte for byte; the cut's placement deviates on purpose, §4). Rulings this record
+already carries, as given: exact-stretch placement; 6667 cut (the operator, eval chat); later
+rounds with a cap of 3, all 8 stretches judged junk (the operator, database's chat); no cut across a
+join; the 3484 `and` cut; 273 and 2974 cut with their ad maps left for item 80 (the map is read
+for a run counter only); the four surface rulings.
+
+### Bars, measured on rhx_clone_rebuild4 before any prod step
+
+1. **Red then green:** the migration's tests fail before m0085 and pass after; §6 gives both shas.
+2. **The dry run reproduces §4 exactly:** the stretch words (6,905), words removed (6,906), raw
+   864 dropped, 55 trimmed and 3,294 renumbered, ad-free 858, 53 and 3,269, the later rounds per
+   item, the 2 insights and 7 quotes with 7 support, 1 attribution and 20 mention rows, and the
+   enrichment stale set. Any integer off by one fails, and the record comes back here.
+3. **The reference detector, re-run on the clone's rows after the apply,** flags exactly 1 of
+   the 134 (item 687, the stretch §4 leaves) and no item that was not flagged before.
+4. **Must not move, by digest:** every row of every item outside the 134 is identical before and
+   after, per table. Inside the 134, §4's list: unedited segments' text and times, `cleaned`
+   variants, other insights' rows, support and attribution, and each evidence row and chunk
+   naming the same words.
+5. **The SQL verifies of §4 pass:**
+   - each timing list's length equals its document's new raw segment count on all 123;
+   - timing words outside the cut are unchanged in value and place;
+   - every excised range covers the same raw text (the shrunk ranges of 503 and 2601 equal their
+     new `excised_texts` entries, with the ad-free body byte-identical);
+   - `chars_removed` follows its rule;
+   - 273's and 2974's maps are byte-identical before and after;
+   - no deleted insight id is left in any enrichment output.
+6. **Turns:** re-derived for the cut items through `turns_document_from_rows`, with 0 refusals
+   or each refusal listed. Re-deriving one uncut item reproduces its stored turns.
+7. **Enrichment:** the stale set holds only cut items. On 1013 and 3407 only the deleted
+   insights' entries and the counts that follow change. Every other re-run output is unchanged,
+   or the run stops.
+8. **The undo,** run on the clone after the apply, restores every table's digest to before.
+
+### Not covered by these bars
+
+- Prod: its rows, its installed packages and its enrichment profile. The apply-time refusals
+  check prod's rows; the prod run needs the operator's go, given in the acting session.
+- The precision of the 6667 cut and of edge remnants; the rule's precision on the longest
+  stretches is section 5 of ASR_HALLUCINATION.md, and later rounds were read by a person.
+- The search index and the 2 insight and 7 quote embeddings, left for the index step.
+- Item 80's map rebuild.
+
 ## 5. Acceptance
 
 _TODO._
