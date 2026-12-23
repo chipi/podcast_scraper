@@ -386,7 +386,38 @@ r3 (15); 3185 r2 (18); 3407 r2 (29); 3484 r2 (42). Their positions, `loop_words`
 (`rounds.jsonl`, raw): trims 53 in round 1 + 4 in later rounds = 57 edits. 2 segments are
 trimmed in two rounds (3407 seq 105 and 3484 seq 76, each in rounds 1 and 2) and count once;
 none is trimmed and then dropped: 57 − 2 = 55 trimmed. Drops: 807 + 57 = 864, no segment
-dropped twice.
+dropped twice. Ad-free: 8 of the raw edits have no ad-free segment with the same times and text
+(item 503 seq 376 trimmed and seqs 377-382 dropped; item 2601 seq 716 trimmed), so 864 − 6 = 858
+dropped and 55 − 2 = 53 trimmed.
+
+The step-5 checks that can fail (`0085_asr_loops_cut/reconcile_0085.py`, read-only, exit 1 on a
+failure):
+
+```text
+item 273: later rounds edit raw seqs [920, 921, 922, 923]; outside the judged stretches: none
+item 687: later rounds edit raw seqs [4, ..., 26, 71, ..., 86]; outside the judged stretches: none
+item 2565: later rounds edit raw seqs [12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23]; outside the judged stretches: none
+item 3185: later rounds edit raw seqs [27, 28, 29, 30, 31]; outside the judged stretches: none
+item 3407: later rounds edit raw seqs [105]; outside the judged stretches: none
+item 3484: later rounds edit raw seqs [76]; outside the judged stretches: none
+raw drops: round 1 807 + later 57 = 864; final 864
+raw trims: round 1 53 + later 4 = 57, less 2 repeat trims, less 0 trimmed then dropped = 55; final 55
+ad-free: raw 864 dropped / 55 trimmed, less the raw edits with no ad-free segment (6 / 2) = 858 / 53
+RECONCILE: PASS
+```
+
+- **Reconciliation:** the round sums, less repeat touches, against the final counts above.
+- **No trim left empty or label-only:** each trimmed segment must keep a word character past its
+  label prefix. A probe gives `False` for `'\nSPEAKER_02:'` and for `''`.
+- **Later rounds stay inside the operator's call:** every raw seq a later round edits must be
+  among the seqs the 8 judged stretches edited on the pre-fix sheet (the script's `JUDGED`). A copy
+  with seq 12 taken out of 2565's judged set prints
+  `FAIL item 2565: later rounds edit unjudged seqs [12]` and `RECONCILE: FAIL`.
+
+Why flagging and the cut differ on labels (Eval, 2026-12-23): the reference counts `SPEAKER_06`
+as words because the `_LABEL` strip in its `wer.py` (`^[A-Z][A-Za-z .'-]{0,40}:`) allows no digits
+or underscore. So flagging counts diarization labels, and stays as registered; the cut removes
+spoken words only.
 
 | Rows | Raw | Ad-free |
 | --- | --- | --- |
