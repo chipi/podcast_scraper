@@ -539,11 +539,18 @@ def step_apply(mig, a, log):
 
 
 def step_verify(mig, a, log):
-    rows = sql(
-        a.db,
-        "select kind, status, left(coalesce(result->'verify'->>'message',''),200) "
-        f"from corpus.migration_runs where natural_id='{mig['id']}' order by run_id;",
-    )
+    # Filtered here, not in the query: no value is put into the SQL text.
+    prefix = f"{mig['id']}|"
+    rows = [
+        r[len(prefix) :]
+        for r in sql(
+            a.db,
+            "select natural_id, kind, status, "
+            "left(coalesce(result->'verify'->>'message',''),200) "
+            "from corpus.migration_runs order by run_id;",
+        )
+        if r.startswith(prefix)
+    ]
     with open(log, "a", encoding="utf-8") as fh:
         fh.write("\n".join(rows) + "\n")
     applied = [r for r in rows if r.startswith("apply|")]
