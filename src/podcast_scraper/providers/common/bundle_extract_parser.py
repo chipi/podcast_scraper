@@ -21,6 +21,8 @@ import json
 import logging
 from typing import Any, Dict, List, Optional
 
+from ...utils.json_parsing import loads_reply
+
 logger = logging.getLogger(__name__)
 
 
@@ -211,8 +213,9 @@ def parse_bundled_extract_response(
         raise BundleExtractParseError("empty content", content_length=len(content or ""))
 
     try:
-        obj = json.loads(text)
+        obj = loads_reply(text)
     except json.JSONDecodeError as exc:
+        text = exc.doc  # the text loads_reply read, which exc.pos is a place in
         # "Extra data" means a COMPLETE, valid document was followed by more text — the model
         # answered and then kept writing (a second document, or prose). The data is all there;
         # ``json.loads`` rejects it only because of the trailing bytes. Recover the leading

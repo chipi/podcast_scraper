@@ -21,6 +21,8 @@ import json
 import logging
 from typing import Any, Dict
 
+from ...utils.json_parsing import loads_reply
+
 logger = logging.getLogger(__name__)
 
 
@@ -84,7 +86,7 @@ def parse_bundled_nli_response(
         raise BundleNliParseError("empty content")
 
     try:
-        obj = json.loads(text)
+        obj = loads_reply(text)
     except json.JSONDecodeError as exc:
         raise BundleNliParseError(f"invalid JSON: {exc}") from exc
 

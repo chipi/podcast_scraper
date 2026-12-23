@@ -20,6 +20,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
+from ...utils.json_parsing import loads_reply
+
 logger = logging.getLogger(__name__)
 
 
@@ -167,7 +169,7 @@ def parse_megabundle_response(
 
     cleaned = _strip_code_fences(text)
     try:
-        data = json.loads(cleaned)
+        data = loads_reply(cleaned)
     except json.JSONDecodeError as e:
         raise MegaBundleParseError(f"Response is not valid JSON: {e}") from e
 

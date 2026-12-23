@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from ...utils.json_parsing import strip_code_fences
+from ...utils.json_parsing import loads_reply, strip_code_fences
 from ._telemetry import raise_violation
 
 REASON_CHAT_EMPTY = "empty_content"
@@ -86,13 +86,11 @@ def check_chat_response(
     # resolution fail → summary fail → whole episode dropped. Stripping fences (not full defensive
     # parsing) keeps the guardrail's real job: genuinely-malformed JSON still fails.
     if expect_json:
-        import json as _json
-
         try:
             # ``content`` is non-empty by the early-return above; type-narrow
             # for mypy (Optional[str] -> str).
             assert content is not None
-            _json.loads(strip_code_fences(content))
+            loads_reply(strip_code_fences(content))
         except (ValueError, TypeError) as exc:
             summary = f"parse_error={exc!s} head={(content or '')[:80]!r}"
             raise_violation(service, REASON_CHAT_BAD_JSON, summary)

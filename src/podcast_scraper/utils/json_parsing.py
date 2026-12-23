@@ -15,8 +15,77 @@ See GitHub #583 for the full inventory of issues.
 from __future__ import annotations
 
 import json
+import logging
 import re
-from typing import Any, Dict
+from typing import Any, Dict, List, Tuple
+
+logger = logging.getLogger(__name__)
+
+#: json's messages for a backslash that starts no JSON escape: before any other character, and a
+#: ``\\u`` without four hex digits after it.
+INVALID_ESCAPE_ERRORS = ("Invalid \\escape", "Invalid \\uXXXX escape")
+_JSON_ESCAPES = frozenset('"\\/bfnrt')
+_HEX = frozenset("0123456789abcdefABCDEF")
+
+
+def read_stray_backslashes(text: str) -> Tuple[str, int]:
+    """*text* with each backslash inside a JSON string that starts no JSON escape read as text,
+    and how many were read.
+
+    Models write backslashes as text: a TLA+ operator (``\\in``, ``/\\``), a ``\\'``. One is
+    enough to make the whole reply invalid JSON (prod 2026-12-23, a summary; rehearsal 2026-12-20,
+    two KG replies). ``\\'`` reads as ``'``; any other such backslash stays a backslash. Valid
+    escapes and everything outside strings are kept as written, so valid JSON comes back unchanged.
+    """
+    out: List[str] = []
+    in_string = False
+    read = 0
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if in_string and ch == "\\":
+            nxt = text[i + 1 : i + 2]
+            hex4 = text[i + 2 : i + 6]
+            if nxt and nxt in _JSON_ESCAPES:
+                out.append(ch + nxt)
+                i += 2
+            elif nxt == "u" and len(hex4) == 4 and set(hex4) <= _HEX:
+                out.append(text[i : i + 6])
+                i += 6
+            elif nxt == "'":
+                out.append("'")
+                read += 1
+                i += 2
+            else:
+                out.append("\\\\")
+                read += 1
+                i += 1
+            continue
+        if ch == '"':
+            in_string = not in_string
+        out.append(ch)
+        i += 1
+    return "".join(out), read
+
+
+def loads_reply(text: str, **kwargs: Any) -> Any:
+    """``json.loads`` of a model's reply, reading its stray backslashes as text when json stops on
+    one (:func:`read_stray_backslashes`).
+
+    A reply that is still not JSON raises the error of the read text: ``err.doc`` is that text,
+    and ``err.pos`` a place in it.
+    """
+    try:
+        return json.loads(text, **kwargs)
+    except json.JSONDecodeError as err:
+        if not err.msg.startswith(INVALID_ESCAPE_ERRORS):
+            raise
+        read, count = read_stray_backslashes(text)
+    value = json.loads(read, **kwargs)
+    logger.warning(
+        "model reply held %d backslash(es) that start no JSON escape; read them as text", count
+    )
+    return value
 
 
 def strip_code_fences(text: str) -> str:
@@ -49,7 +118,7 @@ def parse_llm_json(raw: str) -> Dict[str, Any]:
 
     # Attempt 1: full text, strict=False
     try:
-        result = json.loads(cleaned, strict=False)
+        result = loads_reply(cleaned, strict=False)
         if isinstance(result, dict):
             return result
     except (json.JSONDecodeError, ValueError):
@@ -59,7 +128,7 @@ def parse_llm_json(raw: str) -> Dict[str, Any]:
     first_line = cleaned.split("\n")[0].strip()
     if first_line:
         try:
-            result = json.loads(first_line, strict=False)
+            result = loads_reply(first_line, strict=False)
             if isinstance(result, dict):
                 return result
         except (json.JSONDecodeError, ValueError):
@@ -69,7 +138,7 @@ def parse_llm_json(raw: str) -> Dict[str, Any]:
     m = re.search(r"\{[\s\S]*?\}", cleaned)
     if m:
         try:
-            result = json.loads(m.group(0), strict=False)
+            result = loads_reply(m.group(0), strict=False)
             if isinstance(result, dict):
                 return result
         except (json.JSONDecodeError, ValueError):

@@ -88,3 +88,11 @@ def test_both_attempts_log_the_description(
     assert len(lines) == 2, [r.getMessage()[:120] for r in caplog.records]
     assert "re-roll" in lines[0]
     assert "Unparsable summary payload" in lines[1]
+
+
+def test_a_stray_backslash_beside_the_fault_is_counted_not_blamed() -> None:
+    reply = '{"title": "T", "bullets": ["x \\in S", nope, "three"]}'
+    text = describe_summary_reply_failure(reply)
+    assert "error='Expecting value'" in text
+    assert "stray_backslashes=1" in text
+    assert "near='" in text and "nope" in text

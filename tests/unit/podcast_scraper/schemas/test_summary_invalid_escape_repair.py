@@ -11,10 +11,12 @@ refused it. The payloads here are synthetic, of the logged shape.
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import pytest
 
 from podcast_scraper.schemas.summary_schema import parse_summary_output
+from podcast_scraper.summarization.summary_prose import prose_fields
 
 pytestmark = pytest.mark.unit
 
@@ -110,3 +112,46 @@ def test_valid_escapes_beside_a_stray_backslash_read_as_written() -> None:
         result.schema.bullets[1]
         == 'A "term" with ' + ACCENT + ", a slash /, \\\\ two, and x \\in S."
     )
+
+
+#: Each reply shape the parser's strategies read, with ``BS`` where the model wrote a backslash.
+#: Its twin writes ``\\`` there, the valid JSON for the same text, so each pair must read alike.
+SHAPES = {
+    "complete": '{"title": "T", "summary": "x BSin S", "bullets": ["a BSA", "b", "c"]}',
+    "cut short": '{"title": "T", "summary": "x BSin S", "bullets": ["a BSA", "b", "c is cu',
+    "brackets missing": '{"title": "T", "summary": "x BSin S", "bullets": ["a BSA", "b", "c"]',
+    "more text after": '{"title": "T", "bullets": ["a BSA", "b", "c"]}\n---\nThat is all.',
+    "raw newline": '{"title": "T", "bullets": ["a BSA", "b\nstill b", "c"]}',
+    "quote missing at line end": '{"title": "T", "bullets": [\n  "a BSA,\n  "b",\n  "c"\n]}',
+    "inner quotes": '{"title": "T", "bullets": ["a BSA says "yes" here", "b", "c"]}',
+    "json but no summary": '{"title": "T", "note": "x BSin S"}',
+}
+
+
+def _pair(shape: str) -> tuple[str, str]:
+    return SHAPES[shape].replace("BS", "\\"), SHAPES[shape].replace("BS", "\\\\")
+
+
+def _read(result: Any, reply: str) -> tuple[Any, ...]:
+    schema = result.schema
+    # The text heuristics copy the reply into a bullet, so each pair's bullet is its own reply.
+    bullets = None if schema is None else ["REPLY" if b == reply else b for b in schema.bullets]
+    return (
+        result.success,
+        result.error,
+        None if schema is None else (schema.title, bullets, schema.status),
+    )
+
+
+@pytest.mark.parametrize("shape", sorted(SHAPES))
+def test_a_stray_backslash_reads_as_its_valid_twin(shape: str) -> None:
+    stray, twin = _pair(shape)
+    assert _read(parse_summary_output(stray, provider=None), stray) == _read(
+        parse_summary_output(twin, provider=None), twin
+    )
+
+
+@pytest.mark.parametrize("shape", sorted(SHAPES))
+def test_the_prose_of_a_stray_backslash_reads_as_its_valid_twin(shape: str) -> None:
+    stray, twin = _pair(shape)
+    assert prose_fields(stray) == prose_fields(twin)

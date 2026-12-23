@@ -17,11 +17,16 @@ import json
 import logging
 import re
 from dataclasses import dataclass
-from typing import Any, Dict, Iterator, List, Literal, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
 from podcast_scraper import config_constants
+from podcast_scraper.utils.json_parsing import (
+    INVALID_ESCAPE_ERRORS,
+    loads_reply,
+    read_stray_backslashes,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -117,49 +122,6 @@ class ParseResult:
     repair_attempted: bool = False
 
 
-#: json's messages for a backslash before a character that is no JSON escape, and for a ``\\u``
-#: with no four hex digits after it.
-_INVALID_ESCAPES = ("Invalid \\escape", "Invalid \\uXXXX escape")
-_JSON_ESCAPES = frozenset('"\\/bfnrt')
-_HEX = frozenset("0123456789abcdefABCDEF")
-
-
-def _read_stray_backslashes(text: str) -> Tuple[str, int]:
-    """*text* with each backslash that starts no JSON escape read as text.
-
-    Prod 2026-12-23: a summary of an article about TLA+ was lost because its bullets wrote the
-    language's operators (``\\in``, ``\\A``, ``/\\``) with one backslash, which no JSON escape
-    starts. ``\\'`` reads as ``'``, as KG reads it; any other such backslash stays a backslash.
-    Valid escapes are kept as written. Outside strings a backslash is invalid JSON either way.
-    """
-    out: List[str] = []
-    read = 0
-    i = 0
-    while i < len(text):
-        ch = text[i]
-        if ch == "\\":
-            nxt = text[i + 1 : i + 2]
-            hex4 = text[i + 2 : i + 6]
-            if nxt and nxt in _JSON_ESCAPES:
-                out.append(ch + nxt)
-                i += 2
-            elif nxt == "u" and len(hex4) == 4 and set(hex4) <= _HEX:
-                out.append(text[i : i + 6])
-                i += 6
-            elif nxt == "'":
-                out.append("'")
-                read += 1
-                i += 2
-            else:
-                out.append("\\\\")
-                read += 1
-                i += 1
-            continue
-        out.append(ch)
-        i += 1
-    return "".join(out), read
-
-
 def describe_summary_reply_failure(text: str) -> str:
     """Why a summary reply was refused, for the log: the step that refused it, the JSON error,
     its position and the characters around it, and the reply's length and hash.
@@ -169,15 +131,15 @@ def describe_summary_reply_failure(text: str) -> str:
     """
     unfenced = _strip_markdown_json_fence((text or "").strip())
     digest = hashlib.sha256((text or "").encode("utf-8")).hexdigest()[:16]
+    # As the parser reads it: stray backslashes read as text, and the place is in that text.
+    read, stray = read_stray_backslashes(unfenced)
+    tail = f"stray_backslashes={stray} len={len(text)} sha256={digest}"
     try:
-        json.loads(unfenced)
+        json.loads(read)
     except json.JSONDecodeError as err:
-        near = unfenced[max(0, err.pos - 40) : err.pos + 40]
-        return (
-            f"step=json error={err.msg!r} pos={err.pos} near={near!r} "
-            f"len={len(text)} sha256={digest}"
-        )
-    return f"step=schema len={len(text)} sha256={digest}"
+        near = read[max(0, err.pos - 40) : err.pos + 40]
+        return f"step=json error={err.msg!r} pos={err.pos} near={near!r} {tail}"
+    return f"step=schema {tail}"
 
 
 def _structured_summary_json_parse_failed(unfenced: str) -> bool:
@@ -189,7 +151,7 @@ def _structured_summary_json_parse_failed(unfenced: str) -> bool:
     failure from callers that only check ``ParseResult.success``.
     """
     try:
-        json.loads(unfenced)
+        loads_reply(unfenced)
     except json.JSONDecodeError:
         return True
     return False
@@ -275,9 +237,9 @@ def parse_summary_output(
     except json.JSONDecodeError as err:
         strict_error = err  # Not JSON, try other strategies
 
-    # Strategy 1b: backslashes the model wrote as text (see _read_stray_backslashes).
-    if strict_error is not None and strict_error.msg.startswith(_INVALID_ESCAPES):
-        read_text, read = _read_stray_backslashes(unfenced)
+    # Strategy 1b: backslashes the model wrote as text (utils.json_parsing.read_stray_backslashes).
+    if strict_error is not None and strict_error.msg.startswith(INVALID_ESCAPE_ERRORS):
+        read_text, read = read_stray_backslashes(unfenced)
         try:
             schema = _validate_and_create_schema(json.loads(read_text), text, episode_title)
         except json.JSONDecodeError:
@@ -294,7 +256,7 @@ def parse_summary_output(
     repaired_json = _repair_json(text_stripped)
     if repaired_json:
         try:
-            data = json.loads(repaired_json)
+            data = loads_reply(repaired_json)
             schema = _validate_and_create_schema(data, text, episode_title)
             if schema:
                 # #1878 policy: a repair that had to TERMINATE AN OPEN STRING fabricated the end
@@ -310,7 +272,7 @@ def parse_summary_output(
     quoted = _repair_inner_quotes(unfenced)
     if quoted is not None:
         try:
-            schema = _validate_and_create_schema(json.loads(quoted), text, episode_title)
+            schema = _validate_and_create_schema(loads_reply(quoted), text, episode_title)
         except json.JSONDecodeError:
             schema = None
         if schema:
@@ -542,17 +504,17 @@ def _complete_reply_readings(text: str) -> Iterator[Any]:
     summary stays ``valid``.
     """
     try:
-        yield json.loads(text, strict=False)
+        yield loads_reply(text, strict=False)
     except json.JSONDecodeError:
         pass
     try:
-        yield json.JSONDecoder().raw_decode(text)[0]
+        yield json.JSONDecoder().raw_decode(read_stray_backslashes(text)[0])[0]
     except json.JSONDecodeError:
         pass
     closed = _close_strings_at_line_ends(text)
     if closed is not None:
         try:
-            yield json.loads(closed)
+            yield loads_reply(closed)
         except json.JSONDecodeError:
             pass
 
@@ -636,7 +598,7 @@ def _repair_json(text: str) -> Optional[str]:
     closed = _close_unterminated_json(text)
     if closed is not None:
         try:
-            json.loads(closed)
+            loads_reply(closed)
             return closed
         except json.JSONDecodeError:
             pass  # closing did not make it valid; return the milder repairs below

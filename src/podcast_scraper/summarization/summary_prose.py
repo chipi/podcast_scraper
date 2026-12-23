@@ -15,6 +15,7 @@ from ..schemas.summary_schema import (
     _repair_json,
     _strip_markdown_json_fence,
 )
+from ..utils.json_parsing import loads_reply
 
 #: The reply keys a summary's prose forms come from, as the shared summary spec names them.
 PROSE_KEYS = ("summary", "summary_long")
@@ -23,7 +24,7 @@ PROSE_KEYS = ("summary", "summary_long")
 def _readings(text: str) -> Iterator[Any]:
     unfenced = _strip_markdown_json_fence(text)
     try:
-        yield json.loads(unfenced)
+        yield loads_reply(unfenced)
     except json.JSONDecodeError:
         pass
     yield from _complete_reply_readings(unfenced)
@@ -32,7 +33,7 @@ def _readings(text: str) -> Iterator[Any]:
     repaired = _repair_json(text.strip())
     if repaired and not _closer_had_to_close_a_string(unfenced):
         try:
-            yield json.loads(repaired)
+            yield loads_reply(repaired)
         except json.JSONDecodeError:
             pass
 
