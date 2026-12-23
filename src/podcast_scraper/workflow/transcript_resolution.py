@@ -158,36 +158,20 @@ def text_relpath_candidates(
     purpose: the cleaned body is the summariser's byproduct and only one reader wants it
     (the recurrent-host scan, which will take any rendering with the ads gone).
 
-    ENGLISH IS THE DEFAULT, FOR BOTH PURPOSES — a decision (D-38), not a side effect of the
-    order these lines happen to be written in. When an episode has been translated, every
-    surface shows English unless it asks otherwise: ``analysis`` because the intelligence layer
-    is single-path by construction (D-1), and ``timeline`` — the player's own precedence —
-    because a translated episode has full standing (D-37) and serving its source language by
-    default would be a per-surface split in everything but name.
+    ENGLISH IS THE DEFAULT, FOR BOTH PURPOSES — a decision (D-38). Since D-44 English is the
+    canonical ``<base>.txt`` (written there by ASR on an English episode, swapped there by
+    translation on a translated one), so no English candidate is put in front: ``rel`` and its
+    ad-free sibling ARE the English bodies, and no generic reader chooses between languages.
+    The source language lives at ``<base>.<lang>.txt`` (see
+    :func:`source_language_relpath_candidates`) and is reached only by asking for it.
 
-    The source language is never destroyed: ``.txt`` and ``.segments.json`` stay canonical, so
-    S2.8's ``?lang=`` exposes the source as an explicit choice rather than needing a reprocess.
-    To reverse the default, move the English candidate off the front of the relevant list here —
-    one line, and the tests that pin it will say so.
+    The order differs by purpose: ``analysis`` tries ``<base>.adfree.txt``, then the cleaned body
+    when requested, then ``<base>.txt``; ``timeline`` (the player's own precedence) tries
+    ``<base>.txt``, then the cleaned body when requested, then the ad-free body.
 
-    THE ENGLISH HEAD IS A PURE PREPEND (S2.1b). Each list gains one English candidate at the
-    front and its existing tail is untouched, so for an episode with no `the translation` on
-    disk the
-    resolved path is exactly what it was before this branch existed. That is why the resolver
-    needs no feature check at all: whether the English files are ever PRODUCED is decided by the
-    per-language ``enabled`` gate and the translator's availability, and a candidate that does
-    not exist costs one ``is_file()``.
-
-    ANALYSIS DOES NOT FALL BACK FROM ``<base>.adfree.txt`` TO ``<base>.txt``. Doing so would put an
-    ad-laden English body into the space GI's offsets index.
-
-    This docstring used to add "the English artifact set is written atomically, so the
-    intermediate state does not occur" — and that sentence became the alibi for a real bug: the
-    English ad-free base was governed by ``save_adfree_transcript``, so with that flag off the
-    state occurred constantly and ANALYSIS fell through to the SOURCE language. The set is now
-    complete-or-withdrawn and ``english_artifacts_present`` names this file explicitly, so the
-    claim is enforced rather than asserted. If the state somehow arises anyway, the fallback to
-    source-language ad-free text is at least in the right coordinate space.
+    ANALYSIS DOES FALL BACK FROM ``<base>.adfree.txt`` TO ``<base>.txt`` when no ad-free body
+    exists. Both are English under D-44, so the fallback stays in the language of the analysis
+    space; it is the ad-laden body, so GI's offsets then index text that still carries the ads.
     """
     rel = _canonical_relpath(transcript_relpath)
     if not rel:

@@ -1523,7 +1523,9 @@ class Config(BaseModel):
         alias="ner_model",
         description=(
             "spaCy NER model name for speaker detection. "
-            "Defaults to en_core_web_sm (dev) or en_core_web_trf (prod) based on environment."
+            "Defaults to PROD_DEFAULT_NER_MODEL (en_core_web_trf); it is a fixed default, "
+            "not chosen by environment. Set en_core_web_sm (TEST_DEFAULT_NER_MODEL) "
+            "explicitly for a smaller, faster model."
         ),
     )
     auto_speakers: bool = Field(default=True, alias="auto_speakers")
