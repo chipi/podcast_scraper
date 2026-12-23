@@ -3,7 +3,7 @@
 1. Reconciliation: each round's drops and trims, less the segments touched in more than one
    round, equal the final per-document counts (raw, and ad-free by times and text).
 2. No segment the cut trims is left empty or holding only its speaker label.
-3. Every segment a later round edits is in the 8 later-round stretches the operator judged junk
+3. Every segment a later round edits is in the 9 later-round stretches the operator judged junk
    (2026-12-23, on the sheet from before the label fix), per item, by raw seq.
 
     python reconcile_0085.py LOOPS_DIR
@@ -25,11 +25,12 @@ DOCS = text("""SELECT d.document_id, d.variant FROM corpus.documents d
 SEGS = text("""SELECT seq, text, start_ms, end_ms, speaker_label FROM corpus.segments
     WHERE item_id = :i AND document_id = :d ORDER BY seq""")
 
-#: The raw seqs the 8 judged later-round stretches dropped or trimmed (rounds.jsonl before the
-#: label fix): 273 r2; 687 r2, r3; 2565 r2, r3; 3185 r2; 3407 r2; 3484 r2.
+#: The raw seqs the 9 judged later-round stretches dropped or trimmed (rounds.jsonl before the
+#: label fix): 273 r2; 687 r2, r3; 2565 r2, r3; 3185 r2; 3407 r2; 3484 r2; and 687 r4, seqs
+#: 111-130, which the cap of four adds (database D2), judged junk by the operator 2026-12-23.
 JUDGED = {
     273: set(range(920, 924)),
-    687: set(range(4, 27)) | set(range(71, 87)),
+    687: set(range(4, 27)) | set(range(71, 87)) | set(range(111, 131)),
     2565: set(range(12, 25)),
     3185: set(range(27, 32)),
     3407: {105},

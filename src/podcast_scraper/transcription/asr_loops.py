@@ -334,10 +334,12 @@ def plan_cut(segments: Sequence[Segment], first: int, last: int) -> Dict[int, Op
 
 #: How many times one transcript is cut. The rule reports one stretch at a time, so a transcript
 #: with a second loop is flagged again after the first cut. Eval's condition for the later rounds
-#: (eval-data a4492e79): two after the first, because a later round's stretch is outside the
-#: validated set; on prod's 2026-12-18 dump one transcript wanted a fourth (change record 0085).
+#: (eval-data a4492e79) was two after the first, because a later round's stretch is outside the
+#: validated set; on prod's 2026-12-18 dump one transcript (item 687) wants a fourth, so the cap is
+#: four (database D2, 2026-12-23; change record 0085): every later round still goes to the operator
+#: as a junk-or-real question, and caps of six and ten cut exactly what four does on the 134.
 #: A transcript still flagged after this many is reported and left as it is.
-MAX_CUT_ROUNDS = 3
+MAX_CUT_ROUNDS = 4
 
 #: Why a transcript the rule still flags was left: the cap, or a stretch across an earlier cut.
 LEFT_AT_CAP = "still flagged after the round cap"

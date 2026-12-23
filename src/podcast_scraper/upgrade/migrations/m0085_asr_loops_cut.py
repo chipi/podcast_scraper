@@ -2,7 +2,7 @@
 
 The recogniser sometimes loops, writing one short passage over and over, and the loop is served as
 transcript. ``transcription/asr_loops.py`` holds Eval's rule and the cut (``cut_until_clear``: the
-loop's words after its first unit, again while the rule still flags the transcript, three rounds
+loop's words after its first unit, again while the rule still flags the transcript, four rounds
 at most); this migration applies that cut to the served rows of the listed items and moves every
 surface built on them. Record: ``docs/wip/changes/0085_asr_loops_cut.md``.
 
@@ -21,8 +21,9 @@ in a newline keeps it on its new last segment, as 0082 does. Then, in one transa
 - ``podcast_word_timings``: a dropped segment's list goes, a trimmed segment's wholly cut timing
   words with it (an empty one only when its worded neighbours are all cut);
 - ``podcast_ad_maps``: ranges and cut points shift, ``source_length`` becomes the new raw length,
-  and a range holding the cut shrinks with its text; a map whose ``source_length`` is not the raw
-  body's (stale since 0072 or 0080) is left as it is;
+  and a range holding the cut shrinks with its text; the two maps stale since 0072 and 0080
+  (``REBUILT_MAPS``) are first rebuilt from the current raw and ad-free documents, and any other
+  stale map refuses the run;
 - the ``asr`` sidecar gains one ``untranscribed_speech`` entry for each round in the middle of the
   episode (the speech under the loop was never transcribed);
 - the ``turns`` sidecar, when the item holds one, is derived again from the cut rows through the
@@ -76,34 +77,41 @@ RULED_EVIDENCE: Dict[int, List[int]] = {
 }
 RULED_INSIGHTS: Dict[int, List[int]] = {1013: [147669], 3407: [113090]}
 
-#: Items whose ad map the record rules to leave as it is (stale since 0072 and 0080: item 80
-#: rebuilds them), and whose ad-free document the cut does not reach (the loop lies inside an ad
-#: the ad cut removed). Verify checks both against this run's receipts.
-UNTOUCHED_MAPS: Tuple[int, ...] = (273, 2974)
+#: The two ad maps stale since 0080 (273) and 0072 (2974) renamed raw speaker labels after they
+#: were built, rebuilt here from the current documents before the cut moves them (database D1,
+#: 2026-12-23; record §4, ``admap_273.py`` and ``admap_rebuild.py``): 273's ad-free body is its
+#: raw body without the first 94 characters and no other prefix, 2974's is its raw body whole.
+#: Any other stale map refuses the run.
+REBUILT_MAPS: Dict[int, Dict[str, Any]] = {
+    273: {"excised_ranges": [[0, 94]], "preroll_cut_end": 94, "postroll_cut_start": None},
+    2974: {"excised_ranges": [], "preroll_cut_end": None, "postroll_cut_start": None},
+}
+#: Items whose ad-free document the cut does not reach (the loop lies inside an ad the ad cut
+#: removed). Verify checks it against this run's receipts.
 UNTOUCHED_ADFREE: Tuple[int, ...] = (503, 2601)
 #: The items whose ad map shrinks one range with the cut (record §4: the loop lies inside an ad
 #: the ad cut already removed, "range 2" of each; the record does not say whether that is the
 #: second or the third range, so verify counts the ranges that shrank per item, not which).
 SHRUNK_RANGE_ITEMS: Tuple[int, ...] = (503, 2601)
-#: The items the rule still flags after the cut (record §4: item 687, its fourth stretch left by
-#: the round cap), and no other.
-EXPECTED_FLAGGED: Tuple[int, ...] = (687,)
+#: The items the rule still flags after the cut: none (item 687 clears in its fourth round,
+#: database D2, 2026-12-23).
+EXPECTED_FLAGGED: Tuple[int, ...] = ()
 
 #: The integers of the record's §4 prediction, by the names of ``counts`` below. Any one off
 #: refuses the run, writing nothing (record §4b bar 2).
 EXPECTED_COUNTS: Dict[str, int] = {
     "items_cut": 134,
-    "later_rounds": 8,
-    "stretch_words": 6905,
-    "words_removed": 6906,
+    "later_rounds": 9,
+    "stretch_words": 6925,
+    "words_removed": 6926,
     "raw_documents": 134,
-    "raw_segments_dropped": 864,
+    "raw_segments_dropped": 884,
     "raw_segments_trimmed": 55,
-    "raw_segments_renumbered": 3294,
+    "raw_segments_renumbered": 3274,
     "adfree_documents": 132,
-    "adfree_segments_dropped": 858,
+    "adfree_segments_dropped": 878,
     "adfree_segments_trimmed": 53,
-    "adfree_segments_renumbered": 3269,
+    "adfree_segments_renumbered": 3249,
     "evidence_over_cut": 8,
     "evidence_after_cut": 908,
     "chunks_over_cut": 156,
@@ -113,12 +121,12 @@ EXPECTED_COUNTS: Dict[str, int] = {
     "insight_support": 7,
     "insight_attribution": 1,
     "insight_mentions": 20,
-    "untranscribed_entries": 31,
-    "admaps_written": 132,
-    "admaps_left_stale": 2,
+    "untranscribed_entries": 32,
+    "admaps_written": 134,
+    "admaps_rebuilt": 2,
     "admap_ranges_shrunk": 2,
     "timing_words_removed": 2942,
-    "items_left_at_cap": 1,
+    "items_left_at_cap": 0,
 }
 
 _COUNTS = (
@@ -163,7 +171,7 @@ _COUNTS = (
     "timing_lists_trimmed",
     "timing_words_removed",
     "admaps_written",
-    "admaps_left_stale",
+    "admaps_rebuilt",
     "admaps_absent",
     "admap_ranges_shrunk",
     "untranscribed_entries",
@@ -197,6 +205,44 @@ def parse_list(raw: bytes) -> List[Listed]:
 def body_sha256(texts: Sequence[str]) -> str:
     """A document's ``body_sha256``: the sha256 of its joined segment text."""
     return hashlib.sha256("".join(texts).encode("utf-8")).hexdigest()
+
+
+def rebuilt_map(
+    body: Mapping[str, Any], spec: Mapping[str, Any], raw: str, adfree: str
+) -> Dict[str, Any]:
+    """A stale ad map rebuilt from the current documents: the record's ranges, their text in the
+    current raw body, and its pre- and post-roll points; every other key as stored. Raises
+    ``ValueError`` unless the map is stale, the ranges are in order inside the raw body, each
+    point is a range's edge, and the ad-free body is the raw body without exactly those ranges."""
+    if body.get("source_length") == len(raw):
+        raise ValueError("its ad map is not stale, so the record's rebuild does not apply")
+    ranges = [[int(a), int(b)] for a, b in spec["excised_ranges"]]
+    edge = 0
+    for a, b in ranges:
+        if not edge <= a < b <= len(raw):
+            raise ValueError(f"the record's ranges {ranges} are not in order inside the raw body")
+        edge = b
+    pre, post = spec["preroll_cut_end"], spec["postroll_cut_start"]
+    if pre is not None and pre not in [b for _a, b in ranges]:
+        raise ValueError(f"preroll_cut_end {pre} is not the end of a range")
+    if post is not None and post not in [a for a, _b in ranges]:
+        raise ValueError(f"postroll_cut_start {post} is not the start of a range")
+    kept, at = [], 0
+    for a, b in ranges:
+        kept.append(raw[at:a])
+        at = b
+    if "".join(kept) + raw[at:] != adfree:
+        raise ValueError("the ad-free document is not the raw document without the record's ranges")
+    new = copy.deepcopy(dict(body))
+    new.update(
+        source_length=len(raw),
+        excised_ranges=ranges,
+        excised_texts=[raw[a:b] for a, b in ranges],
+        chars_removed=sum(b - a for a, b in ranges),
+        preroll_cut_end=pre,
+        postroll_cut_start=post,
+    )
+    return new
 
 
 #: A run of characters a trimmed segment keeps: ``(old offset, new offset, length)``.
@@ -474,7 +520,7 @@ class AsrLoopsCutMigration(RowMigration):
     expected_counts: Optional[Dict[str, int]] = EXPECTED_COUNTS
     ruled_evidence: Dict[int, List[int]] = RULED_EVIDENCE
     ruled_insights: Dict[int, List[int]] = RULED_INSIGHTS
-    untouched_maps: Sequence[int] = UNTOUCHED_MAPS
+    rebuilt_maps: Mapping[int, Mapping[str, Any]] = REBUILT_MAPS
     untouched_adfree: Sequence[int] = UNTOUCHED_ADFREE
     shrunk_range_items: Sequence[int] = SHRUNK_RANGE_ITEMS
     expected_flagged: Sequence[int] = EXPECTED_FLAGGED
@@ -934,6 +980,12 @@ class _Verify:
                 )
             old_ranges = before["body"].get("excised_ranges") or []
             old_texts = before["body"].get("excised_texts") or []
+            spec = self.cfg.rebuilt_maps.get(item)
+            if spec is not None and raw_doc is not None:
+                old_raw = "".join(t for _q, t in sorted(self.old_texts(raw_doc).items()))
+                old_ranges = [list(r) for r in spec["excised_ranges"]]
+                old_texts = [old_raw[a:b] for a, b in old_ranges]
+                out += self._adfree_is_raw_less(item, raw, ranges, int(before["document_id"]))
             if raw_doc is None or not len(ranges) == len(texts) == len(old_ranges) == len(
                 old_texts
             ):
@@ -945,7 +997,21 @@ class _Verify:
             out += self._ranges_follow_cut(item, cut, raw, old_ranges, old_texts, ranges, texts)
         for item in sorted(set(self.cfg.shrunk_range_items) - seen):
             out.append(f"ad map of item {item}: 0 range(s) shrank, the record's rule is 1")
+        for item in sorted(set(self.cfg.rebuilt_maps) - seen):
+            out.append(f"ad map of item {item}: the record rebuilds it, and it was not written")
         return out
+
+    def _adfree_is_raw_less(
+        self, item: int, raw: str, ranges: Sequence[Sequence[int]], doc: int
+    ) -> List[str]:
+        """A rebuilt map's ad-free document is its raw body without the map's ranges."""
+        kept, at = [], 0
+        for a, b, *_r in ranges:
+            kept.append(raw[at:a])
+            at = b
+        if "".join(kept) + raw[at:] != "".join(self.texts(doc)):
+            return [f"ad map of item {item}: the ad-free body is not the raw body less its ranges"]
+        return []
 
     def _ranges_follow_cut(
         self,
@@ -1056,11 +1122,6 @@ class _Verify:
 
     def untouched(self) -> List[str]:
         out = []
-        maps = {int(b["item_id"]) for b, _a in self.receipts("podcast_ad_maps") if b}
-        out += [
-            f"the ad map of item {i} was written, the record leaves it as it is"
-            for i in sorted(maps & set(self.cfg.untouched_maps))
-        ]
         written = {
             (int(s["item_id"]), int(s["document_id"]))
             for table in ("documents", "segments")
@@ -1454,7 +1515,7 @@ class _ItemCut:
         return out
 
     def _plan_ad_map(self) -> Optional[Dict[str, Any]]:
-        """The ad map after the cut, or None when it is left as it is or there is none."""
+        """The ad map after the cut (a stale one rebuilt first), or None when there is none."""
         keys = self.conn.execute(
             text("SELECT document_id FROM corpus.podcast_ad_maps WHERE item_id = :i"),
             {"i": self.item},
@@ -1469,9 +1530,22 @@ class _ItemCut:
         assert row is not None
         body: Dict[str, Any] = row["body"]
         old_raw = "".join(self.raw_cut.old)
-        if body.get("source_length") != len(old_raw):
-            self.counts["admaps_left_stale"] += 1
-            return None
+        spec = self.cfg.rebuilt_maps.get(self.item)
+        if spec is not None:
+            doc = int(self.map_key["document_id"])
+            if doc != self._served("adfree", False):
+                raise self._refuse("its ad map is not on the served ad-free document")
+            adfree = "".join(r["text"] for r in self._segment_rows(doc))
+            try:
+                body = rebuilt_map(body, spec, old_raw, adfree)
+            except ValueError as exc:
+                raise self._refuse(str(exc)) from exc
+            self.counts["admaps_rebuilt"] += 1
+        elif body.get("source_length") != len(old_raw):
+            raise self._refuse(
+                "its ad map is stale (source_length is not the raw length) and the record names"
+                " no rebuild for it"
+            )
         ranges = body.get("excised_ranges") or []
         texts = body.get("excised_texts") or []
         if (
