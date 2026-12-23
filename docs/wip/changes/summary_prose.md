@@ -325,6 +325,19 @@ Tests: `test_summary_prose_readers.py`, 33 cases. On 6a8d22623 (commit 4), 16 fa
 (before item 64), 14 failed, each a prose case or a test of the new flag: every no-prose case that
 does not read the new flag passes there. After: 33 passed.
 
+**The search row (commit 5).** The `summary_short:<scope>` row keeps its id and `source_id`. Its
+text is the prose where the episode has prose, else today's `short_summary`. The incremental index
+therefore re-embeds only the episodes whose text changed.
+
+- The file build (`search/indexer.py`) reads `prose_summary(summary)` first.
+- On rows (`search/rows_source._summary_row_text`) the row reads `summary_text` only when
+  `summary_is_prose` is `true`, and `summary_short` otherwise. The rows writer keeps
+  `summary_short` as today's text, so that text stays recoverable after the backfill (Database's
+  ruling, 2026-12-23).
+
+Tests: `test_summary_prose_search_rows.py`, 8 cases: 6 failed and 2 passed before, 8 passed after.
+Mutants: 6 of 6 killed.
+
 The backfill (Phase 5, which takes in D6 step 6) rewrites each episode's `summary_text`, its search
 row and `summary_is_prose` as its prose lands, per episode, with receipts and an undo. Nothing is
 removed before it.

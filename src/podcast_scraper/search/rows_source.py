@@ -73,6 +73,15 @@ UNTITLED = "(untitled)"
 _NODE_TYPE = {"person": "Person", "org": "Organization", "topic": "Topic", "object": "Object"}
 
 
+def _summary_row_text(attrs: Dict[str, Any]) -> Any:
+    """The ``summary_short`` row's text: the prose ``summary_text`` when the row's
+    ``summary_is_prose`` is set, else today's ``summary_short``, which the writer keeps
+    (summary_prose D5)."""
+    if attrs.get("summary_is_prose") is True and attrs.get("summary_text"):
+        return attrs.get("summary_text")
+    return attrs.get("summary_short")
+
+
 def _kg_rows(
     conn: Connection, item_id: int, scope_tag: str, episode_id: str, feed_id: Any, published: Any
 ) -> List[Row]:
@@ -312,7 +321,7 @@ def _docs(
             published,
             title=item.title if has_title else None,
             description=attrs.get("description"),
-            short_summary=attrs.get("summary_short"),
+            short_summary=_summary_row_text(attrs),
             bullets=attrs.get("summary_bullets"),
             title_original=attrs.get("title_original"),
             description_original=attrs.get("description_original"),

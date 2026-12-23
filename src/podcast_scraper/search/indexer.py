@@ -22,6 +22,7 @@ from podcast_scraper.search.corpus_scope import (
     normalize_feed_id,
     vector_doc_scope_tag,
 )
+from podcast_scraper.summarization.summary_prose import prose_summary
 from podcast_scraper.workflow.metadata_generation import _determine_gi_path, _determine_kg_path
 from podcast_scraper.workflow.transcript_resolution import (
     load_transcript,
@@ -766,7 +767,7 @@ def _collect_docs_for_episode(  # noqa: C901
             published,
             title=title or source_title,
             description=english_attrs.get("description", source_description),
-            short_summary=summary_block.get("short_summary"),
+            short_summary=prose_summary(summary_block) or summary_block.get("short_summary"),
             bullets=summary_block.get("bullets") or [],
             title_original=english_attrs.get("title_original"),
             description_original=english_attrs.get("description_original"),
