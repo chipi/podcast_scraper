@@ -1683,13 +1683,40 @@ Common's (`stages/audio_sync/references.py`; batch-3 public has no `podcast_scra
 in the service the recipe uses (Common `docs/recipes/audio-timing-drift.md`). `COMMON_PKG` is
 Common's import package, as its `pyproject.toml` names it (this repository does not, ADR-170):
 
+On the box, as `deploy`. The form is Infra's (read from Infra's `deploy.sh`, `deploy-prod.yml`
+and `docker-compose.podcast-db.yml`, 2026-12-23; not run on prod by Infra). The module is
+Common's, the one in the traceback prod reported for item 69: Public has no `podcast_scraper.audio_sync` on main
+or on batch-4/public.
+
 ```bash
 cd /srv/podcast-scraper
-$C run --rm --no-deps pipeline-llm python -m "$COMMON_PKG".stages.audio_sync \
-  build-references --corpus /app/output --rclone-remote audioarchive            # dry run
+# 1. The nightly's compose file list. Read it here; the -f list in C below must match it.
+grep '^PODCAST_DOCKER_COMPOSE_FILES=' .env
+# 2. Both URL files exist and are non-empty. A reboot clears /dev/shm until restage-prod-secrets
+#    runs. This prints neither file.
+test -s /dev/shm/podcast-secrets/podcast_database_pipeline_rw_url \
+  && test -s /dev/shm/podcast-secrets/podcast_database_corpus_ro_url \
+  && echo "both URL files present" || echo "STOP: a URL file is missing or empty"
+# 3. The job's URLs come from this shell (docker-compose.podcast-db.yml:98-99); empty, it falls
+#    back to stack.yml's dev URL and corpus_ro's login fails (the 2026-12-10 failure).
+export PODCAST_DATABASE_PIPELINE_RW_URL="$(cat /dev/shm/podcast-secrets/podcast_database_pipeline_rw_url)"
+export PODCAST_DATABASE_CORPUS_RO_URL="$(cat /dev/shm/podcast-secrets/podcast_database_corpus_ro_url)"
+# 4. No secrets.yml: the spawned jobs don't get it either.
+C="docker compose --env-file .env -f compose/docker-compose.stack.yml -f compose/docker-compose.prod.yml -f compose/docker-compose.vps-prod.yml -f compose/docker-compose.podcast-db.yml"
+# 5. The rclone remote inside pipeline-llm: audioarchive: must be listed.
+$C run --rm --no-deps -T pipeline-llm rclone listremotes
+# 6. The dry run. rc=$? is on its own line straight after it: an echo with $(date) in between
+#    reported 0 for a failed run (item 69).
+$C run --rm --no-deps -T pipeline-llm python -m "$COMMON_PKG".stages.audio_sync \
+  build-references --corpus /app/output --rclone-remote audioarchive
+rc=$?
+echo "dry run exit: $rc"
+# 7. On the operator's go in prod's chat: the write, detached, and its exit from docker wait.
 $C run -d --no-deps --name audio-refs pipeline-llm python -m "$COMMON_PKG".stages.audio_sync \
-  build-references --corpus /app/output --rclone-remote audioarchive --write    # on the go
+  build-references --corpus /app/output --rclone-remote audioarchive --write
 docker logs -f audio-refs
+rc=$(docker wait audio-refs)
+echo "write exit: $rc"
 ```
 
 Served from rows, the selection is every served podcast item with a `media_url` and no
@@ -1711,8 +1738,12 @@ Expected counts:
 
 Not checked:
 
-- whether `pipeline-llm` on the box has both the `audioarchive` rclone remote and the rows URL
-  that the rows path needs;
+- whether `pipeline-llm` on the box has the `audioarchive` rclone remote (step 5 checks it) and
+  the `rclone` binary at all (if not, step 5 fails, and so would the job);
+- that both URL files exist on prod now (step 2 checks it);
+- whether `-T` matters: prod's run had it, Infra's form does not; it only turns off the TTY;
+- `docker wait` on a container `run -d` started: the container must not be removed before it is
+  read (`--rm` is not set there);
 - the free disk (each original goes to a temporary folder that is deleted after its episode).
 
 ### 7.2 The split-host naming step on the first nightly (Common naming_b3 revision 2)
