@@ -501,3 +501,32 @@ def test_corpus_indexed_runs_the_projections_build_after_every_hook(tmp_path: Pa
     ):
         stage_hooks.corpus_indexed(tmp_path)
     assert calls == ["builtin", "common", "projections"]
+
+
+def test_without_a_turns_stage_the_shape_check_answers_none() -> None:
+    """A migration that must check turns refuses on None, so an install without the owner's
+    registration cannot skip the check (0085)."""
+    with patch.object(builtin_stage_hooks, "BUILTIN", PipelineHooks(name="b")), use_extensions([]):
+        assert not stage_hooks.provides_turns_shape_problems()
+        assert stage_hooks.turns_shape_problems({"turns": []}, []) is None
+
+
+def test_the_first_owner_of_the_shape_check_answers() -> None:
+    seen: List[Tuple[Any, ...]] = []
+
+    def check(who: str) -> Any:
+        def hook(body: Any, rows: Any) -> Any:
+            seen.append((who, body, rows))
+            return {"slice"} if who == "first" else set()
+
+        return hook
+
+    first = PipelineHooks(name="a", turns_shape_problems=check("first"))
+    second = PipelineHooks(name="b", turns_shape_problems=check("second"))
+    with (
+        patch.object(builtin_stage_hooks, "BUILTIN", first),
+        use_extensions([Extension(name="b", pipeline_hooks=second)]),
+    ):
+        assert stage_hooks.provides_turns_shape_problems()
+        assert stage_hooks.turns_shape_problems({"turns": []}, ["r"]) == {"slice"}
+    assert seen == [("first", {"turns": []}, ["r"])]

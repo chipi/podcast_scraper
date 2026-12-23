@@ -91,6 +91,11 @@ InsightGroundingFromRows = Callable[
 TurnsDocumentFromRows = Callable[
     [Sequence[Any], Optional[str], Optional[str]], Tuple[Optional[Dict[str, Any]], str]
 ]
+#: The shape rules a stored turns document breaks against its raw segment rows (the rows as
+#: :data:`TurnsDocumentFromRows` takes them): an empty set when it keeps them all. They share no
+#: code with the builder, so a bug the builder and its re-derivation share still fails here; a
+#: rows migration that moves turns (0085) runs them in its verify through this hook (ADR-170).
+TurnsShapeProblems = Callable[[Mapping[str, Any], Sequence[Any]], Set[str]]
 #: The ad cut today's pipeline makes, on a raw transcript held as rows: the raw document's segment
 #: rows in seq order (``seq, text, start_ms, end_ms, voice_id, speaker_label``) give the raw seqs
 #: the cut keeps and its ad map, or None when there is nothing to cut. Read-only. The cut is
@@ -287,6 +292,7 @@ class PipelineHooks:
     index_rows_from_rows: Sequence[IndexRowsFromRowsHook] = field(default_factory=tuple)
     insight_grounding_from_rows: Optional[InsightGroundingFromRows] = None
     turns_document_from_rows: Optional[TurnsDocumentFromRows] = None
+    turns_shape_problems: Optional[TurnsShapeProblems] = None
     adfree_cut_from_rows: Optional[AdfreeCutFromRows] = None
     corpus_rows_imported: Sequence[CorpusRowsImportedHook] = field(default_factory=tuple)
     enrich_edges: Optional[EnrichEdges] = None
@@ -529,6 +535,20 @@ def turns_document_from_rows(
         if hooks.turns_document_from_rows is not None:
             return hooks.turns_document_from_rows(rows, language, transcript_path)
     return None, "no_turns_hook"
+
+
+def provides_turns_shape_problems() -> bool:
+    """Whether any loaded stage, built-in or an extension's, checks a turns document's shape."""
+    return any(hooks.turns_shape_problems is not None for hooks in _all())
+
+
+def turns_shape_problems(body: Mapping[str, Any], rows: Sequence[Any]) -> Optional[Set[str]]:
+    """The shape rules ``body`` breaks against ``rows``: the first owner that sets the hook
+    answers; without one, ``None`` (a caller that must check the shape refuses)."""
+    for hooks in _all():
+        if hooks.turns_shape_problems is not None:
+            return hooks.turns_shape_problems(body, rows)
+    return None
 
 
 def provides_adfree_cut_from_rows() -> bool:
