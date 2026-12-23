@@ -382,6 +382,29 @@ def _start_dev_metrics_pusher() -> None:
         logger.debug("dev metrics pusher not started", exc_info=True)
 
 
+#: The env sign-in list (app_access.policy_from_env): the policy only while no row is saved.
+_ENV_POLICY_VARS = ("APP_SIGNUP_MODE", "APP_ALLOWED_EMAILS", "APP_ALLOWED_DOMAINS")
+
+
+def _guard_env_policy_shadowed(data_dir: Path | None) -> None:
+    """Refuse to boot with an env sign-in list that a saved ``access_policy`` row overrides.
+
+    The row decides sign-in once it exists (``app_access_store.effective_policy``); the env list
+    then decides nothing, yet it stays in ``.env.player`` where it reads as the list. Reading that
+    copy on 2026-12-22 told the operator two beta users had been removed when they never were
+    (prod audit fix #24). Without a row the env list is still the policy, so it is left alone.
+    """
+    set_vars = [v for v in _ENV_POLICY_VARS if os.environ.get(v, "").strip()]
+    if not set_vars or app_access_store.load_policy(data_dir) is None:
+        return
+    raise RuntimeError(
+        f"{', '.join(set_vars)} set, but the saved access policy (the plane's access_policy row) "
+        "decides sign-in, so the env list is ignored and would be read as the list. Remove "
+        f"{', '.join(set_vars)} from the environment; GET /api/app/admin/access-policy shows the "
+        "list in force."
+    )
+
+
 def _guard_operator_public_open_signup(operator_public: bool, data_dir: Path | None = None) -> None:
     """RFC-108 (not in this repository) hardening: the operator-public viewer self-grants
     ``creator`` via its ``?grant=creator`` login hint, so the email allowlist is the ONLY authZ
@@ -931,6 +954,7 @@ def create_app(
     # the env flag would, and used to boot clean because the guard read only the environment
     # (#2190).
     _guard_operator_public_open_signup(operator_public, app.state.app_data_dir)
+    _guard_env_policy_shadowed(app.state.app_data_dir)
 
     # MUST stay below _configure_platform_auth: extensions read app.state.app_data_dir here. The
     # digest gauges once shipped reading None from a call placed above it, and exported nothing
