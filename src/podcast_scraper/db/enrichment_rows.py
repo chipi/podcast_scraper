@@ -34,6 +34,7 @@ published build and its inputs map as they were, so the next run re-runs the sam
 from __future__ import annotations
 
 import collections
+import dataclasses
 import json
 import logging
 import threading
@@ -203,6 +204,28 @@ class RunOutputs:
     writes: str
     envelopes: Mapping[str, Any]
     groupings: Optional[Any] = None
+
+
+def handed_groupings(run: RunOutputs) -> Optional[Any]:
+    """The groupings ``run`` hands the publish, its storylines under the run's envelope.
+
+    ``topic_theme_clusters`` hands its storylines over bare (no ``enricher_id``), so the cluster
+    build kept no envelope and every reader of it saw a run with no status and no version
+    (batch 4 item 67). Storylines already in an envelope, or a run with none, are left as they are.
+    """
+    from podcast_scraper.db.importers.corpus_groupings import STORYLINES
+
+    groupings = run.groupings
+    if groupings is None:
+        return None
+    doc = groupings.payloads.get(STORYLINES)
+    envelope = run.envelopes.get(STORYLINES)
+    if not isinstance(doc, dict) or "enricher_id" in doc:
+        return groupings
+    if not isinstance(envelope, dict) or "enricher_id" not in envelope:
+        return groupings
+    wrapped = {**{k: v for k, v in envelope.items() if k != "data"}, "data": doc}
+    return dataclasses.replace(groupings, payloads={**groupings.payloads, STORYLINES: wrapped})
 
 
 class AssetNotRegistered(RuntimeError):
@@ -433,7 +456,7 @@ def _publish(
                 # Over rows the groupings are only ever the run's: the dir is never read, and a
                 # run that hands none leaves the published cluster build (every theme) as it is.
                 if groupings and written.builds:
-                    handed = read_groupings(corpus_root) if run is None else run.groupings
+                    handed = read_groupings(corpus_root) if run is None else handed_groupings(run)
                     if handed is not None:
                         groupings_written = publish_groupings(
                             conn, handed, carry_over=run is not None, bump=False

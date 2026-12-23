@@ -117,12 +117,20 @@ def _storylines_from_rows(root: Path) -> dict | None:
     from podcast_scraper.db.intents import cluster_build_meta
 
     def _read() -> dict | None:
+        from podcast_scraper.db.enrichment_envelopes import corpus_envelope
+
         with read_connection(corpus_ro_engine()) as conn:
             meta = cluster_build_meta(conn, "storyline")
+            stats = dict((meta or {}).get("stats") or {})
+            envelope = stats.pop("envelope", None) or {}
+            # A nightly over rows hands the storylines over bare, so its cluster build keeps no
+            # envelope; the same run published the enricher's own build, whose envelope it is
+            # (batch 4 item 67: prod read never_ran and enricher_version_changed every night).
+            if meta is not None and not envelope:
+                own = corpus_envelope(conn, STORYLINES_RELPATH[len("enrichments/") : -len(".json")])
+                envelope = {k: v for k, v in (own or {}).items() if k != "data"}
         if meta is None:
             return None
-        stats = dict(meta.get("stats") or {})
-        envelope = stats.pop("envelope", None) or {}
         stats.pop("registry_health", None)
         data: dict = {**stats, "clusters": groupings_from_rows(root, "storyline")["clusters"]}
         return {**envelope, "data": data}
