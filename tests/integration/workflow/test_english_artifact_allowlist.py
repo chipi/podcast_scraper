@@ -105,6 +105,10 @@ ALLOWLIST: frozenset[str] = frozenset(
         # with exclude=True, so it is never written; the walker reads declared fields, as it does
         # for summary.prefilled_extraction (2026-12-22).
         "knowledge_graph.extraction_failed",
+        # Batch 4 item 64 (record summary_prose): the episode summary's two prose forms, written
+        # beside the bullets. Added on purpose by that change, declared here (2026-12-23).
+        "summary.summary",
+        "summary.summary_long",
         # #2325 / #2326: each show's and episode's licence and copyright declarations, as the
         # feed states them. Added on purpose by that change, declared here (2026-10-11).
         "episode.licence.conflicts[]",

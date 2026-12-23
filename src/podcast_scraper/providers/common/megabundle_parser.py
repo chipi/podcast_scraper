@@ -44,16 +44,21 @@ class MegaBundleResult:
     topics: List[str]
     entities: List[Dict[str, Any]]
     raw: Dict[str, Any] = field(default_factory=dict)
+    # The long prose form (record summary_prose); empty when the reply has none.
+    summary_long: str = ""
     # Transcript naming's answer, keyed by speaker label, when the prompt asked for it.
     speakers: Optional[Dict[str, Any]] = None
 
     def to_summary_artifact(self) -> Dict[str, Any]:
         """Return a dict matching the standalone summarize() return shape."""
-        return {
+        artifact: Dict[str, Any] = {
             "title": self.title,
             "summary": self.summary,
             "bullets": list(self.bullets),
         }
+        if self.summary_long:
+            artifact["summary_long"] = self.summary_long
+        return artifact
 
     def to_extraction_partial(self) -> Dict[str, Any]:
         """Return the insights/topics/entities payload for GIL+KG reuse.
@@ -173,6 +178,7 @@ def parse_megabundle_response(
 
     title = str(data.get("title") or "").strip()
     summary = str(data.get("summary") or "").strip()
+    summary_long = str(data.get("summary_long") or "").strip()
     bullets = _as_list_of_strings(data.get("bullets"))
     insights = [i for i in (_normalize_insight(x) for x in (data.get("insights") or [])) if i]
     topics = [t for t in (_normalize_topic(x) for x in (data.get("topics") or [])) if t]
@@ -193,6 +199,7 @@ def parse_megabundle_response(
         topics=topics,
         entities=entities,
         raw=data,
+        summary_long=summary_long,
         speakers=data.get("speakers") if isinstance(data.get("speakers"), dict) else None,
     )
 

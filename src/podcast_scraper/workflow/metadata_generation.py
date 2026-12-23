@@ -66,6 +66,7 @@ from ..exceptions import (
 from ..preprocessing.core import drop_furniture_bullets, sanitize_summary
 from ..providers.resilience import ResilienceFuseOpenError
 from ..schemas.summary_schema import parse_summary_output, ParseResult
+from ..summarization.summary_prose import prose_fields
 from ..utils import filesystem, llm_call_fuse
 from ..utils.log_redaction import format_exception_for_log, redact_for_log
 from ..utils.utc import utc_iso, utc_now
@@ -167,7 +168,7 @@ def _looks_copied_from_example(text: str) -> Optional[tuple[str, float]]:
 
 
 def _reject_if_prompt_examples_leaked(
-    episode_idx: int, title: Optional[str], bullets: Optional[List[str]]
+    episode_idx: int, title: Optional[str], bullets: Optional[List[str]], *prose: Optional[str]
 ) -> None:
     """#1386: reject (not just log) a summary that copied the prompt's few-shot examples verbatim.
 
@@ -178,6 +179,7 @@ def _reject_if_prompt_examples_leaked(
     unusable summary (#1496). The prompts are already hardened; this is the enforcement.
     """
     candidates = [str(title or "")] + [str(b) for b in (bullets or [])]
+    candidates += [str(p) for p in prose if p]
     haystack = " ".join(candidates).lower()
     # Cheap pre-filter: none of the example vocabulary anywhere means nothing was copied.
     if not any(f in haystack for f in _PROMPT_EXAMPLE_FRAGMENTS):
@@ -878,13 +880,16 @@ class SummaryMetadata(BaseModel):
     Note: Provider/model information is available in processing.config_snapshot.ml_providers
     to avoid duplication and keep all ML configuration in one place.
 
-    All summaries use the normalized schema format with required bullets field.
+    All summaries use the normalized schema format with required bullets field. ``summary`` and
+    ``summary_long`` are the episode summary's two prose forms (record summary_prose).
     """
 
     generated_at: datetime
     word_count: Optional[int] = None
     # Normalized schema fields
     title: Optional[str] = None
+    summary: Optional[str] = Field(default=None, description="The episode summary, short form")
+    summary_long: Optional[str] = Field(default=None, description="The episode summary, long form")
     bullets: List[str] = Field(description="Key takeaways/bullet points (required)")
     key_quotes: Optional[List[str]] = None
     named_entities: Optional[List[str]] = None
@@ -3186,14 +3191,16 @@ def _generate_episode_summary(  # noqa: C901
             # Parse summary using normalized schema (required, no legacy support).
             # A provider may carry the parseable text in a different field, so prefer
             # result["summary_text"]/["text"] and fall back to the prose summary.
-            def _parse_summary(res: Any, prose_fallback: Any) -> Any:
-                text_for_parsing = prose_fallback
+            def _text_for_parsing(res: Any, prose_fallback: Any) -> Any:
                 if isinstance(res, dict):
                     if "summary_text" in res:
-                        text_for_parsing = res["summary_text"]
-                    elif "text" in res:
-                        text_for_parsing = res["text"]
-                return parse_summary_reply(text_for_parsing, summary_provider)
+                        return res["summary_text"]
+                    if "text" in res:
+                        return res["text"]
+                return prose_fallback
+
+            def _parse_summary(res: Any, prose_fallback: Any) -> Any:
+                return parse_summary_reply(_text_for_parsing(res, prose_fallback), summary_provider)
 
             # Parse using normalized schema - REQUIRED
             parse_result = _parse_summary(result, short_summary)
@@ -3347,7 +3354,16 @@ def _generate_episode_summary(  # noqa: C901
                     if isinstance(pe, dict):
                         prefilled_extraction = pe
 
-            _reject_if_prompt_examples_leaked(episode_idx, schema.title, schema.bullets)
+            # The prose comes from the reply the bullets were parsed from, after the re-roll and
+            # the fallback chain chose it.
+            prose = prose_fields(_text_for_parsing(result, result.get("summary")))
+            _reject_if_prompt_examples_leaked(
+                episode_idx,
+                schema.title,
+                schema.bullets,
+                prose.get("summary"),
+                prose.get("summary_long"),
+            )
 
             # Build SummaryMetadata with required schema fields
             return (
@@ -3355,6 +3371,8 @@ def _generate_episode_summary(  # noqa: C901
                     generated_at=utc_now(),
                     word_count=word_count,
                     title=schema.title,
+                    summary=prose.get("summary"),
+                    summary_long=prose.get("summary_long"),
                     bullets=schema.bullets,
                     key_quotes=schema.key_quotes,
                     named_entities=schema.named_entities,
