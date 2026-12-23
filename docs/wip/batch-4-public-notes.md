@@ -31,3 +31,23 @@ Found 2026-12-22 while fixing the perf_cache stale gap (database's stall plan, i
 - **Next step:** find which fixture writes `e0`–`e2` for `test_app_kg_index.py` and why it isn't
   removed before the next file. Reproduce by putting the read back into `_build`, then run
   `test_app_kg_index.py` followed by the umbrella test.
+
+## The corpus change method pages miss the batch-3 docs pass's wording
+
+Found 2026-12-23 while folding `docs/batch-3-statuses` (4f1205e01) onto batch-4/public.
+
+- **What happened:** batch-4 split `docs/guides/CORPUS_CHANGE_METHOD.md` into four pages (item 27,
+  7329ef290): the method, `CORPUS_CHANGE_HOWTO.md`, `CORPUS_CHANGE_SCOREBOARD.md` and
+  `CORPUS_CHANGE_METHOD_CHANGELOG.md`. The docs pass edited the old single page in three commits
+  (originals 38a3610e0, 52dc200cc, f9576d36e). Each conflict there kept the split pages as they
+  were.
+- **Carried over by hand:** the changelog's 1.5 row (CI's lint job and `make gates-changed` run
+  the record hook: `python-app.yml:469`, `scripts/tools/gates_changed.sh:134`) and the 0.1 row's
+  "independent review".
+- **Not carried over:** the rest of that pass's wording on those pages. Lines it rewrote still
+  stand: the D1-D18 table's evidence column (dates, incident counts), the changelog rows 0.2-1.4,
+  and the scoreboard's S7 row and committed-command paragraph. The pages pass
+  `test_public_names_no_denied_term.py` and `test_public_names_no_private_package.py`; what is
+  missing is wording for an outside reader, not a leak found by those tests.
+- **Next step:** re-apply the three commits' edits to the four pages, section by section
+  (`git show 52dc200cc -- docs/guides/CORPUS_CHANGE_METHOD.md` and the same for the other two).
