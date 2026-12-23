@@ -229,7 +229,7 @@ selects a summary prompt.
 - **ML bullets** (the operator left it to the simplest sensible option): none. Today's ML bullets
   are the prose split into sentences, a summary turned into bullets. `SummaryMetadata.bullets`
   becomes optional, and readers show no bullets when there are none.
-- **Short and long:** decided during the experiment.
+- **Short and long:** both ship, `summary` and `summary_long` (answer 4, 2026-12-23).
 
 ### D3. Deleted (the operator's ruling)
 
@@ -468,7 +468,10 @@ The operator's answers (2026-12-22):
    (D2).
 2. **News:** in scope. Every content type's summary works the same way (D3).
 3. **ML bullets:** the simplest sensible option: none (D2).
-4. **Short and long:** decided along the way.
+4. **Short and long:** decided along the way. Decided 2026-12-23 (database's ruling as
+   coordinator, from the bars the operator set; the operator may reverse it): both ship, `summary`
+   (the short form, 40-80 words) and `summary_long` (250-750 words), as D1 proposed. The operator
+   set a bar for each, `bundled` passed both, and its one call returns both.
 
 5. **The long summary's length bar (S2):** 250-750 words, set before any S2 result on the 60 was
    computed (its generation and judging had already run); the prompt text stays as frozen.
