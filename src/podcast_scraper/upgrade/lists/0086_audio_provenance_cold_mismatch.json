@@ -1,0 +1,101 @@
+{
+ "migration": "0086_audio_provenance_cold_mismatch",
+ "measured_on": "prod's cold archive listing and audio-archive-provenance.jsonl, 2026-12-23",
+ "entries": [
+  {
+   "key": "sha256/05/66/056615c40a945dd469d0140ffc6ad57f402f14412ce0760e990ead6b89e653d9.mp3",
+   "row_bytes": 31717058,
+   "cold_bytes_expected": 57386131
+  },
+  {
+   "key": "sha256/08/02/0802c7f6cd41b214f9a4455acfbc93a8203ddf0ce4a14def870c0e465956330c.mp3",
+   "row_bytes": 99472949,
+   "cold_bytes_expected": 140253323
+  },
+  {
+   "key": "sha256/13/77/1377fb6e55fea1607293c2b9c854e93350fd9430d09c4aa24e37fee1e2e71448.mp3",
+   "row_bytes": 101227483,
+   "cold_bytes_expected": 148439039
+  },
+  {
+   "key": "sha256/29/14/2914f69b1cf013e79a7ce00790aca47f5ccea7a0e3fea895b97b359a8c0a18d0.mp3",
+   "row_bytes": 73902697,
+   "cold_bytes_expected": 88371875
+  },
+  {
+   "key": "sha256/2a/71/2a7153a90f858f3b70dd9dd27e827680de8c597bad3756e2b6b33caa2bec54b4.mp3",
+   "row_bytes": 63723871,
+   "cold_bytes_expected": 85025480
+  },
+  {
+   "key": "sha256/34/d8/34d83e1deb13dd1751430f5a0dd66fa5526aeb542d8f7df51963a8688b1ea20b.mp3",
+   "row_bytes": 70702859,
+   "cold_bytes_expected": 140127335
+  },
+  {
+   "key": "sha256/35/b4/35b4b66275743c4e978345ea076243057f99ef139105785b9820aaefbcf0d195.mp3",
+   "row_bytes": 52678459,
+   "cold_bytes_expected": 89340073
+  },
+  {
+   "key": "sha256/51/ad/51adb537e1cf64e84f20a4ddecc9217e865b0e7deda3e1770454d124627874d9.mp3",
+   "row_bytes": 45617028,
+   "cold_bytes_expected": 107628116
+  },
+  {
+   "key": "sha256/5a/6f/5a6f5e4a0650f26dcb545acfd693e3eec4d130aa52ccfaf49f0c4055722e6caa.mp3",
+   "row_bytes": 59408872,
+   "cold_bytes_expected": 73346558
+  },
+  {
+   "key": "sha256/5f/6c/5f6c3b3d9d12f95db04ccb9e9361ca4d00d436e4ba3856aa2c7c43659c00c880.mp3",
+   "row_bytes": 55647445,
+   "cold_bytes_expected": 99290009
+  },
+  {
+   "key": "sha256/93/55/93559c0c0a97274357fe3abb0e423fe3411fbe0c3282315bf38eb0c1e24dac0a.mp3",
+   "row_bytes": 48645949,
+   "cold_bytes_expected": 64552879
+  },
+  {
+   "key": "sha256/9c/05/9c056656e8f8bfa267a8f865c686e809b5735a0f5a4e31ed4011a690ce070024.mp3",
+   "row_bytes": 52899343,
+   "cold_bytes_expected": 113567961
+  },
+  {
+   "key": "sha256/9d/b7/9db7db71bb0e1802545cd3705218a6ca6fe187970518bcfce28660e016e3f3c2.mp3",
+   "row_bytes": 69782850,
+   "cold_bytes_expected": 65937149
+  },
+  {
+   "key": "sha256/ca/af/caafccb81829a9ce879eb9570904c4188a152147d8e70394b428422b9db8e739.mp3",
+   "row_bytes": 55606685,
+   "cold_bytes_expected": 65319221
+  },
+  {
+   "key": "sha256/ca/dd/cadd0eaf94f8e114641454e2476f6f05285f4c5a26fa7502857c51959ec0794b.mp3",
+   "row_bytes": 51941956,
+   "cold_bytes_expected": 46952799
+  },
+  {
+   "key": "sha256/d2/3e/d23e4bde907551738e0952fc60f380acd60553084efb07b28f5c0b1132cfc879.mp3",
+   "row_bytes": 51737309,
+   "cold_bytes_expected": 73418853
+  },
+  {
+   "key": "sha256/dd/d0/ddd05fe9747c43c3d85569bc805c76bcb319e06a10004eed25a12e5f6c9aed8b.mp3",
+   "row_bytes": 71705478,
+   "cold_bytes_expected": 51873336
+  },
+  {
+   "key": "sha256/de/6b/de6b601e14f5360d27ddc4db6bece898afbfe9eb04ab7467ec3b95ff956b2081.mp3",
+   "row_bytes": 54667235,
+   "cold_bytes_expected": 72704611
+  },
+  {
+   "key": "sha256/e1/2f/e12fd095f8d3db4fdd8db1787de331ee6715c9183bc3f2569a4b943eb3527d8f.mp3",
+   "row_bytes": 33827570,
+   "cold_bytes_expected": 114690133
+  }
+ ]
+}
