@@ -58,6 +58,7 @@ class EvictReport:
     orphans_evicted: int = 0
     orphan_bytes_freed: int = 0
     orphans_kept: int = 0
+    orphan_bytes_kept: int = 0
     dry_run: bool = False
     # Wall-clock of the whole corpus sweep. Set once by ``sweep_corpus`` (per-run reports leave
     # it 0); ``merge`` deliberately does NOT sum it. #1808 — the sweep never timed itself, so a
@@ -75,6 +76,7 @@ class EvictReport:
         self.orphans_evicted += other.orphans_evicted
         self.orphan_bytes_freed += other.orphan_bytes_freed
         self.orphans_kept += other.orphans_kept
+        self.orphan_bytes_kept += other.orphan_bytes_kept
 
     @property
     def candidates(self) -> int:
@@ -106,7 +108,8 @@ class EvictReport:
             f"{self.kept_size_mismatch} size-mismatch vs cold, "
             f"{self.kept_unlink_failed} unlink-failed"
             f"; orphans: {verb} {self.orphans_evicted} "
-            f"({self.orphan_bytes_freed / 1e9:.2f} GB), kept {self.orphans_kept}{took}"
+            f"({self.orphan_bytes_freed / 1e9:.2f} GB), kept {self.orphans_kept} "
+            f"({self.orphan_bytes_kept} bytes){took}"
         )
 
 
@@ -286,11 +289,12 @@ def evict_orphan_media(run_dir: str, backend: Any, *, dry_run: bool = False) -> 
     runs, or a killed run's debris. Measured 2026-08-25: 330 such files (~19 GB) invisible to
     every sweep.
 
-    The criterion is deliberately the EPISODE, not the bytes: an orphan is an alternate
-    ad-stitch of an archived episode, so its exact bytes exist nowhere else but carry no
-    provenance value (no transcript derives from an unreferenced file). Anything whose episode
-    cannot be resolved (no NNNN-prefixed metadata sibling) or whose GUID is not in cold is KEPT
-    and logged — same error-and-keep philosophy as the H1 size guard.
+    An orphan is deleted only when cold holds an object of its exact size for its episode
+    (batch 4 item 76). Until then the criterion was the episode alone, on the view that an
+    alternate ad-stitch carries no provenance value; but a local file whose bytes cold does not
+    hold may be the only copy of what a transcript was made from, so it is kept, counted and
+    sized in the report. Anything whose episode cannot be resolved (no NNNN-prefixed metadata
+    sibling), whose GUID is not in cold, or whose cold size cannot be read is KEPT and logged.
     """
     from .backfill import already_archived
 
@@ -311,8 +315,13 @@ def evict_orphan_media(run_dir: str, backend: Any, *, dry_run: bool = False) -> 
                 cold_key = already_archived(backend, guid)
             except Exception as exc:  # noqa: BLE001 - a backend hiccup must never delete
                 logger.error("orphan eviction: cold check failed guid=%s: %s", guid, exc)
+        try:
+            size = media_abs.stat().st_size
+        except OSError:
+            size = 0
         if not cold_key:
             report.orphans_kept += 1
+            report.orphan_bytes_kept += size
             logger.info(
                 "orphan eviction: KEEP %s (%s)",
                 media_abs,
@@ -320,9 +329,21 @@ def evict_orphan_media(run_dir: str, backend: Any, *, dry_run: bool = False) -> 
             )
             continue
         try:
-            size = media_abs.stat().st_size
-        except OSError:
-            size = 0
+            cold_size = backend.size(cold_key)
+        except Exception as exc:  # noqa: BLE001 - a backend hiccup must never delete
+            logger.error("orphan eviction: cold size check failed guid=%s: %s", guid, exc)
+            cold_size = None
+        if not size or cold_size != size:
+            report.orphans_kept += 1
+            report.orphan_bytes_kept += size
+            logger.info(
+                "orphan eviction: KEEP %s (%d bytes; cold holds %s bytes for guid=%s)",
+                media_abs,
+                size,
+                cold_size,
+                guid,
+            )
+            continue
         if dry_run:
             report.orphans_evicted += 1
             report.orphan_bytes_freed += size
@@ -334,6 +355,7 @@ def evict_orphan_media(run_dir: str, backend: Any, *, dry_run: bool = False) -> 
             logger.debug("orphan eviction: removed %s (guid=%s archived)", media_abs, guid)
         except OSError as exc:
             report.orphans_kept += 1
+            report.orphan_bytes_kept += size
             logger.error("orphan eviction: failed to remove %s: %s", media_abs, exc)
     return report
 

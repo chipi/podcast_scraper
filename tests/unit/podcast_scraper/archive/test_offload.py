@@ -372,14 +372,16 @@ class TestSweepCostMeasurement:
 class TestEvictOrphanMedia:
     """#1834: files no metadata references — invisible to the referenced-file pass by design.
 
-    Measured 2026-08-25: 330 such files (~19 GB) sat un-evictable. The criterion is the
-    EPISODE (guid archived in cold), not the bytes: an orphan is an alternate ad-stitch whose
-    exact bytes exist nowhere else but carry no provenance value.
+    Measured 2026-08-25: 330 such files (~19 GB) sat un-evictable. Since batch 4 item 76 an
+    orphan goes only when cold holds an object of its size for its episode; the fixture orphan
+    is that size, with other bytes.
     """
 
     def _run_dir_with_orphan(self, tmp_path, *, orphan_name="0001 - Ep VARIANT.mp3"):
         run_dir = _make_run_dir(tmp_path, [{"guid": "g1", "stem": "0001 - Ep"}], write_media=True)
-        (run_dir / "media" / orphan_name).write_bytes(b"alternate ad-stitch bytes!")
+        orphan = b"ALT-STITCH!"
+        assert len(orphan) == len(_MEDIA_BYTES)
+        (run_dir / "media" / orphan_name).write_bytes(orphan)
         return run_dir
 
     def test_orphan_of_archived_episode_is_evicted_referenced_file_untouched(self, tmp_path):
@@ -413,6 +415,21 @@ class TestEvictOrphanMedia:
         report = offload.evict_orphan_media(str(run_dir), _FakeBackend(raises=True))
         assert report.orphans_evicted == 0 and report.orphans_kept == 1
         assert (run_dir / "media" / "0001 - Ep VARIANT.mp3").exists()
+
+    def test_an_orphan_whose_cold_object_has_another_size_is_kept_and_counted(self, tmp_path):
+        """Batch 4 item 76: an orphan is deleted only when cold holds an object of its size, so a
+        local file whose bytes cold does not hold is never the only copy lost. The kept file is
+        counted with its bytes, and the sweep's summary line says so."""
+        run_dir = self._run_dir_with_orphan(tmp_path)
+        orphan = run_dir / "media" / "0001 - Ep VARIANT.mp3"
+        cold = _in_cold("g1", content=b"a cold object of another size")
+        assert len(next(iter(cold.values()))) != orphan.stat().st_size
+        report = offload.evict_orphan_media(str(run_dir), _FakeBackend(cold))
+        assert report.orphans_evicted == 0
+        assert report.orphans_kept == 1
+        assert report.orphan_bytes_kept == orphan.stat().st_size
+        assert orphan.exists()
+        assert f"kept {report.orphans_kept} ({report.orphan_bytes_kept} bytes)" in report.summary()
 
     def test_sweep_corpus_runs_the_orphan_pass(self, tmp_path):
         run_dir = self._run_dir_with_orphan(tmp_path)
