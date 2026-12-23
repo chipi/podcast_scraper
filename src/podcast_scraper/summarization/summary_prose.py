@@ -37,6 +37,16 @@ def _readings(text: str) -> Iterator[Any]:
             pass
 
 
+def is_structured_reply(text: Any) -> bool:
+    """True when *text* is a reply in a summary's JSON contract, not prose: it opens a JSON
+    object or array, cut off or not, or a reading of it is an object."""
+    if not isinstance(text, str) or not text.strip():
+        return False
+    if _strip_markdown_json_fence(text).startswith(("{", "[")):
+        return True
+    return any(isinstance(data, dict) for data in _readings(text))
+
+
 def prose_fields(text: Any) -> Dict[str, str]:
     """``{"summary": ..., "summary_long": ...}`` from a summary reply, each only when present.
 

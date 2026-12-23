@@ -53,9 +53,8 @@ class TestSummarySchemaIntegration(unittest.TestCase):
         mock_provider.cleaning_processor = PatternBasedCleaner()
         return mock_provider
 
-    def test_plain_text_summary_requires_parsing(self):
-        """Test that plain text summaries without bullets result in degraded status."""
-        # Plain text without bullets should result in degraded status or None
+    def test_plain_text_from_the_ml_summarizer_is_the_summary(self):
+        """The ML summarizer's prose is the summary, with no bullets (record summary_prose, D2)."""
         mock_provider = self._create_mock_provider(
             {
                 "summary": "This is a plain text summary without bullets.",
@@ -74,10 +73,11 @@ class TestSummarySchemaIntegration(unittest.TestCase):
                 summary_provider=mock_provider,
                 pipeline_metrics=None,
             )
-            # Plain text without bullets should either fail (return None) or have degraded status
-            if summary_metadata is not None:
-                # If it parses, it should be degraded (heuristic parsing)
-                self.assertEqual(summary_metadata.schema_status, "degraded")
+            self.assertEqual(
+                summary_metadata.summary, "This is a plain text summary without bullets."
+            )
+            self.assertEqual(summary_metadata.bullets, [])
+            self.assertEqual(summary_metadata.schema_status, "valid")
         finally:
             import shutil
 
@@ -120,8 +120,8 @@ class TestSummarySchemaIntegration(unittest.TestCase):
 
             shutil.rmtree(tmpdir)
 
-    def test_text_bullet_point_parsing(self):
-        """Test parsing text summary with bullet points."""
+    def test_ml_text_with_bullet_marks_is_stored_as_written(self):
+        """The ML summarizer's text is the summary as written; it is not parsed into bullets."""
         text_summary = """• First important point about the episode
 • Second key takeaway
 • Third notable insight"""
@@ -145,12 +145,9 @@ class TestSummarySchemaIntegration(unittest.TestCase):
             )
 
             self.assertIsNotNone(summary_metadata)
-            # Should extract bullets from text
-            self.assertIsNotNone(summary_metadata.bullets)
-            # At least some bullets should be extracted (may vary based on parsing)
-            self.assertGreater(len(summary_metadata.bullets), 0)
-            # Status should be degraded for heuristic parsing
-            self.assertEqual(summary_metadata.schema_status, "degraded")
+            self.assertEqual(summary_metadata.summary, text_summary)
+            self.assertEqual(summary_metadata.bullets, [])
+            self.assertEqual(summary_metadata.schema_status, "valid")
         finally:
             import shutil
 

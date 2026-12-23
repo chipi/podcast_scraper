@@ -67,7 +67,8 @@ class SummLlamaProvider:
         self._model_id = getattr(cfg, "summllama_model", DEFAULT_SUMMLLAMA_MODEL)
         self._device = getattr(cfg, "summllama_device", None) or "cpu"
         self._max_tokens = int(getattr(cfg, "summllama_max_tokens", 600))
-        self._style = getattr(cfg, "summllama_summary_style", "bullets")
+        # A paragraph: the episode summary is prose (record summary_prose, D2).
+        self._style = getattr(cfg, "summllama_summary_style", "paragraph")
         self._max_input_chars = 40000
 
         # Required by SummarizationProvider protocol

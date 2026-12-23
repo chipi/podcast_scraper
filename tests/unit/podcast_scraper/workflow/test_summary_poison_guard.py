@@ -43,6 +43,20 @@ def test_detects_a_leak_in_the_title_too(caplog) -> None:
     assert "SUMMARY POISONED" in caplog.text
 
 
+@pytest.mark.parametrize("form", ["summary", "summary_long"])
+def test_detects_a_leak_in_the_prose_summary(caplog, form) -> None:
+    # Record summary_prose: the summary's prose forms are read as the title and bullets are.
+    copied = (
+        "Speed gains come from braking earlier and smoother rather than taking bigger "
+        "risks — a counterintuitive but reliable principle for riders at any level."
+    )
+    prose = (copied, None) if form == "summary" else (None, copied)
+    with caplog.at_level(logging.ERROR):
+        with pytest.raises(RecoverableSummarizationError):
+            _reject_if_prompt_examples_leaked(1, "A real title", ["A real bullet."], *prose)
+    assert "SUMMARY POISONED" in caplog.text
+
+
 def test_a_real_summary_is_silent(caplog) -> None:
     """The guard must not cry wolf on a genuine summary (no raise, no log)."""
     with caplog.at_level(logging.ERROR):

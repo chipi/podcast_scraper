@@ -400,13 +400,11 @@ class TestRSSToMetadataWorkflowML(_ComponentWorkflowBase):
         self.assertIn("summary", data)
         self.assertIsNotNone(data["summary"])
         self.assertIsInstance(data["summary"], dict)
-        self.assertIn("bullets", data["summary"])
-        self.assertIsInstance(data["summary"]["bullets"], list)
-        self.assertGreater(len(data["summary"]["bullets"]), 0)
-        self.assertIn("schema_status", data["summary"])
-        self.assertIn("short_summary", data["summary"])
-        self.assertIsInstance(data["summary"]["short_summary"], str)
-        self.assertGreater(len(data["summary"]["short_summary"]), 0)
+        # The ML summarizer's prose is the summary, with no bullets (record summary_prose, D2).
+        self.assertIsInstance(data["summary"]["summary"], str)
+        self.assertGreater(len(data["summary"]["summary"]), 0)
+        self.assertEqual(data["summary"]["bullets"], [])
+        self.assertEqual(data["summary"]["schema_status"], "valid")
 
         if hasattr(summary_provider, "cleanup"):
             summary_provider.cleanup()

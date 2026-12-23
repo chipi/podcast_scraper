@@ -66,7 +66,7 @@ from ..exceptions import (
 from ..preprocessing.core import drop_furniture_bullets, sanitize_summary
 from ..providers.resilience import ResilienceFuseOpenError
 from ..schemas.summary_schema import parse_summary_output, ParseResult
-from ..summarization.summary_prose import prose_fields
+from ..summarization.summary_prose import is_structured_reply, prose_fields
 from ..utils import filesystem, llm_call_fuse
 from ..utils.log_redaction import format_exception_for_log, redact_for_log
 from ..utils.utc import utc_iso, utc_now
@@ -165,6 +165,10 @@ def _looks_copied_from_example(text: str) -> Optional[tuple[str, float]]:
         if coverage >= _PROMPT_EXAMPLE_COPY_COVERAGE and (best is None or coverage > best[1]):
             best = (example, coverage)
     return best
+
+
+#: The local summarizers whose reply is the summary's prose (record summary_prose, D2).
+ML_SUMMARY_PROVIDERS = ("transformers", "summllama")
 
 
 def _reject_if_prompt_examples_leaked(
@@ -890,7 +894,8 @@ class SummaryMetadata(BaseModel):
     title: Optional[str] = None
     summary: Optional[str] = Field(default=None, description="The episode summary, short form")
     summary_long: Optional[str] = Field(default=None, description="The episode summary, long form")
-    bullets: List[str] = Field(description="Key takeaways/bullet points (required)")
+    # Empty for the ML summarizers, which write prose only (record summary_prose, D2).
+    bullets: List[str] = Field(default_factory=list, description="Key takeaways/bullet points")
     key_quotes: Optional[List[str]] = None
     named_entities: Optional[List[str]] = None
     timestamps: Optional[List[Dict[str, Any]]] = None
@@ -3188,6 +3193,21 @@ def _generate_episode_summary(  # noqa: C901
 
             word_count = len(transcript_text.split())
 
+            # The ML summarizers write prose, which is the summary; it is not parsed into bullets
+            # (record summary_prose, D2). A reply in the JSON contract (a fallback vendor behind an
+            # ML primary) is parsed as any other.
+            if cfg.summary_provider in ML_SUMMARY_PROVIDERS and not is_structured_reply(
+                short_summary
+            ):
+                ml_prose = short_summary.strip()
+                _reject_if_prompt_examples_leaked(episode_idx, None, [], ml_prose)
+                return (
+                    SummaryMetadata(
+                        generated_at=utc_now(), word_count=word_count, summary=ml_prose
+                    ),
+                    call_metrics,
+                )
+
             # Parse summary using normalized schema (required, no legacy support).
             # A provider may carry the parseable text in a different field, so prefer
             # result["summary_text"]/["text"] and fall back to the prose summary.
@@ -4196,15 +4216,8 @@ def _reconcile_entities_in_summary(
     if has_out_of_source and out_of_source_entities:
         repaired_summary = _auto_repair_summary(summary_text, out_of_source_entities, nlp)
         if repaired_summary != summary_text:
-            # Re-parse repaired text to update schema
-            parse_result = parse_summary_output(
-                repaired_summary, summary_provider, episode_title=None
-            )
-            if parse_result.success and parse_result.schema and parse_result.schema.bullets:
-                # Update bullets with repaired content
-                summary_metadata.bullets = parse_result.schema.bullets
-                summary_metadata.raw_text = parse_result.schema.raw_text
-                summary_metadata.schema_status = parse_result.schema.status
+            # The ML summary is prose with no bullets (record summary_prose, D2).
+            summary_metadata.summary = repaired_summary
             summary_text = repaired_summary
             logger.info(
                 "[%s] Auto-repaired summary: removed sentences containing "
@@ -4232,15 +4245,7 @@ def _reconcile_entities_in_summary(
             extracted_entities, summary_text, nlp
         )
         if corrections:
-            # Re-parse corrected text to update schema
-            parse_result = parse_summary_output(
-                corrected_summary_text, summary_provider, episode_title=None
-            )
-            if parse_result.success and parse_result.schema and parse_result.schema.bullets:
-                # Update bullets with corrected content
-                summary_metadata.bullets = parse_result.schema.bullets
-                summary_metadata.raw_text = parse_result.schema.raw_text
-                summary_metadata.schema_status = parse_result.schema.status
+            summary_metadata.summary = corrected_summary_text
             summary_text = corrected_summary_text
             corrected_entities = corrections
             logger.info(
@@ -4908,8 +4913,9 @@ def generate_episode_metadata(  # noqa: C901
     summary_text = None
     corrected_entities: List[EntityCorrection] = []
     if summary_metadata:
-        # short_summary is a @computed_field property, returns str
-        summary_text = str(summary_metadata.short_summary)  # type: ignore[assignment]
+        # The summary's prose; until the bullet-joining short_summary is deleted (item 64's
+        # last commit), an episode with no prose still falls back to it here.
+        summary_text = summary_metadata.summary or str(summary_metadata.short_summary)
 
         # Reconcile entities in summary (faithfulness checking + name correction)
         summary_text, corrected_entities = _reconcile_entities_in_summary(

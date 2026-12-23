@@ -38,13 +38,14 @@ class TestSummLlamaProvider:
         provider = create_summarization_provider(cfg)
         assert type(provider).__name__ == "SummLlamaProvider"
         assert provider._model_id == "DISLab/SummLlama3.2-3B"
-        assert provider._style == "bullets"
+        assert provider._style == "paragraph"
 
-    def test_default_style_is_bullets(self):
+    def test_default_style_is_paragraph(self):
+        # The episode summary is prose (record summary_prose, D2).
         from podcast_scraper.providers.ml.summllama_provider import SummLlamaProvider
 
         provider = SummLlamaProvider(_make_config())
-        assert provider._style == "bullets"
+        assert provider._style == "paragraph"
 
     def test_not_initialized_by_default(self):
         from podcast_scraper.providers.ml.summllama_provider import SummLlamaProvider
