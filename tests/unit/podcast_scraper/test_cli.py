@@ -2128,10 +2128,18 @@ class TestAddArgumentGroups(unittest.TestCase):
             (a for a in parser._actions if a.dest == "transcription_provider"), None
         )
         self.assertIsNotNone(transcription_action)
-        # Exact parity with Config is pinned in test_cli_provider_choices.py
-        self.assertTrue(
-            {"whisper", "openai", "gemini", "mistral", "deepgram", "groq", "moss"}
-            <= set(transcription_action.choices)
+        self.assertEqual(
+            transcription_action.choices,
+            [
+                "whisper",
+                "openai",
+                "gemini",
+                "mistral",
+                "deepgram",
+                "groq",
+                "tailnet_dgx_whisper",
+                "moss",
+            ],
         )
         self.assertEqual(transcription_action.default, "whisper")
 
@@ -2269,9 +2277,22 @@ class TestAddArgumentGroups(unittest.TestCase):
             (a for a in parser._actions if a.dest == "speaker_detector_provider"), None
         )
         self.assertIsNotNone(speaker_detector_action)
-        self.assertTrue(
-            {"spacy", "openai", "gemini", "anthropic", "ollama", "vllm", "groq"}
-            <= set(speaker_detector_action.choices)
+        self.assertEqual(
+            speaker_detector_action.choices,
+            [
+                "spacy",
+                "openai",
+                "gemini",
+                "mistral",
+                "grok",
+                "deepseek",
+                "anthropic",
+                "ollama",
+                "vllm",
+                "litellm",
+                "qwen",
+                "groq",
+            ],
         )
         self.assertEqual(speaker_detector_action.default, "spacy")
 
