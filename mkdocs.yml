@@ -391,6 +391,7 @@ nav:
       - RFC-136 Podcasting 2.0 Tags as Show and Episode Metadata: rfc/RFC-136-podcasting-2-0-tags.md
       - RFC-139 Every Entity, Every Source: rfc/RFC-139-every-entity-every-source.md
       - RFC-140 The MCP Server in the Platform: rfc/RFC-140-mcp-server-in-the-platform.md
+      - RFC-141 Non-Text Content Types: rfc/RFC-141-non-text-content-types.md
       - RFC Template: rfc/RFC_TEMPLATE.md
   - API:
       - API Overview: api/index.md
