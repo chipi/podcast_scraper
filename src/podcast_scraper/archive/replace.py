@@ -176,11 +176,11 @@ def apply_replace(corpus_dir: str, backend: Any, entries: List[Entry]) -> List[E
             entry.status, entry.reason = REFUSED, "the local file changed since the listing"
             continue
         try:
-            sha = backend.replace(entry.local_path, entry.rel_key)
+            done = backend.replace(entry.local_path, entry.rel_key)
         except StorageBackendError as exc:
             entry.status, entry.reason = FAILED, str(exc)
             continue
-        if sha is None:
+        if done is None:
             entry.status, entry.reason = FAILED, "upload or verification failed; cold unchanged"
             continue
         after = backend.stat(entry.rel_key)
@@ -188,7 +188,7 @@ def apply_replace(corpus_dir: str, backend: Any, entries: List[Entry]) -> List[E
             entry.status = FAILED
             entry.reason = "the stored size is not the local file's after the move"
             continue
-        entry.status, entry.new_sha256 = REPLACED, sha
+        entry.status, entry.new_sha256 = REPLACED, done.sha256
         row = {
             "guid": entry.guid,
             "rel_key": entry.rel_key,
@@ -196,7 +196,8 @@ def apply_replace(corpus_dir: str, backend: Any, entries: List[Entry]) -> List[E
             "old_size": before.size,
             "old_modtime": before.modtime,
             "new_size": after.size,
-            "new_sha256": sha,
+            "new_sha256": done.sha256,
+            "backup_key": done.backup_key,
             "replaced_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             "origin": "archive_replace_latest_run",
         }

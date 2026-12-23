@@ -20,6 +20,7 @@ from podcast_scraper.archive.cli_handlers import parse_archive_argv, run_archive
 from podcast_scraper.utils.audio_cache import rel_key_for_guid
 from podcast_scraper.utils.storage_backend import (
     ColdStat,
+    Replaced,
     StorageBackendError,
 )
 
@@ -56,7 +57,7 @@ class _FakeBackend:
         blob = self.store.get(rel_key)
         return ColdStat(len(blob), "2026-08-25T03:00:00Z") if blob else None
 
-    def replace(self, src_path: str, rel_key: str) -> Optional[str]:
+    def replace(self, src_path: str, rel_key: str) -> Optional[Replaced]:
         self.replace_calls.append(rel_key)
         if self.opts.get("on_replace"):
             self.opts["on_replace"](self)
@@ -66,7 +67,7 @@ class _FakeBackend:
             return None
         data = Path(src_path).read_bytes()
         self.store[rel_key] = data
-        return hashlib.sha256(data).hexdigest()
+        return Replaced(hashlib.sha256(data).hexdigest(), "k.1234abcd.backup")
 
 
 def _run(
@@ -134,6 +135,7 @@ class TestGroupA:
         assert row["new_size"] == len(NEW)
         assert row["new_sha256"] == hashlib.sha256(NEW).hexdigest()
         assert row["source_path"] == str(newest)
+        assert row["backup_key"] == "k.1234abcd.backup"
 
     def test_a_replace_appends_a_provenance_row_a_failed_one_does_not(self, tmp_path: Path) -> None:
         _run(tmp_path, "run_20260301-000000_bb", NEW)

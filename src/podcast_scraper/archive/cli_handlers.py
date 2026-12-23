@@ -467,7 +467,7 @@ def parse_archive_argv(argv: List[str]) -> argparse.Namespace:
             "For each episode whose cold object differs in size from a local file: group A, the "
             "local file is the one the episode's LATEST run names; --apply overwrites the cold "
             "object with it through a temporary key, a size check and a sha256 check, and "
-            "appends a receipt (old size and modtime, new size and sha256) to "
+            "appends a receipt (old size and modtime, new size and sha256, the backup key) to "
             ".podcast_scraper/audio-archive-replacements.jsonl. Group B, the local file is an "
             "older run's: listed, never written. An episode whose latest run cannot be told, or "
             "whose local file has another extension than the cold key, is refused. Without "

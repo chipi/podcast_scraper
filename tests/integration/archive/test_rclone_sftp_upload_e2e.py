@@ -161,7 +161,7 @@ def test_replace_overwrites_an_existing_object_and_leaves_no_temporary(
     src = tmp_path / "s.mp3"
     src.write_bytes(b"b" * 60_000)
     sha = _backend().replace(str(src), KEY)
-    assert sha == hashlib.sha256(src.read_bytes()).hexdigest()
+    assert sha.sha256 == hashlib.sha256(src.read_bytes()).hexdigest()
     assert old.read_bytes() == src.read_bytes()
     assert _files(sftp_root) == ["archive/" + KEY]
 
@@ -194,7 +194,7 @@ def test_replace_whose_move_is_refused_leaves_the_old_object_and_no_temporary(
     src.write_bytes(b"b" * 60_000)
 
     def refused_move(args, timeout):
-        if args[1] == "moveto":
+        if args[1] == "moveto" and args[2].endswith(".upload"):
             return subprocess.CompletedProcess(args, 1, "", "move refused by the test")
         return _real_runner(args, timeout)
 
@@ -228,27 +228,52 @@ def test_rclone_moves_over_an_existing_object_by_deleting_it_first(sftp_root: Pa
     assert deleted < moved
 
 
-def test_replace_that_loses_the_old_object_mid_move_keeps_the_verified_temporary(
+def _delete_then_fail(fail_restore: bool):
+    """A runner whose move of the temporary onto the key deletes the old object, through rclone
+    (the server caches listings, so a delete on its disk is unseen), then fails; with
+    ``fail_restore`` the move of the backup back fails too."""
+
+    def run(args, timeout):
+        args = list(args)
+        if args[1] == "moveto" and args[2].endswith(".upload"):
+            _real_runner([args[0], "deletefile", args[3]], timeout)
+            return subprocess.CompletedProcess(args, 1, "", "connection lost after the delete")
+        if args[1] == "moveto" and args[2].endswith(".backup") and fail_restore:
+            return subprocess.CompletedProcess(args, 1, "", "connection lost again")
+        return _real_runner(args, timeout)
+
+    return run
+
+
+def test_replace_whose_move_fails_after_the_delete_ends_with_the_old_bytes(
     sftp_root: Path, tmp_path: Path
 ):
-    """A move that fails after the delete leaves no object at the key; the verified new bytes
-    stay at the temporary key, and ``replace`` says where instead of discarding them."""
+    """The gap: the move deleted the old object, then failed. The backup restores it; nothing else
+    is left in the archive."""
+    old = _seed_old(sftp_root, b"older download")
+    src = tmp_path / "s.mp3"
+    src.write_bytes(b"b" * 60_000)
+    assert _backend(_delete_then_fail(False)).replace(str(src), KEY) is None
+    assert old.read_bytes() == b"older download"
+    assert _files(sftp_root) == ["archive/" + KEY]
+
+
+def test_replace_whose_restore_also_fails_keeps_the_new_bytes_and_the_old_ones(
+    sftp_root: Path, tmp_path: Path
+):
     from podcast_scraper.utils.storage_backend import StorageBackendError
 
     old = _seed_old(sftp_root, b"older download")
     src = tmp_path / "s.mp3"
     src.write_bytes(b"b" * 60_000)
-
-    def delete_then_fail(args, timeout):
-        args = list(args)
-        if args[1] == "moveto":
-            # Deleted through rclone: the server caches listings, so a delete on its disk is unseen.
-            _real_runner([args[0], "deletefile", args[3]], timeout)
-            return subprocess.CompletedProcess(args, 1, "", "connection lost after the delete")
-        return _real_runner(args, timeout)
-
-    with pytest.raises(StorageBackendError, match="kept at"):
-        _backend(delete_then_fail).replace(str(src), KEY)
+    with pytest.raises(StorageBackendError) as err:
+        _backend(_delete_then_fail(True)).replace(str(src), KEY)
     assert not old.exists()
-    kept = [f for f in _files(sftp_root) if f.endswith(".upload")]
-    assert len(kept) == 1 and (sftp_root / kept[0]).read_bytes() == src.read_bytes()
+    upload = [f for f in _files(sftp_root) if f.endswith(".upload")]
+    backup = [f for f in _files(sftp_root) if f.endswith(".backup")]
+    assert len(upload) == 1 and len(backup) == 1
+    assert (sftp_root / upload[0]).read_bytes() == src.read_bytes()
+    assert (sftp_root / backup[0]).read_bytes() == b"older download"
+    assert upload[0].split("/", 1)[1] in str(err.value) and backup[0].split("/", 1)[1] in str(
+        err.value
+    )

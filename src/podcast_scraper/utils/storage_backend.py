@@ -85,6 +85,16 @@ class ColdStat:
     modtime: str
 
 
+@dataclass(frozen=True)
+class Replaced:
+    """What a replace wrote: the sha256 of the bytes now at the key, and the name of the backup
+    key that held the old object while it ran ("" when the key held nothing). The backup is
+    deleted when the replace succeeds."""
+
+    sha256: str
+    backup_key: str
+
+
 def file_sha256(path: str) -> str:
     """sha256 hex digest of the file at ``path``, read in 1 MiB blocks."""
     digest = hashlib.sha256()
@@ -123,15 +133,16 @@ class StorageBackend(ABC):
         unknowable. Used for the receipt of a replace, which records what it overwrote."""
         return None
 
-    def replace(self, src_path: str, rel_key: str) -> Optional[str]:
+    def replace(self, src_path: str, rel_key: str) -> Optional[Replaced]:
         """Overwrite the object at ``rel_key`` with ``src_path``, and return the sha256 of the
-        bytes now stored, or None when nothing was written.
+        bytes now stored with the backup key used, or None when nothing was written.
 
         Unlike ``upload`` this does NOT dedupe on existence: it is the only operation that
-        changes an object already in the archive. An implementation writes to a temporary key,
-        checks the stored size and the stored content hash against the local file, and only then
-        moves it over the old object; any failure leaves the old object as it was. A backend that
-        cannot do that raises ``StorageBackendError`` rather than writing less safely."""
+        changes an object already in the archive. An implementation writes to a temporary key and
+        checks the stored size and content hash against the local file; copies the old object to a
+        backup key; moves the temporary onto the key and checks it there; and only then deletes
+        the backup. Any failure after the backup restores the old object. A backend that cannot do
+        that raises ``StorageBackendError`` rather than writing less safely."""
         raise StorageBackendError(f"{type(self).__name__} cannot replace a stored object")
 
     def describe(self) -> str:
@@ -225,14 +236,20 @@ class LocalStorageBackend(StorageBackend):
             return None
         return None
 
-    def replace(self, src_path: str, rel_key: str) -> Optional[str]:
-        """Copy ``src_path`` to a sibling temporary, check its size and sha256 against the
-        source, then rename it over ``rel_key``. A failed check removes the temporary and leaves
-        the old file as it was."""
+    def replace(self, src_path: str, rel_key: str) -> Optional[Replaced]:
+        """Copy ``src_path`` to a sibling temporary and check its size and sha256 against the
+        source; copy the old file to a backup sibling; rename the temporary over ``rel_key`` and
+        check the file there; delete the backup. A failure after the backup renames it back over
+        the key and removes the temporary, so the old bytes are the result; a restore that fails
+        raises ``StorageBackendError`` naming both files."""
         if not src_path or not os.path.isfile(src_path):
             return None
         dest = self._path(rel_key)
-        tmp = dest.with_name(f"{dest.name}.{uuid.uuid4().hex[:8]}.upload")
+        stem = uuid.uuid4().hex[:8]
+        tmp = dest.with_name(f"{dest.name}.{stem}.upload")
+        backup = dest.with_name(f"{dest.name}.{stem}.backup")
+        backed_up = False
+        keep = False  # a failed restore leaves both files for the operator
         try:
             size = os.path.getsize(src_path)
             if size <= 0:
@@ -243,13 +260,37 @@ class LocalStorageBackend(StorageBackend):
             if tmp.stat().st_size != size or file_sha256(str(tmp)) != want:
                 logger.error("audio archive (local): replace of %s did not verify; kept old", dest)
                 return None
-            os.replace(tmp, dest)
-            return want
+            if dest.is_file():
+                shutil.copyfile(dest, backup)
+                backed_up = True
+            try:
+                os.replace(tmp, dest)
+                if dest.stat().st_size != size or file_sha256(str(dest)) != want:
+                    raise OSError("the file at the key is not the one written")
+            except OSError as exc:
+                logger.error("audio archive (local): replace of %s failed: %s", dest, exc)
+                if backed_up:
+                    try:
+                        os.replace(backup, dest)
+                    except OSError as restore_exc:
+                        keep = True
+                        raise StorageBackendError(
+                            f"replace of {dest} failed ({exc}) and the old file could not be "
+                            f"restored ({restore_exc}); the new bytes are at {tmp}, the old at "
+                            f"{backup}"
+                        ) from restore_exc
+                    backed_up = False
+                else:
+                    dest.unlink(missing_ok=True)
+                return None
+            return Replaced(want, backup.name if backed_up else "")
         except OSError as exc:
             logger.error("audio archive (local): failed to replace %s: %s", dest, exc)
             return None
         finally:
-            tmp.unlink(missing_ok=True)
+            if not keep:
+                tmp.unlink(missing_ok=True)
+                backup.unlink(missing_ok=True)
 
 
 # A command runner is injectable so tests can drive rclone deterministically
@@ -413,13 +454,12 @@ class RcloneStorageBackend(StorageBackend):
                 return None
             return file_sha256(dest)
 
-    def replace(self, src_path: str, rel_key: str) -> Optional[str]:
-        """Overwrite the object at ``rel_key`` with ``src_path``: the upload path of ``upload``
-        (a temporary key, a size check) without its dedupe, plus a check of the stored sha256
-        against the file's, before the move over the old object. Return that sha256, or None when
-        every attempt failed, with the old object untouched and the temporary removed. Raises
-        ``StorageBackendError`` in the one case that cannot leave both: the move failed after
-        rclone had removed the old object, so the verified new bytes stay at the temporary key."""
+    def replace(self, src_path: str, rel_key: str) -> Optional[Replaced]:
+        """Overwrite the object at ``rel_key`` with ``src_path`` without dedupe, keeping the old
+        object until the new one is verified at the key (``_replace_attempt`` has the order).
+        Return the stored sha256 and the backup key used, or None when every attempt failed, with
+        the old object in place and the temporary and backup removed. Raises
+        ``StorageBackendError`` naming both keys when the old object could not be restored."""
         if not src_path or not os.path.isfile(src_path):
             return None
         try:
@@ -431,8 +471,9 @@ class RcloneStorageBackend(StorageBackend):
             return None
         wall = upload_timeout_s(size)
         for attempt in range(1, UPLOAD_ATTEMPTS + 1):
-            if self._upload_attempt(src_path, rel_key, size, wall, attempt, expect_sha256=want):
-                return want
+            backup = self._replace_attempt(src_path, rel_key, size, wall, attempt, want)
+            if backup is not None:
+                return Replaced(want, backup)
             if attempt < UPLOAD_ATTEMPTS:
                 self._sleep(UPLOAD_BACKOFF_S[attempt - 1])
         logger.error(
@@ -474,6 +515,38 @@ class RcloneStorageBackend(StorageBackend):
         return False
 
     def _upload_attempt(
+        self, src_path: str, rel_key: str, size: int, wall: int, attempt: int
+    ) -> bool:
+        staged = self._upload_temp(src_path, rel_key, size, wall, attempt)
+        if staged is None:
+            return False
+        temp_key, suffix = staged
+        target = self._target(rel_key)
+        temp = self._target(temp_key)
+        try:
+            proc = self._rclone("moveto", temp, target)
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            logger.error(
+                "audio archive (rclone): move into place failed, attempt %d %s: %s",
+                attempt,
+                target,
+                exc,
+            )
+            self._discard(temp_key, suffix, attempt)
+            return False
+        if proc.returncode != 0:
+            logger.error(
+                "audio archive (rclone): move into place failed, attempt %d %s (rc=%s): %s",
+                attempt,
+                target,
+                proc.returncode,
+                (proc.stderr or "").strip()[:400],
+            )
+            self._discard(temp_key, suffix, attempt)
+            return False
+        return True
+
+    def _upload_temp(
         self,
         src_path: str,
         rel_key: str,
@@ -481,7 +554,10 @@ class RcloneStorageBackend(StorageBackend):
         wall: int,
         attempt: int,
         expect_sha256: Optional[str] = None,
-    ) -> bool:
+    ) -> Optional[Tuple[str, str]]:
+        """Upload ``src_path`` to a temporary key of its own and check what was stored: the size,
+        and the sha256 when ``expect_sha256`` is given. ``(temp_key, partial suffix)`` when it
+        holds the whole file, else None with the temporary and its partial removed."""
         target = self._target(rel_key)
         # Unique per attempt, so concurrent uploads of one guid never share a temporary object.
         temp_key = f"{str(rel_key).strip().lstrip('/')}.{uuid.uuid4().hex[:8]}.upload"
@@ -513,7 +589,7 @@ class RcloneStorageBackend(StorageBackend):
                 exc,
             )
             self._discard(temp_key, suffix, attempt)
-            return False
+            return None
         if proc.returncode != 0:
             logger.error(
                 "audio archive (rclone): upload attempt %d failed %s -> %s (rc=%s): %s",
@@ -524,7 +600,7 @@ class RcloneStorageBackend(StorageBackend):
                 (proc.stderr or "").strip()[:400],
             )
             self._discard(temp_key, suffix, attempt)
-            return False
+            return None
         stored = self.size(temp_key)
         if stored != size:
             logger.error(
@@ -535,7 +611,7 @@ class RcloneStorageBackend(StorageBackend):
                 target,
             )
             self._discard(temp_key, suffix, attempt)
-            return False
+            return None
         if expect_sha256 is not None:
             stored_sha = self.sha256_of(temp_key)
             if stored_sha != expect_sha256:
@@ -548,37 +624,101 @@ class RcloneStorageBackend(StorageBackend):
                     target,
                 )
                 self._discard(temp_key, suffix, attempt)
-                return False
+                return None
+        return temp_key, suffix
+
+    def _replace_attempt(
+        self, src_path: str, rel_key: str, size: int, wall: int, attempt: int, want: str
+    ) -> Optional[str]:
+        """One attempt to put ``src_path`` over the object at ``rel_key``, keeping the old object
+        until the new one is verified at the key. The order: the temporary is uploaded and its size
+        and sha256 checked; the old object is copied server-side to a backup key; the temporary is
+        moved onto the key (rclone deletes the old object first, then moves, so a failure between
+        leaves no object at the key); the key's size and sha256 are checked; the backup is deleted.
+        A failure after the backup restores the key from it and removes the temporary.
+
+        Returns the backup key used (``""`` when the key held nothing to back up), or None when the
+        attempt failed with the old object in place. Raises ``StorageBackendError``, naming the
+        temporary and the backup, when the restore itself failed: both are kept."""
+        staged = self._upload_temp(src_path, rel_key, size, wall, attempt, expect_sha256=want)
+        if staged is None:
+            return None
+        temp_key, suffix = staged
+        target, temp = self._target(rel_key), self._target(temp_key)
+        old_size = self.size(rel_key)
+        backup_key = ""
+        if old_size is not None:
+            backup_key = f"{str(rel_key).strip().lstrip('/')}.{uuid.uuid4().hex[:8]}.backup"
+            if not self._copy_server_side(rel_key, backup_key) or self.size(backup_key) != old_size:
+                logger.error(
+                    "audio archive (rclone): could not back up %s before the replace", target
+                )
+                self._delete_quietly(backup_key)
+                self._discard(temp_key, suffix, attempt)
+                return None
+        problem = self._swap_problem(temp, target, rel_key, size, want, attempt)
+        if problem is None:
+            if backup_key:
+                self._delete_quietly(backup_key)
+            return backup_key
+        logger.error("audio archive (rclone): replace of %s: %s", target, problem)
+        if backup_key:
+            if not self._move_ok(backup_key, rel_key):
+                raise StorageBackendError(
+                    f"replace of {target} failed ({problem}) and the old object could not be "
+                    f"restored; the new bytes are kept at {temp}, the old at "
+                    f"{self._target(backup_key)}"
+                )
+            self._delete_quietly(backup_key)
+        elif self.size(rel_key) is not None:
+            self._delete_quietly(rel_key)  # nothing was there before; do not leave a bad object
+        self._discard(temp_key, suffix, attempt)
+        return None
+
+    def _swap_problem(
+        self, temp: str, target: str, rel_key: str, size: int, want: str, attempt: int
+    ) -> Optional[str]:
+        """Move ``temp`` onto ``target`` and check the key now holds the file: None when it does,
+        else what went wrong."""
         try:
             proc = self._rclone("moveto", temp, target)
         except (subprocess.TimeoutExpired, OSError) as exc:
-            logger.error(
-                "audio archive (rclone): move into place failed, attempt %d %s: %s",
-                attempt,
-                target,
-                exc,
-            )
-            self._discard(temp_key, suffix, attempt)
-            return False
+            return f"the move failed on attempt {attempt}: {exc}"
         if proc.returncode != 0:
-            logger.error(
-                "audio archive (rclone): move into place failed, attempt %d %s (rc=%s): %s",
-                attempt,
-                target,
-                proc.returncode,
-                (proc.stderr or "").strip()[:400],
+            return (
+                f"the move failed on attempt {attempt} (rc={proc.returncode}): "
+                f"{(proc.stderr or '').strip()[:400]}"
             )
-            if expect_sha256 is not None and self.size(rel_key) is None:
-                # rclone moves over an existing object by deleting it first, then moving; a move
-                # that fails in between leaves no object at the key. The temporary holds the only
-                # verified copy of the new bytes, so it is kept and named, not discarded.
-                raise StorageBackendError(
-                    f"replace of {target} failed after the old object went; the verified new "
-                    f"bytes are kept at {temp}"
-                )
-            self._discard(temp_key, suffix, attempt)
+        stored = self.size(rel_key)
+        if stored != size:
+            return f"the key holds {stored} bytes after the move, expected {size}"
+        stored_sha = self.sha256_of(rel_key)
+        if stored_sha != want:
+            return f"the key holds sha256 {stored_sha} after the move, expected {want}"
+        return None
+
+    def _copy_server_side(self, src_key: str, dst_key: str) -> bool:
+        try:
+            proc = self._rclone("copyto", self._target(src_key), self._target(dst_key))
+        except (subprocess.TimeoutExpired, OSError):
             return False
-        return True
+        return proc.returncode == 0
+
+    def _move_ok(self, src_key: str, dst_key: str) -> bool:
+        try:
+            proc = self._rclone("moveto", self._target(src_key), self._target(dst_key))
+        except (subprocess.TimeoutExpired, OSError):
+            return False
+        return proc.returncode == 0
+
+    def _delete_quietly(self, rel_key: str) -> None:
+        try:
+            proc = self._rclone("deletefile", self._target(rel_key))
+            failed = proc.returncode != 0
+        except (subprocess.TimeoutExpired, OSError):
+            failed = True
+        if failed:
+            logger.error("audio archive (rclone): could not delete %s", self._target(rel_key))
 
     def _discard(self, temp_key: str, suffix: str, attempt: int) -> None:
         """Delete a failed attempt's temporary object, if it was written, and its partial."""

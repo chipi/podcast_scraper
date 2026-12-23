@@ -124,7 +124,7 @@ def _src(tmp_path, data: bytes = NEW):
 class TestRcloneReplace:
     def test_the_new_bytes_land_over_the_old_object_and_the_hash_is_returned(self, tmp_path):
         fake = _Rclone()
-        assert _be(fake).replace(str(_src(tmp_path)), KEY) == _sha(NEW)
+        assert _be(fake).replace(str(_src(tmp_path)), KEY).sha256 == _sha(NEW)
         assert fake.store == {REAL: NEW}
 
     def test_the_move_is_made_only_after_the_remote_hash_matched(self, tmp_path):
@@ -153,7 +153,7 @@ class TestRcloneReplace:
 
     def test_a_remote_without_a_sha256_is_hashed_by_downloading_the_object(self, tmp_path):
         fake = _Rclone(remote_has_no_hash=True)
-        assert _be(fake).replace(str(_src(tmp_path)), KEY) == _sha(NEW)
+        assert _be(fake).replace(str(_src(tmp_path)), KEY).sha256 == _sha(NEW)
         assert fake.store == {REAL: NEW}
 
     def test_a_remote_without_a_sha256_still_catches_corrupted_bytes(self, tmp_path):
@@ -229,7 +229,7 @@ class TestLocalReplace:
 
     def test_the_new_bytes_replace_the_old_file(self, tmp_path):
         be = self._backend(tmp_path)
-        assert be.replace(str(_src(tmp_path)), KEY) == _sha(NEW)
+        assert be.replace(str(_src(tmp_path)), KEY).sha256 == _sha(NEW)
         dest = tmp_path / "got.mp3"
         assert be.download(KEY, str(dest)) and dest.read_bytes() == NEW
         assert sorted(p.name for p in (tmp_path / "archive" / "sha256/ab/cd").iterdir()) == [
