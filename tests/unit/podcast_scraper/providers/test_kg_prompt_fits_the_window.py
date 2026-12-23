@@ -305,12 +305,13 @@ def test_the_kg_clip_reserves_its_prompt_the_marker_and_a_margin(
     assert budgets == [_WINDOW - KG_RESPONSE_TOKENS - reserve]
 
 
-@pytest.mark.parametrize("answered", [1, 2])
+@pytest.mark.parametrize("answered", [0, 1])
 def test_a_dense_text_fits_when_the_tokenizer_goes_away_mid_run(
     answered: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # The text is counted `answered` times, then the tokenizer is gone: 1 = before the clip's
-    # first measure of the whole text, 2 = inside the measure-and-shrink rounds.
+    # The text is counted `answered` times, then the tokenizer is gone: 0 = before the clip's
+    # first measure of the whole text (the shared clip counts it once and asks no second time),
+    # 1 = inside the measure-and-shrink rounds.
     provider = _bare("vllm", _WINDOW)
     long_counts = []
 

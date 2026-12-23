@@ -13,8 +13,14 @@ Registrations are dotted import paths, so building one provider never imports an
 from __future__ import annotations
 
 import importlib
+import logging
 import threading
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
+
+from .. import config_constants
+from .common import token_budget
+
+logger = logging.getLogger(__name__)
 
 _CACHE: Dict[Tuple[type, Tuple[type, ...]], type] = {}
 _LOCK = threading.Lock()
@@ -89,7 +95,105 @@ class _StageMethodsMeta(type):
 
 
 class ExtensibleProvider(metaclass=_StageMethodsMeta):
-    """Base of a provider whose stage methods are registered rather than inherited."""
+    """Base of a provider whose stage methods are registered rather than inherited.
+
+    It also holds the one transcript budget every LLM stage of every provider reads (#2050, #195):
+    what the provider can count, the window it serves, and a clip to that window. All three are in
+    ``summarization.fallback._NEVER_WRAPPED``: a window and a count belong to this deployment's
+    model, and a failover provider would answer for another one.
+    """
+
+    def count_tokens(self, text: str, model: Optional[str] = None) -> Optional[int]:
+        """Exact token count from the backend's tokenizer, or ``None`` if it has none (#2050).
+
+        ``None`` is not a failure: most backends expose no tokenizer, and the caller falls back
+        to a pessimistic character estimate. VLLMProvider overrides it with ``/tokenize``.
+        """
+        return None
+
+    def served_context_tokens(self, model: Optional[str] = None) -> Optional[int]:
+        """This deployment's context window for *model* (default the summary model), in tokens.
+
+        Two sources (#2050): ``_context_limits[model]``, learned from a 400 that named the limit
+        (only the OpenAI-compatible family learns one), and ``max_context_tokens``, declared
+        (discovered from ``GET /v1/models`` where the backend advertises it, else configured, else
+        the provider's published default). The smaller wins (#192): a learned limit below the
+        declared one is the server correcting us, while one above it does not widen a window the
+        deployment declared. ``None`` when neither is known.
+
+        Both are read with ``getattr`` and neither is a class attribute: ``capabilities`` reads
+        ``max_context_tokens`` of a provider that has none as 0.
+        """
+        name = model or getattr(self, "summary_model", None)
+        learned = (getattr(self, "_context_limits", None) or {}).get(name) if name else None
+        declared = getattr(self, "max_context_tokens", None)
+        windows = [w for w in (declared, learned) if isinstance(w, int) and w > 0]
+        return min(windows) if windows else None
+
+    def clip_transcript_to_budget(
+        self,
+        text: str,
+        *,
+        response_tokens: int,
+        instruction_tokens: int = config_constants.GI_QUOTE_INSTRUCTION_TOKEN_RESERVE,
+        label: str = "transcript",
+        model: Optional[str] = None,
+        whole_when_exhausted: bool = False,
+    ) -> str:
+        """Clip *text* to what this deployment can actually hold, COUNTED where possible (#2050).
+
+        Prefers the backend's own tokenizer over any chars-per-token constant. That rate varies
+        with content (3.48 on real corpus transcripts vs 4.44 on the simpler-vocabulary fixtures),
+        and every context-overflow bug in this repo came from a constant being fractionally wrong
+        in the optimistic direction: 508 rejections in 30 days, each over by exactly one token.
+
+        The window less ``response_tokens`` less ``instruction_tokens`` is the room for *text*; a
+        caller whose prompt is larger than the default reserve passes its own count. A provider
+        with no tokenizer answers ``None`` for the whole text and is clipped at the pessimistic
+        estimate without a log line; one that counted the text and then stops answering is an
+        outage, which ``fit_text_to_token_budget`` reports.
+
+        Returns *text* unchanged when the served window is unknown: not knowing is self-correcting
+        via the server's 400, whereas guessing is not. When the reserves alone exhaust the window
+        the answer is ``""``, or *text* unchanged with ``whole_when_exhausted``: the insight stage
+        of the providers whose character budget read 0 as unbounded keeps sending it whole (#195,
+        D3). Every cut logs one WARNING naming *label* and what was dropped.
+        """
+        window = self.served_context_tokens(model)
+        if not window:
+            return text
+        room = window - response_tokens - instruction_tokens
+        if room <= 0 and whole_when_exhausted:
+            return text
+        clipped = self._clip_to_room(text, room, label=label, model=model)
+        if len(clipped) < len(text or ""):
+            logger.warning(
+                "%s clipped to the served window (%d tokens, %d left for text): kept %d of %d "
+                "chars, dropped %d",
+                label,
+                window,
+                max(room, 0),
+                len(clipped),
+                len(text),
+                len(text) - len(clipped),
+            )
+        return clipped
+
+    def _clip_to_room(self, text: str, room: int, *, label: str, model: Optional[str]) -> str:
+        whole: Dict[str, Optional[int]] = {}
+        if text and room > 0:
+            counted = self.count_tokens(text, model=model)
+            if counted is None:
+                return token_budget.fit_text_to_token_budget(text, room, None, label=label)
+            whole["text"] = counted
+
+        def count(part: str) -> Optional[int]:
+            # The answer for the whole text is the one just asked for, not a second request.
+            if part is text and "text" in whole:
+                return whole.pop("text")
+            return self.count_tokens(part, model=model)
+
+        return token_budget.fit_text_to_token_budget(text, room, count, label=label)
 
     def __new__(cls, *args: Any, **kwargs: Any) -> Any:
         # A composed class (a copy, an unpickle) is built as it is, never composed again.

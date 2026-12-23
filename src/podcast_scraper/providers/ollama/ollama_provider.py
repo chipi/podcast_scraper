@@ -42,7 +42,7 @@ try:
 except ImportError:
     OpenAI = None  # type: ignore
 
-from ... import config, config_constants
+from ... import config
 from ...cleaning.base import TranscriptCleaningProcessor
 from ...utils.log_redaction import format_exception_for_log
 from ...utils.provider_metadata import warn_if_truncated
@@ -1006,19 +1006,19 @@ class OllamaProvider(ExtensibleProvider):
         #
         # The gap widened when the DGX went to 64k: the episode gate now admits ~197k chars
         # against an Ollama window of num_ctx=32768, roughly 2x what it can hold.
-        _budget = config_constants.transcript_budget_chars(
-            getattr(self, "max_context_tokens", None), response_tokens=int(max_length)
+        clipped = self.clip_transcript_to_budget(
+            text, response_tokens=int(max_length), label="summarization transcript"
         )
-        if _budget is not None and len(text or "") > _budget:
+        if len(clipped) < len(text or ""):
             logger.warning(
                 "ollama: summarization transcript %d chars exceeds the %d-char budget for a "
                 "%s-token window; clipping (#2050). Ollama truncates silently rather than "
                 "rejecting, so without this the tail was dropped with no error.",
                 len(text),
-                _budget,
-                getattr(self, "max_context_tokens", None),
+                len(clipped),
+                self.served_context_tokens(),
             )
-            text = text[:_budget]
+            text = clipped
         from ...prompts.store import render_prompt
 
         if use_case is not None:  # a use case's own prompts

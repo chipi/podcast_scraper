@@ -244,11 +244,7 @@ from ..common.summary_use_case import (
     use_case_prompt_metadata,
     use_case_stage,
 )
-from ..common.token_budget import (
-    CONTEXT_MARGIN_TOKENS,
-    estimate_tokens,
-    fit_text_to_token_budget,
-)
+from ..common.token_budget import CONTEXT_MARGIN_TOKENS, estimate_tokens
 
 # RFC-115: transcript-prefix caching lives in the shared, provider-family-agnostic module so every
 # provider (base siblings + grok/mistral/ollama/anthropic/gemini) relocates the transcript
@@ -702,68 +698,16 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                 return self.client.chat.completions.create(**kwargs)
             raise
 
-    def count_tokens(self, text: str, model: Optional[str] = None) -> Optional[int]:
-        """Exact token count from the backend's tokenizer, or ``None`` if it has none (#2050).
-
-        ``None`` is not a failure — most backends expose no tokenizer, and the caller falls back
-        to a pessimistic character estimate. Overridden by VLLMProvider, which has ``/tokenize``.
-        """
-        return None
-
-    def served_context_tokens(self, model: Optional[str] = None) -> Optional[int]:
-        """This deployment's context window for *model* (default the summary model), in tokens.
-
-        Two sources (#2050): ``_context_limits[model]``, learned from a 400 that named the limit,
-        and ``max_context_tokens``, declared (discovered from ``GET /v1/models`` where the backend
-        advertises it, else configured, else the OpenAI-native default). The smaller wins (#192):
-        a learned limit below the declared one is the server correcting us, while one above it
-        does not widen a window the deployment declared.
-        """
-        name = model or self.summary_model
-        learned = self._context_limits.get(name) if name else None
-        windows = [w for w in (self.max_context_tokens, learned) if isinstance(w, int) and w > 0]
-        return min(windows) if windows else None
-
-    def clip_transcript_to_budget(
-        self,
-        text: str,
-        *,
-        response_tokens: int,
-        instruction_tokens: int = config_constants.GI_QUOTE_INSTRUCTION_TOKEN_RESERVE,
-        label: str = "transcript",
-        model: Optional[str] = None,
-    ) -> str:
-        """Clip *text* to what this deployment can actually hold — COUNTED where possible (#2050).
-
-        Prefers the backend's own tokenizer over any chars-per-token constant. That rate varies
-        with content (3.48 on real corpus transcripts vs 4.44 on the simpler-vocabulary fixtures),
-        and every context-overflow bug in this repo came from a constant being fractionally wrong
-        in the optimistic direction — 508 rejections in 30 days, each over by exactly one token.
-
-        Returns *text* unchanged when the served window is unknown: not knowing is self-correcting
-        via the server's 400, whereas guessing is not.
-        """
-        window = self.served_context_tokens(model)
-        if not window:
-            return text
-        max_prompt_tokens = window - response_tokens - instruction_tokens
-        return fit_text_to_token_budget(
-            text,
-            max_prompt_tokens,
-            lambda t: self.count_tokens(t, model=model),
-            label=label,
-        )
-
     def transcript_budget_chars(
         self,
         *,
         response_tokens: int,
         instruction_tokens: int = config_constants.GI_QUOTE_INSTRUCTION_TOKEN_RESERVE,
     ) -> Optional[int]:
-        """Chars of transcript this deployment can actually hold for a call of this shape.
+        """Chars of transcript this deployment can hold for a call of this shape, at the estimate.
 
-        Every transcript clip in this provider goes through here, so raising the served window
-        raises all of them at once and none of them can drift apart again (#2050).
+        A figure for a caller that needs characters. The clips themselves go through
+        ``clip_transcript_to_budget`` on the provider base, which counts where it can.
         """
         return config_constants.transcript_budget_chars(
             self.served_context_tokens(),

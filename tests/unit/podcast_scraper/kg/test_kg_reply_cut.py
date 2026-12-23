@@ -25,8 +25,17 @@ from unittest.mock import Mock
 import pytest
 
 from podcast_scraper.kg import llm_extract
+from podcast_scraper.providers.extensible import ExtensibleProvider
 
 pytestmark = pytest.mark.unit
+
+
+class _Window(ExtensibleProvider):
+    """A provider that serves ``window`` tokens and has no tokenizer: the base's three answers."""
+
+    def __init__(self, window: int) -> None:
+        self.max_context_tokens = window
+        self.summary_model = "m"
 
 
 def _topic(i: int) -> Dict[str, str]:
@@ -105,7 +114,7 @@ def test_the_clip_reserves_the_sized_reply(monkeypatch: pytest.MonkeyPatch) -> N
         return text
 
     monkeypatch.setattr(token_budget, "fit_text_to_token_budget", spy)
-    provider = Mock(spec=["served_context_tokens"], served_context_tokens=lambda m: 65_536)
+    provider = _Window(65_536)
     for sized in (0, 12_345):
         monkeypatch.setattr(llm_extract, "kg_response_tokens", lambda t, e, s=sized: s)
         llm_extract.clip_kg_text(
@@ -119,7 +128,7 @@ def test_a_window_that_leaves_little_text_names_the_settings(
 ) -> None:
     # (20, 50): a 10,766-token reply and a ~1,963-token prompt leave ~537 of a reply + 2,500 window.
     sized = llm_extract.kg_response_tokens(20, 50)
-    provider = Mock(spec=["served_context_tokens"], served_context_tokens=lambda m: sized + 2_500)
+    provider = _Window(sized + 2_500)
     caplog.set_level(logging.WARNING)
     out = llm_extract.clip_kg_text(
         provider, "x" * 50_000, model="m", episode_title="T", max_topics=20, max_entities=50

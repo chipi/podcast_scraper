@@ -120,11 +120,16 @@ def transcript_budget_chars(
 ) -> Optional[int]:
     """Chars of transcript that fit *context_tokens* once the reply and instructions are reserved.
 
-    THE single place a transcript budget is computed (#2050). Before this existed, each site
-    carried its own literal — 120,000 chars for insight extraction, 120,000 again for KG, 50,000
-    for bundled quotes, 106,905 for staged quotes, 25,000 for the megabundle, and nothing at all
-    for ``summarize()`` — none of which could see the window they were supposed to fit. Fixing one
-    moved the overflow to the next; that is why #1893 reopened four times.
+    The character budget, at the pessimistic rate, for a caller with no provider to ask: the
+    episode gate at scrape time (``workflow/stages/scraping.py``) and
+    ``OpenAICompatibleProvider.transcript_budget_chars``. Every LLM stage clips through the
+    provider base's ``clip_transcript_to_budget`` (#195), which counts where it can and otherwise
+    estimates at this same rate.
+
+    Before #2050 each site carried its own literal: 120,000 chars for insight extraction, 120,000
+    again for KG, 50,000 for bundled quotes, 106,905 for staged quotes, 25,000 for the megabundle,
+    and nothing at all for ``summarize()``. None of them could see the window they were supposed to
+    fit. Fixing one moved the overflow to the next; that is why #1893 reopened four times.
 
     ONE bound is deliberately NOT derived from here: ``_SPEAKER_DESCRIPTION_MAX_CHARS`` (8,000).
     That call sends no transcript, only an episode description, and the bound exists to stop a

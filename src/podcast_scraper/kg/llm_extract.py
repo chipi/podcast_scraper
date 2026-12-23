@@ -352,39 +352,30 @@ def clip_kg_text(
     """The KG call's text, clipped so the whole prompt and its reply fit *model*'s window (#192).
 
     Every provider's KG path calls this. The window is the provider's ``served_context_tokens``
-    for *model* where it has one (declared, or smaller when a 400 taught a smaller one), else its
-    declared ``max_context_tokens``; unknown means the text goes uncut. The text is counted with
-    the provider's tokenizer where it has one, else at the pessimistic estimate, and so is the
-    reserve: KG's own prompt around the text, the truncation marker and ``CONTEXT_MARGIN_TOKENS``.
+    for *model* (declared, or smaller when a 400 taught a smaller one); unknown means the text goes
+    uncut. The clip is the provider's ``clip_transcript_to_budget``, which counts the text with the
+    provider's tokenizer where it has one, else at the pessimistic estimate. The reserve it is
+    given counts the same way: KG's own prompt around the text, the truncation marker and
+    ``CONTEXT_MARGIN_TOKENS``.
 
     Prod 2026-12-19, prod_dgx_full: the old clip was 196,761 chars from the declared 65,536 at
     3.15 chars a token, with 1,024 tokens reserved for a prompt that is about 1,900; the article
-    ran at about 3.19 and the call was refused twice. Read through ``getattr`` rather than base
-    methods because Common's transcript naming probes providers for these same names.
+    ran at about 3.19 and the call was refused twice.
 
     Returns ``""`` (and logs) when the window cannot hold the reply and the prompt at all.
     """
-    from ..providers.common.token_budget import (
-        CONTEXT_MARGIN_TOKENS,
-        estimate_tokens,
-        fit_text_to_token_budget,
-    )
+    from ..providers.common.token_budget import CONTEXT_MARGIN_TOKENS, estimate_tokens
 
     body = (text or "").strip()
     if not body:
         return ""
-    served = getattr(provider, "served_context_tokens", None)
-    window = served(model) if callable(served) else getattr(provider, "max_context_tokens", None)
+    window = provider.served_context_tokens(model)
     if not isinstance(window, int) or window <= 0:
         return body
-    counter = getattr(provider, "count_tokens", None)
-
-    def count(part: str) -> Optional[int]:
-        n = counter(part, model=model) if callable(counter) else None
-        return n if isinstance(n, int) and n > 0 else None
 
     def tokens(part: str) -> int:
-        return count(part) or estimate_tokens(part)
+        n = provider.count_tokens(part, model=model)
+        return n if isinstance(n, int) and n > 0 else estimate_tokens(part)
 
     p = params or {}
     reserve = (
@@ -404,13 +395,12 @@ def clip_kg_text(
     )
     reply = kg_response_tokens(max_topics, max_entities)
     room = window - reply - reserve
-    # A backend with no tokenizer answers None for the whole text: estimate quietly. One that
-    # counted it and then stops answering is an outage, which fit_text_to_token_budget reports.
-    clipped = fit_text_to_token_budget(
+    clipped: str = provider.clip_transcript_to_budget(
         body,
-        room,
-        count if count(body) is not None else None,
+        response_tokens=reply,
+        instruction_tokens=reserve,
         label="kg",
+        model=model,
     )
     if not clipped.strip():
         logger.warning(

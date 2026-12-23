@@ -1,0 +1,242 @@
+{
+ "kg/counted": {
+  "budget_chars": 190937,
+  "cells": {
+   "budget": {
+    "count_tokens_calls": 5,
+    "length": 190937,
+    "sha": "cfa9674122431091d6704e09e05dcc7ad105707f910c3015ba21476982b9df63",
+    "tokenize_requests": 4,
+    "whole": true
+   },
+   "minus1": {
+    "count_tokens_calls": 5,
+    "length": 190936,
+    "sha": "1da0531ed17095983e963ed41606db2b22cb8b90e351fa906c44becda1fc6d30",
+    "tokenize_requests": 4,
+    "whole": true
+   },
+   "plus1": {
+    "count_tokens_calls": 6,
+    "length": 190938,
+    "sha": "06d77607c6b1504b4e7e3a1dfdd6334229d5b3b6f6127c4af2b9cc2860e49c8c",
+    "tokenize_requests": 5,
+    "whole": false
+   },
+   "triple": {
+    "count_tokens_calls": 6,
+    "length": 572811,
+    "sha": "c367d577a09cf8077aa9f5d42f3129e09dab96fdb9163f8ac66fd6f08c4b02de",
+    "tokenize_requests": 5,
+    "whole": false
+   },
+   "under": {
+    "count_tokens_calls": 5,
+    "length": 95468,
+    "sha": "b826629d22a89c71d1e03e70ceefab4c9916cae3162148b64af30e50a73c4de2",
+    "tokenize_requests": 4,
+    "whole": true
+   }
+  }
+ },
+ "kg/learned": {
+  "budget_chars": 86407,
+  "cells": {
+   "budget": {
+    "count_tokens_calls": 5,
+    "length": 86407,
+    "sha": "a3c06a051b647bbf44cd17bbf0c8eff66230dc701d94f0dbaa38b9d27eb79621",
+    "tokenize_requests": 4,
+    "whole": true
+   },
+   "minus1": {
+    "count_tokens_calls": 5,
+    "length": 86406,
+    "sha": "d5f5cf23cb102c4039df733c689c296e86fcd60585776bbbdd9cbd740f41626f",
+    "tokenize_requests": 4,
+    "whole": true
+   },
+   "plus1": {
+    "count_tokens_calls": 6,
+    "length": 86408,
+    "sha": "ba6e33c927521a56b21730d55fb87d580b86a9247b6e8de09bd298ebc73508f3",
+    "tokenize_requests": 5,
+    "whole": false
+   },
+   "triple": {
+    "count_tokens_calls": 6,
+    "length": 259221,
+    "sha": "01f63685f194bd5fa2ab19564fbcff88cf749e3579f61e3cfb50c044fdc13eac",
+    "tokenize_requests": 5,
+    "whole": false
+   },
+   "under": {
+    "count_tokens_calls": 5,
+    "length": 43203,
+    "sha": "c37e5ab126a82d77be09aa44f54c5f7f326535359c365ca0b88b611e2c36f838",
+    "tokenize_requests": 4,
+    "whole": true
+   }
+  }
+ },
+ "kg/outage": {
+  "budget_chars": 188470,
+  "cells": {
+   "budget": {
+    "count_tokens_calls": 4,
+    "length": 188470,
+    "sha": "a102b279c16f3bbe09bab6a071297332105505c86ed8a8621000ec5c4f0edc19",
+    "tokenize_requests": 1,
+    "whole": true
+   },
+   "minus1": {
+    "count_tokens_calls": 4,
+    "length": 188469,
+    "sha": "2830a89799206783bbdcbec13f39e44ad934fa8104e460be17c49e73a72485c2",
+    "tokenize_requests": 1,
+    "whole": true
+   },
+   "plus1": {
+    "count_tokens_calls": 4,
+    "length": 188471,
+    "sha": "2185a3aca3a9d602b862871b0b711379a3749f0db31e6fc5d6600a610c836834",
+    "tokenize_requests": 1,
+    "whole": false
+   },
+   "triple": {
+    "count_tokens_calls": 4,
+    "length": 565410,
+    "sha": "2185a3aca3a9d602b862871b0b711379a3749f0db31e6fc5d6600a610c836834",
+    "tokenize_requests": 1,
+    "whole": false
+   },
+   "under": {
+    "count_tokens_calls": 4,
+    "length": 94235,
+    "sha": "c07b8bdf8099f95dd94d7725be5d535bb818ea2ecb9e2bfc3de2b3b1ac193678",
+    "tokenize_requests": 1,
+    "whole": true
+   }
+  }
+ },
+ "summary/counted": {
+  "budget_chars": 200220,
+  "cells": {
+   "budget": {
+    "count_tokens_calls": 4,
+    "length": 200220,
+    "sha": "75635b4d73e3843633d21a73f1421e0bc64e25acda32122a4b8354e4c3546f3a",
+    "tokenize_requests": 3,
+    "whole": true
+   },
+   "minus1": {
+    "count_tokens_calls": 4,
+    "length": 200219,
+    "sha": "7725bb40fbd1de340a4e9a69bf89591be410cc52cd6e15227808115e89faba36",
+    "tokenize_requests": 3,
+    "whole": true
+   },
+   "plus1": {
+    "count_tokens_calls": 6,
+    "length": 200221,
+    "sha": "7994ab052cb425af65c1c5af50f8854d48f3cc2d35f4d8471a588e4e3d3abff3",
+    "tokenize_requests": 4,
+    "whole": false
+   },
+   "triple": {
+    "count_tokens_calls": 6,
+    "length": 600660,
+    "sha": "465431eff9c4d5ff5dca5224cf89a6d59d5c82f8bd39e368451dbb060e684b07",
+    "tokenize_requests": 4,
+    "whole": false
+   },
+   "under": {
+    "count_tokens_calls": 4,
+    "length": 100110,
+    "sha": "6f86deb06998137c10d5c2b9190c2135f9d6dd6d8ccef2e3c0380d6c59fa228a",
+    "tokenize_requests": 3,
+    "whole": true
+   }
+  }
+ },
+ "summary/learned": {
+  "budget_chars": 95690,
+  "cells": {
+   "budget": {
+    "count_tokens_calls": 4,
+    "length": 95690,
+    "sha": "1eca02432ecc881905341788c78891afcbd5d3b8a7930f7a07446dae7d4a2816",
+    "tokenize_requests": 3,
+    "whole": true
+   },
+   "minus1": {
+    "count_tokens_calls": 4,
+    "length": 95689,
+    "sha": "2c416a2001297b697d08ce5cd76fcf2cde7ee2a14edf76a9d30bbf21068a7c48",
+    "tokenize_requests": 3,
+    "whole": true
+   },
+   "plus1": {
+    "count_tokens_calls": 6,
+    "length": 95691,
+    "sha": "9dc6af40911ad76147c3f1d7ac76344ada4633e36f3043899e0f26297d7c34c3",
+    "tokenize_requests": 4,
+    "whole": false
+   },
+   "triple": {
+    "count_tokens_calls": 6,
+    "length": 287070,
+    "sha": "e6d2001af30cd6d619789b824b0897cc3f9ccb50437560cdc0d7354d37e9903a",
+    "tokenize_requests": 4,
+    "whole": false
+   },
+   "under": {
+    "count_tokens_calls": 4,
+    "length": 47845,
+    "sha": "f353f52d2ec0be5f1f56f4e7720398d4617a15a70030ccfa6bc92ddaa79a0dd4",
+    "tokenize_requests": 3,
+    "whole": true
+   }
+  }
+ },
+ "summary/outage": {
+  "budget_chars": 197662,
+  "cells": {
+   "budget": {
+    "count_tokens_calls": 4,
+    "length": 197662,
+    "sha": "0a6aa76694a67a51d3bcd0b47c5a688357adcc304ba711185c6a6f8b60b41fc2",
+    "tokenize_requests": 1,
+    "whole": true
+   },
+   "minus1": {
+    "count_tokens_calls": 4,
+    "length": 197661,
+    "sha": "d0ff957e079e4a1d3a491ee81e86ec8d2d921b6ca223e2474b8da9e94700fa89",
+    "tokenize_requests": 1,
+    "whole": true
+   },
+   "plus1": {
+    "count_tokens_calls": 5,
+    "length": 197663,
+    "sha": "44918df441023d85e26d87873859dbd4ece81fe0c8f253f51193f8b34a0df0f0",
+    "tokenize_requests": 1,
+    "whole": false
+   },
+   "triple": {
+    "count_tokens_calls": 5,
+    "length": 592986,
+    "sha": "44918df441023d85e26d87873859dbd4ece81fe0c8f253f51193f8b34a0df0f0",
+    "tokenize_requests": 1,
+    "whole": false
+   },
+   "under": {
+    "count_tokens_calls": 4,
+    "length": 98831,
+    "sha": "55a4752b07280fac30cb3a38527c3937e6c1d309293310fb32e1c94fd9d1e91e",
+    "tokenize_requests": 1,
+    "whole": true
+   }
+  }
+ }
+}
