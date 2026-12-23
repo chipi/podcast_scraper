@@ -1,5 +1,6 @@
-"""Who a request reads as (RFC-138 §3): the admin role sees the shows in review; anyone else, signed
-in or not, reads as the public; the tailnet operator serve is the operator alone."""
+"""Who a request reads as (RFC-138 §3): an admin with "Show items in review" on sees the shows in
+review; anyone else, signed in or not, and an admin with it off (the default, batch 4), reads as the
+public; the tailnet operator serve is the operator alone."""
 
 from __future__ import annotations
 
@@ -18,16 +19,32 @@ def _request(posture: Optional[str]) -> Any:
 
 
 def _signed_in(monkeypatch: pytest.MonkeyPatch, role: Optional[str]) -> None:
-    user = None if role is None else SimpleNamespace(role=role)
+    user = None if role is None else SimpleNamespace(role=role, shows_review=True)
     monkeypatch.setattr(viewer_access, "get_optional_user", lambda _request: user)
 
 
 @pytest.mark.parametrize(
-    ("role", "viewer"),
-    [("admin", Viewer.ADMIN), ("creator", Viewer.PUBLIC), ("listener", Viewer.PUBLIC)],
+    ("role", "shows_review", "viewer"),
+    [
+        ("admin", True, Viewer.ADMIN),
+        ("admin", False, Viewer.PUBLIC),
+        ("creator", True, Viewer.PUBLIC),
+        ("listener", True, Viewer.PUBLIC),
+        ("listener", False, Viewer.PUBLIC),
+    ],
 )
-def test_a_users_role_decides_their_class(role: str, viewer: Viewer) -> None:
-    assert viewer_access.viewer_of(SimpleNamespace(role=role)) is viewer  # type: ignore[arg-type]
+def test_the_admin_role_and_show_items_in_review_decide_the_class(
+    role: str, shows_review: bool, viewer: Viewer
+) -> None:
+    user = SimpleNamespace(role=role, shows_review=shows_review)
+    assert viewer_access.viewer_of(user) is viewer  # type: ignore[arg-type]
+
+
+def test_show_items_in_review_is_off_for_a_new_user() -> None:
+    from podcast_scraper.server.app_user_store import User
+
+    admin = User(user_id="u", email="e", name="n", provider="p", subject="s", role="admin")
+    assert viewer_access.viewer_of(admin) is Viewer.PUBLIC
 
 
 def test_no_user_reads_as_the_public() -> None:

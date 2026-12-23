@@ -62,6 +62,9 @@ class User:
     #: Empty on accounts written before this field existed; ``get_or_create_user`` backfills one
     #: at the next sign-in rather than leaving an existing account permanently unmeasurable.
     analytics_id: str = ""
+    #: An admin's "Show items in review" preference (batch 4), read per request by
+    #: ``get_current_user``; not a column. Off, the admin reads as the public (``viewer_of``).
+    shows_review: bool = False
 
 
 #: The only shape ``user_id_for`` ever produces: ``u_`` + 24 lowercase hex chars.

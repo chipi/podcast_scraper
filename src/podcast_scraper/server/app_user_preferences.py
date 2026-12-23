@@ -18,17 +18,33 @@ store had); the database comes from the engine registry.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from sqlalchemy import case, func, literal, select, Text, update
 from sqlalchemy.dialects.postgresql import ARRAY, insert as pg_insert, JSONB
 
 from podcast_scraper.db import read_connection, read_with_retry, rw_engine
 from podcast_scraper.db.schema import user_preferences
+from podcast_scraper.server import app_roles
+from podcast_scraper.server.app_user_store import User
+
+#: An admin's "Show items in review" (batch 4): ``true`` reads them as the admin, anything else
+#: as the public. The one key the server reads; it means nothing for any other role.
+SHOW_ITEMS_IN_REVIEW = "show_items_in_review"
 
 #: The file the store kept before the database; the importer reads it.
 _FILE_NAME = "preferences.json"
+
+
+def with_review_choice(data_dir: Path, user: Optional[User]) -> Optional[User]:
+    """``user`` carrying their "Show items in review" (an admin's alone; one read of their row), for
+    ``viewer_of``. A stored user has it off; a request's user gets it from ``get_current_user``."""
+    if user is None or not app_roles.is_admin(user.role):
+        return user
+    shows = get_preferences(data_dir, user.user_id).get(SHOW_ITEMS_IN_REVIEW) is True
+    return replace(user, shows_review=shows)
 
 
 def get_preferences(data_dir: Path, user_id: str) -> dict[str, Any]:

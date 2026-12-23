@@ -127,11 +127,17 @@ def test_compute_feed_signals_reads_as_the_viewer_it_is_given(rows: Path) -> Non
 
 
 def _signed_in_lists(
-    root: Path, db_url: str, monkeypatch: pytest.MonkeyPatch, who: str, grant: str | None
+    root: Path,
+    db_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    who: str,
+    grant: str | None,
+    *,
+    show_review: bool = False,
 ) -> tuple[list[str], list[str]]:
     """The episode ids and feed ids ``GET /api/corpus/episodes`` and ``/api/corpus/feeds`` give a
     user signed in on the public operator surface, where the corpus routes are gated to creator and
-    up (``require_viewer_access``)."""
+    up (``require_viewer_access``), with "Show items in review" set as given."""
     from podcast_scraper.server.app_access import AccessPolicy
     from podcast_scraper.server.app_oauth import MockOAuthProvider
     from tests._corpus_rows import corpus_rows_settled
@@ -149,6 +155,9 @@ def _signed_in_lists(
     client = TestClient(app)
     params = {"as": who} if grant is None else {"as": who, "grant": grant}
     client.get("/api/app/auth/login", params=params, follow_redirects=True)
+    if show_review:
+        prefs = {"preferences": {"show_items_in_review": True}}
+        assert client.patch("/api/app/preferences", json=prefs).status_code == 200
     with corpus_rows_settled(), perf_cache.fresh():
         episodes = client.get("/api/corpus/episodes", params={"path": str(root)})
         feeds = client.get("/api/corpus/feeds", params={"path": str(root)})
@@ -162,14 +171,21 @@ def _signed_in_lists(
 def test_a_creator_on_the_public_operator_surface_lists_no_show_in_review(
     rows: Path, url: str, monkeypatch: pytest.MonkeyPatch  # noqa: F811
 ) -> None:
-    """RFC-138 §6.1 (e): the Workbench's corpus routes admit a creator, who reads as the public."""
+    """RFC-138 §6.1 (e): the Workbench's corpus routes admit a creator, who reads as the public,
+    "Show items in review" or not."""
     assert _signed_in_lists(rows, url, monkeypatch, "maker", "creator") == ([], [])
+    assert _signed_in_lists(rows, url, monkeypatch, "maker", "creator", show_review=True) == (
+        [],
+        [],
+    )
 
 
-def test_an_admin_on_the_public_operator_surface_lists_the_show_in_review(
+def test_an_admin_on_the_public_operator_surface_lists_the_show_in_review_once_they_turn_it_on(
     rows: Path, url: str, monkeypatch: pytest.MonkeyPatch  # noqa: F811
 ) -> None:
-    assert _signed_in_lists(rows, url, monkeypatch, "boss", None) == (
+    """Batch 4: "Show items in review" is off by default, and off the admin reads as the public."""
+    assert _signed_in_lists(rows, url, monkeypatch, "boss", None) == ([], [])
+    assert _signed_in_lists(rows, url, monkeypatch, "boss", None, show_review=True) == (
         [_EPISODE],
         [generate_feed_id(_FEED)],
     )

@@ -28,6 +28,7 @@ from podcast_scraper.server import (
     app_outbox_store,
     app_roles,
     app_sessions,
+    app_user_preferences,
 )
 from podcast_scraper.server.app_audit import audit_event
 from podcast_scraper.server.app_oauth import OAuthError, OAuthProvider
@@ -134,6 +135,7 @@ def get_current_user(request: Request) -> User:
     user = get_user(data_dir, str(user_id)) if user_id else None
     if user is None or user.disabled:
         raise HTTPException(status_code=401, detail="Not authenticated.")
+    user = app_user_preferences.with_review_choice(data_dir, user) or user
     # For a middleware outside the route: Player marks each response with the viewer class it was
     # built for, and its service worker caches only the public one (RFC-138).
     request.state.app_user = user
