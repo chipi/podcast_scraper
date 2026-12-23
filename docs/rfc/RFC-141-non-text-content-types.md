@@ -193,7 +193,7 @@ them.
 | Field | Minted by |
 | --- | --- |
 | `external_item_id` | the text form of the natural key (§6) |
-| `natural_id` | `item:{type}:{key}`, as `item_id` in `content_types.py:318` makes it, where `{key}` is the first 20 hexadecimal characters of the SHA-256 of `external_item_id`. The transport never mints it |
+| `natural_id` | `item:{type}:{key}`, as `item_id` in `content_types.py:318` makes it, where `{key}` comes from the type's `identity` function: for a data type, the first 20 hexadecimal characters of the SHA-256 of `external_item_id`, the form `url_identity` (`content_types.py:311`) gives a URL. The transport never mints it |
 | `slug` | `item_slug(source natural id, external_item_id, "")` (`db/corpus_keys.py:110`), the function that mints a news item's slug |
 | `title` | the type's title function. For an observation: the dataset title, the variable and the day, for example `Example dataset, sst_anomaly, 2026-12-20` |
 
@@ -234,8 +234,10 @@ size, SHA-256, retention class (§5) and the URL it came from. The first release
 under the corpus root; another scheme, such as object storage, needs no schema change. On ingest the
 platform recomputes the SHA-256 of the stored bytes and refuses a mismatch.
 
-`DatasetEvidenceInput` also names the dataset: provider, dataset id and the dataset record's fields
-(§4). The first ingest of a dataset writes its `datasets` row.
+`DatasetEvidenceInput` also names the dataset: provider, dataset id and its descriptive fields: `title`,
+`doi`, `landing_url` and, at most, `credit_text` as a default (§4). The first ingest of a dataset writes
+its `datasets` row from these. A transport never supplies `licence`, `licence_url`, `show` or
+`show_basis`.
 
 `ItemContext.body_path` is empty for a data item. Hooks read the type from the item context as
 before (ADR-177 decision 7).
@@ -268,6 +270,11 @@ check raises `DataValidationError` with the check's name. Then:
    in `detail`;
 5. the run's `status` stays `succeeded` if the job itself did not raise; `summary` counts the failed
    items.
+
+`validate` can also flag individual value rows instead of failing the record: a row gets a quality
+flag (`valid` false). Current reads exclude flagged rows, and the run counts them in
+`run_item_outcomes.detail`. One bad cell then does not remove a whole day. Only a failure of the
+record as a whole marks the item `unusable`.
 
 A later record with the same natural key that passes `validate` supersedes the item (§6) and clears
 `unusable` in the same transaction.
@@ -304,6 +311,13 @@ condition. A derived item (task 5) is refused when any of its inputs belongs to 
 refused. `show` governs display and credit only; nothing in this RFC exports or redistributes data.
 The R12 columns arrive with `datasets` in phase 1c.
 
+**Who sets the R12 fields.** Only an operator path writes `licence`, `licence_url`, `show` and
+`show_basis`, and `credit_text` beyond the transport's default. The path is a `datasets set` command
+running as `pipeline_rw`, or a reviewed file the worker applies. Each write records who made it and
+when. `show` is never inferred from a licence name: a licence called open still leaves `show` as it
+was until an operator sets it. A dataset with no operator record keeps `show = to_verify`, so every
+read of it is refused.
+
 `dataset_evidence` is separate from `evidence` because the text table requires a document and a
 segment span (`schema.py:1206-1245`). Making them nullable would weaken the text table's checks
 (`evidence_span_check`). Alternatives are in "Alternatives considered".
@@ -321,9 +335,9 @@ segment span (`schema.py:1206-1245`). Making them nullable would weaken the text
 | climatology | `climatology`, text, null when the value is not an anomaly: the reference period or dataset it is relative to |
 | history | `supersedes_id` (§6) |
 
-The fields listed for R4 name no unit or climatology, so this RFC places them. The **unit** is a column of the
+The fields listed for R4 name no unit or climatology, so this RFC places them. The **unit** stays in the
 type's table, because it describes a value and the `DataTable` descriptor returns it with the value
-(§9). The **climatology** is on the evidence row, because it is part of how the value was produced
+(§9). It may be a per-variable constant, not a text column repeated on each row. The **climatology** is on the evidence row, because it is part of how the value was produced
 and a provider reprocessing can change it, which makes it a supersession (§6). At file grain a
 file's evidence has a box as its area, the file's coverage; the value row names its cell.
 
@@ -333,7 +347,7 @@ How each reader task is met:
    read follows the `show` rule above.
 2. **Re-fetch.** The artefact holds the URL the transport used. `dataset_evidence` holds the variable,
    time and area, which give the subset request.
-3. **Verify.** Hash the stored file at the artefact's path and compare it with the artefact's
+3. **Verify.** Hash the stored file at the artefact's URI and compare it with the artefact's
    checksum.
 4. **Show product state.** `product_state` tells preliminary from final. Both evidence rows exist
    after a supersession, linked by `supersedes_id`, and so do both sets of value rows (§6): the
@@ -386,8 +400,11 @@ the rule is fixed:
 1. Write each component as text, in the key's order above.
 2. Write a date as `YYYY-MM-DD` and a period length as an ISO 8601 duration (`P1D` for a day).
 3. Percent-encode `%` as `%25` and `|` as `%7C` inside each component. Change no case.
-4. Join the components with `|`.
-5. A place id inside an event's key is the place's `external_item_id` after step 3.
+4. Refuse an empty component. Refuse `|` and `%` in a registered scheme, provider or dataset id.
+5. Join the components with `|`.
+6. A place id inside an event's key is the place's `external_item_id` after step 3.
+
+An `external_item_id` is URL-encoded again when it appears in a route.
 
 Examples, with illustrative provider and dataset names:
 
@@ -409,7 +426,8 @@ transaction:
 
 The previous value stays readable, so task 4 shows a preliminary and a final value side by side
 without recomputing from the raw file. The cost is a second set of value rows for each superseded
-day: up to twice the volume of §9 if every day is superseded once. `dataset_evidence.supersedes_id`
+day: about twice the volume of §9 for a product that publishes a preliminary file and then a final one,
+which is the expected case, not the worst case. `dataset_evidence.supersedes_id`
 is unique, so an evidence row has at most one successor and the chain cannot fork.
 
 The current evidence of an item is the one no row supersedes, the rule `documents` already uses
@@ -429,6 +447,21 @@ for a new process and not the app-only one:
 - Corpus writes need the `pipeline_rw` role, and no plane role writes `corpus` (ADR-184 decision 3).
   The public app should not hold that role.
 - A worker restarts without dropping web requests.
+
+**Engines the worker opens.** A worker with no routes opens two engines:
+
+- **`pipeline_rw`**, for the run records and the corpus writes. `init_pipeline_engine`
+  (`db/engines.py:294`) opens it and refuses to start unless the corpus schema is at head
+  (`_check_corpus_ready`, `db/engines.py:275`).
+- **The plane engines**, for an extension's own `DbModule` tables. `init_engines`
+  (`db/engines.py:228`) opens the plane's read-write and read engines for the one plane named in the
+  environment (`PLANES`, `db/settings.py:11`) and checks that every module history on that plane is
+  at head (`check_ready`, `db/engines.py:181`). Phase 1a ships before phase 0, so the extension's
+  tables are still plane-schema tables (`DbModule.planes`, `extensions.py:153`) and the worker needs
+  this engine.
+
+A worker that reads the corpus also needs `corpus_ro` (`init_corpus_engine`, `db/engines.py:252`).
+Whether `SchedulerService` and the job runner start with no app is open question 12.
 
 A data job is a new field, `Extension.data_jobs: Mapping[str, DataJob]`, with
 `DataJob = Callable[[JobRun], None]`. `JobRun` carries `name`, `corpus_root`, `attempt` and a
@@ -478,6 +511,9 @@ entity, created with it. Mention resolution and graph queries then work unchange
   - A spelling variant, an alias or a differently written name joins the place only through
     ADR-187's reviewed lists (`groups`). No automatic join exists for it, and this RFC adds none.
 - A place's `join_scope` is empty. The R8 test therefore checks an exact-name mention only.
+- A grid cell has no primary name and is never a mention target. Named places that share a primary
+  name share one entity, linked to each of their items (open question 11). An event derived from a
+  dataset whose `show` is `no` or `to_verify` gets no item, entity or search card (open question 10).
 
 Search and reads:
 
@@ -707,8 +743,8 @@ Every step is expand-only and a release of its own, with no flag day (ADR-172 de
 
 - **Phase 0, prerequisite:** build ADR-184 decision 2, so a `DbModule` can name the `corpus` schema.
   Phases 1b to 2 wait for it; phase 1a does not.
-- **Phase 1a (R7):** `Extension.data_jobs`, the worker process and the run records. It needs neither
-  phase 0 nor the data tables, so it ships first or beside phase 1b. It also closes the gap that
+- **Phase 1a (R7):** `Extension.data_jobs`, the worker process and the run records (engines: §7). It
+  needs neither phase 0 nor the data tables, so it ships first or beside phase 1b. It also closes the gap that
   today keeps a scheduled extension job out of the public app-only process (Problem statement).
 - **Phase 1b (R1, R2, R3):** `DataSpec`, `DataItem`, `list_data`, the data entry point, the four
   stages and a fixture data type. It needs the grain measurement of open question 1.
@@ -719,6 +755,15 @@ Every step is expand-only and a release of its own, with no flag day (ADR-172 de
   measurement. Phase 1 is accepted when the §9 numbers are measured and met.
 - **Phase 2 (R10, R11):** geometry on places; the type filter and `listed_in_reads` for data types in
   catalog and API reads; `artefact_inputs` for composite credits.
+
+**Deploy note: grants.** A deployment gives each process only these:
+
+- the worker: the `pipeline_rw` URL (`PODCAST_DATABASE_PIPELINE_RW_URL`) and the plane's database
+  URL (`PODCAST_DATABASE_URL`, with `PODCAST_DB_PLANE`), for the extension's own tables (§7);
+- an app-only process serving data reads: the `corpus_ro` URL (`PODCAST_DATABASE_CORPUS_RO_URL`);
+- an extension's app-plane route: `corpus_ro`, and the plane's engines it already has;
+- no change in a migration: the deployment's grant step runs after each migrate (ADR-184
+  decision 3).
 
 **Rollback.** Each phase adds tables and fields no existing reader uses. The previous release runs on
 the migrated database (ADR-172 decision 5). A phase with a defect is held back as a release; no data
@@ -733,8 +778,8 @@ needs restoring.
 
 ## Open questions
 
-Each question says what would decide it. Eleven questions are numbered; seven are open (1, 2, 5, 6,
-9, 10, 11) and four are decided (3, 4, 7, 8). The decided ones stay listed so the numbers other
+Each question says what would decide it. Twelve questions are numbered; six are open (1, 2, 5, 6,
+9, 12) and six are decided (3, 4, 7, 8, 10, 11). The decided ones stay listed so the numbers other
 sections cite keep meaning.
 
 1. **Item grain: measurement.** File grain is the proposal: one item per dataset,
@@ -753,30 +798,40 @@ sections cite keep meaning.
 5. **The worker.** Its command name is open. The maintainers decide it. `JobRun` carries no `app`
    (§7).
 6. **Retention classes.** Are `keep`, `rederivable` and `transient` enough for a first release? A
-   first real use of the sweep would decide it.
+   first real use of the sweep would decide it. It also decides whether to prune superseded value
+   rows (§6) after a stated time, since each superseded day doubles its rows.
 7. **Credit and DOI. Resolved:** R12's dataset record extends `datasets`, with the columns in §4, in
    phase 1c.
 8. **Box rule. Resolved:** the south-west corner, minimum inclusive and maximum exclusive (§9).
 9. **Volume figures.** 2,028 cells x 365 days = 740,220 value rows a year per variable; this RFC uses
    about 740,000. The number of cells in a day's file, measured on the real file, and a count of the
    seeded rows replace it.
-10. **A derived item from a refused dataset.** §4 refuses a derived item when an input's dataset is
-    refused. The search card of an event or place (§8) does not check `show`. Does an event detected
-    from a `no` dataset appear in entity search and the graph? The dataset's licence holder
-    decides; the platform can add the check to the card once the answer is known.
-11. **Two places with one name.** A place's entity written id comes from its primary name (§8). An
-    International Hydrographic Organization (IHO) area and a site with the same name would meet in one `object` entity. A measurement of the
-    extension's real place names would show whether it happens; a qualifier in the id would fix it.
+10. **A derived item from a refused dataset. Decided:** an event derived from a `no` or `to_verify`
+    dataset gets no item, no entity and no search card. The `derive` stage enforces this at write
+    time. When `show` changes, the affected derived items are rebuilt: set `withheld` when it
+    becomes `no` or `to_verify`, derived again when it becomes `yes`. An event from a `conditional`
+    dataset is shown and flagged.
+11. **Two places with one name. Decided:** a grid cell has no primary name and is never a mention
+    target. Named places that share a primary name share one entity. The entity to item link may be
+    one to many, because an entity holds one appearance for each item that names it (ADR-185
+    decision 2). The downstream data consumer tells such places apart in its own catalogue. A
+    qualified id is rejected, because it would stop a text mention matching the entity and so empty
+    R8's mention clause.
+12. **The worker without routes.** §7 says which engines the worker opens. The code does not show
+    whether `SchedulerService` (`server/scheduler.py:277`), which is built per FastAPI app, can run
+    with no app: its spawn callback and the extension `JobRunner` take the app
+    (`server/scheduler.py:590`, `extensions.py:71`). A spike in phase 1a decides it.
 
 ## Not covered
 
 - **Not measured:** every R9 number is a target. No row of this design has run on a database. The
   cost of keeping superseded value rows (§6) and the choice of file grain (open question 1) are not
   measured either.
+- **Not settled:** whether the scheduler and the extension job runner start in a process with no app
+  (open question 12). Only the engine facts in §7 come from the code.
 - **Not designed:** geometry and point-in-polygon (R10); the type filter and `listed_in_reads` for
   data types in catalog and API reads beyond what §10 states (R11); the player and viewer cards for
-  data items; MCP tools over data; a retention sweep's schedule; the search card's use of `show`
-  (open question 10).
+  data items; MCP tools over data; a retention sweep's schedule.
 - **Not built:** every item in this RFC. The design cites what exists today; the prerequisite
   (ADR-184 decision 2) is not built.
 - **Not verified:** that 200 ms holds on production hardware; that the retry design survives a worker
@@ -787,7 +842,7 @@ sections cite keep meaning.
 
 ## Revision notes
 
-The design below was changed on 14 points. Each row states the change as it stands and where it is.
+This revision changed the design on the points below. Each row states the change as it stands and where it is.
 
 | # | Design fact | Where |
 | --- | --- | --- |
@@ -805,3 +860,8 @@ The design below was changed on 14 points. Each row states the change as it stan
 | 12 | `unit` is in the type's table; `climatology` is on the evidence row | §4, after the R4 table |
 | 13 | The box rule is the south-west corner, minimum inclusive and maximum exclusive | §9 "The box rule"; open question 8 |
 | 14 | A failed `validate` marks the item `unusable`, keeps its evidence and records a `validation_failed` outcome | §3 "If `validate` fails" |
+| 15 | Only an operator path writes `licence`, `licence_url`, `show` and `show_basis`; a dataset with no operator record stays `to_verify` | §2; §4 "Who sets the R12 fields" |
+| 16 | The phase-1a worker opens `pipeline_rw` and the plane engines | §7 "Engines the worker opens"; open question 12 |
+| 17 | The deployment's grants are listed; superseded value rows about double the volume and may be pruned | Rollout "Deploy note: grants"; §6; open question 6 |
+| 18 | Keys refuse empty components and reserved characters; `validate` can flag single value rows | §6; §3 |
+| 19 | A derived event from a refused dataset gets no item; places sharing a name share one entity | open questions 10 and 11 |
