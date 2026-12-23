@@ -404,7 +404,9 @@ The build:
 
 Dated: 2026-12-23T00:13Z
 
-The evaluation's results on the 60 held-out episodes (reported 2026-12-22; not re-run here). The
+The evaluation's results on the 60 held-out episodes, not re-run here. Dates as the evaluation
+gives them: the 60 were generated and judged on 2026-12-22; the operator's blind picks, the
+amended short bar and the choice of arm are 2026-12-23. The
 bundled and mega arms ran on the private stages package before its bullet-rule commit (D7), so
 their bullet counts describe the old asks ("Aim for 6-8" and "4-6"), not the rule production would
 get.
@@ -417,8 +419,8 @@ operator gave no opinion on the long form. Bullet quality is not judged.
 
 **The short bar moved after the results were known.** The registered S2 short bar was 45-70 words
 at 57 of 60. On it every arm failed (`staged` 44, `bundled` 46, `mega_bundled` 35). The operator
-then set it to 40-80 words in one paragraph, still 57 of 60, in the evaluation's chat, with the
-60's results known. Unlike the long bar (§4), this bar was set after its own results.
+then set it to 40-80 words in one paragraph, still 57 of 60, in the evaluation's chat on
+2026-12-23, with the 60's results known. Unlike the long bar (§4), this bar was set after its own results.
 
 | Arm | S2 short, 40-80 (≥57/60) | short median words | S2 long, 250-750 in 4-6 paragraphs (≥57/60) | S1 long, no quote marks (≥59/60) | S7 ads | parse |
 | --- | --- | --- | --- | --- | --- | --- |
