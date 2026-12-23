@@ -43,6 +43,13 @@ class SummaryUseCase:
     params: Mapping[str, Any] = field(default_factory=dict)
     #: For seq2seq providers, which take a document and no instructions; None when unsupported.
     document_prompt: Optional[str] = None
+    #: The param that carries the transcript, for a use case over the episode's transcript (the
+    #: episode summary's prose, record summary_prose). A provider renders the transcript it was
+    #: handed into it, after its clip to the window; None renders ``params`` as they are.
+    transcript_param: Optional[str] = None
+    #: A reply cut at ``max_length`` (finish_reason length) is retried once at twice the budget,
+    #: as the bullets summary is (#193a). Off for the board and storyline summaries.
+    retry_when_cut: bool = False
 
 
 def use_case_from_params(params: Optional[Dict[str, Any]]) -> Optional[SummaryUseCase]:
@@ -72,16 +79,22 @@ def prompt_name(namespace: str, logical: str) -> str:
     return f"{namespace}/{logical}"
 
 
-def build_use_case_prompts(namespace: str, use_case: SummaryUseCase) -> Tuple[str, str, str, str]:
+def build_use_case_prompts(
+    namespace: str, use_case: SummaryUseCase, transcript: Optional[str] = None
+) -> Tuple[str, str, str, str]:
     """``(system_prompt, user_prompt, system_name, user_name)`` for a use case, rendered by the
-    prompt store as every other prompt is."""
+    prompt store as every other prompt is. ``transcript`` is the provider's own (clipped) text,
+    rendered into the use case's ``transcript_param`` when it names one."""
     from ...prompts.store import render_prompt
 
     system_name = prompt_name(namespace, use_case.system_prompt)
     user_name = prompt_name(namespace, use_case.user_prompt)
+    params = dict(use_case.params)
+    if use_case.transcript_param and transcript is not None:
+        params[use_case.transcript_param] = transcript
     return (
         render_prompt(system_name),
-        render_prompt(user_name, **dict(use_case.params)),
+        render_prompt(user_name, **params),
         system_name,
         user_name,
     )

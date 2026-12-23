@@ -66,6 +66,7 @@ from ..exceptions import (
 from ..preprocessing.core import drop_furniture_bullets, sanitize_summary
 from ..providers.resilience import ResilienceFuseOpenError
 from ..schemas.summary_schema import parse_summary_output, ParseResult
+from ..summarization.summary_prompt import SUMMARY_FORM_FIELDS, SUMMARY_FORMS, summary_use_case
 from ..summarization.summary_prose import is_structured_reply, prose_fields
 from ..utils import filesystem, llm_call_fuse
 from ..utils.log_redaction import format_exception_for_log, redact_for_log
@@ -165,6 +166,52 @@ def _looks_copied_from_example(text: str) -> Optional[tuple[str, float]]:
         if coverage >= _PROMPT_EXAMPLE_COPY_COVERAGE and (best is None or coverage > best[1]):
             best = (example, coverage)
     return best
+
+
+def _staged_summary_prose(
+    provider: Any, transcript: str, episode_idx: int, pipeline_metrics: Any
+) -> Dict[str, str]:
+    """The staged path's summary, one ``summarize`` call per form, keyed by the field it fills.
+
+    A form whose call fails or returns no text is left out with a WARNING; the episode keeps its
+    bullets. Each call gets its own call metrics: the episode's belong to the bullets call, and
+    ``set_tokens`` would overwrite them. The provider writes each call's cost row itself.
+    """
+    from ..utils.provider_metrics import ProviderCallMetrics
+
+    out: Dict[str, str] = {}
+    for form in SUMMARY_FORMS:
+        try:
+            reply = provider.summarize(
+                text=transcript,
+                episode_title=None,
+                episode_description=None,
+                params={"use_case": summary_use_case(form, transcript=transcript, title=None)},
+                pipeline_metrics=pipeline_metrics,
+                call_metrics=ProviderCallMetrics(),
+            )
+        except ResilienceFuseOpenError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - one form lost, the bullets kept
+            logger.warning(
+                "[%s] The %s summary call failed; the episode has no %s summary: %s",
+                episode_idx,
+                form,
+                form,
+                redact_for_log(str(exc)),
+            )
+            continue
+        text = reply.get("summary") if isinstance(reply, dict) else None
+        if not isinstance(text, str) or not text.strip():
+            logger.warning(
+                "[%s] The %s summary call returned no text; the episode has no %s summary",
+                episode_idx,
+                form,
+                form,
+            )
+            continue
+        out[SUMMARY_FORM_FIELDS[form]] = text.strip()
+    return out
 
 
 #: The local summarizers whose reply is the summary's prose (record summary_prose, D2).
@@ -3015,6 +3062,9 @@ def _generate_episode_summary(  # noqa: C901
                     episode_idx,
                 )
 
+            # The cleaned transcript the staged path's bullets call was given; the summary calls
+            # are given the same (record summary_prose, D2). None on the bundled paths.
+            staged_text: Optional[str] = None
             if result is None:
                 # Clean transcript before summarization using provider's cleaning processor
                 logger.debug("[%s] Cleaning transcript before summarization...", episode_idx)
@@ -3044,6 +3094,7 @@ def _generate_episode_summary(  # noqa: C901
                 cleaned_text = _reject_destroyed_cleaning(
                     transcript_text, cleaned_text, episode_idx, cleaning_processor
                 )
+                staged_text = cleaned_text
                 _log_summary_input(
                     input_is_adfree=input_is_adfree,
                     llm_clean=_llm_clean_calls(cleaning_processor) > llm_clean_calls_before,
@@ -3377,6 +3428,14 @@ def _generate_episode_summary(  # noqa: C901
             # The prose comes from the reply the bullets were parsed from, after the re-roll and
             # the fallback chain chose it.
             prose = prose_fields(_text_for_parsing(result, result.get("summary")))
+            # Not for an ML summarizer: its reply is the summary (above), and a seq2seq model takes
+            # a use case only as a document, which the summary call has none of.
+            if staged_text is not None and cfg.summary_provider not in ML_SUMMARY_PROVIDERS:
+                prose.update(
+                    _staged_summary_prose(
+                        summary_provider, staged_text, episode_idx, pipeline_metrics
+                    )
+                )
             _reject_if_prompt_examples_leaked(
                 episode_idx,
                 schema.title,

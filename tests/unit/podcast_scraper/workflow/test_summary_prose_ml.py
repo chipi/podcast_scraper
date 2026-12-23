@@ -75,9 +75,9 @@ def test_an_ml_config_whose_reply_is_a_cut_json_summary_is_not_stored_as_prose(t
 
 
 def test_an_llm_prose_reply_is_not_taken_as_an_ml_summary(tmp_path) -> None:
-    # Today an LLM's plain prose parses as a "degraded" summary; it is not the ML branch.
+    # An LLM's plain prose goes to the bullet parser, not to the ML branch's prose-only summary.
     meta = _run(tmp_path, "vllm", PROSE, vllm_api_base="http://localhost:1/v1")
-    assert meta.summary is None
+    assert meta.bullets != []
 
 
 def test_bullets_are_optional_on_the_metadata() -> None:

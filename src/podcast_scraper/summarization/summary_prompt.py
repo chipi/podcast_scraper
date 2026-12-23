@@ -10,10 +10,19 @@ from __future__ import annotations
 from typing import Dict, Optional, Tuple
 
 from ..prompts.store import render_prompt
+from ..providers.common.summary_use_case import SummaryUseCase
 
 SUMMARY_SPEC_PROMPT = "shared/summarization/summary_spec_v1"
 SUMMARY_SYSTEM_PROMPT = "shared/summarization/summary_system_v1"
 SUMMARY_USER_PROMPT = "shared/summarization/summary_v1"
+
+#: The same prompts, named as a ``summarize`` use case resolves them: under each provider's prompt
+#: folder, falling back to ``shared/``.
+SUMMARY_SYSTEM_USE_CASE_PROMPT = "summarization/summary_system_v1"
+SUMMARY_USER_USE_CASE_PROMPT = "summarization/summary_v1"
+
+#: The field each form is stored in (record summary_prose, D1).
+SUMMARY_FORM_FIELDS = {"short": "summary", "long": "summary_long"}
 
 #: ``short`` is matched to what readers were shown before #2818 (55 words at the median); ``long``
 #: is the episode page's multi-paragraph form. Whether both ship is decided by the measure.
@@ -57,3 +66,18 @@ def summary_prompts(form: str, *, transcript: str, title: Optional[str]) -> Tupl
         summary_spec=summary_spec(form),
     ).strip()
     return system, user
+
+
+def summary_use_case(form: str, *, transcript: str, title: Optional[str]) -> SummaryUseCase:
+    """The staged path's summary call of ``form``, as a ``summarize`` use case: the same retries,
+    cost rows and guardrails as the bullets call, the transcript clipped as the episode prompts
+    are, and one retry when the reply is cut (record summary_prose, D2 and D4)."""
+    return SummaryUseCase(
+        system_prompt=SUMMARY_SYSTEM_USE_CASE_PROMPT,
+        user_prompt=SUMMARY_USER_USE_CASE_PROMPT,
+        stage="summarization",
+        max_length=summary_reply_tokens(form),
+        params={"transcript": transcript, "title": title, "summary_spec": summary_spec(form)},
+        transcript_param="transcript",
+        retry_when_cut=True,
+    )

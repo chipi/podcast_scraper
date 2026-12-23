@@ -1886,8 +1886,11 @@ class OpenAICompatibleProvider(ExtensibleProvider):
     def _summary_reply_floor(
         self, custom_prompt: Optional[str], use_case: Optional[SummaryUseCase]
     ) -> int:
-        """The bullets summary's reply floor, or 0 for any other prompt or use case (#193a)."""
-        if use_case is not None or custom_prompt:
+        """The bullets summary's reply floor, a use case's own budget when it asks for the cut-retry
+        (the episode summary's prose), or 0 for any other prompt or use case (#193a)."""
+        if use_case is not None:
+            return use_case.max_length if use_case.retry_when_cut else 0
+        if custom_prompt:
             return 0
         name = getattr(self.cfg, f"{self._CONFIG_NS}_summary_user_prompt", None)
         return SUMMARY_BULLETS_REPLY_TOKENS if name == SUMMARY_BULLETS_PROMPT else 0
@@ -2022,7 +2025,9 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         from ...prompts.store import render_prompt
 
         if use_case is not None:
-            system, user, system_name, user_name = build_use_case_prompts(self._PROMPT_NS, use_case)
+            system, user, system_name, user_name = build_use_case_prompts(
+                self._PROMPT_NS, use_case, transcript=text
+            )
             return system, user, system_name, user_name, 0, 0
 
         # Use prompt_store to load versioned prompt templates

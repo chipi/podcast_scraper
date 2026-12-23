@@ -134,7 +134,7 @@ class SummLlamaProvider:
         """``(system, user, system_name, user_name)``: the episode prompts (inline, tuned in
         autoresearch v2, unnamed) or a use case's own templates from the prompt store."""
         if use_case is not None:
-            return build_use_case_prompts("summllama", use_case)
+            return build_use_case_prompts("summllama", use_case, transcript=transcript)
         user = (_USER_PARAGRAPH if style == "paragraph" else _USER_BULLETS) + transcript
         return _SYSTEM, user, None, None
 

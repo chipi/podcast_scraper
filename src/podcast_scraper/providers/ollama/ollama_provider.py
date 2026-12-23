@@ -1022,7 +1022,9 @@ class OllamaProvider(ExtensibleProvider):
         from ...prompts.store import render_prompt
 
         if use_case is not None:  # a use case's own prompts
-            system, user, system_name, user_name = build_use_case_prompts("ollama", use_case)
+            system, user, system_name, user_name = build_use_case_prompts(
+                "ollama", use_case, transcript=text
+            )
             return system, user, system_name, user_name, 0, 0
 
         # Try model-specific prompts first, fallback to generic
