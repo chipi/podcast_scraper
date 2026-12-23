@@ -208,6 +208,16 @@ def _rows(conn: Connection, statement: Any) -> list[dict[str, Any]]:
     return [dict(zip(keys, row)) for row in result]
 
 
+def _bulk_rows(conn: Connection, statement: Any) -> list[dict[str, Any]]:
+    """:func:`_rows` of a corpus-wide read, in FETCHes (:func:`~podcast_scraper.db.engines.
+    bulk_rows`): a GIL-starved reader of the whole result as one statement hit the 5 s
+    statement_timeout (2026-12-23)."""
+    from podcast_scraper.db.engines import bulk_rows
+
+    keys = list(statement.selected_columns.keys())
+    return [dict(zip(keys, row)) for row in bulk_rows(conn, statement)]
+
+
 def items_by_slugs(conn: Connection, slugs: Sequence[str]) -> list[dict[str, Any]]:
     """The items with these slugs, any ``served``; unknown slugs are left out (AP-01)."""
     keys = _keys(slugs, "slugs")
@@ -738,7 +748,7 @@ def catalog_items(
     statement = _catalog_rows().where(
         and_(_served(content_items, viewer), content_items.c.content_type.in_(types))
     )
-    return _rows(conn, statement.order_by(content_items.c.item_id))
+    return _bulk_rows(conn, statement.order_by(content_items.c.item_id))
 
 
 def served_item_ids_in_corpus_order(
@@ -888,7 +898,11 @@ def kg_item_nodes(
         .order_by(item_nodes.c.item_id, item_nodes.c.position, person_roles.c.role)
     )
     out: dict[int, list[dict[str, Any]]] = {}
-    for item_id, natural_id, kind, props, role in conn.execute(statement).all():
+    # Every KG item's nodes, 26 MB on the rehearsal clone: in FETCHes (``bulk_rows``), since a
+    # GIL-starved API reading it as one statement hit the 5 s statement_timeout (2026-12-23).
+    from podcast_scraper.db.engines import bulk_rows
+
+    for item_id, natural_id, kind, props, role in bulk_rows(conn, statement):
         out.setdefault(item_id, []).append(
             {
                 "id": natural_id,

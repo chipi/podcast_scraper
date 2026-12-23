@@ -14,6 +14,7 @@ no statement timeout, a pool of 1+1.
 
 from __future__ import annotations
 
+import itertools
 import logging
 import os
 import threading
@@ -23,6 +24,7 @@ from typing import Any, Callable, TypeVar
 
 from sqlalchemy import create_engine, Engine, exc as sa_exc, text
 from sqlalchemy.engine import Connection
+from sqlalchemy.sql import Executable
 
 from podcast_scraper.db.settings import (
     CorpusSettings,
@@ -405,6 +407,55 @@ def read_connection(engine: Engine) -> Connection:
     own snapshot; a read that needs several statements on one snapshot is rare enough to be named
     where it happens."""
     return engine.connect().execution_options(isolation_level="AUTOCOMMIT")
+
+
+#: Rows a :func:`bulk_rows` FETCH takes: S6's 95,548 rows (26 MB) in 20 statements.
+BULK_FETCH_ROWS = 5_000
+_BULK_CURSORS = itertools.count()
+
+
+def bulk_rows(
+    conn: Connection, statement: Executable, *, rows_per_fetch: int = BULK_FETCH_ROWS
+) -> list[tuple[Any, ...]]:
+    """``conn.execute(statement).all()`` as tuples, read in FETCHes of ``rows_per_fetch`` from a
+    cursor, so the ``statement_timeout`` limits each FETCH, not the whole transfer.
+
+    One statement's time on the server includes sending its rows. A client that reads them slowly
+    holds the server in ClientWrite: S6 (``intents.kg_item_nodes``, 26 MB) ran 115 ms on the server
+    but took 103 s into an API process with 8 CPU-bound threads, and prod's 5 s cancelled it
+    (rehearsal clone, 2026-12-23).
+
+    The cursor lives in one transaction (no WITH HOLD: ADR-173 keeps the app ready for PgBouncer in
+    transaction mode, which holds no cursor across transactions), so the rows are one snapshot,
+    and the read holds that transaction, with ACCESS SHARE on the tables it reads, until the last
+    FETCH: well under a second idle, up to about 80 s for S6 under that contention. Between
+    FETCHes the session is idle in its transaction, far inside the 60 s idle-transaction timeout.
+    The DECLARE goes through ``conn``, so statement counters and timers (``before_cursor_execute``,
+    the load gate's) see the one statement; the FETCHes that move its rows go on the driver's
+    cursor. No result processing beyond the driver's: for statements whose columns need no result
+    processor (the corpus's plain columns and JSONB).
+    """
+    if conn.dialect.driver != "psycopg":
+        return [tuple(row) for row in conn.execute(statement).all()]
+    compiled = statement.compile(dialect=conn.dialect, compile_kwargs={"render_postcompile": True})
+    driver = conn.connection.driver_connection
+    assert driver is not None
+    # The SQL text is this module's cursor name, an int and SQLAlchemy's own compiled statement,
+    # whose values stay bound parameters: no caller's value enters it.
+    name = f"bulk_rows_{next(_BULK_CURSORS)}"
+    rows: list[tuple[Any, ...]] = []
+    with driver.transaction():
+        conn.exec_driver_sql(
+            f"DECLARE {name} NO SCROLL CURSOR FOR {compiled.string}",  # nosec B608
+            compiled.params,
+        )
+        with driver.cursor() as cursor:
+            while True:
+                cursor.execute(f"FETCH FORWARD {int(rows_per_fetch)} FROM {name}")  # nosec B608
+                fetched = cursor.fetchall()
+                if not fetched:
+                    return rows
+                rows.extend(tuple(row) for row in fetched)
 
 
 def read_with_retry(fn: Callable[[Engine], T], *, attempts: int = 3, backoff_s: float = 0.1) -> T:

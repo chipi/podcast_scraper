@@ -31,6 +31,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
+from podcast_scraper.db.engines import bulk_rows
 from podcast_scraper.db.importers.corpus_documents import served_document, TRANSCRIPT
 from podcast_scraper.db.intents import shown_speakers
 from podcast_scraper.db.schema import segments
@@ -78,14 +79,18 @@ def raw_segments_of_documents(
     by_document: Dict[int, List[Any]] = {}
     for start in range(0, len(ids), _DOCUMENTS_CHUNK):
         chunk = ids[start : start + _DOCUMENTS_CHUNK]
-        rows = conn.execute(
+        # In FETCHes (``bulk_rows``): a subject reel's episodes' segments, read by a GIL-starved API
+        # as one statement, hit the 5 s statement_timeout (the load gate's reel-topics 500,
+        # 2026-12-23).
+        rows = bulk_rows(
+            conn,
             select(segments.c.document_id, *_ENTRY_COLUMNS)
             .where(
                 segments.c.item_id.in_(sorted({documents[d] for d in chunk})),
                 segments.c.document_id.in_(chunk),
             )
-            .order_by(segments.c.document_id, segments.c.seq)
-        ).all()
+            .order_by(segments.c.document_id, segments.c.seq),
+        )
         for row in rows:
             by_document.setdefault(row[0], []).append(row[1:])
     shown = _shown(conn, [row for rows in by_document.values() for row in rows])
