@@ -32,6 +32,7 @@ from podcast_scraper.db.schema import (
 from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL, normalize_url
 from podcast_scraper.models import Episode
 from podcast_scraper.utils.corpus_incidents import append_corpus_incident
+from podcast_scraper.utils.reason_text import cap_reason
 from podcast_scraper.workflow import (
     episode_park,
     episode_processor,
@@ -666,7 +667,9 @@ def test_corpus_status_lists_each_sources_newest_run_and_its_failures_from_the_r
     by_id = {src["natural_id"]: src for src in status["sources"]}
     shown = by_id[ingestion_runs.run_source_natural_id(FEED)]
     assert (shown["title"], shown["run"], shown["failed_episodes"]) == ("Show A", "new", 1)
-    assert shown["sample_error"] == ("boom " * 60)[:200]
+    # Capped by the one rule for an error text (audit D24): its start and its end both kept.
+    assert len(shown["sample_error"]) <= 200
+    assert shown["sample_error"] == cap_reason("boom " * 60, 200)
     assert (shown["rss_url"], shown["dir"]) == (FEED, filesystem.feed_workspace_dirname(FEED))
     assert shown["run_status"] == "running" and shown["run_at"]
     quiet = by_id["podcast:quiet"]
