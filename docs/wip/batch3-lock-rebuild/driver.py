@@ -90,7 +90,7 @@ C: dict[str, str] = {}
 
 
 def cfg(key: str) -> str:
-    return C[key]
+    return str(C[key])
 
 
 def lock() -> Path:
@@ -582,7 +582,7 @@ def load_config(path: str) -> dict:
     missing = [k for k in KEYS if not data.get(k)]
     if missing:
         raise SystemExit(f"config {path} lacks {missing}")
-    return data
+    return dict(data)
 
 
 def main(argv=None) -> int:
