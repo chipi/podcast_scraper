@@ -9,6 +9,8 @@ touches:
   - src/podcast_scraper/upgrade/registry.py
   - tests/unit/upgrade/test_batch3_registry_order.py
   - docs/guides/CORPUS_UPGRADE.md
+  - src/podcast_scraper/stage_hooks.py
+  - tests/unit/podcast_scraper/workflow/test_stage_hooks.py
 ---
 
 # 0085: ASR transcript loops cut from the served rows, from stored evidence
@@ -803,6 +805,19 @@ for a run counter only); the four surface rulings.
   the clone after the apply, as a run-step check outside the migration, and again after the
   prod apply. Bar 6 adds: 0 shape problems on the cut items, or each one listed and the run
   stopped.
+
+**Amended 2026-12-23 (eval), the shape check and the manifest counters:**
+
+- `shape_problems` runs inside the apply through a public hook, replacing the run-step check
+  above. Public adds `turns_shape_problems` to StageHooks with an accessor, and Common registers
+  0076's `shape_problems` in it, with an equality test. `verify_rows` runs it per cut item in the
+  apply transaction, on the clone and on prod. `touches` adds `stage_hooks.py` and its unit test.
+  With no hook registered, 0085 refuses to apply.
+- The manifest's `asr_untranscribed_speech` flag and its `untranscribed_speech_count` and
+  `untranscribed_speech_s` metrics derive from the `untranscribed_speech` list, so they move with
+  it. Where they are rows 0085 can reach, it updates them, with receipts and an undo. The verify
+  checks each equals the value the writer's own derivation gives from the new list. Where they
+  are not reachable, §4 lists them as not updated, with the reason, before the dry run.
 
 ### Not covered by these bars
 
