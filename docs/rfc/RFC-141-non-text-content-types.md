@@ -33,8 +33,10 @@ files, supersession by natural key, scheduled data jobs with run records, and pl
 are both data items and graph entities. Today three accepted decisions assume text, so an extension
 that works with measurements keeps its own tables and cannot use the platform's evidence, search or
 graph. The design reuses the shared item table (ADR-181) and adds four corpus tables, one entry
-point and one process shape. The first release (phase 1) builds R1 to R9; phases 2 and 3 build
-R10 to R12. Every query-speed figure in this RFC is a target, not a measurement.
+point and one process shape. The first release (phase 1) builds R1 to R9 and R12; phase 2 builds R10
+and R11. R12 is a licence, a credit line and a `show` field on each dataset, which govern what a read
+displays; the platform redistributes no provider data. Every query-speed figure in this RFC is a
+target, not a measurement.
 
 **Architecture alignment:** the dispatch point, the registries and the extension fields already exist
 (`content_types.py`, `extensions.py`). This RFC adds to them. It changes no podcast or news path; the
@@ -101,15 +103,15 @@ Its types are examples, not the design. No volume below is measured in this repo
 
 | Type | One item is | Volume |
 | --- | --- | --- |
-| Observation | one dataset, variable, place and day, for example a sea-surface-temperature anomaly for a 5-degree cell on one date | about 2,000 cells a day per variable (2,028, reported by the extension's prototype; not measured here); about 730,000 rows a year per variable (2,000 x 365). The extension's own estimate of 657,000 disagrees with 2,000 x 365 (open question 9) |
+| Observation | one dataset, variable and day (one provider file), for example a sea-surface-temperature anomaly for one date. Its cell values are rows in the type's own table | 365 items a year per variable. 2,028 cells a day (reported by the extension's prototype; not measured here), so about 740,000 value rows a year per variable (2,028 x 365 = 740,220, from a downstream data consumer's review; open question 9) |
 | Place | a 5-degree grid cell, a named sea area, a site such as a trench | thousands, slow-changing (assumed, not measured) |
 | Event | a marine heatwave over a place and a period, detected or confirmed by an authority | tens to hundreds a year (assumed, not measured) |
 | Artefact | a raw provider file or a rendered tile | thousands a day (assumed, not measured) |
 
 ## Goals
 
-The first release builds R1 to R9. R10 to R12 are later phases. Each requirement has the test that
-accepts it.
+The first release builds R1 to R9 and R12. R10 and R11 are a later phase. Each requirement has the
+test that accepts it.
 
 | # | Goal | Acceptance test | Phase |
 | --- | --- | --- | --- |
@@ -117,14 +119,14 @@ accepts it.
 | R2 | A data entry point beside text-in, routed by the one dispatch point | A fixture transport returns a record and a file. The dispatcher runs the type's stages and does not call the text-in path | 1 |
 | R3 | Stage profiles with no text stages | A profile `[ingest, validate, derive]` runs exactly those three on a data item. No enrichment or model stage runs | 1 |
 | R4 | Evidence for data, beside the text span | All five reader tasks of §4 pass on a fixture item | 1 |
-| R5 | Artefacts: raw files and rendered outputs tracked with path, media type, size, checksum and retention class | Ingest stores a file. Its artefact row's checksum matches the stored bytes. Deleting the item's derived outputs leaves the raw artefact | 1 |
+| R5 | Artefacts: raw files and rendered outputs tracked with URI, media type, size, checksum and retention class | Ingest stores a file. Its artefact row's checksum matches the stored bytes. Deleting the item's derived outputs leaves the raw artefact | 1 |
 | R6 | Supersession: a newer version of the same item replaces the current values and keeps the old evidence and artefact | The final file replaces the values and evidence id of the preliminary day. The preliminary evidence row and raw file remain | 1 |
 | R7 | Scheduled data jobs with run records, in a process that is not the privileged jobs API | A scheduled fixture job runs in the app-only process shape or a documented worker process. Its run record is readable after a forced failure and a retry | 1 |
-| R8 | Places and events are searchable and are graph nodes. Values are not indexed | Searching a place name returns the place. A text item that mentions it links to the place node. A value is reachable from the place, not from search | 1 |
+| R8 | Places and events are searchable and are graph nodes. Values are not indexed | Searching a place name returns the place through the entity search. A text item that spells the place's name exactly as the place's primary name links to the place node (§8). A value is reachable from the place, not from search | 1 |
 | R9 | Area and time reads for three shapes (§9) | Each shape returns in under 200 ms on the dev database, as a target to measure | 1 |
 | R10 | Geometry on places with a stable id scheme | A cell id and a named area resolve to geometry. Point-in-polygon finds the cell for a coordinate | 2 |
-| R11 | Data types in shared reads by request | A read with a data type's filter lists its items. The default reads are unchanged | 2 |
-| R12 | A licence per dataset, and evidence points to it | An open-data export refuses a dataset whose redistribution is no | 3 |
+| R11 | Data types in shared reads by request, for a type that is listed in item reads | A read with a data type's filter lists its items. A type that is not listed in item reads is never returned. The default reads are unchanged | 2 |
+| R12 | A licence, a credit line and a `show` field per dataset, and evidence points to the dataset. They govern what a read displays, not what is exported | A read of a dataset whose `show` is `no` or `to_verify` is refused. A read of one whose `show` is `conditional` returns a flag. The credit line comes from the dataset record | 1 |
 
 ## Non-goals
 
@@ -135,6 +137,8 @@ accepts it.
 - **No change to podcast or news output,** metadata, ids or reads.
 - **No text stage on a data item:** no translation, summary, GI or KG extraction, and no ad cleaning.
 - **No indexing of values in search.** Values are reached through their place or event.
+- **No redistribution and no export.** The platform builds no feature that hands provider data to a
+  third party. `show` and the licence fields govern display and credit only (R12).
 - **No new entity kind in the ontology** (§8).
 
 ## Constraints and assumptions
@@ -145,6 +149,8 @@ accepts it.
 - Extension tables are placed only in SQLAlchemy Core statements; raw `text()` SQL is not translated
   by the engine (`extensions.py` `DbModule` docstring; ADR-172 decision 4). Data reads use Core.
 - Only the `pipeline_rw` role writes corpus tables, and no plane role does (ADR-184 decision 3).
+  The `corpus_ro` role reads them, with its own statement timeout (`db/settings.py`). Every read in
+  this RFC uses `corpus_ro` (§9).
 - A data item's id uses the `item:` scheme; existing ids never change (ADR-177 decision 1).
 
 **Assumptions:**
@@ -160,16 +166,33 @@ accepts it.
 
 A data type registers with `ContentType(...)` and a new `data` field that holds a `DataSpec`:
 
-- the **natural key** function, from a record to the tuple that identifies the item (§6);
+- the **natural key** function, from a record to the tuple that identifies the item, and its text
+  form (§6);
+- a **title** function, from a record to the item's title;
 - the type's own **table** (ADR-181 decision 3, "filtered, joined or sorted on") and the writer that
   fills it;
 - an optional **entity link** (§8);
-- the **supersession rule** (§6).
+- the **supersession rule** (§6);
+- `listed_in_reads`, whether item reads may list the type at all (§10).
 
 An item row on `content_items` carries `content_type`, `title`, `observed_at` or
 `period_start`/`period_end`, the publisher through `source_id`, and `served`. It has no `documents`
 row. Its values live in the type's table, keyed by `item_id`. The registry refuses a data type that
 sets `fetch_body` or names a text transport.
+
+**How a data item gets its title, slug and natural id.** The shared item requires all three
+(`content_items.title`, `slug` and `natural_id`, `schema.py:545`) and a transport supplies none of
+them.
+
+| Field | Minted by |
+| --- | --- |
+| `external_item_id` | the text form of the natural key (§6) |
+| `natural_id` | `item:{type}:{key}`, as `item_id` in `content_types.py:318` makes it, where `{key}` is the first 20 hexadecimal characters of the SHA-256 of `external_item_id`. The transport never mints it |
+| `slug` | `item_slug(source natural id, external_item_id, "")` (`db/corpus_keys.py:110`), the function that mints a news item's slug |
+| `title` | the type's title function. For an observation: the dataset title, the variable and the day, for example `Example dataset, sst_anomaly, 2026-12-20` |
+
+At file grain a record holds all of a file's cell values. The type's writer inserts them as rows of
+its table in the ingest transaction.
 
 `content_items` columns that assume text (`has_transcript`, `has_gi`, `has_kg`, `text_kept`) keep
 their defaults. `served` stays 1 because the rule `NOT unusable AND NOT withheld AND text_kept` holds
@@ -200,9 +223,13 @@ type with `data` set goes to a new `run_data_source` in `workflow/data_in.py`, b
 once per source (`cli.py:4950`, `cli.py:5149`, `service.py:168`, `service.py:345`), so neither loop
 changes.
 
-A "file reference" is an `ArtefactInput` for a file the transport already stored: path under the
-corpus root, media type, size, SHA-256, retention class (§5) and the URL it came from. On ingest the
+A "file reference" is an `ArtefactInput` for a file the transport already stored: a URI, media type,
+size, SHA-256, retention class (§5) and the URL it came from. The first release accepts `file:` URIs
+under the corpus root; another scheme, such as object storage, needs no schema change. On ingest the
 platform recomputes the SHA-256 of the stored bytes and refuses a mismatch.
+
+`DatasetEvidenceInput` also names the dataset: provider, dataset id and the dataset record's fields
+(§4). The first ingest of a dataset writes its `datasets` row.
 
 `ItemContext.body_path` is empty for a data item. Hooks read the type from the item context as
 before (ADR-177 decision 7).
@@ -224,15 +251,52 @@ A data type's profile names its stages, for example `[ingest, validate, derive]`
 GI, KG and ad-cleaning stages never run for it. A type supplies `validate`, `derive` and `render` as
 `DataSpec.stages: Mapping[str, Callable[[ItemContext, DataItem], None]]`.
 
+**If `validate` fails.** `ingest` has already committed, so the item and its evidence exist. A failed
+check raises `DataValidationError` with the check's name. Then:
+
+1. the item gets the `unusable` flag, so the existing rule sets `served` to 0 (`schema.py:587-590`);
+2. the evidence and the artefacts stay, because the stored file is the proof of what the provider
+   sent;
+3. `derive` and `render` do not run for that item;
+4. the run records one `run_item_outcomes` row with outcome `validation_failed` and the check's name
+   in `detail`;
+5. the run's `status` stays `succeeded` if the job itself did not raise; `summary` counts the failed
+   items.
+
+A later record with the same natural key that passes `validate` supersedes the item (§6) and clears
+`unusable` in the same transaction.
+
 ### 4. A dataset registry, evidence and how readers use it (R4)
 
 Four new corpus tables, owned by the platform's `corpus` history (ADR-184):
 
-- `datasets` (provider, dataset id, version, title, credit line, DOI, landing URL; unique on
-  provider, dataset id and version).
+- `datasets`: one row per data product. Columns: `provider`, `dataset_id`, `title`, `doi`,
+  `landing_url`, and the R12 columns `licence`, `licence_url`, `credit_text`, `show` and
+  `show_basis`. Unique on `provider` and `dataset_id`. The dataset's version is not a column here; it
+  is on each evidence row.
 - `dataset_evidence` (below).
-- `dataset_evidence_inputs` (derived evidence to input evidence, for task 5).
+- `dataset_evidence_inputs`: `evidence_id`, `input_evidence_id` and `place_item_id`, which is null
+  when the whole input is meant. A file-grain input holds many cells, so the place names the cell
+  of the input a derived value used (task 5).
 - `artefacts` (stored files; §5).
+
+**The R12 columns.**
+
+| Column | Meaning |
+| --- | --- |
+| `licence` | the licence name, text, null until known |
+| `licence_url` | a link to the licence terms, null until known |
+| `credit_text` | the credit line a page prints, which a read returns with the values |
+| `show` | `yes`, `conditional`, `no` or `to_verify`; default `to_verify` |
+| `show_basis` | text: the clause or the check that `show` rests on, and for `conditional` the condition |
+
+A check requires `credit_text` when `show` is `yes` or `conditional`. A read of a dataset whose
+`show` is `no` or `to_verify` is **refused**: the reads in §9 and the cite read of task 1 raise
+`DatasetNotShowable` and return no value. A read of a `conditional` dataset is **flagged**: it
+returns the values with `show_conditional` set and `show_basis`, and the caller must honour the
+condition. A derived item (task 5) is refused when any of its inputs belongs to a dataset that is
+refused. `show` governs display and credit only; nothing in this RFC exports or redistributes data.
+The table arrives with phase 1c, with `datasets` itself.
 
 `dataset_evidence` is separate from `evidence` because the text table requires a document and a
 segment span (`schema.py:1206-1245`). Making them nullable would weaken the text table's checks
@@ -240,40 +304,58 @@ segment span (`schema.py:1206-1245`). Making them nullable would weaken the text
 
 | R4 field | Column |
 | --- | --- |
-| provider, dataset id, version | `dataset_pk` (to `datasets`) |
+| provider, dataset id | `dataset_pk` (to `datasets`) |
+| version | `dataset_version`, text |
 | variable | `variable` |
 | time | `period_start`, `period_end` |
 | area | `place_item_id` (a place item) or `bbox_lon_min`, `bbox_lat_min`, `bbox_lon_max`, `bbox_lat_max`; a check requires exactly one |
 | file name, retrieval time, checksum | `artefact_id` (to `artefacts`, §5), which holds them |
 | product state | `product_state`, `preliminary` or `final` |
 | method | `method_version`, text |
+| climatology | `climatology`, text, null when the value is not an anomaly: the reference period or dataset it is relative to |
 | history | `supersedes_id` (§6) |
+
+The R4 list names no unit or climatology, so this RFC places them. The **unit** is a column of the
+type's table, because it describes a value and the `DataTable` descriptor returns it with the value
+(§9). The **climatology** is on the evidence row, because it is part of how the value was produced
+and a provider reprocessing can change it, which makes it a supersession (§6). At file grain a
+file's evidence has a box as its area, the file's coverage; the value row names its cell.
 
 How each reader task is met:
 
-1. **Cite.** Join `dataset_evidence` to `datasets`: the credit line and DOI.
+1. **Cite.** Join `dataset_evidence` to `datasets`: the `credit_text`, the DOI and the licence. The
+   read follows the `show` rule above.
 2. **Re-fetch.** The artefact holds the URL the transport used. `dataset_evidence` holds the variable,
    time and area, which give the subset request.
 3. **Verify.** Hash the stored file at the artefact's path and compare it with the artefact's
    checksum.
-4. **Show product state.** `product_state` tells preliminary from final. Both rows exist after a
-   supersession, linked by `supersedes_id`.
+4. **Show product state.** `product_state` tells preliminary from final. Both evidence rows exist
+   after a supersession, linked by `supersedes_id`, and so do both sets of value rows (§6): the
+   preliminary value stays readable next to the final one.
 5. **Trace a derived value.** A derived item's evidence names its `method_version` and lists its
-   inputs in `dataset_evidence_inputs`. Each input is an evidence row, so each leads to its cells,
-   files and datasets.
+   inputs in `dataset_evidence_inputs`. Each input is an evidence row plus a place, so each leads to
+   its cell, file and dataset.
 
 An area is a place id or a box in the first release. Arbitrary geometry waits for R10.
 
 ### 5. An artefacts table (R5)
 
-`artefacts` holds files: `artefact_id`, `source_id`, `item_id` (null for a raw file that many items
-share), `kind` (`raw` or `rendered`), `path`, `media_type`, `size_bytes`, `sha256`, `source_url`,
-`retrieved_at`, `retention_class`. A raw provider file for one day feeds about 2,000 items, so the
-artefact belongs to the source, and evidence links each item to it.
+`artefacts` holds files: `artefact_id`, `source_id`, `item_id` (null for a raw file that more than
+one item shares), `kind` (`raw` or `rendered`), `uri`, `media_type`, `size_bytes`, `sha256`,
+`source_url`, `retrieved_at`, `retention_class`. `uri` is a URI, not a path, so a store other than
+the corpus root can hold the bytes later (§2). At file grain a raw provider file feeds one item,
+unless a file holds several variables. The artefact belongs to the source, and evidence links each
+item to it.
 
 Retention classes: `keep` (a raw file is evidence), `rederivable` (a rendered output) and `transient`.
-Deleting an item's rendered outputs removes `rendered` rows for that `item_id`; a `raw` row has no
-`item_id` and stays. A retention sweep never deletes a `keep` artefact that evidence references.
+Deleting an item's derived outputs removes only `rendered` rows for that `item_id`; a `raw` row stays
+whether or not it names an item. A retention sweep never deletes a `keep` artefact that evidence
+references.
+
+**Composite credits (phase 2).** A rendered artefact such as a tile can draw on several datasets. An
+`artefact_inputs` table (`artefact_id`, `evidence_id`) lists the evidence rows a rendered artefact
+was drawn from. Its credit line is the union of the `credit_text` of those datasets. A raw artefact
+has no inputs.
 
 `assets` does not fit: it keeps one file per owner and role and has no checksum, size or retention
 class (`schema.py:480-493`).
@@ -285,20 +367,44 @@ current values.
 
 | Type | Natural key |
 | --- | --- |
-| Observation | provider, dataset id, variable, place id, period start, period length |
+| Observation (one dataset, variable and day) | provider, dataset id, variable, period start, period length |
 | Place | scheme, code (for example a 5-degree grid scheme and a cell code, or a named-area scheme and its number) |
 | Event | detector or authority, kind, place id, start date |
 
-The key goes into `content_items.external_item_id`, unique per source
-(`content_items_source_external_key`), so a second ingest finds the same row. Preliminary to final,
-and a provider reprocessing into a new dataset version, both supersede inside one key. The version and
-product state live on the evidence.
+An observation's key has no place: its cells are rows of the type's table, keyed by place id.
 
-On a newer version, in one transaction:
+**The text form of a key** goes into `content_items.external_item_id`, unique per source
+(`content_items_source_external_key`), so a second ingest finds the same row. It is a stable id, so
+the rule is fixed:
+
+1. Write each component as text, in the key's order above.
+2. Write a date as `YYYY-MM-DD` and a period length as an ISO 8601 duration (`P1D` for a day).
+3. Percent-encode `%` as `%25` and `|` as `%7C` inside each component. Change no case.
+4. Join the components with `|`.
+5. A place id inside an event's key is the place's `external_item_id` after step 3.
+
+Examples, with illustrative provider and dataset names:
+
+- observation: `example-provider|example-dataset|sst_anomaly|2026-12-20|P1D`
+- place: `grid5|+10-030`
+- event: `detector-a|marine_heatwave|grid5%7C+10-030|2026-12-20`
+
+Preliminary to final, and a provider reprocessing into a new dataset version, both supersede inside
+one key. The version and product state live on the evidence.
+
+**Value rows are kept.** The type's table keys each value row by `item_id`, the place and the
+`evidence_id` that produced it, and carries an `is_current` flag. On a newer version, in one
+transaction:
 
 1. insert a `dataset_evidence` row with `supersedes_id` set to the current one;
-2. update the type's row with the new values and the new evidence id;
-3. leave the old evidence row and every artefact in place.
+2. insert the new value rows with the new evidence id and `is_current` true;
+3. set `is_current` false on the superseded value rows;
+4. leave the old evidence row, the old value rows and every artefact in place.
+
+The previous value stays readable, so task 4 shows a preliminary and a final value side by side
+without recomputing from the raw file. The cost is a second set of value rows for each superseded
+day: up to twice the volume of §9 if every day is superseded once. `dataset_evidence.supersedes_id`
+is unique, so an evidence row has at most one successor and the chain cannot fork.
 
 The current evidence of an item is the one no row supersedes, the rule `documents` already uses
 (`documents_supersedes_key`, `schema.py:646`). The type's `DataSpec` supplies
@@ -320,16 +426,27 @@ for a new process and not the app-only one:
 
 A data job is a new field, `Extension.data_jobs: Mapping[str, DataJob]`, with
 `DataJob = Callable[[JobRun], None]`. `JobRun` carries `name`, `corpus_root`, `attempt` and a
-recorder. `Extension.job_kinds` and `JobRunner` (`extensions.py:71`) stay unchanged, so the player's
-digest and the existing jobs keep working. `_valid_job_kinds` (`server/scheduler.py:61`) adds the
-`data_jobs` keys.
+recorder. It carries no `app`: a worker has no web app, and the extension's own job needs none.
+`Extension.job_kinds` and `JobRunner` (`extensions.py:71`) stay unchanged, so the player's digest and
+the existing jobs keep working. `_valid_job_kinds` (`server/scheduler.py:61`) adds the `data_jobs`
+keys.
 
 A run record is a row in `ingestion_runs` (`schema.py:346`): start is `created_at`, end is
 `finished_at`, `status` is `running`, `succeeded`, `failed` or `stale`, and `summary` holds counts,
-errors and the attempt number. Each item's result is a `run_item_outcomes` row (`schema.py:370`). The
-worker retries a failed attempt up to the job's declared `max_attempts` with its `backoff_s`.
-Proposed: one row per attempt (open question 4), and each retry row records the `ingestion_runs` id
-of the first attempt.
+errors and the attempt number. Each item's result is a `run_item_outcomes` row (`schema.py:370`).
+
+- **One row per attempt.** The run's `natural_id`, which is unique, is
+  `{job name}:{scheduled time in UTC, ISO 8601}:{attempt}`, so a retry never collides with the
+  attempt before it.
+- **A retry row names the first attempt.** Its `summary` holds the `natural_id` of the first
+  attempt's row.
+- **The worker retries** a failed attempt up to the job's declared `max_attempts` with its
+  `backoff_s`.
+- **After a worker restart,** the worker marks a row left `running` as `stale`, the status the table
+  already has for a process that died before it closed the row (`schema.py:359`). The next
+  attempt is a fresh attempt with the next number. It repeats work the dead attempt may have done, so
+  a data job must be idempotent. The natural keys of §6 give that for ingest: a second ingest of the
+  same record finds the same item.
 
 **Not changed:** raw `text()` SQL is still not placed by the engine (`db/engines.py:167`). A data
 job reads and writes through Core like any extension.
@@ -346,9 +463,15 @@ entity, created with it. Mention resolution and graph queries then work unchange
   (`schema.py:762`) with `scheme` and `value`, unique across entities.
 - The ingest stage writes the entity and an `item_entities` row with role `about` from the item to
   its own entity (`schema.py:1356`).
-- A text item that names "the Mariana Trench" resolves to the same entity through the identity
-  build (ADR-186), so it links to the place node.
-- A place's `join_scope` is empty. Its identifier is deterministic, so no identity join is needed.
+- **How a text mention reaches the place.** A place has no join scope, so the same-scope rule of
+  ADR-186 joins nothing to it. Two other rules apply:
+  - The entity's written id comes from the place's primary name, by the id function the KG uses for
+    an object node. ADR-187 says an identical written id is one entity across every scope, so a text
+    item that spells the primary name exactly, for example "Mariana Trench", links to the place
+    node.
+  - A spelling variant, an alias or a differently written name joins the place only through
+    ADR-187's reviewed lists (`groups`). No automatic join exists for it, and this RFC adds none.
+- A place's `join_scope` is empty. The R8 test therefore checks an exact-name mention only.
 
 Search and reads:
 
@@ -356,27 +479,42 @@ Search and reads:
   indexer builds a short card (title, aliases, type fields) for a searchable data item and nothing
   for a value.
 - The entity readers take every type (ADR-185 decision 4), so a place is found by name through them
-  with default reads unchanged. An item search finds a place when it asks for the type (open
-  question 3).
+  with default reads unchanged. This is the search R8 tests in phase 1. An item search finds a place
+  when it asks for the type, which needs the type filter of R11 (phase 2). Open question 3 records
+  both.
 
 ### 9. Area and time reads (R9)
 
 The platform adds `podcast_scraper/data_reads.py` with three reads over a type's values table, which
-the type describes in a `DataTable` descriptor (table, item, place, variable and time columns, value
-columns):
+the type describes in a `DataTable` descriptor (table, item, place, variable and day columns, value
+columns, the unit column and `is_current`). At file grain one day is one item, so the type's table
+carries `variable` and the day beside `item_id`; a series across days then needs one index and no
+join to `content_items`.
 
 | Shape | Read | Expected size |
 | --- | --- | --- |
-| a | one place's 365-day series for one variable | 365 rows |
-| b | one day for all places for one variable | about 2,000 rows |
+| a | one place's 365-day series for one variable | 365 rows, one in each of 365 items |
+| b | one day for all places for one variable | about 2,000 rows, all in one item |
 | c | a 30 x 30 degree box (about 36 5-degree cells) for 30 days | about 1,080 rows |
 
-The test seeds one variable over 365 days and about 2,000 cells (about 730,000 value rows) on the dev
-database. The type's module declares the indexes: (variable, place, time) for a and c, and
-(variable, time, place) for b. A box selects cells whose centre lies inside it, from the place table's
-centre columns.
+The test seeds one variable over 365 days and 2,028 cells (about 740,000 value rows) on the dev
+database. The type's module declares the indexes: (variable, place, day) for a and c, and
+(variable, day, place) for b, each restricted to current rows (`is_current`).
 
-**How it is measured.** A test under `tests/integration/` seeds the 730,000 rows on the dev engine
+**The box rule.** A box selects the cells whose south-west corner satisfies
+`min <= corner < max` on each axis: minimum inclusive, maximum exclusive. A 30 x 30 degree box
+aligned to the grid selects exactly 36 cells, and two boxes that share an edge select no cell twice.
+This pairs with the id scheme: the code of a `grid5` place (for example `+10-030`) is a function of
+its south-west corner, and the place table stores the corner as two columns for the read. A named
+area has no corner, so a box read does not select it before R10.
+
+**Roles.** The data reads and the run-record reads use the `corpus_ro` role. A route an extension
+mounts on the app plane reads through the same role, never `pipeline_rw`. Only the worker (§7) and
+the ingest path hold `pipeline_rw`. Grants need no change in a migration: the deployment's grant step
+runs after every migrate and covers each corpus table, including a module's (ADR-184 decision 3). The
+deployment adds one thing, the `pipeline_rw` URL for the worker process.
+
+**How it is measured.** A test under `tests/integration/` seeds the 740,000 rows on the dev engine
 (`docker --context dev`), runs each shape 20 times, records p50, p95 and maximum, and checks with
 `EXPLAIN` that each uses its index. The gate is 200 ms for each shape at the maximum of 20 runs. **No
 measurement exists yet: 200 ms is a target.** If a shape misses, the result and the plan go into this
@@ -384,9 +522,14 @@ RFC before the phase is accepted.
 
 ### 10. Later phases
 
-R10 (geometry), R11 (the type filter for data types) and R12 (licence per dataset) are later phases
-(Rollout). `datasets` is built now because task 1 needs a credit line and DOI. R12 adds licence and
-redistribution columns to it.
+R10 (geometry) and R11 (the type filter for data types) are a later phase (Rollout). R12 is not
+later: `datasets` carries its columns from the first migration (§4).
+
+**R11 and the listing flag.** A type declares `listed_in_reads`, default false for a data type. A
+read that takes a type filter returns a type's items only when the type is listed, even when the
+filter names it. A deployment that mounts public catalog routes keeps data items out of them by
+leaving the flag false, and a deployment whose pages need the items sets it true. The flag is read
+by the shared item reads, not by the entity readers (ADR-185), which take every type.
 
 ## Changes to accepted decisions
 
@@ -525,6 +668,17 @@ data item writes no GI or KG.
    - **Cons:** an entity only has nowhere for geometry and values; an item only breaks mention
      resolution and the graph.
    - **Why rejected:** the design needs both behaviours (§8).
+8. **One item per dataset, variable, place and day (cell grain).**
+   - **Pros:** every value is an item with its own id and evidence row.
+   - **Cons:** about 740,000 rows a year per variable in `content_items`, with its indexes including
+     the trigram index on `title`; each cell needs its own evidence row.
+   - **Why rejected:** the requirements' owner chose file grain, one item per file with the values as
+     rows of the type's table. Open question 1 keeps the measurement that would reopen it.
+9. **Redistribution columns and an export refusal on `datasets`.**
+   - **Pros:** the platform could enforce a provider's redistribution terms.
+   - **Cons:** it builds an export the data consumer does not have.
+   - **Why rejected:** the consumer redistributes no provider data. R12 is a licence, a credit line
+     and a `show` field that govern display.
 
 ## Testing strategy
 
@@ -532,29 +686,33 @@ data item writes no GI or KG.
 | --- | --- | --- |
 | R1 | a fixture data type ingests an item with no body and reads it back; the byte-identical podcast gate stays green | integration |
 | R2 | a fixture transport returns a record and a file; the dispatcher runs the data path; `run_text_source` is not called | unit |
-| R3 | a profile `[ingest, validate, derive]` runs three stages and records no enrichment stage | unit |
+| R3 | a profile `[ingest, validate, derive]` runs three stages and records no enrichment stage; a record that fails `validate` leaves an `unusable` item, keeps its evidence and artefact, skips `derive` and records a `validation_failed` outcome | unit, integration |
 | R4 | a fixture item passes the five reader tasks (cite, re-fetch, verify, product state, trace) | integration |
 | R5 | the stored file's SHA-256 equals the artefact row; deleting rendered outputs keeps the raw artefact; a mismatched checksum is refused | integration |
-| R6 | a final record supersedes a preliminary one; both evidence rows and the raw file remain; the item id is unchanged | integration |
-| R7 | a scheduled fixture job runs in the worker; a forced failure and a retry leave two readable `ingestion_runs` rows | integration |
-| R8 | a place ingests with one linked entity; a text item naming it links to that entity; a value is not in search | integration |
-| R9 | the measurement in §9 | integration, dev engine |
+| R6 | a final record supersedes a preliminary one; both evidence rows, both sets of value rows and the raw file remain; only the final rows are current; a second successor of one evidence row is refused; the item id is unchanged | integration |
+| R7 | a scheduled fixture job runs in the worker; a forced failure and a retry leave two readable `ingestion_runs` rows with distinct `natural_id`s; a row left `running` by a killed worker becomes `stale` and the next attempt is a fresh row | integration |
+| R8 | a place ingests with one linked entity; a text item spelling its primary name exactly links to that entity; a value is not in search | integration |
+| R9 | the measurement in §9; the data reads and run-record reads run under `corpus_ro` | integration, dev engine |
+| R12 | a read of a `no` or `to_verify` dataset is refused; a `conditional` one is flagged; the credit line equals `datasets.credit_text`; a derived item with a refused input is refused | integration |
 
 ## Rollout
 
 Every step is expand-only and a release of its own, with no flag day (ADR-172 decision 6).
 
 - **Phase 0, prerequisite:** build ADR-184 decision 2, so a `DbModule` can name the `corpus` schema.
-  Nothing in this RFC changes until it ships.
-- **Phase 1a (R1, R2, R3):** `DataSpec`, `DataItem`, `list_data`, the data entry point, the four
-  stages and a fixture data type.
-- **Phase 1b (R4, R5, R6):** the `datasets`, `artefacts`, `dataset_evidence` and
-  `dataset_evidence_inputs` tables as a corpus migration (RFC-135), and the supersession rule.
-- **Phase 1c (R7):** `Extension.data_jobs`, the worker process and the run records.
+  Phases 1b to 2 wait for it; phase 1a does not.
+- **Phase 1a (R7):** `Extension.data_jobs`, the worker process and the run records. It needs neither
+  phase 0 nor the data tables, so it ships first or beside phase 1b. It also closes the gap that
+  today keeps a scheduled extension job out of the public app-only process (Problem statement).
+- **Phase 1b (R1, R2, R3):** `DataSpec`, `DataItem`, `list_data`, the data entry point, the four
+  stages and a fixture data type. It needs the grain measurement of open question 1.
+- **Phase 1c (R4, R5, R6, R12):** the `datasets` (with the R12 columns), `artefacts`,
+  `dataset_evidence` and `dataset_evidence_inputs` tables as a corpus migration (RFC-135), the
+  supersession rule and the `show` check on reads.
 - **Phase 1d (R8, R9):** the place and event entity link, the searchable flag, `data_reads.py` and the
   measurement. Phase 1 is accepted when the §9 numbers are measured and met.
-- **Phase 2 (R10, R11):** geometry on places; the type filter for data types in catalog and API reads.
-- **Phase 3 (R12):** licence and redistribution on `datasets`, and the export refusal.
+- **Phase 2 (R10, R11):** geometry on places; the type filter and `listed_in_reads` for data types in
+  catalog and API reads; `artefact_inputs` for composite credits.
 
 **Rollback.** Each phase adds tables and fields no existing reader uses. The previous release runs on
 the migrated database (ADR-172 decision 5). A phase with a defect is held back as a release; no data
@@ -569,35 +727,78 @@ needs restoring.
 
 ## Open questions
 
-1. **Item grain.** One item per dataset, variable, place and day adds about 730,000 rows a year per
-   variable to `content_items`, with its indexes, including the trigram index on `title`
-   (`schema.py:611-615`). Measure the write cost and index size on the dev engine before phase 1a.
-   The alternative is one item per variable and day with the values in the type's table, which
-   changes the R9 shapes.
+Each question says what would decide it. Questions 3, 4, 7 and 8 are resolved in this revision and
+stay listed so that their numbers keep meaning.
+
+1. **Item grain: measurement.** The requirements' owner chose file grain: one item per dataset,
+   variable and day, with the cell values as rows of the type's table (about 365 items and 740,000
+   value rows a year per variable, §9). The platform cannot confirm that this is cheaper than one
+   item per cell and day. Before phase 1b, measure both grains on the dev engine: write time for a
+   year of one variable, the size of the table and its indexes (for cell grain, the trigram index on
+   `title`, `schema.py:611-615`), and the three R9 shapes. File grain stands if it meets 200 ms on
+   all three shapes; if it does not, the maintainers and the owner reopen the grain with the numbers.
 2. **Entity type.** `object` needs no schema change. A new `place` and `event` entity type needs a
    change to `_ENTITY_TYPES` and to the ontology. This RFC proposes `object`.
-3. **Search of a place.** Default item search stays podcast-only (ADR-177 decision 8). Does "searching
-   a place name returns the place" mean the entity search, which already takes every type, or the item
-   search with the type asked for? This RFC proposes the first.
-4. **Retries.** One `ingestion_runs` row per attempt, or one row with an attempt counter?
-5. **The worker.** Its command name, and whether `JobRun` should carry the `app` for a job that needs
-   it. A worker has none.
-6. **Retention classes.** Are `keep`, `rederivable` and `transient` enough for a first release?
-7. **Credit and DOI.** They sit on `datasets` now. Does R12's dataset record extend that table or
-   replace it?
-8. **Box rule.** A box selects cells whose centre lies inside it. Should it select cells that
-   intersect it?
-9. **Volume figures.** The ocean-data extension's estimates are 657,000 and 730,000 rows a year per
-   variable, and neither equals 2,028 cells x 365 days (740,220). This RFC uses 2,000 x 365 =
-   730,000; a measurement replaces it.
+3. **Search of a place. Resolved:** both. The entity search finds a place in phase 1; the item search
+   finds it by type with R11 in phase 2.
+4. **Retries. Resolved:** one `ingestion_runs` row per attempt (§7).
+5. **The worker.** Its command name is open. The maintainers decide it. `JobRun` carries no `app`
+   (§7).
+6. **Retention classes.** Are `keep`, `rederivable` and `transient` enough for a first release? A
+   first real use of the sweep would decide it.
+7. **Credit and DOI. Resolved:** R12's dataset record extends `datasets`, with the columns in §4, in
+   phase 1c.
+8. **Box rule. Resolved:** the south-west corner, minimum inclusive and maximum exclusive (§9).
+9. **Volume figures.** A downstream data consumer's review computed 2,028 cells x 365 days =
+   740,220 value rows a year per variable. The requirements and the extension's earlier estimates
+   (about 730,000, and 657,000) differ from it. This RFC uses about 740,000. The number of cells in a
+   day's file, measured on the real file, and a count of the seeded rows replace it.
+10. **A derived item from a refused dataset.** §4 refuses a derived item when an input's dataset is
+    refused. The search card of an event or place (§8) does not check `show`. Does an event detected
+    from a `no` dataset appear in entity search and the graph? The owner of the dataset's licence
+    decides; the platform can add the check to the card once the answer is known.
+11. **Two places with one name.** A place's entity written id comes from its primary name (§8). An
+    IHO area and a site with the same name would meet in one `object` entity. A measurement of the
+    extension's real place names would show whether it happens; a qualifier in the id would fix it.
 
 ## Not covered
 
-- **Not measured:** every R9 number is a target. No row of this design has run on a database.
-- **Not designed:** geometry and point-in-polygon (R10); the type filter for data types in catalog and
-  API reads (R11); licence and redistribution (R12); the player and viewer cards for data items; MCP
-  tools over data; a retention sweep's schedule.
+- **Not measured:** every R9 number is a target. No row of this design has run on a database. The
+  cost of keeping superseded value rows (§6) and the choice of file grain (open question 1) are not
+  measured either.
+- **Not designed:** geometry and point-in-polygon (R10); the type filter and `listed_in_reads` for
+  data types in catalog and API reads beyond what §10 states (R11); the player and viewer cards for
+  data items; MCP tools over data; a retention sweep's schedule; the search card's use of `show`
+  (open question 10).
 - **Not built:** every item in this RFC. The design cites what exists today; the prerequisite
   (ADR-184 decision 2) is not built.
 - **Not verified:** that 200 ms holds on production hardware; that the retry design survives a worker
-  restart mid-run.
+  restart mid-run; that the KG's object-node id function can be called from the ingest stage (§8);
+  that the deployment's grant step covers a module's corpus tables, which ADR-184 decision 3 states
+  and this RFC has not tested; that the `unusable` flag, defined for podcast and news items, means
+  the same for a data item (§3).
+
+## Changes after review (2026-12-23)
+
+A downstream data consumer reviewed this RFC against its requirements and accepted it with 14
+changes. Each change and where it is addressed:
+
+| # | Change | Where |
+| --- | --- | --- |
+| 1 | R12 is a licence, a credit line and a `show` field, not redistribution; delivered with `datasets` | Goals R12; §4 "The R12 columns"; §10; Rollout phase 1c; Non-goals; Alternatives 9 |
+| 2 | Item grain is one per dataset, variable and day; a place qualifier on evidence inputs; the volume corrected | Use cases; §1; §4 (`dataset_evidence_inputs`); §6; §9; open questions 1 and 9. The reviewer's volume figure, 2,028 x 365 about 740,000, is cited as theirs; the measurement of both grains is open question 1 |
+| 3 | The text form of each natural key; how title, slug and natural id are minted | §1 (the table); §6 (the text form) |
+| 4 | Superseded value rows are kept; `supersedes_id` is unique | §6; Testing strategy R6 |
+| 5 | `datasets` is unique on provider and dataset id; the version moves to the evidence row | §4 |
+| 6 | How a text mention joins a place with no join scope | §8; Goals R8; open question 3 |
+| 7 | Reads use `corpus_ro`, as does an extension's app-plane route; the grants | Constraints; §9 "Roles" |
+| 8 | The run's natural id per attempt; `app` dropped from `JobRun`; a retry after a restart is a fresh attempt | §7; open questions 4 and 5 |
+| 9 | The worker, data jobs and run records ship first or beside the entry point | Rollout phase 1a |
+| 10 | A per-type flag for listing in item reads | §10 `listed_in_reads`; Goals R11; §1 |
+| 11 | The artefact path becomes a URI; a rendered artefact lists its inputs | §2; §5; Rollout phase 2 |
+| 12 | The owner of `climatology` and `unit` | §4, after the R4 table |
+| 13 | One box rule, stated with the grid id scheme | §9 "The box rule"; open question 8 |
+| 14 | What a failed `validate` does to the item and the run record | §3 "If `validate` fails" |
+
+Two requirements were only partly met and are now addressed: R4 (the owner of `climatology` and
+`unit`, and the preliminary value that stays readable, §4 and §6) and R8 (the mention mechanism, §8).
