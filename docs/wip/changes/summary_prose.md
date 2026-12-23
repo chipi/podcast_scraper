@@ -257,6 +257,31 @@ selects a summary prompt.
   reply (finish_reason length) gets the same one retry as today.
 - The bullets floor stays keyed to `bullets_json_v1`.
 
+As built, the staged path's summary call is a `summarize` use case
+(`summary_prompt.summary_use_case`), one per form. `SummaryUseCase` gained two fields for it, both
+off by default, so the board and storyline use cases are unchanged:
+
+- `transcript_param`: every provider renders its own transcript, after its clip to the window,
+  into this param;
+- `retry_when_cut`: the one cut-retry, at twice the budget.
+
+**Database's rulings, 2026-12-23 (reversible):**
+
+1. **A summary call that fails or returns no text** leaves that form out with a WARNING. The
+   episode keeps its bullets and the other form. The gap is counted per run in
+   `llm_summary_form_missing`, keyed `<form>:<reason>` (`failed`, `empty`).
+2. **An ML summarizer makes no staged summary calls.** Its reply is the summary already (D2), and
+   a seq2seq model takes a use case only as a document, which the summary call has none of.
+
+Not covered:
+
+- The cut-retry exists only in `OpenAICompatibleProvider`. The Anthropic, Gemini, Grok, Mistral
+  and Ollama providers had none for the bullets call either, so "the same one retry as today"
+  is none for them.
+- No live LLM call was made for the build. Every test runs against fakes.
+- The staged path now makes 3 calls per episode where it made 1. Its cost is not measured.
+  Production moves to `bundled` in the last commit.
+
 ### D5. Readers show the summary or nothing
 
 - **Public:**

@@ -499,6 +499,8 @@ class TestFinish(unittest.TestCase):
             "gi_artifact_degraded_count",
             "gi_empty_extraction_count",
             "llm_summary_repair_shipped",
+            # Item 64 (record summary_prose): a staged summary form left out, by form and reason.
+            "llm_summary_form_missing",
             "edges_enriched",
             "selected_episodes_produced_no_jobs",
             "diarization_episodes",

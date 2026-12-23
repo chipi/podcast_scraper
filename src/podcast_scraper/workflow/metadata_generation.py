@@ -179,6 +179,11 @@ def _staged_summary_prose(
     """
     from ..utils.provider_metrics import ProviderCallMetrics
 
+    def missing(form: str, reason: str) -> None:
+        record = getattr(pipeline_metrics, "record_summary_form_missing", None)
+        if callable(record):
+            record(form, reason)
+
     out: Dict[str, str] = {}
     for form in SUMMARY_FORMS:
         try:
@@ -200,6 +205,7 @@ def _staged_summary_prose(
                 form,
                 redact_for_log(str(exc)),
             )
+            missing(form, "failed")
             continue
         text = reply.get("summary") if isinstance(reply, dict) else None
         if not isinstance(text, str) or not text.strip():
@@ -209,6 +215,7 @@ def _staged_summary_prose(
                 form,
                 form,
             )
+            missing(form, "empty")
             continue
         out[SUMMARY_FORM_FIELDS[form]] = text.strip()
     return out
