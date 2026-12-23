@@ -61,6 +61,11 @@ _CONTAINER_FALLBACK_PATHS: tuple[Path, ...] = (Path("/app/config/pricing_assumpt
 _DEFAULT_CONFIGURED_PATH = "config/pricing_assumptions.yaml"
 
 
+def pricing_file_for(cfg: Any = None) -> str:
+    """The configured ``pricing_assumptions_file``, or the default when no config is given."""
+    return str(getattr(cfg, "pricing_assumptions_file", "") or _DEFAULT_CONFIGURED_PATH)
+
+
 def _pricing_path_fallbacks() -> Optional[Path]:
     return _first_existing_pricing_path(_CONTAINER_FALLBACK_PATHS) or bundled_assumptions_path()
 

@@ -867,7 +867,9 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         )
 
     @classmethod
-    def get_pricing(cls, model: str, capability: str) -> Dict[str, float]:
+    def get_pricing(
+        cls, model: str, capability: str, cfg: Optional[config.Config] = None
+    ) -> Dict[str, float]:
         """Read pricing from ``config/pricing_assumptions.yaml`` (#651).
 
         YAML is the single source of truth; this thin wrapper is kept for API
@@ -882,9 +884,10 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         from podcast_scraper.pricing_assumptions import (
             get_loaded_table,
             lookup_external_pricing,
+            pricing_file_for,
         )
 
-        table, _ = get_loaded_table("config/pricing_assumptions.yaml")
+        table, _ = get_loaded_table(pricing_file_for(cfg))
         if not table:
             return {}
         ext = lookup_external_pricing(table, cls._TELEMETRY_PROVIDER, capability, model)
