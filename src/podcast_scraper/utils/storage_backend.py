@@ -245,6 +245,9 @@ class LocalStorageBackend(StorageBackend):
         if not src_path or not os.path.isfile(src_path):
             return None
         dest = self._path(rel_key)
+        if self.size(rel_key) is None:
+            logger.error("audio archive (local): refusing to replace %s: it holds nothing", dest)
+            return None
         stem = uuid.uuid4().hex[:8]
         tmp = dest.with_name(f"{dest.name}.{stem}.upload")
         backup = dest.with_name(f"{dest.name}.{stem}.backup")
@@ -469,6 +472,13 @@ class RcloneStorageBackend(StorageBackend):
             return None
         if size <= 0:
             return None
+        if self.size(rel_key) is None:
+            logger.error(
+                "audio archive (rclone): refusing to replace %s: the object's size cannot be read "
+                "(absent, or the listing failed), so there is nothing to keep a backup of",
+                self._target(rel_key),
+            )
+            return None
         wall = upload_timeout_s(size)
         for attempt in range(1, UPLOAD_ATTEMPTS + 1):
             backup = self._replace_attempt(src_path, rel_key, size, wall, attempt, want)
@@ -637,41 +647,38 @@ class RcloneStorageBackend(StorageBackend):
         leaves no object at the key); the key's size and sha256 are checked; the backup is deleted.
         A failure after the backup restores the key from it and removes the temporary.
 
-        Returns the backup key used (``""`` when the key held nothing to back up), or None when the
-        attempt failed with the old object in place. Raises ``StorageBackendError``, naming the
-        temporary and the backup, when the restore itself failed: both are kept."""
+        Returns the backup key used, or None when the attempt failed with the old object in place
+        (including when the key's size cannot be read: no old object is then proved or backed up).
+        Raises ``StorageBackendError``, naming the temporary and the backup, when the restore
+        itself failed: both are kept."""
         staged = self._upload_temp(src_path, rel_key, size, wall, attempt, expect_sha256=want)
         if staged is None:
             return None
         temp_key, suffix = staged
         target, temp = self._target(rel_key), self._target(temp_key)
         old_size = self.size(rel_key)
-        backup_key = ""
-        if old_size is not None:
-            backup_key = f"{str(rel_key).strip().lstrip('/')}.{uuid.uuid4().hex[:8]}.backup"
-            if not self._copy_server_side(rel_key, backup_key) or self.size(backup_key) != old_size:
-                logger.error(
-                    "audio archive (rclone): could not back up %s before the replace", target
-                )
-                self._delete_quietly(backup_key)
-                self._discard(temp_key, suffix, attempt)
-                return None
+        if old_size is None:  # gone or unreadable since the check in replace()
+            logger.error("audio archive (rclone): refusing to replace %s, size unknown", target)
+            self._discard(temp_key, suffix, attempt)
+            return None
+        backup_key = f"{str(rel_key).strip().lstrip('/')}.{uuid.uuid4().hex[:8]}.backup"
+        if not self._copy_server_side(rel_key, backup_key) or self.size(backup_key) != old_size:
+            logger.error("audio archive (rclone): could not back up %s before the replace", target)
+            self._delete_quietly(backup_key)
+            self._discard(temp_key, suffix, attempt)
+            return None
         problem = self._swap_problem(temp, target, rel_key, size, want, attempt)
         if problem is None:
-            if backup_key:
-                self._delete_quietly(backup_key)
+            self._delete_quietly(backup_key)
             return backup_key
         logger.error("audio archive (rclone): replace of %s: %s", target, problem)
-        if backup_key:
-            if not self._move_ok(backup_key, rel_key):
-                raise StorageBackendError(
-                    f"replace of {target} failed ({problem}) and the old object could not be "
-                    f"restored; the new bytes are kept at {temp}, the old at "
-                    f"{self._target(backup_key)}"
-                )
-            self._delete_quietly(backup_key)
-        elif self.size(rel_key) is not None:
-            self._delete_quietly(rel_key)  # nothing was there before; do not leave a bad object
+        if not self._move_ok(backup_key, rel_key):
+            raise StorageBackendError(
+                f"replace of {target} failed ({problem}) and the old object could not be "
+                f"restored; the new bytes are kept at {temp}, the old at "
+                f"{self._target(backup_key)}"
+            )
+        self._delete_quietly(backup_key)
         self._discard(temp_key, suffix, attempt)
         return None
 

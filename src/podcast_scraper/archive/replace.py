@@ -169,7 +169,10 @@ def apply_replace(corpus_dir: str, backend: Any, entries: List[Entry]) -> List[E
         if entry.status != WOULD_REPLACE or entry.local_path is None:
             continue
         before = backend.stat(entry.rel_key)
-        if before is None or (before.size, before.modtime) != (entry.cold_size, entry.cold_modtime):
+        if before is None:
+            entry.status, entry.reason = REFUSED, "the cold object cannot be read"
+            continue
+        if (before.size, before.modtime) != (entry.cold_size, entry.cold_modtime):
             entry.status, entry.reason = REFUSED, "cold changed since the listing"
             continue
         if _size(entry.local_path) != entry.local_size:
@@ -181,7 +184,7 @@ def apply_replace(corpus_dir: str, backend: Any, entries: List[Entry]) -> List[E
             entry.status, entry.reason = FAILED, str(exc)
             continue
         if done is None:
-            entry.status, entry.reason = FAILED, "upload or verification failed; cold unchanged"
+            entry.status, entry.reason = FAILED, "not replaced (see the log); cold unchanged"
             continue
         after = backend.stat(entry.rel_key)
         if after is None or after.size != entry.local_size:
