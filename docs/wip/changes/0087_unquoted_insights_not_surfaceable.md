@@ -422,10 +422,14 @@ Not covered by the second measure:
 - Prod; the enrichment, the search index and the served API after the second apply.
 - `g87` ends with 0087 undone but with 1 projections build (31) in place of 2.
 
-Operator accepted: _pending_
+Operator accepted: 2026-12-24 bar 4's projection rebuild by the generic row undo (the 8 projection tables
+differ in builds and ids; the content equals the published build).
 
-Open items for it: (1) bar 4's projection rebuild by the generic undo (8 tables differ, content equal to the
-published build); (2) the first measure's 732-against-734 miss (§4 said 734 items go stale; 732 do).
+Operator accepted: 2026-12-24 the first measure's 732-against-734 miss (§4 said 734 items go stale; 732 do,
+the two drop-only items never change fingerprint).
+
+Operator accepted: 2026-12-24 on prod, the enrichers re-run through the normal enrich command, which takes every
+stale item (on `g87`, 1,249: the 734 and the items stale before 0087), not a one-off script limited to the 734.
 
 ## 8. Verdict
 
