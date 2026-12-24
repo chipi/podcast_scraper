@@ -976,6 +976,27 @@ checks that those items' recorded input fingerprints equal today's.
   checks each equals the value the writer's own derivation gives from the new list. Where they
   are not reachable, §4 lists them as not updated, with the reason, before the dry run.
 
+**Re-registered 2026-12-24 (eval) at 725bb9fdd, the sha the dry run runs at.** The migration
+module, its list and this record are unchanged from 66b7b7aee apart from the 8 held registration
+lines; 6424b8d15 changes only four measurement scripts' types. Re-run at 6424b8d15, read-only on
+`rhx_clone_rebuild4`, from eval-data's own loops files (`scan2.jsonl` `1b90556c…`,
+`loops15.jsonl` `df1beef3…`, `final_ids.json` `7cab0725…`, rebuilt by its README's steps):
+
+- `predict_0085.py`: raw 881 dropped, 56 trimmed, 3,189 renumbered; ad-free 875, 54, 3,164;
+  untranscribed entries 32; evidence over a cut 8 (the 7 ruled and 332872, kept with its offsets
+  moved).
+- `removed_check.py`: stretch words 6,890, removed 6,891.
+- `rounds_cap.py` at cap 4: later rounds 10 on 7 items (273, 687 ×3, 2565 ×2, 3185, 3407, 3484,
+  3576); no stretch left.
+- `surface_checks.py`: timing words wholly cut 2,913; the 56 trims' timing words reproduce the
+  spoken words.
+- `reconcile_0085.py`: `RECONCILE: PASS`.
+- `admap_273_both.py` covers both maps: 273 rebuilt as [0, 94), and raw less it equals the
+  ad-free body; 2974 has no ranges.
+
+Every bar-2 integer equals the restated bar. Bars 1 and 3-8 stand as registered, and the dry run
+measures them.
+
 ### Not covered by these bars
 
 - Prod: its rows, its installed packages and its enrichment profile. The apply-time refusals
