@@ -16,9 +16,20 @@ before 0085's apply, 0085's apply and verify (``rows.apply_dry_run``), after it,
 Ids and counts only; no text is printed.
 
     env PYTHONPATH=<public wt>/src TMPDIR=<scratch> python post_apply_checks.py PUBLIC_WT COMMON_WT
+
+``--read-only`` is §10's post-check after the index step: no apply, one read-only transaction.
+Every vector ``post_apply_checks.out`` lists as 0085's must be resolved: a stale one current
+against its document, an orphan no longer stored. The last line is ``POST-CHECK: PASS`` (exit 0)
+or ``POST-CHECK: FAIL`` (exit 1). SOURCE is ``rhx`` or ``env:NAME``; COMMON is a Common checkout,
+or ``-`` when Common is installed (prod's image).
+
+    env PYTHONPATH=<public wt>/src:<this dir> python post_apply_checks.py --read-only SOURCE COMMON
 """
 
+import ast
 import json
+import os
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -77,6 +88,111 @@ def classify(docs, stored, old_keys):
             tally[(key[0], "orphaned")] += 1
             ids[(key[0], "orphaned")].append(key[1])
     return tally, ids
+
+
+#: A line of the measured run naming the vectors 0085 leaves stale or orphaned.
+_LISTED = re.compile(
+    r"after (\w+) (stale|orphaned): \d+; of them current before the apply \(0085's\): \d+ (\[.*\])$"
+)
+
+
+def listed_from_out(path):
+    """The vectors the measured run (``post_apply_checks.out``) lists as 0085's, by
+    ``(class, kind)``: each a list of ``(kind, object_id)``. Refuses a file that lists none."""
+    listed = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        m = _LISTED.search(line.strip())
+        if m and m.group(3) != "[]":
+            kind, cls = m.group(1), m.group(2)
+            listed[(cls, kind)] = [(kind, obj) for obj in ast.literal_eval(m.group(3))]
+    if not listed:
+        raise SystemExit(f"{path}: no vectors listed as 0085's")
+    return listed
+
+
+def check_listed(docs, stored, listed):
+    """Whether the index step resolved every listed vector. ``docs`` and ``stored`` map
+    ``(kind, object_id)`` to a ``text_hash`` (the document's now, the stored vector's). A listed
+    stale vector passes when its document exists and the stored hash is the document's; a listed
+    orphan passes when no vector is stored for it."""
+    failures = defaultdict(list)
+    for (cls, kind), keys in listed.items():
+        for key in keys:
+            if cls == "stale":
+                if key not in docs:
+                    failures[(cls, kind, "no document")].append(key[1])
+                elif key not in stored:
+                    failures[(cls, kind, "no vector")].append(key[1])
+                elif stored[key] != docs[key]:
+                    failures[(cls, kind, "still stale")].append(key[1])
+            elif key in stored:
+                failures[(cls, kind, "still stored")].append(key[1])
+    return {"ok": not failures, "failures": dict(failures)}
+
+
+def read_only_main(source, common, out_path):
+    """The §10 post-check: no apply, a read-only transaction on the database ``source`` names
+    (``rhx`` for rhx_clone_rebuild4 as corpus_ro, or ``env:NAME`` for the URL in that environment
+    variable, never printed), with Common loaded from ``common`` (``-`` when it is installed)."""
+    if common != "-":
+        sys.path.insert(0, str(Path(__file__).parents[1] / "0081_bridge_ids_on_their_rows"))
+        from shim import load
+
+        load(common)
+    from sqlalchemy import create_engine
+
+    from podcast_scraper.config import Config
+    from podcast_scraper.db.settings import normalize_url
+    from podcast_scraper.search.two_tier_rows import config_build_settings
+    from podcast_scraper.upgrade.migrations import m0085_asr_loops_cut as m
+
+    if source == "rhx":
+        import ro38
+
+        url = ro38.url()
+    elif source.startswith("env:") and os.environ.get(source[4:]):
+        url = os.environ[source[4:]]
+    else:
+        print(f"STOP: no database for {source!r} (rhx, or env:NAME with NAME set)")
+        return 2
+    listed = listed_from_out(out_path)
+    keys = {k for ks in listed.values() for k in ks}
+    build = config_build_settings(Config())
+    settings = {k: build[k] for k in ("target_tokens", "overlap_tokens")}
+    ids = [
+        int(e["item_id"])
+        for e in json.loads(m.AsrLoopsCutMigration().list_file.read_text())["items"]
+    ]
+    engine = create_engine(normalize_url(url), pool_size=1, max_overflow=0)
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SET TRANSACTION READ ONLY"))
+            print(
+                "database:",
+                conn.execute(text("SELECT current_database()")).scalar(),
+                "model:",
+                build["model_id"],
+            )
+            items = conn.execute(
+                text(
+                    "SELECT item_id, natural_id FROM corpus.content_items WHERE item_id = ANY(:i)"
+                ),
+                {"i": ids},
+            ).all()
+            docs = {k: h for k, (_i, h) in docs_by_key(conn, items, settings).items() if k in keys}
+            stored = stored_rows(conn, keys, build["model_id"])
+            conn.rollback()
+    finally:
+        engine.dispose()
+    verdict = check_listed(docs, stored, listed)
+    print(f"items {len(items)} of {len(ids)}; listed vectors {len(keys)}")
+    for (cls, kind), ks in sorted(listed.items()):
+        bad = sum(len(v) for (c, k, _w), v in verdict["failures"].items() if (c, k) == (cls, kind))
+        print(f"  {cls} {kind}: {len(ks)} listed, {len(ks) - bad} resolved, {bad} not")
+    for (cls, kind, why), objs in sorted(verdict["failures"].items()):
+        print(f"  not resolved: {cls} {kind} {why}: {len(objs)} {sorted(objs)}")
+    print("POST-CHECK:", "PASS" if verdict["ok"] else "FAIL")
+    return 0 if verdict["ok"] else 1
 
 
 def maps_check(conn, items):
@@ -254,4 +370,6 @@ def _item_ids(listed):
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--read-only":
+        sys.exit(read_only_main(sys.argv[2], sys.argv[3], Path(__file__).with_suffix(".out")))
     sys.exit(main(Path(sys.argv[1]), Path(sys.argv[2])))

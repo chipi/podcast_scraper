@@ -1255,10 +1255,47 @@ and others in the output) are not 0085's.
    the model 0082's index step used. No LLM, no DGX. The embedded texts are 0085's 259, plus any
    rows of the 134 that were already stale or missing before it. The walk's sweep
    (`two_tier_rows._sweep_vectors`, which runs only on a full walk) deletes the 25 orphaned vectors.
-2. Then check prod's rows for the 134 items with the same classification. Expected: 0 of the ids
-   listed in `post_apply_checks.out` stale or orphaned. Any other count stops the release.
-   `post_apply_checks.py` has no read-only mode yet (it applies inside its transaction). That mode
-   is written and tested on `rhx_clone_rebuild4` before the release.
+2. Then check prod's rows for the 134 items with the read-only post-check. It runs no apply,
+   only one read-only transaction:
+
+   ```bash
+   env PYTHONPATH=<checkout>/src:<checkout>/docs/wip/changes/0085_asr_loops_cut \
+     POST_CHECK_URL=<prod's corpus_ro URL, never printed> \
+     python <checkout>/docs/wip/changes/0085_asr_loops_cut/post_apply_checks.py \
+       --read-only env:POST_CHECK_URL -
+   ```
+
+   `<checkout>` is Public at the release commit. The `-` means Common is installed, as in prod's
+   image. The check judges every vector `post_apply_checks.out` lists as 0085's (284): each of
+   the 259 stale ones must be current against its document, and each of the 25 orphans must be
+   gone. The last line is `POST-CHECK: PASS` (exit 0). `POST-CHECK: FAIL` (exit 1) names each
+   unresolved vector, and it stops the release.
+
+   Tested before the release: `test_post_apply_checks.py`, beside the script, red first (6 tests:
+   the listed ids read from the committed output, and each verdict), then `6 passed`. On
+   `rhx_clone_rebuild4`, as corpus_ro, before any apply: `POST-CHECK: FAIL`, with the 25 orphans
+   still stored and the 259 stale vectors current, as expected when 0085 isn't applied. In a
+   rolled-back apply with no index step: `POST-CHECK: FAIL`, 284 of 284 unresolved (259 still
+   stale, 25 still stored). Its PASS on real rows needs the index step's embedding run, so only
+   the unit tests show it before prod.
+
+**The count step, right before the apply (Database, 2026-12-25).** Prod runs a rolled-back dry run
+with the release's image. It stops unless that run gives 134 items, `rows_changed` 16,625 and an
+empty plan diff.
+
+- **Six listed items whose `content_items` row prod saw updated after 0084** (read-only,
+  2026-12-24T23:01Z): 1700, 2774, 2787, 2799, 3060 and 7489, all in 0085's list. Their documents
+  were not updated. The cause isn't checked.
+- **Whether they feed the plan: they do, unless only the write stamps changed.** 0085 ends each
+  item with `rows.update("content_items", …, {"updated_at": now()})`. That update first reads the
+  whole row into the item's `inputs_sha256`, with the columns stamped on write left out
+  (`rows.write_set`: `created_at` and `updated_at` for `content_items`), along with the serial
+  id and the reference columns, named by their targets. So if only `updated_at` moved, the six
+  items' inputs hash as on the clone. If any other column changed, such as `title`, `served`,
+  `type_attrs` or `has_gi`, those items' `inputs_sha256` differ and the plan diff is not empty.
+- **What prod checks in advance:** compare the six rows on prod with `rhx_clone_rebuild4`, column
+  by column, leaving out `created_at` and `updated_at`. The plan diff can be empty only if they
+  are equal.
 
 ## 11. After apply / deploy
 
@@ -1289,8 +1326,11 @@ _TODO._
 - **`scan38.py` against the reference** (the review's M4): after the apply, Public's scan38 flags
   4 of the 134 (676, 1045, 2565, 3188), and the reference detector flags none. Why the two disagree
   is not established. The reference detector is the bar.
-- **The read-only post-check of §10's index step** is not written yet. It is written and tested on
-  `rhx_clone_rebuild4` before the release.
+- **The read-only post-check's PASS on real rows** is not shown before prod. It needs the index
+  step's embedding run. The unit tests cover the PASS verdict. On `rhx_clone_rebuild4` the check
+  was run only where it must fail: before the apply, and after a rolled-back apply with no index
+  step.
+- **Why six listed items' `content_items` rows changed on prod after 0084** is not checked.
 - **Why 9 items' later index windows keep their text after a cut** (1370, 1645, 1697, 1786, 1845,
   2325, 3197, 3576, 3609; `m1_breakdown.out`) is not established. The index step re-embeds by
   `text_hash`, so an unchanged window stays current whatever the reason.
