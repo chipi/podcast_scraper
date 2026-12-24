@@ -1096,7 +1096,26 @@ row-by-row check lists them by (document, seq). Asked and answered in the eval c
 
 ## 5. Acceptance
 
-_TODO._
+Dated: 2026-12-24T21:01Z
+
+Eval's acceptance criteria for the revision (the registration at the shippable tree, whose code digest differs from the
+measured 0a731a8f8 because the build_wait revert moved the closure). The bars are §4b's, as restated and amended there,
+with the operator's acceptances recorded above "Not covered by these bars" (bars 4 and 8, and item 2565). Measured on
+g85 at cb7995db2 (`0085_asr_loops_cut/committed_apply_g85.md`): bars 1-8 pass on those terms. The revision is accepted
+when the re-gate at the new tip, in its rolled-back transaction on `rhx_clone_rebuild4`, shows:
+
+1. the plan unchanged: the plan sha, rows_changed 16,625, and the 48 apply_counts equal to the measured gate report's,
+   each exactly. Any difference sends this record back to §4;
+2. the verify passes, with the same `unspelled_before` (136 segments on 24 items);
+3. the review's open items, measured in the same transaction before the rollback:
+   - the count, by kind and with ids, of transcript-chunk, insight and quote embedding rows left stale or orphaned;
+   - 273's and 2974's ad maps equal to an independent rebuild by `admap_rebuild`'s code, with 2974's `source_length`
+     equal to its new raw length;
+   - one uncut item's turns, re-derived through `turns_document_from_rows`, equal to its stored turns;
+4. the prod runbook (§10) brings the embedding rows of item 3 to 0 stale and 0 orphaned by a targeted index step (rung 3,
+   0082's method), with no full rebuild and no model call 0082 did not make.
+
+Not accepted by this section: the prod apply itself, which needs the operator's go in the prod session.
 
 ## 6. Build
 
