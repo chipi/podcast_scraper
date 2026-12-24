@@ -142,39 +142,47 @@ def test_traces_recent_not_configured() -> None:
     assert victoria.traces_recent(_t(), "podcast-api")["configured"] is False
 
 
-def test_trace_by_id_hits_jaeger_endpoint(monkeypatch) -> None:
-    seen = {}
+def test_trace_by_id_reads_one_trace_through_logsql(monkeypatch) -> None:
+    # Never the Jaeger API's whole trace (player-obs OOM, 2026-12-24): the drill-down asks the
+    # LogsQL span API for one trace id, so the server counts and caps the rows.
+    seen = []
 
-    def _fake(url, **_):
-        seen["url"] = url
-        return {"data": ["span"]}
+    def _fake(url, **kw):
+        seen.append((url, kw["params"]["query"]))
+        if "| stats count()" in kw["params"]["query"]:
+            return [{"spans": "1", "errors": "0"}]
+        return [{"span_id": "s1", "name": "root", "_stream": "x"}]
 
-    monkeypatch.setattr(victoria, "get_json", _fake)
+    monkeypatch.setattr(victoria, "get_ndjson", _fake)
     r = victoria.trace_by_id(_t(victoriatraces_url="http://h:10428"), "abc123")
-    assert r["ok"] and r["data"]["trace"] == ["span"]
-    assert seen["url"].endswith("/select/jaeger/api/traces/abc123")
+    assert r["ok"] and r["data"]["trace"] == [{"span_id": "s1", "name": "root"}]
+    assert r["data"]["spans_total"] == 1 and r["data"]["truncated"] is False
+    assert seen and all(u.endswith("/select/logsql/query") for u, _ in seen)
+    assert all('trace_id:="abc123"' in q for _, q in seen)
 
 
 def test_traces_by_run_not_configured() -> None:
     assert victoria.traces_by_run(_t(), "run-1")["configured"] is False
 
 
-def test_traces_by_run_filters_by_run_id_tag(monkeypatch) -> None:
-    # The run→trace pivot: filter the Jaeger API by the run_id span tag (stamped by the
-    # episode.process root span), scoped to the pipeline service.
-    seen = {}
+def test_traces_by_run_filters_by_run_id_attribute(monkeypatch) -> None:
+    # The run→trace pivot: the root spans whose run_id attribute is this run (stamped by the
+    # episode.process root span), scoped to the pipeline service, then their counts.
+    queries = []
 
     def _fake(url, **kw):
-        seen["url"] = url
-        seen["params"] = kw["params"]
-        return {"data": [{"traceID": "t1"}]}
+        queries.append(kw["params"]["query"])
+        if "| stats by (trace_id)" in kw["params"]["query"]:
+            return [{"trace_id": "t1", "spans": "3", "errors": "1"}]
+        return [{"trace_id": "t1", "name": "episode.process", "duration": "2000000"}]
 
-    monkeypatch.setattr(victoria, "get_json", _fake)
+    monkeypatch.setattr(victoria, "get_ndjson", _fake)
     r = victoria.traces_by_run(_t(victoriatraces_url="http://h:10428"), "run-9")
     assert r["ok"] and r["data"]["count"] == 1 and r["data"]["run_id"] == "run-9"
-    assert seen["url"].endswith("/select/jaeger/api/traces")
-    assert seen["params"]["service"] == "podcast-pipeline"
-    assert seen["params"]["tags"] == '{"run_id": "run-9"}'
+    assert r["data"]["traces"][0]["spans"] == 3 and r["data"]["traces"][0]["errors"] == 1
+    roots = queries[0]
+    assert '"resource_attr:service.name":="podcast-pipeline"' in roots
+    assert '"span_attr:run_id":="run-9"' in roots and 'parent_span_id:""' in roots
 
 
 # --- GlitchTip base-url (errors source) --------------------------------------------
