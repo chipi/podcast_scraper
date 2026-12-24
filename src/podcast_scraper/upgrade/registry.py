@@ -46,6 +46,9 @@ from .migrations.m0083_segment_speakers_by_stored_label import (
     SegmentSpeakersByStoredLabelMigration,
 )
 from .migrations.m0084_cleaned_documents_deleted import CleanedDocumentsDeletedMigration
+from .migrations.m0087_unquoted_insights_not_surfaceable import (
+    UnquotedInsightsNotSurfaceableMigration,
+)
 
 # Source of truth, declared in intended apply order. 0001 migrates from FAISS when
 # present; 0002 builds natively only when 0001 left no index — together they
@@ -158,6 +161,7 @@ _MIGRATIONS: List[Migration] = [
     AdfreeCutOnRowsMigration(),
     SegmentSpeakersByStoredLabelMigration(),
     CleanedDocumentsDeletedMigration(),
+    UnquotedInsightsNotSurfaceableMigration(),
 ]
 
 
