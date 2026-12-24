@@ -45,7 +45,7 @@ import math
 import uuid
 from collections import Counter
 from datetime import datetime, timedelta, timezone
-from typing import Any, Collection, Optional, Sequence, Tuple
+from typing import Any, Collection, Mapping, Optional, Sequence, Tuple
 
 from sqlalchemy import (
     and_,
@@ -71,6 +71,7 @@ from sqlalchemy import (
     tuple_,
     union,
     union_all,
+    values,
 )
 from sqlalchemy.dialects.postgresql import aggregate_order_by, ARRAY, distinct_on, JSONB, JSONPATH
 from sqlalchemy.engine import Connection
@@ -798,6 +799,34 @@ def catalog_items_of(
     statement = _catalog_rows().where(
         and_(_served(content_items, viewer), content_items.c.item_id.in_(keys))
     )
+    return _rows(conn, statement.order_by(content_items.c.item_id))
+
+
+def catalog_items_of_slugs(
+    conn: Connection, slugs: Sequence[str], *, viewer: Viewer
+) -> list[dict[str, Any]]:
+    """:func:`catalog_items_of` by ``content_items.slug`` (a listener's stored episode slugs): the
+    board summarizer reads a board's episodes without the whole catalog (prod #46). One statement,
+    none for no slugs."""
+    return _catalog_items_where(conn, content_items.c.slug, _keys(slugs, "slugs"), viewer=viewer)
+
+
+def catalog_items_of_natural_ids(
+    conn: Connection, natural_ids: Sequence[str], *, viewer: Viewer
+) -> list[dict[str, Any]]:
+    """:func:`catalog_items_of` by ``content_items.natural_id`` (a storyline's ``episode_ids``).
+    One statement, none for no ids."""
+    return _catalog_items_where(
+        conn, content_items.c.natural_id, _keys(natural_ids, "natural ids"), viewer=viewer
+    )
+
+
+def _catalog_items_where(
+    conn: Connection, column: Any, keys: list[Any], *, viewer: Viewer
+) -> list[dict[str, Any]]:
+    if not keys:
+        return []
+    statement = _catalog_rows().where(and_(_served(content_items, viewer), column.in_(keys)))
     return _rows(conn, statement.order_by(content_items.c.item_id))
 
 
@@ -2792,10 +2821,29 @@ def clusters_of_topics(
     return _clusters(conn, kind, chosen, viewer=viewer)
 
 
-def cluster_id_history(conn: Connection) -> list[dict[str, Any]]:
-    """The published cluster build's id changes: ``old_natural_id``, ``new_natural_id`` (``None``
-    when gone) and ``change`` (``successor`` or ``gone``), by old id. One statement."""
-    statement = (
+def clusters_by_ids(
+    conn: Connection, kind: str, natural_ids: Sequence[str], *, viewer: Viewer
+) -> list[dict[str, Any]]:
+    """:func:`clusters_of_kind`'s clusters of these natural ids (``thc:``, ``tc:``), under the same
+    read rules, each rule judged per cluster: a job's few clusters without the whole build (prod
+    #46). Three statements at most, none for no ids."""
+    keys = _keys(natural_ids, "cluster ids")
+    if not keys:
+        return []
+    chosen = select(cluster_ids.c.cluster_id).where(cluster_ids.c.natural_id.in_(keys))
+    return _clusters(conn, kind, chosen, viewer=viewer)
+
+
+def cluster_id_history_of(conn: Connection, old_ids: Sequence[str]) -> list[dict[str, Any]]:
+    """:func:`cluster_id_history`'s rows of these old ids. One statement, none for no ids."""
+    keys = _keys(old_ids, "cluster ids")
+    if not keys:
+        return []
+    return _rows(conn, _id_history().where(cluster_id_changes.c.old_natural_id.in_(keys)))
+
+
+def _id_history() -> Any:
+    return (
         select(
             cluster_id_changes.c.old_natural_id,
             cluster_id_changes.c.new_natural_id,
@@ -2804,7 +2852,12 @@ def cluster_id_history(conn: Connection) -> list[dict[str, Any]]:
         .where(cluster_id_changes.c.build_id == _published_build())
         .order_by(cluster_id_changes.c.old_natural_id)
     )
-    return _rows(conn, statement)
+
+
+def cluster_id_history(conn: Connection) -> list[dict[str, Any]]:
+    """The published cluster build's id changes: ``old_natural_id``, ``new_natural_id`` (``None``
+    when gone) and ``change`` (``successor`` or ``gone``), by old id. One statement."""
+    return _rows(conn, _id_history())
 
 
 # --- decisions made once (architecture review 2026-11-30, plan row 16) -------------------------
@@ -2832,6 +2885,84 @@ def umbrella(conn: Connection, content_types: Collection[str] = PODCAST_ONLY) ->
             ).all()
             return {int(entity_id) for (entity_id,) in rows}
     return umbrella_rule(conn, content_types, viewer=Viewer.PUBLIC)
+
+
+def umbrella_topics_among(conn: Connection, topic_ids: Sequence[str]) -> Optional[set[str]]:
+    """The written ids among ``topic_ids`` whose canonical is an umbrella in the published
+    projection build (``entity_item_counts.umbrella``, :func:`umbrella`'s stored answer): a job's
+    few topics without the rule's corpus scan (prod #46). ``None`` with no published build: the
+    caller decides, it is not computed here. One statement, none for no ids (then no umbrella)."""
+    keys = _keys(topic_ids, "topic ids")
+    if not keys:
+        return set()
+    written = entities.alias("written")
+    umbrellas = (
+        select(written.c.natural_id, entity_item_counts.c.build_id)
+        .join(entity_item_counts, entity_item_counts.c.entity_id == written.c.canonical_id)
+        .where(entity_item_counts.c.umbrella, written.c.natural_id.in_(keys))
+        .subquery("umbrellas")
+    )
+    statement = (
+        select(projection_builds.c.build_id, umbrellas.c.natural_id)
+        .select_from(
+            projection_builds.outerjoin(
+                umbrellas, umbrellas.c.build_id == projection_builds.c.build_id
+            )
+        )
+        .where(projection_builds.c.state == "published")
+    )
+    rows = conn.execute(statement).all()
+    if not rows:
+        return None
+    return {str(natural_id) for _build, natural_id in rows if natural_id is not None}
+
+
+def topic_group_reach(
+    conn: Connection, groups: Mapping[str, Collection[str]], *, viewer: Viewer = Viewer.PUBLIC
+) -> tuple[int, dict[str, int]]:
+    """``(the KG episodes, each group's reach)``: the shown podcast episodes with a KG, as
+    :func:`projections.umbrella_rule` counts them, and for each group (an id to its member topics'
+    written ids) the episodes whose KG names a topic under a member's canonical, ``app_umbrellas``'
+    group rule; a group that reaches none is left out. A job's few groups without the corpus's
+    node set (prod #46). Two statements, one for no groups."""
+    with_kg = and_(
+        _served(content_items, viewer),
+        content_items.c.has_kg.is_(True),
+        content_items.c.content_type.in_(sorted(PODCAST_ONLY)),
+    )
+    total = int(
+        conn.execute(select(func.count()).select_from(content_items).where(with_kg)).scalar_one()
+    )
+    pairs = sorted({(str(g), str(t)) for g, tids in groups.items() for t in tids})
+    if not pairs:
+        return total, {}
+    asked = values(column("grp", Text), column("topic", Text), name="asked").data(pairs)
+    member = entities.alias("member")
+    named = entities.alias("named")
+    statement = (
+        select(asked.c.grp, func.count(distinct(item_nodes.c.item_id)))
+        .select_from(
+            asked.join(member, member.c.natural_id == asked.c.topic)
+            .join(named, named.c.canonical_id == member.c.canonical_id)
+            .join(item_nodes, item_nodes.c.entity_id == named.c.entity_id)
+            .join(content_items, content_items.c.item_id == item_nodes.c.item_id)
+        )
+        .where(with_kg, named.c.type == "topic")
+        .group_by(asked.c.grp)
+    )
+    return total, {str(g): int(n) for g, n in conn.execute(statement).all() if n}
+
+
+def umbrella_groups_among(
+    conn: Connection, groups: Mapping[str, Collection[str]], *, viewer: Viewer = Viewer.PUBLIC
+) -> set[str]:
+    """The groups among ``groups`` that are umbrellas: their reach (:func:`topic_group_reach`) on
+    at least :data:`UMBRELLA_SHARE` of the KG episodes, none below :data:`UMBRELLA_MIN_ITEMS`."""
+    total, reach = topic_group_reach(conn, groups, viewer=viewer)
+    if total < UMBRELLA_MIN_ITEMS:
+        return set()
+    needed = math.ceil(UMBRELLA_SHARE * total)
+    return {g for g, n in reach.items() if n >= needed}
 
 
 def umbrella_natural_ids(

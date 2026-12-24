@@ -227,6 +227,40 @@ def test_catalog_items_of_are_the_catalogs_rows_of_those_ids_in_one_statement(
     conn.rollback()
 
 
+@pytest.mark.parametrize(
+    "reader, key",
+    [("catalog_items_of_slugs", "slug"), ("catalog_items_of_natural_ids", "natural_id")],
+)
+def test_catalog_items_by_a_key_are_the_catalogs_rows_of_those_keys_in_one_statement(
+    conn: Connection, reader: str, key: str  # noqa: F811
+) -> None:
+    """The board summarizer's keyed reads (prod #46): a listener stores episode slugs, a storyline
+    names its episodes by natural id. The catalog's rows of those keys, without the catalog."""
+    source = _source(conn, raw_feed_id="feed-a")
+    episode = _item(conn, source, "1", served=1, source_attrs={"title": "A show"})
+    unserved = _item(conn, source, "2", served=0)
+    news = _item(conn, source, "3", served=1, content_type="news_article")
+    _item(conn, source, "4", served=1)
+    whole = intents.catalog_items(conn, {"podcast_episode", "news_article"}, viewer=Viewer.ADMIN)
+    of = {r["item_id"]: r for r in whole}
+    by_key = {
+        i: conn.execute(
+            text(f"SELECT {key} FROM corpus.content_items WHERE item_id = :i"), {"i": i}
+        ).scalar_one()
+        for i in (episode, unserved, news)
+    }
+    asked = [by_key[news], by_key[unserved], "nothing-like-it", by_key[episode], by_key[news]]
+
+    with _statements(conn) as seen:
+        found = getattr(intents, reader)(conn, asked, viewer=Viewer.ADMIN)
+    assert len(seen) == 1
+    assert found == [of[episode], of[news]]
+    with _statements(conn) as seen:
+        assert getattr(intents, reader)(conn, [], viewer=Viewer.ADMIN) == []
+    assert seen == []
+    conn.rollback()
+
+
 def test_catalog_items_come_in_item_id_order_after_an_update_moves_a_row(
     conn: Connection,  # noqa: F811
 ) -> None:

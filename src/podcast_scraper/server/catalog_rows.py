@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from typing import Any, Collection, Mapping, Optional
+from typing import Any, Collection, Mapping, Optional, Sequence
 
 from sqlalchemy.engine import Connection
 
@@ -144,6 +144,29 @@ def catalog_from_rows(
     """The catalog of the items of ``content_types`` visible to ``viewer``, in the file catalog's
     order; each row carries its audience."""
     rows = [catalog_row(item) for item in intents.catalog_items(conn, content_types, viewer=viewer)]
+    out = [row for row in rows if row is not None]
+    out.sort(key=lambda r: r.sort_key())
+    return out
+
+
+def catalog_rows_of(
+    conn: Connection,
+    *,
+    viewer: Viewer,
+    slugs: Sequence[str] = (),
+    natural_ids: Sequence[str] = (),
+    content_types: Collection[str] = PODCAST_ONLY,
+) -> list[CatalogEpisodeRow]:
+    """:func:`catalog_from_rows`'s rows of these slugs, or these natural ids, in its order: a job's
+    few episodes without the whole catalog (prod #46). One statement."""
+    if slugs and natural_ids:
+        raise ValueError("catalog_rows_of takes slugs or natural ids, not both")
+    if slugs:
+        items = intents.catalog_items_of_slugs(conn, slugs, viewer=viewer)
+    else:
+        items = intents.catalog_items_of_natural_ids(conn, natural_ids, viewer=viewer)
+    types = set(content_types)
+    rows = [catalog_row(item) for item in items if item.get("content_type") in types]
     out = [row for row in rows if row is not None]
     out.sort(key=lambda r: r.sort_key())
     return out
