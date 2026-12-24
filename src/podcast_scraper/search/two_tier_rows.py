@@ -86,6 +86,7 @@ logger = logging.getLogger(__name__)
 PODCAST = "podcast_episode"
 ITEM = "item"
 STORYLINE = "storyline"
+NEWS = "news"
 
 #: The doc types whose ``embeddings.object_id`` is the item's natural id (database's verdicts).
 _ITEM_KINDS = frozenset({"summary_short", "episode_title", "episode_description"})
@@ -102,10 +103,10 @@ _LOGICAL_TIER = {
     "aux": "aux",
 }
 
-#: Every ``embeddings`` kind this build writes (``embedding_key`` and the storylines): the kinds
-#: its sweep owns. Another writer's kinds are never swept.
+#: Every ``embeddings`` kind this build writes (``embedding_key``, the storylines and the news
+#: rows): the kinds its sweep owns. Another writer's kinds are never swept.
 BUILD_KINDS = frozenset(
-    {"transcript", "summary", STORYLINE} | _NODE_KINDS | _ITEM_KINDS | _ENTITY_KINDS
+    {"transcript", "summary", STORYLINE, NEWS} | _NODE_KINDS | _ITEM_KINDS | _ENTITY_KINDS
 )
 
 Embed = Callable[[List[str]], Sequence[Sequence[float]]]
@@ -158,7 +159,8 @@ def _sweep_vectors(engine: Engine, model_id: str, live: Set[Key], started: Any) 
     """Delete every vector of this build's kinds and model that no served item or storyline has
     any more, and that was stored before the build started.
 
-    The live set is every key the full walk made, skipped items included, so what goes does not
+    The live set is every key the full walk made, skipped items included, and every news row's
+    (the sweep runs after the news build), so what goes does not
     depend on what the index held: a deleted or cleared index (``index-two-tier`` always clears)
     loses nothing it needed and keeps nothing it does not. A vector written since ``started`` is
     kept: another writer may have stored it for an item this walk has not seen.
@@ -511,7 +513,7 @@ def build_two_tier_index_from_rows(
     the entry points still pass it."""
     # The podcast walk runs in its own frame, so what it held (every document's metadata, about
     # 550 MiB on rhx's 793,033 rows) is released before the news build (measured 2026-12-24).
-    stats, backend = _build_podcast_rows(
+    stats, backend, live, started = _build_podcast_rows(
         corpus_dir,
         lance_path,
         engine=engine,
@@ -526,11 +528,18 @@ def build_two_tier_index_from_rows(
         limit_episodes=limit_episodes,
         backbone_changed_relpaths=backbone_changed_relpaths,
     )
-    from podcast_scraper.search.news_index import news_index_rows_from_rows
+    from podcast_scraper.search.news_index import news_index_rows_from_rows, news_key, topic_key
 
     with engine.connect() as conn:
         news, topics = news_index_rows_from_rows(conn)
-    _build_news_rows(backend, lance_path, news, topics, model_id, allow_download)
+    _build_news_rows(backend, lance_path, news, topics, model_id, allow_download, engine=engine)
+    if live is not None:
+        # After the news build, so its rows' vectors are live: the sweep owns ``news`` and
+        # ``kg_topic``, and would otherwise delete every news vector each night.
+        live.update(news_key(row) for row in news)
+        live.update(topic_key(row) for row in topics)
+        del news, topics
+        stats.stale_vectors_deleted += _sweep_vectors(engine, model_id, live, started)
     return stats
 
 
@@ -549,9 +558,10 @@ def _build_podcast_rows(
     embed: Optional[Embed],
     limit_episodes: Optional[int],
     backbone_changed_relpaths: Optional[Set[str]],
-) -> Tuple[TwoTierIndexStats, Any]:
+) -> Tuple[TwoTierIndexStats, Any, Optional[Set[Key]], Any]:
     """:func:`build_two_tier_index_from_rows` up to its news build: the walk, the finalize, and a
-    full walk's interest index and host facts. Returns the counts and the backend it opened."""
+    full walk's interest index and host facts. Returns the counts, the backend it opened, a full
+    walk's live keys (``None`` for a limited walk, which sweeps nothing) and the build's start."""
     _require_insight_rows_hook(engine)
     clear_reason, pre_existing_tiers = _plan_reindex_clear(Path(lance_path), drop_existing)
     clear_requested = bool(clear_reason)
@@ -666,7 +676,6 @@ def _build_podcast_rows(
     stats.stale_rows_pruned += _withdraw(writer, engine, model_id, gone, clear_requested)
     if limit_episodes is None:
         live.update((STORYLINE, doc_id) for doc_id in storyline_ids)
-        stats.stale_vectors_deleted += _sweep_vectors(engine, model_id, live, started)
     # The rehearsal measures the walk at prod's size (database, 2026-11-29): the key set the sweep
     # holds, and the process's peak RSS (``ru_maxrss`` is KiB on Linux, where the pipeline runs).
     logger.info("two-tier index (rows): search chunks by item %s", dict(chunk_outcomes))
@@ -701,7 +710,7 @@ def _build_podcast_rows(
             logger.warning(
                 "two-tier index (rows): host facts not stored; the stored row stays", exc_info=True
             )
-    return stats, writer.backend
+    return stats, writer.backend, (live if limit_episodes is None else None), started
 
 
 def config_build_settings(cfg: Any) -> Dict[str, Any]:

@@ -2,9 +2,9 @@
 
 The ``news`` table sits in the corpus's LanceDB directory beside the podcast tables but outside
 the backend's tier map (``LanceDBBackend.TABLES``), so no podcast search, reindex sweep or tier
-list can reach it: podcast search cannot return news. It is rebuilt whole from the corpus at the
-end of each index build (News 1.0's corpus is small; per-item fingerprints can come later) and
-dropped by itself.
+list can reach it: podcast search cannot return news. It is rebuilt whole at the end of each index
+build and dropped by itself. The rows build embeds only what changed: each row's vector is kept on
+``embeddings`` (kind ``news``; a topic row's ``kg_topic``), as every podcast row's is.
 
 A row is one paragraph of an item's body. The chunk text is stored for retrieval only (keyword
 and vector), never served: :func:`search_news` returns item ids and scores, and the route builds
@@ -23,13 +23,13 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 from podcast_scraper.news_items import current_copies, F_TEXT_STATUS, is_shown
 from podcast_scraper.utils.utc import utc_day, utc_sort_key
 
 if TYPE_CHECKING:
-    from sqlalchemy.engine import Connection
+    from sqlalchemy.engine import Connection, Engine
 
 logger = logging.getLogger(__name__)
 
@@ -205,9 +205,62 @@ EMBED_BATCH = 1024
 ENCODE_BATCH = 16
 
 
-def _embedded(rows: List[Dict[str, Any]], model_id: str, *, allow_download: bool) -> Any:
+def news_key(row: Dict[str, Any]) -> Tuple[str, str]:
+    """A ``news`` table row's ``embeddings`` key: kind ``news``, ``<item>#title`` or
+    ``<item>#p<n>`` (database's verdicts)."""
+    return "news", str(row["id"])
+
+
+def topic_key(row: Dict[str, Any]) -> Tuple[str, str]:
+    """A ``news_aux`` row's ``embeddings`` key: kind ``kg_topic``, ``<item>#<topic id>``, as a
+    podcast item's topic."""
+    return "kg_topic", f"{row['episode_id']}#{row['source_id']}"
+
+
+def _stored_or_embedded(
+    engine: "Engine",
+    keys: List[Tuple[str, str]],
+    texts: List[str],
+    model_id: str,
+    *,
+    allow_download: bool,
+) -> Any:
+    """One batch's vectors as float32: each text's stored vector where its ``text_hash`` matches
+    (``db.embeddings``), the rest embedded with no transaction open, then stored."""
+    import numpy as np
+
+    from podcast_scraper.db.embeddings import lookup_vectors
+    from podcast_scraper.search.two_tier_indexer import _embed_many
+
+    kind = keys[0][0]
+    pairs = [(object_id, text) for (_kind, object_id), text in zip(keys, texts)]
+    with engine.connect() as conn:
+        found = lookup_vectors(conn, kind, model_id, pairs)
+    missing = found.missing
+    if not missing:
+        return np.asarray(found.found, dtype=np.float32)
+    made = _embed_many(
+        [texts[i] for i in missing],
+        model_id,
+        allow_download=allow_download,
+        batch_size=ENCODE_BATCH,
+    )
+    with engine.begin() as conn:
+        vectors = found.store(conn, [list(map(float, v)) for v in made])
+    return np.asarray(vectors, dtype=np.float32)
+
+
+def _embedded(
+    rows: List[Dict[str, Any]],
+    model_id: str,
+    *,
+    allow_download: bool,
+    engine: Optional["Engine"] = None,
+    key: Optional[Callable[[Dict[str, Any]], Tuple[str, str]]] = None,
+) -> Any:
     """Every row's ``text`` embedded, in ``EMBED_BATCH``-row encode calls, as one float32 array of
-    shape ``(len(rows), dim)`` in row order. The rows themselves are not changed."""
+    shape ``(len(rows), dim)`` in row order. The rows themselves are not changed. With ``engine``
+    and ``key``, a row keeps its stored vector and only the rest are embedded (and stored)."""
     import numpy as np
 
     from podcast_scraper.search.two_tier_indexer import _embed_many
@@ -215,12 +268,22 @@ def _embedded(rows: List[Dict[str, Any]], model_id: str, *, allow_download: bool
     texts = [str(row["text"]) for row in rows]
     out = None
     for start in range(0, len(texts), EMBED_BATCH):
-        part = _embed_many(
-            texts[start : start + EMBED_BATCH],
-            model_id,
-            allow_download=allow_download,
-            batch_size=ENCODE_BATCH,
-        )
+        batch = texts[start : start + EMBED_BATCH]
+        if engine is not None and key is not None:
+            part = _stored_or_embedded(
+                engine,
+                [key(row) for row in rows[start : start + EMBED_BATCH]],
+                batch,
+                model_id,
+                allow_download=allow_download,
+            )
+        else:
+            part = _embed_many(
+                batch,
+                model_id,
+                allow_download=allow_download,
+                batch_size=ENCODE_BATCH,
+            )
         if out is None:
             out = np.empty((len(texts), part.shape[1]), dtype=np.float32)
         out[start : start + len(part)] = part
@@ -236,10 +299,15 @@ def _vector_column(vectors: Any) -> Any:
 
 
 def build_news_table(
-    lance_dir: Path, rows: List[Dict[str, Any]], model_id: str, *, allow_download: bool
+    lance_dir: Path,
+    rows: List[Dict[str, Any]],
+    model_id: str,
+    *,
+    allow_download: bool,
+    engine: Optional["Engine"] = None,
 ) -> int:
     """Rebuild the ``news`` table from ``rows`` (:func:`news_rows`); returns the row count. No
-    rows drops it."""
+    rows drops it. With ``engine``, a row whose text is unchanged keeps its stored vector."""
     import lancedb  # type: ignore[import-untyped]
     import pyarrow as pa
 
@@ -249,7 +317,7 @@ def build_news_table(
             db.drop_table(TABLE)
         return 0
     # Embed everything before touching the table: a failure here keeps the old table serving.
-    vectors = _embedded(rows, model_id, allow_download=allow_download)
+    vectors = _embedded(rows, model_id, allow_download=allow_download, engine=engine, key=news_key)
     data = pa.Table.from_pylist(rows).append_column("embedding", _vector_column(vectors))
     table = db.create_table(TABLE, data=data, mode="overwrite")
     try:
@@ -260,10 +328,16 @@ def build_news_table(
 
 
 def build_news_aux_table(
-    lance_dir: Path, rows: List[Dict[str, Any]], model_id: str, *, allow_download: bool
+    lance_dir: Path,
+    rows: List[Dict[str, Any]],
+    model_id: str,
+    *,
+    allow_download: bool,
+    engine: Optional["Engine"] = None,
 ) -> int:
     """Rebuild the ``news_aux`` table (``aux`` schema) from ``rows`` (:func:`news_topic_rows`);
-    returns the row count."""
+    returns the row count. With ``engine``, a row whose text is unchanged keeps its stored
+    vector."""
     import lancedb
     import pyarrow as pa
 
@@ -275,7 +349,7 @@ def build_news_aux_table(
             db.drop_table(AUX_TABLE)
         return 0
     # Embed everything before touching the table: a failure here keeps the old table serving.
-    vectors = _embedded(rows, model_id, allow_download=allow_download)
+    vectors = _embedded(rows, model_id, allow_download=allow_download, engine=engine, key=topic_key)
     schema = _aux_schema(vectors.shape[1])
     columns = [
         (

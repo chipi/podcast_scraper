@@ -1120,11 +1120,13 @@ def _build_news_rows(
     topics: List[Dict[str, Any]],
     model_id: str,
     allow_download: bool,
+    engine: Any = None,
 ) -> None:
     """News rows (RFC-134 §9): their own table, rebuilt whole, outside the podcast tiers, from
     ``news`` and ``topics`` (``news_index.news_rows`` and ``news_topic_rows``, or both from the
     corpus rows). A news-only corpus (no podcast index) gets the index directory and its model
-    metadata here, so its news is searchable; a corpus with neither still creates no index."""
+    metadata here, so its news is searchable; a corpus with neither still creates no index. With
+    ``engine`` (the rows build), a row whose text is unchanged keeps its stored vector."""
     from podcast_scraper.search.news_index import build_news_aux_table, build_news_table
 
     if backend is None:
@@ -1132,9 +1134,11 @@ def _build_news_rows(
             return
         Path(lance_path).mkdir(parents=True, exist_ok=True)
         LanceDBBackend(str(lance_path)).write_index_meta(model_id)
-    n_news = build_news_table(Path(lance_path), news, model_id, allow_download=allow_download)
+    n_news = build_news_table(
+        Path(lance_path), news, model_id, allow_download=allow_download, engine=engine
+    )
     n_topics = build_news_aux_table(
-        Path(lance_path), topics, model_id, allow_download=allow_download
+        Path(lance_path), topics, model_id, allow_download=allow_download, engine=engine
     )
     if n_news or n_topics:
         logger.info("news: %d paragraph rows, %d topic rows indexed", n_news, n_topics)

@@ -368,7 +368,6 @@ def test_the_sweep_leaves_another_model_and_another_writers_kinds_alone(
     _build(engine, root, lance, embed)
     others = [
         ("transcript", "chunk:gone:0", "another/model"),
-        ("news", "news:1", two_tier_rows.DEFAULT_MODEL),
         ("topic_label", "topic:t", two_tier_rows.DEFAULT_MODEL),
     ]
     with engine.begin() as c:
@@ -1183,3 +1182,112 @@ def test_the_walks_metadata_is_released_before_the_news_build(
     _build(engine, root, lance, _Embed())
     assert probes
     assert alive == [0]
+
+
+_NEWS_FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "app-validation-corpus"
+
+
+def _news_corpus(engine: Engine, root: Path) -> None:
+    """The fixture's news items alone (7, with KG topics and a whole text's paragraphs)."""
+    import shutil
+
+    from podcast_scraper.publishers import load_registry
+
+    shutil.copytree(_NEWS_FIXTURE / "v3" / "sources", root / "sources")
+    registry = load_registry(_NEWS_FIXTURE / "publishers.fixture.yaml")
+    with engine.begin() as c:
+        report = import_corpus(c, root, registry=registry, unlisted="review")
+    assert [r for r in report.refused if "news_article" in r[0]] == []
+
+
+def _news_tables(lance: Path) -> dict:
+    import lancedb
+
+    from podcast_scraper.search.news_index import AUX_TABLE, TABLE
+
+    db = lancedb.connect(str(lance))
+    out = {}
+    for name in (TABLE, AUX_TABLE):
+        rows = db.open_table(name).to_arrow().to_pylist()
+        out[name] = sorted(
+            ({k: (list(v) if k == "embedding" else v) for k, v in r.items()} for r in rows),
+            key=lambda r: r["id"],
+        )
+    return out
+
+
+def test_an_unchanged_news_input_re_embeds_nothing_and_keeps_its_vectors(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The nightly rebuilt and re-embedded every news row (113,223 paragraphs and 34,626 topics
+    on rhx: about 5 minutes and 2 GB on an unchanged corpus, 2026-12-24). A news row whose text is
+    unchanged keeps its stored vector, as every podcast row does (``embeddings``)."""
+    import numpy as np
+
+    from podcast_scraper.search import two_tier_indexer
+
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _news_corpus(engine, root)
+    embedded: List[str] = []
+
+    def counted(texts: List[str], model_id: str, *, allow_download: bool, **_kw: Any) -> Any:
+        embedded.extend(texts)
+        return np.array(_Embed()(list(texts)), dtype=np.float32)
+
+    monkeypatch.setattr(two_tier_indexer, "_embed_many", counted)
+    _build(engine, root, lance, _Embed())
+    first = len(embedded)
+    before = _news_tables(lance)
+    assert first and before
+    _build(engine, root, lance, _Embed())
+    assert embedded[first:] == []
+    assert _news_tables(lance) == before
+    # The sweep that follows keeps them, so the night after reuses them too.
+    assert _news_keys(engine) <= _vectors(engine)
+
+
+def _news_keys(engine: Engine) -> set:
+    from podcast_scraper.search.news_index import news_index_rows_from_rows, news_key, topic_key
+
+    with engine.connect() as c:
+        news, topics = news_index_rows_from_rows(c)
+    return {news_key(r) for r in news} | {topic_key(r) for r in topics}
+
+
+def test_a_withdrawn_news_items_vectors_are_swept_and_the_others_kept(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The build owns the news rows' vectors as it owns the podcast rows': one no news row has any
+    more (a withdrawn item's) is deleted, and every other stays."""
+    import numpy as np
+
+    from podcast_scraper.search import two_tier_indexer
+
+    def fake(texts: List[str], model_id: str, *, allow_download: bool, **_kw: Any) -> Any:
+        return np.array(_Embed()(list(texts)), dtype=np.float32)
+
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _news_corpus(engine, root)
+    monkeypatch.setattr(two_tier_indexer, "_embed_many", fake)
+    _build(engine, root, lance, _Embed())
+    before = _news_keys(engine)
+    assert before <= _vectors(engine)
+    with engine.connect() as c:
+        gone_item = (
+            c.execute(
+                select(content_items.c.natural_id)
+                .where(content_items.c.natural_id.in_({o.split("#")[0] for _k, o in before}))
+                .order_by(content_items.c.natural_id)
+            )
+            .scalars()
+            .first()
+        )
+    assert isinstance(gone_item, str)
+    _unserve(engine, gone_item)
+    _build(engine, root, lance, _Embed())
+    after = _news_keys(engine)
+    gone = {k for k in before if k[1].split("#")[0] == gone_item}
+    assert gone and after == before - gone
+    left = _vectors(engine)
+    assert after <= left
+    assert not gone & left
