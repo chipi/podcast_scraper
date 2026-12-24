@@ -940,7 +940,7 @@ checks that those items' recorded input fingerprints equal today's.
    864 dropped, 55 trimmed and 3,294 renumbered, ad-free 858, 53 and 3,269, the later rounds per
    item, the 2 insights and 7 quotes with 7 support, 1 attribution and 20 mention rows, and the
    enrichment stale set. Any integer off by one fails, and the record comes back here.
-3. **The reference detector, re-run on the clone's rows after the apply,** flags exactly 1 of
+3. **The reference detector, re-run on the clone's rows after the apply,** (superseded by "Bar 3" in the 2026-12-24 restatement above: 0 of the 134; the reference is eval-data `projects/asr_loops/` at 28d40492, run on rows by `run_eval28.py`) flags exactly 1 of
    the 134 (item 687, the stretch §4 leaves) and no item that was not flagged before.
 4. **Must not move, by digest:** every row of every item outside the 134 is identical before and
    after, per table. Inside the 134, §4's list: unedited segments' text and times, `cleaned`
