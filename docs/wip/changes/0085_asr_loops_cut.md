@@ -1041,6 +1041,14 @@ and the list are identical from 575429d0b to 2707941af. Re-run at 575429d0b, rea
 
 Every bar-2 integer equals the bar. The gate measures 575429d0b plus this registration.
 
+Operator accepted: 2026-12-24 bar 8 as passed in substance (every data table of the 165 is equal before and after the
+undo; the generic undo leaves 1 projection build where there were 2, and build 26 equals the clone's published build 25
+in all 7 projection tables). Asked and answered in the eval chat.
+
+Operator accepted: 2026-12-24 item 2565 (served 0, unusable, no episode bundle) as the one item of the 134 whose
+enrichment fingerprints the CLI cannot bring current; bar 7's "all 134 current" holds for 133. Asked and answered in
+the eval chat.
+
 ### Not covered by these bars
 
 - Prod: its rows, its installed packages and its enrichment profile. The apply-time refusals
