@@ -78,6 +78,77 @@ def test_an_extensions_read_side_owner_answers(
         assert D.person_display(tmp_path).shown("person:x", "Own") == "Extension Spelling"
 
 
+def _without_owners(monkeypatch: pytest.MonkeyPatch) -> None:
+    import dataclasses
+
+    from podcast_scraper import builtin_read_hooks
+
+    monkeypatch.setattr(
+        builtin_read_hooks,
+        "BUILTIN",
+        dataclasses.replace(
+            builtin_read_hooks.BUILTIN, person_display_builder=None, person_display_of=None
+        ),
+    )
+
+
+def test_the_keyed_view_without_a_keyed_owner_is_the_whole_view(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from podcast_scraper.extensions import Extension, use_extensions
+    from podcast_scraper.read_hooks import ReadHooks
+
+    def builder(root: Path) -> D.PersonDisplay:
+        return D.PersonDisplay({"person:x": "Whole", "person:y": "Other"})
+
+    _without_owners(monkeypatch)
+    ext = Extension(name="ext", read_hooks=ReadHooks(name="ext", person_display_builder=builder))
+    with use_extensions([ext]):
+        assert D.person_display_of(tmp_path, ["person:x"]) is D.person_display(tmp_path)
+
+
+def test_the_keyed_owner_answers_for_the_ids_it_is_given(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from podcast_scraper.extensions import Extension, use_extensions
+    from podcast_scraper.read_hooks import ReadHooks
+
+    asked = []
+
+    def whole(root: Path) -> D.PersonDisplay:
+        raise AssertionError("the whole-corpus view is not read when a keyed owner is registered")
+
+    def keyed(root: Path, ids: object) -> D.PersonDisplay:
+        asked.append((root, list(ids)))  # type: ignore[call-overload]
+        return D.PersonDisplay({"person:x": "Keyed"})
+
+    _without_owners(monkeypatch)
+    hooks = ReadHooks(name="ext", person_display_builder=whole, person_display_of=keyed)
+    with use_extensions([Extension(name="ext", read_hooks=hooks)]):
+        view = D.person_display_of(tmp_path, ["person:x", "person:x", "person:z"])
+    assert view.shown("person:x", "Own") == "Keyed"
+    assert asked == [(tmp_path, ["person:x", "person:z"])]
+
+
+def test_a_registered_builder_answers_the_keyed_view_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``set_display_builder`` answers every surface, so a keyed owner does not bypass it."""
+    from podcast_scraper.extensions import Extension, use_extensions
+    from podcast_scraper.read_hooks import ReadHooks
+
+    def keyed(root: Path, ids: object) -> D.PersonDisplay:
+        raise AssertionError("a registered builder replaces the owner's keyed view")
+
+    _without_owners(monkeypatch)
+    D.set_display_builder(lambda root: D.PersonDisplay({"person:x": "Registered"}))
+    hooks = ReadHooks(name="ext", person_display_of=keyed)
+    with use_extensions([Extension(name="ext", read_hooks=hooks)]):
+        assert D.person_display_of(tmp_path, ["person:x"]).shown("person:x", "Own") == (
+            "Registered"
+        )
+
+
 def test_a_registered_builder_answers_every_surface(tmp_path: Path) -> None:
     seen = []
 

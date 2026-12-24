@@ -84,6 +84,10 @@ class ReadHooks:
     #: ``(corpus_root) -> PersonDisplay``: the display builder (``identity.display``); without an
     #: owner, ``plain_display``, where every person shows their own episode's name.
     person_display_builder: Optional[Callable[[Path], Any]] = None
+    #: ``(corpus_root, person_ids) -> PersonDisplay``: the display builder's view of only these
+    #: ids, each spelled as ``person_display_builder``'s view spells it; without an owner,
+    #: ``identity.display.person_display_of`` serves the whole view.
+    person_display_of: Optional[Callable[[Path, Sequence[str]], Any]] = None
 
 
 def _all() -> Iterator[ReadHooks]:
@@ -108,6 +112,12 @@ def person_display_builder() -> Optional[Callable[[Path], Any]]:
     """The owner's display builder, or ``None`` (``identity.display`` then shows each person's own
     episode name)."""
     fn: Optional[Callable[[Path], Any]] = _owner("person_display_builder")
+    return fn
+
+
+def person_display_of() -> Optional[Callable[[Path, Sequence[str]], Any]]:
+    """The owner's keyed display builder, or ``None``."""
+    fn: Optional[Callable[[Path, Sequence[str]], Any]] = _owner("person_display_of")
     return fn
 
 

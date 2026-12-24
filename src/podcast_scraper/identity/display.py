@@ -11,7 +11,7 @@ where every name is the episode's own.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, Optional, Sequence
 
 _NS = "identity_person_display"
 
@@ -80,6 +80,20 @@ def person_display(root: Path | str) -> PersonDisplay:
     view: PersonDisplay = get_or_compute(
         _NS, (str(root.resolve()), builder), corpus_mtime(root), lambda: builder(root)
     )
+    return view
+
+
+def person_display_of(root: Path | str, person_ids: Sequence[str]) -> PersonDisplay:
+    """The view of ``person_ids`` alone, each spelled as :func:`person_display` spells it: the
+    read side owner's keyed builder, which reads only these ids, else the whole view. Not cached:
+    each caller asks for its own ids. A builder from ``set_display_builder`` answers every surface,
+    this one included."""
+    from .. import read_hooks
+
+    keyed = read_hooks.person_display_of() if _builder is None else None
+    if keyed is None:
+        return person_display(root)
+    view: PersonDisplay = keyed(Path(root), list(dict.fromkeys(person_ids)))
     return view
 
 
