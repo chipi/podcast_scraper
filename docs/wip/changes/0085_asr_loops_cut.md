@@ -1094,6 +1094,32 @@ row-by-row check lists them by (document, seq). Asked and answered in the eval c
   evidence: before the cut, a read-only script on the clone; after, a probe in the gate's
   rolled-back dry run. Why the two maps disagree is a separate defect, outside 0085.
 
+### The re-gate at the registration commit (Public, before it runs)
+
+Dated: 2026-12-24T21:00Z
+
+The gate report beside this record was measured at 2026-12-24T13:56Z, before the registration.
+0085 is registered on batch-4/public at 94c726f18, which holds the build_wait revert and 0087's
+outcome rebuild. 0085's module, list and tests are unchanged since 575429d0b. The gate then runs
+again at the registration commit, on `rhx_clone_rebuild4`, rolled back, with a clean tree. Its
+prediction, written before it runs:
+
+- `computed_class` `full`, `rows_changed` 16,625, the same `rows_changed_by_table`, and
+  `dirty` false.
+- `apply_counts` equal to the 13:56 report's on all 48 keys, among them: items_cut 134;
+  raw 881 dropped, 56 trimmed and 3,189 renumbered; ad-free 875, 54 and 3,164; stretch_words
+  6,890; words_removed 6,891; later_rounds 10; untranscribed_entries 30; admaps_written 134;
+  insights_deleted 2; evidence_moved 908; evidence_deleted 7; chunks_moved 101; chunks_deleted 1;
+  turns_written 132; turns_absent 2.
+- `plan_sha256` `7d0bc0f7…` and the list's sha256 `814ad2c3…` as before.
+- `code_digest` differs from `37dae8d5…`, because the build_wait revert changes code in the digest
+  closure. The new report's digest is the one the outcome carries.
+
+Any other number fails, and the record comes back here. The same rolled-back transaction also
+measures the fresh review's open items: bar 5's independent rebuild of 273's and 2974's maps,
+2974's `source_length`, bar 6's re-derivation of uncut items' turns, and the embeddings left stale
+or orphaned (Eval's M1). These are measurements, not predictions.
+
 ## 5. Acceptance
 
 Dated: 2026-12-24T21:01Z
