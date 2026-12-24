@@ -132,7 +132,14 @@ def admin_create_user(
         name=body.name.strip() or body.email.strip(),
         role=body.role,
     )
-    _audit(request, action="admin.user.create", by=admin.user_id, user=uid, role=user.role)
+    _audit(
+        request,
+        action="admin.user.create",
+        by=admin.user_id,
+        user=uid,
+        role=user.role,
+        plan=user.plan,
+    )
     return _out(user)
 
 
@@ -358,7 +365,8 @@ class PlanPolicyOut(BaseModel):
 class PlanPolicyBody(BaseModel):
     """A replacement policy. Both fields are required: an omitted one must not read as empty."""
 
-    free_features: list[str]
+    #: Raw entries, refused at parsing; the store caps the distinct ids at 100.
+    free_features: list[str] = Field(..., max_length=200)
     default_plan: Literal["free", "premium"]
 
 
@@ -387,7 +395,7 @@ def admin_put_plan_policy(
     """Replace the free plan's policy. Applies on the next request; existing accounts keep their
     plan."""
     try:
-        saved = app_plan_store.save_policy(body.free_features, body.default_plan)
+        previous, saved = app_plan_store.replace_policy(body.free_features, body.default_plan)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     _audit(
@@ -396,6 +404,8 @@ def admin_put_plan_policy(
         by=admin.user_id,
         free_features=list(saved.free_features),
         default_plan=saved.default_plan,
+        previous_free_features=list(previous.free_features),
+        previous_default_plan=previous.default_plan,
     )
     return _plan_policy_out(saved)
 

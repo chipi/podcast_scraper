@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -83,34 +83,91 @@ def plan_for_new_account(conn: Connection) -> str:
         with conn.begin_nested():
             return _read(conn).default_plan
     except Exception:  # noqa: BLE001 — a policy read never stops a sign-up
-        logger.warning(
-            "the plan policy could not be read; the new account is premium", exc_info=True
+        logger.error(
+            "the plan policy could not be read; new accounts are getting the premium plan",
+            exc_info=True,
         )
         return app_plans.PREMIUM
 
 
-def save_policy(free_features: Iterable[str], default_plan: str) -> PlanPolicy:
-    """Replace the policy (the one row); ``ValueError`` for a bad id or plan."""
-    ids = normalize_feature_ids(free_features)
-    if default_plan not in app_plans.PLANS:
-        raise ValueError(f"unknown plan {default_plan!r}")
-    values: dict[str, Any] = {"free_features": list(ids), "default_plan": default_plan}
-    with rw_engine().begin() as conn:
+def _update(
+    merge: Callable[[PlanPolicy], tuple[tuple[str, ...], str]], *, keep_unchanged: bool
+) -> tuple[PlanPolicy, PlanPolicy]:
+    """Write what ``merge`` makes of the stored policy, in one transaction that holds the row, so
+    two writers cannot both start from the same one. Returns (previous, current)."""
+    with rw_engine().connect() as conn, conn.begin() as tx:
+        # The row must exist to be locked. A second writer waits on this insert or on the lock.
+        created = (
+            conn.execute(
+                pg_insert(plan_policy)
+                .values(id=1)
+                .on_conflict_do_nothing()
+                .returning(plan_policy.c.id)
+            ).first()
+            is not None
+        )
+        row = conn.execute(select(plan_policy).with_for_update()).mappings().one()
+        previous = PlanPolicy() if created else _from_row(row)
+        ids, default_plan = merge(previous)
+        unchanged = (set(ids), default_plan) == (
+            set(previous.free_features),
+            previous.default_plan,
+        )
+        if unchanged and not keep_unchanged:
+            tx.rollback()
+            return previous, previous
         conn.execute(
-            pg_insert(plan_policy)
-            .values(id=1, **values)
-            .on_conflict_do_update(
-                index_elements=[plan_policy.c.id], set_={**values, "updated_at": func.now()}
+            plan_policy.update().values(
+                free_features=list(ids), default_plan=default_plan, updated_at=func.now()
             )
         )
-    return PlanPolicy(ids, default_plan, persisted=True)
+    return previous, PlanPolicy(ids, default_plan, persisted=True)
+
+
+def _check_plan(plan: str) -> None:
+    if plan not in app_plans.PLANS:
+        raise ValueError(f"unknown plan {plan!r}")
+
+
+def replace_policy(
+    free_features: Iterable[str], default_plan: str
+) -> tuple[PlanPolicy, PlanPolicy]:
+    """Replace the policy (the one row) and return (previous, saved); ``ValueError`` for a bad id
+    or plan."""
+    ids = normalize_feature_ids(free_features)
+    _check_plan(default_plan)
+    return _update(lambda _previous: (ids, default_plan), keep_unchanged=True)
+
+
+def save_policy(free_features: Iterable[str], default_plan: str) -> PlanPolicy:
+    """:func:`replace_policy`, returning the saved policy."""
+    return replace_policy(free_features, default_plan)[1]
+
+
+def change_policy(
+    *, add: Iterable[str] = (), remove: Iterable[str] = (), default_plan: str | None = None
+) -> tuple[PlanPolicy, PlanPolicy]:
+    """Add and remove feature ids, or set the default plan, against the stored policy and return
+    (previous, current). A change that changes nothing writes nothing. ``ValueError`` for a bad
+    added id or plan."""
+    added, removed = set(add), set(remove)
+    if default_plan is not None:
+        _check_plan(default_plan)
+
+    def merge(previous: PlanPolicy) -> tuple[tuple[str, ...], str]:
+        features = (set(previous.free_features) | added) - removed
+        return normalize_feature_ids(features), default_plan or previous.default_plan
+
+    return _update(merge, keep_unchanged=False)
 
 
 __all__ = [
     "MAX_FEATURES",
     "PlanPolicy",
+    "change_policy",
     "load_policy",
     "normalize_feature_ids",
     "plan_for_new_account",
+    "replace_policy",
     "save_policy",
 ]

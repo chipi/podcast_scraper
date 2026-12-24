@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import logging
+
 import pytest
 from sqlalchemy import func, select
 
-from podcast_scraper.db import ro_engine
+from podcast_scraper.db import ro_engine, rw_engine
 from podcast_scraper.db.schema import plan_policy
+from podcast_scraper.server import app_plan_store
 from podcast_scraper.server.app_plan_store import load_policy, PlanPolicy, save_policy
 
 
@@ -52,3 +55,21 @@ def test_a_bad_default_plan_is_refused() -> None:
     with pytest.raises(ValueError, match="plan"):
         save_policy([], "gold")
     assert load_policy().persisted is False
+
+
+def test_a_new_account_on_a_failed_read_is_premium_and_it_is_an_error_in_the_log(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def down(conn: object) -> None:
+        raise RuntimeError("database down")
+
+    save_policy([], "free")
+    monkeypatch.setattr(app_plan_store, "_read", down)
+    with caplog.at_level(logging.WARNING, logger="podcast_scraper.server.app_plan_store"):
+        with rw_engine().begin() as conn:
+            assert app_plan_store.plan_for_new_account(conn) == "premium"
+
+    (record,) = caplog.records
+    assert record.levelno == logging.ERROR
+    assert "new accounts are getting the premium plan" in record.getMessage()
+    assert "the plan policy could not be read" in record.getMessage()

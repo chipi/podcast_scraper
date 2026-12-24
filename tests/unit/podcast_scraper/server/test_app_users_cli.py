@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import json
+import threading
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 import pytest
 
+from podcast_scraper.db import reset_engines
 from podcast_scraper.extensions import Extension, PlanFeature, use_extensions
 from podcast_scraper.server import app_plan_store, app_users_cli
 from podcast_scraper.server.app_audit import read_audit
 from podcast_scraper.server.app_user_store import get_or_create_user, get_user, User
+from tests._database import worker_database_url
 
 
 def _stored(root: Path, user_id: str) -> User:
@@ -167,33 +171,165 @@ def _policy_records(data_dir: Path) -> list[tuple[object, ...]]:
     ]
 
 
+_EMPTY = (
+    "no feature catalogue: no extension is loaded in this process, "
+    "so a free account gets nothing here"
+)
+
+
 def test_plan_policy_show_without_a_catalogue_prints_the_ids(tmp_path: Path, capsys) -> None:
     with use_extensions([]):
         assert _plan_policy(tmp_path, "show") == 0
         out = capsys.readouterr()
-        assert out.out == "default plan: premium\nfree features: none\n"
+        assert out.out.splitlines() == [
+            "plane: player",
+            "default plan: premium",
+            "free features: none",
+            _EMPTY,
+        ]
         assert "no policy saved" in out.err
 
         app_plan_store.save_policy(["b", "a"], "free")
         assert _plan_policy(tmp_path, "show") == 0
         out = capsys.readouterr()
-        assert out.out == "default plan: free\nfree features: a, b\n"
+        assert out.out.splitlines() == [
+            "plane: player",
+            "default plan: free",
+            "free features: a, b",
+            _EMPTY,
+            "not in the catalogue (kept, not applied): a, b",
+        ]
         assert out.err == ""
 
 
-def test_plan_policy_show_marks_the_catalogue(tmp_path: Path, capsys) -> None:
-    catalogue = (
-        PlanFeature("insights", "Insights"),
-        PlanFeature("moments", "Moments", requires=("insights",)),
-    )
-    app_plan_store.save_policy(["insights"], "premium")
-    with use_extensions([Extension(name="fake", plan_features=lambda: catalogue)]):
-        assert _plan_policy(tmp_path, "show") == 0
+_CLI_CATALOGUE = (
+    PlanFeature("insights", "Insights"),
+    PlanFeature("moments", "Moments", requires=("insights",)),
+    PlanFeature("trends", "Trends", requires=("moments",)),
+)
 
-    assert capsys.readouterr().out.splitlines()[2:] == [
+
+@pytest.fixture
+def catalogue() -> Iterator[None]:
+    with use_extensions([Extension(name="fake", plan_features=lambda: _CLI_CATALOGUE)]):
+        yield
+
+
+def test_plan_policy_show_marks_the_catalogue(tmp_path: Path, capsys, catalogue: None) -> None:
+    app_plan_store.save_policy(["insights", "trends", "ghost"], "premium")
+
+    assert _plan_policy(tmp_path, "show") == 0
+
+    assert capsys.readouterr().out.splitlines()[3:] == [
         "insights\tgranted\tInsights",
         "moments\tnot granted\tMoments (requires insights)",
+        "trends\tgranted, off: needs moments\tTrends (requires moments)",
+        "not in the catalogue (kept, not applied): ghost",
     ]
+
+
+def test_plan_policy_show_names_every_missing_requirement(
+    tmp_path: Path, capsys, catalogue: None
+) -> None:
+    app_plan_store.save_policy(["trends"], "premium")
+
+    assert _plan_policy(tmp_path, "show") == 0
+
+    assert "trends\tgranted, off: needs insights, moments\t" in capsys.readouterr().out
+
+
+def test_plan_policy_grant_warns_about_an_id_outside_the_catalogue_and_keeps_it(
+    tmp_path: Path, capsys, catalogue: None
+) -> None:
+    assert _plan_policy(tmp_path, "grant", "insights", "typo", "ghost") == 0
+
+    assert capsys.readouterr().out.splitlines() == [
+        "plane: player",
+        "warning: not in the catalogue (kept, not applied): ghost, typo",
+        "default plan: premium",
+        "free features: ghost, insights, typo",
+    ]
+    assert app_plan_store.load_policy().free_features == ("ghost", "insights", "typo")
+
+
+def test_plan_policy_grant_with_no_catalogue_says_so_once(tmp_path: Path, capsys) -> None:
+    with use_extensions([]):
+        assert _plan_policy(tmp_path, "grant", "b", "a") == 0
+
+    assert capsys.readouterr().out.splitlines() == [
+        "plane: player",
+        _EMPTY,
+        "default plan: premium",
+        "free features: a, b",
+    ]
+
+
+@pytest.mark.parametrize(
+    "args", [("show",), ("grant", "not ok"), ("revoke", "a"), ("default", "premium")]
+)
+def test_plan_policy_output_starts_with_the_plane_it_used(
+    tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch, args: tuple[str, ...]
+) -> None:
+    reset_engines()
+    url = worker_database_url()
+    assert url is not None
+    monkeypatch.setenv("PODCAST_DATABASE_URL", url)
+    monkeypatch.setenv("PODCAST_DB_PLANE", "operator")
+    try:
+        _plan_policy(tmp_path, *args)
+        assert capsys.readouterr().out.splitlines()[0] == "plane: operator"
+    finally:
+        reset_engines()
+
+
+def test_plan_policy_show_without_a_database_says_file_store(
+    tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reset_engines()
+    monkeypatch.delenv("PODCAST_DATABASE_URL", raising=False)
+
+    assert _plan_policy(tmp_path, "show") == 0
+
+    assert capsys.readouterr().out.splitlines()[0] == "file store"
+
+
+@pytest.mark.parametrize("saved_before", [False, True])
+def test_two_grants_at_once_both_land(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, saved_before: bool
+) -> None:
+    """The first grant is held between its read and its write while the second one runs."""
+    if saved_before:
+        app_plan_store.save_policy(["old"], "premium")
+    read, release = threading.Event(), threading.Event()
+    normalize = app_plan_store.normalize_feature_ids
+
+    def held(ids: Iterable[str]) -> tuple[str, ...]:
+        if not read.is_set():
+            read.set()
+            assert release.wait(10)
+        return normalize(ids)
+
+    monkeypatch.setattr(app_plan_store, "normalize_feature_ids", held)
+    codes: list[int] = []
+
+    def grant(feature_id: str) -> threading.Thread:
+        thread = threading.Thread(
+            target=lambda: codes.append(_plan_policy(tmp_path, "grant", feature_id))
+        )
+        thread.start()
+        return thread
+
+    first = grant("a")
+    assert read.wait(10)
+    second = grant("b")
+    second.join(1)  # it finishes here, or it waits for the first one's row
+    release.set()
+    first.join(10)
+    second.join(10)
+
+    expected = ("a", "b", "old") if saved_before else ("a", "b")
+    assert codes == [0, 0]
+    assert app_plan_store.load_policy().free_features == expected
 
 
 def test_plan_policy_grant_revoke_and_default_write_and_audit_each_change(
@@ -227,3 +363,14 @@ def test_plan_policy_refuses_a_bad_id_and_a_bad_plan(tmp_path: Path, capsys) -> 
         _plan_policy(tmp_path, "default", "gold")
     assert exit_info.value.code == 2
     assert app_plan_store.load_policy().persisted is False
+
+
+def test_plan_policy_audit_keeps_what_the_policy_was(tmp_path: Path) -> None:
+    assert _plan_policy(tmp_path, "grant", "a") == 0
+    assert _plan_policy(tmp_path, "default", "free") == 0
+
+    assert [
+        (r["previous_free_features"], r["previous_default_plan"])
+        for r in read_audit(tmp_path / "audit.jsonl")
+        if r.get("action") == "admin.plan_policy.replace"
+    ] == [([], "premium"), (["a"], "premium")]

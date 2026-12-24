@@ -8,7 +8,7 @@ default (``app_plan_store``).
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import TYPE_CHECKING
 
 from podcast_scraper.server import app_roles
@@ -35,12 +35,32 @@ def effective_plan(user: User) -> str:
     return PREMIUM if app_roles.is_admin(user.role) else normalize_plan(user.plan)
 
 
+def unmet_needs(
+    feature_id: str, granted: Collection[str], requires: Mapping[str, Sequence[str]]
+) -> list[str]:
+    """What ``feature_id`` requires, directly or through another requirement, and lacks: an id
+    that is not granted, or not in the catalogue (the keys of ``requires``). Sorted."""
+    seen = {feature_id}
+    needed = list(requires.get(feature_id, ()))
+    unmet: list[str] = []
+    while needed:
+        current = needed.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        if current not in granted or current not in requires:
+            unmet.append(current)
+        needed.extend(requires.get(current, ()))
+    return sorted(unmet)
+
+
 def plan_off(user: User, ids: Sequence[str]) -> list[str]:
     """The ids ``user``'s plan forbids, in the given order, from one policy read.
 
-    Premium (an admin included) is allowed everything, without a read. Free is allowed an id the
-    policy lists whose requirements it lists too, directly or through another requirement. A failed
-    read allows a free account nothing.
+    Premium (an admin included) is allowed everything, without a read. Free is allowed an id that
+    is in this process's catalogue, that the policy lists, and whose requirements are too. An id
+    outside the catalogue is refused even when granted: a process without the extension would
+    otherwise not know what the id requires. A failed read allows a free account nothing.
     """
     if effective_plan(user) == PREMIUM or not ids:
         return []
@@ -53,24 +73,24 @@ def plan_off(user: User, ids: Sequence[str]) -> list[str]:
         requires = {feature.id: feature.requires for feature in plan_feature_catalogue()}
     except Exception:  # noqa: BLE001 — unknown is not allowed
         logger.warning(
-            "the plan policy could not be read; a free account has nothing", exc_info=True
+            "the plan policy or the feature catalogue could not be read; "
+            "a free account has nothing",
+            exc_info=True,
         )
         return list(ids)
 
-    def allowed(feature_id: str) -> bool:
-        seen: set[str] = set()
-        needed = [feature_id]
-        while needed:
-            current = needed.pop()
-            if current in seen:
-                continue
-            if current not in granted:
-                return False
-            seen.add(current)
-            needed.extend(requires.get(current, ()))
-        return True
-
-    return [feature_id for feature_id in ids if not allowed(feature_id)]
+    unknown = [feature_id for feature_id in ids if feature_id not in requires]
+    if unknown:
+        logger.warning(
+            "not in the feature catalogue, so off for a free account: %s", ", ".join(unknown)
+        )
+    return [
+        feature_id
+        for feature_id in ids
+        if feature_id not in requires
+        or feature_id not in granted
+        or unmet_needs(feature_id, granted, requires)
+    ]
 
 
 def plan_allows(user: User, feature_id: str) -> bool:
