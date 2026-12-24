@@ -2689,7 +2689,7 @@ if __name__ == "__main__":
 class TestUnusableTranscriptContainersAreRefused(unittest.TestCase):
     """#1975: a container we cannot normalise must never be stored as a transcript.
 
-    In Moscow's Shadows ep. 261 stored the 372,532-char Buzzsprout transcript *viewer page* as its
+    Show en-7's ep. 261 stored the 372,532-char Buzzsprout transcript *viewer page* as its
     transcript. Nothing downstream strips markup, so ~7.9x of HTML reached every LLM consumer: it
     blew the 32,768-token context window and the 150,000-char quote budget, and the episode's §5i
     score measured the model's ability to read HTML soup rather than the show.
@@ -2734,7 +2734,7 @@ class TestUnusableTranscriptContainersAreRefused(unittest.TestCase):
 
     def test_the_caller_reaches_transcription_after_an_html_refusal(self):
         """The discard is only right if the audio path runs next. It did not: the refusal came
-        back with no source, the caller treated it as a plain failure, and Italiano ON-Air's
+        back with no source, the caller treated it as a plain failure, and show it-2's
         episode (Buzzsprout HTML transcript, 2026-12-10) ended "ok" with no transcript at all."""
         import queue as _queue
 

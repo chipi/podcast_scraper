@@ -1,6 +1,6 @@
 """Central corpus-discovery rule: union across ALL runs, one winner per ``(feed_id, episode_id)``.
 
-Regression guard for the 94-vs-106 index bug (Planet Money): the old
+Regression guard for the 94-vs-106 index bug (show en-5): the old
 ``discover_metadata_files`` kept only the lexicographically-greatest ``run_*`` dir per feed, so an
 incremental add (a NEW run dir holding only the new episode) made the indexer drop the feed's prior
 run's episodes. The rule is now: discover every run's metadata, and when the SAME episode is
@@ -131,7 +131,7 @@ def test_two_feeds_disjoint_all_kept(tmp_path: Path) -> None:
     assert _episode_ids(found) == {"E1", "E2"}
 
 
-def test_planet_money_shape_12_plus_1(tmp_path: Path) -> None:
+def test_en_5_shape_12_plus_1(tmp_path: Path) -> None:
     """The exact prod shape: a 12-episode batch run + a 1-episode incremental add → 13, all kept."""
     corpus = tmp_path / "corpus"
     feed = "rss_feeds.feedhost.org_7ce5b183"

@@ -337,7 +337,7 @@ class TestChooseTranscriptURL(unittest.TestCase):
         """The real Buzzsprout ordering: html, json, srt, vtt.
 
         Picking candidates[0] stored a 372,532-char transcript *viewer page* as the transcript for
-        In Moscow's Shadows ep. 261 — ~7.9x bloat that is markup, not speech. Only vtt/srt are
+        show en-7's ep. 261 — ~7.9x bloat that is markup, not speech. Only vtt/srt are
         parsed to text + segments downstream, so with no stated preference we must choose one.
         """
         candidates = [
