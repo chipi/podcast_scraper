@@ -884,6 +884,28 @@ def entity_id_map(conn: Connection, types: Collection[str]) -> dict[str, str]:
     return {written: joined for written, joined in conn.execute(statement).all()}
 
 
+def entity_id_map_of(
+    conn: Connection, natural_ids: Sequence[str], types: Collection[str]
+) -> dict[str, str]:
+    """:func:`entity_id_map`'s entries of these written ids: a job's few entities without the
+    whole map (prod #46). One statement, none for no ids or no types."""
+    keys = _keys(natural_ids, "natural ids")
+    wanted = sorted(set(types))
+    if not keys or not wanted:
+        return {}
+    canonical = fk_free(entities).alias("canonical")
+    statement = (
+        select(entities.c.natural_id, canonical.c.natural_id.label("canonical_natural_id"))
+        .join(canonical, canonical.c.entity_id == entities.c.canonical_id)
+        .where(
+            entities.c.canonical_id != entities.c.entity_id,
+            entities.c.type.in_(wanted),
+            entities.c.natural_id.in_(keys),
+        )
+    )
+    return {written: joined for written, joined in conn.execute(statement).all()}
+
+
 #: ``entities.type`` to the KG 3.0 node type it was written from (``importers.corpus_kg``). The
 #: importer writes only these four, so a new type is a ``KeyError`` here, not a guessed node.
 KG_NODE_TYPES = {"person": "Person", "org": "Organization", "topic": "Topic", "object": "Object"}
