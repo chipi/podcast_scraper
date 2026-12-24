@@ -126,6 +126,43 @@ Spot checks for §8:
 - `insight_attribution` rows of the 3,130: the same count before and after.
 - The insights row count, and `rank` and `visible` for every row: identical before and after.
 
+## 5a. Eval registration (2026-12-24)
+
+Registered by the eval session before any source is written. §4's integers were derived again by eval, independently
+of §2's baseline script. The derivation is eval's own script, `projects/item26/register_0087.py` at 52dd10bb:
+read-only on `rhx_clone_rebuild4` as `corpus_ro`, every podcast insight with no `insight_support` row, routed by
+`m0072.route_and_tag(tier, grounded, False)`. It gives 3,226 unquoted, 3,130 changed in 734 items, 3,085 routing
+changes, and the four salience moves of §4 exactly (45 at 0.1 to 0.0; 1,592 at 0.5667 to 0.4667; 1,492 at 0.8 to 0.7;
+1 at 1.0 to 0.7). The 96 unchanged are all `connect`, and no unquoted insight is grounded. All 3,130 are on served items:
+the 2 unserved podcast items hold no insights. 173,853 insights are quoted.
+
+### Bars (set before the build, not moved after it is measured)
+
+1. **Exact counts** on the clone's dry run (a rolled-back transaction): insights changed 3,130 in 734 items; routing
+   3,085 `surface` to `connect` (1,592 tier 2, 1,493 tier 3); `surfaceable` NULL to false 3,130; and salience exactly as
+   above. Any count off by one fails.
+2. **Must not move** (SQL assertions, before against after in the same transaction):
+   - every quoted insight in every column;
+   - every unquoted insight's columns other than `routing_tag`, `salience` and `surfaceable`;
+   - the insights row count;
+   - the `insight_support`, `evidence`, `insight_attribution` and `insight_mentions` rows;
+   - every other table except the receipts.
+3. **Hidden before and after:** `insight_shown` is false for all 3,130 rows, before and after.
+4. **Undo:** applying the undo from the receipts restores every changed column of the 3,130, checked by the same
+   assertions as bar 2 against the pre-apply state.
+5. **Derived surfaces:**
+   - after the apply, the enrichers re-run for the 734 items only, and every enrichment output of those items carries the
+     new input fingerprint;
+   - outputs of the other items are byte-identical;
+   - the 62 `insight` embedding rows are unchanged.
+6. **Tests red then green** for the migration's plan and verify, as §6 names them.
+
+### Not covered by these bars
+
+- Prod's rows: counted by the prod session before the apply.
+- Which enrichers' values move for the 734 items: measured in §7, not barred, as §4 says.
+- Rows written after Common's writer fix is deployed: new-writer rows, not counted.
+
 ## 6. Build
 
 _TODO_
