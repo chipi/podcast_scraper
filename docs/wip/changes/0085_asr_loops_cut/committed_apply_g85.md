@@ -1,6 +1,6 @@
-# 0085: the committed apply on g85, bars 2-8
+# 0085: the committed apply on g85, bars 1-8
 
-The bars of `0085_asr_loops_cut.md` ("Bars, measured on rhx_clone_rebuild4 before any prod step",
+Bar 1 is the tests, red before the migration and green at the applied code. The other bars of `0085_asr_loops_cut.md` ("Bars, measured on rhx_clone_rebuild4 before any prod step",
 as restated and amended there), measured on 2026-12-24 by applying 0085 for real on `g85`.
 `g85` is Infra's pg_dump/pg_restore copy of `rhx_clone_rebuild4`, made for this run and dropped
 after it. Ids and counts only. No transcript text is in this file or in the files beside it.
@@ -20,6 +20,17 @@ after it. Ids and counts only. No transcript text is in this file or in the file
 - **Gate report:** the rolled-back gate on `rhx_clone_rebuild4` is
   `../0085_asr_loops_cut.gate.json`. Its `clone` field holds the URL with the password masked,
   as in the earlier gate reports.
+
+## Bar 1: red, then green
+
+The tests are `tests/integration/upgrade/test_m0085_asr_loops_cut.py` and
+`tests/unit/podcast_scraper/transcription/test_asr_loops.py`. Each ran in its own checkout of the
+commit, against a local test database.
+
+| Commit | What it holds | Result | Log |
+| --- | --- | --- | --- |
+| 211032c72 | the tests, before the migration | red: collection stops at `ImportError: cannot import name 'm0085_asr_loops_cut'`, exit 2 | `bar1_red.log` |
+| 575429d0b | the module and list this apply ran | green: 132 passed, exit 0 | `bar1_green.log` |
 
 ## Bar 2: the dry run reproduces §4
 
@@ -67,6 +78,46 @@ Digests per table, after the apply against after the undo. The undo equals befor
   insight_attribution -1, insight_mentions -20, search_chunks -1, as §4 predicts.
 - **Flags:** `served` and `unusable` are identical for all 8,186 items across the second apply
   (0 differ).
+
+**Inside the 134, row by row.** This section compares run 82's receipts laid over the before
+state with the before state. `g85` held the before state after undo run 83.
+
+- **(a) Unedited segments,** paired by (`start_ms`, `end_ms`) as 0085 pairs them. No segment is
+  left unpaired. No column other than `seq` and `text` differs.
+
+  | Variant | Equal | Trims (the run's count) | Final-newline carries |
+  | --- | --- | --- | --- |
+  | raw | 103,522 | 56: 48 lose words, 8 other | 44 |
+  | ad-free | 102,073 | 54: 46 lose words, 8 other | 44 |
+
+  In each final-newline carry, the cut removed the document's old last segment. The new last
+  segment gains the final newline and nothing else changes: its words and its leading space stay
+  the same. This is by design (`m0085_asr_loops_cut.py` line 374 at 575429d0b, "The final newline
+  rides on the last segment, as in m0082"). The operator accepted them in Eval's chat. The ids, as
+  (document, seq):
+
+  - raw: (733,471) (913,1239) (1576,169) (2062,558) (2359,213) (4075,581) (4102,674) (4273,750)
+    (4285,474) (4297,1288) (4315,1242) (4348,1290) (4354,639) (4357,909) (4786,542) (5038,52)
+    (5098,579) (5119,437) (5458,621) (5467,720) (5506,1005) (6268,554) (6451,762) (6703,282)
+    (6982,418) (7633,628) (8395,460) (9553,1081) (9562,1218) (9727,1312) (9952,131) (9994,153)
+    (10012,100) (10288,436) (10357,270) (10372,181) (10405,124) (10453,148) (11050,1765)
+    (11203,1141) (11320,268) (15995,308) (16681,246) (18251,595);
+  - ad-free: (735,471) (915,1217) (1578,169) (2064,558) (2361,213) (4077,571) (4104,674)
+    (4275,750) (4287,474) (4299,1288) (4317,1242) (4350,1290) (4356,639) (4359,909) (4788,542)
+    (5040,52) (5100,579) (5121,437) (5460,621) (5469,720) (5508,1005) (6270,554) (6453,762)
+    (6705,282) (6984,418) (7635,628) (8397,460) (9555,1081) (9564,1218) (9729,1312) (9954,131)
+    (9996,153) (10014,100) (10290,436) (10359,270) (10374,181) (10407,124) (10455,148)
+    (11052,1765) (11205,1141) (11322,268) (15997,308) (16683,246) (18253,595).
+
+- **(b) `cleaned` variants:** the 134 have 132 cleaned documents. 0 receipts touch them.
+- **(c) Insights and the rows on them:** the receipts hold deletes only. Untouched rows:
+  insights 6,194 of 6,196 (deleted: 147669 and 113090), insight_support 11,954 of 11,961,
+  insight_attribution 4,717 of 4,718, insight_mentions 62,961 of 62,981.
+- **(d) Evidence and chunks:**
+  - evidence: 908 rows moved, each naming the same words before and after; 7 deleted.
+  - search_chunks: 217 rows updated. 89 name the same words. The other 128 name different words,
+    and each of them spans a segment the cut dropped or changed: the 116 rebounded and the 12
+    moved and changed of bar 2. 1 chunk was deleted.
 
 ## Bars 5 and 6: the SQL verifies and turns
 
@@ -124,11 +175,14 @@ the same day, profile `prod_dgx_full` (prod's nightly profile, from `enrichment_
 
 - **Item 2565** (`served` 0, `unusable`) has no episode bundle, so the enrichment CLI cannot
   re-run it, and its fingerprint stays stale. This misses the letter of "all 134 current" in
-  bar 7. Eval puts it to the operator.
+  bar 7. The operator accepted it in Eval's chat as a known exception.
 - **person_web and org_web** were not run: they call outside services, and 0085 does not change
   the entities they read (Eval's ruling).
-- **Bar 4, row by row inside the 134:** unedited segments' text and times, `cleaned` variants and
-  the other insights' rows are not compared one by one. Only the per-table counts inside are.
+- **Bar 4's row comparison** covers segments, evidence, chunks and the four insight tables. The
+  other per-item tables inside the 134 (timings, ad maps, sidecars, turns) are checked by the
+  apply's verify (bars 5 and 6), not row by row here. The scripts that did it read the receipts
+  as `g85`'s `corpus_ro` and stay out of this repository, as the other measuring scripts do.
+- **Bar 1** ran on one machine against a local test database, not in CI.
 - **Staleness outside the 134:** current fingerprints were computed for the 134 only. Outside
   them, bar 4 shows the rows unchanged, and a fingerprint is computed from rows.
 - **`scan38.py` against the reference:** scan38 is Public's reading of the written rule, not the

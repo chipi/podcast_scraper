@@ -1100,7 +1100,31 @@ _TODO._
 
 ## 6. Build
 
-_TODO._ The ladder, from stored evidence only:
+**What was built.** The rule is 7ea6ddf87, ported from Eval's reference. The tests come next, red
+before the migration (211032c72). The migration is 1089ac49f, and its fixes run up to 575429d0b,
+the code the gate and the committed apply ran. The migration cuts the raw and ad-free rows. It also
+moves the evidence and the search chunk rows that point into them, and writes the
+`untranscribed_speech` entries.
+
+**Bar 1, red then green.** These two files: `tests/integration/upgrade/test_m0085_asr_loops_cut.py`
+and `tests/unit/podcast_scraper/transcription/test_asr_loops.py`.
+
+| Run | Tree | Result |
+| --- | --- | --- |
+| Red (Public) | 211032c72 | exit 2, `ImportError: cannot import name 'm0085_asr_loops_cut'` (`0085_asr_loops_cut/bar1_red.log`) |
+| Green (Public) | 575429d0b | 132 passed, exit 0 (`0085_asr_loops_cut/bar1_green.log`) |
+| Red (Eval) | the tip's two files in a tree at 211032c72 (1089ac49f~1) | exit 2, the same `ImportError` |
+| Green (Eval) | batch-4/public at 563feb0c7 | 132 passed, exit 0 |
+
+The red is a missing module, the same kind as 0087's.
+
+**The gate and the committed apply.**
+
+- The rolled-back gate on `rhx_clone_rebuild4`: `0085_asr_loops_cut.gate.json`.
+- Bar 2's dry run against §4: `0085_asr_loops_cut/bar2_gaps.py`, with its output in `bar2_gaps.out`.
+- Bars 1-8 on `g85`: `0085_asr_loops_cut/committed_apply_g85.md`.
+
+The ladder, from stored evidence only:
 
 1. a read-time hide of loop segments in the served transcript view, keeping the first unit;
 2. a rows migration that cuts the loop text after its first unit in the raw and ad-free documents

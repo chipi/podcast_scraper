@@ -1,0 +1,13 @@
+commit: 575429d0be05236521b2309822af316616854762
+subject: fix(upgrade): 0085 keeps an ad range's final newline and verifies timings as no worse than before
+tests: tests/integration/upgrade/test_m0085_asr_loops_cut.py tests/unit/podcast_scraper/transcription/test_asr_loops.py
+........................................................................ [ 54%]
+............................................................             [100%]
+=============================== warnings summary ===============================
+tests/conftest.py:59
+  <worktree>/tests/conftest.py:59: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    import starlette.testclient  # noqa: F401
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+132 passed, 1 warning in 33.64s
+PYTEST_EXIT=0
