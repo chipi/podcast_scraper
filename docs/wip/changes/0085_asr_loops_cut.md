@@ -1194,7 +1194,38 @@ _TODO._
 
 ## 10. Before apply / deploy
 
-_TODO._ The prod apply waits on the operator's go in prod's chat.
+The prod apply waits on the operator's go in prod's chat.
+
+**The index step after the apply (rung 3, 0082's method; Eval's M1 ruling).** The re-gate's
+rolled-back transaction measured the `embeddings` rows the apply leaves behind
+(`0085_asr_loops_cut/post_apply_checks.py`, output in `post_apply_checks.out`, model
+`sentence-transformers/all-MiniLM-L6-v2`, the build's default chunk sizes 300 and 50). These are
+the rows current before the apply and not after it:
+
+| Kind | Stale (text changed) | Orphaned (document gone) |
+| --- | --- | --- |
+| transcript | 259 | 16 |
+| insight | 0 | 2 |
+| quote | 0 | 7 |
+
+The ids are in `post_apply_checks.out`. The 2 orphaned insight vectors (`insight:1595804c96e8b666`,
+`insight:e7c559a6a6652d8a`) and the 7 quote vectors belong to the 2 insights and 7 evidence rows
+the apply deletes: the apply deletes no other insight or evidence rows. 259 is more than the 128 search chunk rows whose words change. Why the index's own
+chunks change more often than the `search_chunks` rows has not been established. Rows that were
+already stale or missing before the apply (transcript 146 stale and 30 missing, quote 18 stale,
+and others in the output) are not 0085's.
+
+1. After the apply, the next incremental index build runs, as the nightly runs it. No drop, no
+   clear and no rebuild. It walks every served item, and each item whose fingerprint changed is
+   indexed again: the 134. `item_lookups` reuses each stored vector whose `text_hash` matches, and
+   embeds every other text of those items with the configured local sentence-transformer. That is
+   the model 0082's index step used. No LLM, no DGX. The embedded texts are 0085's 259, plus any
+   rows of the 134 that were already stale or missing before it. The walk's sweep
+   (`two_tier_rows._sweep_vectors`, which runs only on a full walk) deletes the 25 orphaned vectors.
+2. Then check prod's rows for the 134 items with the same classification. Expected: 0 of the ids
+   listed in `post_apply_checks.out` stale or orphaned. Any other count stops the release.
+   `post_apply_checks.py` has no read-only mode yet (it applies inside its transaction). That mode
+   is written and tested on `rhx_clone_rebuild4` before the release.
 
 ## 11. After apply / deploy
 
