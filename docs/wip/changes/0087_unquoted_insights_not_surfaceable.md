@@ -84,6 +84,7 @@ table except the receipts; the insights row count. `rank` is not recomputed: the
 insights is the same.
 
 Derived surfaces:
+
 - Enrichment: the item input fingerprint hashes the GI document, which carries `salience`,
   `routing_tag` and `surfaceable` (`artifacts_from_rows._GI_INSIGHT_PROPS`), so the 734 items'
   enrichments go stale. After the apply, the enrichers re-run for those 734 items only (ladder
@@ -121,6 +122,7 @@ about 5 minutes and 35k tokens, its estimate). Not complete; its rows, each take
 5. The readers of the changed columns, gated by `insight_shown`. Added, with the SQL assertion.
 
 Spot checks for §8:
+
 - The one tier 3 ungrounded row stored at salience 1.0 (above route_and_tag's 0.8 for it): shown,
   and it ends at 0.7.
 - `insight_attribution` rows of the 3,130: the same count before and after.
