@@ -13,7 +13,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from podcast_scraper.db.importers import Mismatch, StoreReport
 from podcast_scraper.db.inventory import Claim, user_file
 from podcast_scraper.db.schema import users
-from podcast_scraper.server import app_roles
+from podcast_scraper.server import app_plans, app_roles
 from podcast_scraper.server.app_user_store import (
     is_safe_user_id,
     row_to_user,
@@ -51,6 +51,8 @@ def read_profile(path: Path, user_id: str) -> User | None:
         analytics_id=str(doc.get("analytics_id", "")),
         # Profiles written before #1471 have no ``mcp_access`` → the default.
         mcp_access=bool(doc.get("mcp_access", True)),
+        # Profiles written before RFC-142 have no ``plan`` → premium.
+        plan=app_plans.normalize_plan(doc.get("plan", app_plans.PREMIUM)),
     )
 
 

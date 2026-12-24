@@ -366,9 +366,10 @@ def test_an_upgrade_from_empty_writes_a_history_row_per_revision_and_a_second_wr
     _fresh_operator(url)
     try:
         applied = migrate.upgrade(url, "operator")
-        assert applied == ["0001_users", "0002_schema_history", "0003_kernel_stores"]
+        assert applied == ["0001_users", "0002_schema_history", "0003_kernel_stores", "0004_plans"]
         rows = _kernel_rows(migrate.history_rows(url, "operator"))
         assert [r["revision"] for r in rows] == [
+            "0004_plans",
             "0003_kernel_stores",
             "0002_schema_history",
             "0001_users",
@@ -379,7 +380,7 @@ def test_an_upgrade_from_empty_writes_a_history_row_per_revision_and_a_second_wr
         assert all(r["applied_at"] is not None for r in rows)
 
         assert migrate.upgrade(url, "operator") == []
-        assert len(_kernel_rows(migrate.history_rows(url, "operator"))) == 3
+        assert len(_kernel_rows(migrate.history_rows(url, "operator"))) == 4
     finally:
         migrate.upgrade(url, "operator")
 

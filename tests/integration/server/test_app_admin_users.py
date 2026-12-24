@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient
 
 from podcast_scraper.server.app import create_app
 from podcast_scraper.server.app_access import AccessPolicy
+from podcast_scraper.server.app_audit import read_audit
 from podcast_scraper.server.app_oauth import MockOAuthProvider
 
 pytestmark = [pytest.mark.integration]
@@ -137,6 +138,59 @@ def test_self_lockout_guards(tmp_path: Path) -> None:
     assert admin.delete(f"/api/app/admin/users/{me}").status_code == 400
     # still admin + active after the rejected self-mutations
     assert admin.get("/api/app/me").json()["role"] == "admin"
+
+
+# --- the plan (RFC-142) ---------------------------------------------------------------------------
+
+
+def _plan_audits(app) -> list[dict]:
+    return [r for r in read_audit(app.state.audit_path) if r.get("action") == "admin.user.plan"]
+
+
+def _audited_app(tmp_path: Path):
+    app = _mock_app(tmp_path, admin_emails=frozenset({"boss@e2e.local"}))
+    app.state.audit_path = tmp_path / "audit.jsonl"
+    return app
+
+
+def test_admin_sets_a_plan_and_only_a_change_is_audited(tmp_path: Path) -> None:
+    app = _audited_app(tmp_path)
+    admin = _login(app, "boss")
+    target = _uid(_login(app, "lis"))
+
+    patched = admin.patch(f"/api/app/admin/users/{target}", json={"plan": "free"})
+    assert patched.status_code == 200 and patched.json()["plan"] == "free"
+    assert admin.patch(f"/api/app/admin/users/{target}", json={"plan": "free"}).status_code == 200
+    rows = {r["user_id"]: r for r in admin.get("/api/app/admin/users").json()}
+    assert rows[target]["plan"] == "free"
+    assert [(r["by"], r["user"], r["plan"]) for r in _plan_audits(app)] == [
+        (_uid(admin), target, "free")
+    ]
+
+
+def test_an_admins_own_plan_is_stored_while_they_stay_premium(tmp_path: Path) -> None:
+    app = _audited_app(tmp_path)
+    admin = _login(app, "boss")
+
+    patched = admin.patch(f"/api/app/admin/users/{_uid(admin)}", json={"plan": "free"})
+
+    assert patched.status_code == 200 and patched.json()["plan"] == "free"  # stored
+    assert admin.get("/api/app/me").json()["plan"] == "premium"  # effective
+
+
+def test_a_bad_plan_is_422_and_a_non_admin_cannot_set_one(tmp_path: Path) -> None:
+    app = _audited_app(tmp_path)
+    admin = _login(app, "boss")
+    listener = _login(app, "lis")
+    target = _uid(listener)
+
+    assert admin.patch(f"/api/app/admin/users/{target}", json={"plan": "gold"}).status_code == 422
+    assert (
+        listener.patch(f"/api/app/admin/users/{target}", json={"plan": "free"}).status_code == 403
+    )
+    rows = {r["user_id"]: r for r in admin.get("/api/app/admin/users").json()}
+    assert rows[target]["plan"] == "premium"
+    assert _plan_audits(app) == []
 
 
 # --- isolation + concurrency --------------------------------------------------------------------

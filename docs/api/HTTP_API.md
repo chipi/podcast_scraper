@@ -91,15 +91,15 @@ own gating, and nothing here describes rate limits, CORS, or the reverse proxy a
 | GET | `/api/app/auth/login` | app | **Consumer platform auth**: begin the single-provider OAuth code flow — **307** redirect to the provider with a signed CSRF state cookie. **503** when auth is unconfigured (no `APP_SESSION_SECRET` / OAuth creds). | — |
 | GET | `/api/app/auth/callback` | app | **Consumer platform auth**: complete OAuth — verify state, exchange code, upsert the user (plain per-user files), set an HMAC-signed session cookie, **307** to `/`. **400** invalid state; **403** account not on the sign-in allowlist; **502** exchange failure. | `code`, `state` |
 | POST | `/api/app/auth/logout` | app | **Consumer platform auth**: clear the session cookie (**204**). | — |
-| GET | `/api/app/me` | app | **Consumer platform auth**: the signed-in user's `{user_id, email, name}`; **401** when not authenticated. Gate dependency `get_current_user` for per-user routes. | — |
+| GET | `/api/app/me` | app | **Consumer platform auth**: the signed-in user's `{user_id, email, name}` and `plan` (`free` or `premium`, the plan that applies: an admin always reads `premium`; RFC-142); **401** when not authenticated. Gate dependency `get_current_user` for per-user routes. | — |
 | DELETE | `/api/app/me` | app | Delete the signed-in account at once and for good. The body must be `{"confirm": "DELETE"}`. **204**. | — |
 | GET | `/api/app/admin/access-policy` | app-admin | Who may sign in — the persisted policy when there is one, else the startup env policy. | — |
 | PUT | `/api/app/admin/access-policy` | app-admin | Replace the sign-in access policy. Takes effect on the NEXT sign-in — no redeploy. | — |
 | GET | `/api/app/admin/release` | app-admin | One app's released version, served to its native update prompt (admin only). | `app` |
 | PUT | `/api/app/admin/release` | app-admin | Set an app's released version at RUNTIME — no deploy, no restart. | — |
-| GET | `/api/app/admin/users` | app-admin | List every platform user (admin-only). | — |
+| GET | `/api/app/admin/users` | app-admin | List every platform user (admin-only). `plan` is the stored plan. | — |
 | POST | `/api/app/admin/users` | app-admin | Pre-provision a user with a role. 409 if that identity already exists, 422 on a bad role. | — |
-| PATCH | `/api/app/admin/users/{user_id}` | app-admin | Change a user's role and/or active state (admin-only, self-lockout-guarded). | — |
+| PATCH | `/api/app/admin/users/{user_id}` | app-admin | Change a user's role, active state, `mcp_access` and/or `plan` (`free` or `premium`; any account, oneself included) (admin-only, self-lockout-guarded). | — |
 | DELETE | `/api/app/admin/users/{user_id}` | app-admin | Hard-delete a user (admin-only). An admin cannot delete their own account. | — |
 | GET | `/api/app/auth/dev-users` | app | Predefined dev identities for the sign-in picker — only when the MOCK provider is active. | — |
 | POST | `/api/app/auth/email/code` | app | Sign in the store-review address with its code (see ``app_review_signin``). | — |

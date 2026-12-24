@@ -86,6 +86,20 @@ def test_round_trip_is_record_for_record(
     assert get_user(tmp_path, a).username == "alpha"  # type: ignore[union-attr]
 
 
+def test_a_profile_plan_is_imported_and_a_missing_one_is_premium(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    free, older = user_id_for("google", "s1"), user_id_for("google", "s2")
+    _profile(tmp_path, free, username="alpha", subject="s1", plan="free")
+    _profile(tmp_path, older, username="beta", subject="s2")
+
+    code, out = _import(capsys, tmp_path)
+
+    assert code == 0, out
+    assert get_user(tmp_path, free).plan == "free"  # type: ignore[union-attr]
+    assert get_user(tmp_path, older).plan == "premium"  # type: ignore[union-attr]
+
+
 def test_a_second_run_inserts_nothing_and_still_verifies(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

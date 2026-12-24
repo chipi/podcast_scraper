@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from podcast_scraper.server import app_users_cli
+from podcast_scraper.server.app_audit import read_audit
 from podcast_scraper.server.app_user_store import get_or_create_user, get_user, User
 
 
@@ -50,6 +51,44 @@ def test_export(tmp_path: Path, capsys) -> None:
     data = json.loads(capsys.readouterr().out)
     assert data["email"] == "a@x.com"
     assert data["user_id"] == user.user_id
+
+
+def test_export_carries_the_plan(tmp_path: Path, capsys) -> None:
+    user = _seed(tmp_path)
+    assert app_users_cli.main(["--data-dir", str(tmp_path), "export", user.user_id]) == 0
+    assert json.loads(capsys.readouterr().out)["plan"] == "premium"
+
+
+def test_set_plan_writes_the_plan_and_audits_a_change_once(tmp_path: Path, capsys) -> None:
+    user = _seed(tmp_path)
+    args = ["--data-dir", str(tmp_path), "set-plan", user.user_id, "free"]
+
+    assert app_users_cli.main(args) == 0
+    assert app_users_cli.main(args) == 0  # unchanged: nothing more to record
+
+    assert _stored(tmp_path, user.user_id).plan == "free"
+    records = [
+        r for r in read_audit(tmp_path / "audit.jsonl") if r.get("action") == "admin.user.plan"
+    ]
+    assert [(r["by"], r["user"], r["plan"]) for r in records] == [("cli", user.user_id, "free")]
+
+
+def test_set_plan_on_an_unknown_user_exits_nonzero(tmp_path: Path, capsys) -> None:
+    assert app_users_cli.main(["--data-dir", str(tmp_path), "set-plan", "u_nope", "free"]) == 1
+    assert "unknown user u_nope" in capsys.readouterr().out
+
+
+def test_list_marks_a_free_account_only(tmp_path: Path, capsys) -> None:
+    free = _seed(tmp_path)
+    paid = get_or_create_user(tmp_path, provider="google", subject="s2", email="b@x.com", name="Bo")
+    assert app_users_cli.main(["--data-dir", str(tmp_path), "set-plan", free.user_id, "free"]) == 0
+    capsys.readouterr()
+
+    assert app_users_cli.main(["--data-dir", str(tmp_path), "list"]) == 0
+
+    lines = {line.split("\t")[0]: line for line in capsys.readouterr().out.splitlines()}
+    assert lines[free.user_id].endswith("Alice [free]")
+    assert lines[paid.user_id].endswith("Bo")
 
 
 def test_unknown_user_exits_nonzero(tmp_path: Path) -> None:

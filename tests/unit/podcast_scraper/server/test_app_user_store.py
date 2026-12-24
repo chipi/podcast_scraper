@@ -439,3 +439,30 @@ def test_setters_update_the_row_and_report_unknown_users(tmp_path: Path) -> None
 def _blank_analytics_id(user_id: str) -> None:
     with rw_engine().begin() as conn:
         conn.execute(update(users).where(users.c.user_id == user_id).values(analytics_id=None))
+
+
+def test_new_accounts_are_premium_and_a_set_plan_sticks(tmp_path: Path) -> None:
+    from podcast_scraper.server.app_user_store import set_plan
+
+    oauth = get_or_create_user(
+        tmp_path, provider="google", subject="plan", email="p@x.com", name="P"
+    )
+    seeded = create_user(
+        tmp_path, provider="email", subject="q@x.com", email="q@x.com", name="Q", role="listener"
+    )
+    assert oauth.plan == "premium" and seeded.plan == "premium"
+
+    assert set_plan(tmp_path, oauth.user_id, "free") is True
+    assert _stored(tmp_path, oauth.user_id).plan == "free"
+    again = get_or_create_user(
+        tmp_path, provider="google", subject="plan", email="p@x.com", name="P"
+    )
+    assert again.plan == "free"  # signing in again writes no plan
+    assert set_plan(tmp_path, "u_nope", "free") is False
+
+
+def test_a_row_written_without_a_plan_is_premium(tmp_path: Path) -> None:
+    uid = user_id_for("google", "planless")
+    with rw_engine().begin() as conn:
+        conn.execute(insert(users).values(user_id=uid, provider="google", subject="planless"))
+    assert _stored(tmp_path, uid).plan == "premium"

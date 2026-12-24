@@ -50,6 +50,7 @@ users = Table(
     Column("disabled", Boolean, nullable=False, server_default=text("false")),
     Column("role", Text, nullable=False, server_default=text("'listener'")),
     Column("mcp_access", Boolean, nullable=False, server_default=text("true")),
+    Column("plan", Text, nullable=False, server_default=text("'premium'")),
     # NULL until backfilled at the next sign-in; UNIQUE, so one pseudonym is one account.
     Column("analytics_id", Text, nullable=True),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
@@ -57,6 +58,7 @@ users = Table(
     UniqueConstraint("username", name="users_username_key"),
     UniqueConstraint("analytics_id", name="users_analytics_id_key"),
     CheckConstraint("role IN ('listener', 'creator', 'admin')", name="users_role_check"),
+    CheckConstraint("plan IN ('free', 'premium')", name="users_plan_check"),
     UniqueConstraint("provider", "subject", name="users_provider_subject_key"),
 )
 
@@ -99,6 +101,18 @@ access_policy = Table(
     _updated_at(),
     CheckConstraint("id = 1", name="access_policy_single_row"),
     CheckConstraint("mode IN ('allowlist', 'open')", name="access_policy_mode_check"),
+)
+
+# What the free plan has and the plan a new account takes (RFC-142). At most one row.
+plan_policy = Table(
+    "plan_policy",
+    metadata,
+    Column("id", SmallInteger, primary_key=True, server_default=text("1")),
+    Column("free_features", ARRAY(Text), nullable=False, server_default=text("'{}'")),
+    Column("default_plan", Text, nullable=False, server_default=text("'premium'")),
+    _updated_at(),
+    CheckConstraint("id = 1", name="plan_policy_single_row"),
+    CheckConstraint("default_plan IN ('free', 'premium')", name="plan_policy_default_plan_check"),
 )
 
 # The consent matrix and schedules, as the store merges them onto its defaults (#1414). The

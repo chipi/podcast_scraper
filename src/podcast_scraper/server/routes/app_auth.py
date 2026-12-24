@@ -26,6 +26,7 @@ from podcast_scraper.server import (
     app_account_deletion,
     app_magic_link,
     app_outbox_store,
+    app_plans,
     app_roles,
     app_sessions,
     app_user_preferences,
@@ -492,6 +493,7 @@ def _user_dict(user: User) -> dict[str, object]:
         "shows_review": user.shows_review,
         "disabled": user.disabled,
         "mcp_access": user.mcp_access,  # gates the MCP connection UI
+        "plan": app_plans.effective_plan(user),  # RFC-142: an admin reads premium
         # #2267: which OAuth provider this identity came from, for the `auth_completed` analytics
         # event. The client cannot know it otherwise — the provider is server-configured, and the
         # login UI only knows whether the MOCK one is active.

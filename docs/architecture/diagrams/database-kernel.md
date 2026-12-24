@@ -17,6 +17,7 @@ erDiagram
         boolean disabled
         text role
         boolean mcp_access
+        text plan
         text analytics_id UK "nullable"
         datetime created_at
         datetime updated_at
@@ -34,6 +35,12 @@ erDiagram
         text mode
         array allowed_emails
         array allowed_domains
+        datetime updated_at
+    }
+    plan_policy["plan_policy"] {
+        smallint id PK
+        array free_features
+        text default_plan
         datetime updated_at
     }
     comms["comms"] {
@@ -102,9 +109,10 @@ erDiagram
 
 | Table | Constraints and indexes |
 | --- | --- |
-| `users` | UNIQUE `users_analytics_id_key` (analytics_id)<br>UNIQUE `users_provider_subject_key` (provider, subject)<br>CHECK `users_role_check`: `role IN ('listener', 'creator', 'admin')`<br>UNIQUE `users_username_key` (username) |
+| `users` | UNIQUE `users_analytics_id_key` (analytics_id)<br>CHECK `users_plan_check`: `plan IN ('free', 'premium')`<br>UNIQUE `users_provider_subject_key` (provider, subject)<br>CHECK `users_role_check`: `role IN ('listener', 'creator', 'admin')`<br>UNIQUE `users_username_key` (username) |
 | `schema_history` | — |
 | `access_policy` | CHECK `access_policy_mode_check`: `mode IN ('allowlist', 'open')`<br>CHECK `access_policy_single_row`: `id = 1` |
+| `plan_policy` | CHECK `plan_policy_default_plan_check`: `default_plan IN ('free', 'premium')`<br>CHECK `plan_policy_single_row`: `id = 1` |
 | `comms` | UNIQUE `comms_unsubscribe_ref_key` (unsubscribe_ref)<br>FK `user_id` → `users.user_id` ON DELETE CASCADE |
 | `push_subscriptions` | FK `user_id` → `users.user_id` ON DELETE CASCADE |
 | `user_preferences` | FK `user_id` → `users.user_id` ON DELETE CASCADE |
