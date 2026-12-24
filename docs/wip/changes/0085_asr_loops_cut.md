@@ -936,7 +936,7 @@ checks that those items' recorded input fingerprints equal today's.
 ### Bars, measured on rhx_clone_rebuild4 before any prod step
 
 1. **Red then green:** the migration's tests fail before m0085 and pass after; §6 gives both shas.
-2. **The dry run reproduces §4 exactly:** the stretch words (6,905), words removed (6,906), raw
+2. **The dry run reproduces §4 exactly** (the integers in this bar are superseded by "Bar 2, restated 2026-12-24" above, registered before the clone dry run; that restatement is the bar): the stretch words (6,905), words removed (6,906), raw
    864 dropped, 55 trimmed and 3,294 renumbered, ad-free 858, 53 and 3,269, the later rounds per
    item, the 2 insights and 7 quotes with 7 support, 1 attribution and 20 mention rows, and the
    enrichment stale set. Any integer off by one fails, and the record comes back here.
