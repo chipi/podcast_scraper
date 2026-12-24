@@ -717,14 +717,9 @@ def index_source_state(conn: Connection, *, viewer: Viewer) -> dict[str, Any]:
     """What the search index's staleness weighs, from rows (plan row 22 search M5): ``newest``,
     the newest ``updated_at`` of a served podcast item (every writer sets it when it changes the
     item; null with none), ``has_items``, whether one is served, and ``batch_ok``, the stored run
-    summary's ``overall_ok`` (null when absent or not a boolean). ``overall_ok`` is false for a
-    failed feed or a failed index build, so ``index_failed`` (the summary says ``corpus_index:
-    "failed"``) and ``feeds_failed`` (a feed row says ``ok: false``) tell them apart; both null
-    with no summary. One statement."""
+    summary's ``overall_ok`` (null when absent or not a boolean). One statement."""
     podcast = and_(content_items.c.content_type.in_(PODCAST_ONLY), _served(content_items, viewer))
-    summary = corpus_meta.c.value
-    flag = summary["overall_ok"]
-    is_summary = corpus_meta.c.key == "corpus_run_summary"
+    flag = corpus_meta.c.value["overall_ok"]
     statement = select(
         select(func.max(content_items.c.updated_at))
         .where(podcast)
@@ -732,17 +727,9 @@ def index_source_state(conn: Connection, *, viewer: Viewer) -> dict[str, Any]:
         .label("newest"),
         exists().where(podcast).label("has_items"),
         select(case((func.jsonb_typeof(flag) == "boolean", flag.as_boolean()), else_=None))
-        .where(is_summary)
+        .where(corpus_meta.c.key == "corpus_run_summary")
         .scalar_subquery()
         .label("batch_ok"),
-        select(summary.contains({"corpus_index": "failed"}))
-        .where(is_summary)
-        .scalar_subquery()
-        .label("index_failed"),
-        select(func.coalesce(summary["feeds"].contains([{"ok": False}]), False))
-        .where(is_summary)
-        .scalar_subquery()
-        .label("feeds_failed"),
     )
     return _rows(conn, statement)[0]
 
