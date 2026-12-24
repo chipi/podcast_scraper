@@ -103,13 +103,17 @@ def maps_check(conn, items):
 def turns_check(conn, cut_items):
     from podcast_scraper import stage_hooks
 
-    picked = conn.execute(
-        text(
-            "SELECT s.item_id FROM corpus.item_sidecars s WHERE s.kind = 'turns'"
-            " AND NOT (s.item_id = ANY(:cut)) ORDER BY s.item_id LIMIT :n"
-        ),
-        {"cut": sorted(cut_items), "n": TURNS_SAMPLE},
-    ).scalars().all()
+    picked = (
+        conn.execute(
+            text(
+                "SELECT s.item_id FROM corpus.item_sidecars s WHERE s.kind = 'turns'"
+                " AND NOT (s.item_id = ANY(:cut)) ORDER BY s.item_id LIMIT :n"
+            ),
+            {"cut": sorted(cut_items), "n": TURNS_SAMPLE},
+        )
+        .scalars()
+        .all()
+    )
     same = 0
     for item in picked:
         stored = conn.execute(
@@ -141,12 +145,17 @@ def turns_check(conn, cut_items):
             ),
             {"i": item, "d": raw_doc},
         ).all()
-        doc, how = stage_hooks.turns_document_from_rows(seg_rows, meta.language, meta.transcript_path)
+        doc, how = stage_hooks.turns_document_from_rows(
+            seg_rows, meta.language, meta.transcript_path
+        )
         equal = doc is not None and json.dumps(doc, sort_keys=True) == json.dumps(
             stored, sort_keys=True
         )
         same += equal
-        print(f"bar 6 uncut item {item}: derived {'none (' + how + ')' if doc is None else 'yes'}; equal {equal}")
+        print(
+            f"bar 6 uncut item {item}: derived {'none (' + how + ')' if doc is None else 'yes'};"
+            f" equal {equal}"
+        )
     print(f"bar 6: {same} of {len(picked)} uncut items reproduce their stored turns")
 
 
@@ -186,10 +195,14 @@ def main(public: Path, common: Path) -> int:
             models = conn.execute(
                 text(
                     "SELECT model, count(*) FROM corpus.embeddings"
-                    " WHERE kind IN ('transcript', 'insight', 'quote') GROUP BY model ORDER BY 2 DESC"
+                    " WHERE kind IN ('transcript', 'insight', 'quote')"
+                    " GROUP BY model ORDER BY 2 DESC"
                 )
             ).all()
-            print("embedding models (transcript, insight, quote rows):", [(str(a), int(b)) for a, b in models])
+            print(
+                "embedding models (transcript, insight, quote rows):",
+                [(str(a), int(b)) for a, b in models],
+            )
             before = docs_by_key(conn, items, settings)
             try:
                 rows.apply_dry_run(conn, m.AsrLoopsCutMigration(), {})
@@ -207,11 +220,16 @@ def main(public: Path, common: Path) -> int:
                 print(f"M1 model {model}:")
                 for kind in sorted({k for k, _ in tb} | {k for k, _ in ta}):
                     b = {c: tb[(kind, c)] for c in ("current", "stale", "missing") if tb[(kind, c)]}
-                    a = {c: ta[(kind, c)] for c in ("current", "stale", "missing", "orphaned") if ta[(kind, c)]}
+                    a = {
+                        c: ta[(kind, c)]
+                        for c in ("current", "stale", "missing", "orphaned")
+                        if ta[(kind, c)]
+                    }
                     print(f"  {kind}: before {b}; after {a}")
                 for (kind, cls), objs in sorted(ia.items()):
                     was_current = [
-                        o for o in objs
+                        o
+                        for o in objs
                         if (kind, o) in before and stored.get((kind, o)) == before[(kind, o)][1]
                     ]
                     print(

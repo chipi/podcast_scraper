@@ -8,7 +8,8 @@ and after). Each vector's chunk, before the apply, is classed against it: before
 it, or after it. For a stale vector, also: whether its new text equals some before-chunk's text
 of the item (the same text, at another index). Ids and counts only; no text is printed.
 
-    env PYTHONPATH=<public wt>/src:<this dir> TMPDIR=<scratch> python m1_breakdown.py PUBLIC_WT COMMON_WT
+    env PYTHONPATH=<public wt>/src:<this dir> TMPDIR=<scratch> \
+        python m1_breakdown.py PUBLIC_WT COMMON_WT
 """
 
 import json
@@ -35,7 +36,12 @@ def transcript_docs(conn, items, settings):
     for item_id, _natural in items:
         for doc_id, body, meta in item_docs_from_rows(conn, item_id, **settings):
             if meta.get("doc_type") == "transcript":
-                out[doc_id] = (item_id, text_hash(body), meta.get("char_start"), meta.get("char_end"))
+                out[doc_id] = (
+                    item_id,
+                    text_hash(body),
+                    meta.get("char_start"),
+                    meta.get("char_end"),
+                )
     return out
 
 
@@ -74,7 +80,12 @@ def main(public: Path, common: Path) -> int:
     engine = create_engine(normalize_url(gate85.migrator_url()), pool_size=1, max_overflow=0)
     try:
         with engine.connect() as conn:
-            print("database:", conn.execute(text("SELECT current_database()")).scalar(), "model:", model)
+            print(
+                "database:",
+                conn.execute(text("SELECT current_database()")).scalar(),
+                "model:",
+                model,
+            )
             items = conn.execute(
                 text(
                     "SELECT item_id, natural_id, language FROM corpus.content_items"
@@ -90,7 +101,7 @@ def main(public: Path, common: Path) -> int:
             bodies_after = {i: analysis_body(conn, i, lang) for i, _n, lang in items}
             after = transcript_docs(conn, [(i, n) for i, n, _l in items], settings)
             ids = sorted(set(before) | set(after))
-            stored = dict(
+            stored: dict = dict(
                 conn.execute(
                     text(
                         "SELECT object_id, text_hash FROM corpus.embeddings"
@@ -108,8 +119,8 @@ def main(public: Path, common: Path) -> int:
     hashes_before = defaultdict(set)
     for _doc, (item, h, _a, _b) in before.items():
         hashes_before[item].add(h)
-    classes = Counter()
-    per_item = defaultdict(Counter)
+    classes: Counter = Counter()
+    per_item: defaultdict = defaultdict(Counter)
     listing = defaultdict(list)
     outside = 0
     for doc, (item, h, a, b) in before.items():
@@ -121,10 +132,18 @@ def main(public: Path, common: Path) -> int:
         if item not in cut_items:
             outside += 1
         r0, r1 = regions[item]
-        where = "before the cut region" if b <= r0 else "after the cut region" if a >= r1 else "overlapping it"
+        where = (
+            "before the cut region"
+            if b <= r0
+            else "after the cut region" if a >= r1 else "overlapping it"
+        )
         how = ""
         if kind == "stale":
-            how = "; new text is another before-chunk's" if after[doc][1] in hashes_before[item] else "; new text is new"
+            how = (
+                "; new text is another before-chunk's"
+                if after[doc][1] in hashes_before[item]
+                else "; new text is new"
+            )
         classes[(kind, where + how)] += 1
         per_item[item][kind] += 1
         listing[(kind, where)].append(doc.rsplit(":", 1)[-1] if ":" in doc else doc)
@@ -134,7 +153,10 @@ def main(public: Path, common: Path) -> int:
     print("items with any:", len(per_item))
     for item in sorted(per_item):
         r0, r1 = regions[item]
-        print(f"  item {item}: {dict(per_item[item])}; cut region [{r0}, {r1}) of {len(bodies_before[item])}")
+        print(
+            f"  item {item}: {dict(per_item[item])}; cut region [{r0}, {r1})"
+            f" of {len(bodies_before[item])}"
+        )
     unchanged = sum(1 for i in cut_items if bodies_before[i] == bodies_after[i])
     print("items whose analysis body did not change:", unchanged)
     return 0
