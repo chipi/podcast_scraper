@@ -27,6 +27,7 @@ or ``-`` when Common is installed (prod's image).
 """
 
 import ast
+import hashlib
 import json
 import os
 import re
@@ -110,6 +111,34 @@ def listed_from_out(path):
     return listed
 
 
+def public_key(key):
+    """A vector's key as the repo's files name it: a transcript chunk's id embeds its item's feed
+    scope, so it is published as ``sha256:<hex>`` of the id; other kinds as they are."""
+    kind, obj = key
+    if kind == "transcript" and not obj.startswith("sha256:"):
+        return kind, "sha256:" + hashlib.sha256(obj.encode("utf-8")).hexdigest()
+    return kind, obj
+
+
+def stored_rows_public(conn, keys, model):
+    """``stored_rows`` for keys in :func:`public_key`'s form: a transcript vector is found by the
+    sha256 of its id, computed in SQL, so an orphan whose document is gone is found too."""
+    plain = {k for k in keys if not k[1].startswith("sha256:")}
+    found = stored_rows(conn, plain, model)
+    hashed = sorted(k[1][len("sha256:") :] for k in keys if k[1].startswith("sha256:"))
+    if hashed:
+        for digest, h in conn.execute(
+            text(
+                "SELECT encode(sha256(convert_to(object_id, 'UTF8')), 'hex'), text_hash"
+                " FROM corpus.embeddings WHERE model = :m AND kind = 'transcript'"
+                " AND encode(sha256(convert_to(object_id, 'UTF8')), 'hex') = ANY(:d)"
+            ),
+            {"m": model, "d": hashed},
+        ):
+            found[("transcript", "sha256:" + digest)] = h
+    return found
+
+
 def check_listed(docs, stored, listed):
     """Whether the index step resolved every listed vector. ``docs`` and ``stored`` map
     ``(kind, object_id)`` to a ``text_hash`` (the document's now, the stored vector's). A listed
@@ -179,8 +208,12 @@ def read_only_main(source, common, out_path):
                 ),
                 {"i": ids},
             ).all()
-            docs = {k: h for k, (_i, h) in docs_by_key(conn, items, settings).items() if k in keys}
-            stored = stored_rows(conn, keys, build["model_id"])
+            docs = {
+                pk: h
+                for k, (_i, h) in docs_by_key(conn, items, settings).items()
+                if (pk := public_key(k)) in keys
+            }
+            stored = stored_rows_public(conn, keys, build["model_id"])
             conn.rollback()
     finally:
         engine.dispose()
@@ -350,7 +383,8 @@ def main(public: Path, common: Path) -> int:
                     ]
                     print(
                         f"  after {kind} {cls}: {len(objs)}; of them current before the apply"
-                        f" (0085's): {len(was_current)} {sorted(was_current)}"
+                        f" (0085's): {len(was_current)}"
+                        f" {sorted(public_key((kind, o))[1] for o in was_current)}"
                     )
             maps_check(conn, sorted(m.REBUILT_MAPS))
             turns_check(conn, {i for i, _ in items})

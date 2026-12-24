@@ -4,10 +4,11 @@ and its verdict on each. No database.
     env PYTHONPATH=<public wt>/src:<this dir> python -m pytest test_post_apply_checks.py
 """
 
+import hashlib
 from pathlib import Path
 
 import pytest
-from post_apply_checks import check_listed, listed_from_out
+from post_apply_checks import check_listed, listed_from_out, public_key
 
 HERE = Path(__file__).parent
 
@@ -22,6 +23,23 @@ def test_the_committed_output_lists_0085s_own_rows():
         ("orphaned", "quote"): 7,
     }
     assert ("insight", "insight:1595804c96e8b666") in listed[("orphaned", "insight")]
+
+
+def test_the_committed_outputs_name_no_chunk_by_its_raw_id():
+    # A chunk id embeds the item's feed scope; the repo holds its sha256 instead.
+    for name in ("post_apply_checks.out", "post_apply_checks_read_only_rhx.out"):
+        assert "chunk:" not in (HERE / name).read_text(encoding="utf-8"), name
+    listed = listed_from_out(HERE / "post_apply_checks.out")
+    assert all(obj.startswith("sha256:") for _k, obj in listed[("stale", "transcript")])
+
+
+def test_a_transcript_key_is_published_as_the_sha256_of_its_id():
+    raw = ("transcript", "chunk:scope:3")
+    assert public_key(raw) == (
+        "transcript",
+        "sha256:" + hashlib.sha256(b"chunk:scope:3").hexdigest(),
+    )
+    assert public_key(("insight", "insight:ab")) == ("insight", "insight:ab")
 
 
 def test_a_reader_rejects_an_output_with_no_listed_rows(tmp_path):
