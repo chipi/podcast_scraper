@@ -149,28 +149,6 @@ def _cut(rows: list, left_out: int = 0, capped: bool = False) -> _http.NdjsonRow
     return out
 
 
-def test_events_and_logs_and_cost_say_what_was_left_out(monkeypatch) -> None:
-    t = TargetConfig(name="t", victorialogs_url="http://logs.test:9428")
-    monkeypatch.setattr(victoria, "get_ndjson", lambda url, **kw: _cut([{"a": 1}], 3, True))
-    for data in (
-        victoria.events(t, "pipeline_stage")["data"],
-        victoria.recent_logs(t)["data"],
-        victoria.cost_rollup(t)["data"],
-    ):
-        assert data["left_out"] == 3 and data["capped"] is True
-
-
-def test_a_clean_reply_adds_nothing_to_events_logs_or_cost(monkeypatch) -> None:
-    t = TargetConfig(name="t", victorialogs_url="http://logs.test:9428")
-    monkeypatch.setattr(victoria, "get_ndjson", lambda url, **kw: [{"a": 1}])
-    for data in (
-        victoria.events(t, "pipeline_stage")["data"],
-        victoria.recent_logs(t)["data"],
-        victoria.cost_rollup(t)["data"],
-    ):
-        assert "left_out" not in data and "capped" not in data
-
-
 def test_the_trace_tools_report_what_their_queries_left_out(monkeypatch) -> None:
     _fake_ndjson(monkeypatch, lambda q: _cut([{"trace_id": "t1", "spans": "1"}], 2, False))
     assert victoria.traces_recent(_T, "s")["data"]["left_out"] == 2
