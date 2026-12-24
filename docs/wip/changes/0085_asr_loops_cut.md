@@ -1221,6 +1221,8 @@ times in the treated outputs. Insight 113090's appears in neither, because it is
 
 **Outcome (2026-12-24):** the gate on `rhx_clone_rebuild4` at the registration commit f10c97fc4 (clean tree), rolled back: `rows_changed` 16625, `code_digest` `bee2c990…`, equal to `outcome_hook.migration_digest(AsrLoopsCutMigration())` on this tree. `src/podcast_scraper/upgrade/outcomes/0085_asr_loops_cut.json`, outcome 7607e6cd8a376e3d26b45e18b26f44a1af6e65132082d49d15525638ceb4f0b2.
 
+**Outcome (2026-12-24, after Ingestion's index-memory cuts):** the cuts (7d37f240d, b3929aa35) change `search.news_index`, `search.two_tier_indexer` and `search.two_tier_rows`, which are in 0085's code digest closure, so the outcome was rebuilt (Database, on Public's yes). The gate (`gate85.py`, Common 9c76163e) on `rhx_clone_rebuild4` at c73da8efe (clean tree), rolled back: `rows_changed` 16625, `code_digest` `6b4507aa…`. Against the report it replaces, `plan_sha256`, `rows_changed`, `rows_changed_by_table` and all 48 `apply_counts` are equal; only `code`, `code_digest` and `measured_at` differ. Outcome c76086b06599aec7a2e37e62b494597103633b9c1c62dbaa0d61636b361b9a7f. It replaces outcome 7607e6cd.
+
 ## 9. Operator review
 
 _TODO._
