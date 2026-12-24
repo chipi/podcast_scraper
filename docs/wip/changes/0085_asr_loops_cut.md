@@ -1049,6 +1049,11 @@ Operator accepted: 2026-12-24 item 2565 (served 0, unusable, no episode bundle) 
 enrichment fingerprints the CLI cannot bring current; bar 7's "all 134 current" holds for 133. Asked and answered in
 the eval chat.
 
+Operator accepted: 2026-12-24 bar 4 as passed with 44 unedited segments per variant (raw and ad-free) that differ by one
+appended newline: each is its document's new last segment after the old last one was cut, and the body's final newline
+moves onto it (m0085 at 575429d0b, line 374, as in m0082). Their words and leading space are unchanged; Public's
+row-by-row check lists them by (document, seq). Asked and answered in the eval chat.
+
 ### Not covered by these bars
 
 - Prod: its rows, its installed packages and its enrichment profile. The apply-time refusals
