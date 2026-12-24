@@ -1976,8 +1976,8 @@
     "num_speakers": 3,
     "resolved_labels": [
       "SPEAKER_00",
-      "SPEAKER_01",
-      "SPEAKER_02"
+      "SPEAKER_02",
+      "Élodie Chevalier"
     ],
     "speaker_record": [
       {
@@ -1990,13 +1990,13 @@
         "voice_type": "unidentified"
       },
       {
-        "named": false,
-        "reason": "no self-introduction in own turns and no guests were detected for this episode",
-        "resolved_name": "SPEAKER_01",
-        "role": "unknown",
-        "source": "raw",
+        "named": true,
+        "reason": null,
+        "resolved_name": "Élodie Chevalier",
+        "role": "guest",
+        "source": "introduced",
         "voice": "SPEAKER_01",
-        "voice_type": "unidentified"
+        "voice_type": "person"
       },
       {
         "named": false,
