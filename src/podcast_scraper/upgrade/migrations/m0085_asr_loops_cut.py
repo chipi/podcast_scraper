@@ -121,7 +121,7 @@ EXPECTED_COUNTS: Dict[str, int] = {
     "insight_support": 7,
     "insight_attribution": 1,
     "insight_mentions": 20,
-    "untranscribed_entries": 32,
+    "untranscribed_entries": 30,
     "admaps_written": 134,
     "admaps_rebuilt": 2,
     "admap_ranges_shrunk": 2,

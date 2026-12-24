@@ -2441,7 +2441,7 @@ def test_the_shipped_constants_are_the_records_integers_and_ids() -> None:
         expected["insight_attribution"],
         expected["insight_mentions"],
     ) == (7, 1, 20)
-    assert expected["untranscribed_entries"] == 32
+    assert expected["untranscribed_entries"] == 30
     assert (expected["admaps_written"], expected["admaps_rebuilt"]) == (134, 2)
     assert expected["items_left_at_cap"] == 0
     assert (expected["admap_ranges_shrunk"], expected["timing_words_removed"]) == (2, 2913)

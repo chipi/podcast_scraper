@@ -3,8 +3,11 @@ same edits on the ad-free rows matched by times and text) and every row it reach
 
 Per document (raw, ad-free): segments dropped, trimmed, and renumbered (a seq that changes because
 an earlier segment was dropped); evidence rows and search chunks that overlap a cut segment and
-those after one (their seqs or offsets move); documents rewritten. Per round in the middle of an
-episode (the rule's ``at_frac`` below ``END_FRACTION``): one ``untranscribed_speech`` entry.
+those after one (their seqs or offsets move); documents rewritten. Per distinct audio window of
+the rounds in the middle of an episode (the rule's ``at_frac`` below ``END_FRACTION``): one
+``untranscribed_speech`` entry. A window is the stretch's first segment's start to its last
+segment's end, as the migration builds it; two rounds in one segment name one window (Eval,
+2026-12-24: 3407 and 3484).
 Evidence overlapping a cut is checked against the 7 quotes ruled for deletion.
 
     python predict_0085.py LOOPS_DIR OUT.json
@@ -57,11 +60,16 @@ def main(loops_dir: Path, out_path: Path) -> None:
                 left.append((i, res.left, res.left_stretch))
             # The raw seqs each round edits, as the original seqs (a seq is kept until renumbering).
             edits = {}
-            for k, rnd in enumerate(res.rounds, 1):
-                edits.update(rnd.plan)
-                if rnd.loop.at_frac < asr_loops.END_FRACTION:
-                    mid_entries.append((i, k))
             orig = {r.seq: r for r in rows["raw"]}
+            current = list(raw)
+            for k, rnd in enumerate(res.rounds, 1):
+                if not rnd.loop.at_end:
+                    words = asr_loops.segment_words(current)
+                    a, b = orig[words[rnd.first].seq], orig[words[rnd.last].seq]
+                    start = round((a.start_ms or 0) / 1000, 3)
+                    mid_entries.append((i, k, start, max(start, round((b.end_ms or 0) / 1000, 3))))
+                edits.update(rnd.plan)
+                current = asr_loops.apply_plan(current, rnd.plan)
             adf_by = {(r.start_ms, r.end_ms, r.text): r.seq for r in rows.get("adfree", [])}
             per_doc = {"raw": edits}
             per_doc["adfree"] = {
@@ -100,8 +108,9 @@ def main(loops_dir: Path, out_path: Path) -> None:
     engine.dispose()
     result = {
         "counts": dict(sorted(tot.items())),
-        "untranscribed_entries": len(mid_entries),
-        "untranscribed_by_round": dict(Counter(k for _, k in mid_entries)),
+        "untranscribed_entries": len({(i, s, e) for i, _k, s, e in mid_entries}),
+        "untranscribed_mid_rounds": len(mid_entries),
+        "untranscribed_by_round": dict(Counter(k for _i, k, _s, _e in mid_entries)),
         "evidence_over_cut": sorted(overlap_evidence),
         "evidence_over_cut_not_ruled": sorted(overlap_evidence - RULED_EVIDENCE),
         "ruled_not_over_cut": sorted(RULED_EVIDENCE - overlap_evidence),

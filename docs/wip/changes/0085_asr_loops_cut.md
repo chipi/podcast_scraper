@@ -414,7 +414,8 @@ clone dry run.** The same probes re-run with the C11 code, not a run of the migr
   6,890, words removed 6,926 → 6,891; later rounds 9 on 6 items → 10 on 7; raw 884 → 881
   dropped, 55 → 56 trimmed, 3,274 → 3,189 renumbered; ad-free 878 → 875, 53 → 54, 3,249 →
   3,164; timing words wholly cut 2,942 → 2,913. Evidence and chunks over and after a cut,
-  untranscribed entries (32), the ruled insights and quotes, and the ad maps do not move.
+  untranscribed entries (30 windows from 32 mid-episode rounds, restated below), the ruled
+  insights and quotes, and the ad maps do not move.
 
 On `rhx_clone_rebuild4`, from `0085_asr_loops_cut/rounds.py` and `predict_0085.py` (the planned cut
 in memory, read-only). Written before the migration exists. The detector port, `exact_stretch`,
@@ -430,7 +431,7 @@ episodes, publisher transcripts, articles. A segment of a reached item is edited
 | --- | --- | --- |
 | L1 loop words served (raw), cut by round | 6,673 in the rule's stretches | 6,925 in the stretches cut: round 1 6,673; later rounds 252 (9 rounds on 6 items). Words removed (`removed_check.py`): 6,926, which is these less 3 label words kept (687 r1, 2325 r1, 2565 r2) plus 4 label words of dropped segments outside the stretches (687 r1, 2565 r1) |
 | L2 items the rule flags | 134 | 0 (item 687's fourth stretch, words 141-160, 20 words, is cut in round 4) |
-| L3 round-1 mid-episode windows without an `untranscribed_speech` entry | 24 of 24 | 0; 32 entries added in all (round 1: 24, round 2: 5, round 3: 2, round 4: 1) |
+| L3 round-1 mid-episode windows without an `untranscribed_speech` entry | 24 of 24 | 0; 30 entries added in all, one per distinct window of the 32 mid-episode rounds (round 1: 24, round 2: 5, round 3: 2, round 4: 1); on 3407 and 3484 two rounds trim one segment and name one window |
 | L4 GI quotes over loop text | 7 on 7 insights | 0: evidence 130326, 152009, 221456, 221458, 221483, 240689 and 288188 deleted; insights 147669 and 113090 deleted (no support left) |
 
 The later rounds, by item and round (words): 273 r2 (15); 687 r2 (48), r3 (46), r4 (20); 2565
@@ -552,7 +553,7 @@ JSONB column's keys on the 134 items (per sidecar kind and enricher). Then `surf
 | `podcast_word_timings.words` | one list per raw segment: `[start, end, word, p]` | yes, 123 raw documents | dropped segments' lists removed and the list re-indexed; trimmed segments' wholly cut words removed |
 | `podcast_ad_maps.body` | `source_length`, `chars_removed`, `excised_ranges` (raw character ranges) and `excised_texts`, pre- and post-roll cut points | yes, all 134 maps | `source_length` less the removed characters; each range and cut point after a cut shifts by the characters removed before it; items 503 and 2601 shrink range 2; items 273 and 2974 are first rebuilt from the current documents (below) |
 | `item_sidecars` kind `turns` | `segment_idx` lists, `char_start`/`char_end` on the raw body, `source.segments_sha256` | yes, 132 | re-derived for the cut items through `stage_hooks.turns_document_from_rows` (below) |
-| `item_sidecars` kind `asr` | times only (`untranscribed_speech`, `stretched_words`, `unpunctuated_windows`) | 32 entries added | times are unchanged by the cut |
+| `item_sidecars` kind `asr` | times only (`untranscribed_speech`, `stretched_words`, `unpunctuated_windows`) | 30 entries added | times are unchanged by the cut |
 | `enrichment_outputs` `insight_density`, `insight_sentiment` | insight ids; `segment` is early/mid/late by time | the 2 deleted insights' entries | the two enrichers re-run for items 1013 and 3407 (below) |
 | `item_sidecars` `bridge`, `context`, `speaker_diagnostics`; `item_nodes`, `item_entities`; `content_items` attrs | names, ids, talk time | no | no seq, offset or length |
 
@@ -810,9 +811,9 @@ among its segment's words; every excised range covers the same raw text before a
 word-timings list's length equals its document's new raw segment count, on all 123.
 
 **Not yet split, and given by the dry run:** the 156 chunks into rebounded and deleted; the
-receipts per table; the number of `asr` sidecar rows the 32 `untranscribed_speech` entries go
-into (one entry per mid-episode round, so an item with several gets several; the row count is
-not measured).
+receipts per table; the number of `asr` sidecar rows the 30 `untranscribed_speech` entries go
+into (one entry per distinct window of the mid-episode rounds, so an item with several gets
+several; the row count is not measured).
 
 **Trade-rule moves:** none. This change names no voice and hides no insight beyond the 2 above.
 
@@ -884,11 +885,25 @@ before the clone dry run.** The dry run reproduces §4's amendment exactly:
 - stretch words 6,890, words removed 6,891;
 - raw 881 dropped, 56 trimmed, 3,189 renumbered; ad-free 875, 54, 3,164;
 - later rounds 10 on 7 items, per item as listed; timing words wholly cut 2,913;
-- untranscribed entries 32; the 2 insights and 7 quotes with 7 support, 1 attribution and 20
-  mention rows; ad maps written 134; evidence and chunks as listed; the enrichment stale set.
+- untranscribed entries 30 (restated below); the 2 insights and 7 quotes with 7 support, 1
+  attribution and 20 mention rows; ad maps written 134; evidence and chunks as listed; the
+  enrichment stale set.
 
 Off by one, and the record comes back here. Rule 2's partial-tail count is 0 after the cut, and
 rule 1 lists 0 stretches across a join. Both are reported in the gate report.
+
+**Bar 2's untranscribed entries, restated 2026-12-24 (eval, the operator's go in the eval chat),
+32 → 30.** The clone's rolled-back gate (d35bef779 with the held registration, Common 9c76163e)
+refused with `untranscribed_entries 30 (expected 32)`; every other pinned count equalled the
+record. The migration adds one entry per audio window an item does not already hold
+(`m0085_asr_loops_cut.py` `_plan_asr`), and `predict_0085.py` had counted one per mid-episode
+round. On two items two rounds trim the same single segment, so both name its window: 3407 seg
+105 (542.08-569.58 s; rounds at words 1108-1185 and 1124-1152) and 3484 seg 76 (429.62-454.64 s;
+words 1101-1148 and 1041-1082), both among the later-round stretches the operator judged junk.
+Two entries would count those seconds twice in `untranscribed_speech_s`. `predict_0085.py` now
+builds each window as the migration does and counts distinct windows: 30, from 32 mid-episode
+rounds (24 + 5 + 2 + 1), on `rhx_clone_rebuild4` read-only from the loops files above. The
+migration's pinned `untranscribed_entries` is 30.
 
 **Two more conditions for the gate report (eval, 2026-12-24):**
 
