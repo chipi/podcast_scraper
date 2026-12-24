@@ -23,6 +23,7 @@ REASON_EMBEDDING_MODEL_MISMATCH = "embedding_model_mismatch"
 REASON_EMBEDDING_PROVIDER_MISMATCH = "embedding_provider_mismatch"
 REASON_CORPUS_SEARCH_PARENT_HINT = "corpus_search_parent_hint"
 REASON_MULTI_FEED_BATCH_INCOMPLETE = "multi_feed_batch_incomplete"
+REASON_CORPUS_INDEX_FAILED = "corpus_index_failed"
 
 
 def _parse_index_last_updated_epoch(iso_str: str) -> Optional[float]:
@@ -91,7 +92,13 @@ def compute_index_staleness(
 
     recommend = False
 
-    if state["batch_ok"] is False:
+    # overall_ok is false for a failed feed or a failed index build; each has its own reason, and
+    # only the index's says the index is stale (the Database session, 2026-12-24).
+    index_failed = state.get("index_failed") is True
+    if index_failed:
+        reasons.append(REASON_CORPUS_INDEX_FAILED)
+        recommend = True
+    if state["batch_ok"] is False and (not index_failed or state.get("feeds_failed") is True):
         reasons.append(REASON_MULTI_FEED_BATCH_INCOMPLETE)
 
     if not index_available:

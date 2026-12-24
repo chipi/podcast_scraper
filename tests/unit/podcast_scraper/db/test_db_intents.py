@@ -1617,3 +1617,36 @@ def test_the_index_source_state_is_the_newest_served_podcast_write_and_the_run_s
     assert len(seen) == 1
     assert (state["newest"], state["has_items"], state["batch_ok"]) == (T0, True, False)
     conn.rollback()
+
+
+def test_the_index_source_state_tells_a_failed_index_from_a_failed_feed(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """A run summary says ``corpus_index: "failed"`` when the index build failed and ``ok: false``
+    on a feed row when a feed failed; ``overall_ok`` is false for either. The staleness check
+    names each by its own reason, so the intent reads both, still in one statement."""
+    from sqlalchemy import delete
+
+    from podcast_scraper.db.schema import corpus_meta
+
+    empty = intents.index_source_state(conn, viewer=Viewer.ADMIN)
+    assert (empty["index_failed"], empty["feeds_failed"]) == (None, None)
+
+    def state_of(summary: dict[str, Any]) -> tuple[Any, Any, Any]:
+        conn.execute(delete(corpus_meta).where(corpus_meta.c.key == "corpus_run_summary"))
+        conn.execute(insert(corpus_meta).values(key="corpus_run_summary", value=summary))
+        with _statements(conn) as seen:
+            state = intents.index_source_state(conn, viewer=Viewer.ADMIN)
+        assert len(seen) == 1
+        return state["batch_ok"], state["index_failed"], state["feeds_failed"]
+
+    ok_feed = {"feed_url": "https://a.example/feed.xml", "ok": True}
+    failed_feed = {"feed_url": "https://b.example/feed.xml", "ok": False}
+    index_only = {"overall_ok": False, "corpus_index": "failed", "feeds": [ok_feed]}
+    assert state_of(index_only) == (False, True, False)
+    feed_only = {"overall_ok": False, "feeds": [ok_feed, failed_feed]}
+    assert state_of(feed_only) == (False, False, True)
+    both = {"overall_ok": False, "corpus_index": "failed", "feeds": [failed_feed]}
+    assert state_of(both) == (False, True, True)
+    assert state_of({"overall_ok": True, "feeds": [ok_feed]}) == (True, False, False)
+    conn.rollback()
