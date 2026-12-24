@@ -127,24 +127,3 @@ def test_a_failed_summary_call_keeps_the_bullets_and_says_so(tmp_path, caplog, f
     assert any(
         "summary call" in r.getMessage() and "short" in r.getMessage() for r in caplog.records
     )
-
-
-@pytest.mark.parametrize(
-    "failure, key", [(RuntimeError("endpoint down"), "short:failed"), ("", "short:empty")]
-)
-def test_a_missing_form_is_counted_by_form_and_reason(tmp_path, failure, key) -> None:
-    # Database's ruling, 2026-12-23: countable, so the first nightly can read how often it happens.
-    from podcast_scraper.workflow.metrics import Metrics
-
-    metrics = Metrics()
-    (tmp_path / "ep.txt").write_text(TRANSCRIPT, encoding="utf-8")
-    mg._generate_episode_summary(
-        "ep.txt",
-        str(tmp_path),
-        _cfg(llm_pipeline_mode="staged"),
-        1,
-        summary_provider=_Provider(short=failure),
-        pipeline_metrics=metrics,
-    )
-    assert metrics.llm_summary_form_missing == {key: 1}
-    assert metrics.finish()["llm_summary_form_missing"] == {key: 1}

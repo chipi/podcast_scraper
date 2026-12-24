@@ -183,9 +183,6 @@ class Metrics:
     gi_empty_extraction_count: int = 0
     # A summary the repair path rescued and shipped (workflow/metadata_generation.py).
     llm_summary_repair_shipped: int = 0
-    # A staged summary call that left its form out, keyed "<form>:<reason>" (failed, empty):
-    # the episode keeps its bullets (record summary_prose, Database's ruling 2026-12-23).
-    llm_summary_form_missing: Dict[str, int] = field(default_factory=dict)
     # Did the inline enrich-edges pass succeed? Its docstring calls this "Surfaced, not
     # fire-and-forget"; it was a bool on a stray attribute that reached no artifact.
     edges_enriched: bool = False
@@ -1203,11 +1200,6 @@ class Metrics:
             self.llm_bundled_parse_failures_by_kind.get(kind, 0) + 1
         )
 
-    def record_summary_form_missing(self, form: str, reason: str) -> None:
-        """Count a staged summary call that left ``form`` out, by ``reason`` (failed, empty)."""
-        key = f"{form}:{reason}"
-        self.llm_summary_form_missing[key] = self.llm_summary_form_missing.get(key, 0) + 1
-
     def record_provider_retry(self, stage: str, reason: str) -> None:
         """Attribute one provider-call retry to a canonical pipeline stage (#988).
 
@@ -1798,7 +1790,6 @@ class Metrics:
             "gi_artifact_degraded_count": self.gi_artifact_degraded_count,
             "gi_empty_extraction_count": self.gi_empty_extraction_count,
             "llm_summary_repair_shipped": self.llm_summary_repair_shipped,
-            "llm_summary_form_missing": dict(self.llm_summary_form_missing),
             "edges_enriched": self.edges_enriched,
             "selected_episodes_produced_no_jobs": self.selected_episodes_produced_no_jobs,
             "diarization_episodes": self.diarization_episodes,

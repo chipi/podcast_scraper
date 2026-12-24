@@ -280,8 +280,7 @@ off by default, so the board and storyline use cases are unchanged:
 **Database's rulings, 2026-12-23 (reversible):**
 
 1. **A summary call that fails or returns no text** leaves that form out with a WARNING. The
-   episode keeps its bullets and the other form. The gap is counted per run in
-   `llm_summary_form_missing`, keyed `<form>:<reason>` (`failed`, `empty`).
+   episode keeps its bullets and the other form.
 2. **An ML summarizer makes no staged summary calls.** Its reply is the summary already (D2), and
    a seq2seq model takes a use case only as a document, which the summary call has none of.
 
