@@ -6,8 +6,9 @@ Three backends the legacy sources don't speak:
   ``pipeline_stage`` / ``search_query``) + container logs; a streaming newline-delimited-JSON query
   API. The self-hosted logs backend for this deployment (there is no Grafana-Cloud Loki).
 - **VictoriaMetrics** (PromQL, ``/api/v1/query``) — RED / resource metrics. No source existed.
-- **VictoriaTraces** (Jaeger API, ``/select/jaeger/api/*``) — general request/span traces for the
-  API + pipeline services (vs Langfuse, which only sees LLM calls).
+- **VictoriaTraces** (its LogsQL API over spans, ``/select/logsql/query``) — trace summaries and a
+  capped one-trace drill-down for the API + pipeline services (vs Langfuse, which only sees LLM
+  calls). Never the Jaeger API's whole traces: see the VictoriaTraces section below.
 
 Auth is an optional bearer (``victoria_token``) if the tailnet endpoints are fronted by one.
 All functions return the shared ``ok``/``err`` envelope and degrade gracefully when unconfigured.
@@ -15,8 +16,6 @@ All functions return the shared ``ok``/``err`` envelope and degrade gracefully w
 
 from __future__ import annotations
 
-import json
-import time
 from typing import Optional
 
 from .._http import get_json, get_ndjson
@@ -279,28 +278,102 @@ def red_metrics(
     )
 
 
-# --- VictoriaTraces (Jaeger API) ---------------------------------------------------
+# --- VictoriaTraces (its LogsQL API over spans) -------------------------------------
+#
+# Never a whole trace. The Jaeger API (``/select/jaeger/api/traces``) returns every span of every
+# trace it lists, and a podcast-pipeline trace holds about 15,000 spans (each board_summarizer
+# cycle, every 5 minutes, and each nightly): the 24 h limit=10 reply was 145 MB on 2026-12-24,
+# parsing a 100 MB one peaks at 661 MiB, and player-obs-1 (512 MiB) was OOM-killed four times that
+# morning. VictoriaTraces answers LogsQL over its spans (one row per span, ``parent_span_id`` empty
+# on a root), so the server counts and the reply holds a fixed number of rows.
+
+#: Spans a single-trace drill-down returns: every error span and the root first, then the longest.
+TRACE_SPAN_CAP = 200
+#: Characters kept of one span value: a pipeline span's ``db.statement`` ran to 252,885 on
+#: 2026-12-24, and capped at this the 200 spans of a board_summarizer trace were 254 KB.
+TRACE_VALUE_CAP = 2000
+
+_SPAN_FIELDS = (
+    "trace_id, span_id, parent_span_id, name, start_time_unix_nano, duration, status_code"
+)
+
+
+def _span_rows(target: TargetConfig, query: str, limit: int) -> list:
+    url = f"{target.victoriatraces_url.rstrip('/')}/select/logsql/query"  # type: ignore[union-attr]
+    return get_ndjson(
+        url,
+        params={"query": query, "limit": max(limit, 1)},
+        headers=_headers(target),
+        timeout=target.timeout,
+    )
+
+
+def _int(value: object) -> int:
+    try:
+        return int(value)  # type: ignore[call-overload,no-any-return]
+    except (TypeError, ValueError):
+        return 0
+
+
+def _capped(value: object) -> object:
+    if isinstance(value, str) and len(value) > TRACE_VALUE_CAP:
+        return f"{value[:TRACE_VALUE_CAP]}… [{len(value)} chars]"
+    return value
+
+
+def _trace_summaries(target: TargetConfig, roots: list, window: str) -> list:
+    """One row per root: its trace's id, root operation, start, duration, span and error counts."""
+    ids = [r["trace_id"] for r in roots if r.get("trace_id")]
+    if not ids:
+        return []
+    counts = {
+        row.get("trace_id"): row
+        for row in _span_rows(
+            target,
+            f"_time:{window} trace_id:in({', '.join(_q(i) for i in ids)})"
+            " | stats by (trace_id) count() spans, count() if (status_code:=2) errors",
+            len(ids),
+        )
+    }
+    out = []
+    for r in roots:
+        c = counts.get(r.get("trace_id"), {})
+        out.append(
+            {
+                "trace_id": r.get("trace_id"),
+                "root": r.get("name"),
+                "start_unix_nano": _int(r.get("start_time_unix_nano")),
+                "duration_ms": round(_int(r.get("duration")) / 1e6, 3),
+                "status_code": r.get("status_code"),
+                "spans": _int(c.get("spans")),
+                "errors": _int(c.get("errors")),
+            }
+        )
+    return out
+
+
+def _recent_roots(target: TargetConfig, filters: str, window: str, limit: int) -> list:
+    return _span_rows(
+        target,
+        f'_time:{window} {filters} parent_span_id:""'
+        f" | sort by (start_time_unix_nano desc) | limit {max(limit, 1)} | fields {_SPAN_FIELDS}",
+        limit,
+    )
 
 
 def traces_recent(
     target: TargetConfig, service: str, *, window: str = "1h", limit: int = 10
 ) -> dict:
-    """Recent traces for a Jaeger ``service.name`` (e.g. podcast-api / podcast-pipeline)."""
-    base = target.victoriatraces_url
-    if not base:
+    """The newest traces of one ``service.name`` (podcast-api / podcast-pipeline), as summaries."""
+    if not target.victoriatraces_url:
         return err(_TRACES, "victoriatraces_url not configured", configured=False)
-    end_us = int(time.time() * 1_000_000)
-    start_us = end_us - _window_seconds(window) * 1_000_000
-    url = f"{base.rstrip('/')}/select/jaeger/api/traces"
-    params = {"service": service, "limit": max(limit, 1), "start": start_us, "end": end_us}
     try:
-        data = get_json(url, params=params, headers=_headers(target), timeout=target.timeout)
+        roots = _recent_roots(target, f'"resource_attr:service.name":={_q(service)}', window, limit)
+        traces = _trace_summaries(target, roots, window)
     except Exception as exc:  # noqa: BLE001
         return err(_TRACES, f"victoriatraces query failed: {exc}")
-    traces = data.get("data") if isinstance(data, dict) else None
     return ok(
-        _TRACES,
-        {"service": service, "window": window, "count": len(traces or []), "traces": traces or []},
+        _TRACES, {"service": service, "window": window, "count": len(traces), "traces": traces}
     )
 
 
@@ -312,46 +385,63 @@ def traces_by_run(
     window: str = "24h",
     limit: int = 20,
 ) -> dict:
-    """Traces for a ``run_id`` — filters the Jaeger API by the ``run_id`` span tag.
+    """Traces for a ``run_id``, as summaries: the run→trace pivot on the current stack.
 
     The pipeline's per-episode ``episode.process`` root span stamps ``run_id`` / ``episode_id`` /
-    ``feed_id`` as attributes (``otel_init.episode_span``), so this is the run→trace pivot on the
-    current stack: an agent investigating a run gets its episode spans without needing Langfuse.
+    ``feed_id`` as attributes (``otel_init.episode_span``); VictoriaTraces keeps them as
+    ``span_attr:<name>``.
     """
-    base = target.victoriatraces_url
-    if not base:
+    if not target.victoriatraces_url:
         return err(_TRACES, "victoriatraces_url not configured", configured=False)
-    end_us = int(time.time() * 1_000_000)
-    start_us = end_us - _window_seconds(window) * 1_000_000
-    url = f"{base.rstrip('/')}/select/jaeger/api/traces"
-    params = {
-        "service": service,
-        "limit": max(limit, 1),
-        "start": start_us,
-        "end": end_us,
-        "tags": json.dumps({"run_id": run_id}),
-    }
+    filters = f'"resource_attr:service.name":={_q(service)} "span_attr:run_id":={_q(run_id)}'
     try:
-        data = get_json(url, params=params, headers=_headers(target), timeout=target.timeout)
+        traces = _trace_summaries(target, _recent_roots(target, filters, window, limit), window)
     except Exception as exc:  # noqa: BLE001
         return err(_TRACES, f"victoriatraces query failed: {exc}")
-    traces = data.get("data") if isinstance(data, dict) else None
     return ok(
-        _TRACES,
-        {"run_id": run_id, "service": service, "count": len(traces or []), "traces": traces or []},
+        _TRACES, {"run_id": run_id, "service": service, "count": len(traces), "traces": traces}
     )
 
 
-def trace_by_id(target: TargetConfig, trace_id: str) -> dict:
-    """Full span tree for one ``trace_id`` — the request-level drill-down."""
-    base = target.victoriatraces_url
-    if not base:
+def trace_by_id(target: TargetConfig, trace_id: str, *, window: str = "30d") -> dict:
+    """One trace's drill-down: its span and error counts and at most ``TRACE_SPAN_CAP`` spans.
+
+    The spans are every error span and the root, then the longest, each with its attributes; a
+    value longer than ``TRACE_VALUE_CAP`` keeps its start and says its length. ``truncated`` says
+    the trace has more spans than were returned.
+    """
+    if not target.victoriatraces_url:
         return err(_TRACE, "victoriatraces_url not configured", configured=False)
-    safe = trace_id.replace("/", "").strip()
-    url = f"{base.rstrip('/')}/select/jaeger/api/traces/{safe}"
+    one = f"_time:{window} trace_id:={_q(trace_id.strip())}"
     try:
-        data = get_json(url, headers=_headers(target), timeout=target.timeout)
+        totals = _span_rows(
+            target, f"{one} | stats count() spans, count() if (status_code:=2) errors", 1
+        )
+        marked = _span_rows(
+            target,
+            f'{one} (status_code:=2 OR parent_span_id:"") | limit {TRACE_SPAN_CAP}',
+            TRACE_SPAN_CAP,
+        )
+        longest = _span_rows(
+            target, f"{one} | sort by (duration desc) | limit {TRACE_SPAN_CAP}", TRACE_SPAN_CAP
+        )
     except Exception as exc:  # noqa: BLE001
         return err(_TRACE, f"victoriatraces trace fetch failed: {exc}")
-    spans = data.get("data") if isinstance(data, dict) else None
-    return ok(_TRACE, {"trace_id": trace_id, "trace": spans})
+    spans: list = []
+    seen: set = set()
+    for row in marked + longest:
+        if row.get("span_id") in seen or len(spans) >= TRACE_SPAN_CAP:
+            continue
+        seen.add(row.get("span_id"))
+        spans.append({k: _capped(v) for k, v in row.items() if not k.startswith("_")})
+    total = totals[0] if totals else {}
+    return ok(
+        _TRACE,
+        {
+            "trace_id": trace_id,
+            "spans_total": _int(total.get("spans")),
+            "errors": _int(total.get("errors")),
+            "truncated": _int(total.get("spans")) > len(spans),
+            "trace": spans,
+        },
+    )
