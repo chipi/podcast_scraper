@@ -129,9 +129,16 @@ def test_items_naming_are_the_kg_items_naming_each_ids_canonical_group(
         return out
 
     podcasts, news = expected(tuple(PODCAST_ONLY)), expected(("news_article",))
+    nodes = intents.kg_item_nodes(conn, PODCAST_ONLY, viewer=viewer)
     assert any(
         canonical.get(a, a) != a for a in podcasts
     ), "no asked alias is named: the canonical join is not proven"
+    # The other way: a canonical asked, and an item that holds only an alias of it.
+    assert any(
+        canonical.get(a, a) == a and a not in {n["id"] for n in nodes[i]}
+        for a, of_a in podcasts.items()
+        for i in of_a
+    ), "no item names an asked canonical by an alias alone: the group join is not proven"
     assert news, "the news article names nothing asked: the type filter is not proven"
     seen, on = _counting(conn)
     try:

@@ -140,11 +140,20 @@ def test_cluster_kind_shown_is_whether_the_whole_read_shows_one(
             # Every page up to the first shown cluster is judged, and none after it.
             first = next((i for i, n in enumerate(ids) if n in whole), len(ids) - 1)
             paged_past += first if whole else 0
+            if kind == "super_theme":
+                assert len(seen) == 0, seen  # P3: answered without a read
+                continue
             pages = sum(len(_counted_call(conn, kind, [n], viewer)) for n in ids[: first + 1])
             assert len(seen) == 1 + pages, (kind, viewer, len(seen), pages)
     assert paged_past, "no kind's first cluster was hidden: the paging is not proven"
     with pytest.raises(ValueError):
         intents.cluster_kind_shown(conn, "no-such-kind", viewer=Viewer.PUBLIC)
+    conn.exec_driver_sql(
+        "UPDATE corpus.cluster_builds SET state = 'retired' WHERE state = 'published'"
+    )
+    assert intents.clusters_of_kind(conn, "theme", viewer=Viewer.ADMIN) == []
+    for kind in ("theme", "storyline"):
+        assert intents.cluster_kind_shown(conn, kind, viewer=Viewer.ADMIN) is False
     conn.rollback()
 
 

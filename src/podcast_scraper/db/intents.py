@@ -907,13 +907,19 @@ def entity_id_map_of(
 
 
 def items_naming(
-    conn: Connection, natural_ids: Sequence[str], content_types: Collection[str], *, viewer: Viewer
+    conn: Connection,
+    natural_ids: Sequence[str],
+    content_types: Collection[str],
+    *,
+    viewer: Viewer,
 ) -> dict[str, set[int]]:
     """For each of these written ids, the items :func:`kg_item_nodes` holds (served to ``viewer``,
     with a KG, of these types) that have a node of any id of its canonical group: the few items a
     job reads to tell whether an entity is named, without every KG item's nodes (prod #46). A
     superset: what the KG reading then keeps (``entities_from_kg``'s filters) is the caller's.
-    An id nothing names is left out. One statement, none for no ids or no types."""
+    An id nothing names is left out. One statement, none for no ids or no types, read in FETCHes
+    (``bulk_rows``): a hub topic can be named by thousands of items, for each of up to
+    :data:`MAX_KEYS` ids."""
     keys = _keys(natural_ids, "natural ids")
     types = sorted(content_types)
     if not keys or not types:
@@ -934,8 +940,10 @@ def items_naming(
             content_items.c.content_type.in_(types),
         )
     )
+    from podcast_scraper.db.engines import bulk_rows
+
     out: dict[str, set[int]] = {}
-    for natural_id, item_id in conn.execute(statement).all():
+    for natural_id, item_id in bulk_rows(conn, statement):
         out.setdefault(str(natural_id), set()).add(int(item_id))
     return out
 
@@ -2900,9 +2908,12 @@ def cluster_kind_shown(conn: Connection, kind: str, *, viewer: Viewer) -> bool:
     """Whether ``viewer`` is shown any cluster of ``kind`` in the published build: ``bool`` of
     :func:`clusters_of_kind`, without reading the build (prod #46). The read rules judge each
     cluster on its own, so pages of :data:`SHOWN_PAGE` ids, in id order, are judged until one
-    shows a cluster: one statement for the ids, then a page's (:func:`clusters_by_ids`) each."""
+    shows a cluster: one statement for the ids, then a page's (:func:`clusters_by_ids`) each;
+    none for ``super_theme``."""
     if kind not in TOPIC_CLUSTER_KINDS:
         raise ValueError(f"{kind!r} is not one of {TOPIC_CLUSTER_KINDS}")
+    if kind == "super_theme":
+        return False  # P3: never shown, whatever the build holds
     ids = list(
         conn.execute(
             select(cluster_ids.c.natural_id)
