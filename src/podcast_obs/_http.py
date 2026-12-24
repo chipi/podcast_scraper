@@ -32,8 +32,11 @@ def get_json(
 
 
 #: Bytes read from one NDJSON reply, then the stream is closed. 4 MiB is about 20 times a 200-row
-#: span drill-down of ordinary rows, and a reply is parsed line by line, so the process never holds
-#: more than this plus one line. (player-obs-1 was OOM-killed on a 145 MB reply, 2026-12-24.)
+#: span drill-down of ordinary rows. The read asks for ``identity`` encoding, so a chunk is what
+#: came off the socket (httpx reads up to 64 KiB) and the process holds this plus one chunk plus one
+#: line. A server that gzips anyway breaks that: httpx decodes a whole chunk before the cap is
+#: checked, and a repetitive 64 KiB chunk decodes to tens of MB. (player-obs-1 was OOM-killed on a
+#: 145 MB reply, 2026-12-24.)
 NDJSON_MAX_BYTES = 4 * 1024 * 1024
 #: A line longer than this is not parsed. Prod's longest span row held a 252,885-character
 #: ``db.statement``, so this is twice that: only a row far beyond anything seen is skipped.
@@ -66,8 +69,14 @@ def get_ndjson(
     VictoriaLogs' LogsQL endpoint streams one JSON object per line (not a single document), so
     the ordinary :func:`get_json` can't parse it. The reply is streamed: reading stops after
     ``max_bytes``, a line over ``max_line_bytes`` is dropped without being buffered, and
-    ``timeout`` bounds the whole read, not each socket wait. Blank lines are skipped; a malformed
-    line is left out rather than failing the whole response. See :class:`NdjsonRows`.
+    ``Accept-Encoding: identity`` keeps the server from gzipping it. Blank lines are skipped; a
+    malformed line is left out rather than failing the whole response. See :class:`NdjsonRows`.
+
+    ``timeout`` is a deadline for the whole call, and the connect, read and pool waits are each
+    set to it. The deadline is looked at when a chunk arrives, never while waiting for one, so a
+    server that sends a chunk just inside every wait ends the call at most one wait late: after
+    less than ``2 * timeout`` in all. A caller that shares one deadline across calls gets that
+    overrun once, because the next call starts with nothing left and is refused.
     """
     import json as _json
     import time
@@ -89,8 +98,13 @@ def get_ndjson(
         except ValueError:
             out.left_out += 1
 
+    waits = httpx.Timeout(connect=timeout, read=timeout, write=timeout, pool=timeout)
     with httpx.stream(
-        "GET", url, headers=dict(headers or {}), params=dict(params or {}), timeout=timeout
+        "GET",
+        url,
+        headers={**dict(headers or {}), "Accept-Encoding": "identity"},
+        params=dict(params or {}),
+        timeout=waits,
     ) as resp:
         resp.raise_for_status()
         for chunk in resp.iter_bytes():

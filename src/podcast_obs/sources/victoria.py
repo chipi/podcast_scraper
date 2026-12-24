@@ -82,6 +82,8 @@ def events(
     base = target.victorialogs_url
     if not base:
         return err(_LOGS, "victorialogs_url not configured", configured=False)
+    if bad := _window_error(window):
+        return err(_LOGS, bad)
     # emit_event ships with `_msg_field: event_type` (dev_push.py), so VictoriaLogs stores the
     # event type as the built-in `_msg` message field and keeps NO `event_type` field to filter on.
     # In prod (Alloy tails raw stdout) `_msg` is the whole JSON line, which still contains the type
@@ -147,6 +149,8 @@ def cost_rollup(target: TargetConfig, *, window: str = "24h") -> dict:
     base = target.victorialogs_url
     if not base:
         return err(_COST, "victorialogs_url not configured", configured=False)
+    if bad := _window_error(window):
+        return err(_COST, bad)
     query = (
         f"_time:{window} event_type:llm_cost | stats by (provider, model) count() calls, "
         "sum(estimated_cost_usd) cost_usd, sum(prompt_tokens) prompt_tokens, "
@@ -206,6 +210,8 @@ def recent_logs(
     base = target.victorialogs_url
     if not base:
         return err(_LOGSRAW, "victorialogs_url not configured", configured=False)
+    if bad := _window_error(window):
+        return err(_LOGSRAW, bad)
     filters = [f"_time:{window}"]
     if selector:
         filters.append(f"({selector})")
@@ -308,7 +314,8 @@ def red_metrics(
 # morning. VictoriaTraces answers LogsQL over its spans (one row per span, ``parent_span_id`` empty
 # on a root), so the server counts and the reply holds a fixed number of rows.
 
-#: Spans a single-trace drill-down returns: every error span and the root first, then the longest.
+#: Spans a single-trace drill-down returns: the error spans and the root first, then the longest.
+#: A trace with more error spans than this loses some of them (``truncated`` says so).
 TRACE_SPAN_CAP = 200
 #: Characters kept of one span value: a pipeline span's ``db.statement`` ran to 252,885 on
 #: 2026-12-24, and capped at this the 200 spans of a board_summarizer trace were 254 KB.
@@ -427,8 +434,12 @@ def _trace_stats(call: _Call, filters: str, window: str, limit: int) -> list:
     return out
 
 
-def _clamp(limit: int) -> int:
-    return max(1, min(TRACE_LIMIT_MAX, int(limit)))
+def _clamp(limit: object, default: int) -> int:
+    """*limit* held to 1..``TRACE_LIMIT_MAX``; *default* for None or anything not a number."""
+    try:
+        return max(1, min(TRACE_LIMIT_MAX, int(limit)))  # type: ignore[call-overload,no-any-return]
+    except (TypeError, ValueError, OverflowError):
+        return default
 
 
 def traces_recent(
@@ -442,7 +453,7 @@ def traces_recent(
         return err(_TRACES, "victoriatraces_url not configured", configured=False)
     if bad := _window_error(window):
         return err(_TRACES, bad)
-    limit = _clamp(limit)
+    limit = _clamp(limit, 10)
     call = _Call(target)
     try:
         traces = _trace_stats(call, f'"resource_attr:service.name":={_q(service)}', window, limit)
@@ -475,13 +486,14 @@ def traces_by_run(
     The pipeline's per-episode ``episode.process`` root span stamps ``run_id`` / ``episode_id`` /
     ``feed_id`` as attributes (``otel_init.episode_span``); VictoriaTraces keeps them as
     ``span_attr:<name>``. Only that span carries the run, so the first query finds the traces and
-    a second counts each one's spans whole. ``limit`` is held to 1..100.
+    a second counts each one's spans whole. ``limit`` is held to 1..100. ``not_counted`` is how
+    many of the traces the first query found the second did not return, so are not in ``traces``.
     """
     if not target.victoriatraces_url:
         return err(_TRACES, "victoriatraces_url not configured", configured=False)
     if bad := _window_error(window):
         return err(_TRACES, bad)
-    limit = _clamp(limit)
+    limit = _clamp(limit, 20)
     call = _Call(target)
     try:
         found = _trace_stats(
@@ -504,6 +516,7 @@ def traces_by_run(
             "run_id": run_id,
             "service": service,
             "count": len(traces),
+            "not_counted": max(0, len(ids) - len(traces)),
             "limit": limit,
             "limit_hit": len(found) >= limit,
             "traces": traces,
@@ -515,10 +528,11 @@ def traces_by_run(
 def trace_by_id(target: TargetConfig, trace_id: str, *, window: str = "30d") -> dict:
     """One trace's drill-down: its span and error counts and at most ``TRACE_SPAN_CAP`` spans.
 
-    The spans are every error span and the root, then the longest, each with its attributes; a
-    value longer than ``TRACE_VALUE_CAP`` keeps its start and says its length. ``truncated`` says
-    the trace has more spans than were returned. ``spans_total`` and ``errors`` are None when the
-    count query returned no row.
+    The spans are the error spans and the root first, then the longest, each with its attributes,
+    up to ``TRACE_SPAN_CAP``: a trace with that many error spans or more returns ``TRACE_SPAN_CAP``
+    of them and no longest spans. A value longer than ``TRACE_VALUE_CAP`` keeps its start and says
+    its length. ``truncated`` says the trace has more spans than were returned. ``spans_total``
+    and ``errors`` are None when the count query returned no row.
     """
     if not target.victoriatraces_url:
         return err(_TRACE, "victoriatraces_url not configured", configured=False)
