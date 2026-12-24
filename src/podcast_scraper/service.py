@@ -43,7 +43,6 @@ from .utils.log_redaction import redact_for_log
 from .workflow import orchestration as workflow
 from .workflow.corpus_operations import (
     classify_multi_feed_feed_exception,
-    corpus_index_failed,
     finalize_multi_feed_batch,
     MultiFeedFeedResult,
     utc_iso_now,
@@ -255,16 +254,11 @@ def _run_multi_feed(cfg: config.Config, entries: List[config.RssFeedEntry]) -> S
     if not hooks_ok:
         logger.error("Multi-feed: the batch-end refresh failed (above)")
         err_parts.append("batch-end refresh failed")
-    index_ok = not corpus_index_failed(summary_doc)
-    if not index_ok:
-        logger.error("Multi-feed: the corpus index build failed (above)")
-        err_parts.append("corpus index failed")
     if err_parts:
         summary_text = "\n".join(ok_parts + ["", "Failures:", *err_parts])
         joined = "; ".join(err_parts)
         soft_only = bool(
             hooks_ok
-            and index_ok
             and (not cfg.multi_feed_strict)
             and batch
             and all((fr.ok or fr.failure_kind == "soft") for fr in batch)
@@ -343,12 +337,9 @@ def run(cfg: config.Config) -> ServiceResult:
         # post-validator, so ``cfg.output_dir`` is already in its final form
         # here — no extra wrapping needed in this hot path.
         from podcast_scraper.utils.corpus_lock import corpus_parent_lock
-        from podcast_scraper.workflow.index_outcome import index_failed, reset_index_outcome
         from podcast_scraper.workflow.stages.scraping import refuse_files_mode_reprocess_on_rows
 
         refuse_files_mode_reprocess_on_rows(cfg)
-        # The outcome is process-wide, and a service runs many pipelines: this run's only.
-        reset_index_outcome()
         with corpus_parent_lock(cfg.output_dir or ".", logger=logger):
             # The one dispatch point, for a single source as for a batch (ADR-177 decision 7).
             count, summary = content_types.run_source(
@@ -380,14 +371,6 @@ def run(cfg: config.Config) -> ServiceResult:
                     ),
                 )
 
-        if index_failed():
-            logger.error("Single-feed: the corpus index build failed (above)")
-            return ServiceResult(
-                episodes_processed=count,
-                summary=summary,
-                success=False,
-                error="corpus index failed",
-            )
         return ServiceResult(
             episodes_processed=count,
             summary=summary,

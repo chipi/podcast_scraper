@@ -459,8 +459,7 @@ CLI; default off):
 A failed batch-end refresh also exits `1`. So does a failed corpus index build, in either mode: it
 runs in a subprocess so a native crash cannot take the run down, and the rest of the batch
 finalize (manifest, summary, hooks) still runs, but the run then logs an ERROR naming the step
-and exits `1`. A single-feed run with `vector_search` fails the same way: the CLI exits `1` and
-`service.run()` returns `success=False` with `corpus index failed`. The corpus stays rebuildable
+and exits `1`. The corpus stays rebuildable
 with `python -m podcast_scraper.search.reindex <corpus_dir>`. The final log line for a failing batch names each failed
 feed, its kind and the start of its error. For per-episode failures, which do not change the exit
 code of a single-feed run, see

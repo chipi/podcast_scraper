@@ -538,7 +538,7 @@ The CLI uses standard exit codes for automation and scripting:
 **Exit Code Policy:**
 
 - Exit code 0 is returned when the pipeline completes, even if individual episodes fail.
-- Exit code 1 is returned for run-level failures (invalid configuration, missing dependencies, fatal errors) and, on a multi-feed run, for a failed feed that is not soft-classified, for any failed feed under `--multi-feed-strict`, for a failed batch-end refresh (see [RSS and multi-feed](#rss-and-multi-feed)), and, with `vector_search`, for a failed corpus index build on a single-feed or multi-feed run. The index builds in a subprocess so a native crash cannot take the run down; the rest of the run finishes first, then the exit code is `1`.
+- Exit code 1 is returned for run-level failures (invalid configuration, missing dependencies, fatal errors) and, on a multi-feed run, for a failed feed that is not soft-classified, for any failed feed under `--multi-feed-strict`, for a failed batch-end refresh (see [RSS and multi-feed](#rss-and-multi-feed)), and for a failed corpus index build (the rest of the batch finishes first).
 - Episode-level failures are tracked in metrics and in `index.json` (per-episode `status`, `error_type`, `error_message`, `error_stage`). They do **not** change the exit code: the run still exits 0 when it finishes. Use `--fail-fast` or `--max-failures` to stop processing earlier; those flags do not make the exit code 1.
 
 **Examples:**
@@ -637,9 +637,7 @@ exit), `--index-path` (default `<output-dir>/search`), `--embedding-model`,
 `--embedding-provider {sentence_transformers,ollama}` (override `vector_embedding_provider` for
 this run), `--embedding-endpoint` (the base URL of a remote embedding provider, such as an Ollama
 server) and `--vector-index-types` (comma-separated document types to embed; default all).
-`index` has no `--log-level` flag. It exits `6` (after logging each error at ERROR) when the build
-reports errors, such as a build exception or an index write lock that stayed held for the whole
-wait; `0` otherwise.
+`index` has no `--log-level` flag.
 
 ```bash
 python -m podcast_scraper.cli search "supply chain disruptions" --output-dir ./output

@@ -5093,14 +5093,12 @@ def _main(  # noqa: C901 - main function handles multiple command paths
     _log_configuration(cfg, log)
 
     from .utils.corpus_lock import corpus_parent_lock as _single_feed_corpus_lock
-    from .workflow.index_outcome import index_failed, reset_index_outcome
     from .workflow.worklist_report import reset_worklist_report
 
     # This run's work-list only: the report is process-wide, and a second run in one process (a
     # long-lived service, a test worker) otherwise reported the last run's ids as unfinished and
     # exited 1 (2026-10-11).
     reset_worklist_report()
-    reset_index_outcome()
     from .workflow.stages.scraping import FilesModeReprocess, refuse_files_mode_reprocess_on_rows
 
     try:
@@ -5175,11 +5173,6 @@ def _main(  # noqa: C901 - main function handles multiple command paths
     if worklist_did_nothing:
         # The pipeline itself ran cleanly; what failed is the REQUEST. Exit nonzero so the job
         # registry records `failed` rather than a green no-op. The ERROR line above says why.
-        return 1
-    if index_failed():
-        # The run finished everything else first (summary, manifest, hooks); a corpus whose
-        # search index did not build is not a clean run.
-        log.error("Run finished with a failed corpus index (above)")
         return 1
     return 0
 

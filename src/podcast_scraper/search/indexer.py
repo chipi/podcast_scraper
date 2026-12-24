@@ -1022,28 +1022,14 @@ def _index_corpus_locked(
     return stats
 
 
-def index_build_enabled(cfg: config.Config) -> bool:
-    """Whether :func:`maybe_index_corpus` starts a build for ``cfg``.
-
-    A ``False`` from ``maybe_index_corpus`` means "failed" only when this is True; otherwise the
-    build was never attempted (indexing off, or deferred to the multi-feed batch).
-    """
-    return (
-        getattr(cfg, "skip_auto_vector_index", False) is not True
-        and getattr(cfg, "vector_search", False) is True
-    )
-
-
 def maybe_index_corpus(
     output_dir: str,
     cfg: config.Config,
     *,
     backbone_changed_relpaths: Optional[Sequence[str]] = None,
 ) -> bool:
-    """Build the corpus vector index when ``vector_search`` is enabled.
-    Returns whether an index build ran and completed (False when it is skipped or off, AND when it
-    failed: tell them apart with :func:`index_build_enabled`). A failed build is logged at ERROR
-    by the subprocess runner; the caller decides whether it fails its run.
+    """Build the corpus vector index when ``vector_search`` is enabled; log failures only.
+    Returns whether an index build ran and completed (False when it is skipped or off).
 
     Runs in the SUBPROCESS-ISOLATED path (``run_index_in_subprocess``), never in-process. The
     Arrow/LanceDB native layer can SIGSEGV inside ``create_table`` on the pipeline's torch+pyarrow
@@ -1053,7 +1039,9 @@ def maybe_index_corpus(
     multi-feed finalize (``corpus_operations``) already isolates this way; this closes the
     single-feed gap so a native index crash is a non-fatal subprocess exit, not a killed run.
     """
-    if not index_build_enabled(cfg):
+    if getattr(cfg, "skip_auto_vector_index", False) is True:
+        return False
+    if getattr(cfg, "vector_search", False) is not True:
         return False
     from .reindex import run_index_in_subprocess
 
