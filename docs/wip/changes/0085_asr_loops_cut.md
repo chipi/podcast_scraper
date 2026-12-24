@@ -1223,6 +1223,8 @@ times in the treated outputs. Insight 113090's appears in neither, because it is
 
 **Outcome (2026-12-24, after Ingestion's index-memory cuts):** the cuts (7d37f240d, b3929aa35) change `search.news_index`, `search.two_tier_indexer` and `search.two_tier_rows`, which are in 0085's code digest closure, so the outcome was rebuilt (Database, on Public's yes). The gate (`gate85.py`, Common 9c76163e) on `rhx_clone_rebuild4` at c73da8efe (clean tree), rolled back: `rows_changed` 16625, `code_digest` `6b4507aa…`. Against the report it replaces, `plan_sha256`, `rows_changed`, `rows_changed_by_table` and all 48 `apply_counts` are equal; only `code`, `code_digest` and `measured_at` differ. Outcome c76086b06599aec7a2e37e62b494597103633b9c1c62dbaa0d61636b361b9a7f. It replaces outcome 7607e6cd.
 
+**Outcome (2026-12-24, plan keys hashed):** the plan's episode GUIDs are now their sha256 (operator, 2026-12-24; `outcome_hook.plan_key`, commit 548cbca9b), so the outcome was rebuilt. The gate (`gate85.py`, Common 9c76163e) on `rhx_clone_rebuild4` at 548cbca9b (clean tree), rolled back: `rows_changed` 16625, `code_digest` `a91c19c4…`. Against the report it replaces, `rows_changed`, `rows_changed_by_table` and all 48 `apply_counts` are equal, and the 134 plan rows are equal with each `meta` the sha256 of the old one; only `code`, `code_digest`, `measured_at`, `plan` and `plan_sha256` differ. Outcome 28741f2da009d087f6c5800c3eae15420ec8655df03edffeb5dcbbcdef2e387c. It replaces outcome c76086b0.
+
 ## 9. Operator review
 
 _TODO._

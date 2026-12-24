@@ -512,6 +512,8 @@ Verdict: GO
 
 **Outcome (2026-12-24, after Ingestion's index-memory cuts): search modules are in the digest closure.** The cuts (7d37f240d, b3929aa35) change `search.news_index`, `search.two_tier_indexer` and `search.two_tier_rows`, so the outcome was rebuilt. The gate on `rhx_clone_rebuild4` at b3929aa35 (clean tree), rolled back: `computed_class: full`, `rows_changed` 3130, `code_digest` `6b4507aa1ce0…`. Outcome 0b5480bf692da75cd1f91d2c5b89237578fd264c34fd85985c3129e8126c0487. It replaces outcome 179c00b5. It still records the clone without 0085 applied; prod's outcome comes from `g87b`.
 
+**Outcome (2026-12-24, plan keys hashed):** the plan's episode GUIDs are now their sha256 (operator, 2026-12-24; `outcome_hook.plan_key`, commit 548cbca9b), so the outcome was rebuilt. The gate on `rhx_clone_rebuild4` at 548cbca9b (clean tree), rolled back: `computed_class: full`, `rows_changed` 3130, `code_digest` `a91c19c4112d…`. Against the report it replaces, `rows_changed`, `rows_changed_by_table` and all 4 `apply_counts` are equal, and the 734 plan rows are equal with each `meta` the sha256 of the old one (§5b bars 1 to 5 met); only `code`, `code_digest`, `measured_at`, `plan` and `plan_sha256` differ. Outcome bf6a4bfd0abb2feb143aec3ec8552af97d7c2fb34614a26a8b43b761596dfa37. It replaces outcome 0b5480bf.
+
 ## 9. Operator review
 
 _TODO_
