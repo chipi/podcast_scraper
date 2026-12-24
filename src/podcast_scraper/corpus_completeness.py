@@ -41,8 +41,9 @@ from .utils.path_validation import safe_resolve_directory
 # Stage → (edge types that satisfy it, MCP tools it kills). From #1497's evidence table.
 # ``any_of`` = the stage is satisfied when ANY of these edge types is present in the corpus.
 _HARD_STAGES: Dict[str, Dict[str, Tuple[str, ...]]] = {
-    "relational edges — HAS_EPISODE (make enrich-relational-edges, the extension's Makefile)": {
-        "any_of": ("HAS_EPISODE",),
+    # The item edge by its GI 4.0 name, which gi_read_view gives a 3.1 file too (batch 4 item 70).
+    "relational edges — HAS_ITEM (make enrich-relational-edges, the extension's Makefile)": {
+        "any_of": ("HAS_ITEM",),
         "kills": ("show_episodes",),
     },
     "relational edges — typed MENTIONS_PERSON/ORG"

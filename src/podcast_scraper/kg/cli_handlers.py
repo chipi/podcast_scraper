@@ -9,7 +9,7 @@ from argparse import Namespace
 from pathlib import Path
 from typing import List, Optional
 
-from podcast_scraper.kg.read_view import kg_read_view
+from podcast_scraper.kg.as_v3 import kg_as_v3
 from podcast_scraper.utils.log_redaction import format_exception_for_log
 
 from .contracts import (
@@ -27,7 +27,7 @@ from .corpus import (
     export_merged_json,
     export_ndjson,
     inspect_summary,
-    load_kg_artifacts,
+    iter_kg_artifacts,
     scan_kg_artifact_paths,
     topic_cooccurrence,
 )
@@ -80,7 +80,6 @@ def run_kg_validate(args: Namespace, logger: logging.Logger) -> int:
         try:
             data = read_artifact(path)
             validate_artifact(data, strict=strict)
-            data = kg_read_view(data)
             if not quiet:
                 print(f"OK {path}")
         except Exception as e:
@@ -129,7 +128,7 @@ def run_kg_inspect(args: Namespace, logger: logging.Logger) -> int:
     try:
         data = read_artifact(artifact_path)
         validate_artifact(data, strict=getattr(args, "strict", False))
-        data = kg_read_view(data)
+        data = kg_as_v3(data)
     except (FileNotFoundError, ValueError) as e:
         logger.error("%s", format_exception_for_log(e))
         return 1
@@ -146,7 +145,7 @@ def run_kg_inspect(args: Namespace, logger: logging.Logger) -> int:
         f"Artifact: {summary.get('artifact_path')}",
         (
             f"Extraction: {ext.get('model_version', '')} @ {ext.get('extracted_at', '')} "
-            f"(transcript: {ext.get('transcript_ref', '')})"
+            f"(transcript: {ext.get('document_ref', '')})"
         ),
         (
             f"Nodes: {summary.get('node_count', 0)}  "
@@ -182,7 +181,7 @@ def run_kg_export(args: Namespace, logger: logging.Logger) -> int:
         return EXIT_NO_ARTIFACTS
     strict = getattr(args, "strict", False)
     try:
-        loaded = load_kg_artifacts(paths, validate=True, strict=strict)
+        loaded = list(iter_kg_artifacts(paths, validate=True, strict=strict))
     except ValueError as e:
         logger.error("Validation failed: %s", format_exception_for_log(e))
         return 1
@@ -236,7 +235,7 @@ def run_kg_entities(args: Namespace, logger: logging.Logger) -> int:
         return EXIT_NO_ARTIFACTS
     strict = getattr(args, "strict", False)
     try:
-        loaded = load_kg_artifacts(paths, validate=True, strict=strict)
+        loaded = list(iter_kg_artifacts(paths, validate=True, strict=strict))
     except ValueError as e:
         logger.error("Validation failed: %s", format_exception_for_log(e))
         return 1
@@ -273,7 +272,7 @@ def run_kg_topics(args: Namespace, logger: logging.Logger) -> int:
         return EXIT_NO_ARTIFACTS
     strict = getattr(args, "strict", False)
     try:
-        loaded = load_kg_artifacts(paths, validate=True, strict=strict)
+        loaded = list(iter_kg_artifacts(paths, validate=True, strict=strict))
     except ValueError as e:
         logger.error("Validation failed: %s", format_exception_for_log(e))
         return 1

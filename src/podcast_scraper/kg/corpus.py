@@ -8,6 +8,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
+from podcast_scraper.kg.as_v3 import kg_as_v3
 from podcast_scraper.kg.read_view import kg_read_view
 from podcast_scraper.utils.corpus_walk import corpus_rglob
 from podcast_scraper.utils.log_redaction import format_exception_for_log
@@ -114,14 +115,15 @@ def iter_kg_artifacts(
     validate: bool = False,
     strict: bool = False,
 ) -> Iterator[Tuple[Path, Dict[str, Any]]]:
-    """Like :func:`load_kg_artifacts`, one artifact at a time.
+    """Each artifact read as KG 3.0 (:func:`kg_as_v3`), one at a time; invalid ones skipped with a
+    warning when not strict.
 
     A corpus-wide build (the entity registry, the corpus graph) holds only the artifact it is
     reading: the list form kept every artifact of the corpus in memory at once (1.4 GB of Python
     heap on a prod snapshot, 2026-11-08), and the allocator kept most of it after the build.
     """
     for path in paths:
-        yield from load_kg_artifacts([path], validate=validate, strict=strict)
+        yield from _load([path], kg_as_v3, validate=validate, strict=strict)
 
 
 def kg_item_key(kg: Any) -> str:
@@ -139,11 +141,23 @@ def load_kg_artifacts(
     validate: bool = False,
     strict: bool = False,
 ) -> List[Tuple[Path, Dict[str, Any]]]:
-    """Load artifacts from paths; skip invalid with warning when not strict."""
+    """Load artifacts from paths in KG 2.x names (:func:`kg_read_view`); skip invalid with warning
+    when not strict. The extension's entity reader reads this form until it moves to KG 3.0 (batch
+    4 item 70, step 2); this repo's readers use :func:`iter_kg_artifacts`."""
+    return _load(paths, kg_read_view, validate=validate, strict=strict)
+
+
+def _load(
+    paths: List[Path],
+    view: Callable[[Dict[str, Any]], Dict[str, Any]],
+    *,
+    validate: bool,
+    strict: bool,
+) -> List[Tuple[Path, Dict[str, Any]]]:
     out: List[Tuple[Path, Dict[str, Any]]] = []
     for path in paths:
         try:
-            data = kg_read_view(read_artifact(path, validate=validate, strict=strict))
+            data = view(read_artifact(path, validate=validate, strict=strict))
             out.append((path, data))
         except Exception as e:
             if strict:
@@ -205,11 +219,11 @@ def inspect_summary(
             if isinstance(ed, str) and ed.strip():
                 erow["description"] = ed.strip()
             entities.append(erow)
-        elif nt == "Episode":
+        elif nt == "ContentItem":
             ep_title = props.get("title")
     ext = artifact.get("extraction") or {}
     summary = {
-        "episode_id": artifact.get("episode_id"),
+        "episode_id": artifact.get("item_id"),
         "schema_version": artifact.get("schema_version"),
         "extraction": ext,
         "node_count": len(nodes),
@@ -294,8 +308,8 @@ def entity_rollup(
     # key -> {display, entity_kind, episode_ids set, paths, mention_count}
     agg: Dict[str, Dict[str, Any]] = {}
     for path, art in loaded:
-        epi = art.get("episode_id") or ""
-        ep_node = next((n for n in art.get("nodes", []) if n.get("type") == "Episode"), None)
+        epi = art.get("item_id") or ""
+        ep_node = next((n for n in art.get("nodes", []) if n.get("type") == "ContentItem"), None)
         ep_title = None
         if ep_node:
             ep_title = (ep_node.get("properties") or {}).get("title")

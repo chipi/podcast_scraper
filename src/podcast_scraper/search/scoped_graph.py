@@ -39,7 +39,7 @@ DEFAULT_MAX_ITEMS = 500
 HOST_FACTS_CHUNK = 500
 
 _HOST_NODE_TYPES = frozenset({"person", "episode", "podcast"})
-_HOST_EDGE_TYPES = frozenset({"MENTIONS", "HAS_EPISODE"})
+_HOST_EDGE_TYPES = frozenset({"MENTIONS", "HAS_ITEM"})
 # The scoped graph and the host facts are aggregates, one answer for everyone (RFC-138 §4): every
 # read is the public view.
 _VIEWER = Viewer.PUBLIC
@@ -221,7 +221,6 @@ def _host_facts_over(
 ) -> HostFacts:
     """The facts of the items ``ids``: who speaks read on ``engine``, their KG on ``conn``."""
     from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
-    from podcast_scraper.kg.corpus import kg_read_view
     from podcast_scraper.utils.memory import release_freed_memory
 
     layers = read_hooks.has_graph_layers()
@@ -232,7 +231,7 @@ def _host_facts_over(
         for start in range(0, len(ids), HOST_FACTS_CHUNK):
             chunk = list(ids[start : start + HOST_FACTS_CHUNK])
             built = kg_artifacts_from_rows(conn, chunk)
-            yield from (kg_read_view(built[i]) for i in chunk if i in built)
+            yield from (built[i] for i in chunk if i in built)
 
     facts = host_facts_of(kg(), speakers, identity_map, speaker_sources=speaker_sources)
     release_freed_memory()
@@ -521,7 +520,6 @@ def scoped_corpus_graph(
     )
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.grounded_insights_view import gi_read_view
-    from podcast_scraper.kg.corpus import kg_read_view
     from podcast_scraper.server.catalog_cache import cached_catalog
 
     root = Path(root)
@@ -551,7 +549,7 @@ def scoped_corpus_graph(
         kg = kg_artifacts_from_rows(conn, kg_ids)
         gi = gi_artifacts_from_rows(conn, sorted(in_scope), viewer=viewer) if layers else {}
     graph = assemble(
-        [kg_read_view(kg[i]) for i in kg_ids if i in kg],
+        [kg[i] for i in kg_ids if i in kg],
         [gi_read_view(gi[i]) for i in sorted(gi)],
         identity_map=identity_map,
         people=people,

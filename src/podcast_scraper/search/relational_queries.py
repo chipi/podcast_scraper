@@ -42,7 +42,7 @@ _STATES = "STATES"  # Person -> Insight (derived; the person stated it)
 _MENTIONS_FAMILY: tuple = ("MENTIONS", "MENTIONS_PERSON", "MENTIONS_ORG", "MENTIONS_OBJECT")
 _ABOUT = "ABOUT"  # Insight -> Topic
 _HAS_INSIGHT = "HAS_INSIGHT"  # Episode -> Insight
-_HAS_EPISODE = "HAS_EPISODE"  # Podcast -> Episode
+_HAS_ITEM = "HAS_ITEM"  # Source -> item (KG 3.0, GI 4.0)
 _SUPPORTED_BY = "SUPPORTED_BY"  # Quote <-> Insight (the quotes grounding an insight)
 
 _INSIGHT = ("insight",)
@@ -199,8 +199,8 @@ def entities_in_topic(graph: GraphLike, topic_id: str, *, k: int = 20) -> List[R
 
 
 def episodes_of(graph: GraphLike, podcast_id: str, *, k: Optional[int] = None) -> List[RelatedNode]:
-    """A show's episodes — `HAS_EPISODE` (Podcast→Episode)."""
-    return [_project(n) for n in _via(graph, podcast_id, _HAS_EPISODE, _EPISODE, limit=k)]
+    """A show's episodes — `HAS_ITEM` (Source→item)."""
+    return [_project(n) for n in _via(graph, podcast_id, _HAS_ITEM, _EPISODE, limit=k)]
 
 
 def _show_id_for_insight(graph: GraphLike, insight: Node) -> str:
@@ -209,7 +209,7 @@ def _show_id_for_insight(graph: GraphLike, insight: Node) -> str:
     if direct:
         return str(direct)
     for episode in _via(graph, insight.id, _HAS_INSIGHT, _EPISODE):
-        for podcast in _via(graph, episode.id, _HAS_EPISODE, _PODCAST, limit=1):
+        for podcast in _via(graph, episode.id, _HAS_ITEM, _PODCAST, limit=1):
             return podcast.id
     return ""
 
@@ -234,7 +234,7 @@ def show_sources(graph: GraphLike, show_ids: Iterable[str]) -> Dict[str, Dict[st
         else:
             props = node.payload or {}
             title = str(props.get("title") or props.get("name") or props.get("label") or "") or None
-            for ep_id in graph.typed_neighbors(show_id, _HAS_EPISODE):
+            for ep_id in graph.typed_neighbors(show_id, _HAS_ITEM):
                 ep = graph.get_node(ep_id)
                 raw = (ep.payload or {}).get("feed_id") if ep else None
                 if raw:

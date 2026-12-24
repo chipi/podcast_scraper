@@ -55,13 +55,19 @@ _TYPE_BY_PREFIX = {
 }
 
 
+#: The graph's own names for an item and its source, which every relational answer serves: KG 3.0
+#: and GI 4.0 call them ``ContentItem`` and ``Source`` (an item or source whose id has no prefix
+#: above, a news article and its feed, takes its type from here; batch 4 item 70).
+_TYPE_BY_ARTIFACT_TYPE = {"ContentItem": "episode", "Source": "podcast"}
+
+
 def _normalize_type(node_id: str, raw_type: Any) -> str:
     """Derive node type from the canonical id prefix; fall back to artifact type."""
     prefix = node_id.split(":", 1)[0] if ":" in node_id else ""
     mapped = _TYPE_BY_PREFIX.get(prefix)
     if mapped:
         return mapped
-    return str(raw_type or "").lower()
+    return _TYPE_BY_ARTIFACT_TYPE.get(str(raw_type), str(raw_type or "").lower())
 
 
 @dataclass
@@ -188,8 +194,8 @@ class CorpusGraph:
     # --- feed-anchored host reconciliation (#1056) -----------------------------
 
     def _episode_podcast(self, episode_id: str) -> Optional[str]:
-        """The podcast a given episode belongs to (via ``HAS_EPISODE``), or None."""
-        for nbr in self.typed_neighbors(episode_id, "HAS_EPISODE"):
+        """The podcast a given episode belongs to (via ``HAS_ITEM``), or None."""
+        for nbr in self.typed_neighbors(episode_id, "HAS_ITEM"):
             node = self._nodes.get(nbr)
             if node is not None and node.type == "podcast":
                 return nbr
@@ -570,7 +576,6 @@ def _kg_artifacts(corpus_dir: Path, *, validate: bool) -> Iterator[Dict[str, Any
         from ..db.artifacts_from_rows import kg_artifacts_from_rows
         from ..db.engines import corpus_ro_engine, read_connection
         from ..db.viewer import Viewer
-        from ..kg.corpus import kg_read_view
         from ..server.catalog_cache import cached_catalog
 
         # The corpus graph is one cached answer for everyone (RFC-138 §4): the public view.
@@ -581,7 +586,7 @@ def _kg_artifacts(corpus_dir: Path, *, validate: bool) -> Iterator[Dict[str, Any
         ]
         with read_connection(corpus_ro_engine()) as conn:
             built = kg_artifacts_from_rows(conn, item_ids)
-        yield from (kg_read_view(built[i]) for i in item_ids if i in built)
+        yield from (built[i] for i in item_ids if i in built)
         return
     from ..kg.corpus import (
         iter_kg_artifacts,
