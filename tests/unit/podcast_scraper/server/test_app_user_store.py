@@ -466,3 +466,102 @@ def test_a_row_written_without_a_plan_is_premium(tmp_path: Path) -> None:
     with rw_engine().begin() as conn:
         conn.execute(insert(users).values(user_id=uid, provider="google", subject="planless"))
     assert _stored(tmp_path, uid).plan == "premium"
+
+
+def test_create_user_again_leaves_the_plan_alone(tmp_path: Path) -> None:
+    from podcast_scraper.server.app_user_store import set_plan
+
+    first = create_user(
+        tmp_path, provider="stub", subject="s1", email="dana@x.com", name="D", role="listener"
+    )
+    assert set_plan(tmp_path, first.user_id, "free") is True
+
+    again = create_user(
+        tmp_path, provider="stub", subject="s1", email="dana@x.com", name="D2", role="listener"
+    )
+
+    assert _stored(tmp_path, first.user_id).plan == "free"
+    assert again.plan == "free"
+
+
+@pytest.mark.parametrize("bad", ["gold", "", " Free "])
+def test_set_plan_refuses_a_value_that_is_not_a_plan(tmp_path: Path, bad: str) -> None:
+    from podcast_scraper.server.app_user_store import set_plan
+
+    user = get_or_create_user(tmp_path, provider="google", subject="s1", email="a@x.com", name="A")
+    assert set_plan(tmp_path, user.user_id, "free") is True
+
+    with pytest.raises(ValueError, match="plan"):
+        set_plan(tmp_path, user.user_id, bad)
+
+    assert _stored(tmp_path, user.user_id).plan == "free"
+
+
+def _oauth(root: Path, subject: str = "new") -> User:
+    return get_or_create_user(
+        root, provider="google", subject=subject, email=f"{subject}@x.com", name="N"
+    )
+
+
+def _admin_made(root: Path, subject: str = "made") -> User:
+    return create_user(
+        root,
+        provider="mock",
+        subject=subject,
+        email=f"{subject}@x.com",
+        name="M",
+        role="listener",
+    )
+
+
+@pytest.mark.parametrize("make", [_oauth, _admin_made])
+def test_a_new_account_takes_the_policys_default_plan(tmp_path: Path, make) -> None:
+    from podcast_scraper.server.app_plan_store import save_policy
+
+    save_policy([], "free")
+    created: list[User] = []
+    user = make(tmp_path)
+    hooked = get_or_create_user(
+        tmp_path,
+        provider="google",
+        subject="hooked",
+        email="h@x.com",
+        name="H",
+        on_created=created.append,
+    )
+
+    assert user.plan == "free" and _stored(tmp_path, user.user_id).plan == "free"
+    assert [u.plan for u in created] == ["free"] == [hooked.plan]
+
+
+def test_the_default_plan_never_touches_an_existing_account(tmp_path: Path) -> None:
+    from podcast_scraper.server.app_plan_store import save_policy
+
+    old = _oauth(tmp_path, "old")
+    made = _admin_made(tmp_path, "made")
+    save_policy([], "free")
+
+    assert _oauth(tmp_path, "old").plan == "premium"
+    assert _admin_made(tmp_path, "made").plan == "premium"
+    assert _stored(tmp_path, old.user_id).plan == "premium"
+    assert _stored(tmp_path, made.user_id).plan == "premium"
+
+
+@pytest.mark.parametrize("make", [_oauth, _admin_made])
+def test_a_failed_policy_read_still_creates_a_premium_account(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, make
+) -> None:
+    from sqlalchemy import text
+
+    from podcast_scraper.server import app_plan_store
+
+    def broken(conn):  # a real SQL error, which aborts a transaction with no savepoint
+        conn.execute(text("SELECT * FROM no_such_table"))
+
+    app_plan_store.save_policy([], "free")
+    monkeypatch.setattr(app_plan_store, "_read", broken)
+
+    user = make(tmp_path)
+
+    assert _stored(tmp_path, user.user_id).plan == "premium"
+    assert any("plan policy" in r.getMessage() for r in caplog.records)

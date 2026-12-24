@@ -201,6 +201,16 @@ class CliCommand:
 
 
 @dataclass(frozen=True)
+class PlanFeature:
+    """A feature the free plan can be given or refused (RFC-142). ``requires`` names the features
+    it is built on: without one of those it is off too."""
+
+    id: str
+    label: str
+    requires: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Extension:
     """What one installed package adds to the platform. Every part is optional."""
 
@@ -260,6 +270,8 @@ class Extension:
     #: flat in operator YAML, profiles and ``Config(...)``; loading hands them to this model,
     #: read back with ``cfg.extension(name)``.
     config_model: type | None = None
+    #: The features of the extension that the free plan is set by. ``() -> [PlanFeature, ...]``.
+    plan_features: Callable[[], Sequence[PlanFeature]] = _none
 
 
 def extension_config_models() -> list[tuple[str, type]]:
@@ -339,6 +351,15 @@ def corpus_scoreboards() -> list[CorpusScoreboard]:
 def share_card_contributions() -> list[ShareCardContribution]:
     """Every installed extension's share-card contribution, in load order."""
     return [ext.share_cards for ext in load_extensions() if ext.share_cards is not None]
+
+
+def plan_feature_catalogue() -> list[PlanFeature]:
+    """Every installed extension's plan features, in load order, one per id (the first wins)."""
+    found: dict[str, PlanFeature] = {}
+    for ext in load_extensions():
+        for feature in ext.plan_features():
+            found.setdefault(feature.id, feature)
+    return list(found.values())
 
 
 def cli_command(name: str) -> CliCommand | None:
@@ -445,6 +466,7 @@ __all__ = [
     "EnrichmentContribution",
     "Extension",
     "HostedImage",
+    "PlanFeature",
     "Plane",
     "RouterMount",
     "ShareCardContribution",
@@ -454,6 +476,7 @@ __all__ = [
     "extension_versions",
     "job_runner",
     "load_extensions",
+    "plan_feature_catalogue",
     "run_account_created",
     "run_app_configured",
     "run_server_started",

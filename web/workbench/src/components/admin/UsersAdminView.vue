@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * Admin → Users (#1128) — list every platform user (player + viewer) and manage them: change role,
+ * Admin → Users (#1128) — list this API plane's users (listener accounts live on the Player
+ * plane and are not listed here) and manage them: change role,
  * activate/deactivate, create, delete. Admin-only (the backend 403s otherwise; the tab is hidden for
  * non-admins). Self-affecting controls are disabled to match the backend's self-lockout guards.
  */

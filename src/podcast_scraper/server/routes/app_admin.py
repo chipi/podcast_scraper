@@ -19,7 +19,14 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from podcast_scraper.server import app_access_store, app_plans, app_release_store, app_roles
+from podcast_scraper.extensions import plan_feature_catalogue
+from podcast_scraper.server import (
+    app_access_store,
+    app_plan_store,
+    app_plans,
+    app_release_store,
+    app_roles,
+)
 from podcast_scraper.server.app_access import AccessPolicy
 from podcast_scraper.server.app_audit import append_audit
 from podcast_scraper.server.app_user_store import (
@@ -325,6 +332,72 @@ def admin_put_access_policy(
         added_emails=sorted(saved.allowed_emails - before.allowed_emails) if before else [],
     )
     return _policy_out(saved, persisted=True)
+
+
+# --- The free plan's policy (RFC-142) -----------------------------------------------------------
+
+
+class PlanFeatureOut(BaseModel):
+    """One feature an installed extension lets the free plan be given."""
+
+    id: str
+    label: str
+    requires: list[str]
+
+
+class PlanPolicyOut(BaseModel):
+    """What the free plan has, the plan of a new account, and the features there are."""
+
+    free_features: list[str]
+    default_plan: str
+    #: False while no row exists: the defaults apply.
+    persisted: bool
+    features: list[PlanFeatureOut]
+
+
+class PlanPolicyBody(BaseModel):
+    """A replacement policy. Both fields are required: an omitted one must not read as empty."""
+
+    free_features: list[str]
+    default_plan: Literal["free", "premium"]
+
+
+def _plan_policy_out(policy: app_plan_store.PlanPolicy) -> PlanPolicyOut:
+    return PlanPolicyOut(
+        free_features=list(policy.free_features),
+        default_plan=policy.default_plan,
+        persisted=policy.persisted,
+        features=[
+            PlanFeatureOut(id=f.id, label=f.label, requires=list(f.requires))
+            for f in plan_feature_catalogue()
+        ],
+    )
+
+
+@router.get("/admin/plan-policy", response_model=PlanPolicyOut)
+def admin_get_plan_policy(admin: User = Depends(get_admin_user)) -> PlanPolicyOut:
+    """What the free plan has and the plan a new account takes (admin only)."""
+    return _plan_policy_out(app_plan_store.load_policy())
+
+
+@router.put("/admin/plan-policy", response_model=PlanPolicyOut)
+def admin_put_plan_policy(
+    body: PlanPolicyBody, request: Request, admin: User = Depends(get_admin_user)
+) -> PlanPolicyOut:
+    """Replace the free plan's policy. Applies on the next request; existing accounts keep their
+    plan."""
+    try:
+        saved = app_plan_store.save_policy(body.free_features, body.default_plan)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    _audit(
+        request,
+        action="admin.plan_policy.replace",
+        by=admin.user_id,
+        free_features=list(saved.free_features),
+        default_plan=saved.default_plan,
+    )
+    return _plan_policy_out(saved)
 
 
 # --- Released app version (runtime, no restart) ----------------------------------------------
