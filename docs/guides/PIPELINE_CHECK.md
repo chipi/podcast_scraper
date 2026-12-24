@@ -101,10 +101,14 @@ Which stages need an extension:
 | Speaker naming (`naming`) | `native_roster` | `absent` |
 | Ad removal (`ad_regions`) | `excise_ads` | `absent` |
 
-A stage that is `absent` on every episode **fails the check** under "Checked nothing", with the
-hint `EXTENSIONS=<extension checkout>`; it is never treated as a match. A base ref from before the
-stages moved out of this repository still runs its own copy of the code, so it compares as
-before.
+A stage that is `absent`, or fails with an error, on every episode **fails the check** under
+"Checked nothing", with the hint `EXTENSIONS=<extension checkout>`; it is never treated as a match.
+
+The host stage records the hosts the feed states (the names `stated_show_hosts` returns, less any
+the feed statement refused), not the roster's later anchor. A base ref from before the stages moved
+out of this repository runs its own `detect_hosts_from_feed`, which records the same field but also
+merges two spellings of one person, so a difference on `hosts` against such a base can be that
+merge rather than a change.
 
 ## Reading the report
 

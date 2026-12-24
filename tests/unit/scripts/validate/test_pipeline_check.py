@@ -209,6 +209,16 @@ def test_a_stage_absent_on_every_episode_fails_and_says_when_no_extension_loaded
     assert "no extension loaded" in res.findings[0].detail
 
 
+def test_a_stage_that_errors_on_every_episode_fails() -> None:
+    """A hook that raises on every episode ran nothing; it must not pass as a match."""
+    rec = {**_REC, "naming": {"error": "RuntimeError: roster failed"}}
+    other = {**_REC, "naming": {"absent": "segments"}}
+    cand = _worker({"en": {"e1": rec, "e2": other}})
+    res = compare.evaluate("c", {}, cand, None)
+    assert [(f.kind, f.where) for f in res.findings] == [("vacuous", "naming")]
+    assert "RuntimeError: roster failed" in res.findings[0].detail
+
+
 def test_a_stage_absent_on_one_episode_only_is_not_vacuous() -> None:
     """One episode without segments is that episode's gap, not a stage that never ran."""
     cand = _worker(
@@ -250,7 +260,11 @@ def _fake_owner():
 
     def stated(title, description, language, authors):
         seen["stated"] = (title, description, language, authors)
-        return [("Jane Doe", "statement"), ("Ann Lee", "author")]
+        return [
+            ("Jane Doe", "feed_statement"),
+            ("Not A Host", "feed_statement_refused"),
+            ("Ann Lee", "author_tag"),
+        ]
 
     def roster(result, cfg, **context):
         seen["roster_context"] = context
@@ -300,10 +314,9 @@ def test_the_host_stage_records_what_the_owner_of_the_hook_returns(owners, tmp_p
     owners(hooks)
     cfg = types.SimpleNamespace(feed_declared_language=None)
     rec = drivers.stage_hosts(_episode(tmp_path), cfg)
-    assert rec == {
-        "hosts": ["Ann Lee", "Jane Doe"],
-        "stated": [["Jane Doe", "statement"], ["Ann Lee", "author"]],
-    }
+    # A name the feed statement refused is not a host; the record has the legacy shape, so a
+    # base from before the move compares like for like.
+    assert rec == {"hosts": ["Ann Lee", "Jane Doe"]}
     assert seen["stated"] == ("Show", "d", "en", ["Ann Lee"])
 
 

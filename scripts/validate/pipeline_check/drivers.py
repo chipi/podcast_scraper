@@ -186,7 +186,7 @@ def _hook(name: str) -> Optional[Callable[..., Any]]:
 
 
 def stage_hosts(ep: Dict[str, Any], cfg: Any) -> Dict[str, Any]:
-    """Hosts from the feed's own metadata (statement + author tags)."""
+    """The hosts the feed states (statement + author tags), less any its statement refused."""
     stated = _hook("stated_show_hosts")
     legacy = None
     if stated is None:
@@ -201,9 +201,10 @@ def stage_hosts(ep: Dict[str, Any], cfg: Any) -> Dict[str, Any]:
     language = declared if declared is not None else "en"
     if stated is not None:
         found = stated(feed.get("title"), feed.get("description"), language, authors or [])
+        # The hosts the feed states (what show.json lists); a name its statement refused is not
+        # one. Same shape as the legacy record, so a pre-move base compares like for like.
         return {
-            "hosts": sorted({name for name, _source in found}),
-            "stated": [[name, source] for name, source in found],
+            "hosts": sorted({name for name, source in found if source != "feed_statement_refused"})
         }
     hosts = call(
         legacy, feed.get("title"), feed.get("description"), authors, None, language=language

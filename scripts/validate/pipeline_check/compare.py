@@ -263,9 +263,12 @@ def _vacuous(res: CheckResult, candidate: Dict[str, Any]) -> None:
         return
     records = [rec for per_ep in candidate["results"].values() for rec in per_ep.values()]
     for stage in sorted({s for rec in records for s in rec}):
+        # An error on every episode is as empty as an absence: the stage ran nothing to compare.
+        errors = [(rec.get(stage) or {}).get("error") for rec in records]
         absent = [(rec.get(stage) or {}).get("absent") for rec in records]
-        if all(absent):
-            detail = f"absent on all {len(records)} episode run(s): {absent[0]}"
+        if all(e or a for e, a in zip(errors, absent)):
+            first = next((e for e in errors if e), absent[0])
+            detail = f"absent or failing on all {len(records)} episode run(s): {first}"
             if candidate.get("extensions_loaded") == 0:
                 detail += (
                     "; no extension loaded on the worker's path, and a stage that moved out of "
