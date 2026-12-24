@@ -16,12 +16,15 @@ from __future__ import annotations
 import argparse
 import glob
 import json
+import logging
 import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..utils.utc import utc_day
 from .offload import sweep_corpus
+
+logger = logging.getLogger(__name__)
 
 _SAFE = re.compile(r"[^A-Za-z0-9._ -]+")
 _SIZE_RE = re.compile(r"[?&]size=(\d+)")
@@ -274,6 +277,12 @@ def _run_backfill(args: argparse.Namespace) -> int:
         # Stream progress: a several-hundred-episode pass must be interruptible with the
         # operator knowing exactly how far it got, not silent until the summary.
         print(f"  {outcome.outcome:<15} [{outcome.feed_title[:28]}] {outcome.title[:50]}")
+    if getattr(args, "force", False) and report.counts().get(bf.ALREADY_PRESENT, 0):
+        logger.warning(
+            "archive backfill: --force does not overwrite; %d episode(s) already in cold were left "
+            "as they are (use `archive replace` to overwrite)",
+            report.counts()[bf.ALREADY_PRESENT],
+        )
     print(bf.format_result(report))
     # Cleanup sweep: reclaim local media/ now confirmed in cold — the just-harvested copies AND
     # lingering garbage from earlier runs. Corpus-wide but safe (confirmed-in-cold + size-guard).
@@ -388,10 +397,9 @@ def parse_archive_argv(argv: List[str]) -> argparse.Namespace:
         "--force",
         action="store_true",
         help=(
-            "Does NOT overwrite. An episode whose key cold already holds is reported "
-            "'refused_exists' and nothing is written, no provenance row either (the cold "
-            "backends skip an upload to an existing key, so this flag used to report a store "
-            "it had not made). To replace a cold object use `archive replace`."
+            "Does NOT overwrite: an episode whose key cold already holds is reported "
+            "'already_present' and nothing is written, with or without this flag. "
+            "`archive replace` is the way to overwrite a cold object."
         ),
     )
     back.add_argument(

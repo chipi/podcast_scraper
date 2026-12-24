@@ -132,7 +132,7 @@ class TestForceIsHonest:
         out = bf.backfill_episode(
             _ep(), backend, corpus_dir=str(tmp_path), force=True, opener=_opener()
         )
-        assert out.outcome not in (bf.STORED, bf.HARVESTED)
+        assert out.outcome == bf.ALREADY_PRESENT
         assert backend.store == {_key(): b"older-download"}
         assert _provenance(tmp_path) == []
 
@@ -150,24 +150,17 @@ class TestForceIsHonest:
             local_lookup=lookup,
             opener=_opener(),
         )
-        assert out.outcome not in (bf.STORED, bf.HARVESTED)
+        assert out.outcome == bf.ALREADY_PRESENT
         assert backend.store == {_key(): b"older-download"}
         assert _provenance(tmp_path) == []
 
-    def test_the_refusal_is_named_and_carries_the_key(self, tmp_path: Path) -> None:
+    def test_force_over_an_existing_key_reports_it_already_present(self, tmp_path: Path) -> None:
         backend = _DedupeBackend({_key(): b"older-download"})
         out = bf.backfill_episode(
             _ep(), backend, corpus_dir=str(tmp_path), force=True, opener=_opener()
         )
-        assert out.outcome == "refused_exists"
+        assert out.outcome == bf.ALREADY_PRESENT
         assert out.rel_key == _key()
-        assert "archive replace" in (out.detail or "")
-
-    def test_the_result_summary_counts_the_refusals(self) -> None:
-        report = bf.BackfillReport(
-            outcomes=[bf.EpisodeOutcome("g", "T", "F", "refused_exists", rel_key="k")]
-        )
-        assert "1 refused" in bf.format_result(report)
 
     def test_force_with_nothing_in_cold_still_stores(self, tmp_path: Path) -> None:
         backend = _DedupeBackend()

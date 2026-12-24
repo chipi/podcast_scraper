@@ -154,7 +154,7 @@ class TestIdempotence:
         out = bf.backfill_episode(
             _ep(), backend, corpus_dir=str(tmp_path), force=True, opener=_opener(b"new")
         )
-        assert out.outcome == bf.REFUSED_EXISTS
+        assert out.outcome == bf.ALREADY_PRESENT
         assert backend.store == {_key("guid-abc", ".mp3"): b"old"}
         assert backend.uploads == []
 

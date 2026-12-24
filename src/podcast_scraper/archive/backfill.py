@@ -69,7 +69,6 @@ _ROLLED_OFF_STATUSES = frozenset({404, 410})
 STORED = "stored"  # downloaded from the publisher (re-encode; NOT byte-identical)
 HARVESTED = "harvested"  # uploaded an existing LOCAL original (byte-identical; no download)
 ALREADY_PRESENT = "already_present"
-REFUSED_EXISTS = "refused_exists"  # --force over a key cold holds: nothing written, not a store
 ROLLED_OFF = "rolled_off"
 FETCH_FAILED = "fetch_failed"
 NO_MEDIA_URL = "no_media_url"
@@ -430,7 +429,7 @@ def backfill_episode(
     backend: Any,
     *,
     corpus_dir: str,
-    force: bool = False,
+    force: bool = False,  # accepted for callers that pass it; it overwrites nothing
     timeout_s: int = DEFAULT_TIMEOUT_S,
     limiter: Optional[HostRateLimiter] = None,
     opener: Any = None,
@@ -458,16 +457,6 @@ def backfill_episode(
 
     existing = already_archived(backend, guid)
     if existing is not None:
-        if force:
-            # The backends' upload dedupes on key existence, so going on would write nothing and
-            # still report a store and a provenance row (prod, 2026-12-23: 19 such rows). An
-            # existing object is replaced only by ``archive replace``, which verifies it.
-            return _out(
-                REFUSED_EXISTS,
-                rel_key=existing,
-                detail="cold already holds this key; --force does not overwrite it "
-                "(use `archive replace`)",
-            )
         # In cold already; its lingering local media/ copy (if any) is reclaimed by the sweep.
         return _out(ALREADY_PRESENT, rel_key=existing)
 
@@ -641,7 +630,6 @@ def format_result(report: BackfillReport) -> str:
         f"{c.get(HARVESTED, 0)} moved from local, "
         f"{c.get(STORED, 0)} downloaded, "
         f"{c.get(ALREADY_PRESENT, 0)} already present, "
-        f"{c.get(REFUSED_EXISTS, 0)} refused, "
         f"{c.get(ROLLED_OFF, 0)} rolled off, "
         f"{c.get(FETCH_FAILED, 0)} failed, "
         f"{c.get(NO_MEDIA_URL, 0)} without media_url, "
@@ -655,16 +643,6 @@ def format_result(report: BackfillReport) -> str:
         )
     if downloaded_bytes:
         lines.append(f"  downloaded: {downloaded_bytes / 1e9:.2f} GB (publisher re-encode)")
-    refused = [o for o in report.outcomes if o.outcome == REFUSED_EXISTS]
-    if refused:
-        lines.append(
-            f"  refused (cold holds the key; --force overwrites nothing, nothing was written): "
-            f"{len(refused)}"
-        )
-        for o in refused[:10]:
-            lines.append(f"    - [{o.feed_title}] {o.title[:60]} — {o.rel_key}")
-        if len(refused) > 10:
-            lines.append(f"    ... and {len(refused) - 10} more")
     rolled = [o for o in report.outcomes if o.outcome == ROLLED_OFF]
     if rolled:
         lines.append(

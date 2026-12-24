@@ -112,3 +112,30 @@ def test_backfill_and_pull_count_the_refusals(tmp_path: Path, capsys) -> None:
     )
     assert run_archive(pull) == 1
     assert "1 episode(s) refused" in capsys.readouterr().out
+
+
+def test_a_forced_backfill_over_existing_keys_warns_once_and_uploads_nothing(
+    tmp_path: Path, capsys, caplog: pytest.LogCaptureFixture
+) -> None:
+    from podcast_scraper.utils.audio_cache import rel_key_for_guid
+
+    _two_runs(tmp_path)
+    archive = tmp_path / "archive"
+    key = rel_key_for_guid("g1", ".mp3")
+    assert key is not None
+    held = archive / key
+    held.parent.mkdir(parents=True)
+    held.write_bytes(b"held-in-cold")
+    args = parse_archive_argv(
+        ["backfill", "--corpus", str(tmp_path), "--local-root", str(archive), "--force"]
+    )
+    with caplog.at_level("WARNING"):
+        assert run_archive(args) == 0
+    assert "1 already present" in capsys.readouterr().out
+    warnings = [
+        r for r in caplog.records if r.levelname == "WARNING" and "--force" in r.getMessage()
+    ]
+    assert len(warnings) == 1 and "archive replace" in warnings[0].getMessage()
+    assert held.read_bytes() == b"held-in-cold"
+    assert [p for p in archive.rglob("*") if p.is_file()] == [held]
+    assert not (tmp_path / ".podcast_scraper" / "audio-archive-provenance.jsonl").exists()
