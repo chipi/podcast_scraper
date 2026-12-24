@@ -594,3 +594,33 @@ def test_the_outcome_receipt_and_its_new_dirs_go_to_the_corpus_owner(tmp_path, m
     out.write_text("{}")
     oh._own(tmp_path, out)
     assert seen == [[out, tmp_path / oh.OUT_DIR, tmp_path / ".podcast_scraper"]]
+
+
+GUID = "https://feeds.example.org/ep?id=0090bc2f-dfb2-4adb-9a11-2bda9cb92e88"
+
+
+def _rows_plan(monkeypatch: pytest.MonkeyPatch) -> tuple:
+    """A rows run's plan and plan inputs for one episode whose natural id is ``GUID``."""
+    from podcast_scraper.upgrade import rows as rows_mod
+
+    run = object.__new__(rows_mod.Rows)
+    run.reads = {"item_id:1": {"r": "a"}}
+    run.writes = {"item_id:1": {"insights": 2}}
+    run.written = {"item_id:1": ["insights:[1]"]}
+    monkeypatch.setattr(run, "_metas", lambda: {"item_id:1": GUID}, raising=False)
+    return run.plan(), run.plan_inputs()
+
+
+def test_a_plan_names_each_episode_by_its_guids_sha256_never_the_guid(monkeypatch) -> None:
+    plan, inputs = _rows_plan(monkeypatch)
+    want = "sha256:" + hashlib.sha256(GUID.encode()).hexdigest()
+    assert oh.plan_key(GUID) == want
+    assert [r["meta"] for r in plan] == [want]
+    assert list(inputs) == [want]
+    assert GUID not in json.dumps(plan) + json.dumps(inputs)
+
+
+def test_plans_from_the_same_guids_match_under_plan_diff(monkeypatch) -> None:
+    clone, _ = _rows_plan(monkeypatch)
+    prod, _ = _rows_plan(monkeypatch)
+    assert oh.plan_diff(clone, prod) == []

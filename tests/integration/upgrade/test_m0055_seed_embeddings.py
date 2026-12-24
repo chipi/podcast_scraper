@@ -26,6 +26,7 @@ from podcast_scraper.search.backends.lancedb_backend import LanceDBBackend  # no
 from podcast_scraper.upgrade.migrations.m0055_seed_embeddings_from_lance import (  # noqa: E402
     SeedEmbeddingsFromLanceMigration,
 )
+from podcast_scraper.upgrade.outcome_hook import plan_key  # noqa: E402
 from podcast_scraper.upgrade.rows import (  # noqa: E402
     migrator_engine,
     RowsRefused,
@@ -129,7 +130,7 @@ def test_the_plan_has_one_entry_per_served_item_not_one_per_row(
                 select(content_items.c.natural_id).where(content_items.c.served > 0)
             ).scalars()
         )
-    assert [p["meta"] for p in plan] == served
+    assert [p["meta"] for p in plan] == sorted(plan_key(s) for s in served)
     assert sum(p["counts"]["embeddings"] for p in plan) == len(built)
 
 

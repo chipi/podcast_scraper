@@ -262,6 +262,13 @@ def migration_digest(migration: Any) -> str:
 # ---------------------------------------------------------------- plan
 
 
+def plan_key(guid: Any) -> str:
+    """How a shipped plan (and its per-episode scoreboard) names an episode: the sha256 of its
+    GUID, never the GUID (a publisher id or a feed URL). Clone and prod compute it the same way, so
+    :func:`plan_diff` matches as it did on the raw ids."""
+    return "sha256:" + hashlib.sha256(str(guid).encode()).hexdigest()
+
+
 def episode_plan(migration: Any, root: Path) -> List[Dict[str, Any]]:
     """The migration's per-episode plan, normalised and sorted (``HookRefused`` without one)."""
     mod = importlib.import_module(type(migration).__module__)

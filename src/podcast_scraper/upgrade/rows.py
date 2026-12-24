@@ -456,6 +456,11 @@ def _meta(
     return f"{_ITEM}{item}" if isinstance(item, int) else names.plan_name(table, key, state)
 
 
+def _keyed(scored: Mapping[str, dict[str, int]]) -> dict[str, dict[str, int]]:
+    """A scoreboard's per-item counts under the plan's keys (the natural id's sha256)."""
+    return {outcome_hook.plan_key(k): v for k, v in scored.items()}
+
+
 def _sha(state: Mapping[str, Any]) -> str:
     raw = json.dumps(state, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
@@ -645,7 +650,7 @@ class Rows:
         map itself is the gate report's, not the outcome's (0066's is 40 MB). (Not ``keys``: a
         field named for a key holding 64 hex characters is gitleaks' generic-api-key, in every
         report and outcome.)"""
-        metas = self._metas()
+        metas = self._plan_metas()
         rows = [
             {
                 "meta": meta,
@@ -665,8 +670,12 @@ class Rows:
         :meth:`_Names.plan_name`."""
         return {
             meta: dict(sorted(self.reads.get(k, {}).items()))
-            for k, meta in sorted(self._metas().items(), key=lambda kv: kv[1])
+            for k, meta in sorted(self._plan_metas().items(), key=lambda kv: kv[1])
         }
+
+    def _plan_metas(self) -> dict[str, str]:
+        """:meth:`_metas` under :func:`outcome_hook.plan_key`: a shipped plan holds no GUID."""
+        return {k: outcome_hook.plan_key(m) for k, m in self._metas().items()}
 
     def _metas(self) -> dict[str, str]:
         """Each plan key with its ``meta``: an item's natural id for ``item_id:<id>``."""
@@ -1061,7 +1070,7 @@ def _apply_in(
     board = SCOREBOARD
     # Scored in the transaction, before and after: a scoreboard that fails rolls the apply back,
     # so a migration on rows is never left applied and unmeasured.
-    scored = board.score_items(conn) if board is not None else {}
+    scored = _keyed(board.score_items(conn)) if board is not None else {}
     rows = Rows(conn, migration_id, run_id)
     res = migration.apply_rows(
         RowContext(conn=conn, rows=rows, dry_run=dry_run, options=dict(options or {}))
@@ -1076,7 +1085,9 @@ def _apply_in(
     for _name, refresh in IN_TRANSACTION_SURFACES:
         refresh(conn, items)
     if board is not None:
-        measured = _measure(scored, board.score_items(conn), board.gating_metrics(), regime, diff)
+        measured = _measure(
+            scored, _keyed(board.score_items(conn)), board.gating_metrics(), regime, diff
+        )
     else:
         measured = {"skipped": "no row scoreboard registered: gated on the plan only"}
     result: dict[str, Any] = {

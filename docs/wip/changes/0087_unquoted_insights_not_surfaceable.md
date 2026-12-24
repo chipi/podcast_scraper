@@ -5,6 +5,8 @@ status: open
 issue: batch 4 items 26 and 25, audit C10 gap 2
 touches:
   - src/podcast_scraper/upgrade/migrations/m0087_unquoted_insights_not_surfaceable.py
+  - src/podcast_scraper/upgrade/outcome_hook.py
+  - src/podcast_scraper/upgrade/rows.py
 ---
 
 # 0087 — a stored insight with no supporting quote is not surfaceable, as the writer now writes it
@@ -108,7 +110,41 @@ Derived surfaces:
   stays green after 0087 (it skips unquoted rows); 0087 does not count m0075's verify as its own,
   and no later re-run of m0075 changes unquoted rows.
 
+### 4b. Revision: the plan names an episode by its GUID's sha256
+
+Dated: 2026-12-24T23:03Z
+
+Operator, 2026-12-24 (Database's chat): a shipped outcome and its gate report hold no episode GUID
+(real publisher ids and feed URLs; Public's names tests fail on them). Change:
+`outcome_hook.plan_key(guid) = "sha256:" + sha256(str(guid)).hexdigest()`; the rows plan
+(`Rows._metas`, so `plan()` and `plan_inputs()`) and the row scoreboard's per-item keys name each
+item by it, on the clone and on prod alike.
+
+Predicted on a re-run of the gate on `rhx_clone_rebuild4`: `rows_changed` 3130, `rows_changed_by_table`
+and every `apply_counts` entry equal to the report at HEAD; the 734 plan rows equal to HEAD's except
+`meta`, which is `plan_key` of HEAD's `meta` (so `plan_sha256` differs too); `episode_deltas` and the scoreboards stay empty (no row
+scoreboard is registered); only `code`, `code_digest`, `measured_at` (and `plan_sha256`) otherwise differ. `plan_diff`
+over a clone plan and a prod plan from the same GUIDs is empty. Not changed: the file regime's
+`episode_plan` (its `meta` is a corpus path, not a GUID).
+
 ## 5. Acceptance
+
+### 5b. Revision (§4b), read by a fresh agent
+
+Dated: 2026-12-24T23:03Z
+
+Read by a sonnet reviewer (`Review budget: minutes 5, tokens 40000`; about 1 minute, code read only,
+no gate or test run). The core of §4b holds; its rows, taken into §4b: `plan_sha256` differs too
+(added). Bars for the rebuilt report, each checked in §7 or §8: (1) `rows_changed` 3130,
+`rows_changed_by_table` and every `apply_counts` entry equal to HEAD's; (2) 734 plan rows, every
+`meta` `sha256:<64 hex>`, equal to `plan_key` of HEAD's metas, `counts`, `inputs_sha256` and
+`written_sha256` equal per row; (3) `episode_deltas`, both scoreboards and `gating_moves` empty,
+`computed_class` and `verify` equal; (4) only `code`, `code_digest`, `measured_at`, `plan_sha256`
+differ; (5) no `http` and no GUID-shaped meta in the report or the outcome; (6) the unit tests for
+`plan_diff` over equal GUIDs and for the scoreboard keys. Not covered: a shipped rows outcome whose
+migration prod has not applied still holds raw metas and would stop at its plan diff until it is
+rebuilt; the git-ignored `.gate.inputs.json` sidecar and `PlanStopped`'s printed input keys still
+hold the rows' own natural ids under each hashed item.
 
 Read 2026-12-24 by a fresh agent (sonnet reviewer, `Review budget: minutes 5, tokens 40000`;
 about 5 minutes and 35k tokens, its estimate). Not complete; its rows, each taken into §4:

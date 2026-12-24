@@ -342,8 +342,8 @@ def test_a_dry_run_leaves_every_corpus_table_as_it_was(
             select(migration_runs.c.plan).where(migration_runs.c.run_id == outcome.run_id)
         ).scalar_one()
     # Keyed by the items' natural ids (the fixture's are item:1, item:2, item:3).
-    one, two, three = "item:1", "item:2", "item:3"
-    assert [p["meta"] for p in plan] == [one, two, three]
+    one, two, three = _k("item:1"), _k("item:2"), _k("item:3")
+    assert [p["meta"] for p in plan] == sorted([one, two, three])
     by_meta = {p["meta"]: p for p in plan}
     assert by_meta[one]["counts"] == {"content_items": 1}
     assert by_meta[two]["counts"] == {"news_recheck": 1}
@@ -618,7 +618,9 @@ def test_a_plan_that_differs_stops_the_run_and_writes_nothing(
     with pytest.raises(PlanStopped) as caught:
         run_migration(engine, mig, regime=regime)
     assert caught.value.code == 4
-    assert caught.value.diff == [{"meta": "item:2", "kind": "differs", "fields": ["inputs_sha256"]}]
+    assert caught.value.diff == [
+        {"meta": _k("item:2"), "kind": "differs", "fields": ["inputs_sha256"]}
+    ]
     assert _snapshot(engine) == before
     assert _receipts(engine) == []
     assert _ledger(engine, mig.id) is None
@@ -650,7 +652,7 @@ def test_a_changed_input_row_stops_the_apply_and_the_gate_map_names_its_key(
     mig = Retitle(items)
     report = rows_mod.gate_report(engine, mig, snapshot="snap-test")
     key = 'content_items:["item:2"]'
-    assert key in report["plan_inputs"]["item:2"]
+    assert key in report["plan_inputs"][_k("item:2")]
     with engine.begin() as conn:
         conn.execute(
             text("UPDATE corpus.content_items SET language = 'en' WHERE item_id = :i"),
@@ -661,9 +663,9 @@ def test_a_changed_input_row_stops_the_apply_and_the_gate_map_names_its_key(
     with pytest.raises(PlanStopped) as caught:
         run_migration(engine, mig, regime=regime)
     stop = str(caught.value)
-    assert "item:2" in stop and "item:1" not in stop and "item:3" not in stop
-    now = caught.value.inputs["item:2"]
-    assert set(now) == {key} and now[key] != report["plan_inputs"]["item:2"][key]
+    assert _k("item:2") in stop and _k("item:1") not in stop and _k("item:3") not in stop
+    now = caught.value.inputs[_k("item:2")]
+    assert set(now) == {key} and now[key] != report["plan_inputs"][_k("item:2")][key]
     assert f"{key} {now[key]}" in stop
     assert _receipts(engine) == []
 
@@ -672,14 +674,14 @@ def test_an_accept_file_for_another_difference_stops_the_run(
     engine: Engine, items: dict[str, int], tmp_path: Path
 ) -> None:
     mig = Retitle(items)
-    plan = [p for p in _clone_plan(engine, mig) if p["meta"] != "item:3"]
+    plan = [p for p in _clone_plan(engine, mig) if p["meta"] != _k("item:3")]
     doc = outcome_for(mig, plan)
     sha = hashlib.sha256(json.dumps(doc).encode("utf-8")).hexdigest()
     accept = {
         "migration": mig.id,
         "outcome_sha256": sha,
         "operator_go": "test",
-        "entries": [{"meta": "item:0", "kind": "prod_only", "cause": "another"}],
+        "entries": [{"meta": _k("item:0"), "kind": "prod_only", "cause": "another"}],
     }
     regime = prepare_regime(
         mig,
@@ -695,6 +697,9 @@ def test_an_accept_file_for_another_difference_stops_the_run(
 
 
 # ---------------------------------------------------------------- the measure (exit 5)
+
+
+_k = outcome_hook.plan_key
 
 
 def _titles(conn: Connection) -> dict[str, dict[str, int]]:
@@ -729,12 +734,14 @@ def test_the_measure_passes_when_the_deltas_are_the_clones(
     engine: Engine, items: dict[str, int], tmp_path: Path, scoreboard: list[int]
 ) -> None:
     mig = Retitle(items)
-    doc = outcome_for(mig, _clone_plan(engine, mig), episode_deltas={"item:1": {"titled_one": 1}})
+    doc = outcome_for(
+        mig, _clone_plan(engine, mig), episode_deltas={_k("item:1"): {"titled_one": 1}}
+    )
     regime = prepare_regime(mig, set(), [mig.id], outcome_file=_write(tmp_path, "o.json", doc))
     outcome = run_migration(engine, mig, regime=regime)
     assert outcome.outcome_failed == []
     measured = outcome.result["measure"]
-    assert measured["prod_deltas"] == {"item:1": {"titled_one": 1}}
+    assert measured["prod_deltas"] == {_k("item:1"): {"titled_one": 1}}
     assert (measured["totals_before"], measured["totals_after"]) == (
         {"titled_one": 0},
         {"titled_one": 1},
@@ -748,7 +755,7 @@ def test_a_measure_that_differs_keeps_the_apply_and_names_the_failure(
     doc = outcome_for(mig, _clone_plan(engine, mig), episode_deltas={})
     regime = prepare_regime(mig, set(), [mig.id], outcome_file=_write(tmp_path, "o.json", doc))
     outcome = run_migration(engine, mig, regime=regime)
-    assert outcome.outcome_failed == ["item:1: titled_one changed +1, the clone's +0"]
+    assert outcome.outcome_failed == [f"{_k('item:1')}: titled_one changed +1, the clone's +0"]
     assert _ledger(engine, mig.id).status == "applied"
     with engine.connect() as conn:
         result = conn.execute(
@@ -807,9 +814,10 @@ def test_the_gate_measures_and_writes_nothing(
     assert (report["computed_class"], report["rows_changed"]) == ("full", 3)
     assert report["rows_changed_by_table"] == {"content_items": 1, "news_recheck": 2}
     assert report["apply_counts"] == {"items": 3}
-    assert report["episode_deltas"] == {"item:1": {"titled_one": 1}}
+    assert report["episode_deltas"] == {_k("item:1"): {"titled_one": 1}}
     assert report["gating_moves"] == {"titled_one": 1}
-    assert [p["meta"] for p in report["plan"]] == ["item:1", "item:2", "item:3"]
+    assert [p["meta"] for p in report["plan"]] == sorted(_k(f"item:{n}") for n in (1, 2, 3))
+    assert "item:" not in json.dumps({k: v for k, v in report.items() if k != "plan_inputs"})
 
 
 def test_an_outcome_from_the_gate_lets_the_run_through(
@@ -1368,10 +1376,12 @@ def test_rows_of_a_table_with_no_item_column_are_planned_under_the_item_they_nam
 ) -> None:
     """0055's plan had a row per embedding (725,210, 125 MB): the plan is per item instead."""
     plan = _clone_plan(engine, SeedPerItem(items, {"1": ["a", "b"], "2": ["c"]}))
-    assert [(p["meta"], p["counts"]) for p in plan] == [
-        ("item:1", {"embeddings": 2}),
-        ("item:2", {"embeddings": 1}),
-    ]
+    assert sorted((p["meta"], p["counts"]["embeddings"]) for p in plan) == sorted(
+        [
+            (_k("item:1"), 2),
+            (_k("item:2"), 1),
+        ]
+    )
     assert plan[0]["written_sha256"] != plan[1]["written_sha256"]
 
 
@@ -1386,9 +1396,9 @@ def test_a_plan_that_writes_other_rows_for_an_item_in_the_same_number_is_stopped
     with pytest.raises(PlanStopped) as caught:
         run_migration(engine, prod, regime=regime)
     assert caught.value.diff == [
-        {"meta": "item:1", "kind": "differs", "fields": ["written_sha256"]}
+        {"meta": _k("item:1"), "kind": "differs", "fields": ["written_sha256"]}
     ]
-    assert "item:1" in str(caught.value)
+    assert _k("item:1") in str(caught.value)
     assert _embedding_keys(engine) == []
     assert _receipts(engine) == []
 
