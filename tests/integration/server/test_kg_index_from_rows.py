@@ -195,6 +195,8 @@ def test_the_entity_ids_are_the_kg_index_s_without_building_it(
 
     monkeypatch.setattr(kg_index, "person_display", lambda root: plain_display(Path(root)))
     assert catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    # An earlier test's index, kept under its own root, is not one this test built.
+    perf_cache.clear(kg_index._INDEX_NS)
     root = APP_VALIDATION_CORPUS
     if rows:
         monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
