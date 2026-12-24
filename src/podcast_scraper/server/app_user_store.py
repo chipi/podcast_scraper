@@ -26,7 +26,7 @@ from sqlalchemy.exc import IntegrityError
 
 from podcast_scraper.db import read_connection, read_with_retry, rw_engine
 from podcast_scraper.db.schema import users
-from podcast_scraper.server import app_roles
+from podcast_scraper.server import app_plans, app_roles
 
 
 @dataclass(frozen=True)
@@ -51,6 +51,9 @@ class User:
     #: (operator: every user gets MCP; a beta user who joined the day before had no access).
     #: An admin can still revoke it per user, and an explicit ``false`` stays revoked.
     mcp_access: bool = True
+    #: The stored plan (RFC-142), separate from ``role``; what applies is
+    #: ``app_plans.effective_plan``.
+    plan: str = app_plans.PREMIUM
     #: Pseudonymous analytics identity (#2265). A random UUIDv4 minted once, at account creation,
     #: and never rotated.
     #:
@@ -120,6 +123,7 @@ def row_to_user(row: RowMapping) -> User:
         # NULL until backfilled.
         analytics_id=row["analytics_id"] or "",
         mcp_access=bool(row["mcp_access"]),
+        plan=row["plan"],
     )
 
 
@@ -136,6 +140,7 @@ def user_to_row(user: User) -> dict[str, Any]:
         "disabled": user.disabled,
         "role": user.role,
         "mcp_access": user.mcp_access,
+        "plan": user.plan,
         "analytics_id": user.analytics_id or None,
     }
 
@@ -424,6 +429,11 @@ def set_role(data_dir: Path, user_id: str, role: str) -> bool:
 def set_mcp_access(data_dir: Path, user_id: str, mcp_access: bool) -> bool:
     """Grant/revoke a user's MCP-access entitlement. Returns False for unknown users."""
     return _update_user(user_id, mcp_access=bool(mcp_access))
+
+
+def set_plan(data_dir: Path, user_id: str, plan: str) -> bool:
+    """Set a user's plan (coerced to a known plan). Returns False for unknown users."""
+    return _update_user(user_id, plan=app_plans.normalize_plan(plan))
 
 
 def delete_user(data_dir: Path, user_id: str) -> bool:

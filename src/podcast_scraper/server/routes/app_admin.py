@@ -19,7 +19,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from podcast_scraper.server import app_access_store, app_release_store, app_roles
+from podcast_scraper.server import app_access_store, app_plans, app_release_store, app_roles
 from podcast_scraper.server.app_access import AccessPolicy
 from podcast_scraper.server.app_audit import append_audit
 from podcast_scraper.server.app_user_store import (
@@ -28,6 +28,7 @@ from podcast_scraper.server.app_user_store import (
     list_users,
     set_disabled,
     set_mcp_access,
+    set_plan,
     set_role,
     User,
     user_id_for,
@@ -53,6 +54,8 @@ class UserOut(BaseModel):
     disabled: bool
     provider: str
     mcp_access: bool = False
+    #: The STORED plan (RFC-142); an admin's effective plan is premium whatever this says.
+    plan: str = app_plans.PREMIUM
 
 
 class CreateUserBody(BaseModel):
@@ -64,11 +67,12 @@ class CreateUserBody(BaseModel):
 
 
 class PatchUserBody(BaseModel):
-    """Partial update — role, active state, and/or the MCP entitlement. Omitted fields untouched."""
+    """Partial update: role, active state, MCP entitlement, plan. Omitted fields untouched."""
 
     role: str | None = None
     disabled: bool | None = None
     mcp_access: bool | None = None
+    plan: Literal["free", "premium"] | None = None
 
 
 def _data_dir(request: Request) -> Path:
@@ -91,6 +95,7 @@ def _out(user: User) -> UserOut:
         disabled=user.disabled,
         provider=user.provider,
         mcp_access=user.mcp_access,
+        plan=user.plan,
     )
 
 
@@ -131,7 +136,8 @@ def admin_patch_user(
     request: Request,
     admin: User = Depends(get_admin_user),
 ) -> UserOut:
-    """Change a user's role and/or active state (admin-only, self-lockout-guarded)."""
+    """Change a user's role, active state, MCP entitlement or plan (admin-only,
+    self-lockout-guarded; a plan locks nobody out, so it may be set on oneself)."""
     data_dir = _data_dir(request)
     user = get_user(data_dir, user_id)
     if user is None:
@@ -175,6 +181,10 @@ def admin_patch_user(
             user=user_id,
             mcp_access=bool(body.mcp_access),
         )
+
+    if body.plan is not None and body.plan != user.plan:
+        set_plan(data_dir, user_id, body.plan)
+        _audit(request, action="admin.user.plan", by=admin.user_id, user=user_id, plan=body.plan)
 
     updated = get_user(data_dir, user_id)
     assert updated is not None  # we hold no lock, but the user was just present

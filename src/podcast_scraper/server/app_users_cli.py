@@ -7,6 +7,7 @@ Runs directly against the database (accounts) and the per-user files (no server 
     python -m podcast_scraper.server.app_users_cli enable  --data-dir <dir> <user_id>
     python -m podcast_scraper.server.app_users_cli delete  --data-dir <dir> <user_id>   # GDPR
     python -m podcast_scraper.server.app_users_cli export  --data-dir <dir> <user_id>
+    python -m podcast_scraper.server.app_users_cli set-plan --data-dir <dir> <user_id> free|premium
     python -m podcast_scraper.server.app_users_cli grant-mcp-all --data-dir <dir> [--apply]
 
 Folding this under a top-level ``podcast app-users`` subcommand is a thin follow-up.
@@ -20,12 +21,14 @@ import sys
 from pathlib import Path
 
 from podcast_scraper.server.app_account_deletion import delete_account
-from podcast_scraper.server.app_audit import read_audit
+from podcast_scraper.server.app_audit import append_audit, read_audit
+from podcast_scraper.server.app_plans import FREE, PLANS
 from podcast_scraper.server.app_user_store import (
     get_user,
     list_users,
     set_disabled,
     set_mcp_access,
+    set_plan,
 )
 from podcast_scraper.utils.privileges import drop_root_to_owner
 
@@ -40,6 +43,9 @@ def _build_parser() -> argparse.ArgumentParser:
     for name in ("disable", "enable", "delete", "export"):
         node = sub.add_parser(name, help=f"{name} a user by id.")
         node.add_argument("user_id")
+    plan = sub.add_parser("set-plan", help="Put a user on the free or the premium plan.")
+    plan.add_argument("user_id")
+    plan.add_argument("plan", choices=PLANS)
     grant = sub.add_parser(
         "grant-mcp-all",
         help="Give MCP access to every user without it, except deliberate admin revokes.",
@@ -84,6 +90,21 @@ def _grant_mcp_all(data_dir: Path, apply: bool) -> int:
     return 0
 
 
+def _set_plan(data_dir: Path, user_id: str, plan: str) -> int:
+    user = get_user(data_dir, user_id)
+    if user is None:
+        print(f"unknown user {user_id}")
+        return 1
+    if user.plan != plan:
+        set_plan(data_dir, user_id, plan)
+        append_audit(
+            data_dir / "audit.jsonl",
+            {"action": "admin.user.plan", "by": "cli", "user": user_id, "plan": plan},
+        )
+    print(f"{user_id} is on the {plan} plan")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the user-admin command; return a process exit code."""
     args = _build_parser().parse_args(argv)
@@ -94,6 +115,8 @@ def main(argv: list[str] | None = None) -> int:
         users = list_users(data_dir)
         for user in users:
             flag = " [disabled]" if user.disabled else ""
+            if user.plan == FREE:
+                flag += " [free]"
             print(f"{user.user_id}\t{user.email}\t{user.name}{flag}")
         print(f"# {len(users)} user(s)", file=sys.stderr)
         return 0
@@ -101,6 +124,8 @@ def main(argv: list[str] | None = None) -> int:
         return _grant_mcp_all(data_dir, args.apply)
 
     uid: str = args.user_id
+    if args.cmd == "set-plan":
+        return _set_plan(data_dir, uid, args.plan)
     if args.cmd in ("disable", "enable"):
         ok = set_disabled(data_dir, uid, args.cmd == "disable")
         print(f"{args.cmd}d {uid}" if ok else f"unknown user {uid}")
@@ -129,6 +154,7 @@ def main(argv: list[str] | None = None) -> int:
                     "provider": record.provider,
                     "subject": record.subject,
                     "disabled": record.disabled,
+                    "plan": record.plan,
                 },
                 indent=2,
             )

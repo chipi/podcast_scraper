@@ -249,7 +249,12 @@ def test_the_role_check_lists_exactly_the_roles_in_app_roles() -> None:
 
     from podcast_scraper.server import app_roles
 
-    (check,) = [c for c in users.constraints if isinstance(c, CheckConstraint)]
+    # By name: the table has a second check since 0004 (users_plan_check, RFC-142).
+    (check,) = [
+        c
+        for c in users.constraints
+        if isinstance(c, CheckConstraint) and c.name == "users_role_check"
+    ]
     import re
 
     assert tuple(re.findall(r"'(\w+)'", str(check.sqltext))) == app_roles.ROLES
