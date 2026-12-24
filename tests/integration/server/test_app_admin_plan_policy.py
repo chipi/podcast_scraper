@@ -62,6 +62,7 @@ def test_only_an_admin_reads_or_writes_the_policy(tmp_path: Path) -> None:
     assert listener.get(POLICY).status_code == 403
     assert listener.put(POLICY, json=body).status_code == 403
     assert TestClient(app).put(POLICY, json=body).status_code == 401
+    assert TestClient(app).get(POLICY).status_code == 401
 
 
 def test_get_reports_the_defaults_and_the_catalogue(tmp_path: Path) -> None:
@@ -120,3 +121,43 @@ def test_put_refuses_a_bad_body_and_writes_nothing(tmp_path: Path, body: dict) -
     admin = _login(_app(tmp_path), "boss")
     assert admin.put(POLICY, json=body).status_code == 422
     assert admin.get(POLICY).json()["persisted"] is False
+
+
+def test_the_audit_keeps_what_the_policy_was(tmp_path: Path) -> None:
+    app = _app(tmp_path)
+    admin = _login(app, "boss")
+    for features, default_plan in ((["insights"], "free"), (["moments"], "premium")):
+        body = {"free_features": features, "default_plan": default_plan}
+        assert admin.put(POLICY, json=body).status_code == 200
+
+    assert [
+        (r["previous_free_features"], r["previous_default_plan"])
+        for r in read_audit(tmp_path / "audit.jsonl")
+        if r.get("action") == "admin.plan_policy.replace"
+    ] == [([], "premium"), (["insights"], "free")]
+
+
+def test_creating_a_user_audits_the_plan_it_got(tmp_path: Path) -> None:
+    app = _app(tmp_path)
+    admin = _login(app, "boss")
+    body = {"free_features": [], "default_plan": "free"}
+    assert admin.put(POLICY, json=body).status_code == 200
+
+    created = admin.post("/api/app/admin/users", json={"email": "made@x.test", "role": "listener"})
+
+    assert created.status_code == 201, created.text
+    (record,) = [
+        r for r in read_audit(tmp_path / "audit.jsonl") if r.get("action") == "admin.user.create"
+    ]
+    assert record["plan"] == "free"
+
+
+def test_put_refuses_an_oversized_list_before_it_reaches_the_store(tmp_path: Path) -> None:
+    admin = _login(_app(tmp_path), "boss")
+    body = {"free_features": ["insights"] * 201, "default_plan": "free"}
+
+    assert admin.put(POLICY, json=body).status_code == 422
+    assert admin.get(POLICY).json()["persisted"] is False
+
+    body["free_features"] = ["insights"] * 200
+    assert admin.put(POLICY, json=body).status_code == 200

@@ -18,8 +18,9 @@ command follows ``--data-dir``::
     plan-policy default free|premium
 
 ``plan-policy`` edits what the free plan has and the plan a new account takes (RFC-142), in the
-policy row of the plane the process runs on (``PODCAST_DB_PLANE``). Listener accounts are the Player
-plane's. ``--data-dir`` is where its changes are audited.
+policy row of the plane the process runs on (``PODCAST_DB_PLANE``), and prints that plane first.
+Listener accounts are the Player plane's. With a database, changes are audited in the plane's
+``audit_log`` table; without one, in ``audit.jsonl`` under ``--data-dir``.
 
 Folding this under a top-level ``podcast app-users`` subcommand is a thin follow-up.
 """
@@ -31,11 +32,12 @@ import json
 import sys
 from pathlib import Path
 
+from podcast_scraper.db import database_available, plane_schema
 from podcast_scraper.extensions import plan_feature_catalogue
 from podcast_scraper.server import app_plan_store
 from podcast_scraper.server.app_account_deletion import delete_account
 from podcast_scraper.server.app_audit import append_audit, read_audit
-from podcast_scraper.server.app_plans import FREE, PLANS
+from podcast_scraper.server.app_plans import FREE, PLANS, unmet_needs
 from podcast_scraper.server.app_user_store import (
     get_user,
     list_users,
@@ -126,36 +128,67 @@ def _set_plan(data_dir: Path, user_id: str, plan: str) -> int:
     return 0
 
 
-def _show_plan_policy() -> int:
-    policy = app_plan_store.load_policy()
+_NO_CATALOGUE = (
+    "no feature catalogue: no extension is loaded in this process, "
+    "so a free account gets nothing here"
+)
+
+
+def _print_summary(policy: app_plan_store.PlanPolicy) -> None:
     print(f"default plan: {policy.default_plan}")
     print(f"free features: {', '.join(policy.free_features) or 'none'}")
-    for feature in plan_feature_catalogue():
-        state = "granted" if feature.id in policy.free_features else "not granted"
+
+
+def _show_plan_policy() -> int:
+    policy = app_plan_store.load_policy()
+    catalogue = plan_feature_catalogue()
+    requires = {feature.id: feature.requires for feature in catalogue}
+    granted = set(policy.free_features)
+    _print_summary(policy)
+    if not catalogue:
+        print(_NO_CATALOGUE)
+    for feature in catalogue:
+        unmet = unmet_needs(feature.id, granted, requires)
+        if feature.id not in granted:
+            state = "not granted"
+        elif unmet:
+            state = f"granted, off: needs {', '.join(unmet)}"
+        else:
+            state = "granted"
         needs = f" (requires {', '.join(feature.requires)})" if feature.requires else ""
         print(f"{feature.id}\t{state}\t{feature.label}{needs}")
+    outside = sorted(granted - requires.keys())
+    if outside:
+        print(f"not in the catalogue (kept, not applied): {', '.join(outside)}")
     if not policy.persisted:
         print("# no policy saved: these are the defaults", file=sys.stderr)
     return 0
 
 
+def _warn_outside_catalogue(feature_ids: list[str]) -> None:
+    known = {feature.id for feature in plan_feature_catalogue()}
+    if not known:
+        print(_NO_CATALOGUE)
+        return
+    outside = sorted(set(feature_ids) - known)
+    if outside:
+        print(f"warning: not in the catalogue (kept, not applied): {', '.join(outside)}")
+
+
 def _plan_policy(data_dir: Path, args: argparse.Namespace) -> int:
+    print(f"plane: {plane_schema()}" if database_available() else "file store")
     if args.action == "show":
         return _show_plan_policy()
-    policy = app_plan_store.load_policy()
-    features, default_plan = set(policy.free_features), policy.default_plan
-    if args.action == "grant":
-        features |= set(args.feature_ids)
-    elif args.action == "revoke":
-        features -= set(args.feature_ids)
-    else:
-        default_plan = args.plan
-    if features != set(policy.free_features) or default_plan != policy.default_plan:
-        try:
-            policy = app_plan_store.save_policy(features, default_plan)
-        except ValueError as exc:
-            print(exc)
-            return 1
+    try:
+        previous, policy = app_plan_store.change_policy(
+            add=args.feature_ids if args.action == "grant" else (),
+            remove=args.feature_ids if args.action == "revoke" else (),
+            default_plan=args.plan if args.action == "default" else None,
+        )
+    except ValueError as exc:
+        print(exc)
+        return 1
+    if policy != previous:
         append_audit(
             data_dir / "audit.jsonl",
             {
@@ -163,10 +196,13 @@ def _plan_policy(data_dir: Path, args: argparse.Namespace) -> int:
                 "by": "cli",
                 "free_features": list(policy.free_features),
                 "default_plan": policy.default_plan,
+                "previous_free_features": list(previous.free_features),
+                "previous_default_plan": previous.default_plan,
             },
         )
-    print(f"default plan: {policy.default_plan}")
-    print(f"free features: {', '.join(policy.free_features) or 'none'}")
+    if args.action == "grant":
+        _warn_outside_catalogue(args.feature_ids)
+    _print_summary(policy)
     return 0
 
 

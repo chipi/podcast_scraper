@@ -83,7 +83,7 @@ def test_free_has_what_the_policy_lists_and_a_save_applies_to_the_next_call(
     free = _user("creator", "free")
     app_plan_store.save_policy(["boards", "not.in.catalogue"], "premium")
     assert app_plans.plan_allows(free, "boards") is True
-    assert app_plans.plan_allows(free, "not.in.catalogue") is True
+    assert app_plans.plan_allows(free, "not.in.catalogue") is False
     assert app_plans.plan_off(free, ["transcript", "boards", "other"]) == ["transcript", "other"]
 
     app_plan_store.save_policy([], "premium")
@@ -111,15 +111,15 @@ def test_features_that_require_each_other_do_not_recurse_forever() -> None:
         assert app_plans.plan_off(_user("listener", "free"), ["a", "b"]) == []
 
 
-def test_plan_off_reads_the_policy_once(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_plan_off_reads_the_policy_once(catalogue: None, monkeypatch: pytest.MonkeyPatch) -> None:
     reads: list[int] = []
 
     def read() -> app_plan_store.PlanPolicy:
         reads.append(1)
-        return app_plan_store.PlanPolicy(free_features=("a",))
+        return app_plan_store.PlanPolicy(free_features=("boards",))
 
     monkeypatch.setattr(app_plan_store, "load_policy", read)
-    assert app_plans.plan_off(_user("listener", "free"), ["c", "a", "b"]) == ["c", "b"]
+    assert app_plans.plan_off(_user("listener", "free"), ["c", "boards", "b"]) == ["c", "b"]
     assert len(reads) == 1
 
 
@@ -133,3 +133,32 @@ def test_a_failed_read_leaves_free_with_nothing_and_logs_once(
     with caplog.at_level(logging.WARNING, logger="podcast_scraper.server.app_plans"):
         assert app_plans.plan_off(_user("listener", "free"), ["a", "b"]) == ["a", "b"]
     assert len([r for r in caplog.records if "plan policy" in r.getMessage()]) == 1
+
+
+def test_an_id_outside_the_catalogue_is_refused_and_logged_once(
+    catalogue: None, caplog: pytest.LogCaptureFixture
+) -> None:
+    app_plan_store.save_policy(["boards", "ghost"], "premium")
+    with caplog.at_level(logging.WARNING, logger="podcast_scraper.server.app_plans"):
+        off = app_plans.plan_off(_user("listener", "free"), ["ghost", "boards", "typo"])
+    assert off == ["ghost", "typo"]
+    (record,) = [r for r in caplog.records if "catalogue" in r.getMessage()]
+    assert record.levelno == logging.WARNING
+    assert "ghost, typo" in record.getMessage()
+
+
+def test_with_an_empty_catalogue_a_free_account_has_nothing() -> None:
+    app_plan_store.save_policy(["boards", "transcript"], "premium")
+    with use_extensions([]):
+        free = _user("listener", "free")
+        assert app_plans.plan_off(free, ["boards", "transcript"]) == ["boards", "transcript"]
+        assert app_plans.plan_allows(_user("listener", "premium"), "boards") is True
+
+
+def test_a_catalogue_that_cannot_be_loaded_leaves_free_with_nothing() -> None:
+    def broken() -> tuple[PlanFeature, ...]:
+        raise RuntimeError("catalogue down")
+
+    app_plan_store.save_policy(["boards"], "premium")
+    with use_extensions([Extension(name="broken", plan_features=broken)]):
+        assert app_plans.plan_off(_user("listener", "free"), ["boards"]) == ["boards"]
