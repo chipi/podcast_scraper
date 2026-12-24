@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Iterator, Optional
 
 import pytest
-from sqlalchemy import event, insert, text
+from sqlalchemy import event, insert, select, text
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
@@ -243,10 +243,11 @@ def test_catalog_items_by_a_key_are_the_catalogs_rows_of_those_keys_in_one_state
     _item(conn, source, "4", served=1)
     whole = intents.catalog_items(conn, {"podcast_episode", "news_article"}, viewer=Viewer.ADMIN)
     of = {r["item_id"]: r for r in whole}
+    from podcast_scraper.db.schema import content_items
+
+    column = content_items.c[key]
     by_key = {
-        i: conn.execute(
-            text(f"SELECT {key} FROM corpus.content_items WHERE item_id = :i"), {"i": i}
-        ).scalar_one()
+        i: conn.execute(select(column).where(content_items.c.item_id == i)).scalar_one()
         for i in (episode, unserved, news)
     }
     asked = [by_key[news], by_key[unserved], "nothing-like-it", by_key[episode], by_key[news]]
