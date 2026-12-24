@@ -23,8 +23,6 @@ pre-opens LanceDB tables; ``corpus_graph`` builds graphs) — those stay bespoke
 
 from __future__ import annotations
 
-import asyncio
-import contextvars
 import logging
 import os
 import queue
@@ -53,7 +51,7 @@ _BUILT_HIDDEN: Dict[str, Dict[Hashable, Optional[frozenset]]] = {}
 # Stale rebuilds queued: flight key -> what was hidden when the caller queued it.
 _QUEUED_HIDDEN: Dict[Tuple[str, Hashable, float], Any] = {}
 # (namespace, key, token) -> set when the build in progress for it finishes (single-flight).
-_IN_FLIGHT: Dict[Tuple[str, Hashable, float], "Flight"] = {}
+_IN_FLIGHT: Dict[Tuple[str, Hashable, float], threading.Event] = {}
 # depth > 0 on a thread inside fresh(): no stale values for it.
 _FRESH = threading.local()
 # The last outermost fresh() block id handed out, under _LOCK.
@@ -76,102 +74,6 @@ _CLEARS_ALL = [0]
 _HIDDEN_AT: "OrderedDict[float, frozenset]" = OrderedDict()
 _HIDDEN_KEPT = 64
 _UNREAD = object()
-
-
-class Flight(threading.Event):
-    """A build in progress: set when it ends, however it ends. A thread waits on it as on any
-    event; a coroutine awaits :meth:`wait_async`, which holds no thread while it waits."""
-
-    def __init__(self, name: str = "unnamed") -> None:
-        super().__init__()
-        #: What is being built (a perf_cache namespace): ``server.build_wait`` logs the builds a
-        #: request waited on by it.
-        self.name = name
-        self._async_lock = threading.Lock()
-        self._async_waiters: list[Tuple[asyncio.AbstractEventLoop, "asyncio.Future[None]"]] = []
-
-    def set(self) -> None:
-        """Set, and wake every coroutine awaiting :meth:`wait_async`, each on its own loop."""
-        with self._async_lock:
-            super().set()
-            waiters, self._async_waiters = self._async_waiters, []
-        for loop, future in waiters:
-            loop.call_soon_threadsafe(_resolve, future)
-
-    async def wait_async(self) -> None:
-        """Return once set; at once when already set."""
-        loop = asyncio.get_running_loop()
-        future: "asyncio.Future[None]" = loop.create_future()
-        with self._async_lock:
-            if self.is_set():
-                return
-            self._async_waiters.append((loop, future))
-        await future
-
-
-def _resolve(future: "asyncio.Future[None]") -> None:
-    """On the waiter's loop: a cancelled waiter's future is left alone."""
-    if not future.done():
-        future.set_result(None)
-
-
-class BuildPending(BaseException):
-    """Raised inside :func:`yielding` where a caller would wait on another thread's build: the
-    request gives its worker thread back, awaits :attr:`flight` and runs again
-    (``server.build_wait``). Not an ``Exception``, so an ``except Exception`` fallback does not
-    answer from a half-read instead."""
-
-    def __init__(self, flight: Flight) -> None:
-        super().__init__("a build this read needs is in progress on another thread")
-        self.flight = flight
-
-
-class _Yielding:
-    """The request's switch: on until its response starts. Shared, not copied, by the worker
-    threads that copy the request's context, so turning it off reaches them. ``pending`` is the
-    build its last :class:`BuildPending` named: what the request awaits whatever became of the
-    exception on its way out (a BaseHTTPMiddleware wraps it in an exception group beside "No
-    response returned.")."""
-
-    __slots__ = ("on", "pending")
-
-    def __init__(self) -> None:
-        self.on = True
-        self.pending: Optional[Flight] = None
-
-    def stop(self) -> None:
-        """The response has started: waits from here on block as before."""
-        self.on = False
-
-
-_YIELDING: "contextvars.ContextVar[Optional[_Yielding]]" = contextvars.ContextVar(
-    "perf_cache_yielding", default=None
-)
-
-
-@contextmanager
-def yielding() -> Iterator[_Yielding]:
-    """Inside this block a wait on another thread's build raises :class:`BuildPending` instead.
-    For a request (``server.build_wait``): a thread blocked on a build held one of the 40 worker
-    threads every sync route needs, and on a cold api every one of them was (load gate
-    2026-12-23: /version, which reads nothing, took a 26-45 s median). Background builds, the
-    warmer, and anything after the response started still wait."""
-    state = _Yielding()
-    token = _YIELDING.set(state)
-    try:
-        yield state
-    finally:
-        _YIELDING.reset(token)
-
-
-def wait_for(flight: Flight) -> None:
-    """Wait for ``flight``, or raise :class:`BuildPending` inside :func:`yielding` before the
-    response started: for a caller with its own single-flight build (Player's Mine pages)."""
-    state = _YIELDING.get()
-    if not flight.is_set() and state is not None and state.on:
-        state.pending = flight
-        raise BuildPending(flight)
-    flight.wait()
 
 
 def note_hidden(token: float, hidden: frozenset) -> None:
@@ -317,7 +219,7 @@ def get_or_compute(
                 _STATS[namespace][3] += 1
                 if flight_key not in _IN_FLIGHT:
                     _STATS[namespace][1] += 1
-                    _IN_FLIGHT[flight_key] = Flight(namespace)
+                    _IN_FLIGHT[flight_key] = threading.Event()
                     _QUEUED[flight_key] = compute
                     _QUEUED_HIDDEN[flight_key] = hidden
                     _ORDER.put(flight_key)
@@ -332,13 +234,13 @@ def get_or_compute(
                 break
             if in_flight is None and not unread:
                 _STATS[namespace][1] += 1
-                done = Flight(namespace)
+                done = threading.Event()
                 _IN_FLIGHT[flight_key] = done
                 break
         if in_flight is None:
             hidden = _hidden_now()  # outside the lock: it reads through this cache
             continue
-        wait_for(in_flight)
+        in_flight.wait()
         with _LOCK:
             hit = _ns(namespace).get(key)
             if hit is not None and hit[0] == token:
@@ -347,7 +249,7 @@ def get_or_compute(
             if flight_key in _IN_FLIGHT:
                 continue  # another waiter already took over the build, or it is queued
             _STATS[namespace][1] += 1
-            done = Flight(namespace)
+            done = threading.Event()
             _IN_FLIGHT[flight_key] = done
             break  # the build we waited on failed: compute ourselves
     # What was hidden when this caller decided to build, read before the build reads its rows; not
@@ -363,7 +265,7 @@ def _build(
     token: float,
     compute: Callable[[], Any],
     flight_key: Tuple[str, Hashable, float],
-    done: Flight,
+    done: threading.Event,
     built_hidden: Optional[frozenset],
 ) -> Any:
     try:
@@ -376,8 +278,6 @@ def _build(
         try:
             with fresh():
                 value = compute()
-        except BuildPending:
-            raise  # not a failure: the build waits for another one and runs again
         except BaseException:
             with _LOCK:
                 _ns(namespace)

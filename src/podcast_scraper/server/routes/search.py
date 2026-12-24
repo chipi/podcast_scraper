@@ -314,6 +314,9 @@ async def search_corpus(
         except (TypeError, ValueError):
             lift_stats = None
     query_type = str(outcome["query_type"])
+    # FR6.2 — record search activity (timestamp + intent only). Best-effort. Off the event loop:
+    # served from rows it is a database insert.
+    await run_in_threadpool(append_query_event, root, query_type)
     if enrich_results:
         await apply_query_enrichers(request, root, q, hits)
     # ------------------------------------------------------------------
@@ -344,10 +347,6 @@ async def search_corpus(
                 clusters = []
             else:
                 consensus_pairs = []
-    # FR6.2 — record search activity (timestamp + intent only). Best-effort. Off the event loop:
-    # served from rows it is a database insert. After the last read: a read that waits on a build
-    # runs the request again (build_wait), and one logged before it was logged once per wait.
-    await run_in_threadpool(append_query_event, root, query_type)
     return CorpusSearchApiResponse(
         query=q,
         results=hits,
