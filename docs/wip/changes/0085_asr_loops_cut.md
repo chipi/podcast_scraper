@@ -1035,6 +1035,35 @@ registration.
 - Item 80's map rebuild.
 - **Known residue, item 3576:** a 10-word remnant of its later-round stretch stays after the cut.
   It is under the detector's 15-word minimum (`MIN_LOOP_WORDS`), so bar 3 does not flag it.
+- **Timing words that did not spell their segment before the cut** (pre-existing, not this
+  change's; Eval's ruling, 2026-12-24). On rhx_clone_rebuild4 before any cut, 136 segments on 24
+  of the 134 items have timing words whose normalised words are not the segment's spoken words.
+  The verify counts these and does not fail on them: a segment that spelled its text before the cut
+  must still spell it, and a segment the cut trims must spell it. The 2026-12-24 gate's verify
+  reported the same 136 segments on 24 items. Segments per item (the read-only count, before the
+  cut):
+
+  | Item | Segments | Item | Segments | Item | Segments |
+  | --- | --- | --- | --- | --- | --- |
+  | 7 | 4 | 1426 | 2 | 2565 | 75 |
+  | 23 | 4 | 1806 | 2 | 2712 | 1 |
+  | 305 | 2 | 1831 | 2 | 2800 | 21 |
+  | 330 | 2 | 1834 | 1 | 2958 | 1 |
+  | 1013 | 1 | 2327 | 1 | 3186 | 1 |
+  | 1188 | 1 | 2341 | 1 | 3197 | 4 |
+  | 1329 | 1 | 2362 | 3 | 3243 | 1 |
+  | 1425 | 2 | 2382 | 2 | 6307 | 1 |
+
+  Item 2341's one segment is raw seq 719 before the cut and 718 after, because the cut renumbers it.
+- **Items 503 and 2601: the stored ad map disagrees with the ad-free document** (pre-existing, not
+  this change's; Eval's ruling, 2026-12-24). For both items, the raw body less the stored ranges is
+  not the served ad-free body, before the cut and after it. Item 503: both 25,802 characters,
+  first differing at position 15,768, and the ad-free body ends with a newline that the raw body
+  less its ranges does not. Item 2601: 64,635 characters against 64,594, differing from position 0.
+  0085 does not change this: its range check passes on both, and 503's shrunk last range equals
+  its new excised text. The verify's raw-less-ranges check covers only the maps it rebuilds. The
+  evidence: before the cut, a read-only script on the clone; after, a probe in the gate's
+  rolled-back dry run. Why the two maps disagree is a separate defect, outside 0085.
 
 ## 5. Acceptance
 
