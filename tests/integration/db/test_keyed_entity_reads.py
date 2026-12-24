@@ -74,4 +74,9 @@ def test_entity_id_map_of_is_the_whole_maps_entries_of_those_ids(
     assert found == {k: v for k, v in whole.items() if k in set(asked)}
     assert none == {}
     assert len(seen) == 1, seen
+    assert len({k.split(":", 1)[0] for k in found}) >= 2, found
+    topics_only = intents.entity_id_map_of(conn, asked, ("topic",))
+    assert topics_only == {k: v for k, v in found.items() if k.startswith("topic:")}
+    assert topics_only and len(topics_only) < len(found)
+    assert intents.entity_id_map_of(conn, asked, ()) == {}
     conn.rollback()

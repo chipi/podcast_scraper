@@ -2848,7 +2848,9 @@ def clusters_by_ids(
 ) -> list[dict[str, Any]]:
     """:func:`clusters_of_kind`'s clusters of these natural ids (``thc:``, ``tc:``), under the same
     read rules, each rule judged per cluster: a job's few clusters without the whole build (prod
-    #46). Three statements at most, none for no ids."""
+    #46). Three statements for a viewer who sees review; seven for one who does not (the unseen
+    clusters' naming, ``clusters_named_for_unseen``, and the not-public items); none for no ids.
+    An unknown ``kind`` with no ids gives ``[]``, as :func:`clusters_of_topics` does."""
     keys = _keys(natural_ids, "cluster ids")
     if not keys:
         return []
@@ -2939,6 +2941,11 @@ def umbrella_topics_among(conn: Connection, topic_ids: Sequence[str]) -> Optiona
     return {str(natural_id) for _build, natural_id in rows if natural_id is not None}
 
 
+#: The most (group, topic) pairs one :func:`topic_group_reach` binds: two parameters each, well
+#: under Postgres's 65,535.
+MAX_GROUP_TOPICS = 10 * MAX_KEYS
+
+
 def topic_group_reach(
     conn: Connection, groups: Mapping[str, Collection[str]], *, viewer: Viewer = Viewer.PUBLIC
 ) -> tuple[int, dict[str, int]]:
@@ -2946,7 +2953,8 @@ def topic_group_reach(
     :func:`projections.umbrella_rule` counts them, and for each group (an id to its member topics'
     written ids) the episodes whose KG names a topic under a member's canonical, ``app_umbrellas``'
     group rule; a group that reaches none is left out. A job's few groups without the corpus's
-    node set (prod #46). Two statements, one for no groups."""
+    node set (prod #46). At most :data:`MAX_KEYS` groups and :data:`MAX_GROUP_TOPICS` pairs, else
+    ``ValueError``. Two statements, one for no groups."""
     with_kg = and_(
         _served(content_items, viewer),
         content_items.c.has_kg.is_(True),
@@ -2955,8 +2963,11 @@ def topic_group_reach(
     total = int(
         conn.execute(select(func.count()).select_from(content_items).where(with_kg)).scalar_one()
     )
+    named_groups = _keys([str(g) for g in groups], "groups")
     pairs = sorted({(str(g), str(t)) for g, tids in groups.items() for t in tids})
-    if not pairs:
+    if len(pairs) > MAX_GROUP_TOPICS:
+        raise ValueError(f"{len(pairs)} group topics is more than {MAX_GROUP_TOPICS}")
+    if not named_groups or not pairs:
         return total, {}
     asked = values(column("grp", Text), column("topic", Text), name="asked").data(pairs)
     member = entities.alias("member")
