@@ -45,7 +45,7 @@ import math
 import uuid
 from collections import Counter
 from datetime import datetime, timedelta, timezone
-from typing import Any, Collection, Mapping, Optional, Sequence, Tuple
+from typing import Any, Collection, Optional, Sequence, Tuple
 
 from sqlalchemy import (
     and_,
@@ -71,7 +71,6 @@ from sqlalchemy import (
     tuple_,
     union,
     union_all,
-    values,
 )
 from sqlalchemy.dialects.postgresql import aggregate_order_by, ARRAY, distinct_on, JSONB, JSONPATH
 from sqlalchemy.engine import Connection
@@ -2979,93 +2978,6 @@ def umbrella(conn: Connection, content_types: Collection[str] = PODCAST_ONLY) ->
             ).all()
             return {int(entity_id) for (entity_id,) in rows}
     return umbrella_rule(conn, content_types, viewer=Viewer.PUBLIC)
-
-
-def umbrella_topics_among(conn: Connection, topic_ids: Sequence[str]) -> Optional[set[str]]:
-    """The written ids among ``topic_ids`` whose canonical is an umbrella in the published
-    projection build (``entity_item_counts.umbrella``, :func:`umbrella`'s stored answer): a job's
-    few topics without the rule's corpus scan (prod #46). ``None`` with no published build: the
-    caller decides, it is not computed here. One statement, none for no ids (then no umbrella)."""
-    keys = _keys(topic_ids, "topic ids")
-    if not keys:
-        return set()
-    written = entities.alias("written")
-    umbrellas = (
-        select(written.c.natural_id, entity_item_counts.c.build_id)
-        .join(entity_item_counts, entity_item_counts.c.entity_id == written.c.canonical_id)
-        .where(entity_item_counts.c.umbrella, written.c.natural_id.in_(keys))
-        .subquery("umbrellas")
-    )
-    statement = (
-        select(projection_builds.c.build_id, umbrellas.c.natural_id)
-        .select_from(
-            projection_builds.outerjoin(
-                umbrellas, umbrellas.c.build_id == projection_builds.c.build_id
-            )
-        )
-        .where(projection_builds.c.state == "published")
-    )
-    rows = conn.execute(statement).all()
-    if not rows:
-        return None
-    return {str(natural_id) for _build, natural_id in rows if natural_id is not None}
-
-
-#: The most (group, topic) pairs one :func:`topic_group_reach` binds: two parameters each, well
-#: under Postgres's 65,535.
-MAX_GROUP_TOPICS = 10 * MAX_KEYS
-
-
-def topic_group_reach(
-    conn: Connection, groups: Mapping[str, Collection[str]], *, viewer: Viewer = Viewer.PUBLIC
-) -> tuple[int, dict[str, int]]:
-    """``(the KG episodes, each group's reach)``: the shown podcast episodes with a KG, as
-    :func:`projections.umbrella_rule` counts them, and for each group (an id to its member topics'
-    written ids) the episodes whose KG names a topic under a member's canonical, ``app_umbrellas``'
-    group rule; a group that reaches none is left out. A job's few groups without the corpus's
-    node set (prod #46). At most :data:`MAX_KEYS` groups and :data:`MAX_GROUP_TOPICS` pairs, else
-    ``ValueError``. Two statements, one for no groups."""
-    with_kg = and_(
-        _served(content_items, viewer),
-        content_items.c.has_kg.is_(True),
-        content_items.c.content_type.in_(sorted(PODCAST_ONLY)),
-    )
-    total = int(
-        conn.execute(select(func.count()).select_from(content_items).where(with_kg)).scalar_one()
-    )
-    named_groups = _keys([str(g) for g in groups], "groups")
-    pairs = sorted({(str(g), str(t)) for g, tids in groups.items() for t in tids})
-    if len(pairs) > MAX_GROUP_TOPICS:
-        raise ValueError(f"{len(pairs)} group topics is more than {MAX_GROUP_TOPICS}")
-    if not named_groups or not pairs:
-        return total, {}
-    asked = values(column("grp", Text), column("topic", Text), name="asked").data(pairs)
-    member = entities.alias("member")
-    named = entities.alias("named")
-    statement = (
-        select(asked.c.grp, func.count(distinct(item_nodes.c.item_id)))
-        .select_from(
-            asked.join(member, member.c.natural_id == asked.c.topic)
-            .join(named, named.c.canonical_id == member.c.canonical_id)
-            .join(item_nodes, item_nodes.c.entity_id == named.c.entity_id)
-            .join(content_items, content_items.c.item_id == item_nodes.c.item_id)
-        )
-        .where(with_kg, named.c.type == "topic")
-        .group_by(asked.c.grp)
-    )
-    return total, {str(g): int(n) for g, n in conn.execute(statement).all() if n}
-
-
-def umbrella_groups_among(
-    conn: Connection, groups: Mapping[str, Collection[str]], *, viewer: Viewer = Viewer.PUBLIC
-) -> set[str]:
-    """The groups among ``groups`` that are umbrellas: their reach (:func:`topic_group_reach`) on
-    at least :data:`UMBRELLA_SHARE` of the KG episodes, none below :data:`UMBRELLA_MIN_ITEMS`."""
-    total, reach = topic_group_reach(conn, groups, viewer=viewer)
-    if total < UMBRELLA_MIN_ITEMS:
-        return set()
-    needed = math.ceil(UMBRELLA_SHARE * total)
-    return {g for g, n in reach.items() if n >= needed}
 
 
 def umbrella_natural_ids(
