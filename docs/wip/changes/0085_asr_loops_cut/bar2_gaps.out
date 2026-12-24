@@ -1,0 +1,20 @@
+dry run: verify passed
+items 134; rounds 144; later rounds 10 on 7 items
+  item 273: 2 rounds (later rounds r2-r2)
+  item 687: 4 rounds (later rounds r2-r4)
+  item 2565: 3 rounds (later rounds r2-r3)
+  item 3185: 2 rounds (later rounds r2-r2)
+  item 3407: 2 rounds (later rounds r2-r2)
+  item 3484: 2 rounds (later rounds r2-r2)
+  item 3576: 2 rounds (later rounds r2-r2)
+chunks of the cut items: 4441
+  after  moved, changed         89
+  after  moved, unchanged       271
+  before moved, unchanged       3925
+  over   deleted                1
+  over   moved, changed         12
+  over   moved, unchanged       27
+  over   rebounded, changed     116
+  over total: 156
+  after total: 360
+  before total: 3925
