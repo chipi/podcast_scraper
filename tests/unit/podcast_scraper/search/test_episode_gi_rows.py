@@ -577,7 +577,7 @@ def test_consensus_pairs_served_from_rows_never_build_the_visible_set(
     """Database, 2026-12-03: building every episode's visible insights for a person card took
     105 s cold on a full-size corpus. Served from rows the consensus filter asks for the pairs'
     insights alone."""
-    from podcast_scraper.server import corpus_signals
+    from podcast_scraper.server import shown_enrichments
 
     gi = _shown_and_not(conn)
 
@@ -591,7 +591,7 @@ def test_consensus_pairs_served_from_rows_never_build_the_visible_set(
         {"insight_a_id": "insight:a", "insight_b_id": "insight:raw"},
         {"insight_a_id": "insight:ungrounded", "insight_b_id": "insight:g"},
     ]
-    assert corpus_signals._shown_pairs(pairs, tmp_path, viewer=Viewer.ADMIN) == pairs[:1]
+    assert shown_enrichments.shown_pairs(pairs, tmp_path, viewer=Viewer.ADMIN) == pairs[:1]
     assert corpus_search.shown_insight_ids_among(tmp_path, _ASKED, viewer=Viewer.ADMIN) == {
         "insight:a",
         "insight:g",

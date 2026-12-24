@@ -296,7 +296,7 @@ def get_corpus_enrichment(
     if served:
         if from_rows is None:
             raise HTTPException(status_code=404, detail=f"no published build of {enricher_id}")
-        return _screened(root, enricher_id, _spelled(root, enricher_id, from_rows), viewer)
+        return _served_corpus(root, enricher_id, from_rows, viewer)
     # codeql[py/path-injection] — enricher_id passes the strict
     # ^[a-zA-Z0-9_]+$ regex above; safe_relpath_under_corpus_root then
     # normalises and rejects anything that would escape the corpus root.
@@ -323,7 +323,18 @@ def get_corpus_enrichment(
         token,
         lambda: _read_envelope(envelope_path),
     )
-    return _screened(root, enricher_id, _spelled(root, enricher_id, envelope), viewer)
+    return _served_corpus(root, enricher_id, envelope, viewer)
+
+
+def _served_corpus(
+    root: Path, enricher_id: str, envelope: dict[str, Any], viewer: Viewer
+) -> dict[str, Any]:
+    """A corpus envelope as ``viewer`` reads it: only shown insights, people spelled, rows of
+    shows in review screened."""
+    from podcast_scraper.server.shown_enrichments import shown_corpus_envelope
+
+    shown = shown_corpus_envelope(root, enricher_id, envelope, viewer=viewer)
+    return _screened(root, enricher_id, _spelled(root, enricher_id, shown), viewer)
 
 
 def _screened(
@@ -403,9 +414,11 @@ def get_episode_enrichment(
         raise HTTPException(status_code=400, detail="invalid enricher_id")
     root = _resolve_corpus(request, path)
     from podcast_scraper.db.settings import corpus_served_from_rows
+    from podcast_scraper.server.shown_enrichments import shown_episode_envelope
 
     if corpus_served_from_rows():
-        return _episode_envelope_from_rows(root, metadata_relpath, enricher_id, viewer=viewer)
+        envelope = _episode_envelope_from_rows(root, metadata_relpath, enricher_id, viewer=viewer)
+        return shown_episode_envelope(root, enricher_id, envelope, viewer=viewer)
     # codeql[py/path-injection] — metadata_relpath is fed through
     # safe_relpath_under_corpus_root which rejects absolute paths,
     # empty paths, and ``..`` segments before any filesystem access.
@@ -427,7 +440,8 @@ def get_episode_enrichment(
     )
     if safe_envelope is None:
         raise HTTPException(status_code=400, detail="invalid envelope path")
-    return _read_envelope(Path(safe_envelope))
+    envelope = _read_envelope(Path(safe_envelope))
+    return shown_episode_envelope(root, enricher_id, envelope, viewer=viewer)
 
 
 @router.get("/corpus/entity-signals")

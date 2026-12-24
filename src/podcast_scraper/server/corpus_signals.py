@@ -260,21 +260,6 @@ def _has_rows(node: Any) -> bool:
     return False
 
 
-def _shown_pairs(
-    pairs: list[dict[str, Any]], root: Path, *, viewer: Viewer
-) -> list[dict[str, Any]]:
-    """The consensus pairs whose two insights the episode view shows: the enricher pairs every
-    insight, and a pair carries its insights' ids and text (the operator's 2026-12-01 rule)."""
-    if not pairs:
-        return pairs
-    from podcast_scraper.search.corpus_search import shown_insight_ids_among
-
-    shown = shown_insight_ids_among(
-        root, [p.get(k) for p in pairs for k in ("insight_a_id", "insight_b_id")], viewer=viewer
-    )
-    return [p for p in pairs if p.get("insight_a_id") in shown and p.get("insight_b_id") in shown]
-
-
 def _person_rows(
     raw: dict[str, Any],
     out: dict[str, Any],
@@ -329,7 +314,9 @@ def _person_rows(
         out["guest_coappearance"] = spell_enrichment_people(
             "guest_coappearance", {"pairs": merged}, people
         )
-    consensus = _shown_pairs(_rows("topic_consensus", "consensus"), root, viewer=viewer)
+    from podcast_scraper.server.shown_enrichments import shown_pairs
+
+    consensus = shown_pairs(_rows("topic_consensus", "consensus"), root, viewer=viewer)
     if consensus:
         out["topic_consensus"] = spell_enrichment_people(
             "topic_consensus", {"consensus": consensus}, people
