@@ -1048,13 +1048,13 @@ def test_the_ruled_insight_goes_with_what_hangs_on_it_and_a_shared_one_loses_onl
         count("select count(*) from corpus.insights where insight_id = :i", i=w.ids["loop_only"])
         == 0
     )
-    for table in ("insight_attribution", "insight_mentions", "insight_support", "cluster_members"):
-        assert (
-            count(
-                f"select count(*) from corpus.{table} where insight_id = :i", i=w.ids["loop_only"]
-            )
-            == 0
-        ), table
+    for table, sql in {
+        "insight_attribution": "select count(*) from corpus.insight_attribution where insight_id = :i",
+        "insight_mentions": "select count(*) from corpus.insight_mentions where insight_id = :i",
+        "insight_support": "select count(*) from corpus.insight_support where insight_id = :i",
+        "cluster_members": "select count(*) from corpus.cluster_members where insight_id = :i",
+    }.items():
+        assert count(sql, i=w.ids["loop_only"]) == 0, table
     # The insight that shares the cut tail with a kept quote stays, with the kept support only.
     assert [
         r.evidence_id

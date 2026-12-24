@@ -54,7 +54,14 @@ from sqlalchemy import func, select, text
 from sqlalchemy.engine import Connection
 
 from ... import stage_hooks
-from ...db.schema import content_items, corpus_migrations, migration_receipts, segments
+from ...db.schema import (
+    content_items,
+    corpus_migrations,
+    evidence,
+    insights,
+    migration_receipts,
+    segments,
+)
 from ...transcription import asr_loops
 from ..rows import RowContext, RowMigration, RowResult, RowsRefused
 
@@ -1154,16 +1161,15 @@ class _Verify:
 
     def deleted(self) -> List[str]:
         out = []
-        for table, column in (("insights", "insight_id"), ("evidence", "evidence_id")):
-            gone = [int(b[column]) for b, a in self.receipts(table) if b and a is None]
+        for table, key in ((insights, insights.c.insight_id), (evidence, evidence.c.evidence_id)):
+            gone = [int(b[key.name]) for b, a in self.receipts(table.name) if b and a is None]
             if (
                 gone
                 and self.conn.execute(
-                    text(f"SELECT count(*) FROM corpus.{table} WHERE {column} = ANY(:g)"),
-                    {"g": gone},
+                    select(func.count()).select_from(table).where(key.in_(gone))
                 ).scalar_one()
             ):
-                out.append(f"a deleted {table} row is back")
+                out.append(f"a deleted {table.name} row is back")
         return out
 
     def clusters(self) -> List[str]:
