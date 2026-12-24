@@ -908,7 +908,9 @@ rule 1 lists 0 stretches across a join. Both are reported in the gate report.
    | 2974 | stored | none | yes | 59,390 vs 59,390 | 59,396 / 59,390 |
    | 2974 | rebuilt | none | yes | 59,390 vs 59,390 | 59,396 / 59,390 |
 
-   The `source_length` column is the stored map's, before 0085 rewrites it.
+   The `source_length` column is the stored map's, before 0085 rewrites it. Accepted by eval
+   (2026-12-24), and bar 5 adds: 2974's `source_length` equals the raw length after the apply
+   (m0085's verify, `source_length is not the raw length`).
 
 **Derived surfaces (database, 2026-12-24, the method's rule):** on the clone, 0074 and 0082
 changed 43 items' insights after the last enrichment build and nothing re-ran enrichment, which
@@ -942,6 +944,11 @@ checks that those items' recorded input fingerprints equal today's.
 7. **Enrichment:** the stale set holds only cut items. On 1013 and 3407 only the deleted
    insights' entries and the counts that follow change. Every other re-run output is unchanged,
    or the run stops.
+
+   Amended 2026-12-24 (eval, the operator's go in the eval chat), before the clone dry run, from
+   database's item-71 rule: the enrichment re-run covers every item 0085 touches, and after it
+   each touched item's recorded input fingerprints equal the fingerprints computed from today's
+   rows. Any mismatch fails the gate and is listed by item and enricher.
 8. **The undo,** run on the clone after the apply, restores every table's digest to before.
 
 **Amended 2026-12-23 (eval), before the clone dry run:**
