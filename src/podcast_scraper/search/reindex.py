@@ -11,8 +11,11 @@ layer can crash *natively*: pyarrow's bundled **mimalloc** allocator segfaults i
 thread-local storage is under pressure (many live threads: torch, gRPC/OTEL, sentry, langfuse).
 Observed once as ``EXC_BAD_ACCESS`` in ``libarrow`` during a corpus index at the end of a full
 run. A native signal is uncatchable, so an in-process ``index_corpus`` call takes the whole run
-down with it — defeating the "non-fatal index" contract. Running it in a subprocess turns that
-crash into a non-zero exit the parent logs and survives, and the corpus stays rebuildable.
+down with it, before finalize has written its manifest and summary. Running it in a subprocess
+turns that crash into a non-zero exit the parent logs at ERROR and survives: the rest of finalize
+still runs and the corpus stays rebuildable. Surviving is not succeeding, though. The caller turns
+a ``False`` return into a failed run (non-zero exit), so a corpus whose search index did not build
+is not reported as a clean run.
 
 The cause fix rides here too: the Arrow C++ default memory pool is chosen at first allocation
 from ``ARROW_DEFAULT_MEMORY_POOL``. We pin it to ``system`` (off mimalloc) BEFORE pyarrow is
@@ -69,13 +72,14 @@ def run_index_in_subprocess(
 ) -> bool:
     """Build the corpus index in a clean subprocess. Return True on success.
 
-    Never raises for an index failure: a Python error, a non-zero exit, OR a native crash
-    (segfault → negative ``returncode``) all resolve to ``False`` so the caller can log it as
-    non-fatal. This is what makes a native Arrow/LanceDB crash survivable — it can no longer take
-    the parent process down. The one exception is a process with no ``pipeline_rw`` URL, which
-    raises :class:`~podcast_scraper.db.settings.NoCorpusDatabase` before any subprocess starts:
-    the index is built from rows, so that is a misconfiguration to report, not a failed build to
-    log and carry on past.
+    Never raises for an index failure: a Python error, a non-zero exit, a timeout, OR a native
+    crash (segfault → negative ``returncode``) all resolve to ``False`` after an ERROR log, so the
+    caller can finish its own work and then fail the run. This is what makes a native
+    Arrow/LanceDB crash survivable — it can no longer take the parent process down — without
+    hiding it: ``False`` is a failed build, not a non-fatal one. The one exception is a process
+    with no ``pipeline_rw`` URL, which raises :class:`~podcast_scraper.db.settings.NoCorpusDatabase`
+    before any subprocess starts: the index is built from rows, so that is a misconfiguration to
+    report, not a failed build to log and carry on past.
 
     ``backbone_changed_relpaths`` (RFC-118) carries the orchestrator's corpus-delta scope across
     the process boundary as a temp JSON file — corpus-root-relative metadata paths of the
@@ -115,7 +119,12 @@ def run_index_in_subprocess(
     try:
         proc = subprocess.run(argv, env=env, timeout=timeout, check=False)
     except subprocess.TimeoutExpired:
-        logger.warning("Corpus index subprocess timed out after %.0fs (non-fatal)", timeout)
+        logger.error(
+            "Corpus index subprocess timed out after %.0fs; corpus is rebuildable via "
+            "`python -m podcast_scraper.search.reindex %s`",
+            timeout,
+            corpus_parent,
+        )
         return False
     finally:
         for p in (cfg_path, delta_path):
@@ -127,10 +136,16 @@ def run_index_in_subprocess(
                 pass
     if proc.returncode != 0:
         # Negative returncode = killed by signal N (e.g. -11 == SIGSEGV): the isolation working.
-        logger.warning(
-            "Corpus index subprocess exited %s (non-fatal); corpus is rebuildable via "
+        # "Corpus index subprocess exited" is matched verbatim by a prod alert: keep it.
+        how = (
+            f"(killed by signal {-proc.returncode})"
+            if proc.returncode < 0
+            else str(proc.returncode)
+        )
+        logger.error(
+            "Corpus index subprocess exited %s; corpus is rebuildable via "
             "`python -m podcast_scraper.search.reindex %s`",
-            proc.returncode,
+            how,
             corpus_parent,
         )
         return False
@@ -187,6 +202,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     stats = index_corpus(
         args.corpus, cfg, rebuild=args.rebuild, backbone_changed_relpaths=backbone_changed
     )
+    if stats.errors:
+        # index_corpus turns a build exception or a lock give-up into ``stats.errors`` and returns
+        # normally; exiting 0 over that made the parent read a failed build as a clean one.
+        logger.error(
+            "corpus index: %d error(s): %s", len(stats.errors), "; ".join(stats.errors[:5])
+        )
+        return 1
     logger.info("reindex complete: %s", stats)
     return 0
 

@@ -41,6 +41,9 @@ EXIT_NO_ARTIFACTS = 3
 EXIT_LEDGER_FAILED = 4
 #: Another index update held the index write lock for the whole wait.
 EXIT_INDEX_BUSY = 5
+#: The build ran and reported errors (a build exception, or the write lock never freed): the
+#: queued ``corpus_reindex`` job runs this verb and must record it as failed.
+EXIT_INDEX_FAILED = 6
 
 _PLACEHOLDER_RSS = "https://example.com/.podcast-scraper/vector-cli-placeholder"
 
@@ -731,7 +734,7 @@ def run_index_cli(args: Namespace, logger: logging.Logger) -> int:
 
     if stats.errors:
         for err in stats.errors:
-            logger.warning("%s", err)
+            logger.error("index: %s", err)
     logger.info(
         "index: scanned=%s skipped=%s reindexed=%s vectors=%s",
         stats.episodes_scanned,
@@ -758,7 +761,7 @@ def run_index_cli(args: Namespace, logger: logging.Logger) -> int:
         from podcast_scraper import stage_hooks
 
         stage_hooks.corpus_indexed(Path(output_dir))
-    return EXIT_SUCCESS
+    return EXIT_INDEX_FAILED if stats.errors else EXIT_SUCCESS
 
 
 def parse_search_argv(argv: Sequence[str]) -> Namespace:

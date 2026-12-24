@@ -454,8 +454,14 @@ CLI; default off):
 | Every feed succeeded | exit `0` | exit `0` |
 | Only soft failures | exit `0`; `ServiceResult.soft_failures` lists them and a warning is logged | exit `1` |
 | Any hard failure | exit `1` | exit `1` |
+| Every feed succeeded but the corpus index build failed | exit `1` | exit `1` |
 
-A failed batch-end refresh also exits `1`. The final log line for a failing batch names each failed
+A failed batch-end refresh also exits `1`. So does a failed corpus index build, in either mode: it
+runs in a subprocess so a native crash cannot take the run down, and the rest of the batch
+finalize (manifest, summary, hooks) still runs, but the run then logs an ERROR naming the step
+and exits `1`. A single-feed run with `vector_search` fails the same way: the CLI exits `1` and
+`service.run()` returns `success=False` with `corpus index failed`. The corpus stays rebuildable
+with `python -m podcast_scraper.search.reindex <corpus_dir>`. The final log line for a failing batch names each failed
 feed, its kind and the start of its error. For per-episode failures, which do not change the exit
 code of a single-feed run, see
 [Troubleshooting - Exit codes and partial failures](TROUBLESHOOTING.md#exit-codes-and-partial-failures).

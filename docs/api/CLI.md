@@ -102,7 +102,7 @@ Selection order: `--episode-order` → optional `--since` / `--until` → `--epi
 - `--rss-file PATH` — Text file with one RSS URL per line (comments and blank lines allowed); URLs are merged with other sources. Mutually exclusive with `--feeds-spec`. A file with one URL runs as a single feed, like the positional `RSS_URL`.
 - `--feeds-spec PATH` — Structured feeds document (YAML or JSON): root object with a `feeds` array of URL strings or objects with `url` plus optional per-feed overrides (the keys are listed in [Feeds spec entries](CONFIGURATION.md#feeds-spec-entries); [RFC-077](../rfc/RFC-077-viewer-feeds-and-serve-pipeline-jobs.md)). Mutually exclusive with `--rss-file` and with explicit RSS URL arguments (positional or `--rss`). When set, `--output-dir` is required if the spec lists **two or more** feeds. Before it ingests anything, the run copies each entry's `audience` (`public` or `review`) onto the source rows in the pipeline database, when one is configured; a source the run inserts takes its entry's audience (see [Feeds spec entries](CONFIGURATION.md#feeds-spec-entries)).
 - **Multi-feed** — When **two or more** distinct feed URLs are in effect, `--output-dir` is **required** (corpus parent). Outputs are written under `<output_dir>/feeds/<stable_feed_id>/` per feed. Single-feed runs do not add the `feeds/` segment.
-- `--multi-feed-strict` / `--no-multi-feed-strict` — Multi-feed only. **Default:** lenient (exit **0** if every failed feed is a **soft** failure: RSS fetch/parse `ValueError`, FFmpeg stderr UTF-8 decode, Whisper 413 / payload size). `--multi-feed-strict` turns on **strict** mode for CI: exit **1** on any feed failure even when soft-classified. Hard failures (for example `RuntimeError`, invalid per-feed path) always exit **1**, and so does a failed batch-end refresh, in either mode. Same behavior is on `Config` as `multi_feed_strict` for `service.run()`.
+- `--multi-feed-strict` / `--no-multi-feed-strict` — Multi-feed only. **Default:** lenient (exit **0** if every failed feed is a **soft** failure: RSS fetch/parse `ValueError`, FFmpeg stderr UTF-8 decode, Whisper 413 / payload size). `--multi-feed-strict` turns on **strict** mode for CI: exit **1** on any feed failure even when soft-classified. Hard failures (for example `RuntimeError`, invalid per-feed path) always exit **1**, and so does a failed batch-end refresh or a failed corpus index build, in either mode. Same behavior is on `Config` as `multi_feed_strict` for `service.run()`.
 
 Config file equivalent: YAML `feeds:` or `rss_urls:` list (entries may be URL strings or mappings with `url` plus optional per-feed overrides), or use `--rss-file` / `--feeds-spec` (see [CONFIGURATION.md — RSS and multi-feed](CONFIGURATION.md#rss-and-multi-feed-corpus) and [Multi-feed compose](CONFIGURATION.md#multi-feed-compose)). Typical multi-feed setup: `--feeds-spec` pointing at a feeds document (start from `config/examples/feeds.spec.example.yaml` / `.json`) plus a config file with `output_dir` and either `profile:` *or* the CLI flag `--profile <name>` (equivalent merge — see [Quick Start — Typical run](#typical-run-profile-operator-config--feed-list)). You may still pass any URL-per-line list with `--rss-file`. For append / resume, set `append: true` in your config file (or pass `--append`) per [CONFIGURATION.md — Append / resume](CONFIGURATION.md#append-resume).
 
@@ -538,7 +538,7 @@ The CLI uses standard exit codes for automation and scripting:
 **Exit Code Policy:**
 
 - Exit code 0 is returned when the pipeline completes, even if individual episodes fail.
-- Exit code 1 is returned for run-level failures (invalid configuration, missing dependencies, fatal errors) and, on a multi-feed run, for a failed feed that is not soft-classified, for any failed feed under `--multi-feed-strict`, and for a failed batch-end refresh (see [RSS and multi-feed](#rss-and-multi-feed)).
+- Exit code 1 is returned for run-level failures (invalid configuration, missing dependencies, fatal errors) and, on a multi-feed run, for a failed feed that is not soft-classified, for any failed feed under `--multi-feed-strict`, for a failed batch-end refresh (see [RSS and multi-feed](#rss-and-multi-feed)), and, with `vector_search`, for a failed corpus index build on a single-feed or multi-feed run. The index builds in a subprocess so a native crash cannot take the run down; the rest of the run finishes first, then the exit code is `1`.
 - Episode-level failures are tracked in metrics and in `index.json` (per-episode `status`, `error_type`, `error_message`, `error_stage`). They do **not** change the exit code: the run still exits 0 when it finishes. Use `--fail-fast` or `--max-failures` to stop processing earlier; those flags do not make the exit code 1.
 
 **Examples:**
@@ -637,7 +637,9 @@ exit), `--index-path` (default `<output-dir>/search`), `--embedding-model`,
 `--embedding-provider {sentence_transformers,ollama}` (override `vector_embedding_provider` for
 this run), `--embedding-endpoint` (the base URL of a remote embedding provider, such as an Ollama
 server) and `--vector-index-types` (comma-separated document types to embed; default all).
-`index` has no `--log-level` flag.
+`index` has no `--log-level` flag. It exits `6` (after logging each error at ERROR) when the build
+reports errors, such as a build exception or an index write lock that stayed held for the whole
+wait; `0` otherwise.
 
 ```bash
 python -m podcast_scraper.cli search "supply chain disruptions" --output-dir ./output

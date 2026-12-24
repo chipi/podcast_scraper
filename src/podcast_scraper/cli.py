@@ -4779,6 +4779,7 @@ def _main(  # noqa: C901 - main function handles multiple command paths
         from .utils.corpus_lock import corpus_parent_lock
         from .workflow.corpus_operations import (
             classify_multi_feed_feed_exception,
+            corpus_index_failed,
             finalize_multi_feed_batch,
             MultiFeedFeedResult,
             utc_iso_now,
@@ -4986,7 +4987,7 @@ def _main(  # noqa: C901 - main function handles multiple command paths
                     if any_hard_failed or any(not fr.ok for fr in batch_results):
                         return 1
                     return 0
-                finalize_multi_feed_batch(
+                batch_summary = finalize_multi_feed_batch(
                     corpus_parent,
                     base_cfg,
                     batch_results,
@@ -5054,6 +5055,11 @@ def _main(  # noqa: C901 - main function handles multiple command paths
                 if not hooks_ok:
                     log.error("Multi-feed run finished with a failed batch-end refresh (above)")
                     return 1
+                if corpus_index_failed(batch_summary):
+                    # finalize ran to its end first (manifest, summary, hooks); only now does the
+                    # failed index build fail the run.
+                    log.error("Multi-feed run finished with a failed corpus index (above)")
+                    return 1
                 return 0
         except RuntimeError as exc:
             log.error("%s", exc)
@@ -5087,12 +5093,14 @@ def _main(  # noqa: C901 - main function handles multiple command paths
     _log_configuration(cfg, log)
 
     from .utils.corpus_lock import corpus_parent_lock as _single_feed_corpus_lock
+    from .workflow.index_outcome import index_failed, reset_index_outcome
     from .workflow.worklist_report import reset_worklist_report
 
     # This run's work-list only: the report is process-wide, and a second run in one process (a
     # long-lived service, a test worker) otherwise reported the last run's ids as unfinished and
     # exited 1 (2026-10-11).
     reset_worklist_report()
+    reset_index_outcome()
     from .workflow.stages.scraping import FilesModeReprocess, refuse_files_mode_reprocess_on_rows
 
     try:
@@ -5167,6 +5175,11 @@ def _main(  # noqa: C901 - main function handles multiple command paths
     if worklist_did_nothing:
         # The pipeline itself ran cleanly; what failed is the REQUEST. Exit nonzero so the job
         # registry records `failed` rather than a green no-op. The ERROR line above says why.
+        return 1
+    if index_failed():
+        # The run finished everything else first (summary, manifest, hooks); a corpus whose
+        # search index did not build is not a clean run.
+        log.error("Run finished with a failed corpus index (above)")
         return 1
     return 0
 

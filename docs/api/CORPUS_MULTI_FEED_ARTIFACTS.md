@@ -113,6 +113,11 @@ If one feed fails, the batch still **writes** manifest and summary, sets `overal
 corpus parent so completed feeds contribute to `<corpus_parent>/search`. Failed feeds contribute
 no new metadata until a later successful run.
 
+A failed index build (a Python error, a timeout or a crashed subprocess) does not stop the rest of
+the finalize, but it does fail the run: the run logs an ERROR naming the step, skips the topic
+clusters and the fingerprint manifest, and exits non-zero (`service.run` returns `success=False`
+with `corpus index failed`). The files above are written first.
+
 ## Hybrid `metadata/` layout (indexing)
 
 If both **`feeds/`** and a top-level **`metadata/`** directory exist under the corpus parent,

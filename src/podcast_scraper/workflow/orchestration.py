@@ -957,7 +957,7 @@ class _InterimCheckpointManager:
         self._pipeline_metrics.interim_index_checkpoint_attempts += 1
         started_at = time.perf_counter()
         try:
-            from podcast_scraper.search.indexer import maybe_index_corpus
+            from podcast_scraper.search.indexer import index_build_enabled, maybe_index_corpus
 
             with self._lock:
                 cluster_requested = self._cluster_requested
@@ -966,9 +966,15 @@ class _InterimCheckpointManager:
                 self._last_seen_success_count,
                 cluster_requested,
             )
-            maybe_index_corpus(self._output_dir, self._cfg)
-            index_ok = True
-            self._pipeline_metrics.interim_index_checkpoint_success += 1
+            built = maybe_index_corpus(self._output_dir, self._cfg)
+            if built or not index_build_enabled(self._cfg):
+                index_ok = True
+                self._pipeline_metrics.interim_index_checkpoint_success += 1
+            else:
+                # Best-effort by design: the run's final index decides its exit code. The runner
+                # logged why; this names the checkpoint so a count of them can be read.
+                self._pipeline_metrics.interim_index_checkpoint_failures += 1
+                logger.error("interim-checkpoint fail: kind=index error=corpus index build failed")
         except Exception as exc:
             self._pipeline_metrics.interim_index_checkpoint_failures += 1
             logger.warning(
@@ -1976,7 +1982,7 @@ def _finalize_pipeline(
     _batch_child = is_multi_feed_batch_child(cfg)
     _vidx_t0 = time.perf_counter()
     if getattr(cfg, "vector_search", True):
-        from podcast_scraper.search.indexer import maybe_index_corpus
+        from podcast_scraper.search.indexer import index_build_enabled, maybe_index_corpus
 
         maybe_update_pipeline_status(
             cfg,
@@ -2017,6 +2023,13 @@ def _finalize_pipeline(
                 else None
             ),
         )
+        # False also means "never attempted" (indexing off, or deferred to the batch), which is not
+        # a failure. The run still finishes its derivations, then the CLI exits non-zero.
+        _index_failed = index_build_enabled(cfg) and not _indexed
+        if _index_failed:
+            from .index_outcome import note_index_failed
+
+            note_index_failed(f"corpus index build failed for {_corpus_finalize_dir}")
         # A multi-feed batch defers BOTH the index and the clusters to finalize_multi_feed_batch,
         # which builds them at the corpus parent. maybe_index_corpus already honours that flag;
         # without the same guard here every feed of a nightly warned that a run directory has no
@@ -2040,7 +2053,9 @@ def _finalize_pipeline(
             # A delta that could not be computed (None) is not known to be empty, so it fires.
             if _indexed is True and not (_corpus_delta is not None and _corpus_delta.is_empty):
                 stage_hooks.corpus_indexed(Path(_corpus_finalize_dir))
-        if _corpus_delta is not None:
+        # Not after a failed index build: the fingerprints would say the episodes were indexed, and
+        # the next run's delta would skip them (the multi-feed batch holds its manifest back too).
+        if _corpus_delta is not None and not _index_failed:
             from podcast_scraper.corpus_delta import write_fingerprint_manifest
 
             write_fingerprint_manifest(Path(_corpus_finalize_dir), _corpus_delta.fingerprints)

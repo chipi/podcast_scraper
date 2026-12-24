@@ -670,6 +670,11 @@ def format_corpus_status_text(status: Dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def corpus_index_failed(summary_doc: Any) -> bool:
+    """Whether :func:`finalize_multi_feed_batch` reports that the batch's index build failed."""
+    return isinstance(summary_doc, dict) and summary_doc.get("corpus_index") == "failed"
+
+
 def finalize_multi_feed_batch(
     corpus_parent: str,
     template_cfg: "config.Config",
@@ -698,7 +703,10 @@ def finalize_multi_feed_batch(
 
     Returns:
         The ``corpus_run_summary.json`` document (``feeds`` may be empty when no rows were
-        recorded).
+        recorded). When the parent index build was attempted and failed, the returned document (not
+        the file) also carries ``corpus_index: "failed"``; callers read it with
+        :func:`corpus_index_failed` and fail the run, as this function does not raise for it: the
+        manifest and summary above are already written, and the rest of the run finishes first.
     """
     overall_ok = all(fr.ok for fr in feed_results) if feed_results else True
     # Merged as the single-feed upsert merges: a batch over some feeds keeps the others' rows in
@@ -844,7 +852,8 @@ def finalize_multi_feed_batch(
         ),
     )
     if not index_ok:
-        logger.warning("Parent corpus vector index did not complete (non-fatal)")
+        logger.error("Parent corpus vector index did not complete; the run will exit non-zero")
+        summary_doc["corpus_index"] = "failed"
     else:
         # Re-derive corpus topic clusters off the freshly-built parent index so an incremental
         # multi-feed add joins the semantic clusters. The index build alone does NOT rebuild
