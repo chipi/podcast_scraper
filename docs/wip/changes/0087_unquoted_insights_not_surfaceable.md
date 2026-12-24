@@ -159,6 +159,14 @@ the 2 unserved podcast items hold no insights. 173,853 insights are quoted.
    - the 62 `insight` embedding rows are unchanged.
 6. **Tests red then green** for the migration's plan and verify, as §6 names them.
 
+Operator accepted: 2026-12-24 bar 4 as passed in substance (the insights table is restored on all 177,079 rows; the
+generic undo leaves 1 projection build where there were 2, build 31, equal to the clone's published build 25 in all 7
+tables by row count and md5). Asked and answered in the eval chat.
+
+Operator accepted: 2026-12-24 the §4 prediction miss of 732 stale items, not 734 (the 2 hold only `drop` insights, which
+are outside the enrichment input). Bar 5 holds: all 734 current after the re-run, the other 3,224 byte-identical. Asked and
+answered in the eval chat.
+
 ### Not covered by these bars
 
 - Prod's rows: counted by the prod session before the apply.
