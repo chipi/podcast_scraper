@@ -424,6 +424,33 @@ def test_cli_single_feed_exits_0_when_the_corpus_index_built(
     assert not [m for m in _errors(caplog) if "corpus index" in m]
 
 
+def _single_feed_summary_on_disk(tmp_path: Path, *, index_failed: bool) -> dict[str, Any]:
+    """A single-feed run into a corpus (``feeds/`` under the output dir) refreshes
+    ``corpus_run_summary.json`` as a batch does."""
+    import json
+
+    (tmp_path / "feeds").mkdir()
+    _run_single_feed_cli(tmp_path, index_failed=index_failed)
+    path = tmp_path / corpus_operations.CORPUS_RUN_SUMMARY_FILE
+    doc: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return doc
+
+
+def test_single_feed_run_summary_says_overall_not_ok_after_a_failed_index(
+    tmp_path: Path,
+) -> None:
+    on_disk = _single_feed_summary_on_disk(tmp_path, index_failed=True)
+    assert on_disk["overall_ok"] is False
+    assert on_disk["corpus_index"] == "failed"
+    assert [f["ok"] for f in on_disk["feeds"]] == [True]
+
+
+def test_single_feed_run_summary_is_unchanged_when_the_index_built(tmp_path: Path) -> None:
+    on_disk = _single_feed_summary_on_disk(tmp_path, index_failed=False)
+    assert on_disk["overall_ok"] is True
+    assert "corpus_index" not in on_disk
+
+
 # (f) interim checkpoint thread -----------------------------------------------------------------
 
 
@@ -511,3 +538,109 @@ def test_index_verb_exits_non_zero_and_logs_error_when_the_build_reported_errors
 
 def test_index_verb_exits_0_when_the_build_had_no_errors(tmp_path: Path) -> None:
     assert _run_index_verb(tmp_path, []) == cli_handlers.EXIT_SUCCESS
+
+
+# the run summary says why the run failed ----------------------------------------------------------
+
+
+def _summary_on_disk(corpus: Path) -> Any:
+    import json
+
+    path = corpus / corpus_operations.CORPUS_RUN_SUMMARY_FILE
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_run_summary_file_says_overall_not_ok_after_a_failed_index(tmp_path: Path) -> None:
+    """The summary is written before the index runs, so a failed build rewrites it: a reader of
+    the file (or its ``corpus_meta`` row) must not see ``overall_ok: true`` over a search index
+    that did not build."""
+    returned = _finalize_batch(tmp_path, index_ok=False)
+    on_disk = _summary_on_disk(tmp_path)
+    assert on_disk["overall_ok"] is False
+    assert on_disk["corpus_index"] == "failed"
+    assert [f["ok"] for f in on_disk["feeds"]] == [True]
+    assert returned["overall_ok"] is False
+    assert returned["corpus_index"] == "failed"
+
+
+def test_run_summary_file_is_unchanged_when_the_index_built(tmp_path: Path) -> None:
+    returned = _finalize_batch(tmp_path, index_ok=True)
+    on_disk = _summary_on_disk(tmp_path)
+    assert on_disk["overall_ok"] is True
+    assert "corpus_index" not in on_disk
+    assert returned["overall_ok"] is True
+
+
+def test_the_last_structured_summary_log_line_carries_the_failed_index(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The workbench reads the LAST ``corpus_multi_feed_summary:`` line of a job log."""
+    import json
+
+    with caplog.at_level(logging.INFO):
+        _finalize_batch(tmp_path, index_ok=False)
+    lines = [
+        r.getMessage()
+        for r in caplog.records
+        if r.getMessage().startswith("corpus_multi_feed_summary: ")
+    ]
+    assert lines
+    last = json.loads(lines[-1].split(": ", 1)[1])
+    assert last["overall_ok"] is False
+    assert last["corpus_index"] == "failed"
+
+
+# ``index`` verb: no derivations over an index that did not build --------------------------------
+
+
+def _run_index_verb_with_clusters(tmp_path: Path, errors: List[str]) -> Any:
+    stats = SimpleNamespace(
+        errors=errors,
+        episodes_scanned=0,
+        episodes_skipped_unchanged=0,
+        episodes_reindexed=0,
+        vectors_upserted=0,
+    )
+    args = Namespace(
+        output_dir=str(tmp_path),
+        vector_index_path=None,
+        embedding_model=None,
+        vector_index_types=None,
+        stats=False,
+        rebuild=False,
+        with_clusters=True,
+    )
+    with (
+        patch.object(cli_handlers, "index_corpus", return_value=stats),
+        patch("podcast_scraper.search.groupings.build_topic_clusters_for_corpus") as clusters,
+        patch.object(stage_hooks, "corpus_indexed") as hook,
+    ):
+        code = cli_handlers.run_index_cli(args, logging.getLogger("t_index_verb_clusters"))
+    return code, clusters, hook
+
+
+def test_index_verb_skips_clusters_and_the_hook_when_the_build_reported_errors(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.INFO):
+        code, clusters, hook = _run_index_verb_with_clusters(tmp_path, ["two-tier index build: x"])
+    clusters.assert_not_called()
+    hook.assert_not_called()
+    assert code == cli_handlers.EXIT_INDEX_FAILED
+    skipped = [
+        r
+        for r in caplog.records
+        if r.levelno == logging.INFO
+        and "skipped" in r.getMessage()
+        and "clusters" in r.getMessage()
+    ]
+    assert len(skipped) == 1, [(r.levelname, r.getMessage()) for r in caplog.records]
+
+
+def test_index_verb_still_runs_clusters_and_the_hook_when_the_build_was_clean(
+    tmp_path: Path,
+) -> None:
+    code, clusters, hook = _run_index_verb_with_clusters(tmp_path, [])
+    clusters.assert_called_once()
+    hook.assert_called_once()
+    assert code == cli_handlers.EXIT_SUCCESS

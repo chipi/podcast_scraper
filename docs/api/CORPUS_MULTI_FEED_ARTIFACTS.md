@@ -44,7 +44,8 @@ Rolling **per-feed operational** snapshot (updated each multi-feed finalize).
 | `schema_version` | string | yes | Contract version; currently `1.2.0` (`cost_rollup` added). |
 | `corpus_parent` | string | yes | Absolute, normalized corpus parent path. |
 | `finished_at` | string | yes | UTC ISO 8601 with `Z` when the summary document was written (batch finalize). |
-| `overall_ok` | boolean | yes | True only if every feed row has `ok: true`. |
+| `overall_ok` | boolean | yes | True only if every feed row has `ok: true` and the corpus index build did not fail (`corpus_index` is absent). |
+| `corpus_index` | string | optional | `"failed"` when the batch's corpus index build was attempted and failed; absent otherwise. It is the reason `overall_ok` is false when every feed row is `ok: true`. |
 | `feeds` | array | yes | Per-feed outcomes (see below). |
 | `cost_rollup` | object | yes | Aggregated LLM cost across corpus runs, as in the manifest. |
 | `batch_incidents` | object | yes | Rollup of the incidents recorded during this multi-feed batch only: the `corpus_incidents` rows after the batch's start mark with a pipeline database, else the file's byte window. |
@@ -116,7 +117,9 @@ no new metadata until a later successful run.
 A failed index build (a Python error, a timeout or a crashed subprocess) does not stop the rest of
 the finalize, but it does fail the run: the run logs an ERROR naming the step, skips the topic
 clusters and the fingerprint manifest, and exits non-zero (`service.run` returns `success=False`
-with `corpus index failed`). The files above are written first.
+with `corpus index failed`). The manifest and summary are written first, and the summary is then
+rewritten with `overall_ok: false` and `corpus_index: "failed"` (the log line
+`corpus_multi_feed_summary` is emitted again with the rewrite; read the last one).
 
 ## Hybrid `metadata/` layout (indexing)
 
