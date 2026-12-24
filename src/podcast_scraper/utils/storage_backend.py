@@ -135,6 +135,18 @@ class StorageBackend(ABC):
         unknowable. Used for the receipt of a replace, which records what it overwrote."""
         return None
 
+    def sha256_of(self, rel_key: str, scratch_dir: Optional[str] = None) -> Optional[str]:
+        """sha256 of the stored object, or None when it cannot be read. The default downloads the
+        object into a temporary directory under ``scratch_dir`` (the system temp dir when None),
+        hashes it and deletes it; a backend that can say it cheaper overrides this."""
+        if scratch_dir:
+            os.makedirs(scratch_dir, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="ps-cold-hash-", dir=scratch_dir) as scratch:
+            dest = os.path.join(scratch, "object")
+            if not self.download(rel_key, dest):
+                return None
+            return file_sha256(dest)
+
     def replace(self, src_path: str, rel_key: str) -> Optional[Replaced]:
         """Overwrite the object at ``rel_key`` with ``src_path``, and return the sha256 of the
         bytes now stored with the backup key used, or None when nothing was written.
@@ -237,6 +249,15 @@ class LocalStorageBackend(StorageBackend):
         except OSError:
             return None
         return None
+
+    def sha256_of(self, rel_key: str, scratch_dir: Optional[str] = None) -> Optional[str]:
+        """sha256 of the file at ``rel_key``, or None if absent or unreadable. Hashed in place."""
+        if self.stat(rel_key) is None:
+            return None
+        try:
+            return file_sha256(str(self._path(rel_key)))
+        except OSError:
+            return None
 
     def replace(self, src_path: str, rel_key: str) -> Optional[Replaced]:
         """Copy ``src_path`` to a sibling temporary and check its size and sha256 against the
@@ -443,7 +464,7 @@ class RcloneStorageBackend(StorageBackend):
             return None
         return ColdStat(int(entry["Size"]), str(entry.get("ModTime", "")))
 
-    def sha256_of(self, rel_key: str) -> Optional[str]:
+    def sha256_of(self, rel_key: str, scratch_dir: Optional[str] = None) -> Optional[str]:
         """sha256 of the stored object: the hash the remote reports when it has one, else the
         hash of the object downloaded (SFTP reports none unless the server runs ``sha256sum``).
         None when it cannot be read."""
@@ -453,11 +474,7 @@ class RcloneStorageBackend(StorageBackend):
         reported = str((entry.get("Hashes") or {}).get("sha256") or "").strip().lower()
         if reported:
             return reported
-        with tempfile.TemporaryDirectory(prefix="ps-cold-hash-") as scratch:
-            dest = os.path.join(scratch, "object")
-            if not self.download(rel_key, dest):
-                return None
-            return file_sha256(dest)
+        return super().sha256_of(rel_key, scratch_dir)
 
     def replace(self, src_path: str, rel_key: str) -> Optional[Replaced]:
         """Overwrite the object at ``rel_key`` with ``src_path`` without dedupe, keeping the old

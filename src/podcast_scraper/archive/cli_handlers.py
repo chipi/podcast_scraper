@@ -175,9 +175,11 @@ def run_archive(args: argparse.Namespace) -> int:
 
 def _run_replace(args: argparse.Namespace) -> int:
     """Execute ``archive replace``: list the keys whose latest-run local file differs from cold's
-    object (group A) and, report-only, those whose older-run local file does (group B); with
-    ``--apply``, replace exactly the group A keys listed, each verified. Exit 0 when the listing
-    (and any replace) completed, 1 if a replace failed or was refused."""
+    object (group A) and those whose older-run local file does (group B, never written to cold);
+    with ``--apply``, replace exactly the group A keys listed, each verified; with
+    ``--remove-stale``, delete the group B files whose cold object holds the latest run's bytes,
+    each re-checked and receipted. Exit 0 when the listing (and any replace or removal)
+    completed, 1 if a replace or a removal failed or was refused."""
     from ..utils.storage_backend import StorageBackendError
     from . import replace
 
@@ -189,9 +191,16 @@ def _run_replace(args: argparse.Namespace) -> int:
         return 2
     if args.apply:
         replace.apply_replace(args.corpus, backend, entries)
-    print(replace.format_report(entries, applied=bool(args.apply)))
+    removals = replace.remove_stale(args.corpus, backend, entries) if args.remove_stale else []
+    print(
+        replace.format_report(
+            entries, applied=bool(args.apply), remove_stale=bool(args.remove_stale)
+        )
+    )
     bad = (replace.FAILED, replace.REFUSED) if args.apply else (replace.FAILED,)
-    return 1 if any(e.group == replace.GROUP_A and e.status in bad for e in entries) else 0
+    if any(e.group == replace.GROUP_A and e.status in bad for e in entries):
+        return 1
+    return 1 if any(e.status in (replace.FAILED, replace.REFUSED) for e in removals) else 0
 
 
 def _run_strays(args: argparse.Namespace) -> int:
@@ -503,16 +512,29 @@ def parse_archive_argv(argv: List[str]) -> argparse.Namespace:
             "object with it through a temporary key, a size check and a sha256 check, and "
             "appends a receipt (old size and modtime, new size and sha256, the backup key) to "
             ".podcast_scraper/audio-archive-replacements.jsonl. Group B, the local file is an "
-            "older run's: listed, never written. An episode whose latest run cannot be told, or "
-            "whose local file has another extension than the cold key, is refused. Without "
-            "--apply nothing is written. Run --apply only on the operator's go, after reading "
-            "the list."
+            "older run's: cold is never written for it. The plan checks cold against the latest "
+            "run's file instead: when that file is on disk and its size and sha256 equal cold's, "
+            "the older file is a stale copy (stale_local); otherwise it is refused, or reported "
+            "when the latest run's file is not on disk. --remove-stale deletes the stale_local "
+            "files, each re-checked right before the delete, and appends a receipt to "
+            ".podcast_scraper/audio-archive-stale-removals.jsonl. An episode whose latest run "
+            "cannot be told, or whose local file has another extension than the cold key, is "
+            "refused. Without --apply and --remove-stale nothing is written. Run either only on "
+            "the operator's go, after reading the list."
         ),
     )
     replace_p.add_argument("--corpus", required=True, help="Corpus root (parent of feeds/).")
     _add_archive_source_args(replace_p, label="destination")
     replace_p.add_argument(
         "--apply", action="store_true", help="Replace the listed group A objects. Default: list."
+    )
+    replace_p.add_argument(
+        "--remove-stale",
+        action="store_true",
+        help=(
+            "Delete the group B local files marked stale_local (cold holds the latest run's "
+            "bytes), each re-checked right before the delete and receipted. Default: list."
+        ),
     )
 
     ns = parser.parse_args(argv)
