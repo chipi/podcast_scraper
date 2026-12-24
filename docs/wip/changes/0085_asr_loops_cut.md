@@ -1012,6 +1012,19 @@ lines; 6424b8d15 changes only four measurement scripts' types. Re-run at 6424b8d
 Every bar-2 integer equals the restated bar. Bars 1 and 3-8 stand as registered, and the dry run
 measures them.
 
+**Re-registered 2026-12-24 (eval) at 60bb313b3, after bar 2's untranscribed entries were restated
+to 30.** Since 725bb9fdd the migration changed in one line, its pinned `untranscribed_entries`
+(32 → 30); `predict_0085.py` counts distinct windows, and this record says 30. Re-run at
+60bb313b3, read-only on `rhx_clone_rebuild4`, from the same loops files:
+
+- `predict_0085.py`: untranscribed entries 30 (32 mid-episode rounds, by round 24, 5, 2, 1); raw
+  881, 56, 3,189; ad-free 875, 54, 3,164; evidence over a cut 8.
+- `removed_check.py`: stretch words 6,890, removed 6,891.
+- `reconcile_0085.py`: `RECONCILE: PASS`.
+
+Every bar-2 integer equals the bar as restated. The gate measures 60bb313b3 plus the held
+registration.
+
 ### Not covered by these bars
 
 - Prod: its rows, its installed packages and its enrichment profile. The apply-time refusals
