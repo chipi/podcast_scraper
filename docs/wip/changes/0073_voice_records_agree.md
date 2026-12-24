@@ -319,7 +319,7 @@ brought to corpus_0037, with 0068, 0070, 0071 and 0072 applied in registry order
   demoted (a delete and an insert); `insight_attribution` 30 for 15 rows changed (a delete and
   an insert each).
 - **The search index:** 0073's five items whose adfree text changes (35, 1148, 2863, 2893,
-  3481: `1_2766026`, `6eb845ef…`, `cf679038…`, `https://iono.fm/e/1727757`,
+  3481: `1_2766026`, `6eb845ef…`, `cf679038…`, `https://feedhost.fm/cefd570ee736`,
   `urn:bbc:podcast:m0032qlc`) are none of 0072's 46, so the lock-time check of 0072's re-embeds
   (run sheet §4 step 1) does not count them. Their chunk count is not measured.
 
@@ -399,7 +399,7 @@ outcome 192a923bfb0570fbf1221ea5888abea1160a1f24cd52bf6ae1a8c49f6a782f8f. It is 
 
 **Outcome (2026-12-21, rebuild 3, run sheet §2):** the gate on `rhx_clone_rebuild3` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 721f4084f (clean trees), 2026-12-21T09:41:34Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 203281, `code_digest` `f733da511ab2…`. `src/podcast_scraper/upgrade/outcomes/0073_voice_records_agree.json`, outcome 09cc2ba01ee49e1a45eb37a44498f962a96ad41bb6f3cc3e69d2b8da9419f232. It replaces outcome f80682b8.
 
-**Outcome (2026-12-21, rebuild 4, run sheet §2):** the gate on `rhx_clone_rebuild4` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 5531534f3 (clean trees), 2026-12-21T15:20:32Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 203281, `code_digest` `93744e5f8d02…`. `src/podcast_scraper/upgrade/outcomes/0073_voice_records_agree.json`, outcome 03728cc604b11eac3b9eb50a5897b8412398631e5a970842dc965ae6695420f6. It replaces outcome 09cc2ba0.
+**Outcome (2026-12-21, rebuild 4, run sheet §2):** the gate on `rhx_clone_rebuild4` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 5531534f3 (clean trees), 2026-12-21T15:20:32Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 203281, `code_digest` `93744e5f8d02…`. `src/podcast_scraper/upgrade/outcomes/0073_voice_records_agree.json`, outcome bbe5b6a2e8a2e7df78065320661245c0a8f4c682ff33676309602dc52b0f278d. It replaces outcome 09cc2ba0.
 
 ## Derived surfaces
 
@@ -435,7 +435,7 @@ The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs
 
 Applied on prod: 2026-12-22 08:41:47Z to 08:54:31Z, release b87eef2, migration run 26 ok, verify ok, 203281 receipts, code digest 93744e5f8d02
 Operator go: 2026-12-22 08:01:53Z (the operator's instruction to run the batch-3 chain; chain plan answered at 08:15:21Z; no migration-specific go)
-Outcome sha256: 03728cc604b11eac3b9eb50a5897b8412398631e5a970842dc965ae6695420f6
+Outcome sha256: bbe5b6a2e8a2e7df78065320661245c0a8f4c682ff33676309602dc52b0f278d
 Module sha256: 2fb3e38ca2ab67791db5ca1ef65ffca014b705c08c0bcac5a26bafd0c1ad280f
 
 ## 11. After apply / deploy
@@ -471,3 +471,7 @@ session):
 - The 5 ad-cut named voices stay unplaced in the record.
 - The diagnostics `role` and `source` beyond the rule in the migration's docstring are not
   measured here.
+
+**Audit C9 (2026-12-24, the operator's go: "clean text, keep keys").** Real feed, episode and media addresses and the real host in corpus paths (`rss_<host>_<hash>`) were replaced in the files below (`https://<host with feedhost>/<12 hex of the address's sha256>`, and `rss_<host with feedhost>_<hash>`), the same replacements in each outcome and gate report, so they stay equal. This record's sha256 lines name the cleaned files. What was measured or applied ran on the bytes before the cleanup:
+
+- `src/podcast_scraper/upgrade/outcomes/0073_voice_records_agree.json`: sha256 `03728cc604b11eac3b9eb50a5897b8412398631e5a970842dc965ae6695420f6`.

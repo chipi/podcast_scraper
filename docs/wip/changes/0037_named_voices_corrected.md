@@ -28,9 +28,9 @@ no LLM (the corpus fix ladder, rung 2).
     basis `addressed` / `host_read`, deciding segments 18 and 14).
   - `d99b4720-283b-4f07-89c4-791b12acba2d` `SPEAKER_04`: the feed host's name (`known_hosts`) on
     a voice that is the clip's own speaker (basis `clip_own_person` / `self_intro`).
-  - `https://iono.fm/e/1732482` `SPEAKER_07`: a guest name (`llm_resolution`) on the voice the
+  - `https://feedhost.fm/ecf7c6e9c9c6` `SPEAKER_07`: a guest name (`llm_resolution`) on the voice the
     readers name as the clip's interviewee (`clip_own_person`).
-  - `https://iono.fm/e/1732482` `SPEAKER_00`: both readers say another person, and it is already
+  - `https://feedhost.fm/ecf7c6e9c9c6` `SPEAKER_00`: both readers say another person, and it is already
     unnamed on the served episode (`talk_floor`): nothing to do.
 - **Machinery reused, not new:** 0035's reviewed-list migration (frozen list, verdicts with basis
   columns bound by the list's sha256, a listed voice without a verdict fails `verify`), applied
@@ -211,7 +211,7 @@ they live in the eval data repository (not in this repository),
 | Episode | Voice | Before (label, role) | After | Other named voices after |
 |---|---|---|---|---|
 | `d99b4720-…` | SPEAKER_04 | feed host's name, host | the clip's speaker, guest | none |
-| `https://iono.fm/e/1732482` | SPEAKER_07 | another guest's name, guest | the interviewee, guest | 3, unchanged |
+| `https://feedhost.fm/ecf7c6e9c9c6` | SPEAKER_07 | another guest's name, guest | the interviewee, guest | 3, unchanged |
 | `substack:post:165726942` (D5) | SPEAKER_00 | guest's name, guest | feed host's name, host | SPEAKER_01 holds the guest's name |
 | `substack:post:165726942` (D5) | SPEAKER_01 | feed host's name, host | guest's name, guest | SPEAKER_00 holds the host's name |
 | `substack:post:216929530` | SPEAKER_00 | guest's name, guest | host's name, host | SPEAKER_01 holds the guest's name |

@@ -81,7 +81,7 @@ def test_a_key_claimed_twice_is_refused(tmp_path: Path, second: dict) -> None:
         {"id": "publisher:bbc", "name": "BBC"},
         {"id": "org:", "name": "BBC"},
         {"id": "org:bbc"},
-        {"id": "org:bbc", "name": "BBC", "sources": ["rss_anchor.fm_37c73efb"]},
+        {"id": "org:bbc", "name": "BBC", "sources": ["rss_feedhost.fm_37c73efb"]},
     ],
 )
 def test_an_entry_outside_the_rules_is_refused(tmp_path: Path, bad: dict) -> None:

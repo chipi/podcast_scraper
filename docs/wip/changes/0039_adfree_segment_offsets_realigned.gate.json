@@ -61,11 +61,11 @@
         "rows_realigned": 187
       },
       "inputs": {
-        "feeds/rss_aezfm.meldingcloud.com_908b8aa4/run_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227/metadata/0010 - From our listeners_ can AI under_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227.metadata.json": "df63be81848dbcdfdc686ae7b57ea969abbb201db3dfa531a1b899679e0af8bf",
-        "feeds/rss_aezfm.meldingcloud.com_908b8aa4/run_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227/transcripts/0010 - From our listeners_ can AI under_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227.adfree.segments.json": "81b809f27929304e7813ba2196bef713dc39be33dd4d2da293f6dd901aab3a11",
-        "feeds/rss_aezfm.meldingcloud.com_908b8aa4/run_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227/transcripts/0010 - From our listeners_ can AI under_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227.adfree.txt": "c6efd1cb264904724c1e03b7e994828e7d7b87345e839dc5b4acfdc2b37739b4"
+        "feeds/rss_feedhost.com_908b8aa4/run_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227/metadata/0010 - From our listeners_ can AI under_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227.metadata.json": "df63be81848dbcdfdc686ae7b57ea969abbb201db3dfa531a1b899679e0af8bf",
+        "feeds/rss_feedhost.com_908b8aa4/run_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227/transcripts/0010 - From our listeners_ can AI under_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227.adfree.segments.json": "81b809f27929304e7813ba2196bef713dc39be33dd4d2da293f6dd901aab3a11",
+        "feeds/rss_feedhost.com_908b8aa4/run_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227/transcripts/0010 - From our listeners_ can AI under_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227.adfree.txt": "c6efd1cb264904724c1e03b7e994828e7d7b87345e839dc5b4acfdc2b37739b4"
       },
-      "meta": "feeds/rss_aezfm.meldingcloud.com_908b8aa4/run_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227/metadata/0010 - From our listeners_ can AI under_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227.metadata.json",
+      "meta": "feeds/rss_feedhost.com_908b8aa4/run_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227/metadata/0010 - From our listeners_ can AI under_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227.metadata.json",
       "refused": null
     }
   ],
@@ -328,6 +328,6 @@
   ],
   "verify_regressions": [],
   "why": [
-    "content file written: feeds/rss_aezfm.meldingcloud.com_908b8aa4/run_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227/transcripts/0010 - From our listeners_ can AI under_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227.adfree.segments.json"
+    "content file written: feeds/rss_feedhost.com_908b8aa4/run_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227/transcripts/0010 - From our listeners_ can AI under_ed9ab40e-3a90-4ec1-ba73-9fa6a6e83808_20261002-171227.adfree.segments.json"
   ]
 }

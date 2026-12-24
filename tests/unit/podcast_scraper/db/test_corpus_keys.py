@@ -48,7 +48,7 @@ def prod_podcast() -> dict[str, Any]:
     # The shape of a prod episode (snapshot-prod-20261124, Talk Eastern Europe): a hashed feed id,
     # the RSS guid as the episode id.
     return {
-        "feed": {"feed_id": _PROD_FEED, "url": "https://anchor.fm/s/fffeb140/podcast/rss"},
+        "feed": {"feed_id": _PROD_FEED, "url": "https://feedhost.fm/s/fffeb140/podcast/rss"},
         "episode": {"episode_id": _PROD_GUID, "guid": _PROD_GUID},
     }
 

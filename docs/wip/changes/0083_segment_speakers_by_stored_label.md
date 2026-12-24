@@ -86,7 +86,7 @@ name nor the stored label matches:
 | `content_items.item_id` | `content_items.natural_id` | Segment label | Entity natural id (id, stored label) | Segments |
 | --- | --- | --- | --- | --- |
 | 1046 | `ad9a591b-bcaa-40e6-8a1c-353e1bbb0704` | `Tatiana Teixeira` | `person:tatiana-teixeira` (25145, "Tatiana", own canonical, 98 evidence rows) | 1,444 (722 on 3136, 722 on 3138) |
-| 3513 | `https://iono.fm/e/1732633` | `Dr Carla Mitchell` | `person:carla-mitchell` (80949, "Dr. Carla Mitchell", own canonical, 94) | 276 (138 on 10537, 138 on 10539) |
+| 3513 | `https://feedhost.fm/ff1ee4be417e` | `Dr Carla Mitchell` | `person:carla-mitchell` (80949, "Dr. Carla Mitchell", own canonical, 94) | 276 (138 on 10537, 138 on 10539) |
 | 3684 | `01a1c6f7-44d3-7eaf-95ea-cb9de51baff2` | `swyx` | `person:unresolved-swyx-01a1c6f7-44d3-7eaf-95ea-cb9de51baff2` (88835, "Swyx", own canonical, 14) | 1,204 (602 on 11050, 602 on 11052) |
 
 Every listed segment is `speaker_id` NULL and `voice_type` NULL. Each entry is listed only on a
@@ -427,7 +427,7 @@ before the module. Red: `ImportError: cannot import name 'm0083_segment_speakers
 - **The list** `src/podcast_scraper/upgrade/lists/0083_segment_speakers_by_stored_label.json`: the
   eight entries of §4, each `{item, label, entity, basis}` with the item's and the entity's natural
   ids, read read-only on c_rc_walk (1019 `cbd19afe-...`, 1961 `0f5fa6cc-...`, 1046 `ad9a591b-...`,
-  3513 `https://iono.fm/e/1732633`, 3684 `01a1c6f7-...`, 2780 `1_2766140`, 3581 `43627a93-...`,
+  3513 `https://feedhost.fm/ff1ee4be417e`, 3684 `01a1c6f7-...`, 2780 `1_2766140`, 3581 `43627a93-...`,
   3609 `84e80865-...`). 3513 and 3684 carry the operator's acceptance of §5 as
   `operator_accepted`. The three twins name the canonical (`person:yushan`,
   `person:amanda-aronchik`, `person:jeff-guo`). Every listed label has the §2 count of segments
@@ -604,7 +604,7 @@ snapshot; `code_digest` `ac154a04…`. The gate report is committed beside this 
 
 **Outcome (2026-12-21, rebuild 3, run sheet §2):** the gate on `rhx_clone_rebuild3` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at db772fe38, Common at 5f85c1a52 (clean trees), 2026-12-21T10:28:22Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 5114, `code_digest` `f733da511ab2…`. `src/podcast_scraper/upgrade/outcomes/0083_segment_speakers_by_stored_label.json`, outcome bb74019dcd1769741267256f22b1ed8407c4820f63cfbc9e445d2b6af012d3d8. It replaces outcome c1c55593.
 
-**Outcome (2026-12-21, rebuild 4, run sheet §2):** the gate on `rhx_clone_rebuild4` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at f41cd4a52, Common at b0137f77a (clean trees), 2026-12-21T16:08:27Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 5114, `code_digest` `93744e5f8d02…`. `src/podcast_scraper/upgrade/outcomes/0083_segment_speakers_by_stored_label.json`, outcome 95d9c02d1ec95156bb10624a638d7cdfd0efc2e4c45a403909ab09d43130d1cf. It replaces outcome bb74019d.
+**Outcome (2026-12-21, rebuild 4, run sheet §2):** the gate on `rhx_clone_rebuild4` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at f41cd4a52, Common at b0137f77a (clean trees), 2026-12-21T16:08:27Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 5114, `code_digest` `93744e5f8d02…`. `src/podcast_scraper/upgrade/outcomes/0083_segment_speakers_by_stored_label.json`, outcome c71be94c11f816de10abef479df37528fd945ce74258039f20eabe06316885bc. It replaces outcome bb74019d.
 
 ## 9. Operator review
 
@@ -659,7 +659,7 @@ The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs
 
 Applied on prod: 2026-12-22 11:34:41Z to 11:35:10Z, release b87eef2, migration run 62 ok, verify ok, 5114 receipts, code digest 93744e5f8d02
 Operator go: 2026-12-22 09:54:40Z
-Outcome sha256: 95d9c02d1ec95156bb10624a638d7cdfd0efc2e4c45a403909ab09d43130d1cf
+Outcome sha256: c71be94c11f816de10abef479df37528fd945ce74258039f20eabe06316885bc
 Module sha256: 2db64465c57d85d284aaa6bd085554aabcfc8872a5533cb666c7462fff43ea4b
 
 ## 11. After apply / deploy
@@ -708,3 +708,7 @@ Pending.
   rests on `corpus_search.py:579` and `cli_handlers.py:328`.
 - `batch-3/public`'s `m0076_turns_from_rows` does not exist in this tree (`upgrade/migrations/`
   has no such file); no sidecar derived from segments by another migration was found.
+
+**Audit C9 (2026-12-24, the operator's go: "clean text, keep keys").** Real feed, episode and media addresses and the real host in corpus paths (`rss_<host>_<hash>`) were replaced in the files below (`https://<host with feedhost>/<12 hex of the address's sha256>`, and `rss_<host with feedhost>_<hash>`), the same replacements in each outcome and gate report, so they stay equal. This record's sha256 lines name the cleaned files. What was measured or applied ran on the bytes before the cleanup:
+
+- `src/podcast_scraper/upgrade/outcomes/0083_segment_speakers_by_stored_label.json`: sha256 `95d9c02d1ec95156bb10624a638d7cdfd0efc2e4c45a403909ab09d43130d1cf`.

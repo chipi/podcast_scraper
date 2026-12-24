@@ -2707,7 +2707,7 @@ class TestUnusableTranscriptContainersAreRefused(unittest.TestCase):
         ):
             return episode_processor.process_transcript_download(
                 episode=episode,
-                transcript_url="https://www.buzzsprout.com/1026985/19721665/transcript",
+                transcript_url="https://www.feedhost.com/1/2/transcript",
                 transcript_type=ctype,
                 cfg=cfg,
                 effective_output_dir=tmpdir,
@@ -2740,9 +2740,7 @@ class TestUnusableTranscriptContainersAreRefused(unittest.TestCase):
 
         reached = []
         episode = create_test_episode(idx=1)
-        episode.transcript_urls = [
-            ("https://www.buzzsprout.com/1985114/20243813/transcript", "text/html")
-        ]
+        episode.transcript_urls = [("https://www.feedhost.com/3/4/transcript", "text/html")]
         cfg = create_test_config(transcribe_missing=True, dry_run=False)
         with (
             tempfile.TemporaryDirectory() as tmpdir,

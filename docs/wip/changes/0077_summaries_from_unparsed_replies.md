@@ -31,7 +31,7 @@ lists it). The run is `upgrade run --database --reply-snapshot DIR`, on the oper
   `66bce408-ecd7-4b91-896f-40917cec2a1f`, `6ae56512e8cdbf26dd178d7c`,
   `9382761e-0e46-4754-a3ca-8142b38528ca`, `cd45ce01-263b-4532-95cd-e5a38934e848`,
   `gid://art19-episode-locator/V0/Qv7FBZzmWSofe3h6RvBLOdnY-qA7avriRCjNsUIeECw`,
-  `https://iono.fm/e/1731812`. The migration refuses to overwrite any row that holds a summary key.
+  `https://feedhost.fm/c3a1d4446c91`. The migration refuses to overwrite any row that holds a summary key.
 - **The cause fix.** Public 14bb34223, `schemas/summary_schema.py` `_complete_reply_readings`: a
   reply the guard would refuse is tried with `strict=False`, the first complete object
   (`raw_decode`), and the string closed at its newline. Over the 4,114 stored replies 0 that parsed

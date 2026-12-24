@@ -322,16 +322,16 @@ Verdict: GO WITH CONDITIONS
   wrote 110 episodes (1,009 files) and the build wrote 102 (980), as before. The build writes no
   episode the prototype does not. The 8 written only by the prototype:
   - **7 fold an unplaced listing into the placed voice of the same person.** `person:dara-obrey`
-    in 5 BBC episodes (feed `rss_podcasts.files.bbci.co.uk_d95134c7`) is listed but unplaced
+    in 5 BBC episodes (feed `rss_podcasts.files.feedhost.co.uk_d95134c7`) is listed but unplaced
     beside the placed host whose spelling the publisher gives. The others are
-    `person:jennifer-li` in 1 a16z episode (`rss_feeds.simplecast.com_e739a158`, run
+    `person:jennifer-li` in 1 a16z episode (`rss_feeds.feedhost.com_e739a158`, run
     `3d25717e`), beside a placed guest with the heard spelling, and `person:nicolas-cerisier` in
-    1 episode (`rss_feeds.megaphone.fm_370fb395`, run `7096bc13`). In that one the placed
+    1 episode (`rss_feeds.feedhost.fm_370fb395`, run `7096bc13`). In that one the placed
     guest's heard spelling also takes the publisher's. The prototype's process-wide
     `_same_person` patch made the roster's own respell treat V2's pairs as one person. The build
     keeps V2's pairs inside the display rule, so these listed-but-unheard duplicates stay.
     That is arc item M4's shape, not a tier L loss.
-  - **1 is a prototype defect the build avoids.** In `rss_rss.iono.fm_5cbbfd48` (run `c34e9535`)
+  - **1 is a prototype defect the build avoids.** In `rss_rss.feedhost.fm_5cbbfd48` (run `c34e9535`)
     the prototype gave both placed voices `unplaced_*` ids and cut the first voice's surname. The
     build leaves the episode as stored.
   - **Second half, done 2026-11-06** on snapshot-prod-20261105 (0043-0045 applied, ledger 666

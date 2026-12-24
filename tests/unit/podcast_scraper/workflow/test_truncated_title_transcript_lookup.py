@@ -28,7 +28,7 @@ _FULL_STEM = "0004 - The Tungsten Market Is Warning of an Upcoming War" + _TAIL
 
 
 def _run_dir(tmp_path: Path, pointer: str | None, transcripts: list[str]) -> Path:
-    run = tmp_path / "feeds" / "rss_www.omnycontent.com_c9fdce2d" / _RUN
+    run = tmp_path / "feeds" / "rss_www.feedhost.com_c9fdce2d" / _RUN
     (run / "metadata").mkdir(parents=True)
     (run / "transcripts").mkdir()
     for name in transcripts:

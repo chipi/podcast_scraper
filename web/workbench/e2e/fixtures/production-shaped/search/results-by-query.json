@@ -20,7 +20,7 @@
           "feed_title": "Odd Lots",
           "publish_date": "2026-03-24T08:00:00+00:00",
           "source_id": "org:ai",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0033 - David Shor and Byrne Hobart on t_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0033 - David Shor and Byrne Hobart on t_20260506-135048_ba02775e.metadata.json"
         },
         "score": 1.0000001192092896,
         "supporting_quotes": null,
@@ -42,7 +42,7 @@
           "kg_surface_match_count": 2,
           "publish_date": "2026-03-12T08:00:00+00:00",
           "source_id": "topic:ai-agents",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0041 - Legendary Hacker Matt Suiche on _20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0041 - Legendary Hacker Matt Suiche on _20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.8283690214157104,
         "supporting_quotes": null,
@@ -76,7 +76,7 @@
           "kg_surface_match_count": 14,
           "publish_date": "2026-01-19T09:00:00+00:00",
           "source_id": "topic:artificial-intelligence",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0074 - Why the Tech World Is Going Craz_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0074 - Why the Tech World Is Going Craz_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.791246235370636,
         "supporting_quotes": null,
@@ -93,7 +93,7 @@
           "feed_title": "Odd Lots",
           "publish_date": "2026-03-28T08:00:00+00:00",
           "source_id": "topic:commercial-ai",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0029 - Anthropic_ the Pentagon_ and the_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0029 - Anthropic_ the Pentagon_ and the_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.7905964255332947,
         "supporting_quotes": null,
@@ -115,7 +115,7 @@
           "kg_surface_match_count": 2,
           "publish_date": "2026-04-17T11:00:00+00:00",
           "source_id": "topic:ai-industry",
-          "source_metadata_relative_path": "feeds/rss_feeds.simplecast.com_2e104dc7/run_20260421-175353_8eb5f9d2/metadata/0001 - A.I. Backlash Turns Violent _ Ka_20260421-175353_8eb5f9d2.metadata.json",
+          "source_metadata_relative_path": "feeds/rss_feeds.feedhost.com_2e104dc7/run_20260421-175353_8eb5f9d2/metadata/0001 - A.I. Backlash Turns Violent _ Ka_20260421-175353_8eb5f9d2.metadata.json",
           "topic_cluster": {
             "canonical_label": "AI industry",
             "cil_alias_target_topic_id": "topic:ai-industry",
@@ -149,7 +149,7 @@
           "feed_title": "Odd Lots",
           "publish_date": "2026-05-01T08:00:00+00:00",
           "source_id": "person:taiwan",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0003 - How Taiwan Became the World_s Mo_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0003 - How Taiwan Became the World_s Mo_20260506-135048_ba02775e.metadata.json"
         },
         "score": 1.0,
         "supporting_quotes": null,
@@ -166,7 +166,7 @@
           "feed_title": "Odd Lots",
           "publish_date": "2026-05-01T08:00:00+00:00",
           "source_id": "topic:china-taiwan",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0003 - How Taiwan Became the World_s Mo_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0003 - How Taiwan Became the World_s Mo_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.9438327550888062,
         "supporting_quotes": null,
@@ -189,7 +189,7 @@
           "kg_surface_match_count": 2,
           "publish_date": "2026-03-18T08:00:00+00:00",
           "source_id": "person:asia",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0038 - War in Iran Is Redrawing the Map_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0038 - War in Iran Is Redrawing the Map_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.7307291030883789,
         "supporting_quotes": null,
@@ -228,7 +228,7 @@
           "kg_surface_match_count": 18,
           "publish_date": "2026-02-15T13:00:00+00:00",
           "source_id": "person:china",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0058 - The Sixth Bureau_ Episode 1_ You_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0058 - The Sixth Bureau_ Episode 1_ You_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.7252020835876465,
         "supporting_quotes": null,
@@ -245,7 +245,7 @@
           "feed_title": "Odd Lots",
           "publish_date": "2026-05-01T08:00:00+00:00",
           "source_id": "topic:taiwanese-politics",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0003 - How Taiwan Became the World_s Mo_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0003 - How Taiwan Became the World_s Mo_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.6937469244003296,
         "supporting_quotes": null,
@@ -275,7 +275,7 @@
           "feed_title": "Odd Lots",
           "publish_date": "2026-04-22T08:00:00+00:00",
           "source_id": "quote:94bb565e0ea45246",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0010 - Daniel Yergin Sees a _Different _20260506-135048_ba02775e.metadata.json",
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0010 - Daniel Yergin Sees a _Different _20260506-135048_ba02775e.metadata.json",
           "speaker_id": null,
           "timestamp_end_ms": 1054000,
           "timestamp_start_ms": 1049800
@@ -296,7 +296,7 @@
           "feed_title": "Odd Lots",
           "publish_date": "2026-03-27T08:00:00+00:00",
           "source_id": "person:siberia",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0030 - Now There_s a Helium Shortage an_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0030 - Now There_s a Helium Shortage an_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.47962555289268494,
         "supporting_quotes": null,
@@ -315,7 +315,7 @@
           "feed_title": "Odd Lots",
           "publish_date": "2026-05-02T08:00:00+00:00",
           "source_id": "quote:07603885786f0590",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0002 - Inside the Booming Market for Di_20260506-135048_ba02775e.metadata.json",
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0002 - Inside the Booming Market for Di_20260506-135048_ba02775e.metadata.json",
           "speaker_id": null,
           "timestamp_end_ms": 1071520,
           "timestamp_start_ms": 1068160
@@ -341,7 +341,7 @@
           "kg_surface_match_count": 2,
           "publish_date": "2026-03-18T08:00:00+00:00",
           "source_id": "person:asia",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0038 - War in Iran Is Redrawing the Map_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0038 - War in Iran Is Redrawing the Map_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.42432647943496704,
         "supporting_quotes": null,
@@ -360,7 +360,7 @@
           "feed_title": "Odd Lots",
           "publish_date": "2026-05-02T08:00:00+00:00",
           "source_id": "quote:9be389e36ebd1066",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0002 - Inside the Booming Market for Di_20260506-135048_ba02775e.metadata.json",
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0002 - Inside the Booming Market for Di_20260506-135048_ba02775e.metadata.json",
           "speaker_id": null,
           "timestamp_end_ms": 1081320,
           "timestamp_start_ms": 1078000
@@ -423,7 +423,7 @@
           "kg_surface_match_count": 2,
           "publish_date": "2026-05-01T08:00:00+00:00",
           "source_id": "topic:global-economy",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0003 - How Taiwan Became the World_s Mo_20260506-135048_ba02775e.metadata.json",
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0003 - How Taiwan Became the World_s Mo_20260506-135048_ba02775e.metadata.json",
           "topic_cluster": {
             "canonical_label": "global economic impact",
             "cil_alias_target_topic_id": "topic:global-economic-impact",
@@ -445,7 +445,7 @@
           "feed_title": "Odd Lots",
           "publish_date": "2026-02-21T09:00:00+00:00",
           "source_id": "topic:political-economy",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0054 - Jamee Moudud on the Intellectual_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0054 - Jamee Moudud on the Intellectual_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.7621681094169617,
         "supporting_quotes": null,
@@ -467,7 +467,7 @@
           "kg_surface_match_count": 2,
           "publish_date": "2026-02-06T09:00:00+00:00",
           "source_id": "topic:economic-policy",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0064 - How a Former Fed Vice-Chair Is t_20260506-135048_ba02775e.metadata.json",
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0064 - How a Former Fed Vice-Chair Is t_20260506-135048_ba02775e.metadata.json",
           "topic_cluster": {
             "canonical_label": "Trump administration economic policy",
             "cil_alias_target_topic_id": "topic:trump-administration-economic-policy",
@@ -494,7 +494,7 @@
           "kg_surface_match_count": 2,
           "publish_date": "2026-03-26T08:00:00+00:00",
           "source_id": "topic:european-economy",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0031 - This Is How Big Money Is Trading_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0031 - This Is How Big Money Is Trading_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.7060317397117615,
         "supporting_quotes": null,
@@ -527,7 +527,7 @@
           "kg_surface_match_count": 2,
           "publish_date": "2026-02-06T09:00:00+00:00",
           "source_id": "topic:economic-policy",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0064 - How a Former Fed Vice-Chair Is t_20260506-135048_ba02775e.metadata.json",
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0064 - How a Former Fed Vice-Chair Is t_20260506-135048_ba02775e.metadata.json",
           "topic_cluster": {
             "canonical_label": "Trump administration economic policy",
             "cil_alias_target_topic_id": "topic:trump-administration-economic-policy",
@@ -554,7 +554,7 @@
           "kg_surface_match_count": 2,
           "publish_date": "2026-02-21T09:00:00+00:00",
           "source_id": "topic:industrial-policy",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0054 - Jamee Moudud on the Intellectual_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0054 - Jamee Moudud on the Intellectual_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.6970162391662598,
         "supporting_quotes": null,
@@ -571,7 +571,7 @@
           "feed_title": "Odd Lots",
           "publish_date": "2026-01-30T20:00:00+00:00",
           "source_id": "topic:policy-shifts",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0068 - Lots More With Skanda Amarnath o_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0068 - Lots More With Skanda Amarnath o_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.6730223894119263,
         "supporting_quotes": null,
@@ -588,7 +588,7 @@
           "feed_title": "Odd Lots",
           "publish_date": "2026-02-27T09:00:00+00:00",
           "source_id": "topic:trade-policy",
-          "source_metadata_relative_path": "feeds/rss_www.omnycontent.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0051 - The Scramble Is On for Businesse_20260506-135048_ba02775e.metadata.json",
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0051 - The Scramble Is On for Businesse_20260506-135048_ba02775e.metadata.json",
           "topic_cluster": {
             "canonical_label": "trade policy",
             "cil_alias_target_topic_id": "topic:trade-policy",
@@ -610,7 +610,7 @@
           "feed_title": "Hard Fork",
           "publish_date": "2026-04-17T11:00:00+00:00",
           "source_id": "topic:ai-policy",
-          "source_metadata_relative_path": "feeds/rss_feeds.simplecast.com_2e104dc7/run_20260421-175353_8eb5f9d2/metadata/0001 - A.I. Backlash Turns Violent _ Ka_20260421-175353_8eb5f9d2.metadata.json",
+          "source_metadata_relative_path": "feeds/rss_feeds.feedhost.com_2e104dc7/run_20260421-175353_8eb5f9d2/metadata/0001 - A.I. Backlash Turns Violent _ Ka_20260421-175353_8eb5f9d2.metadata.json",
           "topic_cluster": {
             "canonical_label": "AI policy",
             "cil_alias_target_topic_id": "topic:ai-policy",

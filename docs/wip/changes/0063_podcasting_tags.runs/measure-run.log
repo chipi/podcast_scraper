@@ -12,7 +12,7 @@ MEASURED:
   written rows with a changed id/slug/served 0
   written rows with any other key changed 0
 SPOT CHECKS:
-  1 transcript item 48: before podcast_ns False; after url equals the copy's True (https://hosting-media.riverside.com/media/podcasts/0d4e070b-43cb-436d-)
+  1 transcript item 48: before podcast_ns False; after url equals the copy's True (https://hosting-media.feedhost.com/b801f8ff48b9)
   2 channel-only item 1: item podcast_ns False; source_attrs feed block True
   3 unlisted BizNews item 3190 (of 36 BizNews unlisted): type_attrs byte-equal True; row byte-equal False; source_attrs.type_attrs keys gained ['feed_podcast_ns']; source_attrs otherwise equal True
   4 written item 38: type_attrs key difference ['podcast_ns']

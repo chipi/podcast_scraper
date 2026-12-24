@@ -160,7 +160,7 @@ run recorded there.
 
 From `0072_published_names_completed/predict_0072.py` (one READ ONLY transaction on m0068_measure, code
 independent of the migration's), over the 610-entry list (sha256
-3640a0b1d69a9a79c8f5f7ec198f67de92529fa7ad759b5b159608e03fe10dc2). 0068 and 0071, applied before
+3d8c0f22aba8cd66c18f23cf96633c0b3b9e26c81e9ac8eab223a8164f1e31df). 0068 and 0071, applied before
 0072 in the chain, write no column this reads (summaries in `type_attrs`, `sources.publisher_id`),
 so the counts on the dump stand for the chain.
 
@@ -525,3 +525,7 @@ so the chain ends consistent; 0072 is left as it is (database, 2026-12-12).
   and the query does not see those items' other kinds. Not run on any copy.
 - **The gate does not fingerprint the verdicts TSV** (`verdicts_sha256` null); only the list's
   sha256 is in the run's message.
+
+**Audit C9 (2026-12-24, the operator's go: "clean text, keep keys").** Real feed, episode and media addresses and the real host in corpus paths (`rss_<host>_<hash>`) were replaced in the files below (`https://<host with feedhost>/<12 hex of the address's sha256>`, and `rss_<host with feedhost>_<hash>`), the same replacements in each outcome and gate report, so they stay equal. This record's sha256 lines name the cleaned files. What was measured or applied ran on the bytes before the cleanup:
+
+- `docs/wip/changes/0072_published_names_completed/0049_list.json`: sha256 `3640a0b1d69a9a79c8f5f7ec198f67de92529fa7ad759b5b159608e03fe10dc2`.

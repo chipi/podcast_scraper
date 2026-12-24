@@ -21,9 +21,10 @@ Pass gates:
 
 Usage::
 
-    .venv/bin/python scripts/validate/validate_layout_644.py
+    .venv/bin/python scripts/validate/validate_layout_644.py FEED_A_URL FEED_B_URL
 
-Exit code 0 on pass, 1 on fail.
+Two public RSS feeds with short episodes; no content is evaluated. Exit code 0 on pass, 1 on fail,
+2 without the two feeds.
 """
 
 from __future__ import annotations
@@ -37,11 +38,6 @@ from typing import Dict, List, Set, Tuple
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 WORK_DIR = _REPO_ROOT / ".test_outputs" / "_validate_layout_644"
-
-# Real, well-known podcast RSS feeds with short episodes. Both are stable and
-# publicly available; used only for layout exercise (no content is evaluated).
-FEED_A = "https://feeds.99percentinvisible.org/99percentinvisible"
-FEED_B = "https://feeds.feedburner.com/planetmoneypodcast"
 
 
 def _run_scrape(output_dir: Path, rss_urls: List[str], flag: bool) -> subprocess.CompletedProcess:
@@ -188,7 +184,11 @@ def _compare_feed_shapes(singlefeed_on_dir: Path, multifeed_dir: Path) -> Tuple[
     )
 
 
-def main() -> int:
+def main(argv: List[str]) -> int:
+    if len(argv) != 2:
+        print("usage: validate_layout_644.py FEED_A_URL FEED_B_URL", file=sys.stderr)
+        return 2
+    feed_a, feed_b = argv
     if WORK_DIR.exists():
         shutil.rmtree(WORK_DIR)
     WORK_DIR.mkdir(parents=True)
@@ -199,7 +199,7 @@ def main() -> int:
     # --- Run 1: single feed, flag OFF ---
     print("\n[1/3] Single feed, flag OFF …", flush=True)
     out1 = WORK_DIR / "singlefeed_off"
-    p1 = _run_scrape(out1, [FEED_A], flag=False)
+    p1 = _run_scrape(out1, [feed_a], flag=False)
     ok1, msg1 = _check_singlefeed_flag_off(out1)
     print(f"  exit={p1.returncode}  {msg1}")
     report["run1"] = {
@@ -214,7 +214,7 @@ def main() -> int:
     # --- Run 2: single feed, flag ON ---
     print("\n[2/3] Single feed, flag ON …", flush=True)
     out2 = WORK_DIR / "singlefeed_on"
-    p2 = _run_scrape(out2, [FEED_A], flag=True)
+    p2 = _run_scrape(out2, [feed_a], flag=True)
     ok2, msg2 = _check_singlefeed_flag_on(out2)
     print(f"  exit={p2.returncode}  {msg2}")
     report["run2"] = {"exit": p2.returncode, "ok": ok2, "msg": msg2, "tree": _describe_tree(out2)}
@@ -223,7 +223,7 @@ def main() -> int:
     # --- Run 3: multi feed (authoritative shape) ---
     print("\n[3/3] Multi feed (2 feeds) …", flush=True)
     out3 = WORK_DIR / "multifeed"
-    p3 = _run_scrape(out3, [FEED_A, FEED_B], flag=False)
+    p3 = _run_scrape(out3, [feed_a, feed_b], flag=False)
     ok3, msg3 = _check_multifeed(out3)
     print(f"  exit={p3.returncode}  {msg3}")
     report["run3"] = {"exit": p3.returncode, "ok": ok3, "msg": msg3, "tree": _describe_tree(out3)}
@@ -254,4 +254,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

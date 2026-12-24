@@ -611,7 +611,7 @@ only `.viewer/jobs.jsonl` and its lock;).
   29f318e6… is the one measured on that code.
 - At 680a8da98 (digest = 155b178a…'s): prod would rewrite 53 episodes, insights shown 1,862
   (clone 54 / 1,896). The hook stops on 1 episode, `clone_only`:
-  `feeds/rss_rss.art19.com_41402031/run_20261014-121633/metadata/0001 - Taking down the cultural
+  `feeds/rss_rss.feedhost.com_41402031/run_20261014-121633/metadata/0001 - Taking down the cultural
   elite __20261014-121633.metadata.json`.
 - **Its cause, from prod's data:**
   - Prod reprocessed the episode on 2026-10-17 ("Reprocess prod corpus (#1199)", a batch

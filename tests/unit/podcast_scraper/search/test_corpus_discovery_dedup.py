@@ -134,7 +134,7 @@ def test_two_feeds_disjoint_all_kept(tmp_path: Path) -> None:
 def test_planet_money_shape_12_plus_1(tmp_path: Path) -> None:
     """The exact prod shape: a 12-episode batch run + a 1-episode incremental add → 13, all kept."""
     corpus = tmp_path / "corpus"
-    feed = "rss_feeds.npr.org_7ce5b183"
+    feed = "rss_feeds.feedhost.org_7ce5b183"
     for i in range(1, 13):
         _write_ep(corpus, feed, "run_20260805-175034_7a69fc41", f"{i:04d} - ep", "PM", f"E{i}")
     _write_ep(corpus, feed, "run_20260810-120000_8c97d853", "0001 - older workers", "PM", "E13")

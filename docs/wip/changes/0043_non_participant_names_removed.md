@@ -137,7 +137,7 @@ On snapshot-prod-20261103, after apply on a clone:
 - **By identity:** the 59 are the frozen list's entries (episode id, voice), class in the evidence
   field; ids in the list file, not repeated here. Not listed, by id: class-A kept
   `substack:post:196570345` SPEAKER_01, `47f783de-0450-4f3b-9a6c-251b63ddff6e` SPEAKER_07,
-  `743e06dc-a88d-11f1-a4dd-878b8bea9556` SPEAKER_00; class-B host `https://iono.fm/e/1726296`
+  `743e06dc-a88d-11f1-a4dd-878b8bea9556` SPEAKER_00; class-B host `https://feedhost.fm/7b3b7b2885cd`
   SPEAKER_00. The 59 reversed 0034 keeps are the 59 listed ids.
 - **Population not reached:** the 4 ids above; voices typed commercial by none of the three rules;
   episodes ingested after the snapshot (the pipeline's own rules).
@@ -167,7 +167,7 @@ Dated: 2026-11-04T10:51
   `substack:post:196570345` SPEAKER_01, `61f3a12e-bcd4-4285-9f36-1e6ddbb3cdf6` SPEAKER_03,
   `Buzzsprout-17024331` SPEAKER_00, `Buzzsprout-17503238` SPEAKER_00,
   `ef347198-77cb-4bf9-8e08-118d52d75132` SPEAKER_00, `ea283f31-8b41-42a8-9147-b49f01293e32`
-  SPEAKER_00; the BizNews host `https://iono.fm/e/1726296` SPEAKER_00.
+  SPEAKER_00; the BizNews host `https://feedhost.fm/7b3b7b2885cd` SPEAKER_00.
 - **Trade by identity:** the 2 class-E episodes (`743e06dc-a88d-11f1-a4dd-878b8bea9556`,
   `47f783de-0450-4f3b-9a6c-251b63ddff6e`) lose their host's name: it sat only on the ad voice.
 
@@ -477,7 +477,7 @@ Conditions, each answered:
    lines (1 to 5) to 0, its bridge identity (1, or 0 where it had none) to 0, its roster entry to
    0, its segment role (guest, or host for E) to none and its diagnostics role to `unknown`; the 2
    kept voices keep prefixes, bridge identity, roster entry and roles (guest -> guest). (c) the
-   BizNews host `https://iono.fm/e/1726296`: episode not written (`m43_spot.json`, with the other
+   BizNews host `https://feedhost.fm/7b3b7b2885cd`: episode not written (`m43_spot.json`, with the other
    6 not-listed ids). (e) GI attribution moved on exactly 3 nodes, all in
    `29b52580-0f56-41a6-8b8a-288bd604bc01`: 1 Person removed, 1 quote (`quote:d0ebd498559efb4e`)
    and 1 insight (`insight:7d18f7a8ab112598`) unattributed and typed commercial.

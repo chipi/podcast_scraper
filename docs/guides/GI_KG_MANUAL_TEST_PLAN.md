@@ -143,7 +143,7 @@ flags. Mapping (example filenames you maintain locally):
 **Ad-hoc CLI** (if you are not using a preset file):
 
 ```bash
-python -m podcast_scraper.cli 'https://feeds.npr.org/510289/podcast.xml' \
+python -m podcast_scraper.cli 'https://feeds.example.com/podcast.xml' \
   --output-dir ./manual-gi-kg-run \
   --max-episodes 3 \
   --generate-metadata \

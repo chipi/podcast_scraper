@@ -161,7 +161,7 @@ check-test-policy) PASS after 476c0002d; `make docs-check` PASS.
 
 - *Gold moves by identity* (eval-data `d1/gold_changed.json`): the 3 insights moving shown →
   hidden are dev_v1 `e8457907…` `insight:2203f596755b967a`, val_v1 `1_2721666`
-  `insight:8f5207da04583268`, val_v2 `https://iono.fm/e/1726016` `insight:1e582c4abc31bf37`; all
+  `insight:8f5207da04583268`, val_v2 `https://feedhost.fm/ec63dc1d0736` `insight:1e582c4abc31bf37`; all
   three are in 0038's accepted set of 53 (record 0038, N4). None is a correct or wrong attribution.
 - *Organisation joins unchanged:* main's in-memory map on the snapshot and the ledger on the copy
   both hold 229 org joins, sha `bfb00faa2eec` (eval-data `d1/orgs.py`).

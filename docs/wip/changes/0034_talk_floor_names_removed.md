@@ -1019,7 +1019,7 @@ episode's first and last lines, the voice's self-introducing lines) and opened t
 - 7 of the 40 carry a minority of another speaker's lines (a clip line or a credit line inside a promo or a vox pop) and each is mostly
   the named person (the majority ruling keeps them).
 - Notes that are not defects: one voice (`urn:bbc:podcast:p0p4mkxp` 06) reads a presenter intro that names the series' usual host in the third
-  person, never names itself, and is `host_read`; nothing in the text shows someone else. One served name is garbled (`https://iono.fm/e/...` 02
+  person, never names itself, and is `host_read`; nothing in the text shows someone else. One served name is garbled (`https://feedhost.fm/e8f5a1ee8cf3...` 02
   carries a stray surname word), the right person under a wrong surname, already `CORRECT_MISSPELLED`.
 - Beyond the draw, over all 397 K rows: (a) a scan for kept voices whose own lines say the served surname in the third person
   without a self-introduction pattern: 38 flagged; I read the matching line of 21 of them (the rest are sample rows or the host
@@ -1234,9 +1234,9 @@ Confirmed:
    one-line tags for a house show at 700 to 707), 3 are interview questions (59, 73, 473). No self-introduction, no address, nothing
    introduces it. Mostly a tag voice with nothing tying it to the named person. One of the five rows round 3 named; dropped from
    round 4 by an id typo (above). Basis `undecidable`, kept.
-2. **`https://iono.fm/e/1728203` 01** (basis `continuity`, deciding segment 197). 6 lines, 22 s, all questions or interjections put
+2. **`https://feedhost.fm/f326e0cdd982` 01** (basis `continuity`, deciding segment 197). 6 lines, 22 s, all questions or interjections put
    TO the unnamed voice 05, which gives the long answers (123 s). Segment 197 only announces the clip. The same two questions
-   (segments 199 and 200) appear in the served episode `https://iono.fm/e/1728106`, segments 43 and 44, on a voice labelled with
+   (segments 199 and 200) appear in the served episode `https://feedhost.fm/524daa96b22a`, segments 43 and 44, on a voice labelled with
    another person's name, and the answers to them (45 onward) are on a voice labelled with a near spelling of the name 1728203 gives to voice 01. At most one of the two
    labellings is right; the in-episode dialogue and the second episode say it is not this one. Round 3 "read and accepted" this row.
 3. **`f6be2d45` 12.** 54 s: segments 278 to 280 (21 s) are another show's promo, 281 (15 s) is the named person's promo, 372 (18 s)
@@ -1323,7 +1323,7 @@ What a repair needs, in this order:
 1. Mechanics re-derived with my own code: 556 voices / 397 episodes; 155 names off = the 155 W keys, 0 other label changes; 391 kept byte-unchanged; 59 insights by id; S1 / S2 +59; S10a +1; 138 episodes; every other scoreboard field equal; 674 tests pass at HEAD.
 2. Hash chain holds in three places; public columns equal the private evidence for 546 of 546.
 3. Round-3 wrong keeps: `ee665e22` 05, `6af9750d` 08, and the four contested sponsor / promo rows are closed (now `WRONG_PERSON`); `1_2766128` 12 unchanged and arguable; `2ede0e96` 01 never re-read (id typo in the round-4 build).
-4. The operator's third ruling is not applied across all kept rows: I find 7 wrong keeps (sponsor / promo or mixed voices whose majority is someone else) and 2 probable; `https://iono.fm/e/1728203` 01 is confirmed against a second served episode.
+4. The operator's third ruling is not applied across all kept rows: I find 7 wrong keeps (sponsor / promo or mixed voices whose majority is someone else) and 2 probable; `https://feedhost.fm/f326e0cdd982` 01 is confirmed against a second served episode.
 5. Fresh seeded sample (seed 4034526) of 40 kept rows: 38 right, 2 wrong (`cc425097` 00, `fc255834` 04).
 6. D1 closed: m0017 / m0020 tests plus the deep-copy test; 4 of 4 mutants (returns input, shallow `dict`, `copy.copy`, list-only) killed.
 7. Operator line on the 135 miss: present (14:17).
@@ -1331,7 +1331,7 @@ What a repair needs, in this order:
 9. Not covered: 231 of 391 kept rows unread; the 155 removals not re-read this round; undo cycle, gold sets, ci-fast, prod.
 10. NO-GO on criterion 24 (bar 0): 7 confirmed and 2 probable wrong keeps, one lost to a build typo; the repair is small but changes the measured outcome, so it needs a re-measure and a reader of the changed rows.
 
-Verdict: NO-GO criterion 24 bar 0 not met: 7 confirmed wrong keeps under the operator's three rulings (`2ede0e96` 01, `https://iono.fm/e/1728203` 01, `f6be2d45` 12, `23620594` 13, `13fcb6ee` 07, `cc425097` 00, `fc255834` 04) and 2 probable (`7a7bc90f` 05, `f1dfec6a` 13), found by scans of the 391 kept rows and a fresh sample of 40 (2 wrong), with `2ede0e96` 01 lost from the round-4 re-read by an id typo; acceptance-C 20-23 still lacks denominators, control and classes
+Verdict: NO-GO criterion 24 bar 0 not met: 7 confirmed wrong keeps under the operator's three rulings (`2ede0e96` 01, `https://feedhost.fm/f326e0cdd982` 01, `f6be2d45` 12, `23620594` 13, `13fcb6ee` 07, `cc425097` 00, `fc255834` 04) and 2 probable (`7a7bc90f` 05, `f1dfec6a` 13), found by scans of the 391 kept rows and a fresh sample of 40 (2 wrong), with `2ede0e96` 01 lost from the round-4 re-read by an id typo; acceptance-C 20-23 still lacks denominators, control and classes
 
 **Acceptance-C 20-23, with denominators, classes and control** (2026-10-26, round 4's condition;
 `scratchpad/bridge_exposure2.py` on snapshot-prod-20261025, read only; per migration backup: bridges
@@ -1387,7 +1387,7 @@ checks: a changed K label and a W label left on a row, each injected into my per
 | `2ede0e96` 01 | **Yes** | W, basis `ad_or_promo_not_own`, segment 8 |
 | `f6be2d45` 12, `23620594` 13, `13fcb6ee` 07, `cc425097` 00, `fc255834` 04 | **Yes** | all W, basis `merged_voices`, each read by me (8e.4) |
 | `7a7bc90f` 05, `f1dfec6a` 13 (probable) | **Yes** | W, `merged_voices` |
-| `https://iono.fm/e/1728203` 01 (confirmed) | **No** | still CORRECT; the basis was changed from `continuity` to `addressed`, segment 197. See 8e.3 item 1 |
+| `https://feedhost.fm/f326e0cdd982` 01 (confirmed) | **No** | still CORRECT; the basis was changed from `continuity` to `addressed`, segment 197. See 8e.3 item 1 |
 | `1_2766128` 12, `0165ea4c` 02, `e7d4a370` 02, `0ec506f0` 08 (arguable) | decided | `1_2766128` 12 and `0165ea4c` 02 stay CORRECT (I read both: self-introduction in a call, and an interviewer voice; I count neither wrong); `e7d4a370` 02 and `0ec506f0` 08 are W now (8e.5, 8e.4) |
 | Scan of ALL kept rows under the three rulings | **Done by the builder** (4 batches, 8 readers, 13 splits to a third reader); my check of the result in 8e.3 | the builder's "5% of the unread 231" prediction (162 to 185) held: 17 new removals |
 | Acceptance-C 20 to 23 | **Yes, except the control** | 8e.6 |
@@ -1403,7 +1403,7 @@ Method, in the order I did it:
 
 Found:
 
-1. **`https://iono.fm/e/1728203` SPEAKER_01 (CORRECT, `addressed`, segment 197): a CONFIRMED wrong keep, the round-4 item the builder did not close.** In the same file: voice 06 announces the analyst (segments 196 to 198), then voice 01 only asks and prompts (6 lines, 22 s; segments 199, 200, 212, 220 to 222) and voice 05 gives every long answer (202 to 225). The deciding segment 197 is voice 06's announcement, not a line of voice 01. In the served episode `https://iono.fm/e/1728106` the same two question lines are segments 43 and 44 under the anchor's label, and the answer (45 onward) under the analyst's label. The builder's own carried row 9 (`iono.fm/e/1728203` 08, W: "it asks the question; the named analyst answers") has this shape. Readers: A WRONG_PERSON on exactly this structure, B CORRECT, third reader C CORRECT while writing that "which of the two is [the analyst] is not shown". The readers' instructions describe one episode's transcript per packet and bar the change records, where round 4's cross-episode finding is written; two of three readers outvoted the one who read the structure. The text shows someone else: a keep fails the bar.
+1. **`https://feedhost.fm/f326e0cdd982` SPEAKER_01 (CORRECT, `addressed`, segment 197): a CONFIRMED wrong keep, the round-4 item the builder did not close.** In the same file: voice 06 announces the analyst (segments 196 to 198), then voice 01 only asks and prompts (6 lines, 22 s; segments 199, 200, 212, 220 to 222) and voice 05 gives every long answer (202 to 225). The deciding segment 197 is voice 06's announcement, not a line of voice 01. In the served episode `https://feedhost.fm/524daa96b22a` the same two question lines are segments 43 and 44 under the anchor's label, and the answer (45 onward) under the analyst's label. The builder's own carried row 9 (`iono.fm/e/1728203` 08, W: "it asks the question; the named analyst answers") has this shape. Readers: A WRONG_PERSON on exactly this structure, B CORRECT, third reader C CORRECT while writing that "which of the two is [the analyst] is not shown". The readers' instructions describe one episode's transcript per packet and bar the change records, where round 4's cross-episode finding is written; two of three readers outvoted the one who read the structure. The text shows someone else: a keep fails the bar.
 2. **`gid://art19-episode-locator/V0/CTf886...` SPEAKER_03 (CORRECT, `undecidable`): an unresolved inconsistency, not counted as confirmed.** The voice is the show's intro and outro spot (third-person synopsis of the debate, a promo code, "like and subscribe", 21 of 22 lines), named by the feed's host list (`llm_resolution`, `known_hosts`). The same show's spot in `gid://art19-episode-locator/V0/Qv7FB...` SPEAKER_00, same label, was removed as an announcer by both readers. Here reader A removed, B kept, third reader C kept on one first-person hand-over line. The same produced spot is treated two ways; the readers' own instruction says a recurring produced spot is an announcer, which makes this a removal.
 3. Not wrong, checked because a scan flagged them: `1_2721875` 02 (the co-host named in the opening, asks every question), `9214c273` 04 (the guest's other voice per the episode intro), `ec8ef41e` 01 (tail fragments of the guest's own sentences), `brilliantexp` 01, `10fe0293` 05, `ee5028a8` 03, `6211e32b` 02 (each continues the same person's sentence), `d9759ebd` 03 (named 39 s of speech vs 18 s shown to be other actors, indeterminate clips 26 s: no majority other).
 
@@ -1451,7 +1451,7 @@ Every mechanical check holds and is re-derived: 546 keys, 172 names off = the 17
 1. Mechanics re-derived with my own code: 546 keys, CORRECT 374 / W 172, 150 episodes; 2,392 rows of the 172 W voices lose their label, 0 other label, text, time, voice-id or role changes in 285,771 rows.
 2. Hash chain holds for 528 of 528 rows (evidence line = public hash = served segment text), the 18 rows without a line are `undecidable`; verdict and list shas equal in the gate, the receipts and the verdicts header.
 3. 67 insights changed by id (shown -> hidden), 0 added or removed; committed scoreboard command: S1 / S2 +67, S10a +1, the other 42 of 52 fields equal (the 10 that differ are the corpus path, the label, and S1 / S2 / S2-unknown / S10a in the per-language and total blocks).
-4. Round-4 items: 6 of 7 confirmed and both probable wrong keeps closed; `https://iono.fm/e/1728203` 01 is NOT closed (second-episode evidence).
+4. Round-4 items: 6 of 7 confirmed and both probable wrong keeps closed; `https://feedhost.fm/f326e0cdd982` 01 is NOT closed (second-episode evidence).
 5. Criterion 24: 75 randomly drawn K rows (seeds 55130426, 8851027) 0 wrong; all 87 non-`self_intro` rows opened and five scans over all 374 K: 1 confirmed wrong keep and 1 unresolved inconsistency (`CTf886...` 03 against its removed sibling).
 6. The 17 new removals: 17 right, 0 wrong removals; five of them depend on choices (a) and (b).
 7. Choice (a) seconds of talk and choice (b) the `e7d4a370` 02 removal both follow the rulings as written; the operator's yes on both is still open.
@@ -1459,7 +1459,7 @@ Every mechanical check holds and is re-derived: 546 keys, 172 names off = the 17
 9. Mutants: 3 of 4 killed in the archive copy; the altered `line_sha256` survives (no committed check). Record lines 352 to 362 carry a name and a transcript sentence.
 10. NO-GO on criterion 24 (bar 0).
 
-Verdict: NO-GO criterion 24 bar 0 not met: one confirmed wrong keep (`https://iono.fm/e/1728203` SPEAKER_01, round-4 item 2, unclosed: the voice only asks questions that the same file's voice 05 answers and that the served episode `https://iono.fm/e/1728106` gives to the anchor's label) and one unresolved inconsistency (`gid://art19-episode-locator/V0/CTf886...` SPEAKER_03, the same produced announcer spot that its sibling `gid://art19-episode-locator/V0/Qv7FB...` SPEAKER_00 had removed); repair is two rows plus a re-measure, a cross-episode recurrence pass for the reader and ids-only rewrite of record lines 352 to 362
+Verdict: NO-GO criterion 24 bar 0 not met: one confirmed wrong keep (`https://feedhost.fm/f326e0cdd982` SPEAKER_01, round-4 item 2, unclosed: the voice only asks questions that the same file's voice 05 answers and that the served episode `https://feedhost.fm/524daa96b22a` gives to the anchor's label) and one unresolved inconsistency (`gid://art19-episode-locator/V0/CTf886...` SPEAKER_03, the same produced announcer spot that its sibling `gid://art19-episode-locator/V0/Qv7FB...` SPEAKER_00 had removed); repair is two rows plus a re-measure, a cross-episode recurrence pass for the reader and ids-only rewrite of record lines 352 to 362
 
 ## 8f. Verdict (round 6)
 
@@ -1474,7 +1474,7 @@ round-6 reader files and `recur.json` only after my blind sample and my own scan
 
 | What | Result |
 | --- | --- |
-| Verdicts | 546 shipped keys, 0 not in the frozen list, 0 name differences; CORRECT **371**, WRONG_PERSON **175**; W episodes **152**. Against round 5 (`git diff 708776dc6 c453fb215`): exactly 3 rows moved CORRECT to WRONG_PERSON (`856dd2e4` 01, `CTf886...` 03, `https://iono.fm/e/1728203` 01), nothing moved back |
+| Verdicts | 546 shipped keys, 0 not in the frozen list, 0 name differences; CORRECT **371**, WRONG_PERSON **175**; W episodes **152**. Against round 5 (`git diff 708776dc6 c453fb215`): exactly 3 rows moved CORRECT to WRONG_PERSON (`856dd2e4` 01, `CTf886...` 03, `https://feedhost.fm/f326e0cdd982` 01), nothing moved back |
 | Public vs private | `verdict`, `basis`, `segment_idx`, `line_sha256`, `name` equal for 546 of 546, same key set |
 | Hash chain | 529 rows carry an index and a hash: `sha256(private deciding line)` = public `line_sha256` = `sha256(strip(served segment text at segment_idx))` for **529 of 529**, 0 bad. The 17 rows with neither are all CORRECT / `undecidable` |
 | Labels | per-row comparison of all 2,966 served `segments.json` (2,125,790 rows): the only changed fields are `speaker_label` and `voice_type`, on **2,428** rows; all 2,428 sit in the 175 W voices (each of the 175 loses its label on at least one row; after: label none, `voice_type` unknown); **0** changed rows outside W voices; 0 changes to text, times, voice id, role. The 371 kept voices are byte-unchanged in this surface |
@@ -1488,7 +1488,7 @@ round-6 reader files and `recur.json` only after my blind sample and my own scan
 
 | Round-5 item | Closed? | Evidence |
 | --- | --- | --- |
-| `https://iono.fm/e/1728203` 01 (confirmed wrong keep) | **Yes** | now W, `another_person`, segment 199, hash chain intact. I re-read it: the voice's 6 lines (segments 199, 200, 212, 220 to 222) are the interviewer's questions; the same two question lines are segments 43 and 44 of `https://iono.fm/e/1728106` under the interviewer's label, who introduces the analyst at segment 7 there; the analyst's answers in 1728203 are the unnamed voice 05 |
+| `https://feedhost.fm/f326e0cdd982` 01 (confirmed wrong keep) | **Yes** | now W, `another_person`, segment 199, hash chain intact. I re-read it: the voice's 6 lines (segments 199, 200, 212, 220 to 222) are the interviewer's questions; the same two question lines are segments 43 and 44 of `https://feedhost.fm/524daa96b22a` under the interviewer's label, who introduces the analyst at segment 7 there; the analyst's answers in 1728203 are the unnamed voice 05 |
 | `CTf886...` 03 vs sibling `Qv7FB...` 00 | **Yes** | both W, `another_person`. 03 is 84 s in 22 segments: 21 segments are the show's intro synopsis, the hand-over to the host and the like-and-subscribe outro; one 0.8 s fragment. The ruling on an announcer applies as written |
 | Cross-episode recurrence pass for the reader | **Yes, as a scan** | the builder's `recur.py` (151 of 374 kept voices have a 40+ character line recurring in another episode of the feed; 7 without a self-introduction tie re-read with sibling episodes). I ran my own (8f.3). Limits in 8f.3 and 8f.7 |
 | Ids-only rewrite of the 15:47 block | **Yes, with two leftovers** | no person name in any line added this round (38 added lines, scanned against every name in the verdicts file and for capitalised pairs); the 15:47 block has no name and no quoted transcript sentence now. Leftover 1: it still paraphrases one transcript line ("the co-host's line at seg 36 ...") for `e7d4a370` 02. Leftover 2, not in the block: `0034_..acceptance.md` line 275 carries a person's name and a quoted transcript sentence (it dates from `f9f228038`; round 5 did not list it) |
@@ -1548,7 +1548,7 @@ Result: **0 confirmed wrong keeps in 371; 0 in 45 randomly drawn rows; 2 unresol
 ### 8f.4 The 3 round-6 removals, read
 
 All 3 read against the served transcripts and, for the first two, the sibling episodes: **3 right under the rulings, 0 wrong removals.**
-`https://iono.fm/e/1728203` 01 and `CTf886...` 03: 8f.2. `856dd2e4` 01 (`merged_voices`, segment 10): 33 s in 8 segments; the
+`https://feedhost.fm/f326e0cdd982` 01 and `CTf886...` 03: 8f.2. `856dd2e4` 01 (`merged_voices`, segment 10): 33 s in 8 segments; the
 cold-open news reading is 20.9 s (a third-person bulletin, segments 8 to 10), the sign-off credits 11.5 s (segments 158 to 162).
 Majority in seconds is the other speaker by the builder's unit; the credits are read by different presenters in sibling
 episodes. This is the least certain of the three: the cold-open reading could be the named co-host, in which case the voice

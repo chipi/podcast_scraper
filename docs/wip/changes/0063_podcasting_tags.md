@@ -415,7 +415,7 @@ Verdict: GO WITH CONDITIONS
 
 - **Condition 2:** the landing test green only after 0055's owner re-gates on the final head.
 
-**Outcome (2026-12-07, the CUT-EN1b re-measure, public #2750 at bf34633ea):** `scripts/measure/build_outcome.py --migration 0063_podcasting_tags` on the gate report measured at bf34633ea (clean tree, 20:08:38Z; code digest 1a4f5b59f2414d98 (`1a4f5b59f2414d98977f886fe3becf5ab4d9a530d8a1b0c83d4109f305f31910`); public main df6d1b23e + #2750 (CUT-EN1b: a run builds each item's GI and KG once, for both fingerprints; executor.py, staleness.py, corpus_delta.py), which change the closure, not the migration; run with Common fa38f79's src; report sha256 797120272719ed5da08279727b02c821d3db22d12bdfde1f36f02cf337053a19, run by the database session on podcast_test_b1_g63, a TEMPLATE clone of podcast_test_rm_g63 (the untouched state of the c17649960 gate: podcast_test_rehearsal_rm after 0055's apply through outcome f430adb4, whose plan equals this re-measure's 0055 plan), rolled back). Against the c17649960 report 4 of 32 keys differ: clone, code.sha, code_digest, measured_at; rows_changed 3,552, class full, gating_moves {}. `upgrade/outcomes/0063_podcasting_tags.json`, outcome 7af9c51f1789aa026f64cec5f1cac4b38d58ee911c71ccabd3732a3001b6a3e9. It replaces outcome 857462e6 (2026-12-07, 0e9116a6f).
+**Outcome (2026-12-07, the CUT-EN1b re-measure, public #2750 at bf34633ea):** `scripts/measure/build_outcome.py --migration 0063_podcasting_tags` on the gate report measured at bf34633ea (clean tree, 20:08:38Z; code digest 1a4f5b59f2414d98 (`1a4f5b59f2414d98977f886fe3becf5ab4d9a530d8a1b0c83d4109f305f31910`); public main df6d1b23e + #2750 (CUT-EN1b: a run builds each item's GI and KG once, for both fingerprints; executor.py, staleness.py, corpus_delta.py), which change the closure, not the migration; run with Common fa38f79's src; report sha256 a6d8a41ea26c436d7e04edf9b6fcd180eeb92e4197987cb098b89ffd92337f48, run by the database session on podcast_test_b1_g63, a TEMPLATE clone of podcast_test_rm_g63 (the untouched state of the c17649960 gate: podcast_test_rehearsal_rm after 0055's apply through outcome f430adb4, whose plan equals this re-measure's 0055 plan), rolled back). Against the c17649960 report 4 of 32 keys differ: clone, code.sha, code_digest, measured_at; rows_changed 3,552, class full, gating_moves {}. `upgrade/outcomes/0063_podcasting_tags.json`, outcome ac554ea8d05b05cc902a9270d8b2e86b2807dd96be6a50104cc084417f3e1cc5. It replaces outcome 857462e6 (2026-12-07, 0e9116a6f).
 
 **Outcome, superseded (2026-12-07, the CUT-EN1 and CUT-W2 re-measure, public main at 0e9116a6f):** `scripts/measure/build_outcome.py --migration 0063_podcasting_tags` on the gate report measured at c17649960 (clean tree, 16:45:05Z; code digest f058c99f9eb26e87 (`f058c99f9eb26e87cdfa224ef8566ffbbcb3705f40f791cc8355369f38e92723`), the same as 0e9116a6f's: c17649960 adds only 0055's outcome, which is in no closure; public main 58ebc97fd + #2747 + #2748; run with Common fa38f79's src; report sha256 e19e98d490233ecf7da2e5c78efab2b0fcf1570a3168518015a652bb03d0b1a3, run by the database session on podcast_test_rm_g63, a TEMPLATE clone of podcast_test_rehearsal_rm after 0055's apply through its outcome hook (outcome f430adb4, 700,024 embeddings), rolled back), with the frozen feed copy feedsnap-20261130-m0063. Against the 12-06 report 4 of 32 keys differ: clone, code.sha, code_digest, measured_at. The plan is unchanged. `upgrade/outcomes/0063_podcasting_tags.json`, outcome 857462e6d2a27333fec8d3f0e61f3f6aaa3200c5622c80428c1b489fe409c25e. It replaces outcome d6f65b4a (2026-12-06).
 
@@ -575,7 +575,7 @@ The apply, from prod's logs (the database session, 2026-12-09):
 
 Applied on prod: 2026-12-08 18:28:53Z to 18:29:29Z, release 706b770, migration run 6 ok.
 Operator go: 2026-12-08 18:28:39Z
-Outcome sha256: 7af9c51f1789aa026f64cec5f1cac4b38d58ee911c71ccabd3732a3001b6a3e9
+Outcome sha256: ac554ea8d05b05cc902a9270d8b2e86b2807dd96be6a50104cc084417f3e1cc5
 Accept sha256: 0df483e53758d79075f730181e4c8d9d28b5d1993d672bf89cfb2d73aa1ad303
 Module sha256: 8172f176aee535c0dc96ccb31b38693f107891eb44aad33c5cb964d6a7678db9
 
@@ -592,3 +592,8 @@ The cut-over's after-measures, which cover every migration it applied (the datab
   check PASS, including `index_is_the_served_items` and `cluster_member_count`.
 - The step-9 stale count: 0 of 3,779 for all four gated enrichers (2026-12-09 06:33-06:36Z).
 - CIL parity: not measured yet (running off-box on the X3, 2026-12-09).
+
+**Audit C9 (2026-12-24, the operator's go: "clean text, keep keys").** Real feed, episode and media addresses and the real host in corpus paths (`rss_<host>_<hash>`) were replaced in the files below (`https://<host with feedhost>/<12 hex of the address's sha256>`, and `rss_<host with feedhost>_<hash>`), the same replacements in each outcome and gate report, so they stay equal. This record's sha256 lines name the cleaned files. What was measured or applied ran on the bytes before the cleanup:
+
+- `docs/wip/changes/0063_podcasting_tags.gate.json`: sha256 `797120272719ed5da08279727b02c821d3db22d12bdfde1f36f02cf337053a19`.
+- `src/podcast_scraper/upgrade/outcomes/0063_podcasting_tags.json`: sha256 `7af9c51f1789aa026f64cec5f1cac4b38d58ee911c71ccabd3732a3001b6a3e9`.

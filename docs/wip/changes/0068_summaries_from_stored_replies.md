@@ -93,7 +93,7 @@ Prod baseline, from the two read-only reads by the prod session (corpus_ro, oper
 | --- | --- |
 | podcast rows in the census | 25 |
 | podcast rows holding the old path's cut bullets (lengths equal) | 24 |
-| podcast rows already whole | 1 (`https://iono.fm/e/1735760`) |
+| podcast rows already whole | 1 (`https://feedhost.fm/efeeb0adcf86`) |
 | news rows whose stored string can differ | 26 of 76 |
 | news rows holding the old path's cut string (length equal) | 16 |
 | news rows holding the raw broken reply | 10 (161 to 1,466 characters) |
@@ -110,7 +110,7 @@ the raw text was stored. Ranked by what a reader loses:
 
 1. **10 news rows show raw JSON** as their summary: the whole summary is lost.
 2. **Rows with a bullet cut to a fragment.** Item 886 ("The", 3 characters), and from
-   the census's lengths `https://iono.fm/e/1737636` (bullet 7: 3), `gid://art19-…` (bullet 4:
+   the census's lengths `https://feedhost.fm/51233b98e7f5` (bullet 7: 3), `gid://art19-…` (bullet 4:
    33), `a64622fb…` (bullet 1: 42) and the 16 news strings.
 3. **Rows that lost a word or a clause.** Many differ by exactly 10 characters, the length of
    "transcript" or "newsletter". That is a pattern in the lengths; I have not read each one.
@@ -192,7 +192,7 @@ Computed by `predict_0068.py` from the census and the snapshot's rows:
 
 Not reached, each listed:
 
-- **`https://iono.fm/e/1735760`:** its row already holds the whole bullets (already new; not in
+- **`https://feedhost.fm/efeeb0adcf86`:** its row already holds the whole bullets (already new; not in
   the snapshot).
 - **`item:news_article:00d1f2e9bc809acf5907`:** its row is a 161-character prefix of the old
   sanitiser's output (830 characters). I have not found the code that cut it to 161, so the row
@@ -539,12 +539,12 @@ Omitted, each named in the manifest with its reason:
 | --- | --- |
 | paths equal | 3,714 |
 | no row | 16 |
-| already new | 1 (`https://iono.fm/e/1735760`) |
+| already new | 1 (`https://feedhost.fm/efeeb0adcf86`) |
 | row equals neither path | 9 |
 
 **A miss against the prediction:** section 4 named one row equal to neither path; there are 9.
 The other 8 lie outside the census's 112. Two read key by key (`neither_one.py`):
-`01a15a63-…`, `https://iono.fm/e/1731812`. Both paths give no bullets on their reply and fall
+`01a15a63-…`, `https://feedhost.fm/c3a1d4446c91`. Both paths give no bullets on their reply and fall
 back to the whole reply as raw text (about 2,000 characters), while prod's row has a title and
 bullets. ~~Prod's parse of these replies succeeded where the offline parse (`provider=None`)
 fails.~~
@@ -841,7 +841,7 @@ add or rewrite; the outcome hook's plan diff names each difference for acceptanc
 
 **Outcome (2026-12-21, rebuild 3, run sheet §2):** the gate on `rhx_clone_rebuild3` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 5fd3d0928 (clean trees), 2026-12-21T09:33:03Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 54, `code_digest` `f733da511ab2…`. `src/podcast_scraper/upgrade/outcomes/0068_summaries_from_stored_replies.json`, outcome 2b895abecc97e74e912b52820cc1bbc7de3a49e16babb61d2c9a9522a66f7dc1. It replaces outcome d17452aa.
 
-**Outcome (2026-12-21, rebuild 4, run sheet §2):** the gate on `rhx_clone_rebuild4` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 2dd65d777 (clean trees), 2026-12-21T15:13:06Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 54, `code_digest` `93744e5f8d02…`. `src/podcast_scraper/upgrade/outcomes/0068_summaries_from_stored_replies.json`, outcome a4ace97ba710241bf8d76837e682242a5033933775bffc6e7434d1d417bd228e. It replaces outcome 2b895abe.
+**Outcome (2026-12-21, rebuild 4, run sheet §2):** the gate on `rhx_clone_rebuild4` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 2dd65d777 (clean trees), 2026-12-21T15:13:06Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 54, `code_digest` `93744e5f8d02…`. `src/podcast_scraper/upgrade/outcomes/0068_summaries_from_stored_replies.json`, outcome 7040f4bfb622236b127b70ad3e1e99be6301dc9b7f3bf4b17fada1865bdf7694. It replaces outcome 2b895abe.
 
 ## 9. Operator review
 
@@ -929,7 +929,7 @@ The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs
 
 Applied on prod: 2026-12-22 08:18:40Z to 08:18:51Z, release b87eef2, migration run 14 ok, verify ok, 54 receipts, code digest 93744e5f8d02
 Operator go: 2026-12-22 08:01:53Z (the operator's instruction to run the batch-3 chain; chain plan answered at 08:15:21Z; no migration-specific go)
-Outcome sha256: a4ace97ba710241bf8d76837e682242a5033933775bffc6e7434d1d417bd228e
+Outcome sha256: 7040f4bfb622236b127b70ad3e1e99be6301dc9b7f3bf4b17fada1865bdf7694
 Module sha256: b00019b8051d7b3e4f5c9cbb43f74642555644578497bb125611bb83a2804e1c
 
 ## 11. After apply / deploy
@@ -1009,3 +1009,7 @@ _TODO_
 - **`upgrade reply-snapshot`** ran once, on the measure copy; it has no automated test of its
   command line.
 - **Full unit suite:** not run locally, by the database session's call; CI runs it at the lock.
+
+**Audit C9 (2026-12-24, the operator's go: "clean text, keep keys").** Real feed, episode and media addresses and the real host in corpus paths (`rss_<host>_<hash>`) were replaced in the files below (`https://<host with feedhost>/<12 hex of the address's sha256>`, and `rss_<host with feedhost>_<hash>`), the same replacements in each outcome and gate report, so they stay equal. This record's sha256 lines name the cleaned files. What was measured or applied ran on the bytes before the cleanup:
+
+- `src/podcast_scraper/upgrade/outcomes/0068_summaries_from_stored_replies.json`: sha256 `a4ace97ba710241bf8d76837e682242a5033933775bffc6e7434d1d417bd228e`.

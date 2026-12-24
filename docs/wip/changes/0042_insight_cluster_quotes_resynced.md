@@ -171,7 +171,7 @@ Conditions, each answered:
    `d2out/s42_read.py` → `.out`, base-0042 against d2-final). Five entries, each equal to its GI
    quote on text, `speaker_id`, `char_start` and `char_end`, and each after-span slicing to the
    quote's text:
-   - item 5's own entry (`https://iono.fm/e/1726016`, `quote:18dce0dab1c49e18`): `speaker_id` was
+   - item 5's own entry (`https://feedhost.fm/ec63dc1d0736`, `quote:18dce0dab1c49e18`): `speaker_id` was
      the raw label `person:speaker-…-09` and is now null, as in its GI quote;
    - an unresolved id set to null;
    - a text change (a "Name: " prefix dropped);

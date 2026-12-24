@@ -332,7 +332,7 @@ outcome c53f9b605ece9ed31bfa6c8ebecf67a67e10c91866d430c03c5eb913aa2d1fcf. It is 
 
 **Outcome (2026-12-21, rebuild 3, run sheet §2):** the gate on `rhx_clone_rebuild3` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at b0a4dae7d (clean trees), 2026-12-21T09:52:25Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 728, `code_digest` `f733da511ab2…`. `src/podcast_scraper/upgrade/outcomes/0075_insight_voice_flags.json`, outcome 1c318b5f3ba178fb6431fec32d81c1c6e73e3c4000d45f82bb6e0dfe0058b087. It replaces outcome f5595088.
 
-**Outcome (2026-12-21, rebuild 4, run sheet §2):** the gate on `rhx_clone_rebuild4` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 4b1b4be63 (clean trees), 2026-12-21T15:31:03Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 728, `code_digest` `93744e5f8d02…`. `src/podcast_scraper/upgrade/outcomes/0075_insight_voice_flags.json`, outcome 550487850c9a0ae897d61990a58880a0ab8144b6fdea8a79caffb5b1a3b19f48. It replaces outcome 1c318b5f.
+**Outcome (2026-12-21, rebuild 4, run sheet §2):** the gate on `rhx_clone_rebuild4` (prod's 2026-12-18 dump, encrypted sha256 `2661f7e2…`) from the lock at 4b1b4be63 (clean trees), 2026-12-21T15:31:03Z, rolled back: every key equal to the committed report but the code, digest, time, clone and snapshot (`gatecmp.py`); `rows_changed` 728, `code_digest` `93744e5f8d02…`. `src/podcast_scraper/upgrade/outcomes/0075_insight_voice_flags.json`, outcome e472063cd2d5804e1d42dc31f1b6b44ba0a60cd4225ded61b14986677d8883be. It replaces outcome 1c318b5f.
 
 ## 10. Before apply / deploy
 
@@ -340,7 +340,7 @@ The apply, from prod's logs (prod's corpus database read-only as corpus_ro (docs
 
 Applied on prod: 2026-12-22 08:59:19Z to 09:00:07Z, release b87eef2, migration run 32 ok, verify ok, 728 receipts, code digest 93744e5f8d02
 Operator go: 2026-12-22 08:01:53Z (the operator's instruction to run the batch-3 chain; chain plan answered at 08:15:21Z; no migration-specific go)
-Outcome sha256: 550487850c9a0ae897d61990a58880a0ab8144b6fdea8a79caffb5b1a3b19f48
+Outcome sha256: e472063cd2d5804e1d42dc31f1b6b44ba0a60cd4225ded61b14986677d8883be
 Module sha256: 2656bee226000cba4651f0efcfbd8dbb7df0c60bee6b779e86758686d6937264
 
 ## 11. After apply / deploy
@@ -366,3 +366,7 @@ session):
   square; one canonical of kominers) and are batch 4's item 68.
 - **Not yet run:** the player smoke rerun and the first nightly's reads (the nightly is re-enabled
   from 2026-12-23 00:00Z). A later commit adds them if a record needs them.
+
+**Audit C9 (2026-12-24, the operator's go: "clean text, keep keys").** Real feed, episode and media addresses and the real host in corpus paths (`rss_<host>_<hash>`) were replaced in the files below (`https://<host with feedhost>/<12 hex of the address's sha256>`, and `rss_<host with feedhost>_<hash>`), the same replacements in each outcome and gate report, so they stay equal. This record's sha256 lines name the cleaned files. What was measured or applied ran on the bytes before the cleanup:
+
+- `src/podcast_scraper/upgrade/outcomes/0075_insight_voice_flags.json`: sha256 `550487850c9a0ae897d61990a58880a0ab8144b6fdea8a79caffb5b1a3b19f48`.

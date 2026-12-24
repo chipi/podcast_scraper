@@ -20,7 +20,7 @@ names only in the frozen list (published, the precedent of 0034–0044).
 
 ## 1. Intake
 
-- **Episode `a02c151a-dde6-4804-9827-a3df80b8352c`** (feed `rss_feeds.simplecast.com_2e104dc7`,
+- **Episode `a02c151a-dde6-4804-9827-a3df80b8352c`** (feed `rss_feeds.feedhost.com_2e104dc7`,
   run `e1b90677`), on snapshot-prod-20261103 with 0043 and 0044 applied (`clone-0044`): the
   title names one guest. Voices: SPEAKER_00 the first host (19.4% of talk), SPEAKER_01 a heard
   spelling of the titled guest (32.2%), SPEAKER_02 a second heard spelling of the same guest

@@ -278,12 +278,12 @@ key classified as the seed classifies it (`/work/closelistening/public/docs/wip/
   gate index was built from the pre-0054 files:
   - only on the gate DB, each `seeded`:
     `01a1f60c-1b1f-7366-a794-20e0b0bcdc8a#person:unresolved-christina-01a1f60c-1b1f-7366-a794-20e0b0bcdc8a`,
-    `https://iono.fm/e/1740350#person:unresolved-christine-https-iono-fm-e-1740350`,
-    `https://iono.fm/e/1741937#person:adik-hogg`,
+    `https://feedhost.fm/0bd4e0c4b520`,
+    `https://feedhost.fm/d9e40d2855d8`,
     `7c624127-5f6f-42b8-974e-ca4e131a19a1#person:iryna-krasnoshtan`;
   - only on the dry DB, each `not_in_index`:
     `01a1f60c-1b1f-7366-a794-20e0b0bcdc8a#person:cristina-cordova`,
-    `https://iono.fm/e/1740350#person:chris-steyn`, `https://iono.fm/e/1741937#person:alec-hogg`;
+    `https://feedhost.fm/05e11b916dde`, `https://feedhost.fm/11393f1735da`;
   - 7c624127 has no dry-only key, checked: `person:adam-reichert`'s canonical is
     `person:adam-reichardt` in both databases, so on the dry DB its 0054 node (adam-reichardt) and
     its adam-reichert node are one document, key
@@ -956,7 +956,7 @@ finding.
   - a test pinning that the undo leaves a row that was there before the seed.
 - The first two change the migration, so it was re-gated on the commit holding them.
 
-**Outcome (2026-12-07, the CUT-EN1b re-measure, public #2750 at bf34633ea):** `scripts/measure/build_outcome.py --migration 0055_seed_embeddings_from_lance` on the gate report measured at bf34633ea (clean tree, 20:26:21Z; code digest 1a4f5b59f2414d98 (`1a4f5b59f2414d98977f886fe3becf5ab4d9a530d8a1b0c83d4109f305f31910`); public main df6d1b23e + #2750 (CUT-EN1b: a run builds each item's GI and KG once, for both fingerprints; executor.py, staleness.py, corpus_delta.py), which change the closure, not the migration; run with Common fa38f79's src; report sha256 22f6e30d246c726854c90f47d47b5b275cfdabec74aa503f4664f3ad6ef2d8bc, run by the database session on podcast_test_b1_g55, a TEMPLATE clone of podcast_test_rm_g55 (the untouched state of the 0e9116a6f gate: podcast_test_rehearsal_rm before 0055), rolled back). Against the 0e9116a6f report 4 of 38 keys differ: clone, code.sha, code_digest, measured_at. The plan is unchanged: plan_sha256 f8fbf88ddd2a29b7bd74a8465fcf897700ed61e4b436ff6ae46b1927a952ee92, 3,610 items, 700,024 seeded, class full, gating_moves {}, verify ok. `upgrade/outcomes/0055_seed_embeddings_from_lance.json`, outcome f06dfa15027989c7faf0cb2850204f37f63b7bf756a8b159ec35c244db3aed1e. It replaces outcome f430adb4 (2026-12-07, 0e9116a6f).
+**Outcome (2026-12-07, the CUT-EN1b re-measure, public #2750 at bf34633ea):** `scripts/measure/build_outcome.py --migration 0055_seed_embeddings_from_lance` on the gate report measured at bf34633ea (clean tree, 20:26:21Z; code digest 1a4f5b59f2414d98 (`1a4f5b59f2414d98977f886fe3becf5ab4d9a530d8a1b0c83d4109f305f31910`); public main df6d1b23e + #2750 (CUT-EN1b: a run builds each item's GI and KG once, for both fingerprints; executor.py, staleness.py, corpus_delta.py), which change the closure, not the migration; run with Common fa38f79's src; report sha256 bf0905e08d5083d37578d389e27cfcbd3392413f2acf395eab102346fc1f3c13, run by the database session on podcast_test_b1_g55, a TEMPLATE clone of podcast_test_rm_g55 (the untouched state of the 0e9116a6f gate: podcast_test_rehearsal_rm before 0055), rolled back). Against the 0e9116a6f report 4 of 38 keys differ: clone, code.sha, code_digest, measured_at. The plan is unchanged: plan_sha256 f8fbf88ddd2a29b7bd74a8465fcf897700ed61e4b436ff6ae46b1927a952ee92, 3,610 items, 700,024 seeded, class full, gating_moves {}, verify ok. `upgrade/outcomes/0055_seed_embeddings_from_lance.json`, outcome 109be017d63601e8a6d0a5e0f7c3395593a2412295ac6c64351a6b524ad1e203. It replaces outcome f430adb4 (2026-12-07, 0e9116a6f).
 
 **Outcome, superseded (2026-12-07, the CUT-EN1 and CUT-W2 re-measure, public main at 0e9116a6f):** `scripts/measure/build_outcome.py --migration 0055_seed_embeddings_from_lance` on the gate report measured at 0e9116a6f (clean tree, 16:25:18Z; code digest f058c99f9eb26e87 (`f058c99f9eb26e87cdfa224ef8566ffbbcb3705f40f791cc8355369f38e92723`); public main 58ebc97fd + #2747 (the context digest written before the episode's rows sync) + #2748 (the enrichment staleness scan off the loop, each input read once a run), which change the closure, not the migration; run with Common fa38f79's src (Common main 287d141 has the same src); report sha256 6a50ea5646cb1611b4ae52f058e63cabc48af7e941082cec3a2268a1f752213c, run by the database session on podcast_test_rm_g55, a TEMPLATE clone of podcast_test_rehearsal_rm, rolled back). The gate base is the cut-over's own sequence on snapshot-prod-20261129 at this code (`/work/t/rehearsal.sh` STOP_AFTER=7, the file migrations on the code their outcomes were measured on). Against the 12-06 report 4 of 38 keys differ: clone, code.sha, code_digest, measured_at. The plan is unchanged: plan_sha256 f8fbf88ddd2a29b7bd74a8465fcf897700ed61e4b436ff6ae46b1927a952ee92, 3,610 items, 700,024 seeded, class full, gating_moves {}, verify ok. `upgrade/outcomes/0055_seed_embeddings_from_lance.json`, outcome f430adb4f846f8be691064c57beaeec2e06c53bc45f94a51b9c91b9313cecebe. It replaces outcome 59e19253 (2026-12-06).
 
@@ -1031,7 +1031,7 @@ receipts, the 12-01/12-02 ledger respells) and 16 by hand. For 15 of the 16, one
 Applied on prod: 2026-12-08 16:47:17Z to 17:37:29Z, release 706b770, migration run 3 ok, 698,566
 receipts.
 Operator go: 2026-12-08 16:46:57Z
-Outcome sha256: f06dfa15027989c7faf0cb2850204f37f63b7bf756a8b159ec35c244db3aed1e
+Outcome sha256: 109be017d63601e8a6d0a5e0f7c3395593a2412295ac6c64351a6b524ad1e203
 Accept sha256: 0d932a2b62df3ff1e52bd4fc3e49a0a64c13a6afad061d87f6da10d2a0248249
 Module sha256: 3e2a3cac0c61d9052aa0e8760eb757a629c3f1a00cae8ed87219eca74f1ab093
 
@@ -1069,3 +1069,8 @@ The cut-over's after-measures, which cover every migration it applied (the datab
   (44,788 rows in the copy's `news` and `news_aux` tables).
 - Prod's own index may differ from the snapshot's copy if it was rebuilt after the snapshot; the
   run must seed from the copy the gate measured, or be measured again.
+
+**Audit C9 (2026-12-24, the operator's go: "clean text, keep keys").** Real feed, episode and media addresses and the real host in corpus paths (`rss_<host>_<hash>`) were replaced in the files below (`https://<host with feedhost>/<12 hex of the address's sha256>`, and `rss_<host with feedhost>_<hash>`), the same replacements in each outcome and gate report, so they stay equal. This record's sha256 lines name the cleaned files. What was measured or applied ran on the bytes before the cleanup:
+
+- `docs/wip/changes/0055_seed_embeddings_from_lance.gate.json`: sha256 `22f6e30d246c726854c90f47d47b5b275cfdabec74aa503f4664f3ad6ef2d8bc`.
+- `src/podcast_scraper/upgrade/outcomes/0055_seed_embeddings_from_lance.json`: sha256 `f06dfa15027989c7faf0cb2850204f37f63b7bf756a8b159ec35c244db3aed1e`.

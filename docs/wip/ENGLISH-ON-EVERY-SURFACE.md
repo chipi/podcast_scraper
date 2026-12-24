@@ -180,7 +180,7 @@ amendment records:
   show name inside the transcript body; only the name field is translated.
 - **A quoted programme title stays as its brand** (operator, 2026-12-16; no code change). SWR's
   show, `"Das Wissen" | SWR`, came back from the translator unchanged: item 10's corpus4
-  `feeds/rss_www.swr.de_15ad8e92/show.translation.json` (google/translategemma-12b-it,
+  `feeds/rss_www.feedhost.de_15ad8e92/show.translation.json` (google/translategemma-12b-it,
   2026-12-13T08:18:24Z) holds `title_en` byte for byte the source, and its driver log's line 8
   reads `show: 2 unit calls -> title_en='"Das Wissen" | SWR'`. The description's English keeps
   `"Das Wissen"` quoted as a name too. Nothing in the stage held the name back:

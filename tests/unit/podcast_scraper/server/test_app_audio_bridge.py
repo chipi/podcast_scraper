@@ -91,7 +91,7 @@ def test_bbc_enclosure_resolves_through_the_media_selector(monkeypatch) -> None:
     app_audio_bridge._https_cache.clear()
     # BBC's https form ends on Triton's http ad server (measured 2026-10-16), so it must not win.
     monkeypatch.setattr(
-        app_audio_bridge, "_probe", lambda url, timeout: (206, "http://bbc.pdn.tritondigital.com/v")
+        app_audio_bridge, "_probe", lambda url, timeout: (206, "http://ads.feedhost.com/v")
     )
     seen = []
 

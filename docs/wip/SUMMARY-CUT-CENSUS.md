@@ -37,7 +37,7 @@ it is page furniture as a whole. Tests: `tests/unit/podcast_scraper/workflow/tes
 
 Podcast rows store the bullets (`summary_bullets`), and `summary_text` and `summary_short` are
 bullet 0 + " " + bullet 1. Prod's read: 24 rows hold the old path's cut bullets, and 1 already
-holds the whole ones (`https://iono.fm/e/1735760`, BizNews Radio).
+holds the whole ones (`https://feedhost.fm/efeeb0adcf86`, BizNews Radio).
 
 | show | cut rows |
 | --- | --- |

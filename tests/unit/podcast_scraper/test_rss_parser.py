@@ -341,10 +341,10 @@ class TestChooseTranscriptURL(unittest.TestCase):
         parsed to text + segments downstream, so with no stated preference we must choose one.
         """
         candidates = [
-            ("https://www.buzzsprout.com/1026985/19721665/transcript", "text/html"),
-            ("https://www.buzzsprout.com/1026985/19721665/transcript.json", "application/json"),
-            ("https://www.buzzsprout.com/1026985/19721665/transcript.srt", "application/x-subrip"),
-            ("https://www.buzzsprout.com/1026985/19721665/transcript.vtt", "text/vtt"),
+            ("https://www.feedhost.com/1/2/transcript", "text/html"),
+            ("https://www.feedhost.com/1/2/transcript.json", "application/json"),
+            ("https://www.feedhost.com/1/2/transcript.srt", "application/x-subrip"),
+            ("https://www.feedhost.com/1/2/transcript.vtt", "text/vtt"),
         ]
         result = rss_parser.choose_transcript_url(candidates, [])
         self.assertEqual(result, candidates[2], "must not choose the HTML viewer page")

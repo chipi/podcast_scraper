@@ -5,7 +5,7 @@ create temp table listed(ep text, voice text, old text, new text) on commit drop
 insert into listed values
   ('urn:bbc:podcast:m0032qlc', 'SPEAKER_03', 'Wiz', null),
   ('1_2766026', 'SPEAKER_02', 'World Economic Forum', null),
-  ('https://iono.fm/e/1727757', 'SPEAKER_06', 'JPMorgan Chase', null),
+  ('https://feedhost.fm/cefd570ee736', 'SPEAKER_06', 'JPMorgan Chase', null),
   ('6eb845ef-3075-4858-9dbf-4dda8eca28fd', 'SPEAKER_01', 'David Clark)', 'David Clark'),
   ('cf679038-5568-486d-9d41-d083486d42ce', 'SPEAKER_01', 'Chris Orenay', 'Chris Odinet'),
   ('c9a0b23a-bca8-11f1-963d-9ba4b3b6b413', 'SPEAKER_01', 'William Dalrymple', 'William Dalrymple'),
