@@ -188,17 +188,14 @@ class GrokProvider(ExtensibleProvider):
         self._requires_separate_instances = False
 
     @staticmethod
-    def get_pricing(
-        model: str, capability: str, cfg: Optional[config.Config] = None
-    ) -> Dict[str, float]:
+    def get_pricing(model: str, capability: str) -> Dict[str, float]:
         """Read pricing from ``config/pricing_assumptions.yaml`` (#651)."""
         from podcast_scraper.pricing_assumptions import (
             get_loaded_table,
             lookup_external_pricing,
-            pricing_file_for,
         )
 
-        table, _ = get_loaded_table(pricing_file_for(cfg))
+        table, _ = get_loaded_table("config/pricing_assumptions.yaml")
         if not table:
             return {}
         ext = lookup_external_pricing(table, "grok", capability, model)
