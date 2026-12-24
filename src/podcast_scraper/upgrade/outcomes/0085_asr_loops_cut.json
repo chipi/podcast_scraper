@@ -1,0 +1,1920 @@
+{
+ "applied_before": [
+  "0055_seed_embeddings_from_lance",
+  "0063_podcasting_tags",
+  "0066_topic_ids_one_per_label",
+  "0068_summaries_from_stored_replies",
+  "0070_entity_type_counts",
+  "0071_source_publishers",
+  "0072_published_names_completed",
+  "0073_voice_records_agree",
+  "0074_quotes_inside_one_turn",
+  "0075_insight_voice_flags",
+  "0076_turns_from_rows",
+  "0077_summaries_from_unparsed_replies",
+  "0078_news_items_source_title",
+  "0079_operations_rows_from_files",
+  "0080_host_names_guarded",
+  "0081_bridge_ids_on_their_rows",
+  "0082_adfree_cut_on_rows",
+  "0083_segment_speakers_by_stored_label",
+  "0084_cleaned_documents_deleted"
+ ],
+ "code_digest": "bee2c990c112c96b567d19cd4acbf68d87da6be230047fe2a2386a88ab7940bb",
+ "code_dirty": false,
+ "code_sha": "f10c97fc4b5608590211aa71401f9303f8f5eee0",
+ "computed_class": "full",
+ "conditions": [
+  "- **C1** The registration is on the shippable tree, and the gate re-ran at the registration commit (met: f10c97fc4 on 94c726f18 and d90b09a8f, the gate report beside this record).",
+  "- **C2** Bar 5's independent map rebuild, 2974's `source_length`, the deleted insights in the enrichment outputs, and bar 6's uncut-item turns are measured (met: `post_apply_checks.out`, and \u00a78's evidence from the stored control and treated dumps).",
+  "- **C3** Steps 5, 7 and 8 are written (met: this commit).",
+  "- **C4** The embeddings 0085 leaves stale or orphaned are measured, and \u00a710 brings them to 0 with a targeted index step (met as measured and as a plan: \u00a710; the read-only post-check is written and tested on `rhx_clone_rebuild4` before the release)."
+ ],
+ "episode_deltas": {},
+ "migration": "0085_asr_loops_cut",
+ "plan": [
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 7,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "669493ef98c4c10699cd700660efad4e45b231b52824322938eda61ba7ab236a",
+   "meta": "0090bc2f-dfb2-4adb-9a11-2bda9cb92e88",
+   "written_sha256": "354937d0fb798e2720e7439e640eb651a7131bf041e0f3eee246b8e42be066e7"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 24
+   },
+   "inputs_sha256": "7d6fbd897bbf4fc153d588d7fcef78abc20acac626b15abebe62c6d674fc2514",
+   "meta": "01a1c6f7-44d3-7eaf-95ea-cb9de51baff2",
+   "written_sha256": "16e3b7a56880d15ca367b3fac5eb81e5fe9d4e94a881f0960be32d6ea2821c86"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 32
+   },
+   "inputs_sha256": "e98b578a82a1ff31bb9cf159a4f30995654f50a98a2cc69cbe33f3222ea5671c",
+   "meta": "091927a2-68c7-11f1-88b4-437c9e7e52a7",
+   "written_sha256": "547ac04e0b6f4b3e2ab7c8c7d38e54a3802410bd3d462c55ef88dced49937979"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 18
+   },
+   "inputs_sha256": "2b08bc964949173641271a427a61f5f4cfc704229cca080b0e9a334209569e81",
+   "meta": "1112e5a0-6bf7-11f1-beec-739a49f9ff3c",
+   "written_sha256": "3704485b957ad794f2931a1d4604433c2bd49d82e55f3a08faf4f6fc833d8250"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "59e3eaccb5e14e924d12cf107c12ee3f4585d96b4553d3fc7789c32971e4e39b",
+   "meta": "118818d6-cd43-11f1-8919-87c95e08c511",
+   "written_sha256": "fa6b820431663a1b7b9537129e933647e83e2158b3c999d55fca655be7e8bafa"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 26,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 9,
+    "segments": 808
+   },
+   "inputs_sha256": "5d8ae1f1f6c8c93b0d24f10e995c4e15f9aad257d3c12bfdec53f9681cfd22a2",
+   "meta": "1_02766341",
+   "written_sha256": "58ad9823a0fe352e502b0eea4d4aa2a730892ca1ab27f34de8489beca86f0525"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "f1ec0cd73abf7b896e9667d2d3bc8b09ba68f0d0f77d16dd67842cb88a9bfbef",
+   "meta": "1_2722727",
+   "written_sha256": "f373519c13ff93fdda9a6f434048fed29c315a4237b83cb3e0425d54d4a41ac6"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 7,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "290da1e4d3b24c3dcbab0e66cf7ea2b2d4bcfc212f667d8a62b4d1559f054498",
+   "meta": "1_2766059",
+   "written_sha256": "0db161efc9bc6b792baec7622ab7f1271627d17d748195dc6517e7127eebe896"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 2,
+    "segments": 20
+   },
+   "inputs_sha256": "53a9fad1fa33853965f1db21fc3a91ea6e6c29aeb61e24a1886b5dabdc09f29c",
+   "meta": "1_2766125",
+   "written_sha256": "5e6edc14184e187f40ad51c90b45a6fe993144ede879da2997b4cefdc064b587"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 22
+   },
+   "inputs_sha256": "f73158a707da78589f6e4056c072e06539d8dd9003db36e8c4bab40c55380f4c",
+   "meta": "1_2766388",
+   "written_sha256": "ad3768ef5cc9584c7575da93dcbd1986538e108768d4b66ffe767ffd458207ce"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 16
+   },
+   "inputs_sha256": "bb4dff15552eaee1cecfe079d6970174bcac0881155115f1b396be83b441acd9",
+   "meta": "1_2766596",
+   "written_sha256": "9b0a52c49efd2d365ea1e4102aa3e8b742c7a69bb97f094841de330750cf5eff"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 16
+   },
+   "inputs_sha256": "43d598ca7acddaf0ec0b8da3d87563fa1d24a85f7b3f91a1b870799bb25f4203",
+   "meta": "1_2766682",
+   "written_sha256": "11b933834274d77928f1fbe3d9395b61426395d38fa9be9bc589fe6665b2b4a1"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 18
+   },
+   "inputs_sha256": "ce851d0533d8fd5526b3ffe0c5138c7a8df7d98f98e2e2da380ee9d7ddca853b",
+   "meta": "1abce225-afd1-4233-bb25-481995d56e63",
+   "written_sha256": "62f52de88c591da601d186941dbb73cbd136b12745abbfe930e1d6b2f385e03a"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "51d2c4f204c4fd74f13aae93a580e82cd43874b642fbb52d9bd0aaa522aa19d9",
+   "meta": "1af42b2c-a0cb-4359-b77b-3e2ef429d6df",
+   "written_sha256": "8cca41fbb9124b927aae1dc2ff1ad6cd3e6fdb1956cc7c7c23d342afdf1a2fd3"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 18
+   },
+   "inputs_sha256": "9070cd76ea57c4da78dd8b88f67633ae892aea1b0bc16c2aff66e15d4924a824",
+   "meta": "2477b055-49b6-4d6e-b527-96f9adf68fb5",
+   "written_sha256": "61e3d8f37dfa4bbd5375cfd1bbc2d4b44077121a2972cb79b03e93213f94a1aa"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 2,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 3,
+    "segments": 168
+   },
+   "inputs_sha256": "45a20b8dbef0cb7df6c98e381938ddb357408c036dd855578375a21cbe77d3b5",
+   "meta": "257da0ba-a334-11f1-8c3b-0feea6ade97e",
+   "written_sha256": "67e73e1540d0476ca4bf39f31b09ed6b9ab96005a85243285d10b01d1526b16a"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 12
+   },
+   "inputs_sha256": "292798286d81c7f82e2f7727f4882553fd1f21f45e75f190216fe22791bba182",
+   "meta": "2a621e39-cd5a-4c60-b75b-ccb3eb491309",
+   "written_sha256": "9ff9253c1a2007db0787b48d5a65e59335b92d6525fae4387f533d6c97903cc2"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 14
+   },
+   "inputs_sha256": "84825b269f6bde11ae89bbe695a6c97e853fffc28d12194a05d55f55b80444de",
+   "meta": "2ede0e96-7f66-4650-a6a3-4f59acf99686",
+   "written_sha256": "52f1823d7bf4decfe95aa4f7f78f67b63d251b0e435bb9f8682a9fd0a7d62c80"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 18
+   },
+   "inputs_sha256": "fc1d681ec6f6662fcad58922398085871acbb13ab6e772857558c80bb396ba65",
+   "meta": "30b7cb58-8472-11f1-be30-4304a6d2914d",
+   "written_sha256": "137795ae9f9c44b45cbe06a246029bded8c8c0eff6869cfa75f4f5b725b5e099"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 16
+   },
+   "inputs_sha256": "69d0b833e6a499bc07e94aa114dfb38a969d7932abd60a09ed1f9cb6004099c7",
+   "meta": "34d35289-941b-4862-a52a-dbdee1a9999f",
+   "written_sha256": "4c02d4b951863cd23b61f75f8740dbe443b9ed01f0bf3dca7eddeaf4f4985dc0"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 87,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 38,
+    "segments": 4244
+   },
+   "inputs_sha256": "2b4f96c3c15aa5003a30b651aae5b8002cbcd7c6cd1f11fecb3fef717ab3a9ed",
+   "meta": "39760cd6-e170-478f-9535-24da79f6e0df",
+   "written_sha256": "c9ede40280588638fa965035f96f0e9355c6209c13202a0b51d6a98d8c343225"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "search_chunks": 1,
+    "segments": 8
+   },
+   "inputs_sha256": "d999f05a6dd8b3a95109e05b8733a874cfbdf72012ddf08e86da295b7db0bf2a",
+   "meta": "3e537123-f463-4ed2-bbea-daf5665ea07f",
+   "written_sha256": "70a3966355fd59f254d18893bc11a2055e661b329f0aee268db20afbb42ac6c0"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 20
+   },
+   "inputs_sha256": "1855fa42960e598a4be6a5f694cf72517f3ffd9fb492c89ee0b1141ea4a75202",
+   "meta": "3f211416-c59e-11f1-80ec-9b2d68693aa6",
+   "written_sha256": "7ad0541c944780f552df00605ffdaca4a34a05cab0c6d9e55d21dd5d6bb61be7"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "ee9595dd01b1c0eacab4f6fbbbf6d2cffe7dbe6ee27538bf7ceddc2a83ef9b50",
+   "meta": "42a33403-0c20-4acf-8e9d-752e65d8e6ef",
+   "written_sha256": "79759735be95b6720888f7de4a78cf700493f415ca88acdf81d07b37882515c3"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 20
+   },
+   "inputs_sha256": "bda4b826f59caee0d6cb46f1ccb419084ef4c82d763f8c61b8d5f6a421642a64",
+   "meta": "42b10fda-0ad2-4d6f-8fa6-14a3fca50214",
+   "written_sha256": "ea8d1f17e323854ebdcb596b64da5345e6f39ae61ef6bb8bbe28069981976e72"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 18
+   },
+   "inputs_sha256": "788d9b6ee2a9b2389ffd11c29b322a3c065b92549b2356db1879b078f9ae800d",
+   "meta": "4606a1ae-2a35-4047-8a83-dc3cf7d34756",
+   "written_sha256": "34539197d1196b561171440ddeceb555febd08b9a861df69f6ce5cb1d4e2a41c"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "search_chunks": 1,
+    "segments": 10
+   },
+   "inputs_sha256": "a1421537f11313a125d2b2b6b95f5128064d9e042dc6c6b1bc8c41569cd399e0",
+   "meta": "4f5a409f-1d6e-4d44-8970-e5385bea46b4",
+   "written_sha256": "347dda0d9674152e9724d762575f5afe7f510d1c7447e324fc22adf8a9ffda8d"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 12
+   },
+   "inputs_sha256": "9368220fcd1031e5e6c63d8966f785e65fa4e38a4048f5bf90b0c386fbeab54e",
+   "meta": "538284e9-911f-4b56-b72e-fbf5fecd8845",
+   "written_sha256": "435d797dd7daee7ada4f2dadd4003805363a9b2d8ad6006e084813ff016c2e13"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 48
+   },
+   "inputs_sha256": "a56b0aaaba4346988c16858ee4b2295ce6ad594045f3e31bfd6f13f28ebcc1bd",
+   "meta": "54147085-2b19-4a9a-8168-21bc0bb2f086",
+   "written_sha256": "66c480383f569efbb38bbc4470bc20d1637ae84f4e9795cefb822631a43424c0"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 30
+   },
+   "inputs_sha256": "8231762b51efe1ae204f723d8bc390ad15f2c37e113b75348f3bb75f4dcca85c",
+   "meta": "54edfa4e-fde3-45d0-8c4e-fa49be39e14a",
+   "written_sha256": "569af4fdaad85b4fae7d913da83fda3ef5beafe518e3c393d9a5142272225071"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "441f526d1ec12c7f94aa984cf12f8a235c10810f77ba0263a7cb4ebe35a36902",
+   "meta": "56901d28-494c-4668-9159-070848c75dbd",
+   "written_sha256": "313a68147be8e73ab9b417e70327fdb4cd5f6f5e83d3a8c9a7b574c44e08df5a"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 30
+   },
+   "inputs_sha256": "a97abbb9d59e66099b2cffd7c640e88d19f98f82b9685b5a832ecef7d6361c00",
+   "meta": "58764958cb530aed77ae0e6c9c64",
+   "written_sha256": "ce1ac09e74fa52a630d65969cf23af3b9de790d14bed5f64df65867881a02f68"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 98
+   },
+   "inputs_sha256": "a87fb837d4d1420bfb08eca8c8facb078bb41f6def9b685a2668583449a982ba",
+   "meta": "58a332ef-0cc1-4f18-ba5c-737245d10114",
+   "written_sha256": "33aa7e42cd67036d8f77b7b5b53d952be2c2c4de0224b5ae3055f1a1e10b687f"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 77,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "94c7f524a77df566056ccba31f180e7d67d635e30e90a207d3a400866475f329",
+   "meta": "5c8f6c10-ecc2-11f1-ac23-196fa8290006",
+   "written_sha256": "7c2660b4a823eec814a63eb3b80bd044215ffc87f568446add427e6f3f69d105"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "0962382c81e5c02d202f6ce3139062595302faaba6673ccbf907e1f6e66df787",
+   "meta": "622eb43c-ff90-4b57-bdc2-3289bee70e1a",
+   "written_sha256": "4f03b791776cbb1133859f2fff13fa61100f1ad50901fc20e50d8df81c3ffbab"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 22
+   },
+   "inputs_sha256": "5d62035ae0c880a3929281af214aadb9f86c105937250d5582f1cdcdc670ae14",
+   "meta": "63fc4297-6ce5-4751-9495-b2fb0b8462c9",
+   "written_sha256": "625de8b3ec01a4c56c231dedb5aba3f8f36deecbf13bccc2ca01ed76f1366c56"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 2,
+    "segments": 22
+   },
+   "inputs_sha256": "e466459aa48bb1055e8aead50aee5b70368057a3ec1a4635031c7859f4bf3baa",
+   "meta": "641962f4-bdcf-11f1-899d-0759b6038cac",
+   "written_sha256": "87233ddb7ea6438bd0616ef0fe4d097d59b82120b75c1ac1e0769fe4fac3c642"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 8
+   },
+   "inputs_sha256": "7278ff1caf16dce84e59f78b932f0bf1f079bd0d6c280e5f59e073b7181375f8",
+   "meta": "64e13c97-b3b6-4a93-a333-8a4abe8aa588",
+   "written_sha256": "230b12460459dd418285c891391aa03e9b8097bbd464756026400f09a0d4bc50"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 28
+   },
+   "inputs_sha256": "9e8deb51432b7552d6c5cc5afaa579a73b284967a5a4e91e6a3653aef7e0d53b",
+   "meta": "6ad7c15a70af2b1aa78a5c69",
+   "written_sha256": "d503c635152e7916fe68f002fd0f4b80934e7f82e4e4c91e7bddd72f166a623b"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 18
+   },
+   "inputs_sha256": "dbd345f957a9837a6a4316779d0ea2d182c6d96e1a5c7bc87f6bb0d9378597d6",
+   "meta": "6b186c81d4f11e3b9bcbb66b",
+   "written_sha256": "4a336e9913358397584944cd1ab04624af2eb67ca5a6692f357063a6cee99709"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 24
+   },
+   "inputs_sha256": "91d4dde2db4cb8f399531c931120c763bfae9a61a8c05fdfdd85fd5514aba489",
+   "meta": "6e00feb4-d088-11f1-8a38-d365f5324343",
+   "written_sha256": "ecc93989f0419722268bd59effb91fcb76e5eba635d9605394a0e0d508c8b3c5"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 2,
+    "segments": 24
+   },
+   "inputs_sha256": "5d740817fda2bc1906a68372132b991b9339917d9725343eb75815c81366bedf",
+   "meta": "710800fc-8463-4266-a043-c3852614e8d5",
+   "written_sha256": "648f5d87bff84b523ff0d6e1272c6692b5ad5b2ec8574db43c09b4df44383759"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 16
+   },
+   "inputs_sha256": "e79e7a4d94a37323ae35556790419112cd599a5b4eeed074208a7de971c81361",
+   "meta": "71c5cc76-b7f6-4479-9835-26b8d7e16c67",
+   "written_sha256": "97ea0052edf589e78a609457d04b84e550263751dda671fed2b2ac5660c4aabd"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 18
+   },
+   "inputs_sha256": "73371574078c6b29db342f935aae468719f6d117a139a604fcec1e307a71b51d",
+   "meta": "74bdb425-023b-4ef5-b70d-e3405c832b87",
+   "written_sha256": "e4d25fd6855a8bec7c818f8f665f5f251a6ea934dfa399d7aefa6268a06a8c66"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 2,
+    "segments": 34
+   },
+   "inputs_sha256": "e377460bd350c3793d7dcf1d46ed9ed7f6cf8f874a145268dc6160580c3ddd57",
+   "meta": "755807dd-c9e5-4234-a62c-87239ee7c7e7",
+   "written_sha256": "b5603853b5f8025b06736313bdd493ac535754fbd6636ae25dfeba67df3c14d0"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 64
+   },
+   "inputs_sha256": "f4b43415e4e035950d32fd472adfbd3f27d01ccc178fab242e4e14f847e9c0fa",
+   "meta": "7970d6cd-e6f1-401d-939c-2874d37b7aa3",
+   "written_sha256": "a290ce80da0e244ef49265f02d79d6dc67d1b66b6e15af3d08847bd6bb723a50"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 24
+   },
+   "inputs_sha256": "f676f2ad4332eaeb2d75d183a98bc5a0f749ec96e5c864c9017d417480153552",
+   "meta": "7a85be66-ce2d-11f1-8e99-53a7d18af771",
+   "written_sha256": "e9c2936d9279035eb43ab7286fd3eb3539068d4a27287bdccc11a9144ef2153f"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "fdd2d24cfa8ce17e6b67e395cebda13d7c55a6cacf72433a6a960d4ffbf2a610",
+   "meta": "7e9bb266-dc12-48da-864f-4fa3d88c4ff0",
+   "written_sha256": "ea4e4c1da3cd5195d4e51e6537cda8c7cabe1b125ee06ecf69095081e66073f4"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 16
+   },
+   "inputs_sha256": "a6c3b4242643504294b76549b2812378855b27e9607ff17d49a1e9abfc1bbf38",
+   "meta": "7efa2e6b-7818-4b0a-b97e-d1d41f5c2d15",
+   "written_sha256": "a4a9162d310422ef9424f200af4ffa4b2366c8f66cd98d4f84b81df09201cf3c"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 70,
+    "insight_attribution": 1,
+    "insight_mentions": 10,
+    "insight_support": 1,
+    "insights": 1,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "690eea9e33970ac92ce9b36f0a7851a890097fd600749e3676d0e3835b6d8444",
+   "meta": "7f7dd92c-ff9a-4d93-a56a-cc7808680496",
+   "written_sha256": "7dd62163b44da2ae4ca31bcbb889e8d66d262755c12fb30de0fc826ca3383996"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 20
+   },
+   "inputs_sha256": "f36b88a6329fd8484a67492371b58ade9e206834a70138d0d7fbd2befc1be103",
+   "meta": "82495844-a86a-11f1-bf38-2b4d40998663",
+   "written_sha256": "beb5e0ae19cc2131394c6447eebd8cddc95fb8a1c86f6da648de372c276cf2e2"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "a07ece32706c18b0d59fb9e609cc4a12f191121617ba0f95253b74246bc2f94c",
+   "meta": "83965796-a10f-412b-b9ae-0b906a01cf51",
+   "written_sha256": "d057e7c145a23939e5a541cc40ff1e9ac4c3965c6941ad1ae70fc1b643b4ef24"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 16,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "search_chunks": 14,
+    "segments": 872
+   },
+   "inputs_sha256": "23ff659d38f8391fdf286322ea44746e3921218b1bacc385f132313cdee40aa6",
+   "meta": "842d9b23-026f-4ebd-9c94-e19b3224f0a1",
+   "written_sha256": "ed2e0ab2d257c9bfce84943fa011aa14aa64b7432085422544b0e086fea7d29e"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "40a7ab1244fc76518d9b272fb144880a7bbcab0ba1c072943107ab56df8df28b",
+   "meta": "84e80865-2556-470a-9f62-d1106c5aede6",
+   "written_sha256": "499f354d7542dc8784ec88fefe84f3b918d23d74b2c6dda3de264fc6abe7cc0d"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 1,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 1
+   },
+   "inputs_sha256": "795e30832f52df6fd9b5e942db852a5cccb28977820f531c969e5e82121dcfe5",
+   "meta": "87191ece-b17d-11f1-82f8-a3ebc660a3bc",
+   "written_sha256": "43c91a5b042e942b929f0970b32fe7a651d1c6d04092498236b7b242db6552cd"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 5,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 140
+   },
+   "inputs_sha256": "91457248e67fb487fbf726e0d8303b1cce5728b59b6481eafac29b8d15b31d30",
+   "meta": "87fb0042-6415-11f1-8c38-efa4839e5cad",
+   "written_sha256": "3bde8718b6615b739b1fc4f7dd11fc35cf66b2d80db00fee454f2f518ed70e73"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 14
+   },
+   "inputs_sha256": "3c3b65929c41cf63a5471b1be237da99b62d5a2e1f6bbb6ba0395f2f3ab61868",
+   "meta": "88fee8b7-98cf-46f0-9a69-e3f39cfe3979",
+   "written_sha256": "8b01e2fab26ef3e10a345781941cf003b0c636fe9370e66658b9a15a3e347cd4"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 27,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "search_chunks": 14,
+    "segments": 1940
+   },
+   "inputs_sha256": "2ad1b98f0b3f2cbd38444d3d8705d8d1b8c86906e418bab08466655ea8874ba2",
+   "meta": "89ddd833-fe6e-40f8-b3fe-9a1f1dfdb99b",
+   "written_sha256": "2a64a25f1b910e4162ad5769f1f43c9fdd7af23389b94d0986f96972c32b9637"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "cf8b68488276ad02bf2b9bf81d6d253af71c14fb3d82245f2e6fd4644a09d817",
+   "meta": "8a44ced3-7267-4bd5-9060-54371b7eef67",
+   "written_sha256": "9d4190ee47c5369e0837b3651ff408e574d26628836a22b923f1d57bb551548b"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 9,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 5,
+    "segments": 180
+   },
+   "inputs_sha256": "b6eb5409a325a70b6e72195e7f0eb18458ab3199649e67a492a1149c58ed5b34",
+   "meta": "8c25c98d-b4ed-4ac1-9682-1cb85b9b8934",
+   "written_sha256": "c374eecb5a6c0790ac967c256d5b48b1f1a5e39df9ce15d3c4e8c29d280c52cf"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 10
+   },
+   "inputs_sha256": "b55aa11871f8c3b10889a0024a49cdf0a5f75e0682b6a34f64404f0ba4650f35",
+   "meta": "8f5e1454-6790-4e6c-891c-f71788c109dc",
+   "written_sha256": "e241fe3b1b05fd0e3638ae1df7e0d54c548a9af0b52c693bf9c37a57c876791e"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 24
+   },
+   "inputs_sha256": "6d71c4c23e7bc39c4c23d1380d00fc4c35177fc8353eba546d495067525354f7",
+   "meta": "9263a390-c2f3-11f1-ad17-e71cf1c710cc",
+   "written_sha256": "8228d85923a2d2aa980fd01374bfd89cd2dfa605e8978a442134918aea72f381"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 32
+   },
+   "inputs_sha256": "1275a8adb8789377c10bb247c637b03a6ab888fa1bfe15bb05710e6b65ca7093",
+   "meta": "94b9b663-ec5c-4206-ad8b-08052dc221ef",
+   "written_sha256": "ae65fe4ac717a774b9d662322bda63a7172e9088a02ff39a3f243cf376e45fa2"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "search_chunks": 1,
+    "segments": 24
+   },
+   "inputs_sha256": "2cbe705a86248858a4f1cb9c1a18084a6fee8e73e8b0a4c3071419df239720ad",
+   "meta": "976e9b96-666e-11f1-86a0-f7142c7e508b",
+   "written_sha256": "2219908f4b3d4be4cb5ee8e791238fc57aca4d03ba4a7b713b5751d45300af28"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 1,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 7
+   },
+   "inputs_sha256": "8d130f2a1913964ee1d56eea730197f11f61bc2d66c66d2dec9338f9295b6658",
+   "meta": "9906ef7e-c6fc-11f0-b555-cf13806d73f9",
+   "written_sha256": "06d49163ec33f59ecf5df92b0af7cd0be5feaa1b582c21574dc9c773f42f8c70"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "search_chunks": 1,
+    "segments": 36
+   },
+   "inputs_sha256": "2451156b7e9b3c7862fc771d2004f704387967813703ca8cb1dbc485efc14123",
+   "meta": "99a099f9-0305-4122-833a-c9405aa5333c",
+   "written_sha256": "cd57c128f2576b346866ef4478697f821b14fd9e777a18ae7392010fad753eae"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 92,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 17,
+    "segments": 1406
+   },
+   "inputs_sha256": "e9f13da0b1d94909a431021355f01b83391de8b65a7fb01c7b537cdbfdfd49dc",
+   "meta": "9b148196-c6fc-11f0-b555-f77df72e5347",
+   "written_sha256": "b6516c69381d0ad203b2571fe896653cd3c60ee37c09fa3a50177f3f7e5c77bb"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 55,
+    "insight_support": 1,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "94fe11a40e1382b07d8bdee83557b584cffe365f2b3c91eb253274dbe78af589",
+   "meta": "9c10505a-78a3-4ced-a0fb-5d94632e0363",
+   "written_sha256": "d2d6b5ff7d8505bda51819d3a62d596ad1fec7cb5db610df5f4a1e1d92ae6b3a"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 16
+   },
+   "inputs_sha256": "c1feda70fea418f3d661613787c5ec03b7bc4bef55b331c6cb85f34c71ee4012",
+   "meta": "9c224ca2-3895-43b3-b9de-eb5e45c5d726",
+   "written_sha256": "e24c3a3817a8bc56a9664e364545f54bc92f556dbe217572457c392664507c98"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 12
+   },
+   "inputs_sha256": "3018c1afa014bd6fe8fd14f9a36555d646b06bc0406358a840807eb720959c5d",
+   "meta": "Buzzsprout-14357197",
+   "written_sha256": "653b220d4b7a0635872cb7760ff7f43cd07a13d64c4f68d0fb0079c3789b9799"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 26
+   },
+   "inputs_sha256": "0f754e008a3e42f720b7a1c4911e62d6545e06e5d82a299fd69600af10310e08",
+   "meta": "Buzzsprout-19591865",
+   "written_sha256": "4ed23781ee3803cf6bd8f717f95899b9054c82a99e355b3dd01adfda4c4426df"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 18
+   },
+   "inputs_sha256": "5c98f6ec082ea4cf4e516a59930a99ed7542814adb3bf7651bfe056aca05cea6",
+   "meta": "a32f031c-c744-11f1-b5b5-9f145947eced",
+   "written_sha256": "e82dd6f67b0b2c0560701ed143cb6f26447e4e3b01a61c10f4e553f2bda1f558"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 6
+   },
+   "inputs_sha256": "9f5c987884c23223ada5d13e8dc43f75500cbfd0d88aa358ad01a5c4884a1fb3",
+   "meta": "a41bb726-7ad1-11f1-952d-f306c09c6fe7",
+   "written_sha256": "8acb62ba4d1cdb876c2187a70d8b05b51f34327cee45e37aae1cab0f12a4e8aa"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "search_chunks": 2,
+    "segments": 26
+   },
+   "inputs_sha256": "e03086f8692c28d135e66358d2928d60975a3862cf07d50f2ca333eae390ae15",
+   "meta": "a572f884-8358-11f1-9cbf-77b5de6dd26e",
+   "written_sha256": "237bf64049f66375c696dc3375b5dbe4e2e52e1b9c13c0f4ec36a1379672d4c4"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 14
+   },
+   "inputs_sha256": "799c665ccbe8435618f6d87fddbba53b7d77e89d38aebc99b3ec2cc255f15d49",
+   "meta": "a8362633-c109-4342-a5d8-d7aa53ea48d5",
+   "written_sha256": "a1864833721ad607c387caec12eaf5339610f1d539dc86b60598e916f0629136"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "search_chunks": 1,
+    "segments": 22
+   },
+   "inputs_sha256": "f8b6f52f7ada13ba89f468a599eff50ffecd19459b4cfd444033355c9ba906a3",
+   "meta": "ac47c1cb-6452-44a2-9e35-afa19b1a34b9",
+   "written_sha256": "78ea656e0d66f1c1260be7c8b8059cdf0ee96026c695b6627bc9d0afbf3d9205"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 12
+   },
+   "inputs_sha256": "7e3caa3766d67a5b0de859672ff87936a1a7124b7bc720c08a5830115d244a56",
+   "meta": "aeffe534-dd52-11f1-be93-9f1eeb67eef4",
+   "written_sha256": "ee9c7d3773dd8030390d84cd7dc6561343b8ace7e9c8bf20099ebf7936f3f7d2"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 1,
+    "insight_support": 1,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 8
+   },
+   "inputs_sha256": "76eff5882ede6e2d492da4336977539ae2ee09f8d2a1d980694100b9e5fea60a",
+   "meta": "b6deea64-708f-11f1-b9b3-437fa8c3b96d",
+   "written_sha256": "516954ed8d8aa596f936e1244e161f8b5e14ee96affb6da4493b486499980464"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 20
+   },
+   "inputs_sha256": "9b44b713ac1ba0798ce011cb0f43d8cfcbac602153bc821fe6f085113ccec3fe",
+   "meta": "b8184db1-1299-435d-a66f-8dcf87b49b70",
+   "written_sha256": "83fa12763454068e962e4abb5e7aecc10374bdd0cd00295e21b355a8085a7771"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 14
+   },
+   "inputs_sha256": "d78cc2fe0ea08d617fbb67df59689b6f616bdc87a8152a8e7f0a51202f781fe2",
+   "meta": "bd380e58-f4e8-11f1-9435-2fc0a128d5aa",
+   "written_sha256": "341889a667c184cab478fb5f36fa539d785b49cb4c496583927d9b983fbcc1c2"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 2,
+    "segments": 10
+   },
+   "inputs_sha256": "70c0f35a69da58056b2699e2f1e6f5c1b0b3d90769053e055295acdc591986c2",
+   "meta": "cbce677e-c65d-49ec-919f-9e56bd5e10c3",
+   "written_sha256": "e9494aa32f30e6f4220f6bc27ebe6752292046ed807d8af79450a8ed90d701aa"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "5b214bc71572f27d719ced64b774186eb44dcf59aa52d50d3e18e48c427ce1f8",
+   "meta": "cf679038-5568-486d-9d41-d083486d42ce",
+   "written_sha256": "3bcf9aab85a486d8a94b198b6eee08f4a44c3558f28b72a76f9b6abb745b11e4"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 18
+   },
+   "inputs_sha256": "67a54052fa5b68f666dc31dd17c11524a9b30f5a10ac90bf485cbfec910aa5ad",
+   "meta": "d20f6d64-77ea-47ae-93ad-292bcc163537",
+   "written_sha256": "d74bc400834d21b8758d95d1671c2702892021c3ed09f1375bb9f0046b40d6b8"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 12
+   },
+   "inputs_sha256": "1791d5fc8a91860163a6c2475176a2100b3144ad961c2fa2969e45f34452baa2",
+   "meta": "d4a14c43-a3bc-4dc9-b086-66256e6e969d",
+   "written_sha256": "7ff8f5bcb7503567b6a89bed09cafd926d00fba75d19e2c20103f05ea0edf69f"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 10,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "search_chunks": 3,
+    "segments": 570
+   },
+   "inputs_sha256": "f6878bf2da289a1f846488d9b6e78c42cf642ffc0ad9970641206af999589503",
+   "meta": "dbb6edc8-981c-11f1-870e-5f51b43ff126",
+   "written_sha256": "38609d9b14646f3756111b8a71b0cbf3f02694d248c5e049489bd719b595b2d4"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 44
+   },
+   "inputs_sha256": "9ddb339c7e122ba7b702e965a354b5013381ec7e16d2fb9c0773f666769897e5",
+   "meta": "de149cfd-bd3d-4c31-9464-03a3038be4d3",
+   "written_sha256": "4c2aee42b5f14c932d3d9a1e668c74222526ef643b1291ac940c2034d5c52807"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "bf3d3509a83e7c91cd378b3e8a207fe6ec3e6498f2d2eacdeab8571b9ba92a2e",
+   "meta": "dede156e-b908-11f1-8eab-afb6aa5ffde5",
+   "written_sha256": "e595494701127aa8b9d0c315ef351c1308c3ebb84a0bd46a6280a3f0fef8830f"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 68,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 4
+   },
+   "inputs_sha256": "939ed960767faca23c27db71b5820444fea73caab32f4c5ceaf1219aaef228ed",
+   "meta": "e01de2ae-f45b-11f1-9cb4-ebfea97a7852",
+   "written_sha256": "68b2c85970812ddadd8a528de992ab60922fa1014640ad0ffa5b346976346e6d"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 18
+   },
+   "inputs_sha256": "82af9d8dbd1053485c022d19a333c2cb4894dd457be4000dde63b1bf79a6c4f4",
+   "meta": "e7f48b14-a789-11f1-ae45-0b669e864200",
+   "written_sha256": "a2d0b97428d39e844eec3a483a247ab52a15720601dc187bfddbf9bb448d6d00"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 4,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 4
+   },
+   "inputs_sha256": "7cbfa3556c8ee8d2cf1fff0e2c303a36fb529a84e86ceb18eb1e98ab63102911",
+   "meta": "e8eac1ce-e171-11f1-af95-9b5bcbec7ee5",
+   "written_sha256": "d1356870db4d21c69ce085ae9d7716bcd49b9fb7331256dffd12e469b22c5352"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 16
+   },
+   "inputs_sha256": "f7ca61e6420731a034c24236740976481d3daf4e0fda91b54e585f9632d8a841",
+   "meta": "ea158476-df82-11f1-a2f2-17fa89a96f57",
+   "written_sha256": "8395b676fb549b74f348cb43b37b0bf68a877307754259816d2dd4c3feea3878"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "7db2207b6f2ce291122528fb1c0323552d863fd4a98b92a357a5af236f4f8814",
+   "meta": "ef2764ec-44e4-4b1a-a108-1d16a98d302c",
+   "written_sha256": "9ef9dbb060d9a0dae84c09dc8d580b74a480373de6875f8421d5e248a39dc574"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 22
+   },
+   "inputs_sha256": "5c63670b757dd98cb673ba36bcf1350c977b42037c012dfb6611e75baff58b1b",
+   "meta": "f4da72c4-9bd3-11f1-961c-2b3e02c59a02",
+   "written_sha256": "741cbefb5328b56828aa9f9a14ceac3d84b0784e5bdbf8457a001c0f5a7a4d8e"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 23,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "f43bacf428a6dee96c374267091d1b8d2eeb04ac83a40e3bac650f51a291ccb6",
+   "meta": "f5232836-b556-4b6f-a497-b9f6428787f3",
+   "written_sha256": "ee855cccc3790ffaf674dbcee73ce9a8a89905953b2e290cac35097434b708df"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 12
+   },
+   "inputs_sha256": "38e4d621636db9a28d3a4aade1476d5fe5e10ce35d27386776c7905b3e176050",
+   "meta": "f82357e8-36df-4d72-9a7d-490c6083b1c8",
+   "written_sha256": "f64ed5fda0fe03f0d9f0cb9a93d493b610d00dd6375b84b35405ca3250e81c6a"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 24
+   },
+   "inputs_sha256": "2bd734bb83dc65c990934e0448fd1a269b4bd24aa438c32c5ffb4ee0368fadcf",
+   "meta": "fa751d5e-b0ac-11f1-9359-1fdd594078a2",
+   "written_sha256": "339d8120865f94d7f3c7da3139f9100306be210e240a045083bb42d018dcd251"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 4
+   },
+   "inputs_sha256": "3fe3d081268557c8b60e97eeac58b78c8807f9224f14404dde591c1ce00e23f1",
+   "meta": "feb0af0c-c7ac-11f1-8344-875180e2c447",
+   "written_sha256": "99ae617fca2ccfaa22f360e6c11aef96cde1fe679c55c10ea3188b0e5fca6750"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 16
+   },
+   "inputs_sha256": "75161340bf1e133ac53c856430af23c3301770bb9276145e1057d74ca1cc45df",
+   "meta": "fffd6356-e3e5-11f0-9253-ef032039fba5",
+   "written_sha256": "c3d179dffc03a735c81a9f772bff837ea631a2be029e0613387e7565fa8a754d"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "search_chunks": 1,
+    "segments": 20
+   },
+   "inputs_sha256": "4960fcf0d00cda65ec85ff2d2d3b13d98631ce5d324c9d0bd97cad09e70e594b",
+   "meta": "gid://art19-episode-locator/V0/2F-d0hDXBVVP_BM4wVk9c0xH0v9FATjN-ZAUPWWBl-A",
+   "written_sha256": "e24bf832976b00244be8a7fa1651659207cfe61ea358e81db35a48a91d9b94ad"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 18
+   },
+   "inputs_sha256": "5dfbea33bde724e2a373037240e0259f08f511863218b2691db69135ebf32c0f",
+   "meta": "gid://art19-episode-locator/V0/83nxKLP5nQNG8s23E03rUKyoHpJfp4M9dc7ZFI-cPXc",
+   "written_sha256": "43a7eedc9d17e97adee29080d82438d0e69a3b96ef7e3346a845dfc98ab86804"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 20
+   },
+   "inputs_sha256": "29eadb638b2de22a5b4442186fbeecca07226ca73d1255220a3266371206c996",
+   "meta": "gid://art19-episode-locator/V0/B7taR-wunVTS_-0Jsr6SIMdP7VmyMaC8nPc-BHFoJkg",
+   "written_sha256": "bb4168211a99955c6341b7ba3297a9e7740f89a5839768a6331771074e33738a"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 16
+   },
+   "inputs_sha256": "eeef1d11df23acdf440f54ec718837e2f26202af8a7b52024696f29783dd6cbe",
+   "meta": "gid://art19-episode-locator/V0/BO3zNZdk4BabG_69wHV_W2m7-PcQpA843BagFKpad2I",
+   "written_sha256": "7970577ae48ad524332f18f7d798f4594765bdc4298e65996cb923c23c80f458"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 12
+   },
+   "inputs_sha256": "f339fc5412e3973dbafebd3e3945f5fd83a6b571ec3c2766107bcc4382d742f3",
+   "meta": "gid://art19-episode-locator/V0/JGw85SXG7mcNhn4n2fbEPk5uvE0yNwcV96ivt6HPc6U",
+   "written_sha256": "a5ca4ad83a47ccee83a0d82522c047221124c9965388659f37f722b58e83ba82"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 46
+   },
+   "inputs_sha256": "10e3ed88cbf7779d3a161495d9a1be027eaa861f4e40a899a385022af73692c2",
+   "meta": "gid://art19-episode-locator/V0/V8XcKfOcCl135SupeOYiJNZzC373cy5VDLnj03QMIL0",
+   "written_sha256": "be469cae33a872bda04e1a9dd4f0a821034e2f52ab7cf1b4824ff57c396d2ad8"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "2288470df956f9a9de498c0ccee862043c563f813f7d38f16e50c02979a2f9b2",
+   "meta": "gid://art19-episode-locator/V0/WEX4V-EIgXBnqHZZYU0vy0TUl2M5R0aAzN8-_4eRLqU",
+   "written_sha256": "94f769b0066fc622b960e52aafe10645fbad095784e4ff9343499dda8dd25ad9"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 18
+   },
+   "inputs_sha256": "1e7ca1f23c474e616932187cf6f0e1eaad217ed70aa526a58423b0f5f1f3b5ff",
+   "meta": "gid://art19-episode-locator/V0/YJE_ptbr0T84JWUMD-I6rEHu8m5_sBMCdeJN4tzvjU0",
+   "written_sha256": "7af85f9bb6ceeb7b753ded39b46076dfb578cce62fdc3f30ae4f474c6e81af38"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "search_chunks": 1,
+    "segments": 10
+   },
+   "inputs_sha256": "b90843c27e82d5332bc460fd94c7be644b0dd45521e3a71c62e0666c5d7c77db",
+   "meta": "gid://art19-episode-locator/V0/i3zrVEV4VeujZdyugHUXNox7FwZk84_KzU4JBKZry98",
+   "written_sha256": "14148451002f084e12c5cbcf0c94238d4cf0020aef042a71df632cd7c741975f"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 14
+   },
+   "inputs_sha256": "d8fe04bcc8b59cd5a50261bf0e4de6ac903623461dcb7d6d819f1a510f36f109",
+   "meta": "https://iono.fm/e/1726299",
+   "written_sha256": "c421c4d5b0d18f4005afd679726fae95451755f329bc203d0f459ec17cb038f4"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 12
+   },
+   "inputs_sha256": "96391218e5c514bcbfe28af10159136493fccb202806ba1cfb10f57ccf426e91",
+   "meta": "https://iono.fm/e/1726800",
+   "written_sha256": "6c567b948952476d55acdffc43b13161e04936d088fca4850c1b18293ae18490"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 10
+   },
+   "inputs_sha256": "41278517250b52058702c8a59bf4773f24832c76429107dc35a8a7c21998b87d",
+   "meta": "https://iono.fm/e/1727005",
+   "written_sha256": "e73fb7df55c086362ff50bdc86af593fb9740c85bf6ecdc2e7d8bf5d9eb392f8"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 2,
+    "segments": 16
+   },
+   "inputs_sha256": "52d55b2f3891ea52aee6501b3e315887d3a9149a76ec94159a138d9b4ae8af66",
+   "meta": "https://iono.fm/e/1730397",
+   "written_sha256": "48359b7ce5bc69b714e47df6128d7daa242838e9cb770c77209fb6563d834fa1"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 2,
+    "segments": 14
+   },
+   "inputs_sha256": "efea6b184769324c057dfba09b2e4aa32f7af60e2fa8ffded0d4e9644fb6dd03",
+   "meta": "https://iono.fm/e/1731365",
+   "written_sha256": "b0e418c788a5bbaa4613cf1d17dcfbbfd15f9be168fdc4f3806d1d9f45bab345"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 20
+   },
+   "inputs_sha256": "62163eac56f40c01413d4d5adf315f95d99d6199b1db7dcf36d4e7e44eec762a",
+   "meta": "https://iono.fm/e/1732122",
+   "written_sha256": "9d53dc81651cc41d0b5559254476654e6bb7cedee2567d024cdff8595ff67cea"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 41,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "bf2b8f1ec348e2430c808cd50b17e01ed7911851d56d91db6c4649b2eb76dc33",
+   "meta": "https://iono.fm/e/1732431",
+   "written_sha256": "fd7612e9a55f6cde69c75a693d4b4e8e7c04e492cd85b1c5994136198b421bb2"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 2,
+    "segments": 28
+   },
+   "inputs_sha256": "bcbc9426fec46806dcae83a686bdc20e25e8078230de96eb29ac3a15780614cd",
+   "meta": "https://iono.fm/e/1733964",
+   "written_sha256": "5e6a92340b91d205eee2d8199bd6dd4b0d24abe3adc34ffaede0e3187f753a53"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "9185d1318a7f810ccbd315fa9cf5025476e61fe2a4c0c3b8d191420a28733680",
+   "meta": "https://iono.fm/e/1734593",
+   "written_sha256": "5ff9b52d345c3deee795ca5d75b3f61c85e8f473995fa8cdcb64ba23000ddb2a"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 8
+   },
+   "inputs_sha256": "ab144e36b91db66f9539266118c3f4e8b856c3fd61383516eb3b8ba6da4eb024",
+   "meta": "https://iono.fm/e/1736559",
+   "written_sha256": "2f0f9be9dffa93d4855db4e1b904d3b4df5a1361043fabfca7ea5b678fd88e5b"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 8
+   },
+   "inputs_sha256": "758af8d3fa74c00dc0f343d572561a1075b8a56f70b6ca77668a26bf66f474f9",
+   "meta": "https://iono.fm/e/1739964",
+   "written_sha256": "e0838fcdef7e0151115b89dc1c29a28dd5dd753719d79c3f44679413dfac988e"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 40,
+    "insight_mentions": 10,
+    "insight_support": 3,
+    "insights": 1,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "369d65bdeaa1f0e06d5740f06bac08cd6e1df32131c9dcf4785856e0a83b8ac3",
+   "meta": "https://iono.fm/e/1746844",
+   "written_sha256": "97de2707efe1d54de205310e00a8b73950d996f9433aae155ac895f320c72b49"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 16
+   },
+   "inputs_sha256": "cd2a5c12049140b798896bfb407521b410dfef83148e1cef52883bf4f73f739c",
+   "meta": "https://iono.fm/e/1748236",
+   "written_sha256": "08a6a01d97221584b1f2e36d0b7604051e709cf95e9b4e3eb744eab00bf14399"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 32
+   },
+   "inputs_sha256": "b8c818c5e0bc2a9196bb37373ba901b5b6201c49934427688fecb1674ffd1279",
+   "meta": "https://iono.fm/e/1749347",
+   "written_sha256": "3425163eb414bdef91aa32fd31b8269ad11b95a5bd672e2610ffc44558d4e3f9"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 16
+   },
+   "inputs_sha256": "91eea980c4d3abebdcbb2cadfa31107732d4113e1bfb1fc092d8043132c9068c",
+   "meta": "substack:post:179191415",
+   "written_sha256": "6f4316d3d2b2a4486581325938a244f8c05aa3970ab1076355887db50658a705"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 2,
+    "segments": 22
+   },
+   "inputs_sha256": "f3df9e5951361e597142ff8fcdedc242c03e44d5426a3fa9099443155f1bf2ca",
+   "meta": "substack:post:196570345",
+   "written_sha256": "1264fb039beb0e0e5a429316b41a6ba15fa053c04f1cb389ae4c59979b489241"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 24
+   },
+   "inputs_sha256": "2645b67285e8730d968051729cad3fd009a748ff6af040e77e22787773d0cd87",
+   "meta": "substack:post:202359797",
+   "written_sha256": "5b6dd4bc238797a11eb4a01405f6e987c10dfa971bec799dc495e680b1332d7e"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 30
+   },
+   "inputs_sha256": "ef1f2047d6e7c10e999926241895388126882033d8e7f2388de9393ca7c41c49",
+   "meta": "substack:post:219146438",
+   "written_sha256": "ef6d8403231750e3d7123d78d433735143a66c9ce8dc9a7c0a408b4a48735214"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 2366
+   },
+   "inputs_sha256": "83d96d8178e95c43f4eae5aa379ca3e754c589481f6de1c48ba375370ca5e39c",
+   "meta": "tag:blogger.com,1999:blog-1793063735579568706.post-1515154927178009499",
+   "written_sha256": "b68c8d12f9238f73698281f72be9bac5e216c7c3904bc05bc4a4ea56392b8ce5"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 20
+   },
+   "inputs_sha256": "dd9c1c35df00f0c8eb172d4a507adda8bdff660c676458b45f5e1871b7b435dc",
+   "meta": "tag:blogger.com,1999:blog-1793063735579568706.post-2720328291268894790",
+   "written_sha256": "ec3107154f84eb0d16e1e661a1d41089a8ad498aa3d851e8593c8dad82c4fde4"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 12
+   },
+   "inputs_sha256": "6eb34dbcb248576d8ccd4bcd078e1a8458b414fdea0e1bc6f4c06e46f23c72da",
+   "meta": "urn:bbc:podcast:m0024050",
+   "written_sha256": "a6de2e40e5e7724818b8b88e9759f77bfb020b3febb17c3de51217eaad4bc85b"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 12
+   },
+   "inputs_sha256": "a7b0582375cd6f829f341760a4b3996efc6e323ed196b2ebdb7bcb93d33d6718",
+   "meta": "urn:bbc:podcast:m002c71c",
+   "written_sha256": "85b7be7992c55dce4c7d8d5b995a5b906adf45eb526bdd3a16586bfc8e3be638"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 84,
+    "insight_support": 1,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "dfffa95ad57b635a07293963c33e82ce0ae68388e4d9d72aab6674a21042e82a",
+   "meta": "urn:bbc:podcast:m002dpm8",
+   "written_sha256": "f5e88b3c0f86e63615e2c656fc571a38ab97ba40bb6dee28f62c55e327d02b8e"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 48,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "cb11e62a625497c3c627f7e3eeea52a208beeebf94217a6f7853253ae85e3677",
+   "meta": "urn:bbc:podcast:m002mmj2",
+   "written_sha256": "bbc46b8289c581165cbb8ea5caf1d5060c490dbbc65bf3617a7f1bf1892de68f"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "item_sidecars": 1,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "search_chunks": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "0ba0ab4b993ac27dd366ac62d7a11beacc72ffed97a657d8354580ac46311351",
+   "meta": "urn:bbc:podcast:m002wkhq",
+   "written_sha256": "450aa6c1de880a819e5360eb62db69de5d154d6dd4e57089b0c841bd32d10821"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 40,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 4
+   },
+   "inputs_sha256": "17c62f83add65341c28a42e405a2e5d326d3fbf004c214af10eb354c5eb063fd",
+   "meta": "urn:bbc:podcast:m00331gl",
+   "written_sha256": "708ae54eab07f52b0e2510e09144ca08349ee6f8ea6e2ecb6bbd83c29f29dd60"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "documents": 2,
+    "evidence": 76,
+    "item_sidecars": 2,
+    "podcast_ad_maps": 1,
+    "podcast_word_timings": 1,
+    "segments": 2
+   },
+   "inputs_sha256": "284812c038b83a573992bb2b85f98f8f5240ec1f8e7de64d109f6316dadafaaa",
+   "meta": "urn:bbc:podcast:m003493f",
+   "written_sha256": "cbbed84f3a35392f6ef98923b35fbc96cfaa500245d16790c49d5710cebd183a"
+  }
+ ],
+ "plan_sha256": "7d0bc0f745fe87f409a19e2337d9e817042ba61c641353ebc4ecbff2c94fd24f",
+ "scoreboard_after": {},
+ "scoreboard_before": {},
+ "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
+ "verdict": "GO WITH CONDITIONS",
+ "verdicts_sha256": null
+}

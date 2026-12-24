@@ -1182,11 +1182,44 @@ No re-transcription, no DGX, no LLM call.
 
 ## 7. Measure
 
-_TODO._
+- **The committed apply on `g85`** (a pg_dump copy of `rhx_clone_rebuild4`, since dropped), bars 1-8:
+  `0085_asr_loops_cut/committed_apply_g85.md`, with bar 1's logs and bar 2's `bar2_gaps.out`.
+- **The gate at the registration commit** f10c97fc4 on `rhx_clone_rebuild4`, rolled back (clean tree,
+  Common 9c76163e, measured 2026-12-24T21:06Z): `0085_asr_loops_cut.gate.json`. `rows_changed` 16,625,
+  the 48 `apply_counts` and the plan sha equal the 13:56 report's, as §4b's re-gate prediction said.
+  The `code_digest` is new (bee2c990…).
+- **The review's open items**, in rolled-back transactions on the same tree:
+  - `post_apply_checks.out`: the embeddings left stale or orphaned, the maps of 273 and 2974
+    against an independent rebuild, and 5 uncut items' turns;
+  - `m1_breakdown.out`: the 259 stale and 16 orphaned transcript vectors by item and by place
+    against the cut.
 
 ## 8. Verdict
 
-_TODO._
+A fresh reviewer (sonnet), 2026-12-24, on the record and the `g85` report at cb7995db2. Its budget
+was about 15 minutes and 80k tokens, and it used about 62k. Its result was **GO WITH CONDITIONS**.
+
+- Per bar: 1 PASS (a weak red, the module absent); 2 PASS; 3 PASS; 4 FAIL-ACCEPTED; 5 and 6 PASS on
+  the verify, with part of each bar's text not reported as measured; 7 FAIL-ACCEPTED; 8
+  FAIL-ACCEPTED.
+- The operator's acceptances are recorded above "Not covered by these bars".
+- Its conditions were H1 to H3 and M1, below. Eval ruled on its other findings: M2, Common's sha,
+  is recorded in §7; M3, no mutation run, and M4, scan38's 4 items, go to Not covered.
+
+Eval (2026-12-24): §5's four criteria are met at f10c97fc4: plan sha, rows_changed 16,625 and 48 apply_counts equal; verify ok with unspelled_before 136 on 24; the maps of 273 and 2974 equal admap_rebuild's, and 5 of 5 uncut items' turns equal; M1 measured as 259 stale and 16 orphaned transcript vectors plus 2 insight and 7 quote orphans, all in the 134, none before a cut, all by text_hash (m1_breakdown.out). The §10 index step and its read-only post-check are accepted as a plan; the post-check is written and tested on rhx_clone_rebuild4 before the release, and its prod pass is §11's. Not established: why 9 items' later windows keep their text after a cut.
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** The registration is on the shippable tree, and the gate re-ran at the registration commit (met: f10c97fc4 on 94c726f18 and d90b09a8f, the gate report beside this record).
+- **C2** Bar 5's independent map rebuild, 2974's `source_length`, the deleted insights in the enrichment outputs, and bar 6's uncut-item turns are measured (met: `post_apply_checks.out`, and §8's evidence from the stored control and treated dumps).
+- **C3** Steps 5, 7 and 8 are written (met: this commit).
+- **C4** The embeddings 0085 leaves stale or orphaned are measured, and §10 brings them to 0 with a targeted index step (met as measured and as a plan: §10; the read-only post-check is written and tested on `rhx_clone_rebuild4` before the release).
+
+The deleted insights in the enrichment outputs (C2), from the stored `g85` dumps: insight 147669's
+natural id appears 2 times in the control's density and sentiment outputs for item 1013, and 0
+times in the treated outputs. Insight 113090's appears in neither, because it is not surfaceable.
+
+**Outcome (2026-12-24):** the gate on `rhx_clone_rebuild4` at the registration commit f10c97fc4 (clean tree), rolled back: `rows_changed` 16625, `code_digest` `bee2c990…`, equal to `outcome_hook.migration_digest(AsrLoopsCutMigration())` on this tree. `src/podcast_scraper/upgrade/outcomes/0085_asr_loops_cut.json`, outcome 7607e6cd8a376e3d26b45e18b26f44a1af6e65132082d49d15525638ceb4f0b2.
 
 ## 9. Operator review
 
@@ -1250,3 +1283,14 @@ _TODO._
 - **The ad-free document's loop seqs** are not mapped yet for the 23 items that are not
   ad-free-aligned over the loop (134 − 111).
 - **Items ingested after the 2026-12-18 dump** are not on the clone.
+- **No mutation run** for 0085 (the review's M3). Bar 1's red is a missing module. Eval ruled it is
+  not needed before registering: the verify-fail tests already put deleted rows back and break
+  counts.
+- **`scan38.py` against the reference** (the review's M4): after the apply, Public's scan38 flags
+  4 of the 134 (676, 1045, 2565, 3188), and the reference detector flags none. Why the two disagree
+  is not established. The reference detector is the bar.
+- **The read-only post-check of §10's index step** is not written yet. It is written and tested on
+  `rhx_clone_rebuild4` before the release.
+- **Why 9 items' later index windows keep their text after a cut** (1370, 1645, 1697, 1786, 1845,
+  2325, 3197, 3576, 3609; `m1_breakdown.out`) is not established. The index step re-embeds by
+  `text_hash`, so an unchanged window stays current whatever the reason.
