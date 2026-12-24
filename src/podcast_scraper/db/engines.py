@@ -440,18 +440,19 @@ def bulk_rows(
     compiled = statement.compile(dialect=conn.dialect, compile_kwargs={"render_postcompile": True})
     driver = conn.connection.driver_connection
     assert driver is not None
-    # The SQL text is this module's cursor name, an int and SQLAlchemy's own compiled statement,
-    # whose values stay bound parameters: no caller's value enters it.
-    name = f"bulk_rows_{next(_BULK_CURSORS)}"
+    from psycopg import sql
+
+    # Composed, not formatted: the cursor name is an identifier, the count a literal, and the
+    # statement SQLAlchemy's own compiled text, whose values stay bound parameters.
+    name = sql.Identifier(f"bulk_rows_{next(_BULK_CURSORS)}")
+    declare = sql.SQL("DECLARE {} NO SCROLL CURSOR FOR ").format(name) + sql.SQL(compiled.string)
+    fetch = sql.SQL("FETCH FORWARD {} FROM {}").format(sql.Literal(int(rows_per_fetch)), name)
     rows: list[tuple[Any, ...]] = []
     with driver.transaction():
-        conn.exec_driver_sql(
-            f"DECLARE {name} NO SCROLL CURSOR FOR {compiled.string}",  # nosec B608
-            compiled.params,
-        )
+        conn.exec_driver_sql(declare.as_string(driver), compiled.params)
         with driver.cursor() as cursor:
             while True:
-                cursor.execute(f"FETCH FORWARD {int(rows_per_fetch)} FROM {name}")  # nosec B608
+                cursor.execute(fetch)
                 fetched = cursor.fetchall()
                 if not fetched:
                     return rows
