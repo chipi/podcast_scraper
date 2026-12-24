@@ -169,63 +169,127 @@ def stage_gate(ep: Dict[str, Any], cfg: Any) -> Dict[str, Any]:
     return {"refused": bool(reason), "reason": reason}
 
 
+def _hook(name: str) -> Optional[Callable[..., Any]]:
+    """The stage-hook dispatcher *name* when some owner (built-in or extension) sets that hook.
+
+    The dispatchers answer with a default when nobody does, which is not a stage that ran; so
+    the owners are asked first, and a hook nobody sets is absent."""
+    try:
+        from podcast_scraper import stage_hooks
+    except Exception:  # noqa: BLE001 - a ref from before the hooks existed
+        return None
+    owners = getattr(stage_hooks, "_all", None)
+    if owners is None or not any(getattr(h, name, None) is not None for h in owners()):
+        return None
+    dispatcher: Optional[Callable[..., Any]] = getattr(stage_hooks, name, None)
+    return dispatcher
+
+
 def stage_hosts(ep: Dict[str, Any], cfg: Any) -> Dict[str, Any]:
     """Hosts from the feed's own metadata (statement + author tags)."""
-    detect = _import("podcast_scraper.speaker_detectors.hosts", "detect_hosts_from_feed")
-    if detect is None:
-        return {"absent": "detect_hosts_from_feed"}
+    stated = _hook("stated_show_hosts")
+    legacy = None
+    if stated is None:
+        legacy = first_available(
+            ("podcast_scraper.speaker_detectors.hosts", "detect_hosts_from_feed")
+        )
+        if legacy is None:
+            return {"absent": "stated_show_hosts (no owner) or detect_hosts_from_feed"}
     feed = ep["meta"].get("feed") or {}
     authors = feed.get("authors") if isinstance(feed.get("authors"), list) else None
     declared = getattr(cfg, "feed_declared_language", None)
+    language = declared if declared is not None else "en"
+    if stated is not None:
+        found = stated(feed.get("title"), feed.get("description"), language, authors or [])
+        return {
+            "hosts": sorted({name for name, _source in found}),
+            "stated": [[name, source] for name, source in found],
+        }
     hosts = call(
-        detect,
-        feed.get("title"),
-        feed.get("description"),
-        authors,
-        None,
-        language=declared if declared is not None else "en",
+        legacy, feed.get("title"), feed.get("description"), authors, None, language=language
     )
     return {"hosts": sorted(hosts)}
 
 
-def _anonymize(segments: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], Any]:
-    base = importlib.import_module("podcast_scraper.providers.ml.diarization.base")
+def _anonymous_segments(segments: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The fixture's segments with every name stripped back to ``SPEAKER_NN`` in order of
+    first appearance."""
     voice_of: Dict[str, str] = {}
-    asr: List[Dict[str, Any]] = []
-    turns = []
+    out: List[Dict[str, Any]] = []
     for i, seg in enumerate(segments):
         label = str(seg.get("speaker_label") or "")
         voice_of.setdefault(label, f"SPEAKER_{len(voice_of):02d}")
-        start, end = float(seg.get("start") or 0.0), float(seg.get("end") or 0.0)
-        asr.append({"id": i, "start": start, "end": end, "text": str(seg.get("text") or "")})
-        turns.append(base.DiarizationSegment(start=start, end=end, speaker=voice_of[label]))
+        out.append(
+            {
+                "id": i,
+                "start": float(seg.get("start") or 0.0),
+                "end": float(seg.get("end") or 0.0),
+                "text": str(seg.get("text") or ""),
+                "speaker": voice_of[label],
+            }
+        )
+    return out
+
+
+def _anonymize(segments: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], Any]:
+    base = importlib.import_module("podcast_scraper.providers.ml.diarization.base")
+    anonymous = _anonymous_segments(segments)
+    asr = [{k: v for k, v in seg.items() if k != "speaker"} for seg in anonymous]
+    turns = [
+        base.DiarizationSegment(start=seg["start"], end=seg["end"], speaker=seg["speaker"])
+        for seg in anonymous
+    ]
     return asr, base.DiarizationResult(
-        segments=turns, num_speakers=len(voice_of), model_name="pipeline-check-replay"
+        segments=turns,
+        num_speakers=len({s["speaker"] for s in anonymous}),
+        model_name="pipeline-check-replay",
     )
 
 
 def stage_naming(ep: Dict[str, Any], cfg: Any, feed_hosts: Optional[List[str]]) -> Dict[str, Any]:
     """Who each anonymous voice is: the fixture's names stripped back to SPEAKER_NN, re-resolved."""
-    apply = _import(
-        "podcast_scraper.providers.ml.diarization.pipeline", "apply_diarization_to_result"
-    )
-    if apply is None or ep["segments_path"] is None:
-        return {"absent": "apply_diarization_to_result or segments"}
-    raw = json.loads(ep["segments_path"].read_text(encoding="utf-8"))
-    asr, diarization = _anonymize([s for s in raw if isinstance(s, dict)])
+    roster = _hook("native_roster")
+    legacy = None
+    if roster is None:
+        legacy = first_available(
+            ("podcast_scraper.providers.ml.diarization.pipeline", "apply_diarization_to_result")
+        )
+        if legacy is None:
+            return {"absent": "native_roster (no owner) or apply_diarization_to_result"}
+    if ep["segments_path"] is None:
+        return {"absent": "segments"}
+    raw = [
+        s
+        for s in json.loads(ep["segments_path"].read_text(encoding="utf-8"))
+        if isinstance(s, dict)
+    ]
     episode = ep["meta"].get("episode") or {}
-    out = call(
-        apply,
-        {"segments": asr, "text": " ".join(s["text"] for s in asr)},
-        audio_path=f"/nonexistent/{ep['key']}.mp3",
-        cfg=cfg,
-        detected_speaker_names=None,
-        precomputed_diarization=diarization,
-        feed_hosts=feed_hosts,
-        episode_title=episode.get("title") or ep["key"],
-        episode_description=episode.get("description"),
-        detection_ran=True,
-    )
+    title = episode.get("title") or ep["key"]
+    if roster is not None:
+        segments = _anonymous_segments(raw)
+        out = roster(
+            {"segments": segments, "text": " ".join(s["text"] for s in segments)},
+            cfg,
+            feed_hosts=feed_hosts,
+            episode_title=title,
+            episode_description=episode.get("description"),
+            detection_ran=True,
+            detected_speaker_names=None,
+        )
+    else:
+        asr, diarization = _anonymize(raw)
+        out = call(
+            legacy,
+            {"segments": asr, "text": " ".join(s["text"] for s in asr)},
+            audio_path=f"/nonexistent/{ep['key']}.mp3",
+            cfg=cfg,
+            detected_speaker_names=None,
+            precomputed_diarization=diarization,
+            feed_hosts=feed_hosts,
+            episode_title=title,
+            episode_description=episode.get("description"),
+            detection_ran=True,
+        )
     diag = out.get("speaker_diagnostics") or {}
     voices = sorted(
         (
@@ -247,10 +311,14 @@ def stage_naming(ep: Dict[str, Any], cfg: Any, feed_hosts: Optional[List[str]]) 
 
 def stage_ad_regions(ep: Dict[str, Any], cfg: Any) -> Dict[str, Any]:
     """The in-memory ad excision GI and KG fall back to."""
-    excise = _import("podcast_scraper.gi.ad_regions", "excise_ad_regions")
+    excise = _hook("excise_ads")
+    if excise is None:
+        excise = first_available(("podcast_scraper.gi.ad_regions", "excise_ad_regions"))
+        if excise is None:
+            return {"absent": "excise_ads (no owner) or excise_ad_regions"}
     path = ep["run_root"] / ep["transcript_rel"] if ep["transcript_rel"] else None
-    if excise is None or path is None or not path.is_file():
-        return {"absent": "excise_ad_regions or transcript"}
+    if path is None or not path.is_file():
+        return {"absent": "transcript"}
     text = path.read_text(encoding="utf-8")
     kept, _segs, meta = excise(text)
     return {

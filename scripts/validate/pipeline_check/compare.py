@@ -269,7 +269,8 @@ def _vacuous(res: CheckResult, candidate: Dict[str, Any]) -> None:
             if candidate.get("extensions_loaded") == 0:
                 detail += (
                     "; no extension loaded on the worker's path, and a stage that moved out of "
-                    "this repo (ADR-168) is reached only through one"
+                    "this repo (ADR-168) is reached only through one; "
+                    "pass EXTENSIONS=<extension checkout>"
                 )
             res.findings.append(Finding("vacuous", AREAS.get(stage, stage), stage, detail))
 

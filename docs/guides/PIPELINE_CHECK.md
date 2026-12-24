@@ -21,6 +21,7 @@ make pipeline-check BASE=origin/main   # this checkout vs main, every check
 make pipeline-check CHECK=english BASE=origin/main
 make pipeline-check CHECK=english LOCALES="en en-US en_GB"   # ad hoc variant list
 make pipeline-check CANDIDATE=feat/x BASE=origin/main CORPUS=$PWD/tests/fixtures/app-validation-corpus/v3
+make pipeline-check EXTENSIONS=/path/to/extension-checkout   # host, naming and ad stages (below)
 ```
 
 The last line prints `PIPELINE_CHECK_EXIT=0` (every check passed) or `1`. The one-page report
@@ -41,7 +42,8 @@ All optional.
 | `LOCALES` | replace a check's locale list; `-` means "the feed declares nothing", `override:en` means "declares nothing, the config's `language_override` says `en`" | the check's own |
 | `FEEDS` | replace a check's fixture feeds (`p01,p02`) | the check's own |
 | `PROFILE`, `OVERRIDES` | further variant dimensions (`OVERRIDES='{"key": value}'`) | none |
-| `CORPUS` | the fixture corpus both sides run on | `tests/fixtures/app-validation-corpus/v3` of this checkout |
+| `CORPUS` | the fixture corpus both sides run on; passed only when you set it | `defaults.corpus` in `expectations.yaml`: `tests/fixtures/app-validation-corpus/v3` of this checkout |
+| `EXTENSIONS` | space-separated checkouts of extension repositories that both sides run with (see [Extensions](#extensions)) | none |
 | `REAL`, `FEED`, `MAX_EPISODES` | real-episode mode (below) | off |
 
 **Both sides always read the same input.** The corpus comes from one place (`CORPUS`, else the
@@ -69,10 +71,40 @@ candidate's corpus.
 A base ref without some stage (`main` before the multilingual work has no language gate) records
 it as absent; the comparator never treats "absent" as "identical".
 
-Three drivers import modules that an installed extension provides: host detection, speaker naming
-and ad removal. When an import fails, the driver records the stage as `absent`
-(`drivers.py`, `_import`). On a checkout of this repository without that extension, those three
-stages are therefore `absent`, and the report says nothing about hosts, naming or ad removal.
+Three stages are provided by an extension, not by this repository: host detection, speaker
+naming and ad removal. Their drivers reach them through the pipeline's stage hooks
+(`podcast_scraper.stage_hooks`), and a stage counts as present only when some installed extension
+sets that hook. Without one the stage is recorded as `absent`.
+
+## Extensions
+
+Pass the extension to run with as `EXTENSIONS=<checkout>` (several, separated by spaces, are
+allowed). A checkout qualifies when it has a `pyproject.toml` with a
+`[project.entry-points."podcast_scraper.extensions"]` table and a `src/` directory; anything else
+is refused with an error before any worker starts.
+
+```bash
+make pipeline-check CHECK=english EXTENSIONS=/path/to/extension-checkout
+make pipeline-check BASE=origin/main EXTENSIONS="/path/to/ext-a /path/to/ext-b"
+```
+
+The tool puts each checkout's `src/` on the worker's path and writes a small metadata directory
+that declares the checkout's entry points, so the pipeline finds the extension without installing
+it. Both sides of a comparison get the same extensions, and the report header lists each one with
+its git commit.
+
+Which stages need an extension:
+
+| Stage | Hook | Without an extension |
+| --- | --- | --- |
+| Host detection (`hosts`) | `stated_show_hosts` | `absent` |
+| Speaker naming (`naming`) | `native_roster` | `absent` |
+| Ad removal (`ad_regions`) | `excise_ads` | `absent` |
+
+A stage that is `absent` on every episode **fails the check** under "Checked nothing", with the
+hint `EXTENSIONS=<extension checkout>`; it is never treated as a match. A base ref from before the
+stages moved out of this repository still runs its own copy of the code, so it compares as
+before.
 
 ## Reading the report
 
@@ -126,8 +158,8 @@ Shipped checks:
 
 - `english` — 40 English fixture episodes under `en`, `en-US`, `en_GB`, `English`, `eng` and
   `override:en`: every choice resolves to `en`, all six behave identically, and hosts / naming /
-  ad removal / transcript selection equal the base (the hosts, naming and ad-removal stages are
-  only exercised where their modules import, see above).
+  ad removal / transcript selection equal the base (the hosts, naming and ad-removal stages need an
+  extension, see [Extensions](#extensions)).
 - `no-language` — a feed that declares nothing is refused before download.
 - `portuguese-variants` — `pt`, `pt-BR`, `pt-PT` on the Portuguese fixture feed, report only.
 

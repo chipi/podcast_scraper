@@ -7,6 +7,7 @@ variants that drift apart, a stage that no longer matches the base ref.
 
 from __future__ import annotations
 
+import json
 import sys
 import types
 from pathlib import Path
@@ -17,7 +18,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "validate"))
 
-from pipeline_check import compare, recorder, report  # noqa: E402
+from pipeline_check import cli, compare, drivers, recorder, report  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
@@ -223,3 +224,264 @@ def test_a_report_only_check_still_fails_when_it_checked_nothing() -> None:
     page = report.render([res], base_label="main", candidate_label="HEAD")
     assert page.splitlines()[2].startswith("**Verdict: FAIL**")
     assert "0 episodes" in page
+
+
+# --- the moved stages are reached through the stage hooks, and the extension that owns them ------
+
+
+@pytest.fixture
+def owners(monkeypatch: pytest.MonkeyPatch):
+    """Control which stage-hook owners exist and hide the legacy direct imports."""
+    from podcast_scraper import stage_hooks
+    from podcast_scraper.builtin_stage_hooks import BUILTIN
+
+    def install(*extra: Any) -> None:
+        monkeypatch.setattr(stage_hooks, "_all", lambda: iter([BUILTIN, *extra]))
+
+    monkeypatch.setattr(drivers, "first_available", lambda *candidates: None)
+    install()
+    return install
+
+
+def _fake_owner():
+    from podcast_scraper.stage_hooks import PipelineHooks
+
+    seen: Dict[str, Any] = {}
+
+    def stated(title, description, language, authors):
+        seen["stated"] = (title, description, language, authors)
+        return [("Jane Doe", "statement"), ("Ann Lee", "author")]
+
+    def roster(result, cfg, **context):
+        seen["roster_context"] = context
+        seen["roster_segments"] = result["segments"]
+        segments = [
+            {**s, "speaker_label": "Jane Doe" if s["speaker"] == "SPEAKER_00" else "Guest"}
+            for s in result["segments"]
+        ]
+        voices = [
+            {"voice": "SPEAKER_01", "resolved_name": None, "role": "guest", "named": False},
+            {"voice": "SPEAKER_00", "resolved_name": "Jane Doe", "role": "host", "named": True},
+        ]
+        return {"segments": segments, "speaker_diagnostics": {"voices": voices}}
+
+    def excise(text, *, segments=None):
+        meta = types.SimpleNamespace(chars_removed=4, preroll_cut_end=2, postroll_cut_start=None)
+        return text[5:], segments, meta
+
+    hooks = PipelineHooks(
+        name="fake", stated_show_hosts=stated, native_roster=roster, excise_ads=excise
+    )
+    return hooks, seen
+
+
+def _episode(tmp_path: Path) -> Dict[str, Any]:
+    segs = [
+        {"start": 0.0, "end": 1.0, "text": "hello", "speaker_label": "Jane Doe"},
+        {"start": 1.0, "end": 2.0, "text": "hi", "speaker_label": "Bob"},
+        {"start": 2.0, "end": 3.0, "text": "again", "speaker_label": "Jane Doe"},
+    ]
+    (tmp_path / "segments.json").write_text(json.dumps(segs), encoding="utf-8")
+    (tmp_path / "t.txt").write_text("ADS! the real words", encoding="utf-8")
+    return {
+        "key": "p01/e1",
+        "meta": {
+            "feed": {"title": "Show", "description": "d", "authors": ["Ann Lee"]},
+            "episode": {"title": "Ep", "description": "ed"},
+        },
+        "segments_path": tmp_path / "segments.json",
+        "run_root": tmp_path,
+        "transcript_rel": "t.txt",
+    }
+
+
+def test_the_host_stage_records_what_the_owner_of_the_hook_returns(owners, tmp_path) -> None:
+    hooks, seen = _fake_owner()
+    owners(hooks)
+    cfg = types.SimpleNamespace(feed_declared_language=None)
+    rec = drivers.stage_hosts(_episode(tmp_path), cfg)
+    assert rec == {
+        "hosts": ["Ann Lee", "Jane Doe"],
+        "stated": [["Jane Doe", "statement"], ["Ann Lee", "author"]],
+    }
+    assert seen["stated"] == ("Show", "d", "en", ["Ann Lee"])
+
+
+def test_the_naming_stage_hands_the_owner_anonymous_voices_and_records_its_answer(
+    owners, tmp_path
+) -> None:
+    hooks, seen = _fake_owner()
+    owners(hooks)
+    rec = drivers.stage_naming(_episode(tmp_path), types.SimpleNamespace(), ["Jane Doe"])
+    assert [(s["speaker"], s["text"]) for s in seen["roster_segments"]] == [
+        ("SPEAKER_00", "hello"),
+        ("SPEAKER_01", "hi"),
+        ("SPEAKER_00", "again"),
+    ]
+    assert seen["roster_context"] == {
+        "feed_hosts": ["Jane Doe"],
+        "episode_title": "Ep",
+        "episode_description": "ed",
+        "detection_ran": True,
+        "detected_speaker_names": None,
+    }
+    assert rec["labels"] == ["Guest", "Jane Doe"]
+    assert [v["voice"] for v in rec["voices"]] == ["SPEAKER_00", "SPEAKER_01"]
+    assert rec["voices"][0]["resolved_name"] == "Jane Doe"
+
+
+def test_the_ad_stage_records_what_the_owner_of_the_hook_cuts(owners, tmp_path) -> None:
+    hooks, _ = _fake_owner()
+    owners(hooks)
+    rec = drivers.stage_ad_regions(_episode(tmp_path), types.SimpleNamespace())
+    assert "absent" not in rec
+    assert rec["kept"] == drivers.text_digest("the real words")
+    assert (rec["removed_chars"], rec["preroll_end"], rec["postroll_start"]) == (4, 2, None)
+
+
+def test_a_hook_nobody_sets_is_absent_not_a_fall_through_to_the_default(owners, tmp_path) -> None:
+    """The dispatchers answer with a default when no owner sets the hook; that default is not
+    a stage that ran."""
+    cfg = types.SimpleNamespace(feed_declared_language=None)
+    ep = _episode(tmp_path)
+    assert drivers.stage_hosts(ep, cfg) == {
+        "absent": "stated_show_hosts (no owner) or detect_hosts_from_feed"
+    }
+    assert drivers.stage_naming(ep, cfg, None) == {
+        "absent": "native_roster (no owner) or apply_diarization_to_result"
+    }
+    assert drivers.stage_ad_regions(ep, cfg) == {
+        "absent": "excise_ads (no owner) or excise_ad_regions"
+    }
+
+
+def test_the_legacy_function_still_answers_for_a_base_ref_from_before_the_move(
+    owners, monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setattr(
+        drivers,
+        "first_available",
+        lambda *candidates: (lambda title, description, authors, _x, language=None: ["Old Host"]),
+    )
+    cfg = types.SimpleNamespace(feed_declared_language=None)
+    assert drivers.stage_hosts(_episode(tmp_path), cfg) == {"hosts": ["Old Host"]}
+
+
+# --- --extension ---------------------------------------------------------------------------------
+
+
+def _extension_checkout(root: Path, *, table: bool = True, name: str = "acme-ext") -> Path:
+    (root / "src").mkdir(parents=True)
+    body = f'[project]\nname = "{name}"\nversion = "1.0"\n'
+    if table:
+        body += (
+            '\n[project.entry-points."podcast_scraper.extensions"]\n'
+            'acme = "acme_ext:register"\nother = "acme_ext.other:register"\n'
+        )
+    (root / "pyproject.toml").write_text(body, encoding="utf-8")
+    return root
+
+
+def test_an_extension_path_without_the_entry_point_table_is_refused(tmp_path) -> None:
+    checkout = _extension_checkout(tmp_path / "ext", table=False)
+    with pytest.raises(SystemExit) as exc:
+        cli.inspect_extension(str(checkout))
+    assert "podcast_scraper.extensions" in str(exc.value)
+
+
+def test_an_extension_path_without_src_is_refused(tmp_path) -> None:
+    checkout = _extension_checkout(tmp_path / "ext")
+    (checkout / "src").rmdir()
+    with pytest.raises(SystemExit) as exc:
+        cli.inspect_extension(str(checkout))
+    assert "src" in str(exc.value)
+
+
+def test_a_valid_extension_gets_a_shim_with_its_entry_points(tmp_path) -> None:
+    ext = cli.inspect_extension(str(_extension_checkout(tmp_path / "ext")))
+    shim_dir = cli.write_shims([ext], tmp_path / "shims")
+    info = shim_dir / "acme_ext-0.0.0.dist-info"
+    assert (info / "METADATA").read_text() == (
+        "Metadata-Version: 2.1\nName: acme-ext\nVersion: 0.0.0\n"
+    )
+    assert (info / "entry_points.txt").read_text() == (
+        "[podcast_scraper.extensions]\nacme = acme_ext:register\nother = acme_ext.other:register\n"
+    )
+
+
+def test_the_worker_path_holds_the_extension_src_and_its_shim(monkeypatch, tmp_path) -> None:
+    ext = cli.inspect_extension(str(_extension_checkout(tmp_path / "ext")))
+    shims = cli.write_shims([ext], tmp_path / "shims")
+    seen: Dict[str, Any] = {}
+
+    def fake_run(cmd, cwd=None, env=None, **kw):
+        seen["env"] = env
+        (tmp_path / "out.json").write_text("{}", encoding="utf-8")
+        return types.SimpleNamespace(returncode=0, stdout="done\n", stderr="")
+
+    monkeypatch.setattr(cli.subprocess, "run", fake_run)
+    args = types.SimpleNamespace(
+        locales=None, feeds="", profile="", overrides="{}", extensions=[ext], extension_shims=shims
+    )
+    cli.run_worker(tmp_path / "pub" / "src", tmp_path, {}, args, tmp_path / "out.json")
+    parts = seen["env"]["PYTHONPATH"].split(":")
+    assert parts[0] == str(tmp_path / "pub" / "src")
+    assert str(shims) in parts
+    assert str(ext.path / "src") in parts
+    assert parts[-1] == str(cli.TOOL_DIR.parent)
+
+
+def test_the_report_header_names_the_extensions_the_run_included() -> None:
+    res = compare.CheckResult(name="c", episodes=1, variants=["en"])
+    page = report.render(
+        [res], base_label=None, candidate_label="HEAD", extensions=["/x/ext (sha abc123)"]
+    )
+    assert "/x/ext (sha abc123)" in page
+    assert "(same for both sides): none" in report.render(
+        [res], base_label=None, candidate_label="HEAD"
+    )
+
+
+def test_the_absent_message_names_the_extensions_variable() -> None:
+    rec = {**_REC, "naming": {"absent": "x"}}
+    cand = _worker({"en": {"e1": rec}})
+    cand["extensions_loaded"] = 0
+    res = compare.evaluate("c", {}, cand, None)
+    assert "EXTENSIONS=<extension checkout>" in res.findings[0].detail
+
+
+# --- the make target -----------------------------------------------------------------------------
+
+
+def _make_dry_run(*variables: str, env: Optional[Dict[str, str]] = None) -> str:
+    import os
+    import shutil
+    import subprocess
+
+    if shutil.which("make") is None:
+        pytest.skip("make is not installed")
+    environ = {k: v for k, v in os.environ.items() if k != "CORPUS"}
+    environ.update(env or {})
+    out = subprocess.run(
+        ["make", "-n", "pipeline-check", *variables],
+        cwd=REPO_ROOT,
+        env=environ,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return out.stdout
+
+
+def test_make_leaves_the_corpus_to_the_expectations_unless_one_is_given() -> None:
+    assert "--corpus" not in _make_dry_run()
+    assert '--corpus "tests/x"' in _make_dry_run("CORPUS=tests/x")
+    assert '--corpus "tests/y"' in _make_dry_run(env={"CORPUS": "tests/y"})
+
+
+def test_make_passes_one_extension_flag_per_checkout() -> None:
+    out = _make_dry_run("EXTENSIONS=/a /b")
+    assert '--extension "/a"' in out
+    assert '--extension "/b"' in out
+    assert out.count("--extension") == 2
+    assert "--extension" not in _make_dry_run()

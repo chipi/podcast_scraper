@@ -22,6 +22,7 @@ def render(
     candidate_label: str,
     corpus: str = "",
     llm: Optional[Dict[str, Any]] = None,
+    extensions: Optional[List[str]] = None,
 ) -> str:
     verdict = all(r.passed for r in results)
     lines: List[str] = [
@@ -31,6 +32,9 @@ def render(
         + (f" vs base `{base_label}`" if base_label else " (no base ref)"),
         "",
         f"Input corpus (same for both sides): `{corpus}`" if corpus else "",
+        "",
+        "Extensions (same for both sides): "
+        + (", ".join(f"`{e}`" for e in extensions) if extensions else "none"),
         "",
     ]
     for r in results:

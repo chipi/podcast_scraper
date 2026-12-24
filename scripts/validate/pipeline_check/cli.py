@@ -2,12 +2,15 @@
 
     python -m pipeline_check.cli [--check NAME ...] [--base REF] [--candidate REF]
                                  [--locales "en,en-US"] [--feeds p01,p02] [--profile P]
-                                 [--overrides '{"k": v}'] [--out DIR]
+                                 [--overrides '{"k": v}'] [--out DIR] [--extension PATH ...]
 
 * ``--candidate`` defaults to the working tree this tool runs from; ``--base`` defaults to none
   (a single-ref health check). A ref is checked out into its own git worktree under
   ``.test_outputs/pipeline-check/worktrees/`` (kept for reuse); ``--candidate-src`` /
   ``--base-src`` take an existing ``src`` directory instead.
+* ``--extension`` (repeatable) is a checkout of an extension repo, put on both workers' path
+  with a dist-info shim so its entry points load; the host, naming and ad stages are reached
+  only through one.
 * ``--check`` picks checks from ``expectations.yaml`` (default: all). ``--locales`` / ``--feeds``
   replace a check's own lists (an ad-hoc run).
 
@@ -20,8 +23,12 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
+import tomllib
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
@@ -71,6 +78,75 @@ def label(ref: Optional[str], src: Optional[Path]) -> Optional[str]:
     return f"{ref} ({sha})"
 
 
+EXTENSION_GROUP = "podcast_scraper.extensions"
+
+
+@dataclass(frozen=True)
+class Extension:
+    """A checkout of an extension repo, as the worker needs it on its path."""
+
+    path: Path
+    name: str
+    entry_points: List[str]
+    sha: Optional[str]
+
+    def describe(self) -> str:
+        return f"{self.path} @ {self.sha}" if self.sha else str(self.path)
+
+
+def inspect_extension(raw: str) -> Extension:
+    """Validate an ``--extension`` checkout: a pyproject declaring the extension entry points,
+    and a ``src`` directory to put on the worker's path."""
+    path = Path(raw).resolve()
+    pyproject = path / "pyproject.toml"
+    if not pyproject.is_file():
+        raise SystemExit(f"--extension {raw}: no pyproject.toml; it must be an extension checkout")
+    if not (path / "src").is_dir():
+        raise SystemExit(f"--extension {raw}: no src/ directory; it must be an extension checkout")
+    data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    table = data.get("project", {}).get("entry-points", {}).get(EXTENSION_GROUP)
+    name = data.get("project", {}).get("name")
+    if not table or not name:
+        raise SystemExit(
+            f'--extension {raw}: pyproject.toml has no [project.entry-points."{EXTENSION_GROUP}"] '
+            "table (or no [project].name); it must be an extension checkout"
+        )
+    sha = subprocess.run(
+        ["git", "-C", str(path), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True
+    ).stdout.strip()
+    return Extension(path, str(name), [f"{k} = {v}" for k, v in table.items()], sha or None)
+
+
+def write_shims(extensions: List[Extension], dest: Path) -> Path:
+    """One dist-info per extension, declaring its entry points as its pyproject has them now.
+
+    A checkout on ``PYTHONPATH`` is importable but not discoverable: ``importlib.metadata`` finds
+    extensions through installed distributions, so each gets a minimal one."""
+    dest.mkdir(parents=True, exist_ok=True)
+    for ext in extensions:
+        info = dest / f"{ext.name.replace('-', '_')}-0.0.0.dist-info"
+        if info.exists():
+            raise SystemExit(
+                f"--extension {ext.path}: another --extension is also named {ext.name}"
+            )
+        info.mkdir()
+        (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {ext.name}\nVersion: 0.0.0\n")
+        lines = "\n".join(ext.entry_points)
+        (info / "entry_points.txt").write_text(f"[{EXTENSION_GROUP}]\n{lines}\n")
+    return dest
+
+
+def worker_pythonpath(src: Path, args: argparse.Namespace) -> str:
+    """The checkout under test first, then the extensions it runs with, then this tool."""
+    exts: List[Extension] = getattr(args, "extensions", None) or []
+    shims = getattr(args, "extension_shims", None)
+    parts = [str(src)]
+    if exts and shims:
+        parts += [str(shims), *(str(e.path / "src") for e in exts)]
+    parts.append(str(TOOL_DIR.parent))
+    return os.pathsep.join(parts)
+
+
 def run_worker(
     src: Path, corpus: Path, check: Dict[str, Any], args: argparse.Namespace, out: Path
 ) -> Dict[str, Any]:
@@ -98,7 +174,7 @@ def run_worker(
         "--out",
         str(out),
     ]
-    env = {**os.environ, "PYTHONPATH": f"{src}:{TOOL_DIR.parent}"}
+    env = {**os.environ, "PYTHONPATH": worker_pythonpath(src, args)}
     proc = subprocess.run(cmd, cwd=str(out.parent), env=env, capture_output=True, text=True)
     if proc.returncode != 0:
         raise SystemExit(f"worker failed for {src}:\n{proc.stderr[-3000:]}")
@@ -140,7 +216,7 @@ def run_real_worker(
         "--out",
         str(out),
     ]
-    env = {**os.environ, "PYTHONPATH": f"{src}:{TOOL_DIR.parent}"}
+    env = {**os.environ, "PYTHONPATH": worker_pythonpath(src, args)}
     run_dir.mkdir(parents=True, exist_ok=True)
     with (run_dir / "pipeline.log").open("w", encoding="utf-8") as log:
         proc = subprocess.run(cmd, cwd=str(run_dir), env=env, stdout=log, stderr=subprocess.STDOUT)
@@ -273,6 +349,7 @@ def main_real(
         candidate_label=label(args.candidate, candidate_src) or "",
         corpus=f"real feed {args.feed}",
         llm=llm,
+        extensions=[e.describe() for e in args.extensions],
     )
     (args.out / "report.md").write_text(page, encoding="utf-8")
     print(page)
@@ -310,8 +387,25 @@ def main(argv: List[str]) -> int:
         "--base-runs", type=int, default=2, help="base runs in --real (2 = a noise band)"
     )
     ap.add_argument("--reuse", action="store_true", help="--real: reuse existing runs' results")
+    ap.add_argument(
+        "--extension",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="an extension checkout both sides run with (repeatable); the stages that moved out "
+        "of this repo are reached only through one",
+    )
     args = ap.parse_args(argv)
+    args.extensions = [inspect_extension(p) for p in args.extension]
+    shim_root = Path(tempfile.mkdtemp(prefix="pipeline-check-ext-"))
+    try:
+        args.extension_shims = write_shims(args.extensions, shim_root)
+        return _run(args)
+    finally:
+        shutil.rmtree(shim_root, ignore_errors=True)
 
+
+def _run(args: argparse.Namespace) -> int:
     spec = _load_expectations(args.expectations)
     corpus = (args.corpus or (REPO / spec["defaults"]["corpus"])).resolve()
     names = args.check or list(spec["checks"])
@@ -338,6 +432,7 @@ def main(argv: List[str]) -> int:
         base_label=label(args.base, base_src),
         candidate_label=label(args.candidate, candidate_src) or "",
         corpus=str(corpus),
+        extensions=[e.describe() for e in args.extensions],
     )
     (args.out / "report.md").write_text(page, encoding="utf-8")
     (args.out / "findings.json").write_text(

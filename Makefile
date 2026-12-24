@@ -1242,6 +1242,8 @@ download-audio:
 #   make pipeline-check BASE=origin/main                 # this checkout vs main (fetch first)
 #   make pipeline-check CHECK=english BASE=origin/main LOCALES="en en-US"
 #   make pipeline-check CANDIDATE=feat/x BASE=origin/main CORPUS=<fixture corpus>
+#   make pipeline-check EXTENSIONS="../my-extension"      # the host, naming and ad stages need one
+# CORPUS is passed only when you set it; otherwise defaults.corpus in expectations.yaml applies.
 # Exit 0 = every check passed; the report is .test_outputs/pipeline-check/report.md.
 .PHONY: pipeline-check
 pipeline-check:
@@ -1253,7 +1255,8 @@ pipeline-check:
 	  $(if $(FEEDS),--feeds "$(FEEDS)") \
 	  $(if $(PROFILE),--profile "$(PROFILE)") \
 	  $(if $(OVERRIDES),--overrides '$(OVERRIDES)') \
-	  $(if $(CORPUS),--corpus "$(CORPUS)") \
+	  $(if $(filter command line environment,$(origin CORPUS)),--corpus "$(CORPUS)") \
+  $(foreach e,$(EXTENSIONS),--extension "$(e)") \
 	  $(if $(REAL),--real --feed "$(FEED)" $(if $(MAX_EPISODES),--max-episodes $(MAX_EPISODES)) $(if $(REUSE),--reuse)); \
 	  status=$$?; echo "PIPELINE_CHECK_EXIT=$$status"; exit $$status
 
