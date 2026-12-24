@@ -291,7 +291,8 @@ Not covered:
   is none for them.
 - No live LLM call was made for the build. Every test runs against fakes.
 - The staged path now makes 3 calls per episode where it made 1. Its cost is not measured.
-  Production moves to `bundled` in the last commit.
+  Production moves to `bundled` in the last commit. **2026-12-24:** it did not, and it will not:
+  production stays `staged` (§8, answer 7's note).
 
 ### D5. Readers show the prose, else what they show today
 
@@ -553,7 +554,7 @@ always 6 of about 14 (see the code note above).
 bar, and it passes S2 short exactly at the bar. `staged` fails S1 (quote marks in the long form, 28
 of 60) and `mega_bundled` fails S2 short. The comparison of mega's insights, topics and entities
 does not run (the operator's answer 6: mega is not eligible). The operator chose `bundled` for
-production (answer 7 below).
+production (answer 7 below), then, on 2026-12-24, `staged` (answer 7's note).
 
 Not covered:
 
@@ -598,3 +599,11 @@ The operator's answers (2026-12-22):
    - production's profile (`prod_dgx_full`) is `staged` today, so the switch is a profile change,
      and it shifts the nightly's timing (measured about 17 s an episode for `bundled`, against about
      29 s for `staged`'s short, long and bullets calls).
+
+   **2026-12-24: production stays `staged`.** A later comparison measured the bullet quality this
+   answer left unmeasured (C5): 16.4% of `bundled`'s bullets were bad, against 10.7% of `staged`'s,
+   and `bundled` failed the Q1 and Q2 bars. The operator then chose `staged` for production.
+   Production ran `staged` throughout: no commit ever set `llm_pipeline_mode: bundled` in
+   `config/profiles/prod_dgx_full.yaml` (`git log -S 'llm_pipeline_mode: bundled'` on that file
+   finds none), and C5's `bundled` arm called `summarize_bundled` directly. No configuration
+   changes.
