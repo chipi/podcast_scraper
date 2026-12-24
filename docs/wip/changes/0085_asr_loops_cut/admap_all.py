@@ -72,9 +72,9 @@ def main(out_path: Path) -> None:
                 bodies: Dict[Tuple[int, str], str] = {}
                 for i in chunk:
                     for v in ("raw", "adfree"):
-                        got = segs(c, i, v)
-                        if got is not None:
-                            bodies[(i, v)] = "".join(got)
+                        parts = segs(c, i, v)
+                        if parts is not None:
+                            bodies[(i, v)] = "".join(parts)
                 maps: Dict[int, Any] = {
                     int(r.item_id): r.body for r in c.execute(MAPS, {"ids": chunk})
                 }

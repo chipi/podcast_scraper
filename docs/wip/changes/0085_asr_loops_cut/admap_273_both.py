@@ -20,7 +20,10 @@ with engine.connect() as c:
         m = c.execute(
             text("SELECT body FROM corpus.podcast_ad_maps WHERE item_id = :i"), {"i": item}
         ).scalar_one()
-        read[item] = (m, "".join(segs(c, item, "raw")), "".join(segs(c, item, "adfree")))
+        raw_s, ad_s = segs(c, item, "raw"), segs(c, item, "adfree")
+        if raw_s is None or ad_s is None:
+            raise SystemExit(f"item {item}: no raw or no ad-free document")
+        read[item] = (m, "".join(raw_s), "".join(ad_s))
     c.rollback()
 engine.dispose()
 for item, (m, raw, ad) in read.items():

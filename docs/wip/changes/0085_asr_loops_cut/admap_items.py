@@ -33,6 +33,9 @@ with engine.connect() as c:
 engine.dispose()
 for i in items:
     m, raw_s, ad_s = data[i]
+    if raw_s is None or ad_s is None:
+        print(f"item {i}: no raw or no ad-free document")
+        continue
     raw, ad = "".join(raw_s), "".join(ad_s)
     ranges = [r[:2] for r in m.get("excised_ranges") or []]
     got = less(raw, ranges)

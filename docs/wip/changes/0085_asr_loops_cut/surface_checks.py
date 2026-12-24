@@ -51,9 +51,10 @@ class Tally:
         self.overlaps: List[tuple] = []
 
 
-def spoken(seg: asr_loops.Segment, body: str) -> list:
+def spoken(seg: asr_loops.Segment, body: str) -> List[str]:
     s = asr_loops.Segment(seg.seq, body, seg.start_ms, seg.end_ms, seg.label)
-    return asr_loops.norm_words(body[s.label_end :])
+    words: List[str] = asr_loops.norm_words(body[s.label_end :])
+    return words
 
 
 def removed_spans(rows: Sequence[Any], final: Dict[int, Optional[str]]) -> List[Tuple[int, int]]:
