@@ -52,6 +52,8 @@ ALLOWED: dict[tuple[str, str], str] = {
     "episode ids to the served items it rewrites",
     ("upgrade/migrations/m0075_insight_voice_flags.py", "<module>"): "a migration: the served "
     "podcast insights whose flags it restamps",
+    ("upgrade/migrations/m0087_unquoted_insights_not_surfaceable.py", "<module>"): "a migration: "
+    "the served podcast insights with no quote whose flags it restamps",
     ("upgrade/migrations/m0077_summaries_from_unparsed_replies.py", "make_reply_snapshot"): "a "
     "migration's snapshot: it keeps only replies of served items",
     ("upgrade/migrations/m0078_news_items_source_title.py", "_selected"): "a migration: it "
