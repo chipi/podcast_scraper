@@ -76,6 +76,8 @@ def events(
     base = target.victorialogs_url
     if not base:
         return err(_LOGS, "victorialogs_url not configured", configured=False)
+    if bad := _window_error(window):
+        return err(_LOGS, bad)
     # emit_event ships with `_msg_field: event_type` (dev_push.py), so VictoriaLogs stores the
     # event type as the built-in `_msg` message field and keeps NO `event_type` field to filter on.
     # In prod (Alloy tails raw stdout) `_msg` is the whole JSON line, which still contains the type
@@ -140,6 +142,8 @@ def cost_rollup(target: TargetConfig, *, window: str = "24h") -> dict:
     base = target.victorialogs_url
     if not base:
         return err(_COST, "victorialogs_url not configured", configured=False)
+    if bad := _window_error(window):
+        return err(_COST, bad)
     query = (
         f"_time:{window} event_type:llm_cost | stats by (provider, model) count() calls, "
         "sum(estimated_cost_usd) cost_usd, sum(prompt_tokens) prompt_tokens, "
@@ -197,6 +201,8 @@ def recent_logs(
     base = target.victorialogs_url
     if not base:
         return err(_LOGSRAW, "victorialogs_url not configured", configured=False)
+    if bad := _window_error(window):
+        return err(_LOGSRAW, bad)
     filters = [f"_time:{window}"]
     if selector:
         filters.append(f"({selector})")
