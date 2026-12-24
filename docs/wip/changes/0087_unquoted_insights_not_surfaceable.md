@@ -470,6 +470,8 @@ Verdict: GO
 
 **Outcome (2026-12-24):** the gate on `g87` (a copy of `rhx_clone_rebuild4`) at the registration commit 62853987b (clean tree), rolled back: `rows_changed` 3130, `code_digest` `d71117332081…`. `src/podcast_scraper/upgrade/outcomes/0087_unquoted_insights_not_surfaceable.json`, outcome 480e1caa6012ef73e233797df0f1e872a25dd797822c6797c1194d49c68fcaba.
 
+**Outcome (2026-12-24, after the build_wait revert):** the revert changes modules in 0087's code digest closure (perf_cache, server.app, server.routes.search, server.build_wait), so the outcome was rebuilt. The gate on `rhx_clone_rebuild4` at 32deba206 (clean tree), rolled back, 7.4 s: `computed_class: full`, `rows_changed` 3130, `code_digest` `4ccecc6a0fc1…`. Outcome ebeb5add20e0e256ac1b0a69035356c3d494b5fafe8d379f7c557e6eade856a6. It replaces outcome 480e1caa.
+
 ## 9. Operator review
 
 _TODO_
