@@ -245,10 +245,11 @@ class Transport:
 
 
 def _show_scope(kg: Dict[str, Any]) -> Optional[str]:
-    """A podcast episode's join scope: its show, from the KG's ``Episode`` node (the field the
-    identity build has always read, ``entity_clusters.candidates_from_items``)."""
+    """A podcast episode's join scope: its show, from the KG's item node, ``Episode`` in KG 2.x
+    (``podcast_id``) and ``ContentItem`` in KG 3.0 (``feed_id``), whichever the KG is in: the
+    field the identity build has always read, ``entity_clusters.candidates_from_items``."""
     for node in kg.get("nodes") or []:
-        if isinstance(node, dict) and node.get("type") == "Episode":
+        if isinstance(node, dict) and node.get("type") in ("Episode", "ContentItem"):
             props = node.get("properties") or {}
             return str(props.get("podcast_id") or props.get("feed_id") or "") or None
     return None

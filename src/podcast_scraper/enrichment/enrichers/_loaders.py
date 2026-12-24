@@ -162,13 +162,22 @@ def node_label(node: dict[str, Any]) -> str:
 
 
 def publish_date(art: dict[str, Any]) -> str | None:
-    """Extract the episode publish_date from a KG/GI artifact.
+    """Extract the episode publish date from a KG/GI artifact.
 
-    Looks at the Episode node's ``properties.publish_date`` (an ISO-8601
-    timestamp). Returns ``None`` when unavailable.
+    Looks at the Episode node's ``properties.publish_date`` (KG 2.x, GI) or the ContentItem
+    node's ``properties.published_at`` (KG 3.0), an ISO-8601 timestamp: the first node of either
+    that carries one. Returns ``None`` when unavailable.
     """
-    for node in nodes_of_type(art, "Episode"):
-        date = (node.get("properties") or {}).get("publish_date")
+    for node in art.get("nodes") or []:
+        if not isinstance(node, dict):
+            continue
+        props = node.get("properties") or {}
+        if node.get("type") == "Episode":
+            date = props.get("publish_date")
+        elif node.get("type") == "ContentItem":
+            date = props.get("published_at")
+        else:
+            continue
         if isinstance(date, str) and date:
             return date
     return None
