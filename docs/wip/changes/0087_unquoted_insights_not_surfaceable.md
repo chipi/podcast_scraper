@@ -514,6 +514,8 @@ Verdict: GO
 
 **Outcome (2026-12-24, plan keys hashed):** the plan's episode GUIDs are now their sha256 (operator, 2026-12-24; `outcome_hook.plan_key`, commit 548cbca9b), so the outcome was rebuilt. The gate on `rhx_clone_rebuild4` at 548cbca9b (clean tree), rolled back: `computed_class: full`, `rows_changed` 3130, `code_digest` `a91c19c4112d…`. Against the report it replaces, `rows_changed`, `rows_changed_by_table` and all 4 `apply_counts` are equal, and the 734 plan rows are equal with each `meta` the sha256 of the old one (§5b bars 1 to 5 met); only `code`, `code_digest`, `measured_at`, `plan` and `plan_sha256` differ. Outcome bf6a4bfd0abb2feb143aec3ec8552af97d7c2fb34614a26a8b43b761596dfa37. It replaces outcome 0b5480bf.
 
+**Outcome (2026-12-25, the outcome prod applies: 0085 applied first).** Prod applies 0085 before 0087 (registry order), and the hook requires prod's applied set to equal the outcome's, so the outcome is now measured on `g87b`, a copy of `rhx_clone_rebuild4` with 0085 applied (run 96, ok, 16,625 receipts). The gate at 2c04ae660 (clean tree), rolled back: `computed_class: full`, `rows_changed` 3130, `code_digest` `a91c19c4112d…`, `applied_before` 20 (ending `0085_asr_loops_cut`), snapshot `prod-pg-20261218T203156Z-2661f7e219c6` (the earlier 0087 reports recorded the clone's name there). Against the report it replaces: the same 734 items and every count equal; 30 items differ in `inputs_sha256` only, all 30 among 0085's 134 items (0085 rewrites their `content_items` rows). Outcome 5d036555344d6bd82a6d8685a024462761132029fd9c0c1cd85a1f7272b06241. It replaces outcome bf6a4bfd.
+
 ## 9. Operator review
 
 _TODO_
