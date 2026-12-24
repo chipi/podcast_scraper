@@ -807,37 +807,6 @@ class RcloneStorageBackend(StorageBackend):
                 attempt,
             )
 
-    def list_strays(self) -> List[Tuple[str, int, str]]:
-        """Every leftover upload object under the base path: a ``.partial`` rclone left, or an
-        attempt's ``.upload`` temporary. ``(rel_key, size, modtime)``; raises
-        ``StorageBackendError`` when the listing fails, so a failed listing never reads as
-        "nothing to remove"."""
-        root = f"{self.remote}:{self.base_path}"
-        args = ["lsjson", "-R", "--files-only", "--include", "*.partial", "--include", "*.upload"]
-        try:
-            proc = self._rclone(*args, root)
-        except (subprocess.TimeoutExpired, OSError) as exc:
-            raise StorageBackendError(f"listing {root} failed: {exc}") from exc
-        if proc.returncode != 0:
-            raise StorageBackendError(f"listing {root} failed (rc={proc.returncode})")
-        try:
-            entries = json.loads(proc.stdout or "[]")
-        except (ValueError, TypeError) as exc:
-            raise StorageBackendError(f"listing {root} was not JSON") from exc
-        return [
-            (str(e["Path"]), int(e.get("Size", 0) or 0), str(e.get("ModTime", "")))
-            for e in entries
-            if isinstance(e, dict) and e.get("Path") and not e.get("IsDir", False)
-        ]
-
-    def delete_key(self, rel_key: str) -> bool:
-        """``rclone deletefile`` the one object at ``rel_key``. Return success."""
-        try:
-            proc = self._rclone("deletefile", self._target(rel_key))
-        except (subprocess.TimeoutExpired, OSError):
-            return False
-        return proc.returncode == 0
-
     def _list_partials(self, scope: Sequence[str], where: str) -> Optional[List[int]]:
         """The sizes of the objects ``scope`` names in ``where``; None when the listing failed,
         in which case the delete still runs and only its failure is logged."""
