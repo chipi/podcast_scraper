@@ -742,14 +742,6 @@ def run_index_cli(args: Namespace, logger: logging.Logger) -> int:
         stats.episodes_reindexed,
         stats.vectors_upserted,
     )
-    if stats.errors:
-        # As the multi-feed batch does: no derivation over an index that did not build, and no
-        # `corpus_indexed` hook (its contract is a completed build).
-        if getattr(args, "with_clusters", False):
-            logger.info(
-                "index: topic clusters and the corpus_indexed hook skipped because the build failed"
-            )
-        return EXIT_INDEX_FAILED
     # RFC-118: parity with POST /api/index/rebuild, whose thread re-derives topic
     # clusters after the index. The queued corpus_reindex job runs THIS verb, so
     # without the flag a queued reindex would leave clusters stale where the HTTP
@@ -769,7 +761,7 @@ def run_index_cli(args: Namespace, logger: logging.Logger) -> int:
         from podcast_scraper import stage_hooks
 
         stage_hooks.corpus_indexed(Path(output_dir))
-    return EXIT_SUCCESS
+    return EXIT_INDEX_FAILED if stats.errors else EXIT_SUCCESS
 
 
 def parse_search_argv(argv: Sequence[str]) -> Namespace:

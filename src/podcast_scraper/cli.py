@@ -5168,15 +5168,8 @@ def _main(  # noqa: C901 - main function handles multiple command paths
         # P1.5: single-feed corpus-layout runs also refresh corpus_run_summary.json (previously
         # written only for --feeds-spec batches) so incremental adds have run-level cost/episode
         # monitoring parity. cost_rollup is corpus-wide (aggregated from all run metrics on disk).
-        # A failed index build says so here as the batch's rewrite does, for the same readers.
-        index_build_failed = index_failed()
         try:
-            write_corpus_run_summary(
-                stamp_parent,
-                [fr],
-                overall_ok=not worklist_did_nothing and not index_build_failed,
-                corpus_index="failed" if index_build_failed else None,
-            )
+            write_corpus_run_summary(stamp_parent, [fr], overall_ok=not worklist_did_nothing)
         except Exception as exc:  # noqa: BLE001 — best-effort summary; never fail a done ingest
             log.warning("Failed to write corpus_run_summary.json for single-feed run: %s", exc)
     if worklist_did_nothing:

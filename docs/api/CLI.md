@@ -639,9 +639,7 @@ this run), `--embedding-endpoint` (the base URL of a remote embedding provider, 
 server) and `--vector-index-types` (comma-separated document types to embed; default all).
 `index` has no `--log-level` flag. It exits `6` (after logging each error at ERROR) when the build
 reports errors, such as a build exception or an index write lock that stayed held for the whole
-wait; `0` otherwise. With errors, `--with-clusters` and the `corpus_indexed` stage hook are
-skipped, as the multi-feed batch skips them, since they would derive from an index that did not
-build.
+wait; `0` otherwise.
 
 ```bash
 python -m podcast_scraper.cli search "supply chain disruptions" --output-dir ./output

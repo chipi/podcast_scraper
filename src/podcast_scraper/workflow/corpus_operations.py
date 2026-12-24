@@ -434,7 +434,6 @@ def build_corpus_run_summary_document(
     batch_finished_at: Optional[str] = None,
     batch_incidents: Optional[Dict[str, Any]] = None,
     per_feed_incidents: Optional[Dict[str, Dict[str, int]]] = None,
-    corpus_index: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Build ``corpus_run_summary.json`` (normative shape; GitHub #506 / #557 rollup)."""
     fin = batch_finished_at or _utc_iso()
@@ -471,8 +470,6 @@ def build_corpus_run_summary_document(
     }
     if batch_incidents is not None:
         doc["batch_incidents"] = batch_incidents
-    if corpus_index is not None:
-        doc["corpus_index"] = corpus_index
     return doc
 
 
@@ -483,12 +480,10 @@ def write_corpus_run_summary(
     overall_ok: bool,
     batch_incidents: Optional[Dict[str, Any]] = None,
     per_feed_incidents: Optional[Dict[str, Dict[str, int]]] = None,
-    corpus_index: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Write machine-readable batch summary JSON (GitHub #506); served from rows, its
     ``corpus_meta`` row too, which is what the dashboard reads (database, 2026-12-13). Returns the
-    written document. ``corpus_index`` (``"failed"``) is set only by a batch whose index build
-    failed, and is left out of the document otherwise."""
+    written document."""
     parent = Path(filesystem.validate_and_normalize_output_dir(corpus_parent))
     doc = build_corpus_run_summary_document(
         str(parent),
@@ -496,7 +491,6 @@ def write_corpus_run_summary(
         overall_ok=overall_ok,
         batch_incidents=batch_incidents,
         per_feed_incidents=per_feed_incidents,
-        corpus_index=corpus_index,
     )
     path = parent / CORPUS_RUN_SUMMARY_FILE
     path.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -709,11 +703,10 @@ def finalize_multi_feed_batch(
 
     Returns:
         The ``corpus_run_summary.json`` document (``feeds`` may be empty when no rows were
-        recorded). When the parent index build was attempted and failed, the summary is rewritten
-        (file and ``corpus_meta`` row) with ``overall_ok: false`` and ``corpus_index: "failed"``,
-        and the returned document says the same; callers read it with :func:`corpus_index_failed`
-        and fail the run, as this function does not raise for it: the rest of the run finishes
-        first.
+        recorded). When the parent index build was attempted and failed, the returned document (not
+        the file) also carries ``corpus_index: "failed"``; callers read it with
+        :func:`corpus_index_failed` and fail the run, as this function does not raise for it: the
+        manifest and summary above are already written, and the rest of the run finishes first.
     """
     overall_ok = all(fr.ok for fr in feed_results) if feed_results else True
     # Merged as the single-feed upsert merges: a batch over some feeds keeps the others' rows in
@@ -860,17 +853,7 @@ def finalize_multi_feed_batch(
     )
     if not index_ok:
         logger.error("Parent corpus vector index did not complete; the run will exit non-zero")
-        # The summary above was written before the index ran and said ok: a reader of the file or
-        # of its corpus_meta row (the server's index-staleness check) must not take a search index
-        # that did not build for a clean batch.
-        summary_doc = write_corpus_run_summary(
-            corpus_parent,
-            feed_results,
-            overall_ok=False,
-            batch_incidents=batch_incidents,
-            per_feed_incidents=per_feed_inc,
-            corpus_index="failed",
-        )
+        summary_doc["corpus_index"] = "failed"
     else:
         # Re-derive corpus topic clusters off the freshly-built parent index so an incremental
         # multi-feed add joins the semantic clusters. The index build alone does NOT rebuild

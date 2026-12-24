@@ -435,8 +435,7 @@ With `feeds:` or `rss_urls:` (or `--feeds-spec`) and `append: true`, each feed s
 A multi-feed run (two or more feeds) isolates each feed: when one feed's `run_pipeline` raises, the
 other feeds still run. After the batch the run writes the corpus manifest and
 `corpus_run_summary.json` (`overall_ok` is true only when every feed succeeded) and, with
-`vector_search`, builds the corpus search index; if that build fails, the summary is rewritten with
-`overall_ok: false` and `corpus_index: "failed"`. Within a feed, an episode failure is logged and
+`vector_search`, builds the corpus search index. Within a feed, an episode failure is logged and
 counted and the loop continues unless `--fail-fast` or `--max-failures` stops it.
 
 Each failed feed is classified (`classify_multi_feed_feed_exception` in
