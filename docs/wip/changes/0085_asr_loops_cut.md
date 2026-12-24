@@ -1025,6 +1025,22 @@ to 30.** Since 725bb9fdd the migration changed in one line, its pinned `untransc
 Every bar-2 integer equals the bar as restated. The gate measures 60bb313b3 plus the held
 registration.
 
+**Re-registered 2026-12-24 (eval) at 575429d0b, after eval's rulings (a) and (b) and with
+b62dfc05b.** Since 60bb313b3 the migration changed in its verify and in one ad-map mapping, not in
+its plan. (a) `timing_words` checks "no worse than before": a segment that spelled still spells, a
+trimmed one spells, and one that did not spell before the cut is counted in `unspelled_before`, not
+failed. (b) `_range_after_cut` ends a range that ran to the old body's end at the new body's end
+(item 503's final newline). `deleted` also builds its query from the schema. The module, `asr_loops`
+and the list are identical from 575429d0b to 2707941af. Re-run at 575429d0b, read-only on
+`rhx_clone_rebuild4`, from the same loops files:
+
+- `predict_0085.py`: output identical to 60bb313b3's. Untranscribed entries 30; raw 881, 56,
+  3,189; ad-free 875, 54, 3,164; evidence over a cut 8.
+- `removed_check.py`: stretch words 6,890, removed 6,891.
+- `reconcile_0085.py`: `RECONCILE: PASS`.
+
+Every bar-2 integer equals the bar. The gate measures 575429d0b plus this registration.
+
 ### Not covered by these bars
 
 - Prod: its rows, its installed packages and its enrichment profile. The apply-time refusals
