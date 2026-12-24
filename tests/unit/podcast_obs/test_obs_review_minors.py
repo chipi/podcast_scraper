@@ -4,7 +4,8 @@
   rows decodes to tens of MB before the byte cap is looked at. The read asks for ``identity``.
 - The connect, read and pool waits are each the remaining deadline, spelled out.
 - ``traces_by_run`` says how many of the traces it found its second query did not count.
-- ``_clamp`` takes None or a non-number.
+- ``_clamp`` takes None or a non-number; ``events``, ``recent_logs`` and ``cost_rollup`` refuse a
+  window that is not a duration, as the trace tools do.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import contextlib
 import time
 import tracemalloc
 import zlib
-from typing import Any, Iterator, List
+from typing import Any, Callable, Iterator, List
 
 import httpx
 import pytest
@@ -155,7 +156,7 @@ def test_no_trace_found_reads_zero(monkeypatch) -> None:
     assert _by_run(monkeypatch, found=0, counted=0)["not_counted"] == 0
 
 
-# --- 4. limit that is not a number -----------------------------------------------------------
+# --- 4. limit that is not a number; window on the log tools ----------------------------------
 
 
 @pytest.mark.parametrize("bad", [None, "many", [], {}, float("nan"), float("inf")], ids=repr)
@@ -173,3 +174,30 @@ def test_a_limit_that_is_not_a_number_still_reports_limit_hit(monkeypatch) -> No
     _fake_ndjson(monkeypatch, lambda q: rows)
     nothing: Any = None
     assert victoria.traces_recent(_T, "s", limit=nothing)["data"]["limit_hit"] is True
+
+
+BAD_WINDOWS = ["1h; drop", "h", "5", "1 h", "-1h", "1H", "1h\n", "", "1hh"]
+LOG_TOOLS: List[tuple[str, Callable[[str], dict]]] = [
+    ("events", lambda w: victoria.events(_LOGS, "pipeline_stage", window=w)),
+    ("recent_logs", lambda w: victoria.recent_logs(_LOGS, window=w)),
+    ("cost_rollup", lambda w: victoria.cost_rollup(_LOGS, window=w)),
+]
+
+
+@pytest.mark.parametrize("window", BAD_WINDOWS)
+@pytest.mark.parametrize(("name", "call"), LOG_TOOLS, ids=[n for n, _ in LOG_TOOLS])
+def test_the_log_tools_refuse_a_window_that_is_not_a_duration(
+    monkeypatch, name: str, call: Callable[[str], dict], window: str
+) -> None:
+    seen = _fake_ndjson(monkeypatch, lambda q: [])
+    result = call(window)
+    assert result["ok"] is False and "invalid window" in result["error"] and not seen
+
+
+@pytest.mark.parametrize("window", ["30s", "15m", "24h", "7d", "2w"])
+@pytest.mark.parametrize(("name", "call"), LOG_TOOLS, ids=[n for n, _ in LOG_TOOLS])
+def test_the_log_tools_take_a_duration_window(
+    monkeypatch, name: str, call: Callable[[str], dict], window: str
+) -> None:
+    seen = _fake_ndjson(monkeypatch, lambda q: [])
+    assert call(window)["ok"] and f"_time:{window}" in seen[0]["query"]
