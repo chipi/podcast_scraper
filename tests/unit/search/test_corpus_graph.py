@@ -150,6 +150,46 @@ def test_typed_neighbors_unknown_returns_empty(tmp_path):
     assert g.typed_neighbors("insight:i1", "NO_SUCH_TYPE") == []
 
 
+def _graph_with_layer(tmp_path, monkeypatch, layer):
+    """The corpus graph with an extension's graph layer (the GI hook, Common's) yielding
+    ``layer``; the KG file names no show, so the layer holds the episode's only show link."""
+    import dataclasses
+
+    from podcast_scraper import builtin_read_hooks
+    from podcast_scraper.extensions import Extension, use_extensions
+    from podcast_scraper.read_hooks import ReadHooks
+
+    monkeypatch.setattr(
+        builtin_read_hooks,
+        "BUILTIN",
+        dataclasses.replace(builtin_read_hooks.BUILTIN, graph_artifacts=None),
+    )
+    (tmp_path / "ep1.kg.json").write_text(json.dumps(_KG))
+    hooks = ReadHooks(name="ext", graph_artifacts=lambda *_a, **_k: [("gi", layer)])
+    with use_extensions([Extension(name="ext", read_hooks=hooks)]):
+        return CorpusGraph.build(tmp_path)
+
+
+def test_a_gi_3_1_layers_item_edge_is_read_as_has_item(tmp_path, monkeypatch):
+    """A GI 3.1 file names the show-to-episode edge HAS_EPISODE; the graph reads it by GI 4.0
+    and KG 3.0's HAS_ITEM (batch 4 item 70), so the episode keeps its show."""
+    layer = json.loads(json.dumps(_GI))
+    g = _graph_with_layer(tmp_path, monkeypatch, layer)
+    assert g.typed_neighbors("episode:e1", "HAS_ITEM") == ["podcast:show1"]
+    assert g.typed_neighbors("episode:e1", "HAS_EPISODE") == []
+    assert layer == _GI
+
+
+def test_a_gi_4_0_layers_item_edge_is_kept(tmp_path, monkeypatch):
+    layer = json.loads(json.dumps(_GI))
+    layer["schema_version"] = "4.0"
+    for edge in layer["edges"]:
+        if edge["type"] == "HAS_EPISODE":
+            edge["type"] = "HAS_ITEM"
+    g = _graph_with_layer(tmp_path, monkeypatch, layer)
+    assert g.typed_neighbors("episode:e1", "HAS_ITEM") == ["podcast:show1"]
+
+
 # --- #852: identity_map collapses cross-episode variant nodes -------------------
 
 
