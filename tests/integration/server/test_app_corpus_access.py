@@ -41,8 +41,9 @@ def test_corpus_root_503_when_unconfigured() -> None:
 
 def test_load_json_artifact_reads_dict(tmp_path: Path) -> None:
     (tmp_path / "metadata").mkdir()
-    (tmp_path / "metadata" / "x.kg.json").write_text(json.dumps({"a": 1}), encoding="utf-8")
-    assert load_json_artifact(tmp_path, "metadata/x.kg.json") == {"a": 1}
+    # A plain JSON file: a ``.kg.json`` is read as KG 3.0 (test_kg_read_view, batch 4 item 70).
+    (tmp_path / "metadata" / "x.json").write_text(json.dumps({"a": 1}), encoding="utf-8")
+    assert load_json_artifact(tmp_path, "metadata/x.json") == {"a": 1}
 
 
 def test_load_json_artifact_blank_relpath_is_none(tmp_path: Path) -> None:

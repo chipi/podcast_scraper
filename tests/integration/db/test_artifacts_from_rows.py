@@ -353,9 +353,9 @@ def test_the_corpus_graph_from_rows_is_the_graph_from_the_files_with_the_corpus_
     layer whether or not Common is installed.
 
     The fixture's KG files predate the writer's shape (kg/v3.py): they have no Source node, so the
-    rows' graph has, beyond the files', each show's source node and its HAS_ITEM (read as
-    HAS_EPISODE) edges, and an episode's ``published_at`` carries its UTC offset (and its read-view
-    copy ``publish_date``). Those are taken off; nothing else of the KG layer may differ.
+    rows' graph has, beyond the files', each show's source node and its HAS_ITEM edges, and an
+    episode's ``published_at`` carries its UTC offset. Those are taken off; nothing else of the KG
+    layer may differ.
 
     A topic its items spell differently (one CADR-003 id from two labels) is shown by its entities
     row, which the files do not hold: the files' graph is given the same spellings."""
@@ -395,14 +395,12 @@ def test_the_corpus_graph_from_rows_is_the_graph_from_the_files_with_the_corpus_
         rows["nodes"].pop(nid)
         rows["typed"].pop(nid, None)
     for nid, adj in rows["typed"].items():
-        # The read view names HAS_ITEM as KG 2's HAS_EPISODE (kg/read_view.py).
-        rows["typed"][nid] = [(n, t) for n, t in adj if not (t == "HAS_EPISODE" and n in sources)]
+        rows["typed"][nid] = [(n, t) for n, t in adj if not (t == "HAS_ITEM" and n in sources)]
     rows["typed"] = {k: v for k, v in rows["typed"].items() if v}
     for state in (files, rows):
         for nid, (ntype, payload, _layers) in state["nodes"].items():
             if ntype == "episode":
                 payload.pop("published_at", None)
-                payload.pop("publish_date", None)
     differ = [
         (part, key, files[part].get(key), rows[part].get(key))
         for part in ("nodes", "typed")

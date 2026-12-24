@@ -63,8 +63,8 @@ def _fixture_graph() -> _FakeGraph:
         ("insight:1", "org:acme", "MENTIONS"),
         ("episode:e1", "insight:1", "HAS_INSIGHT"),
         ("episode:e2", "insight:2", "HAS_INSIGHT"),
-        ("podcast:show1", "episode:e1", "HAS_EPISODE"),
-        ("podcast:show2", "episode:e2", "HAS_EPISODE"),
+        ("podcast:show1", "episode:e1", "HAS_ITEM"),
+        ("podcast:show2", "episode:e2", "HAS_ITEM"),
     ]
     return _FakeGraph(nodes, edges)
 
