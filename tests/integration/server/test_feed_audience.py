@@ -229,9 +229,7 @@ def test_a_refused_projections_build_is_a_warning_naming_the_feed(
     rows: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     from podcast_scraper.db import projections
-    from podcast_scraper.server.routes import feed_audience
 
-    monkeypatch.setattr(feed_audience, "_RETRY_WAITS", (0.0, 0.0), raising=False)
     monkeypatch.setattr(projections, "after_batch", lambda: "lease_refused")
     with caplog.at_level("WARNING"):
         assert _put(rows, "public").status_code == 200
@@ -252,7 +250,6 @@ def test_flips_under_a_held_lease_end_with_the_last_flip_built(
     from podcast_scraper.db import projections
     from podcast_scraper.server.routes import feed_audience
 
-    monkeypatch.setattr(feed_audience, "_RETRY_WAITS", (0.0,), raising=False)
     state = {"flips": 0}
     lease = threading.Lock()
     first_build_holds = threading.Event()
@@ -290,22 +287,6 @@ def test_flips_under_a_held_lease_end_with_the_last_flip_built(
     assert built[0] == 1
     assert built[-1] == 5, f"the last flip was never built: {built}"
     assert len(built) <= 2, f"the flips were not coalesced: {built}"
-
-
-def test_a_build_refused_by_another_holder_is_retried_not_dropped(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    """A batch's own build (another process) can hold the lease too: wait and build again."""
-    from podcast_scraper.db import projections
-    from podcast_scraper.server.routes import feed_audience
-
-    monkeypatch.setattr(feed_audience, "_RETRY_WAITS", (0.0, 0.0), raising=False)
-    outcomes = iter(["lease_refused", "lease_refused", "published"])
-    monkeypatch.setattr(projections, "after_batch", lambda: next(outcomes))
-    with caplog.at_level("WARNING"):
-        feed_audience._rebuild_projections(_FEED, "public")
-    assert next(outcomes, "drained") == "drained"
-    assert not [r for r in caplog.records if r.levelname == "WARNING"]
 
 
 def test_an_unpublished_show_is_gone_from_the_very_next_public_read(rows: Path) -> None:

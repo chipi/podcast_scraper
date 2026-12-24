@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import logging
 import threading
-import time
 from pathlib import Path
 from typing import Any, Dict, Literal
 
@@ -41,10 +40,6 @@ from podcast_scraper.server.routes.feed_overrides import _audit, _PATH_DOC, _roo
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["feeds"])
-
-#: Seconds to wait before each retry of a build another holder's lease refused (a batch's own
-#: build, in the pipeline's process). The last refusal is the WARNING.
-_RETRY_WAITS = (2.0, 5.0, 10.0)
 
 # Flips while a build runs coalesce (batch 4 item 43): the rehearsal's five flips 3 s apart got one
 # build, the other four refused by its lease, and the counts missed the last flip until the next
@@ -128,6 +123,8 @@ def _rebuild_projections(url: str, after: str) -> None:
     the feed, so counts that still miss (or still include) it are visible (database, 2026-12-10).
     Flips while this process builds coalesce into one more build (``_flips``)."""
     global _building
+    from podcast_scraper.db import projections
+
     with _flips_lock:
         _flips[url] = after
         if _building:
@@ -142,7 +139,7 @@ def _rebuild_projections(url: str, after: str) -> None:
                     return
                 flipped = dict(_flips)
                 _flips.clear()
-            outcome = _build_retrying()
+            outcome = projections.after_batch()
             if outcome not in ("published", "unchanged"):
                 for feed, audience in flipped.items():
                     logger.warning(
@@ -157,19 +154,6 @@ def _rebuild_projections(url: str, after: str) -> None:
         with _flips_lock:
             _building = False
         raise
-
-
-def _build_retrying() -> str:
-    """One build; refused by another holder's lease, wait (``_RETRY_WAITS``) and build again."""
-    from podcast_scraper.db import projections
-
-    outcome = projections.after_batch()
-    for wait in _RETRY_WAITS:
-        if outcome != "lease_refused":
-            break
-        time.sleep(wait)
-        outcome = projections.after_batch()
-    return outcome
 
 
 @router.put("/feeds/audience")
