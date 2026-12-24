@@ -1143,3 +1143,43 @@ def test_a_topic_0066_re_ids_moves_its_index_rows_and_interest_key_with_no_new_e
     interest = _interest(engine)
     assert "topic:trails" in interest and "topic:trails-old" not in interest
     assert len(interest["topic:trails"]) == 2
+
+
+class _Probe(str):
+    """An ``episode_id`` equal to the row's own, that a weak reference can follow."""
+
+
+def test_the_walks_metadata_is_released_before_the_news_build(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The walk's per-document metadata (about 550 MiB on rhx's 793,033 rows, 2026-12-24) is not
+    held while the news build embeds and writes: by then nothing references any row it read."""
+    import gc
+    import weakref
+
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    probes: List[Any] = []
+    item_docs = two_tier_rows.item_docs_from_rows
+
+    def probed(*a: Any, **kw: Any) -> Any:
+        rows = item_docs(*a, **kw)
+        for _doc_id, _text, meta in rows:
+            if isinstance(meta.get("episode_id"), str):
+                meta["episode_id"] = _Probe(meta["episode_id"])
+                probes.append(weakref.ref(meta["episode_id"]))
+        return rows
+
+    alive: List[int] = []
+    build_news = two_tier_rows._build_news_rows
+
+    def counted_news(*a: Any, **kw: Any) -> Any:
+        gc.collect()
+        alive.append(sum(1 for ref in probes if ref() is not None))
+        return build_news(*a, **kw)
+
+    monkeypatch.setattr(two_tier_rows, "item_docs_from_rows", probed)
+    monkeypatch.setattr(two_tier_rows, "_build_news_rows", counted_news)
+    _build(engine, root, lance, _Embed())
+    assert probes
+    assert alive == [0]

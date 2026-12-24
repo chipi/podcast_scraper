@@ -509,6 +509,49 @@ def build_two_tier_index_from_rows(
     as the file build does, a re-indexed item whose metadata path the backbone delta called
     unchanged (``backbone_disagreements``, observational). Nothing is read from ``corpus_dir``;
     the entry points still pass it."""
+    # The podcast walk runs in its own frame, so what it held (every document's metadata, about
+    # 550 MiB on rhx's 793,033 rows) is released before the news build (measured 2026-12-24).
+    stats, backend = _build_podcast_rows(
+        corpus_dir,
+        lance_path,
+        engine=engine,
+        model_id=model_id,
+        target_tokens=target_tokens,
+        overlap_tokens=overlap_tokens,
+        embed_dim=embed_dim,
+        allow_download=allow_download,
+        drop_existing=drop_existing,
+        upsert_batch_size=upsert_batch_size,
+        embed=embed,
+        limit_episodes=limit_episodes,
+        backbone_changed_relpaths=backbone_changed_relpaths,
+    )
+    from podcast_scraper.search.news_index import news_index_rows_from_rows
+
+    with engine.connect() as conn:
+        news, topics = news_index_rows_from_rows(conn)
+    _build_news_rows(backend, lance_path, news, topics, model_id, allow_download)
+    return stats
+
+
+def _build_podcast_rows(
+    corpus_dir: str | Path,
+    lance_path: str | Path,
+    *,
+    engine: Engine,
+    model_id: str,
+    target_tokens: int,
+    overlap_tokens: int,
+    embed_dim: Optional[int],
+    allow_download: bool,
+    drop_existing: bool,
+    upsert_batch_size: int,
+    embed: Optional[Embed],
+    limit_episodes: Optional[int],
+    backbone_changed_relpaths: Optional[Set[str]],
+) -> Tuple[TwoTierIndexStats, Any]:
+    """:func:`build_two_tier_index_from_rows` up to its news build: the walk, the finalize, and a
+    full walk's interest index and host facts. Returns the counts and the backend it opened."""
     _require_insight_rows_hook(engine)
     clear_reason, pre_existing_tiers = _plan_reindex_clear(Path(lance_path), drop_existing)
     clear_requested = bool(clear_reason)
@@ -658,12 +701,7 @@ def build_two_tier_index_from_rows(
             logger.warning(
                 "two-tier index (rows): host facts not stored; the stored row stays", exc_info=True
             )
-    from podcast_scraper.search.news_index import news_index_rows_from_rows
-
-    with engine.connect() as conn:
-        news, topics = news_index_rows_from_rows(conn)
-    _build_news_rows(writer.backend, lance_path, news, topics, model_id, allow_download)
-    return stats
+    return stats, writer.backend
 
 
 def config_build_settings(cfg: Any) -> Dict[str, Any]:
