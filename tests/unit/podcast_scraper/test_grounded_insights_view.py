@@ -111,8 +111,25 @@ def _write(tmp_path: Path, gi: Dict[str, Any]) -> Path:
 
 
 def test_a_3_1_file_is_returned_as_is(v3: Dict[str, Any]) -> None:
-    assert not is_gi_v4(v3)
-    assert gi_read_view(v3) is v3
+    plain = copy.deepcopy(v3)
+    plain["edges"] = [e for e in plain["edges"] if e["type"] != "HAS_EPISODE"]
+    assert not is_gi_v4(plain)
+    assert gi_read_view(plain) is plain
+
+
+def test_a_3_1_files_item_edge_reads_as_has_item_and_nothing_else_changes(
+    v3: Dict[str, Any],
+) -> None:
+    """The readers take GI 4.0's item edge name, KG 3.0's too (batch 4 item 70)."""
+    before = copy.deepcopy(v3)
+    view = gi_read_view(v3)
+    assert v3 == before
+    expected = copy.deepcopy(v3)
+    for edge in expected["edges"]:
+        if edge["type"] == "HAS_EPISODE":
+            edge["type"] = "HAS_ITEM"
+    assert view == expected
+    assert any(e["type"] == "HAS_ITEM" for e in view["edges"])
 
 
 def test_the_view_never_mutates_the_file(v4: Dict[str, Any]) -> None:
@@ -125,7 +142,9 @@ def test_a_4_0_file_reads_every_3_1_name(v3: Dict[str, Any], v4: Dict[str, Any])
     view = gi_read_view(v4)
     assert view["episode_id"] == v3["episode_id"]
     assert sorted(n["type"] for n in view["nodes"]) == sorted(n["type"] for n in v3["nodes"])
-    assert sorted(e["type"] for e in view["edges"]) == sorted(e["type"] for e in v3["edges"])
+    assert sorted(e["type"] for e in view["edges"]) == sorted(
+        e["type"] for e in gi_read_view(v3)["edges"]
+    )
     old = {n["id"]: n["properties"] for n in v3["nodes"]}
     for node in view["nodes"]:
         if node["type"] in ("Quote", "Insight", "Episode"):
@@ -164,10 +183,10 @@ def test_enricher_publish_date_matches(
     assert date(v4) == date(v3) == "2025-07-03T00:00:00"
 
 
-def test_completeness_sees_has_episode(tmp_path: Path, v4: Dict[str, Any]) -> None:
+def test_completeness_sees_has_item(tmp_path: Path, v4: Dict[str, Any]) -> None:
     _write(tmp_path, v4)
     edge_types, seen = _collect_edge_types(tmp_path)
-    assert seen == 1 and "HAS_EPISODE" in edge_types
+    assert seen == 1 and "HAS_ITEM" in edge_types
 
 
 def test_server_loader_views_gi_files_only(
@@ -189,7 +208,7 @@ def test_graph_feed_views_the_gi_layer(monkeypatch: pytest.MonkeyPatch, v4: Dict
         read_hooks, "_owner", lambda name: (lambda corpus_dir, validate: iter([("gi", v4)]))
     )
     ((source, data),) = list(read_hooks.graph_artifacts(Path(".")))
-    assert source == "gi" and any(e["type"] == "HAS_EPISODE" for e in data["edges"])
+    assert source == "gi" and any(e["type"] == "HAS_ITEM" for e in data["edges"])
 
 
 def test_show_episodes_match(v3: Dict[str, Any], v4: Dict[str, Any]) -> None:
@@ -198,7 +217,7 @@ def test_show_episodes_match(v3: Dict[str, Any], v4: Dict[str, Any]) -> None:
         graph._ingest(gi, "gi")
         return [(r.id, r.type) for r in relational_queries.episodes_of(graph, show)]
 
-    old = episodes(v3, _OLD_SHOW)
+    old = episodes(gi_read_view(v3), _OLD_SHOW)
     assert old and episodes(gi_read_view(v4), _NEW_SHOW) == old
 
 

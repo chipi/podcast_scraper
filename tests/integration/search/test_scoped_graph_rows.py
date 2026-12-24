@@ -75,7 +75,6 @@ def _served_articles_kg() -> Iterator[Dict[str, Any]]:
     from podcast_scraper.db import intents
     from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
-    from podcast_scraper.kg.corpus import kg_read_view
 
     with read_connection(corpus_ro_engine()) as conn:
         ids = sorted(
@@ -85,7 +84,7 @@ def _served_articles_kg() -> Iterator[Dict[str, Any]]:
         built = kg_artifacts_from_rows(conn, ids)
     for item_id in ids:
         if item_id in built:
-            yield kg_read_view(built[item_id])
+            yield built[item_id]
 
 
 def _whole(root: Path) -> CorpusGraph:

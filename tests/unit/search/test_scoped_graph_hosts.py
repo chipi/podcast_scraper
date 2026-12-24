@@ -18,6 +18,7 @@ from typing import Any, Dict, List
 
 import pytest
 
+from podcast_scraper.kg.as_v3 import kg_as_v3
 from podcast_scraper.search import relational_queries as rq
 from podcast_scraper.search.corpus_graph import CorpusGraph
 from podcast_scraper.search.scoped_graph import assemble, host_facts_of, HostFacts
@@ -27,6 +28,11 @@ pytestmark = pytest.mark.unit
 
 
 def _docs() -> Dict[str, Dict[str, Any]]:
+    """The files, each read as KG 3.0: the shape the rows give the scoped graph (item 70)."""
+    return {name: kg_as_v3(doc) for name, doc in _files().items()}
+
+
+def _files() -> Dict[str, Dict[str, Any]]:
     return {
         "u1": _kg(
             "u1", "person:katie-martin", "Katie Martin", guest_id="person:rob", guest_name="Rob"
@@ -40,7 +46,7 @@ def _docs() -> Dict[str, Dict[str, Any]]:
 
 
 def _whole(tmp_path: Path) -> CorpusGraph:
-    for name, doc in _docs().items():
+    for name, doc in _files().items():
         (tmp_path / f"{name}.kg.json").write_text(json.dumps(doc))
     return CorpusGraph.build(tmp_path, derive_speaker_links=True, reconcile_hosts=True)
 
@@ -150,11 +156,11 @@ def test_a_voice_the_show_cannot_name_carries_the_whole_shows_note_in_a_scope_of
     for name, doc in docs.items():
         (tmp_path / f"{name}.kg.json").write_text(json.dumps(doc))
     whole = CorpusGraph.build(tmp_path, derive_speaker_links=True, reconcile_hosts=True)
-    facts = host_facts_of(list(docs.values()), {}, None)
+    facts = host_facts_of([kg_as_v3(d) for d in docs.values()], {}, None)
     assert facts.notes and not facts.merges
 
     scoped = assemble(
-        [docs["u3"]],
+        [kg_as_v3(docs["u3"])],
         [],
         identity_map=None,
         people=None,
@@ -179,15 +185,19 @@ def _on_show(doc: Dict[str, Any], show: str, title: str) -> Dict[str, Any]:
 def _unhedged_voice() -> Dict[str, Dict[str, Any]]:
     """Two Unhedged episodes whose host voice no episode names: the show's note."""
     return {
-        "u3": _kg("u3", "person:speaker-03", "SPEAKER_03", guest_id="person:sam", guest_name="Sam"),
-        "u5": _kg("u5", "person:speaker-03", "SPEAKER_03", guest_id="person:ana", guest_name="Ana"),
+        "u3": kg_as_v3(
+            _kg("u3", "person:speaker-03", "SPEAKER_03", guest_id="person:sam", guest_name="Sam")
+        ),
+        "u5": kg_as_v3(
+            _kg("u5", "person:speaker-03", "SPEAKER_03", guest_id="person:ana", guest_name="Ana")
+        ),
     }
 
 
 def _another_shows_voice() -> Dict[str, Any]:
     """An episode of another public show whose host voice has the same unnamed id."""
     doc = _kg("p1", "person:speaker-03", "SPEAKER_03", guest_id="person:lee", guest_name="Lee")
-    return _on_show(doc, "podcast:other", "Other Show")
+    return kg_as_v3(_on_show(doc, "podcast:other", "Other Show"))
 
 
 def test_a_shows_note_is_not_put_on_another_shows_voice_after_it_is_unpublished() -> None:

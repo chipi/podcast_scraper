@@ -3,6 +3,7 @@
 import unittest
 from pathlib import Path
 
+from podcast_scraper.kg.as_v3 import kg_as_v3
 from podcast_scraper.kg.corpus import (
     build_embedding_document_for_kg_node,
     entity_rollup,
@@ -63,7 +64,8 @@ class TestKgCorpus(unittest.TestCase):
         )
         validate_artifact(a1, strict=True)
         validate_artifact(a2, strict=True)
-        loaded = [(Path("a.kg.json"), a1), (Path("b.kg.json"), a2)]
+        # As the CLI loads them: KG 3.0 (``iter_kg_artifacts``; batch 4 item 70).
+        loaded = [(Path("a.kg.json"), kg_as_v3(a1)), (Path("b.kg.json"), kg_as_v3(a2))]
         rows = entity_rollup(loaded, min_episodes=1, output_dir=None)
         pat = next((r for r in rows if r["name"] == "Pat"), None)
         self.assertIsNotNone(pat)
@@ -115,9 +117,10 @@ class TestKgCorpus(unittest.TestCase):
 
     def test_inspect_summary_shape(self) -> None:
         art = build_artifact("e:9", "x", podcast_id="p", episode_title="Nine")
-        s = inspect_summary(art)
+        s = inspect_summary(kg_as_v3(art))
         self.assertEqual(s["episode_id"], "e:9")
-        self.assertIn("Episode", s["nodes_by_type"])
+        # KG 3.0's name for the episode node (batch 4 item 70).
+        self.assertIn("ContentItem", s["nodes_by_type"])
 
     # RFC-097 v2.0: typed Person + Organization branches in inspect_summary,
     # build_embedding_document_for_kg_node, and entity_rollup.
@@ -204,7 +207,7 @@ class TestKgCorpus(unittest.TestCase):
             ],
             "edges": [],
         }
-        rows = entity_rollup([(Path("e.kg.json"), art)], min_episodes=1, output_dir=None)
+        rows = entity_rollup([(Path("e.kg.json"), kg_as_v3(art))], min_episodes=1, output_dir=None)
         kinds_by_name = {r["name"]: r["entity_kind"] for r in rows}
         self.assertEqual(kinds_by_name.get("Maya"), "person")
         self.assertEqual(kinds_by_name.get("Singletrack Sessions"), "organization")

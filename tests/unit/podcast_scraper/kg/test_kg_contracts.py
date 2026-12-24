@@ -3,6 +3,7 @@
 import unittest
 from pathlib import Path
 
+from podcast_scraper.kg.as_v3 import kg_as_v3
 from podcast_scraper.kg.contracts import (
     build_kg_corpus_bundle_output,
     build_kg_entity_rollup_output,
@@ -28,7 +29,8 @@ class TestKgContracts(unittest.TestCase):
             podcast_id="p:1",
             episode_title="Title",
         )
-        out = build_kg_inspect_output(art, artifact_path=Path("metadata") / "x.kg.json")
+        # As the CLI loads it: KG 3.0 (batch 4 item 70).
+        out = build_kg_inspect_output(kg_as_v3(art), artifact_path=Path("metadata") / "x.kg.json")
         self.assertIsInstance(out, KgInspectOutput)
         self.assertEqual(out.episode_id, "ep:c1")
         self.assertTrue(str(out.artifact_path or "").endswith("x.kg.json"))
@@ -80,7 +82,7 @@ class TestKgContracts(unittest.TestCase):
             episode_title="Title",
             detected_hosts=["Host A"],
         )
-        loaded = [(Path("metadata/x.kg.json"), art)]
+        loaded = [(Path("metadata/x.kg.json"), kg_as_v3(art))]
         rows = entity_rollup(loaded, min_episodes=1)
         er = build_kg_entity_rollup_output(rows)
         self.assertIsInstance(er, KgEntityRollupOutput)

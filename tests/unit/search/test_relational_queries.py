@@ -134,8 +134,8 @@ def graph() -> FakeGraph:
         ("insight:1", "org:acme", "MENTIONS"),
         ("episode:e1", "insight:1", "HAS_INSIGHT"),
         ("episode:e2", "insight:2", "HAS_INSIGHT"),
-        ("podcast:show1", "episode:e1", "HAS_EPISODE"),
-        ("podcast:show2", "episode:e2", "HAS_EPISODE"),
+        ("podcast:show1", "episode:e1", "HAS_ITEM"),
+        ("podcast:show2", "episode:e2", "HAS_ITEM"),
     ]
     return FakeGraph(nodes, edges)
 
@@ -495,8 +495,8 @@ def test_show_sources_give_each_show_kg_source_id_and_title() -> None:
             "episode:n1": ("episode", {}),
         },
         [
-            ("podcast:the-daily", "episode:d1", "HAS_EPISODE"),
-            ("podcast:no-feed", "episode:n1", "HAS_EPISODE"),
+            ("podcast:the-daily", "episode:d1", "HAS_ITEM"),
+            ("podcast:no-feed", "episode:n1", "HAS_ITEM"),
         ],
     )
     out = show_sources(g, ["podcast:the-daily", "podcast:no-feed", "feed-x"])

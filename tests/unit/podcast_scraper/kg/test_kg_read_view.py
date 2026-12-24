@@ -143,9 +143,15 @@ def test_the_enricher_loader_matches(
 def test_the_server_loader_views_kg_files(
     tmp_path: Path, v2: Dict[str, Any], v3: Dict[str, Any]
 ) -> None:
-    _write(tmp_path, v3)
-    got = load_json_artifact(tmp_path, "metadata/p14_e03.kg.json")
-    assert got is not None and got["episode_id"] == v2["episode_id"]
+    # Both forms are served as KG 3.0, the form the rows serve (batch 4 item 70).
+    _write(tmp_path / "a", v2)
+    _write(tmp_path / "b", v3)
+    a = load_json_artifact(tmp_path / "a", "metadata/p14_e03.kg.json")
+    b = load_json_artifact(tmp_path / "b", "metadata/p14_e03.kg.json")
+    assert a is not None and b is not None
+    assert a["item_id"] == b["item_id"] == v2["episode_id"]
+    assert sorted(n["type"] for n in a["nodes"]) == sorted(n["type"] for n in b["nodes"])
+    assert sorted(e["type"] for e in a["edges"]) == sorted(e["type"] for e in b["edges"])
 
 
 def test_show_episodes_match(v2: Dict[str, Any], v3: Dict[str, Any]) -> None:
@@ -154,5 +160,6 @@ def test_show_episodes_match(v2: Dict[str, Any], v3: Dict[str, Any]) -> None:
         graph._ingest(kg, "kg")
         return [(r.id, r.type) for r in relational_queries.episodes_of(graph, _SHOW)]
 
-    old = episodes(v2)
-    assert old and episodes(kg_read_view(v3)) == old
+    # The graph reads KG 3.0: a 2.x file through the adapter, as its loader gives it (item 70).
+    old = episodes(kg_as_v3(v2))
+    assert old and episodes(v3) == old

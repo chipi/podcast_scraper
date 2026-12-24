@@ -228,7 +228,7 @@ def _kg_episode(
             {"id": host_id, "type": "Person", "properties": {"name": host_name, "role": role}},
         ],
         "edges": [
-            {"type": "HAS_EPISODE", "from": podcast_id, "to": episode_id},
+            {"type": "HAS_ITEM", "from": podcast_id, "to": episode_id},
             {"type": "MENTIONS", "from": host_id, "to": episode_id},
         ],
     }

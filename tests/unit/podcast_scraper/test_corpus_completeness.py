@@ -97,12 +97,13 @@ def test_complete_corpus_passes(tmp_path: Path):
 
 def test_missing_has_episode_fails_hard(tmp_path: Path):
     _write_index(tmp_path, LANCE_SCHEMA_VERSION)
-    _write_episode(tmp_path, "e1", ["MENTIONS_PERSON", "SPOKEN_BY"])  # no HAS_EPISODE
+    _write_episode(tmp_path, "e1", ["MENTIONS_PERSON", "SPOKEN_BY"])  # no item edge
     _write_enrichments(tmp_path)
     report = assess_completeness(tmp_path)
     assert not report.ok
     stages = [m.stage for m in report.missing_hard]
-    assert any("HAS_EPISODE" in s for s in stages)
+    # The item edge is named by GI 4.0's HAS_ITEM; a 3.1 file's HAS_EPISODE reads as it (item 70).
+    assert any("HAS_ITEM" in s for s in stages)
     assert "show_episodes" in {t for m in report.missing_hard for t in m.kills}
 
 
