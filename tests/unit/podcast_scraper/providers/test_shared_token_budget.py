@@ -320,3 +320,9 @@ def test_only_the_scrape_gate_and_the_kept_method_call_the_character_budget() ->
         "providers/openai/openai_provider.py",
         "workflow/stages/scraping.py",
     ]
+
+
+def test_a_window_the_reserves_alone_exhaust_clips_to_empty() -> None:
+    provider = _built("anthropic")
+    window = provider.served_context_tokens()
+    assert provider.clip_transcript_to_budget(_TEXT, response_tokens=window) == ""

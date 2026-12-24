@@ -138,7 +138,6 @@ class ExtensibleProvider(metaclass=_StageMethodsMeta):
         instruction_tokens: int = config_constants.GI_QUOTE_INSTRUCTION_TOKEN_RESERVE,
         label: str = "transcript",
         model: Optional[str] = None,
-        whole_when_exhausted: bool = False,
     ) -> str:
         """Clip *text* to what this deployment can actually hold, COUNTED where possible (#2050).
 
@@ -155,16 +154,12 @@ class ExtensibleProvider(metaclass=_StageMethodsMeta):
 
         Returns *text* unchanged when the served window is unknown: not knowing is self-correcting
         via the server's 400, whereas guessing is not. When the reserves alone exhaust the window
-        the answer is ``""``, or *text* unchanged with ``whole_when_exhausted``: the insight stage
-        of the providers whose character budget read 0 as unbounded keeps sending it whole (#195,
-        D3). Every cut logs one WARNING naming *label* and what was dropped.
+        the answer is ``""``. Every cut logs one WARNING naming *label* and what was dropped.
         """
         window = self.served_context_tokens(model)
         if not window:
             return text
         room = window - response_tokens - instruction_tokens
-        if room <= 0 and whole_when_exhausted:
-            return text
         clipped = self._clip_to_room(text, room, label=label, model=model)
         if len(clipped) < len(text or ""):
             logger.warning(
