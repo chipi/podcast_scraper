@@ -441,7 +441,34 @@ stale item (on `g87`, 1,249: the 734 and the items stale before 0087), not a one
 
 ## 8. Verdict
 
-_TODO_
+Two fresh reviewers (sonnet), 2026-12-24.
+
+The first, on §7's first measure: **NO-GO**. Bar 2's "every other table" and bar 6 were not
+measured, and the must-not-move hash left 7 columns out. The second measure (§6, §7) answers all three.
+
+The second, on both measures and the three `Operator accepted:` lines (review budget 10 minutes and
+60k tokens; it used about 45k): **GO**. Per bar: 1 PASS, the salience splits read after the apply and
+not inside the dry run; 2 PASS, compared across measures rather than in the apply's transaction (the
+in-transaction check is `verify_rows`); 3 PASS; 4 FAIL-ACCEPTED; 5 PASS; 6 PASS, a weak red (module
+absent) offset by the two killed mutants. Its open findings, for §10:
+
+- Medium: the prod runbook. Done below.
+- Low to medium: the projections census (which projection reads `insights`). The apply publishes no
+  build and changes no projection table (`cmp2.log`); after it the published build is stale against
+  the bumped `corpus_revision` until the next build.
+- Low: the enricher code that ran on `g87` is not pinned (Common moved during the measure).
+
+Gate report: re-run at the registration commit 62853987b on `g87` (rolled back, 4.2 s):
+`computed_class: full`, 3,130 rows of `insights`, `dirty: false`, `code_digest`
+`d71117332081171e68d045275ba1cb5141330aa62bf49ac35daf0cdff4c36fb9`, which equals
+`outcome_hook.migration_digest(UnquotedInsightsNotSurfaceableMigration())` on this tree. The first
+gate report (at 7ebd326a2) carried another digest, because the code 0087 imports moved on the branch
+since then, so it was not used. The report is beside this record as
+`0087_unquoted_insights_not_surfaceable.gate.json`.
+
+Verdict: GO
+
+**Outcome (2026-12-24):** the gate on `g87` (a copy of `rhx_clone_rebuild4`) at the registration commit 62853987b (clean tree), rolled back: `rows_changed` 3130, `code_digest` `d71117332081…`. `src/podcast_scraper/upgrade/outcomes/0087_unquoted_insights_not_surfaceable.json`, outcome 480e1caa6012ef73e233797df0f1e872a25dd797822c6797c1194d49c68fcaba.
 
 ## 9. Operator review
 
@@ -449,7 +476,22 @@ _TODO_
 
 ## 10. Before apply / deploy
 
-_TODO_
+0087 is registered. It is applied on prod at a release, as 0084 was (release b87eef2, migration
+run 65), on the operator's go given in the acting session's chat.
+
+1. Before the deploy, the prod session counts prod's rows with §2's baseline query, read-only. If they
+   differ from §2, the prod session writes down the prod numbers before the apply and compares the
+   apply's counts against them, not against the clone's.
+2. The apply runs as `migrator`. Its counts and verify go into §11, against
+   step 1's numbers.
+3. After the apply: the normal `enrich` command, as accepted, over every stale item. Nothing measured
+   what this run moves on prod: 0087 moves no enricher value (§7), but on `g87` the same command also
+   refreshed items stale before 0087 (56 values in each of the two insight enrichers). A corpus-scope
+   run also published `temporal_velocity` at Common's newer version (§7 side findings). §11 records
+   that run's outputs as a separate change, not as 0087's.
+4. Connections: the migrator role allows 2 connections on rhx. Prod's limit is not checked; the prod
+   session reads it before step 3.
+5. The projections rebuild at the release's next build; §11 notes the build id.
 
 ## 11. After apply / deploy
 
