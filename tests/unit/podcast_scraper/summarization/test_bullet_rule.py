@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from importlib import resources
 from typing import Optional
 
 import pytest
@@ -103,11 +104,23 @@ def test_the_staged_prompt_carries_the_rule_once_and_no_fixed_count(tokens: int,
 
 
 @pytest.mark.parametrize("provider", BUNDLE_PROVIDERS)
-@pytest.mark.parametrize("tokens, n", [(1_000, 4), (40_000, 8)])
+@pytest.mark.parametrize("tokens, n", [(1_000, 4), (10_000, 6), (40_000, 8)])
 def test_every_bundled_prompt_carries_the_same_rule(provider: str, tokens: int, n: int) -> None:
     user = _bundled(provider, tokens)
     assert user.count(MEASURED.format(n=n)) == 1
     assert "Aim for 6" not in user and "6-8" not in user
+
+
+def test_the_provider_list_is_the_bundled_templates_on_disk() -> None:
+    """The rule test above covers only the providers it names: a bundled template missing from
+    that list would carry an unchecked rule, and a listed name with no template renders shared's."""
+    prompts = resources.files("podcast_scraper.prompts")
+    on_disk = {
+        child.name
+        for child in prompts.iterdir()
+        if child.joinpath("summarization", "bundled_clean_summary_user_v1.j2").is_file()
+    }
+    assert set(BUNDLE_PROVIDERS) == on_disk
 
 
 def test_the_staged_prompt_is_todays_with_only_the_count_sentence_replaced() -> None:
