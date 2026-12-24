@@ -78,6 +78,7 @@ class Entry:
     new_sha256: str = ""
     latest_path: Optional[str] = None
     cold_sha256: str = ""
+    local_sha256: str = ""
 
 
 def _receipts_path(corpus_dir: str, name: str = RECEIPTS_FILE) -> str:
@@ -151,6 +152,12 @@ def _entries_for(
         if verdict is None:
             verdict = _stale_verdict(latest, cold.size, cold_key, backend, scratch_dir)
         status, reason, cold_sha = verdict
+        local_sha = ""
+        if status == STALE_LOCAL:
+            try:
+                local_sha = file_sha256(str(other))
+            except OSError as exc:
+                status, reason, cold_sha = REFUSED, f"the stale file cannot be read: {exc}", ""
         out.append(
             Entry(
                 guid,
@@ -164,6 +171,7 @@ def _entries_for(
                 reason=reason,
                 latest_path=str(latest) if latest else None,
                 cold_sha256=cold_sha,
+                local_sha256=local_sha,
             )
         )
     return out
@@ -278,6 +286,20 @@ def _stale_problem(entry: Entry, backend: Any, scratch_dir: str) -> Optional[str
         return "the plan names no stale file or no latest run's file"
     if os.path.abspath(path) == os.path.abspath(latest):
         return "the stale file is the latest run's file"
+    # The slow reads (hashes, a cold download) come first; the quick stat checks run last, so
+    # nothing slow sits between them and the delete.
+    try:
+        cold_sha = backend.sha256_of(entry.rel_key, scratch_dir)
+        latest_sha = file_sha256(latest)
+        stale_sha = file_sha256(path)
+    except (StorageBackendError, OSError) as exc:
+        return f"a sha256 could not be read: {exc}"
+    if not cold_sha or cold_sha != entry.cold_sha256:
+        return "cold changed since the listing (its sha256 is not the planned one)"
+    if latest_sha != cold_sha:
+        return "the latest run's file changed since the listing (its sha256 is not cold's)"
+    if stale_sha != entry.local_sha256:
+        return "the stale file changed since the listing (its sha256 is not the planned one)"
     before = backend.stat(entry.rel_key)
     if before is None:
         return "the cold object cannot be read"
@@ -285,15 +307,6 @@ def _stale_problem(entry: Entry, backend: Any, scratch_dir: str) -> Optional[str
         return "cold changed since the listing"
     if _size(latest) != before.size:
         return "the latest run's file changed since the listing (its size is not cold's)"
-    try:
-        cold_sha = backend.sha256_of(entry.rel_key, scratch_dir)
-        latest_sha = file_sha256(latest)
-    except (StorageBackendError, OSError) as exc:
-        return f"a sha256 could not be read: {exc}"
-    if not cold_sha or cold_sha != entry.cold_sha256:
-        return "cold changed since the listing (its sha256 is not the planned one)"
-    if latest_sha != cold_sha:
-        return "the latest run's file changed since the listing (its sha256 is not cold's)"
     if _size(path) != entry.local_size:
         return "the stale file changed since the listing"
     return None
@@ -319,7 +332,7 @@ def remove_stale(corpus_dir: str, backend: Any, entries: List[Entry]) -> List[En
                 "rel_key": entry.rel_key,
                 "removed_path": entry.local_path,
                 "removed_size": entry.local_size,
-                "removed_sha256": file_sha256(entry.local_path),
+                "removed_sha256": entry.local_sha256,
                 "latest_path": entry.latest_path,
                 "cold_sha256": entry.cold_sha256,
                 "removed_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),

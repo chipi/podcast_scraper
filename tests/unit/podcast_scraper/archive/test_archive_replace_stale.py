@@ -161,6 +161,14 @@ class TestRemoveStale:
         assert _b(entries).status == rp.REFUSED and "latest" in _b(entries).reason
         assert stale.exists() and _receipts(corpus) == []
 
+    def test_a_same_size_rewrite_of_the_stale_file_refuses(self, tmp_path) -> None:
+        corpus, backend, stale, _latest = _setup(tmp_path, cold=LATEST, latest=LATEST)
+        entries = rp.plan_replace(str(corpus), backend)
+        stale.write_bytes(STALE.upper())
+        rp.remove_stale(str(corpus), backend, entries)
+        assert _b(entries).status == rp.REFUSED and "stale file" in _b(entries).reason
+        assert stale.read_bytes() == STALE.upper() and _receipts(corpus) == []
+
     def test_a_stale_file_changed_since_the_plan_refuses(self, tmp_path) -> None:
         corpus, backend, stale, _latest = _setup(tmp_path, cold=LATEST, latest=LATEST)
         entries = rp.plan_replace(str(corpus), backend)
