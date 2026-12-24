@@ -877,9 +877,44 @@ C11 (eval's rules, built, predicted and tested before the dry run):
 
 Bars 1, 4 and 6-8 and the earlier amendments stand.
 
-**Pending Eval's restatement (2026-12-24):** C11 as built moves bar 2's integers (§4's C11
-amendment: 6,890 / 6,891; raw 881 / 56 / 3,189; ad-free 875 / 54 / 3,164; later rounds 10 on 7
-items). Bar 2 above names the pre-C11 values; it is Eval's to restate.
+**Bar 2, restated 2026-12-24 (eval, the operator's go in the eval chat), on the operator's two
+rulings in Public's chat (the 15 partial tails kept; item 3576's later-round stretch judged junk),
+before the clone dry run.** The dry run reproduces §4's amendment exactly:
+
+- stretch words 6,890, words removed 6,891;
+- raw 881 dropped, 56 trimmed, 3,189 renumbered; ad-free 875, 54, 3,164;
+- later rounds 10 on 7 items, per item as listed; timing words wholly cut 2,913;
+- untranscribed entries 32; the 2 insights and 7 quotes with 7 support, 1 attribution and 20
+  mention rows; ad maps written 134; evidence and chunks as listed; the enrichment stale set.
+
+Off by one, and the record comes back here. Rule 2's partial-tail count is 0 after the cut, and
+rule 1 lists 0 stretches across a join. Both are reported in the gate report.
+
+**Two more conditions for the gate report (eval, 2026-12-24):**
+
+1. Bar 3 stands at "flags 0 of the 134". Item 3576's 10-word remnant is under the 15-word
+   minimum, so it doesn't break bar 3. It is listed by id as the known residue in "Not covered by
+   these bars" below.
+2. Bar 5 needs both maps. `admap_273_both.py` is extended to 2974 before the dry run, not after,
+   and shows [start, end) plus "raw less it equals the ad-free body" for each.
+
+   Measured 2026-12-24 on rhx_clone_rebuild4 before the dry run (`admap_273_both.py`, read-only,
+   offsets and lengths only):
+
+   | Item | Map | [start, end) | Raw less them equals ad-free | Lengths | `source_length` / raw |
+   | --- | --- | --- | --- | --- | --- |
+   | 273 | stored | [0, 88) | no | 66,219 vs 66,213 | 65,977 / 66,307 |
+   | 273 | rebuilt | [0, 94) | yes | 66,213 vs 66,213 | 65,977 / 66,307 |
+   | 2974 | stored | none | yes | 59,390 vs 59,390 | 59,396 / 59,390 |
+   | 2974 | rebuilt | none | yes | 59,390 vs 59,390 | 59,396 / 59,390 |
+
+   The `source_length` column is the stored map's, before 0085 rewrites it.
+
+**Derived surfaces (database, 2026-12-24, the method's rule):** on the clone, 0074 and 0082
+changed 43 items' insights after the last enrichment build and nothing re-ran enrichment, which
+left 88 stale entries (batch 4 item 71). A record is not done until every derived surface is
+consistent, so §6 step 4 runs the enrichment for every item 0085 touches, and the verify after it
+checks that those items' recorded input fingerprints equal today's.
 
 ### Bars, measured on rhx_clone_rebuild4 before any prod step
 
@@ -942,6 +977,8 @@ items). Bar 2 above names the pre-C11 values; it is Eval's to restate.
   stretches is section 5 of ASR_HALLUCINATION.md, and later rounds were read by a person.
 - The search index and the 2 insight and 7 quote embeddings, left for the index step.
 - Item 80's map rebuild.
+- **Known residue, item 3576:** a 10-word remnant of its later-round stretch stays after the cut.
+  It is under the detector's 15-word minimum (`MIN_LOOP_WORDS`), so bar 3 does not flag it.
 
 ## 5. Acceptance
 
