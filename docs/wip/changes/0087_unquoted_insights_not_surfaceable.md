@@ -472,6 +472,8 @@ Verdict: GO
 
 **Outcome (2026-12-24, after the build_wait revert):** the revert changes modules in 0087's code digest closure (perf_cache, server.app, server.routes.search, server.build_wait), so the outcome was rebuilt. The gate on `rhx_clone_rebuild4` at 32deba206 (clean tree), rolled back, 7.4 s: `computed_class: full`, `rows_changed` 3130, `code_digest` `4ccecc6a0fc1…`. Outcome ebeb5add20e0e256ac1b0a69035356c3d494b5fafe8d379f7c557e6eade856a6. It replaces outcome 480e1caa.
 
+**Outcome (2026-12-24, after registering 0085): the registry is in the digest closure.** Registering 0085 moved 0087's code digest, so the outcome was rebuilt (Public, on Database's yes). The gate on `rhx_clone_rebuild4` at b8c523629 (clean tree), rolled back: `computed_class: full`, `rows_changed` 3130, `code_digest` `bee2c990c112…`. Outcome 179c00b51e610f0bc4496083c4e41c57c8645d86dbe2a5a0fd9c13a1dbb8733a. It replaces outcome ebeb5add.
+
 ## 9. Operator review
 
 _TODO_
