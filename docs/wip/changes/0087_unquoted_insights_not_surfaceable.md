@@ -171,7 +171,153 @@ _TODO_
 
 ## 7. Measure
 
-_TODO_
+Measured 2026-12-24 on the throwaway database `g87` (a copy with 0084 as its last applied migration; 177,079
+insights), as `migrator`, with the registration commit `b34a828bd` ("held, not pushed") on public
+`batch-4/public` at 380cd2f40. The measuring scripts are not in this repository (they load the private shared package by path); Database holds them unchanged with the logs. Logs under the session scratchpad
+(`.../scratchpad/`): `before.log`, `gate.log`, `dry.log`, `apply.log`, `after.log`, `undo.log`,
+`afterundo.log`, `enrich_dry_734.log`, `enrich_ep_734.log`, `enrich_ep_undo.log`, `enrich_ep_undo2.log`,
+`enrich_corpus_after.log`, and the `run/` directory (every measure as JSON).
+
+Commands (all from the worktree root; the URL is built in-process from rhx's secret file and never printed):
+
+| Step | Command | Result |
+| --- | --- | --- |
+| before | `measure.py before <run>` | 34.9 s; baseline table equal to §2; 177,079 insights |
+| gate | `run_0087.py gate <run>` (calls `corpus_change_gate.rows_gate`, as `--database-url` does; the URL stays off argv) | `computed_class: full`, 3,130 rows of `insights` written, verify ok, 7.0 s; "no row scoreboard registered: gated on the plan only" (the gate script registers none), so `gating_moves` is `{}` |
+| dry run | `run_0087.py dry <run>` | run 90, ok, 3,130 receipts, 734 items, verify ok, 4.8 s; a first dry run ran before it (its printer failed after the run was recorded) |
+| apply | `run_0087.py apply <run>` | run 91, ok, 3,130 receipts, 734 items, verify ok, 3.8 s, revision bumped |
+| undo | `run_0087.py undo <run>` | run 92, ok, 3,130 receipts restored, 51.5 s |
+
+`measure.py` and the dry run: a measure taken after the dry run equals the one before it in every number (the
+dry run is rolled back).
+
+### Counts against §4 (apply and dry run give the same)
+
+| number | predicted | measured |
+| --- | --- | --- |
+| insights_read | 3,226 | 3,226 |
+| insights_changed | 3,130 | 3,130 |
+| routing_changed | 3,085 | 3,085 |
+| surfaceable_changed | 3,130 | 3,130 |
+| items | 734 | 734 |
+| verify | ok | ok: "every served unquoted insight is stored not surfaceable" |
+| receipts by table | `insights` only | `insights`: 3,130 |
+
+Salience of the 3,130, before to after: tier 0 `drop` 0.1 to 0.0 (45); tier 2 `surface` 0.5667 to `connect` 0.4667
+(1,592); tier 3 `surface` 0.8 to `connect` 0.7 (1,492) and 1.0 to 0.7 (1). The 1.0 row is insight_id **165491**
+(`insight:0e8824891d9e34d8`, tier 3, ungrounded): now 0.7, `connect`, `surfaceable` false. Every one of the 3,130 has
+`surfaceable` false after.
+
+### Bars of §5a (before, after the apply)
+
+| bar | result | number |
+| --- | --- | --- |
+| 1. exact counts | PASS | the table above, no count off |
+| 2. quoted insights unchanged | PASS | 173,853 rows, full-row md5 `b16419d9...` before and after |
+| 2. must-not-move columns of all insights (insight_id, rank, visible, speaker_voice_type, tier, grounded, document_id, text) | PASS | 177,079 rows, md5 `57f5339b...` before and after |
+| 2. insights row count | PASS | 177,079 before and after |
+| 2. `insight_support`, `evidence`, `insight_attribution`, `insight_mentions` | PASS | rows and md5 of every row equal: 344,573 / 344,573 / 135,403 / 1,802,082 |
+| 2. attribution of the 3,130; mentions of the 3,130 | PASS | 0 and 0 attribution rows (no change possible); mentions 32,057 before and after |
+| 2. every other table except the receipts | not measured | see Not covered |
+| 3. `insight_shown` false for all 3,130, before and after | PASS | shown count 0 of 3,130 for viewer ADMIN and for PUBLIC, before and after (`db.graph.insight_shown`) |
+| 4. undo restores the pre-apply state | PASS | after the undo, the full-row md5 of all 177,079 insights is `4a0ac821...`, the before value; quoted, unquoted and must-not-move hashes, the four tables, the embeddings and the current fingerprints of the 734 all equal `before` |
+| 5. the 62 `insight` embeddings | PASS | 62 rows (join `embeddings.object_id = insights.natural_id`, `kind = 'insight'`), md5 `58bf8e0a...` before and after; 105 insight embeddings belong to all 3,226 unquoted insights |
+| 5. every enrichment output of the 734 carries the new input fingerprint | PASS, with a finding on the count | see below |
+| 5. every other item's outputs byte-identical | PASS | below |
+| 6. tests red then green | not run here | this measure ran the migration, not its tests |
+
+### Derived surfaces: enrichment
+
+The migration alone moved no enrichment row (`enrichment_outputs` md5 over 20,106 published rows equal before and after
+the apply). The input fingerprint (`staleness.item_input_fingerprint`) of the 734 items:
+
+- **732 changed, 2 did not.** The two (`0d6108b3-8435-4010-9141-b48f0145a86f`, `774dd005-8b31-4ba1-9549-b474011e8753`)
+  hold only tier 0 `drop` rows, and the GI document for the enrichers leaves `drop` rows out. §4 said the 734
+  items go stale; **it is 732**. The two stay current.
+- On `g87` before the migration 140 of the 734 were already stale (stored fingerprint not equal to the current one):
+  an earlier change, not 0087. 594 were current and 592 of those went stale through 0087.
+- `enrich --dry-run`, whole corpus, after the apply: `insight_density` and `insight_sentiment` stale 1,249 of 3,958
+  (`inputs_changed`); the 6 corpus-scope enrichers "not gated, a run redoes it whole"; `person_web` and `org_web`
+  `full_pass=3958`.
+
+Re-run for the 734 only: the enrichment CLI has no item filter (`--only` selects enrichers), and its staleness gate
+would take all 1,249. `enrich_g87.py` with `ONLY_ITEMS` limits the episode bundles the run walks to the 734; the
+publish carries every other item's output over (`db.enrichment_rows._carried`). Command: `enrich_g87.py <empty dir>
+--profile prod_dgx_full --only insight_density,insight_sentiment`. The first attempt failed at the publish
+(`too many connections for role "migrator"`: the role's limit is 2; nothing published); the pools are 1 with no
+overflow in the script. Result, run `ecd10a18`: status ok, 275.6 s, 732 items x 2 enrichers re-run, builds
+`insight_density` 118 and `insight_sentiment` 117 published (wall time 5m34).
+
+- every one of the 734 items carries the current input fingerprint in both enrichers' stored inputs map: 734 of 734;
+- every other item: stored fingerprint unchanged 3,224 of 3,224; output md5 unchanged 3,224 of 3,224, for both
+  enrichers; the 8 other enrichers' published outputs unchanged (not re-run);
+- **values that moved for the 734: `insight_density` 56 and `insight_sentiment` 56 of 734 outputs.** All 56 are items
+  that were stale before 0087 (140 pre-stale items; 56 of them have outputs that differ from the stored ones).
+  Undo control below shows 0087 itself moves none.
+
+### Undo, then the enrichers again
+
+After the undo the insights table equals the before state (bar 4). The enrichment outputs the apply had written stay
+(an undo restores `insights` only), and the current fingerprints return to the before values, so the stored ones
+read stale again: `enrich --dry-run` for the 734 says `stale=732 of 734` for both enrichers. Re-run for the 734:
+run `3ab29452`, 417.8 s, `insight_density` 730 ok and 2 hard timeouts (5 s, a loaded machine), `insight_sentiment`
+732 ok, status failed; the 2 timed-out items re-run alone (run `ab547a4d`, 35.5 s, status ok). After that:
+
+- the 734 carry the current fingerprint again, 734 of 734, and the other 3,224 are unchanged;
+- **the outputs of the 734 after the undo re-run equal the after-apply re-run's, field by field: 0 outputs differ**
+  (`fields_diff.py afterenrich undoenrich`, `insight_density` and `insight_sentiment`, 734 each);
+- **against the original "before" they are not byte-equal either: the same 56 and 56 differ.** So the 56 come from
+  the staleness 0087 did not cause, and 0087 changes **no enricher value**: `is_surfaceable_insight` has no production
+  caller and `insight_current` reads neither `surfaceable` nor a quote, as §4 said. Only the input fingerprint moves.
+
+### Side findings of the measure
+
+- `corpus-only` run for the corpus and entity enrichers, run `b2a0a6e3`: five of six corpus enrichers failed
+  (`database (corpus_ro) is not reachable`: the 2-connection limit under child processes), and `temporal_velocity`
+  ran and published build 119 at **version 1.6.0, where `g87`'s published build was 1.4.0** (Common's enrichers
+  newer than the copy's): 288 entity outputs changed, 5,051 added, 5,631 removed, and the corpus output (its `now`).
+  This is the version, not 0087, and it is not part of the 734-item re-run. `person_web` and `org_web` (network) were
+  not run.
+- The identity-ledger refresh after each run failed (exit 4, "feed_config_hosts: no feeds.spec..." under the empty
+  corpus dir): environment of the scratch dir, after the enrichment's publish.
+- Each enrichment run also published a projections build (26 to 29) on `g87`.
+- Enricher code: Common's extensions loaded by path from `/work/closelistening/wt-db-common/src` (nothing
+  installed; `use_extensions`), at 9a67b72e when read; the worktree has since moved (380ad10f), so the code that
+  ran is not pinned by this record.
+
+Timings: gate 7.0 s, dry run 4.8 s, apply 3.8 s, undo 51.5 s, each measure about 35 s, enrichment re-run for the 734
+275.6 s (after the apply) and 417.8 s + 35.5 s (after the undo). `pg_stat_activity` showed 0 autovacuum workers on `g87`
+before the first read; it was not read again before each timing.
+
+**builder's GO or NO-GO: GO.** Deciding numbers: `insights_changed` 3,130 in 734 items as predicted (routing 3,085,
+`surfaceable` 3,130), the quoted insights' md5 identical before and after, `insight_shown` true for 0 of the 3,130
+before and after, and the undo returns all 177,079 insights to the before md5. Findings that do not change the verdict:
+732 items stale, not 734; 0087 moves no enricher value.
+
+### Not covered by this measure
+
+- Prod's rows (a copy of rhx's clone, not prod).
+- Bar 6, the migration's unit tests red then green: not run here.
+- Every table other than the insights, the four named tables, the embeddings and the enrichment outputs: not hashed
+  before and after the apply (the receipts say `insights` only: 3,130).
+- Corpus-scope and entity-scope enrichers after the apply: not re-run (the run failed, above); whether any of them
+  reads `routing_tag` or `salience` is not measured. `person_web` and `org_web`: not run.
+- Search-index and `corpus_checks` results (`db check-corpus`): not run.
+- Whether the served API output changes: not called; only `insight_shown` was evaluated.
+- The 140 pre-stale items' staleness: cause not traced.
+
+### Added by Database after the measure (2026-12-24)
+
+- Bar 6, from the build: the unit and integration tests were red first (`ModuleNotFoundError` before the module
+  existed) and green after (10 passed); the mutants "quoted rows included" (3 failed) and "surfaceable read as
+  stored" (7 failed) were killed. Commit 691f512f4's message; not re-run on `g87`.
+- Correction to §4 and to the line above: `is_surfaceable_insight` HAS production callers, in Common:
+  `insight_density.py:116-129` and `insight_sentiment.py:92`. Neither can move on 0087: density counts an
+  insight only with a quote id (`:129`), and sentiment also requires `insight_shown` (`:92`), which needs a quote;
+  every insight 0087 changes has none. The measure agrees: after-apply and after-undo outputs of the 734 are equal.
+- The corpus and entity enrichers, read in code, not run: `git grep -E "routing_tag|salience|surfaceable"` over
+  Common's enrichers finds only the two above, `org_web.py:97` (an unrelated reason string) and a comment in
+  `topic_consensus.py:320` (it orders by insight id, not salience). No other enricher reads the three columns.
 
 ## 8. Verdict
 
