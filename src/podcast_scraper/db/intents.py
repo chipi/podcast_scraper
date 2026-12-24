@@ -906,6 +906,40 @@ def entity_id_map_of(
     return {written: joined for written, joined in conn.execute(statement).all()}
 
 
+def items_naming(
+    conn: Connection, natural_ids: Sequence[str], content_types: Collection[str], *, viewer: Viewer
+) -> dict[str, set[int]]:
+    """For each of these written ids, the items :func:`kg_item_nodes` holds (served to ``viewer``,
+    with a KG, of these types) that have a node of any id of its canonical group: the few items a
+    job reads to tell whether an entity is named, without every KG item's nodes (prod #46). A
+    superset: what the KG reading then keeps (``entities_from_kg``'s filters) is the caller's.
+    An id nothing names is left out. One statement, none for no ids or no types."""
+    keys = _keys(natural_ids, "natural ids")
+    types = sorted(content_types)
+    if not keys or not types:
+        return {}
+    asked, named = fk_free(entities).alias("asked"), fk_free(entities).alias("named")
+    statement = (
+        select(asked.c.natural_id, item_nodes.c.item_id)
+        .distinct()
+        .select_from(
+            asked.join(named, named.c.canonical_id == asked.c.canonical_id)
+            .join(item_nodes, item_nodes.c.entity_id == named.c.entity_id)
+            .join(content_items, content_items.c.item_id == item_nodes.c.item_id)
+        )
+        .where(
+            asked.c.natural_id.in_(keys),
+            _served(content_items, viewer),
+            content_items.c.has_kg.is_(True),
+            content_items.c.content_type.in_(types),
+        )
+    )
+    out: dict[str, set[int]] = {}
+    for natural_id, item_id in conn.execute(statement).all():
+        out.setdefault(str(natural_id), set()).add(int(item_id))
+    return out
+
+
 #: ``entities.type`` to the KG 3.0 node type it was written from (``importers.corpus_kg``). The
 #: importer writes only these four, so a new type is a ``KeyError`` here, not a guessed node.
 KG_NODE_TYPES = {"person": "Person", "org": "Organization", "topic": "Topic", "object": "Object"}
@@ -2856,6 +2890,31 @@ def clusters_by_ids(
         return []
     chosen = select(cluster_ids.c.cluster_id).where(cluster_ids.c.natural_id.in_(keys))
     return _clusters(conn, kind, chosen, viewer=viewer)
+
+
+#: Cluster ids one page of :func:`cluster_kind_shown` judges.
+SHOWN_PAGE = 50
+
+
+def cluster_kind_shown(conn: Connection, kind: str, *, viewer: Viewer) -> bool:
+    """Whether ``viewer`` is shown any cluster of ``kind`` in the published build: ``bool`` of
+    :func:`clusters_of_kind`, without reading the build (prod #46). The read rules judge each
+    cluster on its own, so pages of :data:`SHOWN_PAGE` ids, in id order, are judged until one
+    shows a cluster: one statement for the ids, then a page's (:func:`clusters_by_ids`) each."""
+    if kind not in TOPIC_CLUSTER_KINDS:
+        raise ValueError(f"{kind!r} is not one of {TOPIC_CLUSTER_KINDS}")
+    ids = list(
+        conn.execute(
+            select(cluster_ids.c.natural_id)
+            .join(clusters, clusters.c.cluster_id == cluster_ids.c.cluster_id)
+            .where(clusters.c.build_id == _published_build(), clusters.c.kind == kind)
+            .order_by(cluster_ids.c.natural_id)
+        ).scalars()
+    )
+    for start in range(0, len(ids), SHOWN_PAGE):
+        if clusters_by_ids(conn, kind, ids[start : start + SHOWN_PAGE], viewer=viewer):
+            return True
+    return False
 
 
 def cluster_id_history_of(conn: Connection, old_ids: Sequence[str]) -> list[dict[str, Any]]:

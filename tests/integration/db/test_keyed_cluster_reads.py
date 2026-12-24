@@ -104,3 +104,65 @@ def test_cluster_id_history_of_is_the_whole_historys_rows_of_those_ids(
     assert none == []
     assert len(seen) == 1, seen
     conn.rollback()
+
+
+def test_cluster_kind_shown_is_whether_the_whole_read_shows_one(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """Pages of one id, so the read must page past every cluster the rules hide: the first theme
+    in id order has its members joined into one topic, which M4 hides. ``super_theme`` is never
+    shown (P3), though the build holds some."""
+    import_corpus(conn, _CORPUS, unlisted="public")
+    _review_one_show(conn)
+    first_theme = _ids(conn, "theme")[0]
+    conn.exec_driver_sql(
+        "WITH m AS (SELECT cm.entity_id FROM corpus.cluster_members cm"
+        " JOIN corpus.cluster_ids i ON i.cluster_id = cm.cluster_id"
+        " JOIN corpus.cluster_builds b ON b.build_id = cm.build_id"
+        " WHERE b.state = 'published' AND i.natural_id = %s)"
+        " UPDATE corpus.entities SET canonical_id = (SELECT min(entity_id) FROM m)"
+        " WHERE entity_id IN (SELECT entity_id FROM m)",
+        (first_theme,),
+    )
+    monkeypatch.setattr(intents, "SHOWN_PAGE", 1)
+    paged_past = 0
+    for kind in ("theme", "storyline", "super_theme"):
+        ids = _ids(conn, kind)
+        assert ids, f"the fixture must hold {kind}s, or this proves nothing"
+        for viewer in (Viewer.PUBLIC, Viewer.ADMIN):
+            whole = {c["natural_id"] for c in intents.clusters_of_kind(conn, kind, viewer=viewer)}
+            seen = _counted(conn)
+            try:
+                shown = intents.cluster_kind_shown(conn, kind, viewer=viewer)
+            finally:
+                _stop(conn)
+            assert shown == bool(whole), (kind, viewer)
+            # Every page up to the first shown cluster is judged, and none after it.
+            first = next((i for i, n in enumerate(ids) if n in whole), len(ids) - 1)
+            paged_past += first if whole else 0
+            pages = sum(len(_counted_call(conn, kind, [n], viewer)) for n in ids[: first + 1])
+            assert len(seen) == 1 + pages, (kind, viewer, len(seen), pages)
+    assert paged_past, "no kind's first cluster was hidden: the paging is not proven"
+    with pytest.raises(ValueError):
+        intents.cluster_kind_shown(conn, "no-such-kind", viewer=Viewer.PUBLIC)
+    conn.rollback()
+
+
+def _ids(db: Connection, kind: str) -> list[str]:
+    return list(
+        db.exec_driver_sql(
+            "SELECT i.natural_id FROM corpus.cluster_ids i JOIN corpus.clusters c"
+            " ON c.cluster_id = i.cluster_id JOIN corpus.cluster_builds b ON b.build_id = c.build_id"
+            " WHERE b.state = 'published' AND c.kind = %s ORDER BY i.natural_id",
+            (kind,),
+        ).scalars()
+    )
+
+
+def _counted_call(db: Connection, kind: str, ids: list[str], viewer: Viewer) -> list[str]:
+    seen = _counted(db)
+    try:
+        intents.clusters_by_ids(db, kind, ids, viewer=viewer)
+    finally:
+        _stop(db)
+    return seen

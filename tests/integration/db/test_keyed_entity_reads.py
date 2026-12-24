@@ -12,8 +12,10 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.engine import Connection
 
+from podcast_scraper.content_types import PODCAST_ONLY
 from podcast_scraper.db import intents
 from podcast_scraper.db.importers.corpus_items import import_corpus
+from podcast_scraper.db.viewer import Viewer
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 
 pytestmark = [pytest.mark.integration]
@@ -79,4 +81,84 @@ def test_entity_id_map_of_is_the_whole_maps_entries_of_those_ids(
     assert topics_only == {k: v for k, v in found.items() if k.startswith("topic:")}
     assert topics_only and len(topics_only) < len(found)
     assert intents.entity_id_map_of(conn, asked, ()) == {}
+    conn.rollback()
+
+
+@pytest.mark.parametrize("viewer", [Viewer.PUBLIC, Viewer.ADMIN])
+def test_items_naming_are_the_kg_items_naming_each_ids_canonical_group(
+    conn: Connection, viewer: Viewer  # noqa: F811
+) -> None:
+    """The whole reads' answer: an item names an id when one of its KG nodes (``kg_item_nodes``)
+    has the same canonical (``entity_id_map``). With joins, so a node names an id through an alias;
+    a show in review (ADMIN sees it), an unserved item and an item with no KG."""
+    import_corpus(conn, _CORPUS, unlisted="public")
+    _join_some(conn)
+    items = list(
+        conn.exec_driver_sql(
+            "SELECT item_id FROM corpus.content_items WHERE has_kg AND served = 1"
+            " AND content_type = 'podcast_episode' ORDER BY item_id"
+        ).scalars()
+    )
+    assert len(items) >= 6, "the fixture must hold KG episodes, or this proves nothing"
+    conn.exec_driver_sql(
+        "UPDATE corpus.content_items SET served = 0, unusable = true WHERE item_id = %s",
+        (items[0],),
+    )
+    conn.exec_driver_sql(
+        "UPDATE corpus.content_items SET has_kg = false WHERE item_id = %s", (items[1],)
+    )
+    conn.exec_driver_sql(
+        "UPDATE corpus.content_items SET audience = 'review' WHERE source_id = ("
+        " SELECT source_id FROM corpus.content_items WHERE item_id = %s)",
+        (items[-1],),
+    )
+    conn.exec_driver_sql(
+        "UPDATE corpus.content_items SET content_type = 'news_article' WHERE item_id = %s",
+        (items[2],),
+    )
+    asked = _ids(conn)[::3] + ["topic:no-such"]
+    canonical = intents.entity_id_map(conn, ("person", "org", "topic"))
+
+    def expected(types: tuple[str, ...]) -> dict[str, set[int]]:
+        out: dict[str, set[int]] = {}
+        for item_id, of_item in intents.kg_item_nodes(conn, types, viewer=viewer).items():
+            groups = {canonical.get(n["id"], n["id"]) for n in of_item}
+            for a in asked:
+                if canonical.get(a, a) in groups:
+                    out.setdefault(a, set()).add(item_id)
+        return out
+
+    podcasts, news = expected(tuple(PODCAST_ONLY)), expected(("news_article",))
+    assert any(
+        canonical.get(a, a) != a for a in podcasts
+    ), "no asked alias is named: the canonical join is not proven"
+    assert news, "the news article names nothing asked: the type filter is not proven"
+    seen, on = _counting(conn)
+    try:
+        found = intents.items_naming(conn, asked, PODCAST_ONLY, viewer=viewer)
+        assert intents.items_naming(conn, [], PODCAST_ONLY, viewer=viewer) == {}
+        assert intents.items_naming(conn, asked, (), viewer=viewer) == {}
+    finally:
+        event.remove(conn, "before_cursor_execute", on)
+    assert found == podcasts
+    assert len(seen) == 1, seen
+    assert intents.items_naming(conn, asked, ("news_article",), viewer=viewer) == news
+    with pytest.raises(ValueError):
+        intents.items_naming(
+            conn, [f"topic:{i}" for i in range(intents.MAX_KEYS + 1)], PODCAST_ONLY, viewer=viewer
+        )
+    conn.rollback()
+
+
+def test_items_naming_tell_the_viewers_apart(conn: Connection) -> None:  # noqa: F811
+    import_corpus(conn, _CORPUS, unlisted="public")
+    conn.exec_driver_sql(
+        "UPDATE corpus.content_items SET audience = 'review' WHERE source_id = ("
+        " SELECT min(source_id) FROM corpus.content_items WHERE content_type = 'podcast_episode')"
+    )
+    asked = _ids(conn)
+    public = intents.items_naming(conn, asked, PODCAST_ONLY, viewer=Viewer.PUBLIC)
+    admin = intents.items_naming(conn, asked, PODCAST_ONLY, viewer=Viewer.ADMIN)
+    assert public != admin
+    assert all(public.get(a, set()) <= admin.get(a, set()) for a in asked)
     conn.rollback()
