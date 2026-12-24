@@ -16,6 +16,9 @@ All functions return the shared ``ok``/``err`` envelope and degrade gracefully w
 
 from __future__ import annotations
 
+import json
+import re
+import time
 from typing import Optional
 
 from .._http import get_json, get_ndjson
@@ -30,7 +33,9 @@ _TRACES = "victoriatraces.traces"
 _TRACE = "victoriatraces.trace"
 
 _ERROR_RE = "(?i)(error|critical|exception|traceback|fatal)"
-_WINDOW_MULT = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+_WINDOW_MULT = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800}
+# The window goes into a LogsQL query unquoted, so only a duration is let through.
+_WINDOW_RE = re.compile(r"[0-9]+[smhdw]")
 
 
 def _headers(target: TargetConfig) -> dict:
@@ -42,6 +47,12 @@ def _window_seconds(window: str, default: int = 3600) -> int:
         return int(window[:-1]) * _WINDOW_MULT.get(window[-1], 0) or default
     except (ValueError, IndexError):
         return default
+
+
+def _left_out(rows: object) -> dict:
+    """What ``get_ndjson`` left out of *rows*; empty when it left nothing out."""
+    left, capped = getattr(rows, "left_out", 0), getattr(rows, "capped", False)
+    return {"left_out": left, "capped": capped} if left or capped else {}
 
 
 def _q(value: str) -> str:
@@ -121,6 +132,7 @@ def events(
             "window": window,
             "count": len(rows),
             "events": rows,
+            **_left_out(rows),
         },
     )
 
@@ -142,7 +154,7 @@ def cost_rollup(target: TargetConfig, *, window: str = "24h") -> dict:
     )
     url = f"{base.rstrip('/')}/select/logsql/query"
     try:
-        rows = get_ndjson(
+        rows: list = get_ndjson(
             url, params={"query": query}, headers=_headers(target), timeout=target.timeout
         )
     except Exception as exc:  # noqa: BLE001
@@ -151,6 +163,7 @@ def cost_rollup(target: TargetConfig, *, window: str = "24h") -> dict:
     def _num(row: dict, key: str) -> float:
         return float(row.get(key) or 0)
 
+    dropped = _left_out(rows)
     rows = sorted(rows, key=lambda r: (-_num(r, "cost_usd"), -_num(r, "calls")))
     by_model = [
         {
@@ -170,6 +183,7 @@ def cost_rollup(target: TargetConfig, *, window: str = "24h") -> dict:
             "total_cost_usd": round(sum(_num(r, "cost_usd") for r in rows), 6),
             "total_calls": int(sum(_num(r, "calls") for r in rows)),
             "by_model": by_model,
+            **dropped,
         },
     )
 
@@ -214,7 +228,14 @@ def recent_logs(
         return err(_LOGSRAW, f"victorialogs query failed: {exc}")
     return ok(
         _LOGSRAW,
-        {"surface": surface, "level": level, "window": window, "count": len(rows), "lines": rows},
+        {
+            "surface": surface,
+            "level": level,
+            "window": window,
+            "count": len(rows),
+            "lines": rows,
+            **_left_out(rows),
+        },
     )
 
 
@@ -292,27 +313,60 @@ TRACE_SPAN_CAP = 200
 #: Characters kept of one span value: a pipeline span's ``db.statement`` ran to 252,885 on
 #: 2026-12-24, and capped at this the 200 spans of a board_summarizer trace were 254 KB.
 TRACE_VALUE_CAP = 2000
+#: Most traces one call lists; a summary is about 250 B, so 100 is about 25 KB.
+TRACE_LIMIT_MAX = 100
 
+# One span's own fields, and the attributes the pipeline stamps on its spans (``otel_init``) plus
+# the SQL text. Named, not ``span_attr:*``: a drill-down row then holds only these, never an
+# attribute nobody asked for.
 _SPAN_FIELDS = (
-    "trace_id, span_id, parent_span_id, name, start_time_unix_nano, duration, status_code"
+    "trace_id, span_id, parent_span_id, name, start_time_unix_nano, end_time_unix_nano, "
+    'duration, status_code, status_message, "resource_attr:service.name", "span_attr:run_id", '
+    '"span_attr:episode_id", "span_attr:feed_id", "span_attr:db.statement"'
 )
 
-
-def _span_rows(target: TargetConfig, query: str, limit: int) -> list:
-    url = f"{target.victoriatraces_url.rstrip('/')}/select/logsql/query"  # type: ignore[union-attr]
-    return get_ndjson(
-        url,
-        params={"query": query, "limit": max(limit, 1)},
-        headers=_headers(target),
-        timeout=target.timeout,
-    )
+_now = time.monotonic
 
 
-def _int(value: object) -> int:
+class _Call:
+    """One tool call's HTTP reads: a single deadline across them, and what they left out."""
+
+    def __init__(self, target: TargetConfig) -> None:
+        self.target = target
+        self.end = _now() + target.timeout
+        self.left_out = 0
+        self.capped = False
+
+    def rows(self, query: str, limit: int) -> list:
+        remaining = self.end - _now()
+        if remaining <= 0:
+            raise TimeoutError(f"deadline of {self.target.timeout}s used up before the next query")
+        target = self.target
+        url = f"{(target.victoriatraces_url or '').rstrip('/')}/select/logsql/query"
+        rows = get_ndjson(
+            url,
+            params={"query": query, "limit": max(limit, 1)},
+            headers=_headers(target),
+            timeout=remaining,
+        )
+        self.left_out += getattr(rows, "left_out", 0)
+        self.capped = self.capped or getattr(rows, "capped", False)
+        return rows
+
+    def dropped(self) -> dict:
+        return {"left_out": self.left_out, "capped": self.capped}
+
+
+def _opt_int(value: object) -> Optional[int]:
+    """An integer a stats row carries as text, or None when it is absent or not a number."""
     try:
         return int(value)  # type: ignore[call-overload,no-any-return]
     except (TypeError, ValueError):
-        return 0
+        pass
+    try:
+        return int(float(value))  # type: ignore[arg-type]
+    except (TypeError, ValueError, OverflowError):
+        return None
 
 
 def _capped(value: object) -> object:
@@ -321,59 +375,90 @@ def _capped(value: object) -> object:
     return value
 
 
-def _trace_summaries(target: TargetConfig, roots: list, window: str) -> list:
-    """One row per root: its trace's id, root operation, start, duration, span and error counts."""
-    ids = [r["trace_id"] for r in roots if r.get("trace_id")]
-    if not ids:
-        return []
-    counts = {
-        row.get("trace_id"): row
-        for row in _span_rows(
-            target,
-            f"_time:{window} trace_id:in({', '.join(_q(i) for i in ids)})"
-            " | stats by (trace_id) count() spans, count() if (status_code:=2) errors",
-            len(ids),
+def _window_error(window: str) -> Optional[str]:
+    if not isinstance(window, str) or not _WINDOW_RE.fullmatch(window):
+        return (
+            f"invalid window {window!r}: want digits then s, m, h, d or w, such as 30m, 24h or 7d"
         )
-    }
+    return None
+
+
+def _first_span_name(value: object) -> Optional[str]:
+    """``row_min`` answers the earliest span as a JSON object in a string."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return None
+    return value.get("name") if isinstance(value, dict) else None
+
+
+def _trace_stats(call: _Call, filters: str, window: str, limit: int) -> list:
+    """One summary per trace, newest first, counted by the server over the spans *filters* match.
+
+    Grouping the spans by ``trace_id`` finds every trace that has spans in the window, with or
+    without a parentless span: 5,848 of 539,055 player-api traces (1.08%, 2026-12-24) have none,
+    so a roots-first query missed them. The root is the trace's earliest span.
+    """
+    rows = call.rows(
+        f"_time:{window} {filters} | stats by (trace_id) count() spans, "
+        "count() if (status_code:=2) errors, min(start_time_unix_nano) started, "
+        "max(end_time_unix_nano) ended, row_min(start_time_unix_nano, name) first_span "
+        f"| sort by (started desc) | limit {limit}",
+        limit,
+    )
     out = []
-    for r in roots:
-        c = counts.get(r.get("trace_id"), {})
+    for r in rows:
+        started, ended = _opt_int(r.get("started")), _opt_int(r.get("ended"))
         out.append(
             {
                 "trace_id": r.get("trace_id"),
-                "root": r.get("name"),
-                "start_unix_nano": _int(r.get("start_time_unix_nano")),
-                "duration_ms": round(_int(r.get("duration")) / 1e6, 3),
-                "status_code": r.get("status_code"),
-                "spans": _int(c.get("spans")),
-                "errors": _int(c.get("errors")),
+                "root": _first_span_name(r.get("first_span")),
+                "start_unix_nano": started,
+                "duration_ms": (
+                    round((ended - started) / 1e6, 3)
+                    if started is not None and ended is not None
+                    else None
+                ),
+                "spans": _opt_int(r.get("spans")),
+                "errors": _opt_int(r.get("errors")),
             }
         )
     return out
 
 
-def _recent_roots(target: TargetConfig, filters: str, window: str, limit: int) -> list:
-    return _span_rows(
-        target,
-        f'_time:{window} {filters} parent_span_id:""'
-        f" | sort by (start_time_unix_nano desc) | limit {max(limit, 1)} | fields {_SPAN_FIELDS}",
-        limit,
-    )
+def _clamp(limit: int) -> int:
+    return max(1, min(TRACE_LIMIT_MAX, int(limit)))
 
 
 def traces_recent(
     target: TargetConfig, service: str, *, window: str = "1h", limit: int = 10
 ) -> dict:
-    """The newest traces of one ``service.name`` (podcast-api / podcast-pipeline), as summaries."""
+    """The newest traces of one ``service.name`` (podcast-api / podcast-pipeline), as summaries.
+
+    ``limit`` is held to 1..100; ``limit_hit`` says that many came back, so there may be more.
+    """
     if not target.victoriatraces_url:
         return err(_TRACES, "victoriatraces_url not configured", configured=False)
+    if bad := _window_error(window):
+        return err(_TRACES, bad)
+    limit = _clamp(limit)
+    call = _Call(target)
     try:
-        roots = _recent_roots(target, f'"resource_attr:service.name":={_q(service)}', window, limit)
-        traces = _trace_summaries(target, roots, window)
+        traces = _trace_stats(call, f'"resource_attr:service.name":={_q(service)}', window, limit)
     except Exception as exc:  # noqa: BLE001
         return err(_TRACES, f"victoriatraces query failed: {exc}")
     return ok(
-        _TRACES, {"service": service, "window": window, "count": len(traces), "traces": traces}
+        _TRACES,
+        {
+            "service": service,
+            "window": window,
+            "count": len(traces),
+            "limit": limit,
+            "limit_hit": len(traces) >= limit,
+            "traces": traces,
+            **call.dropped(),
+        },
     )
 
 
@@ -389,17 +474,41 @@ def traces_by_run(
 
     The pipeline's per-episode ``episode.process`` root span stamps ``run_id`` / ``episode_id`` /
     ``feed_id`` as attributes (``otel_init.episode_span``); VictoriaTraces keeps them as
-    ``span_attr:<name>``.
+    ``span_attr:<name>``. Only that span carries the run, so the first query finds the traces and
+    a second counts each one's spans whole. ``limit`` is held to 1..100.
     """
     if not target.victoriatraces_url:
         return err(_TRACES, "victoriatraces_url not configured", configured=False)
-    filters = f'"resource_attr:service.name":={_q(service)} "span_attr:run_id":={_q(run_id)}'
+    if bad := _window_error(window):
+        return err(_TRACES, bad)
+    limit = _clamp(limit)
+    call = _Call(target)
     try:
-        traces = _trace_summaries(target, _recent_roots(target, filters, window, limit), window)
+        found = _trace_stats(
+            call,
+            f'"resource_attr:service.name":={_q(service)} "span_attr:run_id":={_q(run_id)}',
+            window,
+            limit,
+        )
+        ids = [t["trace_id"] for t in found if t["trace_id"]]
+        traces = (
+            _trace_stats(call, f"trace_id:in({', '.join(_q(i) for i in ids)})", window, limit)
+            if ids
+            else []
+        )
     except Exception as exc:  # noqa: BLE001
         return err(_TRACES, f"victoriatraces query failed: {exc}")
     return ok(
-        _TRACES, {"run_id": run_id, "service": service, "count": len(traces), "traces": traces}
+        _TRACES,
+        {
+            "run_id": run_id,
+            "service": service,
+            "count": len(traces),
+            "limit": limit,
+            "limit_hit": len(found) >= limit,
+            "traces": traces,
+            **call.dropped(),
+        },
     )
 
 
@@ -408,40 +517,47 @@ def trace_by_id(target: TargetConfig, trace_id: str, *, window: str = "30d") -> 
 
     The spans are every error span and the root, then the longest, each with its attributes; a
     value longer than ``TRACE_VALUE_CAP`` keeps its start and says its length. ``truncated`` says
-    the trace has more spans than were returned.
+    the trace has more spans than were returned. ``spans_total`` and ``errors`` are None when the
+    count query returned no row.
     """
     if not target.victoriatraces_url:
         return err(_TRACE, "victoriatraces_url not configured", configured=False)
+    if bad := _window_error(window):
+        return err(_TRACE, bad)
     one = f"_time:{window} trace_id:={_q(trace_id.strip())}"
+    call = _Call(target)
     try:
-        totals = _span_rows(
-            target, f"{one} | stats count() spans, count() if (status_code:=2) errors", 1
-        )
-        marked = _span_rows(
-            target,
-            f'{one} (status_code:=2 OR parent_span_id:"") | limit {TRACE_SPAN_CAP}',
+        totals = call.rows(f"{one} | stats count() spans, count() if (status_code:=2) errors", 1)
+        marked = call.rows(
+            f'{one} (status_code:=2 OR parent_span_id:"") | limit {TRACE_SPAN_CAP}'
+            f" | fields {_SPAN_FIELDS}",
             TRACE_SPAN_CAP,
         )
-        longest = _span_rows(
-            target, f"{one} | sort by (duration desc) | limit {TRACE_SPAN_CAP}", TRACE_SPAN_CAP
+        longest = call.rows(
+            f"{one} | sort by (duration desc) | limit {TRACE_SPAN_CAP} | fields {_SPAN_FIELDS}",
+            TRACE_SPAN_CAP,
         )
     except Exception as exc:  # noqa: BLE001
         return err(_TRACE, f"victoriatraces trace fetch failed: {exc}")
     spans: list = []
     seen: set = set()
-    for row in marked + longest:
+    for row in list(marked) + list(longest):
         if row.get("span_id") in seen or len(spans) >= TRACE_SPAN_CAP:
             continue
         seen.add(row.get("span_id"))
         spans.append({k: _capped(v) for k, v in row.items() if not k.startswith("_")})
     total = totals[0] if totals else {}
+    spans_total = _opt_int(total.get("spans"))
     return ok(
         _TRACE,
         {
             "trace_id": trace_id,
-            "spans_total": _int(total.get("spans")),
-            "errors": _int(total.get("errors")),
-            "truncated": _int(total.get("spans")) > len(spans),
+            "spans_total": spans_total,
+            "errors": _opt_int(total.get("errors")),
+            "truncated": (
+                len(spans) >= TRACE_SPAN_CAP if spans_total is None else spans_total > len(spans)
+            ),
             "trace": spans,
+            **call.dropped(),
         },
     )

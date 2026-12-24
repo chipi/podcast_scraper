@@ -68,7 +68,7 @@ class TargetConfig:
     grafana_url: Optional[str] = None
     grafana_token: Optional[str] = None  # Grafana service-account token (alerting API)
     # Current self-hosted stack (homelab): VictoriaLogs (LogsQL), VictoriaMetrics (PromQL),
-    # VictoriaTraces (Jaeger API). Tailnet-reachable; auth via optional bearer token.
+    # VictoriaTraces (LogsQL over spans). Tailnet-reachable; auth via optional bearer token.
     victorialogs_url: Optional[str] = None
     victoriametrics_url: Optional[str] = None
     victoriatraces_url: Optional[str] = None

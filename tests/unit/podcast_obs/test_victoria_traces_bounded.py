@@ -7,11 +7,13 @@ spans, and the 24 h limit=10 reply was 145 MB. Parsing a 100 MB reply alone peak
 The store here holds two traces of 15,000 spans each. Its Jaeger routes return them whole, as
 VictoriaTraces does. Its LogsQL route answers one row per span, the way the live VictoriaTraces
 did on 2026-12-24: ``parent_span_id`` absent on a root, ``status_code`` "2" on an error, the
-``limit`` argument capping the rows, and ``stats`` / ``sort`` computed server-side.
+``limit`` argument capping the rows, and ``stats`` / ``sort`` computed server-side. The replies
+are streamed, as ``httpx.stream`` does, so what a reader takes is the bytes it asks for.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import tracemalloc
@@ -35,13 +37,14 @@ LONG_STATEMENT = "a long attribute value " * 11_000
 
 
 def _span(trace: str, i: int, start: int) -> Dict[str, Any]:
+    dur = {0: 38_000_000_000, 1: 20_000_000_000}.get(i, 500 + i)
     row = {
         "trace_id": trace,
         "span_id": f"{trace[:8]}{i:08x}",
         "name": "board_summarizer.cycle" if i == 0 else "SELECT closelistening",
         "start_time_unix_nano": str(start + i * 1_000),
-        "end_time_unix_nano": str(start + i * 1_000 + 500 + i),
-        "duration": str({0: 38_000_000_000, 1: 20_000_000_000}.get(i, 500 + i)),
+        "end_time_unix_nano": str(start + i * 1_000 + dur),
+        "duration": str(dur),
         "status_code": "2" if i in ERRORS else "0",
         "resource_attr:service.name": "podcast-pipeline",
         "span_attr:db.statement": (
@@ -97,19 +100,39 @@ def _logsql(rows: List[Dict[str, Any]], query: str, limit: int) -> List[Dict[str
     run = re.search(r'"span_attr:run_id":="([^"]*)"', query)
     if run:
         rows = [r for r in rows if r.get("span_attr:run_id") == run.group(1)]
-    errors = "count() if (status_code:=2) errors" in query
     if "| stats by (trace_id)" in query:
         out: Dict[str, Dict[str, Any]] = {}
         for r in rows:
-            c = out.setdefault(r["trace_id"], {"trace_id": r["trace_id"], "spans": 0, "errors": 0})
+            c = out.setdefault(
+                r["trace_id"],
+                {"trace_id": r["trace_id"], "spans": 0, "errors": 0, "first": r},
+            )
             c["spans"] += 1
             c["errors"] += r["status_code"] == "2"
-        return [{k: str(v) for k, v in c.items() if errors or k != "errors"} for c in out.values()][
-            :limit
-        ]
+            c["started"] = min(c.get("started", 1 << 80), int(r["start_time_unix_nano"]))
+            c["ended"] = max(c.get("ended", 0), int(r["end_time_unix_nano"]))
+            if int(r["start_time_unix_nano"]) < int(c["first"]["start_time_unix_nano"]):
+                c["first"] = r
+        groups = sorted(out.values(), key=lambda c: -c["started"])
+        return [
+            {
+                "trace_id": c["trace_id"],
+                "spans": str(c["spans"]),
+                "errors": str(c["errors"]),
+                "started": str(c["started"]),
+                "ended": str(c["ended"]),
+                "first_span": json.dumps(
+                    {
+                        "start_time_unix_nano": c["first"]["start_time_unix_nano"],
+                        "name": c["first"]["name"],
+                    }
+                ),
+            }
+            for c in groups
+        ][:limit]
     if "| stats count()" in query:
         total = {"spans": str(len(rows))}
-        if errors:
+        if "count() if (status_code:=2) errors" in query:
             total["errors"] = str(sum(r["status_code"] == "2" for r in rows))
         return [total]
     if '(status_code:=2 OR parent_span_id:"")' in query:
@@ -120,9 +143,9 @@ def _logsql(rows: List[Dict[str, Any]], query: str, limit: int) -> List[Dict[str
         rows = sorted(rows, key=lambda r: -int(r["start_time_unix_nano"]))
     elif "sort by (duration desc)" in query:
         rows = sorted(rows, key=lambda r: -int(r["duration"]))
-    fields = re.search(r"\| fields ([\w:., ]+)$", query)
+    fields = re.search(r"\| fields (.+)$", query)
     if fields:
-        keep = [f.strip() for f in fields.group(1).split(",")]
+        keep = [f.strip().strip('"') for f in fields.group(1).split(",")]
         rows = [{k: r[k] for k in keep if k in r} for r in rows]
     return rows[:limit]
 
@@ -131,7 +154,8 @@ def _logsql(rows: List[Dict[str, Any]], query: str, limit: int) -> List[Dict[str
 def served(monkeypatch, store) -> List[str]:
     asked: List[str] = []
 
-    def _get(url: str, *, params: Any = None, **_: Any) -> httpx.Response:
+    @contextlib.contextmanager
+    def _stream(method: str, url: str, *, params: Any = None, **_: Any):
         asked.append(url)
         if url.endswith("/select/jaeger/api/traces"):
             body = store["jaeger_list"]
@@ -141,10 +165,11 @@ def served(monkeypatch, store) -> List[str]:
             rows = _logsql(store["rows"], params["query"], int(params["limit"]))
             body = "".join(json.dumps(r) + "\n" for r in rows).encode()
         else:
-            return httpx.Response(404, request=httpx.Request("GET", url))
-        return httpx.Response(200, content=body, request=httpx.Request("GET", url))
+            yield httpx.Response(404, request=httpx.Request(method, url))
+            return
+        yield httpx.Response(200, content=body, request=httpx.Request(method, url))
 
-    monkeypatch.setattr(httpx, "get", _get)
+    monkeypatch.setattr(httpx, "stream", _stream)
     return asked
 
 

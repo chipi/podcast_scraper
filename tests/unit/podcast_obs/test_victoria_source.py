@@ -159,6 +159,9 @@ def test_trace_by_id_reads_one_trace_through_logsql(monkeypatch) -> None:
     assert r["data"]["spans_total"] == 1 and r["data"]["truncated"] is False
     assert seen and all(u.endswith("/select/logsql/query") for u, _ in seen)
     assert all('trace_id:="abc123"' in q for _, q in seen)
+    # The two row queries name the fields they want, so a reply never carries a whole span row.
+    rows = [q for _, q in seen if "| stats" not in q]
+    assert len(rows) == 2 and all("| fields trace_id, span_id," in q for q in rows)
 
 
 def test_traces_by_run_not_configured() -> None:
@@ -166,8 +169,10 @@ def test_traces_by_run_not_configured() -> None:
 
 
 def test_traces_by_run_filters_by_run_id_attribute(monkeypatch) -> None:
-    # The run→trace pivot: the root spans whose run_id attribute is this run (stamped by the
-    # episode.process root span), scoped to the pipeline service, then their counts.
+    # The run→trace pivot: the traces holding a span whose run_id attribute is this run (stamped
+    # by the episode.process root span), scoped to the pipeline service, then each one's counts
+    # over the whole trace. No query asks for a parentless span: a trace without one has no root
+    # to find (1.08% of player-api's traces).
     queries = []
 
     def _fake(url, **kw):
@@ -180,9 +185,12 @@ def test_traces_by_run_filters_by_run_id_attribute(monkeypatch) -> None:
     r = victoria.traces_by_run(_t(victoriatraces_url="http://h:10428"), "run-9")
     assert r["ok"] and r["data"]["count"] == 1 and r["data"]["run_id"] == "run-9"
     assert r["data"]["traces"][0]["spans"] == 3 and r["data"]["traces"][0]["errors"] == 1
-    roots = queries[0]
-    assert '"resource_attr:service.name":="podcast-pipeline"' in roots
-    assert '"span_attr:run_id":="run-9"' in roots and 'parent_span_id:""' in roots
+    found, counted = queries
+    assert '"resource_attr:service.name":="podcast-pipeline"' in found
+    assert '"span_attr:run_id":="run-9"' in found
+    assert "| stats by (trace_id)" in found and "| stats by (trace_id)" in counted
+    assert 'trace_id:in("t1")' in counted and "run_id" not in counted
+    assert not any("parent_span_id" in q for q in queries)
 
 
 # --- GlitchTip base-url (errors source) --------------------------------------------
