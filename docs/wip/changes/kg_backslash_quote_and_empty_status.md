@@ -85,32 +85,29 @@ Change:
    - A WARNING names the count. If the re-parse still fails, its error is logged and the count is
      not reported.
 
-   The count reaches the outcome as `escapes_repaired` through an internal helper that returns
-   `(parsed, repaired)`; `parse_kg_reply` always sets the key, 0 when nothing was repaired. Only
-   `salvaged` is read downstream (`kg/pipeline.py:455`) and the show event carries provider and
-   finish_reason, so `escapes_repaired` is not persisted: the WARNING line is the only durable
-   count.
+   The count stays inside the internal helper that returns `(parsed, repaired)`; the outcome does
+   not carry it (the `escapes_repaired` key was removed, operator, 2026-12-24: nothing asked for it).
+   The WARNING line is the only count.
 2. `KnowledgeGraphMetadata` gains `extraction_failed: bool = False`, built by a new helper
    `_kg_metadata_from_payload(payload, kg_path=, output_dir=)` called at
    `metadata_generation.py:5070` from `kg.io.is_failed_extraction(kg_payload)`. That is true for
    both `provider:extraction_failed` and `no_extractor` (`kg/io.py:13`). When it is true:
    - the KG stage block gets `status: "empty"`, set on the dict that `stage_block(ran=True, …)`
      returns. `stage_block` has a `status` only through `error_class`, which means "failed".
-   - The flag `kg_extraction_failed` is added, and joins `QUALITY_FLAGS`
-     (`processing_manifest.py:77`).
 
-   When it is false, `update_stage` gets `drop_flags=("kg_extraction_failed",)`, as
-   `episode_processor.py:4218` does for its flag, so a good re-run clears a stale flag. The
-   kept-graph path (`kg_payload = _kg_kept`) has `extraction_failed` False and so no "empty".
+   The design also had a `kg_extraction_failed` quality flag, dropped by `drop_flags` on a good
+   re-run. It was removed after build (operator, 2026-12-24: nothing asked for it); the "empty"
+   status is the only mark. A good re-run rewrites the block, so the status clears. The kept-graph
+   path (`kg_payload = _kg_kept`) has `extraction_failed` False and so no "empty".
 
 Predicted on the fixtures (`tests/unit/podcast_scraper/kg/test_kg_reply_invalid_escape.py`, 9
 tests; 4 red at 813901e9c for the right reasons, 5 green guards):
 
 - a reply in the logged `\'` shape parses: 4 topics and 2 entities, the phrase read as `'Com'è?'`,
-  `escapes_repaired` 1;
-- a valid reply holding `\\'` is byte-identical and `escapes_repaired` stays 0;
+  one repair counted in the WARNING;
+- a valid reply holding `\\'` is byte-identical and no repair is counted;
 - `\'` outside a string and an unquoted value still give None;
-- an extracted KG's block has no `status`; a failed one has "empty" and the flag.
+- an extracted KG's block has no `status`; a failed one has "empty".
 
 Predicted in production:
 
@@ -118,8 +115,7 @@ Predicted in production:
   both existing parses fail.
 - A reply that fails for any reason other than `\'` still fails.
 - Of the 2 rehearsal events, each recovers if its final reply has no other flaw. That is 0, 1
-  or 2, and it is unknown which. The next runs' WARNING lines count it; `escapes_repaired` lives
-  only in the in-call outcome.
+  or 2, and it is unknown which. The next runs' WARNING lines count it.
 - A reply cut at its budget (finish_reason "length") that holds a `\'` before the cut is salvaged
   after the change, where today the salvage's re-parse fails on the escape
   (`kg/llm_extract.py:906-916`). This moves the #193d path for that shape only. How many: unknown,
@@ -130,7 +126,7 @@ Predicted in production:
   retry each time.
 - The disk-derived issue `ISSUE_KG_FAILED` (`workflow/show_metadata.py:119`, `:151`) falls with the
   events, by the number recovered.
-- The `no_extractor` case (a misconfiguration; no prod run has it) also gets "empty" and the flag.
+- The `no_extractor` case (a misconfiguration; no prod run has it) also gets "empty".
 - From the first run after deploy, the KG status of every episode whose extraction produced
   nothing is "empty", not "ok". On the rehearsal corpus that is 2 minus the number recovered: 0,
   1 or 2 rows (corrected 2026-12-22 after Eval's note 2; the first draft said 2).
@@ -210,13 +206,10 @@ Source, written after Eval's registration stood (c91afabeb), 2026-12-22:
     as written, and parse once more.
   - `_parse_kg_graph` returns the graph and that count. `parse_kg_graph_response` keeps its
     signature.
-  - `parse_kg_reply` runs the repair on the whole reply and on the #193d closed text. It sets
-    `outcome["escapes_repaired"]` on every call.
+  - `parse_kg_reply` runs the repair on the whole reply and on the #193d closed text.
 - `workflow/metadata_generation.py`: `KnowledgeGraphMetadata.extraction_failed` (excluded from
   the stored metadata), set by `_kg_metadata_from_payload` from `kg.io.is_failed_extraction`. When
-  it is true, the KG stage block gets status "empty" and the `kg_extraction_failed` flag. Otherwise
-  the flag is dropped.
-- `workflow/processing_manifest.py`: `kg_extraction_failed` joins `QUALITY_FLAGS`.
+  it is true, the KG stage block gets status "empty".
 
 The WARNING text it ships, which K2, K3 and K9 match (logger `podcast_scraper.kg.llm_extract`).
 Since batch 4 item 6.2 (operator's go, 2026-12-23) the repair reads every backslash inside a
@@ -246,7 +239,6 @@ Tests:
 - With the source: "23 passed".
 - All nine files that name a changed symbol: `test_metadata_corpus_sync.py`, seven kg unit files and
   `test_processing_manifest.py`. Result: "225 passed" (2026-12-22).
-- `test_kg_reply_cut.py`'s four exact-outcome asserts gain `"escapes_repaired": 0`, as §4 said.
 
 Mutants (`replay-proven-fix` `mutate.py`, `--precheck py_compile`, over
 `test_kg_reply_invalid_escape.py` and `test_kg_reply_cut.py`). Each file was restored with a
@@ -258,10 +250,8 @@ matching sha256, and each mutant was killed by the test named:
 | M2 the count never rises | the 7 repair tests |
 | M3 not string-aware | `test_a_backslash_quote_outside_a_string_is_left_alone` |
 | M4 the other escape pairs lose their backslash | the two escaped-backslash tests |
-| M5 the outcome count is always 0 | `test_the_outcome_says_the_escape_was_repaired` |
 | M6 the salvage branch skips the repair | `test_a_reply_cut_at_its_budget_with_a_bad_escape_is_salvaged` |
 | M7 the status stays "ok" | `test_a_kg_with_nothing_extracted_is_empty_not_ok` |
-| M8 the flag is never dropped | `test_a_good_rerun_clears_the_flag_and_the_empty_status` |
 | M9 `extraction_failed` always false | `test_the_metadata_is_built_from_the_payload[*-True]` |
 | M10 the repair runs on any error | `test_a_reply_failing_before_its_bad_escape_is_not_repaired` |
 
@@ -328,14 +318,13 @@ stage in that run, taken at measure time.
 | K5 | Status "ok" with 0 Topic and 0 Entity nodes | 0 from the first run after deploy |
 | K6 | Unquoted-value replies (`Expecting value`) | still fail, still retried; count is reported, no bar |
 | K7 | GI, summary and other stage blocks, and KGs that parse today (node and edge counts) | unchanged on a same-input re-run; a re-run needs the DGX, so it is not asked here: K1 stands in |
-| K8 | Quality flag `kg_extraction_failed` vs "empty" rows | same episode set in the run; an episode whose later run extracts a graph has no flag (unit test of the `drop_flags` path, zero calls) |
 | K9 | "length" replies (finish_reason length) salvaged by #193d | with no `\'`: byte-identical salvage on the existing #193d fixtures (hard, zero calls); with a `\'` before the cut: now salvaged, count reported per run from the repair WARNING plus finish_reason, no bar |
 | K10 | The one retry after an unusable reply | retries per run reported; fewer only by first replies repaired; no bar (0 saved on the 2 rehearsal events) |
 
-`escapes_repaired` is not persisted (§4), so K2 and K3 read the repair WARNING line, which is the
+The repair count is not persisted (§4), so K2 and K3 read the repair WARNING line, which is the
 only durable count; the measure must match the exact WARNING text §6 ships, so §6 records it.
 
-Bars K1, K4, K5, K8 and K9's no-`\'` half are hard. K2 and K3 are met when the set is empty of `\'` cases, so a run that
+Bars K1, K4, K5 and K9's no-`\'` half are hard. K2 and K3 are met when the set is empty of `\'` cases, so a run that
 meets no `\'` reply proves nothing: it is reported "not exercised", not passed. The rate of `\'`
 replies is 2 of 2 final-failed replies with a recorded shape, in one run on one feed, so the
 expected count per run is small and unknown.

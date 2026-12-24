@@ -4454,7 +4454,7 @@ def _write_downstream_manifest_blocks(
             },
         )
         # Extraction attempted and nothing came back: the stage ran but its graph is empty, which
-        # "ok" hid (backlog item 41). A later good run drops the flag.
+        # "ok" hid (backlog item 41).
         kg_failed = bool(getattr(kg_meta, "extraction_failed", False))
         if kg_failed:
             blk["status"] = "empty"
@@ -4463,8 +4463,6 @@ def _write_downstream_manifest_blocks(
             transcript_file_path,
             "kg",
             blk,
-            quality_flags=["kg_extraction_failed"] if kg_failed else [],
-            drop_flags=() if kg_failed else ("kg_extraction_failed",),
             episode_id=episode_id,
             feed_id=feed_id,
             run_id=run_id,

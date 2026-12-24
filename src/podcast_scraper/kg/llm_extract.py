@@ -958,9 +958,7 @@ def parse_kg_reply(
     malformed reply is not salvaged (the caller's own path, as before). How the reply ended goes
     into ``params[KG_OUTCOME_PARAM]`` when the caller passed one.
     """
-    parsed, escapes_repaired = _parse_kg_graph(
-        raw, max_topics=max_topics, max_entities=max_entities
-    )
+    parsed, _ = _parse_kg_graph(raw, max_topics=max_topics, max_entities=max_entities)
     outcome: Dict[str, Any] = {
         "provider": provider,
         "finish_reason": finish_reason,
@@ -970,7 +968,7 @@ def parse_kg_reply(
         salvage = salvage_kg_reply(raw)
         if salvage is not None:
             closed_text, dropped = salvage
-            parsed, escapes_repaired = _parse_kg_graph(
+            parsed, _ = _parse_kg_graph(
                 closed_text, max_topics=max_topics, max_entities=max_entities
             )
             if parsed is not None:
@@ -990,7 +988,6 @@ def parse_kg_reply(
                     kept_entities=kept_entities,
                     dropped=dropped,
                 )
-    outcome["escapes_repaired"] = escapes_repaired
     sink = (params or {}).get(KG_OUTCOME_PARAM)
     if isinstance(sink, dict):
         sink.clear()

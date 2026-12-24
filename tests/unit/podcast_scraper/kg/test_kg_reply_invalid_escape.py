@@ -70,28 +70,16 @@ def test_a_complete_reply_with_a_backslash_quote_is_read():
     assert "'Com'è?'" in parsed["topics"][3]["description"]
 
 
-def test_the_outcome_says_the_escape_was_repaired():
-    params: Dict[str, Any] = {llm_extract.KG_OUTCOME_PARAM: {}}
-    _parse(_reply_with_bad_escape(), params=params)
-
-    outcome = params[llm_extract.KG_OUTCOME_PARAM]
-    assert outcome["escapes_repaired"] == 1
-    assert outcome["salvaged"] is False
-
-
 def _two_topics(first: str, second: str) -> str:
     """Valid JSON, then each marker replaced by raw reply text (so escapes are as written)."""
     reply = json.dumps({"topics": [_topic(0, "FIRST"), _topic(1, "SECOND")], "entities": []})
     return reply.replace('"FIRST"', f'"{first}"').replace('"SECOND"', f'"{second}"')
 
 
-def test_a_valid_reply_parses_as_today_and_counts_nothing():
-    params: Dict[str, Any] = {llm_extract.KG_OUTCOME_PARAM: {}}
-
-    parsed = _parse(_two_topics("a plain line", "another"), params=params)
+def test_a_valid_reply_parses_as_today():
+    parsed = _parse(_two_topics("a plain line", "another"))
 
     assert parsed is not None
-    assert params[llm_extract.KG_OUTCOME_PARAM]["escapes_repaired"] == 0
 
 
 def test_an_escaped_backslash_before_a_quote_survives_next_to_a_bad_escape():
@@ -134,14 +122,11 @@ def test_a_reply_failing_before_its_bad_escape_is_not_repaired(caplog):
 
 @pytest.mark.parametrize("escape", ["\\d", "\\_", "\\in", "/\\", "\\A", "\\user"])
 def test_other_invalid_escapes_are_read_as_text(escape, caplog):
-    params: Dict[str, Any] = {llm_extract.KG_OUTCOME_PARAM: {}}
-
     with caplog.at_level(logging.WARNING, logger=llm_extract.__name__):
-        parsed = _parse(_two_topics(f"a {escape} b", "plain"), params=params)
+        parsed = _parse(_two_topics(f"a {escape} b", "plain"))
 
     assert parsed is not None
     assert parsed["topics"][0]["description"] == f"a {escape} b"
-    assert params[llm_extract.KG_OUTCOME_PARAM]["escapes_repaired"] == 1
     assert "reply held 1 backslash(es) inside strings that start no JSON escape" in caplog.text
 
 
@@ -153,14 +138,12 @@ def test_a_tla_description_is_read():
     assert [t["description"] for t in parsed["topics"]] == ["x \\in S and P /\\ Q", "\\A x : P(x)"]
 
 
-def test_a_repair_that_still_fails_counts_nothing_and_logs_why(caplog):
-    params: Dict[str, Any] = {llm_extract.KG_OUTCOME_PARAM: {}}
+def test_a_repair_that_still_fails_logs_why(caplog):
     reply = _two_topics("it\\'s here", "plain").replace('"entities": []', '"entities": [,]')
 
     with caplog.at_level(logging.WARNING, logger=llm_extract.__name__):
-        assert _parse(reply, params=params) is None
+        assert _parse(reply) is None
 
-    assert params[llm_extract.KG_OUTCOME_PARAM]["escapes_repaired"] == 0
     assert "after the escape repair" in caplog.text
 
 
@@ -228,7 +211,6 @@ def test_a_kg_with_nothing_extracted_is_empty_not_ok():
     )
 
     assert data["stages"]["kg"]["status"] == "empty"
-    assert "kg_extraction_failed" in data["quality_flags"]
 
 
 def test_an_extracted_kg_keeps_no_status():
@@ -237,7 +219,6 @@ def test_an_extracted_kg_keeps_no_status():
     )
 
     assert "status" not in data["stages"]["kg"]
-    assert "kg_extraction_failed" not in data.get("quality_flags", [])
 
 
 def test_the_metadata_records_a_failed_extraction():
@@ -293,7 +274,7 @@ def _write_twice(first: Any, second: Any) -> Dict[str, Any]:
     return manifest
 
 
-def test_a_good_rerun_clears_the_flag_and_the_empty_status():
+def test_a_good_rerun_clears_the_empty_status():
     failed = SimpleNamespace(
         node_count=3, edge_count=2, schema_version="3.0", extraction_failed=True
     )
@@ -304,11 +285,6 @@ def test_a_good_rerun_clears_the_flag_and_the_empty_status():
     data = _write_twice(failed, good)
 
     assert "status" not in data["stages"]["kg"]
-    assert "kg_extraction_failed" not in data.get("quality_flags", [])
-
-
-def test_the_flag_is_in_the_vocabulary():
-    assert "kg_extraction_failed" in pm.QUALITY_FLAGS
 
 
 @pytest.mark.parametrize(
