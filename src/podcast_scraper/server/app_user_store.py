@@ -15,7 +15,7 @@ import re
 import shutil
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +26,7 @@ from sqlalchemy.exc import IntegrityError
 
 from podcast_scraper.db import read_connection, read_with_retry, rw_engine
 from podcast_scraper.db.schema import users
-from podcast_scraper.server import app_plans, app_roles
+from podcast_scraper.server import app_plan_store, app_plans, app_roles
 
 
 @dataclass(frozen=True)
@@ -279,6 +279,7 @@ def get_or_create_user(
                 provider=provider,
                 subject=subject,
                 role=app_roles.normalize_role(role),
+                plan=app_plan_store.plan_for_new_account(conn),
                 analytics_id=new_analytics_id(),
             )
             inserted = conn.execute(
@@ -306,7 +307,8 @@ def get_or_create_user(
 def create_user(
     data_dir: Path, *, provider: str, subject: str, email: str, name: str, role: str
 ) -> User:
-    """Write a fresh user row (overwrites) and return it. Callers check for prior existence.
+    """Write a fresh user row (overwrites, except the plan) and return it. Callers check for prior
+    existence.
 
     Mints the immutable handle too (advisor M4), so admin-provisioned / seeded users get one just
     like an OAuth first-login — the UNIQUE constraint holds uniqueness; a lost race retries."""
@@ -322,18 +324,22 @@ def create_user(
                     provider=provider,
                     subject=subject,
                     role=app_roles.normalize_role(role),
+                    plan=app_plan_store.plan_for_new_account(conn),
                     analytics_id=new_analytics_id(),
                 )
                 values = user_to_row(user)
-                conn.execute(
+                # A plan is set on purpose and audited; creating the identity again keeps it.
+                kept = {k: v for k, v in values.items() if k != "plan"}
+                plan = conn.execute(
                     pg_insert(users)
                     .values(**values)
                     .on_conflict_do_update(
                         index_elements=[users.c.user_id],
-                        set_={**values, "updated_at": func.now()},
+                        set_={**kept, "updated_at": func.now()},
                     )
-                )
-            return user
+                    .returning(users.c.plan)
+                ).scalar_one()
+            return replace(user, plan=plan)
         except IntegrityError:
             if attempt == _HANDLE_ATTEMPTS - 1:
                 raise
@@ -432,8 +438,11 @@ def set_mcp_access(data_dir: Path, user_id: str, mcp_access: bool) -> bool:
 
 
 def set_plan(data_dir: Path, user_id: str, plan: str) -> bool:
-    """Set a user's plan (coerced to a known plan). Returns False for unknown users."""
-    return _update_user(user_id, plan=app_plans.normalize_plan(plan))
+    """Set a user's plan. Returns False for unknown users; ``ValueError`` for a value that is not
+    in ``app_plans.PLANS``."""
+    if plan not in app_plans.PLANS:
+        raise ValueError(f"unknown plan {plan!r}")
+    return _update_user(user_id, plan=plan)
 
 
 def delete_user(data_dir: Path, user_id: str) -> bool:

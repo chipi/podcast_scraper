@@ -1,14 +1,25 @@
 """Operator CLI for consumer-platform user administration (#1064).
 
-Runs directly against the database (accounts) and the per-user files (no server needed)::
+Runs directly against the database (accounts) and the per-user files (no server needed). Each
+command follows ``--data-dir``::
 
-    python -m podcast_scraper.server.app_users_cli list   --data-dir <dir>
-    python -m podcast_scraper.server.app_users_cli disable --data-dir <dir> <user_id>
-    python -m podcast_scraper.server.app_users_cli enable  --data-dir <dir> <user_id>
-    python -m podcast_scraper.server.app_users_cli delete  --data-dir <dir> <user_id>   # GDPR
-    python -m podcast_scraper.server.app_users_cli export  --data-dir <dir> <user_id>
-    python -m podcast_scraper.server.app_users_cli set-plan --data-dir <dir> <user_id> free|premium
-    python -m podcast_scraper.server.app_users_cli grant-mcp-all --data-dir <dir> [--apply]
+    python -m podcast_scraper.server.app_users_cli --data-dir <dir> <command>
+
+    list
+    disable <user_id>
+    enable  <user_id>
+    delete  <user_id>                  # GDPR
+    export  <user_id>
+    set-plan <user_id> free|premium
+    grant-mcp-all [--apply]
+    plan-policy show
+    plan-policy grant  <feature_id>...
+    plan-policy revoke <feature_id>...
+    plan-policy default free|premium
+
+``plan-policy`` edits what the free plan has and the plan a new account takes (RFC-142), in the
+policy row of the plane the process runs on (``PODCAST_DB_PLANE``). Listener accounts are the Player
+plane's. ``--data-dir`` is where its changes are audited.
 
 Folding this under a top-level ``podcast app-users`` subcommand is a thin follow-up.
 """
@@ -20,6 +31,8 @@ import json
 import sys
 from pathlib import Path
 
+from podcast_scraper.extensions import plan_feature_catalogue
+from podcast_scraper.server import app_plan_store
 from podcast_scraper.server.app_account_deletion import delete_account
 from podcast_scraper.server.app_audit import append_audit, read_audit
 from podcast_scraper.server.app_plans import FREE, PLANS
@@ -46,6 +59,14 @@ def _build_parser() -> argparse.ArgumentParser:
     plan = sub.add_parser("set-plan", help="Put a user on the free or the premium plan.")
     plan.add_argument("user_id")
     plan.add_argument("plan", choices=PLANS)
+    policy = sub.add_parser("plan-policy", help="What the free plan has, and new accounts' plan.")
+    actions = policy.add_subparsers(dest="action", required=True)
+    actions.add_parser("show", help="Print the policy.")
+    for name, text in (("grant", "Give the free plan"), ("revoke", "Take from the free plan")):
+        node = actions.add_parser(name, help=f"{text} these features.")
+        node.add_argument("feature_ids", nargs="+", metavar="feature_id")
+    node = actions.add_parser("default", help="Set the plan a new account takes.")
+    node.add_argument("plan", choices=PLANS)
     grant = sub.add_parser(
         "grant-mcp-all",
         help="Give MCP access to every user without it, except deliberate admin revokes.",
@@ -105,6 +126,50 @@ def _set_plan(data_dir: Path, user_id: str, plan: str) -> int:
     return 0
 
 
+def _show_plan_policy() -> int:
+    policy = app_plan_store.load_policy()
+    print(f"default plan: {policy.default_plan}")
+    print(f"free features: {', '.join(policy.free_features) or 'none'}")
+    for feature in plan_feature_catalogue():
+        state = "granted" if feature.id in policy.free_features else "not granted"
+        needs = f" (requires {', '.join(feature.requires)})" if feature.requires else ""
+        print(f"{feature.id}\t{state}\t{feature.label}{needs}")
+    if not policy.persisted:
+        print("# no policy saved: these are the defaults", file=sys.stderr)
+    return 0
+
+
+def _plan_policy(data_dir: Path, args: argparse.Namespace) -> int:
+    if args.action == "show":
+        return _show_plan_policy()
+    policy = app_plan_store.load_policy()
+    features, default_plan = set(policy.free_features), policy.default_plan
+    if args.action == "grant":
+        features |= set(args.feature_ids)
+    elif args.action == "revoke":
+        features -= set(args.feature_ids)
+    else:
+        default_plan = args.plan
+    if features != set(policy.free_features) or default_plan != policy.default_plan:
+        try:
+            policy = app_plan_store.save_policy(features, default_plan)
+        except ValueError as exc:
+            print(exc)
+            return 1
+        append_audit(
+            data_dir / "audit.jsonl",
+            {
+                "action": "admin.plan_policy.replace",
+                "by": "cli",
+                "free_features": list(policy.free_features),
+                "default_plan": policy.default_plan,
+            },
+        )
+    print(f"default plan: {policy.default_plan}")
+    print(f"free features: {', '.join(policy.free_features) or 'none'}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the user-admin command; return a process exit code."""
     args = _build_parser().parse_args(argv)
@@ -122,6 +187,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "grant-mcp-all":
         return _grant_mcp_all(data_dir, args.apply)
+    if args.cmd == "plan-policy":
+        return _plan_policy(data_dir, args)
 
     uid: str = args.user_id
     if args.cmd == "set-plan":

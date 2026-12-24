@@ -90,3 +90,16 @@ def test_seed_from_env_wires_file_to_store(tmp_path: Path, monkeypatch: pytest.M
     assert seed_from_env(data_dir) == 5
     assert seed_from_env(None) == 0  # no data dir → no-op
     assert len(list_users(data_dir)) == 5
+
+
+def test_seeded_accounts_take_the_policys_default_plan(tmp_path: Path) -> None:
+    from podcast_scraper.server.app_plan_store import save_policy
+
+    assert seed_users(tmp_path, [{"hint": "before"}]) == 1
+    save_policy([], "free")
+    assert seed_users(tmp_path, [{"hint": "before"}, {"hint": "after"}]) == 1
+
+    assert {u.email: u.plan for u in list_users(tmp_path)} == {
+        "before@e2e.local": "premium",
+        "after@e2e.local": "free",
+    }

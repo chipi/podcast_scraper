@@ -266,6 +266,27 @@ def test_the_role_check_lists_exactly_the_roles_in_app_roles() -> None:
     assert tuple(re.findall(r"'(\w+)'", listed.group(1))) == app_roles.ROLES
 
 
+def test_the_plan_check_lists_exactly_the_plans_in_app_plans() -> None:
+    import re
+
+    from sqlalchemy import CheckConstraint
+
+    from podcast_scraper.server import app_plans
+
+    (check,) = [
+        c
+        for c in users.constraints
+        if isinstance(c, CheckConstraint) and c.name == "users_plan_check"
+    ]
+    assert tuple(re.findall(r"'(\w+)'", str(check.sqltext))) == app_plans.PLANS
+    migration = (
+        Path(migrate.__file__).parent / "migrations" / "versions" / "0004_plans.py"
+    ).read_text()
+    listed = re.search(r"\bplan IN \(([^)]*)\)", migration)
+    assert listed is not None
+    assert tuple(re.findall(r"'(\w+)'", listed.group(1))) == app_plans.PLANS
+
+
 def test_a_duplicate_analytics_id_is_rejected(url: str) -> None:
     _insert_user("u_" + "a" * 24, analytics_id="same")
     with pytest.raises(sa_exc.IntegrityError, match="users_analytics_id_key"):
