@@ -9,7 +9,8 @@ Two filters that run on the final topic/entity lists regardless of source
 
 2. Entity-kind repair — maintains a curated ``KNOWN_ORGS`` set seeded from
    the 100-ep `my-manual-run4` corpus; forces ``kind=org`` for exact-match
-   only. Source-agnostic — fixes both LLM-assigned kind errors and spaCy
+   only, plus the episode's own show title when the caller passes it. Source-agnostic — fixes
+   both LLM-assigned kind errors and spaCy
    NER label mistakes. False negatives (missing an org) strictly preferred
    over false positives (wrongly overriding). Anything not in the list:
    the model's / NER's answer governs.
@@ -20,7 +21,7 @@ from __future__ import annotations
 import difflib
 import re
 import unicodedata
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 # ---------------------------------------------------------------------------
 # Topic normalizer (Finding 2)
@@ -131,18 +132,13 @@ def normalize_topic_labels(labels: Sequence[str]) -> Tuple[List[str], int]:
 # ---------------------------------------------------------------------------
 
 # Curated set seeded from 100-ep `my-manual-run4` observations. False negatives
-# (missing an org) strictly preferred over false positives.
+# (missing an org) strictly preferred over false positives. No show is listed: the code must not
+# depend on which shows a corpus holds, so the episode's own show title is passed in instead
+# (``repair_entity_kind(also_orgs=...)``).
 KNOWN_ORGS: frozenset[str] = frozenset(
     {
-        # Podcasts / shows that NER mis-classifies as people.
-        "npr",
-        "planet money",
-        "the daily",
-        "the journal",
-        "tomorrow's cure",
-        "no priors",
-        "invest like the best",
         # Media organisations.
+        "npr",
         "wsj",
         "the wall street journal",
         # Sponsor-ad companies from the 100-ep top-cluster analysis.
@@ -163,21 +159,55 @@ KNOWN_ORGS: frozenset[str] = frozenset(
 )
 
 
-def repair_entity_kind(entities: Sequence[dict]) -> Tuple[List[dict], int]:
-    """Force ``kind='org'`` on any entity whose name matches ``KNOWN_ORGS``.
+_TITLE_SEPARATOR = re.compile(r"\s*(?::|\||\s[-–—]\s|\()")
+
+
+def _org_key(name: str) -> str:
+    """A name as its casefolded words: punctuation and spacing do not decide a match."""
+    return " ".join(re.findall(r"[^\W_]+", name.casefold()))
+
+
+def _title_keys(title: Optional[str]) -> set[str]:
+    """A show title, and its part before a subtitle separator (``Name: subtitle``, ``Name |
+    tagline``, ``Name - tagline``, ``Name (network)``)."""
+    if not title or not title.strip():
+        return set()
+    return {_org_key(title), _org_key(_TITLE_SEPARATOR.split(title, maxsplit=1)[0])}
+
+
+def repair_entity_kind(
+    entities: Sequence[dict], also_orgs: Iterable[str] = ()
+) -> Tuple[List[dict], int]:
+    """Force ``kind='org'`` on any entity whose name matches ``KNOWN_ORGS`` or ``also_orgs``
+    (the episode's own show title, which NER often reads as a person).
 
     Returns ``(updated_entities, repaired_count)``. All other fields on each
     entity dict are passed through unchanged.
     """
+    orgs = {_org_key(n) for n in KNOWN_ORGS}
+    titles = [t for t in also_orgs if t and t.strip()]
+    for title in titles:
+        orgs |= _title_keys(title)
+    orgs.discard("")
+    title_words = [_org_key(t).split() for t in titles]
+
+    def is_org(key: str) -> bool:
+        if key in orgs:
+            return True
+        # The title's leading words ("Name with Host"); two words at least, so one common word
+        # at the start of a title is not an organisation.
+        words = key.split()
+        return len(words) >= 2 and any(tw[: len(words)] == words for tw in title_words)
+
     out: List[dict] = []
     repaired = 0
     for ent in entities:
         if not isinstance(ent, dict):
             out.append(ent)
             continue
-        name = str(ent.get("name") or "").strip().lower()
+        name = _org_key(str(ent.get("name") or ""))
         current_kind = str(ent.get("kind") or "").strip().lower()
-        if name and name in KNOWN_ORGS and current_kind != "org":
+        if name and is_org(name) and current_kind != "org":
             new_ent = dict(ent)
             new_ent["kind"] = "org"
             out.append(new_ent)

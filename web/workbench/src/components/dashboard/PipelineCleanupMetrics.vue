@@ -62,7 +62,7 @@ const rows = computed<CleanupMetric[]>(() => [
     label: 'Entity kinds repaired',
     value: props.run?.entity_kinds_repaired_count ?? null,
     tooltip:
-      'Entities whose kind was overridden by the curated KNOWN_ORGS whitelist (e.g. ``Planet Money`` → org, not person).',
+      "Entities whose kind was overridden to org: the episode's own show title, or a name in the curated KNOWN_ORGS list of media and company names.",
     badge: 'entities',
   },
 ])

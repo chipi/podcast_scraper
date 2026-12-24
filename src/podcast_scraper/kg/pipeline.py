@@ -75,7 +75,7 @@ def _merge_pipeline_default(cfg: Optional[Any]) -> bool:
 
 
 def _apply_kg_filters(
-    llm_partial: Dict[str, Any], pipeline_metrics: Optional[Any]
+    llm_partial: Dict[str, Any], pipeline_metrics: Optional[Any], show_title: Optional[str] = None
 ) -> Dict[str, Any]:
     """#652 Part B — run topic normalizer + entity-kind repair on a KG partial.
 
@@ -113,7 +113,9 @@ def _apply_kg_filters(
     entities_for_repair = [
         {"name": e.get("name"), "kind": e.get("entity_kind")} for e in orig_entities
     ]
-    repaired_entities, ents_repaired = repair_entity_kind(entities_for_repair)
+    repaired_entities, ents_repaired = repair_entity_kind(
+        entities_for_repair, also_orgs=[show_title] if show_title else ()
+    )
     if ents_repaired:
         llm_partial = dict(llm_partial)
         # Merge the repaired kind back into the FULL original dict (parallel order)
@@ -315,6 +317,7 @@ def build_artifact(
     pipeline_metrics: Optional[Any] = None,
     prefilled_partial: Optional[Dict[str, Any]] = None,
     feed_id: Optional[str] = None,
+    show_title: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Build a KG artifact dict for one episode.
 
@@ -338,6 +341,7 @@ def build_artifact(
         cfg: Optional Config (KG extraction source, limits, merge flag).
         kg_extraction_provider: Summarization provider for ``provider`` source extraction.
         pipeline_metrics: Optional metrics collector (increments kg_provider_extractions).
+        show_title: The episode's own show title: an entity of that name is an organisation.
 
     Returns:
         Dict matching docs/architecture/kg/kg.schema.json (minimal validation via kg.schema).
@@ -416,7 +420,7 @@ def build_artifact(
     if llm_partial:
         # #652 Part B — deterministic topic + entity filters (extracted helper
         # to keep build_artifact within complexity budget).
-        llm_partial = _apply_kg_filters(llm_partial, pipeline_metrics)
+        llm_partial = _apply_kg_filters(llm_partial, pipeline_metrics, show_title)
         # The prompt's own example entities, copied into a text that never names them.
         kept, leaked = drop_prompt_example_entities(
             [e for e in (llm_partial.get("entities") or []) if isinstance(e, dict)],

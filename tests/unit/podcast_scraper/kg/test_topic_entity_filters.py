@@ -84,11 +84,35 @@ class TestNormalizeTopicLabels:
 
 
 class TestRepairEntityKind:
-    def test_forces_org_on_known_show(self):
-        entities = [{"name": "Planet Money", "kind": "person"}]
-        out, repaired = repair_entity_kind(entities)
+    def test_forces_org_on_the_episodes_own_show(self):
+        """The show is not in a list: the caller passes the episode's own show title."""
+        entities = [{"name": "Zyxw Radio", "kind": "person"}]
+        out, repaired = repair_entity_kind(entities, also_orgs=["  zyxw radio "])
         assert out[0]["kind"] == "org"
         assert repaired == 1
+
+    def test_the_own_show_matches_through_punctuation_and_a_subtitle(self):
+        """Feed titles carry punctuation and subtitles the model's entity name does not."""
+        for title in (
+            "Zyxw Radio.",
+            "Zyxw Radio: Stories | Weekly",
+            "Zyxw Radio - Weekly",
+            "Zyxw Radio with Quorble Jones",
+        ):
+            out, repaired = repair_entity_kind(
+                [{"name": "Zyxw Radio", "kind": "person"}], also_orgs=[title]
+            )
+            assert (out[0]["kind"], repaired) == ("org", 1), title
+        out, repaired = repair_entity_kind(
+            [{"name": "Zyxw", "kind": "person"}], also_orgs=["Zyxw Radio: Weekly"]
+        )
+        assert (out[0]["kind"], repaired) == ("person", 0)
+
+    def test_another_shows_title_is_not_an_org_by_default(self):
+        entities = [{"name": "Zyxw Radio", "kind": "person"}]
+        out, repaired = repair_entity_kind(entities)
+        assert out[0]["kind"] == "person"
+        assert repaired == 0
 
     def test_forces_org_on_known_sponsor_company(self):
         entities = [{"name": "Ramp", "kind": "person"}]

@@ -5209,6 +5209,7 @@ def generate_episode_metadata(  # noqa: C901
                     pipeline_metrics=(_kg_probe if _kg_probe is not None else pipeline_metrics),
                     prefilled_partial=kg_prefilled_partial,
                     feed_id=feed_id,
+                    show_title=getattr(feed, "title", None),
                 )
                 if _kg_probe is not None:
                     kg_cost = _kg_probe.kg_cost_usd

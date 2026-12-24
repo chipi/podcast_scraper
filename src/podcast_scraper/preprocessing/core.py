@@ -114,7 +114,10 @@ CREDIT_BLOCK_PATTERNS = [
     r"^executive producer\b",
     r"^senior producer\b",
     r"^associate producer\b",
-    r"^(?:the )?(?:indicator|planet money|npr|wsj) is a production of\b",
+    # Any show's production credit, no show named: up to five title-case words, then "is a
+    # production of" (case-sensitive name, so a sentence such as "We talked about ..." is kept).
+    r"^(?-i:(?:The )?[A-Z0-9][\w'’&.-]*(?: [A-Z0-9][\w'’&.-]*){0,4})"
+    r" is an? (?:\w+ )?production of\b",
     r"^special thanks to\b",
     r"^additional reporting by\b",
     r"^research by\b",

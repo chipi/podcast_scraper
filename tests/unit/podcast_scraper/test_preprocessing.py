@@ -356,6 +356,22 @@ class TestStripCredits(unittest.TestCase):
         self.assertNotIn("edited by", result.lower())
         self.assertIn("This is content", result)
 
+    def test_strip_credits_any_shows_production_credit(self):
+        """No show is named in the pattern: any title-case name 'is a production of' is a
+        credit line."""
+        for line in (
+            "Zyxw Radio is a production of Quorble Media.",
+            "The Quorble Hour is a production of Zyxw.",
+            "QRB is an independent production of Zyxw Studios.",
+        ):
+            result = preprocessing.strip_credits(f"This is content.\n{line}\nMore content.")
+            self.assertNotIn("production of", result, line)
+            self.assertIn("More content.", result)
+
+    def test_strip_credits_keeps_a_sentence_that_mentions_a_production(self):
+        text = "We talked about how the film is a production of three studios.\nMore."
+        self.assertEqual(preprocessing.strip_credits(text), text)
+
     def test_strip_credits_preserves_blank_lines(self):
         """Test that blank lines are preserved."""
         text = "Line 1\n\n\nLine 2"

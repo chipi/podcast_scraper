@@ -56,6 +56,23 @@ class TestKGPrefilled:
         assert "Alice" in entity_names
         assert "Acme Corp" in entity_names
 
+    def test_the_shows_own_title_named_as_a_person_becomes_an_organization(self):
+        out = kg_build_artifact(
+            "ep1",
+            "transcript text",
+            podcast_id="feed",
+            episode_title="Ep",
+            show_title="Zyxw Radio",
+            prefilled_partial={
+                "topics": [],
+                "entities": [{"name": "Zyxw Radio", "kind": "person"}],
+            },
+        )
+        typed = {
+            n["properties"]["name"]: n["type"] for n in out["nodes"] if "name" in n["properties"]
+        }
+        assert typed["Zyxw Radio"] == "Organization"
+
     def test_empty_prefilled_falls_back_to_dispatch(self):
         provider = MagicMock()
         provider.extract_kg_graph.return_value = None
