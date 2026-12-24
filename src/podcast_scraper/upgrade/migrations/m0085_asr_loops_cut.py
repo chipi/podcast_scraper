@@ -476,6 +476,21 @@ def removed_stretches(old: Sequence[str], new: Sequence[str]) -> List[Stretch]:
     return out
 
 
+def _spells(body: Optional[str], label: Optional[str], words: Sequence[Any]) -> bool:
+    """Whether a segment's timing words spell its spoken text (the text after its label)."""
+    body = body or ""
+    spoken = body[asr_loops.Segment(0, body, None, None, label).label_end :]
+    got = [x for w in words for x in asr_loops.norm_words(str(w[2]))]
+    return got == asr_loops.norm_words(spoken)
+
+
+def _range_after_cut(cut: "_Edit", a: int, b: int) -> Tuple[int, int]:
+    """An ad map range ``[a, b)`` of the old raw body in the new one. A range to the old body's end
+    ends at the new one's: when the cut drops the segment that held the final newline, the newline
+    rides on to the new last segment, outside the characters ``body_end`` maps (item 503)."""
+    return cut.body_start(a), len(cut.joined) if b >= cut.old_len else cut.body_end(b)
+
+
 def _shift(stretches: Sequence[Stretch], p: int) -> int:
     """How far an old position left of every removed stretch that ends at or before it moves."""
     return sum((oe - os) - (ne - ns) for os, oe, ns, ne in stretches if oe <= p)
@@ -655,12 +670,16 @@ class AsrLoopsCutMigration(RowMigration):
             return False, f"the stamped items are not the list's: missing {missing}, extra {extra}"
         if mid is None or run is None:
             return False, "this migration has no run"
-        bad = _Verify(conn, (int(mid), int(run)), stamped, self).problems()
+        check = _Verify(conn, (int(mid), int(run)), stamped, self)
+        bad = check.problems()
         if bad:
             return False, f"{len(bad)} problem(s), e.g. {bad[:3]}"
+        before = check.unspelled_before
         return True, (
             f"{len(stamped)} item(s): their documents hold their segments' text, evidence, chunks "
-            "and timings inside, and the rule flags the expected items only"
+            "and timings inside, and the rule flags the expected items only; "
+            f"{len(before)} segment(s) on {len({i for i, _s in before})} item(s) whose timing "
+            "words did not spell their text before the cut either"
         )
 
 
@@ -676,6 +695,9 @@ class _Verify:
     ) -> None:
         self.conn, self.run, self.items, self.cfg = conn, run, items, migration
         self._old: Dict[int, Dict[int, str]] = {}
+        #: ``(item, seq)`` of the segments whose timing words did not spell their text before the
+        #: cut either (:meth:`timing_words`).
+        self.unspelled_before: List[Tuple[int, int]] = []
         self.here = (
             migration_receipts.c.migration_id == run[0],
             migration_receipts.c.run_id == run[1],
@@ -869,10 +891,27 @@ class _Verify:
         return out
 
     def timing_words(self) -> List[str]:
-        """Each segment of a cut item's raw document with timings spells its text: the timing
-        words' normalised words are the segment's spoken words (an empty one, a punctuation token,
-        adds none), so a list kept for the wrong segment, or cut by the wrong words, shows."""
+        """No cut item's raw document spells its text worse than before the cut: a segment whose
+        timing words spelled its text (their normalised words are its spoken words; an empty one,
+        a punctuation token, adds none) still does, and a segment the cut trimmed does, so a list
+        kept for the wrong segment, or cut by the wrong words, shows. A segment that did not spell
+        before the cut and is not trimmed is not the cut's (eval, 2026-12-24: 24 items on the
+        clone); it is counted in :attr:`unspelled_before`. Old and new segments pair by their times,
+        which the cut does not change, so a renumbered one follows its seq."""
         out: List[str] = []
+        old_lists = {
+            (int(b["item_id"]), int(b["document_id"])): b["words"]
+            for b, _a in self.receipts("podcast_word_timings")
+            if b is not None
+        }
+        old_rows: Dict[int, Dict[int, Tuple[Optional[str], Any, Any]]] = {}
+        for before, _after in self.receipts("segments"):
+            if before:
+                old_rows.setdefault(int(before["document_id"]), {})[int(before["seq"])] = (
+                    before.get("speaker_label"),
+                    before["start_ms"],
+                    before["end_ms"],
+                )
         for item in self.items:
             doc = self.served(item, "raw")
             lists = (
@@ -886,27 +925,40 @@ class _Verify:
                     {"i": item, "d": doc},
                 ).scalar_one_or_none()
             )
-            if lists is None:
+            if lists is None or doc is None:
                 continue
             rows = self.conn.execute(
                 text(
-                    "SELECT text, speaker_label FROM corpus.segments WHERE document_id = :d"
-                    " ORDER BY seq"
+                    "SELECT seq, text, speaker_label, start_ms, end_ms FROM corpus.segments"
+                    " WHERE document_id = :d ORDER BY seq"
                 ),
                 {"d": doc},
             ).all()
             if len(rows) != len(lists):  # reported by ``document``
                 continue
-            wrong = [
-                seq
-                for seq, (row, lst) in enumerate(zip(rows, lists))
-                if [x for w in lst for x in asr_loops.norm_words(str(w[2]))]
-                != asr_loops.norm_words(
-                    row.text[
-                        asr_loops.Segment(seq, row.text, None, None, row.speaker_label).label_end :
-                    ]
-                )
-            ]
+            before_lists = old_lists.get((item, doc), lists)
+            old_text = self.old_texts(doc)
+            touched = old_rows.get(doc, {})
+            old_at: Dict[Tuple[Any, Any], Tuple[int, Optional[str]]] = {}
+            for r in rows:
+                if int(r.seq) not in touched:
+                    old_at[(r.start_ms, r.end_ms)] = (int(r.seq), r.speaker_label)
+            for seq, (label, start, end) in touched.items():
+                old_at[(start, end)] = (seq, label)
+            wrong = []
+            for row, lst in zip(rows, lists):
+                now = _spells(row.text, row.speaker_label, lst)
+                old = old_at.get((row.start_ms, row.end_ms))
+                if old is None or old[0] >= len(before_lists) or old[0] not in old_text:
+                    if not now:
+                        wrong.append(int(row.seq))
+                    continue
+                trimmed = old_text[old[0]] != row.text
+                spelled = _spells(old_text[old[0]], old[1], before_lists[old[0]])
+                if not now and (trimmed or spelled):
+                    wrong.append(int(row.seq))
+                elif not now:
+                    self.unspelled_before.append((item, int(row.seq)))
             if wrong:
                 out.append(
                     f"timing words of item {item} do not spell their segments' text, e.g. raw "
@@ -1582,7 +1634,7 @@ class _ItemCut:
         new = copy.deepcopy(body)
         new_ranges = []
         for a, b, *rest in ranges:
-            na, nb = cut.body_start(a), cut.body_end(b)
+            na, nb = _range_after_cut(cut, a, b)
             if nb <= na:
                 raise self._refuse(f"the cut removes all of its ad map's range [{a}, {b})")
             if nb - na != b - a:

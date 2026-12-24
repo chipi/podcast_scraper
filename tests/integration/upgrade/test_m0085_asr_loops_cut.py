@@ -2065,6 +2065,42 @@ def test_verify_fails_when_a_kept_timing_list_lost_a_word_the_cut_did_not_remove
     assert not ok and "do not spell" in message and "[3]" in message
 
 
+@pytest.mark.parametrize("before_too", [True, False], ids=["already-before", "only-after"])
+def test_a_segment_whose_timings_did_not_spell_it_before_the_cut_is_not_the_cuts(
+    engine: Engine, applied: Applied, before_too: bool
+) -> None:
+    """Eval, 2026-12-24: on the clone 24 cut items had segments whose timing words did not spell
+    their text before 0085. D's old segment 3 is untouched by the cut and renumbered to 2: when its
+    timing words already misspell it in the old list, the verify passes and counts it; when only
+    the new list does, the cut broke it and the verify fails."""
+    d = applied.w["d"]
+    now = copy.deepcopy(D_TIMINGS_NEW)
+    now[2][0][2] = "zzz"
+    _mutate(
+        engine,
+        "update corpus.podcast_word_timings set words = cast(:w as jsonb) where item_id = :i",
+        w=json.dumps(now),
+        i=d.item,
+    )
+    if before_too:
+        old = copy.deepcopy(D_TIMINGS)
+        old[3][0][2] = "zzz"
+        _mutate(
+            engine,
+            "update corpus.migration_receipts set before = jsonb_set(before, '{words}',"
+            " cast(:w as jsonb)) where target_table = 'podcast_word_timings'"
+            " and (before->>'item_id')::bigint = :i",
+            w=json.dumps(old),
+            i=d.item,
+        )
+    ok, message = _verify(engine, applied.migration)
+    if before_too:
+        assert ok, message
+        assert "1 segment(s) on 1 item(s) whose timing words did not spell" in message
+    else:
+        assert not ok and "do not spell" in message and "[2]" in message
+
+
 def test_verify_fails_when_a_chunk_leaves_its_segments_text(
     engine: Engine, applied: Applied
 ) -> None:
@@ -2379,6 +2415,23 @@ def test_the_final_newline_stays_on_the_documents_last_segment_after_a_cut(
     # Appended, and outside every removed range: the kept characters keep their places, and the
     # end of the old text maps to just before it.
     assert cut.body_end(cut.old_len) == len(cut.joined) - 1
+
+
+def test_an_ad_range_to_the_bodys_end_keeps_the_final_newline_when_its_segment_is_cut() -> None:
+    """Item 503 on the clone: its last ad range ran to the end of the raw body, and the cut dropped
+    the segment holding the final newline, one character after the cut. The newline rides on to
+    the new last segment, so the range ends at the new body's end and its text still ends with
+    it: the range covers the same raw text less the cut."""
+    cut = _edit_ending_in_a_loop(trimmed_last=False)
+    a, b = cut.old_start[1], cut.old_len
+    na, nb = m._range_after_cut(cut, a, b)
+    assert (na, nb) == (cut.new_start[1], len(cut.joined))
+    assert cut.joined[na:nb].endswith("\n") and cut.old[-1].endswith("\n")
+    # body_end alone stops before the carried newline (it maps kept characters, and evidence and
+    # chunk ends use it), which is why a range to the body's end is mapped on its own.
+    assert cut.body_end(b) == len(cut.joined) - 1
+    # A range that ends before the body's end maps as body_end does.
+    assert m._range_after_cut(cut, a, b - 1) == (na, cut.body_end(b - 1))
 
 
 def test_a_final_newline_the_cut_does_not_remove_is_not_doubled_and_none_is_made() -> None:
