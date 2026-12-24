@@ -167,7 +167,30 @@ the 2 unserved podcast items hold no insights. 173,853 insights are quoted.
 
 ## 6. Build
 
-_TODO_
+- Module: `src/podcast_scraper/upgrade/migrations/m0087_unquoted_insights_not_surfaceable.py`
+  (`UnquotedInsightsNotSurfaceableMigration`), registered after `CleanedDocumentsDeletedMigration()` in
+  `upgrade/registry.py` by the local commit 7ebd326a2 ("held, not pushed").
+- Tests, 10:
+  - `tests/unit/podcast_scraper/upgrade/test_m0087_unquoted_insights_not_surfaceable.py`:
+    `test_a_tier_3_surface_row_becomes_connect_and_not_surfaceable`,
+    `test_a_tier_2_surface_row_becomes_connect`,
+    `test_a_tier_0_row_stays_drop_and_loses_the_shown_weight`,
+    `test_a_row_already_the_writers_does_not_differ`,
+    `test_a_row_stored_above_the_rule_differs`,
+    `test_a_row_with_no_integer_tier_keeps_its_routing_and_salience`.
+  - `tests/integration/upgrade/test_m0087_unquoted_insights_not_surfaceable.py`:
+    `test_each_unquoted_insight_takes_the_writers_flags`,
+    `test_after_the_apply_the_rule_holds_and_a_second_apply_is_refused`,
+    `test_verify_fails_and_names_the_unquoted_insights_that_differ`,
+    `test_a_dry_run_writes_nothing_and_undo_restores_every_insight`.
+- Bar 6, run 2026-12-24 at 7ebd326a2 (logs in the session scratchpad `run2/`):
+  - red (module deleted in a scratch worktree): both files fail at collection, `ModuleNotFoundError: No
+    module named 'podcast_scraper.upgrade.migrations.m0087_unquoted_insights_not_surfaceable'` and an
+    `ImportError` on the integration file; `red.log`.
+  - green (test database): `10 passed, 1 warning in 2.00s`; `green.log`.
+  - mutants, both killed, the file restored and checked by sha256; `mutants.log`: "quoted rows included"
+    (the `where not exists (...)` clause dropped from `_UNQUOTED`): 3 failed, 7 passed; "surfaceable read as
+    stored" (`target()` keeps `r.surfaceable`): 5 failed, 5 passed.
 
 ## 7. Measure
 
@@ -318,6 +341,91 @@ before and after, and the undo returns all 177,079 insights to the before md5. F
 - The corpus and entity enrichers, read in code, not run: `git grep -E "routing_tag|salience|surfaceable"` over
   Common's enrichers finds only the two above, `org_web.py:97` (an unrelated reason string) and a comment in
   `topic_consensus.py:320` (it orders by insight id, not salience). No other enricher reads the three columns.
+- Correction, 2026-12-24 (second measure, below): the mutant "surfaceable read as stored" failed **5** tests,
+  not 7 as written above; "quoted rows included" failed 3, as written.
+
+### Second measure (bars 2, 4 and 6 in full), 2026-12-24
+
+Code: public `batch-4/public` plus the local registration commit 7ebd326a2, gate report `code.dirty: false`
+(`computed_class: full`, 3,130 rows of `insights`). Database `g87`, as `migrator` (pool 1, no overflow), with 0
+autovacuum workers before the apply and before the undo. Starting state: 0087 undone (run 92). Scripts and logs
+under the scratchpad `run2/`: `measure2.py`, `cmp2.py`, `projcmp.py`, `m2_before.json`, `m2_after.json`,
+`m2_afterundo.json`, `apply.log`, `undo.log`, `cmp2.log`, `projcmp.log`. Hash of a table: row count, and md5 over the
+string_agg of the md5 of each row's `to_jsonb(row)::text`, ordered by the primary key (two levels, because one string
+over `embeddings` passes 1 GB). All 165 base tables of the schemas `corpus`, `operator`, `player` and `shared` are
+hashed; `corpus.segments` (the partitioned parent) is counted, and its rows are hashed through its 16 partitions.
+Plus the md5 of every insight as `to_jsonb(i) - routing_tag - salience - surfaceable`, ordered by `insight_id`.
+
+Steps: before, apply (run 94: ok, 3,130 receipts, 734 items, verify ok, 3.2 s), after, undo (run 95: ok, 3,130
+receipts restored, 42.2 s), afterundo. Each measure took 121 to 131 s.
+
+**Before against after the apply: 5 of 165 tables differ.**
+
+| table | before | after | |
+| --- | --- | --- | --- |
+| `corpus.insights` | 177,079 rows | 177,079 rows | 3,130 rows changed (full-row md5 differs); 0 rows differ outside the three columns |
+| `corpus.migration_receipts` | 1,405,575 | 1,408,705 | +3,130 |
+| `corpus.migration_runs` | 43 | 44 | run 94 |
+| `corpus.corpus_migrations` | 20 | 20 | content changed |
+| `corpus.corpus_revision` | 1 | 1 | content changed (bumped) |
+
+No other table differs after the apply, projection tables included (the apply published no projections build).
+The insights md5 without the three flags is `3ef0726d08eeffca5f31a932161275eb` before, after and after the undo.
+
+**Before against after the undo: bar 4 is FAIL as written.** The insights table is restored (full-row md5
+`372c466e0d1159c5dfeef8d96a6bd904`, the before value; 0 of 177,079 rows differ). But bar 4 and the measure's
+expectation were "every table except the receipts and run bookkeeping equals before", and 8 tables differ besides
+the bookkeeping (`migration_receipts` 1,405,575 to 1,408,705, `migration_runs` 43 to 45, `corpus_migrations`,
+`corpus_revision`):
+
+| table | before | after the undo |
+| --- | --- | --- |
+| `projection_builds` | 2 | 1 (build 31) |
+| `cluster_reach` | 20,834 | 10,417 |
+| `entity_item_counts` | 224,658 | 112,329 |
+| `entity_type_counts` | 234,618 | 117,309 |
+| `entity_weeks` | 299,846 | 149,923 |
+| `person_rankings` | 5,664 | 2,832 |
+| `topic_relations` | 699,518 | 349,759 |
+| `topic_speakers` | 132,220 | 66,110 |
+
+Why: the generic row undo drops every projections build and builds one again in its own transaction
+(`upgrade/rows.py:1387` `_drop_projection_builds`, `:1445` `projections.build_in`). It dropped g87's 2 builds and built
+1 (build 31, published 15:29:10, `inputs` `{corpus_revision: 2246, cluster_build_id: 23, identity_build_id: 11}`). That
+is the framework's undo, not 0087 code. The bar is not changed here.
+
+Content of build 31 against `rhx_clone_rebuild4`'s published build 25 (`projection_builds`: 24 retired, published
+2026-12-21 15:13:20, revision 2221; 25 published, 2026-12-21 16:17:23, revision 2236), read as `corpus_ro`, read
+only; `build_id` left out (no table has a timestamp column), md5 over the rows' text, ordered by it
+(`projcmp.log`). EQUAL in all 7, in row count and md5:
+
+| table | rows | md5 |
+| --- | --- | --- |
+| `cluster_reach` | 10,417 | `036bf2ec6b41fc954759b4e097784441` |
+| `entity_item_counts` | 112,329 | `96030eadbbd31dd328a539f33abd4fb2` |
+| `entity_type_counts` | 117,309 | `1a4eae970a3f3ff29bafcc8838aad082` |
+| `entity_weeks` | 149,923 | `c86755b7c2fd3d4fe36763c8a655f927` |
+| `person_rankings` | 2,832 | `1a77bc8ffe8ca615cc1654f3d992659d` |
+| `topic_relations` | 349,759 | `bf376eef34f2cf158cddfb023aa77520` |
+| `topic_speakers` | 66,110 | `9d49dc51478cd20ef52b37ca132a91c5` |
+
+Bar 2: PASS for the apply (only `insights` in the three columns, and the receipts, run and ledger rows and the
+revision, differ). Bar 6: PASS (§6).
+
+Not covered by the second measure:
+
+- The retired build 24 of `rhx_clone_rebuild4`, and the 2 projections builds dropped from `g87` (their ids are not
+  recorded; whether either equalled build 25 is not measured).
+- The projection after the apply is stale against the bumped `corpus_revision` (the apply publishes no build); whether
+  anything reads it stale is not measured.
+- The `stats` column of `projection_builds`.
+- Prod; the enrichment, the search index and the served API after the second apply.
+- `g87` ends with 0087 undone but with 1 projections build (31) in place of 2.
+
+Operator accepted: _pending_
+
+Open items for it: (1) bar 4's projection rebuild by the generic undo (8 tables differ, content equal to the
+published build); (2) the first measure's 732-against-734 miss (§4 said 734 items go stale; 732 do).
 
 ## 8. Verdict
 
