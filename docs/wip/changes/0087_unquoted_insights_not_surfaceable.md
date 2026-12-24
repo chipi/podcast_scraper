@@ -474,6 +474,8 @@ Verdict: GO
 
 **Outcome (2026-12-24, after registering 0085): the registry is in the digest closure.** Registering 0085 moved 0087's code digest, so the outcome was rebuilt (Public, on Database's yes). The gate on `rhx_clone_rebuild4` at b8c523629 (clean tree), rolled back: `computed_class: full`, `rows_changed` 3130, `code_digest` `bee2c990c112…`. Outcome 179c00b51e610f0bc4496083c4e41c57c8645d86dbe2a5a0fd9c13a1dbb8733a. It replaces outcome ebeb5add.
 
+**Outcome (2026-12-24, after Ingestion's index-memory cuts): search modules are in the digest closure.** The cuts (7d37f240d, b3929aa35) change `search.news_index`, `search.two_tier_indexer` and `search.two_tier_rows`, so the outcome was rebuilt. The gate on `rhx_clone_rebuild4` at b3929aa35 (clean tree), rolled back: `computed_class: full`, `rows_changed` 3130, `code_digest` `6b4507aa1ce0…`. Outcome 0b5480bf692da75cd1f91d2c5b89237578fd264c34fd85985c3129e8126c0487. It replaces outcome 179c00b5. It still records the clone without 0085 applied; prod's outcome comes from `g87b`.
+
 ## 9. Operator review
 
 _TODO_

@@ -27,18 +27,18 @@
     "surfaceable_changed": 3130
   },
   "apply_message": "3130 of 3226 unquoted insight(s) stored not surfaceable",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild4?application_name=public-gate85",
+  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild4",
   "code": {
     "dirty": false,
-    "sha": "b8c523629198f5967def4f437bbae730e28a8505"
+    "sha": "b3929aa3583a61b6d5325906c5d97b2cb6fdef33"
   },
-  "code_digest": "bee2c990c112c96b567d19cd4acbf68d87da6be230047fe2a2386a88ab7940bb",
+  "code_digest": "6b4507aa1ce0b79a29dfc5d6549f606f3cbfc3ff8f93782e03021f3e85f62de0",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-24T21:50:46Z",
+  "measured_at": "2026-12-24T22:02:47Z",
   "migration": "0087_unquoted_insights_not_surfaceable",
   "plan": [
     {
