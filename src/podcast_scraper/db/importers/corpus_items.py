@@ -61,11 +61,7 @@ from podcast_scraper.db.corpus_rows import (
     source_attrs,
     source_row_for,
 )
-from podcast_scraper.db.corpus_writer import (
-    claim_earlier_stages,
-    mark_has_transcript,
-    publisher_entity_id,
-)
+from podcast_scraper.db.corpus_writer import mark_has_transcript, publisher_entity_id
 from podcast_scraper.db.importers.corpus_documents import (
     ARTICLE,
     DocumentRefused,
@@ -332,7 +328,6 @@ def _upsert_item(conn: Connection, row: dict[str, Any]) -> int:
         .values(**row, audience=audience.of_source(row["source_id"]))
         .returning(content_items.c.item_id)
     ).scalar_one()
-    claim_earlier_stages(conn, item_id, row["natural_id"])
     return item_id
 
 
