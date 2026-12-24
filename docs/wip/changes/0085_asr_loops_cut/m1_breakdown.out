@@ -1,0 +1,138 @@
+database: rhx_clone_rebuild4 model: sentence-transformers/all-MiniLM-L6-v2
+apply: verify passed
+rolled back
+('orphaned', 'after the cut region') 5
+('orphaned', 'overlapping it') 11
+('stale', "after the cut region; new text is another before-chunk's") 34
+('stale', 'after the cut region; new text is new') 82
+('stale', "overlapping it; new text is another before-chunk's") 1
+('stale', 'overlapping it; new text is new') 142
+outside the 134: 0
+items with any: 126
+  item 7: {'stale': 15, 'orphaned': 1}; cut region [15657, 15773) of 36457
+  item 23: {'stale': 1}; cut region [33259, 33363) of 33369
+  item 34: {'stale': 1}; cut region [38242, 38418) of 38429
+  item 245: {'stale': 1}; cut region [42967, 43392) of 43393
+  item 278: {'stale': 1}; cut region [62167, 62243) of 62244
+  item 305: {'stale': 1}; cut region [64504, 64639) of 64640
+  item 330: {'stale': 1}; cut region [87159, 87262) of 87263
+  item 344: {'stale': 1}; cut region [30255, 30476) of 30480
+  item 526: {'stale': 1}; cut region [15899, 16049) of 16050
+  item 539: {'stale': 1, 'orphaned': 1}; cut region [18445, 18819) of 18823
+  item 625: {'stale': 1}; cut region [15607, 15733) of 15744
+  item 676: {'stale': 3}; cut region [62276, 62720) of 66164
+  item 680: {'stale': 1}; cut region [68443, 68573) of 68584
+  item 687: {'stale': 2, 'orphaned': 1}; cut region [359, 2701) of 4250
+  item 688: {'stale': 1}; cut region [41949, 42307) of 42308
+  item 715: {'stale': 1}; cut region [137405, 137657) of 137661
+  item 725: {'stale': 1}; cut region [90152, 90412) of 90423
+  item 730: {'stale': 2}; cut region [75825, 76335) of 77315
+  item 787: {'stale': 1}; cut region [11733, 11826) of 11827
+  item 895: {'stale': 1}; cut region [44609, 45575) of 45576
+  item 936: {'stale': 1}; cut region [51289, 51866) of 51878
+  item 980: {'stale': 1, 'orphaned': 1}; cut region [21251, 21461) of 21465
+  item 1010: {'stale': 1}; cut region [36638, 36758) of 36769
+  item 1013: {'stale': 3}; cut region [41890, 41949) of 119119
+  item 1015: {'stale': 2}; cut region [34472, 34543) of 52196
+  item 1045: {'stale': 14}; cut region [60931, 61039) of 78817
+  item 1147: {'stale': 1}; cut region [8148, 8409) of 8420
+  item 1188: {'stale': 1}; cut region [54613, 55549) of 55553
+  item 1195: {'stale': 1}; cut region [65776, 65950) of 65954
+  item 1329: {'stale': 35, 'orphaned': 1}; cut region [24583, 25052) of 71337
+  item 1333: {'stale': 1}; cut region [73366, 73696) of 73700
+  item 1359: {'stale': 1}; cut region [42769, 42879) of 42880
+  item 1368: {'stale': 1}; cut region [41339, 41427) of 41428
+  item 1370: {'stale': 1}; cut region [43482, 43630) of 43700
+  item 1425: {'stale': 1}; cut region [53616, 53715) of 53716
+  item 1426: {'stale': 1}; cut region [51670, 51770) of 51781
+  item 1429: {'stale': 1}; cut region [33931, 34156) of 34157
+  item 1433: {'stale': 1}; cut region [96760, 96868) of 96869
+  item 1435: {'stale': 1}; cut region [43912, 44752) of 44763
+  item 1439: {'stale': 1}; cut region [78403, 78578) of 78579
+  item 1450: {'stale': 1}; cut region [79245, 79333) of 79334
+  item 1452: {'stale': 1}; cut region [57149, 57259) of 57260
+  item 1453: {'stale': 1}; cut region [79888, 79976) of 79977
+  item 1596: {'stale': 1}; cut region [38995, 39156) of 39157
+  item 1630: {'stale': 2}; cut region [42200, 42279) of 44138
+  item 1645: {'stale': 1}; cut region [60625, 60713) of 61079
+  item 1680: {'stale': 1}; cut region [3086, 3191) of 3192
+  item 1697: {'stale': 1}; cut region [13378, 13548) of 14307
+  item 1700: {'stale': 1}; cut region [35656, 35881) of 35882
+  item 1707: {'stale': 1}; cut region [36222, 36438) of 36439
+  item 1786: {'stale': 1}; cut region [66953, 67011) of 75930
+  item 1806: {'stale': 1}; cut region [79825, 80381) of 80383
+  item 1820: {'stale': 1}; cut region [48059, 48233) of 48234
+  item 1822: {'stale': 1}; cut region [41448, 41623) of 41627
+  item 1823: {'stale': 1, 'orphaned': 1}; cut region [69043, 69267) of 69268
+  item 1825: {'stale': 1}; cut region [55513, 55716) of 55727
+  item 1831: {'stale': 1}; cut region [61363, 61479) of 61490
+  item 1834: {'stale': 1}; cut region [59185, 59944) of 59955
+  item 1835: {'stale': 1}; cut region [64403, 64543) of 64544
+  item 1836: {'stale': 1}; cut region [60177, 60322) of 60323
+  item 1845: {'stale': 1}; cut region [132406, 132455) of 141250
+  item 2090: {'stale': 1}; cut region [57868, 58263) of 58264
+  item 2151: {'stale': 1}; cut region [69294, 69447) of 69448
+  item 2235: {'stale': 1}; cut region [22280, 22385) of 22386
+  item 2286: {'stale': 1}; cut region [33005, 33166) of 33177
+  item 2325: {'stale': 1}; cut region [15629, 15772) of 33705
+  item 2327: {'stale': 1}; cut region [38511, 38741) of 38750
+  item 2328: {'stale': 1}; cut region [30364, 30604) of 30605
+  item 2341: {'stale': 4}; cut region [47993, 48452) of 52018
+  item 2362: {'stale': 1}; cut region [32960, 33179) of 33180
+  item 2382: {'stale': 1}; cut region [27071, 27275) of 27284
+  item 2521: {'stale': 1}; cut region [17805, 18153) of 18164
+  item 2533: {'stale': 1, 'orphaned': 1}; cut region [34103, 34433) of 34437
+  item 2545: {'stale': 1}; cut region [51757, 51869) of 51870
+  item 2555: {'stale': 1}; cut region [59381, 59533) of 59537
+  item 2599: {'stale': 1}; cut region [23992, 24411) of 24415
+  item 2648: {'stale': 1, 'orphaned': 1}; cut region [78547, 78785) of 78820
+  item 2712: {'stale': 1}; cut region [55754, 55821) of 55822
+  item 2715: {'stale': 1, 'orphaned': 1}; cut region [55484, 55583) of 55587
+  item 2774: {'stale': 1}; cut region [26513, 26589) of 26601
+  item 2787: {'stale': 1}; cut region [16766, 16833) of 16834
+  item 2799: {'stale': 1, 'orphaned': 1}; cut region [31917, 32376) of 32377
+  item 2800: {'stale': 4}; cut region [23686, 23842) of 27074
+  item 2851: {'stale': 2}; cut region [9765, 9858) of 19726
+  item 2919: {'stale': 1}; cut region [62947, 63779) of 63780
+  item 2958: {'stale': 4}; cut region [4056, 4119) of 50225
+  item 2974: {'stale': 1}; cut region [59301, 59388) of 59390
+  item 3018: {'stale': 1}; cut region [98180, 98330) of 98341
+  item 3060: {'stale': 1}; cut region [74087, 74383) of 74394
+  item 3101: {'stale': 1}; cut region [58996, 59064) of 59065
+  item 3109: {'stale': 1}; cut region [60466, 60533) of 60534
+  item 3147: {'stale': 1}; cut region [37707, 38555) of 38566
+  item 3155: {'stale': 1}; cut region [50937, 51022) of 51023
+  item 3181: {'stale': 15, 'orphaned': 1}; cut region [22247, 22386) of 44156
+  item 3185: {'stale': 6, 'orphaned': 1}; cut region [1088, 51204) of 51231
+  item 3186: {'stale': 1}; cut region [39323, 39995) of 39996
+  item 3188: {'stale': 1}; cut region [49542, 49716) of 49717
+  item 3189: {'stale': 1}; cut region [40914, 41040) of 41051
+  item 3197: {'stale': 1}; cut region [36669, 36801) of 37332
+  item 3243: {'stale': 1}; cut region [78549, 78641) of 78642
+  item 3318: {'stale': 1}; cut region [12090, 12222) of 12223
+  item 3332: {'stale': 1}; cut region [10333, 10537) of 10538
+  item 3338: {'stale': 1, 'orphaned': 1}; cut region [8855, 9076) of 9077
+  item 3376: {'stale': 1}; cut region [17794, 17986) of 17990
+  item 3399: {'stale': 1}; cut region [13282, 14133) of 14134
+  item 3407: {'stale': 6, 'orphaned': 1}; cut region [6616, 7146) of 14857
+  item 3430: {'stale': 1}; cut region [35649, 35915) of 35916
+  item 3442: {'stale': 1}; cut region [21119, 21391) of 21395
+  item 3453: {'stale': 1}; cut region [23376, 23460) of 23461
+  item 3458: {'stale': 1, 'orphaned': 1}; cut region [16070, 16376) of 16377
+  item 3469: {'stale': 1, 'orphaned': 1}; cut region [11295, 11652) of 11653
+  item 3484: {'stale': 18}; cut region [5015, 5522) of 28404
+  item 3485: {'stale': 1}; cut region [10543, 10696) of 10697
+  item 3552: {'stale': 1}; cut region [33029, 33377) of 33388
+  item 3576: {'stale': 1}; cut region [22004, 22206) of 22253
+  item 3609: {'stale': 1}; cut region [32822, 33655) of 33693
+  item 3684: {'stale': 1}; cut region [85696, 85850) of 85851
+  item 3722: {'stale': 1}; cut region [62737, 62822) of 62827
+  item 3735: {'stale': 1}; cut region [93501, 93655) of 93656
+  item 3774: {'stale': 1}; cut region [18815, 18951) of 18952
+  item 6307: {'stale': 1}; cut region [20242, 20458) of 20459
+  item 6331: {'stale': 1}; cut region [11893, 12509) of 12520
+  item 6667: {'stale': 12}; cut region [62641, 62726) of 119333
+  item 6671: {'stale': 1}; cut region [19357, 19465) of 19466
+  item 7286: {'stale': 3}; cut region [2826, 2922) of 25601
+  item 7489: {'stale': 1}; cut region [22676, 23005) of 23006
+items whose analysis body did not change: 2
