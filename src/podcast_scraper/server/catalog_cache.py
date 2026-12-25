@@ -48,7 +48,7 @@ from sqlalchemy import func, select
 from podcast_scraper import perf_cache
 from podcast_scraper.content_types import PODCAST_EPISODE
 from podcast_scraper.db.viewer import Viewer
-from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
+from podcast_scraper.server.corpus_catalog import aggregate_feeds, CatalogEpisodeRow
 from podcast_scraper.utils.path_validation import resolved_root
 
 #: The content type the catalog holds: an item reader, which lists one type (RFC-139 §7 rows 1 and
@@ -188,13 +188,44 @@ def cached_catalog(root: Path, *, viewer: Viewer) -> list[CatalogEpisodeRow]:
     one before an unpublish. For anyone but an admin, which items are not public is read on the
     token, never stale (one small statement a token), and those are dropped too: the first read
     after an unpublish named the show (Player's review-show guard)."""
-    rows = perf_cache.get_or_compute(
-        _CATALOG_NS, _key(root), catalog_token(), lambda: _catalog_rows(root), stale_ok=True
-    )
+    rows = _shared_rows(root)
     if viewer.sees_review:
         return list(rows)
-    hidden = not_public_items(root)
+    return _visible(rows, not_public_items(root))
+
+
+def _shared_rows(root: Path) -> list[CatalogEpisodeRow]:
+    """The cached catalog itself, every item's row: shared, never changed."""
+    rows: list[CatalogEpisodeRow] = perf_cache.get_or_compute(
+        _CATALOG_NS, _key(root), catalog_token(), lambda: _catalog_rows(root), stale_ok=True
+    )
+    return rows
+
+
+def _visible(rows: list[CatalogEpisodeRow], hidden: frozenset[int]) -> list[CatalogEpisodeRow]:
+    """The public rows of ``rows`` but those in ``hidden``."""
     return [row for row in rows if row.audience == "public" and row.item_id not in hidden]
+
+
+#: ``(root key, sees review) -> (rows, hidden, their feeds)``: the catalog and the set of items not
+#: public the feeds were built from, held, not their id()s (a freed list's address can come back).
+_FEEDS: Dict[Tuple[str, bool], Tuple[Any, Any, list[dict[str, Any]]]] = {}
+
+
+def cached_feeds(root: Path, *, viewer: Viewer) -> list[dict[str, Any]]:
+    """``aggregate_feeds(cached_catalog(root, viewer=viewer))``, built once per catalog and, for a
+    viewer who does not see review, per set of items not public (read on the token, never stale).
+    SHARED: callers read it and never change it. Aggregated on every call, it was 2.7 s of the GIL
+    on podcasts_list in one cold load-gate pass (py-spy, 2026-12-25)."""
+    rows = _shared_rows(root)
+    hidden = None if viewer.sees_review else not_public_items(root)
+    key = (_key(root), viewer.sees_review)
+    hit = _FEEDS.get(key)
+    if hit is not None and hit[0] is rows and hit[1] is hidden:
+        return hit[2]
+    feeds = aggregate_feeds(list(rows) if hidden is None else _visible(rows, hidden))
+    _FEEDS[key] = (rows, hidden, feeds)
+    return feeds
 
 
 def not_public_items(root: Path) -> frozenset[int]:
