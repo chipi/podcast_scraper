@@ -37,6 +37,8 @@ from podcast_scraper.server.content_source import transcript_corpus_relpath, tra
 from podcast_scraper.server.corpus_catalog import _load_metadata_doc, CatalogEpisodeRow
 from podcast_scraper.server.schemas import TranscriptSegment
 from podcast_scraper.server.segments_view import (
+    _voice_key,
+    KIND_UNIDENTIFIED,
     segments_relpaths_for_transcript,
     to_contract_segments,
 )
@@ -607,8 +609,8 @@ def episode_timeline(
     ads = (
         [] if safe.endswith(".adfree.segments.json") else _ad_spans_at(path, _segment_dicts_of(raw))
     )
-    contract = to_contract_segments(raw)
-    return _segments_from(contract), ads, _turn_starts_from(contract)
+    segments, turns = _timeline_of_entries(raw)
+    return segments, ads, turns
 
 
 Timeline = Tuple[Optional[List[Segment]], List[Tuple[int, int]], frozenset[int]]
@@ -618,8 +620,53 @@ def _timeline_of_rows(read: _RowsTimeline) -> Timeline:
     if read.entries is None:
         return None, [], frozenset()
     rows_ads = [] if read.adfree_only else ad_spans_from_segments(read.entries, read.adfree)
-    contract = to_contract_segments(read.entries)
-    return _segments_from(contract), rows_ads, _turn_starts_from(contract)
+    segments, turns = _timeline_of_entries(read.entries)
+    return segments, rows_ads, turns
+
+
+def _timeline_of_entries(raw: Any) -> Tuple[List[Segment], frozenset[int]]:
+    """:func:`_segments_from` and :func:`_turn_starts_from` of ``to_contract_segments(raw)``, in
+    one pass over the entries: a pydantic segment per entry, then a pass each for the segments and
+    the turns, were 0.7 s of a cold reel-topics build (py-spy, 2026-12-25). The speaker hook is
+    called per entry as the contract calls it, and unidentified voices are numbered as it numbers
+    them. A negative time goes the contract's way, which refuses it."""
+    if not isinstance(raw, list):
+        return [], frozenset()
+    rows: List[Tuple[float, float, str, Optional[str], Optional[str], Dict[str, Any]]] = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        try:
+            start, end = float(entry["start"]), float(entry["end"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        text = entry.get("text")
+        if not (math.isfinite(start) and math.isfinite(end)) or not isinstance(text, str):
+            continue
+        if start < 0 or end < 0:
+            contract = to_contract_segments(raw)
+            return _segments_from(contract), _turn_starts_from(contract)
+        kind, speaker = read_hooks.segment_speaker(entry)
+        rows.append((start, end, text, kind, speaker, entry))
+    rows.sort(key=lambda r: r[0])
+    numbers: Dict[str, int] = {}
+    label: Optional[str] = None
+    segments: List[Segment] = []
+    starts: set[int] = set()
+    prev: Optional[str] = None
+    for start, end, text, kind, speaker, entry in rows:
+        start_ms = _ms(start)
+        if kind == KIND_UNIDENTIFIED:
+            index = numbers.setdefault(_voice_key(entry), len(numbers) + 1)
+            if label is None:
+                label = read_hooks.unidentified_label()
+            speaker = f"{label} {index}"
+        segments.append((start_ms, _ms(end), text))
+        if speaker and prev and speaker != prev:
+            starts.add(start_ms)
+        if speaker:
+            prev = speaker
+    return segments, frozenset(starts)
 
 
 def episode_timelines(root: Path, rows: Sequence[CatalogEpisodeRow]) -> List[Timeline]:
