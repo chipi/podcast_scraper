@@ -243,4 +243,139 @@ point, a test per path, is §6.
   now imports m0088 and so moves their digest, and 0088 with no gate report. Both close at §7 and
   the re-gate.
 - **Not yet run:** the whole suite, and the measure on a clone with 0085 and 0087 applied. No X3
-  clone holds both: rhx_clone_rebuild4 has applied up to 0084, and g87b up to 0085.
+  clone held both: rhx_clone_rebuild4 had applied up to 0084, and g87b up to 0085. §7 made one.
+
+## 7. Measure
+
+**The clone, g88** (operator, Database's chat): a copy of g87b made by Infra on the operator's go in
+Infra's chat (`CREATE DATABASE g88 TEMPLATE g87b`; 6,546 MB; ledger 20 rows, the newest 0085). On
+it, 0087 was applied for real from 2bfdc9782's tree:
+
+- runs 105 (dry) and 106 (apply);
+- 3,130 receipts in 734 items, verify ok;
+- ledger 0087 applied 2026-12-25 23:21:44Z.
+
+g87b is untouched for 0087's re-gates.
+
+**P9, the baseline re-read on g88:**
+
+- `list0088.py`, `alone0088.py` and `extra0088.py` give every §2 and P1 to P7 integer unchanged;
+- the per-entry list is byte-identical to §2's (`cmp`: equal);
+- "show_centric sidecars: 0".
+
+The apply is not blocked.
+
+**The gate** (`scratchpad run16/run_g88.py gate0088`, `corpus_change_gate.rows_gate`, rolled back;
+report `0088_unnamed_voice_reasons_current.gate.json`, measured 2026-12-25T23:22:26Z, 11.1 s):
+
+| Prediction | Predicted | Measured |
+| --- | --- | --- |
+| P1 rewrites | 3,843 | `reasons_rewritten` 3,843 |
+| P2 additions | 156 | `reasons_added` 156 |
+| P3 removals | 365 | `reasons_removed` 365 |
+| P4 sidecars changed of read | 1,683 of 3,960 | 1,683 of 3,960 |
+| P7 `computed_class` | full | full |
+| P7 `rows_changed` | 1,683 | 1,683 |
+| P7 `rows_changed_by_table` | `item_sidecars` 1,683, others 0 | `{"item_sidecars": 1683}` |
+| P7 `gating_moves` | `{}` | `{}` |
+| P8 verify in the transaction | ok | ok, "every stored voice reason is the one Common now writes" |
+
+**Apply, spot checks and undo on g88** (`scratchpad run16/check0088.py`):
+
+- **Method:** a digest of every corpus table, 83 tables (the ledger tables apart), each as a row
+  count and the md5 of its rows' jsonb in order. Taken before the apply, after it, and after the
+  undo.
+
+| Check | Result |
+| --- | --- |
+| Apply (run 108) | ok, 1,683 receipts, the same counts as the gate, verify ok |
+| Tables moved by the apply | `item_sidecars` only, so P7's must-not-move list holds |
+| P10.1 rewritten ad voice | pass |
+| P10.2 added ad voice | pass |
+| P10.3 removed named voice (neither key, the rest equal) | pass |
+| P10.4 raw unnamed voice with a reason | pass (equal) |
+| P10.5 stamp of a feed with no changed row | equal before and after |
+| P10.5 stamp of a feed among the 74 | different after, equal again after the undo |
+| P8 second apply (run 109) | refused, "applied already": the framework refuses a re-run, so the 0-change re-apply is the in-transaction verify above |
+| P8 undo (run 110) | ok, 1,683 receipts restored; `item_sidecars` equal to before |
+
+**Per entry, an apply after the undo, and its undo, on g88** (`scratchpad run16/perentry0088.py`, code
+2bfdc9782, runs 111 and 112). It was added after the step-8 review found that the first check
+sampled what P1 to P7 state for every entry. It compares every sidecar before and after against
+the §2 list (`0088.entries.g88.jsonl`, 4,364 lines):
+
+| Prediction | Measured |
+| --- | --- |
+| P1 to P3, each entry equal to the list | rewrite 3,843, add 156, remove 365 "as listed"; 4,364 listed entries matched, 0 never seen, 0 not as listed |
+| P1's `named, then removed by None` | 0 written. The gate itself has no such assertion, as P1 claimed; this check counts it. |
+| P4 sidecars changed and equal | 1,683 changed, every one with `updated_at` moved; 2,277 equal, every one with `updated_at` kept |
+| P5 every other key; the entry order; the left-alone entries | 8,086 unlisted entries in changed sidecars equal; 0 top-level key moves, 0 order moves; the 2,277 equal sidecars hold the rest of the 14,874 |
+| P7 every other sidecar kind | 19,850 sidecars of other kinds equal, `updated_at` included |
+| P6 the stamp moves for exactly the 74 feeds | of 80 feeds with the sidecar, 74 stamps moved, 6 did not |
+| P8 undo | 1,683 receipts; 23,810 of 23,810 sidecars equal to before; 80 of 80 stamps equal to before |
+
+The 13 `llm_third_person` rewrites and the 0 entries without `source` are baseline counts
+(`extra0088.py`), confirmed on g88 before the apply. They are not measured again after it.
+
+**After the undo, 8 projection tables differ from before.** They are `projection_builds`,
+`cluster_reach`, `entity_item_counts`, `entity_type_counts`, `entity_weeks`, `person_rankings`,
+`topic_relations` and `topic_speakers`.
+
+- **Why:** the generic undo drops every projections build and builds one again
+  (`upgrade/rows.py:819-832`). Run 110 dropped builds 24 and 25 and built 26. Run 112, the
+  per-entry check's undo, then dropped 26 and built 27, which is the build g88 holds now. This is
+  the pattern 0087's §7 recorded and the operator accepted on 2026-12-24.
+- **Content,** compared after run 110 and before run 111: g88's build 26 against g87b's published
+  build 25 (`scratchpad
+  run16/projcmp.py`, `build_id` left out). Every table has the same row count. `cluster_reach` is
+  equal, and the other 6 differ in content.
+- **Cause, by evidence, not by a control build:**
+  - the projection builder reads no sidecar (its tables, `db/projections.py:100-120`, are
+    insights, entities, items and clusters, and `db/graph.py` names no `item_sidecars`);
+  - `item_sidecars` is restored exactly;
+  - build 25 was built on 2026-12-21, before 0085 was applied (12-24) and 0087 (12-25).
+
+  So build 26 is the build of the data with 0085 and 0087 applied. On this evidence 0088 moves no
+  projection; a control build is not measured (below).
+- **Not measured:**
+  - A build of g88's projections between 0087's apply and 0088's apply. It would show directly that
+    0088's apply and undo leave the build unchanged.
+  - Whether the builder is deterministic on the same data, the other possible cause of a content
+    difference.
+  - `projcmp.py` compares the 7 content tables. `projection_builds` itself is compared only by the
+    table digest (2 builds before, 1 after).
+
+**A finding for the deploy, not about 0088:** 0085's and 0087's applies publish no projections
+build (0087's §7 already lists this as not measured). The projections serve stale until a build
+runs. The deploy (A30) needs a projections build after the migrations; the ladder allows it as a
+derived-surface refresh. 0088's own apply moved no projection table (the digests after run 108).
+
+**P8's second apply** is not measured as a run that changes 0 sidecars: the framework refuses a
+re-run of an applied migration (run 109, "applied already"). Run 111 was an apply after an undo, not
+a second apply. The in-transaction verify stands in for it. It applies the same rule, so it is not
+independent evidence of idempotence.
+
+## 8. Verdict
+
+A fresh step-8 reviewer, not the builder and not a step-5 reviewer, read the gate report, §7 and the
+check scripts' outputs against §4 (2026-12-26).
+
+1. **First verdict: FAIL.** The four blocking findings were all places where §7 sampled what P1 to
+   P7 state for every entry:
+   - the per-entry equality;
+   - the `None` case, which the gate does not assert;
+   - the 74 feeds, read on 2;
+   - the must-not-move groups.
+
+   Each was then measured by the per-entry check in §7, not relabelled.
+2. **Second verdict: PASS.** By bar:
+   - P1 to P8 and P10 are met; P9 held (the baseline integers were unchanged on g88).
+   - Open: the "not measured" items in §7: the control projections build, the builder's
+     determinism, the `projection_builds` comparison, and P8's second apply as a run.
+   - Minor: the list's key (item hash and voice) would merge two same-named voices in one item.
+     All 4,364 matched with 0 problems, so it did not bite.
+
+**Before landing:** the gate report pins 2bfdc9782. Later commits on public/kg-entities-of-rows
+move the code digest of 0088, 0085 and 0087 (the registry imports m0088). 0088's outcome is built at
+the re-gate's commit (`scripts/measure/build_outcome.py`), after a fresh gate run on g88 at that
+commit.
