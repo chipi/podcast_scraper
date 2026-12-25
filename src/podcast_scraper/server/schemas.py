@@ -3433,6 +3433,15 @@ class HealthResponse(BaseModel):
     """Response for GET /api/health."""
 
     status: Literal["ok", "degraded"] = "ok"
+    warm_ready: bool | None = Field(
+        default=None,
+        description=(
+            "False while an extension's first cache warm runs, True once it is over (or timed "
+            "out), None when nothing reports one. A deploy keeps the previous api serving until "
+            "the new one says True; the status and the 200 do not change with it (operator "
+            "2026-12-25, readiness)."
+        ),
+    )
     auth_ready: bool = Field(
         default=True,
         description=(

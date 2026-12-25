@@ -299,6 +299,19 @@ def _corpus_dir_for_health(
     return None
 
 
+def _warm_ready(st: Any) -> bool | None:
+    """``app.state.warm_ready()``, an extension's "first cache warm over"; None without one, or when
+    it cannot answer (health answers, it does not fail on an extension's state)."""
+    signal = getattr(st, "warm_ready", None)
+    if not callable(signal):
+        return None
+    try:
+        return bool(signal())
+    except Exception:  # noqa: BLE001 - health answers; the value is unknown
+        logger.warning("health: warm_ready could not be read", exc_info=True)
+        return None
+
+
 @router.get("/health", response_model=HealthResponse)
 async def health(
     request: Request,
@@ -360,6 +373,7 @@ async def health(
         content_types = _content_types(corpus_dir)
     return HealthResponse().model_copy(
         update={
+            "warm_ready": _warm_ready(st),
             "status": "ok" if auth_ready else "degraded",
             "auth_ready": auth_ready,
             "auth_providers": list((getattr(st, "oauth_providers", None) or {}).keys()),
