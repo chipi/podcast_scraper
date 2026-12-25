@@ -14,13 +14,27 @@ Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md), light c
 
 ## 0. Why light
 
-An `archive backfill` of 2026-08-25 harvested local audio through the cold upload's existence
-dedupe: cold already held an earlier download under the guid's key, nothing was written, and the
-run still appended a `backfill_harvest_local` row to
-`.podcast_scraper/audio-archive-provenance.jsonl` recording the local file's `bytes` and
-`byte_identical_to_transcribed_audio: true`. On prod 19 such rows disagree with the cold object's
-size (listing of 2026-12-23). The migration adds `cold_bytes` and `mismatch: true` to exactly the
-19 listed rows, from the sizes cold reports at run time, and deletes nothing.
+An `archive backfill` of 2026-08-25 appended a `backfill_harvest_local` row to
+`.podcast_scraper/audio-archive-provenance.jsonl` for each local file it harvested, recording the
+file's `bytes` and `byte_identical_to_transcribed_audio: true`. On prod 19 such rows disagree with
+the cold object's size (listing of 2026-12-23). The migration adds `cold_bytes` and
+`mismatch: true` to exactly the 19 listed rows, from the sizes cold reports at run time, and
+deletes nothing.
+
+**Each listed row is wrong, and a heal row replaced it** (`heal_check.py`, read-only). On the
+2026-12-18 copy of prod's provenance file (`/work/infra/rhx/corpus`, 4,300 rows), each of the 19
+listed keys has exactly one harvest row, with the listed `row_bytes`, and exactly one later
+`heal-local-original` row (2026-08-26 00:06:36Z to 00:07:55Z, file lines 647-665). The heal row
+names the same guid, and its `replaced_cold_bytes` equals the harvest row's bytes. Cold now holds
+the listed `cold_bytes_expected`, a different size in all 19: `19 of 19 listed rows wrong and
+healed`, exit 0. Mutants killed, 3 of 3: a heal row's size changed by one byte; a heal row
+removed; a heal row naming another guid. Each fails its entry, exit 1.
+
+So cold holds the healed audio, and the harvest rows are the record that is wrong. An earlier
+version of this record said the harvest wrote nothing, because cold already held an earlier
+download under the key. The provenance file doesn't support that: no other row names these keys,
+and at heal time cold held exactly the harvest's bytes. The file doesn't say which run wrote those
+bytes.
 
 What it writes: one file, `.podcast_scraper/audio-archive-provenance.jsonl`, a breadcrumb the
 pipeline appends to and nothing serves. No transcript, segment, turn, speaker, gi, kg, bridge or
