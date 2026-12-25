@@ -58,8 +58,8 @@ function topicWithMentions(): ParsedArtifact {
       { id: 'quote:1', type: 'Quote', properties: { text: 'A quote about AI.', episode_id: 'ep-1' } },
       {
         id: '__unified_ep__:ep-1',
-        type: 'Episode',
-        properties: { episode_title: 'Episode One', publish_date: '2026-01-15' },
+        type: 'ContentItem',
+        properties: { episode_title: 'Episode One', published_at: '2026-01-15' },
       },
     ],
     [

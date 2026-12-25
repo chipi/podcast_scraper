@@ -4,7 +4,7 @@
 import type { ParsedArtifact, RawGraphEdge } from '../types/artifact'
 import { stripLayerPrefixesForCil } from './mergeGiKg'
 import { findRawNodeInArtifact, nodeLabel } from './parsing'
-import { visualGroupForNode } from './visualGroup'
+import { nodeKindLabel, visualGroupForNode } from './visualGroup'
 
 export interface GraphNeighborRow {
   id: string
@@ -104,7 +104,7 @@ export function graphNeighborsForNode(
     out.push({
       id: neighborId,
       label: nNode ? nodeLabel(nNode) : neighborId,
-      type: nNode ? String(nNode.type ?? '?') : '?',
+      type: nNode ? nodeKindLabel(String(nNode.type ?? '?')) : '?',
       visualType: visualGroupForNode(nNode),
       edgeType: String(e.type ?? ''),
       direction,

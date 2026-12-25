@@ -6,7 +6,7 @@ import { stripLayerPrefixesForCil } from './mergeGiKg'
 
 /**
  * True when a graph node may run cross-episode expand (plain ``dbltap``).
- * Mirrors ``GraphCanvas`` gate: Topic / Person / Entity, canonical CIL id, degree &gt; 1.
+ * Mirrors ``GraphCanvas`` gate: Topic / Person / Organization / Entity, canonical CIL id, degree &gt; 1.
  */
 export function graphNodeExpandableForCrossEpisodeExpand(
   core: Core,
@@ -17,7 +17,7 @@ export function graphNodeExpandableForCrossEpisodeExpand(
     return false
   }
   const t = rawNode?.type
-  if (t !== 'Topic' && t !== 'Person' && t !== 'Entity') {
+  if (t !== 'Topic' && t !== 'Person' && t !== 'Organization' && t !== 'Entity') {
     return false
   }
   const bare = stripLayerPrefixesForCil(cyId)

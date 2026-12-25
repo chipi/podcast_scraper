@@ -26,7 +26,7 @@ describe('graphEpisodeMetadata', () => {
     expect(
       graphCyIdRepresentsEpisodeNode('x', {
         id: 'x',
-        type: 'Episode',
+        type: 'ContentItem',
         properties: {},
       }),
     ).toBe(true)
@@ -54,7 +54,7 @@ describe('graphEpisodeMetadata', () => {
   })
 
   it('resolveEpisodeMetadataFromLoadedArtifacts matches loaded artifact episode id', () => {
-    const data: ArtifactData = { episode_id: 'e1', nodes: [], edges: [] }
+    const data: ArtifactData = { item_id: 'e1', nodes: [], edges: [] }
     const parsed = parseArtifact('foo.gi.json', data)
     const meta = resolveEpisodeMetadataFromLoadedArtifacts('e1', [parsed], [
       'metadata/foo.gi.json',
@@ -63,7 +63,7 @@ describe('graphEpisodeMetadata', () => {
   })
 
   it('resolveEpisodeMetadataFromLoadedArtifacts prefers sourceCorpusRelPath when parallel indices are wrong', () => {
-    const data: ArtifactData = { episode_id: 'e2', nodes: [], edges: [] }
+    const data: ArtifactData = { item_id: 'e2', nodes: [], edges: [] }
     const parsed = parseArtifact('bar.gi.json', data, 'metadata/bar.gi.json')
     const meta = resolveEpisodeMetadataFromLoadedArtifacts('e2', [parsed], [
       'metadata/wrong.gi.json',
@@ -77,12 +77,12 @@ describe('graphEpisodeMetadata', () => {
       nodes: [
         {
           id: 'g:episode:ep99',
-          type: 'Episode',
+          type: 'ContentItem',
           properties: { metadata_relative_path: want },
         },
         {
           id: 'g:episode:ep100',
-          type: 'Episode',
+          type: 'ContentItem',
           properties: { metadata_relative_path: 'other/metadata.json' },
         },
       ],
@@ -98,12 +98,12 @@ describe('graphEpisodeMetadata', () => {
       nodes: [
         {
           id: 'z:episode:a',
-          type: 'Episode',
+          type: 'ContentItem',
           properties: { metadata_relative_path: want },
         },
         {
           id: 'a:episode:b',
-          type: 'Episode',
+          type: 'ContentItem',
           properties: { metadata_relative_path: want },
         },
       ],
@@ -113,16 +113,15 @@ describe('graphEpisodeMetadata', () => {
     expect(findEpisodeGraphNodeIdForMetadataPath(parsed, want)).toBe('a:episode:b')
   })
 
-  it('findEpisodeGraphNodeIdForMetadataPathOrEpisodeId falls back to episode_id when metadata mismatches', () => {
+  it('findEpisodeGraphNodeIdForMetadataPathOrEpisodeId falls back to the logical id when metadata mismatches', () => {
     const wrongMeta = 'metadata/wrong.metadata.json'
     const data: ArtifactData = {
       nodes: [
         {
           id: '__unified_ep__:25560386-3aa0-11f1-bad6-37d650dbf5f0',
-          type: 'Episode',
+          type: 'ContentItem',
           properties: {
             metadata_relative_path: 'metadata/correct.metadata.json',
-            episode_id: '25560386-3aa0-11f1-bad6-37d650dbf5f0',
           },
         },
       ],
@@ -144,7 +143,7 @@ describe('graphEpisodeMetadata', () => {
       nodes: [
         {
           id: 'g:episode:ep99',
-          type: 'Episode',
+          type: 'ContentItem',
           properties: { metadata_relative_path: 'metadata/foo.metadata.json' },
         },
       ],
@@ -221,12 +220,12 @@ describe('graphEpisodeMetadata', () => {
 
   it('metadataPathFromEpisodeProperties returns null when properties absent or not an object', () => {
     expect(
-      metadataPathFromEpisodeProperties({ id: 'x', type: 'Episode' }),
+      metadataPathFromEpisodeProperties({ id: 'x', type: 'ContentItem' }),
     ).toBeNull()
     expect(
       metadataPathFromEpisodeProperties({
         id: 'x',
-        type: 'Episode',
+        type: 'ContentItem',
         properties: 'nope' as unknown as Record<string, unknown>,
       }),
     ).toBeNull()
@@ -236,7 +235,7 @@ describe('graphEpisodeMetadata', () => {
     expect(
       metadataPathFromEpisodeProperties({
         id: 'x',
-        type: 'Episode',
+        type: 'ContentItem',
         properties: { metadata_relative_path: '  metadata/a.metadata.json  ' },
       }),
     ).toBe('metadata/a.metadata.json')
@@ -246,7 +245,7 @@ describe('graphEpisodeMetadata', () => {
     expect(
       metadataPathFromEpisodeProperties({
         id: 'x',
-        type: 'Episode',
+        type: 'ContentItem',
         properties: {
           source_metadata_relative_path: 'metadata/b.metadata.json',
         },
@@ -258,7 +257,7 @@ describe('graphEpisodeMetadata', () => {
     expect(
       metadataPathFromEpisodeProperties({
         id: 'x',
-        type: 'Episode',
+        type: 'ContentItem',
         properties: {
           metadata_relative_path: 42 as unknown as string,
           source_metadata_relative_path: '   ',
@@ -291,7 +290,7 @@ describe('graphEpisodeMetadata', () => {
   // --- resolveEpisodeMetadataFromLoadedArtifacts branches ---
 
   it('resolveEpisodeMetadataFromLoadedArtifacts returns null for blank logical id', () => {
-    const data: ArtifactData = { episode_id: 'e1', nodes: [], edges: [] }
+    const data: ArtifactData = { item_id: 'e1', nodes: [], edges: [] }
     const parsed = parseArtifact('foo.gi.json', data)
     expect(
       resolveEpisodeMetadataFromLoadedArtifacts('  ', [parsed], [
@@ -303,7 +302,7 @@ describe('graphEpisodeMetadata', () => {
   it('resolveEpisodeMetadataFromLoadedArtifacts skips artifacts without a usable episode id', () => {
     const noEp = parseArtifact('foo.gi.json', { nodes: [], edges: [] })
     const merged = parseArtifact('m.gi.json', {
-      episode_id: 'merged:abc',
+      item_id: 'merged:abc',
       nodes: [],
       edges: [],
     })
@@ -317,7 +316,7 @@ describe('graphEpisodeMetadata', () => {
 
   it('resolveEpisodeMetadataFromLoadedArtifacts skips artifacts whose episode id does not match', () => {
     const other = parseArtifact('other.gi.json', {
-      episode_id: 'other',
+      item_id: 'other',
       nodes: [],
       edges: [],
     })
@@ -329,7 +328,7 @@ describe('graphEpisodeMetadata', () => {
   })
 
   it('resolveEpisodeMetadataFromLoadedArtifacts returns null when the rel path resolves to empty', () => {
-    const data: ArtifactData = { episode_id: 'e1', nodes: [], edges: [] }
+    const data: ArtifactData = { item_id: 'e1', nodes: [], edges: [] }
     const parsed = parseArtifact('foo.gi.json', data)
     // No sourceCorpusRelPath and a blank selectedRelPaths entry → rel is '' → null.
     expect(
@@ -341,13 +340,13 @@ describe('graphEpisodeMetadata', () => {
     // When sourceCorpusRelPath is absent AND selectedRelPaths[i] is undefined
     // (missing parallel entry), rel coalesces to '' and the episode is skipped
     // gracefully (previously this threw a TypeError — fixed alongside #914 tests).
-    const data: ArtifactData = { episode_id: 'e1', nodes: [], edges: [] }
+    const data: ArtifactData = { item_id: 'e1', nodes: [], edges: [] }
     const parsed = parseArtifact('foo.gi.json', data)
     expect(resolveEpisodeMetadataFromLoadedArtifacts('e1', [parsed], [])).toBeNull()
   })
 
   it('resolveEpisodeMetadataFromLoadedArtifacts continues when the rel path is not guessable', () => {
-    const data: ArtifactData = { episode_id: 'e1', nodes: [], edges: [] }
+    const data: ArtifactData = { item_id: 'e1', nodes: [], edges: [] }
     const parsed = parseArtifact('foo.json', data)
     // selectedRelPaths has a non-gi/kg path → guess returns null → no map → null.
     expect(
@@ -358,7 +357,7 @@ describe('graphEpisodeMetadata', () => {
   })
 
   it('resolveEpisodeMetadataFromLoadedArtifacts uses sourceCorpusRelPathByEpisodeId map when primary rel is not guessable', () => {
-    const data: ArtifactData = { episode_id: 'e1', nodes: [], edges: [] }
+    const data: ArtifactData = { item_id: 'e1', nodes: [], edges: [] }
     const parsed = parseArtifact('foo.json', data, 'metadata/foo.json')
     const withMap: ParsedArtifact = {
       ...parsed,
@@ -372,7 +371,7 @@ describe('graphEpisodeMetadata', () => {
   })
 
   it('resolveEpisodeMetadataFromLoadedArtifacts returns null when map entry is also not guessable', () => {
-    const data: ArtifactData = { episode_id: 'e1', nodes: [], edges: [] }
+    const data: ArtifactData = { item_id: 'e1', nodes: [], edges: [] }
     const parsed = parseArtifact('foo.json', data, 'metadata/foo.json')
     const withMap: ParsedArtifact = {
       ...parsed,
@@ -386,7 +385,7 @@ describe('graphEpisodeMetadata', () => {
   })
 
   it('resolveEpisodeMetadataFromLoadedArtifacts ignores a map missing the wanted episode id', () => {
-    const data: ArtifactData = { episode_id: 'e1', nodes: [], edges: [] }
+    const data: ArtifactData = { item_id: 'e1', nodes: [], edges: [] }
     const parsed = parseArtifact('foo.json', data, 'metadata/foo.json')
     const withMap: ParsedArtifact = {
       ...parsed,
@@ -413,7 +412,7 @@ describe('graphEpisodeMetadata', () => {
       nodes: [
         {
           id: 'g:episode:ep1',
-          type: 'Episode',
+          type: 'ContentItem',
           properties: { metadata_relative_path: 'metadata/a.metadata.json' },
         },
       ],
@@ -433,11 +432,11 @@ describe('graphEpisodeMetadata', () => {
     const data: ArtifactData = {
       nodes: [
         null as unknown as RawNodeLike,
-        { id: null, type: 'Episode', properties: { metadata_relative_path: want } },
+        { id: null, type: 'ContentItem', properties: { metadata_relative_path: want } },
         { id: 'g:topic:t', type: 'Topic', properties: { metadata_relative_path: want } },
-        { id: 'g:episode:noMeta', type: 'Episode', properties: {} },
-        { id: 'g:episode:wrong', type: 'Episode', properties: { metadata_relative_path: 'metadata/other.metadata.json' } },
-        { id: 'g:episode:hit', type: 'Episode', properties: { metadata_relative_path: want } },
+        { id: 'g:episode:noMeta', type: 'ContentItem', properties: {} },
+        { id: 'g:episode:wrong', type: 'ContentItem', properties: { metadata_relative_path: 'metadata/other.metadata.json' } },
+        { id: 'g:episode:hit', type: 'ContentItem', properties: { metadata_relative_path: want } },
       ] as unknown as ArtifactData['nodes'],
       edges: [],
     }
@@ -452,7 +451,7 @@ describe('graphEpisodeMetadata', () => {
       nodes: [
         {
           id: 'g:episode:ep1',
-          type: 'Episode',
+          type: 'ContentItem',
           properties: { metadata_relative_path: 'metadata\\foo.metadata.json' },
         },
       ],
@@ -470,7 +469,7 @@ describe('graphEpisodeMetadata', () => {
     const want = 'metadata/foo.metadata.json'
     const data: ArtifactData = {
       nodes: [
-        { id: 'g:episode:hit', type: 'Episode', properties: { metadata_relative_path: want } },
+        { id: 'g:episode:hit', type: 'ContentItem', properties: { metadata_relative_path: want } },
       ],
       edges: [],
     }
@@ -483,7 +482,7 @@ describe('graphEpisodeMetadata', () => {
   it('findEpisodeGraphNodeIdForMetadataPathOrEpisodeId returns null when fallback id is blank/missing', () => {
     const data: ArtifactData = {
       nodes: [
-        { id: 'g:episode:x', type: 'Episode', properties: { episode_id: 'eid' } },
+        { id: 'g:episode:x', type: 'ContentItem', properties: {} },
       ],
       edges: [],
     }
@@ -521,7 +520,7 @@ describe('graphEpisodeMetadata', () => {
   it('findEpisodeGraphNodeIdForMetadataPathOrEpisodeId matches fallback via node id', () => {
     const data: ArtifactData = {
       nodes: [
-        { id: 'g:episode:eid', type: 'Episode', properties: {} },
+        { id: 'g:episode:eid', type: 'ContentItem', properties: {} },
       ],
       edges: [],
     }
@@ -535,21 +534,21 @@ describe('graphEpisodeMetadata', () => {
     ).toBe('g:episode:eid')
   })
 
-  it('findEpisodeGraphNodeIdForMetadataPathOrEpisodeId matches fallback via episode_id property when id does not encode it', () => {
+  it('findEpisodeGraphNodeIdForMetadataPathOrEpisodeId reads the id, not a properties.episode_id (KG 3.0 has none)', () => {
     const data: ArtifactData = {
       nodes: [
-        { id: 'opaque-node-1', type: 'Episode', properties: { episode_id: 'eid' } },
+        { id: 'opaque-node-1', type: 'ContentItem', properties: { episode_id: 'eid' } },
       ],
       edges: [],
     }
-    const parsed = parseArtifact('x.gi.json', data)
+    const parsed = parseArtifact('x.kg.json', data)
     expect(
       findEpisodeGraphNodeIdForMetadataPathOrEpisodeId(
         parsed,
         'metadata/none.metadata.json',
         'eid',
       ),
-    ).toBe('opaque-node-1')
+    ).toBeNull()
   })
 
   it('findEpisodeGraphNodeIdForMetadataPathOrEpisodeId skips bad nodes and returns null when nothing matches', () => {
@@ -557,8 +556,8 @@ describe('graphEpisodeMetadata', () => {
       nodes: [
         null as unknown as RawNodeLike,
         { id: 'g:topic:t', type: 'Topic', properties: { episode_id: 'eid' } },
-        { id: null, type: 'Episode', properties: { episode_id: 'eid' } },
-        { id: 'g:episode:nope', type: 'Episode', properties: { episode_id: 'other' } },
+        { id: null, type: 'ContentItem', properties: {} },
+        { id: 'g:episode:nope', type: 'ContentItem', properties: {} },
       ] as unknown as ArtifactData['nodes'],
       edges: [],
     }
@@ -582,19 +581,19 @@ describe('graphEpisodeMetadata', () => {
     ).toEqual([])
   })
 
-  it('logicalEpisodeIdsMatchingMetadataPath falls back to episode_id property and de-duplicates', () => {
+  it('logicalEpisodeIdsMatchingMetadataPath de-duplicates and skips an opaque id with a properties.episode_id', () => {
     const want = 'metadata/foo.metadata.json'
     const data: ArtifactData = {
       nodes: [
         null as unknown as RawNodeLike,
         { id: 'g:topic:t', type: 'Topic', properties: { metadata_relative_path: want } },
-        { id: 'g:episode:noMeta', type: 'Episode', properties: {} },
-        { id: 'g:episode:wrong', type: 'Episode', properties: { metadata_relative_path: 'metadata/other.metadata.json' } },
-        // opaque id → no logical from id → falls back to episode_id property
-        { id: 'opaque-1', type: 'Episode', properties: { metadata_relative_path: want, episode_id: 'epX' } },
+        { id: 'g:episode:noMeta', type: 'ContentItem', properties: {} },
+        { id: 'g:episode:wrong', type: 'ContentItem', properties: { metadata_relative_path: 'metadata/other.metadata.json' } },
+        // opaque id → no logical id (a KG 3.0 item has no properties.episode_id to fall back to)
+        { id: 'opaque-1', type: 'ContentItem', properties: { metadata_relative_path: want, episode_id: 'epZ' } },
         // duplicate logical id should be collapsed
-        { id: 'g:episode:epX', type: 'Episode', properties: { metadata_relative_path: want } },
-        { id: 'g:episode:epY', type: 'Episode', properties: { metadata_relative_path: want } },
+        { id: 'g:episode:epX', type: 'ContentItem', properties: { metadata_relative_path: want } },
+        { id: 'g:episode:epY', type: 'ContentItem', properties: { metadata_relative_path: want } },
       ] as unknown as ArtifactData['nodes'],
       edges: [],
     }
@@ -609,8 +608,8 @@ describe('graphEpisodeMetadata', () => {
     const want = 'metadata/foo.metadata.json'
     const data: ArtifactData = {
       nodes: [
-        { id: 'opaque-no-eid', type: 'Episode', properties: { metadata_relative_path: want } },
-        { id: null, type: 'Episode', properties: { metadata_relative_path: want } },
+        { id: 'opaque-no-eid', type: 'ContentItem', properties: { metadata_relative_path: want } },
+        { id: null, type: 'ContentItem', properties: { metadata_relative_path: want } },
       ] as unknown as ArtifactData['nodes'],
       edges: [],
     }
@@ -624,7 +623,7 @@ describe('graphEpisodeMetadata', () => {
     const want = 'metadata/foo.metadata.json'
     const data: ArtifactData = {
       nodes: [
-        { id: 'g:episode:ep99', type: 'Episode', properties: { metadata_relative_path: want } },
+        { id: 'g:episode:ep99', type: 'ContentItem', properties: { metadata_relative_path: want } },
       ],
       edges: [],
     }
@@ -641,7 +640,7 @@ describe('graphEpisodeMetadata', () => {
     const want = 'metadata/foo.metadata.json'
     const data: ArtifactData = {
       nodes: [
-        { id: 'g:episode:ep99', type: 'Episode', properties: { metadata_relative_path: want } },
+        { id: 'g:episode:ep99', type: 'ContentItem', properties: { metadata_relative_path: want } },
       ],
       edges: [],
     }

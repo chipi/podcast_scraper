@@ -1,5 +1,13 @@
 import type { RawGraphNode } from "../types/artifact"
 
+/** What the viewer calls KG 3.0's item and source node types (its legend groups, rails and chips). */
+const NODE_KIND_LABEL: Record<string, string> = { ContentItem: "Episode", Source: "Podcast" }
+
+/** The kind a raw node type is shown as: ``ContentItem`` as Episode, ``Source`` as Podcast, any other as is. */
+export function nodeKindLabel(rawType: string): string {
+  return NODE_KIND_LABEL[rawType] ?? rawType
+}
+
 /**
  * vis-network group / Cytoscape data.type for styling. Entity split by kind / entity_kind.
  */
@@ -7,10 +15,11 @@ export function visualGroupForNode(n: RawGraphNode | null | undefined): string {
   if (!n || typeof n !== "object") return "?"
   const t = typeof n.type === "string" ? n.type : "?"
   if (t === "TopicCluster") return "TopicCluster"
-  // UXS-019: a news item (read through the KG view as an Episode) and its source (a Podcast)
-  // keep their content type and source kind, so they are drawn as news, not as podcasts.
-  if (t === "Episode" && n.properties?.content_type === "news_article") return "Article"
-  if (t === "Podcast" && n.properties?.source_kind === "news") return "NewsSource"
+  // KG 3.0: a ContentItem is drawn as an Episode and a Source as a Podcast (the legend's groups).
+  // UXS-019: a news item and its source keep their content type and source kind, so they are
+  // drawn as news, not as podcasts.
+  if (t === "ContentItem") return n.properties?.content_type === "news_article" ? "Article" : "Episode"
+  if (t === "Source") return n.properties?.source_kind === "news" ? "NewsSource" : "Podcast"
   // RFC-097 v3.0: Person + Organization are first-class typed nodes; both
   // map to their existing visual groups so legend / metrics / stylesheet
   // surfaces treat them uniformly with legacy v1.x Entity(kind=...) shapes.

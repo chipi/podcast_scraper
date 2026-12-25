@@ -254,16 +254,16 @@ describe('calendarPublishYmdFromParsedArtifact', () => {
     data: { nodes },
   })
 
-  it('uses an Episode node publish_date when present and parseable', () => {
+  it('uses a ContentItem node published_at when present and parseable', () => {
     const art = makeArtifact([
-      { type: 'Episode', properties: { publish_date: '2024-03-15T00:00:00Z' } },
+      { type: 'ContentItem', properties: { published_at: '2024-03-15T00:00:00Z' } },
     ])
     expect(calendarPublishYmdFromParsedArtifact(art, 0)).toBe(
       formatUtcYmd(new Date(Date.parse('2024-03-15T00:00:00Z'))),
     )
   })
 
-  it('falls back to file mtime when there is no Episode node', () => {
+  it('falls back to file mtime when there is no ContentItem node', () => {
     const art = makeArtifact([{ type: 'Topic', properties: {} }])
     const mtime = Date.parse('2024-09-01T12:00:00')
     expect(calendarPublishYmdFromParsedArtifact(art, mtime)).toBe(formatUtcYmd(new Date(mtime)))
@@ -275,21 +275,21 @@ describe('calendarPublishYmdFromParsedArtifact', () => {
     expect(calendarPublishYmdFromParsedArtifact(art, mtime)).toBe(formatUtcYmd(new Date(mtime)))
   })
 
-  it('skips null nodes, non-Episode nodes, and missing/unparseable publish_date', () => {
+  it('skips null nodes, non-ContentItem nodes, and missing/unparseable published_at', () => {
     const mtime = Date.parse('2024-09-01T12:00:00')
     const artNullPd = makeArtifact([
       null,
-      { type: 'Topic', properties: { publish_date: '2024-01-01' } },
-      { type: 'Episode', properties: {} },
-      { type: 'Episode', properties: { publish_date: 'not-a-date' } },
+      { type: 'Topic', properties: { published_at: '2024-01-01' } },
+      { type: 'ContentItem', properties: {} },
+      { type: 'ContentItem', properties: { published_at: 'not-a-date' } },
     ] as unknown as ParsedArtifact['data']['nodes'])
     expect(calendarPublishYmdFromParsedArtifact(artNullPd, mtime)).toBe(formatUtcYmd(new Date(mtime)))
   })
 
-  it('uses the first Episode node with a parseable date', () => {
+  it('uses the first ContentItem node with a parseable date', () => {
     const art = makeArtifact([
-      { type: 'Episode', properties: { publish_date: 'bad' } },
-      { type: 'Episode', properties: { publish_date: '2024-05-05T00:00:00Z' } },
+      { type: 'ContentItem', properties: { published_at: 'bad' } },
+      { type: 'ContentItem', properties: { published_at: '2024-05-05T00:00:00Z' } },
     ])
     expect(calendarPublishYmdFromParsedArtifact(art, 0)).toBe(
       formatUtcYmd(new Date(Date.parse('2024-05-05T00:00:00Z'))),

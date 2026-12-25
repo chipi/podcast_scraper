@@ -44,7 +44,7 @@ describe('buildSubjectMentionsTimeline', () => {
     })
   })
 
-  it('buckets ABOUT-linked insights by linked Episode publish_date', () => {
+  it('buckets ABOUT-linked insights by linked ContentItem published_at', () => {
     const a = art(
       [
         { id: 'topic:x', type: 'Topic' },
@@ -65,13 +65,13 @@ describe('buildSubjectMentionsTimeline', () => {
         },
         {
           id: 'episode:ep-a',
-          type: 'Episode',
-          properties: { publish_date: '2024-03-15T12:00:00Z' },
+          type: 'ContentItem',
+          properties: { published_at: '2024-03-15T12:00:00Z' },
         },
         {
           id: 'episode:ep-b',
-          type: 'Episode',
-          properties: { publish_date: '2024-05-02T08:00:00Z' },
+          type: 'ContentItem',
+          properties: { published_at: '2024-05-02T08:00:00Z' },
         },
       ],
       [
@@ -99,8 +99,8 @@ describe('buildSubjectMentionsTimeline', () => {
         { id: 'q:2', type: 'Quote', properties: { episode_id: 'ep-a' } },
         {
           id: 'episode:ep-a',
-          type: 'Episode',
-          properties: { publish_date: '2024-07-04T00:00:00Z' },
+          type: 'ContentItem',
+          properties: { published_at: '2024-07-04T00:00:00Z' },
         },
       ],
       [
@@ -121,8 +121,8 @@ describe('buildSubjectMentionsTimeline', () => {
         { id: 'i:1', type: 'Insight', properties: { episode_id: 'ep-a' } },
         {
           id: 'episode:ep-a',
-          type: 'Episode',
-          properties: { publish_date: '2024-01-15' },
+          type: 'ContentItem',
+          properties: { published_at: '2024-01-15' },
         },
       ],
       [{ type: 'MENTIONS', from: 'i:1', to: 'entity:acme' }],
@@ -131,7 +131,7 @@ describe('buildSubjectMentionsTimeline', () => {
     expect(t.months).toEqual([{ ymd: '2024-01', count: 1 }])
   })
 
-  it('counts items whose linked Episode lacks a publish_date as undated', () => {
+  it('counts items whose linked ContentItem lacks a published_at as undated', () => {
     const a = art(
       [
         { id: 'topic:x', type: 'Topic' },
@@ -139,8 +139,8 @@ describe('buildSubjectMentionsTimeline', () => {
         { id: 'i:2', type: 'Insight', properties: { episode_id: 'ep-missing' } },
         {
           id: 'episode:ep-a',
-          type: 'Episode',
-          properties: { publish_date: '2024-03-15' },
+          type: 'ContentItem',
+          properties: { published_at: '2024-03-15' },
         },
       ],
       [
@@ -164,8 +164,8 @@ describe('buildSubjectMentionsTimeline', () => {
         { id: 'q:1', type: 'Quote', properties: { episode_id: 'ep-a' } },
         {
           id: 'episode:ep-a',
-          type: 'Episode',
-          properties: { publish_date: '2024-07-04' },
+          type: 'ContentItem',
+          properties: { published_at: '2024-07-04' },
         },
       ],
       [{ type: 'SPOKEN_BY', from: 'q:1', to: 'g:person:ada' }],
@@ -184,8 +184,8 @@ describe('buildSubjectMentionsTimeline', () => {
         { id: 'i:2', type: 'Insight', properties: { episode_id: 'ep-a' } },
         {
           id: 'episode:ep-a',
-          type: 'Episode',
-          properties: { publish_date: '2024-03-15' },
+          type: 'ContentItem',
+          properties: { published_at: '2024-03-15' },
         },
       ],
       [
@@ -205,8 +205,8 @@ describe('buildSubjectMentionsTimeline', () => {
         { id: 'i:1', type: 'Insight', properties: { episode_id: 'ep-a' } },
         {
           id: 'episode:ep-a',
-          type: 'Episode',
-          properties: { publish_date: '2024-02-15' },
+          type: 'ContentItem',
+          properties: { published_at: '2024-02-15' },
         },
       ],
       [{ type: 'MENTIONS_PERSON', from: 'i:1', to: 'person:ada' }],
@@ -223,8 +223,8 @@ describe('buildSubjectMentionsTimeline', () => {
         { id: 'i:1', type: 'Insight', properties: { episode_id: 'ep-a' } },
         {
           id: 'episode:ep-a',
-          type: 'Episode',
-          properties: { publish_date: '2024-03-15' },
+          type: 'ContentItem',
+          properties: { published_at: '2024-03-15' },
         },
       ],
       [{ type: 'MENTIONS_ORG', from: 'i:1', to: 'org:acme' }],
@@ -244,8 +244,8 @@ describe('buildSubjectMentionsTimeline', () => {
         { id: 'i:2', type: 'Insight', properties: { episode_id: 'ep-a' } },
         {
           id: 'episode:ep-a',
-          type: 'Episode',
-          properties: { publish_date: '2024-04-15' },
+          type: 'ContentItem',
+          properties: { published_at: '2024-04-15' },
         },
       ],
       [

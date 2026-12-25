@@ -173,26 +173,24 @@ function giData(overrides: Partial<ArtifactData> = {}): ArtifactData {
   return {
     model_version: 'm',
     prompt_version: 'p',
-    episode_id: 'ep-1',
+    item_id: 'ep-1',
     nodes: [
       {
         id: 'episode:ep-1',
-        type: 'Episode',
+        type: 'ContentItem',
         properties: {
           title: 'Episode One',
-          episode_id: 'ep-1',
           metadata_relative_path: EP1_META,
-          publish_date: '2024-03-01',
+          published_at: '2024-03-01',
         },
       },
       {
         id: 'episode:ep-2',
-        type: 'Episode',
+        type: 'ContentItem',
         properties: {
           title: 'Episode Two',
-          episode_id: 'ep-2',
           metadata_relative_path: EP2_META,
-          publish_date: '2024-06-01',
+          published_at: '2024-06-01',
         },
       },
       { id: 'topic:ai', type: 'Topic', properties: { label: 'AI' } },
@@ -369,7 +367,7 @@ describe('GraphCanvas rendering', () => {
     const w = await mountTracked()
     const fb = w.findComponent(FilterBarStub)
     // Keyed like the Types chip's rows (the raw node type), not the visual group (Entity_person).
-    expect(fb.props('typeHistogramCounts')).toMatchObject({ Episode: 2, Topic: 2, Person: 1 })
+    expect(fb.props('typeHistogramCounts')).toMatchObject({ ContentItem: 2, Topic: 2, Person: 1 })
     const deg = fb.props('degreeHistogramCounts') as Record<string, number>
     // ada(1), solo(1), ep2(1) -> bucket "1"; ep1(3), ai(2) -> bucket "2-5"
     expect(deg['1']).toBe(3)
@@ -410,7 +408,7 @@ describe('GraphCanvas rendering', () => {
     const data = giData()
     data.nodes = [
       ...(data.nodes ?? []),
-      { id: 'episode:ep-3', type: 'Episode', properties: { title: 'Undated', episode_id: 'ep-3' } },
+      { id: 'episode:ep-3', type: 'ContentItem', properties: { title: 'Undated' } },
       { id: 'insight:i1', type: 'Insight', properties: { text: 'x', episode_id: 'ep-1' } },
     ]
     data.edges = [...(data.edges ?? []), { from: 'episode:ep-1', to: 'insight:i1', type: 'HAS_INSIGHT' }]
@@ -569,8 +567,8 @@ describe('GraphCanvas selection and hover dimming', () => {
   it('flags a topic that bridges two neighbourhoods once the debounced betweenness pass runs', async () => {
     const data = giData()
     data.nodes = [
-      { id: 'episode:ep-1', type: 'Episode', properties: { episode_id: 'ep-1' } },
-      { id: 'episode:ep-2', type: 'Episode', properties: { episode_id: 'ep-2' } },
+      { id: 'episode:ep-1', type: 'ContentItem', properties: {} },
+      { id: 'episode:ep-2', type: 'ContentItem', properties: {} },
       { id: 'topic:bridge', type: 'Topic', properties: { label: 'Bridge' } },
     ]
     data.edges = [
@@ -584,8 +582,8 @@ describe('GraphCanvas selection and hover dimming', () => {
   it('removes bridge flags when the bridge-ring lens is switched off, and restores them when on', async () => {
     const data = giData()
     data.nodes = [
-      { id: 'episode:ep-1', type: 'Episode', properties: { episode_id: 'ep-1' } },
-      { id: 'episode:ep-2', type: 'Episode', properties: { episode_id: 'ep-2' } },
+      { id: 'episode:ep-1', type: 'ContentItem', properties: {} },
+      { id: 'episode:ep-2', type: 'ContentItem', properties: {} },
       { id: 'topic:bridge', type: 'Topic', properties: { label: 'Bridge' } },
     ]
     data.edges = [

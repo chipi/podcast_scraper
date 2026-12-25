@@ -41,10 +41,10 @@ function fileList(files: File[]): FileList {
 
 function kgData(episodeId: string): ArtifactData {
   return {
-    episode_id: episodeId,
+    item_id: episodeId,
     extraction: { extracted_at: '2026-01-01' },
     nodes: [
-      { id: `episode:${episodeId}`, type: 'Episode', properties: {} },
+      { id: `episode:${episodeId}`, type: 'ContentItem', properties: {} },
       { id: `entity:person:ada`, type: 'Entity', properties: { name: 'Ada' } },
     ],
     edges: [],

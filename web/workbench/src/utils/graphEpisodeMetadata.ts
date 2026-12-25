@@ -2,6 +2,7 @@
  * Map graph Episode nodes to corpus ``metadata_relative_path`` for Library episode detail.
  */
 import type { ParsedArtifact, RawGraphNode } from '../types/artifact'
+import { isItemNode, itemNodeEpisodeId } from './itemNode'
 import { fetchCorpusEpisodes } from '../api/corpusLibraryApi'
 
 function normalizeMetadataRelPath(p: string): string {
@@ -37,7 +38,7 @@ export function graphCyIdRepresentsEpisodeNode(
   cyId: string,
   rawNode: RawGraphNode | null,
 ): boolean {
-  if (rawNode?.type === 'Episode') {
+  if (isItemNode(rawNode)) {
     return true
   }
   if (rawNode != null) {
@@ -171,7 +172,7 @@ export function findEpisodeGraphNodeIdForMetadataPath(
   if (!want || !art?.data?.nodes) return null
   const ids: string[] = []
   for (const n of art.data.nodes as RawGraphNode[]) {
-    if (!n || n.id == null || n.type !== 'Episode') continue
+    if (!n || n.id == null || !isItemNode(n)) continue
     const mp = metadataPathFromEpisodeProperties(n)
     if (!mp) continue
     if (normalizeCorpusMetadataPath(mp) !== want) continue
@@ -196,11 +197,8 @@ export function findEpisodeGraphNodeIdForMetadataPathOrEpisodeId(
   const eid = fallbackEpisodeId?.trim()
   if (!eid || !art?.data?.nodes) return null
   for (const n of art.data.nodes as RawGraphNode[]) {
-    if (!n || n.type !== 'Episode' || n.id == null) continue
-    const fromId = logicalEpisodeIdFromGraphNodeId(String(n.id))
-    const p = n.properties as Record<string, unknown> | undefined
-    const fromProp = typeof p?.episode_id === 'string' ? p.episode_id.trim() : ''
-    if ((fromId && fromId === eid) || (fromProp && fromProp === eid)) {
+    if (!n || !isItemNode(n) || n.id == null) continue
+    if (logicalEpisodeIdFromGraphNodeId(String(n.id)) === eid || itemNodeEpisodeId(n) === eid) {
       return String(n.id)
     }
   }
@@ -217,16 +215,12 @@ export function logicalEpisodeIdsMatchingMetadataPath(
   const out: string[] = []
   const seen = new Set<string>()
   for (const n of nodes) {
-    if (!n || n.type !== 'Episode') continue
+    if (!n || !isItemNode(n)) continue
     const mp = metadataPathFromEpisodeProperties(n)
     if (!mp) continue
     if (normalizeCorpusMetadataPath(mp) !== want) continue
     const cyId = n.id != null ? String(n.id) : ''
-    const logical =
-      logicalEpisodeIdFromGraphNodeId(cyId) ||
-      (typeof n.properties?.episode_id === 'string'
-        ? n.properties.episode_id.trim()
-        : '')
+    const logical = logicalEpisodeIdFromGraphNodeId(cyId) || itemNodeEpisodeId(n)
     if (logical && !seen.has(logical)) {
       seen.add(logical)
       out.push(logical)

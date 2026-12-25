@@ -3,6 +3,7 @@
  * id helpers. A downstream build that draws another layer beside KG combines it through
  * `artifactCombiners` and reuses the merge helpers exported here.
  */
+import { artifactItemIdKey } from "./itemNode"
 import type { ArtifactData, ParsedArtifact, RawGraphEdge, RawGraphNode } from "../types/artifact"
 
 /** Per-episode corpus paths of the artifacts a merged graph was built from. */
@@ -189,12 +190,13 @@ export function mergeParsedArtifacts(arts: ParsedArtifact[]): ParsedArtifact | n
   const deduped = deduplicateEntities(Array.from(nodeById.values()), edgeList, "name-based")
   mergedData.nodes = deduped.nodes
   mergedData.edges = deduped.edges
-  mergedData.episode_id = `merged:${String(arts.length)}-artifacts`
+  const idKey = artifactItemIdKey(mergedData)
+  mergedData[idKey] = `merged:${String(arts.length)}-artifacts`
   const nodeTypes = nodeTypesFromNodesLocal(mergedData.nodes || [])
   return {
     name: `Merged ${kind.toUpperCase()} (${arts.length} files)`,
     kind,
-    episodeId: mergedData.episode_id || null,
+    episodeId: mergedData[idKey] || null,
     nodes: mergedData.nodes!.length,
     edges: mergedData.edges!.length,
     nodeTypes,

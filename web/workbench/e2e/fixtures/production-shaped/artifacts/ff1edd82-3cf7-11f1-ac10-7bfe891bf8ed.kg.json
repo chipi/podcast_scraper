@@ -1,19 +1,21 @@
 {
-  "schema_version": "1.2",
-  "episode_id": "ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
+  "schema_version": "3.0",
   "extraction": {
     "model_version": "provider:gemini-2.5-flash-lite",
     "extracted_at": "2026-04-21T15:56:31Z",
-    "transcript_ref": "transcripts/0001 - How Iran_s Regime Changed...for _20260421-175539_8eb5f9d2.txt"
+    "document_ref": "transcripts/0001 - How Iran_s Regime Changed...for _20260421-175539_8eb5f9d2.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
-      "type": "Episode",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "sha256:2441bde6297de0efab1c6add06c0a80e1e4e96938f7ce303cbc7d7672688495c",
         "title": "How Iran's Regime Changed...for the Worse",
-        "publish_date": "2026-04-20T20:16:00"
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha2562441bde6297de0efab1c6add06c0a80e1e4e96938f7ce303cbc7d7672688495c",
+        "feed_id": "sha256:2441bde6297de0efab1c6add06c0a80e1e4e96938f7ce303cbc7d7672688495c",
+        "published_at": "2026-04-20T20:16:00"
       }
     },
     {
@@ -98,171 +100,154 @@
     },
     {
       "id": "person:ayatollah-khomeini",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Ayatollah Khomeini",
         "label": "Ayatollah Khomeini",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:ali-khamenei",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Ali Khamenei",
         "label": "Ali Khamenei",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:margarita-stancati",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Margarita Stancati",
         "label": "Margarita Stancati",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:ryan-knudsen",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Ryan Knudsen",
         "label": "Ryan Knudsen",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "org:iranian-revolutionary-guard-corps",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Iranian Revolutionary Guard Corps",
         "label": "Iranian Revolutionary Guard Corps",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:mushtaba-khamenei",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Mushtaba Khamenei",
         "label": "Mushtaba Khamenei",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:mahmoud-ahmadinejad",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Mahmoud Ahmadinejad",
         "label": "Mahmoud Ahmadinejad",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:mohammed-bagher-zoradr",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Mohammed Bagher-Zoradr",
         "label": "Mohammed Bagher-Zoradr",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:ali-larijani",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Ali Larijani",
         "label": "Ali Larijani",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:ahmad-vahidi",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Ahmad Vahidi",
         "label": "Ahmad Vahidi",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:imam-mahdi",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Imam Mahdi",
         "label": "Imam Mahdi",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:trump",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Trump",
         "label": "Trump",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:walth-al-khan",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Walth al-Khan",
         "label": "Walth al-Khan",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:hennamu-savi",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Hennamu Savi",
         "label": "Hennamu Savi",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "org:spotify",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Spotify",
         "label": "Spotify",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:the-wall-street-journal",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "The Wall Street Journal",
         "label": "The Wall Street Journal",
-        "kind": "person",
         "role": "host"
       }
     },
     {
       "id": "person:the-wall-street-journal-spotify-studios",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "The Wall Street Journal & Spotify Studios",
         "label": "The Wall Street Journal & Spotify Studios",
-        "kind": "person",
         "role": "host"
       }
     }
@@ -430,5 +415,7 @@
       "type": "MENTIONS",
       "properties": {}
     }
-  ]
+  ],
+  "item_id": "ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
+  "content_type": "podcast_episode"
 }

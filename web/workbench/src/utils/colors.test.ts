@@ -19,12 +19,22 @@ describe('graphNodeLegendLabel', () => {
     expect(graphNodeLegendLabel('Topic')).toBe('Topic')
     expect(graphNodeLegendLabel('Episode')).toBe('Episode')
   })
+
+  it('names the KG 3.0 item and source types as the legend does', () => {
+    expect(graphNodeLegendLabel('ContentItem')).toBe('Episode')
+    expect(graphNodeLegendLabel('Source')).toBe('Podcast')
+  })
 })
 
 describe('graphNodeFill', () => {
   it('returns correct fill for known types', () => {
     expect(graphNodeFill('Episode')).toBe(graphNodeTypeStyles.Episode.background)
     expect(graphNodeFill('Topic')).toBe(graphNodeTypeStyles.Topic.background)
+  })
+
+  it('fills the KG 3.0 item and source types as their legend groups', () => {
+    expect(graphNodeFill('ContentItem')).toBe(graphNodeTypeStyles.Episode.background)
+    expect(graphNodeFill('Source')).toBe(graphNodeTypeStyles.Podcast.background)
   })
 
   it('falls back to Entity_person for bare Entity', () => {

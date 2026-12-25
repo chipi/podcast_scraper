@@ -1,20 +1,21 @@
 {
-  "schema_version": "1.2",
-  "episode_id": "4cec22d8-717e-46c6-ab87-b43b01512ecb",
+  "schema_version": "3.0",
   "extraction": {
     "model_version": "provider:gemini-2.5-flash-lite",
     "extracted_at": "2026-05-06T12:04:48Z",
-    "transcript_ref": "transcripts/0004 - BlackRock_s Rob Goldstein on the Next Megatrends in Finance_20260506-135048_ba02775e.txt"
+    "document_ref": "transcripts/0004 - BlackRock_s Rob Goldstein on the Next Megatrends in Finance_20260506-135048_ba02775e.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:4cec22d8-717e-46c6-ab87-b43b01512ecb",
-      "type": "Episode",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
         "title": "BlackRock's Rob Goldstein on the Next Megatrends in Finance",
-        "publish_date": "2026-04-30T08:00:00+00:00",
-        "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c"
+        "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha2561cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
+        "published_at": "2026-04-30T08:00:00+00:00"
       }
     },
     {
@@ -99,121 +100,109 @@
     },
     {
       "id": "org:bloomberg",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Bloomberg",
         "label": "Bloomberg",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:odd-lots-podcast",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Odd Lots podcast",
         "label": "Odd Lots podcast",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:tracy-alloway",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Tracy Alloway",
         "label": "Tracy Alloway",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:joe-weisenthal",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Joe Weisenthal",
         "label": "Joe Weisenthal",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:rob-goldstein",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Rob Goldstein",
         "label": "Rob Goldstein",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "org:blackrock",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "BlackRock",
         "label": "BlackRock",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:sun-workstation",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Sun workstation",
         "label": "Sun workstation",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:mit",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "MIT",
         "label": "MIT",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:aladdin",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Aladdin",
         "label": "Aladdin",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:bloomberg-terminal",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Bloomberg Terminal",
         "label": "Bloomberg Terminal",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:tony-kim",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Tony Kim",
         "label": "Tony Kim",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:bloomberg",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Bloomberg",
         "label": "Bloomberg",
-        "kind": "person",
         "role": "host"
       }
     }
@@ -351,5 +340,7 @@
       "type": "MENTIONS",
       "properties": {}
     }
-  ]
+  ],
+  "item_id": "4cec22d8-717e-46c6-ab87-b43b01512ecb",
+  "content_type": "podcast_episode"
 }

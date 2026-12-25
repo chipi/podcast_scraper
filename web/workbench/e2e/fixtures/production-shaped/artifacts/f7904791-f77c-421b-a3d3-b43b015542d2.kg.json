@@ -1,20 +1,21 @@
 {
-  "schema_version": "1.2",
-  "episode_id": "f7904791-f77c-421b-a3d3-b43b015542d2",
+  "schema_version": "3.0",
   "extraction": {
     "model_version": "provider:gemini-2.5-flash-lite",
     "extracted_at": "2026-05-06T12:02:46Z",
-    "transcript_ref": "transcripts/0003 - How Taiwan Became the World_s Most Perilous Geopolitical Chokepoint_20260506-135048_ba02775e.txt"
+    "document_ref": "transcripts/0003 - How Taiwan Became the World_s Most Perilous Geopolitical Chokepoint_20260506-135048_ba02775e.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:f7904791-f77c-421b-a3d3-b43b015542d2",
-      "type": "Episode",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
         "title": "How Taiwan Became the World's Most Perilous Geopolitical Chokepoint",
-        "publish_date": "2026-05-01T08:00:00+00:00",
-        "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c"
+        "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha2561cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
+        "published_at": "2026-05-01T08:00:00+00:00"
       }
     },
     {
@@ -99,171 +100,154 @@
     },
     {
       "id": "org:bloomberg-audio-studios",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Bloomberg Audio Studios",
         "label": "Bloomberg Audio Studios",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:odd-thoughts-podcast",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Odd Thoughts Podcast",
         "label": "Odd Thoughts Podcast",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:tracy-alloway",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Tracy Alloway",
         "label": "Tracy Alloway",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:joe-wisenthal",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Joe Wisenthal",
         "label": "Joe Wisenthal",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:iran",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Iran",
         "label": "Iran",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:strait-of-hormuz",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Strait of Hormuz",
         "label": "Strait of Hormuz",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:china",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "China",
         "label": "China",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:taiwan",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Taiwan",
         "label": "Taiwan",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:ike-freiman",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Ike Freiman",
         "label": "Ike Freiman",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "org:stanford",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Stanford",
         "label": "Stanford",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:hoover",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Hoover",
         "label": "Hoover",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:xi-jinping",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Xi Jinping",
         "label": "Xi Jinping",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:sri-lanka",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Sri Lanka",
         "label": "Sri Lanka",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:tanzania",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Tanzania",
         "label": "Tanzania",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:greece",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Greece",
         "label": "Greece",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:bloomberg",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Bloomberg",
         "label": "Bloomberg",
-        "kind": "person",
         "role": "host"
       }
     },
     {
       "id": "person:eyck-freymann",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Eyck Freymann",
         "label": "Eyck Freymann",
-        "kind": "person",
         "role": "guest"
       }
     }
@@ -431,5 +415,7 @@
       "type": "MENTIONS",
       "properties": {}
     }
-  ]
+  ],
+  "item_id": "f7904791-f77c-421b-a3d3-b43b015542d2",
+  "content_type": "podcast_episode"
 }

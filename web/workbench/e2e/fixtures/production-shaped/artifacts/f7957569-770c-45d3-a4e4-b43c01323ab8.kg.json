@@ -1,20 +1,21 @@
 {
-  "schema_version": "1.2",
-  "episode_id": "f7957569-770c-45d3-a4e4-b43c01323ab8",
+  "schema_version": "3.0",
   "extraction": {
     "model_version": "provider:gemini-2.5-flash-lite",
     "extracted_at": "2026-05-06T12:03:36Z",
-    "transcript_ref": "transcripts/0002 - Inside the Booming Market for Dinosaur Fossils_20260506-135048_ba02775e.txt"
+    "document_ref": "transcripts/0002 - Inside the Booming Market for Dinosaur Fossils_20260506-135048_ba02775e.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:f7957569-770c-45d3-a4e4-b43c01323ab8",
-      "type": "Episode",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
         "title": "Inside the Booming Market for Dinosaur Fossils",
-        "publish_date": "2026-05-02T08:00:00+00:00",
-        "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c"
+        "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha2561cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
+        "published_at": "2026-05-02T08:00:00+00:00"
       }
     },
     {
@@ -99,161 +100,145 @@
     },
     {
       "id": "org:bloomberg-audio-studios",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Bloomberg Audio Studios",
         "label": "Bloomberg Audio Studios",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:tracy-alloway",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Tracy Alloway",
         "label": "Tracy Alloway",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:joe",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Joe",
         "label": "Joe",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "org:jurassic-park",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Jurassic Park",
         "label": "Jurassic Park",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:ken-griffin",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Ken Griffin",
         "label": "Ken Griffin",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "org:david-aaron",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "David Aaron",
         "label": "David Aaron",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:salomon-aaron",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Salomon Aaron",
         "label": "Salomon Aaron",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:wyoming",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Wyoming",
         "label": "Wyoming",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:montana",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Montana",
         "label": "Montana",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:south-dakota",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "South Dakota",
         "label": "South Dakota",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "org:christies",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Christie's",
         "label": "Christie's",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:sothebys",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Sotheby's",
         "label": "Sotheby's",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:abu-dhabi-natural-history-museum",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Abu Dhabi Natural History Museum",
         "label": "Abu Dhabi Natural History Museum",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:chicago",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Chicago",
         "label": "Chicago",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "org:big-job",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Big Job",
         "label": "Big Job",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:bloomberg",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Bloomberg",
         "label": "Bloomberg",
-        "kind": "person",
         "role": "host"
       }
     }
@@ -415,5 +400,7 @@
       "type": "MENTIONS",
       "properties": {}
     }
-  ]
+  ],
+  "item_id": "f7957569-770c-45d3-a4e4-b43c01323ab8",
+  "content_type": "podcast_episode"
 }

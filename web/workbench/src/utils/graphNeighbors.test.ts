@@ -48,8 +48,8 @@ describe('graphNeighborsForMemberGraphIds', () => {
         nodes: [
           { id: 'k:topic:a', type: 'Topic', properties: { label: 'A' } },
           { id: 'k:topic:b', type: 'Topic', properties: { label: 'B' } },
-          { id: 'ep:1', type: 'Episode', properties: { title: 'One' } },
-          { id: 'ep:2', type: 'Episode', properties: { title: 'Two' } },
+          { id: 'ep:1', type: 'ContentItem', properties: { title: 'One' } },
+          { id: 'ep:2', type: 'ContentItem', properties: { title: 'Two' } },
         ],
         edges: [
           { from: 'k:topic:a', to: 'ep:1', type: 'mentions' },

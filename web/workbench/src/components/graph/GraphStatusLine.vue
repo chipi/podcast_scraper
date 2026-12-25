@@ -11,6 +11,7 @@ import {
   graphLensSummaryLabel,
 } from '../../utils/graphLensLabels'
 import { GRAPH_DEFAULT_EPISODE_CAP } from '../../utils/graphEpisodeSelection'
+import { isItemNode } from '../../utils/itemNode'
 import { weaklyConnectedComponentCount } from '../../utils/graphWeakComponents'
 
 /** ``summary`` — counts text only (top of graph card). ``controls`` — lens presets + Reset (bottom bar). */
@@ -64,7 +65,7 @@ const episodeCount = computed(() => {
   if (!Array.isArray(nodes)) return 0
   let n = 0
   for (const node of nodes) {
-    if (node && String(node.type || '') === 'Episode') n += 1
+    if (node && isItemNode(node)) n += 1
   }
   return n
 })

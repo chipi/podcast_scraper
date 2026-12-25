@@ -75,12 +75,22 @@ describe('graphNodeExpandableForCrossEpisodeExpand', () => {
     ).toBe(true)
   })
 
-  it('rejects Episode nodes', () => {
+  it('accepts a KG 3.0 Organization (the type its org: ids carry)', () => {
+    const core = fakeCore([fakeNode('org:acme', 2)])
+    expect(
+      graphNodeExpandableForCrossEpisodeExpand(core, 'org:acme', {
+        id: 'org:acme',
+        type: 'Organization',
+      } as RawGraphNode),
+    ).toBe(true)
+  })
+
+  it('rejects ContentItem nodes', () => {
     const core = fakeCore([fakeNode('episode:1', 5)])
     expect(
       graphNodeExpandableForCrossEpisodeExpand(core, 'episode:1', {
         id: 'episode:1',
-        type: 'Episode',
+        type: 'ContentItem',
       } as RawGraphNode),
     ).toBe(false)
   })

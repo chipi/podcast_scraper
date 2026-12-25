@@ -1,19 +1,21 @@
 {
-  "schema_version": "1.2",
-  "episode_id": "4255b42e-3a9e-11f1-8eee-179e850fd703",
+  "schema_version": "3.0",
   "extraction": {
     "model_version": "provider:gemini-2.5-flash-lite",
     "extracted_at": "2026-04-21T15:55:39Z",
-    "transcript_ref": "transcripts/0001 - Scaling Global Organizations in _20260421-175429_8eb5f9d2.txt"
+    "document_ref": "transcripts/0001 - Scaling Global Organizations in _20260421-175429_8eb5f9d2.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:4255b42e-3a9e-11f1-8eee-179e850fd703",
-      "type": "Episode",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "sha256:0da4183fe4339afdc81d079b469f31da7e85039e5121f085013230f92e72e13c",
         "title": "Scaling Global Organizations in the Age of AI with ServiceNow CEO Bill McDermott",
-        "publish_date": "2026-04-17T20:44:00"
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha2560da4183fe4339afdc81d079b469f31da7e85039e5121f085013230f92e72e13c",
+        "feed_id": "sha256:0da4183fe4339afdc81d079b469f31da7e85039e5121f085013230f92e72e13c",
+        "published_at": "2026-04-17T20:44:00"
       }
     },
     {
@@ -98,151 +100,136 @@
     },
     {
       "id": "person:bill-mcdermott",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Bill McDermott",
         "label": "Bill McDermott",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "org:servicenow",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "ServiceNow",
         "label": "ServiceNow",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:sarah-guo",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Sarah Guo",
         "label": "Sarah Guo",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "org:xerox",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Xerox",
         "label": "Xerox",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:deming",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Deming",
         "label": "Deming",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:david-kearns",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "David Kearns",
         "label": "David Kearns",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:emerson-fullwood",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Emerson Fullwood",
         "label": "Emerson Fullwood",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "org:rochester-institute-of-technology",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Rochester Institute of Technology",
         "label": "Rochester Institute of Technology",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:armis",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Armis",
         "label": "Armis",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:moveworks",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "MoveWorks",
         "label": "MoveWorks",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:invesa",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Invesa",
         "label": "Invesa",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:sap",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "SAP",
         "label": "SAP",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:sunmark-industries",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Sunmark Industries",
         "label": "Sunmark Industries",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:sunoco",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Sunoco",
         "label": "Sunoco",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:conviction",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Conviction",
         "label": "Conviction",
-        "kind": "person",
         "role": "host"
       }
     }
@@ -398,5 +385,7 @@
       "type": "MENTIONS",
       "properties": {}
     }
-  ]
+  ],
+  "item_id": "4255b42e-3a9e-11f1-8eee-179e850fd703",
+  "content_type": "podcast_episode"
 }

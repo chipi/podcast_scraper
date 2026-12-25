@@ -29,7 +29,7 @@ function makeArtifact(): ParsedArtifact {
         { id: 'topic:center', type: 'Topic', properties: { label: 'Center topic' } },
         {
           id: 'ep:1',
-          type: 'Episode',
+          type: 'ContentItem',
           properties: {
             title: 'Episode One',
             metadata_relative_path: 'feeds/x/ep1/metadata.json',

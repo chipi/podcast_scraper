@@ -177,7 +177,7 @@ describe('NodeDetail', () => {
 
   it('renders the panel with the node display name and type chip for a generic node', () => {
     const art = artifactOf([
-      { id: 'ep:1', type: 'Episode', properties: { title: 'My Episode' } },
+      { id: 'ep:1', type: 'ContentItem', properties: { title: 'My Episode' } },
     ])
     const w = mountDetail({ viewArtifact: art, nodeId: 'ep:1' })
     expect(w.find('aside').exists()).toBe(true)
@@ -187,14 +187,14 @@ describe('NodeDetail', () => {
   })
 
   it('emits close when the ✕ button is clicked (non-embedded mode)', async () => {
-    const art = artifactOf([{ id: 'ep:1', type: 'Episode', properties: { title: 'E' } }])
+    const art = artifactOf([{ id: 'ep:1', type: 'ContentItem', properties: { title: 'E' } }])
     const w = mountDetail({ viewArtifact: art, nodeId: 'ep:1' })
     await w.get('button[aria-label="Close detail"]').trigger('click')
     expect(w.emitted('close')).toHaveLength(1)
   })
 
   it('hides the close button and shows rail tabs in embedInRail mode', () => {
-    const art = artifactOf([{ id: 'ep:1', type: 'Episode', properties: { title: 'E' } }])
+    const art = artifactOf([{ id: 'ep:1', type: 'ContentItem', properties: { title: 'E' } }])
     const w = mountDetail({ viewArtifact: art, nodeId: 'ep:1', embedInRail: true })
     expect(w.find('button[aria-label="Close detail"]').exists()).toBe(false)
     expect(w.find('[data-testid="node-detail-rail-tab-details"]').exists()).toBe(true)
@@ -202,7 +202,7 @@ describe('NodeDetail', () => {
   })
 
   it('switches between Details and Neighbourhood rail tabs', async () => {
-    const art = artifactOf([{ id: 'ep:1', type: 'Episode', properties: { title: 'E' } }])
+    const art = artifactOf([{ id: 'ep:1', type: 'ContentItem', properties: { title: 'E' } }])
     const w = mountDetail({ viewArtifact: art, nodeId: 'ep:1', embedInRail: true })
     const detailsTab = w.get('[data-testid="node-detail-rail-tab-details"]')
     const neighTab = w.get('[data-testid="node-detail-rail-tab-neighbourhood"]')
@@ -280,7 +280,7 @@ describe('NodeDetail', () => {
       [
         { id: 'person:ada', type: 'Person', properties: { name: 'Ada Lovelace', aliases: ['Ada'] } },
         { id: 'quote:1', type: 'Quote', properties: { text: 'Quote text' } },
-        { id: 'ep:1', type: 'Episode', properties: { title: 'Ep' } },
+        { id: 'ep:1', type: 'ContentItem', properties: { title: 'Ep' } },
       ],
       [
         { from: 'quote:1', to: 'person:ada', type: 'SPOKEN_BY' },

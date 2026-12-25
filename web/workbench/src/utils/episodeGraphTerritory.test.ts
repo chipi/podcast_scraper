@@ -21,14 +21,13 @@ function art(
 }
 
 describe('collectGraphNodeIdsForEpisodeTerritory', () => {
-  it('collects Insight by episode_id and skips Episode container', () => {
+  it('collects Insight by episode_id and skips ContentItem container', () => {
     const want = 'metadata/x.metadata.json'
     const a = art([
       {
         id: 'episode:ep1',
-        type: 'Episode',
+        type: 'ContentItem',
         properties: {
-          episode_id: 'ep1',
           metadata_relative_path: want,
         },
       },
@@ -41,14 +40,14 @@ describe('collectGraphNodeIdsForEpisodeTerritory', () => {
     expect(ids).not.toContain('topic:t')
   })
 
-  it('matches metadata path on non-Episode nodes', () => {
+  it('matches metadata path on non-ContentItem nodes', () => {
     const want = 'metadata/z.metadata.json'
     const a = art(
       [
         {
           id: 'episode:ep9',
-          type: 'Episode',
-          properties: { episode_id: 'ep9', metadata_relative_path: want },
+          type: 'ContentItem',
+          properties: { metadata_relative_path: want },
         },
         {
           id: 'quote:q',

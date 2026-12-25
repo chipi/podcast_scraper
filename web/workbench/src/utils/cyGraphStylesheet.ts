@@ -627,14 +627,14 @@ export function buildGiKgCyStylesheet(options?: {
     //   evidentiary  → SUPPORTED_BY        (dashed, muted; the grounding contract)
     //   descriptive  → ABOUT / MENTIONS_*  (solid gi-color; confidence-mapped opacity)
     //   discovery    → MENTIONS            (dotted, muted; co-occurrence only)
-    //   structural   → HAS_INSIGHT / SPOKE_IN / HAS_EPISODE / HAS_MEMBER  (solid primary, arrow)
+    //   structural   → HAS_INSIGHT / SPOKE_IN / HAS_ITEM / HAS_MEMBER  (solid primary, arrow)
     //   attribution  → SPOKEN_BY           (solid warning-tone accent, arrow)
     // ABOUT, SUPPORTED_BY, MENTIONS, HAS_INSIGHT, SPOKE_IN, HAS_MEMBER predate v2;
     // the new selectors below add MENTIONS_PERSON, MENTIONS_ORG, MENTIONS_OBJECT (#2057),
-    // HAS_EPISODE, SPOKEN_BY.
+    // HAS_ITEM, SPOKEN_BY.
     {
-      // structural: Podcast → Episode, same visual class as HAS_INSIGHT.
-      selector: 'edge[edgeType = "HAS_EPISODE"]',
+      // structural: Source → ContentItem, same visual class as HAS_INSIGHT.
+      selector: 'edge[edgeType = "HAS_ITEM"]',
       style: {
         width: compact ? 2 : 2.75,
         'line-color': psPrimary,

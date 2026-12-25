@@ -18,11 +18,11 @@ vi.mock('../api/artifactsApi', () => ({ fetchArtifactJson: vi.fn() }))
 
 const gi = (episodeId: string): ArtifactData =>
   ({
-    episode_id: episodeId,
+    item_id: episodeId,
     model_version: 'm1',
     prompt_version: 'p1',
     nodes: [
-      { id: `episode:${episodeId}`, type: 'Episode', properties: { publish_date: '2026-01-01' } },
+      { id: `episode:${episodeId}`, type: 'ContentItem', properties: { published_at: '2026-01-01' } },
       { id: `g:insight:${episodeId}:1`, type: 'Insight', properties: { episode_id: episodeId, text: 'x' } },
     ],
     edges: [],

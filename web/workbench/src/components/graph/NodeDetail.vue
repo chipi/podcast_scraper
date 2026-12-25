@@ -26,7 +26,7 @@ import {
   SEARCH_RESULT_DIAGNOSTICS_HELP_CHIP_CLASS,
   SEARCH_RESULT_EPISODE_ID_BUTTON_CLASS,
 } from "../../utils/searchResultActionStyles"
-import { visualGroupForNode } from "../../utils/visualGroup"
+import { nodeKindLabel, visualGroupForNode } from "../../utils/visualGroup"
 import GraphConnectionsSection from "./GraphConnectionsSection.vue"
 import NodeEnrichmentSection from "./NodeEnrichmentSection.vue"
 import TopicEntityView from "../subject/TopicEntityView.vue"
@@ -137,10 +137,11 @@ const inferredKindFromId = computed(
   }
 )
 
+/** KG 3.0's item and source node types are shown, and handed to extensions, as the kinds the rail names. */
 const nodeType = computed(() => {
   const n = node.value
   if (!n) return inferredKindFromId.value ?? "?"
-  return String(n.type ?? "?")
+  return nodeKindLabel(String(n.type ?? "?"))
 })
 
 const isQuoteNode = computed(() => nodeType.value.trim().toLowerCase() === "quote")

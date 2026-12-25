@@ -1,19 +1,21 @@
 {
-  "schema_version": "1.2",
-  "episode_id": "c1864c80-3766-11f1-a17b-8323ac12a047",
+  "schema_version": "3.0",
   "extraction": {
     "model_version": "provider:gemini-2.5-flash-lite",
     "extracted_at": "2026-04-21T16:01:54Z",
-    "transcript_ref": "transcripts/0001 - How AI Will Change Quantum Compu_20260421-180025_8eb5f9d2.txt"
+    "document_ref": "transcripts/0001 - How AI Will Change Quantum Compu_20260421-180025_8eb5f9d2.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:c1864c80-3766-11f1-a17b-8323ac12a047",
-      "type": "Episode",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "sha256:b7d7fd554788c6b3f362e5e2d0254cdd2bd8bc523dd913d264c6baa39c06f868",
         "title": "How AI Will Change Quantum Computing - Ep. 294",
-        "publish_date": "2026-04-14T14:00:00"
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha256b7d7fd554788c6b3f362e5e2d0254cdd2bd8bc523dd913d264c6baa39c06f868",
+        "feed_id": "sha256:b7d7fd554788c6b3f362e5e2d0254cdd2bd8bc523dd913d264c6baa39c06f868",
+        "published_at": "2026-04-14T14:00:00"
       }
     },
     {
@@ -108,53 +110,48 @@
     },
     {
       "id": "org:nvidia",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "NVIDIA",
         "label": "NVIDIA",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:nick-harrigan",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Nick Harrigan",
         "label": "Nick Harrigan",
-        "kind": "person",
         "role": "mentioned",
         "description": "Product marketing manager for quantum computing at NVIDIA, featured as a guest on the podcast."
       }
     },
     {
       "id": "person:noah-kravitz",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Noah Kravitz",
         "label": "Noah Kravitz",
-        "kind": "person",
         "role": "mentioned",
         "description": "Host of the NVIDIA AI podcast."
       }
     },
     {
       "id": "org:nvidia-ai-podcast",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "NVIDIA AI podcast",
         "label": "NVIDIA AI podcast",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:the-ai-podcast",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "The AI Podcast",
         "label": "The AI Podcast",
-        "kind": "person",
         "role": "host"
       }
     }
@@ -250,5 +247,7 @@
       "type": "MENTIONS",
       "properties": {}
     }
-  ]
+  ],
+  "item_id": "c1864c80-3766-11f1-a17b-8323ac12a047",
+  "content_type": "podcast_episode"
 }

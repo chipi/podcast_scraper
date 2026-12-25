@@ -9,6 +9,7 @@
  * source of truth.
  */
 import { graphTypeTraits } from "../extensions"
+import { nodeKindLabel } from "./visualGroup"
 
 export const GRAPH_NODE_UNKNOWN_FILL = "#868e96"
 
@@ -96,7 +97,9 @@ export const graphNodeTypesOrdered = Object.freeze([
 
 export type GraphVisualType = (typeof graphNodeTypesOrdered)[number] | "?" | "Entity"
 
-export function graphNodeLegendLabel(key: string): string {
+/** The Types chip lists raw node types, so KG 3.0's ContentItem and Source read as their legend groups. */
+export function graphNodeLegendLabel(rawKey: string): string {
+  const key = nodeKindLabel(rawKey)
   const trait = traitChrome(key)?.legendLabel
   if (trait && !(key in graphNodeTypeStyles)) return trait
   if (key === "Entity_person") return "Entity (person)"
@@ -106,7 +109,8 @@ export function graphNodeLegendLabel(key: string): string {
   return key
 }
 
-export function graphNodeFill(type: string): string {
+export function graphNodeFill(rawType: string): string {
+  const type = nodeKindLabel(rawType)
   const styles = graphNodeTypeStyles as Record<string, { background: string }>
   const s = styles[type] || (type === "Entity" ? styles.Entity_person : undefined) || traitChrome(type)
   return s ? s.background : GRAPH_NODE_UNKNOWN_FILL

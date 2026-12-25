@@ -87,8 +87,8 @@ describe('GraphStatusLine', () => {
         model_version: 'm',
         prompt_version: 'p',
         nodes: [
-          { id: 'e1', type: 'Episode' },
-          { id: 'e2', type: 'Episode' },
+          { id: 'e1', type: 'ContentItem' },
+          { id: 'e2', type: 'ContentItem' },
           { id: 't1', type: 'Topic' },
         ],
         // e1<->t1 connected; e2 isolated → 2 weak components.
@@ -100,14 +100,28 @@ describe('GraphStatusLine', () => {
       expect(w.get('[data-testid="graph-status-component-count"]').text()).toBe('2')
     })
 
+    it('counts a GI Episode node as an episode too', () => {
+      loadGiArtifact({
+        model_version: 'm',
+        prompt_version: 'p',
+        nodes: [
+          { id: 'e1', type: 'Episode' },
+          { id: 't1', type: 'Topic' },
+        ],
+        edges: [{ from: 'e1', to: 't1', type: 'mentions' }],
+      })
+      const w = mountSummary()
+      expect(w.get('[data-testid="graph-status-episode-count"]').text()).toBe('1')
+    })
+
     it('counts what the canvas drew once it has drawn, not the whole artifact (S7, 2026-12-13)', async () => {
       // The Degree filter hides nodes on the canvas only; the artifact still holds them.
       loadGiArtifact({
         model_version: 'm',
         prompt_version: 'p',
         nodes: [
-          { id: 'e1', type: 'Episode' },
-          { id: 'e2', type: 'Episode' },
+          { id: 'e1', type: 'ContentItem' },
+          { id: 'e2', type: 'ContentItem' },
           { id: 't1', type: 'Topic' },
         ],
         edges: [{ from: 'e1', to: 't1', type: 'mentions' }],
@@ -179,7 +193,7 @@ describe('GraphStatusLine', () => {
         model_version: 'm',
         prompt_version: 'p',
         nodes: [
-          { id: 'e1', type: 'Episode' },
+          { id: 'e1', type: 'ContentItem' },
           { id: 'q1', type: 'Quote' },
         ],
         edges: [],

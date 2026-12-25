@@ -12,14 +12,13 @@ import type {
 import { graphElementDecorators, graphNodeFilters, graphTypeTraits } from '../extensions'
 import { humanizeSlug, publishDateDay, shortPhrase, truncate } from './formatting'
 import { logicalEpisodeIdFromGraphNodeId } from './graphEpisodeMetadata'
-import { giReadView } from './giReadView'
-import { kgReadView } from './kgReadView'
+import { artifactItemId, isItemNode, itemPublishedAt } from './itemNode'
 import { visualGroupForNode } from './visualGroup'
 
 export { visualGroupForNode, visualNodeTypeCounts } from './visualGroup'
 
 /**
- * Episode graph node id in ``art`` whose logical id matches ``episodeKey`` (GI ``properties.episode_id``).
+ * Item graph node id in ``art`` whose logical id matches ``episodeKey`` (the id after ``episode:``).
  */
 export function findEpisodeGraphNodeIdForEpisodeKey(
   art: ParsedArtifact | null,
@@ -28,7 +27,7 @@ export function findEpisodeGraphNodeIdForEpisodeKey(
   const want = episodeKey.trim()
   if (!want || !art?.data?.nodes) return null
   for (const n of art.data.nodes) {
-    if (!n || n.type !== 'Episode' || n.id == null) continue
+    if (!n || !isItemNode(n) || n.id == null) continue
     const logical = logicalEpisodeIdFromGraphNodeId(String(n.id))
     if (logical === want) return String(n.id)
   }
@@ -40,11 +39,9 @@ export function parseArtifact(
   data: ArtifactData,
   sourceCorpusRelPath?: string | null,
 ): ParsedArtifact {
-  data = filename.toLowerCase().endsWith('.kg.json') ? kgReadView(data) : giReadView(data)
   const nodes = Array.isArray(data.nodes) ? data.nodes.slice() : []
   const edges = Array.isArray(data.edges) ? data.edges.slice() : []
-  const episodeId =
-    typeof data.episode_id === 'string' ? data.episode_id : null
+  const episodeId = artifactItemId(data)
 
   let kind: ArtifactKind = 'unknown'
   const lower = filename.toLowerCase()
@@ -225,19 +222,19 @@ function publishTimeMsForRawNode(
   if (!n) {
     return null
   }
-  if (String(n.type) === 'Episode') {
-    return parsePublishDateMs(n.properties?.publish_date)
+  if (isItemNode(n)) {
+    return parsePublishDateMs(itemPublishedAt(n.properties))
   }
   const eid = str((n.properties || {}).episode_id)
   if (!eid) {
     return null
   }
   for (const cand of nodesById.values()) {
-    if (!cand || String(cand.type) !== 'Episode') {
+    if (!cand || !isItemNode(cand)) {
       continue
     }
     if (logicalEpisodeIdFromGraphNodeId(String(cand.id ?? '')) === eid) {
-      return parsePublishDateMs(cand.properties?.publish_date)
+      return parsePublishDateMs(itemPublishedAt(cand.properties))
     }
   }
   return null
@@ -539,7 +536,7 @@ export function rankedPersonOrganizations(
  *
  * Each row carries the episode id, the display title (with fallbacks),
  * and the publish date (10-char YYYY-MM-DD slice). Sorted by
- * publish_date desc — newest first — with undated rows clustering at
+ * published_at desc — newest first — with undated rows clustering at
  * the bottom. Duplicates collapsed.
  */
 export interface PersonEpisodeAppearance {
@@ -572,7 +569,8 @@ export function personEpisodeAppearances(
     const rawTitle = typeof p?.episode_title === 'string' ? p.episode_title.trim() : ''
     const altTitle = typeof p?.title === 'string' ? p.title.trim() : ''
     const title = rawTitle || altTitle || null
-    const pdRaw = typeof p?.publish_date === 'string' ? p.publish_date.trim() : ''
+    const pdValue = itemPublishedAt(p)
+    const pdRaw = typeof pdValue === 'string' ? pdValue.trim() : ''
     const publishDate = pdRaw ? publishDateDay(pdRaw) : null
     rows.push({ episodeId: epId, title, publishDate })
   }
@@ -806,8 +804,8 @@ export function applyGraphFilters(
   if (state.graphFeedFilterId !== null && state.graphFeedFilterId !== '') {
     const wantFeed = state.graphFeedFilterId
     const isEpisodeNode = (n: RawGraphNode): boolean => {
-      if (n.type === 'Episode') return true
-      // Merged GI+KG views use ``__unified_ep__:`` synthetic Episode ids.
+      if (isItemNode(n)) return true
+      // Merged GI+KG views use ``__unified_ep__:`` synthetic item ids.
       const id = n.id != null ? String(n.id) : ''
       return id.startsWith('__unified_ep__:')
     }
@@ -1068,7 +1066,7 @@ export function toCytoElements(
     // cyTimelineLayout can read `n.data('publishDate')` directly. Set
     // only when finite to keep the missing-date branch in the timeline
     // helper deterministic (typeof check there is `=== 'number'`).
-    if (String(raw?.type) === 'Episode' && typeof publishMs === 'number' && Number.isFinite(publishMs)) {
+    if (isItemNode(raw) && typeof publishMs === 'number' && Number.isFinite(publishMs)) {
       data.publishDate = publishMs
     }
     if (n.parent) {

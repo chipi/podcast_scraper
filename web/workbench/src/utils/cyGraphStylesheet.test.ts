@@ -223,8 +223,8 @@ describe('RFC-097 v2 two-tier edge contract selectors', () => {
       | undefined
   }
 
-  it('structural HAS_EPISODE renders with primary color + arrow', () => {
-    const rule = edgeRule('edge[edgeType = "HAS_EPISODE"]')
+  it('structural HAS_ITEM renders with primary color + arrow', () => {
+    const rule = edgeRule('edge[edgeType = "HAS_ITEM"]')
     expect(rule).toBeTruthy()
     expect(rule!.style['line-color']).toBe('#4c90f0')
     expect(rule!.style['line-style']).toBe('solid')

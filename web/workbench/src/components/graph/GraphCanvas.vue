@@ -100,6 +100,7 @@ import {
   toCytoElements,
   toGraphElements,
 } from '../../utils/parsing'
+import { isItemNode, itemNodeEpisodeId } from '../../utils/itemNode'
 import { graphNodeIdFromSearchHit, resolveCyNodeId } from '../../utils/searchFocus'
 import { StaleGeneration } from '../../utils/staleGeneration'
 import GraphBottomBar from './GraphBottomBar.vue'
@@ -238,13 +239,9 @@ async function openGraphEpisodeOrNodeRail(
     subject.focusGraphNode(cyId)
     return
   }
-  const episodeRaw = rawNode?.type === 'Episode' ? rawNode : null
+  const episodeRaw = isItemNode(rawNode) ? rawNode : null
   let meta = episodeRaw ? metadataPathFromEpisodeProperties(episodeRaw)?.trim() || null : null
-  const eid =
-    logicalEpisodeIdFromGraphNodeId(cyId) ||
-    (episodeRaw && typeof episodeRaw.properties?.episode_id === 'string'
-      ? episodeRaw.properties.episode_id.trim()
-      : null)
+  const eid = logicalEpisodeIdFromGraphNodeId(cyId) || itemNodeEpisodeId(episodeRaw) || null
   if (!meta && eid) {
     meta = resolveEpisodeMetadataFromLoadedArtifacts(
       eid,
@@ -891,8 +888,8 @@ function applyEpisodeRepresentativeFocusIfNeeded(
   }
   const metaNorm = normalizeCorpusMetadataPath(meta)
   /** Use the episode-id fallback variant: the unified-merge graph emits Episode nodes
-   *  with ``__unified_ep__:UUID`` ids whose properties (``podcast_id``, ``title``,
-   *  ``publish_date``, ``duration_ms``, ``feed_id``) do NOT include ``metadata_relative_path``,
+   *  with ``__unified_ep__:UUID`` ids whose properties (``feed_id``, ``title``,
+   *  ``published_at``, ``duration_ms``) do NOT include ``metadata_relative_path``,
    *  so a path-only lookup always returns null and camera centering never animates.
    *  ``findEpisodeGraphNodeIdForMetadataPathOrEpisodeId`` falls back to matching by
    *  ``logicalEpisodeIdFromGraphNodeId`` (UUID extraction) when path-based resolution misses. */
@@ -916,7 +913,7 @@ function applyEpisodeRepresentativeFocusIfNeeded(
         if (!best) {
           /** Corpus ``metadata_relative_path`` can disagree with graph row text; ``graphConnectionsCyId`` is authoritative. */
           cyEpisodeId = preferred
-        } else if (rawPrefMerged?.type === 'Episode') {
+        } else if (isItemNode(rawPrefMerged)) {
           const mp = metadataPathFromEpisodeProperties(rawPrefMerged)?.trim()
           if (mp && normalizeCorpusMetadataPath(mp) === metaNorm) {
             cyEpisodeId = preferred
@@ -4106,7 +4103,7 @@ function redraw(): void {
       // (no load barriers needed); FSM transitions to `applying` then `ready`
       // via supersession or finishLayoutPass apply phase.
       const rawNode = rawNodeForRailInteraction(id)
-      const isEpisodeNode = rawNode?.type === 'Episode'
+      const isEpisodeNode = isItemNode(rawNode)
       graphHandoff.canvasTapped({
         kind: isEpisodeNode ? 'episode' : 'graph-node',
         cyId: id,

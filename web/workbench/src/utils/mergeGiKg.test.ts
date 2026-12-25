@@ -7,10 +7,10 @@ import { parseArtifact } from './parsing'
 
 function kgArt(episodeId = 'ep1'): ParsedArtifact {
   return parseArtifact(`${episodeId}.kg.json`, {
-    episode_id: episodeId,
+    item_id: episodeId,
     extraction: { model_version: 'gpt-4o', extracted_at: '2026-01-01' },
     nodes: [
-      { id: `episode:${episodeId}`, type: 'Episode', properties: { title: episodeId } },
+      { id: `episode:${episodeId}`, type: 'ContentItem', properties: { title: episodeId } },
       { id: `t1-${episodeId}`, type: 'Topic', properties: { label: 'climate' } },
       { id: `e1-${episodeId}`, type: 'Entity', properties: { entity_kind: 'person', label: 'Dr Smith' } },
     ],
@@ -73,10 +73,10 @@ describe('mergeParsedArtifacts', () => {
 describe('cross-episode entity deduplication', () => {
   it('deduplicates Entity nodes with the same name across episodes (KG merge)', () => {
     const kg1 = parseArtifact('ep1.kg.json', {
-      episode_id: 'ep1',
+      item_id: 'ep1',
       extraction: { model_version: 'v1' },
       nodes: [
-        { id: 'kg:episode:aaa', type: 'Episode', properties: { title: 'Ep1' } },
+        { id: 'kg:episode:aaa', type: 'ContentItem', properties: { title: 'Ep1' } },
         { id: 'kg:entity:aaa:0', type: 'Entity', properties: { name: 'Planet Money', entity_kind: 'organization' } },
         { id: 'kg:entity:aaa:1', type: 'Entity', properties: { name: 'NPR', entity_kind: 'organization' } },
       ],
@@ -86,10 +86,10 @@ describe('cross-episode entity deduplication', () => {
       ],
     })
     const kg2 = parseArtifact('ep2.kg.json', {
-      episode_id: 'ep2',
+      item_id: 'ep2',
       extraction: { model_version: 'v1' },
       nodes: [
-        { id: 'kg:episode:bbb', type: 'Episode', properties: { title: 'Ep2' } },
+        { id: 'kg:episode:bbb', type: 'ContentItem', properties: { title: 'Ep2' } },
         { id: 'kg:entity:bbb:0', type: 'Entity', properties: { name: 'Planet Money', entity_kind: 'organization' } },
         { id: 'kg:entity:bbb:1', type: 'Entity', properties: { name: 'Alex Goldmark', entity_kind: 'person' } },
       ],
@@ -117,19 +117,19 @@ describe('cross-episode entity deduplication', () => {
 
   it('deduplicates Topic nodes with the same label across episodes (KG merge)', () => {
     const kg1 = parseArtifact('ep1.kg.json', {
-      episode_id: 'ep1',
+      item_id: 'ep1',
       extraction: { model_version: 'v1' },
       nodes: [
-        { id: 'kg:episode:aaa', type: 'Episode', properties: { title: 'Ep1' } },
+        { id: 'kg:episode:aaa', type: 'ContentItem', properties: { title: 'Ep1' } },
         { id: 'kg:topic:aaa:climate', type: 'Topic', properties: { label: 'Climate Change' } },
       ],
       edges: [{ type: 'MENTIONS', from: 'kg:topic:aaa:climate', to: 'kg:episode:aaa' }],
     })
     const kg2 = parseArtifact('ep2.kg.json', {
-      episode_id: 'ep2',
+      item_id: 'ep2',
       extraction: { model_version: 'v1' },
       nodes: [
-        { id: 'kg:episode:bbb', type: 'Episode', properties: { title: 'Ep2' } },
+        { id: 'kg:episode:bbb', type: 'ContentItem', properties: { title: 'Ep2' } },
         { id: 'kg:topic:bbb:climate', type: 'Topic', properties: { label: 'Climate Change' } },
         { id: 'kg:topic:bbb:ai', type: 'Topic', properties: { label: 'Artificial Intelligence' } },
       ],
@@ -152,19 +152,19 @@ describe('cross-episode entity deduplication', () => {
 
   it('is case-insensitive for deduplication', () => {
     const kg1 = parseArtifact('ep1.kg.json', {
-      episode_id: 'ep1',
+      item_id: 'ep1',
       extraction: { model_version: 'v1' },
       nodes: [
-        { id: 'kg:episode:aaa', type: 'Episode', properties: { title: 'Ep1' } },
+        { id: 'kg:episode:aaa', type: 'ContentItem', properties: { title: 'Ep1' } },
         { id: 'e1', type: 'Entity', properties: { name: 'Planet Money' } },
       ],
       edges: [],
     })
     const kg2 = parseArtifact('ep2.kg.json', {
-      episode_id: 'ep2',
+      item_id: 'ep2',
       extraction: { model_version: 'v1' },
       nodes: [
-        { id: 'kg:episode:bbb', type: 'Episode', properties: { title: 'Ep2' } },
+        { id: 'kg:episode:bbb', type: 'ContentItem', properties: { title: 'Ep2' } },
         { id: 'e2', type: 'Entity', properties: { name: 'planet money' } },
       ],
       edges: [],
@@ -206,19 +206,19 @@ describe('RFC-097 v3.0 typed Organization dedup + MENTIONS family preservation',
      * Organization with N MENTIONS_ORG edges.
      */
     const kg1 = parseArtifact('ep1.kg.json', {
-      episode_id: 'ep1',
+      item_id: 'ep1',
       extraction: { model_version: 'v1' },
       nodes: [
-        { id: 'kg:episode:aaa', type: 'Episode', properties: { title: 'Ep1' } },
+        { id: 'kg:episode:aaa', type: 'ContentItem', properties: { title: 'Ep1' } },
         { id: 'kg:org:aaa:acme', type: 'Organization', properties: { name: 'Acme Corp' } },
       ],
       edges: [{ type: 'MENTIONS_ORG', from: 'kg:org:aaa:acme', to: 'kg:episode:aaa' }],
     })
     const kg2 = parseArtifact('ep2.kg.json', {
-      episode_id: 'ep2',
+      item_id: 'ep2',
       extraction: { model_version: 'v1' },
       nodes: [
-        { id: 'kg:episode:bbb', type: 'Episode', properties: { title: 'Ep2' } },
+        { id: 'kg:episode:bbb', type: 'ContentItem', properties: { title: 'Ep2' } },
         { id: 'kg:org:bbb:acme', type: 'Organization', properties: { name: 'Acme Corp' } },
       ],
       edges: [{ type: 'MENTIONS_ORG', from: 'kg:org:bbb:acme', to: 'kg:episode:bbb' }],

@@ -30,8 +30,8 @@
     `web/workbench/src/components/subject/SubjectTimelineChart.vue` (Chart.js
     monthly mentions bar), `web/workbench/src/utils/subjectMentionsTimeline.ts`
     (walks ABOUT / RELATED_TO / MENTIONS edges incident to the subject, hops to
-    linked Insight / Quote, resolves each item's `episode_id` to the Episode
-    node's `publish_date` for YYYY-MM bucketing). Subject store entry: `focusTopic`
+    linked Insight / Quote, resolves each item's `episode_id` to the ContentItem
+    node's `published_at` (KG 3.0) for YYYY-MM bucketing). Subject store entry: `focusTopic`
     /  `focusEntity` (#672 Fix 2 alias). Mounts inside `SubjectRail` for
     `subject.kind === 'topic'`.
   - **Existing graph-rail surface stays separate**:

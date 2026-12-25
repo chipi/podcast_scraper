@@ -311,7 +311,7 @@ one-hop / two-hop propagation.
 - **Insight** ← one hop from its parent Topic (`HAS_INSIGHT` edge).
 - **Person / Entity_person** ← two hops via `SPOKE_IN → Episode ← ABOUT →
   Topic`.
-- **Podcast** ← two hops via `Podcast ← HAS_EPISODE → Episode → ABOUT →
+- **Podcast** ← two hops via `Podcast ← HAS_ITEM → Episode → ABOUT →
   Topic`.
 
 **First-cluster-wins tagging** — a node reachable from multiple clusters
@@ -354,7 +354,7 @@ width. Wider + brighter edges read as "trust this line more".
 
 | Tier | Types | Width | Rationale |
 | ------ | ------- | ------- | ----------- |
-| **Structural** | HAS_INSIGHT, SPOKE_IN, HAS_EPISODE | 2.75 | The graph's spine — hierarchy edges. Widest so the skeleton is legible even at overview zoom. |
+| **Structural** | HAS_INSIGHT, SPOKE_IN, HAS_ITEM | 2.75 | The graph's spine — hierarchy edges. Widest so the skeleton is legible even at overview zoom. |
 | **Membership** | HAS_MEMBER | 2.0 | Compound → member. Slightly thinner than the spine so members don't overpower the container's boundary. |
 | **Evidence** | SUPPORTED_BY | 0.75–0.85 | Insight ↔ Quote. Thin because they're numerous and their existence — not their weight — is what matters. |
 | **Discovery** | RELATED_TO, MENTIONS | 0.75–0.85 | Discovered co-references. Thin so they don't compete with the spine. |

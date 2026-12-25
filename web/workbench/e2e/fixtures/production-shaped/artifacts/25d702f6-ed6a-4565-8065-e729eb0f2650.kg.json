@@ -1,19 +1,21 @@
 {
-  "schema_version": "1.2",
-  "episode_id": "25d702f6-ed6a-4565-8065-e729eb0f2650",
+  "schema_version": "3.0",
   "extraction": {
     "model_version": "provider:gemini-2.5-flash-lite",
     "extracted_at": "2026-04-21T15:54:27Z",
-    "transcript_ref": "transcripts/0001 - A.I. Backlash Turns Violent _ Ka_20260421-175353_8eb5f9d2.txt"
+    "document_ref": "transcripts/0001 - A.I. Backlash Turns Violent _ Ka_20260421-175353_8eb5f9d2.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:25d702f6-ed6a-4565-8065-e729eb0f2650",
-      "type": "Episode",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "sha256:8025356ebfbe105cbd206ed4a4eabbc06f4562a0360517fd129e954ee2ef1871",
         "title": "A.I. Backlash Turns Violent + Kara Swisher on Healthmaxxing + The Zuck Bot Is Coming",
-        "publish_date": "2026-04-17T11:00:00+00:00"
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha2568025356ebfbe105cbd206ed4a4eabbc06f4562a0360517fd129e954ee2ef1871",
+        "feed_id": "sha256:8025356ebfbe105cbd206ed4a4eabbc06f4562a0360517fd129e954ee2ef1871",
+        "published_at": "2026-04-17T11:00:00+00:00"
       }
     },
     {
@@ -98,161 +100,145 @@
     },
     {
       "id": "person:casey-noon",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Casey Noon",
         "label": "Casey Noon",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:kevin-russo",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Kevin Russo",
         "label": "Kevin Russo",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:kara-swisher",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Kara Swisher",
         "label": "Kara Swisher",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:mark-zuckerberg",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Mark Zuckerberg",
         "label": "Mark Zuckerberg",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:sam-altman",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Sam Altman",
         "label": "Sam Altman",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:ron-gibson",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Ron Gibson",
         "label": "Ron Gibson",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:bernie-sanders",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Bernie Sanders",
         "label": "Bernie Sanders",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:aoc",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "AOC",
         "label": "AOC",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:elon-musk",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Elon Musk",
         "label": "Elon Musk",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "org:new-york-times",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "New York Times",
         "label": "New York Times",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:platformer",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Platformer",
         "label": "Platformer",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:openai",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "OpenAI",
         "label": "OpenAI",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:microsoft",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Microsoft",
         "label": "Microsoft",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:perplexity",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Perplexity",
         "label": "Perplexity",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:anthropic",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Anthropic",
         "label": "Anthropic",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:the-new-york-times",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "The New York Times",
         "label": "The New York Times",
-        "kind": "person",
         "role": "host"
       }
     }
@@ -414,5 +400,7 @@
       "type": "MENTIONS",
       "properties": {}
     }
-  ]
+  ],
+  "item_id": "25d702f6-ed6a-4565-8065-e729eb0f2650",
+  "content_type": "podcast_episode"
 }

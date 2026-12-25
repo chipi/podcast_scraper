@@ -2,7 +2,7 @@
  * #672 — Mentions timeline for a focused Topic / Entity / Person from the
  * merged GI/KG slice. Walks edges incident to the subject, hops one step
  * to the linked Insight / Quote nodes, then resolves each item's
- * ``properties.episode_id`` to its Episode node ``properties.publish_date``
+ * ``properties.episode_id`` to its item node (KG 3.0 ``ContentItem.published_at``, GI ``Episode.publish_date``)
  * to produce a YYYY-MM bucket.
  *
  * The merged graph carries no per-Insight timestamps, so dropping back to
@@ -16,6 +16,7 @@ import {
   normalizeGiEdgeType,
 } from './parsing'
 import { logicalEpisodeIdFromGraphNodeId } from './graphEpisodeMetadata'
+import { isItemNode, itemPublishedAt } from './itemNode'
 
 /** Edge types that link a subject node to an Insight or Quote item.
  *
@@ -44,7 +45,7 @@ export interface SubjectMentionsTimeline {
   months: SubjectMentionsMonth[]
   /** Total dated mentions across all months. */
   total: number
-  /** Mentions whose linked episode lacks a publish_date. */
+  /** Mentions whose linked episode lacks a published_at. */
   undated: number
   /** Distinct linked Episode ids covered. */
   episodeCount: number
@@ -83,7 +84,7 @@ function publishMsForLinkedItem(
   if (!eid) return null
   const ep = episodesByLogicalId.get(eid)
   if (!ep) return null
-  const pd = ep.properties?.publish_date
+  const pd = itemPublishedAt(ep.properties)
   if (typeof pd !== 'string') return null
   const parsed = Date.parse(pd.trim())
   return Number.isFinite(parsed) ? parsed : null
@@ -114,7 +115,7 @@ export function buildSubjectMentionsTimeline(
 
   const episodesByLogicalId = new Map<string, RawGraphNode>()
   for (const n of nodes) {
-    if (!n || String(n.type) !== 'Episode') continue
+    if (!n || !isItemNode(n)) continue
     const lid = logicalEpisodeIdFromGraphNodeId(String(n.id ?? ''))
     if (lid) episodesByLogicalId.set(lid, n)
   }

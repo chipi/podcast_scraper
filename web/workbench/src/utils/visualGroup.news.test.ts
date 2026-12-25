@@ -8,23 +8,23 @@ describe('visualGroupForNode: news nodes (UXS-019)', () => {
     expect(
       visualGroupForNode({
         id: 'item:news_article:abc',
-        type: 'Episode',
+        type: 'ContentItem',
         properties: { content_type: 'news_article' },
       }),
     ).toBe('Article')
     expect(
       visualGroupForNode({
         id: 'source:abc',
-        type: 'Podcast',
+        type: 'Source',
         properties: { source_kind: 'news' },
       }),
     ).toBe('NewsSource')
   })
 
   it('leaves podcast episodes and shows as they were', () => {
-    expect(visualGroupForNode({ id: 'episode:e1', type: 'Episode', properties: {} })).toBe('Episode')
+    expect(visualGroupForNode({ id: 'episode:e1', type: 'ContentItem', properties: {} })).toBe('Episode')
     expect(
-      visualGroupForNode({ id: 'podcast:p1', type: 'Podcast', properties: { source_kind: 'podcast' } }),
+      visualGroupForNode({ id: 'podcast:p1', type: 'Source', properties: { source_kind: 'podcast' } }),
     ).toBe('Podcast')
   })
 

@@ -39,11 +39,11 @@ afterEach(() => graphTypeTraits.reset())
 
 function giData(): ArtifactData {
   return {
-    episode_id: 'ep1',
+    item_id: 'ep1',
     model_version: 'gpt-4o',
     prompt_version: 'v2',
     nodes: [
-      { id: 'episode:ep1', type: 'Episode', properties: { title: 'Ep 1' } },
+      { id: 'episode:ep1', type: 'ContentItem', properties: { title: 'Ep 1' } },
       { id: 'i1', type: 'Insight', properties: { text: 'Climate change', grounded: true, episode_id: 'ep1' } },
       { id: 'i2', type: 'Insight', properties: { text: 'Warming', grounded: false, episode_id: 'ep1' } },
       { id: 'q1', type: 'Quote', properties: { text: 'The planet warms' } },
@@ -87,7 +87,7 @@ describe('parseArtifact', () => {
 
   it('builds nodeTypes map', () => {
     const art = parsedGi()
-    expect(art.nodeTypes.Episode).toBe(1)
+    expect(art.nodeTypes.ContentItem).toBe(1)
     expect(art.nodeTypes.Insight).toBe(2)
   })
 
@@ -117,8 +117,8 @@ describe('nodeLabel', () => {
     expect(label).toBe('Cuba faces a severe crisis')
   })
 
-  it('returns title for Episode', () => {
-    expect(nodeLabel({ type: 'Episode', properties: { title: 'Ep 1' } })).toBe('Ep 1')
+  it('returns title for ContentItem', () => {
+    expect(nodeLabel({ type: 'ContentItem', properties: { title: 'Ep 1' } })).toBe('Ep 1')
   })
 
   it('prefers name over label', () => {
@@ -253,7 +253,7 @@ describe('findRawNodeInArtifact', () => {
 describe('defaultFilterState', () => {
   it('creates allowedTypes from node types', () => {
     const state = defaultFilterState(parsedGi())!
-    expect(state.allowedTypes.Episode).toBe(true)
+    expect(state.allowedTypes.ContentItem).toBe(true)
     expect(state.allowedTypes.Insight).toBe(true)
     expect(state.allowedEdgeTypes.supported_by).toBe(true)
   })
@@ -264,10 +264,10 @@ describe('defaultFilterState', () => {
 })
 
 describe('applyGraphDefaultNodeTypeVisibility', () => {
-  it('turns off Quote Speaker by default; Episode stays on', () => {
+  it('turns off Quote Speaker by default; ContentItem stays on', () => {
     const state = defaultFilterState(parsedGi())!
     applyGraphDefaultNodeTypeVisibility(state)
-    expect(state.allowedTypes.Episode).toBe(true)
+    expect(state.allowedTypes.ContentItem).toBe(true)
     expect(state.allowedTypes.Quote).toBe(false)
     expect(state.allowedTypes.Insight).toBe(true)
     expect(graphTypesDeviateFromGraphSpec(state)).toBe(false)
@@ -276,7 +276,7 @@ describe('applyGraphDefaultNodeTypeVisibility', () => {
   it('graphTypesDeviateFromGraphSpec detects user overrides', () => {
     const state = defaultFilterState(parsedGi())!
     applyGraphDefaultNodeTypeVisibility(state)
-    state.allowedTypes.Episode = false
+    state.allowedTypes.ContentItem = false
     expect(graphTypesDeviateFromGraphSpec(state)).toBe(true)
   })
 })
@@ -381,8 +381,8 @@ describe('applyGraphFilters', () => {
         nodeTypes: {},
         data: {
           nodes: [
-            { id: 'epA', type: 'Episode', properties: { feed_id: 'feed-A' } },
-            { id: 'epB', type: 'Episode', properties: { feed_id: 'feed-B' } },
+            { id: 'epA', type: 'ContentItem', properties: { feed_id: 'feed-A' } },
+            { id: 'epB', type: 'ContentItem', properties: { feed_id: 'feed-B' } },
             { id: 'iA', type: 'Insight', properties: { grounded: true, episode_id: 'epA' } },
             { id: 'iB', type: 'Insight', properties: { grounded: true, episode_id: 'epB' } },
             { id: 'tShared', type: 'Topic' },
@@ -458,8 +458,8 @@ describe('applyGraphFilters', () => {
         nodeTypes: {},
         data: {
           nodes: [
-            { id: '__unified_ep__:epA', type: 'Episode', properties: { feed_id: 'feed-A' } },
-            { id: '__unified_ep__:epB', type: 'Episode', properties: { feed_id: 'feed-B' } },
+            { id: '__unified_ep__:epA', type: 'ContentItem', properties: { feed_id: 'feed-A' } },
+            { id: '__unified_ep__:epB', type: 'ContentItem', properties: { feed_id: 'feed-B' } },
             { id: 'g:i1', type: 'Insight', properties: { grounded: true } },
           ],
           edges: [{ type: 'HAS_INSIGHT', from: '__unified_ep__:epA', to: 'g:i1' }],
@@ -544,11 +544,11 @@ describe('findEpisodeGraphNodeIdForEpisodeKey', () => {
 
   it('resolves g:episode merged-style id', () => {
     const art = parseArtifact('x.gi.json', {
-      episode_id: 'u1',
+      item_id: 'u1',
       model_version: 'm',
       prompt_version: 'p',
       nodes: [
-        { id: 'g:episode:u1', type: 'Episode', properties: { title: 'T' } },
+        { id: 'g:episode:u1', type: 'ContentItem', properties: { title: 'T' } },
         { id: 'ins1', type: 'Insight', properties: { text: 'x', episode_id: 'u1', grounded: true } },
       ],
       edges: [],
@@ -777,12 +777,12 @@ describe('personEpisodeAppearances (#1050)', () => {
     expect(personEpisodeAppearances(art, null)).toEqual([])
   })
 
-  it('lists SPOKE_IN targets with publish_date sorted desc; undated sink to bottom', () => {
+  it('lists SPOKE_IN targets with published_at sorted desc; undated sink to bottom', () => {
     const art = parseArtifact('x.gi.json', {
       nodes: [
-        { id: 'ep:new', type: 'Episode', properties: { episode_title: 'Newer', publish_date: '2026-03-15' } },
-        { id: 'ep:old', type: 'Episode', properties: { episode_title: 'Older', publish_date: '2026-01-10' } },
-        { id: 'ep:undated', type: 'Episode', properties: { episode_title: 'No date' } },
+        { id: 'ep:new', type: 'ContentItem', properties: { episode_title: 'Newer', published_at: '2026-03-15' } },
+        { id: 'ep:old', type: 'ContentItem', properties: { episode_title: 'Older', published_at: '2026-01-10' } },
+        { id: 'ep:undated', type: 'ContentItem', properties: { episode_title: 'No date' } },
       ],
       edges: [
         { type: 'SPOKE_IN', from: 'p:alice', to: 'ep:old' },
@@ -801,7 +801,7 @@ describe('personEpisodeAppearances (#1050)', () => {
 
   it('collapses duplicate SPOKE_IN edges to the same episode', () => {
     const art = parseArtifact('x.gi.json', {
-      nodes: [{ id: 'ep:1', type: 'Episode', properties: { publish_date: '2026-04-01' } }],
+      nodes: [{ id: 'ep:1', type: 'ContentItem', properties: { published_at: '2026-04-01' } }],
       edges: [
         { type: 'SPOKE_IN', from: 'p:alice', to: 'ep:1' },
         { type: 'SPOKE_IN', from: 'p:alice', to: 'ep:1' },
@@ -813,8 +813,8 @@ describe('personEpisodeAppearances (#1050)', () => {
   it('falls back to title then id when episode_title is missing', () => {
     const art = parseArtifact('x.gi.json', {
       nodes: [
-        { id: 'ep:1', type: 'Episode', properties: { title: 'Alt title' } },
-        { id: 'ep:2', type: 'Episode', properties: {} },
+        { id: 'ep:1', type: 'ContentItem', properties: { title: 'Alt title' } },
+        { id: 'ep:2', type: 'ContentItem', properties: {} },
       ],
       edges: [
         { type: 'SPOKE_IN', from: 'p:a', to: 'ep:1' },
@@ -976,16 +976,16 @@ describe('toCytoElements', () => {
 
 describe('toCytoElements — Episode publishDate (RFC-080 V3)', () => {
   // Episode nodes carry `publishDate` (Unix ms) so the timeline layout can order them.
-  it('attaches publishDate (Unix ms) on Episode nodes when publish_date is parseable', () => {
+  it('attaches publishDate (Unix ms) on Episode nodes when published_at is parseable', () => {
     const art = parseArtifact('p.gi.json', {
-      episode_id: 'e1',
+      item_id: 'e1',
       model_version: 'm',
       prompt_version: 'v',
       nodes: [
         {
           id: 'episode:e1',
-          type: 'Episode',
-          properties: { title: 'E1', publish_date: '2026-04-17T00:00:00Z' },
+          type: 'ContentItem',
+          properties: { title: 'E1', published_at: '2026-04-17T00:00:00Z' },
         },
       ],
       edges: [],
@@ -996,14 +996,14 @@ describe('toCytoElements — Episode publishDate (RFC-080 V3)', () => {
     expect(pd).toBe(Date.parse('2026-04-17T00:00:00Z'))
   })
 
-  it('omits publishDate when publish_date is missing or unparseable', () => {
+  it('omits publishDate when published_at is missing or unparseable', () => {
     const art = parseArtifact('np.gi.json', {
-      episode_id: 'e1',
+      item_id: 'e1',
       model_version: 'm',
       prompt_version: 'v',
       nodes: [
-        { id: 'episode:e1', type: 'Episode', properties: {} },
-        { id: 'episode:e2', type: 'Episode', properties: { publish_date: 'not-a-date' } },
+        { id: 'episode:e1', type: 'ContentItem', properties: {} },
+        { id: 'episode:e2', type: 'ContentItem', properties: { published_at: 'not-a-date' } },
       ],
       edges: [],
     })
@@ -1060,8 +1060,8 @@ describe('filterArtifactEgoAroundCompound', () => {
           { id: 'tc:g', type: 'Group', properties: { label: 'G' } },
           { id: 'k:topic:a', type: 'Topic', properties: { label: 'A' }, parent: 'tc:g' },
           { id: 'k:topic:b', type: 'Topic', properties: { label: 'B' }, parent: 'tc:g' },
-          { id: 'ep:1', type: 'Episode', properties: { title: 'E1' } },
-          { id: 'ep:2', type: 'Episode', properties: { title: 'E2' } },
+          { id: 'ep:1', type: 'ContentItem', properties: { title: 'E1' } },
+          { id: 'ep:2', type: 'ContentItem', properties: { title: 'E2' } },
         ],
         edges: [
           { from: 'k:topic:a', to: 'ep:1', type: 'mentions' },

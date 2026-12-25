@@ -2,6 +2,7 @@
  * Graph initial load: filter artifact list rows by graph time lens, score episodes, then cap.
  */
 import { episodeScoreBonuses } from '../extensions'
+import { isItemNode, itemPublishedAt } from './itemNode'
 import { formatUtcYmd } from './localCalendarDate'
 import type { ParsedArtifact } from '../types/artifact'
 
@@ -241,8 +242,8 @@ export function selectWithLensWidening<T extends { sinceYmd: string; label: stri
 function publishMsFromEpisodeNode(art: ParsedArtifact): number | null {
   const nodes = Array.isArray(art.data.nodes) ? art.data.nodes : []
   for (const n of nodes) {
-    if (!n || String(n.type) !== 'Episode') continue
-    const raw = (n.properties as { publish_date?: unknown } | undefined)?.publish_date
+    if (!n || !isItemNode(n)) continue
+    const raw = itemPublishedAt(n.properties)
     if (raw == null) continue
     const ms = Date.parse(String(raw).trim())
     if (Number.isFinite(ms)) return ms

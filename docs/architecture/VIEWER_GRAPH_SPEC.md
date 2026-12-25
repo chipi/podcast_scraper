@@ -739,7 +739,7 @@ is readable without hovering.
 | `RELATED_TO` | 0.85px | solid | `kg` token | none |
 | `MENTIONS` | 0.85px | dotted | `muted` token | none |
 | `HAS_MEMBER` | 2px, 60% line opacity | solid | `kg` token | none |
-| `HAS_EPISODE` | 2.75px | solid | `primary` token | target arrowhead |
+| `HAS_ITEM` | 2.75px | solid | `primary` token | target arrowhead |
 | other / `(unknown)` | 1.5px | solid | `muted` token | target arrowhead |
 
 This stylesheet declares no rule for the GI edge types of the original design (`HAS_INSIGHT`,

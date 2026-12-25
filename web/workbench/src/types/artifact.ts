@@ -21,10 +21,12 @@ export interface RawGraphEdge {
 export interface ArtifactData {
   nodes?: RawGraphNode[]
   edges?: RawGraphEdge[]
+  item_id?: string
+  /** GI's root id (KG 3.0 names it ``item_id``). */
   episode_id?: string
   model_version?: string
   prompt_version?: string
-  extraction?: { model_version?: string; extracted_at?: string }
+  extraction?: { model_version?: string; extracted_at?: string; document_ref?: string }
   [key: string]: unknown
 }
 
@@ -40,13 +42,13 @@ export interface ParsedArtifact {
   data: ArtifactData
   /**
    * Corpus-root-relative path to the loaded `.gi.json` / `.kg.json` (API load only).
-   * Used to resolve bare `transcript_ref` filenames next to the artifact on disk.
+   * Used to resolve bare `document_ref` filenames next to the artifact on disk.
    */
   sourceCorpusRelPath?: string | null
   /**
    * When multiple GI files are merged, ``sourceCorpusRelPath`` is null; map each
-   * ``episode_id`` (from GI JSON) to that episode's ``.gi.json`` corpus-relative path
-   * so Quote nodes can resolve ``transcript_ref`` per episode.
+   * ``item_id`` (from GI JSON) to that episode's ``.gi.json`` corpus-relative path
+   * so Quote nodes can resolve ``document_ref`` per episode.
    */
   sourceCorpusRelPathByEpisodeId?: Record<string, string> | null
 }
@@ -56,9 +58,9 @@ export interface GraphFilterState {
   /** Edge `type` string from artifact; `(unknown)` when missing. */
   allowedEdgeTypes: Record<string, boolean>
   /**
-   * Selected feed_id to filter Episode nodes by; ``null`` = all feeds.
-   * Episode nodes carry ``properties.feed_id`` after #658 pipeline change;
-   * other node types are pruned by connectivity to a matching Episode.
+   * Selected feed_id to filter ContentItem nodes by; ``null`` = all feeds.
+   * ContentItem nodes carry ``properties.feed_id`` after #658 pipeline change;
+   * other node types are pruned by connectivity to a matching ContentItem.
    */
   graphFeedFilterId: string | null
 }

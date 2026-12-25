@@ -1,20 +1,21 @@
 {
-  "schema_version": "1.2",
-  "episode_id": "74a9745d-6825-4bfc-abc3-b43601639f72",
+  "schema_version": "3.0",
   "extraction": {
     "model_version": "provider:gemini-2.5-flash-lite",
     "extracted_at": "2026-05-06T12:05:25Z",
-    "transcript_ref": "transcripts/0005 - What_s Actually Going On With Private Credit_20260506-135048_ba02775e.txt"
+    "document_ref": "transcripts/0005 - What_s Actually Going On With Private Credit_20260506-135048_ba02775e.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:74a9745d-6825-4bfc-abc3-b43601639f72",
-      "type": "Episode",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
         "title": "What's Actually Going On With Private Credit",
-        "publish_date": "2026-04-27T08:00:00+00:00",
-        "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c"
+        "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
+        "content_type": "podcast_episode",
+        "source_id": "podcast:sha2561cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
+        "published_at": "2026-04-27T08:00:00+00:00"
       }
     },
     {
@@ -99,181 +100,163 @@
     },
     {
       "id": "org:bloomberg-audio-studios",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Bloomberg Audio Studios",
         "label": "Bloomberg Audio Studios",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:audults-podcast",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Audults podcast",
         "label": "Audults podcast",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:tracy-alloway",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Tracy Alloway",
         "label": "Tracy Alloway",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:joe-wisenthal",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Joe Wisenthal",
         "label": "Joe Wisenthal",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:jamie-diamond",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Jamie Diamond",
         "label": "Jamie Diamond",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "org:osterweis",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Osterweis",
         "label": "Osterweis",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:john-sheen",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "John Sheen",
         "label": "John Sheen",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:craig-manchuk",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Craig Manchuk",
         "label": "Craig Manchuk",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "org:osterweis-capital-management",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Osterweis Capital Management",
         "label": "Osterweis Capital Management",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:strategic-income-fund",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Strategic Income Fund",
         "label": "Strategic Income Fund",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:carl-kaufman",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Carl Kaufman",
         "label": "Carl Kaufman",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "person:john-osterweis",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "John Osterweis",
         "label": "John Osterweis",
-        "kind": "person",
         "role": "mentioned"
       }
     },
     {
       "id": "org:ge-capital",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "GE Capital",
         "label": "GE Capital",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:heller-financial",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "Heller Financial",
         "label": "Heller Financial",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "org:cit",
-      "type": "Entity",
+      "type": "Organization",
       "properties": {
         "name": "CIT",
         "label": "CIT",
-        "kind": "org",
         "role": "mentioned"
       }
     },
     {
       "id": "person:bloomberg",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Bloomberg",
         "label": "Bloomberg",
-        "kind": "person",
         "role": "host"
       }
     },
     {
       "id": "person:john-sheehan",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "John Sheehan",
         "label": "John Sheehan",
-        "kind": "person",
         "role": "guest"
       }
     },
     {
       "id": "person:craig-manchuck",
-      "type": "Entity",
+      "type": "Person",
       "properties": {
         "name": "Craig Manchuck",
         "label": "Craig Manchuck",
-        "kind": "person",
         "role": "guest"
       }
     }
@@ -447,5 +430,7 @@
       "type": "MENTIONS",
       "properties": {}
     }
-  ]
+  ],
+  "item_id": "74a9745d-6825-4bfc-abc3-b43601639f72",
+  "content_type": "podcast_episode"
 }

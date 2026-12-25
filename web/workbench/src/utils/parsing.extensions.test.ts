@@ -16,9 +16,9 @@ import {
 /** A small KG: one episode, two topics. */
 function kg() {
   const data = {
-    episode_id: 'e1',
+    item_id: 'e1',
     nodes: [
-      { id: 'episode:e1', type: 'Episode', properties: { title: 'E1' } },
+      { id: 'episode:e1', type: 'ContentItem', properties: { title: 'E1' } },
       { id: 'topic:a', type: 'Topic', properties: { label: 'A' } },
       { id: 'topic:b', type: 'Topic', properties: { label: 'B' } },
     ],
@@ -99,7 +99,7 @@ describe('graphTypeTraits.defaultHidden', () => {
     const art = kg()
     const state = defaultFilterState(art)!
     expect(state.allowedTypes.Topic).toBe(false)
-    expect(state.allowedTypes.Episode).toBe(true)
+    expect(state.allowedTypes.ContentItem).toBe(true)
     expect(filtersActive(art, state)).toBe(false)
     expect(graphTypesDeviateFromGraphSpec(state)).toBe(false)
     state.allowedTypes = { ...state.allowedTypes, Topic: true }

@@ -63,17 +63,25 @@ function kgJsonTopicDegreeAtLeastTwo(): string {
 }
 
 const secondKgForMerge = JSON.stringify({
-  schema_version: '2.0',
-  episode_id: 'ep-gxexp-e2e',
-  extraction: { extracted_at: '2026-04-17T00:00:00Z', model_version: 'stub', transcript_ref: 'transcript.txt' },
+  schema_version: '3.0',
+  item_id: 'ep-gxexp-e2e',
+  content_type: 'podcast_episode',
+  extraction: {
+    extracted_at: '2026-04-17T00:00:00Z',
+    model_version: 'provider:stub',
+    document_ref: 'transcript.txt',
+    variant: 'raw',
+  },
   nodes: [
     {
       id: 'episode:ep-gxexp-e2e',
-      type: 'Episode',
+      type: 'ContentItem',
       properties: {
-        podcast_id: 'podcast:unknown',
         title: 'Graph expansion E2E second episode',
-        publish_date: '2026-04-17T00:00:00Z',
+        content_type: 'podcast_episode',
+        feed_id: 'podcast:unknown',
+        published_at: '2026-04-17T00:00:00Z',
+        source_id: 'podcast:unknown',
       },
     },
     { id: 'person:gxexp-e2e-guest', type: 'Person', properties: { name: 'Guest for merged graph size' } },
@@ -94,7 +102,7 @@ function kgJsonPersonOrgEligible(): string {
   const j = JSON.parse(artifactJsonDegree2) as KgJson
   j.nodes.push(
     { id: 'person:gxexp-e2e', type: 'Person', properties: { name: 'Pat' } },
-    { id: 'org:gxexp-e2e', type: 'Entity', properties: { name: 'Acme' } },
+    { id: 'org:gxexp-e2e', type: 'Organization', properties: { name: 'Acme' } },
   )
   // Two edges each, so both clear the expand gate (degree > 1).
   j.edges.push(

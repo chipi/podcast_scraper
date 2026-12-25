@@ -1,9 +1,10 @@
 /**
  * Collect Cytoscape graph node ids whose GI/KG provenance belongs to a corpus episode
- * (metadata path and/or episode_id), excluding **Episode** container nodes — used for
+ * (metadata path and/or episode_id), excluding **ContentItem** container nodes — used for
  * episode “territory” soft-focus on the graph without requiring Episode type visibility.
  */
 import type { ParsedArtifact, RawGraphNode } from '../types/artifact'
+import { isItemNode, itemNodeEpisodeId } from './itemNode'
 import {
   guessMetadataRelPathFromArtifactRelPath,
   logicalEpisodeIdFromGraphNodeId,
@@ -32,8 +33,8 @@ function metadataPathsOnNode(n: RawGraphNode): string[] {
 }
 
 /**
- * Returns raw graph node ids (Cytoscape ids) for non-Episode nodes tied to ``wantMetadataPath``
- * or any matching logical episode id discovered on Episode rows / ``sourceCorpusRelPathByEpisodeId``.
+ * Returns raw graph node ids (Cytoscape ids) for non-ContentItem nodes tied to ``wantMetadataPath``
+ * or any matching logical episode id discovered on ContentItem rows / ``sourceCorpusRelPathByEpisodeId``.
  */
 export function collectGraphNodeIdsForEpisodeTerritory(
   art: ParsedArtifact | null,
@@ -47,11 +48,10 @@ export function collectGraphNodeIdsForEpisodeTerritory(
 
   for (const n of nodes) {
     if (!n || n.id == null) continue
-    if (String(n.type || '') !== 'Episode') continue
+    if (!isItemNode(n)) continue
     const mp = metadataPathFromEpisodeProperties(n)
     if (mp && normalizeCorpusMetadataPath(mp) === want) {
-      const lid =
-        logicalEpisodeIdFromGraphNodeId(String(n.id)) || episodeIdOnNode(n)
+      const lid = logicalEpisodeIdFromGraphNodeId(String(n.id)) || itemNodeEpisodeId(n)
       if (lid) logicalIds.add(lid)
     }
   }
@@ -76,8 +76,7 @@ export function collectGraphNodeIdsForEpisodeTerritory(
   const out = new Set<string>()
   for (const n of nodes) {
     if (!n || n.id == null) continue
-    const ty = String(n.type || '')
-    if (ty === 'Episode') continue
+    if (isItemNode(n)) continue
     const id = String(n.id)
     const eidOn = episodeIdOnNode(n)
     if (eidOn && logicalIds.has(eidOn)) {

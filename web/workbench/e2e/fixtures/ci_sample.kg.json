@@ -1,19 +1,21 @@
 {
-  "schema_version": "2.0",
-  "episode_id": "ci-fixture",
+  "schema_version": "3.0",
   "extraction": {
     "extracted_at": "2020-01-01T00:00:00Z",
-    "model_version": "stub",
-    "transcript_ref": "transcript.txt"
+    "model_version": "provider:stub",
+    "document_ref": "transcript.txt",
+    "variant": "raw"
   },
   "nodes": [
     {
       "id": "episode:ci-fixture",
-      "type": "Episode",
+      "type": "ContentItem",
       "properties": {
-        "podcast_id": "podcast:unknown",
         "title": "Episode",
-        "publish_date": "2020-01-01T00:00:00Z"
+        "content_type": "podcast_episode",
+        "feed_id": "podcast:unknown",
+        "published_at": "2020-01-01T00:00:00Z",
+        "source_id": "podcast:unknown"
       }
     },
     {
@@ -44,5 +46,7 @@
       "from": "episode:ci-fixture",
       "to": "person:ci-host"
     }
-  ]
+  ],
+  "item_id": "ci-fixture",
+  "content_type": "podcast_episode"
 }
