@@ -3,7 +3,7 @@
   "extraction": {
     "model_version": "provider:gemini-2.5-flash-lite",
     "extracted_at": "2026-04-21T15:55:39Z",
-    "document_ref": "transcripts/0001 - Scaling Global Organizations in _20260421-175429_8eb5f9d2.txt",
+    "document_ref": "transcripts/0001 - Growing Worldwide Teams in the A_20260421-175429_8eb5f9d2.txt",
     "variant": "raw"
   },
   "nodes": [
@@ -11,7 +11,7 @@
       "id": "episode:4255b42e-3a9e-11f1-8eee-179e850fd703",
       "type": "ContentItem",
       "properties": {
-        "title": "Scaling Global Organizations in the Age of AI with ServiceNow CEO Bill McDermott",
+        "title": "Growing Worldwide Teams in the Age of AI with the Chief of a Software Firm",
         "content_type": "podcast_episode",
         "source_id": "podcast:sha2560da4183fe4339afdc81d079b469f31da7e85039e5121f085013230f92e72e13c",
         "feed_id": "sha256:0da4183fe4339afdc81d079b469f31da7e85039e5121f085013230f92e72e13c",
@@ -99,11 +99,11 @@
       }
     },
     {
-      "id": "person:bill-mcdermott",
+      "id": "person:bram-mcdovern",
       "type": "Person",
       "properties": {
-        "name": "Bill McDermott",
-        "label": "Bill McDermott",
+        "name": "Bram McDovern",
+        "label": "Bram McDovern",
         "role": "mentioned"
       }
     },
@@ -117,11 +117,11 @@
       }
     },
     {
-      "id": "person:sarah-guo",
+      "id": "person:sera-guillard",
       "type": "Person",
       "properties": {
-        "name": "Sarah Guo",
-        "label": "Sarah Guo",
+        "name": "Sera Guillard",
+        "label": "Sera Guillard",
         "role": "mentioned"
       }
     },
@@ -135,29 +135,29 @@
       }
     },
     {
-      "id": "person:deming",
+      "id": "person:delmore",
       "type": "Person",
       "properties": {
-        "name": "Deming",
-        "label": "Deming",
+        "name": "Delmore",
+        "label": "Delmore",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:david-kearns",
+      "id": "person:davin-kerrick",
       "type": "Person",
       "properties": {
-        "name": "David Kearns",
-        "label": "David Kearns",
+        "name": "Davin Kerrick",
+        "label": "Davin Kerrick",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:emerson-fullwood",
+      "id": "person:emery-fullbright",
       "type": "Person",
       "properties": {
-        "name": "Emerson Fullwood",
-        "label": "Emerson Fullwood",
+        "name": "Emery Fullbright",
+        "label": "Emery Fullbright",
         "role": "mentioned"
       }
     },
@@ -225,11 +225,11 @@
       }
     },
     {
-      "id": "person:conviction",
+      "id": "person:kelvane-ventures",
       "type": "Person",
       "properties": {
-        "name": "Conviction",
-        "label": "Conviction",
+        "name": "Kelvane Ventures",
+        "label": "Kelvane Ventures",
         "role": "host"
       }
     }
@@ -296,7 +296,7 @@
       "properties": {}
     },
     {
-      "from": "person:bill-mcdermott",
+      "from": "person:bram-mcdovern",
       "to": "episode:4255b42e-3a9e-11f1-8eee-179e850fd703",
       "type": "MENTIONS",
       "properties": {}
@@ -308,7 +308,7 @@
       "properties": {}
     },
     {
-      "from": "person:sarah-guo",
+      "from": "person:sera-guillard",
       "to": "episode:4255b42e-3a9e-11f1-8eee-179e850fd703",
       "type": "MENTIONS",
       "properties": {}
@@ -320,19 +320,19 @@
       "properties": {}
     },
     {
-      "from": "person:deming",
+      "from": "person:delmore",
       "to": "episode:4255b42e-3a9e-11f1-8eee-179e850fd703",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:david-kearns",
+      "from": "person:davin-kerrick",
       "to": "episode:4255b42e-3a9e-11f1-8eee-179e850fd703",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:emerson-fullwood",
+      "from": "person:emery-fullbright",
       "to": "episode:4255b42e-3a9e-11f1-8eee-179e850fd703",
       "type": "MENTIONS",
       "properties": {}
@@ -380,7 +380,7 @@
       "properties": {}
     },
     {
-      "from": "person:conviction",
+      "from": "person:kelvane-ventures",
       "to": "episode:4255b42e-3a9e-11f1-8eee-179e850fd703",
       "type": "MENTIONS",
       "properties": {}

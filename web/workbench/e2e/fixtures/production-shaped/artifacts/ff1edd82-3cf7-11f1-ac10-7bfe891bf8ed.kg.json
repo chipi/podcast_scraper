@@ -3,7 +3,7 @@
   "extraction": {
     "model_version": "provider:gemini-2.5-flash-lite",
     "extracted_at": "2026-04-21T15:56:31Z",
-    "document_ref": "transcripts/0001 - How Iran_s Regime Changed...for _20260421-175539_8eb5f9d2.txt",
+    "document_ref": "transcripts/0001 - How a Regime Changed...and Left _20260421-175539_8eb5f9d2.txt",
     "variant": "raw"
   },
   "nodes": [
@@ -11,7 +11,7 @@
       "id": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
       "type": "ContentItem",
       "properties": {
-        "title": "How Iran's Regime Changed...for the Worse",
+        "title": "How a Regime Changed...and Left Things Worse",
         "content_type": "podcast_episode",
         "source_id": "podcast:sha2562441bde6297de0efab1c6add06c0a80e1e4e96938f7ce303cbc7d7672688495c",
         "feed_id": "sha256:2441bde6297de0efab1c6add06c0a80e1e4e96938f7ce303cbc7d7672688495c",
@@ -51,11 +51,11 @@
       }
     },
     {
-      "id": "topic:mushtaba-khamenei-succession",
+      "id": "topic:mustar-qorvani-succession",
       "type": "Topic",
       "properties": {
-        "label": "Mushtaba Khamenei succession",
-        "slug": "mushtaba-khamenei-succession"
+        "label": "Mustar Qorvani succession",
+        "slug": "mustar-qorvani-succession"
       }
     },
     {
@@ -99,38 +99,38 @@
       }
     },
     {
-      "id": "person:ayatollah-khomeini",
+      "id": "person:ayatollah-vashkeri",
       "type": "Person",
       "properties": {
-        "name": "Ayatollah Khomeini",
-        "label": "Ayatollah Khomeini",
+        "name": "Ayatollah Vashkeri",
+        "label": "Ayatollah Vashkeri",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:ali-khamenei",
+      "id": "person:alim-qorvani",
       "type": "Person",
       "properties": {
-        "name": "Ali Khamenei",
-        "label": "Ali Khamenei",
+        "name": "Alim Qorvani",
+        "label": "Alim Qorvani",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:margarita-stancati",
+      "id": "person:marisol-stenvali",
       "type": "Person",
       "properties": {
-        "name": "Margarita Stancati",
-        "label": "Margarita Stancati",
+        "name": "Marisol Stenvali",
+        "label": "Marisol Stenvali",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:ryan-knudsen",
+      "id": "person:rylan-kestrel",
       "type": "Person",
       "properties": {
-        "name": "Ryan Knudsen",
-        "label": "Ryan Knudsen",
+        "name": "Rylan Kestrel",
+        "label": "Rylan Kestrel",
         "role": "mentioned"
       }
     },
@@ -144,110 +144,110 @@
       }
     },
     {
-      "id": "person:mushtaba-khamenei",
+      "id": "person:mustar-qorvani",
       "type": "Person",
       "properties": {
-        "name": "Mushtaba Khamenei",
-        "label": "Mushtaba Khamenei",
+        "name": "Mustar Qorvani",
+        "label": "Mustar Qorvani",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:mahmoud-ahmadinejad",
+      "id": "person:mahrouz-adelvani",
       "type": "Person",
       "properties": {
-        "name": "Mahmoud Ahmadinejad",
-        "label": "Mahmoud Ahmadinejad",
+        "name": "Mahrouz Adelvani",
+        "label": "Mahrouz Adelvani",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:mohammed-bagher-zoradr",
+      "id": "person:mehran-bakr-zoul",
       "type": "Person",
       "properties": {
-        "name": "Mohammed Bagher-Zoradr",
-        "label": "Mohammed Bagher-Zoradr",
+        "name": "Mehran Bakr-Zoul",
+        "label": "Mehran Bakr-Zoul",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:ali-larijani",
+      "id": "person:alvar-larsani",
       "type": "Person",
       "properties": {
-        "name": "Ali Larijani",
-        "label": "Ali Larijani",
+        "name": "Alvar Larsani",
+        "label": "Alvar Larsani",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:ahmad-vahidi",
+      "id": "person:ahnaf-valdari",
       "type": "Person",
       "properties": {
-        "name": "Ahmad Vahidi",
-        "label": "Ahmad Vahidi",
+        "name": "Ahnaf Valdari",
+        "label": "Ahnaf Valdari",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:imam-mahdi",
+      "id": "person:imam-salvari",
       "type": "Person",
       "properties": {
-        "name": "Imam Mahdi",
-        "label": "Imam Mahdi",
+        "name": "Imam Salvari",
+        "label": "Imam Salvari",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:trump",
+      "id": "person:tarrow",
       "type": "Person",
       "properties": {
-        "name": "Trump",
-        "label": "Trump",
+        "name": "Tarrow",
+        "label": "Tarrow",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:walth-al-khan",
+      "id": "person:wasim-al-qorin",
       "type": "Person",
       "properties": {
-        "name": "Walth al-Khan",
-        "label": "Walth al-Khan",
+        "name": "Wasim al-Qorin",
+        "label": "Wasim al-Qorin",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:hennamu-savi",
+      "id": "person:henmar-savik",
       "type": "Person",
       "properties": {
-        "name": "Hennamu Savi",
-        "label": "Hennamu Savi",
+        "name": "Henmar Savik",
+        "label": "Henmar Savik",
         "role": "mentioned"
       }
     },
     {
-      "id": "org:spotify",
+      "id": "org:orchard-audio",
       "type": "Organization",
       "properties": {
-        "name": "Spotify",
-        "label": "Spotify",
+        "name": "Orchard Audio",
+        "label": "Orchard Audio",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:the-wall-street-journal",
+      "id": "person:the-copperfield-dispatch",
       "type": "Person",
       "properties": {
-        "name": "The Wall Street Journal",
-        "label": "The Wall Street Journal",
+        "name": "The Copperfield Dispatch",
+        "label": "The Copperfield Dispatch",
         "role": "host"
       }
     },
     {
-      "id": "person:the-wall-street-journal-spotify-studios",
+      "id": "person:the-copperfield-dispatch-orchard-studios",
       "type": "Person",
       "properties": {
-        "name": "The Wall Street Journal & Spotify Studios",
-        "label": "The Wall Street Journal & Spotify Studios",
+        "name": "The Copperfield Dispatch & Orchard Studios",
+        "label": "The Copperfield Dispatch & Orchard Studios",
         "role": "host"
       }
     }
@@ -278,7 +278,7 @@
       "properties": {}
     },
     {
-      "from": "topic:mushtaba-khamenei-succession",
+      "from": "topic:mustar-qorvani-succession",
       "to": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
       "type": "MENTIONS",
       "properties": {}
@@ -314,25 +314,25 @@
       "properties": {}
     },
     {
-      "from": "person:ayatollah-khomeini",
+      "from": "person:ayatollah-vashkeri",
       "to": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:ali-khamenei",
+      "from": "person:alim-qorvani",
       "to": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:margarita-stancati",
+      "from": "person:marisol-stenvali",
       "to": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:ryan-knudsen",
+      "from": "person:rylan-kestrel",
       "to": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
       "type": "MENTIONS",
       "properties": {}
@@ -344,73 +344,73 @@
       "properties": {}
     },
     {
-      "from": "person:mushtaba-khamenei",
+      "from": "person:mustar-qorvani",
       "to": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:mahmoud-ahmadinejad",
+      "from": "person:mahrouz-adelvani",
       "to": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:mohammed-bagher-zoradr",
+      "from": "person:mehran-bakr-zoul",
       "to": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:ali-larijani",
+      "from": "person:alvar-larsani",
       "to": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:ahmad-vahidi",
+      "from": "person:ahnaf-valdari",
       "to": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:imam-mahdi",
+      "from": "person:imam-salvari",
       "to": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:trump",
+      "from": "person:tarrow",
       "to": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:walth-al-khan",
+      "from": "person:wasim-al-qorin",
       "to": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:hennamu-savi",
+      "from": "person:henmar-savik",
       "to": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "org:spotify",
+      "from": "org:orchard-audio",
       "to": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:the-wall-street-journal",
+      "from": "person:the-copperfield-dispatch",
       "to": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:the-wall-street-journal-spotify-studios",
+      "from": "person:the-copperfield-dispatch-orchard-studios",
       "to": "episode:ff1edd82-3cf7-11f1-ac10-7bfe891bf8ed",
       "type": "MENTIONS",
       "properties": {}

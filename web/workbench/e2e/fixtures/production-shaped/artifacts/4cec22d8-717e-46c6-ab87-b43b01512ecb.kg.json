@@ -3,7 +3,7 @@
   "extraction": {
     "model_version": "provider:gemini-2.5-flash-lite",
     "extracted_at": "2026-05-06T12:04:48Z",
-    "document_ref": "transcripts/0004 - BlackRock_s Rob Goldstein on the Next Megatrends in Finance_20260506-135048_ba02775e.txt",
+    "document_ref": "transcripts/0004 - Kestrel Asset_s Rhett Goldmere on the Next Waves in Finance_20260506-135048_ba02775e.txt",
     "variant": "raw"
   },
   "nodes": [
@@ -11,7 +11,7 @@
       "id": "episode:4cec22d8-717e-46c6-ab87-b43b01512ecb",
       "type": "ContentItem",
       "properties": {
-        "title": "BlackRock's Rob Goldstein on the Next Megatrends in Finance",
+        "title": "Kestrel Asset's Rhett Goldmere on the Next Waves in Finance",
         "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
         "content_type": "podcast_episode",
         "source_id": "podcast:sha2561cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
@@ -99,47 +99,47 @@
       }
     },
     {
-      "id": "org:bloomberg",
+      "id": "org:veldra",
       "type": "Organization",
       "properties": {
-        "name": "Bloomberg",
-        "label": "Bloomberg",
+        "name": "Veldra",
+        "label": "Veldra",
         "role": "mentioned"
       }
     },
     {
-      "id": "org:odd-lots-podcast",
+      "id": "org:wry-lots-podcast",
       "type": "Organization",
       "properties": {
-        "name": "Odd Lots podcast",
-        "label": "Odd Lots podcast",
+        "name": "Wry Lots Podcast",
+        "label": "Wry Lots Podcast",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:tracy-alloway",
+      "id": "person:treya-allenby",
       "type": "Person",
       "properties": {
-        "name": "Tracy Alloway",
-        "label": "Tracy Alloway",
+        "name": "Treya Allenby",
+        "label": "Treya Allenby",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:joe-weisenthal",
+      "id": "person:jory-wendelhoff",
       "type": "Person",
       "properties": {
-        "name": "Joe Weisenthal",
-        "label": "Joe Weisenthal",
+        "name": "Jory Wendelhoff",
+        "label": "Jory Wendelhoff",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:rob-goldstein",
+      "id": "person:rhett-goldmere",
       "type": "Person",
       "properties": {
-        "name": "Rob Goldstein",
-        "label": "Rob Goldstein",
+        "name": "Rhett Goldmere",
+        "label": "Rhett Goldmere",
         "role": "mentioned"
       }
     },
@@ -180,29 +180,29 @@
       }
     },
     {
-      "id": "org:bloomberg-terminal",
+      "id": "org:veldra-terminal",
       "type": "Organization",
       "properties": {
-        "name": "Bloomberg Terminal",
-        "label": "Bloomberg Terminal",
+        "name": "Veldra Terminal",
+        "label": "Veldra Terminal",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:tony-kim",
+      "id": "person:teo-kimbrell",
       "type": "Person",
       "properties": {
-        "name": "Tony Kim",
-        "label": "Tony Kim",
+        "name": "Teo Kimbrell",
+        "label": "Teo Kimbrell",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:bloomberg",
+      "id": "person:veldra",
       "type": "Person",
       "properties": {
-        "name": "Bloomberg",
-        "label": "Bloomberg",
+        "name": "Veldra",
+        "label": "Veldra",
         "role": "host"
       }
     }
@@ -269,31 +269,31 @@
       "properties": {}
     },
     {
-      "from": "org:bloomberg",
+      "from": "org:veldra",
       "to": "episode:4cec22d8-717e-46c6-ab87-b43b01512ecb",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "org:odd-lots-podcast",
+      "from": "org:wry-lots-podcast",
       "to": "episode:4cec22d8-717e-46c6-ab87-b43b01512ecb",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:tracy-alloway",
+      "from": "person:treya-allenby",
       "to": "episode:4cec22d8-717e-46c6-ab87-b43b01512ecb",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:joe-weisenthal",
+      "from": "person:jory-wendelhoff",
       "to": "episode:4cec22d8-717e-46c6-ab87-b43b01512ecb",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:rob-goldstein",
+      "from": "person:rhett-goldmere",
       "to": "episode:4cec22d8-717e-46c6-ab87-b43b01512ecb",
       "type": "MENTIONS",
       "properties": {}
@@ -323,19 +323,19 @@
       "properties": {}
     },
     {
-      "from": "org:bloomberg-terminal",
+      "from": "org:veldra-terminal",
       "to": "episode:4cec22d8-717e-46c6-ab87-b43b01512ecb",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:tony-kim",
+      "from": "person:teo-kimbrell",
       "to": "episode:4cec22d8-717e-46c6-ab87-b43b01512ecb",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:bloomberg",
+      "from": "person:veldra",
       "to": "episode:4cec22d8-717e-46c6-ab87-b43b01512ecb",
       "type": "MENTIONS",
       "properties": {}

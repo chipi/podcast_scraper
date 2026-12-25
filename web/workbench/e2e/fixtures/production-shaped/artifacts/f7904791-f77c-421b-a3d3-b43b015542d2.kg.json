@@ -3,7 +3,7 @@
   "extraction": {
     "model_version": "provider:gemini-2.5-flash-lite",
     "extracted_at": "2026-05-06T12:02:46Z",
-    "document_ref": "transcripts/0003 - How Taiwan Became the World_s Most Perilous Geopolitical Chokepoint_20260506-135048_ba02775e.txt",
+    "document_ref": "transcripts/0003 - How One Island Became the Planet_s Riskiest Strategic Bottleneck_20260506-135048_ba02775e.txt",
     "variant": "raw"
   },
   "nodes": [
@@ -11,7 +11,7 @@
       "id": "episode:f7904791-f77c-421b-a3d3-b43b015542d2",
       "type": "ContentItem",
       "properties": {
-        "title": "How Taiwan Became the World's Most Perilous Geopolitical Chokepoint",
+        "title": "How One Island Became the Planet's Riskiest Strategic Bottleneck",
         "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
         "content_type": "podcast_episode",
         "source_id": "podcast:sha2561cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
@@ -99,38 +99,38 @@
       }
     },
     {
-      "id": "org:bloomberg-audio-studios",
+      "id": "org:veldra-audio-studios",
       "type": "Organization",
       "properties": {
-        "name": "Bloomberg Audio Studios",
-        "label": "Bloomberg Audio Studios",
+        "name": "Veldra Audio Studios",
+        "label": "Veldra Audio Studios",
         "role": "mentioned"
       }
     },
     {
-      "id": "org:odd-thoughts-podcast",
+      "id": "org:wry-thoughts-podcast",
       "type": "Organization",
       "properties": {
-        "name": "Odd Thoughts Podcast",
-        "label": "Odd Thoughts Podcast",
+        "name": "Wry Thoughts Podcast",
+        "label": "Wry Thoughts Podcast",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:tracy-alloway",
+      "id": "person:treya-allenby",
       "type": "Person",
       "properties": {
-        "name": "Tracy Alloway",
-        "label": "Tracy Alloway",
+        "name": "Treya Allenby",
+        "label": "Treya Allenby",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:joe-wisenthal",
+      "id": "person:jory-wendelhoff",
       "type": "Person",
       "properties": {
-        "name": "Joe Wisenthal",
-        "label": "Joe Wisenthal",
+        "name": "Jory Wendelhoff",
+        "label": "Jory Wendelhoff",
         "role": "mentioned"
       }
     },
@@ -171,11 +171,11 @@
       }
     },
     {
-      "id": "person:ike-freiman",
+      "id": "person:ivo-frayburn",
       "type": "Person",
       "properties": {
-        "name": "Ike Freiman",
-        "label": "Ike Freiman",
+        "name": "Ivo Frayburn",
+        "label": "Ivo Frayburn",
         "role": "mentioned"
       }
     },
@@ -198,11 +198,11 @@
       }
     },
     {
-      "id": "person:xi-jinping",
+      "id": "person:xe-jorvane",
       "type": "Person",
       "properties": {
-        "name": "Xi Jinping",
-        "label": "Xi Jinping",
+        "name": "Xe Jorvane",
+        "label": "Xe Jorvane",
         "role": "mentioned"
       }
     },
@@ -234,20 +234,20 @@
       }
     },
     {
-      "id": "person:bloomberg",
+      "id": "person:veldra",
       "type": "Person",
       "properties": {
-        "name": "Bloomberg",
-        "label": "Bloomberg",
+        "name": "Veldra",
+        "label": "Veldra",
         "role": "host"
       }
     },
     {
-      "id": "person:eyck-freymann",
+      "id": "person:edric-fraymont",
       "type": "Person",
       "properties": {
-        "name": "Eyck Freymann",
-        "label": "Eyck Freymann",
+        "name": "Edric Fraymont",
+        "label": "Edric Fraymont",
         "role": "guest"
       }
     }
@@ -314,25 +314,25 @@
       "properties": {}
     },
     {
-      "from": "org:bloomberg-audio-studios",
+      "from": "org:veldra-audio-studios",
       "to": "episode:f7904791-f77c-421b-a3d3-b43b015542d2",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "org:odd-thoughts-podcast",
+      "from": "org:wry-thoughts-podcast",
       "to": "episode:f7904791-f77c-421b-a3d3-b43b015542d2",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:tracy-alloway",
+      "from": "person:treya-allenby",
       "to": "episode:f7904791-f77c-421b-a3d3-b43b015542d2",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:joe-wisenthal",
+      "from": "person:jory-wendelhoff",
       "to": "episode:f7904791-f77c-421b-a3d3-b43b015542d2",
       "type": "MENTIONS",
       "properties": {}
@@ -362,7 +362,7 @@
       "properties": {}
     },
     {
-      "from": "person:ike-freiman",
+      "from": "person:ivo-frayburn",
       "to": "episode:f7904791-f77c-421b-a3d3-b43b015542d2",
       "type": "MENTIONS",
       "properties": {}
@@ -380,7 +380,7 @@
       "properties": {}
     },
     {
-      "from": "person:xi-jinping",
+      "from": "person:xe-jorvane",
       "to": "episode:f7904791-f77c-421b-a3d3-b43b015542d2",
       "type": "MENTIONS",
       "properties": {}
@@ -404,13 +404,13 @@
       "properties": {}
     },
     {
-      "from": "person:bloomberg",
+      "from": "person:veldra",
       "to": "episode:f7904791-f77c-421b-a3d3-b43b015542d2",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:eyck-freymann",
+      "from": "person:edric-fraymont",
       "to": "episode:f7904791-f77c-421b-a3d3-b43b015542d2",
       "type": "MENTIONS",
       "properties": {}

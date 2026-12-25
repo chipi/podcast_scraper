@@ -3,7 +3,7 @@
   "extraction": {
     "model_version": "provider:gemini-2.5-flash-lite",
     "extracted_at": "2026-04-21T15:54:27Z",
-    "document_ref": "transcripts/0001 - A.I. Backlash Turns Violent _ Ka_20260421-175353_8eb5f9d2.txt",
+    "document_ref": "transcripts/0001 - Gadget Fury Turns Violent _ A Vi_20260421-175353_8eb5f9d2.txt",
     "variant": "raw"
   },
   "nodes": [
@@ -11,7 +11,7 @@
       "id": "episode:25d702f6-ed6a-4565-8065-e729eb0f2650",
       "type": "ContentItem",
       "properties": {
-        "title": "A.I. Backlash Turns Violent + Kara Swisher on Healthmaxxing + The Zuck Bot Is Coming",
+        "title": "Gadget Fury Turns Violent + A Visit on Wellness Fads + The Clone Assistant Is Coming",
         "content_type": "podcast_episode",
         "source_id": "podcast:sha2568025356ebfbe105cbd206ed4a4eabbc06f4562a0360517fd129e954ee2ef1871",
         "feed_id": "sha256:8025356ebfbe105cbd206ed4a4eabbc06f4562a0360517fd129e954ee2ef1871",
@@ -99,101 +99,101 @@
       }
     },
     {
-      "id": "person:casey-noon",
+      "id": "person:corin-nael",
       "type": "Person",
       "properties": {
-        "name": "Casey Noon",
-        "label": "Casey Noon",
+        "name": "Corin Nael",
+        "label": "Corin Nael",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:kevin-russo",
+      "id": "person:kellan-rusk",
       "type": "Person",
       "properties": {
-        "name": "Kevin Russo",
-        "label": "Kevin Russo",
+        "name": "Kellan Rusk",
+        "label": "Kellan Rusk",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:kara-swisher",
+      "id": "person:kalla-swerin",
       "type": "Person",
       "properties": {
-        "name": "Kara Swisher",
-        "label": "Kara Swisher",
+        "name": "Kalla Swerin",
+        "label": "Kalla Swerin",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:mark-zuckerberg",
+      "id": "person:marlo-zinberg",
       "type": "Person",
       "properties": {
-        "name": "Mark Zuckerberg",
-        "label": "Mark Zuckerberg",
+        "name": "Marlo Zinberg",
+        "label": "Marlo Zinberg",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:sam-altman",
+      "id": "person:sol-altgrave",
       "type": "Person",
       "properties": {
-        "name": "Sam Altman",
-        "label": "Sam Altman",
+        "name": "Sol Altgrave",
+        "label": "Sol Altgrave",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:ron-gibson",
+      "id": "person:rolan-gillick",
       "type": "Person",
       "properties": {
-        "name": "Ron Gibson",
-        "label": "Ron Gibson",
+        "name": "Rolan Gillick",
+        "label": "Rolan Gillick",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:bernie-sanders",
+      "id": "person:barlow-sandringham",
       "type": "Person",
       "properties": {
-        "name": "Bernie Sanders",
-        "label": "Bernie Sanders",
+        "name": "Barlow Sandringham",
+        "label": "Barlow Sandringham",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:aoc",
+      "id": "person:zkr",
       "type": "Person",
       "properties": {
-        "name": "AOC",
-        "label": "AOC",
+        "name": "ZKR",
+        "label": "ZKR",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:elon-musk",
+      "id": "person:orrin-maskell",
       "type": "Person",
       "properties": {
-        "name": "Elon Musk",
-        "label": "Elon Musk",
+        "name": "Orrin Maskell",
+        "label": "Orrin Maskell",
         "role": "mentioned"
       }
     },
     {
-      "id": "org:new-york-times",
+      "id": "org:harbor-ledger",
       "type": "Organization",
       "properties": {
-        "name": "New York Times",
-        "label": "New York Times",
+        "name": "Harbor Ledger",
+        "label": "Harbor Ledger",
         "role": "mentioned"
       }
     },
     {
-      "id": "org:platformer",
+      "id": "org:stagecraft-weekly",
       "type": "Organization",
       "properties": {
-        "name": "Platformer",
-        "label": "Platformer",
+        "name": "Stagecraft-Weekly",
+        "label": "Stagecraft-Weekly",
         "role": "mentioned"
       }
     },
@@ -234,11 +234,11 @@
       }
     },
     {
-      "id": "person:the-new-york-times",
+      "id": "person:the-harbor-ledger",
       "type": "Person",
       "properties": {
-        "name": "The New York Times",
-        "label": "The New York Times",
+        "name": "The Harbor Ledger",
+        "label": "The Harbor Ledger",
         "role": "host"
       }
     }
@@ -305,67 +305,67 @@
       "properties": {}
     },
     {
-      "from": "person:casey-noon",
+      "from": "person:corin-nael",
       "to": "episode:25d702f6-ed6a-4565-8065-e729eb0f2650",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:kevin-russo",
+      "from": "person:kellan-rusk",
       "to": "episode:25d702f6-ed6a-4565-8065-e729eb0f2650",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:kara-swisher",
+      "from": "person:kalla-swerin",
       "to": "episode:25d702f6-ed6a-4565-8065-e729eb0f2650",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:mark-zuckerberg",
+      "from": "person:marlo-zinberg",
       "to": "episode:25d702f6-ed6a-4565-8065-e729eb0f2650",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:sam-altman",
+      "from": "person:sol-altgrave",
       "to": "episode:25d702f6-ed6a-4565-8065-e729eb0f2650",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:ron-gibson",
+      "from": "person:rolan-gillick",
       "to": "episode:25d702f6-ed6a-4565-8065-e729eb0f2650",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:bernie-sanders",
+      "from": "person:barlow-sandringham",
       "to": "episode:25d702f6-ed6a-4565-8065-e729eb0f2650",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:aoc",
+      "from": "person:zkr",
       "to": "episode:25d702f6-ed6a-4565-8065-e729eb0f2650",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:elon-musk",
+      "from": "person:orrin-maskell",
       "to": "episode:25d702f6-ed6a-4565-8065-e729eb0f2650",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "org:new-york-times",
+      "from": "org:harbor-ledger",
       "to": "episode:25d702f6-ed6a-4565-8065-e729eb0f2650",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "org:platformer",
+      "from": "org:stagecraft-weekly",
       "to": "episode:25d702f6-ed6a-4565-8065-e729eb0f2650",
       "type": "MENTIONS",
       "properties": {}
@@ -395,7 +395,7 @@
       "properties": {}
     },
     {
-      "from": "person:the-new-york-times",
+      "from": "person:the-harbor-ledger",
       "to": "episode:25d702f6-ed6a-4565-8065-e729eb0f2650",
       "type": "MENTIONS",
       "properties": {}

@@ -13,7 +13,7 @@
   "anchor_feeds": [
     {
       "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-      "feed_display_title": "Odd Lots (fixture-mock)",
+      "feed_display_title": "Wry Lots (fixture-mock)",
       "note": "5 episodes on this feed — used for Cluster (theme members), Consensus (cross-speaker pairs), and Compare (2 subjects) scenarios"
     }
   ],
@@ -38,11 +38,11 @@
             "metadata": {
               "doc_type": "transcript",
               "episode_id": "74a9745d-6825-4bfc-abc3-b43601639f72",
-              "episode_title": "What's Actually Going On With Prompt Engineering",
+              "episode_title": "What's Really Happening With Instruction Crafting",
               "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-              "feed_title": "Odd Lots (fixture-mock)",
+              "feed_title": "Wry Lots (fixture-mock)",
               "publish_date": "2026-04-27",
-              "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0005 - What_s Actually Going On With Pr_20260506-135048_ba02775e.metadata.json"
+              "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0005 - What_s Really Happening With Ins_20260506-135048_ba02775e.metadata.json"
             },
             "lifted": {
               "insight": {
@@ -53,8 +53,8 @@
                 "grounded": true
               },
               "speaker": {
-                "id": "person:tracy-alloway",
-                "display_name": "Tracy Alloway"
+                "id": "person:treya-allenby",
+                "display_name": "Treya Allenby"
               },
               "topic": {
                 "id": "topic:compute-governance",
@@ -74,9 +74,9 @@
             "metadata": {
               "doc_type": "insight",
               "episode_id": "4cec22d8-717e-46c6-ab87-b43b01512ecb",
-              "episode_title": "BlackRock's Rob Goldstein on the New Rules",
+              "episode_title": "Kestrel Asset's Rhett Goldmere on the Old Rules",
               "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-              "feed_title": "Odd Lots (fixture-mock)",
+              "feed_title": "Wry Lots (fixture-mock)",
               "publish_date": "2026-04-30"
             }
           }
@@ -88,8 +88,8 @@
       "request": {
         "endpoint": "POST /api/search/compare",
         "body": {
-          "subject_a": {"kind": "person", "id": "person:rob-goldstein", "label": "Rob Goldstein"},
-          "subject_b": {"kind": "person", "id": "person:tracy-alloway", "label": "Tracy Alloway"},
+          "subject_a": {"kind": "person", "id": "person:rhett-goldmere", "label": "Rhett Goldmere"},
+          "subject_b": {"kind": "person", "id": "person:treya-allenby", "label": "Treya Allenby"},
           "q": "compute governance",
           "top_k": 10,
           "max_tokens": 2000,
@@ -98,7 +98,7 @@
       },
       "response": {
         "pack_a": {
-          "subject": {"kind": "person", "id": "person:rob-goldstein", "label": "Rob Goldstein"},
+          "subject": {"kind": "person", "id": "person:rhett-goldmere", "label": "Rhett Goldmere"},
           "query": "compute governance",
           "query_type": "semantic",
           "rendered": "[CRITICAL GROUNDING]\nTop insight: The actual envelope of compute is set by the firms deciding where to put the next datacenter, not by any regulator.\nContradiction: none detected\n\n[SUPPORTING EVIDENCE]\nCoverage: 1 shows, 3 episodes\n\n[CAVEATS]\nCoverage gaps: none\nConfidence (p50): 0.89\nDate range: 2026-04-15 – 2026-05-04",
@@ -118,7 +118,7 @@
           "grounded": true
         },
         "pack_b": {
-          "subject": {"kind": "person", "id": "person:tracy-alloway", "label": "Tracy Alloway"},
+          "subject": {"kind": "person", "id": "person:treya-allenby", "label": "Treya Allenby"},
           "query": "compute governance",
           "query_type": "semantic",
           "rendered": "[CRITICAL GROUNDING]\nTop insight: Compute governance is being determined by private-sector datacenter siting decisions rather than public regulation.\nContradiction: none detected\n\n[SUPPORTING EVIDENCE]\nCoverage: 1 shows, 2 episodes\n\n[CAVEATS]\nCoverage gaps: none\nConfidence (p50): 0.72\nDate range: 2026-04-27 – 2026-05-01",
@@ -137,7 +137,7 @@
           "result_count": 3,
           "grounded": true
         },
-        "judge_summary": "Rob Goldstein shows higher confidence (0.89 vs 0.72 for Tracy Alloway); episode coverage 3 (Rob Goldstein) vs 2 (Tracy Alloway).",
+        "judge_summary": "Rhett Goldmere shows higher confidence (0.89 vs 0.72 for Treya Allenby); episode coverage 3 (Rhett Goldmere) vs 2 (Treya Allenby).",
         "error": null,
         "detail": null
       }
@@ -147,8 +147,8 @@
       "request": {
         "endpoint": "POST /api/search/compare",
         "body": {
-          "subject_a": {"kind": "person", "id": "person:rob-goldstein", "label": "Rob Goldstein"},
-          "subject_b": {"kind": "person", "id": "person:tracy-alloway", "label": "Tracy Alloway"},
+          "subject_a": {"kind": "person", "id": "person:rhett-goldmere", "label": "Rhett Goldmere"},
+          "subject_b": {"kind": "person", "id": "person:treya-allenby", "label": "Treya Allenby"},
           "q": "compute governance",
           "top_k": 10,
           "max_tokens": 2000,
@@ -158,7 +158,7 @@
       },
       "response": {
         "pack_a": {
-          "subject": {"kind": "person", "id": "person:rob-goldstein", "label": "Rob Goldstein"},
+          "subject": {"kind": "person", "id": "person:rhett-goldmere", "label": "Rhett Goldmere"},
           "query": "compute governance",
           "query_type": "semantic",
           "rendered": "[CRITICAL GROUNDING]\nTop insight: The actual envelope of compute is set by the firms deciding where to put the next datacenter, not by any regulator.\nContradiction: none detected\n\n[SUPPORTING EVIDENCE]\nCoverage: 1 shows, 2 episodes\n\n[CAVEATS]\nCoverage gaps: none\nConfidence (p50): 0.89\nDate range: 2026-04-15 – 2026-05-04",
@@ -178,7 +178,7 @@
           "grounded": true
         },
         "pack_b": {
-          "subject": {"kind": "person", "id": "person:tracy-alloway", "label": "Tracy Alloway"},
+          "subject": {"kind": "person", "id": "person:treya-allenby", "label": "Treya Allenby"},
           "query": "compute governance",
           "query_type": "semantic",
           "rendered": "[CRITICAL GROUNDING]\nTop insight: Compute governance is being determined by private-sector datacenter siting decisions rather than public regulation.\nContradiction: none detected\n\n[SUPPORTING EVIDENCE]\nCoverage: 1 shows, 1 episodes\n\n[CAVEATS]\nCoverage gaps: none\nConfidence (p50): 0.72\nDate range: 2026-04-27 – 2026-04-27",
@@ -197,7 +197,7 @@
           "result_count": 1,
           "grounded": true
         },
-        "judge_summary": "Rob Goldstein shows higher confidence (0.89 vs 0.72 for Tracy Alloway); episode coverage 2 (Rob Goldstein) vs 1 (Tracy Alloway).",
+        "judge_summary": "Rhett Goldmere shows higher confidence (0.89 vs 0.72 for Treya Allenby); episode coverage 2 (Rhett Goldmere) vs 1 (Treya Allenby).",
         "error": null,
         "detail": null
       }
@@ -220,7 +220,7 @@
             "metadata": {
               "doc_type": "insight",
               "episode_id": "c1864c80-3766-11f1-a17b-8323ac12a047",
-              "episode_title": "Early-year frame on AI compute",
+              "episode_title": "Mid-year frame on model compute",
               "feed_id": "sha256:b7d7fd554788c6b3f362e5e2d",
               "publish_date": "2026-04-14"
             }
@@ -233,7 +233,7 @@
             "metadata": {
               "doc_type": "insight",
               "episode_id": "653bb844-d3b0-425e-9e28-b43e00ee5196",
-              "episode_title": "Late-spring reframe",
+              "episode_title": "Early-autumn reframe",
               "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
               "publish_date": "2026-05-04"
             }

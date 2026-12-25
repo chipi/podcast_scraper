@@ -3,7 +3,7 @@
   "extraction": {
     "model_version": "provider:gemini-2.5-flash-lite",
     "extracted_at": "2026-05-06T12:04:37Z",
-    "document_ref": "transcripts/0001 - How Baltimore_s Mayor Is Fighting the City_s Vacant Housing Crisis_20260506-135048_ba02775e.txt",
+    "document_ref": "transcripts/0001 - How the Harbor City_s Mayor Is Tackling Its Empty Housing Problem_20260506-135048_ba02775e.txt",
     "variant": "raw"
   },
   "nodes": [
@@ -11,7 +11,7 @@
       "id": "episode:653bb844-d3b0-425e-9e28-b43e00ee5196",
       "type": "ContentItem",
       "properties": {
-        "title": "How Baltimore's Mayor Is Fighting the City's Vacant Housing Crisis",
+        "title": "How the Harbor City's Mayor Is Tackling Its Empty Housing Problem",
         "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
         "content_type": "podcast_episode",
         "source_id": "podcast:sha2561cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
@@ -99,38 +99,38 @@
       }
     },
     {
-      "id": "org:bloomberg",
+      "id": "org:veldra",
       "type": "Organization",
       "properties": {
-        "name": "Bloomberg",
-        "label": "Bloomberg",
+        "name": "Veldra",
+        "label": "Veldra",
         "role": "mentioned"
       }
     },
     {
-      "id": "org:adlots-podcast",
+      "id": "org:wrylots-podcast",
       "type": "Organization",
       "properties": {
-        "name": "Adlots podcast",
-        "label": "Adlots podcast",
+        "name": "Wrylots podcast",
+        "label": "Wrylots podcast",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:tracy-alloway",
+      "id": "person:treya-allenby",
       "type": "Person",
       "properties": {
-        "name": "Tracy Alloway",
-        "label": "Tracy Alloway",
+        "name": "Treya Allenby",
+        "label": "Treya Allenby",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:joe-wisenthal",
+      "id": "person:jory-wendelhoff",
       "type": "Person",
       "properties": {
-        "name": "Joe Wisenthal",
-        "label": "Joe Wisenthal",
+        "name": "Jory Wendelhoff",
+        "label": "Jory Wendelhoff",
         "role": "mentioned"
       }
     },
@@ -171,11 +171,11 @@
       }
     },
     {
-      "id": "person:brandon-scott",
+      "id": "person:branwell-scarcroft",
       "type": "Person",
       "properties": {
-        "name": "Brandon Scott",
-        "label": "Brandon Scott",
+        "name": "Branwell Scarcroft",
+        "label": "Branwell Scarcroft",
         "role": "mentioned"
       }
     },
@@ -216,29 +216,29 @@
       }
     },
     {
-      "id": "org:the-wire",
+      "id": "org:the-cable-room",
       "type": "Organization",
       "properties": {
-        "name": "The Wire",
-        "label": "The Wire",
+        "name": "The Cable Room",
+        "label": "The Cable Room",
         "role": "mentioned"
       }
     },
     {
-      "id": "org:nypd-blue",
+      "id": "org:precinct-azure",
       "type": "Organization",
       "properties": {
-        "name": "NYPD Blue",
-        "label": "NYPD Blue",
+        "name": "Precinct Azure",
+        "label": "Precinct Azure",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:bloomberg",
+      "id": "person:veldra",
       "type": "Person",
       "properties": {
-        "name": "Bloomberg",
-        "label": "Bloomberg",
+        "name": "Veldra",
+        "label": "Veldra",
         "role": "host"
       }
     }
@@ -305,25 +305,25 @@
       "properties": {}
     },
     {
-      "from": "org:bloomberg",
+      "from": "org:veldra",
       "to": "episode:653bb844-d3b0-425e-9e28-b43e00ee5196",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "org:adlots-podcast",
+      "from": "org:wrylots-podcast",
       "to": "episode:653bb844-d3b0-425e-9e28-b43e00ee5196",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:tracy-alloway",
+      "from": "person:treya-allenby",
       "to": "episode:653bb844-d3b0-425e-9e28-b43e00ee5196",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:joe-wisenthal",
+      "from": "person:jory-wendelhoff",
       "to": "episode:653bb844-d3b0-425e-9e28-b43e00ee5196",
       "type": "MENTIONS",
       "properties": {}
@@ -353,7 +353,7 @@
       "properties": {}
     },
     {
-      "from": "person:brandon-scott",
+      "from": "person:branwell-scarcroft",
       "to": "episode:653bb844-d3b0-425e-9e28-b43e00ee5196",
       "type": "MENTIONS",
       "properties": {}
@@ -383,19 +383,19 @@
       "properties": {}
     },
     {
-      "from": "org:the-wire",
+      "from": "org:the-cable-room",
       "to": "episode:653bb844-d3b0-425e-9e28-b43e00ee5196",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "org:nypd-blue",
+      "from": "org:precinct-azure",
       "to": "episode:653bb844-d3b0-425e-9e28-b43e00ee5196",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:bloomberg",
+      "from": "person:veldra",
       "to": "episode:653bb844-d3b0-425e-9e28-b43e00ee5196",
       "type": "MENTIONS",
       "properties": {}

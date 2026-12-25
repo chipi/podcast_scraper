@@ -3,7 +3,7 @@
   "extraction": {
     "model_version": "provider:gemini-2.5-flash-lite",
     "extracted_at": "2026-05-06T12:05:25Z",
-    "document_ref": "transcripts/0005 - What_s Actually Going On With Private Credit_20260506-135048_ba02775e.txt",
+    "document_ref": "transcripts/0005 - What_s Really Happening With Shadow Lending_20260506-135048_ba02775e.txt",
     "variant": "raw"
   },
   "nodes": [
@@ -11,7 +11,7 @@
       "id": "episode:74a9745d-6825-4bfc-abc3-b43601639f72",
       "type": "ContentItem",
       "properties": {
-        "title": "What's Actually Going On With Private Credit",
+        "title": "What's Really Happening With Shadow Lending",
         "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
         "content_type": "podcast_episode",
         "source_id": "podcast:sha2561cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
@@ -99,83 +99,83 @@
       }
     },
     {
-      "id": "org:bloomberg-audio-studios",
+      "id": "org:veldra-audio-studios",
       "type": "Organization",
       "properties": {
-        "name": "Bloomberg Audio Studios",
-        "label": "Bloomberg Audio Studios",
+        "name": "Veldra Audio Studios",
+        "label": "Veldra Audio Studios",
         "role": "mentioned"
       }
     },
     {
-      "id": "org:audults-podcast",
+      "id": "org:wryults-podcast",
       "type": "Organization",
       "properties": {
-        "name": "Audults podcast",
-        "label": "Audults podcast",
+        "name": "Wryults podcast",
+        "label": "Wryults podcast",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:tracy-alloway",
+      "id": "person:treya-allenby",
       "type": "Person",
       "properties": {
-        "name": "Tracy Alloway",
-        "label": "Tracy Alloway",
+        "name": "Treya Allenby",
+        "label": "Treya Allenby",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:joe-wisenthal",
+      "id": "person:jory-wendelhoff",
       "type": "Person",
       "properties": {
-        "name": "Joe Wisenthal",
-        "label": "Joe Wisenthal",
+        "name": "Jory Wendelhoff",
+        "label": "Jory Wendelhoff",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:jamie-diamond",
+      "id": "person:jarrel-dunmore",
       "type": "Person",
       "properties": {
-        "name": "Jamie Diamond",
-        "label": "Jamie Diamond",
+        "name": "Jarrel Dunmore",
+        "label": "Jarrel Dunmore",
         "role": "mentioned"
       }
     },
     {
-      "id": "org:osterweis",
+      "id": "org:ostermark",
       "type": "Organization",
       "properties": {
-        "name": "Osterweis",
-        "label": "Osterweis",
+        "name": "Ostermark",
+        "label": "Ostermark",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:john-sheen",
+      "id": "person:jorin-sheldrake",
       "type": "Person",
       "properties": {
-        "name": "John Sheen",
-        "label": "John Sheen",
+        "name": "Jorin Sheldrake",
+        "label": "Jorin Sheldrake",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:craig-manchuk",
+      "id": "person:calder-manvers",
       "type": "Person",
       "properties": {
-        "name": "Craig Manchuk",
-        "label": "Craig Manchuk",
+        "name": "Calder Manvers",
+        "label": "Calder Manvers",
         "role": "mentioned"
       }
     },
     {
-      "id": "org:osterweis-capital-management",
+      "id": "org:ostermark-capital-management",
       "type": "Organization",
       "properties": {
-        "name": "Osterweis Capital Management",
-        "label": "Osterweis Capital Management",
+        "name": "Ostermark Capital Management",
+        "label": "Ostermark Capital Management",
         "role": "mentioned"
       }
     },
@@ -189,20 +189,20 @@
       }
     },
     {
-      "id": "person:carl-kaufman",
+      "id": "person:carsten-kirkwood",
       "type": "Person",
       "properties": {
-        "name": "Carl Kaufman",
-        "label": "Carl Kaufman",
+        "name": "Carsten Kirkwood",
+        "label": "Carsten Kirkwood",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:john-osterweis",
+      "id": "person:jorvik-ostermark",
       "type": "Person",
       "properties": {
-        "name": "John Osterweis",
-        "label": "John Osterweis",
+        "name": "Jorvik Ostermark",
+        "label": "Jorvik Ostermark",
         "role": "mentioned"
       }
     },
@@ -234,29 +234,29 @@
       }
     },
     {
-      "id": "person:bloomberg",
+      "id": "person:veldra",
       "type": "Person",
       "properties": {
-        "name": "Bloomberg",
-        "label": "Bloomberg",
+        "name": "Veldra",
+        "label": "Veldra",
         "role": "host"
       }
     },
     {
-      "id": "person:john-sheehan",
+      "id": "person:jorin-sheldrick",
       "type": "Person",
       "properties": {
-        "name": "John Sheehan",
-        "label": "John Sheehan",
+        "name": "Jorin Sheldrick",
+        "label": "Jorin Sheldrick",
         "role": "guest"
       }
     },
     {
-      "id": "person:craig-manchuck",
+      "id": "person:calder-manvere",
       "type": "Person",
       "properties": {
-        "name": "Craig Manchuck",
-        "label": "Craig Manchuck",
+        "name": "Calder Manvere",
+        "label": "Calder Manvere",
         "role": "guest"
       }
     }
@@ -323,55 +323,55 @@
       "properties": {}
     },
     {
-      "from": "org:bloomberg-audio-studios",
+      "from": "org:veldra-audio-studios",
       "to": "episode:74a9745d-6825-4bfc-abc3-b43601639f72",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "org:audults-podcast",
+      "from": "org:wryults-podcast",
       "to": "episode:74a9745d-6825-4bfc-abc3-b43601639f72",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:tracy-alloway",
+      "from": "person:treya-allenby",
       "to": "episode:74a9745d-6825-4bfc-abc3-b43601639f72",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:joe-wisenthal",
+      "from": "person:jory-wendelhoff",
       "to": "episode:74a9745d-6825-4bfc-abc3-b43601639f72",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:jamie-diamond",
+      "from": "person:jarrel-dunmore",
       "to": "episode:74a9745d-6825-4bfc-abc3-b43601639f72",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "org:osterweis",
+      "from": "org:ostermark",
       "to": "episode:74a9745d-6825-4bfc-abc3-b43601639f72",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:john-sheen",
+      "from": "person:jorin-sheldrake",
       "to": "episode:74a9745d-6825-4bfc-abc3-b43601639f72",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:craig-manchuk",
+      "from": "person:calder-manvers",
       "to": "episode:74a9745d-6825-4bfc-abc3-b43601639f72",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "org:osterweis-capital-management",
+      "from": "org:ostermark-capital-management",
       "to": "episode:74a9745d-6825-4bfc-abc3-b43601639f72",
       "type": "MENTIONS",
       "properties": {}
@@ -383,13 +383,13 @@
       "properties": {}
     },
     {
-      "from": "person:carl-kaufman",
+      "from": "person:carsten-kirkwood",
       "to": "episode:74a9745d-6825-4bfc-abc3-b43601639f72",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:john-osterweis",
+      "from": "person:jorvik-ostermark",
       "to": "episode:74a9745d-6825-4bfc-abc3-b43601639f72",
       "type": "MENTIONS",
       "properties": {}
@@ -413,19 +413,19 @@
       "properties": {}
     },
     {
-      "from": "person:bloomberg",
+      "from": "person:veldra",
       "to": "episode:74a9745d-6825-4bfc-abc3-b43601639f72",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:john-sheehan",
+      "from": "person:jorin-sheldrick",
       "to": "episode:74a9745d-6825-4bfc-abc3-b43601639f72",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:craig-manchuck",
+      "from": "person:calder-manvere",
       "to": "episode:74a9745d-6825-4bfc-abc3-b43601639f72",
       "type": "MENTIONS",
       "properties": {}

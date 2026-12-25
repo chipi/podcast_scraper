@@ -3,7 +3,7 @@
   "extraction": {
     "model_version": "provider:gemini-2.5-flash-lite",
     "extracted_at": "2026-04-21T16:01:54Z",
-    "document_ref": "transcripts/0001 - How AI Will Change Quantum Compu_20260421-180025_8eb5f9d2.txt",
+    "document_ref": "transcripts/0001 - How AI Will Reshape Photonic Com_20260421-180025_8eb5f9d2.txt",
     "variant": "raw"
   },
   "nodes": [
@@ -11,7 +11,7 @@
       "id": "episode:c1864c80-3766-11f1-a17b-8323ac12a047",
       "type": "ContentItem",
       "properties": {
-        "title": "How AI Will Change Quantum Computing - Ep. 294",
+        "title": "How AI Will Reshape Photonic Computing - Ep. 294",
         "content_type": "podcast_episode",
         "source_id": "podcast:sha256b7d7fd554788c6b3f362e5e2d0254cdd2bd8bc523dd913d264c6baa39c06f868",
         "feed_id": "sha256:b7d7fd554788c6b3f362e5e2d0254cdd2bd8bc523dd913d264c6baa39c06f868",
@@ -73,11 +73,11 @@
       }
     },
     {
-      "id": "topic:nvidia-ai-podcast",
+      "id": "topic:corvane-ai-podcast",
       "type": "Topic",
       "properties": {
-        "label": "NVIDIA AI podcast",
-        "slug": "nvidia-ai-podcast",
+        "label": "Corvane AI Podcast",
+        "slug": "corvane-ai-podcast",
         "description": "A podcast discussing advancements in artificial intelligence, featuring guests from the tech industry."
       }
     },
@@ -118,40 +118,40 @@
       }
     },
     {
-      "id": "person:nick-harrigan",
+      "id": "person:niles-harrowgate",
       "type": "Person",
       "properties": {
-        "name": "Nick Harrigan",
-        "label": "Nick Harrigan",
+        "name": "Niles Harrowgate",
+        "label": "Niles Harrowgate",
         "role": "mentioned",
         "description": "Product marketing manager for quantum computing at NVIDIA, featured as a guest on the podcast."
       }
     },
     {
-      "id": "person:noah-kravitz",
+      "id": "person:nolan-karsten",
       "type": "Person",
       "properties": {
-        "name": "Noah Kravitz",
-        "label": "Noah Kravitz",
+        "name": "Nolan Karsten",
+        "label": "Nolan Karsten",
         "role": "mentioned",
-        "description": "Host of the NVIDIA AI podcast."
+        "description": "Host of The Corvane AI Podcast."
       }
     },
     {
-      "id": "org:nvidia-ai-podcast",
+      "id": "org:corvane-ai-podcast",
       "type": "Organization",
       "properties": {
-        "name": "NVIDIA AI podcast",
-        "label": "NVIDIA AI podcast",
+        "name": "Corvane AI Podcast",
+        "label": "Corvane AI Podcast",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:the-ai-podcast",
+      "id": "person:the-corvane-podcast",
       "type": "Person",
       "properties": {
-        "name": "The AI Podcast",
-        "label": "The AI Podcast",
+        "name": "The Corvane Podcast",
+        "label": "The Corvane Podcast",
         "role": "host"
       }
     }
@@ -194,7 +194,7 @@
       "properties": {}
     },
     {
-      "from": "topic:nvidia-ai-podcast",
+      "from": "topic:corvane-ai-podcast",
       "to": "episode:c1864c80-3766-11f1-a17b-8323ac12a047",
       "type": "MENTIONS",
       "properties": {}
@@ -224,25 +224,25 @@
       "properties": {}
     },
     {
-      "from": "person:nick-harrigan",
+      "from": "person:niles-harrowgate",
       "to": "episode:c1864c80-3766-11f1-a17b-8323ac12a047",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:noah-kravitz",
+      "from": "person:nolan-karsten",
       "to": "episode:c1864c80-3766-11f1-a17b-8323ac12a047",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "org:nvidia-ai-podcast",
+      "from": "org:corvane-ai-podcast",
       "to": "episode:c1864c80-3766-11f1-a17b-8323ac12a047",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:the-ai-podcast",
+      "from": "person:the-corvane-podcast",
       "to": "episode:c1864c80-3766-11f1-a17b-8323ac12a047",
       "type": "MENTIONS",
       "properties": {}

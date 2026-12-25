@@ -3,7 +3,7 @@
   "extraction": {
     "model_version": "provider:gemini-2.5-flash-lite",
     "extracted_at": "2026-05-06T12:03:36Z",
-    "document_ref": "transcripts/0002 - Inside the Booming Market for Dinosaur Fossils_20260506-135048_ba02775e.txt",
+    "document_ref": "transcripts/0002 - Inside the Booming Trade in Ancient Bones_20260506-135048_ba02775e.txt",
     "variant": "raw"
   },
   "nodes": [
@@ -11,7 +11,7 @@
       "id": "episode:f7957569-770c-45d3-a4e4-b43c01323ab8",
       "type": "ContentItem",
       "properties": {
-        "title": "Inside the Booming Market for Dinosaur Fossils",
+        "title": "Inside the Booming Trade in Ancient Bones",
         "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
         "content_type": "podcast_episode",
         "source_id": "podcast:sha2561cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
@@ -99,29 +99,29 @@
       }
     },
     {
-      "id": "org:bloomberg-audio-studios",
+      "id": "org:veldra-audio-studios",
       "type": "Organization",
       "properties": {
-        "name": "Bloomberg Audio Studios",
-        "label": "Bloomberg Audio Studios",
+        "name": "Veldra Audio Studios",
+        "label": "Veldra Audio Studios",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:tracy-alloway",
+      "id": "person:treya-allenby",
       "type": "Person",
       "properties": {
-        "name": "Tracy Alloway",
-        "label": "Tracy Alloway",
+        "name": "Treya Allenby",
+        "label": "Treya Allenby",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:joe",
+      "id": "person:jory",
       "type": "Person",
       "properties": {
-        "name": "Joe",
-        "label": "Joe",
+        "name": "Jory",
+        "label": "Jory",
         "role": "mentioned"
       }
     },
@@ -135,29 +135,29 @@
       }
     },
     {
-      "id": "person:ken-griffin",
+      "id": "person:kenric-grayhaven",
       "type": "Person",
       "properties": {
-        "name": "Ken Griffin",
-        "label": "Ken Griffin",
+        "name": "Kenric Grayhaven",
+        "label": "Kenric Grayhaven",
         "role": "mentioned"
       }
     },
     {
-      "id": "org:david-aaron",
+      "id": "org:dorian-abelard",
       "type": "Organization",
       "properties": {
-        "name": "David Aaron",
-        "label": "David Aaron",
+        "name": "Dorian Abelard",
+        "label": "Dorian Abelard",
         "role": "mentioned"
       }
     },
     {
-      "id": "person:salomon-aaron",
+      "id": "person:soren-abelard",
       "type": "Person",
       "properties": {
-        "name": "Salomon Aaron",
-        "label": "Salomon Aaron",
+        "name": "Soren Abelard",
+        "label": "Soren Abelard",
         "role": "mentioned"
       }
     },
@@ -234,11 +234,11 @@
       }
     },
     {
-      "id": "person:bloomberg",
+      "id": "person:veldra",
       "type": "Person",
       "properties": {
-        "name": "Bloomberg",
-        "label": "Bloomberg",
+        "name": "Veldra",
+        "label": "Veldra",
         "role": "host"
       }
     }
@@ -305,19 +305,19 @@
       "properties": {}
     },
     {
-      "from": "org:bloomberg-audio-studios",
+      "from": "org:veldra-audio-studios",
       "to": "episode:f7957569-770c-45d3-a4e4-b43c01323ab8",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:tracy-alloway",
+      "from": "person:treya-allenby",
       "to": "episode:f7957569-770c-45d3-a4e4-b43c01323ab8",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:joe",
+      "from": "person:jory",
       "to": "episode:f7957569-770c-45d3-a4e4-b43c01323ab8",
       "type": "MENTIONS",
       "properties": {}
@@ -329,19 +329,19 @@
       "properties": {}
     },
     {
-      "from": "person:ken-griffin",
+      "from": "person:kenric-grayhaven",
       "to": "episode:f7957569-770c-45d3-a4e4-b43c01323ab8",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "org:david-aaron",
+      "from": "org:dorian-abelard",
       "to": "episode:f7957569-770c-45d3-a4e4-b43c01323ab8",
       "type": "MENTIONS",
       "properties": {}
     },
     {
-      "from": "person:salomon-aaron",
+      "from": "person:soren-abelard",
       "to": "episode:f7957569-770c-45d3-a4e4-b43c01323ab8",
       "type": "MENTIONS",
       "properties": {}
@@ -395,7 +395,7 @@
       "properties": {}
     },
     {
-      "from": "person:bloomberg",
+      "from": "person:veldra",
       "to": "episode:f7957569-770c-45d3-a4e4-b43c01323ab8",
       "type": "MENTIONS",
       "properties": {}

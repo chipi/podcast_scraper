@@ -46,7 +46,7 @@ corpus via `--search-slice`):
 
 Every `episode_id` referenced in the mocks appears in the parent
 `manifest.json` so hit-card handoffs to Library / Graph resolve cleanly
-against the same fixture. The Odd Lots feed
+against the same fixture. The Wry Lots feed
 (`sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c`)
 carries 5 episodes in the fixture — used as the anchor for Cluster (theme
 members) and Consensus (cross-speaker pairs) scenarios where we need multiple

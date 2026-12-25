@@ -15,12 +15,12 @@
           "doc_type": "kg_entity",
           "entity_kind": "organization",
           "episode_id": "a1c70b67-17a8-4b1e-9edb-b4160128bf2c",
-          "episode_title": "David Shor and Byrne Hobart on the Politics of a White-Collar Wipeout",
+          "episode_title": "Davin Shorley and Byron Hollowell on the Politics of a Desk-Job Wipeout",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "publish_date": "2026-03-24T08:00:00+00:00",
           "source_id": "org:ai",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0033 - David Shor and Byrne Hobart on t_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0033 - Davin Shorley and Byron Hollowel_20260506-135048_ba02775e.metadata.json"
         },
         "score": 1.0000001192092896,
         "supporting_quotes": null,
@@ -32,9 +32,9 @@
         "metadata": {
           "doc_type": "kg_topic",
           "episode_id": "59308efc-3576-4375-8cf2-b40b00329583",
-          "episode_title": "Legendary Hacker Matt Suiche on Cyberwar in the Age of AI",
+          "episode_title": "Legendary Tinkerer Mattis Sulvane on Cyberwar in the Age of AI",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "kg_surface_episode_ids": [
             "59308efc-3576-4375-8cf2-b40b00329583",
             "6984f1b25dd05b2251899031"
@@ -42,7 +42,7 @@
           "kg_surface_match_count": 2,
           "publish_date": "2026-03-12T08:00:00+00:00",
           "source_id": "topic:ai-agents",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0041 - Legendary Hacker Matt Suiche on _20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0041 - Legendary Tinkerer Mattis Sulvan_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.8283690214157104,
         "supporting_quotes": null,
@@ -54,9 +54,9 @@
         "metadata": {
           "doc_type": "kg_topic",
           "episode_id": "8077744f-ec1b-41ce-9dcc-b3d401223ab6",
-          "episode_title": "Why the Tech World Is Going Crazy for Claude Code",
+          "episode_title": "Why Tech Circles Are Going Wild for Agent Coding",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "kg_surface_episode_ids": [
             "8077744f-ec1b-41ce-9dcc-b3d401223ab6",
             "3220a86a-8dcd-4d57-8be1-b3f0014ddd5e",
@@ -76,7 +76,7 @@
           "kg_surface_match_count": 14,
           "publish_date": "2026-01-19T09:00:00+00:00",
           "source_id": "topic:artificial-intelligence",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0074 - Why the Tech World Is Going Craz_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0074 - Why Tech Circles Are Going Wild _20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.791246235370636,
         "supporting_quotes": null,
@@ -88,12 +88,12 @@
         "metadata": {
           "doc_type": "kg_topic",
           "episode_id": "5971661f-5322-45b9-90f0-b41a015da220",
-          "episode_title": "Anthropic, the Pentagon, and the Future of Autonomous Weapons",
+          "episode_title": "A Lab, the Ministry, and the Future of Self-Guided Weapons",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "publish_date": "2026-03-28T08:00:00+00:00",
           "source_id": "topic:commercial-ai",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0029 - Anthropic_ the Pentagon_ and the_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0029 - A Lab_ the Ministry_ and the Fut_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.7905964255332947,
         "supporting_quotes": null,
@@ -105,9 +105,9 @@
         "metadata": {
           "doc_type": "kg_topic",
           "episode_id": "25d702f6-ed6a-4565-8065-e729eb0f2650",
-          "episode_title": "A.I. Backlash Turns Violent + Kara Swisher on Healthmaxxing + The Zuck Bot Is Coming",
+          "episode_title": "Gadget Fury Turns Violent + A Visit on Wellness Fads + The Clone Assistant Is Coming",
           "feed_id": "sha256:8025356ebfbe105cbd206ed4a4eabbc06f4562a0360517fd129e954ee2ef1871",
-          "feed_title": "Hard Fork",
+          "feed_title": "Soft Anvil",
           "kg_surface_episode_ids": [
             "25d702f6-ed6a-4565-8065-e729eb0f2650",
             "6949974ce2b7985fa24ee0df"
@@ -115,7 +115,7 @@
           "kg_surface_match_count": 2,
           "publish_date": "2026-04-17T11:00:00+00:00",
           "source_id": "topic:ai-industry",
-          "source_metadata_relative_path": "feeds/rss_feeds.feedhost.com_2e104dc7/run_20260421-175353_8eb5f9d2/metadata/0001 - A.I. Backlash Turns Violent _ Ka_20260421-175353_8eb5f9d2.metadata.json",
+          "source_metadata_relative_path": "feeds/rss_feeds.feedhost.com_2e104dc7/run_20260421-175353_8eb5f9d2/metadata/0001 - Gadget Fury Turns Violent _ A Vi_20260421-175353_8eb5f9d2.metadata.json",
           "topic_cluster": {
             "canonical_label": "AI industry",
             "cil_alias_target_topic_id": "topic:ai-industry",
@@ -144,12 +144,12 @@
           "doc_type": "kg_entity",
           "entity_kind": "person",
           "episode_id": "f7904791-f77c-421b-a3d3-b43b015542d2",
-          "episode_title": "How Taiwan Became the World's Most Perilous Geopolitical Chokepoint",
+          "episode_title": "How One Island Became the Planet's Riskiest Strategic Bottleneck",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "publish_date": "2026-05-01T08:00:00+00:00",
           "source_id": "person:taiwan",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0003 - How Taiwan Became the World_s Mo_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0003 - How One Island Became the Planet_20260506-135048_ba02775e.metadata.json"
         },
         "score": 1.0,
         "supporting_quotes": null,
@@ -161,12 +161,12 @@
         "metadata": {
           "doc_type": "kg_topic",
           "episode_id": "f7904791-f77c-421b-a3d3-b43b015542d2",
-          "episode_title": "How Taiwan Became the World's Most Perilous Geopolitical Chokepoint",
+          "episode_title": "How One Island Became the Planet's Riskiest Strategic Bottleneck",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "publish_date": "2026-05-01T08:00:00+00:00",
           "source_id": "topic:china-taiwan",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0003 - How Taiwan Became the World_s Mo_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0003 - How One Island Became the Planet_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.9438327550888062,
         "supporting_quotes": null,
@@ -179,9 +179,9 @@
           "doc_type": "kg_entity",
           "entity_kind": "person",
           "episode_id": "48fc9d48-5209-4689-92c7-b4100164eb6a",
-          "episode_title": "War in Iran Is Redrawing the Map for Natural Gas",
+          "episode_title": "A Distant War Is Redrawing the Map for Natural Gas",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "kg_surface_episode_ids": [
             "48fc9d48-5209-4689-92c7-b4100164eb6a",
             "69a734f5ddf4d3439a40ad85"
@@ -189,7 +189,7 @@
           "kg_surface_match_count": 2,
           "publish_date": "2026-03-18T08:00:00+00:00",
           "source_id": "person:asia",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0038 - War in Iran Is Redrawing the Map_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0038 - A Distant War Is Redrawing the M_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.7307291030883789,
         "supporting_quotes": null,
@@ -202,9 +202,9 @@
           "doc_type": "kg_entity",
           "entity_kind": "person",
           "episode_id": "bcb72efb-4d99-44c9-9eb5-b3f001587dc0",
-          "episode_title": "The Sixth Bureau, Episode 1: Your Friend From Nanjing",
+          "episode_title": "The Seventh Annex, Episode 1: Your Neighbor From Kestrel Bay",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "kg_surface_episode_ids": [
             "bcb72efb-4d99-44c9-9eb5-b3f001587dc0",
             "4e5e7c1f-739e-4feb-b9ba-b409016c9734",
@@ -228,7 +228,7 @@
           "kg_surface_match_count": 18,
           "publish_date": "2026-02-15T13:00:00+00:00",
           "source_id": "person:china",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0058 - The Sixth Bureau_ Episode 1_ You_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0058 - The Seventh Annex_ Episode 1_ Yo_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.7252020835876465,
         "supporting_quotes": null,
@@ -240,12 +240,12 @@
         "metadata": {
           "doc_type": "kg_topic",
           "episode_id": "f7904791-f77c-421b-a3d3-b43b015542d2",
-          "episode_title": "How Taiwan Became the World's Most Perilous Geopolitical Chokepoint",
+          "episode_title": "How One Island Became the Planet's Riskiest Strategic Bottleneck",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "publish_date": "2026-05-01T08:00:00+00:00",
           "source_id": "topic:taiwanese-politics",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0003 - How Taiwan Became the World_s Mo_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0003 - How One Island Became the Planet_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.6937469244003296,
         "supporting_quotes": null,
@@ -270,12 +270,12 @@
           "char_start": 21146,
           "doc_type": "quote",
           "episode_id": "2249a9b7-c225-4d4f-acf4-b43301384ccb",
-          "episode_title": "Daniel Yergin Sees a 'Different World' Emerging After the Hormuz Crisis",
+          "episode_title": "Dorrin Yelverton Sees a 'Changed World' Emerging After the Shipping Crisis",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "publish_date": "2026-04-22T08:00:00+00:00",
           "source_id": "quote:94bb565e0ea45246",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0010 - Daniel Yergin Sees a _Different _20260506-135048_ba02775e.metadata.json",
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0010 - Dorrin Yelverton Sees a _Changed_20260506-135048_ba02775e.metadata.json",
           "speaker_id": null,
           "timestamp_end_ms": 1054000,
           "timestamp_start_ms": 1049800
@@ -291,12 +291,12 @@
           "doc_type": "kg_entity",
           "entity_kind": "person",
           "episode_id": "5341e85d-38ff-4a6d-b2cb-b419014bbd23",
-          "episode_title": "Now There's a Helium Shortage and It Affects More Than Balloons",
+          "episode_title": "Now There's a Neon Shortage and It Affects More Than Signs",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "publish_date": "2026-03-27T08:00:00+00:00",
           "source_id": "person:siberia",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0030 - Now There_s a Helium Shortage an_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0030 - Now There_s a Neon Shortage and _20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.47962555289268494,
         "supporting_quotes": null,
@@ -310,12 +310,12 @@
           "char_start": 20485,
           "doc_type": "quote",
           "episode_id": "f7957569-770c-45d3-a4e4-b43c01323ab8",
-          "episode_title": "Inside the Booming Market for Dinosaur Fossils",
+          "episode_title": "Inside the Booming Trade in Ancient Bones",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "publish_date": "2026-05-02T08:00:00+00:00",
           "source_id": "quote:07603885786f0590",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0002 - Inside the Booming Market for Di_20260506-135048_ba02775e.metadata.json",
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0002 - Inside the Booming Trade in Anci_20260506-135048_ba02775e.metadata.json",
           "speaker_id": null,
           "timestamp_end_ms": 1071520,
           "timestamp_start_ms": 1068160
@@ -331,9 +331,9 @@
           "doc_type": "kg_entity",
           "entity_kind": "person",
           "episode_id": "48fc9d48-5209-4689-92c7-b4100164eb6a",
-          "episode_title": "War in Iran Is Redrawing the Map for Natural Gas",
+          "episode_title": "A Distant War Is Redrawing the Map for Natural Gas",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "kg_surface_episode_ids": [
             "48fc9d48-5209-4689-92c7-b4100164eb6a",
             "69a734f5ddf4d3439a40ad85"
@@ -341,7 +341,7 @@
           "kg_surface_match_count": 2,
           "publish_date": "2026-03-18T08:00:00+00:00",
           "source_id": "person:asia",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0038 - War in Iran Is Redrawing the Map_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0038 - A Distant War Is Redrawing the M_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.42432647943496704,
         "supporting_quotes": null,
@@ -355,12 +355,12 @@
           "char_start": 20683,
           "doc_type": "quote",
           "episode_id": "f7957569-770c-45d3-a4e4-b43c01323ab8",
-          "episode_title": "Inside the Booming Market for Dinosaur Fossils",
+          "episode_title": "Inside the Booming Trade in Ancient Bones",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "publish_date": "2026-05-02T08:00:00+00:00",
           "source_id": "quote:9be389e36ebd1066",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0002 - Inside the Booming Market for Di_20260506-135048_ba02775e.metadata.json",
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0002 - Inside the Booming Trade in Anci_20260506-135048_ba02775e.metadata.json",
           "speaker_id": null,
           "timestamp_end_ms": 1081320,
           "timestamp_start_ms": 1078000
@@ -386,9 +386,9 @@
         "metadata": {
           "doc_type": "kg_topic",
           "episode_id": "69446436f13209aaa3edddb1",
-          "episode_title": "Three numbers that matter",
+          "episode_title": "Four figures that matter",
           "feed_id": "sha256:bbafc8bf5404721c94cc1e14ee3a14ae0876af05af7aaf00914c3cff28fcf713",
-          "feed_title": "Unhedged",
+          "feed_title": "Underbrief",
           "kg_surface_episode_ids": [
             "69446436f13209aaa3edddb1",
             "69d7e5ae97d78f9e2bf750e7"
@@ -396,7 +396,7 @@
           "kg_surface_match_count": 2,
           "publish_date": "2025-12-18T21:00:00+00:00",
           "source_id": "topic:us-economy",
-          "source_metadata_relative_path": ".reprocess-backup-20260506-132210/run_20260421-190016_2606de6d/metadata/0036 - Three numbers that matter_20260421-190016_2606de6d.metadata.json",
+          "source_metadata_relative_path": ".reprocess-backup-20260506-132210/run_20260421-190016_2606de6d/metadata/0036 - Four figures that matter_20260421-190016_2606de6d.metadata.json",
           "topic_cluster": {
             "canonical_label": "US economy",
             "cil_alias_target_topic_id": "topic:us-economy",
@@ -413,9 +413,9 @@
         "metadata": {
           "doc_type": "kg_topic",
           "episode_id": "f7904791-f77c-421b-a3d3-b43b015542d2",
-          "episode_title": "How Taiwan Became the World's Most Perilous Geopolitical Chokepoint",
+          "episode_title": "How One Island Became the Planet's Riskiest Strategic Bottleneck",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "kg_surface_episode_ids": [
             "f7904791-f77c-421b-a3d3-b43b015542d2",
             "69c5846cc2759aa9b1c70a8d"
@@ -423,7 +423,7 @@
           "kg_surface_match_count": 2,
           "publish_date": "2026-05-01T08:00:00+00:00",
           "source_id": "topic:global-economy",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0003 - How Taiwan Became the World_s Mo_20260506-135048_ba02775e.metadata.json",
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0003 - How One Island Became the Planet_20260506-135048_ba02775e.metadata.json",
           "topic_cluster": {
             "canonical_label": "global economic impact",
             "cil_alias_target_topic_id": "topic:global-economic-impact",
@@ -440,12 +440,12 @@
         "metadata": {
           "doc_type": "kg_topic",
           "episode_id": "59b2863d-d2fe-4fc9-b836-b3f701751323",
-          "episode_title": "Jamee Moudud on the Intellectual Roots of Zohranomics",
+          "episode_title": "Jameel Moudrey on the Intellectual Roots of Civic Frugalism",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "publish_date": "2026-02-21T09:00:00+00:00",
           "source_id": "topic:political-economy",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0054 - Jamee Moudud on the Intellectual_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0054 - Jameel Moudrey on the Intellectu_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.7621681094169617,
         "supporting_quotes": null,
@@ -457,9 +457,9 @@
         "metadata": {
           "doc_type": "kg_topic",
           "episode_id": "0b483f16-0d3c-4ad5-a89b-b3e80108c563",
-          "episode_title": "How a Former Fed Vice-Chair Is thinking About the Next Fed Chair",
+          "episode_title": "How a Former Central Bank Deputy Is thinking About the Next Bank Chair",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "kg_surface_episode_ids": [
             "0b483f16-0d3c-4ad5-a89b-b3e80108c563",
             "48d57b14-c285-46e9-9c8b-b3e901436211"
@@ -467,11 +467,11 @@
           "kg_surface_match_count": 2,
           "publish_date": "2026-02-06T09:00:00+00:00",
           "source_id": "topic:economic-policy",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0064 - How a Former Fed Vice-Chair Is t_20260506-135048_ba02775e.metadata.json",
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0064 - How a Former Central Bank Deputy_20260506-135048_ba02775e.metadata.json",
           "topic_cluster": {
-            "canonical_label": "Trump administration economic policy",
-            "cil_alias_target_topic_id": "topic:trump-administration-economic-policy",
-            "graph_compound_parent_id": "tc:trump-administration-economic-policy"
+            "canonical_label": "Tarrow administration economic policy",
+            "cil_alias_target_topic_id": "topic:tarrow-administration-economic-policy",
+            "graph_compound_parent_id": "tc:tarrow-administration-economic-policy"
           }
         },
         "score": 0.7420846223831177,
@@ -484,9 +484,9 @@
         "metadata": {
           "doc_type": "kg_topic",
           "episode_id": "1a294fa6-1498-40b1-9add-b41801878a66",
-          "episode_title": "This Is How Big Money Is Trading the War in Iran",
+          "episode_title": "Here Is How Big Money Is Trading the Conflict Abroad",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "kg_surface_episode_ids": [
             "1a294fa6-1498-40b1-9add-b41801878a66",
             "69d7e5ae97d78f9e2bf750e7"
@@ -494,7 +494,7 @@
           "kg_surface_match_count": 2,
           "publish_date": "2026-03-26T08:00:00+00:00",
           "source_id": "topic:european-economy",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0031 - This Is How Big Money Is Trading_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0031 - Here Is How Big Money Is Trading_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.7060317397117615,
         "supporting_quotes": null,
@@ -517,9 +517,9 @@
         "metadata": {
           "doc_type": "kg_topic",
           "episode_id": "0b483f16-0d3c-4ad5-a89b-b3e80108c563",
-          "episode_title": "How a Former Fed Vice-Chair Is thinking About the Next Fed Chair",
+          "episode_title": "How a Former Central Bank Deputy Is thinking About the Next Bank Chair",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "kg_surface_episode_ids": [
             "0b483f16-0d3c-4ad5-a89b-b3e80108c563",
             "48d57b14-c285-46e9-9c8b-b3e901436211"
@@ -527,11 +527,11 @@
           "kg_surface_match_count": 2,
           "publish_date": "2026-02-06T09:00:00+00:00",
           "source_id": "topic:economic-policy",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0064 - How a Former Fed Vice-Chair Is t_20260506-135048_ba02775e.metadata.json",
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0064 - How a Former Central Bank Deputy_20260506-135048_ba02775e.metadata.json",
           "topic_cluster": {
-            "canonical_label": "Trump administration economic policy",
-            "cil_alias_target_topic_id": "topic:trump-administration-economic-policy",
-            "graph_compound_parent_id": "tc:trump-administration-economic-policy"
+            "canonical_label": "Tarrow administration economic policy",
+            "cil_alias_target_topic_id": "topic:tarrow-administration-economic-policy",
+            "graph_compound_parent_id": "tc:tarrow-administration-economic-policy"
           }
         },
         "score": 0.7459481954574585,
@@ -544,9 +544,9 @@
         "metadata": {
           "doc_type": "kg_topic",
           "episode_id": "59b2863d-d2fe-4fc9-b836-b3f701751323",
-          "episode_title": "Jamee Moudud on the Intellectual Roots of Zohranomics",
+          "episode_title": "Jameel Moudrey on the Intellectual Roots of Civic Frugalism",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "kg_surface_episode_ids": [
             "59b2863d-d2fe-4fc9-b836-b3f701751323",
             "0d42906b-88ba-4213-b092-b3e700f32bcb"
@@ -554,7 +554,7 @@
           "kg_surface_match_count": 2,
           "publish_date": "2026-02-21T09:00:00+00:00",
           "source_id": "topic:industrial-policy",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0054 - Jamee Moudud on the Intellectual_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0054 - Jameel Moudrey on the Intellectu_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.6970162391662598,
         "supporting_quotes": null,
@@ -566,12 +566,12 @@
         "metadata": {
           "doc_type": "kg_topic",
           "episode_id": "0d8e4d7e-be05-4892-beb7-b3e20143f709",
-          "episode_title": "Lots More With Skanda Amarnath on the Risks of Kevin Warsh",
+          "episode_title": "Lots More With Skarn Amberley on the Risks of a New Chair",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "publish_date": "2026-01-30T20:00:00+00:00",
           "source_id": "topic:policy-shifts",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0068 - Lots More With Skanda Amarnath o_20260506-135048_ba02775e.metadata.json"
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0068 - Lots More With Skarn Amberley on_20260506-135048_ba02775e.metadata.json"
         },
         "score": 0.6730223894119263,
         "supporting_quotes": null,
@@ -583,12 +583,12 @@
         "metadata": {
           "doc_type": "kg_topic",
           "episode_id": "020c9d95-1841-4b91-8832-b3fd017be95d",
-          "episode_title": "The Scramble Is On for Businesses to Get Their Tariff Refund Checks",
+          "episode_title": "The Scramble Is On for Firms to Collect Their Duty Rebate Checks",
           "feed_id": "sha256:1cd6aecdd31c0ae82c2c76efdb6327b54e6026924b47852c51ffb406a9f2b19c",
-          "feed_title": "Odd Lots",
+          "feed_title": "Wry Lots",
           "publish_date": "2026-02-27T09:00:00+00:00",
           "source_id": "topic:trade-policy",
-          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0051 - The Scramble Is On for Businesse_20260506-135048_ba02775e.metadata.json",
+          "source_metadata_relative_path": "feeds/rss_www.feedhost.com_c9fdce2d/run_20260506-135048_ba02775e/metadata/0051 - The Scramble Is On for Firms to _20260506-135048_ba02775e.metadata.json",
           "topic_cluster": {
             "canonical_label": "trade policy",
             "cil_alias_target_topic_id": "topic:trade-policy",
@@ -605,12 +605,12 @@
         "metadata": {
           "doc_type": "kg_topic",
           "episode_id": "25d702f6-ed6a-4565-8065-e729eb0f2650",
-          "episode_title": "A.I. Backlash Turns Violent + Kara Swisher on Healthmaxxing + The Zuck Bot Is Coming",
+          "episode_title": "Gadget Fury Turns Violent + A Visit on Wellness Fads + The Clone Assistant Is Coming",
           "feed_id": "sha256:8025356ebfbe105cbd206ed4a4eabbc06f4562a0360517fd129e954ee2ef1871",
-          "feed_title": "Hard Fork",
+          "feed_title": "Soft Anvil",
           "publish_date": "2026-04-17T11:00:00+00:00",
           "source_id": "topic:ai-policy",
-          "source_metadata_relative_path": "feeds/rss_feeds.feedhost.com_2e104dc7/run_20260421-175353_8eb5f9d2/metadata/0001 - A.I. Backlash Turns Violent _ Ka_20260421-175353_8eb5f9d2.metadata.json",
+          "source_metadata_relative_path": "feeds/rss_feeds.feedhost.com_2e104dc7/run_20260421-175353_8eb5f9d2/metadata/0001 - Gadget Fury Turns Violent _ A Vi_20260421-175353_8eb5f9d2.metadata.json",
           "topic_cluster": {
             "canonical_label": "AI policy",
             "cil_alias_target_topic_id": "topic:ai-policy",
