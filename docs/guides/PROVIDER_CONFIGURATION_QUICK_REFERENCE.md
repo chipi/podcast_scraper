@@ -227,7 +227,7 @@ ner_model: en_core_web_trf  # spaCy model name. Needs an installed extension to 
 # Summarization settings (for local provider)
 generate_summaries: true
 summary_mode_id: ml_prod_authority_v1  # Optional. The default is ml_bart_led_autoresearch_v1 (bart-small + long-fast). This mode uses pegasus-cnn + long-fast (see RFC-044).
-summary_model: pegasus-cnn  # Transformers model alias. It wins over the default mode. A summary_mode_id you set wins over it, unless summary_mode_precedence is "config". Options: "pegasus-cnn", "bart-small", "bart-large", "fast", "pegasus", "long", "long-fast"
+summary_model: pegasus-cnn  # Transformers model alias. It wins over the default mode. Beside a summary_mode_id you set that picks a different model, the run stops unless summary_mode_precedence ("mode" or "config") says which wins. Options: "pegasus-cnn", "bart-small", "bart-large", "fast", "pegasus", "long", "long-fast"
 summary_device: cpu  # or "cuda", "mps"
 mps_exclusive: true  # Serialize GPU work on MPS to prevent memory contention (default: true)
 

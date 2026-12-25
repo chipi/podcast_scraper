@@ -136,18 +136,50 @@ class TestModelSelection(unittest.TestCase):
         self.assertEqual(reduce_model_name, "allenai/led-base-16384")
 
     def test_select_model_mode_id_does_not_override_explicit_models(self):
-        """By default, summary_mode_id overrides explicit models (precedence='mode')."""
+        """An explicit mode and an explicit model that pick different models are a config error
+        naming both settings (batch 4 item A13): neither silently replaces the other."""
+        from podcast_scraper.exceptions import ProviderConfigError
+
         cfg = create_test_config(
             summary_mode_id="ml_small_authority",
             summary_model="pegasus-cnn",
             summary_reduce_model="long",
         )
-        map_model_name = summarizer.select_summary_model(cfg)
-        reduce_model_name = summarizer.select_reduce_model(cfg, map_model_name)
+        with self.assertRaises(ProviderConfigError) as raised:
+            summarizer.select_summary_model(cfg)
+        self.assertIn("summary_mode_id", str(raised.exception))
+        self.assertIn("summary_model", str(raised.exception))
+        with self.assertRaises(ProviderConfigError) as raised:
+            summarizer.select_reduce_model(cfg, "facebook/bart-base")
+        self.assertIn("summary_mode_id", str(raised.exception))
+        self.assertIn("summary_reduce_model", str(raised.exception))
 
-        # Mode should win over explicit config when precedence is 'mode' (default).
+    def test_select_model_mode_and_model_naming_the_same_model_agree(self):
+        """Compared after aliases: dev.yaml's ml_small_authority with bart-small is one choice."""
+        cfg = create_test_config(
+            summary_mode_id="ml_small_authority",
+            summary_model="bart-small",
+            summary_reduce_model="long-fast",
+        )
+        map_model_name = summarizer.select_summary_model(cfg)
         self.assertEqual(map_model_name, "facebook/bart-base")
-        self.assertEqual(reduce_model_name, "allenai/led-base-16384")
+        self.assertEqual(
+            summarizer.select_reduce_model(cfg, map_model_name), "allenai/led-base-16384"
+        )
+
+    def test_select_model_explicit_precedence_mode_still_decides_quietly(self):
+        """With summary_mode_precedence set, the mode wins as documented, with no error."""
+        cfg = create_test_config(
+            summary_mode_id="ml_small_authority",
+            summary_mode_precedence="mode",
+            summary_model="pegasus-cnn",
+            summary_reduce_model="long",
+        )
+        map_model_name = summarizer.select_summary_model(cfg)
+        self.assertEqual(map_model_name, "facebook/bart-base")
+        self.assertEqual(
+            summarizer.select_reduce_model(cfg, map_model_name), "allenai/led-base-16384"
+        )
 
     def test_select_model_mode_precedence_config_allows_manual_override(self):
         """When precedence='config', explicit summary_model/summary_reduce_model override mode."""

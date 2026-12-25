@@ -13,6 +13,7 @@ from unittest.mock import MagicMock, Mock, patch
 import pytest
 
 from podcast_scraper import config
+from podcast_scraper.exceptions import ProviderConfigError
 from podcast_scraper.providers.ml import summarizer
 from podcast_scraper.providers.ml.model_registry import ModelRegistry
 
@@ -73,9 +74,23 @@ def test_no_explicit_model_keeps_the_default_mode() -> None:
     assert _selected(_cfg()) == (BART_BASE, LED_BASE)
 
 
-def test_an_explicit_mode_still_wins_over_an_explicit_model() -> None:
+def test_an_explicit_mode_and_a_different_explicit_model_are_refused() -> None:
+    """Two explicit choices that name different models: the run stops rather than quietly
+    dropping one (item 32). summary_mode_precedence decides it when the user sets it."""
     cfg = _cfg(summary_mode_id="ml_small_authority", summary_model="pegasus-cnn")
-    assert _selected(cfg) == (BART_BASE, LED_BASE)
+    with pytest.raises(ProviderConfigError) as raised:
+        _selected(cfg)
+    assert "summary_mode_id" in str(raised.value)
+    assert "summary_model" in str(raised.value)
+
+
+def test_a_mode_left_at_its_default_is_not_a_second_choice() -> None:
+    """Only a mode the user set can clash: an explicit model beside the default mode is refused by
+    nothing, whatever the default mode's model is."""
+    cfg = _cfg(summary_model="pegasus-cnn")
+    assert "summary_mode_id" not in cfg.model_fields_set
+    summarizer.refuse_a_second_model_choice(cfg, "summary_model", BART_BASE)
+    summarizer.refuse_a_second_model_choice(cfg, "summary_reduce_model", LED_BASE)
 
 
 def test_an_explicit_mode_precedence_still_wins_over_an_explicit_model() -> None:

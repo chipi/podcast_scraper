@@ -4030,8 +4030,9 @@ class Config(BaseModel):
         description=(
             "MAP-phase model for the transformers summary provider (an alias such as "
             "'pegasus-cnn' or a HuggingFace id); LLM providers read their own "
-            "<provider>_summary_model. It wins over the default mode; an explicitly set "
-            "summary_mode_id wins over it unless summary_mode_precedence is 'config'. With no "
+            "<provider>_summary_model. It wins over the default mode. Set beside an explicit "
+            "summary_mode_id that selects a different model, the run stops with a config error "
+            "unless summary_mode_precedence says which wins ('mode' or 'config'). With no "
             "mode and no model the map model is Pegasus-CNN, which is not production's: "
             "production's is the PROD mode's (PROD_DEFAULT_SUMMARY_MODE_ID)."
         ),

@@ -552,6 +552,41 @@ def effective_mode_precedence(cfg: Any) -> str:
     return precedence
 
 
+def refuse_a_second_model_choice(cfg: Any, setting: str, mode_model: str) -> None:
+    """Raise when an explicit ``summary_mode_id`` and an explicit ``setting`` pick different
+    models, compared after aliases (batch 4 item A13).
+
+    The mode used to win with no word, so a run asked for one model and loaded another. A set
+    ``summary_mode_precedence`` still decides quietly, as documented; a model or mode left at its
+    default is not a choice.
+    """
+    fields_set = getattr(cfg, "model_fields_set", None)
+    if not isinstance(fields_set, (set, frozenset)) or "summary_mode_precedence" in fields_set:
+        return
+    if "summary_mode_id" not in fields_set or setting not in fields_set:
+        return
+    key = getattr(cfg, setting, None)
+    if not key:
+        return
+    chosen = resolve_model_name(str(key))
+    if chosen == mode_model:
+        return
+    from ...exceptions import ProviderConfigError
+
+    raise ProviderConfigError(
+        message=(
+            f"summary_mode_id {cfg.summary_mode_id!r} selects {mode_model}, but {setting} "
+            f"{key!r} selects {chosen}"
+        ),
+        provider="MLProvider/Transformers",
+        config_key="summary_mode_id",
+        suggestion=(
+            f"Set only one of summary_mode_id and {setting}, or set summary_mode_precedence "
+            "('mode' or 'config') to say which wins"
+        ),
+    )
+
+
 def select_summary_model(cfg) -> str:
     """Select the MAP-phase model: the chunk summarizer.
 
@@ -576,13 +611,16 @@ def select_summary_model(cfg) -> str:
     if mode_id:
         try:
             mode = ModelRegistry.get_mode_configuration(str(mode_id))
-            return resolve_model_name(mode.map_model)
+            mode_model = resolve_model_name(mode.map_model)
         except ValueError as exc:
             logger.warning(
                 "summary_mode_id '%s' not found in registry, falling back to default models (%s)",
                 mode_id,
                 exc,
             )
+        else:
+            refuse_a_second_model_choice(cfg, "summary_model", mode_model)
+            return mode_model
 
     if cfg.summary_model:
         model_key = cast(str, cfg.summary_model)
@@ -619,7 +657,7 @@ def select_reduce_model(cfg, _default_model_name: str) -> str:
     if mode_id:
         try:
             mode = ModelRegistry.get_mode_configuration(str(mode_id))
-            return resolve_model_name(mode.reduce_model)
+            mode_reduce = resolve_model_name(mode.reduce_model)
         except ValueError as exc:
             logger.warning(
                 "summary_mode_id '%s' not found in registry, falling back to default reduce "
@@ -627,6 +665,9 @@ def select_reduce_model(cfg, _default_model_name: str) -> str:
                 mode_id,
                 exc,
             )
+        else:
+            refuse_a_second_model_choice(cfg, "summary_reduce_model", mode_reduce)
+            return mode_reduce
 
     if reduce_key:
         reduce_key = cast(str, reduce_key)
