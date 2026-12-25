@@ -9,8 +9,8 @@
   "properties": {
     "schema_version": {
       "type": "string",
-      "pattern": "^(1\\.(0|1|2)|2\\.(0|1))$",
-      "description": "KG artifact schema version (1.0 legacy, 1.1 descriptions, 1.2 canonical kind + person:/org: ids, 2.0 RFC-097 unified ontology — Person/Org/Podcast first-class + HAS_EPISODE + edge_class, 2.1 Object node — catch-all for named non-person non-organization referents, #2057)"
+      "pattern": "^2\\.(0|1)$",
+      "description": "KG artifact schema version: 2.0 (RFC-097 unified ontology — Person/Org/Podcast first-class + HAS_EPISODE + edge_class) or 2.1 (adds the Object node, the catch-all for a named referent that is neither a person nor an organization). 1.0, 1.1 and 1.2 are refused (ADR-101; migrations m0006 and m0008 upgrade them). 3.0 has its own schema, kg.v3.schema.json."
     },
     "episode_id": {
       "type": "string",
