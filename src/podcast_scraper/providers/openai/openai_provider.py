@@ -1843,7 +1843,10 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         if use_case is not None:
             return use_case.max_length if use_case.retry_when_cut else 0
         _system, user = _bullets_prompt_names(self._SUMMARY_PROMPT_NS)
-        return SUMMARY_BULLETS_REPLY_TOKENS if user == SUMMARY_BULLETS_PROMPT else 0
+        # Every namespace's bullets prompt falls back to the one shared template (DeepSeek's
+        # "deepseek/..." too), so the floor follows the name after the namespace.
+        same = user.split("/", 1)[1] == SUMMARY_BULLETS_PROMPT.split("/", 1)[1]
+        return SUMMARY_BULLETS_REPLY_TOKENS if same else 0
 
     def _fit_summary_prompts(
         self,

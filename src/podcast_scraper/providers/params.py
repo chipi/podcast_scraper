@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class SummarizationParams(BaseModel):
@@ -43,6 +43,10 @@ class SummarizationParams(BaseModel):
         ...     device="mps"
         ... )
     """
+
+    # A key it doesn't have fails by name, so a removed one (prompt, user_prompt, system_prompt)
+    # is not dropped silently.
+    model_config = ConfigDict(extra="forbid")
 
     model_name: str = Field(
         ...,
