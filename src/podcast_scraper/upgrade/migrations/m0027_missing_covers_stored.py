@@ -2,7 +2,7 @@
 
 The app serves artwork from our own store (``/api/app/artwork``), downscaled for every slot. A
 cover the pipeline did not store has no store path, so the app falls back to the feed host's URL —
-and nothing can downscale that: on prod (2026-10-08) "The China-Global South Podcast" cover, a
+and nothing can downscale that: on prod (2026-10-08) one show's cover, a
 3000x3000 PNG of 11.9 MB, went to every phone in full for a 116 px tile. It was never stored
 because the writer's size cap was 8 MB (now 32 MB).
 

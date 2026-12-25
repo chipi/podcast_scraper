@@ -534,7 +534,7 @@ class TailnetDgxWhisperTranscriptionProvider:
             logger.warning("DGX Whisper transcript is unpunctuated (%s); kept as is", reason)
             return first
         # The episode language's own prompt: the English one can push Whisper to translate, and
-        # without one a short non-English episode had no repair at all (RFI 10-09, French,
+        # without one a short non-English episode had no repair at all (a French feed's 10-09,
         # 2.0 sentence ends per 1,000 words; the window repair needs the rest punctuated).
         prompt = punctuation.window_prompt(language) if language else punctuation.PUNCTUATION_PROMPT
         if prompt is None:

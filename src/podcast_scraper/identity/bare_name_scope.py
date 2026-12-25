@@ -11,10 +11,10 @@ Measured on production (678 episodes, 14 feeds): 208 occurrences of 172 single-w
 Hand-checked examples of what they actually are:
 
     person:jensen  HOLLOW  no insights, topics, quotes or shows; the corpus itself annotates it
-                           "likely an unnamed/low-signal speaker", while `person:jensen-huang`
+                           "likely an unnamed/low-signal speaker", while `person:jensen-<surname>`
                            holds the real content
-    person:sam     POOLED  carries a stated position about *Samuel Moyn* (mandatory retirement),
-                           spans 2 feeds, while `person:sam-altman` exists separately
+    person:sam     POOLED  carries a stated position about *another Sam* (mandatory retirement),
+                           spans 2 feeds, while `person:sam-<surname>` exists separately
     person:alex    LOCAL   five positions from ONE episode, with `person:alex-mayassi` a
                            co-speaker in that same episode — and a different Alex in the other feed
 
@@ -118,16 +118,16 @@ def is_scoped_person_id(person_id: str) -> bool:
 def resolve_candidates(bare_id: str, episode_person_ids: Iterable[str]) -> List[str]:
     """Full-name ids in this episode whose token set is a SUPERSET of the bare token.
 
-    Token subset, not prefix, so a surname-only reference resolves too (`musk` is a token of
-    `elon-musk`). Prefix matching would catch the first-name half and silently miss the other.
+    Token subset, not prefix, so a surname-only reference resolves too (`<last>` is a token of
+    `<first>-<last>`). Prefix matching would catch the first-name half and silently miss the other.
 
     PLACEHOLDERS ARE EXCLUDED, and that exclusion is the whole point of this function rather
-    than an edge case. `person:unresolved-dario-ep-42` tokenises to
-    ``{unresolved, dario, ep, 42}``, which is a superset of `dario` — so without this it
+    than an edge case. `person:unresolved-<first>-ep-42` tokenises to
+    ``{unresolved, <first>, ep, 42}``, which is a superset of `<first>` — so without this it
     qualifies as a "full name", and a placeholder becomes a resolution TARGET. Two ways that
     goes wrong, both observed in production data (2026-08-26 audit):
 
-      * it REFUSES a correct heal. With `dario-amodei` alone there is one candidate and `dario`
+      * it REFUSES a correct heal. With `<first>-<last>` alone there is one candidate and `<first>`
         resolves to the real person. Add the placeholder and there are two, so the rule declines
         to guess and scopes instead — the real person is discarded by the presence of a
         placeholder that means nothing.
@@ -193,7 +193,7 @@ def rewrite_ids(payload: Mapping, id_map: Mapping[str, str]) -> Tuple[dict, int]
     """Apply *id_map* to a GI/KG artifact in a copy. Returns ``(new_payload, changes)``.
 
     MERGES nodes rather than relabelling them. Healing `person:sam` in an episode that already
-    contains `person:sam-altman` would otherwise produce two nodes sharing one id — a corrupt
+    contains `person:sam-<surname>` would otherwise produce two nodes sharing one id — a corrupt
     graph, and the trap that makes a naive rewrite unsafe. Edge endpoints and `speaker_id`
     properties are rewritten too, following the pattern `migrations/gil_kg_identity_migrations`
     established for the `speaker:` -> `person:` rename.
@@ -248,9 +248,9 @@ def rewrite_ids(payload: Mapping, id_map: Mapping[str, str]) -> Tuple[dict, int]
                 # ROLE IS THE EXCEPTION TO setdefault. The survivor usually HAS a role — the
                 # `mentioned` default — so folding only-what-is-missing threw away a stated
                 # `host`/`guest` carried by the duplicate, silently demoting a real speaker at the
-                # moment two ids for one human were reconciled. Found on a fresh ingest: The
-                # Journal's roster said `Ryan Knutson` was a host, the extractor emitted the ASR
-                # variant `Ryan Knudsen`, and uniting them produced a `mentioned` host.
+                # moment two ids for one human were reconciled. Found on a fresh ingest: one
+                # show's roster said `<First> <Last>` was a host, the extractor emitted the ASR
+                # variant of the surname, and uniting them produced a `mentioned` host.
                 #
                 # Same precedence `kg/pipeline._upgrade_person_role` and `_dedupe_nodes_by_id`
                 # already use (#2060): a stated speaking role beats `mentioned`, and one stated

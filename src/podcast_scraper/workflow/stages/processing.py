@@ -1708,7 +1708,7 @@ def process_processing_jobs_concurrent(  # noqa: C901
         loop_started_at = time.time()
         loop_budget_seconds = _processing_loop_budget_seconds(cfg, max_workers)
         # Per-EPISODE bound, distinct from the per-FEED budget above. 2026-09-23, prod #2097:
-        # "Kubernetes and retiring at the top with Kelsey Hightower" finished summarisation
+        # one episode finished summarisation
         # (930s) then burned a full core for 90 minutes without emitting one line, and because
         # nothing bounded the individual future, its seven healthy siblings' feed sat blocked
         # behind it until the 4h feed budget fired. `timeout_context` around the episode's own
@@ -2223,8 +2223,8 @@ def process_processing_jobs_concurrent(  # noqa: C901
             # only other producer of this exception class, ``with_timeout``, has no callers.
             #
             # Marking the episode failed here was therefore untrue, and it was expensive. On the
-            # acceptance run the two episodes whose GI exceeded 1200s — Dwarkesh (1529s) and
-            # Latent Space (1209s) — were recorded ``failed @ summarization`` while their
+            # acceptance run the two episodes whose GI exceeded 1200s — one (1529s) and
+            # another (1209s) — were recorded ``failed @ summarization`` while their
             # artifacts were complete and valid on disk (summary schema_status=valid, 114 and 54
             # insights, 26 KG nodes each). ``_pipeline_return_episode_count`` then counted zero
             # ok episodes, so both feeds reported ``episodes_processed: 0`` with ``ok: true``,

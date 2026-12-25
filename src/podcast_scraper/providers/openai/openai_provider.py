@@ -1626,7 +1626,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         voice of the whole episode and passes more. ``stage`` labels the call's cost and trace.
 
         `detect_speakers` is asked who speaks BEFORE the audio is downloaded, so it can only answer
-        from show notes and returns the people an episode is ABOUT (that is how Elon Musk became a
+        from show notes and returns the people an episode is ABOUT (that is how a CEO became a
         speaker, #876). The resolver asks the same model the same question AFTER diarization, with
         each voice's own words in hand — and that needs a plain completion, not a task method whose
         prompt is baked in.
@@ -1784,7 +1784,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
 
             raw, finish_reason, parsed = _attempt()
             # A reply that is not valid JSON gets ONE fresh attempt: a single dropped "},{" in a
-            # complete 6 KB reply cost "How to Run an Institution in an Anti-Institution Era" its
+            # complete 6 KB reply cost one episode its
             # whole KG (2026-10-03), and such replies have extracted cleanly when re-asked.
             if parsed is None and raw:
                 logger.warning(

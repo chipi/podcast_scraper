@@ -95,8 +95,8 @@ def is_scoped_placeholder_person_id(person_id: Optional[str]) -> bool:
 
     The counterpart to :func:`is_bare_speaker_label` on the ID side. A numbered discriminator is
     matched by shape; a role discriminator is matched against :data:`ROLE_LABEL_SLUGS` rather
-    than a wildcard, because ``person:speaker-john-knight`` is a real person named "Speaker John
-    Knight" and must not be swept up.
+    than a wildcard, because ``person:speaker-<first>-<last>`` is a real person, "Speaker <First>
+    <Last>" and must not be swept up.
     """
     if not person_id:
         return False
@@ -459,8 +459,8 @@ def person_node_id(display_name: str, episode_id: Optional[str] = None) -> str:
         return _scoped_speaker_person_id(base, episode_id)
     # The id drops a leading title, exactly as `person_id` / `entity_node_id` do: this was the one
     # minting path that slugified the display name raw, so the GI speaker path wrote
-    # person:professor-hannah-fry beside the KG's person:hannah-fry for the same person (prod
-    # verify 0010/0017 after the 2026-10-03 deepen runs, Google DeepMind and StarTalk).
+    # person:professor-<name> beside the KG's person:<name> for the same person (prod
+    # verify 0010/0017 after the 2026-10-03 deepen runs, on two shows).
     base = person_identity_name(base) or base
     try:
         slug = canonical_slugify(base)

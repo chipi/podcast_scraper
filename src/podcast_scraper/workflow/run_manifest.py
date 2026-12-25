@@ -138,9 +138,9 @@ def _get_git_info() -> tuple[Optional[str], Optional[str], bool]:
 
     Observed 2026-08-16 in a 14-episode acceptance run, where a commit landed mid-run::
 
-        15:27:17  e055286   NVIDIA
-        15:35:20  e055286   a16z
-        15:40:03  2ceb653   Hard Fork     <- stamped with a commit made mid-run
+        15:27:17  e055286   Show A
+        15:35:20  e055286   Show B
+        15:40:03  2ceb653   Show C        <- stamped with a commit made mid-run
 
     All four episodes were executed by e055286's code; the fourth manifest's SHA was false. In
     production the same thing happens whenever a deploy lands during a corpus pass, which takes

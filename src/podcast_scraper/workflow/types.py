@@ -46,7 +46,7 @@ class HostDetectionResult(NamedTuple):
     heuristics: Optional[Dict[str, Any]]
     speaker_detector: Any = None  # Stage 3: Optional SpeakerDetector instance
     #: The FEED's title, carried so per-episode detection can refuse a host that is really the
-    #: show ("Planet Money is joined by..."). Defaulted: every existing construction site is
+    #: show ("<Show> is joined by..."). Defaulted: every existing construction site is
     #: unaffected, and a missing title simply means that particular guard has no opinion — the
     #: same contract `names_the_show` already has.
     feed_title: Optional[str] = None
@@ -60,7 +60,7 @@ class HostDetectionResult(NamedTuple):
     kind_votes: Any = None
     #: The FEED's declared language, carried so the per-episode host pool is person-checked with
     #: that language's reject vocabulary as well as English's — the descriptions it reads are never
-    #: translated, so "Anfitrión Miguel" arrives in Spanish. ``None`` = English only, as before.
+    #: translated, so "Anfitrión <Name>" arrives in Spanish. ``None`` = English only, as before.
     language: Optional[str] = None
 
 

@@ -164,8 +164,8 @@ def _audio_sec_for_transcription_job(
     The two measured fallbacks exist because this used to be publisher-metadata-only, so a feed
     that omits ``itunes:duration`` produced ``audio_sec=null`` AND ``duration_seconds=0`` for
     every episode — the same hole twice, since both read this. Observed 2026-09-11 on the Batch C
-    class-A scout: Ottoman History Podcast publishes NO duration tag on any of its 124 items, and
-    Disrupting Japan is missing it on 7 of 266 — including, by luck, the newest, which is exactly
+    class-A scout: one feed publishes NO duration tag on any of its 124 items, and
+    another is missing it on 7 of 266 — including, by luck, the newest, which is exactly
     what an ``episode_order=newest max_episodes=1`` probe fetches.
 
     This is not cosmetic: batch sizing divides by mean audio length, so a feed reporting 0 looks
@@ -3258,8 +3258,8 @@ def _existing_transcript_for(
         #
         # 2026-09-23, prod #2097 batch: the glob fired 16 times and left 10 serving episodes
         # carrying another episode's transcript, with `gi.json` and `kg.json` rewritten from the
-        # wrong words — e.g. "Pax Silica: Inside the Trump Administration's Tech Strategy" was
-        # handed `0010 - Re-engineering the Semiconductor Supply Chain` and published Intel's CEO
+        # wrong words — e.g. one episode was
+        # handed another `0010 - …` episode's transcript and published that episode's guest
         # as its speaker. Nine of those ten HAD their own transcript elsewhere in the corpus; the
         # glob did not look for it, it looked for the number.
         #
@@ -3349,7 +3349,7 @@ def _existing_transcript_for(
 
 
 # A line prefix that is a SPEAKER label, not prose: `SPEAKER_07`, or a short run of capitalised
-# name tokens (`Joel Salinas`, `Cobus van Staden`). Measured on 2,071 real cleaned transcripts: LLM
+# name tokens (`First Last`, `First van Last`). Measured on 2,071 real cleaned transcripts: LLM
 # cleaners write prose with colons ("So, to recap: …", "One food scientist stuck with me: …"), and
 # reading those as labels would have removed 569 files that name nobody.
 # "First: …", "Second: …" — an LLM cleaner's enumeration, not a speaker (7 of the 2,071 files).
@@ -3537,9 +3537,9 @@ def _refetch_and_reparse_transcript(
     GPU rediscovering speaker boundaries the publisher already handed us — and on a feed that ships
     real names rather than ``Speaker N``, it throws those away.
 
-    THE FORMAT IS CHOSEN BY RESULT, NOT BY MIME TYPE. A feed often offers several (Odd Lots: srt,
-    text/plain, vtt; In Moscow's Shadows: json, srt, html, vtt) and only some carry speakers — in
-    In Moscow's Shadows' SRT the ``MG:`` prefix appears on the first cue and nowhere else. Guessing
+    THE FORMAT IS CHOSEN BY RESULT, NOT BY MIME TYPE. A feed often offers several (one: srt,
+    text/plain, vtt; another: json, srt, html, vtt) and only some carry speakers — in
+    the second one's SRT the ``MG:`` prefix appears on the first cue and nowhere else. Guessing
     from the type would pick wrong; parsing each candidate and keeping the first that yields two or
     more distinct speakers cannot.
     """
@@ -5331,7 +5331,7 @@ def transcript_route_skip_existing(
     """The skip-existing decision for an episode whose publisher serves a transcript.
 
     ``rederive_only``: the existing transcript is that stage's INPUT. Measured on prod
-    2026-09-28: a feed-scoped rederive_only over 50 Odd Lots episodes re-derived 2 and skipped
+    2026-09-28: a feed-scoped rederive_only over 50 episodes of one show re-derived 2 and skipped
     48 — every ``direct_download`` episode came through here and was dropped, so 48 stale KGs
     survived a run that exited 0. The reuse glob below is RUN-LOCAL, and under corpus layout
     every run gets a fresh run dir, so it cannot serve rederive; the caller resolves the
@@ -5783,7 +5783,7 @@ def process_transcript_download(
         # can fall through to the transcription path rather than treat it as a failed download.
         # "SEPARATES TURNS" MEANS MORE THAN ONE VOICE, not merely that a label exists. A file
         # tagging every cue `<v MG>` carries one voice, which is correct for a monologue and
-        # useless for an interview — and In Moscow's Shadows does exactly that on some episodes
+        # useless for an interview — and one show does exactly that on some episodes
         # while carrying none at all on others, so this is per-episode, never per-feed.
         #
         # A single-voice transcript is accepted anyway when the roster can place that voice: one
@@ -5921,7 +5921,7 @@ def process_transcript_download(
 
     # #1975: refuse to store a payload we cannot turn into text. Only .vtt/.srt are parsed (above)
     # and plain text is usable as-is; .html and .json are CONTAINERS whose markup reaches the model
-    # verbatim. In Moscow's Shadows ep. 261 stored a 372,532-char Buzzsprout transcript *viewer
+    # verbatim. One show's ep. 261 stored a 372,532-char Buzzsprout transcript *viewer
     # page* as its transcript — ~7.9x bloat that is markup, not speech — which then blew both the
     # 32,768-token context window and the 150,000-char quote budget on every LLM read, and produced
     # a §5i score measuring the model's ability to read HTML soup.
@@ -5999,7 +5999,7 @@ def process_episode_download(
     # first for every stage, so on a feed that publishes its own transcript `relabel_only`,
     # `rediarize_only` and `retranscript_only` downloaded it afresh into a NEW run directory and
     # never reached `_maybe_dispatch_reprocess_stage` — the repair was a silent re-ingest that
-    # exited 0. Found running `retranscript_only` on one Odd Lots episode: a second copy of the
+    # exited 0. Found running `retranscript_only` on one episode: a second copy of the
     # episode appeared as `0001` in a new run, and the stored transcript was untouched.
     # `rederive_only` works from the on-disk transcript by definition, so it is skipped too — which
     # is the predicate `STAGES_REUSING_ON_DISK_ARTIFACTS` names. This used to read

@@ -55,8 +55,8 @@ def normalize_name_for_match(name: str) -> str:
 
 
 # --- Nickname equivalence (ADR-139 / ADR-130) -----------------------------------------------------
-# Given-name variants an ASR renders as spoken ("I'm Rich Gelfond") that a feed states formally
-# ("Richard Gelfond"). Edit distance alone misses these — "rich"→"richard" is 3 edits — so a table
+# Given-name variants an ASR renders as spoken ("I'm Rich <Surname>") that a feed states formally
+# ("Richard <Surname>"). Edit distance alone misses these — "rich"→"richard" is 3 edits — so a table
 # is required. Bidirectional: every member of a group matches every other. Kept deliberately small
 # and high-confidence; a wrong nickname bind is worse than an unnamed voice (#876), so speculative
 # entries are excluded.

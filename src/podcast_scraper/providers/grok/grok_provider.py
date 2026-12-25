@@ -607,7 +607,7 @@ class GrokProvider(ExtensibleProvider):
         """One prompt in, one JSON answer out — the generic call the speaker resolver needs.
 
         `detect_speakers` is asked who speaks BEFORE the audio is downloaded, so it can only answer
-        from show notes and returns the people an episode is ABOUT (that is how Elon Musk became a
+        from show notes and returns the people an episode is ABOUT (that is how a CEO became a
         speaker, #876). The resolver asks the same model the same question AFTER diarization, with
         each voice's own words in hand — and that needs a plain completion, not a task method whose
         prompt is baked in.

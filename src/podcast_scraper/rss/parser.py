@@ -217,8 +217,8 @@ def choose_transcript_url(
     """Choose the best transcript URL from candidates based on preferred types.
 
     With no explicit ``prefer_types`` this used to return ``candidates[0]`` — document order,
-    which is the publisher's choice and not ours. Buzzsprout lists ``text/html`` first, so In
-    Moscow's Shadows episode 261 stored its 372,532-char transcript *viewer page* as the
+    which is the publisher's choice and not ours. Buzzsprout lists ``text/html`` first, so one
+    show's episode 261 stored its 372,532-char transcript *viewer page* as the
     transcript: ~7.9x bloat that is markup, not speech. Every LLM read of that episode then blew
     both the 32,768-token context window and the 150,000-char quote budget, and its §5i score
     (``both=0``) measured the model's ability to read HTML soup rather than the show (#1975).
@@ -845,8 +845,8 @@ def extract_episode_authors(item: ET.Element) -> List[str]:
 
 #: Podcasting 2.0 namespace (``<podcast:person role="host">``).
 _PODCAST_NS = "https://podcastindex.org/namespace/1.0"
-#: A byline names several people: "Carla Zane, Lucia Lemos & Kayla Robson", "EconTalk: Russ
-#: Roberts".
+#: A byline names several people: "Carla Zane, Lucia Lemos & Kayla Robson", "<Show>: <First>
+#: <Last>".
 _BYLINE_SPLIT = re.compile(r"\s*(?:,|;|&|:|\band\b)\s*")
 
 

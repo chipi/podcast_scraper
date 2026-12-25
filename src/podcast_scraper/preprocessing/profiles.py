@@ -108,7 +108,7 @@ def apply_profile_with_stats(text: str, profile_id: str) -> Tuple[str, Dict[str,
     if profile_id in ("cleaning_v4", "cleaning_v5"):
         # cleaning_v5 is cleaning_v4 WITHOUT anonymize_speakers. Same steps otherwise.
         #
-        # v4 rewrites "Kevin Roose:" to "A:", and that is CORRECT for the task it was built for:
+        # v4 rewrites "<First> <Last>:" to "A:", and that is CORRECT for the task it was built for:
         # summarisation, where it cut the speaker-name leak rate from 80% to <10% (models were
         # copying "Maya:" straight into the summary). Nothing is wrong with v4.
         #
@@ -417,7 +417,7 @@ def _cleaning_v4(text: str) -> str:
 def _cleaning_v5(text: str) -> str:
     """cleaning_v4, but the speakers keep their names.
 
-    v4 anonymises ("Kevin Roose:" -> "A:") and that is right for SUMMARISATION, which is what it was
+    v4 anonymises ("<Name>:" -> "A:") and that is right for SUMMARISATION, which is what it was
     built for: it cut the speaker-name leak rate from 80% to <10%, because models were copying
     "Maya:" straight into the summary. v4 is not broken and is not changed here.
 

@@ -44,8 +44,8 @@ def names_the_same_episode(meta_stem: str, transcript_stem: str) -> bool:
     they are the same episode.
 
     A PLAIN EQUALITY TEST IS WRONG AND THE NUMBER IT PRODUCES IS WRONG. It called 128 episodes
-    mispaired that are not — ``0006 - This Funding Model is Helping Fi_<guid>`` against ``0006 -
-    This Funding Model is Helping Fight Climate Change_<guid>`` — which is how #2082's headline
+    mispaired that are not — ``0006 - <a title cut at 32 characters>_<guid>`` against ``0006 -
+    <the same title, whole>_<guid>`` — which is how #2082's headline
     was 275 instead of 147. Measured on the 2026-09-20 snapshot: 280 of 2,298 records have a
     pointer stem that differs from the metadata stem, and this test clears all but the real ones.
 

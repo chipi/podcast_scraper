@@ -611,7 +611,7 @@ def get_corpus_graph(
 
     ``canonicalize_entities`` (default True — the production path) builds the
     cross-episode entity canonical map (#852) from the corpus and applies it so
-    spelling variants (`Tracy`/`Tracey Alloway`) collapse to one node. The map is
+    spelling variants (a first name and its variant spelling) collapse to one node. The map is
     derived deterministically from ``corpus_dir``, so it stays out of the cache key.
     Pass False for a faithful artifact union.
 

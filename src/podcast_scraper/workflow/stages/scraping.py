@@ -775,7 +775,7 @@ def _reprocess_existing_episodes(
         elif getattr(cfg, "transcribe_missing", False):
             # A run that WILL transcribe does not need an existing transcript — it is about to
             # create one. Printing "SKIPPED" here was wrong, observed 2026-09-24: the repair
-            # probe logged SKIPPED for "What's Going On With Lettuce?" and then downloaded
+            # probe logged SKIPPED for one episode and then downloaded
             # media, ran ASR and wrote a correct transcript.
             _resolution = "no transcript on disk — will be transcribed by this run"
         else:

@@ -42,9 +42,9 @@ def slugify(text: str) -> str:
     return text
 
 
-#: Post-nominal CREDENTIALS. Not part of a name: `Peter Attia, MD` is the same man as
-#: `Peter Attia`, and minting `person:peter-attia-md` beside `person:peter-attia` is two KG nodes
-#: for one human. Measured on 400 sampled prod episodes: The Peter Attia Drive carries the pair on
+#: Post-nominal CREDENTIALS. Not part of a name: `<Name>, MD` is the same person as
+#: `<Name>`, and minting `person:<name>-md` beside `person:<name>` is two KG nodes
+#: for one human. Measured on 400 sampled prod episodes: one show carries the pair on
 #: four of them.
 CREDENTIAL_SUFFIXES = frozenset(
     {
@@ -77,7 +77,7 @@ CREDENTIAL_SUFFIXES = frozenset(
 #: these are only removed here, from a name of three or more words.
 _SILK = frozenset({"sc", "qc"})
 
-#: Credentials stripped even WITHOUT a comma (`Paul Hoffman SC`, BizNews 2026-10-10), but only when
+#: Credentials stripped even WITHOUT a comma (`<Name> SC`, one feed, 2026-10-10), but only when
 #: written in capitals (`PhD` style for the doctorates). Short words that are also names or English
 #: words (`Do`, `Ma`, `Ba`, `Pe`) are excluded: `Yo-Yo Ma` must keep his surname.
 _BARE_CREDENTIALS = (CREDENTIAL_SUFFIXES | _SILK) - {"do", "ma", "ba", "pe", "msc", "bsc"}
@@ -105,14 +105,14 @@ def letters_or_digits_at_the_edges(name: str) -> str:
     """A name starts and ends with a LETTER OR A DIGIT; nothing else is part of it.
 
     Stated as the rule rather than a list of characters to strip, because the list was always
-    going to be incomplete — `Aaron Levie)` (show-notes name cut at a bracket) and `Peter Attia,`
+    going to be incomplete — `<Name>)` (show-notes name cut at a bracket) and `<Name>,`
     (credential removed, punctuation left behind) are one defect reached two ways, and each
     leftover mark mints a separate person id from the clean spelling elsewhere.
 
     Digits are admitted so a regnal or generational number survives (`Louis 14`). Internal
     punctuation is untouched: `John F. Kennedy`, `Anne-Marie Slaughter`, `O'Neill`.
 
-    A CLOSING BRACKET IS JUNK ONLY WHEN IT IS UNMATCHED. `Aaron Levie)` is a name cut at a
+    A CLOSING BRACKET IS JUNK ONLY WHEN IT IS UNMATCHED. `<Name>)` is a name cut at a
     bracket; `Empress Elisabeth (Sisi)` is a name that CONTAINS one, and stripping its final `)`
     left `Empress Elisabeth (Sisi` — a corrupt spelling, worse than the input, and one this
     function would then have published everywhere. Measured on the 2,257-episode production
@@ -141,8 +141,8 @@ def canonical_person_name(name: str) -> str:
 
     Applied both where a name is published (the roster) and where its node id is minted, because
     normalising in only one of those places is what produced the duplicate it is meant to remove:
-    the roster could tidy `Peter Attia, MD` to `Peter Attia` while any other writer minting an id
-    from the raw string still created `person:peter-attia-md` beside it.
+    the roster could tidy `<Name>, MD` to `<Name>` while any other writer minting an id
+    from the raw string still created `person:<name>-md` beside it.
     """
     cleaned = letters_or_digits_at_the_edges(" ".join((name or "").split()))
     while "," in cleaned:
@@ -159,11 +159,11 @@ def canonical_person_name(name: str) -> str:
 def person_identity_name(name: str) -> str:
     """The name a person's ID is minted from: the canonical name without a leading title.
 
-    The same person with and without a title was two people: "Professor Hannah Fry" and
-    "Hannah Fry" minted person:professor-hannah-fry beside person:hannah-fry (Google DeepMind,
+    The same person with and without a title was two people: "Professor <Name>" and
+    "<Name>" minted person:professor-<name> beside person:<name> (one show,
     2026-10-02; 7 such splits on prod, 52 titled names waiting to split). The title stays in the
-    DISPLAY name (``canonical_person_name``) — "Dr. Adam Rodman" is published as stated — and is
-    dropped only for identity, and only when at least two words remain ("Lord Kinnock" keeps its
+    DISPLAY name (``canonical_person_name``) — "Dr. <Name>" is published as stated — and is
+    dropped only for identity, and only when at least two words remain ("Lord <Surname>" keeps its
     only identifier).
     """
     tokens = (canonical_person_name(name) or "").split()

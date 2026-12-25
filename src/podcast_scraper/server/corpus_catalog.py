@@ -452,7 +452,7 @@ class CatalogEpisodeRow:
     #: The item's ``podcast:alternateEnclosure`` list (RFC-136 typed fields) as JSON, or None.
     episode_alternates_json: Optional[str] = None
     #: The enclosure's MIME type (``content.media_type``), or None: ``video/*`` when the episode's
-    #: only file is a video (PRD-049 FR1; Round Table China).
+    #: only file is a video (PRD-049 FR1; one show).
     episode_media_type: Optional[str] = None
     #: The full publish instant, ISO 8601 UTC with ``Z`` (``publish_date`` is its UTC day), or
     #: None when the metadata stores no time of day (operator, 2026-11-26: UTC in the data, local

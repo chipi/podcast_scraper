@@ -478,7 +478,7 @@ def existing_transcript_path_in_corpus(episode: Any, corpus_root: str) -> Option
     # was, so the newest copy of the episode sits alone in a run with an empty `transcripts/`.
     # Resolving to that copy and stopping made `rederive_only` refuse an episode whose transcript is
     # on disk two directories away: "found metadata but no transcript file" (#2075, measured on
-    # Ground Truths after a relabel). Every other run holding this episode is searched before giving
+    # one show after a relabel). Every other run holding this episode is searched before giving
     # up, newest first.
     guid = _episode_guid(episode)
     if guid:
@@ -558,8 +558,8 @@ def _transcript_named_by_pointer(meta_abs: Path, base: str, transcripts_dir: Pat
 
     THE EXACT-STEM LOOKUP MISSES WHENEVER THE TITLE WAS TRUNCATED. The metadata filename cuts the
     title at ``WHISPER_TITLE_MAX_CHARS``; the transcript filename does not. So
-    ``0004 - The Tungsten Market Is Warning o_<run>.metadata.json`` sits beside
-    ``0004 - The Tungsten Market Is Warning of an Upcoming War_<run>.txt`` and the exact stem finds
+    ``0004 - <a title cut at 32 characters>_<run>.metadata.json`` sits beside
+    ``0004 - <the same title, whole>_<run>.txt`` and the exact stem finds
     nothing. Measured on prod 2026-09-29: 167 of 2,002 served episodes, every one with its
     transcript on disk and ``rederive_only`` refusing it as "found metadata but no transcript".
 

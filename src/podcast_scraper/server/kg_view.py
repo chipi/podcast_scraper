@@ -128,7 +128,7 @@ def entities_from_kg(
             # thing, and filtering it here was wrong. A single-token name identifies one person
             # within an episode and nobody globally, which is why the id is scoped and why
             # corpus-scope surfaces exclude it — that reasoning is untouched. But THIS surface is
-            # one episode's own card, where "Twiggy" is not under-specified at all: she is the
+            # one episode's own card, where the first name is not under-specified at all: she is the
             # guest. The rule was defending a corpus-wide invariant on an episode-scoped surface,
             # and the cost was hiding the guest on the page where the guest matters most.
             #

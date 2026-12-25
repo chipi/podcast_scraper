@@ -740,8 +740,8 @@ def build_person_card(
 
     A person joined by the identity build is one card under the canonical id: the index holds the
     episodes under it (``kg_index.person_canonical_of``), a written id answers the canonical's
-    card, and the articles are those naming any id of the group (prod: ``person:zohran-mamdani``
-    in news, joined to the podcast's "Zoran Mamdani")."""
+    card, and the articles are those naming any id of the group (prod: a person's id
+    in news, joined to the podcast's misspelling of the name)."""
     index = get_kg_index(root, viewer=viewer)
     group = index.group(person_id)
     person_id = group[0]

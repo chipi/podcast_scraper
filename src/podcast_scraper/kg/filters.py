@@ -223,7 +223,7 @@ def repair_entity_kind(
 #
 # The KG LLM frequently emits the SAME real entity under two spellings in one
 # episode (often the transcript's literal form AND the real-world-correct name),
-# e.g. "Burne Hobart" + "Byrne Hobart". Topic normalization (#652) dedupes by
+# e.g. a garbled surname + the corrected one. Topic normalization (#652) dedupes by
 # exact normalized-form equality, which cannot collapse spelling variants. This
 # is the deterministic safety net: a conservative, entity-type-aware, within-
 # episode merge. The extraction prompt (#851 primary) is responsible for the

@@ -57,7 +57,7 @@ def feed_dir_for_run(run_dir: Path) -> Optional[Path]:
 
 
 def _authors(raw: Any) -> List[str]:
-    # Stored as a list, or (older writers) as the str() of one: "['Dan Shipper']".
+    # Stored as a list, or (older writers) as the str() of one: "['<Name>']".
     if isinstance(raw, list):
         return [str(a) for a in raw if a]
     if isinstance(raw, str) and raw.strip():

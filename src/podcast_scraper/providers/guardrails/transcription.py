@@ -24,7 +24,7 @@ _WORDS_PER_SEC_ESTIMATE = 2.5
 _LENGTH_FLOOR_FRACTION = 0.5
 
 # Chinese and Japanese are written without spaces between words, so split() reads a full transcript
-# as a few hundred "words": ChinaTalk's 中文版 episode (c18f57c6, 3816 s) failed the floor every
+# as a few hundred "words": one show's 中文版 episode (c18f57c6, 3816 s) failed the floor every
 # night with 21,749 characters of Chinese, before the language guard could refuse it. Each of these
 # characters counts as a word here.
 _UNSPACED_SCRIPT = re.compile(r"[぀-ヿ㐀-䶿一-鿿豈-﫿]")

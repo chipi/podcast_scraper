@@ -1335,8 +1335,8 @@ def _has_paired_first_name(
 ) -> bool:
     """Check if a last name is paired with a first name in extracted entities (Issue #387).
 
-    This helps validate that a last name match is legitimate - if we see "Kevin Warsh"
-    in extracted entities and "Walsh" in summary, we can check if "Warsh" appears
+    This helps validate that a last name match is legitimate - if we see "<First> <Surname>"
+    in extracted entities and a misspelt surname in summary, we can check if the surname appears
     with "Kevin" elsewhere to confirm it's the same person.
 
     Args:
@@ -1487,7 +1487,7 @@ def _check_entity_consistency(
 
     Updated to use normalization and fuzzy matching with constraints.
     Only flags zero-evidence entities (entities with no match at all) as high severity.
-    Normalization issues (like "Warsh" vs "Walsh") are not flagged as mismatches.
+    Normalization issues (a surname and its misspelling) are not flagged as mismatches.
 
     Args:
         extracted_entities: List of extracted entity names (from speaker detection)

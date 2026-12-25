@@ -3,10 +3,10 @@
 ``cost_soft_cap_usd_per_run`` is checked against MODELLED cost, which is dominated by
 transcription minutes. So a flat episode count means completely different things per feed:
 
-    The a16z Show            49 min median  ->  ~28 episodes per safe window
-    Dwarkesh / Pragmatic Eng 85-87 min      ->  ~16
-    Lenny's / Ideas of India 92-93 min      ->  ~15
-    Latent Space             ~75 min        ->  ~18   (measured: 15 eps = $5.64)
+    Show A                   49 min median  ->  ~28 episodes per safe window
+    Shows B and C            85-87 min      ->  ~16
+    Shows D and E            92-93 min      ->  ~15
+    Show F                   ~75 min        ->  ~18   (measured: 15 eps = $5.64)
 
 This is not a tuning nicety. Tripping the cap is what caused **both** the G1 silent wedge and
 the G2 executor crash (#1620) — long-form feeds blew the cap on a window size that was

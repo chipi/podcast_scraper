@@ -555,7 +555,7 @@ def build_artifact(
     nodes, edges = _collapse_persons_named_as_orgs(nodes, edges)
     nodes = _dedupe_nodes_by_id(nodes)
     # The same name-vs-slug collision mints a second MENTIONS edge with each second node
-    # ("Dr. Jade McGlynn" from the speakers, "Jade McGlynn" from the transcript). Folding the
+    # ("Dr. <First> <Last>" from the speakers, "<First> <Last>" from the transcript). Folding the
     # nodes leaves both edges; an exact duplicate edge then failed migration verifies (prod,
     # 2026-10-12).
     edges = _dedupe_edges(edges)
@@ -580,13 +580,13 @@ def _collapse_persons_named_as_orgs(
 ) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """A MENTIONED Person with exactly an Organization's name in the same KG is that organization.
 
-    The extractor sometimes types one name both ways in one episode -- "Africa Tech Summit" as
-    ``org:africa-tech-summit`` AND ``person:africa-tech-summit``. The Person then reaches GI as a
+    The extractor sometimes types one name both ways in one episode -- a show's name as
+    ``org:<slug>`` AND ``person:<slug>``. The Person then reaches GI as a
     ``MENTIONS_PERSON`` target and the person surfaces as a "person" (m0012's verify flagged it on
     2026-10-05 after an enrich-edges pass re-copied it). Measured on the prod corpus (2026-10-06):
     34 of 2,766 KGs carry such a collision, across 7 names, every one an organization or a show
-    (Machine Learning Street, Trivium China, Africa Tech Summit, Carnegie India, Andreessen
-    Horowitz, Conversations with Tyler, China Daily) -- no person among them.
+    (each the name of a show, or of the company or publisher behind one, as the measured
+    run listed them) -- no person among them.
 
     Only ``mentioned`` Persons: a host/guest is a voice somebody resolved, and an org-named speaker
     is the speaker guards' business, not a typing slip to merge away.
@@ -744,8 +744,8 @@ def _typed_person_org_node(
     ek: str = _normalize_entity_kind(entity_kind)
     if ek == ENTITY_KIND_PERSON:
         # The id is minted from the canonical spelling (`entity_node_id`); the PUBLISHED name must
-        # be the same one, or every rebuild re-writes what m0010 cleaned (`Donald Trump Jr.`,
-        # `Aaron Levie)` on KGs written after it ran — #2130).
+        # be the same one, or every rebuild re-writes what m0010 cleaned (a `Jr.` suffix,
+        # a name cut at a bracket on KGs written after it ran — #2130).
         name_s = canonical_person_name(name_s) or name_s
     # No `.get` default that says Person: `_normalize_entity_kind` only ever returns a member of
     # ENTITY_KINDS, all three of which are mapped. A default here would silently re-introduce the

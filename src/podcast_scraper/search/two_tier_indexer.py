@@ -227,8 +227,8 @@ def _dedupe_rows_by_id(tier: str, buf: List) -> None:
 
     LanceDB's merge_insert REFUSES a batch where two source rows share one target id
     ("Ambiguous merge inserts are prohibited") — and that refusal aborted the ENTIRE corpus
-    reindex on 2026-08-26: one KG artifact carried a person node twice ("David Clark" /
-    "David Clark)", same slug) and ``episodes_scanned`` read 0 for all 678 episodes. A
+    reindex on 2026-08-26: one KG artifact carried a person node twice ("<First> <Last>" /
+    "<First> <Last>)", same slug) and ``episodes_scanned`` read 0 for all 678 episodes. A
     duplicate row is the artifact's defect to log; it is never a reason to lose everyone
     else's index refresh.
     """

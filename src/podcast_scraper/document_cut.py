@@ -229,7 +229,7 @@ def _past_label(body: str, pos: int, label: str) -> int:
     """``pos`` moved past a turn's ``<label>: `` when the body has one there, else ``pos``.
 
     A short entry ("on", "A") searched from ``pos`` was found inside the next line's label
-    ("Llion Jones:", "SPEAKER_03:"), and a speaker saying their own name was found in their
+    ("<Name>:", "SPEAKER_03:"), and a speaker saying their own name was found in their
     label: 73 boundaries of snapshot-prod-20261129 (141 cuts) split a label. So a match lying
     wholly inside the label is searched for again past it; a match that starts at the label (an
     entry whose own text starts with one) stands. The diarization label is skipped whatever the
@@ -252,7 +252,7 @@ def _found_ends(body: str, segments: Sequence[Mapping[str, Any]]) -> list[Option
         if at >= 0:
             past = _past_label(body, pos, label)
             if at + len(text) <= past:
-                # Found inside the turn's label ("on" in "Llion Jones: "): its own words follow.
+                # Found inside the turn's label ("on" inside "<Name>: "): its own words follow.
                 at = body.find(text, past)
         if at < 0:
             ends.append(None)

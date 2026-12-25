@@ -193,7 +193,7 @@ def is_surfaceable_insight(node: dict[str, Any]) -> bool:
     Enrichers that feed a SURFACE must honour it. ``insight_sentiment`` is the colour layer for the
     **per-person position arc** — and an unsurfaceable insight has no person. ``insight_density``
     feeds a timeline the user actually looks at, so counting insights they will never see inflates
-    it: on Planet Money and The Daily the tape is 36-40% of the episode.
+    it: on two narrative news shows the tape is 36-40% of the episode.
 
     Corpus-scope / CONNECT enrichers (topic co-occurrence, theme clusters) are free to keep them —
     a fact is still a fact, and a story thread never needed a speaker.

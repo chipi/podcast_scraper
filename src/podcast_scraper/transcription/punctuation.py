@@ -64,7 +64,7 @@ def window_prompt(language: Optional[str]) -> Optional[str]:
 
 _SPEAKER_LABEL = re.compile(r"(?m)^[^\n:.!?]{1,40}:\s")
 #: A sentence end is . ! ? followed by whitespace, a closing quote/bracket, the end -- or directly
-#: by a capital: some publisher transcripts drop the space ("factor.Now,"; In Moscow's Shadows).
+#: by a capital: some publisher transcripts drop the space ("factor.Now,"; one show).
 _SENTENCE_END = re.compile(r"[.!?。！？](?:[\s\"'”)]|$|(?=[A-Z]))")
 _WORD = re.compile(r"\S+")
 

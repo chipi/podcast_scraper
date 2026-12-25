@@ -248,8 +248,8 @@ def person_entity_names(name: str) -> List[str]:
     Measured on prod 2026-09-30 (#2197), the extractor returns things as ``entity_kind: person``
     that are not one person, and each became a followable person node:
 
-    - a pair or list: ``Kahneman and Tversky``, ``Romer and Romer``, ``Himmelstein, Wohlhandler,
-      and Warren`` (16 episodes) — split, one person each;
+    - a pair or list: ``<A> and <B>``, ``<A> and <A>``, ``<A>, <B>,
+      and <C>`` (16 episodes) — split, one person each;
     - a year: ``2017`` — no letters, not a person: dropped;
     - a diarization label: ``SPEAKER_01``, ``unknown_guest_1`` — a voice we failed to name, not a
       person anyone mentioned: dropped.
@@ -261,7 +261,7 @@ def person_entity_names(name: str) -> List[str]:
     its name (``Martin Luther King, Jr.``).
 
     A split fragment that is an organisation (``has_org_markers``) or a domain-shaped single token
-    (``Latent.Space``) is dropped, and repeats collapse (``Romer and Romer`` -> ``Romer``). Checked
+    (``Latent.Space``) is dropped, and repeats collapse (``<A> and <A>`` -> ``<A>``). Checked
     against all 6,926 KG person names served on prod: every change it makes is one of the classes
     above; no real name is split.
     """
@@ -279,27 +279,27 @@ def clean_entity_display_name(name: Optional[str]) -> str:
     """Strip extractor punctuation debris from an entity's DISPLAY name (#2055).
 
     The KG has a documented asymmetry (`kg/pipeline.py:511`): a node's ID is slugified, so
-    ``"lukasz kaiser)"`` and ``"lukasz kaiser"`` both become ``person:lukasz-kaiser`` — but the
+    ``"<first> <last>)"`` and ``"<first> <last>"`` both become ``person:<first>-<last>`` — but the
     LABEL was stored raw. `_dedupe_nodes_by_id` keeps the FIRST node's label, so whichever
-    extraction happened to run first decided whether users saw ``Lukasz Kaiser`` or
-    ``Lukasz Kaiser)``. Observed in prod: ``Sophia Dew)``, ``Ben Mildenhall)``, ``Lukasz Kaiser)``.
+    extraction happened to run first decided whether users saw ``<First> <Last>`` or
+    ``<First> <Last>)``. Observed in prod on three names, each with that one trailing bracket.
 
     The debris is almost always an UNBALANCED paren, from a parenthetical alias whose other half
     was consumed upstream. So only unbalanced edges are stripped:
 
-        "Lukasz Kaiser)"            -> "Lukasz Kaiser"
-        "(Lukasz Kaiser"            -> "Lukasz Kaiser"
+        "<First> <Last>)"           -> "<First> <Last>"
+        "(<First> <Last>"           -> "<First> <Last>"
         "Bell Labs (Murray Hill)"   -> unchanged, the parens are balanced and meaningful
 
     Deliberately conservative about everything else. Real names carry punctuation that a
     broad-brush strip would destroy — ``Jean-Luc Picard``, ``O'Brien``, ``J.R.R. Tolkien``,
-    ``will.i.am``, ``Sam Altman, Jr.`` — and silently rewriting a person's name is a worse bug
+    ``will.i.am``, ``<First> <Last>, Jr.`` — and silently rewriting a person's name is a worse bug
     than the stray bracket this fixes.
     """
     text = (name or "").strip()
     if not text:
         return ""
-    # Repeat: "(Lukasz Kaiser))" needs two passes, and each pass must re-check balance.
+    # Repeat: "(<First> <Last>))" needs two passes, and each pass must re-check balance.
     for _ in range(4):
         before = text
         opens, closes = text.count("("), text.count(")")
@@ -314,7 +314,7 @@ def clean_entity_display_name(name: Optional[str]) -> str:
                 text = inner
         if text == before:
             break
-    # Collapse internal whitespace so "Aaron   Levie" and "Aaron Levie" are one person.
+    # Collapse internal whitespace so "<First>   <Last>" and "<First> <Last>" are one person.
     text = " ".join(text.split())
     # A "name" with no letter or digit left in it is punctuation, not a person. Returning it would
     # put an entity called ")" or "()" on a person card; the caller drops an empty name.

@@ -2,8 +2,8 @@
 removed. A name joins a person only through the joining rules (ADR-180), never here.
 
 A comma means two things in real bylines: a list of names ("Ana Example, Bo Example and Cy
-Example") or a name followed by its role and institution ("Lahra Smith, Associate Professor of
-Political Science, Georgetown University", The Conversation's form). So authors are split on ";",
+Example") or a name followed by its role and institution ("<First> <Last>, Associate Professor of
+Political Science, <University>", one outlet's form). So authors are split on ";",
 and within an author the comma parts are read in order up to the first one that looks like an
 affiliation; only name-like parts are split further on "and" / "&", since an affiliation can
 contain "and" ("Professor and Chair of …").

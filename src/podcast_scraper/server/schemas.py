@@ -4598,7 +4598,7 @@ class FeedConnectivity(BaseModel):
 
     Deliberately absent from ``AppPodcastSignalsResponse``: a listener would read a low rate as a
     quality verdict, when narrative journalism scoring low is that format working as intended
-    (measured: Latent Space 1.24/episode, Planet Money 0.014).
+    (measured: a technical interview show 1.24/episode, a narrative news show 0.014).
     """
 
     recurring_pairs: int = Field(ge=0, description="Topic pairs in >= 2 of this show's episodes.")

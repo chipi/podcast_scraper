@@ -11,8 +11,8 @@ copies that are never served, never searched, and CANNOT be repaired, because ``
 resolves through the newest-run index.
 
 WHY THAT IS MORE THAN WASTED WORK. A superseded copy can carry a roster from before a repair. On
-one of them m0009 demoted Krishna Rao — a real guest of "Anthropic's CFO on Managing Compute" —
-from guest to mentioned, because that copy's roster wrongly names Sam Altman. His SERVED copy was
+one of them m0009 demoted an episode's real guest from guest to mentioned, because that copy's
+roster wrongly names another person as the guest. The SERVED copy was
 correct throughout. So a real person was demoted on disk, in a file nobody reads, and the
 migration's own hand-read guard stayed silent about it (see ``m0009``'s pairing-vouch check).
 

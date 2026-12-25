@@ -469,8 +469,8 @@ def _feed_connectivity(
 
     Counts topic pairs that appear together in >= 2 of the show's own episodes. Measured across
     the 1,066-episode corpus, this separates shows by FORMAT far more sharply than by episode
-    count — Latent Space produces 51 recurring pairs from 41 episodes, Planet Money produces 1
-    from 70. Technical / thesis-driven interview shows return to a fixed concept vocabulary and
+    count — a technical interview show: 51 recurring pairs from 41 episodes; a narrative news show:
+    1 from 70. Technical / thesis-driven interview shows return to a fixed concept vocabulary and
     compound; narrative journalism tells a new story each week by design and structurally cannot.
 
     OPERATOR-ONLY, deliberately. This measures the CORPUS, not the content: it says how a show

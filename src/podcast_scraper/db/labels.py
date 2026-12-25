@@ -24,7 +24,7 @@ def comparable(name: str) -> str:
 
 def answer_names(label: str, natural_id: str) -> set[str]:
     """The comparable names a speaker answers to: its stored label and its id's slug
-    (``person:tatiana-teixeira`` answers to "Tatiana Teixeira")."""
+    (``person:<first>-<last>`` answers to "<First> <Last>")."""
     return {
         comparable(name)
         for name in {label, natural_id.split(":", 1)[-1]}

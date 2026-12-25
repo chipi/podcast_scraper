@@ -30,10 +30,10 @@ _HTML_TAG = re.compile(r"<[^>]+>")
 # `<v.` followed by many `.x`. Excluding the dot makes each `.segment` match exactly one way.
 _VOICE_SPAN = re.compile(r"<v(?:\.[^\s>.]+)*\s+([^>]+)>")
 # A speaker written as a CUE-TEXT prefix — `Speaker 3: …` — rather than as a voice tag. SubRip has
-# no voice tag, so this was added for it (Odd Lots, whose feed lists the SRT FIRST, so a fixed
+# no voice tag, so this was added for it (a feed that lists its SRT FIRST, so a fixed
 # WebVTT parser never saw its speakers).
 #
-# WebVTT NEEDS IT TOO, and not having it cost 50 episodes. Measured on prod 2026-09-26: six Odd Lots
+# WebVTT NEEDS IT TOO; lacking it cost 50 episodes. Measured on prod 2026-09-26: six of a show's
 # episodes published a roster of two hosts and NO guest while their titles named one, because their
 # WebVTT writes each turn as text (`Speaker 1: …`) instead of `<v Speaker 1>`. `parse_webvtt` only
 # read the tag, so the label stayed embedded in the prose — 280 literal `Speaker 1` strings in one
@@ -42,7 +42,7 @@ _VOICE_SPAN = re.compile(r"<v(?:\.[^\s>.]+)*\s+([^>]+)>")
 # episodes carry that shape. Identical input gave opposite results from the two parsers.
 #
 # Deliberately only the generic `Speaker N` form: a free `<Name>:` prefix is indistinguishable
-# from prose ("Note: …"), and In Moscow's Shadows writes its `MG:` on the first cue only.
+# from prose ("Note: …"), and one show writes its `MG:` on the first cue only.
 _CUE_SPEAKER_PREFIX = re.compile(r"^\s*(Speaker\s+\d+)\s*:\s*", re.IGNORECASE)
 #: Retained name — this pattern was SubRip-only until WebVTT started using it too.
 _SRT_SPEAKER_PREFIX = _CUE_SPEAKER_PREFIX
@@ -52,8 +52,8 @@ def _separate_cues(segments: List[Dict[str, Any]]) -> None:
     """End a cue with a space when neither it nor the next cue carries one at the boundary.
 
     Plain text is the concatenation of cue texts (exact alignment, #545), and publishers cut cues
-    between words without a trailing space — so "...Kansas City Fed President" + "Jeff Schmidt"
-    became "PresidentJeff Schmidt" in the stored transcript. Measured on the production snapshot:
+    between words without a trailing space — so "...<a title>" + "<First> <Last>"
+    became "<a title><First> <Last>" in the stored transcript. Measured on the production snapshot:
     94,927 of 233,953 cue boundaries (41%) across 249 publisher-transcript episodes were glued, and
     every sampled one sat between two words. The space goes INTO the preceding segment's text, so
     plain text is still exactly the segments joined and character offsets stay aligned.
@@ -185,7 +185,7 @@ def parse_webvtt(data: str) -> Tuple[str, List[Dict[str, Any]]]:
         # publisher transcript that names every turn arrived as one undifferentiated voice, and the
         # episode could never carry host/guest attribution however good naming became. Measured on
         # the production corpus, EVERY episode that used a publisher transcript ended with a single
-        # voice — 128 of 128. Odd Lots' own WebVTT carries 781 voice spans and names both hosts in
+        # voice — 128 of 128. One show's own WebVTT carries 781 voice spans and names both hosts in
         # the first minute.
         voice = _VOICE_SPAN.search(raw_text)
         # A text prefix is the OTHER way a WebVTT names its turns, and the tag wins when both are

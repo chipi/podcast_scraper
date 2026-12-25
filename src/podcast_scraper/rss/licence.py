@@ -245,7 +245,7 @@ def _declarations(el: ET.Element, level: Level, base_url: str) -> List[LicenceDe
             known = recognise(text, url)
             notes = []
             if not known and not url:
-                # Disrupting Japan, Made In Africa, Africa Tech Summit: the holder's name, which the
+                # Three feeds measured this way: the holder's name, which the
                 # line never shows as a licence (``summary_label``).
                 notes.append(_NAME_NOT_LICENCE)
             out.append(
@@ -389,7 +389,7 @@ NO_LICENCE_LABEL = "No licence declared"
 _COPYRIGHT_PREFIX = "Copyright: "
 _TERMS_IN_FEED = " — terms in the feed"
 # A platform's identifier, not words a publisher wrote (2026-12-10: 7 of 80 shows): a UUID, or a
-# number of five digits or more ("467016", the Atlantic's trailing "313699"). A year has four.
+# number of five digits or more ("467016", one feed's trailing "313699"). A year has four.
 _IDENTIFIER = re.compile(
     r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|(?<![\w.-])\d{5,}(?![\w.-])",
     re.I,
@@ -501,7 +501,7 @@ def summary_label(
 
     A notice naming no holder gains ``publisher`` (the feed's ``itunes:author``, ``publisher_name``)
     labelled as such, never as the holder ("Copyright: All rights reserved · Published by
-    Andreessen Horowitz"; the operator, 2026-12-11). ``limit`` bounds the notice, not the name, and
+    <Publisher>"; the operator, 2026-12-11). ``limit`` bounds the notice, not the name, and
     a cut notice gains nothing. The publisher is read time only: it never enters a record."""
     rec = effective_record(record)
     if rec is None or rec.status == "not_checked":

@@ -53,7 +53,7 @@ _Kind = Literal["person", "topic", "organization"]
 def normalize_label(text: str) -> str:
     """Fold a label/query to a comparison key: punctuation→space, collapse, lower.
 
-    "Matthew Walker." / "matthew-walker" / "MATTHEW  WALKER" all map to "matthew walker",
+    "First Last." / "first-last" / "FIRST  LAST" all map to "first last",
     giving exact/near-exact matching (case / punctuation / spacing insensitive) without the
     false positives of fuzzy distance matching.
     """
@@ -260,8 +260,8 @@ class KgEntityIndex:
 def _canonical_person_ids(root: Path) -> dict[str, str]:
     """``{variant_id: canonical_id}`` for people, or ``{}`` if the map cannot be built.
 
-    #2056: the consumer cards showed ``Theo Jaffee`` and ``Theo Jaffe`` as two people on *The a16z
-    Show*, and ``Lucas Kaiser`` beside ``Lukasz Kaiser``. The resolver already matches those pairs
+    #2056: the consumer cards showed a name and a one-letter misspelling of it as two people on *one
+    show*, and a second name beside its spelling variant. The resolver already matches those pairs
     and ``same_show_required=True`` already permits them — the two ids share a show. Nothing was
     wrong with the matcher. It was simply never consulted on this surface: ``iter_kg_entities``
     reads ids straight out of each ``*.kg.json``, and only ``search/corpus_graph`` and

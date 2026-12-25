@@ -522,7 +522,7 @@ def anonymize_speakers(text: str) -> str:
         True
     """
     # An honorific prefix ("Dr.", "Prof.", "Sen.") used to defeat this entirely: the old pattern was
-    # ``[A-Z][a-z]+`` optionally twice, so it anonymized "Kevin Roose:" but walked straight past
+    # ``[A-Z][a-z]+`` optionally twice, so it anonymized "<First> <Last>:" but walked straight past
     # "Dr. Adam Rodman:" — the period is not a space. Titled speakers are overwhelmingly the GUESTS
     # (doctors, professors, senators), so the speaker-name leak this function exists to stop was
     # still wide open for exactly the people the episode is built around. Also allows a third name

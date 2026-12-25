@@ -148,7 +148,7 @@ def scrape_gate_budget_chars(
 
     ONE bound is deliberately NOT derived from here: ``_SPEAKER_DESCRIPTION_MAX_CHARS`` (8,000).
     That call sends no transcript, only an episode description, and the bound exists to stop a
-    publisher's show-notes dump (137,398 chars on Latent Space) rather than to fit a window —
+    publisher's show-notes dump (137,398 chars on one show) rather than to fit a window —
     8,000 chars is ~2,300 tokens and fits every window in the fleet. Deriving it would make it grow
     with the window for no reason. See #2011.
 
