@@ -11,6 +11,7 @@ changes are put back before it ends.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
@@ -254,6 +255,192 @@ def test_kg_entity_ids_among_are_the_asked_ids_kg_entity_ids_holds(
 def intents_variants(_root: Path) -> list[str]:
     with read_connection(corpus_ro_engine()) as conn:
         return list(intents.entity_id_map(conn, ("person", "org", "topic")))
+
+
+@pytest.fixture
+def storyline_rows(changed_rows: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    """On top of :func:`changed_rows`, two storylines of the published build changed:
+
+    - the middle one's member topics' podcast episodes moved to review (its news untouched);
+    - the last one's members replaced by one topic only news names, with one public news item
+      scored into it, so it has no episode and opens only with news shown.
+
+    Put back after."""
+    url = worker_database_url()
+    assert url is not None
+    engine = create_engine(url)
+    audiences: list[Any] = []
+    details: list[Any] = []
+    members: list[Any] = []
+    cluster_id = None
+    try:
+        with engine.begin() as db:
+            published = "(SELECT build_id FROM corpus.cluster_builds WHERE state = 'published')"
+            last_two = list(
+                db.exec_driver_sql(
+                    "SELECT c.cluster_id, i.natural_id FROM corpus.clusters c"
+                    " JOIN corpus.cluster_ids i ON i.cluster_id = c.cluster_id"
+                    f" WHERE c.kind = 'storyline' AND c.build_id = {published}"
+                    " ORDER BY c.position DESC LIMIT 2"
+                ).all()
+            )
+            assert len(last_two) == 2
+            naming = (
+                "SELECT DISTINCT n.item_id FROM corpus.cluster_members m"
+                " JOIN corpus.entities t ON t.entity_id = m.entity_id"
+                " JOIN corpus.entities g ON g.canonical_id = t.canonical_id"
+                " JOIN corpus.item_nodes n ON n.entity_id = g.entity_id"
+                " JOIN corpus.content_items c ON c.item_id = n.item_id"
+                f" WHERE m.build_id = {published} AND m.cluster_id = %s"
+                " AND c.content_type = 'podcast_episode'"
+            )
+            items = [r[0] for r in db.exec_driver_sql(naming, (last_two[1][0],))]
+            cluster_id = last_two[0][0]
+            members = [
+                r[0]
+                for r in db.exec_driver_sql(
+                    "SELECT to_jsonb(m) FROM corpus.cluster_members m"
+                    f" WHERE m.build_id = {published} AND m.cluster_id = %s",
+                    (cluster_id,),
+                )
+            ]
+            news_topic = db.exec_driver_sql(
+                "SELECT e.entity_id FROM corpus.entities e"
+                " JOIN corpus.item_nodes n ON n.entity_id = e.entity_id"
+                " JOIN corpus.content_items c ON c.item_id = n.item_id"
+                " WHERE e.type = 'topic' AND e.canonical_id = e.entity_id"
+                " GROUP BY e.entity_id HAVING bool_and(c.content_type = 'news_article'"
+                " AND c.served > 0)"
+                " ORDER BY e.entity_id LIMIT 1"
+            ).scalar_one()
+            db.exec_driver_sql(
+                f"DELETE FROM corpus.cluster_members WHERE build_id = {published}"
+                " AND cluster_id = %s",
+                (cluster_id,),
+            )
+            db.exec_driver_sql(
+                "INSERT INTO corpus.cluster_members"
+                " SELECT * FROM jsonb_populate_record(NULL::corpus.cluster_members,"
+                " %s::jsonb || jsonb_build_object('entity_id', %s::bigint))",
+                (json.dumps(members[0]), news_topic),
+            )
+            news_items = [
+                r[0]
+                for r in db.exec_driver_sql(
+                    "SELECT item_id FROM corpus.item_nodes WHERE entity_id = %s", (news_topic,)
+                )
+            ]
+            audiences = list(
+                db.exec_driver_sql(
+                    "SELECT item_id, audience FROM corpus.content_items WHERE item_id = ANY(%s)",
+                    (items + news_items,),
+                ).all()
+            )
+            db.exec_driver_sql(
+                "UPDATE corpus.content_items SET audience = 'review' WHERE item_id = ANY(%s)",
+                (items,),
+            )
+            db.exec_driver_sql(
+                "UPDATE corpus.content_items SET audience = 'public' WHERE item_id = ANY(%s)",
+                (news_items,),
+            )
+            article = db.exec_driver_sql(
+                "SELECT natural_id FROM corpus.content_items WHERE item_id = %s",
+                (min(news_items),),
+            ).scalar_one()
+            details = list(
+                db.exec_driver_sql(
+                    f"SELECT build_id, detail FROM corpus.clusters WHERE cluster_id = %s"
+                    f" AND build_id = {published}",
+                    (cluster_id,),
+                ).all()
+            )
+            db.exec_driver_sql(
+                "UPDATE corpus.clusters SET detail = detail || jsonb_build_object("
+                f" 'news_scores', jsonb_build_object(%s::text, 1.0)) WHERE cluster_id = %s"
+                f" AND build_id = {published}",
+                (article, cluster_id),
+            )
+        perf_cache.clear(kg_index._IDS_NS)
+        perf_cache.clear(kg_index._INDEX_NS)
+        yield {"review_only": last_two[1][1], "news_only": last_two[0][1]}
+    finally:
+        with engine.begin() as db:
+            for item_id, audience in audiences:
+                db.exec_driver_sql(
+                    "UPDATE corpus.content_items SET audience = %s WHERE item_id = %s",
+                    (audience, item_id),
+                )
+            for build_id, detail in details:
+                db.exec_driver_sql(
+                    "UPDATE corpus.clusters SET detail = %s::jsonb"
+                    " WHERE cluster_id = %s AND build_id = %s",
+                    (json.dumps(detail), cluster_id, build_id),
+                )
+            if members:
+                db.exec_driver_sql(
+                    "DELETE FROM corpus.cluster_members WHERE cluster_id = %s"
+                    " AND build_id = (SELECT build_id FROM corpus.cluster_builds"
+                    " WHERE state = 'published')",
+                    (cluster_id,),
+                )
+                for member in members:
+                    db.exec_driver_sql(
+                        "INSERT INTO corpus.cluster_members SELECT * FROM"
+                        " jsonb_populate_record(NULL::corpus.cluster_members, %s::jsonb)",
+                        (json.dumps(member),),
+                    )
+        engine.dispose()
+        perf_cache.clear(kg_index._IDS_NS)
+        perf_cache.clear(kg_index._INDEX_NS)
+
+
+@pytest.mark.parametrize("news", [False, True])
+@pytest.mark.parametrize("viewer", [Viewer.PUBLIC, Viewer.ADMIN])
+def test_storyline_opens_among_is_whether_the_storyline_card_opens(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    storyline_rows: dict[str, Any],
+    viewer: Viewer,
+    news: bool,
+) -> None:
+    """``storyline_opens_among``: per asked id, whether ``build_storyline_card`` gives a card
+    whose counts hold a type the listener's Show news setting shows, for every storyline of the
+    published build, a member topic's id (the card's other form) and an unknown id."""
+    from podcast_scraper.content_types import shown_types
+    from podcast_scraper.server import relational_view
+    from tests._corpus_rows import corpus_rows_settled
+
+    root = _from_rows(monkeypatch, tmp_path, with_person_map=True)
+    with corpus_rows_settled():
+        with read_connection(corpus_ro_engine()) as conn:
+            storylines = intents.clusters_of_kind(conn, "storyline", viewer=Viewer.ADMIN)
+            asked = [c["natural_id"] for c in storylines]
+            asked += [storylines[0]["members"][0]["topic_id"], "thc:no-such-storyline"]
+            seen, on = _counting(conn)
+            try:
+                got = relational_view.storyline_opens_among(conn, asked, viewer=viewer, news=news)
+            finally:
+                event.remove(conn, "before_cursor_execute", on)
+
+        def opens(sid: str) -> bool:
+            card = relational_view.build_storyline_card(root, sid, viewer=viewer, news=news)
+            return card is not None and any(k in shown_types(news=news) for k in card.counts)
+
+        expected = {sid: opens(sid) for sid in asked}
+    assert got == expected
+    assert len(storylines) >= 3
+    assert any(expected.values()) and not expected["thc:no-such-storyline"]
+    # The two changed storylines open as the fixture made them, or the equality proves nothing.
+    review_only, news_only = storyline_rows["review_only"], storyline_rows["news_only"]
+    # The storyline map is the public view for everyone (RFC-138 §4): a storyline whose name only
+    # items in review carry is no one's.
+    assert expected[review_only] is False
+    assert expected[news_only] is news
+    # Measured, the same for both viewers since the clusters are the public view: the clusters
+    # by id, then by member topic for the two asked ids that are no storyline's, the member
+    # topics' episodes (three) and the articles (one). None of it grows with the corpus.
+    assert len(_statements(seen)) == 16, seen
 
 
 @pytest.mark.parametrize("viewer", [Viewer.PUBLIC, Viewer.ADMIN])

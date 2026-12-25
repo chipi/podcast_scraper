@@ -238,15 +238,36 @@ def entity_items_naming(
     from podcast_scraper.db.intents import served_news_items_naming
 
     rows = served_news_items_naming(conn, natural_ids, viewer=Viewer.ADMIN)
-    audiences = {r["natural_id"]: r.get("audience") for r in rows}
     out = []
-    for item in served_items_from_rows(rows, load_registry()):
-        if not viewer.sees_review and (audiences.get(item["item_id"]) or "review") != "public":
-            continue
+    for item in _shown_to(rows, viewer):
         nodes = nodes_of.get(item["item_id"])
         if nodes:
             out.append((item["item_id"], _entity_artifact(item, nodes)))
     return out
+
+
+def served_items_of(conn: Any, item_ids: List[str], *, viewer: Viewer) -> List[Dict[str, Any]]:
+    """:func:`cached_served_items`' items of these ids (the file's ``item_id``) that ``viewer``
+    may see, newest first: a cluster's few articles without every served item. One statement per
+    ``intents.MAX_KEYS`` ids."""
+    from podcast_scraper.db.intents import MAX_KEYS, served_news_items_of
+
+    keys = list(dict.fromkeys(item_ids))
+    rows: List[Dict[str, Any]] = []
+    for start in range(0, len(keys), MAX_KEYS):
+        rows += served_news_items_of(conn, keys[start : start + MAX_KEYS], viewer=Viewer.ADMIN)
+    return _shown_to(rows, viewer)
+
+
+def _shown_to(rows: List[Dict[str, Any]], viewer: Viewer) -> List[Dict[str, Any]]:
+    """The served news rows as :func:`cached_served_items` builds them (read for the admin) and
+    shows them to ``viewer``: an item not public is the admin's alone."""
+    audiences = {r["natural_id"]: r.get("audience") for r in rows}
+    return [
+        item
+        for item in served_items_from_rows(rows, load_registry())
+        if viewer.sees_review or (audiences.get(item["item_id"]) or "review") == "public"
+    ]
 
 
 def _entity_artifact(item: Dict[str, Any], nodes: List[Dict[str, Any]]) -> Dict[str, Any]:

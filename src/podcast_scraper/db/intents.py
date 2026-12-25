@@ -4085,6 +4085,18 @@ def served_news_items(conn: Connection, *, viewer: Viewer) -> list[dict[str, Any
     return _rows(conn, _served_news(viewer))
 
 
+def served_news_items_of(
+    conn: Connection, natural_ids: Sequence[str], *, viewer: Viewer
+) -> list[dict[str, Any]]:
+    """:func:`served_news_items`' rows of these natural ids (an item's file ``item_id``), by
+    natural id: a cluster's few articles without every served item. One statement, none for no
+    ids."""
+    keys = _keys(natural_ids, "natural ids")
+    if not keys:
+        return []
+    return _rows(conn, _served_news(viewer).where(content_items.c.natural_id.in_(keys)))
+
+
 def served_news_items_naming(
     conn: Connection, natural_ids: Sequence[str], *, viewer: Viewer
 ) -> list[dict[str, Any]]:

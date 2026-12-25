@@ -1206,6 +1206,73 @@ def build_storyline_card(
     return card if card.counts else None
 
 
+def storyline_opens_among(
+    conn: Any, storyline_ids: Sequence[str], *, viewer: Viewer, news: bool
+) -> dict[str, bool]:
+    """For each asked id, whether :func:`build_storyline_card` gives ``viewer`` a card whose counts
+    hold a type ``shown_types(news=news)`` shows, without reading the corpus (the board
+    summarizer's storyline check, prod #46). A card is ``None`` when the storyline has no member
+    topics or nothing to count, and counts its members' episodes (``kg_episodes_of_entities``)
+    and its scored articles ``viewer`` may see (``news_items_in_cluster``); so those are read for
+    the asked storylines only. An id that is no storyline's is read as a member topic's, as the
+    card reads it. Served from rows only; one statement per ``intents.MAX_KEYS`` member topics or
+    articles, beside the clusters' reads."""
+    from podcast_scraper.db import intents
+    from podcast_scraper.server.kg_index import kg_episodes_of_entities
+    from podcast_scraper.server.news_access import served_items_of
+
+    keys = list(dict.fromkeys(storyline_ids))
+    if not keys:
+        return {}
+    # The storylines are one answer for everyone (RFC-138 §4), as the card's map reads them.
+    found = intents.clusters_by_ids(conn, "storyline", keys, viewer=Viewer.PUBLIC)
+    named = {c["natural_id"] for c in found if c["members"]}
+    resolved = {k: k for k in keys if k in named}
+    unresolved = [k for k in keys if k not in named]
+    if unresolved:
+        for c in intents.clusters_of_topics(conn, "storyline", unresolved, viewer=Viewer.PUBLIC):
+            found.append(c)
+            for m in c["members"]:
+                if m["topic_id"] in unresolved:
+                    resolved[m["topic_id"]] = c["natural_id"]
+    members: dict[str, list[str]] = {}
+    articles: dict[str, list[str]] = {}
+    for c in found:
+        members.setdefault(c["natural_id"], []).extend(m["topic_id"] for m in c["members"])
+        scores = (c.get("detail") or {}).get("news_scores")
+        articles.setdefault(
+            c["natural_id"],
+            [k for k in scores if isinstance(k, str)] if isinstance(scores, dict) else [],
+        )
+    wanted = {resolved[k] for k in keys if k in resolved}
+    topics = sorted({t for sid in wanted for t in members.get(sid, ())})
+    episodes: dict[str, list[CatalogEpisodeRow]] = {}
+    for start in range(0, len(topics), intents.MAX_KEYS):
+        episodes.update(
+            kg_episodes_of_entities(
+                conn, topics=topics[start : start + intents.MAX_KEYS], persons=[], viewer=viewer
+            )
+        )
+    served = {
+        i["item_id"]: i
+        for i in served_items_of(
+            conn, sorted({a for sid in wanted for a in articles.get(sid, ())}), viewer=viewer
+        )
+    }
+    shown = shown_types(news=news)
+    out: dict[str, bool] = {}
+    for key in keys:
+        sid = resolved.get(key)
+        if sid is None or not members.get(sid):
+            out[key] = False
+            continue
+        about = {r.metadata_relative_path for t in members[sid] for r in episodes.get(t, ())}
+        items = [served[a] for a in dict.fromkeys(articles.get(sid, ())) if a in served]
+        counts = _grouping_counts(len(about), items)
+        out[key] = any(k in shown for k in counts)
+    return out
+
+
 def build_topic_card(
     root: Path,
     topic_id: str,
