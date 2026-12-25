@@ -653,6 +653,11 @@ ALLOWED_BY_CATEGORY: Dict[str, Dict[Tuple[str, str], str]] = {
             "writes `<corpus_root>/<SCHEDULER_STATE_RELPATH>` through a "
             "`.scheduler_state.*` temp."
         ),
+        ("jobs_worker.py", "JobsWorker._write_heartbeat"): (
+            "writes the jobs worker's heartbeat JSON (`<corpus_root>/.viewer/"
+            "jobs_worker_heartbeat.json`, or `--heartbeat`) through write_json_atomic; never "
+            "a transcript path."
+        ),
     },
     "Corpus rows and database tools": {
         ("db/diagram.py", "main"): (

@@ -131,7 +131,8 @@ def resolve_run_id(
         return found
     held = conn.execute(
         select(ingestion_runs.c.run_id).where(
-            ingestion_runs.c.natural_id.startswith(f"{run_key}:", autoescape=True)
+            ingestion_runs.c.natural_id.startswith(f"{run_key}:", autoescape=True),
+            ingestion_runs.c.job_kind.is_(None),
         )
     ).all()
     return held[0][0] if len(held) == 1 else None
@@ -660,7 +661,7 @@ def source_run_status(*, conn: Optional[Connection] = None) -> list[dict[str, An
             ingestion_runs.c.status,
             ingestion_runs.c.created_at,
         )
-        .where(ingestion_runs.c.source_id.is_not(None))
+        .where(ingestion_runs.c.source_id.is_not(None), ingestion_runs.c.job_kind.is_(None))
         .distinct(ingestion_runs.c.source_id)
         .order_by(
             ingestion_runs.c.source_id,

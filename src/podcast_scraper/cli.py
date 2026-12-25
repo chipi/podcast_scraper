@@ -3291,6 +3291,13 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         tt_argv = list(argv[1:]) if len(argv) > 1 else []
         return parse_index_two_tier_argv(tt_argv)
 
+    # The platform's ``jobs`` worker (RFC-141 §7): matched before extension commands, so an
+    # extension's command of that name never replaces it.
+    if argv and len(argv) > 0 and argv[0] == "jobs":
+        from .jobs_worker import parse_jobs_argv
+
+        return parse_jobs_argv(list(argv[1:]))
+
     if argv and not argv[0].startswith("-"):
         from .extensions import cli_command
 
@@ -4435,6 +4442,7 @@ def _main(  # noqa: C901 - main function handles multiple command paths
             "gi",
             "index",
             "insight-clusters",
+            "jobs",
             "kg",
             "parked-episodes",
             "pricing-assumptions",
@@ -4557,6 +4565,11 @@ def _main(  # noqa: C901 - main function handles multiple command paths
             resolve_targets=resolve_cli_feed_targets,
             build_config=_build_config_for_feed_entry,
         )
+
+    if hasattr(args, "command") and args.command == "jobs":
+        from .jobs_worker import run_jobs_cli
+
+        return run_jobs_cli(args, log)
 
     if isinstance(getattr(args, "command", None), str):
         from .extensions import cli_command

@@ -454,6 +454,43 @@ the `[dev]` extra).
   schedules still happens in the **Job Configuration** YAML editor
   (`scheduled_jobs:`).
 
+## Data jobs worker (RFC-141 §7)
+
+An extension's data jobs (`Extension.data_jobs`) run in a worker process, not in `serve`. The
+worker mounts no route and binds no port, so it runs beside a server in either posture.
+
+```bash
+podcast_scraper jobs run --schedule jobs.yaml --corpus-root /path/to/corpus
+```
+
+The schedule is the worker's own file. The server never reads it, and the worker never reads
+`scheduled_jobs:`:
+
+```yaml
+data_jobs:
+  - name: daily-fetch      # the entry; one kind may run under several entries
+    cron: "0 4 * * *"
+    kind: fetch            # a data job kind an installed extension declares
+    enabled: true
+```
+
+- **Start.** The worker exits with code 2 when the scheduling library is missing, no installed
+  extension declares a data job, an extension does not load, an entry names a kind that is not a
+  data job, no entry is enabled, or the pipeline database (`PODCAST_DATABASE_PIPELINE_RW_URL`) is
+  not configured, not reachable or not at head.
+- **Rows.** Each attempt is an `ingestion_runs` row with `job_kind` set and the natural id
+  `job:{entry}:{slot, UTC}:{attempt}`. The worker claims the row before the job runs; a worker
+  that finds the id taken does not run the attempt. The run summaries and the corpus status
+  read pipeline runs only.
+- **Retries.** A failed attempt is retried up to the job's `max_attempts`, `backoff_s` seconds
+  later, on a timer of its own, so the schedule's next slot is not held.
+- **Restart and stop.** At start the worker marks `stale` the rows its own entries left
+  `running`. On SIGTERM or SIGINT it marks its in-flight rows `stale` before it stops, and exits
+  with 143 after SIGTERM.
+- **Health.** `<corpus>/.viewer/jobs_worker_heartbeat.json` is rewritten every 30 seconds with
+  `at` (UTC), `pid`, `entries` and `in_flight` (`--heartbeat` moves it). The worker's missed-slot
+  state is `<corpus>/.viewer/jobs_worker_state.json`, beside the server's.
+
 ## Development workflow
 
 ### Three Makefile targets

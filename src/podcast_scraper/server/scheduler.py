@@ -33,10 +33,10 @@ import tempfile
 import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import yaml
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, ValidationInfo
 
 from podcast_scraper.extensions import job_runner, load_extensions
 
@@ -77,9 +77,11 @@ class ScheduledJobConfig(BaseModel):
 
     @field_validator("kind")
     @classmethod
-    def _validate_kind(cls, v: str) -> str:
+    def _validate_kind(cls, v: str, info: ValidationInfo) -> str:
         v = (v or "").strip().lower()
-        valid = _valid_job_kinds()
+        # The jobs worker passes its data kinds; the server's schedule takes its own.
+        kinds = (info.context or {}).get("kinds")
+        valid = frozenset(kinds) if kinds is not None else _valid_job_kinds()
         if v not in valid:
             raise ValueError(f"scheduled job kind must be one of {sorted(valid)}")
         return v
@@ -113,12 +115,18 @@ class ScheduledJobsParseError(Exception):
     """Raised when ``scheduled_jobs:`` is present but malformed."""
 
 
-def parse_scheduled_jobs(yaml_text: str) -> list[ScheduledJobConfig]:
+def parse_scheduled_jobs(
+    yaml_text: str,
+    *,
+    key: str = SCHEDULED_JOBS_KEY,
+    kinds: Optional[frozenset[str]] = None,
+) -> list[ScheduledJobConfig]:
     """Extract validated schedule list from operator YAML text.
 
     Returns ``[]`` when the key is absent. Raises :class:`ScheduledJobsParseError`
     when the key is present but malformed; the scheduler treats this as
     fail-loud during reload so a typo doesn't silently disable the schedule.
+    ``key`` and ``kinds`` are the jobs worker's: its own file's list and its data kinds.
     """
     if not yaml_text or not yaml_text.strip():
         return []
@@ -128,22 +136,24 @@ def parse_scheduled_jobs(yaml_text: str) -> list[ScheduledJobConfig]:
         raise ScheduledJobsParseError(f"invalid YAML: {exc}") from exc
     if parsed is None or not isinstance(parsed, dict):
         return []
-    raw = parsed.get(SCHEDULED_JOBS_KEY)
+    raw = parsed.get(key)
     if raw is None:
         return []
     if not isinstance(raw, list):
-        raise ScheduledJobsParseError(f"{SCHEDULED_JOBS_KEY} must be a list of objects")
+        raise ScheduledJobsParseError(f"{key} must be a list of objects")
     out: list[ScheduledJobConfig] = []
     seen_names: set[str] = set()
     for idx, entry in enumerate(raw):
         if not isinstance(entry, dict):
-            raise ScheduledJobsParseError(f"{SCHEDULED_JOBS_KEY}[{idx}] must be a mapping")
+            raise ScheduledJobsParseError(f"{key}[{idx}] must be a mapping")
         try:
-            cfg = ScheduledJobConfig.model_validate(entry)
+            cfg = ScheduledJobConfig.model_validate(
+                entry, context=None if kinds is None else {"kinds": kinds}
+            )
         except Exception as exc:
-            raise ScheduledJobsParseError(f"{SCHEDULED_JOBS_KEY}[{idx}] invalid: {exc}") from exc
+            raise ScheduledJobsParseError(f"{key}[{idx}] invalid: {exc}") from exc
         if cfg.name in seen_names:
-            raise ScheduledJobsParseError(f"{SCHEDULED_JOBS_KEY}: duplicate name {cfg.name!r}")
+            raise ScheduledJobsParseError(f"{key}: duplicate name {cfg.name!r}")
         seen_names.add(cfg.name)
         out.append(cfg)
     return out
@@ -289,6 +299,9 @@ class SchedulerService:
         corpus_root: Path,
         operator_yaml: Path,
         spawn: Any,
+        *,
+        load_jobs: Callable[[Path], list[ScheduledJobConfig]] = load_scheduled_jobs,
+        state_relpath: str = SCHEDULER_STATE_RELPATH,
     ) -> None:
         """``spawn`` is called as ``spawn(name, corpus_root, operator_yaml, kind)``.
 
@@ -296,10 +309,15 @@ class SchedulerService:
         or ``POST /api/jobs/enrichment`` (``kind="enrichment"``) — enqueue +
         schedule_post_submit — and is responsible for its own error logging.
         Raising lets the scheduler increment the failure counter.
+
+        The jobs worker passes its own schedule's loader and state file, so it never reads the
+        server's schedule or reports the server's missed slots.
         """
         self._corpus_root = corpus_root
         self._operator_yaml = operator_yaml
         self._spawn = spawn
+        self._load_jobs = load_jobs
+        self._state_relpath = state_relpath
         self._scheduler: Any | None = None
         self._jobs: list[ScheduledJobConfig] = []
         self._state_lock = threading.Lock()
@@ -357,7 +375,7 @@ class SchedulerService:
             )
             return
         try:
-            self._jobs = load_scheduled_jobs(self._operator_yaml)
+            self._jobs = self._load_jobs(self._operator_yaml)
         except ScheduledJobsParseError as exc:
             logger.error("scheduler: %s; no jobs registered", exc)
             self._jobs = []
@@ -441,7 +459,7 @@ class SchedulerService:
         )
 
     def _state_path(self) -> Path:
-        return self._corpus_root / SCHEDULER_STATE_RELPATH
+        return self._corpus_root / self._state_relpath
 
     def _load_state(self) -> dict[str, dict[str, str]]:
         try:

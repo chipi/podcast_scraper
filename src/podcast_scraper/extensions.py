@@ -21,6 +21,7 @@ import importlib
 import logging
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import datetime
 from importlib import metadata
 from pathlib import Path
 from typing import Any, Callable, Iterator, Literal, Mapping, Sequence, Tuple, TYPE_CHECKING
@@ -69,6 +70,44 @@ ServerStartedHook = Callable[[Any], "Callable[[], None] | None"]
 
 #: ``(job_name, corpus_root, app)``. Fires a scheduled job of a kind the extension owns.
 JobRunner = Callable[[str, Path, Any], None]
+
+
+@dataclass(frozen=True)
+class JobRun:
+    """One attempt of a scheduled data job, as the jobs worker hands it to the job (RFC-141 §7).
+
+    ``name`` is the schedule entry's name and ``kind`` the data job it runs: two entries may run
+    one kind. ``slot`` is the scheduled time the attempt stands for, in UTC, so a job fetches
+    what that time names and a retry fetches the same. ``run_id`` is the attempt's
+    ``ingestion_runs.natural_id`` (``job:{name}:{slot}:{attempt}``) and ``first_run_id`` the first
+    attempt's. ``record(counts)`` merges counts into the row's ``summary`` under ``counts``."""
+
+    name: str
+    kind: str
+    corpus_root: Path
+    slot: datetime
+    attempt: int
+    run_id: str
+    first_run_id: str
+    record: Callable[[Mapping[str, Any]], None]
+
+
+@dataclass(frozen=True)
+class DataJob:
+    """A data job the jobs worker runs on its schedule. ``run`` raising fails the attempt; the
+    worker then retries up to ``max_attempts`` in all, ``backoff_s`` seconds after each failure.
+    The job must be idempotent per slot: an attempt after a failure or a restart repeats work."""
+
+    run: Callable[[JobRun], None]
+    max_attempts: int = 1
+    backoff_s: float = 0.0
+
+    def __post_init__(self) -> None:
+        if self.max_attempts < 1:
+            raise ValueError("DataJob.max_attempts must be at least 1")
+        if self.backoff_s < 0:
+            raise ValueError("DataJob.backoff_s must not be negative")
+
 
 #: ``(data_dir, user_id | None) -> {"entities": [{"kind", "entity_id", "weekly_counts"}]}``: what
 #: listeners did with each entity per week (saves, plays, opens, follows). Trending blends it in.
@@ -217,6 +256,9 @@ class Extension:
     server_started: Sequence[ServerStartedHook] = field(default_factory=tuple)
     #: Scheduled-job kinds the extension runs, by the ``kind`` a ``scheduled_jobs:`` entry names.
     job_kinds: Mapping[str, JobRunner] = field(default_factory=dict)
+    #: Data jobs by kind, run by the jobs worker (``podcast_scraper jobs run``) from its own
+    #: schedule file, never by the server (RFC-141 §7).
+    data_jobs: Mapping[str, DataJob] = field(default_factory=dict)
     cli_commands: Mapping[str, CliCommand] = field(default_factory=dict)
     engagement_series: EngagementSeries | None = None
     #: Sign-in providers by name (``APP_OAUTH_PROVIDER`` / ``APP_OAUTH_PROVIDERS``), each built
@@ -357,6 +399,21 @@ def job_runner(kind: str) -> JobRunner | None:
     return None
 
 
+def data_jobs() -> dict[str, DataJob]:
+    """Every installed data job by kind. A kind two extensions declare, or one an extension
+    also declares in ``job_kinds``, raises ``ValueError``: the worker refuses to start on it."""
+    found: dict[str, DataJob] = {}
+    job_kinds = {kind for ext in load_extensions() for kind in ext.job_kinds}
+    for ext in load_extensions():
+        for kind, job in ext.data_jobs.items():
+            if kind in found:
+                raise ValueError(f"data job kind {kind!r} is declared twice")
+            if kind in job_kinds:
+                raise ValueError(f"data job kind {kind!r} is also a scheduled job kind")
+            found[kind] = job
+    return found
+
+
 def extension_cache_stats() -> dict[str, Any]:
     """Every installed extension's caches kept outside ``perf_cache``, by key."""
     return {key: stats() for ext in load_extensions() for key, stats in ext.cache_stats.items()}
@@ -438,7 +495,9 @@ __all__ = [
     "AccountDeletedHook",
     "AppConfiguredHook",
     "CliCommand",
+    "DataJob",
     "EngagementSeries",
+    "JobRun",
     "JobRunner",
     "ServerStartedHook",
     "ENTRY_POINT_GROUP",
@@ -449,6 +508,7 @@ __all__ = [
     "RouterMount",
     "ShareCardContribution",
     "cli_command",
+    "data_jobs",
     "engagement_series",
     "enrichment_contributions",
     "extension_versions",

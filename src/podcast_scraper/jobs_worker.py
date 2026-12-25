@@ -1,0 +1,367 @@
+"""The jobs worker: runs extensions' data jobs on a schedule of its own (RFC-141 §7 phase 1a).
+
+``podcast_scraper jobs run --schedule FILE --corpus-root DIR`` starts it. It mounts no route and
+binds no port. It reads ``data_jobs:`` from its own schedule file, never the server's
+``scheduled_jobs:``, and registers data kinds only (``Extension.data_jobs``), so a server without
+the extension never parses these entries. The cron, misfire and missed-slot handling are
+``server.scheduler.SchedulerService``'s, with the worker's own state file.
+
+Each attempt is an ``ingestion_runs`` row (``db.job_runs``), claimed before the job runs. A failed
+attempt is retried up to the job's ``max_attempts`` on a timer of its own, so the back-off never
+holds the schedule's next slot. At start the worker marks stale the running rows its own entries
+left; on SIGTERM it marks its in-flight rows stale before it exits. A heartbeat file stands in
+for a health port.
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+import signal
+import threading
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Callable, Mapping, Optional, Sequence
+
+from podcast_scraper.extensions import DataJob, JobRun
+from podcast_scraper.utils.atomic_io import write_json_atomic
+from podcast_scraper.utils.reason_text import cap_reason
+
+logger = logging.getLogger(__name__)
+
+#: The list a worker's schedule file holds; entries are ``name``, ``cron``, ``enabled``, ``kind``.
+SCHEDULE_KEY = "data_jobs"
+#: Beside the server's ``scheduler_state.json``, never the same file.
+STATE_RELPATH = ".viewer/jobs_worker_state.json"
+HEARTBEAT_RELPATH = ".viewer/jobs_worker_heartbeat.json"
+HEARTBEAT_EVERY_S = 30.0
+#: The scheduler's misfire grace (``SchedulerService._add_apscheduler_job``): a fire is at most
+#: this late, so its slot is the latest one inside it.
+_SLOT_GRACE = timedelta(seconds=3600)
+
+EXIT_OK = 0
+EXIT_REFUSED = 2
+EXIT_SIGNAL = 143
+
+
+class WorkerRefused(RuntimeError):
+    """The worker cannot run: the message says why, and the command exits non-zero."""
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class JobsWorker:
+    """One worker over one schedule file. ``start`` refuses (``WorkerRefused``) rather than run
+    nothing; ``stop(signalled=True)`` marks the in-flight attempts before the scheduler stops."""
+
+    def __init__(
+        self,
+        schedule: Path,
+        corpus_root: Path,
+        *,
+        engine: Callable[[], Any],
+        jobs: Mapping[str, DataJob],
+        heartbeat: Optional[Path] = None,
+        heartbeat_every_s: float = HEARTBEAT_EVERY_S,
+        clock: Callable[[], datetime] = _utc_now,
+    ) -> None:
+        self._schedule = schedule
+        self._corpus_root = corpus_root
+        self._engine_factory = engine
+        self._engine: Any = None
+        self._jobs = dict(jobs)
+        self._heartbeat = heartbeat or corpus_root / HEARTBEAT_RELPATH
+        self._heartbeat_every_s = heartbeat_every_s
+        self._clock = clock
+        self._entries: dict[str, Any] = {}
+        self._service: Any = None
+        self._lock = threading.Lock()
+        self._in_flight: set[str] = set()
+        self._timers: set[threading.Timer] = set()
+        self._stopped = threading.Event()
+        self._beat: Optional[threading.Thread] = None
+
+    # --- start and stop -------------------------------------------------
+
+    def load(self) -> list[Any]:
+        """The schedule's entries, every kind checked against the installed data jobs."""
+        from podcast_scraper.server.scheduler import parse_scheduled_jobs, ScheduledJobsParseError
+
+        try:
+            text = self._schedule.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise WorkerRefused(f"cannot read the schedule {self._schedule}: {exc}") from exc
+        try:
+            return parse_scheduled_jobs(text, key=SCHEDULE_KEY, kinds=frozenset(self._jobs))
+        except ScheduledJobsParseError as exc:
+            raise WorkerRefused(f"schedule {self._schedule}: {exc}") from exc
+
+    def start(self) -> int:
+        """Check, sweep, then schedule. Returns the number of rows the sweep marked stale."""
+        try:
+            import apscheduler  # noqa: F401
+        except ImportError as exc:
+            raise WorkerRefused(f"the scheduling library is not installed ({exc})") from exc
+        if not self._jobs:
+            raise WorkerRefused("no installed extension declares a data job")
+        entries = self.load()
+        if not any(e.enabled for e in entries):
+            raise WorkerRefused(f"no enabled entry under {SCHEDULE_KEY}: in {self._schedule}")
+        self._entries = {e.name: e for e in entries}
+        try:
+            self._engine = self._engine_factory()
+        except Exception as exc:  # noqa: BLE001 - not configured, unreachable or not at head
+            raise WorkerRefused(f"no pipeline engine: {type(exc).__name__}: {exc}") from exc
+
+        from podcast_scraper.db.job_runs import mark_entries_stale
+        from podcast_scraper.server.scheduler import SchedulerService
+
+        swept = mark_entries_stale(self._engine, list(self._entries))
+        if swept:
+            logger.warning("jobs worker: marked %d attempt(s) left running as stale", swept)
+        self._service = SchedulerService(
+            self._corpus_root,
+            self._schedule,
+            self._fire,
+            load_jobs=lambda _path: entries,
+            state_relpath=STATE_RELPATH,
+        )
+        self._service.start()
+        if not self._service.running:
+            raise WorkerRefused("the scheduler did not start (see the log above)")
+        self._write_heartbeat()
+        self._beat = threading.Thread(target=self._beat_loop, name="jobs-heartbeat", daemon=True)
+        self._beat.start()
+        logger.info(
+            "jobs worker: %d enabled entr(ies) of %d data kind(s)",
+            sum(1 for e in entries if e.enabled),
+            len(self._jobs),
+        )
+        return swept
+
+    def stop(self, *, signalled: bool = False) -> int:
+        """Stop the schedule and any pending retry. With ``signalled``, first close the in-flight
+        attempts as ``stale`` (ended by a signal), which a job still running cannot undo: an
+        attempt's end only writes a row that is still running. Returns the number marked."""
+        from podcast_scraper.db.job_runs import end_attempt, STALE
+
+        self._stopped.set()
+        with self._lock:
+            timers = list(self._timers)
+            self._timers.clear()
+            in_flight = sorted(self._in_flight)
+        for timer in timers:
+            timer.cancel()
+        marked = 0
+        if signalled:
+            for natural_id in in_flight:
+                if end_attempt(self._engine, natural_id, STALE, {"ended_by": "signal"}):
+                    marked += 1
+        if self._service is not None:
+            self._service.shutdown()
+        return marked
+
+    def wait(self, timeout: Optional[float] = None) -> bool:
+        return self._stopped.wait(timeout)
+
+    @property
+    def in_flight(self) -> list[str]:
+        with self._lock:
+            return sorted(self._in_flight)
+
+    # --- one slot, one attempt -----------------------------------------
+
+    def slot_of(self, name: str) -> datetime:
+        """The scheduled time a fire of ``name`` now stands for: its latest cron slot at or
+        before now, in UTC. The scheduling library passes the fire no slot."""
+        from apscheduler.triggers.cron import CronTrigger
+
+        from podcast_scraper.server.scheduler import _last_slot_between, _scheduler_timezone
+
+        now = self._clock()
+        trigger = CronTrigger.from_crontab(self._entries[name].cron, timezone=_scheduler_timezone())
+        slot = _last_slot_between(trigger, now - _SLOT_GRACE, now + timedelta(seconds=1))
+        return (slot or now.replace(microsecond=0)).astimezone(timezone.utc)
+
+    def _fire(self, name: str, _corpus_root: Path, _schedule: Path, kind: str) -> None:
+        """The scheduler's four-argument spawn: run the slot's first attempt."""
+        self.run_attempt(name, kind, self.slot_of(name), 1)
+
+    def run_attempt(self, name: str, kind: str, slot: datetime, attempt: int) -> str:
+        """Claim, run and close one attempt; on a failure with attempts left, set the retry's
+        timer. Returns the attempt's end: ``succeeded``, ``failed``, ``stale`` or ``taken``."""
+        from podcast_scraper.db import job_runs
+
+        if self._stopped.is_set():
+            return "stopped"
+        job = self._jobs[kind]
+        run_id = job_runs.attempt_natural_id(name, slot, attempt)
+        first = job_runs.attempt_natural_id(name, slot, 1)
+        summary = {
+            "job_kind": kind,
+            "entry": name,
+            "slot": job_runs.slot_iso(slot),
+            "attempt": attempt,
+            "max_attempts": job.max_attempts,
+            "first_attempt": first,
+        }
+        if not job_runs.claim_attempt(self._engine, run_id, kind, summary):
+            logger.info("jobs worker: %s is already claimed; not run", run_id)
+            return "taken"
+        with self._lock:
+            self._in_flight.add(run_id)
+        counts: dict[str, Any] = {}
+
+        def record(more: Mapping[str, Any]) -> None:
+            counts.update(more)
+            job_runs.merge_summary(self._engine, run_id, {"counts": dict(counts)})
+
+        run = JobRun(
+            name=name,
+            kind=kind,
+            corpus_root=self._corpus_root,
+            slot=slot,
+            attempt=attempt,
+            run_id=run_id,
+            first_run_id=first,
+            record=record,
+        )
+        try:
+            job.run(run)
+        except Exception as exc:  # noqa: BLE001 - a job's failure is its row's, never the worker's
+            logger.warning("jobs worker: %s failed: %s", run_id, type(exc).__name__)
+            error = {"type": type(exc).__name__, "message": cap_reason(str(exc), 500)}
+            closed = job_runs.end_attempt(
+                self._engine, run_id, job_runs.FAILED, {"error": error, "counts": counts}
+            )
+            outcome = job_runs.FAILED if closed else job_runs.STALE
+            if closed and attempt < job.max_attempts:
+                self._retry_later(name, kind, slot, attempt + 1, job.backoff_s)
+        else:
+            closed = job_runs.end_attempt(
+                self._engine, run_id, job_runs.SUCCEEDED, {"counts": counts}
+            )
+            outcome = job_runs.SUCCEEDED if closed else job_runs.STALE
+        finally:
+            with self._lock:
+                self._in_flight.discard(run_id)
+        return outcome
+
+    def _retry_later(
+        self, name: str, kind: str, slot: datetime, attempt: int, delay: float
+    ) -> None:
+        def _run() -> None:
+            with self._lock:
+                self._timers.discard(timer)
+            try:
+                self.run_attempt(name, kind, slot, attempt)
+            except Exception:  # noqa: BLE001 - a timer thread has nobody to raise to
+                logger.exception("jobs worker: retry %d of %s failed to run", attempt, name)
+
+        timer = threading.Timer(delay, _run)
+        timer.daemon = True
+        timer.name = f"jobs-retry-{name}-{attempt}"
+        with self._lock:
+            if self._stopped.is_set():
+                return
+            self._timers.add(timer)
+        timer.start()
+
+    # --- heartbeat ------------------------------------------------------
+
+    def _beat_loop(self) -> None:
+        while not self._stopped.wait(self._heartbeat_every_s):
+            self._write_heartbeat()
+
+    def _write_heartbeat(self) -> None:
+        """``{"at", "pid", "entries", "in_flight"}``; a health check reads ``at``."""
+        body = {
+            "at": self._clock().astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "pid": os.getpid(),
+            "entries": sorted(n for n, e in self._entries.items() if e.enabled),
+            "in_flight": self.in_flight,
+        }
+        path = self._heartbeat
+        try:
+            write_json_atomic(path, body, sort_keys=True)
+        except OSError as exc:
+            logger.warning("jobs worker: heartbeat %s not written (%s)", path, type(exc).__name__)
+
+
+# --- the ``jobs`` command ---------------------------------------------------
+
+
+def parse_jobs_argv(argv: Sequence[str]) -> argparse.Namespace:
+    """``jobs run --schedule FILE --corpus-root DIR [--heartbeat FILE]``. ``--config`` is the
+    pipeline's config in this CLI, so the schedule has a flag of its own."""
+    parser = argparse.ArgumentParser(
+        prog="podcast_scraper jobs",
+        description="Run installed extensions' data jobs on a schedule (no port).",
+    )
+    sub = parser.add_subparsers(dest="jobs_command", required=True)
+    run = sub.add_parser("run", help="Start the jobs worker; it runs until SIGTERM or SIGINT.")
+    run.add_argument(
+        "--schedule",
+        required=True,
+        type=Path,
+        help=f"The worker's own schedule file: a YAML list under {SCHEDULE_KEY}:.",
+    )
+    run.add_argument("--corpus-root", required=True, type=Path, help="The corpus directory.")
+    run.add_argument(
+        "--heartbeat",
+        type=Path,
+        default=None,
+        help=f"Heartbeat file (default <corpus-root>/{HEARTBEAT_RELPATH}).",
+    )
+    args = parser.parse_args(list(argv))
+    args.command = "jobs"
+    return args
+
+
+def _pipeline_engine() -> Any:
+    from podcast_scraper.db import engines
+
+    engines.init_pipeline_engine()
+    return engines.pipeline_rw_engine()
+
+
+def run_jobs_cli(
+    args: argparse.Namespace,
+    log: logging.Logger,
+    *,
+    engine: Callable[[], Any] = _pipeline_engine,
+    install_signals: bool = True,
+) -> int:
+    """Run the worker until a signal. ``2`` when it cannot run, ``143`` after SIGTERM."""
+    try:
+        from podcast_scraper.extensions import data_jobs
+
+        jobs = data_jobs()
+    except Exception as exc:  # noqa: BLE001 - a broken entry point raises while loading
+        log.error("jobs: the installed extensions did not load: %s: %s", type(exc).__name__, exc)
+        return EXIT_REFUSED
+    worker = JobsWorker(
+        args.schedule, args.corpus_root, engine=engine, jobs=jobs, heartbeat=args.heartbeat
+    )
+    try:
+        worker.start()
+    except WorkerRefused as exc:
+        log.error("jobs: %s", exc)
+        return EXIT_REFUSED
+    received: list[int] = []
+
+    def _on_signal(signum: int, _frame: Any) -> None:
+        received.append(signum)
+        worker.stop(signalled=True)
+
+    if install_signals:
+        signal.signal(signal.SIGTERM, _on_signal)
+        signal.signal(signal.SIGINT, _on_signal)
+    while not worker.wait(1.0):
+        pass
+    if received and received[0] == signal.SIGTERM:
+        return EXIT_SIGNAL
+    return EXIT_OK

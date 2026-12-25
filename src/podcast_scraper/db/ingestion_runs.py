@@ -108,6 +108,8 @@ def record_run(
                 stmt.on_conflict_do_update(
                     index_elements=[ingestion_runs.c.natural_id],
                     set_={k: stmt.excluded[k] for k in values if k != "natural_id"},
+                    # A data job's row (``job_kind`` set) is never overwritten by a pipeline run.
+                    where=ingestion_runs.c.job_kind.is_(None),
                 )
             )
     except Exception as exc:
@@ -129,7 +131,8 @@ def mark_job_runs_stale(db: Union[Connection, Engine], job_ids: Sequence[str]) -
     process dead (or past the wall clock), so none is left to write the run's end. A run's
     ``natural_id`` begins ``<job_id>:`` (the job's run id, then the feed's source). Pass the
     job-store's connection to do it in the transaction that marks the job; an engine opens its
-    own. Returns the number of runs closed."""
+    own. A data job's rows (``job_kind`` set, ``db.job_runs``) are left alone. Returns the number
+    of runs closed."""
     ids = [j for j in job_ids if j]
     if not ids:
         return 0
@@ -144,7 +147,7 @@ def mark_job_runs_stale(db: Union[Connection, Engine], job_ids: Sequence[str]) -
     )
     stmt = (
         update(ingestion_runs)
-        .where(ingestion_runs.c.status == RUNNING, match)
+        .where(ingestion_runs.c.status == RUNNING, ingestion_runs.c.job_kind.is_(None), match)
         .values(status=STALE, finished_at=func.now())
     )
     if isinstance(db, Engine):

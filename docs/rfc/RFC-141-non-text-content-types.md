@@ -1,6 +1,6 @@
 # RFC-141: Non-text content types
 
-- **Status**: Accepted (2026-12-23); not built
+- **Status**: Accepted (2026-12-23); §7 phase 1a built (2026-12-25, #2836)
 - **Date**: 2026-12-23
 - **Authors**: Marko Dragoljevic
 - **Stakeholders**: the maintainers (decide the open questions and the amendments in "Changes to
@@ -490,6 +490,37 @@ errors and the attempt number. Each item's result is a `run_item_outcomes` row (
 **Not changed:** raw `text()` SQL is still not placed by the engine (`db/engines.py:167`). A data
 job reads and writes through Core like any extension.
 
+**Amendment, phase 1a as built (2026-12-25, #2836).** The review in #2836 and the database
+owner's rulings changed this section as follows.
+
+- **Types.** `DataJob` is a dataclass, not a bare callable: `run(JobRun)`, `max_attempts` and
+  `backoff_s` (`extensions.py`). `JobRun` also carries `kind`, `slot` (the scheduled time, UTC),
+  `run_id` (the attempt's natural id) and `first_run_id`; its recorder is `record(counts)`, which
+  merges into `summary.counts`. "Job name" is the schedule entry's name; the kind is recorded in
+  the `job_kind` column and in `summary.job_kind`. `JobRunner`, `job_kinds` and the scheduler's
+  four-argument spawn are unchanged.
+- **The schedule.** The worker reads its own file (`data_jobs:`, `jobs run --schedule`), not the
+  server's `scheduled_jobs:`, and registers data kinds only. `_valid_job_kinds` does not add the
+  `data_jobs` keys: a server's schedule still refuses a data kind. A kind declared twice, or in
+  both `data_jobs` and `job_kinds`, stops the worker.
+- **Where job rows go.** In `ingestion_runs`, marked by a nullable `job_kind` (corpus_0040,
+  expand-only, with a partial index on `status` where `job_kind` is set; NULL is a pipeline run;
+  no backfill). The natural id is `job:{entry}:{slot}:{attempt}`. The claim is an insert that does
+  nothing on a taken id, never an upsert. The pipeline's readers and writers add
+  `job_kind IS NULL`: the run summaries (`intents.ingestion_run_summaries`), the corpus status
+  (`operations_rows.source_run_status`), the prefix lookup in `resolve_run_id`, the job reconcile's
+  `mark_job_runs_stale`, and `record_run`'s upsert, which no longer updates a job row.
+- **The sweep** at start marks stale only rows with `job_kind` set, `running`, under an entry in
+  that worker's schedule.
+- **The command** is `podcast_scraper jobs run --schedule FILE --corpus-root DIR`, matched before
+  extension commands. It exits 2 rather than run nothing (see the server guide).
+- **Also in 1a:** a signal marks the in-flight rows stale before exit; a retry waits on a timer
+  of its own, so the back-off does not hold the next slot; a heartbeat file stands in for a
+  health port.
+- **Not in 1a:** the narrower role for run records (deferred), a run of the slots missed while
+  the worker was down (they are reported, as the server's are), a lock between two workers
+  beyond the claim, and item-outcome rows for data jobs.
+
 ### 8. Places and events are items and entities (R8)
 
 A place or event is an item of a data type that owns its values and geometry **and** has one linked
@@ -870,3 +901,4 @@ This revision changed the design on the points below. Each row states the change
 | 17 | The deployment's grants are listed; superseded value rows about double the volume and may be pruned | Rollout "Deploy note: grants"; §6; open question 6 |
 | 18 | Keys refuse empty components and reserved characters; `validate` can flag single value rows | §6; §3 |
 | 19 | A derived event from a refused dataset gets no item; places sharing a name share one entity | open questions 10 and 11 |
+| 20 | Phase 1a as built: `DataJob` with `max_attempts` and `backoff_s`; a slot and run id in `JobRun`; the worker's own schedule; job rows marked by `job_kind` (corpus_0040) and left out by pipeline readers | §7 "Amendment, phase 1a as built" |

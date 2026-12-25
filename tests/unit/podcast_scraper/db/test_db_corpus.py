@@ -114,6 +114,7 @@ INDEXES = {
     "migration_runs_natural_idx",
     "ingestion_runs_created_idx",
     "ingestion_runs_source_idx",
+    "ingestion_runs_job_status_idx",
     "run_item_outcomes_run_idx",
     "run_item_outcomes_item_idx",
     "run_item_outcomes_refused_idx",
@@ -2156,7 +2157,7 @@ def test_the_decided_names_map_is_written_with_the_partial_index_predicate(
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0039_document_kinds"]
+    assert scripts.get_heads() == ["corpus_0040_job_kind"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -2197,8 +2198,9 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0037_segments_commercial",
         "corpus_0038_documents_retired",
         "corpus_0039_document_kinds",
+        "corpus_0040_job_kind",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0039_document_kinds"
+    assert migrate.head_revision("corpus") == "corpus_0040_job_kind"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2849,9 +2851,11 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0037_segments_commercial",
             "corpus_0038_documents_retired",
             "corpus_0039_document_kinds",
+            "corpus_0040_job_kind",
         ]
         rows = migrate.history_rows(url, "corpus", limit=40)
         assert [r["revision"] for r in rows] == [
+            "corpus_0040_job_kind",
             "corpus_0039_document_kinds",
             "corpus_0038_documents_retired",
             "corpus_0037_segments_commercial",
@@ -2953,7 +2957,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 39]
+        assert sorted(len(r) for r in results) == [0, 40]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()

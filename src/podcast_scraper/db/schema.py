@@ -358,6 +358,8 @@ ingestion_runs = Table(
     Column("finished_at", DateTime(timezone=True), nullable=True),
     _created_at(),
     Column("summary", JSONB, nullable=True),
+    # corpus_0040: the data job kind of a jobs-worker attempt (RFC-141 §7); NULL is a pipeline run.
+    Column("job_kind", Text, nullable=True),
     UniqueConstraint("natural_id", name="ingestion_runs_natural_id_key"),
     # corpus_0022: ``stale`` is a run whose process died before it closed the row.
     CheckConstraint(
@@ -365,6 +367,11 @@ ingestion_runs = Table(
     ),
     Index("ingestion_runs_created_idx", text("created_at DESC")),
     Index("ingestion_runs_source_idx", "source_id"),
+    Index(
+        "ingestion_runs_job_status_idx",
+        "status",
+        postgresql_where=text("job_kind IS NOT NULL"),
+    ),
 )
 
 run_item_outcomes = Table(

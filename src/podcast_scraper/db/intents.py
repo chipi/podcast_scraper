@@ -4254,7 +4254,7 @@ def ingestion_run_summaries(
         .select_from(
             ingestion_runs.outerjoin(sources, sources.c.source_id == ingestion_runs.c.source_id)
         )
-        .where(ingestion_runs.c.summary.is_not(None))
+        .where(ingestion_runs.c.summary.is_not(None), ingestion_runs.c.job_kind.is_(None))
         .order_by(
             ingestion_runs.c.finished_at.desc().nulls_last(), ingestion_runs.c.natural_id.desc()
         )
