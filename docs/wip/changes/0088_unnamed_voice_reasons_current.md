@@ -383,6 +383,17 @@ check scripts' outputs against §4 (2026-12-26).
    - Minor: the list's key (item hash and voice) would merge two same-named voices in one item.
      All 4,364 matched with 0 problems, so it did not bite.
 
+Eval (2026-12-26): bars 1, 2 and 4 PASS. Bar 3 PASS after the projection control (§7: equal in
+all 7 tables at every build). Bar 5 is a deviation: its bar is red, then green, and the tests were
+written after the module; 6 of 6 mutants killed stand in for it. Accepting it is the operator's
+call.
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** The gate re-runs on g88 at the commit that lands, and the outcome is built there
+  (`scripts/measure/build_outcome.py`). Not met yet.
+- **C2** The operator accepts bar 5's deviation, or the tests are rebuilt red first. Not met yet.
+
 **Before landing:** the gate report pins 2bfdc9782. Later commits on public/kg-entities-of-rows
 move the code digest of 0088, 0085 and 0087 (the registry imports m0088). 0088's outcome is built at
 the re-gate's commit (`scripts/measure/build_outcome.py`), after a fresh gate run on g88 at that
