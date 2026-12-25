@@ -516,6 +516,8 @@ Verdict: GO
 
 **Outcome (2026-12-25, the outcome prod applies: 0085 applied first).** Prod applies 0085 before 0087 (registry order), and the hook requires prod's applied set to equal the outcome's, so the outcome is now measured on `g87b`, a copy of `rhx_clone_rebuild4` with 0085 applied (run 96, ok, 16,625 receipts). The gate at 2c04ae660 (clean tree), rolled back: `computed_class: full`, `rows_changed` 3130, `code_digest` `a91c19c4112d…`, `applied_before` 20 (ending `0085_asr_loops_cut`), snapshot `prod-pg-20261218T203156Z-2661f7e219c6` (the earlier 0087 reports recorded the clone's name there). Against the report it replaces: the same 734 items and every count equal; 30 items differ in `inputs_sha256` only, all 30 among 0085's 134 items (0085 rewrites their `content_items` rows). Outcome 5d036555344d6bd82a6d8685a024462761132029fd9c0c1cd85a1f7272b06241. It replaces outcome bf6a4bfd.
 
+**Outcome (2026-12-25, after the keyed reads and 1.12/1.13):** Public's keyed KG reads (A1), the segment window filter, cached_feeds, and Ingestion's 1.12 and 1.13 change modules in the digest closure. The gate on `g87b` (0085 applied) at 68de33e29 (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome e58a7a8bb3126d431981deff0761e2f95c1520bd48cfb32c15b4e198f38facbe. It replaces outcome 5d036555.
+
 ## 9. Operator review
 
 _TODO_
