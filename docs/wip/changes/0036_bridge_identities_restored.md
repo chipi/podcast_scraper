@@ -392,7 +392,7 @@ gate report or the builder's blocks. Mutations ran only in a `git archive 0e9f44
   `episode_id`; I did not count such bridges on the corpus, so I call it unargued, not equivalent. The 9 kills show
   the code is guarded; they do not make the missing tests exist.
 
-### Not verified by the reviewer
+### Not verified by the reviewer (round 2)
 
 - `make ci-fast` (not run; no log exists).
 - Prod: every integer is the clone's; prod's empty-bridge files, whether 0034 touched the same 2 episodes there, and

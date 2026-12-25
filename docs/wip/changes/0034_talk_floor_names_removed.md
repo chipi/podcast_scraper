@@ -169,6 +169,7 @@ clone measurement, for the operator to accept or reject.
   (acceptance F); the clone measurement on the committed list and the undo (step 7).
 
 **Operator decisions (2026-10-26):**
+
 - Operator accepted: the MISSED order (prediction and acceptance written after the build).
 - A host reading an ad keeps the host's name ("keep").
 - A correctly named clip of a public figure keeps the name ("keep").
@@ -513,6 +514,7 @@ Final clone measurement, a1698c214, clean tree, `0034_talk_floor_names_removed.g
 ### 7b. Final measurement, round 3 (ffaae4ae0, clean tree)
 
 Supersedes the a1698c214 numbers above (`0034_talk_floor_names_removed.gate.json` is this run):
+
 - **Apply:** rewrote **135** episodes, refused 0; **149** voices unnamed; verify OK;
   `bridge_identities_removed` 103.
 - **Scoreboard:** S1 +59, S2 +59, S10a +1; S1c 0, S1n 7, S3 9,359, S10b 2, S12 24, commercial 94,
@@ -962,6 +964,7 @@ hashes; re-run the clone gate, the undo cycle and the census; then a new step-8 
 Verdict: NO-GO the 7 confirmed wrong-name keeps (criterion 24, bar 0; 5 are the a16z announcer class the builder removed 6 times elsewhere), 5 verdict errors among the label disagreements (criterion 7), 6 surviving mutants incl. bridge sources and the unpinned basis exception (criteria 23, C14, D12), acceptance-C 20-23 not evidenced
 
 **Operator rulings after the round-2 step-8 NO-GO (2026-10-26):**
+
 - Operator accepted: 2026-10-26: a voice that mixes two people keeps the name it is served under
   when MOST of its talk is the named person, and loses it when most is someone else ("majority
   decides"); a minority of another person's lines does not remove it.
@@ -1180,7 +1183,6 @@ gate writes no empty bridge; publishable gaps are 0036's population). Corpus-wid
 persons in 45 episodes had no bridge identity (74 of them in 15 bridges 0025 left `{}`, D1): the
 repair is 0036. None of these are 0034's to change.
 
-
 ## 8d. Verdict (round 4)
 
 Dated: 2026-10-26. Step-8 reviewer, round 4: a fresh agent, not the builder and not the round-1, round-2 or round-3 reviewer. Commit
@@ -1252,7 +1254,7 @@ Confirmed:
 7. **`fc255834` 04.** 33 s of a fan vox pop: only segments 472, 475, 479, 484 and 490 (about 6 s) are the interviewer's; the rest
    (477 to 478, 480 to 483, 485 to 487, 491 to 495, 498) are fans answering. The named person is about 18% of the voice.
 
-Probable (margins thin, not counted in the bar-0 statement):
+   Probable (margins thin, not counted in the bar-0 statement):
 
 8. **`7a7bc90f` 05.** 12 s: segment 0 (5 s) names the person as interviewer; 628 / 629 / 631 (7 s) are listener clips from the same
    recurring spot as item 5.
@@ -1338,6 +1340,7 @@ Verdict: NO-GO criterion 24 bar 0 not met: 7 confirmed wrong keeps under the ope
 the backup holds, then dropped person identities by class: (a) alias-only, the own id no longer a
 GI / KG person while an alias still is and no served identity carries it (the alias defect fixed in
 a1698c214); (b) the own id still a GI / KG person, yet no served identity carries it):
+
 - 0012 187 bridges, 0 / 0; 0014 39, 0 / 0; 0015 93, (b) 11; 0016 45, 0 / 0; 0017 60, (b) 4;
   0019 1, 0; 0020 24, (b) 10; 0025 40, (b) 89; 0029 76, 0; 0030 120, 0; 0031 53, 0; 0033 1, 0;
   (0018, 0021-0024, 0027 hold no bridge backup). Class (a): 0 in every migration by this signature.
@@ -1348,7 +1351,6 @@ a1698c214); (b) the own id still a GI / KG person, yet no served identity carrie
   identity in 1 episode; after the fix, 0.
 - Class (b) is the bridge-gap population 0036 repairs (with the empty bridges 0025 left); 0034's
   own exposure is 0 in both classes after the fix.
-
 
 ## 8e. Verdict (round 5)
 
@@ -1367,7 +1369,7 @@ round-5 reader files only after my own blind sample and scans were written down.
 | Hash chain | 528 rows carry a segment and a hash: `sha256(private evidence line)` = public `line_sha256` = `sha256(strip(served segment text at segment_idx))` for **528 of 528**; 468 point at the voice's own line, 60 at another voice's line (an introduction or address). The other 18 rows carry neither: all CORRECT / `undecidable` (the rule). Shipped verdicts sha `8332a450...` = gate = receipts header; list sha `4285e56b...` = verdicts header = receipts header (`rv.list_sha256(load_list())` in the archive copy) |
 | Names off | per-row comparison of 389 served `segments.json` (285,771 rows): the **2,392** rows of the 172 W voices lose their label (`voice_type` none -> `unknown`); **0** label changes on any other row, **0** changes to text, times, voice id or role; the 172 W keys all lose the label, 0 K key changes |
 | Tree | 1,780 files differ = 1,779 corpus files + the ledger; 0 missing; 150 episodes. The 374 kept voices sit in files whose rows I compared one by one (above) |
-| Insights by id | own diff of the 146 changed `.gi.json`: **67** insights changed, all shown -> `connect` with the speaker moved off the name, in 37 episodes; 0 insight nodes added or removed; 38 Person nodes and 116 SPOKEN_BY edges removed; quote nodes re-anchored (8,096 offset-only changes, 17 with the `Name: ` prefix dropped from the text). Equal to the apply message (`insights_reattributed=67`) |
+| Insights by id | own diff of the 146 changed `.gi.json`: **67** insights changed, all shown -> `connect` with the speaker moved off the name, in 37 episodes; 0 insight nodes added or removed; 38 Person nodes and 116 SPOKEN_BY edges removed; quote nodes re-anchored (8,096 offset-only changes, 17 with the `Name:` prefix and its space dropped from the text). Equal to the apply message (`insights_reattributed=67`) |
 | Scoreboard | committed command (`scripts/measure/corpus_scoreboard.py`) on both trees, 52 flattened fields: S1 16,810 -> 16,877 (**+67**), S2 30,563 -> 30,630 (**+67**), S2 unknown +67, S10a 190 -> 191 (**+1**); every other field equal (diff script `sbd.py`) |
 | Restated integers | 172 removals, 374 kept, 150 episodes, S1 / S2 +67, S10a +1: all inside the 15:29 and 15:47 ranges (162 to 185 / 361 to 384; +59 to +72; +1 to +3) |
 | Tests | archive copy: `test_m0034_talk_floor_names_removed.py` + `test_reviewer_verdicts.py` **79 passed**; the full upgrade directory (674 at round 4) not re-run |
@@ -1630,6 +1632,7 @@ checkable.
 Verdict: GO WITH CONDITIONS (1) settle `038e11c4` SPEAKER_02 and `d59a87e0` SPEAKER_09 in writing, each kept with its argued basis or flipped to WRONG_PERSON, and if either flips re-bind verdicts and list shas and re-run the gate, the undo cycle and the 0035 / 0036 re-measures; (2) remove the person name and the quoted sentence at acceptance evidence (in git history) line 275 and the transcript paraphrase for `e7d4a370` 02 in the 15:47 block; (3) bring the verdicts-file header (`reviewed_commit`, reviewer line, counts) to round 6 in the same change as (1), or state in the record that it is stale and that the outcome binds sha `142ce3ae...`; (4) the operator's recorded yes on the three builder choices in 8f.5 before any apply; (5) build the 0034 outcome bound to the final verdicts sha and run `make ci-fast` on the committed tree, since no committed test guards the hash, segment index or a deleted kept row
 
 **Round 6's conditions, closed by the builder (2026-10-26, after 8f):**
+
 - **C1** `038e11c4` 02 kept (`undecidable`) and `d59a87e0` 09 kept (`addressed`), each with its
   argued basis written in the 18:36 block; neither flips.
 - **C2** ids only: `acceptance.md` lines 152 and 275 and the 15:47 block rewritten; the scan of

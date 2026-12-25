@@ -138,6 +138,7 @@ Dated: 2026-10-26
   episodes, 130,401 insights, 252,651 quotes.
 
 **Operator decisions (2026-10-26):**
+
 - Operator accepted: the MISSED order (prediction and acceptance written after the build).
 - A host reading an ad keeps the host's name ("keep").
 - A correctly named clip of a public figure keeps the name ("keep").
@@ -388,6 +389,7 @@ file as the template.
 ### Findings
 
 **K1 Population: PASS.**
+
 - `m35.find_changes` run on the pre-0034 snapshot copy (`snap1025/corpus`) returns 163 keys; the
   list has 163; only-detector 0, only-list 0, entries different 0
   (`scratchpad/r8/refind.py`). This reuses the builder's detector, so it proves reproducibility,
@@ -404,6 +406,7 @@ file as the template.
   tree).
 
 **K2 Verdict coverage: PARTIAL.**
+
 - 163 rows, keys equal to the list's keys, verdicts only from the closed set (51 `CORRECT`, 10
   `CORRECT_MISSPELLED`, 78 + 24 = 102 `WRONG_PERSON`).
 - The shipped TSV writes, in every evidence cell, a pointer to the private evaluation
@@ -415,6 +418,7 @@ file as the template.
   are not, so the file cannot be audited row by row for those 78; I did it by reading (K6).
 
 **K3 Own outcome numbers: PASS.** Commands and results:
+
 - `r8/treediff.py`: sha256 over every file of gate34 and gate35 (`.podcast_scraper` excluded).
   130,385 files before; 130,386 after, the one new file being `voice_identity_names.jsonl`; 991
   files changed (equals the gate report's 991); 72 `.metadata.json` changed = 72 episodes written;
@@ -432,6 +436,7 @@ file as the template.
 - Against the section 4b prediction (61 / 24 / 78 untouched / nothing else moves): met exactly.
 
 **K4 Gating numbers: PASS under the trade rule; S1 +196 is explained, not a defect.**
+
 - `r8/own_s.py` reads the 72 written episodes' GI before and after (all other files are identical
   by the tree diff): per insight id `surfaceable`, `speaker_voice_type`, `speaker`; the voice is
   the raw `speaker` of the segment holding the first `SUPPORTED_BY` quote's `char_start` (S7's
@@ -461,6 +466,7 @@ file as the template.
 - Whole-corpus S7 / S6 / S8 / S11 were not measured by the gate and not by me: NOT VERIFIED.
 
 **K5 Applied changes: PASS, 0 wrong of 85 by my reading, with the following named.**
+
 - Reading: `step8_reading.tsv` rows 0-84 (all 85). Renames (61): 51 with positive identity
   evidence (an answered address, a self-introduction, the host's introduction of the guest, a
   continuation of a two-host introduction); 9 `c`, thin: fingerprint at 0.91-0.97 plus a
@@ -486,6 +492,7 @@ file as the template.
   shown under the same wrong names.
 
 **K6 Left changes: 11 disagreements in 48 reads.**
+
 - Sample: `random.Random(8035).sample(range(78), 40)` over the 78 left renames sorted by
   (episode id, voice), plus the 8 partner voices of applied unnamings that the sample did not
   contain (the other 3 of the 11 partners were in the sample). 48 voices read, whole transcript
@@ -512,6 +519,7 @@ file as the template.
 sources' sha256 equal to the pre-run values, `git status` shows only the two untracked gate
 files). Each mutant ran `test_m0035_voice_identity_names.py` and `test_m0034_talk_floor_names_removed.py`
 (29 tests) with `-x`.
+
 - Caught (20): MIN_TALK_S to 100000; floor skip removed; floor skip inverted; rename role forced
   to the old role; rename branch dropped; talk seconds zeroed; `_reviewed` rename on
   `WRONG_PERSON`; rename applied on any verdict; `review_names` old-first; `review_names`
@@ -537,6 +545,7 @@ files). Each mutant ran `test_m0035_voice_identity_names.py` and `test_m0034_tal
     ignoring a refused episode.
 
 **K8 Safety of the apply: NOT VERIFIED by me.**
+
 - The undo test, the per-episode plan file and the derived-surface census are not in the record or
   in the gate report (the record's 4b says they are not yet done). The gate report holds the plan
   hash (`plan_sha256`) and per-episode inputs, and gate35 has `.podcast_scraper/upgrade-backups/0035`.
@@ -545,6 +554,7 @@ files). Each mutant ran `test_m0035_voice_identity_names.py` and `test_m0034_tal
   the floor's name": 0034's message string, still printed by 0035, a wording defect).
 
 **K9 Landing: FAIL at f9f228038.**
+
 - `test_every_registered_migration_under_the_regime_is_allowed_to_land` is red (run by me:
   `1 failed, 29 passed` in `test_change_gate.py`). For 0035: step 4 has no `Dated:` line, steps 6
   and 7 are missing, step 8 was missing until this section; there is no shipped
@@ -834,6 +844,7 @@ items; one is 0035's missing shipped outcome, one is 0034's NO-GO); expected bef
 
 **(1a) Loader hole: closed for `CORRECT`, open for `CORRECT_MISSPELLED`.** Mutants run against the
 whole upgrade test directory in `r8c35m`:
+
 - rename check removed: caught (`test_a_rename_on_undecidable_is_refused`);
 - rename check on `CORRECT_MISSPELLED` only: caught;
 - unnaming check removed: caught; skip condition inverted: caught;
@@ -847,6 +858,7 @@ whole upgrade test directory in `r8c35m`:
 
 **(1c) The two equivalent mutants "argued in writing": NOT done by the builder.** The record has no
 new argument; the only one is round 2's sentence. My own check:
+
 - No-groups early return in `episode_changes`: dropping it survives, and it is equivalent in output.
   `voice_identity.decide` skips every voice when `groups` is empty (`or not groups: continue`), so
   `owner` stays empty and it returns `{}`; the function then returns `(eid, {})` as before.
@@ -878,6 +890,7 @@ works on this code; that outcome is not the shipped one.
 
 **(4a) The runner path on a clone: closed, by me.** In `r8c35_run` (a copy-on-write copy of `gate34f`,
 ledger at 2.7.28, 0034 in it), with the outcome built in my copy of the repo:
+
 - `upgrade status`: pending 0035, 0036; `upgrade run --dry-run --to 2.7.29`: "outcome hook: plan
   diff 0 episode(s)", would rewrite 99 episodes;
 - `upgrade run --to 2.7.29 --yes --no-snapshot`: exit 0, "rewrote 99 episode(s) ... diagnostics_voices_renamed=113
@@ -928,7 +941,7 @@ as a difference by that chain; I did not run that dry run.
    no such sentence. Their tests pass with the fix (668 passed), so no regression is shown; the bar is
    a bar.
 
-### Other findings
+### Other findings (round 3)
 
 - `acceptance-B` 36 survivors now: 1 real (`CORRECT_MISSPELLED`, above) and 1 on `verify()` text, plus
   the 2 argued above (one of them needs a boundary test or a sentence). Round 2's three survivors are
@@ -979,6 +992,7 @@ as a difference by that chain; I did not run that dry run.
 Verdict: GO WITH CONDITIONS Conditions: (1) before the outcome is built, add tests that need no `src` change and so keep the code digest: a `CORRECT_MISSPELLED` rename on `undecidable` is refused (the survivor), what `verify()` returns for 0035 is the 0035 text (the survivor), a voice at exactly the floor share is listed (kills `<=`) or a written argument in this record, and a written argument that the no-groups early return changes no output; (2) acceptance-C bar 5: a test for m0017 and for m0020 (empty id map, the bridge keeps its `identities`) or one sentence each in the record; (3) the record states the 15 against the stated 16 empty bridges and its cause, and that an undo leaves the ledger `version` at 2.7.29; (4) after (1) to (3), build the outcome with `build_outcome.py` on the committed tree, name its sha256 in this section, attach a `make ci-fast` log with the landing test green (0035 and its record only; 0034's NO-GO line is 0034's), and if any `src` file changed re-measure once more with every integer unchanged; (5) the operator takes the step-9 items above (the missed restatement and the integers for step 11, the grey keep `1_2766140` SPEAKER_00 and the 45 `undecidable` rows without a closest line, the verdicts file as the key-level list of kept and left voices, round 2's thin-chain and two-voices-one-name findings), and prod runs 0034 first, checks its output for `https://feedhost.fm/f326e0cdd982` equals the clone's, then 0035 alone with `--to 2.7.29`, with 0 differences allowed in the plan diff.
 
 **Builder's notes on the round-3 conditions (2026-10-26):**
+
 - **Equivalent mutants, argued:** (a) dropping the no-groups early return in `episode_changes`:
   `voice_identity.decide` returns `{}` when `groups` is empty, so nothing downstream differs; (b)
   `<` to `<=` at the talk floor: differs only for a voice at a share of exactly 0.05; not strictly
@@ -997,7 +1011,6 @@ Verdict: GO WITH CONDITIONS Conditions: (1) before the outcome is built, add tes
   a step written into the prod handover for 0035 (the 2.7 runbook has no such step; round 4's
   condition 2).
 
-
 ## 8d. Verdict (round 4)
 
 Step-8 reviewer, round 4: a fresh agent, 2026-10-26, not the builder, not the round-1, -2 or -3
@@ -1015,7 +1028,7 @@ archive copy, with a synthetic verdict) against `scratchpad/r8d35_run` (a clonef
 Ids only. I read no voice this round (no seed): round 2's reading (0 wrong applied) is an input,
 not re-done. `make ci-fast` was not run by me.
 
-### Outcome first
+### Outcome first (round 4)
 
 Every integer below is from a command I ran. "Record" is the claim in sections 7 / 4d / 8b / 8c.
 
@@ -1126,7 +1139,7 @@ code of `r8d35b` (the built outcome in place):
   is in the base. Round 3 recorded exit 0 for this check on its base; I did not reconcile that.
   0034's verdicts list this episode, so it is reported to the caller for 0034's reviewer; it is not a 0035 defect.
 
-### Other findings
+### Other findings (round 4)
 
 - Receipts: 179 of 1,359 relpaths in 0035's receipts carry a `/../run_<id>/` segment (the same form
   in 0034's receipts: 197 lines). Undo restored all 1,359, so it works; the form is cosmetic.
