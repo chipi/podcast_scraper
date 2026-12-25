@@ -6,9 +6,6 @@ issue: none (batch 4 item 38, on the operator's word through database, 2026-12-2
 touches:
   - src/podcast_scraper/upgrade/migrations/m0085_asr_loops_cut.py
   - src/podcast_scraper/upgrade/lists/0085_asr_loops_cut.json
-  - src/podcast_scraper/upgrade/registry.py
-  - tests/unit/upgrade/test_batch3_registry_order.py
-  - docs/guides/CORPUS_UPGRADE.md
   - src/podcast_scraper/stage_hooks.py
   - tests/unit/podcast_scraper/workflow/test_stage_hooks.py
   - src/podcast_scraper/transcription/asr_loops.py
@@ -1150,6 +1147,13 @@ before the migration (211032c72). The migration is 1089ac49f, and its fixes run 
 the code the gate and the committed apply ran. The migration cuts the raw and ad-free rows. It also
 moves the evidence and the search chunk rows that point into them, and writes the
 `untranscribed_speech` entries.
+
+**`touches` narrowed, 2026-12-25 (operator, Database's chat).** `upgrade/registry.py`,
+`tests/unit/upgrade/test_batch3_registry_order.py` and `docs/guides/CORPUS_UPGRADE.md` leave this
+record's `touches`. The 2026-12-23 amendment added them because registering any migration needs
+them. 0085's registration is done, and 0088's registration needed the same three files. With 0085
+measured, the hook read 0088's line as a revision of 0085. 0088's record lists them now. 0085's
+code, list, outcome and prediction are unchanged.
 
 **Bar 1, red then green.** These two files: `tests/integration/upgrade/test_m0085_asr_loops_cut.py`
 and `tests/unit/podcast_scraper/transcription/test_asr_loops.py`.

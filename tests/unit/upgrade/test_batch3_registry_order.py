@@ -33,6 +33,7 @@ PUBLIC = [
     ("0084_cleaned_documents_deleted", "2.8.34"),
     ("0085_asr_loops_cut", "2.8.35"),
     ("0087_unquoted_insights_not_surfaceable", "2.8.37"),
+    ("0088_unnamed_voice_reasons_current", "2.8.38"),
 ]
 COMMON = [("0074_quotes_inside_one_turn", "2.8.24"), ("0076_turns_from_rows", "2.8.26")]
 

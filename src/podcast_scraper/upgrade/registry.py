@@ -50,6 +50,7 @@ from .migrations.m0085_asr_loops_cut import AsrLoopsCutMigration
 from .migrations.m0087_unquoted_insights_not_surfaceable import (
     UnquotedInsightsNotSurfaceableMigration,
 )
+from .migrations.m0088_unnamed_voice_reasons_current import UnnamedVoiceReasonsCurrentMigration
 
 # Source of truth, declared in intended apply order. 0001 migrates from FAISS when
 # present; 0002 builds natively only when 0001 left no index — together they
@@ -166,6 +167,7 @@ _MIGRATIONS: List[Migration] = [
     # (docs/wip/changes/0085_asr_loops_cut.md), at 2.8.35.
     AsrLoopsCutMigration(),
     UnquotedInsightsNotSurfaceableMigration(),
+    UnnamedVoiceReasonsCurrentMigration(),
 ]
 
 

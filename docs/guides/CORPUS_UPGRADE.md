@@ -339,6 +339,10 @@ is the source of truth:
 - `0085_asr_loops_cut` — cut the recogniser's repeating loops from the served raw and ad-free
   rows of listed items, and move the evidence, search chunks, word timings, ad maps and turns
   built on them.
+- `0087_unquoted_insights_not_surfaceable` — mark each insight with no supporting quote not
+  surfaceable, routed by its tier as the GI writer routes it.
+- `0088_unnamed_voice_reasons_current` — store each speaker-diagnostics voice reason as the
+  writer now gives it, and remove the reason and `expected` keys from named voices.
 
 The GI v3 typed-mentions migration (`0003`) and the speaker, naming and ad-cut repairs are not
 registered here: they ship with the installed extension that owns those artifacts.
