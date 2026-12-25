@@ -1227,6 +1227,8 @@ times in the treated outputs. Insight 113090's appears in neither, because it is
 
 **Outcome (2026-12-25, after the keyed reads and 1.12/1.13):** Public's keyed KG reads (A1), the segment window filter, cached_feeds, and Ingestion's 1.12 and 1.13 change modules in the digest closure. The gate (`gate85.py`, Common 80049005) on `rhx_clone_rebuild4` at 68de33e29 (clean tree), rolled back: `rows_changed` 16625, `code_digest` `abfce07ce5f5…`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome da3aab7a27e883732e687e91db7d5dd44075cefef1393eded5d491b06a4a58ee. It replaces outcome 28741f2d.
 
+**Outcome (2026-12-25, after item 82, Q13 and WP1-3):** item 82's Clip text (schemas.py), Q13's kg.schema.json and Config.ner_model, and WP1-3's ContentType declaration (ADR-190) change modules in the digest closure. The gate (`gate85.py`, Common 67797720) on `rhx_clone_rebuild4` at a7bd849fb (clean tree), rolled back: `rows_changed` 16625, `code_digest` `8ce19dc337fe…`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 1ae791418b9d8423cd26a48f76a2e26a589967ed0f560e1b87e4fc954598617d. It replaces outcome da3aab7a.
+
 ## 9. Operator review
 
 _TODO._

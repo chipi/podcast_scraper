@@ -518,6 +518,8 @@ Verdict: GO
 
 **Outcome (2026-12-25, after the keyed reads and 1.12/1.13):** Public's keyed KG reads (A1), the segment window filter, cached_feeds, and Ingestion's 1.12 and 1.13 change modules in the digest closure. The gate on `g87b` (0085 applied) at 68de33e29 (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome e58a7a8bb3126d431981deff0761e2f95c1520bd48cfb32c15b4e198f38facbe. It replaces outcome 5d036555.
 
+**Outcome (2026-12-25, after item 82, Q13 and WP1-3):** item 82's Clip text (schemas.py), Q13's kg.schema.json and Config.ner_model, and WP1-3's ContentType declaration (ADR-190) change modules in the digest closure. The gate on `g87b` (0085 applied) at a7bd849fb (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 1c15f62efaed4f0afe39cc3cfb867fbfb10f46821006dec56c7fd6b5274249a5. It replaces outcome e58a7a8b.
+
 ## 9. Operator review
 
 _TODO_

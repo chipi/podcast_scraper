@@ -20,9 +20,9 @@
   "0083_segment_speakers_by_stored_label",
   "0084_cleaned_documents_deleted"
  ],
- "code_digest": "abfce07ce5f5c7e51f0192fe8138ab8667522aaab1c35f5c95348594d0fc4f3b",
+ "code_digest": "8ce19dc337fe3278c20e3c8ac7083abba515a51744cb91979533dd587c12808a",
  "code_dirty": false,
- "code_sha": "68de33e290c0b2d7aa7e70ff44ba50c38ad80751",
+ "code_sha": "a7bd849fb0c2351b19a628df2c3df9486c8f723c",
  "computed_class": "full",
  "conditions": [
   "- **C1** The registration is on the shippable tree, and the gate re-ran at the registration commit (met: f10c97fc4 on 94c726f18 and d90b09a8f, the gate report beside this record).",
