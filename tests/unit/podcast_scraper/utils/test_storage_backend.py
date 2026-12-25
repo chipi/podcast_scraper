@@ -252,10 +252,24 @@ class TestUploadTimeoutRetryAndPlacement:
         )
         with caplog.at_level("INFO", logger="podcast_scraper.utils.storage_backend"):
             assert be.upload(str(self._src(tmp_path)), KEY) is True
-        timed = [r.getMessage() for r in caplog.records if "copy of 1000 bytes" in r.getMessage()]
+        timed = [r.getMessage() for r in caplog.records if "a 1000-byte file" in r.getMessage()]
         assert len(timed) == 2
         assert "attempt 1" in timed[0] and "7.5 s" in timed[0] and "failed" in timed[0]
-        assert "attempt 2" in timed[1] and "12.2 s" in timed[1] and "stored" in timed[1]
+        assert "attempt 2" in timed[1] and "12.2 s" in timed[1] and "copied" in timed[1]
+
+    def test_a_copy_cut_by_the_wall_timeout_logs_its_seconds_too(self, tmp_path, caplog):
+        """The third exit of a copy: rclone killed by the wall timeout, or not started."""
+        ticks = iter([100.0, 400.0, 500.0, 503.0])
+        fake = _ScriptedRclone(["timeout", "ok"])
+        be = RcloneStorageBackend(
+            "testremote", "archive", runner=fake, sleep=lambda s: None, clock=lambda: next(ticks)
+        )
+        with caplog.at_level("INFO", logger="podcast_scraper.utils.storage_backend"):
+            assert be.upload(str(self._src(tmp_path)), KEY) is True
+        timed = [r.getMessage() for r in caplog.records if "a 1000-byte file" in r.getMessage()]
+        assert len(timed) == 2
+        assert "attempt 1" in timed[0] and "300.0 s" in timed[0] and "failed" in timed[0]
+        assert "attempt 2" in timed[1] and "3.0 s" in timed[1] and "copied" in timed[1]
 
     def test_a_stall_cut_by_the_idle_timeout_is_retried(self, tmp_path):
         # rclone exits non-zero when its idle timeout fires; the next attempt lands.

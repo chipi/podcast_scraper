@@ -623,7 +623,7 @@ class RcloneStorageBackend(StorageBackend):
             )
             self._discard(temp_key, suffix, attempt)
             return None
-        how = "stored" if proc.returncode == 0 else "failed"
+        how = "copied" if proc.returncode == 0 else "failed"
         self._log_copy(attempt, size, started, how, target)
         if proc.returncode != 0:
             logger.error(
@@ -663,10 +663,12 @@ class RcloneStorageBackend(StorageBackend):
         return temp_key, suffix
 
     def _log_copy(self, attempt: int, size: int, started: float, how: str, target: str) -> None:
-        """One line per copy with its bytes and seconds, so throughput is read from the log
-        rather than from the download-to-archived span (#2827)."""
+        """One line per copy with the source file's size and the seconds rclone took, so
+        throughput is read from the log rather than from the download-to-archived span (#2827).
+        "copied" means rclone exited 0, before the size and checksum checks; on a failed copy
+        the size is an upper bound on what reached the remote."""
         logger.info(
-            "audio archive (rclone): attempt %d copy of %d bytes %s in %.1f s -> %s",
+            "audio archive (rclone): attempt %d copy of a %d-byte file %s in %.1f s -> %s",
             attempt,
             size,
             how,
