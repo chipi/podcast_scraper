@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Sequence, Tuple
@@ -403,7 +404,28 @@ def _ms(seconds: Any) -> int:
 
 
 def _segments_of(raw: Any) -> List[Segment]:
-    return _segments_from(to_contract_segments(raw))
+    """``(start_ms, end_ms, text)`` of each entry ``to_contract_segments`` keeps, in its order
+    (by start, stable), read straight from the entries: a contract segment, its speaker label and
+    its id per entry were 2.2 s of a cold search's hit timing (py-spy, 2026-12-25). A negative time
+    goes the contract's way, which refuses it."""
+    if not isinstance(raw, list):
+        return []
+    rows: List[Tuple[float, float, str]] = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        try:
+            start, end = float(entry["start"]), float(entry["end"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        text = entry.get("text")
+        if not (math.isfinite(start) and math.isfinite(end)) or not isinstance(text, str):
+            continue
+        if start < 0 or end < 0:
+            return _segments_from(to_contract_segments(raw))
+        rows.append((start, end, text))
+    rows.sort(key=lambda r: r[0])
+    return [(_ms(start), _ms(end), text) for start, end, text in rows]
 
 
 def _segments_from(contract: List[TranscriptSegment]) -> List[Segment]:
