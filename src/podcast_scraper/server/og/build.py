@@ -365,10 +365,9 @@ def _image_credit(kind: str, artist: str | None, license_: str | None) -> str | 
 
 
 def _feed_artwork(root: Path, feed_id: str) -> bytes | None:
-    from podcast_scraper.server.catalog_cache import cached_catalog
-    from podcast_scraper.server.corpus_catalog import aggregate_feeds
+    from podcast_scraper.server.catalog_cache import cached_feeds
 
-    feeds = aggregate_feeds(cached_catalog(root, viewer=_VIEWER))
+    feeds = cached_feeds(root, viewer=_VIEWER)
     feed = next((f for f in feeds if f.get("feed_id") == feed_id), None)
     return _artwork_bytes(root, feed.get("image_local_relpath")) if feed else None
 
