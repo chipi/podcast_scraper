@@ -26,6 +26,7 @@ from podcast_scraper.server.app_csrf import CrossSiteWriteGuard
 from podcast_scraper.server.app_oauth import providers_from_env
 from podcast_scraper.server.app_operator_guard import OperatorWriteGuard
 from podcast_scraper.server.app_user_seed import seed_from_env
+from podcast_scraper.server.build_wait import BuildWaitMiddleware
 from podcast_scraper.server.files_listener_guard import FilesListenerGuard
 from podcast_scraper.server.pathutil import CorpusPathRequestError
 from podcast_scraper.server.pipeline_job_registry import JobRegistryBusy, JobStoreNotConfigured
@@ -899,6 +900,10 @@ def create_app(
     # Cross-site write check (CSRF): added AFTER the guard so it runs FIRST — a forged request is
     # refused before any authorization or handler sees it. See app_csrf for the rule.
     app.add_middleware(CrossSiteWriteGuard)
+
+    # Inside the access log, which then logs a request that waited on a build once, with its whole
+    # time. See build_wait.
+    app.add_middleware(BuildWaitMiddleware)
 
     # Request access log with trace correlation (ADR-119, G1). See _install_access_logging.
     _install_access_logging(app)
