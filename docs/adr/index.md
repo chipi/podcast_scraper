@@ -155,14 +155,15 @@ still rolling out; **No** = not started (including accepted ADRs waiting on impl
 | [ADR-186](ADR-186-cross-corpus-identity-is-one-build.md) | Cross-corpus identity is one build over every source type; each type declares its join scope | Accepted | [RFC-139](../rfc/RFC-139-every-entity-every-source.md) | The identity inputs read every registered type; the same-scope rule joins within a show (podcasts) or a publisher (news); one set of rules and guards; a served canonical does not move because another type joins it; ships under the corpus change method | No |
 | [ADR-187](ADR-187-joins-across-scopes-are-reviewed.md) | Joins across scopes are reviewed; an automatic rule comes only behind a labelled eval set | Accepted | [RFC-139](../rfc/RFC-139-every-entity-every-source.md) | Variants in different shows or publishers join only through the reviewed lists; a committed script proposes folded-label and title-stripped pairs; the reviewer's accepted and rejected pairs are the labelled set a later rule is measured on | No |
 | [ADR-188](ADR-188-settings-filter-what-is-shown.md) | A listener's source settings filter what is shown, never what exists | Accepted | [RFC-139](../rfc/RFC-139-every-entity-every-source.md) | Show news hides articles and their counts at read time; identity, enrichment, grouping and the index never read a setting; a page whose every appearance is hidden still exists and says what is hidden (O3); settings exist in Player only; lookup resolves whatever the settings | No |
+| [ADR-189](ADR-189-a-plan-separate-from-the-role.md) | An account's plan is separate from its role | Accepted | Player RFC-142 | `users.plan` (`free` or `premium`) beside the role; admin and a missing plan read premium; one `plan_policy` row per plane says what free gets and the default for new accounts; only catalogued features apply; controls are a command and the admin API; batch 5, not yet deployed | Partial |
 | [ADR-190](ADR-190-a-content-type-declares-its-documents.md) | A content type declares its documents | Proposed | #2830, #2835 | A type declares its text shape (timed or written), its document kinds, its version policy, whether its insights are served, an attribution hook and an index spec; the writers refuse any other kind and the two kind CHECKs are dropped (corpus_0039); the served-GI and kind lists come from the registry | Yes |
 
 ## Gap analysis {:#gaps}
 
-**Counts (reconcile when adding ADRs):** **137** files under `docs/adr/ADR-*.md`, numbered
-ADR-001 to ADR-190; a number with no file was never used here (ADR-189 is batch 5's). By status
-in the index table: **127** Accepted, **2** Proposed (ADR-138, ADR-190), **7** Superseded and
-**1** partly superseded (ADR-054).
+**Counts (reconcile when adding ADRs):** **138** files under `docs/adr/ADR-*.md`, numbered
+ADR-001 to ADR-190; a number with no file was never used. By status in the index table:
+**128** Accepted, **2** Proposed (ADR-138, ADR-190), **7** Superseded and **1** partly superseded
+(ADR-054).
 **Accepted** means ratified, not necessarily shipped; the **Code** column says what is built.
 
 ### When to extract a new ADR
