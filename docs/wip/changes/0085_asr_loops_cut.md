@@ -1233,6 +1233,8 @@ times in the treated outputs. Insight 113090's appears in neither, because it is
 
 **Outcome (2026-12-25, after build_wait's restore):** build_wait's restore (perf_cache's Flight and yielding, the build-wait middleware in app.py) change modules in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at 9a2002792 (clean tree), rolled back: `rows_changed` 16625, `code_digest` `a0abbc3f8d7a…`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome d091a56c7e54cbc05a064f826bf0bbd6c7f00522c715d48f34b5898f15620ea1. It replaces outcome cfa7bbf9.
 
+**Outcome (2026-12-25, after A4's upload timing):** A4's per-copy timing changes utils/storage_backend.py, a module in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at c6a8a25fb (clean tree), rolled back: `rows_changed` 16625, `code_digest` `e812e79f4b5b…`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 7649ec7908189b03626ab890d3522f896849a5a92a32f5de8d18fbb2a6f2417a. It replaces outcome d091a56c.
+
 ## 9. Operator review
 
 _TODO._

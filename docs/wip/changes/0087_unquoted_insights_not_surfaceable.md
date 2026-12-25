@@ -524,6 +524,8 @@ Verdict: GO
 
 **Outcome (2026-12-25, after build_wait's restore):** build_wait's restore (perf_cache's Flight and yielding, the build-wait middleware in app.py) change modules in the digest closure. The gate on `g87b` (0085 applied) at 9a2002792 (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome f038411c1ad2b81e509d8cf61402865a9cb1b393dead7823dde5d0d112a320e4. It replaces outcome 421395b6.
 
+**Outcome (2026-12-25, after A4's upload timing):** A4's per-copy timing changes utils/storage_backend.py, a module in the digest closure. The gate on `g87b` (0085 applied) at c6a8a25fb (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome e1e875b58be5e181d3ee4d7e9df4cd93dc151dd303d4b2b14fd16f732e83ac97. It replaces outcome f038411c.
+
 ## 9. Operator review
 
 _TODO_
