@@ -17,7 +17,7 @@ A whole-episode gate then measures the show's tape, not the pipeline.
 
 A main voice is a presenter, narrator, reader or guest in conversation with the host. A voice cut into the
 narration (interview tape, field recordings, voice messages, archive clips, songs) is "tape". Four ways to
-find main voices were tried and three failed:
+find main voices were tried when the gate was built (2026-10-10), and three failed:
 
 | Tried | Result |
 | --- | --- |
@@ -81,7 +81,8 @@ main-voice WER on the same kind of show, times the language's ratio.
 The ratio is the language's Whisper [FLEURS](GLOSSARY.md#fleurs) word error rate ([WER](GLOSSARY.md#wer))
 over English's, floored at 1.0 so no language is asked to beat English on podcasts. The rates are the `wer`
 field in `config/languages.yaml`: English 4.2, Spanish 3.0, Italian 4.0, Portuguese 4.3, German 4.5 and
-French 8.3 (the file's comment names the source: Whisper large-v3 on FLEURS, from the published table).
+French 8.3 (the file's comment names the source: Whisper large-v2 on FLEURS, from Table 13 of the Whisper paper,
+which has no large-v3 figures).
 FLEURS is read speech, so only the ratio carries over, never the absolute rate.
 
 Four design choices follow:
@@ -141,7 +142,8 @@ only a few episodes is dropped, whether those cases were wrong or right.
 
 Translation is judged by an LLM from a different model family than the translator, per unit: adequacy 1 to
 5 (meaning kept), fluency 1 to 5 and typed errors, with means weighted by source words. The findings below
-explain why the runbook's translation step reads the numbers the way it does.
+explain why the runbook's translation step reads the numbers the way it does. Their figures were measured
+on the reference episodes from 2026-10-09 to 2026-10-13; a finding with a day of its own gives it.
 
 ### The judge needs its own checks
 
@@ -159,7 +161,7 @@ explain why the runbook's translation step reads the numbers the way it does.
 ### A setting that changes wording is compared against itself first
 
 Two identical runs of an unchanged setting already differ. If two identical serial runs differ by N units,
-a difference of N under concurrency is not caused by concurrency. On one episode with 85 units, two serial
+a difference of N under concurrency is not caused by concurrency. On one episode with 85 units (2026-10-10), two serial
 runs shared 68 identical units, serial against 4 in flight shared 65 to 66, judged adequacy was inside the
 judge's noise, and 4 in flight was about 3.5 times faster. The shipped profiles
 `config/profiles/prod_dgx_full.yaml` and `config/profiles/dev_dgx_full.yaml` set
@@ -168,7 +170,7 @@ judge's noise, and 4 in flight was about 3.5 times faster. The shipped profiles
 ### Low units are systematic
 
 The model's output is nearly the same from run to run: 31 of 51 low units were low in all four baseline
-runs. Errors are systematic, and only a change of input moves them. Sorting low units by cause before
+runs on one show (2026-10-10). Errors are systematic, and only a change of input moves them. Sorting low units by cause before
 building a fix found:
 
 - Unit length is not a cause. Long units were judged low more often only because the judge grades a unit as
@@ -199,7 +201,7 @@ baseline on the same ruler.
 
 ### Retries are read
 
-In one re-run of 24 episodes, 6 units needed a retry and all passed: 3 were refused as commentary and passed
+In the re-run of 2026-10-12 (24 episodes), 6 units needed a retry and all passed: 3 were refused as commentary and passed
 on the numbered retry, and 3 returned fewer lines than sentences and passed on the third attempt. The runbook
 reads the retries because the English render is swapped in only when every unit succeeded.
 

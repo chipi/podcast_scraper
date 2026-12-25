@@ -261,9 +261,15 @@ internally consistent; a model change invalidates all fifteen together.
 
 ### The naming vocabulary is per-language, and what that did not fix
 
-Every English-only naming collection is a per-language map in the extension's naming vocabulary:
+The conversion moved the naming word lists into per-language maps in the extension's naming vocabulary:
 host detection, the roster, speaker resolution and the GI speaker check each read a per-language row, and
-a fail-closed intersection advertises which languages have one. English is unchanged. Measured when the conversion was made, 18 of 23 converted host-detection
+a fail-closed intersection advertises which languages have one. English is unchanged.
+
+Not every English-only collection moved. A re-check against the extension's code on 2026-12-25 found
+English word lists and patterns still outside the vocabulary in host detection, the roster and speaker
+resolution. Some read the transcript, which is in the analysis language. At least one reads feed text,
+which is not translated: the imperatives a show note opens a sentence with ("subscribe", "follow"), which
+keep such a word out of a presenter's name in English show notes only. Measured when the conversion was made, 18 of 23 converted host-detection
 patterns rebuild byte-identically, and
 the five that differ do so only by wrapping a single literal or turning a positional group into a named
 one, proven equivalent on 5,296 matches over 592 KB of fixture and test text.

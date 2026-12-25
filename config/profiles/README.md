@@ -65,7 +65,8 @@ These use a GPU server you run (the `tailnet_dgx*` providers, `dgx_tailnet_host`
 
 - the GI value gate (`gi_value_gate_enabled: true`, run on vLLM): a judge step that drops
   [grounded insights](../../docs/guides/GLOSSARY.md#grounded-insight-gi) which carry no real knowledge,
-  after extraction
+  after extraction. It keeps tier 2 and up, core and useful insights (`gi_value_gate_min_tier: 2`, also
+  the default); 3 keeps core insights only, 1 also keeps minor points, and 0 turns the filtering off
 - a translation model on its own endpoint (`translate_api_base`, `translate_model`)
 - a remote audio archive that evicts the local copy after upload (`audio_storage_backend: remote`,
   `audio_evict_local_after_offload: true`)
