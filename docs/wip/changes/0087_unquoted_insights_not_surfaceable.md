@@ -520,6 +520,8 @@ Verdict: GO
 
 **Outcome (2026-12-25, after item 82, Q13 and WP1-3):** item 82's Clip text (schemas.py), Q13's kg.schema.json and Config.ner_model, and WP1-3's ContentType declaration (ADR-190) change modules in the digest closure. The gate on `g87b` (0085 applied) at a7bd849fb (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 1c15f62efaed4f0afe39cc3cfb867fbfb10f46821006dec56c7fd6b5274249a5. It replaces outcome e58a7a8b.
 
+**Outcome (2026-12-25, after #195 (A15) and A13):** #195's counted stage reserves (the provider base, the retired character budgets) and A13's refusal of a conflicting mode and model change modules in the digest closure. The gate on `g87b` (0085 applied) at 5f298ea01 (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 421395b65b961dc14ee95ab8554ba4f28bf0bb034929578428887bc95df2843c. It replaces outcome 1c15f62e.
+
 ## 9. Operator review
 
 _TODO_

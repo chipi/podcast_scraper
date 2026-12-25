@@ -1229,6 +1229,8 @@ times in the treated outputs. Insight 113090's appears in neither, because it is
 
 **Outcome (2026-12-25, after item 82, Q13 and WP1-3):** item 82's Clip text (schemas.py), Q13's kg.schema.json and Config.ner_model, and WP1-3's ContentType declaration (ADR-190) change modules in the digest closure. The gate (`gate85.py`, Common 67797720) on `rhx_clone_rebuild4` at a7bd849fb (clean tree), rolled back: `rows_changed` 16625, `code_digest` `8ce19dc337fe…`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 1ae791418b9d8423cd26a48f76a2e26a589967ed0f560e1b87e4fc954598617d. It replaces outcome da3aab7a.
 
+**Outcome (2026-12-25, after #195 (A15) and A13):** #195's counted stage reserves (the provider base, the retired character budgets) and A13's refusal of a conflicting mode and model change modules in the digest closure. The gate (`gate85.py`, Common eee3643f) on `rhx_clone_rebuild4` at 5f298ea01 (clean tree), rolled back: `rows_changed` 16625, `code_digest` `819112a77e27…`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome cfa7bbf94c210fa03d1ff8dde20bab193153f90b3a5ffcfe201d77296b150186. It replaces outcome 1ae79141.
+
 ## 9. Operator review
 
 _TODO._
