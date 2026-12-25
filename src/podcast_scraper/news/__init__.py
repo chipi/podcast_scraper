@@ -61,6 +61,16 @@ def _entity_items(root: Any, viewer: Any) -> Sequence[Tuple[str, Dict[str, Any]]
     return entity_items(root, viewer=viewer)
 
 
+def _entity_items_naming(
+    conn: Any, natural_ids: Any, nodes_of: Any, viewer: Any
+) -> Sequence[Tuple[str, Dict[str, Any]]]:
+    """:func:`_entity_items` keyed (``server.news_access.entity_items_naming``), imported when
+    read, as that one is."""
+    from ..server.news_access import entity_items_naming
+
+    return entity_items_naming(conn, natural_ids, nodes_of, viewer=viewer)
+
+
 NEWS = ContentType(
     name=NEWS_ARTICLE,
     id_scheme="item",
@@ -78,6 +88,7 @@ NEWS = ContentType(
     join_scope=graph.publisher_scope,
     is_shown=_news_is_shown,
     entity_items=_entity_items,
+    entity_items_naming=_entity_items_naming,
     # The operator, 2026-12-11 (RFC-139 O2): articles count below episodes; a starting weight
     # until the measured table of how many themes and storylines change at each candidate.
     group_weight=0.5,

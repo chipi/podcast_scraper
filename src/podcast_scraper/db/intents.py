@@ -820,6 +820,32 @@ def catalog_items_of_natural_ids(
     )
 
 
+def catalog_items_naming(
+    conn: Connection,
+    natural_ids: Sequence[str],
+    content_types: Collection[str],
+    *,
+    viewer: Viewer,
+) -> list[dict[str, Any]]:
+    """:func:`catalog_items`' rows of the items of these types with a KG and a node of any id of
+    these written ids' canonical groups (:func:`items_naming`'s join), by ``item_id``: the
+    catalog rows of the episodes a job's few entities are named in, without the whole catalog.
+    One statement, none for no ids or no types, however many items name them (``bulk_rows``)."""
+    keys = _keys(natural_ids, "natural ids")
+    types = sorted(content_types)
+    if not keys or not types:
+        return []
+    statement = _catalog_rows().where(
+        and_(
+            _served(content_items, viewer),
+            content_items.c.content_type.in_(types),
+            content_items.c.has_kg.is_(True),
+            content_items.c.item_id.in_(_items_naming_groups(keys)),
+        )
+    )
+    return _bulk_rows(conn, statement.order_by(content_items.c.item_id))
+
+
 def _catalog_items_where(
     conn: Connection, column: Any, keys: list[Any], *, viewer: Viewer
 ) -> list[dict[str, Any]]:
@@ -944,6 +970,104 @@ def items_naming(
     out: dict[str, set[int]] = {}
     for natural_id, item_id in bulk_rows(conn, statement):
         out.setdefault(str(natural_id), set()).add(int(item_id))
+    return out
+
+
+def kg_nodes_naming(
+    conn: Connection,
+    natural_ids: Sequence[str],
+    *,
+    content_types: Collection[str],
+    kg_required: Collection[str],
+    viewer: Viewer,
+) -> dict[str, dict[int, dict[str, Any]]]:
+    """For each of these written ids, each item served to ``viewer`` of these types that has a node
+    of any id of its canonical group (:func:`items_naming`'s join), with those nodes as
+    :func:`kg_item_nodes` gives them, in the item's node order: ``{written id: {item id:
+    {"natural_id", "content_type", "nodes"}}}``. An item of a type in ``kg_required`` counts only
+    with a KG (``has_kg``), as the catalog's KG reads do; a news item's nodes are read whatever
+    its flag says, as its reader does (``news_access.items_with_nodes``). The KG reading
+    (``entities_from_kg``'s filters, a type's own rules) is the caller's. Each node also carries
+    ``author``: whether the item's byline names it (its ``author`` ``person_roles`` row, which
+    ``kg_artifacts_from_rows`` writes as a ``PARTICIPATES_IN`` edge). An id nothing names is left
+    out. One statement, none for no ids or no types, read in FETCHes (``bulk_rows``)."""
+    keys = _keys(natural_ids, "natural ids")
+    types = sorted(content_types)
+    if not keys or not types:
+        return {}
+    from podcast_scraper.db.artifacts_from_rows import kg_node_properties, with_node_role
+
+    asked, named = fk_free(entities).alias("asked"), fk_free(entities).alias("named")
+    byline = fk_free(person_roles).alias("byline")
+    needs_kg = sorted(set(kg_required) & set(types))
+    is_author = (
+        select(byline.c.item_id)
+        .where(
+            byline.c.item_id == item_nodes.c.item_id,
+            byline.c.person_id == item_nodes.c.entity_id,
+            byline.c.role == "author",
+        )
+        .exists()
+    )
+    statement = (
+        select(
+            asked.c.natural_id,
+            item_nodes.c.item_id,
+            content_items.c.natural_id,
+            content_items.c.content_type,
+            entities.c.natural_id,
+            entities.c.type,
+            item_nodes.c.props,
+            person_roles.c.role,
+            is_author,
+        )
+        .select_from(
+            with_node_role(
+                asked.join(named, named.c.canonical_id == asked.c.canonical_id)
+                .join(item_nodes, item_nodes.c.entity_id == named.c.entity_id)
+                .join(entities, entities.c.entity_id == item_nodes.c.entity_id)
+                .join(content_items, content_items.c.item_id == item_nodes.c.item_id)
+            )
+        )
+        .where(
+            asked.c.natural_id.in_(keys),
+            _served(content_items, viewer),
+            content_items.c.content_type.in_(types),
+            or_(
+                content_items.c.content_type.not_in(needs_kg),
+                content_items.c.has_kg.is_(True),
+            ),
+        )
+        .order_by(
+            asked.c.natural_id, item_nodes.c.item_id, item_nodes.c.position, person_roles.c.role
+        )
+    )
+    from podcast_scraper.db.engines import bulk_rows
+
+    out: dict[str, dict[int, dict[str, Any]]] = {}
+    for (
+        key,
+        item_id,
+        item_natural_id,
+        content_type,
+        node_id,
+        kind,
+        props,
+        role,
+        author,
+    ) in bulk_rows(conn, statement):
+        item = out.setdefault(str(key), {}).setdefault(
+            int(item_id),
+            {"natural_id": item_natural_id, "content_type": content_type, "nodes": []},
+        )
+        item["nodes"].append(
+            {
+                "id": node_id,
+                "type": KG_NODE_TYPES[kind],
+                "properties": kg_node_properties(kind, node_id, props, role),
+                "author": bool(author),
+            }
+        )
     return out
 
 
@@ -3957,8 +4081,37 @@ def served_news_items(conn: Connection, *, viewer: Viewer) -> list[dict[str, Any
     ``editorial_type``, ``type_attrs`` (``corpus_rows._news_type_attrs``), ``audience`` and
     ``source_natural_id`` (the file's ``source_id``), by natural id. What
     ``news_items.served_item`` reads, so a served news item is built from rows by the file path's
-    own builder. One statement."""
-    statement = (
+    own builder. One statement; :func:`served_news_items_of` is the keyed read."""
+    return _rows(conn, _served_news(viewer))
+
+
+def served_news_items_naming(
+    conn: Connection, natural_ids: Sequence[str], *, viewer: Viewer
+) -> list[dict[str, Any]]:
+    """:func:`served_news_items`' rows of the items with a node of any id of these written ids'
+    canonical groups (:func:`items_naming`'s join), by natural id: the news items a job's few
+    entities are named by, without every served one. One statement, none for no ids, however
+    many items name them."""
+    keys = _keys(natural_ids, "natural ids")
+    if not keys:
+        return []
+    statement = _served_news(viewer).where(content_items.c.item_id.in_(_items_naming_groups(keys)))
+    return _bulk_rows(conn, statement)
+
+
+def _items_naming_groups(keys: list[str]) -> Any:
+    """The ids of the items with a node of any id of these written ids' canonical groups."""
+    asked, named = fk_free(entities).alias("asked"), fk_free(entities).alias("named")
+    return (
+        select(item_nodes.c.item_id)
+        .join(named, named.c.entity_id == item_nodes.c.entity_id)
+        .join(asked, asked.c.canonical_id == named.c.canonical_id)
+        .where(asked.c.natural_id.in_(keys))
+    )
+
+
+def _served_news(viewer: Viewer) -> Any:
+    return (
         select(
             content_items.c.item_id,
             content_items.c.natural_id,
@@ -3974,7 +4127,6 @@ def served_news_items(conn: Connection, *, viewer: Viewer) -> list[dict[str, Any
         .where(and_(content_items.c.content_type == "news_article", _served(content_items, viewer)))
         .order_by(content_items.c.natural_id)
     )
-    return _rows(conn, statement)
 
 
 def newest_item_ingested_at(conn: Connection) -> Optional[datetime]:

@@ -169,6 +169,13 @@ class ContentType:
     #: read for a type the catalog does not hold (RFC-139 §4, ADR-185); ``None`` hook: the catalog
     #: reads the type, or it contributes no appearances.
     entity_items: Optional[Callable[[Any, Any], Sequence[Tuple[str, Dict[str, Any]]]]] = None
+    #: ``(connection, written ids, item id -> nodes, viewer) -> [(item id, KG artifact)]``:
+    #: :attr:`entity_items` of the items naming those ids' groups only, each with the nodes given,
+    #: read from rows; what the keyed entity reads read (``kg_index.kg_entity_ids_among``). A type
+    #: with ``entity_items`` and no keyed hook cannot be read keyed, and the keyed reads say so.
+    entity_items_naming: Optional[
+        Callable[[Any, Any, Any, Any], Sequence[Tuple[str, Dict[str, Any]]]]
+    ] = None
 
     def __post_init__(self) -> None:
         if self.source_kind not in SOURCE_KINDS:

@@ -37,7 +37,7 @@ from podcast_scraper import perf_cache
 from podcast_scraper.db import intents
 from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.db.viewer import Viewer
-from podcast_scraper.identity.display import person_display
+from podcast_scraper.identity.display import person_display, PersonDisplay
 from podcast_scraper.server.catalog_cache import cached_catalog, CATALOG_TYPE, CATALOG_TYPES
 from podcast_scraper.server.corpus_access import load_json_artifact
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
@@ -614,6 +614,196 @@ def kg_entity_ids(root: Path, *, viewer: Viewer) -> KgEntityIds:
         stale_ok=True,
     )
     return ids
+
+
+def _person_map_owned() -> bool:
+    """Whether people have a canonical map at all (:func:`_canonical_person_ids`' source): without
+    an identity stage every person is its own canonical."""
+    from .. import read_hooks
+
+    return read_hooks.entity_id_map_owned()
+
+
+class _Named(NamedTuple):
+    """One item naming an asked id's group, read as the index reads that item: its entities among
+    the group's nodes, each under the id the index holds it by (``canonical``)."""
+
+    content_type: str
+    row: CatalogEpisodeRow | None
+    persons: list[AppEntity]
+    orgs: list[AppEntity]
+    topics: list[AppTopic]
+
+
+def _keyed_canonical(conn: Any, ids: Sequence[str]) -> dict[str, str]:
+    """The asked ids' canonical ids where the index would join them (:func:`build_kg_index`'s
+    ``others`` for topics and orgs, ``canonical`` for people when they have a map). One
+    statement."""
+    joined = intents.entity_id_map_of(conn, ids, ("person", "org", "topic"))
+    owned = _person_map_owned()
+    return {k: v for k, v in joined.items() if owned or not k.startswith("person:")}
+
+
+def _named(
+    conn: Any, ids: Sequence[str], *, viewer: Viewer, episodes_only: bool
+) -> tuple[dict[str, str], dict[str, list[_Named]]]:
+    """The asked ids' canonical map, and for each asked id the items ``viewer`` may see that name
+    its group: each catalog episode with a KG (:func:`iter_kg_entities`) and, unless
+    ``episodes_only``, each item of a type with an ``entity_items`` hook (:func:`_other_items`),
+    read through the same :func:`entities_from_kg` and :func:`_canonical_entities` over the
+    group's nodes only. What a node is joined into is its group's canonical, the asked id's, so a
+    whole-corpus map is never read. Four statements at most, three for ``episodes_only``."""
+    from podcast_scraper.content_types import entity_types, registry
+    from podcast_scraper.server.catalog_rows import catalog_row
+
+    keys = list(dict.fromkeys(ids))
+    if not keys:
+        return {}, {}
+    canonical_of = _keyed_canonical(conn, keys)
+    registered = registry()[0]
+    hooked = {n for n in entity_types() - CATALOG_TYPES if registered[n].entity_items}
+    readers = {n: registered[n].entity_items_naming for n in hooked}
+    unkeyed = sorted(n for n, reader in readers.items() if reader is None)
+    if not episodes_only and unkeyed:
+        raise NotImplementedError(f"no keyed entity reader (entity_items_naming) for {unkeyed}")
+    types = set(CATALOG_TYPES) | (set() if episodes_only else hooked)
+    nodes = intents.kg_nodes_naming(
+        conn, keys, content_types=types, kg_required=CATALOG_TYPES, viewer=viewer
+    )
+    rows = {
+        r.item_id: r
+        for item in intents.catalog_items_naming(conn, keys, CATALOG_TYPES, viewer=viewer)
+        if (r := catalog_row(item)) is not None
+    }
+    others_nodes: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    for key, items in nodes.items():
+        for item in items.values():
+            if item["content_type"] in hooked and not episodes_only:
+                others_nodes.setdefault(item["content_type"], {}).setdefault(
+                    item["natural_id"], []
+                ).extend(
+                    {
+                        "id": n["id"],
+                        "type": n["type"],
+                        "label": n["properties"].get("label")
+                        or n["properties"].get("name")
+                        or n["id"],
+                        **({"role": "author"} if n["author"] else {}),
+                    }
+                    for n in item["nodes"]
+                )
+    artifacts: dict[tuple[str, str], dict[str, Any]] = {}
+    for content_type, nodes_of in others_nodes.items():
+        reader = readers[content_type]
+        if reader is None:
+            continue
+        for natural_id, artifact in reader(conn, keys, nodes_of, viewer):
+            artifacts[(content_type, natural_id)] = artifact
+    # Ids only: a name is never read, so no display is (both reads return ids and catalog rows).
+    people = PersonDisplay({})
+    owned = _person_map_owned()
+    out: dict[str, list[_Named]] = {}
+    for key, items in nodes.items():
+        # Every node of the group is joined into the asked id's canonical, as the whole map
+        # joins it; a person only when people have a map, else each is its own.
+        target = canonical_of.get(key, key)
+        joins = {
+            n["id"]: target
+            for item in items.values()
+            for n in item["nodes"]
+            if owned or n["type"] != "Person"
+        }
+        for item_id, item in items.items():
+            content_type = item["content_type"]
+            row: CatalogEpisodeRow | None
+            if content_type in CATALOG_TYPES:
+                row = rows.get(item_id)
+                if row is None:
+                    continue
+                own = {
+                    "nodes": [{k: v for k, v in n.items() if k != "author"} for n in item["nodes"]]
+                }
+                persons, orgs, topics = entities_from_kg(own, people=people)
+            else:
+                other = artifacts.get((content_type, item["natural_id"]))
+                if other is None:
+                    continue
+                row = None
+                persons, orgs, topics = entities_from_kg(other, people=people)
+                persons = [p for p in persons if p.role != "author"]
+            persons, orgs, topics = _canonical_entities(
+                persons,
+                orgs,
+                topics,
+                canonical={k: v for k, v in joins.items() if k.startswith("person:")},
+                others={k: v for k, v in joins.items() if not k.startswith("person:")},
+                shown_of={},
+                people=people,
+            )
+            out.setdefault(key, []).append(_Named(content_type, row, persons, orgs, topics))
+    return canonical_of, out
+
+
+def kg_entity_ids_among(
+    conn: Any,
+    *,
+    topics: Collection[str],
+    persons: Collection[str],
+    organizations: Collection[str],
+    viewer: Viewer,
+) -> KgEntityIds:
+    """The asked ids :func:`kg_entity_ids` holds, per kind, without reading the corpus: for each,
+    ``set(asked) & kg_entity_ids(root, viewer=viewer).<kind>`` (the board summarizer's reference
+    pass, prod #46). An asked id is held when it is its group's canonical and an item ``viewer``
+    may see names the group under that kind and keeps it through the index's filters. Served from
+    rows only. Four statements at most whatever is asked, up to :data:`intents.MAX_KEYS` ids in
+    all (a ``ValueError`` above)."""
+    asked = {"topics": list(topics), "persons": list(persons), "organizations": list(organizations)}
+    every = [i for ids in asked.values() for i in ids]
+    _, named = _named(conn, every, viewer=viewer, episodes_only=False)
+    found: dict[str, set[str]] = {kind: set() for kind in asked}
+    for kind, ids in asked.items():
+        for key in ids:
+            # A variant's nodes are held under its canonical, so only a canonical is ever found.
+            for item in named.get(key, ()):
+                held = {"topics": item.topics, "persons": item.persons, "organizations": item.orgs}[
+                    kind
+                ]
+                if any(e.id == key for e in held):
+                    found[kind].add(key)
+                    break
+    return KgEntityIds(
+        topics=frozenset(found["topics"]),
+        persons=frozenset(found["persons"]),
+        organizations=frozenset(found["organizations"]),
+    )
+
+
+def kg_episodes_of_entities(
+    conn: Any, *, topics: Collection[str], persons: Collection[str], viewer: Viewer
+) -> dict[str, list[CatalogEpisodeRow]]:
+    """For each asked id, the catalog rows of the episodes :func:`get_kg_index` lists for it, in
+    catalog order, without reading the corpus: ``[e.row for e in index.topic_episodes(t)]`` and
+    ``[e.row for e in index.person_episodes(p)]`` (the digest scheduler's followed interests, prod
+    #46). A topic is looked up by its canonical, as ``topic_episodes`` does; a person by the id
+    asked, as ``person_episodes`` does. Episodes only, never another type's items. Every asked id
+    is a key, with ``[]`` when nothing lists it. Served from rows only. Three statements at most
+    whatever is asked, up to :data:`intents.MAX_KEYS` ids in all (a ``ValueError`` above)."""
+    keys = list(dict.fromkeys([*topics, *persons]))
+    if not keys:
+        return {}
+    canonical_of, named = _named(conn, keys, viewer=viewer, episodes_only=True)
+    out: dict[str, list[CatalogEpisodeRow]] = {}
+    for key in keys:
+        is_topic = key in set(topics)
+        wanted = canonical_of.get(key, key) if is_topic else key
+        found = {}
+        for item in named.get(key, ()):
+            held = item.topics if is_topic else item.persons
+            if item.row is not None and any(e.id == wanted for e in held):
+                found[item.row.item_id] = item.row
+        out[key] = sorted(found.values(), key=lambda r: r.sort_key())
+    return out
 
 
 def _groups(canonical_of: dict[str, str]) -> dict[str, tuple[str, ...]]:

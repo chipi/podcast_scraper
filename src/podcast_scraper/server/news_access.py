@@ -216,25 +216,57 @@ def entity_items(root: Path, *, viewer: Viewer) -> List[Tuple[str, Dict[str, Any
     KG is: the nodes it names with their labels, a byline author kept with ``role`` ``author`` (the
     entity readers leave authors out by role, RFC-139 §5) and the article's own publisher left out,
     since every article of a publisher would name it (RFC-139 §5, the operator 2026-12-11)."""
+    return [
+        (item["item_id"], _entity_artifact(item, nodes))
+        for item, nodes in items_with_nodes(root, viewer=viewer)
+    ]
+
+
+def entity_items_naming(
+    conn: Any,
+    natural_ids: List[str],
+    nodes_of: Dict[str, List[Dict[str, Any]]],
+    *,
+    viewer: Viewer,
+) -> List[Tuple[str, Dict[str, Any]]]:
+    """:func:`entity_items` of the shown news items ``viewer`` may see that name these written
+    ids' canonical groups (``intents.served_news_items_naming``), each with only the nodes
+    ``nodes_of`` gives for it (item id to nodes as :func:`kg_nodes` lists them): a job's few
+    entities without every served item. Each item is built and shown as :func:`cached_served_items`
+    builds and shows it, read for the admin and kept for ``viewer`` by its ``audience``; an item
+    ``nodes_of`` has no nodes for is left out. One statement."""
+    from podcast_scraper.db.intents import served_news_items_naming
+
+    rows = served_news_items_naming(conn, natural_ids, viewer=Viewer.ADMIN)
+    audiences = {r["natural_id"]: r.get("audience") for r in rows}
     out = []
-    for item, nodes in items_with_nodes(root, viewer=viewer):
-        publisher = publisher_id(item)
-        artifact = {
-            "nodes": [
-                {
-                    "id": n["id"],
-                    "type": n["type"],
-                    "properties": {
-                        "label": n["label"],
-                        **({"role": "author"} if n.get("role") == "author" else {}),
-                    },
-                }
-                for n in nodes
-                if n["id"] != publisher
-            ]
-        }
-        out.append((item["item_id"], artifact))
+    for item in served_items_from_rows(rows, load_registry()):
+        if not viewer.sees_review and (audiences.get(item["item_id"]) or "review") != "public":
+            continue
+        nodes = nodes_of.get(item["item_id"])
+        if nodes:
+            out.append((item["item_id"], _entity_artifact(item, nodes)))
     return out
+
+
+def _entity_artifact(item: Dict[str, Any], nodes: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """The KG artifact :func:`entity_items` gives a news item: its nodes with their labels, a
+    byline author's ``role`` ``author``, and the item's own publisher left out."""
+    publisher = publisher_id(item)
+    return {
+        "nodes": [
+            {
+                "id": n["id"],
+                "type": n["type"],
+                "properties": {
+                    "label": n["label"],
+                    **({"role": "author"} if n.get("role") == "author" else {}),
+                },
+            }
+            for n in nodes
+            if n["id"] != publisher
+        ]
+    }
 
 
 def _node_index(root: Path) -> Dict[str, Dict[str, Optional[str]]]:

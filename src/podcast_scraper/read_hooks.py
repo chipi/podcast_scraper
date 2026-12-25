@@ -151,6 +151,12 @@ def entity_id_map(root: Union[Path, str]) -> Dict[str, str]:
     return fn(root) if fn is not None else {}
 
 
+def entity_id_map_owned() -> bool:
+    """Whether a stage serves :func:`entity_id_map`: without one, every entity is its own
+    canonical, which a keyed read of the same map has to answer too."""
+    return _owner("entity_id_map") is not None
+
+
 def gi_integrity(root: Path) -> Optional[Dict[str, Any]]:
     """The GI integrity report, or None when no stage builds GI."""
     fn = _owner("gi_integrity")
