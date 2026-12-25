@@ -140,7 +140,7 @@ distinction the product depends on:
 | `person` | a named human | the real name | yes | yes |
 | `unidentified` | a real person **nobody in the episode ever names** — the vox-pop, the tape | "Unidentified speaker" | **yes** | no |
 | `commercial` | an advertisement | "Advertisement" | **never** | no |
-| `cameo` | a brief incidental voice | "Brief speaker" | yes | no |
+| `cameo` | a brief incidental voice | "Clip" | yes | no |
 | `unknown` | a person we **FAILED** to name | `SPEAKER_NN` | yes | no — **and counted, because a defect that costs nothing gets fixed by nobody** |
 
 Measured over 160 episodes / 9 shows: `person` **77.45%** of talk, `unidentified` **17.57%**,

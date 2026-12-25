@@ -20,7 +20,7 @@ class TranscriptSegment(BaseModel):
     speaker: str | None = Field(
         default=None,
         description="Speaker to show, in English: a person's name, or a label for a voice that is "
-        "not a named person ('Host', 'Brief speaker', 'Advertisement', 'Unidentified speaker N'). "
+        "not a named person ('Host', 'Clip', 'Advertisement', 'Unidentified speaker N'). "
         "Never a raw diarization label. Clients that localise use speaker_kind / speaker_index.",
     )
     speaker_kind: str | None = Field(
