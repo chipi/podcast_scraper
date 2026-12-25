@@ -1525,7 +1525,9 @@ class Config(BaseModel):
             "spaCy NER model name for speaker detection. "
             "Defaults to PROD_DEFAULT_NER_MODEL (en_core_web_trf); it is a fixed default, "
             "not chosen by environment. Set en_core_web_sm (TEST_DEFAULT_NER_MODEL) "
-            "explicitly for a smaller, faster model."
+            "explicitly for a smaller, faster model. An English model (en_*) is not run over "
+            "text in another language (the episode's detected language, else the run's); a "
+            "model named for that language is."
         ),
     )
     auto_speakers: bool = Field(default=True, alias="auto_speakers")

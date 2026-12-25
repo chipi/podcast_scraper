@@ -65,8 +65,8 @@ Users want transcripts that automatically use real speaker names without requiri
 | Option | Default | Description |
 | -------- | --------- | ------------- |
 | `auto_speakers` | `true` | Enable automatic speaker detection |
-| `language` | `"en"` | Used for the NER model only when `ner_model` is unset |
-| `ner_model` | `en_core_web_trf` in a config file; unset on the CLI | Override NER model (e.g., `en_core_web_sm`). Unset, detection uses `en_core_web_trf` for `en` and runs no NER for other languages |
+| `language` | `"en"` | The text's language for NER (an episode's detected language overrides it) |
+| `ner_model` | `en_core_web_trf` in a config file; unset on the CLI | Override NER model (e.g., `en_core_web_sm`). Unset, detection uses `en_core_web_trf` for English. An English model (`en_*`) never runs over text in another language; a model named for that language does |
 | `speaker_names` | `[]` | Manual fallback names if detection fails |
 
 ### CLI Flags

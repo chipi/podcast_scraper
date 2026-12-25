@@ -1606,10 +1606,10 @@ def _add_speaker_detection_arguments(parser: argparse.ArgumentParser) -> None:
         "--ner-model",
         default=None,
         help=(
-            "spaCy NER model to use. Unset on the CLI, speaker detection uses "
-            f"{config.DEFAULT_NER_MODEL} for --language en and runs no NER for other "
-            f"languages; a config file without ner_model gets {config.PROD_DEFAULT_NER_MODEL} "
-            "whatever the language"
+            "spaCy NER model to use. Unset, speaker detection uses "
+            f"{config.DEFAULT_NER_MODEL} for English text. An English model (en_*) never runs "
+            "over text in another language, whether it is the default or set here; a model "
+            "named for that language does"
         ),
     )
     parser.add_argument(
