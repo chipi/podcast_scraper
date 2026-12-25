@@ -624,7 +624,12 @@ class GrokProvider(ExtensibleProvider):
             model=self.summary_model,
         )
         content = (response.choices[0].message.content or "").strip()
-        _guardrails.check_chat_response(content, service="grok", expect_json=True)
+        _guardrails.check_chat_response(
+            content,
+            service="grok",
+            finish_reason=getattr(response.choices[0], "finish_reason", None),
+            expect_json=True,
+        )
         return _insight_salvage.strip_json_fence(content)
 
     def extract_kg_graph(

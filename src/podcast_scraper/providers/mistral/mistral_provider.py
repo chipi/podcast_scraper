@@ -913,7 +913,12 @@ class MistralProvider(ExtensibleProvider):
         )
         raw = response.choices[0].message.content
         content = ((raw if isinstance(raw, str) else "") or "").strip()
-        _guardrails.check_chat_response(content, service="mistral", expect_json=True)
+        _guardrails.check_chat_response(
+            content,
+            service="mistral",
+            finish_reason=getattr(response.choices[0], "finish_reason", None),
+            expect_json=True,
+        )
         return _insight_salvage.strip_json_fence(content)
 
     def extract_kg_graph(

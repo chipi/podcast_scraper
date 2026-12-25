@@ -1099,7 +1099,11 @@ class OllamaProvider(ExtensibleProvider):
             model=self.summary_model,
         )
         content = (response.choices[0].message.content or "").strip()
-        _guardrails.check_chat_response(content, service="ollama")
+        _guardrails.check_chat_response(
+            content,
+            service="ollama",
+            finish_reason=getattr(response.choices[0], "finish_reason", None),
+        )
         return content
 
     def extract_kg_graph(

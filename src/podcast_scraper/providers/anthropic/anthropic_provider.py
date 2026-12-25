@@ -790,7 +790,12 @@ class AnthropicProvider(ExtensibleProvider):
         if response.content and len(response.content) > 0:
             first = response.content[0]
             content = (getattr(first, "text", "") or "").strip()
-        _guardrails.check_chat_response(content, service="anthropic", expect_json=True)
+        _guardrails.check_chat_response(
+            content,
+            service="anthropic",
+            finish_reason=_anthropic_finish_reason(response),
+            expect_json=True,
+        )
         return _insight_salvage.strip_json_fence(content)
 
     def extract_kg_graph(
