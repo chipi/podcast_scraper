@@ -45,7 +45,7 @@ import math
 import uuid
 from collections import Counter
 from datetime import datetime, timedelta, timezone
-from typing import Any, Collection, Optional, Sequence, Tuple
+from typing import Any, Collection, Mapping, Optional, Sequence, Tuple
 
 from sqlalchemy import (
     and_,
@@ -71,6 +71,7 @@ from sqlalchemy import (
     tuple_,
     union,
     union_all,
+    values,
 )
 from sqlalchemy.dialects.postgresql import aggregate_order_by, ARRAY, distinct_on, JSONB, JSONPATH
 from sqlalchemy.engine import Connection
@@ -2104,6 +2105,7 @@ def item_segments(
     *,
     purpose: str = ANALYSIS,
     kind: str = "transcript",
+    ms_windows: Optional[Mapping[int, Sequence[Tuple[int, int]]]] = None,
 ) -> list[dict[str, Any]]:
     """The segments of each item's served transcript (the document nothing supersedes), by item
     then ``seq``: :data:`SEGMENT_COLUMNS`, where ``speaker`` is the canonical natural id of the
@@ -2112,7 +2114,12 @@ def item_segments(
     one, each item's document is the variant :func:`variant_for` names for ``purpose`` (``analysis``
     by default) among those it has, resolved per item, two statements. An item with no such
     document has no rows. ``kind`` ``article`` reads a news item's body instead, one segment a
-    paragraph (``document_cut.paragraph_cuts``), untimed and with no speaker."""
+    paragraph (``document_cut.paragraph_cuts``), untimed and with no speaker.
+
+    With ``ms_windows`` (item id to ``(lo_ms, hi_ms)`` windows), only the segments that overlap
+    one of their item's windows (``end_ms > lo and start_ms < hi``): a search hit timed without
+    its whole transcript (Player's row 6). An item the mapping does not name, or names with no
+    window, has no rows, and an untimed segment overlaps nothing. The same statements."""
     if kind not in DOCUMENT_KINDS:
         raise ValueError(f"kind {kind!r} is not one of {DOCUMENT_KINDS}")
     if variant is not None and variant not in VARIANTS:
@@ -2120,6 +2127,10 @@ def item_segments(
     if variant is None and purpose not in PURPOSES:
         raise ValueError(f"purpose {purpose!r} is not one of {PURPOSES}")
     keys = _keys(item_ids, "item ids")
+    windows: list[tuple[int, int, int]] = []
+    if ms_windows is not None:
+        windows = [(int(i), int(lo), int(hi)) for i in keys for lo, hi in ms_windows.get(i) or ()]
+        keys = sorted({i for i, _, _ in windows})
     if not keys:
         return []
     d, newer, s = (
@@ -2146,6 +2157,16 @@ def item_segments(
         if not chosen:
             return []
         which = [d.c.document_id.in_(chosen)]
+    if windows:
+        w = values(
+            column("item_id", BigInteger),
+            column("lo", BigInteger),
+            column("hi", BigInteger),
+            name="w",
+        ).data(windows)
+        which.append(
+            exists().where(w.c.item_id == s.c.item_id, s.c.end_ms > w.c.lo, s.c.start_ms < w.c.hi)
+        )
     statement = (
         select(
             s.c.item_id,

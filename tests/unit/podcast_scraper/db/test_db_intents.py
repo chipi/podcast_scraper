@@ -1152,6 +1152,39 @@ def test_item_segments_read_the_served_document_of_one_variant_in_one_statement(
     conn.rollback()
 
 
+def test_item_segments_with_ms_windows_are_the_segments_overlapping_a_window(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """``ms_windows``: per item, only the segments with ``end_ms > lo and start_ms < hi`` for one
+    of its windows, in the same order and columns, in the same one statement; an item the
+    mapping does not name, or names with no window, has no rows; an untimed segment overlaps
+    nothing."""
+    source = _source(conn)
+    one, two, three = (_item(conn, source, n) for n in ("1", "2", "3"))
+    for item in (one, two, three):
+        doc = _document(conn, item, variant="raw")
+        for seq, (start, end) in enumerate([(0, 1000), (1000, 2000), (2000, 3000), (3000, 4000)]):
+            _segment(conn, item, doc, seq, start_ms=start, end_ms=end)
+        _segment(conn, item, doc, 4)
+    whole = intents.item_segments(conn, [one, two, three], "raw")
+    windows = {one: [(1000, 2000)], two: [(500, 1500), (3999, 9000)], three: []}
+    with _statements(conn) as seen:
+        rows = intents.item_segments(conn, [one, two, three], "raw", ms_windows=windows)
+    assert len(seen) == 1
+    assert rows == [
+        r
+        for r in whole
+        if r["start_ms"] is not None
+        and any(r["end_ms"] > lo and r["start_ms"] < hi for lo, hi in windows.get(r["item_id"], ()))
+    ]
+    assert [(r["item_id"], r["seq"]) for r in rows] == [(one, 1), (two, 0), (two, 1), (two, 3)]
+    assert intents.item_segments(conn, [one, two], "raw", ms_windows={three: [(0, 9000)]}) == []
+    assert intents.item_segments(conn, [one], "raw", ms_windows={}) == []
+    # The variant chosen per item reads the same windows.
+    assert intents.item_segments(conn, [one, two, three], ms_windows=windows) == rows
+    conn.rollback()
+
+
 def test_item_sidecars_are_read_by_item_and_kind_and_the_revision_is_the_cache_token(
     conn: Connection,  # noqa: F811
 ) -> None:
