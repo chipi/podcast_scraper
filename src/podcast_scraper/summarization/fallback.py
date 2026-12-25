@@ -98,13 +98,14 @@ _NEVER_WRAPPED = frozenset(
         # against Gemini's 1M window, handed to a request about to be sent to a 65,536-token vLLM.
         # That is worse than an error, because it succeeds and overflows later.
         #
-        # `count_tokens` and `clip_transcript_to_budget` do make a network call (vLLM's /tokenize),
+        # `count_tokens`, `prompt_tokens` and the clips do make a network call (vLLM's /tokenize),
         # so they are not "no LLM call" in the sense above; they already degrade internally to a
         # pessimistic character estimate when the tokenizer is unreachable, which is the correct
         # local behaviour and not something a provider swap should override.
         "count_tokens",
         "served_context_tokens",
-        "transcript_budget_chars",
+        "prompt_tokens",
+        "clip_summary_transcript",
         "clip_transcript_to_budget",
     }
 )

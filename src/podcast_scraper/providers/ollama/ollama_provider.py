@@ -42,7 +42,7 @@ try:
 except ImportError:
     OpenAI = None  # type: ignore
 
-from ... import config
+from ... import config, config_constants
 from ...cleaning.base import TranscriptCleaningProcessor
 from ...utils.log_redaction import format_exception_for_log
 from ...utils.provider_metadata import warn_if_truncated
@@ -1004,7 +1004,10 @@ class OllamaProvider(ExtensibleProvider):
         # The gap widened when the DGX went to 64k: the episode gate now admits ~197k chars
         # against an Ollama window of num_ctx=32768, roughly 2x what it can hold.
         clipped = self.clip_transcript_to_budget(
-            text, response_tokens=int(max_length), label="summarization transcript"
+            text,
+            response_tokens=int(max_length),
+            instruction_tokens=config_constants.GI_QUOTE_INSTRUCTION_TOKEN_RESERVE,
+            label="summarization transcript",
         )
         if len(clipped) < len(text or ""):
             logger.warning(

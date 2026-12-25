@@ -17,7 +17,7 @@ import re
 import time
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple, TYPE_CHECKING
 
-from ... import config, config_constants, models
+from ... import config, models
 
 if TYPE_CHECKING:
     from ...models import Episode
@@ -488,7 +488,7 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         # transport — the DGX vLLM serves 32,768 (#2050). It is a starting value, not a fact:
         # subclasses that can ask their server override it (VLLMProvider reads `max_model_len`
         # off `GET /v1/models`), and `_context_limits` corrects it again from any 400 that names
-        # a real limit. Budget from `transcript_budget_chars()`, never from this attribute
+        # a real limit. Budget from `served_context_tokens()`, never from this attribute
         # directly, so the correction is always applied.
         self.max_context_tokens: Optional[int] = int(
             getattr(cfg, f"{ns}_max_context_tokens", 0) or 0
@@ -697,23 +697,6 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                 kwargs.pop("temperature", None)
                 return self.client.chat.completions.create(**kwargs)
             raise
-
-    def transcript_budget_chars(
-        self,
-        *,
-        response_tokens: int,
-        instruction_tokens: int = config_constants.GI_QUOTE_INSTRUCTION_TOKEN_RESERVE,
-    ) -> Optional[int]:
-        """Chars of transcript this deployment can hold for a call of this shape, at the estimate.
-
-        A figure for a caller that needs characters. The clips themselves go through
-        ``clip_transcript_to_budget`` on the provider base, which counts where it can.
-        """
-        return config_constants.transcript_budget_chars(
-            self.served_context_tokens(),
-            response_tokens=response_tokens,
-            instruction_tokens=instruction_tokens,
-        )
 
     def _token_kwarg(self, n: int, model: Optional[str] = None) -> Dict[str, Any]:
         """The right token-limit kwarg for this model, as a dict to spread into a create() call.

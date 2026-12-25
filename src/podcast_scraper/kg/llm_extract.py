@@ -357,8 +357,8 @@ def clip_kg_text(
     for *model* (declared, or smaller when a 400 taught a smaller one); unknown means the text goes
     uncut. The clip is the provider's ``clip_transcript_to_budget``, which counts the text with the
     provider's tokenizer where it has one, else at the pessimistic estimate. The reserve it is
-    given counts the same way: KG's own prompt around the text, the truncation marker and
-    ``CONTEXT_MARGIN_TOKENS``.
+    given is the provider's ``prompt_tokens`` of KG's own prompt around the text and the
+    truncation marker.
 
     Prod 2026-12-19, prod_dgx_full: the old clip was 196,761 chars from the declared 65,536 at
     3.15 chars a token, with 1,024 tokens reserved for a prompt that is about 1,900; the article
@@ -366,8 +366,6 @@ def clip_kg_text(
 
     Returns ``""`` (and logs) when the window cannot hold the reply and the prompt at all.
     """
-    from ..providers.common.token_budget import CONTEXT_MARGIN_TOKENS, estimate_tokens
-
     body = (text or "").strip()
     if not body:
         return ""
@@ -375,25 +373,19 @@ def clip_kg_text(
     if not isinstance(window, int) or window <= 0:
         return body
 
-    def tokens(part: str) -> int:
-        n = provider.count_tokens(part, model=model)
-        return n if isinstance(n, int) and n > 0 else estimate_tokens(part)
-
     p = params or {}
-    reserve = (
-        tokens(build_kg_transcript_system_prompt(max_topics, max_entities))
-        + tokens(
-            build_kg_user_prompt(
-                "",
-                episode_title or "",
-                max_topics,
-                max_entities,
-                prompt_version=p.get("kg_prompt_version", "v4"),
-                ner_entity_hints=p.get("ner_entity_hints"),
-            )
-        )
-        + tokens(KG_TRUNCATION_MARKER)
-        + CONTEXT_MARGIN_TOKENS
+    reserve = provider.prompt_tokens(
+        build_kg_transcript_system_prompt(max_topics, max_entities),
+        build_kg_user_prompt(
+            "",
+            episode_title or "",
+            max_topics,
+            max_entities,
+            prompt_version=p.get("kg_prompt_version", "v4"),
+            ner_entity_hints=p.get("ner_entity_hints"),
+        ),
+        KG_TRUNCATION_MARKER,
+        model=model,
     )
     reply = kg_response_tokens(max_topics, max_entities)
     room = window - reply - reserve

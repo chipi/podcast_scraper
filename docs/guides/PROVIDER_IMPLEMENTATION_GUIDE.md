@@ -260,8 +260,7 @@ declared one is the server correcting the declaration, and a larger one never wi
 window is known, the transcript is sent whole and a 400 supplies the limit.
 
 `anthropic`, `gemini`, `grok` and `mistral` use their vendor window (200,000, 2,000,000, 128,000 and
-256,000 tokens) or `<provider>_max_context_tokens` for the KG clip only; their summary call does not
-clip. `ollama` uses `ollama_max_context_tokens` or, when that is `0`, `ollama_num_ctx` (default
+256,000 tokens) or `<provider>_max_context_tokens`; their summary and KG calls clip to it. `ollama` uses `ollama_max_context_tokens` or, when that is `0`, `ollama_num_ctx` (default
 32768).
 
 The clip counts instead of guessing (`providers/common/token_budget.py`):
@@ -275,8 +274,10 @@ The clip counts instead of guessing (`providers/common/token_budget.py`):
 4. Every budget leaves `CONTEXT_MARGIN_TOKENS` = 96 tokens for the chat template, which no count sees.
 
 The summary call reserves its reply budget plus the prompt's own overhead, counted without the
-transcript, before it clips (`_fit_summary_prompts`). The KG call does the same in `clip_kg_text`
-(`kg/llm_extract.py`). A clipped KG text ends with the marker `[Transcript truncated.]`. If the window
+transcript, before it clips (`_fit_summary_prompts`, and `clip_summary_transcript` on the providers
+without a tokenizer). The KG call does the same in `clip_kg_text` (`kg/llm_extract.py`). The
+overhead is `prompt_tokens` of the prompt's parts: each is counted, or estimated where the backend
+cannot count it, plus the margin. `clip_transcript_to_budget` has no default reserve. A clipped KG text ends with the marker `[Transcript truncated.]`. If the window
 cannot hold the reply and the prompt at all, no KG call is made and a warning says so; if less than
 1,024 tokens remain for the transcript, the call is made and the warning names `kg_max_topics`,
 `kg_max_entities` and `max_context_tokens` as the settings to change.

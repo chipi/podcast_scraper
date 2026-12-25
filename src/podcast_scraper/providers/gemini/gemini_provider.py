@@ -831,6 +831,18 @@ class GeminiProvider(ExtensibleProvider):
         )
 
         try:
+            text = self.clip_summary_transcript(
+                text,
+                response_tokens=max_length,
+                build_prompts=lambda t: self._build_summarization_prompts(
+                    t,
+                    episode_title,
+                    episode_description,
+                    max_length,
+                    min_length,
+                    use_case=use_case,
+                ),
+            )
             # Build prompts using prompt_store
             (
                 system_prompt,

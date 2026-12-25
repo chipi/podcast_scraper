@@ -72,8 +72,14 @@ GI_INSIGHT_TOKENS_FLOOR = 1024
 # Do not reintroduce a default here. A default is indistinguishable from knowledge at the call
 # site, and that is the entire bug.
 CHARS_PER_TOKEN_ESTIMATE = 4
-#: Tokens held back for the system+task instructions around the transcript.
+#: Tokens held back for the instructions around the transcript in Ollama's summary clip, which
+#: builds its prompt after the clip and so cannot count it. Every other stage reserves
+#: ``ExtensibleProvider.prompt_tokens``, the prompt counted (#195): this fixed figure was below the
+#: real overhead (the bundled-quote shell measures up to 2,476 tokens with prod's tokenizer).
 GI_QUOTE_INSTRUCTION_TOKEN_RESERVE = 1_024
+#: Tokens the scrape gate holds back for instructions. The gate runs before any provider exists, so
+#: it has no prompt to count.
+SCRAPE_GATE_INSTRUCTION_TOKENS = 1_024
 # Reply budget for quote extraction. Was 512 in every provider, which tops out near 8-10 quotes —
 # and a reply that overruns does not degrade gracefully: the JSON is cut mid-string, fails to
 # parse, and the call yields ZERO quotes. Do not cap the top of the funnel; the QA and NLI gates
@@ -83,17 +89,27 @@ GI_QUOTE_RESPONSE_TOKENS = 2048
 #: Chars-per-token used to SIZE a budget, as opposed to :data:`CHARS_PER_TOKEN_ESTIMATE` (4),
 #: which describes clean English.
 #:
-#: MEASURED FROM PRODUCTION, 2026-09-13. The staged quote path clips the transcript to
+#: A CEILING, FROM PRODUCTION, 2026-09-13. The staged quote path clips the transcript to
 #: ``(32768 - 2048 - 1024) * 4 * 0.9`` = 106,905 chars, and vLLM rejected that prompt 508 times in
 #: 30 days with an identical, deterministic count:
 #:
 #:     "you requested 2048 output tokens and your prompt contains at least 30721 input tokens,
 #:      for a total of at least 32769 tokens"   (32,768 limit — over by ONE)
 #:
-#:     106,905 chars / 30,721 tokens = 3.48 chars/token on real corpus transcripts
+#:     106,905 chars / 30,721 tokens = 3.48 chars/token
 #:
-#: 3.5 with the 0.9 margin below therefore fits with real headroom (93,542 chars -> ~26,881 tokens
-#: + 2,048 reply = 28,929 of 32,768), where 4.0 overflows by exactly one token, 508 times.
+#: 3.48 is a ceiling, not a measured rate: 30,721 is vLLM's own bound (limit - max_tokens + 1), not
+#: a count, so the prompt held AT LEAST that many tokens and the real rate is at most 3.48.
+#:
+#: MEASURED, as evidence only (2026-12-25): prod's tokenizer (Qwen3-30B-A3B-Instruct-2507, offline,
+#: no model call) over 1,117 transcript bodies of more than 80,000 chars on the rebuild clone gave a
+#: minimum of 3.731 chars/token and a median of 4.36.
+#:
+#: The ratio below stays at 3.5, with the 0.9 margin, because it serves providers whose tokenizers
+#: were not measured: it costs a little transcript on a tokenizer that does better, and a tokenizer
+#: that does worse costs the stage. 3.5 with the 0.9 margin fits with real headroom (93,542 chars
+#: -> ~26,881 tokens + 2,048 reply = 28,929 of 32,768), where 4.0 overflows by exactly one token,
+#: 508 times.
 #:
 #: DO NOT RE-DERIVE THIS FROM ``tests/fixtures/transcripts/v2/*``. Those carry prod's FORMAT
 #: (speaker labels, ``[00:00]`` timestamps) but far simpler vocabulary, and the DGX tokenizer
@@ -102,8 +118,8 @@ GI_QUOTE_RESPONSE_TOKENS = 2048
 #: tokenise far worse. This exact mistake was made during #2050: the fixture measurement was used
 #: to revert 3.5 to 4.0, which would have shipped the overflow it was meant to fix.
 #:
-#: The authoritative source is the server's own rejection text, which states the token count it
-#: computed. Everything else is an estimate.
+#: The authoritative source is the server's own tokenizer. The rejection text states a bound on the
+#: prompt, not its count. Everything else is an estimate.
 CHARS_PER_TOKEN_BUDGET_RATIO = 3.5
 
 #: Headroom on top of the pessimistic ratio. Over-estimating costs a little transcript;
@@ -111,20 +127,19 @@ CHARS_PER_TOKEN_BUDGET_RATIO = 3.5
 CONTEXT_BUDGET_SAFETY_MARGIN = 0.9
 
 
-def transcript_budget_chars(
+def scrape_gate_budget_chars(
     context_tokens: Optional[int],
     *,
     response_tokens: int,
-    instruction_tokens: int = GI_QUOTE_INSTRUCTION_TOKEN_RESERVE,
+    instruction_tokens: int = SCRAPE_GATE_INSTRUCTION_TOKENS,
     safety: float = CONTEXT_BUDGET_SAFETY_MARGIN,
 ) -> Optional[int]:
     """Chars of transcript that fit *context_tokens* once the reply and instructions are reserved.
 
-    The character budget, at the pessimistic rate, for a caller with no provider to ask: the
-    episode gate at scrape time (``workflow/stages/scraping.py``) and
-    ``OpenAICompatibleProvider.transcript_budget_chars``. Every LLM stage clips through the
-    provider base's ``clip_transcript_to_budget`` (#195), which counts where it can and otherwise
-    estimates at this same rate.
+    The character budget, at the pessimistic rate, for the one caller with no provider to ask: the
+    episode gate at scrape time (``workflow/stages/scraping.py``). Every LLM stage clips through
+    the provider base's ``clip_transcript_to_budget`` (#195), which counts where it can and
+    otherwise estimates at this same rate, with the prompt it sends counted as the reserve.
 
     Before #2050 each site carried its own literal: 120,000 chars for insight extraction, 120,000
     again for KG, 50,000 for bundled quotes, 106,905 for staged quotes, 25,000 for the megabundle,

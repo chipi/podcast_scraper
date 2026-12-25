@@ -70,7 +70,8 @@ gil_evidence_quote_mode: bundled
 gil_evidence_nli_mode: bundled
 # 8 is the largest chunk whose quote-extraction request is not clamped: the per-insight budget
 # is 640 tokens but `extract_quotes_bundled_max_tokens` caps the total at 5120 for context fit
-# (Qwen3-30B is served at max_model_len 32768), so 10 insights ask for 6400 and are silently cut
+# (sized for the 32768 window Qwen3-30B was first served at; the DGX now serves 65536, see
+# vllm_max_context_tokens below), so 10 insights ask for 6400 and are silently cut
 # to 512 each, while 8 x 640 = 5120 exactly. Matches the module default; stated here so the
 # value is visible in the profile rather than implied.
 #

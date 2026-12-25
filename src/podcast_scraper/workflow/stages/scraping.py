@@ -325,7 +325,7 @@ def _drop_unprocessably_long(items: List[Any], cfg: config.Config) -> List[Any]:
     ceiling = int(getattr(cfg, "max_episode_seconds", 0) or 0)
     budget_chars = None
     if not ceiling:
-        budget_chars = config_constants.transcript_budget_chars(
+        budget_chars = config_constants.scrape_gate_budget_chars(
             int(getattr(cfg, "llm_served_context_tokens", 0) or 0),
             response_tokens=config_constants.GI_QUOTE_RESPONSE_TOKENS,
         )

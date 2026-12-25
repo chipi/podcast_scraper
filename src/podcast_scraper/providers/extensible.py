@@ -15,9 +15,8 @@ from __future__ import annotations
 import importlib
 import logging
 import threading
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from .. import config_constants
 from .common import token_budget
 
 logger = logging.getLogger(__name__)
@@ -130,12 +129,55 @@ class ExtensibleProvider(metaclass=_StageMethodsMeta):
         windows = [w for w in (declared, learned) if isinstance(w, int) and w > 0]
         return min(windows) if windows else None
 
+    def prompt_tokens(self, *parts: str, model: Optional[str] = None) -> int:
+        """The tokens of a request's prompt around the transcript, plus the margin (#195).
+
+        Each non-empty part is counted with :meth:`count_tokens`, or estimated where that answers
+        ``None`` or less than 1, one part at a time. ``CONTEXT_MARGIN_TOKENS`` covers what no count
+        sees. This is the reserve every stage passes to :meth:`clip_transcript_to_budget`,
+        replacing the fixed 1,024 (#195 step 2), which was below the real overhead: the
+        bundled-quote shell measures up to 2,476 tokens with prod's tokenizer.
+        """
+        total = token_budget.CONTEXT_MARGIN_TOKENS
+        for part in parts:
+            if not part:
+                continue
+            counted = self.count_tokens(part, model=model)
+            if not isinstance(counted, int) or counted <= 0:
+                counted = token_budget.estimate_tokens(part)
+            total += counted
+        return total
+
+    def clip_summary_transcript(
+        self,
+        text: str,
+        *,
+        response_tokens: int,
+        build_prompts: Callable[[str], Sequence[Any]],
+    ) -> str:
+        """*text* clipped to the served window for a summary, the prompt around it counted (#195).
+
+        *build_prompts* renders the request for a transcript and answers ``(system, user, ...)``;
+        it is called once, on an empty transcript, to measure the prompt the transcript sits in.
+        Sends *text* whole when no window is known, as :meth:`clip_transcript_to_budget` does.
+        """
+        if not self.served_context_tokens():
+            return text
+        system_prompt, user_prompt = build_prompts("")[:2]
+        model = getattr(self, "summary_model", None)
+        return self.clip_transcript_to_budget(
+            text,
+            response_tokens=response_tokens,
+            instruction_tokens=self.prompt_tokens(system_prompt, user_prompt, model=model),
+            label="summarization transcript",
+        )
+
     def clip_transcript_to_budget(
         self,
         text: str,
         *,
         response_tokens: int,
-        instruction_tokens: int = config_constants.GI_QUOTE_INSTRUCTION_TOKEN_RESERVE,
+        instruction_tokens: int,
         label: str = "transcript",
         model: Optional[str] = None,
     ) -> str:
@@ -146,8 +188,9 @@ class ExtensibleProvider(metaclass=_StageMethodsMeta):
         and every context-overflow bug in this repo came from a constant being fractionally wrong
         in the optimistic direction: 508 rejections in 30 days, each over by exactly one token.
 
-        The window less ``response_tokens`` less ``instruction_tokens`` is the room for *text*; a
-        caller whose prompt is larger than the default reserve passes its own count. A provider
+        The window less ``response_tokens`` less ``instruction_tokens`` is the room for *text*.
+        ``instruction_tokens`` has no default: the caller passes :meth:`prompt_tokens` of the prompt
+        it sends around the text, since a fixed reserve is the one that was too small. A provider
         with no tokenizer answers ``None`` for the whole text and is clipped at the pessimistic
         estimate without a log line; one that counted the text and then stops answering is an
         outage, which ``fit_text_to_token_budget`` reports.

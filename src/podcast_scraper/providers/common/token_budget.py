@@ -5,12 +5,12 @@ transcript measured in characters, and a guessed conversion rate between them. T
 wrong somewhere, because the rate depends on the content:
 
     tests/fixtures/transcripts/v2/*   4.44 chars/token   (prod's format, simple vocabulary)
-    real corpus transcripts           3.48 chars/token   (proper nouns, names, domain jargon)
+    real corpus transcripts           at most 3.48       (a ceiling; see FALLBACK_CHARS_PER_TOKEN)
 
 Sizing at the fixture rate "proves" a budget fits when production proves it does not — measured
-2026-09-13, vLLM rejected the same 106,905-char prompt 508 times in 30 days, each time at 30,721
-input tokens against a 32,768 limit. Over by ONE token, deterministically, because the conversion
-rate was fractionally optimistic.
+2026-09-13, vLLM rejected the same 106,905-char prompt 508 times in 30 days, each time at a bound
+of 30,721 input tokens against a 32,768 limit. Over by ONE token, deterministically, because the
+conversion rate was fractionally optimistic.
 
 A server that can tokenize ends the argument. vLLM exposes ``POST /tokenize``; ask it, clip to
 what actually fits, and no constant can be wrong. The estimate survives only as the fallback for
@@ -29,19 +29,27 @@ logger = logging.getLogger(__name__)
 
 #: Fallback conversion rate when the backend cannot tokenize.
 #:
-#: 3.5 alone is NOT pessimistic enough: production exhibits 3.48 (106,905 chars / 30,721 tokens,
-#: 508 rejections in 30 days), so sizing at 3.5 lands fractionally over — which is precisely the
-#: one-token overflow this module exists to delete. The margin below is what makes the fallback
-#: safe, so the two are always applied together via :data:`FALLBACK_EFFECTIVE_CHARS_PER_TOKEN`.
+#: 3.5 alone is NOT pessimistic enough: production's rejections bound the rate at 3.48 or below
+#: (106,905 chars / 30,721 tokens, 508 rejections in 30 days), so sizing at 3.5 can land
+#: fractionally over — which is precisely the one-token overflow this module exists to delete. The
+#: margin below is what makes the fallback safe, so the two are always applied together via
+#: :data:`FALLBACK_EFFECTIVE_CHARS_PER_TOKEN`.
+#:
+#: 3.48 is a ceiling derived from vLLM's echoed bound, not a measured rate. Measured, as evidence
+#: only (2026-12-25): prod's tokenizer (Qwen3-30B-A3B-Instruct-2507, offline, no model call) over
+#: 1,117 transcript bodies of more than 80,000 chars on the rebuild clone gave a minimum of 3.731
+#: chars/token and a median of 4.36. The fallback stays pessimistic anyway: it serves providers
+#: whose tokenizers were not measured.
 FALLBACK_CHARS_PER_TOKEN = 3.5
 
 #: Headroom on the fallback, matching ``CONTEXT_BUDGET_SAFETY_MARGIN``. Over-estimating costs a
 #: little transcript; under-estimating costs the entire stage for that episode.
 FALLBACK_SAFETY_MARGIN = 0.9
 
-#: What the fallback actually sizes at. Strictly below the rate production exhibits, by design.
-#: "3.48" above is 106,905 chars over 30,721, and 30,721 is vLLM's own bound (limit - max_tokens +
-#: 1, vLLM #42474), not a count: the prompt held at least that many, so 3.48 is a ceiling (#192).
+#: What the fallback actually sizes at. Strictly below the ceiling production's rejections give, by
+#: design. "3.48" above is 106,905 chars over 30,721, and 30,721 is vLLM's own bound (limit -
+#: max_tokens + 1, vLLM #42474), not a count: the prompt held at least that many, so 3.48 is a
+#: ceiling (#192).
 FALLBACK_EFFECTIVE_CHARS_PER_TOKEN = FALLBACK_CHARS_PER_TOKEN * FALLBACK_SAFETY_MARGIN
 
 #: Tokens no count sees: the chat template around the counted contents, a stray special token.
