@@ -38,6 +38,7 @@ import collections
 import logging
 import resource
 import uuid
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
@@ -63,8 +64,10 @@ from .backends.lancedb_backend import LanceDBBackend
 from .groupings_rows import storyline_index_rows
 from .interest_index import build_interest_index, store_interest_index
 from .rows_source import item_chunk_rows, item_docs_from_rows, Row
+
+# News's index part (news_index.index_news_items) calls the news build through this module.
+from .two_tier_indexer import _build_news_rows  # noqa: F401
 from .two_tier_indexer import (
-    _build_news_rows,
     _checkpoint_every,
     _embed,
     _episode_documents,
@@ -253,13 +256,18 @@ def _stored_fingerprints(engine: Engine, scope: str, model_id: str) -> Dict[str,
     return {str(r[0]): str(r[1]) for r in found}
 
 
-def _served_items(engine: Engine, *, viewer: Viewer) -> List[Tuple[int, str, str]]:
-    """``(item_id, natural_id, source natural id)`` of every served podcast item, by item id."""
+def _served_items(
+    engine: Engine, *, viewer: Viewer, content_type: str = PODCAST
+) -> List[Tuple[int, str, str]]:
+    """``(item_id, natural_id, source natural id)`` of every served item of ``content_type``, by
+    item id."""
     with engine.connect() as conn:
         found = conn.execute(
             select(content_items.c.item_id, content_items.c.natural_id, sources.c.natural_id)
             .join(sources, sources.c.source_id == content_items.c.source_id)
-            .where(and_(content_items.c.content_type == PODCAST, _served(content_items, viewer)))
+            .where(
+                and_(content_items.c.content_type == content_type, _served(content_items, viewer))
+            )
             .order_by(content_items.c.item_id)
         ).all()
     return [(int(r[0]), str(r[1]), str(r[2])) for r in found]
@@ -502,20 +510,25 @@ def build_two_tier_index_from_rows(
     limit_episodes: Optional[int] = None,
     backbone_changed_relpaths: Optional[Set[str]] = None,
 ) -> TwoTierIndexStats:
-    """Build the two-tier LanceDB index at ``lance_path`` from the served podcast items' rows
-    (this module's docstring), with ``engine`` a ``pipeline_rw`` engine. ``embed`` embeds a batch
+    """Build the two-tier LanceDB index at ``lance_path`` from the served items' rows (this
+    module's docstring), with ``engine`` a ``pipeline_rw`` engine. ``embed`` embeds a batch
     of texts (the configured model by default). Returns the same counts as the file build.
+
+    The build asks the registry (#2835): each type in ``content_types.indexed_types()`` runs its
+    ``IndexSpec.part`` on one :class:`IndexRun`, in registry order, so podcast's walk comes first
+    and opens the index the later parts write beside. A full build then sweeps every vector of
+    this build's kinds that no part kept live.
 
     ``limit_episodes`` caps the walk at the first items by ``item_id``; a limited walk withdraws
     nothing, since it has not seen what is served. ``backbone_changed_relpaths`` (RFC-118) counts,
     as the file build does, a re-indexed item whose metadata path the backbone delta called
     unchanged (``backbone_disagreements``, observational). Nothing is read from ``corpus_dir``;
     the entry points still pass it."""
-    # The podcast walk runs in its own frame, so what it held (every document's metadata, about
-    # 550 MiB on rhx's 793,033 rows) is released before the news build (measured 2026-12-24).
-    stats, backend, live, started = _build_podcast_rows(
-        corpus_dir,
-        lance_path,
+    from podcast_scraper.content_types import indexed_types
+
+    run = IndexRun(
+        corpus_dir=corpus_dir,
+        lance_path=lance_path,
         engine=engine,
         model_id=model_id,
         target_tokens=target_tokens,
@@ -528,19 +541,77 @@ def build_two_tier_index_from_rows(
         limit_episodes=limit_episodes,
         backbone_changed_relpaths=backbone_changed_relpaths,
     )
-    from podcast_scraper.search.news_index import news_index_rows_from_rows, news_key, topic_key
+    for ctype in indexed_types():
+        run.content_type = ctype.name
+        assert ctype.index_spec is not None and ctype.index_spec.part is not None
+        ctype.index_spec.part(run)
+    if run.live is not None:
+        run.stats.stale_vectors_deleted += _sweep_vectors(engine, model_id, run.live, run.started)
+    return run.stats
 
-    with engine.connect() as conn:
-        news, topics = news_index_rows_from_rows(conn)
-    _build_news_rows(backend, lance_path, news, topics, model_id, allow_download, engine=engine)
-    if live is not None:
-        # After the news build, so its rows' vectors are live: the sweep owns ``news`` and
-        # ``kg_topic``, and would otherwise delete every news vector each night.
-        live.update(news_key(row) for row in news)
-        live.update(topic_key(row) for row in topics)
-        del news, topics
-        stats.stale_vectors_deleted += _sweep_vectors(engine, model_id, live, started)
-    return stats
+
+@dataclass
+class IndexRun:
+    """One rows index build, as each type's ``IndexSpec.part`` sees it: the build's settings,
+    the type being indexed (``content_type``), and what the parts share. ``backend`` is the
+    index a timed walk opened (``None`` before one has); ``live`` is a full build's set of
+    vector keys still current, which every part adds its own to (``None``: a limited walk,
+    which sweeps nothing); ``started`` is when the build began, for the sweep."""
+
+    corpus_dir: str | Path
+    lance_path: str | Path
+    engine: Engine
+    model_id: str
+    target_tokens: int
+    overlap_tokens: int
+    embed_dim: Optional[int]
+    allow_download: bool
+    drop_existing: bool
+    upsert_batch_size: int
+    embed: Optional[Embed]
+    limit_episodes: Optional[int]
+    backbone_changed_relpaths: Optional[Set[str]]
+    content_type: str = ""
+    stats: TwoTierIndexStats = field(default_factory=TwoTierIndexStats)
+    backend: Any = None
+    live: Optional[Set[Key]] = None
+    started: Any = None
+
+
+def index_podcast_items(run: IndexRun) -> None:
+    """Podcast's part: the walk of its served items into the segment, insight and aux tiers,
+    then the storylines, the withdrawal and the finalize. The walk runs in its own frame, so what
+    it held (every document's metadata, about 550 MiB on rhx's 793,033 rows) is released before
+    the next part (measured 2026-12-24).
+
+    It is podcast's alone, and runs once a build. Those tiers have no content-type column, so
+    another type's rows there would be served as podcast hits, and the walk withdraws every
+    indexed item it did not walk: a second walk would withdraw the first's items. Another type
+    writes tables of its own, as news does."""
+    if run.backend is not None or run.started is not None:
+        raise RuntimeError(
+            f"content type {run.content_type!r}: the podcast walk already ran in this build"
+        )
+    stats, backend, live, started = _build_podcast_rows(
+        run.corpus_dir,
+        run.lance_path,
+        engine=run.engine,
+        model_id=run.model_id,
+        target_tokens=run.target_tokens,
+        overlap_tokens=run.overlap_tokens,
+        embed_dim=run.embed_dim,
+        allow_download=run.allow_download,
+        drop_existing=run.drop_existing,
+        upsert_batch_size=run.upsert_batch_size,
+        embed=run.embed,
+        limit_episodes=run.limit_episodes,
+        backbone_changed_relpaths=run.backbone_changed_relpaths,
+        content_type=run.content_type,
+    )
+    run.stats = stats
+    run.backend = backend
+    run.live = live
+    run.started = started
 
 
 def _build_podcast_rows(
@@ -558,6 +629,7 @@ def _build_podcast_rows(
     embed: Optional[Embed],
     limit_episodes: Optional[int],
     backbone_changed_relpaths: Optional[Set[str]],
+    content_type: str = PODCAST,
 ) -> Tuple[TwoTierIndexStats, Any, Optional[Set[Key]], Any]:
     """:func:`build_two_tier_index_from_rows` up to its news build: the walk, the finalize, and a
     full walk's interest index and host facts. Returns the counts, the backend it opened, a full
@@ -597,7 +669,7 @@ def _build_podcast_rows(
     live: Set[Key] = set()
 
     # The index is audience-blind; hydration applies the visibility rule (RFC-138 §3).
-    served = _served_items(engine, viewer=Viewer.ADMIN)
+    served = _served_items(engine, viewer=Viewer.ADMIN, content_type=content_type)
     walked = served if limit_episodes is None else served[: max(0, limit_episodes)]
     chunk_outcomes: collections.Counter[str] = collections.Counter()
     for item_id, natural_id, source in walked:

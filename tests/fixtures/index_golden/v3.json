@@ -1,0 +1,47 @@
+{
+ "embeddings": {
+  "rows": 1488,
+  "sha256": "7b264228bbf3a1cc1a84e5d75ec4e7feec304d1ad04ec3d68253c1e511a5e194"
+ },
+ "index_fingerprints": {
+  "rows": 55,
+  "sha256": "09316a6c46839d52e6306fdf3ae5e958d8d59c84815eef46a8d4ae92828ed777"
+ },
+ "lance": {
+  "aux": {
+   "rows": 1309,
+   "sha256": "0a34c6e977df22c26a77b37ab6cbc6f32bb7c533f6f13ecc15ecb68c47d94f06"
+  },
+  "segments": {
+   "rows": 179,
+   "sha256": "727026ffaf94d3c0a592920213a472141b3046b6ffa708594cb8f38bb256af5c"
+  },
+  "segments_nonen": {
+   "rows": 70,
+   "sha256": "6b3aa2b6f6e5659e67096caa66aaf81e435123d001775bd47324bebb02be37eb"
+  }
+ },
+ "news_rows": {
+  "rows": 13,
+  "sha256": "6f6c3de19460e0bd6e1ba028177b55889516bb6a0de91cb6064d7e969cfe944b"
+ },
+ "news_topic_rows": {
+  "rows": 5,
+  "sha256": "c59448e69fccb6a0e187264b917d6fa3e1dafeeaf2b205c55901d1f8f6179272"
+ },
+ "search_chunks": {
+  "rows": 249,
+  "sha256": "d1cdcd2c33503129db6dc4ac3a1fc24f07c4b1dc4a62fb521af37013b2d4c339"
+ },
+ "stats": {
+  "aux": 1309,
+  "backbone_disagreements": 0,
+  "episodes": 55,
+  "episodes_skipped_unchanged": 0,
+  "insights": 0,
+  "linked": 0,
+  "segments": 249,
+  "stale_rows_pruned": 0,
+  "stale_vectors_deleted": 0
+ }
+}

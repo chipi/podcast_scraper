@@ -39,7 +39,11 @@ lists, which is what the content-type seam exists to avoid.
      from whether its profile runs the GI stage;
    - `attribution`: for a written item, the entity its text is attributed to (an author, issuer or
      publisher), since its quotes have no speaker;
-   - `index_spec`: what the search index holds of its items (#2835).
+   - `index_spec`: what the search index holds of its items (#2835), and its `part`: the type's
+     part of the rows index build. The build calls each registered type's part once, in registry
+     order (`content_types.indexed_types`), then sweeps the vectors no part kept. Podcast's part
+     is its walk into the segment, insight and aux tiers, and runs once a build; news's writes
+     the news tables. A type with no part is not indexed (2026-12-26, #2835 WP6a).
 
    A declaration that contradicts itself is refused when the type is built: a shape without kinds,
    a kind named twice, GI served with no document, an index of an undeclared kind.
@@ -61,7 +65,10 @@ lists, which is what the content-type seam exists to avoid.
   - an extension's type stores its documents with no change to Public: a declaration;
   - Common's writer and pipeline (Common #220, #217) branch on the declared shape, kind and
     attribution instead of comparing type names;
-  - the index seam (#2835) reads `index_spec` instead of the two literals.
+  - the index build asks the registry for its types instead of selecting podcast items by a
+    literal and importing the news build by name (#2835 WP6a). A golden of the app-validation
+    corpus's index, written before the change, pins podcast and news output
+    (`tests/integration/search/test_index_golden.py`).
 - **Negative:**
   - the rows no longer stop a wrong kind; only the writers do. A writer that bypasses
     `declared_type` (a raw `INSERT`) is not checked. The corpus checks can add a row-level check

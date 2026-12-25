@@ -126,6 +126,26 @@ class IndexSpec:
 
     document_kinds: Tuple[str, ...] = ()
     searchable: bool = False
+    #: The type's part of the rows index build: ``(run) -> None``, with ``run`` the build's
+    #: ``search.two_tier_rows.IndexRun`` (``run.content_type`` is this type's name). The build
+    #: calls each registered type's part once, in registry order, then sweeps the vectors no part
+    #: kept. ``None``: no part writes the type's items yet, so they are not indexed. A part
+    #: imports what it needs inside its body, as an extension's hooks do.
+    part: Optional[Callable[[Any], None]] = None
+
+
+def indexed_types() -> Tuple["ContentType", ...]:
+    """The registered types the rows index build calls, in registry order (built-in first): each
+    that declares an ``index_spec`` with a ``part`` (#2835)."""
+    return tuple(
+        t for t in registry()[0].values() if t.index_spec is not None and t.index_spec.part
+    )
+
+
+def _podcast_index_part(run: Any) -> None:
+    from .search.two_tier_rows import index_podcast_items
+
+    index_podcast_items(run)
 
 
 @dataclass(frozen=True)
@@ -332,7 +352,7 @@ PODCAST = ContentType(
     document_kinds=(TRANSCRIPT,),
     keeps_versions=False,
     serves_gi=True,
-    index_spec=IndexSpec(document_kinds=(TRANSCRIPT,), searchable=True),
+    index_spec=IndexSpec(document_kinds=(TRANSCRIPT,), searchable=True, part=_podcast_index_part),
 )
 BUILTIN_TYPES: Tuple[ContentType, ...] = (PODCAST,)
 BUILTIN_TRANSPORTS: Tuple[Transport, ...] = (Transport(name=RSS_ENCLOSURE),)

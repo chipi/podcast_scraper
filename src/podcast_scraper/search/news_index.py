@@ -205,6 +205,30 @@ EMBED_BATCH = 1024
 ENCODE_BATCH = 16
 
 
+def index_news_items(run: Any) -> None:
+    """News's part of the rows index build (``content_types.IndexSpec.part``, #2835): its
+    paragraph and topic rows into the news tables, beside the index the podcast walk opened (a
+    news-only corpus gets the index directory here). On a full build its rows' vectors join the
+    live set, so the sweep, which owns ``news`` and ``kg_topic``, keeps them."""
+    # Through the rows build's module, where the news build has always been called from.
+    from podcast_scraper.search import two_tier_rows
+
+    with run.engine.connect() as conn:
+        news, topics = news_index_rows_from_rows(conn)
+    two_tier_rows._build_news_rows(
+        run.backend,
+        run.lance_path,
+        news,
+        topics,
+        run.model_id,
+        run.allow_download,
+        engine=run.engine,
+    )
+    if run.live is not None:
+        run.live.update(news_key(row) for row in news)
+        run.live.update(topic_key(row) for row in topics)
+
+
 def news_key(row: Dict[str, Any]) -> Tuple[str, str]:
     """A ``news`` table row's ``embeddings`` key: kind ``news``, ``<item>#title`` or
     ``<item>#p<n>`` (database's verdicts)."""

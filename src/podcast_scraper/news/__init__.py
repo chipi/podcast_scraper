@@ -74,6 +74,12 @@ def _entity_items_naming(
     return entity_items_naming(conn, natural_ids, nodes_of, viewer=viewer)
 
 
+def _index_part(run: Any) -> None:
+    from ..search.news_index import index_news_items
+
+    index_news_items(run)
+
+
 NEWS = ContentType(
     name=NEWS_ARTICLE,
     id_scheme="item",
@@ -99,7 +105,7 @@ NEWS = ContentType(
     document_kinds=(ARTICLE,),
     keeps_versions=True,
     serves_gi=True,
-    index_spec=IndexSpec(document_kinds=(ARTICLE,), searchable=True),
+    index_spec=IndexSpec(document_kinds=(ARTICLE,), searchable=True, part=_index_part),
 )
 
 TYPES: Tuple[ContentType, ...] = (NEWS,)
