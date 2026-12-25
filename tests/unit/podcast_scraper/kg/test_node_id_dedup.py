@@ -1,7 +1,7 @@
 """Two nodes must never share an id in a KG artifact (2026-08-26 reindex abort).
 
 The per-site dedup keys on the raw NAME while node ids key on the SLUG, so near-identical
-labels ("David Clark" / "David Clark)") collide on id — and hosts vs mentioned-entities
+labels ("<name>" / "<name>)") collide on id — and hosts vs mentioned-entities
 append from different sites with no cross-site check at all. LanceDB then refuses the
 ambiguous merge and the WHOLE corpus reindex aborts. The artifact-level pass is the fix.
 """
@@ -19,7 +19,7 @@ pytestmark = [pytest.mark.unit]
 
 
 def test_paren_variant_host_and_mentioned_entity_become_one_node() -> None:
-    """The live shape: entity list says 'David Clark' (mentioned), hosts say 'David Clark)'."""
+    """The live shape: entity list says '<name>' (mentioned), hosts say '<name>)'."""
     payload = build_artifact(
         episode_id="ep-1",
         transcript_text="a transcript",
@@ -62,10 +62,10 @@ def test_dedupe_helper_merges_and_preserves_order() -> None:
 
 
 def test_a_titled_variant_leaves_one_mentions_edge_not_two() -> None:
-    """The live shape on prod 2026-10-10 (Meduza, Jade McGlynn; Is Jesus, Andy Bannister).
+    """The live shape on prod 2026-10-10 (two shows).
 
-    The speaker pipeline names the guest "Dr. Jade McGlynn"; the transcript mentions "Jade
-    McGlynn". Both slug to ``person:jade-mcglynn`` but their name keys differ, so each site adds
+    The speaker pipeline names the guest with a title ("Dr. X"); the transcript mentions the bare
+    "X". Both slug to one ``person:`` id but their name keys differ, so each site adds
     a node AND a MENTIONS edge. The node pass folds the nodes; nothing folded the edges, and the
     duplicate edge failed migrations 0017/0020's verify after the deploy.
     """

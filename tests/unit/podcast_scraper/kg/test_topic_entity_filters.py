@@ -176,7 +176,7 @@ class TestConsolidateEntityNames:
     # --- MERGE (persons): real variants from the corpus -------------------------
 
     def test_merge_identical_surname_variant_first(self):
-        # "Burne Hobart" (transcript) + "Byrne Hobart" (LLM corrected) -> one node.
+        # A garbled surname (transcript) + the corrected one (LLM) -> one node.
         out, merged = consolidate_entity_names([_person("Burne Hobart"), _person("Byrne Hobart")])
         assert len(out) == 1
         assert merged == 1
@@ -194,7 +194,8 @@ class TestConsolidateEntityNames:
         assert len(out) == 1 and merged == 1
 
     def test_merge_first_name_prefix(self):
-        # "Greg Brew" / "Gregory Brew" -> one; canonical is the longer (fuller) name.
+        # A short first name / its full form, same surname -> one; canonical is the longer (fuller)
+        # name.
         out, merged = consolidate_entity_names([_person("Greg Brew"), _person("Gregory Brew")])
         assert len(out) == 1 and merged == 1
         assert out[0]["name"] == "Gregory Brew"
@@ -238,8 +239,8 @@ class TestConsolidateEntityNames:
         ]
         out, merged = consolidate_entity_names(ents)
         assert len(out) == 1 and merged == 1
-        # Canonical name is the lexical tie-break "Burne Hobart", but the
-        # description from the merged-away "Byrne Hobart" is backfilled (no data loss).
+        # Canonical name is the lexical tie-break (the garbled spelling), but the
+        # description from the merged-away corrected spelling is backfilled (no data loss).
         assert out[0]["entity_kind"] == "person"
         assert out[0]["description"] == "investor"
 

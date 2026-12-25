@@ -282,7 +282,7 @@ def _graph_from(*artifacts) -> CorpusGraph:
 
 
 def test_reconcile_names_unnamed_host_from_sibling_episode():
-    # Network feed: host named "Katie Martin" in 2 episodes, a bare SPEAKER_03 in a third.
+    # Network feed: host named in 2 episodes, a bare SPEAKER_03 in a third.
     g = _graph_from(
         _kg_episode(
             "podcast:unhedged",

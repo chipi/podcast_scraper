@@ -111,7 +111,7 @@ def test_each_entry_reads_back_its_raw_voice_so_the_label_to_voices_map_is_the_f
 def test_an_inverted_window_keeps_its_words_at_the_end_of_the_cut_before(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
-    """ "This Is How New York City Takes Out Its Trash", entry 435: end before start, stored with
+    """Entry 435 of one episode: end before start, stored with
     no times (``segments_span_check``)."""
     entries = [
         {"start": 1187.49, "end": 1189.57, "text": "Why don't you"},

@@ -3,11 +3,11 @@
 Measured across the 1,066-episode corpus, recurring topic pairs separate shows by FORMAT far more
 sharply than by episode count:
 
-    51 recurring pairs / 41 episodes  — Latent Space
-    47 / 62  — Invest Like the Best
-    38 / 63  — NVIDIA AI Podcast
+    51 recurring pairs / 41 episodes  — a technical interview show
+    47 / 62  — an investing interview show
+    38 / 63  — a company-run AI show
     ...
-     1 / 70  — Planet Money
+     1 / 70  — a narrative news show
 
 Technical / thesis-driven interview shows return to a fixed concept vocabulary and compound;
 narrative journalism tells a new story each week by design and structurally cannot. That is the
@@ -42,7 +42,7 @@ def test_a_show_that_returns_to_a_pair_scores() -> None:
 
 
 def test_a_show_that_never_repeats_a_pair_scores_zero() -> None:
-    """The Planet Money shape: every episode brings new topics, nothing compounds."""
+    """The narrative-news-show shape: every episode brings new topics, nothing compounds."""
     conn = _feed_connectivity(
         _topics(
             {
@@ -64,8 +64,9 @@ def test_a_show_that_never_repeats_a_pair_scores_zero() -> None:
 def test_rate_is_what_makes_shows_comparable() -> None:
     """Raw counts scale with episodes scanned; the rate is the cross-show number.
 
-    This is the Latent Space (51/41) vs Planet Money (1/70) comparison in miniature — the show
-    with FEWER episodes is the denser one, which the raw count alone would hide.
+    This is the technical interview show (51/41) vs narrative news show (1/70) comparison in
+    miniature — the show with FEWER episodes is the denser one, which the raw count alone would
+    hide.
     """
     dense = _feed_connectivity(
         _topics({"topic:a": ["e1", "e2"], "topic:b": ["e1", "e2"]}), scanned=2, top_k=8

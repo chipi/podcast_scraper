@@ -269,7 +269,7 @@ class TestKgPipeline(unittest.TestCase):
         self.assertEqual(len(entities), 1)
 
     def test_a_mentioned_person_named_like_an_org_collapses_into_the_org(self) -> None:
-        """Prod 2026-10-05: "Africa Tech Summit" typed both ways reached GI as a "person"."""
+        """Prod 2026-10-05: a show's own name typed both ways reached GI as a "person"."""
         prov = MagicMock()
         prov.summary_model = "test-model"
         prov.extract_kg_graph.return_value = {

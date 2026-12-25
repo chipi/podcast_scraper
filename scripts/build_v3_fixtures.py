@@ -5,9 +5,9 @@ This generator extends the v2 fixture model with explicit knobs for the
 **failure-mode catalogue** harvested from the autoresearch programme
 (`docs/rfc/RFC-116-autoresearch-driven-fixture-corpus.md`):
 
-* ASR garble class (Whisper-style speaker-name corruption — Bessent → Bessett,
-  Weisenthal → Wassenthal, Geithner → Geidner, Hobart → Burne/Byrne Hobart).
-* Nickname / variant-formal class (Rich ↔ Richard Clarida).
+* ASR garble class (Whisper-style speaker-name corruption — a surname respelled by a
+  letter or two, or heard as a similar-sounding surname).
+* Nickname / variant-formal class (a short first name ↔ the full one, same surname).
 * Alias inventions (Liam → invented "Liam Verbeek").
 * Position-arc episodes (a guest's view evolves across multiple episodes).
 * Recurring-guest patterns (cross-episode callbacks).
@@ -115,7 +115,7 @@ def _stable_seed(s: str) -> int:
 FAILURE_MODES: tuple[str, ...] = (
     "asr_garble",  # Whisper-style surname/firstname garbles
     "asr_garble_severe",  # similarity-< 0.65 garbles needing LLM escalation
-    "nickname_variant",  # Rich ↔ Richard Clarida
+    "nickname_variant",  # short first name ↔ full first name
     "alias_invention",  # first-name-only → fake-surname callback
     "same_first_distinct",  # two distinct people sharing a first name
     "position_arc_multi",  # position change across ≥ 2 episodes
@@ -152,7 +152,7 @@ class GuestV3:
       the multi-voice TTS audio PR. Generator embeds the hint in the
       transcript header so downstream tooling can pick it up.
     * ``severe_garble``: a far-off variant where surname similarity drops
-      below 0.65 (Joll Wisenthal vs Joe Weisenthal). Distinct from regular
+      below 0.65 (a first name and a surname both misheard). Distinct from regular
       ``garble_variants`` because it needs LLM-tier escalation to merge.
     * ``alias_invention``: surface form for a first-name-only call that gets
       a Whisper-invented fake surname later (Liam → "Liam Verbeek").
@@ -1376,7 +1376,7 @@ _P07_E03_DIALOGUE: list[dict] = [
 ]
 
 
-# p07 macro risk (#1148). Skanda (en-IN) frames macro as risk management at scale
+# p07 macro risk (#1148). The en-IN guest frames macro as risk management at scale
 # and the economy as a system — extends risk ↔ systems into sustainability/macro.
 _P07_E04_DIALOGUE: list[dict] = [
     {
@@ -1759,7 +1759,7 @@ def build_v3_spec() -> list[PodcastV3]:
                 name="Jonas Weisenthal",
                 role="staff engineer focused on platform teams",
                 expertise="staff-engineer communication",
-                # Direct port of the Odd Lots Weisenthal quartet from #853.
+                # Direct port of the garble quartet from #853.
                 garble_variants=["Jonas Wassenthal", "Jonas Wisenthal"],
                 severe_garble="Joll Wisenthal",  # canonical severe garble
             ),
@@ -1818,7 +1818,7 @@ def build_v3_spec() -> list[PodcastV3]:
                     ("Priya Nayar", "p02:Priya"),
                 ],
                 failure_modes=["asr_garble", "asr_garble_severe"],
-                guest_surface_overrides={"Jonas": "severe"},  # Joll Wisenthal
+                guest_surface_overrides={"Jonas": "severe"},  # the severe garble
             ),
             EpisodeV3(
                 ep_id="e03",
@@ -2160,7 +2160,7 @@ def build_v3_spec() -> list[PodcastV3]:
     )
 
     # ----- p05 — Long Horizon Notes (investing) -----
-    # Failure modes: nickname_variant (Rich/Richard Clarida), asr_garble (Bessent),
+    # Failure modes: nickname_variant (short/full first name), asr_garble (a surname),
     # same_first_distinct (Marco vs p03's Marco, Daniel vs p04's Daniel),
     # position_arc_multi, frame_topic_cross_domain (financial frame).
     p05 = PodcastV3(
@@ -2178,7 +2178,7 @@ def build_v3_spec() -> list[PodcastV3]:
                 garble_variants=["Daniel Choh", "Daniel Joh"],
                 accent="en-US",
             ),
-            # Nickname-variant case: Rich ↔ Richard Clarida.
+            # Nickname-variant case: a short first name ↔ the full one.
             "Richard": GuestV3(
                 name="Richard Clarida",
                 role="former Fed vice chair",
@@ -2187,7 +2187,7 @@ def build_v3_spec() -> list[PodcastV3]:
                 nickname_variants=["Rich Clarida"],
                 accent="en-US",
             ),
-            # ASR garble: Bessent → Bessett (canonical #853 case).
+            # ASR garble: a surname respelled by a letter (canonical #853 case).
             "Scott": GuestV3(
                 name="Scott Bessent",
                 role="hedge fund manager and policy adviser",
@@ -2247,9 +2247,9 @@ def build_v3_spec() -> list[PodcastV3]:
                     ("Daniel Choh", "p05:Daniel"),
                     ("Rich Clarida", "p05:Richard"),  # nickname of same guest as primary
                 ],
-                # Use nickname form across this episode (Rich Clarida).
+                # Use nickname form across this episode (nickname plus the surname).
                 failure_modes=["nickname_variant", "asr_garble"],
-                guest_surface_overrides={"Richard": "nickname:0"},  # "Rich Clarida"
+                guest_surface_overrides={"Richard": "nickname:0"},  # nickname plus surname
                 position_arc=(
                     "Earlier in my career I argued forward guidance was sufficient. "
                     "Over time I revised that — without a credible balance-sheet signal, "
@@ -2283,9 +2283,9 @@ def build_v3_spec() -> list[PodcastV3]:
                         "p05:Marco",
                     ),  # garble of Marco Bianchi (recurring-guest callback)
                 ],
-                # Use garble form (Bessett) — exercises asr_garble.
+                # Use the garbled surname form — exercises asr_garble.
                 failure_modes=["asr_garble", "nickname_variant", "same_first_distinct"],
-                guest_surface_overrides={"Scott": "garble:0"},  # "Scott Bessett"
+                guest_surface_overrides={"Scott": "garble:0"},  # first name + garbled surname
                 position_arc=(
                     "I used to think currency intervention was always counter-productive. "
                     "After 2023 I changed my mind — selective intervention in thin overnight "
@@ -2474,7 +2474,7 @@ def build_v3_spec() -> list[PodcastV3]:
                 accent="de-DE",
             ),
             "Skanda": GuestV3(
-                # Direct port from #904: Skanda Amarnath ↔ Skanda Eminas severe garble.
+                # Direct port from #904: a canonical name ↔ its severe garble.
                 name="Skanda Amarnath",
                 role="macro economist",
                 expertise="employment and macro",
@@ -2530,7 +2530,7 @@ def build_v3_spec() -> list[PodcastV3]:
                     ("Dr. Eliana Fishler", "p07:Elena"),  # severe garble in callback
                 ],
                 failure_modes=["asr_garble_severe", "recurring_guest", "multi_accent"],
-                # Use severe garble (Skanda Eminas).
+                # Use the severe garble.
                 guest_surface_overrides={"Skanda": "severe"},
             ),
             # #1148 systems-thinking anchor (scripted; Elena, de-DE voice).
@@ -2564,7 +2564,7 @@ def build_v3_spec() -> list[PodcastV3]:
                 expected_enrichment={"grounding_rate": {"expected_rate": 0.8}},
                 scripted_dialogue=_P07_E03_DIALOGUE,
             ),
-            # #1148 macro risk (scripted; Skanda, en-IN voice).
+            # #1148 macro risk (scripted; the en-IN voice).
             EpisodeV3(
                 ep_id="e04",
                 title="Macro as Risk Management",
@@ -2747,7 +2747,7 @@ def build_v3_spec() -> list[PodcastV3]:
                     ("Dr. Elena Fisher", "p09:Elena"),
                 ],
                 failure_modes=["asr_garble", "recurring_guest", "multi_accent"],
-                guest_surface_overrides={"Skanda": "garble:0"},  # Skanda Amarnauth
+                guest_surface_overrides={"Skanda": "garble:0"},  # the near garble
                 genuine_recommendation="Bloomberg",
             ),
             EpisodeV3(

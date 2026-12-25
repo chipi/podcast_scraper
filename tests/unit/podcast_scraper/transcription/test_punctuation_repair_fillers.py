@@ -1,6 +1,6 @@
 """A punctuated re-decode that leaves out hesitations has not LOST speech (#2187, 2026-10-14).
 
-Re-running the 48 refused prod windows: on Reiner Pope's episode 32 "um" and 6 "uh" alone pushed
+Re-running the 48 refused prod windows: on one episode 32 "um" and 6 "uh" alone pushed
 the retained share to 0.895 and refused a clean repair. Fillers no longer count; real words do.
 """
 

@@ -288,8 +288,8 @@ def test_a_person_joined_under_another_id_is_one_card_with_every_ids_articles(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """One person, one page (the operator, 2026-12-10): the identity build joins an id an article
-    writes to a canonical (prod: ``person:zohran-mamdani`` in news, joined to the podcast's "Zoran
-    Mamdani"). The canonical's card carries the articles naming either id, and the written id's
+    writes to a canonical (prod: a person id from news, joined to the podcast's misspelling of the
+    same name). The canonical's card carries the articles naming either id, and the written id's
     card is the canonical's, episodes and articles, not a second page with the articles alone."""
     from podcast_scraper import perf_cache
     from podcast_scraper.server import kg_index

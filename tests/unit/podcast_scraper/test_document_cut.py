@@ -53,8 +53,9 @@ def test_a_speaker_label_between_turns_goes_to_the_turn_after_it() -> None:
 @pytest.mark.parametrize(
     ("body", "segments", "cut_texts"),
     [
-        # snapshot-prod-20261129, "He Co-Invented the Transformer", entries 5967-5969: "on" was
-        # found inside "Llion" and "in" after it, so two cuts split the speaker's name.
+        # snapshot-prod-20261129, one episode, entries 5967-5969: "on" was
+        # found inside a speaker's first name and "in" after it, so two cuts split the speaker's
+        # name.
         (
             "Sakana: trust\nLlion Jones: on\nLlion Jones: in it.",
             [
@@ -80,8 +81,8 @@ def test_a_speaker_label_between_turns_goes_to_the_turn_after_it() -> None:
             [{"text": "Yes."}, {"text": " A"}, {"text": " deal."}],
             ["SPEAKER_00: Yes.", "\nSPEAKER_01: A", " deal."],
         ),
-        # "The History of Bad Ideas", entry 24: a speaker saying their own name was found inside
-        # their label, and the next cut began ": David Runciman".
+        # One episode, entry 24: a speaker saying their own name was found inside
+        # their label, and the next cut began with ": <the name>".
         (
             "Intro.\nDavid Runciman: David Runciman\nHelen: Hi.",
             [
@@ -132,7 +133,7 @@ def test_an_entry_found_only_inside_its_label_has_no_cut_of_its_own() -> None:
 
 
 def test_an_entry_whose_own_text_starts_with_a_label_is_found_at_that_label() -> None:
-    """ "In Moscow's Shadows" bonus minipod, entry 295: the entry's text holds the body's label
+    """A bonus minipod, entry 295: the entry's text holds the body's label
     (``SPEAKER_01: Um, …``, stored label SPEAKER_00). Past the label it is not found, so it is
     searched for from the previous cut's end, as before the label skip."""
     body = "SPEAKER_00: So. SPEAKER_01: Um, what struck me about Navalny and his movement"
@@ -373,8 +374,8 @@ def test_the_voice_types_a_cut_keeps_are_the_ones_the_segments_table_allows() ->
             "SPEAKER_03",
             "Which I think is not very admirable.",
         ),
-        # A numbered label under another diarized id is the entry's own text ("In Moscow's
-        # Shadows" bonus minipod, entry 295).
+        # A numbered label under another diarized id is the entry's own text (a bonus
+        # minipod, entry 295).
         ("\nSPEAKER_01: Um, and", "SPEAKER_00", "SPEAKER_01: Um, and"),
         # A named speaker's turn keeps a diarized-looking start: it is what they said.
         ("\nMaya: SPEAKER: is a word.", "Maya", "SPEAKER: is a word."),

@@ -10,7 +10,7 @@ Two enrichers feed surfaces and were counting them anyway:
   arc". An unsurfaceable insight HAS NO PERSON — tinting somebody's arc with it attributes a mood to
   a person who never said the words.
 * ``insight_density`` feeds a timeline the user looks at. Counting insights they will never be shown
-  inflates it — and on Planet Money and The Daily the tape is 36-40% of the episode, so this is not
+  inflates it — and on two narrative news shows the tape is 36-40% of the episode, so this is not
   a rounding error.
 
 Corpus-scope / CONNECT enrichers keep them on purpose: a fact is still a fact, and a story thread

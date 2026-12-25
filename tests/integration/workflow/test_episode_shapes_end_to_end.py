@@ -2,9 +2,9 @@
 
 WHY THIS FILE EXISTS. #2064 was fixed four times — the title pattern, the `<itunes:author>` tag, the
 episode-authors fallback, and finally the LLM provider fall-through — and the first three all passed
-their unit tests while a fresh ingest still produced ``host='Africa Tech Summit'`` on every episode.
-Each test covered a FUNCTION; none covered the PATH an episode takes through them, and the show name
-simply arrived by the next route along.
+their unit tests while a fresh ingest still produced the show's own name as ``host`` on every
+episode. Each test covered a FUNCTION; none covered the PATH an episode takes through them, and the
+show name simply arrived by the next route along.
 
 So these drive `generate_episode_metadata` itself, from a diarization segments sidecar to the
 persisted artifacts, and assert on what a reader would see. The KG runs in ``metadata_only`` mode,
@@ -110,7 +110,7 @@ SHAPES = [
     Shape(
         name="the SHOW already sits in the roster as host — the real #2064 artifact shape",
         turns=[
-            # Verbatim shape of a freshly ingested Africa Tech Summit episode: feed host detection
+            # Verbatim shape of a freshly ingested episode: feed host detection
             # seeded the show's own name, so the ROSTER labelled a voice with it and stamped
             # role=host. Every artifact on disk with this defect looks like this, and neither the
             # feed-detection fix nor a re-run of it can repair them — so the graph boundary has to

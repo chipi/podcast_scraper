@@ -186,7 +186,7 @@ class TestSizeGateCarriesItsReason:
     def test_under_the_limit_is_not_a_skip(self, monkeypatch) -> None:
         episode = _Episode(media_url="https://example.com/small.mp3")
         response = MagicMock()
-        # 24.88 MB — the real margin observed on a The Journal. episode that correctly ran.
+        # 24.88 MB — the real margin observed on one episode that correctly ran.
         response.headers = {"Content-Length": str(26_089_000)}
         monkeypatch.setattr(processing, "http_head", lambda *a, **k: response)
 

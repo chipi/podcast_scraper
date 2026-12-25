@@ -71,10 +71,10 @@ def _size_skip(cfg: Any, episode: Any) -> Any:
     "size_mb",
     [
         26,  # just over the limit
-        41,  # The a16z Show, 44.6 min
-        48,  # The a16z Show, 52.0 min
-        76,  # Ideas of India, 91.3 min
-        86,  # The Pragmatic Engineer, 85.5 min
+        41,  # show A, 44.6 min
+        48,  # show A, 52.0 min
+        76,  # show B, 91.3 min
+        86,  # show C, 85.5 min
     ],
 )
 def test_oversize_media_never_disables_speaker_detection(monkeypatch, size_mb: int) -> None:

@@ -523,7 +523,7 @@ def test_the_podcasting_2_0_blocks_reach_the_rows_and_both_catalogs_alike(tmp_pa
 def test_a_p09_episode_imports_its_video_into_the_rows(episode: str, kinds: list[str]) -> None:
     """PRD-049 FR1 on the rows path: the fixture's alternates reach ``type_attrs.podcast_ns`` and
     its enclosure type ``type_attrs.media_type``, so the rows catalog says it has video. p09_e03
-    lists an MP4 beside its MP3; p09_e01's only file is an MP4 (Round Table China)."""
+    lists an MP4 beside its MP3; p09_e01's only file is an MP4 (a video-only feed)."""
     from podcast_scraper.server.app_audio_bridge import alternate_sources
     from podcast_scraper.server.catalog_rows import catalog_row
 

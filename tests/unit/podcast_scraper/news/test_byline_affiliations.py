@@ -15,7 +15,7 @@ pytestmark = pytest.mark.unit
 @pytest.mark.parametrize(
     "raw, names",
     [
-        # The Conversation: name, role, institution.
+        # One outlet's byline shape: name, role, institution.
         (
             "Alexander Korolev, Associate Professor in Politics and International Relations, UNSW",
             ["Alexander Korolev"],

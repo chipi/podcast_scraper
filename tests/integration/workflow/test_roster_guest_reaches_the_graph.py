@@ -216,7 +216,7 @@ class TestTheGraphAgreesWithWhoActuallySpoke:
         assert graph.get("Some Absent Cohost") not in ("host", "guest")
 
     def test_the_show_itself_is_never_a_host(self, workspace: Path) -> None:
-        # "The China-Global South Project" shipped as a host Person node on real episodes.
+        # A show's own name shipped as a host Person node on real episodes.
         out = self._run(workspace, ["The China-Global South Project"], [])
         _spoke, graph = self._speakers_and_roles(out)
         assert graph.get("The China-Global South Project") not in ("host", "guest")

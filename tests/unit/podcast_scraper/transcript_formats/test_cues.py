@@ -182,7 +182,7 @@ class TestWebVTTVoiceSpans:
 
 class TestCuesCutBetweenWordsStaySeparate:
     """41% of cue boundaries on the production snapshot's publisher transcripts glued two words
-    ("PresidentJeff Schmidt"), hiding spoken names from every reader (#2075)."""
+    (a title and a first name run together), hiding spoken names from every reader (#2075)."""
 
     VTT = (
         "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n<v Speaker 3>speaking with the Fed President\n\n"
@@ -271,8 +271,8 @@ class TestCueEscapesAreDecoded:
 class TestWebVttSpeakerWrittenAsCueText:
     """A WebVTT can name its turns as cue TEXT, not only as a `<v>` tag (#2096).
 
-    Measured on prod 2026-09-26. Six Odd Lots episodes published a roster of two hosts and NO guest
-    while every title named one. Their WebVTT writes each turn as `Speaker 1: …` instead of
+    Measured on prod 2026-09-26. Six episodes of one show published a roster of two hosts and NO
+    guest while every title named one. Their WebVTT writes each turn as `Speaker 1: …` instead of
     `<v Speaker 1>`, and `parse_webvtt` only read the tag — so the label stayed embedded in the
     prose: 280 literal `Speaker 1` strings in one 81 KB transcript, `speaker=None` on all 1,290
     segments. That wrecks two consumers at once: attribution matches markers at LINE START (and the

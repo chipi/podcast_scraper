@@ -1184,8 +1184,8 @@ def _canonicalize_persons_in(
 
     ``name_variants`` maps an ASR-garbled spelling to the guest's canonical name (built from the
     ground-truth manifest, which authors both). Applying it here is what stops one guest arriving
-    in the app as several people: the fixtures deliberately mis-hear names — "Skanda Amarnath" also
-    appears as "Skanda Amarnauth" and "Skanda Eminas" — so without it the KG carries a separate
+    in the app as several people: the fixtures deliberately mis-hear names — one guest's name also
+    appears as a near garble and as a severe one — so without it the KG carries a separate
     ``person:`` node per spelling and the show page lists the same guest three times.
 
     This is the corpus-build analogue of what diarization does for real audio: the roster resolves
@@ -1560,7 +1560,7 @@ def _load_name_variants(manifest_path: Path) -> dict[str, str]:
 
     The manifest authors both sides of every mis-hearing per guest: ``garble_variants`` (ordinary
     ASR wobble), ``severe_garble`` (the surname is unrecognisable), and ``nickname_variants``
-    ("Rich Clarida" for "Richard Clarida"). All three name the SAME person, so all three collapse.
+    (a short first name for the full one). All three name the SAME person, so all three collapse.
 
     ``alias_invention`` is deliberately EXCLUDED. That field is a different authored failure mode —
     the recogniser inventing a plausible but wrong name — and folding it away would erase the very

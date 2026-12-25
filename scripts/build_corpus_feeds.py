@@ -113,9 +113,9 @@ FEED_LICENCE: dict[str, dict[str, Any]] = {
 #: Alternate files (`podcast:alternateEnclosure`, RFC-136; Player PRD-049) in the three shapes the
 #: corpus feeds list (scan 2026-11-30), each a real file under
 #: ``tests/fixtures/alternates/<version>`` written by ``scripts/tools/build_fixture_alternates.py``:
-#: a 28 kbps "Low quality" MP3 (BizNews, The Business of Africa), an MP4 video file (Round Table
-#: China's shape), and an HLS video stream titled "HLS Video Stream" with no height (The Every
-#: Podcast). Each is (file, type, extra attributes).
+#: a 28 kbps "Low quality" MP3 (a business-news feed), an MP4 video file (a video-only feed's
+#: shape), and an HLS video stream titled "HLS Video Stream" with no height (a feed that lists a
+#: stream). Each is (file, type, extra attributes).
 EPISODE_ALTERNATES: dict[str, tuple[str, str, str]] = {
     "p09_e04": ("p09_e04_low.mp3", "audio/mpeg", 'bitrate="28000" title="Low quality"'),
     "p09_e03": ("p09_e03.mp4", "video/mp4", 'height="240" title="Video"'),
@@ -126,7 +126,7 @@ EPISODE_ALTERNATES: dict[str, tuple[str, str, str]] = {
     ),
 }
 
-#: An episode whose ONLY file is a video (Round Table China lists a ``video/mp4`` enclosure and no
+#: An episode whose ONLY file is a video (one feed lists a ``video/mp4`` enclosure and no
 #: audio): its enclosure is the MP4 under ``tests/fixtures/alternates/<version>``, not the MP3.
 #: The MP4's sound is the MP3's, so the duration and the transcript still hold.
 EPISODE_VIDEO_ENCLOSURE: dict[str, str] = {"p09_e01": "p09_e01.mp4"}

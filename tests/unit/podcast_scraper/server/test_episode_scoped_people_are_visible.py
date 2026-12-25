@@ -1,22 +1,22 @@
 """A guest we identified must appear on their own episode, even without a corpus-wide identity.
 
-THE CASE. WSJ "My Monday Morning: Twiggy". The pipeline gets this right all the way to the graph:
+THE CASE. One newspaper-published episode. The pipeline gets this right all the way to the graph:
 
-    person:unresolved-twiggy-bb004670-...   role=guest   name='Twiggy'
+    person:unresolved-<name>-bb004670-...   role=guest   name='<name>'
 
-and then the episode's entity card shows the interviewer and NO TWIGGY. `entities_from_kg` drops
+and then the episode's entity card shows the interviewer and NO GUEST. `entities_from_kg` drops
 every `person:unresolved-*` id.
 
 WHY THAT RULE EXISTS (#1685). A single-token name identifies someone within one episode and nobody
-globally — every "Twiggy", "Carly" or "Jensen" in the corpus would merge into one person — so the
+globally — every bare first name in the corpus would merge into one person — so the
 id is episode-scoped, and the scoped ids are filtered from corpus-scope surfaces so they cannot
 become followable people or pollute cross-episode aggregation. That reasoning is sound and is NOT
 changed here.
 
-WHAT IS WRONG is applying it to the EPISODE's own card. On that page "Twiggy" is not
-under-specified at all — she is the guest, named, and the only Twiggy in sight. The filter was
-protecting a corpus-wide invariant on a surface that is episode-scoped by definition, and the cost
-was hiding the guest on the one page where the guest matters most.
+WHAT IS WRONG is applying it to the EPISODE's own card. On that page the bare name is not
+under-specified at all — she is the guest, named, and the only one so called in sight. The
+filter was protecting a corpus-wide invariant on a surface that is episode-scoped by definition, and
+the cost was hiding the guest on the one page where the guest matters most.
 
 THE DISTINCTION THIS PINS. Two different things were being filtered by one rule:
 

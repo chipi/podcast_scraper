@@ -1,8 +1,9 @@
 """Every writer publishes the spelling the person id was minted from (#2130, m0010).
 
 m0010 cleaned the corpus once; `upgrade verify` then found 52 names written AFTER it — KG nodes
-(`Donald Trump Jr.`, `Lieutenant General John W. Brennan Jr.`) and roster entries (`Ali Ghodsi)`,
-`Peter Attia, MD`) — because ids were canonicalised at minting and names were written raw.
+(a name ending in `Jr.`, a military rank and a name ending in `Jr.`) and roster entries (a name
+with a trailing `)`, a name with a trailing `, MD`) — because ids were canonicalised at minting and
+names were written raw.
 """
 
 from __future__ import annotations

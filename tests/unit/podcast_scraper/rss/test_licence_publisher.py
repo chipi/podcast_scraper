@@ -94,7 +94,7 @@ def test_a_holder_or_a_line_already_carrying_the_publisher_names_one(text: str) 
 
 
 def test_a_long_publisher_is_shown_whole_and_not_counted_against_the_limit() -> None:
-    """Latin America in Focus: the limit bounds the copyright text, not the publisher's name."""
+    """One feed: the limit bounds the copyright text, not the publisher's name."""
     name = "AS/COA Online, Carin Zissis, Council of the Americas, Americas Society"
     line = L.summary_label(_record("<copyright>© 2024</copyright>"), publisher=name)
     assert line == "Copyright: © 2024 · Published by " + name

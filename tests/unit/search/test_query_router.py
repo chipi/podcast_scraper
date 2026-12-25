@@ -113,7 +113,7 @@ def test_ml_router_rejects_out_of_vocab_label_falls_back():
     router._model = _BadModel()
     router._loaded = True
     router._embed = lambda text: [0.0]  # type: ignore[method-assign]
-    # Out-of-vocab prediction → rules fallback ("Sam Altman" → entity_lookup).
+    # Out-of-vocab prediction → rules fallback (a person's name → entity_lookup).
     assert router.classify("Sam Altman") == "entity_lookup"
 
 

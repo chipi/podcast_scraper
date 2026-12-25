@@ -136,9 +136,9 @@ def test_a_failed_retry_keeps_the_transcript_and_spares_the_breaker(tmp_path) ->
 
 
 def test_another_language_is_retried_with_its_own_prompt(tmp_path) -> None:
-    """RFI 10-09 (French, 2026-10-11) came back with 2.0 sentence ends per 1,000 words and was
-    never retried: the only prompt was English. A 10-minute episode is one window, so the window
-    repair could not help either."""
+    """Episode 10-09 of a French-language feed (2026-10-11) came back with 2.0 sentence ends per
+    1,000 words and was never retried: the only prompt was English. A 10-minute episode is one
+    window, so the window repair could not help either."""
     server = _Server(UNPUNCTUATED, PUNCTUATED)
     result = _run(_provider(), server, tmp_path, language="fr")
     assert server.prompts == [None, WINDOW_PROMPTS["fr"]]

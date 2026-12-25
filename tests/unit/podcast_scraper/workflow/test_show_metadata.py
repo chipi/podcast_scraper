@@ -120,7 +120,7 @@ def test_a_host_on_a_voice_passes(feed_dir: Path) -> None:
 
 
 def test_a_known_host_on_no_voice_fails_with_that_reason(feed_dir: Path) -> None:
-    # How I Write shape: the host name is known, the roster put it on no voice.
+    # Shape seen on one show: the host name is known, the roster put it on no voice.
     _episode(
         feed_dir,
         1,

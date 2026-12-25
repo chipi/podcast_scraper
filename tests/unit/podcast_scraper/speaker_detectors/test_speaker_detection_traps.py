@@ -1,9 +1,9 @@
 """A wrong name on a diarized voice is worse than no name at all.
 
-The production failure this suite exists to prevent: Hard Fork's "OpenAI's Big Reset" names
-Musk in its description as the man SUING OpenAI, and names Dr. Adam Rodman as the guest who
-"returns". Speaker detection returned Musk and Sam Altman as speakers, their names were painted onto
-the guests' diarized voice clusters, and every insight Dr. Rodman spoke was attributed to Elon Musk.
+The production failure this suite exists to prevent: a tech-news episode's description names a
+founder as the man SUING OpenAI, and names a doctor as the guest who "returns". Speaker detection
+returned the founder and another executive as speakers, their names were painted onto the guests'
+diarized voice clusters, and every insight the doctor spoke was attributed to the founder.
 The stage reported success.
 
 The existing unit tests all pass, because every one of them is a toy string with the interview cue

@@ -1,12 +1,11 @@
 """Display names must not carry extractor punctuation debris (#2055).
 
-Observed in prod on episode "Every Agent Needs a Box — Aaron Levie, Box", Related people:
-`Sophia Dew)`, `Ben Mildenhall)`, `Lukasz Kaiser)`.
+Observed in prod on one episode, Related people: three names, each ending in a stray `)`.
 
 The cause is an asymmetry the KG pipeline already documents at `kg/pipeline.py:511`: the node ID
-is slugified (parens stripped, so `lukasz kaiser)` -> `person:lukasz-kaiser`) while the display
+is slugified (parens stripped, so `name)` -> `person:name`) while the display
 LABEL is stored raw. A `)` that leaks out of the extractor — typically from a parenthetical alias
-`(Lukasz Kaiser)` whose opening paren was consumed elsewhere — survives into the UI.
+`(Name)` whose opening paren was consumed elsewhere — survives into the UI.
 
 `_dedupe_nodes_by_id` keeps the FIRST node's label, so whether a user sees the debris depends on
 extraction order. That is why it appears intermittently rather than always.

@@ -139,13 +139,13 @@ def test_index_invalidates_on_ingest(tmp_path: Path) -> None:
 
 
 class TestSpellingVariantsCollapseInTheAppIndex:
-    """``Theo Jaffee`` and ``Theo Jaffe`` are one person on the cards (#2056).
+    """Two spellings of one name are one person on the cards (#2056).
 
     THE REPORTED DEFECT, read off production. Both spellings exist as separate ids on
-    *The a16z Show*::
+    one show::
 
-        person:theo-jaffee   episodes 34e47cf8, 530a274b, e4ebaa91
-        person:theo-jaffe    episodes 1f41bb8a, 916c5e0a, 0efb210b, 67fac3b8, 8fe5cec4, 59027622
+        person:<name>          episodes 34e47cf8, 530a274b, e4ebaa91
+        person:<misspelling>   episodes 1f41bb8a, 916c5e0a, 0efb210b, 67fac3b8, 8fe5cec4, 59027622
 
     Same show, different episodes. So this is NOT blocked on matcher precision: the resolver
     already matches the pair and ``same_show_required=True`` already permits it, because the two

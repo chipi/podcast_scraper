@@ -6,7 +6,7 @@ Guards the two bugs found before the v2.1 reprocess scaled:
      as None), not the raw ``speaker`` field — else it silently no-ops on every real episode.
   2. The frozen labels are v2's *resolved names* ("Ada Lowell"), so relabel anonymizes the
      clustering before re-resolving, and canonicalizes ASR-garbled host surnames against the
-     feed-stated hosts ("Kevin Russo" -> "Kevin Roose").
+     feed-stated hosts (a surname heard as another one, put back).
 """
 
 from __future__ import annotations
@@ -115,7 +115,7 @@ def test_download_media_returns_no_download_job_for_relabel_only(tmp_path: Path)
 def test_a_reprocess_stage_never_redownloads_a_publisher_transcript(
     tmp_path: Path, monkeypatch, stage
 ) -> None:
-    """#2075, found verifying retranscript_only on an Odd Lots episode: the publisher-transcript
+    """#2075, found verifying retranscript_only on one episode: the publisher-transcript
     branch ran before any stage check, so a feed that ships its own transcript was re-ingested into
     a NEW run and the repair never ran — exit 0, stored transcript untouched."""
     import queue

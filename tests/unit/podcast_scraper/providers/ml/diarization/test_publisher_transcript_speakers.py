@@ -1,14 +1,14 @@
 """A publisher transcript's speakers survive parsing, and its hosts are named, not guessed (#2075).
 
-Found verifying `retranscript_only` on one Odd Lots episode on the DGX. Synthetic cues; the shapes
+Found verifying `retranscript_only` on one episode on the DGX. Synthetic cues; the shapes
 are the measured ones:
 
 * its SRT writes the speaker as a line prefix (`Speaker 3: …`), which `parse_srt` never read — the
   feed lists the SRT first, so every ingest lost the speakers the file carried;
-* one host's voice says "And I'm Joe Weisenthal" at the open and, garbled, "And I'm Jill
-  Wiesenthal" at the close: counted as two people it was suppressed as a montage, and the
+* one host's voice says "And I'm <name>" at the open and, garbled, "And I'm <garbled
+  name>" at the close: counted as two people it was suppressed as a montage, and the
   introduction reader then gave the GUEST's name to that host's voice;
-* the other host's "I'm Tracy Allaway" was snapped only for host-candidate voices, so she was
+* the other host's "I'm <name>" was snapped only for host-candidate voices, so she was
   published under the ASR spelling, discarded by the resolver as unstated, and cast as a guest.
 """
 

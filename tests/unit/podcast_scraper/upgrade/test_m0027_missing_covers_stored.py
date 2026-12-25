@@ -1,6 +1,6 @@
 """Covers the corpus only links to are stored, so phones get a downscale (2026-10-08).
 
-On prod "The China-Global South Podcast" cover — a 3000x3000 PNG of 11.9 MB — was never stored
+On prod one show's cover — a 3000x3000 PNG of 11.9 MB — was never stored
 (the writer's cap was 8 MB), so every phone downloaded it in full for a 116 px tile.
 """
 

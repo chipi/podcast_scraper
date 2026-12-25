@@ -45,7 +45,7 @@ def _athletic_crosspromo_transcript() -> tuple[str, list[dict]]:
     text = opening + body
 
     # Diarization segments (pyannote ids). Opening = SPEAKER_90/91, ~0-26s, who
-    # never speak again. Body = SPEAKER_00 (Kevin, host) / SPEAKER_01 (Casey),
+    # never speak again. Body = SPEAKER_00 (host) / SPEAKER_01 (co-host),
     # 26s onward across the rest of the episode.
     segments: list[dict] = [
         {

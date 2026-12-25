@@ -126,8 +126,8 @@ class TestTheThreeRolesSurvivePersistence:
     def test_the_mentioned_person_is_not_promoted_to_a_speaker(
         self, kg_on_disk: Dict[str, Any]
     ) -> None:
-        # The trap. Elon Musk is discussed, never present. Publishing him as host or guest would
-        # be a worse bug than the one being fixed.
+        # The trap. The mentioned name is discussed, never present. Publishing it as host or guest
+        # would be a worse bug than the one being fixed.
         assert _people(kg_on_disk).get(MENTIONED) == "mentioned"
 
     def test_all_three_are_present_and_distinct(self, kg_on_disk: Dict[str, Any]) -> None:

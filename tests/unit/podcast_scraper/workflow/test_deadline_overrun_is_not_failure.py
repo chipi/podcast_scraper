@@ -4,8 +4,8 @@ Two feeds of the acceptance run reported ``ok: true`` with ``episodes_processed:
 no incident anywhere — two fully-processed episodes reading as a silent no-op. The artifacts on
 disk said otherwise:
 
-    Dwarkesh      summary 470.0s  gi 1529.3s  kg  9.1s   -> status failed @ summarization
-    Latent Space  summary 153.4s  gi 1208.6s  kg  8.1s   -> status failed @ summarization
+    Episode A     summary 470.0s  gi 1529.3s  kg  9.1s   -> status failed @ summarization
+    Episode B     summary 153.4s  gi 1208.6s  kg  8.1s   -> status failed @ summarization
     (12 other episodes, longest gi 970.3s)               -> status ok @ metadata_written
 
 Both "failed" episodes had complete, valid output: summary ``schema_status: valid`` with real

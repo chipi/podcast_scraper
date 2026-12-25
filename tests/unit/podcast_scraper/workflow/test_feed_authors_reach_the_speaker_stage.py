@@ -1,7 +1,7 @@
 """The feed's authors reach the speaker stage on every path that runs it (P9-FAP).
 
 The speaker stage reads a feed's stated host from its authors when the episode's own host list is
-empty ("Mark Galeotti" on In Moscow's Shadows, whose stored host list is empty and whose
+empty (one show, whose stored host list is empty and whose
 ``itunes:author`` names him). The replay that measured that rule handed the authors in directly;
 production never did, because neither the TranscriptionJob nor the native-roster call carried
 them. Each path is driven through its real entry point here, with a real ``RssFeed`` or a real

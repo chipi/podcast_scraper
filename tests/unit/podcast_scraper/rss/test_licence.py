@@ -82,7 +82,7 @@ def test_a_known_licence_carries_its_conditions() -> None:
 
 
 def test_a_name_in_podcast_license_is_kept_and_noted_not_guessed() -> None:
-    """Disrupting Japan, Made In Africa, Africa Tech Summit: a holder's name, no url."""
+    """Three feeds: a holder's name, no url."""
     rec = L.channel_licence(_channel("<podcast:license>Tim Romero</podcast:license>", P), BASE)
     (d,) = rec.declarations
     assert d.raw == "Tim Romero" and d.known is None and d.url is None

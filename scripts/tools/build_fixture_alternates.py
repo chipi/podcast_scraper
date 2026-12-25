@@ -3,13 +3,13 @@
 
 The shapes the corpus feeds carry (feed scan 2026-11-30), one fixture episode each:
 
-- ``p09_e04_low.mp3``: a 28 kbps copy of ``p09_e04`` (BizNews, The Business of Africa: a "Low
+- ``p09_e04_low.mp3``: a 28 kbps copy of ``p09_e04`` (a business-news feed: a "Low
   quality" file beside the standard one). Mono, so it is smaller and audibly not the same file.
-- ``p09_e03.mp4``: a video file of ``p09_e03`` (Round Table China's MP4 shape, here as an
+- ``p09_e03.mp4``: a video file of ``p09_e03`` (a video-only feed's MP4 shape, here as an
   alternate).
-- ``p09_e02.m3u8`` and its ``p09_e02_NNN.ts`` segments: an HLS video stream of ``p09_e02`` (The
-  Every Podcast: ``application/x-mpegURL``, "HLS Video Stream").
-- ``p09_e01.mp4``: ``p09_e01``'s only file, its enclosure (Round Table China lists only the video,
+- ``p09_e02.m3u8`` and its ``p09_e02_NNN.ts`` segments: an HLS video stream of ``p09_e02`` (a
+  feed's ``application/x-mpegURL``, "HLS Video Stream").
+- ``p09_e01.mp4``: ``p09_e01``'s only file, its enclosure (that feed lists only the video,
   ``video/mp4``, and no audio file). It lives here, not under ``audio/``, because it is not one.
 
 The picture is ffmpeg's test pattern over the episode's own fixture audio, so the sound and the

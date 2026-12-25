@@ -8,7 +8,7 @@ being "prove zero damage in advance".
 
 A ledger moves the bar to "bound the damage and keep the receipt", which is both cheaper and more
 honest than perfecting a predicate that cannot be perfected — the feed title genuinely cannot tell
-`Lex Fridman Podcast` from `Latent Space: The AI Engineer Podcast`.
+a show titled with its host's name from a show titled with a topic and a subtitle.
 
 The data already existed; it was being thrown away. `apply()` computes every
 ``(episode, node, role_before, role_after)`` transition and then discarded all but the counts.

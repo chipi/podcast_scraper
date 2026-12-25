@@ -12,8 +12,8 @@ const props = defineProps<{ name: string; sizeClass?: string }>()
 
 const initial = computed((): string => {
   const raw = (props.name ?? '').trim()
-  // Up to two initials from the first two words ("Katie Martin" → "KM",
-  // "jay powell" → "JP"); single-word / speaker labels keep one ("Katie" → "K").
+  // Up to two initials from the first two words ("First Last" → "FL";
+  // lower-case input is upcased too); single-word / speaker labels keep one ("First" → "F").
   const words = raw
     .split(/[\s.]+/)
     .map((w) => w.replace(/^[^\p{L}\p{N}]+/u, ''))

@@ -6,7 +6,7 @@ does not use spaCy: `config/profiles/prod_dgx_full.yaml` sets `speaker_detector_
 and `VLLMProvider(OpenAICompatibleProvider)` inherits `_parse_speakers_from_response` from this
 module — as do the groq, qwen, deepseek, litellm and openai providers, 21 of the 41 configured
 profile entries between them. So the first fix changed nothing where it mattered most, and the
-episodes it was written for (`Mackenzie Price`, `Alexander Stubb`, `Glenn Fogel`) would have
+episodes it was written for (three stated guests) would have
 stayed broken in production while every offline check reported success.
 
 An advisor review caught it. The lesson is in

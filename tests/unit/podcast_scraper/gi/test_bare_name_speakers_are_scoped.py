@@ -1,10 +1,10 @@
 """A bare single-token speaker must not end up in the artifact twice (#2062).
 
-FOUND BY A FRESH DGX INGEST on 2026-09-13: 2 episodes of "The Journal." produced a gi.json with 116
+FOUND BY A FRESH DGX INGEST on 2026-09-13: 2 episodes of one show produced a gi.json with 116
 SPOKEN_BY edges for 59 quotes, because the SAME human was in the graph twice —
 
-    person:unresolved-twiggy-bb004670-...   57 edges
-    person:twiggy                           57 edges
+    person:unresolved-<name>-bb004670-...   57 edges
+    person:<name>                           57 edges
 
 WHERE THE RULE LIVES, and where it does NOT. ``identity.bare_name_scope`` is the rule: a
 single-token name identifies one person within an episode and nobody globally, so it is scoped to

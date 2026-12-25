@@ -82,9 +82,9 @@ const trendingTopics = computed(() => signals.value?.trending_topics ?? [])
 // #1932 — does this show RETURN to the same topic combinations, or start fresh every week?
 // The number that decides whether deepening a feed will compound. Measured across the corpus,
 // recurring pairs separate shows by FORMAT far more sharply than by episode count:
-// Latent Space 51 pairs / 41 episodes; Planet Money 1 / 70. Technical + thesis-driven interview
-// shows return to a fixed concept vocabulary; narrative journalism tells a new story each week
-// by design and structurally cannot.
+// A technical interview show 51 pairs / 41 episodes; a narrative news show 1 / 70. Technical +
+// thesis-driven interview shows return to a fixed concept vocabulary; narrative journalism tells a
+// new story each week by design and structurally cannot.
 const connectivity = computed(() => signals.value?.connectivity ?? null)
 // Only the RATE is comparable across shows — raw counts scale with episodes ingested.
 const connectivityRate = computed(() =>

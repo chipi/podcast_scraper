@@ -6,8 +6,8 @@ different providers, and the differences were invisible because they were buried
     * `complete_text` existed on gemini and ollama ONLY, so speaker resolution silently
       resolved NOBODY on the other five — and the arm would have scored as a weak model rather than
       a missing method.
-    * The v3 speech-act extraction prompt ("Rodman ARGUES THAT prescribing is unsafe", not
-      "prescribing is unsafe") was reachable by ollama alone; everyone else was pinned to v2, which
+    * The v3 speech-act extraction prompt ("<guest> ARGUES THAT <claim>", not
+      "<claim>") was reachable by ollama alone; everyone else was pinned to v2, which
       flattens an opinion into a bare fact about the world.
     * openai's grounding prompt asked for `quote_text` — ONE quote — while its own parser read a
       LIST. It was structurally capped at one piece of evidence per insight.

@@ -163,7 +163,7 @@ class TestEveryLayerMintsTheSameId:
     )
     def test_the_gi_speaker_path_agrees_including_titles(self, name: str) -> None:
         """`person_node_id` (the GI speaker attribution path) minted titled ids raw:
-        person:professor-hannah-fry beside the KG's person:hannah-fry (prod, 2026-10-03)."""
+        person:professor-<name> beside the KG's person:<name> (prod, 2026-10-03)."""
         from podcast_scraper.graph_id_utils import person_node_id
 
         assert person_node_id(name) == entity_node_id("person", name)
@@ -250,7 +250,7 @@ class TestACanonicalNameIsNeverWorseThanTheInput:
     @pytest.mark.parametrize(
         "name",
         [
-            "Empress Elisabeth (Sisi)",  # prod: The Rest Is History
+            "Empress Elisabeth (Sisi)",  # prod: a history show
             "Valderis (Deco)",
             "Aramar Castro (Mara)",
             "Kato (Ekaterina) Stalin",  # the bracket is mid-name, and already survived
@@ -282,7 +282,7 @@ class TestACanonicalNameIsNeverWorseThanTheInput:
     @pytest.mark.parametrize(
         "raw,want",
         [
-            ("Paul Hoffman SC", "Paul Hoffman"),  # prod: BizNews Radio, 2026-10-10
+            ("Paul Hoffman SC", "Paul Hoffman"),  # prod: a business-news show, 2026-10-10
             ("Paul Hoffman, SC", "Paul Hoffman"),
             ("Jane Doe QC", "Jane Doe"),
             ("Peter Attia MD", "Peter Attia"),
@@ -322,7 +322,7 @@ class TestACanonicalNameIsNeverWorseThanTheInput:
 
 
 class TestATitleIsNotPartOfTheIdentity:
-    """ "Professor Hannah Fry" and "Hannah Fry" were two people (Google DeepMind, 2026-10-02):
+    """A name with "Professor" in front and the bare name were two people (an AI show, 2026-10-02):
     seven such splits on prod, every one a title in front of an otherwise identical name."""
 
     @pytest.mark.parametrize(
@@ -341,7 +341,7 @@ class TestATitleIsNotPartOfTheIdentity:
         assert entity_node_id("person", titled) == entity_node_id("person", "Maria Lindqvist")
 
     def test_a_title_that_is_the_only_qualifier_is_kept(self) -> None:
-        # "Lord Kinnock" — strip the title and one word would stand for the whole person.
+        # "Lord <surname>" — strip the title and one word would stand for the whole person.
         from podcast_scraper.identity.slugify import person_identity_name
 
         assert person_identity_name("Lord Wren") == "Lord Wren"
@@ -352,7 +352,7 @@ class TestATitleIsNotPartOfTheIdentity:
         assert person_identity_name("Dr. Maria Lindqvist, MD") == "Maria Lindqvist"
 
     def test_the_published_name_keeps_its_title(self) -> None:
-        # Identity merges; display does not change ("Dr. Adam Rodman" is published as stated).
+        # Identity merges; display does not change (a doctor's title is published as stated).
         from podcast_scraper.identity.slugify import canonical_person_name
 
         assert canonical_person_name("Dr. Maria Lindqvist") == "Dr. Maria Lindqvist"

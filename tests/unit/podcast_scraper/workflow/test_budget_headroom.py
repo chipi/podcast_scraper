@@ -95,7 +95,7 @@ class TestCheckHeadroom:
 
 class TestProjectBatchCost:
     def test_projects_from_audio_minutes(self) -> None:
-        # 15 episodes x 75 min x $0.005/min = $5.62 — close to Latent Space's measured $5.64.
+        # 15 episodes x 75 min x $0.005/min = $5.62 — close to one show's measured $5.64.
         assert project_batch_cost(15, 75, 0.005) == pytest.approx(5.625)
 
     def test_a_long_form_feed_costs_more_at_the_same_episode_count(self) -> None:

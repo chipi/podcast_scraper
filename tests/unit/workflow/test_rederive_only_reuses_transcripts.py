@@ -258,7 +258,7 @@ class TestTheDirectDownloadRouteAlsoReDerives:
     ``--single-feed-uses-corpus-layout`` every run gets a fresh run dir while the transcript lives
     in a prior one, so the glob missed and it returned ``(False, None, None, 0)``.
 
-    Measured: a feed-scoped ``rederive_only`` over 50 Odd Lots episodes re-derived 2 and skipped
+    Measured: a feed-scoped ``rederive_only`` over 50 episodes of one show re-derived 2 and skipped
     48. The 2 were the only ones with no transcript URL — they reached the sibling branch. 48 stale
     KGs survived a run that exited 0, 19 of them carrying a misspelled duplicate of the host.
 

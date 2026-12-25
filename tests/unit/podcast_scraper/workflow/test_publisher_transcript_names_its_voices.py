@@ -374,7 +374,7 @@ Yeah.
 
 
 def test_a_plain_text_transcript_with_name_labels_is_refused_too(tmp_path, monkeypatch) -> None:
-    """The AI and Design shape (prod 2026-10-02): `Name:` labels on every paragraph. The labels say
+    """The shape of one show (prod 2026-10-02): `Name:` labels on every paragraph. The labels say
     who speaks, but plain text has no timings, so no quote could be placed on the audio and the
     episode would still be stored as one voice. Transcribing it gives both speakers AND timings."""
     monkeypatch.setattr(
@@ -437,7 +437,7 @@ def test_rederive_only_runs_on_a_profile_that_refuses_speakerless_transcripts() 
 
 
 def test_a_refused_transcript_tries_the_feeds_other_candidates_first(tmp_path, monkeypatch) -> None:
-    """Odd Lots publishes `application/srt`, `text/plain` AND `text/vtt` for the same episode.
+    """One feed publishes `application/srt`, `text/plain` AND `text/vtt` for the same episode.
 
     `choose_transcript_url` returns ONE best candidate. When that one separates no turns the
     siblings have not been looked at, and spending ASR on an episode whose labelled VTT was one

@@ -296,7 +296,7 @@ class TestWhisperGuardrail:
             guardrails.check_whisper_response("", audio_duration_sec=None)
 
     def test_a_full_chinese_transcript_is_not_a_short_one(self):
-        # ChinaTalk's 中文版 episode (c18f57c6, 3816 s), requested as `en`: whisper wrote 21,749
+        # A show's 中文版 episode (c18f57c6, 3816 s), requested as `en`: whisper wrote 21,749
         # characters of Chinese, which split() counts as 1,791 words against a floor of 4,769, so
         # it failed every night as a hard error before the language guard could refuse it.
         line = "当然其实AI行业的人很多意识不到 如果你是一个纯技术背景的人 "

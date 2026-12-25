@@ -11,12 +11,12 @@ m0009 / m0010 globbed ``rglob`` and rewrote every run copy. Measured on prod: 2,
 2,002 served = 310 superseded copies that are never served, never searched, and cannot be repaired.
 
 That is not merely wasted work. A superseded copy can hold a roster from before a repair, and on
-one of them m0009 demoted Krishna Rao — a real guest — from guest to mentioned.
+one of them m0009 demoted a real guest from guest to mentioned.
 
 DEFECT 2 — the hand-read guard was blind to its own failure mode. m0009 flags a demotion for
 hand-read when the node also carried a voice, but voices are read from the episode's GI/KG graph;
 if the roster is wrong, that graph was built from ANOTHER episode's transcript, so the voices
-belong to other people, the demoted person has none, and the guard says nothing. Krishna Rao
+belong to other people, the demoted person has none, and the guard says nothing. That guest
 carried no ``[HAD A VOICE]`` marker and never reached the 59-entry hand-read list.
 """
 

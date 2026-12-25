@@ -33,14 +33,14 @@ def _line(inner: str, ns: str = "") -> str | None:
 
 
 def test_f1_a_holder_reads_as_a_copyright_not_a_licence() -> None:
-    """Curious Cases (BBC) and The Curiosity Shop: the holder or a bare year."""
+    """A BBC feed and a second feed: the holder or a bare year."""
     assert _line("<copyright>(C) BBC 2026</copyright>") == "Copyright: (C) BBC 2026"
     assert _line("<copyright>© 2024</copyright>") == "Copyright: © 2024"
 
 
 def test_f1_a_notice_that_says_copyright_is_not_prefixed_twice() -> None:
-    """How to Touch Grass (The Atlantic), with its trailing platform number set aside (F2), and No
-    Priors, whose notice says it after the sign."""
+    """A magazine-published show, with its trailing platform number set aside (F2), and a second
+    show, whose notice says it after the sign."""
     assert (
         _line("<copyright>© Copyright 2023 Conviction. All Rights Reserved.</copyright>")
         == "© Copyright 2023 Conviction. All Rights Reserved."
@@ -57,12 +57,12 @@ def test_f1_a_notice_that_says_copyright_is_not_prefixed_twice() -> None:
 @pytest.mark.parametrize(
     "value",
     [
-        "467016",  # NN/G UX Podcast
-        "087667",  # Capitalisn't
-        "767045",  # Past Present Future
-        "3bb79d20-ed7d-11f1-94ab-6786dd6e08e5",  # ZOE Science & Nutrition
-        "ab8b0190-9b0d-11f1-82a1-a16b4966728c",  # How I Write
-        "ncbethebest1tv2024",  # Made In Africa Podcasts (Player's rule until now)
+        "467016",  # a short numeric id
+        "087667",  # a numeric id with a leading zero
+        "767045",  # a numeric id
+        "3bb79d20-ed7d-11f1-94ab-6786dd6e08e5",  # a UUID
+        "ab8b0190-9b0d-11f1-82a1-a16b4966728c",  # a UUID
+        "ncbethebest1tv2024",  # an alphanumeric id (Player's rule until now)
     ],
 )
 def test_f2_an_identifier_alone_declares_nothing(value: str) -> None:
@@ -70,7 +70,7 @@ def test_f2_an_identifier_alone_declares_nothing(value: str) -> None:
 
 
 def test_f2_an_identifier_after_a_notice_is_set_aside() -> None:
-    """NVIDIA AI Podcast."""
+    """A UUID after a notice."""
     assert (
         _line("<copyright>All rights reserved e203f610-4315-11f0-9656-27588e6ca9e9</copyright>")
         == "Copyright: All rights reserved"
@@ -78,14 +78,14 @@ def test_f2_an_identifier_after_a_notice_is_set_aside() -> None:
 
 
 def test_f2_a_year_is_not_an_identifier() -> None:
-    """The Daily's "2020-2021" and a four-digit year stay: they are part of the notice."""
+    """A feed's "2020-2021" and a four-digit year stay: they are part of the notice."""
     assert _line("<copyright>© 2020-2021 Example Media</copyright>") == (
         "Copyright: © 2020-2021 Example Media"
     )
 
 
 def test_f3_an_empty_copyright_is_not_a_declaration() -> None:
-    """Empire, Conversations with Tyler, Invest Like the Best, Macro Musings, Ideas of India."""
+    """Five feeds whose <copyright> is empty."""
     rec = L.channel_licence(_channel("<copyright></copyright>"), BASE)
     assert rec.status == "declared"  # as stored on prod: read time decides, no row changes
     eff = L.effective_record(rec)
@@ -102,7 +102,7 @@ def test_f3_a_stored_record_is_read_as_a_dict_too() -> None:
 
 
 def test_f4_a_name_in_podcast_license_is_not_a_licence() -> None:
-    """Disrupting Japan: the same name in <copyright> and <podcast:license>, no url."""
+    """One feed: the same name in <copyright> and <podcast:license>, no url."""
     rec = L.channel_licence(
         _channel(
             "<copyright>Tim Romero</copyright><podcast:license>Tim Romero</podcast:license>", P
@@ -126,7 +126,7 @@ def test_f4_a_custom_licence_with_a_url_still_leads() -> None:
 
 
 def test_f5_terms_are_named_not_cut() -> None:
-    """Odd Lots (iHeartMedia) and Hard Fork (The New York Times): the holder, then where the terms
+    """A radio-network show and a newspaper-published show: the holder, then where the terms
     are, never a sentence cut before its point."""
     odd_lots = (
         "2026 iHeartMedia, Inc. © Any use of this intellectual property for text and data mining "
@@ -169,7 +169,7 @@ def _item(notes: str, extra: str = "") -> ET.Element:
 
 
 def test_f6_show_notes_never_make_an_episode_licence() -> None:
-    """Philosophy For Our Times: a music credit read as the episode's licence."""
+    """One feed: a music credit read as the episode's licence."""
     rec = L.episode_licence(_item(CREDIT), BASE)
     assert rec.status == "no_explicit_licence_found" and rec.declarations == []
 

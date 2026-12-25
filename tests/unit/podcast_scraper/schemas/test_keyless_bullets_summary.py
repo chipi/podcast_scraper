@@ -1,6 +1,6 @@
 """A summary object whose bullets lost their ``"bullets": [`` key is a failed summary.
 
-The production shape (In Moscow's Shadows 274, ``Buzzsprout-20227990``, stored 2026-12-07; batch 3
+The production shape (episode 274 of one show, ``Buzzsprout-20227990``, stored 2026-12-07; batch 3
 Workbench walk finding 3): ``{"title": ..., "bullet", "bullet", ... "cut off "]}``. The strict
 contract guard looked for a ``"bullets"`` key, so it let this through, and the text heuristics
 stored the whole raw object as the episode's only bullet, summary text and short summary.

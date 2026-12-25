@@ -1,6 +1,6 @@
 """A reprocess stage writes ONE record, where the episode already lives (#2075).
 
-Measured on Ground Truths after a relabel: the run wrote a full metadata artifact into its FRESH
+Measured on one show after a relabel: the run wrote a full metadata artifact into its FRESH
 run directory, alone, with an empty ``transcripts/`` beside it, while the transcript it had just
 relabelled stayed in the original run. One episode, two records — the thing this arc exists to
 prevent — and it broke the next stage, because `rederive_only` resolves the NEWEST record, found no

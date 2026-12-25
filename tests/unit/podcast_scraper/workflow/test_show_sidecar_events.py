@@ -146,7 +146,7 @@ def test_a_huge_message_is_bounded(bound: Path) -> None:
 
 
 def test_a_failed_kg_extraction_is_recorded(bound: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The Huberman case: a provider is configured and returns no graph."""
+    """The case seen on one show: a provider is configured and returns no graph."""
     from podcast_scraper.kg import pipeline
 
     class _Failing:
@@ -289,7 +289,7 @@ def test_a_healthy_episode_has_no_issues(feed_dir: Path) -> None:
 @pytest.mark.parametrize(
     "kwargs,issue",
     [
-        ({"kg": "failed"}, sm.ISSUE_KG_FAILED),  # the Huberman case
+        ({"kg": "failed"}, sm.ISSUE_KG_FAILED),  # the case seen on one show
         ({"kg": None}, sm.ISSUE_KG_MISSING),
         ({"gi": None}, sm.ISSUE_GI_MISSING),
         ({"gi": "empty"}, sm.ISSUE_GI_EMPTY),

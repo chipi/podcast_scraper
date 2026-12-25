@@ -262,7 +262,7 @@ def test_an_operator_parks_by_hand_and_the_next_batch_skips_it(
     ],
 )
 def test_the_other_repeat_failures_are_parked_too(monkeypatch, corpus: Path, failure: str) -> None:
-    """ChinaTalk c18f57c6 failed the length floor every night from 2026-11-04; the reprocess policy
+    """Episode c18f57c6 failed the length floor every night from 2026-11-04; the reprocess policy
     now fails an input the server keeps answering with an error. Both go through the same handler
     as the fuse, so both are counted and parked."""
     from podcast_scraper.providers.guardrails import GuardrailViolation

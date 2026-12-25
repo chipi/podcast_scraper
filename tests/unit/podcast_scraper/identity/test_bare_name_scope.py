@@ -129,7 +129,7 @@ class TestRewritingAnArtifact:
     def test_healing_onto_an_existing_node_MERGES_rather_than_duplicating(self) -> None:
         """The trap that makes a naive rewrite corrupt the graph.
 
-        Healing `person:sam` in an episode that ALREADY has `person:sam-altman` would otherwise
+        Healing `person:sam` in an episode that ALREADY has `person:sam-<surname>` would otherwise
         emit two nodes sharing one id.
         """
         payload = {
@@ -402,11 +402,11 @@ class TestMergingMustNotLoseASpeakingRole:
     The survivor already has `role='mentioned'`, so a duplicate's `role='host'` was discarded —
     silently demoting a real host at the moment two ids for one human were reconciled.
 
-    CAUGHT BY A REAL INGEST, not by a unit test. The Journal, "The MAHA Shake-Up at Steak 'n
-    Shake": the roster said `Ryan Knutson` was a host and the extractor emitted the ASR variant
-    `Ryan Knudsen`. `_upgrade_person_role` matches by ID, so the host role never landed on the
+    CAUGHT BY A REAL INGEST, not by a unit test. In one episode the
+    roster said a named person was a host and the extractor emitted the ASR variant of the name.
+    `_upgrade_person_role` matches by ID, so the host role never landed on the
     variant node; the intra-episode merge then correctly united the two ids — and threw the host
-    role away in the process. Jessica Mendoza and Heather Haddon, whose names the extractor got
+    role away in the process. The other named people, whose names the extractor got
     right, were unaffected. That is #2065's exact symptom surviving in freshly ingested data.
 
     The precedence rule already exists one file over (`kg/pipeline.py`, #2060): a stated speaking

@@ -392,7 +392,7 @@ class TestTranscriptlessJobsAreStillCountable(unittest.TestCase):
 class TestOneStuckEpisodeMustNotHoldItsFeedHostage(unittest.TestCase):
     """2026-09-23, prod #2097: nothing bounded an individual episode's future.
 
-    "Kubernetes and retiring at the top with Kelsey Hightower" finished summarisation (930s) then
+    One episode finished summarisation (930s) then
     burned a full core for 90 minutes emitting nothing. Its feed's other seven episodes were done,
     but the loop kept waiting, so the feed only closed when the 4h per-FEED budget fired. The
     per-episode ``timeout_context`` cannot help — it observes and cannot interrupt (utils/timeout.py

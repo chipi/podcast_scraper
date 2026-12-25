@@ -3,7 +3,7 @@
 ADR-095 institutional rule: a real-corpus bug lands a higher-tier reproduction before
 the fix. This builds a corpus *on disk* in the shape that surfaced the bug on prod-v2 —
 a network-authored show (feed author is the org, so the per-episode roster can't name the
-host) where one episode happens to name the host "Katie Martin" but a sibling episode
+host) where one episode happens to name the host but a sibling episode
 leaves the same recurring voice as a bare ``SPEAKER_03`` — and exercises the **real**
 ``CorpusGraph`` artifact-load path (not a hand-built graph), asserting both the bug
 (without reconciliation the voice is anonymous and disconnected) and the fix (with it the
@@ -69,7 +69,7 @@ def _kg(episode_id: str, host_id: str, host_name: str, *, guest_id: str, guest_n
 
 
 def _network_feed_corpus(tmp_path: Path) -> Path:
-    # Katie hosts all three episodes but is only *named* in two; the third diarized her
+    # One person hosts all three episodes but is only *named* in two; the third diarized her
     # voice as a bare SPEAKER_03 (network feed → no name to anchor). Distinct guests.
     episodes = [
         _kg("u1", "person:katie-martin", "Katie Martin", guest_id="person:rob", guest_name="Rob"),
@@ -90,7 +90,7 @@ def test_network_feed_host_is_anonymous_without_reconciliation(tmp_path: Path) -
 
 
 def test_network_feed_host_named_across_show_with_reconciliation(tmp_path: Path) -> None:
-    # The fix: feed-anchored reconciliation folds the SPEAKER_03 voice into Katie, so she
+    # The fix: feed-anchored reconciliation folds the SPEAKER_03 voice into the host, so she
     # is named across all three episodes and the relational surface an agent/viewer hits
     # (co_speakers) reaches the guest from the previously-anonymous episode.
     graph = CorpusGraph.build(
@@ -98,14 +98,14 @@ def test_network_feed_host_named_across_show_with_reconciliation(tmp_path: Path)
     )
     assert graph.get_node("person:speaker-03") is None  # merged away
     assert "episode:u3" in graph.neighbors("person:katie-martin")
-    # The relational layer now connects Katie to Sam (the u3 guest) via shared topic.
+    # The relational layer now connects the host to Sam (the u3 guest) via shared topic.
     co = {n.id for n in rq.co_speakers(graph, "person:katie-martin", k=20)}
     assert "person:sam" in co
 
 
 def _kg_with_noise_host(episode_id: str) -> dict:
     """One episode where the feed-description NER added a bogus ``Twitter`` as role=host
-    (never speaks), alongside the real speaking host Katie."""
+    (never speaks), alongside the real speaking host."""
     return {
         "schema_version": "1.2",
         "episode_id": episode_id,

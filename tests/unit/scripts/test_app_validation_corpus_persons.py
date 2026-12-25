@@ -1,7 +1,7 @@
 """One guest must arrive in the app as ONE person, not one per ASR garble.
 
-The v3 fixtures deliberately mis-hear guest names ("Skanda Amarnath" also appears as
-"Skanda Amarnauth" and "Skanda Eminas"). Without folding those onto the canonical name at corpus
+The v3 fixtures deliberately mis-hear guest names (one guest's name also appears as
+a near garble and as a severe one). Without folding those onto the canonical name at corpus
 build time, the knowledge graph carries a separate ``person:`` node per spelling and the show page
 lists the same guest three times.
 

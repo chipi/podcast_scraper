@@ -3,9 +3,9 @@
 ``scoped_graph.assemble`` builds the graph of a few items and applies ``HostFacts``, the outcome of
 ``CorpusGraph._reconcile_feed_hosts`` over every item (``host_facts_of``), in place of reconciling
 those items alone. The oracle is ``CorpusGraph.build`` over the whole corpus, the files of the
-network-feed show of ``test_host_reconciliation_repro``: Katie Martin hosts u1, u2 and u3 but is
+network-feed show of ``test_host_reconciliation_repro``: one host hosts u1, u2 and u3 but is
 named in u1 and u2 only, u3 holds her voice as ``SPEAKER_03``, and u4 adds a host "Twitter" who
-never speaks. A scope of u3 alone holds no Katie at all; a scope of u4 holds Twitter.
+never speaks. A scope of u3 alone holds no named host at all; a scope of u4 holds Twitter.
 
 These KG files carry speech as ``STATES`` edges; the KG rebuilt from rows carries none, and the
 facts read speech from the GI speakers instead, so here the speakers are the ``STATES`` people."""
@@ -174,7 +174,7 @@ def test_a_voice_the_show_cannot_name_carries_the_whole_shows_note_in_a_scope_of
 
 
 def _on_show(doc: Dict[str, Any], show: str, title: str) -> Dict[str, Any]:
-    """``doc`` (an episode of ``podcast:unhedged``) as an episode of another show."""
+    """``doc`` (an episode of the fixture's own show) as an episode of another show."""
     moved: Dict[str, Any] = json.loads(json.dumps(doc).replace("podcast:unhedged", show))
     for node in moved["nodes"]:
         if node["id"] == show:
@@ -183,7 +183,7 @@ def _on_show(doc: Dict[str, Any], show: str, title: str) -> Dict[str, Any]:
 
 
 def _unhedged_voice() -> Dict[str, Dict[str, Any]]:
-    """Two Unhedged episodes whose host voice no episode names: the show's note."""
+    """Two episodes of a public show whose host voice no episode names: the show's note."""
     return {
         "u3": kg_as_v3(
             _kg("u3", "person:speaker-03", "SPEAKER_03", guest_id="person:sam", guest_name="Sam")
@@ -202,7 +202,7 @@ def _another_shows_voice() -> Dict[str, Any]:
 
 def test_a_shows_note_is_not_put_on_another_shows_voice_after_it_is_unpublished() -> None:
     """RFC-138 §3 (database, 2026-12-12): the facts are stored, and an unpublish does not rewrite
-    them. Built while Unhedged was public, they carry its note on ``person:speaker-03``. After the
+    them. Built while that show was public, they carry its note on ``person:speaker-03``. After the
     unpublish a listener's graph of another show's episode holds that id too, and the note named
     the show in review on it."""
     facts = host_facts_of(list(_unhedged_voice().values()), {}, None)
@@ -240,7 +240,7 @@ def test_a_voice_two_public_shows_share_carries_neither_shows_note() -> None:
 
 
 def test_a_voice_merged_into_one_shows_host_stays_itself_in_another_show() -> None:
-    """A merge is decided in its show: Unhedged's SPEAKER_03 is Katie Martin, another show's is
+    """A merge is decided in its show: one show's SPEAKER_03 is its host, another show's is
     not."""
     facts = _facts()
     assert facts.merges == {"person:speaker-03": "person:katie-martin"}
@@ -278,7 +278,7 @@ def _scoped_of(docs: List[Dict[str, Any]], facts: HostFacts) -> CorpusGraph:
 
 
 def _silent_host_episode() -> Dict[str, Any]:
-    """An Unhedged episode Katie Martin hosts without a word: her STATES edge removed."""
+    """A public show's episode whose host says nothing: her STATES edge removed."""
     doc = _kg("u1", "person:katie-martin", "Katie Martin", guest_id="person:rob", guest_name="Rob")
     doc["edges"] = [
         e
@@ -288,7 +288,7 @@ def _silent_host_episode() -> Dict[str, Any]:
     return doc
 
 
-#: Unhedged is show 1 (public); show 2 is in review, where Katie Martin speaks.
+#: Show 1 is public; show 2 is in review, where the host speaks.
 _KATIE_SPEAKS_IN = {"person:katie-martin": frozenset({2}), "person:rob": frozenset({1})}
 
 

@@ -75,7 +75,8 @@ const SIGNALS = {
   ],
   trending_topics: [{ topic_id: 'topic:ai', label: 'AI', velocity: 2.5, episode_count: 2 }],
   grounding: { grounded_insights: 8, total_insights: 10, rate: 0.8, episode_count: 3 },
-  // #1932 — the Latent Space shape in miniature: a show that keeps returning to the same pair.
+  // #1932 — the technical-interview-show shape in miniature: a show that keeps returning to the
+  // same pair.
   connectivity: {
     recurring_pairs: 3,
     recurring_pair_rate: 1.5,
@@ -277,8 +278,9 @@ describe('ShowRailPanel — show signals', () => {
     /**
      * #1932. This is the number that decides whether ingesting more of a show will compound,
      * which no episode count can answer: measured across the corpus, recurring topic pairs
-     * separate shows by FORMAT (Latent Space 51 pairs / 41 episodes; Planet Money 1 / 70), not
-     * by size. The server had been computing and sending it with nothing rendering it.
+     * separate shows by FORMAT (a technical interview show 51 pairs / 41 episodes; a narrative news
+     * show 1 / 70), not by size. The server had been computing and sending it with nothing
+     * rendering it.
      *
      * The PAIRS matter as much as the score — a bare "1.50" is unreadable, and the operator's
      * actual question is "returns to WHAT?".
