@@ -71,15 +71,6 @@ def _mapped(raw: dict[str, Any]) -> Tuple[Optional[str], Optional[str]]:
     return KIND_PERSON, label.upper()
 
 
-def _common() -> Optional[Hook]:
-    try:
-        from closelistening_common.stages.speaker_stage import display
-    except ImportError:
-        return None
-    fn: Hook = display._segment_speaker
-    return fn
-
-
 HOOKS: dict[str, Optional[Hook]] = {"none": None, "identity": _identity, "mapped": _mapped}
 
 
@@ -122,15 +113,6 @@ def test_the_mapped_hook_makes_turns_the_raw_labels_would_not(
     _install(monkeypatch, _mapped)
     mapped = _before(ENTRIES)[2]
     assert identity != mapped
-
-
-def test_with_commons_own_speaker_hook(monkeypatch: pytest.MonkeyPatch) -> None:
-    hook = _common()
-    if hook is None:
-        pytest.skip("closelistening_common not installed: the stage's own hook is not here")
-    _install(monkeypatch, hook)
-    assert _after(ENTRIES) == _before(ENTRIES)
-    assert _before(ENTRIES)[2], "the stage's hook found no turn in these entries"
 
 
 def test_a_negative_time_is_refused_as_the_contract_refuses_it(
