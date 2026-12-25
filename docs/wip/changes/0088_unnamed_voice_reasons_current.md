@@ -335,15 +335,22 @@ The 13 `llm_third_person` rewrites and the 0 entries without `source` are baseli
   - `item_sidecars` is restored exactly;
   - build 25 was built on 2026-12-21, before 0085 was applied (12-24) and 0087 (12-25).
 
-  So build 26 is the build of the data with 0085 and 0087 applied. On this evidence 0088 moves no
-  projection; a control build is not measured (below).
-- **Not measured:**
-  - A build of g88's projections between 0087's apply and 0088's apply. It would show directly that
-    0088's apply and undo leave the build unchanged.
-  - Whether the builder is deterministic on the same data, the other possible cause of a content
-    difference.
-  - `projcmp.py` compares the 7 content tables. `projection_builds` itself is compared only by the
-    table digest (2 builds before, 1 after).
+  So build 26 is the build of the data with 0085 and 0087 applied. The control below shows 0088
+  moves no projection.
+- **The control, measured afterwards** (Eval asked for it; `scratchpad run16/control0088.py`,
+  output `run16/out/control0088.json`). On g88 as it stood (0085 and 0087 applied, 0088 undone),
+  each build's 7 tables were compared by content with `build_id` left out:
+
+  | Step | Builds | All 7 tables |
+  | --- | --- | --- |
+  | a fresh build on the same data | 27 against 28 | equal |
+  | 0088 applied (run 113), then a build | 28 against 29 | equal |
+  | 0088's undo (run 114), and its rebuild | 29 against 30 | equal |
+
+  So the builder is deterministic on the same data, and 0088's apply and undo move no projection.
+  The difference from g87b's build 25 is the data: 0085 and 0087 applied after 12-21.
+- **Not measured:** `projection_builds` itself, its `stats` and timestamps, is compared only by the
+  table digest (2 builds before, 1 after).
 
 **A finding for the deploy, not about 0088:** 0085's and 0087's applies publish no projections
 build (0087's §7 already lists this as not measured). The projections serve stale until a build
@@ -370,8 +377,9 @@ check scripts' outputs against §4 (2026-12-26).
    Each was then measured by the per-entry check in §7, not relabelled.
 2. **Second verdict: PASS.** By bar:
    - P1 to P8 and P10 are met; P9 held (the baseline integers were unchanged on g88).
-   - Open: the "not measured" items in §7: the control projections build, the builder's
-     determinism, the `projection_builds` comparison, and P8's second apply as a run.
+   - Open at the verdict: the control projections build and the builder's determinism (both
+     measured afterwards, equal, §7), the `projection_builds` comparison, and P8's second apply as a
+     run.
    - Minor: the list's key (item hash and voice) would merge two same-named voices in one item.
      All 4,364 matched with 0 problems, so it did not bite.
 
