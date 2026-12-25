@@ -36,6 +36,7 @@ from typing import (
     Tuple,
 )
 
+from podcast_scraper.content_types import gi_content_types
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.grounded_insights_view import gi_read_view
 
@@ -199,7 +200,7 @@ def rows_episode_gi(*, viewer: Viewer) -> RowsEpisodeGi:
 
     def _read() -> RowsEpisodeGi:
         with read_connection(corpus_ro_engine()) as conn:
-            items = intents.catalog_items(conn, ("podcast_episode", "news_article"), viewer=viewer)
+            items = intents.catalog_items(conn, gi_content_types(), viewer=viewer)
             labels = intents.topic_group_labels(conn)
         return RowsEpisodeGi(
             {str(i["natural_id"]): int(i["item_id"]) for i in items if i.get("has_gi")},

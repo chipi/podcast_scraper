@@ -62,6 +62,11 @@ The migration is the large, risky part, and news only needs the schema.
 5. **Each schema stays with its owner.** KG's schema is public's and is versioned here. GI's moves
    with the private extension and follows these rules there.
 
+> **2026-12-25:** whether an item's GI is served, and whether its text is timed (quotes with
+> speakers and times) or written (quotes attributed to its author or issuer), is its content
+> type's declaration ([ADR-190](ADR-190-a-content-type-declares-its-documents.md)). The GI
+> schema is unchanged by it.
+
 ## Consequences
 
 - **Positive:**

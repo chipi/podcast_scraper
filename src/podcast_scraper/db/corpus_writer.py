@@ -74,7 +74,6 @@ from sqlalchemy import and_, delete, exists, func, insert, or_, select, Text, up
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.builders.bridge_artifact_paths import bridge_json_path_adjacent_to_metadata
-from podcast_scraper.content_types import PODCAST_EPISODE
 from podcast_scraper.db import audience, audio_fingerprints, leases
 from podcast_scraper.db.corpus_flags import item_flags
 from podcast_scraper.db.corpus_keys import (
@@ -82,7 +81,6 @@ from podcast_scraper.db.corpus_keys import (
     is_news,
     item_natural_id,
     KeyNotDerivable,
-    NEWS_ARTICLE,
     raw_feed_id,
     source_natural_id,
 )
@@ -99,10 +97,11 @@ from podcast_scraper.db.corpus_rows import (
 )
 from podcast_scraper.db.importers.corpus_documents import (
     ARTICLE,
+    cut_document,
+    declared_type,
     DocumentRefused,
     joined_body,
     read_body,
-    read_segments,
     refuse_retired,
     served_document,
     TRANSCRIPT,
@@ -128,7 +127,7 @@ from podcast_scraper.db.schema import (
     sources,
 )
 from podcast_scraper.db.settings import corpus_served_from_rows, pipeline_is_configured
-from podcast_scraper.document_cut import cut_body, DocumentCutError, paragraph_cuts
+from podcast_scraper.document_cut import DocumentCutError
 from podcast_scraper.languages import episode_language
 from podcast_scraper.publishers import load_registry, Registry
 from podcast_scraper.server.corpus_catalog import _gi_kg_relpaths_from_metadata
@@ -799,27 +798,24 @@ def artifact_paths(metadata_path: Path) -> tuple[Optional[Path], Optional[Path]]
     )
 
 
-#: Whether a content type keeps its documents' earlier versions (the operator, 2026-11-29): a
-#: podcast's changed transcript replaces its document in place, and a news article's later body
-#: is a new version that supersedes it (CRFC-006). A type not here is refused, so each new type
-#: states its policy when it is added.
-DOCUMENT_VERSIONS: Mapping[str, bool] = {PODCAST_EPISODE: False, NEWS_ARTICLE: True}
-
 #: Every table holding rows cut from a document's body or read from the files beside it (its
 #: word timings and ad map), by ``(item_id, document_id)``.
 _CUT_FROM_BODY = (search_chunks, evidence, segments, podcast_word_timings, podcast_ad_maps)
 
 
 def keeps_versions(conn: Connection, item_id: int) -> bool:
-    """:data:`DOCUMENT_VERSIONS` for the item's content type; refuses a type it does not name."""
-    content_type = conn.execute(
-        select(content_items.c.content_type).where(content_items.c.item_id == item_id)
-    ).scalar_one()
-    if content_type not in DOCUMENT_VERSIONS:
+    """Whether the item's content type keeps its documents' earlier versions, as the type declares
+    (:attr:`ContentType.keeps_versions`; the operator, 2026-11-29): a podcast's changed
+    transcript replaces its document in place, and a news article's later body is a new version
+    that supersedes it (CRFC-006). Refuses a type that states no policy, so each new type states
+    one when it is added."""
+    ctype = declared_type(conn, item_id)
+    if ctype.keeps_versions is None:
         raise DocumentRefused(
-            f"content type {content_type!r} states no document version policy (DOCUMENT_VERSIONS)"
+            f"content type {ctype.name!r} states no document version policy "
+            "(ContentType.keeps_versions)"
         )
-    return DOCUMENT_VERSIONS[content_type]
+    return ctype.keeps_versions
 
 
 def _clear_cut_rows(conn: Connection, item_id: int, document_id: int) -> None:
@@ -862,7 +858,9 @@ def sync_documents(
 ) -> list[SyncedDocument]:
     """Write each file whose body differs from its variant's served version of ``kind``, in the
     caller's transaction. ``change_kind`` names why a later version exists; version 1 is
-    ``created``. An ``article`` is cut into paragraphs (``paragraph_cuts``) and carries
+    ``created``. ``kind`` must be one the item's type declares (``declared_type``), and the body
+    is cut by the type's text shape (``cut_document``). An ``article`` is cut into paragraphs and
+    carries
     ``fetched_at``, ``extraction`` and ``extractor_version`` (G9), and its ``raw`` body must hash
     to the metadata's ``body_sha256`` when one is given, as the importer writes it.
 
@@ -871,6 +869,7 @@ def sync_documents(
     left out of the result, and the item's other files sync. It is not an error."""
     if change_kind not in CHANGE_KINDS:
         raise ValueError(f"change_kind {change_kind!r} is not one of {CHANGE_KINDS}")
+    ctype = declared_type(conn, item_id, kind)
     versioned = keeps_versions(conn, item_id)
     synced: list[SyncedDocument] = []
     for file in files:
@@ -890,11 +889,7 @@ def sync_documents(
             synced.append(SyncedDocument(file.variant, document_id, version, count, False))
             continue
         try:
-            cuts = (
-                paragraph_cuts(body)
-                if kind == ARTICLE
-                else cut_body(body, read_segments(file.segments_path))
-            )
+            cuts = cut_document(ctype, body, file)
         except (DocumentCutError, ValueError) as exc:
             raise DocumentRefused(f"{file.path.name}: {exc}") from exc
         version = _next_version(conn, item_id, file.variant, kind)

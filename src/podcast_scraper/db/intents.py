@@ -76,7 +76,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import aggregate_order_by, ARRAY, distinct_on, JSONB, JSONPATH
 from sqlalchemy.engine import Connection
 
-from podcast_scraper.content_types import PODCAST_ONLY
+from podcast_scraper.content_types import document_kinds, gi_content_types, PODCAST_ONLY
 from podcast_scraper.db.fk_free import fk_free
 from podcast_scraper.db.graph import (  # noqa: F401 - Common imports the two rules from here
     _display_name,
@@ -2037,8 +2037,6 @@ def top_persons(conn: Connection, limit: int = 20) -> dict[str, Any]:
 #: The transcript variants a segment read takes (``documents_variant_check``).
 VARIANTS = ("raw", "cleaned", "adfree", "en")
 
-#: The documents :func:`item_segments` reads: a transcript, or a news item's body.
-DOCUMENT_KINDS = ("transcript", ARTICLE)
 SEGMENT_COLUMNS = (
     "item_id",
     "seq",
@@ -2120,8 +2118,8 @@ def item_segments(
     one of their item's windows (``end_ms > lo and start_ms < hi``): a search hit timed without
     its whole transcript (Player's row 6). An item the mapping does not name, or names with no
     window, has no rows, and an untimed segment overlaps nothing. The same statements."""
-    if kind not in DOCUMENT_KINDS:
-        raise ValueError(f"kind {kind!r} is not one of {DOCUMENT_KINDS}")
+    if kind not in document_kinds():
+        raise ValueError(f"kind {kind!r} is not one of {sorted(document_kinds())}")
     if variant is not None and variant not in VARIANTS:
         raise ValueError(f"variant {variant!r} is not one of {VARIANTS}")
     if variant is None and purpose not in PURPOSES:
@@ -4598,10 +4596,6 @@ def entity_assets(
     return {r.natural_id: _asset(r) for r in rows}
 
 
-#: The content types search serves GI for (``search.episode_gi.rows_episode_gi``).
-GI_CONTENT_TYPES = ("podcast_episode", "news_article")
-
-
 def _topic_key_of(value: Any) -> Any:
     """``search.episode_gi.topic_key`` in SQL: lowercased, hyphens as spaces, whitespace runs as
     one space."""
@@ -4737,7 +4731,7 @@ def insight_scope_matches(
 ) -> set[tuple[str, str]]:
     """``(item natural id, insight natural id)`` of every insight search shows in a speaker or
     topic scope (both given: both hold), over the items search serves GI for
-    (:data:`GI_CONTENT_TYPES`, served): the insights of :func:`item_insights`
+    (:func:`gi_content_types`, served): the insights of :func:`item_insights`
     (``graph.insight_shown``) that are ``attributed`` (:func:`_attribute`, on the same quote
     speakers) and
 
@@ -4793,7 +4787,7 @@ def insight_scope_matches(
             insight_shown(i, viewer=viewer),
             c.c.has_gi,
             _served(c, viewer),
-            c.c.content_type.in_(GI_CONTENT_TYPES),
+            c.c.content_type.in_(gi_content_types()),
             i.c.routing_tag.is_distinct_from("connect"),
             *where,
         )
@@ -4818,7 +4812,7 @@ def insight_scope_matches(
 
 def shown_quote_speakers(conn: Connection, *, viewer: Viewer) -> dict[str, str]:
     """Each speaker a shown quote of a shown insight names, over the items with GI that search
-    serves (:data:`GI_CONTENT_TYPES`, served): the canonical's id and :func:`shown_label`, or ""
+    serves (:func:`gi_content_types`, served): the canonical's id and :func:`shown_label`, or ""
     with none. These are the Person nodes ``gi_artifacts_from_rows`` gives a ``SPOKEN_BY`` edge
     (a raw diarization label is no speaker, :func:`_attribute`), read without the GI: the corpus
     graph's host facts ask only who speaks. One statement."""
@@ -4840,7 +4834,7 @@ def shown_quote_speakers(conn: Connection, *, viewer: Viewer) -> dict[str, str]:
             quote_shown(ev, viewer=viewer),
             c.c.has_gi,
             _served(c, viewer),
-            c.c.content_type.in_(GI_CONTENT_TYPES),
+            c.c.content_type.in_(gi_content_types()),
         )
     )
     return {
@@ -4874,7 +4868,7 @@ def speaker_sources(conn: Connection) -> dict[str, frozenset[int]]:
             quote_shown(ev, viewer=Viewer.ADMIN),
             c.c.has_gi,
             _served(c, Viewer.ADMIN),
-            c.c.content_type.in_(GI_CONTENT_TYPES),
+            c.c.content_type.in_(gi_content_types()),
             c.c.source_id.is_not(None),
         )
     )

@@ -11,7 +11,9 @@ from __future__ import annotations
 from typing import Any, Dict, Optional, Sequence, Tuple
 
 from ..content_types import (
+    ARTICLE,
     ContentType,
+    IndexSpec,
     ItemContext,
     KG,
     SourceItem,
@@ -20,6 +22,7 @@ from ..content_types import (
     TRANSLATION,
     Transport,
     url_identity,
+    WRITTEN,
 )
 from ..languages import primary_language
 from ..news_items import is_shown as _news_is_shown, NEWS_ARTICLE
@@ -92,6 +95,11 @@ NEWS = ContentType(
     # The operator, 2026-12-11 (RFC-139 O2): articles count below episodes; a starting weight
     # until the measured table of how many themes and storylines change at each candidate.
     group_weight=0.5,
+    text_shape=WRITTEN,
+    document_kinds=(ARTICLE,),
+    keeps_versions=True,
+    serves_gi=True,
+    index_spec=IndexSpec(document_kinds=(ARTICLE,), searchable=True),
 )
 
 TYPES: Tuple[ContentType, ...] = (NEWS,)

@@ -1,0 +1,84 @@
+# ADR-190: A content type declares its documents
+
+- **Status**: Proposed
+- **Date**: 2026-12-25
+- **Authors**: Marko Dragoljevic
+- **Related**: [ADR-177](ADR-177-content-types-and-transports-are-seams.md) (content types are
+  seams; this extends it), [ADR-178](ADR-178-ontology-v3-in-two-halves.md),
+  [ADR-179](ADR-179-article-text-extracted-never-served.md),
+  [ADR-181](ADR-181-a-content-types-own-fields.md),
+  [ADR-185](ADR-185-an-entity-is-source-agnostic.md); issues #2830 and #2835
+
+## Context & Problem Statement
+
+A content type an extension registers (ADR-177) is fetched, read by the topic stage and written to
+the corpus rows like podcasts and news. Its documents were not:
+
+- the corpus allowed two document kinds, by a CHECK on `documents.kind` and
+  `documents_retired.kind` (`'transcript'`, `'article'`);
+- the writer refused any type missing from a fixed map of version policies
+  (`corpus_writer.DOCUMENT_VERSIONS`, podcast and news only);
+- the writers chose how to cut a body by comparing the kind with `'article'`;
+- the readers that serve grounded insights listed the two types by name
+  (`intents.GI_CONTENT_TYPES`, the episode GI catalog read).
+
+So a third type's documents could not be stored, and each new type would have meant editing those
+lists, which is what the content-type seam exists to avoid.
+
+## Decision
+
+1. **A `ContentType` declares its documents.** Six fields, all optional, so a type that holds no
+   text declares none:
+   - `text_shape`: `timed` (spoken, cut into timed segments with speakers) or `written` (untimed,
+     cut into paragraphs);
+   - `document_kinds`: the `documents.kind` values its items use, the first being the one its
+     insights quote;
+   - `keeps_versions`: whether a changed body is a new version superseding the old one (news) or
+     replaces it in place (podcast); `None` states no policy;
+   - `serves_gi`: whether its items' grounded insights are served. This is a reading rule, apart
+     from whether its profile runs the GI stage;
+   - `attribution`: for a written item, the entity its text is attributed to (an author, issuer or
+     publisher), since its quotes have no speaker;
+   - `index_spec`: what the search index holds of its items (#2835).
+
+   A declaration that contradicts itself is refused when the type is built: a shape without kinds,
+   a kind named twice, GI served with no document, an index of an undeclared kind.
+2. **Podcast and news are the first two users,** declaring what the fixed lists said: a podcast's
+   timed `transcript`, replaced in place; a news article's written `article`, versioned. Both
+   serve GI. A test pins that the derived lists equal the old ones.
+3. **The corpus holds only what an installed type declares.** The writers refuse a kind the item's
+   type does not declare, a type nothing registers, and a type that states no version policy
+   (`corpus_documents.declared_type`, `corpus_writer.keeps_versions`). The two kind CHECKs are
+   dropped (`corpus_0039_document_kinds`), as corpus_0025 dropped the content-type CHECKs: the
+   rule lives in the registry, not in fixed DDL.
+4. **The readers derive their lists from the registry:** the document kinds
+   (`content_types.document_kinds`) and the types whose insights are served
+   (`content_types.gi_content_types`). A body is cut by its type's shape, not by its kind's name.
+
+## Consequences
+
+- **Positive:**
+  - an extension's type stores its documents with no change to Public: a declaration;
+  - Common's writer and pipeline (Common #220, #217) branch on the declared shape, kind and
+    attribution instead of comparing type names;
+  - the index seam (#2835) reads `index_spec` instead of the two literals.
+- **Negative:**
+  - the rows no longer stop a wrong kind; only the writers do. A writer that bypasses
+    `declared_type` (a raw `INSERT`) is not checked. The corpus checks can add a row-level check
+    against the installed types later;
+  - downgrading `corpus_0039` is refused while a row holds a kind outside the two.
+- **Neutral:**
+  - podcast and news rows and documents are unchanged: the clone held only `article` documents
+    on news items and only `transcript` documents on podcast items (2026-12-25);
+  - several documents of one kind on one item (two attachments) are an open question on #2830.
+    Today a kind has one served document per item and variant.
+
+## Alternatives considered
+
+- **A CHECK rebuilt from the installed types by each migration.** Rejected: the installed
+  extensions differ between deployments, so the DDL would differ too, and a type installed later
+  would need a migration.
+- **A default derived from the documents an item has.** Rejected: a stored document is not
+  permission to index or serve it (ADR-179).
+- **A second registry for documents beside the content types.** Rejected: the type already is the
+  registration point (ADR-177), and two registries can disagree.

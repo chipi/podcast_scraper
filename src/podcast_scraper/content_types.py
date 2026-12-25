@@ -106,6 +106,28 @@ class StageProfile:
         return self.stages is None or stage in self.stages
 
 
+#: The document kinds the built-in types use (``documents.kind``): a podcast's transcript and a
+#: news article's body. An extension's type declares its own (:attr:`ContentType.document_kinds`).
+TRANSCRIPT = "transcript"
+ARTICLE = "article"
+
+#: A type's text (:attr:`ContentType.text_shape`): ``timed`` is spoken, cut into timed segments
+#: with speakers (a transcript); ``written`` is untimed, cut into paragraphs (an article's body).
+TIMED = "timed"
+WRITTEN = "written"
+TEXT_SHAPES: FrozenSet[str] = frozenset({TIMED, WRITTEN})
+
+
+@dataclass(frozen=True)
+class IndexSpec:
+    """What of a type's items the search index holds (#2835): the document kinds cut into
+    passages, and whether its items are search hits. Every type's topics get vectors whatever it
+    says (ADR-185); a stored document is not permission to index it (ADR-179)."""
+
+    document_kinds: Tuple[str, ...] = ()
+    searchable: bool = False
+
+
 @dataclass(frozen=True)
 class ContentType:
     """One kind of item: its id scheme, stage profile, prompt profile and viewer card kind."""
@@ -176,12 +198,48 @@ class ContentType:
     entity_items_naming: Optional[
         Callable[[Any, Any, Any, Any], Sequence[Tuple[str, Dict[str, Any]]]]
     ] = None
+    #: The type's documents (#2830, ADR-190). ``text_shape``: :data:`TIMED` or :data:`WRITTEN`,
+    #: how a document is cut and read (``""``: the type holds no text documents).
+    #: ``document_kinds``: the ``documents.kind`` values its items use, the first the one its
+    #: insights quote; the corpus refuses any other. ``keeps_versions``: whether a changed body is
+    #: a new version superseding the old (news) or replaces it in place (podcast); ``None`` states
+    #: no policy, and the corpus writes none of its documents.
+    text_shape: str = ""
+    document_kinds: Tuple[str, ...] = ()
+    keeps_versions: Optional[bool] = None
+    #: Whether the item's grounded insights are served (``intents.gi_content_types``): a reading
+    #: rule, apart from whether its profile runs the GI stage (news serves what it is given).
+    serves_gi: bool = False
+    #: ``(connection, item id) -> the natural id of the entity its written text is attributed to``
+    #: (an author, issuer or publisher; Common #217): a written item's quotes have no speaker.
+    #: ``None``: none, or the type's text is timed and its segments name their speakers.
+    attribution: Optional[Callable[[Any, int], Optional[str]]] = None
+    #: What the search index holds of its items (#2835); ``None``: only its topics' vectors.
+    index_spec: Optional[IndexSpec] = None
 
     def __post_init__(self) -> None:
         if self.source_kind not in SOURCE_KINDS:
             raise RegistryError(
                 f"content type {self.name!r}: source_kind {self.source_kind!r} is not one of "
                 f"{sorted(SOURCE_KINDS)}"
+            )
+        if self.text_shape and self.text_shape not in TEXT_SHAPES:
+            raise RegistryError(
+                f"content type {self.name!r}: text_shape {self.text_shape!r} is not one of "
+                f"{sorted(TEXT_SHAPES)}"
+            )
+        if bool(self.document_kinds) != bool(self.text_shape):
+            raise RegistryError(
+                f"content type {self.name!r}: document_kinds and text_shape are declared together"
+            )
+        if len(set(self.document_kinds)) != len(self.document_kinds):
+            raise RegistryError(f"content type {self.name!r}: a document kind is named twice")
+        if self.serves_gi and not self.document_kinds:
+            raise RegistryError(f"content type {self.name!r}: serves_gi with no document kind")
+        spec = self.index_spec
+        if spec is not None and not set(spec.document_kinds) <= set(self.document_kinds):
+            raise RegistryError(
+                f"content type {self.name!r}: index_spec names document kinds it does not declare"
             )
 
 
@@ -270,6 +328,11 @@ PODCAST = ContentType(
     card_kind="episode",
     source_kind="podcast",
     join_scope=_show_scope,
+    text_shape=TIMED,
+    document_kinds=(TRANSCRIPT,),
+    keeps_versions=False,
+    serves_gi=True,
+    index_spec=IndexSpec(document_kinds=(TRANSCRIPT,), searchable=True),
 )
 BUILTIN_TYPES: Tuple[ContentType, ...] = (PODCAST,)
 BUILTIN_TRANSPORTS: Tuple[Transport, ...] = (Transport(name=RSS_ENCLOSURE),)
@@ -452,6 +515,17 @@ def is_shown(metadata: Dict[str, Any]) -> bool:
     if ctype is None:
         return False
     return ctype.is_shown is None or ctype.is_shown(metadata)
+
+
+def document_kinds() -> FrozenSet[str]:
+    """Every document kind a registered type declares: what the corpus accepts (#2830)."""
+    return frozenset(k for t in registry()[0].values() for k in t.document_kinds)
+
+
+def gi_content_types() -> Tuple[str, ...]:
+    """The registered types whose grounded insights are served, built-in first, by their
+    :attr:`ContentType.serves_gi` (Common #220)."""
+    return tuple(n for n, t in registry()[0].items() if t.serves_gi)
 
 
 def content_type(name: Optional[str]) -> ContentType:

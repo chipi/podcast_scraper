@@ -41,15 +41,27 @@ from typing import Any, Collection, Optional, Sequence
 from sqlalchemy import and_, func, insert, select
 from sqlalchemy.engine import Connection
 
+# ARTICLE and TRANSCRIPT are read from here by the importers and the writer.
+from podcast_scraper.content_types import (  # noqa: F401
+    ARTICLE,
+    ContentType,
+    registry,
+    TRANSCRIPT,
+    WRITTEN,
+)
 from podcast_scraper.db.graph import not_superseded
-from podcast_scraper.db.schema import corpus_migrations, documents, documents_retired, segments
-from podcast_scraper.document_cut import cut_body, DocumentCutError, paragraph_cuts
+from podcast_scraper.db.schema import (
+    content_items,
+    corpus_migrations,
+    documents,
+    documents_retired,
+    segments,
+)
+from podcast_scraper.document_cut import Cut, cut_body, DocumentCutError, paragraph_cuts
 from podcast_scraper.kg.as_v3 import document_variant
 from podcast_scraper.languages import TARGET_LANGUAGE
 from podcast_scraper.translation.artifacts import ledger_records_swap
 
-TRANSCRIPT = "transcript"
-ARTICLE = "article"
 CREATED = "created"
 
 _SEGMENTS_BATCH = 1000
@@ -57,6 +69,32 @@ _SEGMENTS_BATCH = 1000
 
 class DocumentRefused(ValueError):
     """The item's transcript files cannot be imported as they are; nothing of it is written."""
+
+
+def declared_type(conn: Connection, item_id: int, kind: Optional[str] = None) -> ContentType:
+    """The item's registered content type, which declares ``kind`` when one is given: the corpus
+    holds only the documents a type declares (#2830; the rows no longer restrict the kind,
+    corpus_0039). Refuses an item of a type nothing registers, and an undeclared kind."""
+    name = conn.execute(
+        select(content_items.c.content_type).where(content_items.c.item_id == item_id)
+    ).scalar_one()
+    ctype = registry()[0].get(name)
+    if ctype is None:
+        raise DocumentRefused(f"content type {name!r} is not registered")
+    if kind is not None and kind not in ctype.document_kinds:
+        raise DocumentRefused(
+            f"content type {name!r} declares no {kind!r} documents "
+            f"(ContentType.document_kinds: {list(ctype.document_kinds)})"
+        )
+    return ctype
+
+
+def cut_document(ctype: ContentType, body: str, file: "TranscriptFile") -> list[Cut]:
+    """``body``'s cuts by its type's text shape: a written text's paragraphs, or a timed text's
+    segments from its ``.segments.json``."""
+    if ctype.text_shape == WRITTEN:
+        return paragraph_cuts(body)
+    return cut_body(body, read_segments(file.segments_path))
 
 
 @dataclass(frozen=True)
@@ -300,6 +338,7 @@ def import_documents(
     ``body_sha256`` when one is given.
     """
     imported: list[ImportedDocument] = []
+    ctype = declared_type(conn, item_id, kind)
     for file in files:
         if refuse_retired(conn, item_id, kind, file):
             IMPORT_OUTCOMES["retired_document"] += 1
@@ -326,11 +365,7 @@ def import_documents(
             imported.append(ImportedDocument(document_id, file.variant, count, False))
             continue
         try:
-            cuts = (
-                paragraph_cuts(body)
-                if kind == ARTICLE
-                else cut_body(body, read_segments(file.segments_path))
-            )
+            cuts = cut_document(ctype, body, file)
         except (DocumentCutError, ValueError) as exc:
             raise DocumentRefused(f"{file.path.name}: {exc}") from exc
         document_id = conn.execute(

@@ -300,6 +300,7 @@ nav:
       - ADR-186 Cross-corpus identity is one build: adr/ADR-186-cross-corpus-identity-is-one-build.md
       - ADR-187 Joins across scopes are reviewed: adr/ADR-187-joins-across-scopes-are-reviewed.md
       - ADR-188 Settings filter what is shown: adr/ADR-188-settings-filter-what-is-shown.md
+      - ADR-190 A content type declares its documents: adr/ADR-190-a-content-type-declares-its-documents.md
       - ADR Template: adr/ADR_TEMPLATE.md
   - RFCs:
       - rfc/index.md

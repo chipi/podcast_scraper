@@ -38,6 +38,11 @@ with a column per type grows with every type and mixes fields only one type uses
      that module's history (ADR-172). Podcast-only tables already work this way.
    - **only displayed:** one JSON column on the shared item table, read whole.
 4. **The shared item table never gets a column per type.**
+
+   > **2026-12-25:** nor a CHECK per type: the document kinds a type uses are declared on the
+   > type, and the corpus no longer fixes them in DDL
+   > ([ADR-190](ADR-190-a-content-type-declares-its-documents.md), `corpus_0039`).
+
 5. **A type moved to a private extension or a product repo keeps its fields there,** with its module
    history. The shared table does not change.
 

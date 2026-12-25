@@ -22,6 +22,11 @@ podcast path, which is what the seams exist to avoid.
    - its stage profile;
    - its prompt profile;
    - its viewer card kind.
+
+   > **2026-12-25:** a type also declares its documents: their kinds, how its text is shaped
+   > (timed or written), its version policy, whether its insights are served, and what the
+   > index holds ([ADR-190](ADR-190-a-content-type-declares-its-documents.md)).
+
 2. **A transport is registered.** `Extension.transports` adds transports. A transport lists new
    items for a source definition and returns, for each, either the text with its metadata or a
    URL to fetch.

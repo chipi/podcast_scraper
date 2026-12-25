@@ -634,12 +634,11 @@ def test_a_document_is_unique_by_item_kind_variant_and_version(conn: Connection)
 @pytest.mark.parametrize(
     ("fields", "constraint"),
     [
-        ({"kind": "podcast"}, "documents_kind_check"),
         ({"variant": "summary"}, "documents_variant_check"),
         ({"version": 0}, "documents_version_check"),
     ],
 )
-def test_a_document_refuses_a_bad_kind_variant_or_version(
+def test_a_document_refuses_a_bad_variant_or_version(
     conn: Connection, fields: dict[str, object], constraint: str
 ) -> None:
     item = _item(conn, _source(conn))
@@ -1694,7 +1693,8 @@ def test_documents_retired_is_keyed_by_the_series_and_names_its_item_and_migrati
         .scalar_one()
         .endswith("USING btree (migration_id)")
     )
-    assert "'article'" in constraints["documents_retired_kind_check"]
+    # The kind is the content type's declaration, checked by the writers (corpus_0039).
+    assert "documents_retired_kind_check" not in constraints
     assert conn.execute(text("SELECT count(*) FROM corpus.documents_retired")).scalar_one() == 0
 
 
@@ -2156,7 +2156,7 @@ def test_the_decided_names_map_is_written_with_the_partial_index_predicate(
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0038_documents_retired"]
+    assert scripts.get_heads() == ["corpus_0039_document_kinds"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -2196,8 +2196,9 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0036_operations_readers",
         "corpus_0037_segments_commercial",
         "corpus_0038_documents_retired",
+        "corpus_0039_document_kinds",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0038_documents_retired"
+    assert migrate.head_revision("corpus") == "corpus_0039_document_kinds"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2847,9 +2848,11 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0036_operations_readers",
             "corpus_0037_segments_commercial",
             "corpus_0038_documents_retired",
+            "corpus_0039_document_kinds",
         ]
         rows = migrate.history_rows(url, "corpus", limit=40)
         assert [r["revision"] for r in rows] == [
+            "corpus_0039_document_kinds",
             "corpus_0038_documents_retired",
             "corpus_0037_segments_commercial",
             "corpus_0036_operations_readers",
@@ -2950,7 +2953,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 38]
+        assert sorted(len(r) for r in results) == [0, 39]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()

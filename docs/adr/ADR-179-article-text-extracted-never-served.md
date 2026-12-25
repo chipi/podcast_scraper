@@ -55,6 +55,12 @@ Five Python extractors were run on the newest article of each of 19 candidate so
    - **the text-file route** refuses a news body.
    - **Snippets:** quoted evidence snippets of one or two sentences come with grounded insights in
      News 2.0, which sets the cap. In News 1.0 no body text is shown at all.
+
+   > **2026-12-25:** the body is the news type's declared document, kind `article`, written
+   > and versioned; what of it the index holds is the type's `index_spec`, since a stored
+   > document is not permission to index or serve it
+   > ([ADR-190](ADR-190-a-content-type-declares-its-documents.md)).
+
 7. **`mineable: false` means the body is not stored and the item is not enriched;**
    `serveable` says what a surface may show.
 8. **The fetched page is kept as the item's raw cache** (the operator, 2026-11-11): the HTML, or the

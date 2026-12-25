@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Dict, FrozenSet, Iterable, Iterator, Mapping, Optional, Sequence, Set, Tuple
 
 from podcast_scraper import read_hooks
+from podcast_scraper.content_types import gi_content_types
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.graph_id_utils import is_numbered_speaker_label, strip_layer_prefixes
 from podcast_scraper.search.corpus_graph import _normalize_type, CorpusGraph
@@ -536,7 +537,7 @@ def scoped_corpus_graph(
             item_natural_ids=item_natural_ids,
             second_hop=second_hop,
             content_types=entity_types(),
-            gi_types=intents.GI_CONTENT_TYPES if layers else (),
+            gi_types=gi_content_types() if layers else (),
             limit=max_items,
             viewer=viewer,
         )

@@ -24,6 +24,10 @@ would add another set of special cases.
    has one canonical id, one label, one page and one record whatever sources name it.
 2. **A source type contributes appearances,** never a kind of entity. An appearance is an item naming
    an entity, with a role.
+
+   > **2026-12-25:** what a type contributes to search is its declared `index_spec`; its topics
+   > get vectors whatever it declares ([ADR-190](ADR-190-a-content-type-declares-its-documents.md)).
+
 3. **Counts are per source type,** never one mixed count ("12 episodes · 30 articles"), as Common
    CRFC-005 designed them. The table as built (public `db/schema.py`, `entity_item_counts`) holds
    one count across types; adding the type is a corpus migration (RFC-139 §1, Rollout). A card

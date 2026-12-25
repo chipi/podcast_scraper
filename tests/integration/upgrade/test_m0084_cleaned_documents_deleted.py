@@ -745,6 +745,13 @@ def test_a_sync_after_the_apply_does_not_write_the_cleaned_document_back(
 
     w = _seed(engine)
     _run(migrator, _list(tmp_path, _entries(w)))
+    # A transcript is a podcast's document; the seed's items are news only for their rows' sake.
+    with engine.begin() as c:
+        c.execute(
+            update(content_items)
+            .where(content_items.c.item_id == w.item_ids["a"])
+            .values(content_type="podcast_episode")
+        )
     files = _write_transcripts(tmp_path, "a", "".join(_texts("a", "cleaned")))
     before = _digest(engine)
     OUTCOMES.clear()

@@ -32,6 +32,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.engine import Connection
 
+from podcast_scraper.content_types import gi_content_types
 from podcast_scraper.db.cluster_seeds import _PENDING
 from podcast_scraper.db.graph import (
     _served,
@@ -40,7 +41,7 @@ from podcast_scraper.db.graph import (
     quote_current,
     raw_speaker_label,
 )
-from podcast_scraper.db.intents import _keys, GI_CONTENT_TYPES
+from podcast_scraper.db.intents import _keys
 from podcast_scraper.db.schema import (
     cluster_registry_seeds,
     content_items,
@@ -173,7 +174,7 @@ def explore_insight_keys(
     viewer: Viewer,
 ) -> list[dict[str, Any]]:
     """``{"item_id", "insight"}`` (the insight's natural id) of the shown insights
-    (``graph.insight_shown``) of the served items with GI (:data:`GI_CONTENT_TYPES`) that explore
+    (``graph.insight_shown``) of the served items with GI (:func:`gi_content_types`) that explore
     finds, best first, at most ``limit`` (1..:data:`EXPLORE_MAX_LIMIT`).
 
     - ``topic_substring``: in an ABOUT topic's written label or in the insight's text.
@@ -199,7 +200,7 @@ def explore_insight_keys(
             c.c.published_at,
             func.dense_rank().over(order_by=_gi_path_parts(c)).label("scan_pos"),
         )
-        .where(_gi_item(c, GI_CONTENT_TYPES, viewer=viewer))
+        .where(_gi_item(c, gi_content_types(), viewer=viewer))
         .cte("gi_items")
     )
     confidence = case((i.c.grounded.is_(True), i.c.grounding_confidence))

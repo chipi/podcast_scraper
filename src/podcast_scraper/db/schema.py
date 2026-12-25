@@ -658,7 +658,6 @@ documents = Table(
         ],
         name="documents_supersedes_fkey",
     ),
-    CheckConstraint("kind IN ('transcript', 'article')", name="documents_kind_check"),
     CheckConstraint(
         "variant IN ('raw', 'cleaned', 'adfree', 'en')", name="documents_variant_check"
     ),
@@ -701,7 +700,6 @@ documents_retired = Table(
         ["corpus_migrations.migration_id"],
         name="documents_retired_migration_fkey",
     ),
-    CheckConstraint("kind IN ('transcript', 'article')", name="documents_retired_kind_check"),
     CheckConstraint(
         "variant IN ('raw', 'cleaned', 'adfree', 'en')", name="documents_retired_variant_check"
     ),

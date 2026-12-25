@@ -12,6 +12,7 @@ from typing import Any, Dict
 from sqlalchemy import event
 from sqlalchemy.engine import Connection
 
+from podcast_scraper.content_types import gi_content_types
 from podcast_scraper.db import intents
 from podcast_scraper.db.artifacts_from_rows import gi_artifacts_from_rows
 from podcast_scraper.db.viewer import Viewer
@@ -29,7 +30,7 @@ from tests.unit.podcast_scraper.search.test_insight_scope_prefilter import _fixt
 def _graph_speakers(conn: Connection) -> Dict[str, str]:  # noqa: F811
     ids = sorted(
         i["item_id"]
-        for i in intents.catalog_items(conn, intents.GI_CONTENT_TYPES, viewer=Viewer.ADMIN)
+        for i in intents.catalog_items(conn, gi_content_types(), viewer=Viewer.ADMIN)
         if i["has_gi"]
     )
     out: Dict[str, str] = {}

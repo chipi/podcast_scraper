@@ -18,6 +18,7 @@ from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
 from podcast_scraper import perf_cache, read_hooks
+from podcast_scraper.content_types import gi_content_types
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import corpus_graph, relational_queries as rq, scoped_graph
@@ -41,7 +42,7 @@ def _served_gi(corpus_dir: Path, *, validate: bool) -> Iterator[Tuple[str, Dict[
     with read_connection(corpus_ro_engine()) as conn:
         ids = sorted(
             i["item_id"]
-            for i in intents.catalog_items(conn, intents.GI_CONTENT_TYPES, viewer=Viewer.ADMIN)
+            for i in intents.catalog_items(conn, gi_content_types(), viewer=Viewer.ADMIN)
             if i["has_gi"]
         )
         docs = gi_artifacts_from_rows(conn, ids, viewer=Viewer.ADMIN)
@@ -143,7 +144,7 @@ def test_the_cap_keeps_the_newest_items_and_says_more_exist(rows: Path) -> None:
             return intents.scope_items(
                 conn,
                 entity_ids=[topic],
-                content_types=intents.GI_CONTENT_TYPES,
+                content_types=gi_content_types(),
                 limit=limit,
                 viewer=Viewer.ADMIN,
             )

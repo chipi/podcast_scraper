@@ -15,7 +15,6 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.db import corpus_writer, engines, leases
 from podcast_scraper.db.corpus_rows import item_row, source_natural_id, source_row, source_row_for
 from podcast_scraper.db.corpus_writer import (
-    DOCUMENT_VERSIONS,
     ENV_STRICT,
     OUTCOMES,
     RETRANSCRIBED,
@@ -24,7 +23,6 @@ from podcast_scraper.db.corpus_writer import (
     SyncFailed,
 )
 from podcast_scraper.db.importers.corpus_documents import (
-    DocumentRefused,
     joined_body,
     transcript_files,
     TranscriptFile,
@@ -147,7 +145,7 @@ def test_a_news_item_with_a_cleaned_file_writes_both_while_another_item_is_retir
     _write(tmp_path, BASE + ".txt", "Article one.\n\nArticle two.\n")
     _write(tmp_path, BASE + ".cleaned.txt", "Article.\n")
     source = _source(conn)
-    other, news = _item(conn, source, "1"), _item(conn, source, "2")
+    other, news = _item(conn, source, "1"), _item(conn, source, "2", content_type="news_article")
     _retire(conn, other)
     OUTCOMES.clear()
     synced = sync_documents(conn, news, _files(tmp_path), change_kind=UPDATED, kind="article")
@@ -164,7 +162,7 @@ def test_a_transcript_marker_does_not_block_the_article_series_of_the_same_varia
     from podcast_scraper.db.corpus_writer import UPDATED
 
     _write(tmp_path, BASE + ".cleaned.txt", "Article.\n")
-    item = _item(conn, _source(conn))
+    item = _item(conn, _source(conn), content_type="news_article")
     _retire(conn, item)
     OUTCOMES.clear()
     [synced] = sync_documents(conn, item, _files(tmp_path), change_kind=UPDATED, kind="article")
@@ -428,23 +426,15 @@ def test_a_replace_keeps_the_items_insights_in_the_published_insight_cluster(
     conn.rollback()
 
 
-def test_a_content_type_with_no_version_policy_is_refused(
-    conn: Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
-) -> None:
-    _write(tmp_path, BASE + ".txt", "Words.\n")
-    # The content-type CHECK allows only types with a policy, so the policy loses one instead.
-    monkeypatch.setattr(corpus_writer, "DOCUMENT_VERSIONS", {"podcast_episode": False})
-    item = _item(conn, _source(conn), content_type="news_article")
-    with pytest.raises(DocumentRefused, match="states no document version policy"):
-        sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
-    conn.rollback()
+# A type with no version policy is refused: test_declared_documents.py, where the type that
+# states none is registered (the policy is the content type's declaration, ADR-190).
 
 
 def _chained(db: Connection, item: int, version: int, supersedes: int, body: str) -> int:
     document_id = db.execute(
         text(
             "INSERT INTO corpus.documents (item_id, kind, variant, version, supersedes_id,"
-            " change_kind, body_sha256) VALUES (:i, 'transcript', 'raw', :v, :s,"
+            " change_kind, body_sha256) VALUES (:i, 'article', 'raw', :v, :s,"
             " 'retranscribed', :h) RETURNING document_id"
         ),
         {
@@ -470,13 +460,15 @@ def test_a_sync_compares_and_supersedes_the_document_nothing_supersedes_not_the_
     since news keeps versions; a podcast's one document is replaced in place."""
     _write(tmp_path, BASE + ".txt", "Old words.\n")
     item = _item(conn, _source(conn), content_type="news_article")
-    [first] = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
+    [first] = sync_documents(
+        conn, item, _files(tmp_path), change_kind=RETRANSCRIBED, kind="article"
+    )
     served = _chained(conn, item, 2, _chained(conn, item, 3, first.document_id, "Other.\n"), "B.\n")
     _write(tmp_path, BASE + ".txt", "B.\n")
-    [same] = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
+    [same] = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED, kind="article")
     assert (same.document_id, same.version, same.written) == (served, 2, False)
     _write(tmp_path, BASE + ".txt", "C.\n")
-    [new] = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED)
+    [new] = sync_documents(conn, item, _files(tmp_path), change_kind=RETRANSCRIBED, kind="article")
     assert (new.version, new.written) == (4, True)
     assert (
         conn.execute(
@@ -1632,10 +1624,7 @@ def test_a_renamed_show_with_no_show_file_takes_its_new_name(
     assert (category, category_original) == ("Sports", _CATEGORY)
 
 
-def test_every_content_type_the_writers_write_states_its_version_policy() -> None:
-    from podcast_scraper.db.corpus_keys import NEWS_ARTICLE
-
-    assert DOCUMENT_VERSIONS == {"podcast_episode": False, NEWS_ARTICLE: True}
+# Each built-in type's version policy: test_declared_documents.py, from the registry.
 
 
 def test_anything_else_is_counted_failed(
