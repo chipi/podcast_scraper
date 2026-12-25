@@ -1231,6 +1231,8 @@ times in the treated outputs. Insight 113090's appears in neither, because it is
 
 **Outcome (2026-12-25, after #195 (A15) and A13):** #195's counted stage reserves (the provider base, the retired character budgets) and A13's refusal of a conflicting mode and model change modules in the digest closure. The gate (`gate85.py`, Common eee3643f) on `rhx_clone_rebuild4` at 5f298ea01 (clean tree), rolled back: `rows_changed` 16625, `code_digest` `819112a77e27…`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome cfa7bbf94c210fa03d1ff8dde20bab193153f90b3a5ffcfe201d77296b150186. It replaces outcome 1ae79141.
 
+**Outcome (2026-12-25, after build_wait's restore):** build_wait's restore (perf_cache's Flight and yielding, the build-wait middleware in app.py) change modules in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at 9a2002792 (clean tree), rolled back: `rows_changed` 16625, `code_digest` `a0abbc3f8d7a…`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome d091a56c7e54cbc05a064f826bf0bbd6c7f00522c715d48f34b5898f15620ea1. It replaces outcome cfa7bbf9.
+
 ## 9. Operator review
 
 _TODO._

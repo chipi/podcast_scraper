@@ -74,15 +74,15 @@
   "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild4?application_name=public-gate85",
   "code": {
     "dirty": false,
-    "sha": "5f298ea01bee5b5d2e8d0fecc8786a846a400615"
+    "sha": "9a20027920f8b5b4b8c0cddfc668ece41167b250"
   },
-  "code_digest": "819112a77e279e25a80902a9c24474c52efcbd127e7bd8c5523c0d148a18d2ae",
+  "code_digest": "a0abbc3f8d7af931449b3ed73dfa216f394dab10b1e793caf7d0f54f7392f5e9",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-25T19:59:32Z",
+  "measured_at": "2026-12-25T20:40:59Z",
   "migration": "0085_asr_loops_cut",
   "plan": [
     {

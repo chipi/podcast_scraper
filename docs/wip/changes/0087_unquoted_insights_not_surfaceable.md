@@ -522,6 +522,8 @@ Verdict: GO
 
 **Outcome (2026-12-25, after #195 (A15) and A13):** #195's counted stage reserves (the provider base, the retired character budgets) and A13's refusal of a conflicting mode and model change modules in the digest closure. The gate on `g87b` (0085 applied) at 5f298ea01 (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 421395b65b961dc14ee95ab8554ba4f28bf0bb034929578428887bc95df2843c. It replaces outcome 1c15f62e.
 
+**Outcome (2026-12-25, after build_wait's restore):** build_wait's restore (perf_cache's Flight and yielding, the build-wait middleware in app.py) change modules in the digest closure. The gate on `g87b` (0085 applied) at 9a2002792 (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome f038411c1ad2b81e509d8cf61402865a9cb1b393dead7823dde5d0d112a320e4. It replaces outcome 421395b6.
+
 ## 9. Operator review
 
 _TODO_
