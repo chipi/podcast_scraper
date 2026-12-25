@@ -241,6 +241,22 @@ class TestUploadTimeoutRetryAndPlacement:
         assert copy[copy.index("--timeout") + 1] == f"{storage_backend.UPLOAD_IDLE_TIMEOUT_S}s"
         assert storage_backend.UPLOAD_IDLE_TIMEOUT_S < storage_backend.UPLOAD_TIMEOUT_FLOOR_S
 
+    def test_each_copy_logs_its_bytes_and_seconds_whether_it_lands_or_not(self, tmp_path, caplog):
+        """#2827: prod's December uploads could only be timed from the download line to the
+        archived line, about 3-4 s of existence check included. Each copy now logs its own
+        duration, so throughput in the stall window can be read directly."""
+        ticks = iter([100.0, 107.5, 200.0, 212.25])
+        fake = _ScriptedRclone(["rc", "ok"])
+        be = RcloneStorageBackend(
+            "testremote", "archive", runner=fake, sleep=lambda s: None, clock=lambda: next(ticks)
+        )
+        with caplog.at_level("INFO", logger="podcast_scraper.utils.storage_backend"):
+            assert be.upload(str(self._src(tmp_path)), KEY) is True
+        timed = [r.getMessage() for r in caplog.records if "copy of 1000 bytes" in r.getMessage()]
+        assert len(timed) == 2
+        assert "attempt 1" in timed[0] and "7.5 s" in timed[0] and "failed" in timed[0]
+        assert "attempt 2" in timed[1] and "12.2 s" in timed[1] and "stored" in timed[1]
+
     def test_a_stall_cut_by_the_idle_timeout_is_retried(self, tmp_path):
         # rclone exits non-zero when its idle timeout fires; the next attempt lands.
         fake = _ScriptedRclone(["rc", "ok"])

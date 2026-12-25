@@ -354,6 +354,7 @@ class RcloneStorageBackend(StorageBackend):
         extra_args: Optional[Sequence[str]] = None,
         runner: Optional[RcloneRunner] = None,
         sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         if not remote or not str(remote).strip():
             raise StorageBackendError(
@@ -385,6 +386,7 @@ class RcloneStorageBackend(StorageBackend):
         self.extra_args: List[str] = list(extra_args or [])
         self._run = runner or _default_runner
         self._sleep = sleep
+        self._clock = clock
         # Fail loud on a missing binary — never silently degrade to "no archive".
         # Skipped when a runner is injected (tests supply their own rclone).
         if runner is None and shutil.which(self.rclone_bin) is None:
@@ -598,6 +600,7 @@ class RcloneStorageBackend(StorageBackend):
         # rclone refuses a suffix longer than 16 characters: `.` + 7 hex + `.partial` is 16.
         suffix = f".{uuid.uuid4().hex[:7]}.partial"
         idle = f"{UPLOAD_IDLE_TIMEOUT_S}s"
+        started = self._clock()
         try:
             proc = self._rclone(
                 "copyto",
@@ -610,6 +613,7 @@ class RcloneStorageBackend(StorageBackend):
                 timeout=wall,
             )
         except (subprocess.TimeoutExpired, OSError) as exc:
+            self._log_copy(attempt, size, started, "failed", target)
             logger.error(
                 "audio archive (rclone): upload attempt %d timed out/failed %s -> %s: %s",
                 attempt,
@@ -619,6 +623,8 @@ class RcloneStorageBackend(StorageBackend):
             )
             self._discard(temp_key, suffix, attempt)
             return None
+        how = "stored" if proc.returncode == 0 else "failed"
+        self._log_copy(attempt, size, started, how, target)
         if proc.returncode != 0:
             logger.error(
                 "audio archive (rclone): upload attempt %d failed %s -> %s (rc=%s): %s",
@@ -655,6 +661,18 @@ class RcloneStorageBackend(StorageBackend):
                 self._discard(temp_key, suffix, attempt)
                 return None
         return temp_key, suffix
+
+    def _log_copy(self, attempt: int, size: int, started: float, how: str, target: str) -> None:
+        """One line per copy with its bytes and seconds, so throughput is read from the log
+        rather than from the download-to-archived span (#2827)."""
+        logger.info(
+            "audio archive (rclone): attempt %d copy of %d bytes %s in %.1f s -> %s",
+            attempt,
+            size,
+            how,
+            self._clock() - started,
+            target,
+        )
 
     def _replace_attempt(
         self, src_path: str, rel_key: str, size: int, wall: int, attempt: int, want: str
