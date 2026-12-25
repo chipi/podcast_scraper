@@ -42,7 +42,7 @@ try:
 except ImportError:
     OpenAI = None  # type: ignore
 
-from ... import config, config_constants
+from ... import config
 from ...cleaning.base import TranscriptCleaningProcessor
 from ...utils.log_redaction import format_exception_for_log
 from ...utils.provider_metadata import warn_if_truncated
@@ -991,8 +991,13 @@ class OllamaProvider(ExtensibleProvider):
         max_length: int,
         min_length: int,
         use_case: Optional[SummaryUseCase] = None,
+        *,
+        clip: bool = True,
     ) -> tuple[str, str, Optional[str], str, int, int]:
-        """Build system and user prompts for summarization using prompt_store."""
+        """Build system and user prompts for summarization using prompt_store.
+
+        *clip* false renders around *text* as given: the clip's own measure of the prompt.
+        """
 
         # #2050 / advisor M2: Ollama TRUNCATES SILENTLY rather than returning a 400 (see the
         # num_ctx note in this module's docstring), and it is prod's summary failover
@@ -1003,11 +1008,22 @@ class OllamaProvider(ExtensibleProvider):
         #
         # The gap widened when the DGX went to 64k: the episode gate now admits ~197k chars
         # against an Ollama window of num_ctx=32768, roughly 2x what it can hold.
-        clipped = self.clip_transcript_to_budget(
-            text,
-            response_tokens=int(max_length),
-            instruction_tokens=config_constants.GI_QUOTE_INSTRUCTION_TOKEN_RESERVE,
-            label="summarization transcript",
+        clipped = (
+            self.clip_summary_transcript(
+                text,
+                response_tokens=int(max_length),
+                build_prompts=lambda t: self._build_summarization_prompts(
+                    t,
+                    episode_title,
+                    episode_description,
+                    max_length,
+                    min_length,
+                    use_case,
+                    clip=False,
+                ),
+            )
+            if clip
+            else text
         )
         if len(clipped) < len(text or ""):
             logger.warning(

@@ -237,3 +237,53 @@ def test_the_character_budgets_the_stages_no_longer_use_are_gone() -> None:
     assert not hasattr(config_constants, "transcript_budget_chars")
     assert not hasattr(bundled_prompts, "transcript_clip")
     assert not hasattr(OpenAICompatibleProvider, "transcript_budget_chars")
+
+
+# --- Ollama's summary reserves its own counted prompt ------------------------------------------
+
+
+def _ollama(window: int = 8_192) -> Any:
+    from podcast_scraper.providers.ollama.ollama_provider import OllamaProvider
+
+    data = {
+        "rss_url": "https://example.com/feed.xml",
+        "summary_provider": "ollama",
+        "speaker_detector_provider": "ollama",
+        "transcribe_missing": False,
+        "generate_summaries": True,
+        "ollama_api_base": "http://localhost:11434/v1",
+        "ollama_max_context_tokens": window,
+    }
+    with patch.object(OllamaProvider, "_validate_ollama_running", create=True, return_value=None):
+        return OllamaProvider(config.Config.model_validate(data))
+
+
+def test_ollama_summary_reserves_the_prompt_it_sends() -> None:
+    provider = _ollama()
+    asked: List[Dict[str, Any]] = []
+    real = provider.clip_transcript_to_budget
+
+    def spy(text: str, **kwargs: Any) -> str:
+        asked.append(kwargs)
+        return str(real(text, **kwargs))
+
+    provider.clip_transcript_to_budget = spy
+    user = provider._build_summarization_prompts(_LONG, "T", None, _MAX_LENGTH, 100)[1]
+    first = list(asked)
+
+    shell = provider._build_summarization_prompts("", "T", None, _MAX_LENGTH, 100)
+    expected = provider.prompt_tokens(shell[0], shell[1], model=provider.summary_model)
+    assert [k["instruction_tokens"] for k in first] == [expected]
+    assert expected != config_constants.GI_QUOTE_INSTRUCTION_TOKEN_RESERVE
+    assert first[0]["response_tokens"] == _MAX_LENGTH
+    clipped = real(_LONG, response_tokens=_MAX_LENGTH, instruction_tokens=expected)
+    assert 0 < len(clipped) < len(_LONG)
+    assert clipped in user
+    assert _LONG[: len(clipped) + 40] not in user
+
+
+def test_ollama_summary_under_the_window_is_sent_whole() -> None:
+    provider = _ollama(32_768)
+    short = " ".join(f"word{i % 97}" for i in range(2_000))
+    user = provider._build_summarization_prompts(short, "T", None, _MAX_LENGTH, 100)[1]
+    assert short in user
