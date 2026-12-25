@@ -77,7 +77,10 @@ class TestQwen257BSummarization(unittest.TestCase):
         mock_httpx.get.return_value = mock_httpx_response
 
         # Mock prompts - verify model-specific prompts are used
-        mock_render_prompt.side_effect = prompt_replies("Qwen System Prompt", "Qwen User Prompt")
+        # Twice: the summary clip renders the prompt around an empty transcript, then the real one.
+        mock_render_prompt.side_effect = prompt_replies(
+            "Qwen System Prompt", "Qwen User Prompt", "Qwen System Prompt", "Qwen User Prompt"
+        )
         mock_get_metadata.return_value = {"name": "ollama/qwen2.5_7b/summarization/system_v1"}
 
         # Mock OpenAI client

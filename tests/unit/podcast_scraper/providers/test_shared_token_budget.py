@@ -150,7 +150,10 @@ def test_a_learned_limit_below_the_declared_window_wins_on_every_provider() -> N
 def test_a_provider_with_no_window_reports_none_and_clips_nothing(name: str) -> None:
     provider = object.__new__(_class(name))
     assert provider.served_context_tokens() is None
-    assert provider.clip_transcript_to_budget(_TEXT, response_tokens=2_048) is _TEXT
+    assert (
+        provider.clip_transcript_to_budget(_TEXT, response_tokens=2_048, instruction_tokens=1_024)
+        is _TEXT
+    )
 
 
 def test_a_base_window_leaves_capabilities_alone() -> None:
@@ -164,10 +167,10 @@ def test_a_base_window_leaves_capabilities_alone() -> None:
 def test_the_shared_clip_is_the_one_budget_with_the_pessimistic_estimate(name: str) -> None:
     provider = _built(name)
     window = _FOUR[name]
-    got = provider.clip_transcript_to_budget(_TEXT * 5, response_tokens=2_048)
-    want = fit_text_to_token_budget(
-        _TEXT * 5, window - 2_048 - config_constants.GI_QUOTE_INSTRUCTION_TOKEN_RESERVE, None
+    got = provider.clip_transcript_to_budget(
+        _TEXT * 5, response_tokens=2_048, instruction_tokens=1_024
     )
+    want = fit_text_to_token_budget(_TEXT * 5, window - 2_048 - 1_024, None)
     assert got == want
     assert 0 < len(got) < len(_TEXT * 5)
 
@@ -189,7 +192,7 @@ def test_a_counted_clip_asks_the_provider_to_count() -> None:
         return math.ceil(len(text) / 3.19)
 
     provider.count_tokens = count
-    out = provider.clip_transcript_to_budget(_TEXT, response_tokens=2_048)
+    out = provider.clip_transcript_to_budget(_TEXT, response_tokens=2_048, instruction_tokens=1_024)
     assert asked and asked[0] == _TEXT
     assert math.ceil(len(out) / 3.19) <= 65_536 - 2_048 - 1_024
 
@@ -200,7 +203,7 @@ def test_no_tokenizer_warning_where_nothing_counts(
 ) -> None:
     provider = _bare(name, 128_000) if name == "openai" else _built(name)
     caplog.set_level(logging.WARNING)
-    provider.clip_transcript_to_budget(_TEXT * 5, response_tokens=2_048)
+    provider.clip_transcript_to_budget(_TEXT * 5, response_tokens=2_048, instruction_tokens=1_024)
     assert not [r for r in caplog.records if "tokenizer unavailable" in r.getMessage()]
 
 
@@ -208,7 +211,7 @@ def test_a_counting_provider_is_asked_once_for_a_text_that_fits() -> None:
     provider = _bare("vllm", 65_536)
     asked: List[str] = []
     provider.count_tokens = lambda text, model=None: asked.append(text) or 10  # type: ignore
-    provider.clip_transcript_to_budget(_TEXT, response_tokens=2_048)
+    provider.clip_transcript_to_budget(_TEXT, response_tokens=2_048, instruction_tokens=1_024)
     assert asked == [_TEXT]
 
 
@@ -264,7 +267,7 @@ def test_clip_kg_text_goes_through_the_shared_clip() -> None:
     assert out == "x" * 100 + llm_extract.KG_TRUNCATION_MARKER
 
 
-# --- Ollama's summary is cut by the shared clip, at the cut it always had -----------------------
+# --- Ollama's summary is cut by the shared clip, at its counted prompt --------------------------
 
 
 def _ollama_summary_prompt(provider: Any, text: str, max_length: int) -> str:
@@ -286,10 +289,16 @@ def test_ollama_summarizes_through_the_shared_clip() -> None:
 
 
 @pytest.mark.parametrize("max_length", [650, 1_536])
-def test_ollama_summary_keeps_the_cut_it_had(max_length: int) -> None:
+def test_ollama_summary_is_cut_at_its_counted_reserve(max_length: int) -> None:
     provider = _built("ollama")
-    budget = config_constants.transcript_budget_chars(32_768, response_tokens=max_length)
-    assert budget is not None
+    system_prompt, user_prompt = provider._build_summarization_prompts(
+        "", "T", None, max_length, 100, clip=False
+    )[:2]
+    reserve = provider.prompt_tokens(system_prompt, user_prompt)
+    # The prompt it sends, not the fixed 1,024 the clip used to hold back (#195 step 2).
+    assert reserve > config_constants.GI_QUOTE_INSTRUCTION_TOKEN_RESERVE
+    budget = len(fit_text_to_token_budget(_TEXT, 32_768 - max_length - reserve, None))
+    assert 0 < budget < len(_TEXT)
     prompt = _ollama_summary_prompt(provider, _TEXT, max_length)
     assert _TEXT[:budget] in prompt
     assert _TEXT[: budget + 1] not in prompt
@@ -304,7 +313,7 @@ def test_ollama_summary_under_the_budget_is_sent_whole() -> None:
 # --- no provider module holds a character budget -----------------------------------------------
 
 
-def test_only_the_scrape_gate_and_the_kept_method_call_the_character_budget() -> None:
+def test_only_the_scrape_gate_calls_the_character_budget() -> None:
     import pathlib
 
     import podcast_scraper
@@ -313,16 +322,16 @@ def test_only_the_scrape_gate_and_the_kept_method_call_the_character_budget() ->
     callers = sorted(
         str(p.relative_to(root))
         for p in root.rglob("*.py")
-        if "config_constants.transcript_budget_chars(" in p.read_text(encoding="utf-8")
+        if "config_constants.scrape_gate_budget_chars(" in p.read_text(encoding="utf-8")
         and p.name != "config_constants.py"
     )
-    assert callers == [
-        "providers/openai/openai_provider.py",
-        "workflow/stages/scraping.py",
-    ]
+    assert callers == ["workflow/stages/scraping.py"]
 
 
 def test_a_window_the_reserves_alone_exhaust_clips_to_empty() -> None:
     provider = _built("anthropic")
     window = provider.served_context_tokens()
-    assert provider.clip_transcript_to_budget(_TEXT, response_tokens=window) == ""
+    clipped = provider.clip_transcript_to_budget(
+        _TEXT, response_tokens=window, instruction_tokens=1_024
+    )
+    assert clipped == ""

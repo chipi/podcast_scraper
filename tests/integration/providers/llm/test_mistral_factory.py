@@ -101,7 +101,10 @@ class TestMistralSummarizationProviderFactory(unittest.TestCase):
         mock_client.chat.complete.return_value = mock_response
 
         # Mock prompt rendering
-        mock_render_prompt.side_effect = prompt_replies("System prompt", "User prompt")
+        # Twice: the summary clip renders the prompt around an empty transcript, then the real one.
+        mock_render_prompt.side_effect = prompt_replies(
+            "System prompt", "User prompt", "System prompt", "User prompt"
+        )
 
         provider = create_summarization_provider(self.cfg)
         provider.initialize()

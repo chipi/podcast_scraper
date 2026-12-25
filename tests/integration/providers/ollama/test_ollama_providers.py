@@ -79,7 +79,10 @@ class TestOllamaSummarizationProvider(unittest.TestCase):
         mock_httpx.get.return_value = mock_httpx_response
 
         # Mock prompts
-        mock_render_prompt.side_effect = prompt_replies("System Prompt", "User Prompt")
+        # Twice: the summary clip renders the prompt around an empty transcript, then the real one.
+        mock_render_prompt.side_effect = prompt_replies(
+            "System Prompt", "User Prompt", "System Prompt", "User Prompt"
+        )
         mock_get_metadata.return_value = {"name": "ollama/summarization/system_v1"}
 
         # Mock OpenAI client

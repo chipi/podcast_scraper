@@ -17,7 +17,6 @@ from podcast_scraper.providers.common.bundled_prompts import (
     score_entailment_bundled_max_tokens,
     SCORE_ENTAILMENT_BUNDLED_SYSTEM,
     score_entailment_bundled_user,
-    transcript_clip,
 )
 
 
@@ -168,39 +167,3 @@ class TestScoreEntailmentBundledMaxTokens:
     @pytest.mark.parametrize("n", [-1, -100])
     def test_negative_treated_as_one(self, n: int) -> None:
         assert score_entailment_bundled_max_tokens(n) == 256
-
-
-class TestTranscriptClip:
-    def test_there_is_no_default_budget(self) -> None:
-        """#2050 removed the 50,000-char default.
-
-        It was sized for no model in particular and applied to every caller that omitted a
-        window — so the bundled quote path saw roughly the first 60 minutes of each episode while
-        the staged path on the SAME model used 106,905 chars. A default is indistinguishable from
-        knowledge at the call site, which is the whole bug.
-        """
-        long = "x" * 100_000
-        assert len(transcript_clip(long)) == 100_000
-
-    def test_an_explicit_budget_is_honoured(self) -> None:
-        assert len(transcript_clip("x" * 100_000, max_chars=50_000)) == 50_000
-
-    def test_a_zero_budget_clips_to_empty_not_to_everything(self) -> None:
-        assert transcript_clip("x" * 100_000, max_chars=0) == ""
-
-    def test_strips_leading_trailing_whitespace_before_clip(self) -> None:
-        # "   xxx   " → strip → "xxx", then clip — strip happens first.
-        clipped = transcript_clip("   alpha   ")
-        assert clipped == "alpha"
-
-    def test_short_transcript_unchanged(self) -> None:
-        clipped = transcript_clip("short")
-        assert clipped == "short"
-
-    def test_custom_max_chars(self) -> None:
-        # Smaller models pass tighter budgets.
-        clipped = transcript_clip("abcdefghij", max_chars=4)
-        assert clipped == "abcd"
-
-    def test_empty_string(self) -> None:
-        assert transcript_clip("") == ""

@@ -588,7 +588,10 @@ class TestMistralProviderSummarization(unittest.TestCase):
     def test_summarize_success(self, mock_render_prompt, mock_mistral_class):
         """Test successful summarization."""
         # Mock render_prompt to return prompts (called twice: system and user)
-        mock_render_prompt.side_effect = prompt_replies("System Prompt", "User Prompt")
+        # Twice: the summary clip renders the prompt around an empty transcript, then the real one.
+        mock_render_prompt.side_effect = prompt_replies(
+            "System Prompt", "User Prompt", "System Prompt", "User Prompt"
+        )
 
         mock_response = Mock()
         mock_response.choices = [Mock()]

@@ -35,12 +35,12 @@ SERVED_WINDOWS = [32_768, 65_536, 128_000, 200_000, 1_000_000]
 @pytest.mark.parametrize("window", SERVED_WINDOWS)
 def test_the_whole_prompt_fits_the_window_it_was_derived_from(window: int) -> None:
     """Transcript + instructions + reply must all fit, or every long episode fails."""
-    budget = c.transcript_budget_chars(window, response_tokens=c.GI_QUOTE_RESPONSE_TOKENS)
+    budget = c.scrape_gate_budget_chars(window, response_tokens=c.GI_QUOTE_RESPONSE_TOKENS)
     assert budget is not None
     total = (
         budget / c.CHARS_PER_TOKEN_BUDGET_RATIO
         + c.GI_QUOTE_RESPONSE_TOKENS
-        + c.GI_QUOTE_INSTRUCTION_TOKEN_RESERVE
+        + c.SCRAPE_GATE_INSTRUCTION_TOKENS
     )
     assert (
         total <= window
@@ -50,9 +50,9 @@ def test_the_whole_prompt_fits_the_window_it_was_derived_from(window: int) -> No
 @pytest.mark.parametrize("window", SERVED_WINDOWS)
 def test_it_keeps_real_headroom_not_just_arithmetic_headroom(window: int) -> None:
     """The chars/token ratio varies with speaker density; an exact fit is not a fit."""
-    budget = c.transcript_budget_chars(window, response_tokens=c.GI_QUOTE_RESPONSE_TOKENS)
+    budget = c.scrape_gate_budget_chars(window, response_tokens=c.GI_QUOTE_RESPONSE_TOKENS)
     assert budget is not None
-    used = budget / 3.48 + c.GI_QUOTE_RESPONSE_TOKENS + c.GI_QUOTE_INSTRUCTION_TOKEN_RESERVE
+    used = budget / 3.48 + c.GI_QUOTE_RESPONSE_TOKENS + c.SCRAPE_GATE_INSTRUCTION_TOKENS
     assert used <= window * 0.95
 
 
@@ -60,7 +60,7 @@ def test_the_dgx_window_still_holds_a_normal_episode() -> None:
     """A 90-minute episode is ~75,600 chars at 840 chars/min. The narrowest served window must
     not have quietly become unable to process ordinary content."""
     ninety_minutes = 90 * c.CHARS_PER_MINUTE_OF_SPEECH
-    budget = c.transcript_budget_chars(32_768, response_tokens=c.GI_QUOTE_RESPONSE_TOKENS)
+    budget = c.scrape_gate_budget_chars(32_768, response_tokens=c.GI_QUOTE_RESPONSE_TOKENS)
     assert budget is not None and budget > ninety_minutes
 
 

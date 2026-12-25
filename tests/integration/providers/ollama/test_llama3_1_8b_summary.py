@@ -78,7 +78,10 @@ class TestLlama31_8BSummarization(unittest.TestCase):
         mock_httpx.get.return_value = mock_httpx_response
 
         # Mock prompts - verify model-specific prompts are used
-        mock_render_prompt.side_effect = prompt_replies("Llama System Prompt", "Llama User Prompt")
+        # Twice: the summary clip renders the prompt around an empty transcript, then the real one.
+        mock_render_prompt.side_effect = prompt_replies(
+            "Llama System Prompt", "Llama User Prompt", "Llama System Prompt", "Llama User Prompt"
+        )
         mock_get_metadata.return_value = {"name": "ollama/llama3.1_8b/summarization/system_v1"}
 
         # Mock OpenAI client

@@ -54,17 +54,23 @@ class TestAnUnknownWindowMeansUnboundedNotGuessed:
 
     @pytest.mark.parametrize("window", [None, 0])
     def test_an_unknown_window_yields_no_bound(self, window) -> None:
-        assert c.transcript_budget_chars(window, response_tokens=2048) is None
+        assert c.scrape_gate_budget_chars(window, response_tokens=2048) is None
 
     def test_a_known_but_hopeless_window_yields_zero_not_none(self) -> None:
         # 0 and None are different answers: "nothing fits, refuse" vs "we do not know, do not
         # clip". Collapsing them would silently send an empty transcript.
-        assert c.transcript_budget_chars(512, response_tokens=2048) == 0
+        assert c.scrape_gate_budget_chars(512, response_tokens=2048) == 0
 
-    def test_an_unknown_budget_does_not_clip_the_transcript(self) -> None:
-        from podcast_scraper.providers.common.bundled_prompts import transcript_clip
+    def test_an_unknown_window_does_not_clip_the_transcript(self) -> None:
+        from podcast_scraper.providers.extensible import ExtensibleProvider
 
-        assert len(transcript_clip("x" * 300_000, max_chars=None)) == 300_000
+        provider = ExtensibleProvider()
+        assert provider.served_context_tokens() is None
+        text = "x" * 300_000
+        assert (
+            provider.clip_transcript_to_budget(text, response_tokens=2048, instruction_tokens=1)
+            == text
+        )
 
 
 class TestTheBudgetRatioIsMeasuredNotAssumed:
@@ -98,10 +104,10 @@ class TestTheBudgetRatioIsMeasuredNotAssumed:
 
     @pytest.mark.parametrize("window", [32_768, 65_536, 128_000])
     def test_a_derived_budget_fits_at_the_measured_ratio(self, window: int) -> None:
-        budget = c.transcript_budget_chars(window, response_tokens=c.GI_QUOTE_RESPONSE_TOKENS)
+        budget = c.scrape_gate_budget_chars(window, response_tokens=c.GI_QUOTE_RESPONSE_TOKENS)
         assert budget is not None
         # 3.48 is what production actually exhibits (106,905 chars -> 30,721 tokens, 508x).
-        used = budget / 3.48 + c.GI_QUOTE_RESPONSE_TOKENS + c.GI_QUOTE_INSTRUCTION_TOKEN_RESERVE
+        used = budget / 3.48 + c.GI_QUOTE_RESPONSE_TOKENS + c.SCRAPE_GATE_INSTRUCTION_TOKENS
         assert used <= window
 
 
@@ -116,20 +122,20 @@ class TestTheBudgetTracksTheWindow:
         ],
     )
     def test_a_wider_window_buys_a_wider_budget(self, window: int, expected_at_least: int) -> None:
-        got = c.transcript_budget_chars(window, response_tokens=c.GI_QUOTE_RESPONSE_TOKENS)
+        got = c.scrape_gate_budget_chars(window, response_tokens=c.GI_QUOTE_RESPONSE_TOKENS)
         assert got is not None and got >= expected_at_least
 
     def test_the_old_literal_did_not_fit_the_window_prod_actually_serves(self) -> None:
         # The finding that makes this issue urgent rather than cosmetic: 120,000 chars was ALREADY
         # over the DGX window, so insight extraction was handing the server prompts it had to
         # reject. Deriving it TIGHTENS the clip here — that is the fix, not a regression.
-        derived = c.transcript_budget_chars(32_768, response_tokens=1024)
+        derived = c.scrape_gate_budget_chars(32_768, response_tokens=1024)
         assert derived is not None and derived < 120_000
 
     def test_raising_the_window_alone_lifts_the_episode_ceiling(self) -> None:
         # #1985's whole premise: the flag raise must move the ceiling with it, or long episodes
         # get admitted by one number and truncated by six others.
-        at_64k = c.transcript_budget_chars(65_536, response_tokens=c.GI_QUOTE_RESPONSE_TOKENS)
+        at_64k = c.scrape_gate_budget_chars(65_536, response_tokens=c.GI_QUOTE_RESPONSE_TOKENS)
         assert at_64k is not None
         ceiling_min = int((at_64k / c.CHARS_PER_MINUTE_OF_SPEECH) * 60) // 60
         assert ceiling_min > 200, "64k must clear Dwarkesh's 141-minute episodes with room"
@@ -139,20 +145,18 @@ class TestItRefusesRatherThanSendingAPromptThatCannotFit:
     def test_a_window_smaller_than_its_reserves_yields_zero_not_a_negative_slice(self) -> None:
         # A negative budget used as `text[:budget]` silently slices from the END of the
         # transcript — the model would receive the tail of the episode and nothing else.
-        assert c.transcript_budget_chars(512, response_tokens=2048) == 0
-        assert c.transcript_budget_chars(0, response_tokens=2048) is None
+        assert c.scrape_gate_budget_chars(512, response_tokens=2048) == 0
+        assert c.scrape_gate_budget_chars(0, response_tokens=2048) is None
 
     def test_a_zero_budget_clips_to_empty_rather_than_to_everything(self) -> None:
-        from podcast_scraper.providers.common.bundled_prompts import transcript_clip
+        from podcast_scraper.providers.extensible import ExtensibleProvider
 
-        assert transcript_clip("x" * 1000, max_chars=0) == ""
-
-    def test_transcript_clip_has_no_default_budget_at_all(self) -> None:
-        # It used to default to 50,000 — sized for no model in particular, and applied to every
-        # caller that omitted the window.
-        from podcast_scraper.providers.common.bundled_prompts import transcript_clip
-
-        assert len(transcript_clip("x" * 100_000)) == 100_000
+        provider = ExtensibleProvider()
+        provider.max_context_tokens = 4_096  # type: ignore[attr-defined]
+        clipped = provider.clip_transcript_to_budget(
+            "x" * 1000, response_tokens=2_048, instruction_tokens=2_048
+        )
+        assert clipped == ""
 
 
 class TestTheProviderPrefersWhatTheServerSaid:
@@ -192,10 +196,17 @@ class TestTheProviderPrefersWhatTheServerSaid:
         # The provider used to assume 128,000 here — against a real 32,768 on the DGX, wrong by 4x.
         p = self._provider()
         assert p.served_context_tokens() is None
-        assert p.transcript_budget_chars(response_tokens=2048) is None
+        text = "x" * 300_000
+        assert p.clip_transcript_to_budget(text, response_tokens=2048, instruction_tokens=1) == text
 
-    def test_the_budget_method_uses_that_window(self) -> None:
+    def test_the_clip_uses_that_window(self) -> None:
         p = self._provider(vllm_max_context_tokens=65_536)
-        assert p.transcript_budget_chars(
-            response_tokens=c.GI_QUOTE_RESPONSE_TOKENS
-        ) == c.transcript_budget_chars(65_536, response_tokens=c.GI_QUOTE_RESPONSE_TOKENS)
+        p.count_tokens = lambda text, model=None: None  # type: ignore[method-assign]
+        clipped = p.clip_transcript_to_budget(
+            "x" * 400_000,
+            response_tokens=c.GI_QUOTE_RESPONSE_TOKENS,
+            instruction_tokens=c.SCRAPE_GATE_INSTRUCTION_TOKENS,
+        )
+        assert len(clipped) == c.scrape_gate_budget_chars(
+            65_536, response_tokens=c.GI_QUOTE_RESPONSE_TOKENS
+        )

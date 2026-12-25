@@ -102,9 +102,11 @@ def test_the_window_is_the_smaller_of_declared_and_served(
 
 def test_every_budget_derives_from_the_kept_window(monkeypatch: pytest.MonkeyPatch) -> None:
     provider = _window(monkeypatch, 65_536, 131_072)
-    assert provider.transcript_budget_chars(response_tokens=2_048) == (
-        config_constants.transcript_budget_chars(65_536, response_tokens=2_048)
+    provider.count_tokens = lambda text, model=None: None  # type: ignore[method-assign]
+    clipped = provider.clip_transcript_to_budget(
+        "x" * 400_000, response_tokens=2_048, instruction_tokens=1_024
     )
+    assert len(clipped) == config_constants.scrape_gate_budget_chars(65_536, response_tokens=2_048)
 
 
 def test_the_min_is_against_the_configured_window_not_a_default(

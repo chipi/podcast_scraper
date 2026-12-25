@@ -43,7 +43,7 @@ _SERVED_WINDOW = 32_768
 
 
 def _ceiling(window: int = _SERVED_WINDOW) -> int:
-    budget = config_constants.transcript_budget_chars(
+    budget = config_constants.scrape_gate_budget_chars(
         window, response_tokens=config_constants.GI_QUOTE_RESPONSE_TOKENS
     )
     assert budget is not None

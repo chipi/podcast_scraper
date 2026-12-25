@@ -447,7 +447,9 @@ def test_a_learned_limit_above_the_declared_one_leaves_a_summary_clip_at_declare
     provider = _bare("openai", _WINDOW)
     provider._context_limits["m"] = 131_072
     provider.count_tokens = lambda text, *a, **k: _dense(text)
-    clipped = provider.clip_transcript_to_budget(_TEXT * 2, response_tokens=4096)
+    clipped = provider.clip_transcript_to_budget(
+        _TEXT * 2, response_tokens=4096, instruction_tokens=1_024
+    )
     assert _dense(clipped) + 4096 <= _WINDOW
 
 
