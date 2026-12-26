@@ -18,7 +18,8 @@ Class: full. The change would write a voice's `segments.speaker_label`, `speaker
 `speaker_role`, and the rows derived from them, which a listener sees: the name on a transcript
 turn, a quote's speaker, a search hit's speakers. The gate report decides the class at step 7.
 
-Status: §1 and §2 are filled. §2 ends in three calls for the database session. No module exists.
+Status: §1 to §4 are filled; §5 waits on the step-5 read. §3's decisions are the database
+session's. No module exists.
 
 ## 1. Intake
 
@@ -58,7 +59,9 @@ session's scratchpad, `item82/`:
 
 - `q4e_read1b.py`: the 22 conversing pairs;
 - `q94_self.py`, `q94_ctx.py`: the self-statement search and the reader's packet;
-- `q94_facts.py`: the voices, quotes, turns and diagnostics.
+- `q94_facts.py`: the voices, quotes, turns and diagnostics;
+- `q94_packets2.py`: the second readers' packets (1612, 3328);
+- `q94_art.py`: the list's effect and the by-id files.
 
 **The reader** (a fresh sonnet reviewer, 2026-12-26, read-only, 4 minutes, from a packet: each
 self-statement hit with 4 segments either side, and each episode's opening). It confirmed 3 of 3,
@@ -107,11 +110,134 @@ the host), and 0093 fixes it.
 
 ## 3. Diagnosis by loss
 
-_TODO_
+Decisions (the database session, 2026-12-26, on §2's three calls; not confirmed in the ingestion
+session):
+
+1. **"Unnamed"** is the state of a voice the naming stage could not name: `speaker_label` to the
+   voice id, `speaker_id` and `speaker_role` to NULL, and the voice's `turns` entries the same.
+   Every row is receipted.
+2. **The quotes credited from an unnamed voice** are uncredited, with receipts (rung 2), as 0093
+   does. The 1612 exception: a fresh reader checks whether SPEAKER_00 is the second host, 16969.
+   If it confirms, SPEAKER_00 takes 16969 (0093's route (b) shape), its 3 quotes are re-credited
+   to 16969, and its role stays `host`. If the reader cannot say, SPEAKER_00 is unnamed as in 1.
+3. **3328:** a second fresh reader reads SPEAKER_00's own turns first. If it cannot say who
+   SPEAKER_00 is, or finds it is the named host, 3328 leaves 0094 and is recorded in §2. Its
+   one-turn `turns` sidecar goes in Not covered either way.
+
+**The second readers** (two fresh sonnet reviewers, 2026-12-26, read-only, 2 and 3 minutes):
+
+- **1612, REFUSED as the second host.** SPEAKER_00 is the interviewed guest. Both hosts question
+  it: SPEAKER_02 at seq 376, 397, 400, 429, 443, 464 and 490, and SPEAKER_01 (the second host) at
+  seq 389, 414, 453, 479, 483 and 495. It answers in the first person about its own work, it
+  arrives at seq 365 ("thank you for having me"), and the hosts address it by a first name that is
+  neither host's (seq 400, 483, 498). Mixed segments: seq 0 is a one-word fragment of the second
+  host's opening line; seq 449 and 498 have host speech merged in. By decision 2, SPEAKER_00 is
+  unnamed and its 3 quotes are uncredited. The guest is not on the roster, and naming it would be
+  a decision of its own (Not covered).
+- **3328, THE HOST.** SPEAKER_00 speaks as the show's own presenter: it recaps the host's own
+  interview in the first person (seq 124-125, 161-162, 168-169) and signs off with the host's
+  name (seq 1172-1174). The two voices split single sentences between them (seq 125-126, 179-180),
+  so they are one speaker split by diarization, not two people conversing. By decision 3, **3328
+  leaves 0094**, and its two voices stay bound to the host. The earlier confirmation of SPEAKER_01
+  stands.
+
+What 3328 shows about the method: roster.py's conversing rule (alternations and talk shares) cannot
+tell a diarizer's split of one speaker from two people talking. Some of the 19 unconfirmed pairs
+may be such splits; none of them was read for it (Not covered).
+
+The list, after the readers: 2 voices, 1612 SPEAKER_00 and 3538 SPEAKER_02.
+
+The loss, per surface: a listener reads the host's name on turns the host does not speak, and the
+host's person pages carry another person's quotes.
+
+| Surface | Today | After 0094 |
+| --- | --- | --- |
+| Transcript turn names (`shown_speakers`; the `turns` sidecar) | the guest's (1612) and the second host's (3538) turns show the bound host's name | they show the voice id, as an unnamed voice does |
+| A quote's speaker (person pages, person tools) | 25 quotes credited to the bound host that it did not say | credited to nobody |
+| `insight_attribution` | 10 insights attributed to the bound host through those quotes | 10 rows removed (no other supporting quote names a person) |
+| `item_segments`' `speaker`, `search_chunks.speakers` | the two voices name the bound host | they name nobody; 2 chunks of 1612 lose the host, and every other chunk keeps it through the voice that keeps the name |
+| `person_roles`, `item_entities` | the bound host is `host` | unchanged: the host keeps its role through the voice that keeps the name |
 
 ## 4. Prediction
 
-_TODO_
+Dated: 2026-12-26T09:33Z
+
+The rule (migration `0094_shared_name_voices_unnamed`, to be written at step 6):
+
+- **The selection** is the shipped list `upgrade/lists/0094_shared_name_voices_unnamed.json`: 2
+  entries `{item, voice, label, entity}` (item and entity by natural id; the label is the voice's
+  stored label today), with the quotes to uncredit by natural id. `EXPECTED` holds the counts and a
+  sha256 of the sorted entries. By id: `0094_shared_name_voices_unnamed/segments_changed.tsv` and
+  `quotes_uncredited.tsv`.
+- **One transaction, every check before the first write.** Apply refuses the whole run unless:
+  1. each item exists and is served; each listed voice has one label, the listed one, equal to
+     the label of the item's other voice bound to the listed entity (the voice that keeps the name);
+  2. each listed voice's segments carry the listed entity's id and no `voice_type`;
+  3. each listed quote starts in the listed voice and is credited to the listed entity;
+  4. the list file is the shipped one and the selection is exactly it.
+- **The write, each row receipted:** the listed voices' segments, every document: `speaker_label` to
+  the voice id, `speaker_id` and `speaker_role` to NULL; their `turns` entries the same;
+  `evidence.speaker_id` to NULL on the listed quotes; `search_chunks.speakers` recomputed as the
+  writer derives it, written where it differs; `insight_attribution` re-derived for the two items
+  by `derive_attribution`, its difference written; each item stamped.
+- **Verify** reads `EXPECTED` and the rows; **undo** restores from the receipts, refusing if a row
+  no longer holds its after-image; **a second apply** refuses by rule 1 (the voice's label is no
+  longer the listed one) and writes 0 receipts.
+
+Integers on `rhx_clone_rebuild4` (read-only, 2026-12-26; `q94_art.py`):
+
+| Number | Before | After |
+| --- | --- | --- |
+| list entries (voices) | — | 2 |
+| entries refused | — | 0 |
+| items stamped | — | 2 (1612, 3538) |
+| `segments` rows changed | — | 290 = 1612 182 (91 + 91) + 3538 108 (54 + 54), by id in `segments_changed.tsv` |
+| `evidence` rows changed | — | 25 = 1612 3 + 3538 22, from the bound host to none, by id in `quotes_uncredited.tsv` |
+| `item_sidecars` rows changed (`turns`) | — | 2: 16 turns (8 + 8), by id in `turns_rewritten.tsv` |
+| `search_chunks` rows rewritten | — | 2 of 67 (both 1612), by id in `chunks_rewritten.tsv` (the builder's derivation) |
+| `insight_attribution` rows | — | 10 removed: 1612 1 of 10 insights, 3538 9 of 40, by id in `attribution_changed.tsv` |
+| segments of the two items still bound after | — | 1612 836, 3538 166 (the voices that keep the name, and the items' other bound voices) |
+| `person_roles`, `item_entities` rows | — | 0 |
+| receipts | 0 | 331 = `evidence` 25 + `segments` 290 + `item_sidecars` 2 + `search_chunks` 2 + `insight_attribution` 10 + `content_items` 2 |
+| rows changed in any other table | — | 0 (the framework's own tables and `corpus_revision` aside) |
+| a second apply | — | refused by rule 1, 0 receipts |
+
+Population reached: 2 items, 2 voices, 25 quotes. Not reached: 3328 (one speaker, §3), the 19
+unconfirmed pairs, every other item.
+
+Must not move:
+
+- the gating rows as measured on this clone for 0092 (insights 177,079; S1 23,967; S1n 0; S1c 0;
+  S2 23,967 / 16,127 / 67; S12 0). 0094 writes no `insights` column. A first quote whose segment
+  becomes unnamed (label = voice id) could move S1n only if its insight is hidden as `unknown` or
+  `unidentified`, and S1n reads "named" before; it is 0 before, so it stays 0;
+- `check-corpus`: the failing set equals the before set (2 of 37: `natural_id_refs` 377,
+  `news_publisher_ids` 160);
+- the voices that keep the name (1612 SPEAKER_02, 3538 SPEAKER_04): every column;
+- every other segment, quote, chunk and turn of the two items; their cleaned documents;
+- `person_roles`, `item_entities`, `insights`, `insight_support`, `entities`, `identity_*`,
+  `embeddings`, the `speaker_diagnostics`, `context`, `bridge` and `asr` sidecars;
+- 3328: nothing of it is written.
+
+Trade-rule moves by identity: 25 quotes and 10 attribution rows move from the bound host (38719 in
+1612, 85344 in 3538) to none, by id in `quotes_uncredited.tsv` and `attribution_changed.tsv`.
+
+Step-8 spot checks (each names what it reads):
+
+- (a) After-state excerpts of 1612 seq 366, 400 and 498 and 3538 seq 2, 30 and 224 (adfree): the
+  label is the voice id and no person is bound; 1612 SPEAKER_02 and 3538 SPEAKER_04 still name the
+  host.
+- (b) The 25 quotes of `quotes_uncredited.tsv` have no speaker (the gate's `evidence` row count, and
+  3 read in the excerpts).
+- (c) The 2 chunks of `chunks_rewritten.tsv` equal its after column, and one unchanged chunk of
+  each item keeps the host.
+- (d) The gate's verify result for `insight_attribution` equals `attribution_changed.tsv`.
+- (e) The step-6 tests' results in the ci-fast log: a voice whose label is not its twin's, a quote
+  not credited to the listed entity, and a changed list each refuse with 0 receipts.
+- (f) The apply-undo-apply drill's recorded output in §7.
+- (g) The gate's `rows_changed_by_table` equals the receipts row (331).
+
+At step 10, not step 8: on prod's restore the §2 reads run again before the apply.
 
 ## 5. Acceptance
 
@@ -123,3 +249,6 @@ _TODO_
 - The 19 unconfirmed pairs (§2).
 - The reader read text, not audio; two of the three confirmations rest partly on merged segments.
 - 3328's `turns` sidecar holds one turn for the whole episode, as 2736's does in 0093.
+- 1612's guest is not on the roster; whether to name it is not decided here.
+- The 19 unconfirmed pairs were not read for diarizer splits of one speaker (3328's shape).
+- Mixed segments inside the unnamed voices: 1612 seq 0, 449 and 498.
