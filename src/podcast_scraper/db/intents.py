@@ -752,6 +752,32 @@ def catalog_items(
     return _bulk_rows(conn, statement.order_by(content_items.c.item_id))
 
 
+def gi_item_ids(
+    conn: Connection, content_types: Collection[str], *, viewer: Viewer
+) -> dict[str, int]:
+    """``natural_id`` to ``item_id`` of each item :func:`catalog_items` returns for these types
+    that has GI, in ``item_id`` order: the two columns the search's GI map keeps of those rows.
+    The whole rows are about 3.7 KB each (29 MB for the rehearsal clone's 7,826 items); a
+    GIL-starved warm read them too slowly and the statement_timeout cancelled a FETCH (load gate,
+    2026-12-25). The same join to ``sources``, so the same items."""
+    types = sorted(content_types)
+    if not types:
+        return {}
+    statement = (
+        select(content_items.c.natural_id, content_items.c.item_id)
+        .join(sources, sources.c.source_id == content_items.c.source_id)
+        .where(
+            and_(
+                _served(content_items, viewer),
+                content_items.c.content_type.in_(types),
+                content_items.c.has_gi,
+            )
+        )
+        .order_by(content_items.c.item_id)
+    )
+    return {str(r["natural_id"]): int(r["item_id"]) for r in _rows(conn, statement)}
+
+
 def served_item_ids_in_corpus_order(
     conn: Connection, content_types: Collection[str], *, viewer: Viewer
 ) -> list[int]:

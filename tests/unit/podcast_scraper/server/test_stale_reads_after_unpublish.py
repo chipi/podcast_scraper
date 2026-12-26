@@ -73,10 +73,10 @@ def test_the_searchs_gi_map_drops_an_unpublished_shows_episodes(
 
     _no_database(monkeypatch)
 
-    def items(_conn: Any, _types: Any, *, viewer: Viewer) -> list[dict[str, Any]]:
-        return [{"natural_id": f"e{i}", "item_id": i, "has_gi": True} for i in corpus.shown(viewer)]
+    def items(_conn: Any, _types: Any, *, viewer: Viewer) -> dict[str, int]:
+        return {f"e{i}": i for i in corpus.shown(viewer)}
 
-    monkeypatch.setattr(intents, "catalog_items", items)
+    monkeypatch.setattr(intents, "gi_item_ids", items)
     monkeypatch.setattr(intents, "topic_group_labels", lambda _conn: {})
 
     def episodes() -> set[str]:

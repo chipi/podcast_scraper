@@ -200,13 +200,9 @@ def rows_episode_gi(*, viewer: Viewer) -> RowsEpisodeGi:
 
     def _read() -> RowsEpisodeGi:
         with read_connection(corpus_ro_engine()) as conn:
-            items = intents.catalog_items(conn, gi_content_types(), viewer=viewer)
+            items = intents.gi_item_ids(conn, gi_content_types(), viewer=viewer)
             labels = intents.topic_group_labels(conn)
-        return RowsEpisodeGi(
-            {str(i["natural_id"]): int(i["item_id"]) for i in items if i.get("has_gi")},
-            labels,
-            viewer=viewer,
-        )
+        return RowsEpisodeGi(items, labels, viewer=viewer)
 
     got: RowsEpisodeGi = perf_cache.get_or_compute(
         "search_rows_episode_gi", viewer.value, catalog_cache.catalog_token(), _read, stale_ok=True
