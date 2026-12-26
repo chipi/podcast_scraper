@@ -357,6 +357,38 @@ reason).
   `RETIRED_NUMBERS`. The three registration files stay in 0095's record's `touches`, the newest
   open record (`CORPUS_UPGRADE.md`, "Register it").
 
+## 7. Measure
+
+Dated: 2026-12-26T21:24Z
+
+**The gate (2026-12-26, ingestion).** `scripts/measure/corpus_change_gate.py` on `g94` (`g93`, the
+infra session's copy, with 0093 applied for real at 21:24:06-21:24:11Z, 2,210 receipts, verify
+ok; so 0085-0089 and 0091-0093 applied) at 10dbb68ae (clean tree; docs only since 44173eda5),
+rolled back, 21:24:22-21:24:26Z: exit 0, `computed_class: full`, `rows_changed` 331,
+`gating_moves` {}, verify ok, `code_digest` `3f8f8f295e29…`. The report is
+`0094_shared_name_voices_unnamed.gate.json`. The password came from libpq's pgpass by path, with
+a URL that carries none.
+
+**Measured against §4:**
+
+| Count | Measured | §4 | Difference |
+| --- | --- | --- | --- |
+| voices unnamed | 2 | 2 | 0 |
+| quotes uncredited (`evidence` rows) | 25 | 25 | 0 |
+| `segments` rows changed | 290 | 290 | 0 |
+| turns rewritten (`item_sidecars`) | 16 turns, 2 rows | 16, 2 | 0 |
+| `search_chunks` rows rewritten | 2 | 2 | 0 |
+| `insight_attribution` rows removed | 10 | 10 | 0 |
+| items stamped (`content_items`) | 2 | 2 | 0 |
+| entries refused | 0 | 0 | 0 |
+| rows changed in all | 331 | 331 | 0 |
+
+0091-0093 ran before it on this clone. Every count equals the development dry run's on
+`rhx_clone_rebuild4`, where none had run. Whether any of them wrote a row of 0094's two items was
+not checked by item id.
+
+**Next:** 0094 is applied for real on `g95`, a copy of `g94`. `g95` is 0095's gate clone.
+
 ## Not covered
 
 - Prod: every number is the clone's.

@@ -1,0 +1,109 @@
+{
+  "applied_before": [
+    "0055_seed_embeddings_from_lance",
+    "0063_podcasting_tags",
+    "0066_topic_ids_one_per_label",
+    "0068_summaries_from_stored_replies",
+    "0070_entity_type_counts",
+    "0071_source_publishers",
+    "0072_published_names_completed",
+    "0073_voice_records_agree",
+    "0074_quotes_inside_one_turn",
+    "0075_insight_voice_flags",
+    "0076_turns_from_rows",
+    "0077_summaries_from_unparsed_replies",
+    "0078_news_items_source_title",
+    "0079_operations_rows_from_files",
+    "0080_host_names_guarded",
+    "0081_bridge_ids_on_their_rows",
+    "0082_adfree_cut_on_rows",
+    "0083_segment_speakers_by_stored_label",
+    "0084_cleaned_documents_deleted",
+    "0085_asr_loops_cut",
+    "0087_unquoted_insights_not_surfaceable",
+    "0088_unnamed_voice_reasons_current",
+    "0089_insight_support_nli_score",
+    "0091_short_form_voices_listed",
+    "0092_quote_speakers_attributed_again",
+    "0093_misattributed_quotes_listed"
+  ],
+  "apply_counts": {
+    "attribution_added": 0,
+    "attribution_changed": 0,
+    "attribution_removed": 10,
+    "chunks": 2,
+    "quotes": 25,
+    "refused": 0,
+    "segments": 290,
+    "turns": 16,
+    "voices": 2
+  },
+  "apply_message": "2 voice(s) of 2 item(s) unnamed: 290 segment(s), 16 turn(s), 25 quote(s) uncredited, 2 chunk(s) rewritten, as listed in 0094_shared_name_voices_unnamed.json (sha256 9da931540756748debaa62a61214856241c83865365b1e71e344b68ca7fd2ff5)",
+  "clone": "postgresql+psycopg://migrator@127.0.0.1:33400/g94",
+  "code": {
+    "dirty": false,
+    "sha": "10dbb68ae38f0c130e849bf1f4fc879d42d1ddb8"
+  },
+  "code_digest": "3f8f8f295e29f71fed2ea1a155f73ccc925df60fd474fb7f1aaef6efe7e94422",
+  "computed_class": "full",
+  "episode_deltas": {},
+  "gating_metrics": [],
+  "gating_moves": {},
+  "kind": "rows",
+  "measured_at": "2026-12-26T21:24:26Z",
+  "migration": "0094_shared_name_voices_unnamed",
+  "plan": [
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 22,
+        "insight_attribution": 9,
+        "item_sidecars": 1,
+        "segments": 108
+      },
+      "inputs_sha256": "6b05c395c0c785d91b3b929ad35ced489c0c6f2ddbcd3e3692b579acebd8928f",
+      "meta": "sha256:9af895e5f871a03d46a1b6eb0ad30a98faa25f5b5782adfb62dc2d79f863e28d",
+      "written_sha256": "c7d4ce45dfa2d4d5826db8a67daeb7c3358131a580210e432224cb5fc80fcc20"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 3,
+        "insight_attribution": 1,
+        "item_sidecars": 1,
+        "search_chunks": 2,
+        "segments": 182
+      },
+      "inputs_sha256": "50c16fecdf8e57905bd79ddad9ccbae78ebb1370e71e759869f5182129abade2",
+      "meta": "sha256:bc78d73e81f37cdd4a4a5b88064aa659650e3e9028a2a5f30da654767affecf7",
+      "written_sha256": "d242a6aa22860d82fc9503cfc78ac6699a0c395c1e7caa40ab5158d75baa0452"
+    }
+  ],
+  "plan_sha256": "cb7d63953e9864e6df76b1796d27496aa24a218050c05d32ee6a5b43b10e2ad1",
+  "rows_changed": 331,
+  "rows_changed_by_table": {
+    "content_items": 2,
+    "evidence": 25,
+    "insight_attribution": 10,
+    "item_sidecars": 2,
+    "search_chunks": 2,
+    "segments": 290
+  },
+  "scoreboard_after": {},
+  "scoreboard_before": {},
+  "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
+  "verdicts_sha256": null,
+  "verify": {
+    "message": "2 voice(s) of 2 item(s) are unnamed and 25 quote(s) uncredited; attribution and chunks follow their rows; receipts {'content_items': 2, 'evidence': 25, 'insight_attribution': 10, 'item_sidecars': 2, 'search_chunks': 2, 'segments': 290}",
+    "ok": true
+  },
+  "why": [
+    "2 row(s) of content_items written",
+    "25 row(s) of evidence written",
+    "10 row(s) of insight_attribution written",
+    "2 row(s) of item_sidecars written",
+    "2 row(s) of search_chunks written",
+    "290 row(s) of segments written",
+    "no row scoreboard registered: gated on the plan only"
+  ]
+}
