@@ -73,6 +73,14 @@ applied, as prod's order runs them before 0095. Whether 0091 to 0094 write `insi
 run on `g95` and compared with §4's table and the frozen list by id. Either this section records
 that `g95` equals `g90` on every row, or §4 gets a dated revision with `g95`'s numbers.
 
+**Result, 2026-12-26 (the read of `g95`):** on the 70, `g95` equals `g90`. The same read
+(`r95_g95.py`, `r95_list_g95.py`, scratchpad; `corpus_ro`, read-only) gives every count in §4's
+table unchanged, and its per-insight output equals `g90`'s in every category, by id and value. For
+the 70 ids, value before, value after, bands, index row, GI file count and file floor are equal to
+the frozen list's (70 ids each, 0 rows differ). Six tables differ in row count, because 0091 to 0094
+wrote them; none of them is `insights` or `insight_support`. So §4's ledger baselines move, in the
+dated revision at the end of §4.
+
 ## 3. Diagnosis by loss
 
 One cause: `grounding_confidence` is written once, by the GI writer, from the edges of that run.
@@ -292,6 +300,36 @@ answered: 0.
 
 **Not predicted:** prod's count (12 more GI files there, so more rows after 0089); the writer's
 re-sync question (§3 (b)); how the ungrounded value arose (§3 (c)).
+
+**Revision for `g95` (2026-12-26):**
+
+Dated: 2026-12-26T21:30Z
+
+The gate clone is `g95`: `g90` with 0091 to 0094 applied (§2). My read of `g95` (§2's result)
+leaves every number about the 70 as above: the table's counts, the frozen list's rows, the bands,
+the 69 index rows, explore's 25 at 0.90 and 10 at 0.80 (they follow from the values alone), and
+the 177,077 and 177,007 insights. What moves are the absolute ledger baselines, which were `g90`'s.
+The list now holds `g95`'s 87 table counts too (`tables_on_g95`); every row above that names
+`tables_on_g90` as the baseline reads `tables_on_g95` for the gate.
+
+| Table | On `g90` | On `g95` |
+| --- | ---: | ---: |
+| `corpus_migrations` | 23 | 27 |
+| `insight_attribution` | 135,402 | 136,413 |
+| `item_entities` | 180,615 | 180,618 |
+| `migration_receipts` | 2,462,630 | 2,514,916 |
+| `migration_runs` | 57 | 61 |
+| `person_roles` | 37,532 | 37,533 |
+
+The other 81 tables have equal counts on both. So, on `g95`:
+
+- **Must not move:** `migration_receipts` gains exactly 70 rows, 2,514,916 to 2,514,986.
+- **The run ledger:** `migration_runs` is 61 before, 62 after the apply.
+- **Bar 5's end state after the undo:** `migration_receipts` 2,514,986, `migration_runs` 63.
+  `corpus_revision` is +1 for the apply and +1 for the undo, as above.
+
+Not read: `g95`'s `corpus_revision` value and the 87 digests; the gate reads both before and
+after, so the rows above state them as moves, not values.
 
 ### 4b. Eval's bars, copied unchanged (eval-data 9b040bb2, `projects/batch4/BARS_0095.md`)
 
