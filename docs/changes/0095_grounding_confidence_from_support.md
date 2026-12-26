@@ -172,9 +172,14 @@ answered: 0.
   ungrounded insight has none (it has no supporting quote). Predicted: 69 index rows get the new
   value by a targeted update, and no other row moves, including the rows of the other 177,007
   insights.
-- **Explore's `min_confidence`:** there is no default; with none given, nothing is filtered. At a
-  caller's threshold of 0.90, 38 of the 69 drop out (33 high to moderate, 5 high to low). At 0.80,
-  10 drop out (5 high to low, 5 moderate to low).
+- **Explore's `min_confidence`:** there is no default; with none given, nothing is filtered.
+  Population: the 69 grounded insights; dropped means kept before (`before >= t`) and not after
+  (`after < t`), as Postgres compares them. The column is `real` and the threshold binds as
+  `double`, so a stored 0.90 widens to 0.8999999762 and is below 0.90 (measured on `g90` with
+  explore's own expression, `r95_bind.py`: at 0.90 it keeps 34 of the 69's current values, the
+  `double` reading's count, against 57 by a `real` reading). At 0.90, 25 drop out; at 0.80, 10.
+  Per id: `explore_dropped_at` in the list. (Corrected at the third step-5 read: this line first
+  said 38 at 0.90, counted by the bands without the comparison's types.)
 - **Must not move, by name:** g90's 87 corpus tables with their row counts are in the list
   (`tables_on_g90`). Every one keeps its digest except `insights` (the 70 values) and
   `migration_receipts`, which gains exactly 70 rows (2,462,630 to 2,462,700). In `insights`,
@@ -203,6 +208,25 @@ answered: 0.
 - **Bar 1 by id:** the 70 insight ids in the apply's receipts equal the frozen list's ids, as sets
   (70 = 69 + 1).
 
+**Rows added by the third step-5 read (2026-12-26):**
+
+- **Must not move, the exceptions by name:** `insights` (the 70 values), `migration_receipts`
+  (+70), `migration_runs` (+1) and `corpus_revision` (its one row's `revision` +1). Every other of
+  the 87 tables keeps its digest; a third table moving fails the check.
+- **Bar 1 by value:** for each of the 70 ids, the receipt's after-value equals the list's `after`
+  exactly (`real` equality; NULL for `insight:0e8824891d9e34d8`). Population 70, mismatches 0.
+- **Bar 4's band half:** a step-7 check lists each changed insight's band before and after from
+  the served value at its file's floor; its 70 pairs equal the list's `band_before` and
+  `band_after`: 44 change band (43 of the 69, and the ungrounded one) and 26 keep it.
+- **The GI file rebuilt from rows:** a step-7 check rebuilds it from rows for each of the 70's
+  items, before and after the apply, and diffs them. Predicted: 70 insight nodes change (69 in
+  `grounding_confidence`, 1 losing it), 0 other nodes or edges change.
+- **Undo and the index:** m0095's undo restores the rows only. After the undo, the same rung-3
+  update runs again for the 69, and a check reads them by id: 0 of 69 whose payload differs from
+  the list's `before`.
+- **Bar 6's red artefact:** the commit that adds the 7 named tests precedes the module's commit,
+  and §6 records that run's failures (ImportError on the module) before the module exists.
+
 **Step-8 spot checks added by the step-5 read:**
 
 1. `insight:0e8824891d9e34d8` is NULL after, and its `grounded` is still false.
@@ -215,6 +239,9 @@ answered: 0.
    row unchanged.
 6. The undo: all 87 table digests equal to before; the second apply refused, with 0 receipts.
 7. One changed insight's search-index payload value, read by id, equals the list's `after`.
+8. One of the 26 band-keeping insights whose value changed: its value moved, its band did not;
+   and `verify_rows`' count of off-rule insights over all 177,077 is 0.
+9. After the dry run, all 87 table digests equal to before.
 
 **Not predicted:** prod's count (12 more GI files there, so more rows after 0089); the writer's
 re-sync question (§3 (b)); how the ungrounded value arose (§3 (c)).
@@ -276,6 +303,28 @@ digests equal and the second apply at 0 receipts; one index payload by id agains
 (Condensed; every row is kept.) Rows 1 and 2 corrected two numbers of mine in §4; each correction
 is marked where it stands. Rows 3 to 6 and the 4 spot checks are added. Not "complete": **step 5
 is not done**.
+
+**Third read, 2026-12-26** (a new fresh step-5 agent, 4 minutes, at fcdf97db6):
+
+```text
+REVIEW 0095_grounding_confidence_from_support  2026-12-26  commit fcdf97db6  reviewer fresh step-5 agent (third read)  minutes 4
+Rows the prediction still lacks:
+1. Name migration_runs (+1) and corpus_revision (+1) as the only other must-not-move exceptions.
+2. Bar 1 by value: each receipt's after equals the list's after; population 70, mismatches 0.
+3. Bar 4's band half: a step-7 artefact whose 70 pairs equal the list's bands.
+4. The GI file from rows: a named check, 70 nodes changed and 0 others.
+5. Explore's counts: the population and the comparison rule, the 0.90 boundary on a real column.
+6. Undo: what happens to the 69 index rows; the check and the integer.
+7. Bar 6's red artefact.
+Spot checks: one of the band-keeping insights whose value changed, and verify_rows' off-rule count
+0; after the dry run, the 87 digests equal.
+```
+
+(Condensed; every row is kept.) Row 5 found my explore count wrong: measured on `g90`, the
+threshold binds as `double`, so 25 drop at 0.90, not 38; corrected and marked in §4. The read's
+"43 changed, 27 kept" counted the ungrounded one as keeping its band; it moves low to
+insufficient, so §4 says 44 and 26 of the 70. Rows 1 to 7 and the 2 spot checks are added. Not
+"complete": **step 5 is not done**. A fourth read is the operator's call.
 
 ## 6. Build
 
