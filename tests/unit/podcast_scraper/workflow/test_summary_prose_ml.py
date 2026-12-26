@@ -1,6 +1,6 @@
 """The ML summarizers' prose is the episode summary, with no bullets (summary_prose D2, F6).
 
-Record: ``docs/wip/changes/summary_prose.md``, the scenario table: ``transformers`` writes its
+Record: ``docs/changes/summary_prose.md``, the scenario table: ``transformers`` writes its
 prose to ``summary``; ``summllama`` writes a paragraph-style reply to ``summary``; ML bullets:
 none. Before this change the prose went through the bullet parser, came out "degraded", sat in
 ``raw_text``, and its sentences were stored as bullets.

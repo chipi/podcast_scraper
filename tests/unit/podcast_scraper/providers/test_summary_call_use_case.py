@@ -1,7 +1,7 @@
 """The staged summary call is a use case of ``summarize``: clipped like the episode prompts, and
 retried once when cut (summary_prose D2, D4).
 
-Record: ``docs/wip/changes/summary_prose.md``. The board and storyline use cases render their own
+Record: ``docs/changes/summary_prose.md``. The board and storyline use cases render their own
 material and get no cut-retry; both stay as they are.
 """
 

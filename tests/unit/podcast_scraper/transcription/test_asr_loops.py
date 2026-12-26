@@ -1,6 +1,6 @@
 """The ASR loop rule's port stays equal to Eval's reference (change record 0085).
 
-The full check is ``docs/wip/changes/0085_asr_loops_cut/equiv.py`` on a corpus clone. This keeps
+The full check is ``docs/changes/0085_asr_loops_cut/equiv.py`` on a corpus clone. This keeps
 the port honest without one: ``signals`` on a small fixture must give exactly what the reference's
 ``detect.signals`` gave on it (eval-data 28d40492, run 2026-12-23), and the rule must flag the
 loop and leave the replayed speech and the clean transcript alone.

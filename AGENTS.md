@@ -23,7 +23,7 @@ Detail manuals (load on demand by any agent):
 
 **Corpus changes go through their change record first.** A change to what the corpus serves
 (a migration, naming, GI voice flags, the ad cut) starts with its change record,
-`docs/wip/changes/<id>.md` (a working file, not published), opened from the template the change
+`docs/changes/<id>.md` (tracked, not published), opened from the template the change
 gate names, with steps 1 to 5 done before any code
 (`docs/guides/CORPUS_CHANGE_METHOD.md`). A hook, the pre-commit hook and CI refuse it otherwise.
 
@@ -958,9 +958,9 @@ installs `[ml]` / `[search]`).
   you'd otherwise lose on context-clear. One file per work-stream, named
   `YYYY-MM-DD-<topic>.md`; append as you work so the next session can recover context.
   This is the default home for working notes. Only `.journal/README.md` is tracked.
-- **Committed WIP docs** (`docs/wip/`): analysis/plans meant to be shared or shipped
-  with a PR (tracked, listed in `WIP_README.md`). Promote a journal note here when it
-  needs to travel with the code. NEVER `docs/analysis/` or `docs/plan/`.
+- **WIP docs** (`docs/wip/`): analysis/plans and other working notes. The folder is local only
+  and not tracked (git-ignored). Change records are not WIP: they live in `docs/changes/` (tracked).
+  NEVER `docs/analysis/` or `docs/plan/`.
   - **One-way references only. A permanent artifact must NEVER point into `docs/wip/`.**
     WIP docs are ephemeral — they get deleted once the work lands — so any ADR / RFC / PRD /
     release note / guide / `docs/api/` doc, and any code / test / README / comment / docstring

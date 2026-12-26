@@ -254,7 +254,7 @@ if [ -n "$STAGED_MARKDOWN" ]; then
         for file in $STAGED_MARKDOWN; do
             if file_exists "$file"; then
                 case "$file" in
-                    docs/wip/*|tests/fixtures/*)
+                    docs/wip/*|docs/changes/*|tests/fixtures/*)
                         # Skip these files
                         ;;
                     *)
@@ -448,6 +448,7 @@ fi
 STAGED_ALL=$(git diff --cached --name-only --diff-filter=ACM 2>/dev/null)
 SECRET_SCAN_IGNORE_PATHS=(
     "docs/wip/"          # WIP notes describe tokens by name without holding live values
+    "docs/changes/"      # change records describe tokens by name without holding live values
     "tests/fixtures/"    # synthetic fixtures
 )
 if [ -n "$STAGED_ALL" ]; then

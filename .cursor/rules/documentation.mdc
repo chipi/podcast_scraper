@@ -51,7 +51,7 @@ icons. Use plain words (**Required**, **Never**, **Allowed**, **Skip**) or unado
 
 ### ABSOLUTE RULE
 
-- **ALL analysis/plans/reviews** → `docs/wip/` folder
+- **ALL analysis/plans/reviews** → `docs/wip/` folder (local only, not tracked); change records live in `docs/changes/` (tracked)
 - **NEVER create `docs/analysis/`** — this folder MUST NOT EXIST
 - **NEVER create `docs/plan/`** — this folder MUST NOT EXIST
 

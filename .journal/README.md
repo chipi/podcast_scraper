@@ -16,7 +16,7 @@ the repo while the notes stay local.
 - **Recover context** from the latest relevant entry at the start of a session
   instead of re-deriving it.
 - **Promote, don't duplicate:** anything meant to be shared or shipped with a PR
-  goes in `docs/wip/` (tracked, listed in `docs/wip/WIP_README.md`). The journal
+  goes in `docs/wip/` (local only, not tracked; change records go in `docs/changes/`, tracked). The journal
   is the scratch/working layer beneath that.
 
 See `AGENTS.md` → **Tool usage → Document location** for the canonical rule.

@@ -50,7 +50,7 @@ on:
       # (quality/test_change_gate.py) refuses a stale or unbound one, so a commit that rebuilds
       # only them must run it.
       - 'src/podcast_scraper/upgrade/outcomes/**'
-      - 'docs/wip/changes/**'
+      - 'docs/changes/**'
       - '**.py'
       - '**.j2'
       - 'tests/**'
@@ -176,7 +176,7 @@ jobs:
             # those need the ML models this flag lets preload-ml-models fetch; a docs/ path alone
             # would leave them out (fa38f7dc3: test-integration found no ml-models artifact).
             - 'src/podcast_scraper/upgrade/outcomes/**'
-            - 'docs/wip/changes/**'
+            - 'docs/changes/**'
             - '**.py'
             - '**.j2'
             - 'tests/**'
@@ -194,7 +194,7 @@ jobs:
             - 'compose/**'
           python:
             - 'src/podcast_scraper/upgrade/outcomes/**'
-            - 'docs/wip/changes/**'
+            - 'docs/changes/**'
             - '**.py'
             - '**.j2'
             - 'tests/**'

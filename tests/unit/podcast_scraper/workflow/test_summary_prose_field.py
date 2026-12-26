@@ -1,6 +1,6 @@
 """The episode summary is its own field, and the bundled replies keep it (summary_prose D1, D2).
 
-Record: ``docs/wip/changes/summary_prose.md``. Both forms ship (answer 4): ``summary`` and
+Record: ``docs/changes/summary_prose.md``. Both forms ship (answer 4): ``summary`` and
 ``summary_long``. Before this change a bundled reply's ``summary`` was dropped whenever the reply
 also carried bullets, and the shown summary was two bullets joined.
 """

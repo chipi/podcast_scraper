@@ -28,7 +28,7 @@ DONE["8"] = "Verdict: GO\n\nthe reviewer's reasons; outcome {sha}"
 def _repo(tmp_path: Path) -> Path:
     (tmp_path / "config").mkdir()
     shutil.copy(REPO / cg.CONFIG_PATH, tmp_path / cg.CONFIG_PATH)
-    (tmp_path / "docs/wip/changes").mkdir(parents=True)
+    (tmp_path / "docs/changes").mkdir(parents=True)
     return tmp_path
 
 
@@ -38,7 +38,7 @@ def _record(root: Path, rid: str, cls: str, sections: dict, extra: str = "", sta
         f"---\nid: {rid}\nclass: {cls}   # full | light\nstatus: {status}\nissue: 1\ntouches:\n"
         f"  - {MIG}\n---\n\n# {rid}\n\n{body}{extra}"
     )
-    (root / "docs/wip/changes" / f"{rid}.md").write_text(text, encoding="utf-8")
+    (root / "docs/changes" / f"{rid}.md").write_text(text, encoding="utf-8")
 
 
 GATE = {
@@ -78,7 +78,7 @@ def _applied(outcome_sha: str, module_sha: str = MODULE_SHA) -> str:
 
 def _gate(root: Path, rid: str, computed: str, outcome: bool = True, verdict: str = "GO") -> str:
     """The gate report and (for a full change) the shipped outcome; returns the outcome sha."""
-    path = root / "docs/wip/changes" / f"{rid}.gate.json"
+    path = root / "docs/changes" / f"{rid}.gate.json"
     path.write_text(json.dumps({"computed_class": computed, **GATE}), encoding="utf-8")
     if not outcome:
         return ""
@@ -125,7 +125,7 @@ def test_a_measured_change_is_revised_only_after_a_newer_prediction(tmp_path: Pa
     root = _repo(tmp_path)
     sections: dict = {s: DONE[s] for s in cg.PRE_BUILD_STEPS}
     _record(root, "0099_x", "full", sections)
-    gate = root / "docs/wip/changes/0099_x.gate.json"
+    gate = root / "docs/changes/0099_x.gate.json"
     gate.write_text(json.dumps({"computed_class": "full", "measured_at": "2026-10-18T08:00:00"}))
     why = cg.check_edit(root, [MIG])
     assert len(why) == 2 and "new prediction" in why[0] and "new acceptance" in why[1]
@@ -144,7 +144,7 @@ def test_a_measured_change_is_revised_only_after_a_newer_prediction(tmp_path: Pa
 def test_a_measured_change_guards_its_paths_against_another_records_edit(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     _record(root, "0099_x", "full", {s: DONE[s] for s in cg.PRE_BUILD_STEPS})
-    gate = root / "docs/wip/changes/0099_x.gate.json"
+    gate = root / "docs/changes/0099_x.gate.json"
     gate.write_text(json.dumps({"computed_class": "full", "measured_at": "2026-10-18T08:00:00"}))
     _record(root, "hook_y", "full", {s: DONE[s] for s in cg.PRE_BUILD_STEPS})  # ready, unmeasured
     problems = cg.check_edit(root, [MIG])
@@ -166,7 +166,7 @@ def test_a_landed_record_no_longer_opens_the_path(tmp_path: Path) -> None:
 
 def _measured_with_another_ready(root: Path, status: str) -> None:
     _record(root, "0099_x", "full", {s: DONE[s] for s in cg.PRE_BUILD_STEPS}, status=status)
-    gate = root / "docs/wip/changes/0099_x.gate.json"
+    gate = root / "docs/changes/0099_x.gate.json"
     gate.write_text(json.dumps({"computed_class": "full", "measured_at": "2026-10-18T08:00:00"}))
     _record(root, "hook_y", "full", {s: DONE[s] for s in cg.PRE_BUILD_STEPS})
 
@@ -538,7 +538,7 @@ def test_a_review_keeps_the_4a_budget(tmp_path: Path, review: str, problem) -> N
     The first read under it used 128,701 tokens against a 40k budget (2026-10-27)."""
     root = _repo(tmp_path)
     _record(root, "0099_x", "full", {**DONE, "8": review})
-    rec = cg.parse_record(root / "docs/wip/changes/0099_x.md")
+    rec = cg.parse_record(root / "docs/changes/0099_x.md")
     assert rec is not None
     found = cg.review_budget_problems(rec)
     if problem is None:
@@ -554,7 +554,7 @@ def test_every_record_in_the_repo_keeps_the_review_budget() -> None:
 def _problems(tmp_path: Path, body: str) -> list:
     root = _repo(tmp_path)
     _record(root, "0099_x", "full", {**DONE, "8": body})
-    rec = cg.parse_record(root / "docs/wip/changes/0099_x.md")
+    rec = cg.parse_record(root / "docs/changes/0099_x.md")
     assert rec is not None
     return cg.review_budget_problems(rec)
 
@@ -621,7 +621,7 @@ def _extension_repo(tmp_path: Path, *, with_record: bool) -> Path:
     """An extension's checkout: its own gate config and records, no copy of the gate module."""
     root = tmp_path / "ext"
     (root / "config").mkdir(parents=True)
-    (root / "docs/wip/changes").mkdir(parents=True)
+    (root / "docs/changes").mkdir(parents=True)
     (root / EXT).parent.mkdir(parents=True)
     (root / EXT).write_text("x = 1\n", encoding="utf-8")
     config = json.loads((REPO / cg.CONFIG_PATH).read_text(encoding="utf-8"))
@@ -629,7 +629,7 @@ def _extension_repo(tmp_path: Path, *, with_record: bool) -> Path:
     (root / cg.CONFIG_PATH).write_text(json.dumps(config), encoding="utf-8")
     if with_record:
         body = "".join(f"## {k}. step\n\n{v}\n\n" for k, v in sorted(DONE.items()))
-        (root / "docs/wip/changes/ext_change.md").write_text(
+        (root / "docs/changes/ext_change.md").write_text(
             "---\nid: ext_change\nclass: full\nstatus: open\nissue: 1\ntouches:\n"
             f"  - {EXT}\n---\n\n# ext_change\n\n{body}",
             encoding="utf-8",
@@ -713,7 +713,7 @@ def test_a_written_change_needs_only_an_open_record_listing_it(tmp_path: Path) -
     assert "no open change record" in why
     _record(root, "0099_x", "full", {s: cg.TODO for s in cg.PRE_BUILD_STEPS})
     assert cg.unrecorded(root, [MIG]) == []
-    gate = root / "docs/wip/changes/0099_x.gate.json"
+    gate = root / "docs/changes/0099_x.gate.json"
     gate.write_text(json.dumps({"computed_class": "full", "measured_at": "2026-10-18T08:00:00"}))
     assert cg.check_edit(root, [MIG]) and cg.unrecorded(root, [MIG]) == []
     _record(root, "0099_x", "full", DONE, status="landed")
@@ -914,7 +914,7 @@ def test_a_base_record_the_change_undoes_covers_nothing(tmp_path: Path, undo: st
     _git(root, "commit", "-qm", "base")
     (root / MIG).parent.mkdir(parents=True)
     (root / MIG).write_text("x = 1\n", encoding="utf-8")
-    rec = root / "docs/wip/changes/0099_x.md"
+    rec = root / "docs/changes/0099_x.md"
     if undo == "deleted":
         rec.unlink()
     elif undo == "touches-emptied":
@@ -965,5 +965,5 @@ def test_the_refusal_names_the_configured_template_and_it_exists() -> None:
 
 def test_without_a_template_key_the_refusal_names_the_records_dir_template() -> None:
     """Common's config has no ``template``: its template stays in its records directory."""
-    reason = cg._unrecorded_reason("x.py", {"records_dir": "docs/wip/changes"})
-    assert "Start one from docs/wip/changes/TEMPLATE.md " in reason
+    reason = cg._unrecorded_reason("x.py", {"records_dir": "docs/changes"})
+    assert "Start one from docs/changes/TEMPLATE.md " in reason

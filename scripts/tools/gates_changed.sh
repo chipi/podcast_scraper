@@ -194,7 +194,7 @@ if [ -n "$md" ]; then
   gate markdownlint make --no-print-directory lint-markdown-files MD_FILES="${md//$'\n'/ }"
   # Each record stamp a commit adds: zoned, and no later than that commit (2026-12-14). Staged
   # stamps are checked by the commit hook against the clock.
-  if [ "$mode" = since ] && printf '%s\n' $md | grep -q '^docs/wip/changes/'; then
+  if [ "$mode" = since ] && printf '%s\n' $md | grep -q '^docs/changes/'; then
     gate record-stamps python3 scripts/hooks/corpus_change_gate_hook.py \
       --range "$(git merge-base "$base" HEAD)..HEAD"
   fi

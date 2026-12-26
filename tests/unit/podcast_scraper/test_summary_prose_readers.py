@@ -1,6 +1,6 @@
 """What an episode shows as its summary (summary_prose D5; the operator, 2026-12-23).
 
-Record: ``docs/wip/changes/summary_prose.md``. "After we deploy batch 4 all summaries everywhere
+Record: ``docs/changes/summary_prose.md``. "After we deploy batch 4 all summaries everywhere
 should stay as they are, BUT after we backfill prose summaries they should simply take over
 everywhere." So every reader shows the stored prose ``summary`` when there is one
 (:func:`~podcast_scraper.summarization.summary_prose.prose_summary`), and otherwise exactly what it

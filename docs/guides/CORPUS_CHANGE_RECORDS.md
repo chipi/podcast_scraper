@@ -4,6 +4,11 @@ One record per change to what the corpus serves, so every change goes through
 [the corpus change method](CORPUS_CHANGE_METHOD.md) step by step. Start from
 [TEMPLATE.md](CORPUS_CHANGE_RECORD_TEMPLATE.md) and name the file after the change (`0031_named_voices_shown.md`).
 
+Records live in `docs/changes/`. Until 2026-12-26 they lived in `docs/wip/changes/`. Docstrings in
+migration modules from that time still cite the old path, because a landed migration's module is
+hashed and recorded on prod, so its text cannot change. Read `docs/wip/changes/<id>.md` there as
+`docs/changes/<id>.md`.
+
 ## Full or light
 
 **Full method:** the change can alter what a listener or reader is shown about what was said and

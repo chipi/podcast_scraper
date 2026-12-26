@@ -1,6 +1,6 @@
 """The staged paths make the summary in its own calls, beside the bullets call (summary_prose D2).
 
-Record: ``docs/wip/changes/summary_prose.md``, the scenario table: ``staged`` and
+Record: ``docs/changes/summary_prose.md``, the scenario table: ``staged`` and
 ``extraction_bundled`` take the summary from the summary call and the bullets from the bullets
 call. Both forms ship (answer 4): one call per form.
 """

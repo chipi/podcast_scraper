@@ -7,7 +7,7 @@ rule, gate or step was added and what failure caused it. The rule for adding an 
 The method was drafted on 2026-10-17 and first applied to the 0030 and 0031 evaluation and to
 0030's go. The first changes built under it were `0031_named_voices_shown` (the 0029 repair, through
 revision B.6), the S7/S8 instrument and the migration outcome hook, each with its record in
-`docs/wip/changes/`.
+`docs/changes/`.
 
 | Version | Date | Change |
 | --- | --- | --- |

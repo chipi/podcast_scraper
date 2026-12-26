@@ -64,7 +64,6 @@ tests/fixtures/multi-run-corpus/
 # references, and WER/bake-off datasets live here untracked. See feedback: never-commit-real-episodes.
 data/eval/datasets/prod_*
 # Real-episode-derived labelled sample (real insight text + corpus paths)
-docs/wip/NER_FP_SAMPLE_LABELLED_2026-06-24.json
 # Throwaway UI verification screenshots (chrome-devtools captures)
 .wip-screenshots/
 # Local prod backup verification (scripts/ops/verify_prod_backup_snapshot.sh)
@@ -94,7 +93,6 @@ metrics/*.jsonl
 metrics/index.html
 
 # Ad-hoc experiment batch log (machine-local; regenerate from your runs if needed)
-docs/wip/_batch_experiment_log.txt
 
 # Agent journal — persistent, machine-local working notes (plans/approaches/logs/
 # decisions) that survive a session clear. Ignore all entries; keep only the README
@@ -283,7 +281,7 @@ wheels/spacy/*.whl
 logs/
 
 # A rows gate's per-key plan inputs, beside its committed .gate.json (0066's is 40 MB)
-docs/wip/changes/*.gate.inputs.json
+docs/changes/*.gate.inputs.json
 
 # pyinfra deploy debug log (transient per `make dgx-deploy` run)
 
@@ -463,3 +461,6 @@ AuthKey_*.p8
 tests/fixtures/**/search/query_log.jsonl
 tests/fixtures/**/users/*/listen.jsonl
 tests/fixtures/**/.viewer/jobs.jsonl
+
+# Working notes: local only, never tracked. Change records live in docs/changes/.
+docs/wip/

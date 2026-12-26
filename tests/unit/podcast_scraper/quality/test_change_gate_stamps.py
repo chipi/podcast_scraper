@@ -8,6 +8,7 @@ be later than the gate report, so a future stamp passed it whatever came first.
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -85,7 +86,7 @@ def _repo(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
     (root / "config").mkdir(parents=True)
     shutil.copy(REPO / cg.CONFIG_PATH, root / cg.CONFIG_PATH)
-    (root / "docs/wip/changes").mkdir(parents=True)
+    (root / "docs/changes").mkdir(parents=True)
     _git(root, "init", "-q")
     _git(root, "config", "user.email", "t@example.com")
     _git(root, "config", "user.name", "t")
@@ -105,7 +106,7 @@ def _hook(root: Path, *args: str) -> subprocess.CompletedProcess:
 
 def test_the_commit_hook_refuses_a_staged_stamp_from_the_future(tmp_path: Path) -> None:
     root = _repo(tmp_path)
-    rec = root / "docs/wip/changes/0099_x.md"
+    rec = root / "docs/changes/0099_x.md"
     rec.write_text("## 4. Prediction\n\nDated: 2999-01-01T00:00Z\n", encoding="utf-8")
     _git(root, "add", str(rec))
     out = _hook(root, "--staged")
@@ -115,7 +116,7 @@ def test_the_commit_hook_refuses_a_staged_stamp_from_the_future(tmp_path: Path) 
 
 def test_the_commit_hook_refuses_a_staged_stamp_without_a_zone(tmp_path: Path) -> None:
     root = _repo(tmp_path)
-    rec = root / "docs/wip/changes/0099_x.md"
+    rec = root / "docs/changes/0099_x.md"
     rec.write_text("## 4. Prediction\n\nDated: 2026-12-14\n", encoding="utf-8")
     _git(root, "add", str(rec))
     out = _hook(root, "--staged")
@@ -124,7 +125,7 @@ def test_the_commit_hook_refuses_a_staged_stamp_without_a_zone(tmp_path: Path) -
 
 def test_the_commit_hook_passes_a_stamp_read_from_the_clock(tmp_path: Path) -> None:
     root = _repo(tmp_path)
-    rec = root / "docs/wip/changes/0099_x.md"
+    rec = root / "docs/changes/0099_x.md"
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
     rec.write_text(f"## 4. Prediction\n\nDated: {now}\n", encoding="utf-8")
     _git(root, "add", str(rec))
@@ -135,7 +136,7 @@ def test_the_commit_hook_passes_a_stamp_read_from_the_clock(tmp_path: Path) -> N
 def test_a_range_check_refuses_a_stamp_later_than_the_ranges_last_commit(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     base = _git(root, "rev-parse", "HEAD").strip()
-    rec = root / "docs/wip/changes/0099_x.md"
+    rec = root / "docs/changes/0099_x.md"
     rec.write_text("Dated: 2026-12-14T11:06Z\n", encoding="utf-8")
     _git(root, "add", str(rec))
     when = {"GIT_AUTHOR_DATE": "2026-12-14T11:07:18+00:00"}
@@ -152,7 +153,7 @@ def test_a_range_check_refuses_a_stamp_later_than_the_ranges_last_commit(tmp_pat
 def test_a_range_check_refuses_a_zoneless_stamp_the_range_leaves(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     base = _git(root, "rev-parse", "HEAD").strip()
-    rec = root / "docs/wip/changes/0099_x.md"
+    rec = root / "docs/changes/0099_x.md"
     rec.write_text("Dated: 2026-12-14T17:00\n", encoding="utf-8")
     _git(root, "add", str(rec))
     _git(root, "commit", "-q", "-m", "zoneless", env={"GIT_AUTHOR_DATE": "2026-12-14T18:00:00Z"})
@@ -166,7 +167,7 @@ def test_a_range_check_passes_a_stamp_a_later_commit_in_it_corrected(tmp_path: P
     # (ba6406897's 0080 record, fixed by a63823bf1; 2026-12-15).
     root = _repo(tmp_path)
     base = _git(root, "rev-parse", "HEAD").strip()
-    rec = root / "docs/wip/changes/0099_x.md"
+    rec = root / "docs/changes/0099_x.md"
     rec.write_text("Dated: 2026-12-14T17:00\n", encoding="utf-8")
     _git(root, "add", str(rec))
     _git(root, "commit", "-q", "-m", "zoneless", env={"GIT_AUTHOR_DATE": "2026-12-14T18:00:00Z"})
@@ -183,16 +184,17 @@ def _moved_records_repo(tmp_path: Path) -> tuple[Path, Path]:
     root = _repo(tmp_path)
     # The hook asks for renames itself; a user's diff.renames=false must not bring the bug back.
     _git(root, "config", "diff.renames", "false")
-    old = root / "docs/wip/changes/0099_x.md"
-    old.write_text("## 4. Prediction\n\nDated: 2026-11-01T10:00\n", encoding="utf-8")
-    _git(root, "add", str(old))
-    _git(root, "commit", "-q", "-m", "an old record")
     config = root / cg.CONFIG_PATH
-    config.write_text(
-        config.read_text(encoding="utf-8").replace('"docs/wip/changes"', '"docs/changes"'),
-        encoding="utf-8",
-    )
-    (root / "docs/changes").mkdir(parents=True)
+    settings = json.loads(config.read_text(encoding="utf-8"))
+    settings["records_dir"] = "docs/wip/changes"
+    config.write_text(json.dumps(settings), encoding="utf-8")
+    old = root / "docs/wip/changes/0099_x.md"
+    old.parent.mkdir(parents=True)
+    old.write_text("## 4. Prediction\n\nDated: 2026-11-01T10:00\n", encoding="utf-8")
+    _git(root, "add", str(old), str(config))
+    _git(root, "commit", "-q", "-m", "an old record")
+    settings["records_dir"] = "docs/changes"
+    config.write_text(json.dumps(settings), encoding="utf-8")
     _git(root, "mv", "docs/wip/changes/0099_x.md", "docs/changes/0099_x.md")
     _git(root, "add", str(config))
     return root, root / "docs/changes/0099_x.md"

@@ -40,7 +40,7 @@ def _repo(tmp_path: Path, extra: tuple = ()) -> Path:
     config = json.loads((REPO / cg.CONFIG_PATH).read_text(encoding="utf-8"))
     config["content_code"] = list(config["content_code"]) + list(extra)
     (root / cg.CONFIG_PATH).write_text(json.dumps(config), encoding="utf-8")
-    (root / "docs/wip/changes").mkdir(parents=True)
+    (root / "docs/changes").mkdir(parents=True)
     return root
 
 

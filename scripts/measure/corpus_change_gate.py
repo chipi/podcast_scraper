@@ -3,7 +3,7 @@
 
     python scripts/measure/corpus_change_gate.py --migration 0031_named_voices_shown \\
         --clone <snapshot clone> --work <empty dir for the copy> \\
-        --out docs/wip/changes/0031_named_voices_shown.gate.json
+        --out docs/changes/0031_named_voices_shown.gate.json
 
 The clone is never written: it is copied to ``--work``, the scoreboard is taken on the clone, the
 migration is applied to the copy alone (nothing else from the registry), its ``verify`` is read, the
