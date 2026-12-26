@@ -1,13 +1,13 @@
 ---
-id: segment_speakers_follow_credit   # a draft; the migration number comes from the database session
+id: 0090_segment_speakers_follow_credit
 class: full
 status: open
 issue: none (database's ask, 2026-12-26, batch 4 item A16 4e)
 touches:
-  - src/podcast_scraper/upgrade/migrations/mNNNN_segment_speakers_follow_credit.py
+  - src/podcast_scraper/upgrade/migrations/m0090_segment_speakers_follow_credit.py
 ---
 
-# Segments stop naming a speaker whom no quote of the item credits any more
+# 0090: segments stop naming a speaker whom no quote of the item credits any more
 
 Method: [CORPUS_CHANGE_METHOD.md](../guides/CORPUS_CHANGE_METHOD.md) §4. Every section is filled
 before the step after it starts. A skipped step is written `MISSED: <what and why>`, and it counts
@@ -17,7 +17,9 @@ Class: full. The change would write `segments.speaker_id` of served items and th
 rows cut from them, which a listener sees (the transcript's speaker per segment, a search hit's
 speakers). The gate report decides the class at step 7.
 
-Status: §1 and §2 are filled. §3 onwards is not started, and no module exists.
+Status: §1 to §3 are filled. §3 finds no loss for the change to recover, and the change would
+remove a speaker that every stored name agrees with. §4 waits on the database session's call
+whether to go on (§3, "The call"). No module exists.
 
 ## 1. Intake
 
@@ -119,7 +121,76 @@ Open for §3 and the reader, not decided here:
 
 ## 3. Diagnosis by loss
 
-_TODO_
+Read 2026-12-26 on `rhx_clone_rebuild4`, read-only, as `corpus_ro`. Scripts in the ingestion
+session's scratchpad, `item82/`: `q4e_s4.py` (segments, chunks, the writer's derivation replayed,
+61440) and `q4e_s4b.py` (labels against entities).
+
+**What a listener sees today, per surface.** Re-checked on this branch (84ae14276) for the readers
+below; the other rows are 0083's table (§3 of its record), whose lines this change does not move.
+
+| Surface | Reads `segments.speaker_id`? | Today, for the 502 segments | If 0090 applied |
+| --- | --- | --- | --- |
+| Transcript text and turn names (`intents.shown_speakers`, `db/intents.py:1175`; the snippet readers at `:298-302` and `:440-444`) | Yes: the canonical's decided display name, else the segment's `speaker_label` | The display name, which equals the label (all 5, below) | The label: the same text |
+| `item_segments`' `speaker` (`db/intents.py:2183-2184`, the canonical's natural id) | Yes | `person:…` of the bound entity's canonical | NULL |
+| `search_chunks.speakers` and a search hit's speakers, and a speaker filter | Yes (`db/search_chunks_writer.py:103`, `:111-120`) | The person, on 74 chunks | Gone from 74 chunks; 30 of them hold no speaker after |
+| Served raw transcript entries (`db/transcript_segments.py:40`) | No: label, voice type, role, voice id | — | — |
+| `turns` sidecar | No: Common `m0076_turns_from_rows` reads `speaker_label` and `voice_id` (0083 §3) | — | — |
+| Person pages' quotes, person tools, projections (`db/graph.py`, `db/projections.py`, the person intents) | No: they read `evidence.speaker_id` (0083 §3) | No quote credits the person in these items, so none lists a quote | — |
+| `person_roles` and `item_entities` (`contributes_to`, `mentions`) | No: written by the KG import (`db/importers/corpus_kg.py:1-30`, `:283-:306`) from the item's KG file | The person is `host` in `person_roles` in all 4 items; `contributes_to` with `role: host` in 194, 221 and 486; `mentions` in all 4. No migration receipt wrote any of them | Unchanged: they are the KG's, not derived from segments, and 0090 does not write them |
+
+**Is any of the 5 bindings wrong?** The rows give no sign of it. For every one of the 5 voices:
+
+- the voice carries one label;
+- the bound entity's stored label equals the segment label;
+- its canonical's label equals the segment label;
+- the newest identity build's display name for that canonical equals the segment label;
+- the item's KG makes the same person a host of the item (`person_roles` `host` in all 4 items,
+  the bound entity's own id; `item_entities` `contributes_to` with `role: host` in 194, 221 and
+  486). Script `q4e_s4c.py`.
+
+| Item | Voice | How the credit left | What that says about this voice |
+| --- | --- | --- | --- |
+| 194 | SPEAKER_00 | 0072 re-credited 65 quotes of the item's other voices to none; 0074 removed 4 quotes that span two voices | 0072's list judged other voices; this voice is not on it. 0074 judges a quote's span, not its speaker |
+| 221 | SPEAKER_02 | 0072 re-credited 22 quotes of other voices to entity 5282; 0074 removed 1 | The same |
+| 486 | SPEAKER_01, SPEAKER_03 | 0074 removed 1 | The same |
+| 2553 | SPEAKER_09 | 0074 removed 1 | 0049's reviewed list renamed this voice to today's label (role host) |
+
+So the stale bindings cost a listener nothing that the rows can show. Search finds the person where
+the label, the entity and the display name all say the person speaks. The change would remove that
+on 74 chunks, and the transcript would show the same name with no person behind it. What the change
+buys is agreement with the writer's rule: a fresh GI write of these items would clear the same 502
+segments (`db_write.py:390`).
+
+**The three points left open in §2, settled:**
+
+- Keep the label: yes. db_write keeps `speaker_label` and writes only `speaker_id`
+  (`db_write.py:390-:406`), and `shown_speakers` falls back to the label. So the transcript text
+  would not change. That is why the change shows a listener no gain: the name stays and only its
+  link goes.
+- Scope, only the receipted items: yes. The corpus-wide count (§2) finds the same 5 voices with or
+  without the receipt condition, so the condition changes nothing today. It keeps a future run from
+  unbinding a voice whose binding came by a route these receipts don't explain.
+- Item 2553's entity 61440: it is a person whose canonical is 61377. Importer rule merges joined it
+  there (identity_changes, nine `merge` rows, `rule`, `accepted`, 2026-12-08 to 12-21), after the
+  binding was written. db_write would bind the canonical (`db_write.py:385`, `canonical.get(...)`).
+  So the binding to a non-canonical id is older than the merges. No quote of 2553 credits 61377 or
+  anything resolving to it. Comparing by canonical selects the voice either way; 61440 is bound in
+  4 items.
+
+**The writer's rule itself.** db_write binds only quote speakers because those are the only ids it
+holds for the item: it gets `entity_ids` from the GI file's quote speakers (`db_write.py:315`). No
+record I found says that an unquoted named voice must stay unbound. Corpus-wide, 648 named voices
+in 556 items are unbound and unquoted today. That is the state this change would put the 5 into.
+
+**The call** (for the database session, before §4):
+
+- (a) Go on with 0090. The 502 segments and 74 chunks lose the person, and the rows agree with the
+  writer's rule.
+- (b) Withdraw 0090 and record the 5 as consistent with their labels.
+- (c) The other direction, as its own change: whether a named voice should carry its person when no
+  quote credits it (the 648). That is a rule question, not this record's.
+
+§4 is not written until the call is made.
 
 ## 4. Prediction
 
