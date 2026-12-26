@@ -103,7 +103,8 @@ schema 0042), with 0089 applied for real as run 134 (Database, 2026-12-26 12:50Z
 | --- | ---: |
 | `insights` rows | 177,077 |
 | with a `grounding_confidence` | 173,852 |
-| `insight_support` rows, `nli_score` NULL | 344,566, 0 NULL |
+| `insight_support` rows | 344,566 |
+| `insight_support` rows with `nli_score` NULL | 0 |
 | grounded, value equal to the max of its rows' `nli_score` | 173,782 |
 | grounded, value above that max (to lower) | 69 |
 | grounded, value below that max | 0 |
@@ -151,6 +152,49 @@ answered: 0.
 - **Served reads** (§1's list): each reads the column at request time, so they change with it.
   Nothing is stored from them.
 
+**Rows added by the step-5 read (2026-12-26),** from the same read of `g90` (`r95_list.py`,
+`r95_floor.py`, scratchpad):
+
+- **The frozen list:** `0095_grounding_confidence_from_support.list.json`, beside this record. For
+  each of the 70: its id, the value before, the predicted value after (NULL for the ungrounded
+  one), its band before and after by its own file's floor, whether it has a search-index row, and
+  its GI file's `grounding_nli_min`. Bar 1 matches by id against this list.
+- **The band, by each file's floor:** 61 of the 70 are in a GI file that sets `grounding_nli_min`,
+  all at 0.75; the other 9 set none, and band table v1's floor when absent is also 0.75
+  (`grounding_bands.v1.json`). So the band table above holds with the files' own floors. Each cell's
+  ids are in the list. The 19 high-to-high and 7 moderate-to-moderate insights keep their band,
+  but their value still falls. The ungrounded one goes from low (0.75) to insufficient.
+- **The search index:** Common's `index_rows_from_rows` makes one insight row per insight that
+  public's `insight_shown` passes (admin view) and that has text. 69 of the 70 have one, and the
+  ungrounded insight has none (it has no supporting quote). Predicted: 69 index rows get the new
+  value by a targeted update, and no other row moves, including the rows of the other 177,007
+  insights.
+- **Explore's `min_confidence`:** there is no default; with none given, nothing is filtered. At a
+  caller's threshold of 0.90, 38 of the 69 drop out (33 high to moderate, 5 high to low). At 0.80,
+  10 drop out (5 high to low, 5 moderate to low).
+- **Must not move, by name:** g90's 87 corpus tables with their row counts are in the list
+  (`tables_on_g90`). Every one keeps its digest except `insights` (the 70 values) and
+  `migration_receipts`, which gains exactly 70 rows (2,462,630 to 2,462,700). In `insights`,
+  every column other than `grounding_confidence` keeps its value on all 177,077 rows. The GI
+  file rebuilt from rows changes only on the 70 insights' nodes.
+- **Bar 3's artefact:** m0095's `verify_rows`, an SQL assertion over all 177,077 insights (every
+  grounded insight with a scored support row holds the max, and no ungrounded insight holds a
+  value), run in the apply's transaction and read in the gate report.
+- **Bar 6's artefacts:** `tests/integration/upgrade/test_m0095_grounding_confidence_from_support.py`,
+  red before the module, and the step-8 `make ci-fast` log. Tests by name:
+  `test_a_stale_value_gets_the_max_of_its_rows`, `test_an_ungrounded_value_is_emptied`,
+  `test_a_value_that_holds_the_max_is_not_written`, `test_verify_refuses_a_value_off_the_rule`,
+  `test_undo_restores_the_values`, `test_a_second_apply_is_refused`,
+  `test_it_refuses_without_0089_applied`.
+
+**Step-8 spot checks added by the step-5 read:**
+
+1. `insight:0e8824891d9e34d8` is NULL after, and its `grounded` is still false.
+2. One of the 5 high-to-low insights: the value after equals the max of its current `nli_score`
+   rows, read by id. Also one of the 19 high-to-high insights, whose value still changed.
+3. m0095 refuses to run on a clone without 0089 applied
+   (`test_it_refuses_without_0089_applied`).
+
 **Not predicted:** prod's count (12 more GI files there, so more rows after 0089); the writer's
 re-sync question (§3 (b)); how the ungrounded value arose (§3 (c)).
 
@@ -170,7 +214,28 @@ re-sync question (§3 (b)); how the ungrounded value arose (§3 (c)).
 
 ## 5. Acceptance
 
-_TODO_
+**First read, 2026-12-26** (a fresh step-5 agent, 4 minutes, at 7523d4dbf):
+
+```text
+REVIEW 0095_grounding_confidence_from_support  2026-12-26  commit 7523d4dbf  reviewer fresh step-5 agent  minutes 4
+Rows to add to the prediction:
+1. Split the "insight_support rows, nli_score NULL" row into two rows.
+2. The frozen list of the 70 ids as an artefact, each with its before and predicted after value.
+3. The band moves by id per before/after cell, the unchanged-band cells included.
+4. Whether any of the 70 files sets grounding_nli_min: a yes/no row with the count.
+5. Search index: an integer for index rows per changed insight; the other 177,007 do not move;
+   whether the ungrounded one has an index row.
+6. Must not move by table name with row counts; insights' other columns; receipts exactly +70;
+   the GI file from rows for unchanged insights.
+7. Explore's min_confidence: the count of the 70 crossing the default, or state the default.
+8. Named artefacts for bars 3 and 6.
+Spot checks: the ungrounded one NULL and still not grounded; one high-to-low and one high-to-high
+by id; m0095 refuses without 0089.
+```
+
+(Condensed from the reviewer's 10 lines; every row is kept.) All 8 rows and the 3 spot checks are
+added to §4 above; none is removed. Not "complete", so **step 5 is not done**: no content code
+until a read answers "complete".
 
 ## 6. Build
 

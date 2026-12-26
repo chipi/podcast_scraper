@@ -1,0 +1,917 @@
+{
+ "clone": "g90",
+ "read": "2026-12-26",
+ "insights": [
+  {
+   "insight": "insight:00411ebdcada2a99",
+   "before": 0.94,
+   "after": 0.91,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": []
+  },
+  {
+   "insight": "insight:0165260c903c525a",
+   "before": 0.95,
+   "after": 0.9,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:0943623e9724d605",
+   "before": 0.9,
+   "after": 0.85,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:096a141833d04a27",
+   "before": 0.93,
+   "after": 0.87,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:09e711cb161127f1",
+   "before": 1.0,
+   "after": 0.9,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:0d5120150e7ab451",
+   "before": 0.95,
+   "after": 0.92,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:0d57abe337150e36",
+   "before": 0.85,
+   "after": 0.79,
+   "band_before": "moderate",
+   "band_after": "low",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:0e8824891d9e34d8",
+   "before": 0.75,
+   "after": null,
+   "band_before": "low",
+   "band_after": "insufficient",
+   "index_row": false,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:134ffb367970bb5e",
+   "before": 0.9,
+   "after": 0.85,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:13aedb28396a811e",
+   "before": 0.96,
+   "after": 0.94,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": []
+  },
+  {
+   "insight": "insight:181278e821a3d6f2",
+   "before": 0.9,
+   "after": 0.88,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:1deeb97600885d88",
+   "before": 0.87,
+   "after": 0.85,
+   "band_before": "moderate",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:1ffc7ddf09ebb402",
+   "before": 0.81,
+   "after": 0.77,
+   "band_before": "moderate",
+   "band_after": "low",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:224218acb6c26bce",
+   "before": 0.95,
+   "after": 0.9,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:26129d01ff46feea",
+   "before": 0.9,
+   "after": 0.85,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:2e58138b27f20557",
+   "before": 0.95,
+   "after": 0.93,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:2f80456fd388a553",
+   "before": 0.9,
+   "after": 0.8,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:37ae0e7dd6b5199c",
+   "before": 0.9,
+   "after": 0.75,
+   "band_before": "high",
+   "band_after": "low",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:3cb047833baf417b",
+   "before": 0.9,
+   "after": 0.8,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:3daf580623b8f5a3",
+   "before": 0.95,
+   "after": 0.85,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:3e48802e8238ca19",
+   "before": 0.93,
+   "after": 0.89,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:41bc9c148f69c53d",
+   "before": 0.83,
+   "after": 0.8,
+   "band_before": "moderate",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": []
+  },
+  {
+   "insight": "insight:4ff38ae70f2363d4",
+   "before": 0.9,
+   "after": 0.8,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:50aadc9d5fdcce57",
+   "before": 0.9,
+   "after": 0.85,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:53db8e8db5a071d4",
+   "before": 0.85,
+   "after": 0.8,
+   "band_before": "moderate",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:55181790f0aa9907",
+   "before": 0.9,
+   "after": 0.85,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:55a363dac72c18c2",
+   "before": 0.8,
+   "after": 0.75,
+   "band_before": "moderate",
+   "band_after": "low",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:588504793345fdf9",
+   "before": 0.97,
+   "after": 0.83,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:5cb3ad6107c31298",
+   "before": 0.9,
+   "after": 0.85,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:6c1134a5c0ff6e02",
+   "before": 0.8,
+   "after": 0.75,
+   "band_before": "moderate",
+   "band_after": "low",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:72db3ca48ec2956f",
+   "before": 0.95,
+   "after": 0.85,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:7971ce921a6fad09",
+   "before": 0.97,
+   "after": 0.95,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": []
+  },
+  {
+   "insight": "insight:7a136dfbd06ccaee",
+   "before": 0.93,
+   "after": 0.88,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:7c1b69650d30a165",
+   "before": 0.95,
+   "after": 0.92,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:7d47e92aa186bde1",
+   "before": 0.9,
+   "after": 0.85,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:89738998162c46b0",
+   "before": 0.95,
+   "after": 0.78,
+   "band_before": "high",
+   "band_after": "low",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": []
+  },
+  {
+   "insight": "insight:8e467bf7dc57787f",
+   "before": 0.96,
+   "after": 0.9,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:925a0ab540ee50c3",
+   "before": 0.91,
+   "after": 0.88,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:a04cf3311643ad7f",
+   "before": 0.89,
+   "after": 0.78,
+   "band_before": "moderate",
+   "band_after": "low",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:a2af37a3d7e58fb1",
+   "before": 0.9,
+   "after": 0.8,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:a530841f1d7ef4b2",
+   "before": 0.91,
+   "after": 0.87,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:a5ec8d8f402f9570",
+   "before": 0.89,
+   "after": 0.87,
+   "band_before": "moderate",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": []
+  },
+  {
+   "insight": "insight:aa7cc753cdd23fe2",
+   "before": 0.87,
+   "after": 0.83,
+   "band_before": "moderate",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:b08caf036b6926fa",
+   "before": 0.95,
+   "after": 0.93,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:b36b397ecece5f90",
+   "before": 0.95,
+   "after": 0.9,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:b7a770c2a3ec9865",
+   "before": 0.95,
+   "after": 0.9,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:b8e3cfeb0663982f",
+   "before": 0.9,
+   "after": 0.75,
+   "band_before": "high",
+   "band_after": "low",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:baa456ffa866d303",
+   "before": 0.95,
+   "after": 0.9,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": []
+  },
+  {
+   "insight": "insight:bb49c4848b428760",
+   "before": 0.9,
+   "after": 0.8,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:bc0686ce2a0d4e63",
+   "before": 0.9,
+   "after": 0.85,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:c0d9f30bf0e8f139",
+   "before": 0.9,
+   "after": 0.88,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:c5f90e28c69fc095",
+   "before": 0.9,
+   "after": 0.85,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:cab227d6d87ec73e",
+   "before": 0.96,
+   "after": 0.94,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:cad94bffb03b161a",
+   "before": 0.94,
+   "after": 0.89,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:cd060aab55348f66",
+   "before": 1.0,
+   "after": 0.9,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:d2431c35001cff34",
+   "before": 0.9,
+   "after": 0.85,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:d31405e36567d063",
+   "before": 0.95,
+   "after": 0.9,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:dafaf65ad089b550",
+   "before": 0.94,
+   "after": 0.86,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:db574fe3dea4776e",
+   "before": 0.9,
+   "after": 0.88,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:dd0b037c517fa183",
+   "before": 0.85,
+   "after": 0.8,
+   "band_before": "moderate",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:e3d7397ed59e2e91",
+   "before": 0.92,
+   "after": 0.9,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:e426259e9347d743",
+   "before": 0.86,
+   "after": 0.83,
+   "band_before": "moderate",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:e4f01072042ef9a0",
+   "before": 0.95,
+   "after": 0.92,
+   "band_before": "high",
+   "band_after": "high",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:e4f51acdcb3d6dc8",
+   "before": 0.9,
+   "after": 0.75,
+   "band_before": "high",
+   "band_after": "low",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:e885239172e9b36a",
+   "before": 0.94,
+   "after": 0.89,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:ed4b7ef7e1cc7f96",
+   "before": 0.93,
+   "after": 0.75,
+   "band_before": "high",
+   "band_after": "low",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": []
+  },
+  {
+   "insight": "insight:f1736ecafdb2817d",
+   "before": 0.92,
+   "after": 0.87,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:f46301d50d28947a",
+   "before": 0.9,
+   "after": 0.8,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": []
+  },
+  {
+   "insight": "insight:f6effd15b0a8a74a",
+   "before": 0.9,
+   "after": 0.8,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  },
+  {
+   "insight": "insight:fcd3b4d66609803e",
+   "before": 0.95,
+   "after": 0.87,
+   "band_before": "high",
+   "band_after": "moderate",
+   "index_row": true,
+   "gi_files": 1,
+   "file_floor": [
+    0.75
+   ]
+  }
+ ],
+ "tables_on_g90": {
+  "alembic_version": 1,
+  "assets": 10053,
+  "audio_fingerprints": 3140,
+  "canonical_insight_id_history": 0,
+  "canonical_insight_ids": 191,
+  "canonical_insight_members": 766,
+  "canonical_insights": 382,
+  "cluster_builds": 2,
+  "cluster_events": 204,
+  "cluster_id_history": 1214,
+  "cluster_ids": 17156,
+  "cluster_links": 0,
+  "cluster_members": 49354,
+  "cluster_reach": 20834,
+  "cluster_registry_seeds": 0,
+  "clusters": 20834,
+  "content_items": 8186,
+  "corpus_incidents": 538,
+  "corpus_meta": 19,
+  "corpus_migrations": 23,
+  "corpus_revision": 1,
+  "documents": 19511,
+  "documents_retired": 36,
+  "embeddings": 793649,
+  "enrichment_builds": 20,
+  "enrichment_outputs": 39965,
+  "enrichment_runs": 13,
+  "entities": 157181,
+  "entity_identifiers": 0,
+  "entity_item_counts": 224658,
+  "entity_pairs": 30858,
+  "entity_type_counts": 234618,
+  "entity_weeks": 299846,
+  "evidence": 344566,
+  "identity_builds": 9,
+  "identity_changes": 60105,
+  "identity_clusters": 932925,
+  "identity_members": 962061,
+  "index_fingerprints": 4075,
+  "ingestion_runs": 10415,
+  "insight_attribution": 135402,
+  "insight_mentions": 1802062,
+  "insight_support": 344566,
+  "insights": 177077,
+  "item_entities": 180615,
+  "item_nodes": 180405,
+  "item_sidecars": 23810,
+  "job_leases": 0,
+  "jobs": 22,
+  "migration_receipts": 2462630,
+  "migration_runs": 57,
+  "news_recheck": 0,
+  "news_recheck_sources": 0,
+  "nli_scores": 0,
+  "parked_items": 2,
+  "person_rankings": 5664,
+  "person_roles": 37532,
+  "podcast_ad_maps": 3960,
+  "podcast_word_timings": 2756,
+  "processing_manifests": 9081,
+  "processing_stages": 0,
+  "projection_builds": 2,
+  "run_item_outcomes": 7916,
+  "schema_history": 42,
+  "search_chunks": 135554,
+  "search_queries": 36,
+  "segments": 6391111,
+  "segments_p00": 382855,
+  "segments_p01": 404290,
+  "segments_p02": 422277,
+  "segments_p03": 417683,
+  "segments_p04": 350104,
+  "segments_p05": 397904,
+  "segments_p06": 421396,
+  "segments_p07": 410054,
+  "segments_p08": 387118,
+  "segments_p09": 468795,
+  "segments_p10": 398817,
+  "segments_p11": 312915,
+  "segments_p12": 442990,
+  "segments_p13": 396733,
+  "segments_p14": 351394,
+  "segments_p15": 425786,
+  "source_events": 9373,
+  "sources": 100,
+  "topic_relations": 699518,
+  "topic_speakers": 132220
+ }
+}
