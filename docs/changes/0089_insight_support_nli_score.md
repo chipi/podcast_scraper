@@ -332,6 +332,39 @@ backups.
 - The INFO re-run logged 38,994 `0089 not written` lines: 38,595 `no_insight_row` and 399
   `no_support_row`, as the gate counts.
 
+**Bars 3 and 4: apply, dump, second apply and undo on `g89` (2026-12-26, Database).** At
+7be94419a, with the same `--corpus-dir` (`scratchpad run29/check/check0089.json`, 84 tables
+digested):
+
+- **Apply** (run 129): ok, 344,566 receipts, verify ok ("every support row holds its edge's score
+  (344566 scored)"). The counts equal the gate's. Only `insight_support` moved by digest, and its
+  other columns are equal. `nli_score` NULL went from 344,566 to 0 of 344,566.
+- **The dump:** every row's score, 344,566 rows (`run29/check/scores_0089.tsv`, sha256
+  `75a25ef9d4e7…`), for Eval to diff against its derivation.
+- **Second apply:** refused, `RowsRefused`, "0089_insight_support_nli_score is applied already".
+- **Undo** (run 131): ok, 344,566 receipts. `nli_score` NULL is back to 344,566 of 344,566.
+
+**After the undo, 8 projection tables differ from before.** They are `projection_builds`,
+`cluster_reach`, `entity_item_counts`, `entity_type_counts`, `entity_weeks`, `person_rankings`,
+`topic_relations` and `topic_speakers`.
+
+- **Why:** the generic undo drops every projections build and builds one again
+  (`upgrade/rows.py:811-832`, rebuilt at `1453-1457`), the pattern 0087's §7 recorded and the operator accepted on
+  2026-12-24.
+- **The control** (`scratchpad run29/control/control0089.json`). On `g89`, each build's 7 tables
+  were compared by content with `build_id` left out:
+
+  | Step | Builds | All 7 tables |
+  | --- | --- | --- |
+  | a fresh build on the same data | 31 against 32 | equal |
+  | 0089 applied (run 132), then a build | 32 against 33 | equal |
+  | 0089's undo (run 133), and its rebuild | 33 against 34 | equal |
+
+  So the builder is deterministic on the same data, and 0089's apply and undo move no projection.
+- **Not measured:** the content of the build the check's undo dropped, so the before-and-after
+  of run 131 is compared by digest only. `projection_builds` itself, its `stats` and timestamps,
+  is compared only by the table digest.
+
 **Prod's count.** Prod's report of 380,821 scored edges is 2,745 under the 383,566 measured
 here. How Prod counted is not known.
 
