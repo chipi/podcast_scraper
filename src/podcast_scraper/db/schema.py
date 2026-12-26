@@ -1271,6 +1271,9 @@ insight_support = Table(
     Column("insight_id", BigInteger, nullable=False),
     Column("evidence_id", BigInteger, nullable=False),
     Column("ord", Integer, nullable=False),
+    # corpus_0042: the quote's support score GI wrote on its SUPPORTED_BY edge (batch 4 item A7);
+    # NULL until the backfill (m0089) or a writer that carries it fills the row.
+    Column("nli_score", REAL, nullable=True),
     PrimaryKeyConstraint("insight_id", "evidence_id", name="insight_support_pkey"),
     ForeignKeyConstraint(
         ["insight_id"],

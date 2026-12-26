@@ -6,7 +6,8 @@ issue: batch 4 item A7 (item 83, E-C1, D9)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0089_insight_support_nli_score.py
   - src/podcast_scraper/db/schema.py
-  - src/podcast_scraper/db/migrations_corpus/versions/corpus_00NN_support_nli_score.py
+  - src/podcast_scraper/db/migrations_corpus/versions/corpus_0042_support_score.py
+  - src/podcast_scraper/upgrade/registry.py
 ---
 
 # 0089: each quote's support of an insight keeps the score GI gave it
