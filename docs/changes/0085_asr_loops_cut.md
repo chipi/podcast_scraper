@@ -1255,6 +1255,8 @@ times in the treated outputs. Insight 113090's appears in neither, because it is
 
 **Outcome (2026-12-26, after row 1's cheaper KG index build):** 5ef057bb1 (the KG index build reads the news nodes and bylines alone, and caches its pure checks) changes modules in the digest closure; 62548e0ad adds its cache to the cache contract, test only. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at 62548e0ad (clean tree), rolled back: `rows_changed` 16625, `code_digest` `c8280464248c…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome c14858f711e864062983e03a8b2c77b8cf2ae97d4e26e16ce61838e7398fcefb. It replaces outcome 34dc06b3.
 
+**Outcome (2026-12-26, after A6, the date_unverified flag):** c5e243886 (A6: an insight whose year its shown quotes contradict is served with date_unverified) changes modules in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at 2bf7c2db4 (clean tree), rolled back: `rows_changed` 16625, `code_digest` `481de056a809…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome a94db9892ecd686a057bbe0ae92f21bc46264aa8c7656df4ae8ede707baf7427. It replaces outcome c14858f7.
+
 ## 9. Operator review
 
 _TODO._
