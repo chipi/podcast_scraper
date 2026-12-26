@@ -154,15 +154,35 @@ def cached_served_items(root: Path, *, viewer: Viewer) -> List[Dict[str, Any]]:
 
 
 def _kg_nodes_from_rows(root: Path, item_ids: List[str]) -> Dict[str, List[Dict[str, Any]]]:
-    """Served from rows: each of these served items' KG nodes, by item id, from its KG rows."""
-    from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
+    """Served from rows: each of these served items' KG nodes, by item id, from its KG rows: its
+    entity nodes and bylines alone (``kg_nodes_from_rows``, ``kg_authors_from_rows``), all
+    :func:`kg_nodes` reads of the artifact. The whole artifacts were 6.2 of the KG index's 25 s
+    on the rehearsal clone (row 1, 2026-12-26)."""
+    from podcast_scraper.db.artifacts_from_rows import kg_authors_from_rows, kg_nodes_from_rows
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
     ids = _served_rows(root)["ids"]
     wanted = {ids[i]: i for i in item_ids if i in ids}
     with read_connection(corpus_ro_engine()) as conn:
-        arts = kg_artifacts_from_rows(conn, sorted(wanted))
-    return {item_id: kg_nodes(arts.get(row_id) or {}) for row_id, item_id in wanted.items()}
+        nodes = kg_nodes_from_rows(conn, sorted(wanted), _KG_KINDS)
+        authors = kg_authors_from_rows(conn, sorted(wanted))
+    return {
+        item_id: kg_nodes(_listed(nodes.get(row_id, []), authors.get(row_id, [])))
+        for row_id, item_id in wanted.items()
+    }
+
+
+#: The entity kinds whose nodes :func:`kg_nodes` lists (``news_items._KG_LISTED``).
+_KG_KINDS = ("topic", "person", "org", "object")
+
+
+def _listed(nodes: List[Dict[str, Any]], authors: List[str]) -> Dict[str, Any]:
+    """An artifact holding what :func:`kg_nodes` reads: these nodes and a ``PARTICIPATES_IN``
+    ``author`` edge from each byline author."""
+    edges = [
+        {"type": "PARTICIPATES_IN", "from": a, "properties": {"role": "author"}} for a in authors
+    ]
+    return {"nodes": nodes, "edges": edges}
 
 
 def served_kg_row_id(root: Path, relpath: str, *, viewer: Viewer) -> Optional[int]:

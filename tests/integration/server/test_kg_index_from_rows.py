@@ -75,6 +75,42 @@ def test_the_kg_index_and_umbrella_topics_from_rows_equal_the_files(
     assert any(topics_from_files)
 
 
+def test_the_news_items_kg_nodes_from_rows_read_no_whole_artifact(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Row 1 (the KG index build, 2026-12-26): the news items' entity nodes from rows are what
+    ``news_items.kg_nodes`` gives for their whole artifacts, a byline author's ``role`` included,
+    read from the nodes and the bylines alone: the whole artifacts (items, edges, bylines, built
+    documents) were 6.2 s of the index's 25 s on the rehearsal clone."""
+    from podcast_scraper import news_items
+    from podcast_scraper.db import artifacts_from_rows
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.server import news_access
+    from tests._corpus_rows import corpus_rows_settled
+
+    missing = tmp_path / "no-corpus-here"
+    assert catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    with corpus_rows_settled():
+        items = news_access.cached_served_items(missing, viewer=Viewer.ADMIN)
+        ids = news_access._served_rows(missing)["ids"]
+        with read_connection(corpus_ro_engine()) as conn:
+            whole = artifacts_from_rows.kg_artifacts_from_rows(
+                conn, [ids[i["item_id"]] for i in items]
+            )
+        expected = {
+            i["item_id"]: news_items.kg_nodes(whole.get(ids[i["item_id"]]) or {}) for i in items
+        }
+
+        def whole_artifacts(*_a: object, **_k: object) -> Any:
+            raise AssertionError("the news nodes read whole artifacts")
+
+        monkeypatch.setattr(artifacts_from_rows, "kg_artifacts_from_rows", whole_artifacts)
+        got = news_access._kg_nodes_from_rows(missing, [i["item_id"] for i in items])
+    assert got == expected
+    assert any(n.get("role") == "author" for nodes in got.values() for n in nodes)
+
+
 # CADR-003 merges: each id's items spell it these ways; rows show the first (its entities label).
 _MERGED_SPELLINGS = {
     "topic:effect-order-second": ("second-order effects", "second-order effect"),

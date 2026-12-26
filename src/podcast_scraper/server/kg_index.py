@@ -26,6 +26,7 @@ A spelling resolves by one order over every type the reader shows (:meth:`KgEnti
 
 from __future__ import annotations
 
+import functools
 import logging
 import re
 from collections import Counter, defaultdict
@@ -50,14 +51,21 @@ _IDS_NS = "app_kg_entity_ids"
 _Kind = Literal["person", "topic", "organization"]
 
 
+_PUNCT = re.compile(r"[^\w\s]")
+_SPACES = re.compile(r"\s+")
+
+
+@functools.lru_cache(maxsize=1 << 17)
 def normalize_label(text: str) -> str:
     """Fold a label/query to a comparison key: punctuation→space, collapse, lower.
 
     "First Last." / "first-last" / "FIRST  LAST" all map to "first last",
     giving exact/near-exact matching (case / punctuation / spacing insensitive) without the
     false positives of fuzzy distance matching.
+
+    Cached: one KG index build folds 350,379 labels, most of them repeats (row 1, 2026-12-26).
     """
-    return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", text)).strip().lower()
+    return _SPACES.sub(" ", _PUNCT.sub(" ", text)).strip().lower()
 
 
 def iter_kg_entities(
@@ -345,7 +353,18 @@ def _pooled(pool: dict[tuple[type, str], Any], items: list[_E]) -> list[_E]:
     index is shared read-only (cards ``model_copy`` before changing one), so equal entities can be
     one object.
     """
-    return [pool.setdefault((type(m), repr(m)), m) for m in items]
+    return [pool.setdefault((type(m), _fields(m)), m) for m in items]
+
+
+def _fields(m: Any) -> Any:
+    """An entity's field values, the pool's key: what its ``repr`` shows, without building the
+    repr (1.2 million pydantic repr calls in one index build, row 1, 2026-12-26)."""
+    try:
+        values = tuple(m.__dict__.values())
+        hash(values)
+        return values
+    except TypeError:
+        return repr(m)
 
 
 def _canonical_entities(

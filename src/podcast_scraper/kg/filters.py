@@ -19,6 +19,7 @@ Two filters that run on the final topic/entity lists regardless of source
 from __future__ import annotations
 
 import difflib
+import functools
 import re
 import unicodedata
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
@@ -702,6 +703,7 @@ def topic_evidence_slug(node: Any) -> str:
     return str(slug or node.get("id") or "")
 
 
+@functools.lru_cache(maxsize=1 << 17)
 def is_filler_topic(label: str, topic_id: str | None = None) -> bool:
     """True when *label* is conversational boilerplate rather than a subject.
 
@@ -714,6 +716,9 @@ def is_filler_topic(label: str, topic_id: str | None = None) -> bool:
 
     Conservative by construction — see the notes above. Returns False for anything it is not
     confident about, so a real topic is never lost to a heuristic.
+
+    Cached (it reads nothing but its arguments and this module's constants): one KG index build
+    asked it 73,921 times, mostly of repeated topics (row 1, 2026-12-26).
     """
     if topic_id and _label_was_truncated(label, topic_id):
         return True

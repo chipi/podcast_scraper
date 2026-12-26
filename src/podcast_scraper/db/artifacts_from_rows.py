@@ -241,11 +241,7 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
     for item_id, _position, role, written_id, props_list in sorted(links, key=lambda x: x[:4]):
         links_of.setdefault(item_id, []).append((written_id, role, props_list))
     authors_of: Dict[int, List[str]] = {}
-    for item_id, person_id in conn.execute(
-        select(person_roles.c.item_id, person_roles.c.person_id).where(
-            and_(person_roles.c.item_id == _keys(keys), person_roles.c.role == "author")
-        )
-    ):
+    for item_id, person_id in conn.execute(_author_rows(keys)):
         authors_of.setdefault(item_id, []).append(node_of[(item_id, person_id)][1])
     for names in authors_of.values():
         names.sort()
@@ -281,6 +277,34 @@ def _node_rows(keys: Sequence[int], kinds: Optional[Sequence[str]] = None) -> An
         .where(item_nodes.c.item_id == _keys(keys), *wanted)
         .order_by(item_nodes.c.item_id, item_nodes.c.position)
     )
+
+
+def _author_rows(keys: Sequence[int]) -> Any:
+    """The byline rows of these items: item and the author's entity id (``person_roles``
+    ``author``)."""
+    return select(person_roles.c.item_id, person_roles.c.person_id).where(
+        and_(person_roles.c.item_id == _keys(keys), person_roles.c.role == "author")
+    )
+
+
+def kg_authors_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[int, List[str]]:
+    """Each item's byline authors' written ids, sorted, by item id, as
+    :func:`kg_artifacts_from_rows` names their ``PARTICIPATES_IN`` ``author`` edges; an item with
+    none has none. One statement; none for no items."""
+    keys = sorted({int(i) for i in item_ids})
+    if not keys:
+        return {}
+    byline = _author_rows(keys).subquery()
+    out: Dict[int, List[str]] = {}
+    for item_id, written_id in conn.execute(
+        select(byline.c.item_id, entities.c.natural_id).join(
+            entities, entities.c.entity_id == byline.c.person_id
+        )
+    ):
+        out.setdefault(int(item_id), []).append(str(written_id))
+    for names in out.values():
+        names.sort()
+    return out
 
 
 def kg_nodes_from_rows(
