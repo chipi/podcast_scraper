@@ -465,7 +465,28 @@ operator's go (2026-12-26, my chat).
 
 ## 7. Measure
 
-_TODO_
+**The gate (2026-12-26, Database).** `scripts/measure/corpus_change_gate.py` on `g95` (`g90` with
+0091 to 0094 applied; 27 migrations in `applied_before`) at b182d6573 (clean tree), rolled back:
+exit 0 in 3.0 s, `computed_class: full`, `rows_changed` 70, only `insights`, `gating_moves` {},
+verify ok ("every insight holds its support rows' best score, or none when ungrounded"),
+`code_digest` `3f8f8f295e29…`. The clone was reached as `migrator` with no password in the URL
+(libpq's pgpass). The report is `0095_grounding_confidence_from_support.gate.json` (sha256
+`c51eb5c24e04…`).
+
+**Measured against §4:**
+
+| Count | Measured | §4 | Difference |
+| --- | ---: | ---: | ---: |
+| `lowered` | 69 | 69 | 0 |
+| `raised` | 0 | 0 | 0 |
+| `emptied` | 1 | 1 | 0 |
+| `unscored_left` | 0 | 0 | 0 |
+| `rows_changed` | 70 | 70 | 0 |
+| `rows_changed_by_table.insights` | 70 | 70 | 0 |
+| other tables in `rows_changed_by_table` | 0 | 0 | 0 |
+
+The gate rolls back, so it reads no receipt ids, ledger rows, index rows or undo. Those are the
+apply-and-undo check's, still to run.
 
 ## 8. Verdict
 
