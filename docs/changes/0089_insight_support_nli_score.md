@@ -365,6 +365,17 @@ digested):
   of run 131 is compared by digest only. `projection_builds` itself, its `stats` and timestamps,
   is compared only by the table digest.
 
+**Derived-surface census (D17).** The gate's `rows_changed` is all in `insight_support`. Readers of
+the new column in this repo at 7be94419a: none. `grep -rn nli_score src` finds, outside 0089's own
+files, only the separate `nli_scores` table (pairs of insights, `db/corpus_checks.py:322`,
+`corpus_0020_no_files.py:176`). The GI file rebuilt from rows still writes `SUPPORTED_BY` with no
+properties (bar 5's equality). No projection reads it (the control above). No search-index row reads
+it. Common's writer half (Ingestion) is the column's first writer after the backfill; Common's
+readers are not checked here.
+
+**Builder's verdict: GO.** The deciding number: Eval's diff of the 344,566-row dump against its
+per-row values from the files, 0 keys on one side only and 0 values differing (eval-data 7a3a6cea).
+
 **Prod's count.** Prod's report of 380,821 scored edges is 2,745 under the 383,566 measured
 here. How Prod counted is not known.
 
