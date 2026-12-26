@@ -480,9 +480,42 @@ Operator accepted: 2026-12-26 the red run before the module was missed (the inge
   1,828. Each equals §4 with the corrections above. A read after it found the rows as before (the
   three voices still unbound, bound to 11 and unbound; the quotes' credits unchanged). This is
   not the step-7 gate.
-- **Registration:** not yet. The operator approved its line in `test_batch3_registry_order.py` in
-  the ingestion session ("6 yes", 2026-12-26). It is added with 0091's, 0092's and 0094's once
-  0089 lands.
+- **Registration:** done at 44173eda5 with 0091, 0092 and 0094 (0094's record, §6), with the
+  operator's go for its line ("6 yes", 2026-12-26).
+
+## 7. Measure
+
+Dated: 2026-12-26T21:21Z
+
+**The gate (2026-12-26, ingestion).** `scripts/measure/corpus_change_gate.py` on `g93` (`g92`, the
+infra session's copy, with 0092 applied for real at 21:18:28-21:19:24Z, 49,594 receipts, verify
+ok; so 0085-0089, 0091 and 0092 applied) at 133c64a87 (clean tree; docs only since 44173eda5),
+rolled back, 21:20:42-21:20:47Z: exit 0, `computed_class: full`, `rows_changed` 2,210,
+`gating_moves` {}, verify ok, `code_digest` `3f8f8f295e29…`. The report is
+`0093_misattributed_quotes_listed.gate.json`. The password came from libpq's pgpass by path, with
+a URL that carries none.
+
+**Measured against §4, with §6's corrections:**
+
+| Count | Measured | Predicted | Difference |
+| --- | --- | --- | --- |
+| quotes re-credited / uncredited | 126 / 3 | 126 / 3 | 0 |
+| `evidence` rows changed | 129 | 129 | 0 |
+| `segments` rows changed | 1,828 | 1,828 | 0 |
+| turns rewritten (`item_sidecars`) | 57 turns, 2 rows | 57, 2 | 0 |
+| `search_chunks` rows rewritten | 88 | 88 | 0 |
+| `insight_attribution` rows (75 changed) | 150 | 150 | 0 |
+| `person_roles` rows (3 roles) | 5 | 5 | 0 |
+| `item_entities` rows (5 edges) | 5 | 5 | 0 |
+| items stamped (`content_items`) | 3 | 3 | 0 |
+| entries refused | 0 | 0 | 0 |
+| rows changed in all | 2,210 | 2,210 | 0 |
+
+0091 and 0092 ran before it on this clone. Every count equals the development dry run's on
+`rhx_clone_rebuild4`, where neither had run. Whether either wrote a row of 0093's three items was
+not checked by item id.
+
+**Next:** 0093 is applied for real on `g94`, a copy of `g93`; 0094's gate then runs on `g94`.
 
 ## Not covered
 

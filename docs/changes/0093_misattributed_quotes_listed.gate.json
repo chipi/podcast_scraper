@@ -1,0 +1,133 @@
+{
+  "applied_before": [
+    "0055_seed_embeddings_from_lance",
+    "0063_podcasting_tags",
+    "0066_topic_ids_one_per_label",
+    "0068_summaries_from_stored_replies",
+    "0070_entity_type_counts",
+    "0071_source_publishers",
+    "0072_published_names_completed",
+    "0073_voice_records_agree",
+    "0074_quotes_inside_one_turn",
+    "0075_insight_voice_flags",
+    "0076_turns_from_rows",
+    "0077_summaries_from_unparsed_replies",
+    "0078_news_items_source_title",
+    "0079_operations_rows_from_files",
+    "0080_host_names_guarded",
+    "0081_bridge_ids_on_their_rows",
+    "0082_adfree_cut_on_rows",
+    "0083_segment_speakers_by_stored_label",
+    "0084_cleaned_documents_deleted",
+    "0085_asr_loops_cut",
+    "0087_unquoted_insights_not_surfaceable",
+    "0088_unnamed_voice_reasons_current",
+    "0089_insight_support_nli_score",
+    "0091_short_form_voices_listed",
+    "0092_quote_speakers_attributed_again"
+  ],
+  "apply_counts": {
+    "attribution_added": 0,
+    "attribution_changed": 75,
+    "attribution_removed": 0,
+    "chunks": 88,
+    "edges": 5,
+    "person_roles": 3,
+    "quotes": 126,
+    "refused": 0,
+    "segments": 1828,
+    "turns": 57,
+    "uncredited": 3
+  },
+  "apply_message": "126 quote(s) re-credited and 3 uncredited in 3 item(s); 1828 segment(s), 57 turn(s), 88 chunk(s), 3 role(s) and 5 edge(s) written, as listed in 0093_misattributed_quotes_listed.json (sha256 27c809b6a95843e6d4b7925ee413c327b4315e488464f41f5ef8b826942ea8eb)",
+  "clone": "postgresql+psycopg://migrator@127.0.0.1:33400/g93",
+  "code": {
+    "dirty": false,
+    "sha": "133c64a875357da735c26828c8d3ffd34f9aa350"
+  },
+  "code_digest": "3f8f8f295e29f71fed2ea1a155f73ccc925df60fd474fb7f1aaef6efe7e94422",
+  "computed_class": "full",
+  "episode_deltas": {},
+  "gating_metrics": [],
+  "gating_moves": {},
+  "kind": "rows",
+  "measured_at": "2026-12-26T21:20:47Z",
+  "migration": "0093_misattributed_quotes_listed",
+  "plan": [
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 69,
+        "insight_attribution": 74,
+        "item_entities": 2,
+        "item_sidecars": 1,
+        "person_roles": 2,
+        "search_chunks": 31,
+        "segments": 770
+      },
+      "inputs_sha256": "14b578c439a5b0b787472f53b4001f0fa558e3c35943abef37bea05fe72a27e1",
+      "meta": "sha256:3307301bbf8f609a8cd146478f463cab4906c50c6a3527888026ce8d0a500648",
+      "written_sha256": "3144a3e4f199851f368311f2105e2eb0c45b4d621de3908eb48c529dda17e774"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 1,
+        "insight_attribution": 2,
+        "item_entities": 2,
+        "person_roles": 1,
+        "search_chunks": 27,
+        "segments": 286
+      },
+      "inputs_sha256": "892bc5caa510cf915618c22dfd524fc88154a7de12fa31006467456db0ad812e",
+      "meta": "sha256:937597e1ecd1e229bbbd7f02fd072e45b693b3ff72798caebc6981561072d3cc",
+      "written_sha256": "c8c61d1849181143fa7d57af8f85faa37a8bb3ba4b98a6b512606ea7afffc6af"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 59,
+        "insight_attribution": 74,
+        "item_entities": 1,
+        "item_sidecars": 1,
+        "person_roles": 2,
+        "search_chunks": 30,
+        "segments": 772
+      },
+      "inputs_sha256": "75af83c1b480e2ad13eaa1021a1c80bb92ad44310ab8b5b4d26f0e4dc1b82d48",
+      "meta": "sha256:dd5ac5aec04dcf36d8e4d47743b714bc3dd414785334bc7541102e7a684792bd",
+      "written_sha256": "46ee14b126f8ba7d3d4615cf203f8a7fcb28257a605979338e4be2848cc1a948"
+    }
+  ],
+  "plan_sha256": "241d5b8228ce8443d114a0eb1682cc7103ad8a5a098b22b5839d02adb6b08340",
+  "rows_changed": 2210,
+  "rows_changed_by_table": {
+    "content_items": 3,
+    "evidence": 129,
+    "insight_attribution": 150,
+    "item_entities": 5,
+    "item_sidecars": 2,
+    "person_roles": 5,
+    "search_chunks": 88,
+    "segments": 1828
+  },
+  "scoreboard_after": {},
+  "scoreboard_before": {},
+  "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
+  "verdicts_sha256": null,
+  "verify": {
+    "message": "129 listed quote(s), 3 voice(s) and the KG rows of 3 item(s) are as listed; attribution and chunks follow their rows; receipts {'content_items': 3, 'evidence': 129, 'insight_attribution': 150, 'item_entities': 5, 'item_sidecars': 2, 'person_roles': 5, 'search_chunks': 88, 'segments': 1828}",
+    "ok": true
+  },
+  "why": [
+    "3 row(s) of content_items written",
+    "129 row(s) of evidence written",
+    "150 row(s) of insight_attribution written",
+    "5 row(s) of item_entities written",
+    "2 row(s) of item_sidecars written",
+    "5 row(s) of person_roles written",
+    "88 row(s) of search_chunks written",
+    "1828 row(s) of segments written",
+    "no row scoreboard registered: gated on the plan only"
+  ]
+}
