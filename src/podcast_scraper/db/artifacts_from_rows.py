@@ -215,22 +215,7 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
     # 15.9 s for 754 edges (auto_explain, 2026-11-30).
     node_of: Dict[Tuple[int, int], Tuple[int, str]] = {}
     for item_id, entity_id, position, written_id, kind, props, role in conn.execute(
-        select(
-            item_nodes.c.item_id,
-            item_nodes.c.entity_id,
-            item_nodes.c.position,
-            entities.c.natural_id,
-            entities.c.type,
-            item_nodes.c.props,
-            person_roles.c.role,
-        )
-        .select_from(
-            with_node_role(
-                item_nodes.join(entities, entities.c.entity_id == item_nodes.c.entity_id)
-            )
-        )
-        .where(item_nodes.c.item_id == _keys(keys))
-        .order_by(item_nodes.c.item_id, item_nodes.c.position)
+        _node_rows(keys)
     ):
         nodes_of.setdefault(item_id, []).append(
             (str(written_id), str(kind), kg_node_properties(kind, written_id, props, role))
@@ -270,6 +255,56 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
             out[item_id] = _kg(
                 item, nodes_of[item_id], links_of.get(item_id, []), authors_of.get(item_id, [])
             )
+    return out
+
+
+def _node_rows(keys: Sequence[int], kinds: Optional[Sequence[str]] = None) -> Any:
+    """The KG node rows of these items, in each item's file order: item, entity, position,
+    written id, kind, own props and person role; only the nodes of ``kinds`` (``entities.type``)
+    when given."""
+    wanted = () if kinds is None else (entities.c.type.in_(sorted(kinds)),)
+    return (
+        select(
+            item_nodes.c.item_id,
+            item_nodes.c.entity_id,
+            item_nodes.c.position,
+            entities.c.natural_id,
+            entities.c.type,
+            item_nodes.c.props,
+            person_roles.c.role,
+        )
+        .select_from(
+            with_node_role(
+                item_nodes.join(entities, entities.c.entity_id == item_nodes.c.entity_id)
+            )
+        )
+        .where(item_nodes.c.item_id == _keys(keys), *wanted)
+        .order_by(item_nodes.c.item_id, item_nodes.c.position)
+    )
+
+
+def kg_nodes_from_rows(
+    conn: Connection, item_ids: Sequence[int], kinds: Sequence[str]
+) -> Dict[int, List[Dict[str, Any]]]:
+    """Each item's KG nodes of ``kinds`` (``entities.type``: ``topic``, ``person``, ``org``,
+    ``object``) as :func:`kg_artifacts_from_rows` writes them (id, KG node type, properties), in
+    its order, by item id; an item with none of them has none. For a reader of one kind of node,
+    which leaves the rest of each artifact unread: the trend's news topics are 42% of the news
+    items' nodes (PX-1.1, 2026-12-26). One statement; none for no items or no kinds."""
+    keys = sorted({int(i) for i in item_ids})
+    if not keys or not kinds:
+        return {}
+    out: Dict[int, List[Dict[str, Any]]] = {}
+    for item_id, _entity_id, _position, written_id, kind, props, role in conn.execute(
+        _node_rows(keys, kinds)
+    ):
+        out.setdefault(item_id, []).append(
+            {
+                "id": str(written_id),
+                "type": _NODE_TYPE.get(str(kind), str(kind)),
+                "properties": kg_node_properties(str(kind), str(written_id), props, role),
+            }
+        )
     return out
 
 

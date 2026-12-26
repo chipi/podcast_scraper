@@ -160,6 +160,39 @@ def test_every_items_kg_from_rows_is_its_file(
     assert differ == []
 
 
+@pytest.mark.parametrize("kinds", [("topic",), ("person", "org"), ("topic", "object")])
+def test_an_items_kg_nodes_of_some_kinds_are_its_artifacts_nodes_of_those_kinds(
+    tmp_path: Path, kinds: Tuple[str, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """PX-1.1: ``kg_nodes_from_rows`` is the nodes of those kinds that ``kg_artifacts_from_rows``
+    builds for each item, in its order, and leaves out an item with none; nothing for no kinds."""
+    from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows, kg_nodes_from_rows
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from tests._corpus_rows import corpus_rows_settled
+
+    names = {"topic": "Topic", "person": "Person", "org": "Organization", "object": "Object"}
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    with corpus_rows_settled():
+        ids = [
+            r.item_id
+            for r in catalog_cache.cached_catalog(tmp_path / "none", viewer=Viewer.ADMIN)
+            if r.kg_relative_path and r.item_id is not None
+        ]
+    with read_connection(corpus_ro_engine()) as conn:
+        whole = kg_artifacts_from_rows(conn, ids)
+        some = kg_nodes_from_rows(conn, ids, kinds)
+        assert kg_nodes_from_rows(conn, ids, ()) == {}
+    wanted = {names[k] for k in kinds}
+    expected = {
+        item_id: kept
+        for item_id, kg in whole.items()
+        if (kept := [n for n in kg["nodes"] if n["type"] in wanted])
+    }
+    assert some == expected
+    assert sum(map(len, some.values())) > 0
+
+
 def test_every_items_gi_from_rows_names_its_episode_and_show_as_its_file_does(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
