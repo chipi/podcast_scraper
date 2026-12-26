@@ -319,11 +319,18 @@ backup edges were among §4's `edges_mapped` as well, since they repeat mapped 4
 checked. Database's candidate is that 0085's loop cuts moved evidence and support rows; §4's clone
 had none of 0085, 0087 and 0088 applied.
 
-**Not explained yet:**
+**Eval's reproduction (eval-data 1ae26ab5, `projects/item83/A7_DERIVATION.md`).** Eval reproduced
+every gate count on `g89`, and names its earlier 383,773 as its own error: it walked the 3
+backups.
 
-- which 7 edges, and which migration took their rows: this needs the 7 hashes from the gate's
-  `0089 not written` lines (not logged at INFO in this run) and the clone §4 used;
-- the one more `disagree` (70 against 69).
+- **The 7:** `g89` holds 7 fewer support rows than `rhx_clone_rebuild4` (§4's clone), and none
+  that `rhx_clone_rebuild4` lacks. 2 of the 7 lost their insight too, hence +2 `no_insight_row`
+  and +5 `no_support_row`. Which of 0085, 0087 and 0088 removed them is not established; Eval
+  judges the trace not needed for the verdict, and it is not done.
+- **`disagree` 70 against 69:** the one more is the insight with no mapped score, which Eval's
+  derivation lists apart (69 + 1).
+- The INFO re-run logged 38,994 `0089 not written` lines: 38,595 `no_insight_row` and 399
+  `no_support_row`, as the gate counts.
 
 **Prod's count.** Prod's report of 380,821 scored edges is 2,745 under the 383,566 measured
 here. How Prod counted is not known.
