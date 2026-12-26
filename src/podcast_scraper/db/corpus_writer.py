@@ -74,6 +74,7 @@ from sqlalchemy import and_, delete, exists, func, insert, or_, select, Text, up
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.builders.bridge_artifact_paths import bridge_json_path_adjacent_to_metadata
+from podcast_scraper.content_types import ContentType, item_content_type, PODCAST_EPISODE, WRITTEN
 from podcast_scraper.db import audience, audio_fingerprints, leases
 from podcast_scraper.db.corpus_flags import item_flags
 from podcast_scraper.db.corpus_keys import (
@@ -1199,7 +1200,16 @@ def sync_rows(
                 doc, metadata_relpath=relpath or "", has_bridge=has_bridge, translation=translation
             )
             root = _corpus_root(metadata_path, relpath) if relpath is not None else None
-            if news:
+            written_type = None if news else _written_type(conn, item_id, doc)
+            if written_type is not None:
+                synced = sync_documents(
+                    conn,
+                    item_id,
+                    files,
+                    change_kind=UPDATED,
+                    kind=written_type.document_kinds[0],
+                )
+            elif news:
                 synced = sync_documents(
                     conn,
                     item_id,
@@ -1270,6 +1280,18 @@ def sync_rows(
     finally:
         if engine is not None and holder:
             _release(engine, holder)
+
+
+def _written_type(conn: Connection, item_id: int, doc: Mapping[str, Any]) -> Optional[ContentType]:
+    """The item's registered type when it is a written one other than news (batch 4 A33): the
+    text-in path writes its metadata episode-shaped, so its keys are a podcast's, but its body is
+    its type's first declared kind, cut as written text, and it has none of a podcast's audio
+    rows. ``None`` for a podcast and for a timed type, which keep the podcast path; an item of a
+    type nothing registers is refused (``declared_type``), as the podcast path refused it."""
+    if item_content_type(doc) == PODCAST_EPISODE:
+        return None
+    ctype = declared_type(conn, item_id)
+    return ctype if ctype.text_shape == WRITTEN else None
 
 
 def _defer(
