@@ -1,0 +1,248 @@
+---
+id: 0089_insight_support_nli_score
+class: full
+status: open
+issue: batch 4 item A7 (item 83, E-C1, D9)
+touches:
+  - src/podcast_scraper/upgrade/migrations/m0089_insight_support_nli_score.py
+  - src/podcast_scraper/db/schema.py
+  - src/podcast_scraper/db/migrations_corpus/versions/corpus_00NN_support_nli_score.py
+---
+
+# 0089: each quote's support of an insight keeps the score GI gave it
+
+Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4. Every section is filled
+before the step after it starts. A skipped step is written `MISSED: <what and why>`, and it counts
+only once this record has a line `Operator accepted: YYYY-MM-DD <what>`.
+
+Bars: eval-data `projects/batch4/BARS_A3_A6_A7.md`, A7, registered 2026-12-25 (6cbc52cb) before any
+code. They are copied into §4b unchanged. Eval's own derivation, to diff the build against:
+`projects/item83/derive_a7.py` and `A7_DERIVATION.md` (8b430f17, f48d59f9).
+
+## 1. Intake
+
+- **The plan:** batch 4 item A7, "per-edge NLI score, and its backfill from prod's GI files copied
+  beside the clone" (Database's plan, batch4-plan-20261225.md:26). A7a: the files are on the X3 at
+  `/work/infra/rhx/prod-gi-20261225/` (4,607 files, checksums re-checked by Prod).
+- **Where the score is and is not:**
+  - GI writes it on each `SUPPORTED_BY` edge as `properties.nli_score` (Common
+    `stages/gi/pipeline.py`, the edge builder).
+  - Common's row import reads each `SUPPORTED_BY` edge and keeps only its place (`ord`):
+    `stages/gi/db_import.py:221` and `db_write.py:350` on batch-4/common d14752bd write
+    `{insight_id, evidence_id, ord}`. The score is dropped there.
+  - `insight_support` has three columns, `insight_id`, `evidence_id` and `ord`
+    (`db/schema.py:1267`; the clone's `information_schema` agrees).
+  - `insights.grounding_confidence` holds the best score of the quotes GI kept (Common
+    `stages/gi/load.py:247`).
+  - The GI file rebuilt from rows writes `SUPPORTED_BY` with no properties
+    (`db/artifacts_from_rows.py:422`).
+- **Evidence for the backfill:** prod's GI files beside the clone are the only store of per-edge
+  scores. Extracted prod GI files never go in the repo, a commit or an issue.
+
+## 2. Outcome and baseline
+
+The outcome: every `insight_support` row whose quote's edge has a score in its stored GI file holds
+that score; nothing else changes.
+
+Baseline on `rhx_clone_rebuild4` (corpus_revision 2236), read-only, 2026-12-26 (`a7_baseline.py`,
+scratchpad): "insight_support rows 344573", "insights with grounding_confidence 173854",
+"insight_support columns ['insight_id', 'evidence_id', 'ord']", "prod GI files beside the clone
+4607". Rows with a score today: 0 (no column).
+
+Eval's derivation on the same clone and files (`A7_DERIVATION.md`, not re-run by me):
+
+| SUPPORTED_BY edges, all scored: 383,773 | schema 4.0 | schema 3.1 |
+| --- | ---: | ---: |
+| map to exactly one `insight_support` row | 344,573 | 213 |
+| no insight row on the clone | 10,258 | 28,335 |
+| insight row, no support row for that quote | 369 | 25 |
+
+- Every one of the 344,573 support rows has at least one edge.
+- 213 rows are matched by a 4.0 edge and a 3.1 edge; 2 of them differ in score.
+- `max(score) == grounding_confidence` holds for 173,785 of 173,853 insights with both.
+
+**Answered by Eval, 2026-12-26 (eval-data 4593afe2 corrects `A7_DERIVATION.md`):** recounted by
+insight over all 173,854 insights with a `grounding_confidence`, with the 4.0 file's score
+preferred. `max(score) == grounding_confidence` holds on 173,785 and misses on 69. 68 are stale:
+the stored value equals an edge whose quote has no support row any more. 1 has the same cause:
+every one of its edges points at a quote with no support row, so it has no mapped score at all. The
+2 file conflicts are not misses, because their 4.0 score equals the stored value; they would miss
+only if the larger of the two files' scores were taken. Eval's earlier note that the 1 was "one of
+these 70" was false, and Eval has said so.
+
+## 3. Diagnosis by loss
+
+One cause: the row import drops the score, so no read can use a quote's own support strength, and
+`grounding_confidence` (one number per insight) is all that is left. Nothing to rank.
+
+The build, in three parts, each held as the bars require:
+
+1. **Schema:** a nullable `insight_support.nli_score` (REAL, as GI writes a float), by a new corpus
+   revision, expand-only. The revision's number is corpus_0041 or corpus_0042: WP6b's
+   corpus_0041 (`public/a9-wp6b`, held for the operator) is the other claimant, and whichever lands
+   second takes 0042. **It moves the corpus head, so it breaks the same four migration-history
+   tests as WP6b** (`test_the_corpus_history_has_one_head`,
+   `test_a_fresh_corpus_schema_writes_a_history_row_per_revision`,
+   `test_two_parallel_corpus_upgrades_apply_each_revision_once`,
+   `test_a_held_table_lock_times_the_upgrade_out_and_it_retries_until_released`). Editing them
+   needs the operator's go.
+2. **Backfill (m0089):** on rows, from the stored GI files beside the corpus. Each `SUPPORTED_BY`
+   edge maps to a row by `insights.natural_id` and `evidence.natural_id`; only an edge that maps to
+   exactly one row is written. When a 4.0 and a 3.1 file both map to one row, the 4.0 file's score
+   wins (Eval's choice: the current artifact). Every unmapped edge is listed by hashed id and cause
+   and not written. Dry run as a rolled-back transaction, verify by SQL assertions, undo from the
+   receipts table, run under the `migrator` role.
+3. **Writer (Common, not this repo):** `db_import` and `db_write` carry the score into the new
+   column, so an item GI rewrites keeps it. Until that lands, a re-synced item's rows are written
+   without a score. That is a regression of this change's outcome, so the Common change lands
+   with it or first.
+
+Not this change: refusing a weak quote by its score (bar 5). The 69 stale `grounding_confidence`
+values are a separate finding for the operator (bar 3 keeps the column unmoved).
+
+## 4. Prediction
+
+Dated: 2026-12-26T04:52Z
+
+On `rhx_clone_rebuild4` at corpus_revision 2236, with the files at
+`/work/infra/rhx/prod-gi-20261225/corpus`:
+
+- `insight_support` rows given a score: 344,573 of 344,573; left NULL: 0.
+- Edges that map to exactly one row: 344,786 (344,573 from 4.0 files, 213 from 3.1 files). Rows
+  written: 344,573, each once. The 213 rows that both a 4.0 and a 3.1 edge match take the 4.0 score;
+  2 of them have two different scores.
+- Edges not written: 38,593 with no insight row (10,258 from 4.0, 28,335 from 3.1); 394 with no
+  support row (369, 25); 0 matching more than one row.
+- Bar 2, with the 4.0 score preferred: 173,785 insights have `max(nli_score)` equal to their
+  `grounding_confidence`. 69 do not, and each is listed by id with its cause: the quote that held
+  the stored value has no support row any more. One of the 69 has no mapped score at all. 0
+  conflicts miss.
+- Must not move: `insight_support` rows 344,573; `insight_id`, `evidence_id`, `ord`; every other
+  table except the receipts; `insights.grounding_confidence` (173,854 non-null; the 69 stale values
+  included, as bar 3 requires).
+- Derived surfaces: none moves. The GI file rebuilt from rows (`/api/artifacts`) keeps writing
+  `SUPPORTED_BY` with no properties: adding the score there is a change to what is served, and it
+  is not in this change. The search index reads `grounding_confidence`, not the support rows'
+  scores. No enrichment reads `insight_support.nli_score`, because the column is new.
+- Gating scoreboard numbers: no move expected; the exact rows come from the gate report.
+
+Rows added by the step-5 read (2026-12-26):
+
+- **Rows changed** (the gate's `rows_changed_by_table`): `insight_support` 344,573, the
+  receipts 344,573 (one per row written), and 0 in every other table. `corpus_revision` moves
+  from 2236 to 2237: `upgrade/rows.py:1107` bumps it once when an apply writes receipts. Gating
+  scoreboard: 0 rows differ.
+- **The not-written list:** 38,987 entries (38,593 with no insight row, 394 with no support row),
+  each with a hashed edge id and its cause; 0 entries that match more than one row. Bar 1's "by id"
+  means this hashed id: an edge's ids hold no text, but the list stays out of the repo as Eval's
+  does.
+- **Bar 2's population:** 173,854 insights with a `grounding_confidence`. The 1 with no mapped
+  score counts as one of the 69 misses, as Eval's recount does.
+- **Bar 4, undo:** after the undo, `nli_score` is NULL on 344,573 of 344,573 rows, and
+  `insight_id`, `evidence_id` and `ord` are unchanged. A second apply after the first writes 0
+  rows.
+- **Bar 5:** no read path, API response or `/api/artifacts` output changes.
+- **Bar 6, tests red then green:**
+  - `test_the_corpus_schema_has_a_nullable_support_score` (the revision against `schema.py`);
+  - `test_an_edge_that_maps_to_one_row_writes_its_score`;
+  - `test_an_edge_with_no_row_or_many_is_listed_and_not_written`;
+  - `test_the_current_file_wins_when_two_files_match_a_row`;
+  - `test_verify_refuses_a_row_whose_score_is_not_its_edges`;
+  - `test_undo_restores_null`.
+
+  The four history tests in §3 are edited only on the operator's go.
+- **Population not reached:**
+  - prod items with no GI file beside the corpus;
+  - rows that the nightly wrote after the 2026-12-25 copy;
+  - any item re-synced before Common's writer change lands, which is left NULL.
+
+  The clone predicts 0 of each: all 344,573 rows are covered. On prod, the per-episode plan at
+  step 10 counts them.
+
+### Step-8 spot checks
+
+Each can fail:
+
+1. One of the 2 rows whose two files differ holds the 4.0 file's score.
+2. One of the 213 rows that both files match holds the 4.0 value.
+3. The 1 insight with no mapped score: named, its support rows scored by their own edges, and its
+   `grounding_confidence` unmoved.
+4. Three of the 69, each listed with its cause.
+5. Three of the 369 edges with no support row, by hashed id, each with its cause.
+
+### 4b. Eval's bars (copied from 6cbc52cb)
+
+1. Coverage, exact: every scored edge that maps to exactly one `insight_support` row gets that
+   edge's score. Edges that map to none or to more than one are listed by id and cause, and none is
+   written. The counts of each kind are predicted in §4 from the files before the build.
+2. Agreement: for every insight with both, the maximum of its supports' scores equals its stored
+   `grounding_confidence`. Each mismatch is listed and explained before the verdict.
+3. Must not move: every other column of `insight_support`, its row count, every other table except
+   the receipts, and `grounding_confidence` itself.
+4. Undo: the receipts restore the column to its pre-apply state (NULL, if the column is new).
+5. No read-time refusal in this change.
+6. Tests red then green for the schema, the backfill plan and its verify.
+
+## 5. Acceptance
+
+Review budget: minutes 5, tokens unset (the read used 33103)
+
+```text
+REVIEW 0089_insight_support_nli_score  2026-12-26  commit n/a (record read at working tree, no sha given)  reviewer fresh step-5 agent (sonnet)  minutes 3
+INPUTS READ: docs/guides/CORPUS_CHANGE_METHOD.md §4a; docs/guides/CORPUS_CHANGE_HOWTO.md "Reference: what the review checks"; docs/wip/changes/0089_insight_support_nli_score.md §1-4, 4b (under the scratchpad wt-a67 tree). Not read: the tracker and step-1 docs, so the D9 check is not done.
+PREDICTION vs GATE: n/a at step 5. Read of §4: 4 of 6 bars have an integer or named check; bars 4 and 6 have none; bar 5 and the gating scoreboard are only partly covered.
+REQUIRED ITEMS: n/a at step 5; see (b).
+AFTER-STATE READ: n/a; step-8 spot checks proposed in (b).
+OPEN CALLS: (1) 4.0 score preferred over the larger of the two files' scores (2 conflicts): accept or ask Eval. (2) Bar 2 population: 173,853 "with both" in the derivation vs 173,854 in the §2 correction; §4 uses 173,785 + 69 = 173,854, so the insight with no mapped score is counted as a miss. Say which. (3) Bar 1 says "listed by id", §3 says "hashed id and cause". (4) Does the backfill bump corpus_revision (2236)? The record does not say. (5) Operator's go for the four history tests and the 0041/0042 order.
+DOUBTED NUMBER: none. The edge totals reconcile in my read of the record (344,786 + 38,593 + 394 = 383,773), which is a read, not a recalculation.
+VERDICT: INCOMPLETE  §4 has no prediction or named check for bar 4 (undo) or bar 6 (tests), and no step-8 spot checks.
+```
+
+What was done with it:
+
+- Rows 1 to 6 and the spot checks: added to §4 the same day (above). Open calls 2, 3 and 4 are
+  answered there.
+- **Open call 1** (the 4.0 score preferred) is Eval's choice in its derivation, and Eval's recount
+  of 2026-12-26 rests on it. It stays as written unless the operator overrules it at step 9.
+- **Open call 5** (the four history tests and the 0041/0042 order) is the operator's, at the morning
+  review.
+- The D9 tracker check was not done by the reviewer. §1 cites the plan's row, not the tracker.
+- No second read has been run after the rows were added.
+
+## 6. Build
+
+_TODO_
+
+## 7. Measure
+
+_TODO_
+
+## 8. Verdict
+
+_TODO_
+
+## 9. Operator review
+
+_TODO_
+
+## 10. Before apply / deploy
+
+_TODO. Prod's GI files are on the box in the corpus; the migration reads them there, as the
+clone run reads the copy._
+
+## 11. After apply / deploy
+
+_TODO_
+
+## 12. Retrospective
+
+_TODO_
+
+## Not covered
+
+- Edges whose insight is gone from the clone (38,593) get no row and no score; the 28,335 from 3.1
+  files are assumed to be older artifact versions, not established.
+- Whether prod's files on the box today equal the 2026-12-25 copy: the per-episode plan at step 10
+  answers it.
+- Using the score anywhere (bar 5).
+- The Common writer change (part 3) is Common's record, not this one.
