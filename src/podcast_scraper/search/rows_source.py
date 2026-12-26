@@ -75,8 +75,8 @@ _NODE_TYPE = {"person": "Person", "org": "Organization", "topic": "Topic", "obje
 
 def _summary_row_text(attrs: Dict[str, Any]) -> Any:
     """The ``summary_short`` row's text: the prose ``summary_text`` when the row's
-    ``summary_is_prose`` is set, else today's ``summary_short``, which the writer keeps
-    (summary_prose D5)."""
+    ``summary_is_prose`` is set, else the stored ``summary_short``. New runs write none (batch 4
+    item A19), so an item without prose from a new run has no such row."""
     if attrs.get("summary_is_prose") is True and attrs.get("summary_text"):
         return attrs.get("summary_text")
     return attrs.get("summary_short")
