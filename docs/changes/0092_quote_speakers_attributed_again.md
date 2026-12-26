@@ -1,0 +1,322 @@
+---
+id: 0092_quote_speakers_attributed_again
+class: full
+status: open
+issue: none (the operator's decision, 2026-12-26, through the database session; batch 4 item A16 4e (a))
+touches:
+  - src/podcast_scraper/upgrade/migrations/m0092_quote_speakers_attributed_again.py
+  - src/podcast_scraper/upgrade/lists/0092_quote_speakers_attributed_again.json
+---
+
+# 0092: one feed's quotes take the speaker GI's own rule gives them today, by a measured list
+
+Method: [CORPUS_CHANGE_METHOD.md](../guides/CORPUS_CHANGE_METHOD.md) §4. Every section is filled
+before the step after it starts. A skipped step is written `MISSED: <what and why>`, and it counts
+only once this record has a line `Operator accepted: YYYY-MM-DD <what>`.
+
+Class: full. The change would write `evidence.speaker_id`, `segments.speaker_id` and the rows
+derived from them, which a listener sees (a quote's speaker, an insight's attribution, a
+transcript turn's person, a search hit's speakers). The gate report decides the class at step 7.
+
+Status: §1 to §5 are filled. Two calls are open in §5. No module exists. Not pushed.
+
+## 1. Intake
+
+- The defect. In 35 served items of one feed (source 11 on `rhx_clone_rebuild4`), no quote is
+  credited to anyone (`evidence.speaker_id` NULL on every row). Yet the stored adfree text carries a
+  line-start `Name:` turn marker for each named voice, and the item's roster names those people.
+  The 35 items' GI files came from runs dated 2026-08 and 2026-09 (ingestion session, 2026-12-26:
+  `q4e_87c.py`, `q4e_s11.py`, `q4e_s11b.py`, read against prod's GI copy `prod-gi-20261225`, which
+  Infra deleted later that day on the operator's go). The run dates of the feed's credited items
+  were not tabulated, and with the copy gone they cannot be now.
+- GI's rule today. Common `stages/gi/speakers.py` `attribute_quote_speakers` (:189-:231, read at
+  52ac36d0) credits a quote to the person named by the last line-start marker before it, when that
+  name is one of the roster's hosts or guests (`_detected_person_lookup`, `build_named_turns`). The
+  roster is `content.speakers`, through `edges_cli._speaker_infos` and
+  `speaker_stage/record._speaker_lists_for_graph` (`edges_cli.py:422-:423`). There is no LLM and no
+  model.
+- The operator's decision (2026-12-26, through the database session): re-run GI's deterministic
+  attribution for these items, ladder rung 4. First list, read-only, which quotes it would credit
+  and to whom. Then a reader checks a sample against the stored text. If the reader agrees, a rows
+  migration applies exactly that list, with receipts and undo.
+- Reading list:
+  - `docs/guides/CORPUS_CHANGE_METHOD.md`;
+  - the 0083 record (a measured list over `segments.speaker_id`, `search_chunks.speakers`,
+    receipts);
+  - the 0072 record and `m0072_published_names_completed.py` (re-credits quotes and rewrites
+    `insight_attribution` row by row with receipts, :19 and :905-:919);
+  - Public `db/corpus_attribution.py` (`derive_attribution`) and `db/graph.py`
+    (`first_speaker`, `first_speakers`, `_named_quotes`);
+  - Common `stages/gi/db_write.py` (`_name_segment_speakers`: segments follow quote credit);
+  - `upgrade/rows.py`;
+  - Common `stages/gi/speakers.py` (`attribute_quote_speakers`, `_person_node_id`),
+    `stages/insight_stage/edges_cli.py` (`_speaker_infos`) and `stages/speaker_stage/record.py`
+    (`_speaker_lists_for_graph`): the rule replayed;
+  - Public `db/labels.py` (`comparable`: how a label and a name compare, the writer's own);
+  - the 0090 record's §3 (the readers of `segments.speaker_id`);
+  - the 0075 record (the insights' voice flags, which this change does not write);
+  - 0093 (reserved: the misattributed quotes of items 2754 and 2419, kept out of this list);
+  - the reads named in §2, and `q92_vt.py`, `q92_step5.py` and `q92_apos.py` (§4, §5).
+- Not an open GitHub issue; none is opened.
+
+## 2. Outcome and baseline
+
+The change's own outcome: quotes in the 35 items that GI's rule credits today and the rows credit
+to nobody.
+
+Baseline: `rhx_clone_rebuild4`, read-only, as `corpus_ro`, 2026-12-26. The clone has no snapshot
+id; it is named by its newest applied migrations, 0082 to 0084 (2026-12-21). Scripts in the ingestion session's scratchpad, `item82/`:
+
+- `q92_replay.py`: the rule replayed over each item's stored rows;
+- `q92_fix.py`: credit against the label of the quote's start segment;
+- `q92_sample.py`, `q92_redo.py`: the reader's sample;
+- `q92_excl.py`, `q92_s14.py`: the exclusion rule and the label census;
+- `q92_ents.py`, `q92_surf.py`: entities, segments and derived rows.
+
+**The replay.** For each item: the transcript is the adfree document's segments joined in `seq`
+order. That is the text `evidence.char_start` indexes, and 1,964 of 1,964 stored quotes slice it
+exactly. The roster is `content_items.type_attrs.speakers`, read through Common's own functions with
+source 11's title and language. Common's `attribute_quote_speakers` is called unchanged.
+
+| Number | Value |
+| --- | --- |
+| items | 35 (all served, all source 11) |
+| quotes in them | 1,964, all with `speaker_id` NULL |
+| quotes the rule credits | 1,608 |
+| credits whose person equals the label of the segment the quote starts in | 1,608 of 1,608 |
+| roster | 1 or 2 hosts and 0 to 3 guests per item |
+| matched marker lines per item | 38 to 184 |
+| credits per item | from 2 of 17 (item 491) and 2 of 62 (item 442) to all of them (22 items) |
+
+Where the 356 uncredited quotes sit relative to the markers was not measured.
+
+**The reader's sample** (fresh sonnet readers, 2026-12-26, read-only, from local packets).
+
+- 40 quotes from 16 items (420, 423, 427, 428, 433, 434, 435, 449, 475, 476, 479, 480, 488, 494,
+  496, 497), stratified: 12 from the credits the first check had flagged (all in item 494; that flag
+  was the builder's lookup error below), 10 from low-credit items, 8 from items with two guests,
+  10 from the rest. Some samples are different quotes over the same segments.
+- Result: RIGHT 37, WRONG 0, UNCLEAR 3.
+- Samples 1 to 12 were read twice. The first packet showed "None" as their credit, because the
+  builder's lookup from a person id back to a name failed on a name with an apostrophe. Read again
+  with the credit resolved by Common's `_person_node_id`, all 12 are RIGHT.
+- The 3 UNCLEAR:
+  - samples 18 (item 488) and 19 (item 433) start right after an unlabelled voice whose text
+    continues into the quote, which reads as one speaker split by diarization;
+  - sample 14 (item 497) sits inside the named voice's own run (seq 84-90). The reader's doubt was
+    the content ("when I was reporting at …" after an unlabelled voice at seq 82-83), not the turn.
+
+**The exclusion rule** (the database session's ruling: take it, measured in full). Drop a credit
+when the segment right before the quote's start, or right after its end, belongs to another voice
+with no person's name on it (label NULL or `SPEAKER_nn`) whose `voice_type` is NULL, `person`,
+`unidentified` or `unknown`. (That set of voice types is the builder's choice, written in
+`q92_excl.py`.)
+
+| Number | Value |
+| --- | --- |
+| credits dropped | 31 of 1,608, in 12 items: 426 (2), 476 (4), 449 (3), 478 (4), 497 (4), 410 (1), 488 (5), 423 (2), 421 (2), 442 (1), 420 (2), 433 (1) |
+| credits kept (the list) | 1,577, in 35 items |
+| UNCLEAR samples it drops | 18 and 19 |
+| UNCLEAR samples it keeps | 14: no unlabelled voice adjoins the quote; the doubt is the content's |
+
+**The label census** (the database session's ask: a census, not a sample, for labels like 2754's,
+where a guest voice carried the host's first name). Since every credit equals its segment's label,
+a misnamed label is a wrong credit. The check: in each of the 35 items, is any named voice's label
+a strict token subset of another roster person's name, or of another named voice's label? Hits: 0.
+
+**The persons.** The kept credits name 35 distinct person ids. All 35 have an `entities` row, each a
+`person` and its own canonical.
+
+## 3. Diagnosis by loss
+
+One cause: the 35 items' GI files carry no quote speaker. They come from the 2026-08 and 2026-09
+runs; the rule as it stands credits them. Which writer of that time left them uncredited, and
+why, is not recoverable from stored evidence: the run's metadata and transcript files are not in
+the rows, and prod's GI copy is gone.
+
+The loss, per surface (readers of `evidence.speaker_id` and `segments.speaker_id`, as listed in
+0083 §3 and 0090 §3, re-read on 84ae14276):
+
+| Surface | Reads | Today, the 35 items | After 0092 |
+| --- | --- | --- | --- |
+| A quote's speaker (person pages, person tools, projections' inputs) | `evidence.speaker_id` | 0 of 1,964 quotes name a person | 1,577 do |
+| `insight_attribution` (`db/corpus_attribution.py:28`, `derive_attribution`: the first supporting quote naming a person) | `evidence.speaker_id` | 0 rows | 1,021 rows, of 1,598 insights |
+| `item_segments`' `speaker` and `search_chunks.speakers` | `segments.speaker_id` | the 75 credited voices' segments name nobody | they name the credited person (db_write's own rule: segments follow quote credit) |
+| Transcript text (`shown_speakers`) | display name, else label | the label | the label, or the person's decided display name where one exists |
+| `person_rankings`, `topic_speakers` | projections built from `evidence`, `insights`, `insight_support`, per build | these items add nothing | rebuilt at the next projections build. Not written by 0092 |
+| `turns` sidecar, raw transcript entries | label and voice id | — | unchanged |
+
+So a listener gains, in 35 items, 1,577 quotes and 1,021 insights shown under the person who says
+them.
+
+## 4. Prediction
+
+Dated: 2026-12-26T08:45Z
+
+The rule (migration `0092_quote_speakers_attributed_again`, to be written at step 6):
+
+- **The selection** is the shipped list `upgrade/lists/0092_quote_speakers_attributed_again.json`.
+  - Each entry is `{item, quote, person}`: the item's natural id, the quote's `evidence.natural_id`
+    and the person's entity natural id. 1,577 entries, the replay's credits less the 31 the
+    exclusion rule drops.
+  - The list is built by a committed script that runs §2's replay. `EXPECTED` in the code holds the
+    count and a sha256 of the sorted entries for verify.
+- **One transaction, every check before the first write.** Apply refuses the whole run, naming
+  item, quote and why, unless every entry holds all of these:
+  1. the item exists and is served; the quote exists in the item, and its `speaker_id` is NULL;
+  2. the person exists, is a `person`, and is its own canonical;
+  3. the quote's start segment (`start_seq` on its document) has a label that compares equal to the
+     person's stored label (§2: 1,608 of 1,608 credits do), and every segment of the quote's span has
+     that label;
+  4. no segment right before the start or right after the end belongs to another voice with an
+     unnamed label and a person-like `voice_type` (the exclusion rule; 0 entries fail it by
+     construction);
+  5. the list file is the shipped one and the selection is exactly it.
+- **The write, in one transaction:**
+  - `evidence.speaker_id` set to the person's `entity_id` on each listed quote, receipted;
+  - `segments.speaker_id` set to the person's `entity_id` on every segment (raw and adfree) whose
+    label compares equal to a person the item's list credits, where `speaker_id` and `voice_type`
+    are NULL. This is db_write's rule: segments follow quote credit (`_name_segment_speakers`).
+    Receipted;
+  - `search_chunks.speakers` recomputed for the items' chunks as the writer derives it, written
+    only where it differs, receipted;
+  - `insight_attribution` re-derived for the 35 items by `derive_attribution`, its difference
+    written row by row, receipted, as 0072 does;
+  - each item stamped (`content_items.updated_at`), receipted.
+- **Verify** reads `EXPECTED` and the rows: every listed quote carries its person; the items'
+  `insight_attribution` equals `derive_attribution`'s output; `search_chunks.speakers` equal the
+  writer's derivation; receipts cover exactly the tables below.
+- **Undo** restores from the receipts, refusing if a row no longer holds its receipt's after-image.
+- **A second apply** refuses by rule 1 (no listed quote has a NULL `speaker_id`) and writes 0
+  receipts.
+
+Integers on `rhx_clone_rebuild4` (read-only, 2026-12-26; `q92_ents.py`, `q92_surf.py`):
+
+| Number | Before | After |
+| --- | --- | --- |
+| list entries | — | 1,577 |
+| entries refused | — | 0: rule 3 holds over the whole span for 1,577 of 1,577, with `comparable` (`q92_step5.py`); rule 4 fails 0 by construction (the list is what it keeps) |
+| items stamped | — | 35 |
+| `evidence` rows changed | — | 1,577 (of 1,964 in the items) |
+| `evidence` of the 35 items naming a person | 0 | 1,577 |
+| `segments` rows changed | — | 45,770 = 22,919 raw + 22,851 adfree: every segment whose label equals a credited person's; all unbound, all `voice_type` NULL (`q92_vt.py`) |
+| `insight_attribution` rows of the 35 items | 0 | 1,021 (of 1,598 insights), by id in `0092_quote_speakers_attributed_again/attribution_after.tsv` (`q92_step5.py`) |
+| dropped quotes whose start segment the segment rule still binds | — | 22 of the 31 (the other 9 start on a label no listed person carries): the quote stays uncredited while its segment names the person |
+| `search_chunks` rows of the 35 items | 1,336 | 1,336 |
+| `search_chunks` rows rewritten | — | 1,191 (the builder's re-derivation: the set of bound `speaker_id`s over each chunk's segment range; step 7 measures it with the writer's own code) |
+| receipts | 0 | 49,594 = `evidence` 1,577 + `segments` 45,770 + `search_chunks` 1,191 + `insight_attribution` 1,021 + `content_items` 35 |
+| rows changed in any other table | — | 0 (the framework's own tables and `corpus_revision` aside) |
+| a second apply | — | refused by rule 1, 0 receipts |
+
+The `insight_attribution` count is the rule replayed in memory over stored `insight_support`
+(first by `ord` then `evidence_id`, among quotes naming a person). The writer's
+`first_speakers` also passes over a person whose shown label is raw and a superseded quote.
+Step 7 measures it with `derive_attribution` on the clone, and any difference reopens this
+section.
+
+Population reached: 35 items (all served, one feed), 1,577 quotes, 75 voices. Not reached: the 387
+other quotes of the 35 items (356 the rule leaves uncredited, 31 the exclusion rule drops), and
+every other item.
+
+Must not move (counts on the clone before, `q92_step5.py`):
+
+- the gating rows. 0092 writes none of the columns they read: `insights.surfaceable` and
+  `speaker_voice_type`, the first quote's segment label, the offsets and segment text. Each holds,
+  corpus-wide over served podcast episodes (0072's `scoreboard_rows.sql`):
+  - insights 177,079;
+  - S1 23,967;
+  - S1n 0;
+  - S1c 0;
+  - S2 unknown / unidentified / commercial 23,967 / 16,127 / 67;
+  - S12 0;
+- the 387 quotes of the 35 items not on the list: `speaker_id` stays NULL;
+- every `evidence` column other than `speaker_id`, every `search_chunks` column other than
+  `speakers`, every `content_items` column other than `updated_at`;
+- segments with a credited label that are already bound or carry a `voice_type`: 0 today
+  (`q92_vt.py`), 0 written;
+- `insight_attribution` outside the 35 items;
+- which insights are shown or hidden: `insights` is not written;
+- every segment label, `voice_type`, `speaker_role`, text and time, and every segment of the items
+  that is not of a credited voice;
+- `insights` rows (no `grounded`, `surfaceable`, `routing_tag`, salience or voice flag is written),
+  `insight_support`, `insight_mentions`, `entities`, `item_entities`, `person_roles`, `identity_*`,
+  `cluster_*`;
+- every item outside the 35;
+- the cleaned documents of the 35 items;
+- `embeddings`;
+- the `turns`, `context`, `speaker_diagnostics`, `asr` and `bridge` sidecars;
+- `check-corpus`: no new failing check. The before set is not in this record: it was not run on
+  the clone, and it is a yes/no at step 7 on `check-corpus`'s output before and after.
+
+Trade-rule moves by identity: none from one person to another. All 1,577 quotes move from no
+person to the person the list names (the list file, by quote id). All 1,021 attribution rows are
+new, by insight id and entity id in `attribution_after.tsv`.
+
+Step-8 spot checks (each can fail):
+
+- (a) Read the 10 changed quotes in `0092_quote_speakers_attributed_again/spot_a.tsv` (one from
+  every third item) in the after-state: speaker, the start segment's label and the marker before it
+  agree.
+- (b) The 31 dropped and the 356 uncredited quotes still have no speaker.
+- (c) A rule-3 control: change one listed quote's start segment label; apply refuses with 0
+  receipts.
+- (d) A list control: add or remove an entry; apply refuses with 0 receipts.
+- (e) The apply-undo-apply drill: a hash of the 35 items' `evidence`, `segments`,
+  `search_chunks`, `insight_attribution` and `content_items` rows before; the undo restores it; a
+  second apply gives the same after-state.
+- (f) `derive_attribution` over the 35 items after the apply equals the stored rows.
+- (h) 0093's items (2754, 2419) are not in the list, and no listed quote is in them.
+- (i) (step 5) Samples 14, 18 and 19 in the after-state: 14 credited, 18 and 19 NULL.
+- (j) (step 5) 3 kept credits next to an unlabelled voice whose `voice_type` is outside the
+  exclusion rule's set, since the 31 depends on that set.
+- (k) (step 5) 2 credits of the roster guest whose name has an apostrophe (the builder's lookup
+  failed on that name).
+- (l) (step 5) 3 uncredited quotes from items 491 and 442 (2 of 17 and 2 of 62 credited) against
+  the markers.
+- (m) (step 5) The 31 dropped quotes' start segments after the apply: 22 bound, 9 not (§4
+  table).
+- (g) At step 10, on prod's restore, the replay runs again read-only. A different list, a quote
+  that already has a speaker, or a label census hit reopens this section.
+
+## 5. Acceptance
+
+The step-5 reader (a fresh sonnet reviewer, 2026-12-26, read-only, 4 minutes) read §1 to §4 against
+the how-to's checklist and 0072's §4. Its 8 items, in brief, and what was done:
+
+1. The reading list omitted 0090 §3, 0093, 0075 and the Common speaker modules. Added to §1.
+2. "The gating scoreboard rows have no integers", and "the scoreboard numbers move by design" was
+   unsupported. That sentence was wrong: no gating row reads a speaker id. Replaced by the integers
+   on the clone and why each holds.
+3. No snapshot id; the `check-corpus` before set deferred. The clone has no snapshot id, which §2
+   now says; `check-corpus` was not run, which §4 now says.
+4. Rule 3 had no count over the whole span, the 1,191 and the 1,021 had no artefact, and "compares
+   equal" was undefined. Rule 3: 1,577 of 1,577 with `comparable`. The 1,021: `attribution_after.tsv`.
+   The 1,191 remains the builder's re-derivation, measured at step 7 by the writer's code.
+5. Must-not-move rows missing. Added: the other columns of `evidence`, `search_chunks` and
+   `content_items`; already bound or typed segments (0); `insight_attribution` outside the 35; shown
+   and hidden insights.
+6. The trade-rule row was not by identity. Now `attribution_after.tsv` and the list file.
+7. Spot checks (i) to (m). Added. (m) found the 22 dropped quotes that sit on segments the segment
+   rule binds: a row in §4 and an open call below.
+8. Spot check (a) did not name its quotes. Now `spot_a.tsv`.
+
+No row was removed.
+
+Open calls (for the database session):
+
+- The 22 dropped quotes on bound segments. Leave them uncredited (the exclusion rule's intent), or
+  narrow the exclusion rule. The segment rule binds by label, as the writer does, and 0092 does not
+  change that rule.
+- The apostrophe-name guest (item 494, entity 11937, 14 credits; `q92_apos.py`): the stored label
+  has no apostrophe and is not equal to the roster name, but is `comparable`-equal to it, so rule 3
+  and the segment rule match it. Spot check (k) reads it. Not a call, a note.
+
+## Not covered
+
+- Prod: every number is the clone's.
+- The writer and run that left the 35 items uncredited (§3).
+- The reader read text, not audio, and a sample of 40, not every credit.
+- Projections (`person_rankings`, `topic_speakers`) are rebuilt at the next build, not by this
+  change. Their after-numbers are not predicted here.
+- Whether `insights`' voice flags (0075's rule) should follow the new speakers is not decided here.
+  This record writes none.
