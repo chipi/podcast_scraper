@@ -392,7 +392,7 @@ Verdict: GO WITH CONDITIONS
 
 - **C1** The gate re-runs on g88 at the commit that lands, and the outcome is built there
   (`scripts/measure/build_outcome.py`). Met at c3e497d72 (the Outcome below).
-- **C2** The operator accepts bar 5's deviation, or the tests are rebuilt red first. Not met yet.
+- **C2** The operator accepts bar 5's deviation, or the tests are rebuilt red first. Met: the operator accepted it in Database's chat, 2026-12-26.
 
 **Before landing:** the gate report pins 2bfdc9782. Later commits on public/kg-entities-of-rows
 move the code digest of 0088, 0085 and 0087 (the registry imports m0088). 0088's outcome is built at

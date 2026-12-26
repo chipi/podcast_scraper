@@ -177,6 +177,46 @@ def test_a_range_check_passes_a_stamp_a_later_commit_in_it_corrected(tmp_path: P
     assert out.returncode == 0, out.stderr
 
 
+def _moved_records_repo(tmp_path: Path) -> tuple[Path, Path]:
+    """A record with a zoneless stamp from before the zone rule, committed under docs/wip/changes,
+    then moved to docs/changes with the config's records_dir following it (batch 4 A32)."""
+    root = _repo(tmp_path)
+    # The hook asks for renames itself; a user's diff.renames=false must not bring the bug back.
+    _git(root, "config", "diff.renames", "false")
+    old = root / "docs/wip/changes/0099_x.md"
+    old.write_text("## 4. Prediction\n\nDated: 2026-11-01T10:00\n", encoding="utf-8")
+    _git(root, "add", str(old))
+    _git(root, "commit", "-q", "-m", "an old record")
+    config = root / cg.CONFIG_PATH
+    config.write_text(
+        config.read_text(encoding="utf-8").replace('"docs/wip/changes"', '"docs/changes"'),
+        encoding="utf-8",
+    )
+    (root / "docs/changes").mkdir(parents=True)
+    _git(root, "mv", "docs/wip/changes/0099_x.md", "docs/changes/0099_x.md")
+    _git(root, "add", str(config))
+    return root, root / "docs/changes/0099_x.md"
+
+
+def test_a_moved_record_adds_none_of_its_old_stamps(tmp_path: Path) -> None:
+    root, _ = _moved_records_repo(tmp_path)
+    # Markdown outside the records dir is not a record: its dated lines are not judged.
+    (root / "README.md").write_text("x\nDated: 2026-11-01T10:00\n", encoding="utf-8")
+    _git(root, "add", "README.md")
+    out = _hook(root, "--staged")
+    assert out.returncode == 0, out.stderr
+
+
+def test_a_line_added_to_a_moved_record_is_still_judged(tmp_path: Path) -> None:
+    root, moved = _moved_records_repo(tmp_path)
+    moved.write_text(moved.read_text(encoding="utf-8") + "Dated: 2026-12-14\n", encoding="utf-8")
+    _git(root, "add", str(moved))
+    out = _hook(root, "--staged")
+    assert out.returncode == 1
+    assert "zone" in out.stderr and "docs/changes/0099_x.md" in out.stderr
+    assert "2026-11-01T10:00" not in out.stderr
+
+
 def test_the_hook_module_loads_on_the_standard_library_alone() -> None:
     spec = importlib.util.spec_from_file_location("hook_under_test", HOOK)
     assert spec and spec.loader

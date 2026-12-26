@@ -191,20 +191,24 @@ def _deny(reason: str) -> None:
     )
 
 
-def _added_record_lines(root: Path, diff_args: list) -> dict:
-    """``{record path: [added line, ...]}`` for the change records a diff adds lines to."""
+def _added_record_lines(root: Path, gate, diff_args: list) -> dict:
+    """``{record path: [added line, ...]}`` for the change records a diff adds lines to.
+
+    The diff is the whole tree's, with renames found (``-M``): a pathspec of the records dir alone
+    leaves a moved record's old path out, so the move reads as every line added and its stamps from
+    before the zone rule are judged again (batch 4 A32's move to docs/changes)."""
+    records_dir = gate.load_config(root)["records_dir"].rstrip("/") + "/"
     out = subprocess.run(
         # The prefixes are pinned: diff.mnemonicPrefix (c/, i/, w/) would hide the b/ side.
         [
             "git",
             "diff",
             *diff_args,
+            "-M",
             "--unified=0",
             "--no-color",
             "--src-prefix=a/",
             "--dst-prefix=b/",
-            "--",
-            "docs/wip/changes",
         ],
         cwd=root,
         capture_output=True,
@@ -215,7 +219,8 @@ def _added_record_lines(root: Path, diff_args: list) -> dict:
     current = None
     for line in out.splitlines():
         if line.startswith("+++ "):
-            current = line[6:] if line.startswith("+++ b/") and line.endswith(".md") else None
+            path = line[6:] if line.startswith("+++ b/") else ""
+            current = path if path.startswith(records_dir) and path.endswith(".md") else None
         elif current and line.startswith("+") and not line.startswith("+++"):
             added.setdefault(current, []).append(line[1:])
     return added
@@ -224,7 +229,7 @@ def _added_record_lines(root: Path, diff_args: list) -> dict:
 def _stamp_problems(root: Path, gate, diff_args: list, at) -> list:
     return [
         p
-        for path, lines in sorted(_added_record_lines(root, diff_args).items())
+        for path, lines in sorted(_added_record_lines(root, gate, diff_args).items())
         for p in gate.stamp_problems(lines, at, path)
     ]
 
