@@ -4141,6 +4141,41 @@ def _items_naming_groups(keys: list[str]) -> Any:
     )
 
 
+def served_items_of_type(
+    conn: Connection, content_type: str, natural_ids: Sequence[str], *, viewer: Viewer
+) -> list[dict[str, Any]]:
+    """The served items of ``content_type`` among these natural ids, for ``viewer``: the columns
+    :func:`served_news_items` reads. A search hit of a registered written type is
+    built from them at read time (#2835 WP6c), so an item no longer served is no hit. One
+    statement, none for no ids."""
+    keys = _keys(natural_ids, "natural ids")
+    if not keys:
+        return []
+    statement = (
+        select(
+            content_items.c.item_id,
+            content_items.c.natural_id,
+            content_items.c.content_type,
+            content_items.c.title,
+            content_items.c.published_at,
+            content_items.c.language,
+            content_items.c.type_attrs,
+            content_items.c.audience,
+            sources.c.natural_id.label("source_natural_id"),
+        )
+        .join(sources, sources.c.source_id == content_items.c.source_id)
+        .where(
+            and_(
+                content_items.c.content_type == content_type,
+                content_items.c.natural_id.in_(keys),
+                _served(content_items, viewer),
+            )
+        )
+        .order_by(content_items.c.natural_id)
+    )
+    return _rows(conn, statement)
+
+
 def _served_news(viewer: Viewer) -> Any:
     return (
         select(

@@ -3937,6 +3937,13 @@ class SearchHitModel(BaseModel):
     score: float
     content_type: str = "podcast_episode"
     news_item: Optional["NewsItem"] = None
+    written_item: Optional["WrittenItem"] = Field(
+        default=None,
+        description=(
+            "A hit of a registered written type (#2835): the item as a surface may show it, "
+            "built from its served row at read time. Like a news hit, one per item, with no text."
+        ),
+    )
     metadata: dict[str, Any] = Field(default_factory=dict)
     text: str = ""
     source_tier: str = Field(
@@ -5655,6 +5662,18 @@ class NewsItem(BaseModel):
     serveable: Literal["metadata", "summary"]
     summary: Optional[str] = None
     metadata_relative_path: str = ""
+
+
+class WrittenItem(BaseModel):
+    """An item of a registered written type as a search hit shows it (#2835 WP6c). Metadata only:
+    no field carries its documents' text (ADR-179)."""
+
+    content_type: str
+    item_id: str
+    title: str
+    source_id: Optional[str] = None
+    published_at: Optional[str] = None
+    language: Optional[str] = None
 
 
 class NewsItemsResponse(BaseModel):

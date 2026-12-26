@@ -13,7 +13,8 @@ items (``served``: usable, text kept, not withheld; the audience is the reader's
 
 Each table holds every written type's rows. A type's part replaces exactly its own rows, so an
 item that is no longer served loses them at the next build, and a type no longer registered keeps
-them until a reader's gate refuses it (WP6c). The text is for retrieval only: a hit is built from
+them until a reader's gate refuses it (WP6c: a hit is built from the served row of its own type,
+so a type no longer registered is no hit). The text is for retrieval only: a hit is built from
 the item's metadata and checked at read time (ADR-179). A row whose text is unchanged keeps its
 stored vector. An item contributes at most ``MAX_PARAGRAPHS`` paragraphs per kind.
 """
@@ -22,7 +23,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Sequence, Tuple, TYPE_CHECKING
+from typing import Any, Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 from podcast_scraper.utils.utc import utc_day, utc_sort_key
 
@@ -50,6 +51,16 @@ def topic_key(row: Dict[str, Any]) -> Tuple[str, str]:
     return TOPIC_KIND, f"{row['episode_id']}#{row['source_id']}"
 
 
+def shown_by_type(content_type: str, type_attrs: Any) -> bool:
+    """Whether the type's own rule (``ContentType.is_shown``) lets a surface show the item, read
+    from its stored ``type_attrs`` with its ``content_type``: the metadata keys a type states are
+    what its rows keep there. No rule shows every item."""
+    from podcast_scraper.content_types import is_shown
+
+    attrs = type_attrs if isinstance(type_attrs, dict) else {}
+    return is_shown({**attrs, "content_type": content_type})
+
+
 def _served_items(conn: "Connection", content_type: str) -> List[Dict[str, Any]]:
     from sqlalchemy import select
 
@@ -64,13 +75,16 @@ def _served_items(conn: "Connection", content_type: str) -> List[Dict[str, Any]]
             content_items.c.title,
             content_items.c.language,
             content_items.c.published_at,
+            content_items.c.type_attrs,
             sources.c.natural_id.label("source_natural_id"),
         )
         .join(sources, sources.c.source_id == content_items.c.source_id)
         .where(content_items.c.content_type == content_type, _served(content_items, Viewer.ADMIN))
         .order_by(content_items.c.item_id)
     ).all()
-    return [dict(r._mapping) for r in found]
+    return [
+        dict(r._mapping) for r in found if shown_by_type(content_type, r._mapping["type_attrs"])
+    ]
 
 
 def _paragraphs(
@@ -286,6 +300,7 @@ def index_written_items(run: Any) -> None:
     )
     if lance.exists():
         _replace_type_rows(lance, TABLE, ctype.name, passages, p_vectors, _passage_schema(dim))
+        _keyword_index(lance)
         _replace_type_rows(lance, AUX_TABLE, ctype.name, topics, t_vectors, _topic_schema(dim))
     if passages or topics:
         logger.info(
@@ -297,3 +312,77 @@ def index_written_items(run: Any) -> None:
     if run.live is not None:
         run.live.update(passage_key(row) for row in passages)
         run.live.update(topic_key(row) for row in topics)
+
+
+def _keyword_index(lance_dir: Path) -> None:
+    """The ``written`` table's full-text index over ``text``, rebuilt after a part writes it (the
+    news table's, ``news_index.build_news_table``): without it the keyword leg finds nothing."""
+    import lancedb
+
+    db = lancedb.connect(str(lance_dir))
+    if TABLE not in db.table_names():
+        return
+    try:
+        db.open_table(TABLE).create_fts_index("text", replace=True)
+    except Exception as exc:  # noqa: BLE001 - keyword leg degrades to vector-only
+        logger.warning("written FTS index not built: %s", exc)
+
+
+def search_written(
+    lance_dir: Path,
+    query: str,
+    model_id: str,
+    content_type: str,
+    *,
+    top_k: int = 10,
+    since: Optional[str] = None,
+) -> List[Tuple[str, float]]:
+    """``(item natural id, score)`` for the best-matching items of ``content_type``, one per item,
+    best first: the news search's reciprocal-rank fusion of a keyword and a vector leg
+    (``news_index.search_news``), over ``written`` rows of this type only, so its scores merge
+    with the podcast and news hits'. No table: no hits. A hit is not yet a result: the caller
+    builds it from the item's served row (WP6c, ADR-179)."""
+    import lancedb
+
+    from podcast_scraper.search.news_index import _DAY, _POOL, _RRF_K
+    from podcast_scraper.search.two_tier_indexer import _embed
+
+    db = lancedb.connect(str(lance_dir))
+    if TABLE not in db.table_names():
+        return []
+    if since and not _DAY.fullmatch(since):
+        raise ValueError(f"since must be a day, YYYY-MM-DD: {since!r}")
+    table = db.open_table(TABLE)
+    quoted = content_type.replace("'", "''")
+    where = f"content_type = '{quoted}'" + (f" AND published_at >= '{since}'" if since else "")
+    legs: List[List[str]] = []
+    vector = _embed(query, model_id, allow_download=False)
+    rows = (
+        table.search(vector, vector_column_name="embedding")
+        .where(where, prefilter=True)
+        .limit(_POOL)
+        .to_list()
+    )
+    legs.append([str(r.get("item_id") or "") for r in rows])
+    try:
+        rows = (
+            table.search(query, query_type="fts")
+            .where(where, prefilter=True)
+            .limit(_POOL)
+            .to_list()
+        )
+        legs.append([str(r.get("item_id") or "") for r in rows])
+    except Exception as exc:  # noqa: BLE001 - no FTS index: vector only
+        logger.warning("written keyword search failed, vector results only: %s", exc)
+    scores: Dict[str, float] = {}
+    for leg in legs:
+        seen: set = set()
+        rank = 0
+        for item_id in leg:
+            if not item_id or item_id in seen:
+                continue
+            seen.add(item_id)
+            rank += 1
+            scores[item_id] = scores.get(item_id, 0.0) + 1.0 / (_RRF_K + rank)
+    ordered = sorted(scores, key=lambda i: (-scores[i], i))
+    return [(i, scores[i]) for i in ordered[:top_k]]

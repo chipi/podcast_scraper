@@ -127,6 +127,126 @@ def _news_hits(
     return out
 
 
+def searchable_written_types(wanted: set[str]) -> list[str]:
+    """The asked types a written search answers (#2835 WP6c): registered, opted in to the index
+    by the written part, and searchable. Podcast and news have their own searches; any other name
+    (unregistered, or a type that does not opt in) has no hits, as before."""
+    from podcast_scraper.content_types import registry, written_index_part
+
+    types = registry()[0]
+    out = []
+    for name in sorted(wanted - {"podcast_episode", "news_article"}):
+        ctype = types.get(name)
+        spec = ctype.index_spec if ctype is not None else None
+        if spec is not None and spec.searchable and spec.part is written_index_part:
+            out.append(name)
+    return out
+
+
+def _written_hits(
+    root: Path,
+    q: str,
+    content_type: str,
+    top_k: int,
+    since: str | None,
+    embedding_model: str | None,
+    *,
+    audience: AudienceFilter = "all",
+    viewer: Viewer,
+) -> list[SearchHitModel]:
+    """Hits of one registered written type for ``q``: one per item, built now from the item's
+    served row for ``viewer`` (``intents.served_items_of_type``) and its type's own rule
+    (``written_index.shown_by_type``), so an item withheld or hidden since the build is dropped
+    and no indexed text is returned (ADR-179), as a news hit is. ``audience`` narrows an admin's
+    as it does news."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.intents import served_items_of_type
+    from podcast_scraper.search.backends.lancedb_backend import LanceDBBackend
+    from podcast_scraper.search.hybrid_search import lance_index_dir
+    from podcast_scraper.search.written_index import search_written, shown_by_type
+    from podcast_scraper.server.schemas import WrittenItem
+    from podcast_scraper.utils.utc import utc_sort_key
+
+    lance_dir = lance_index_dir(root)
+    if not lance_dir.is_dir():
+        return []
+    meta = LanceDBBackend(str(lance_dir)).read_index_meta() or {}
+    model_id = (embedding_model or "").strip() or str(meta.get("embedding_model") or "")
+    if not model_id:
+        return []
+    try:
+        found = search_written(lance_dir, q, model_id, content_type, top_k=top_k, since=since)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if not found:
+        return []
+    with read_connection(corpus_ro_engine()) as conn:
+        rows = served_items_of_type(conn, content_type, [i for i, _ in found], viewer=viewer)
+    shown = {
+        r["natural_id"]: r
+        for r in rows
+        if shown_by_type(content_type, r["type_attrs"])
+        and keeps(r.get("audience"), audience, viewer)
+    }
+    out: list[SearchHitModel] = []
+    for item_id, score in found:
+        row = shown.get(item_id)
+        if row is None:
+            continue
+        out.append(
+            SearchHitModel(
+                doc_id=item_id,
+                score=score,
+                content_type=content_type,
+                written_item=WrittenItem(
+                    content_type=content_type,
+                    item_id=item_id,
+                    title=str(row["title"] or ""),
+                    source_id=row["source_natural_id"],
+                    published_at=utc_sort_key(row["published_at"]) or None,
+                    language=row["language"],
+                ),
+                metadata={
+                    "doc_type": content_type,
+                    "item_id": item_id,
+                    "source_id": item_id,
+                    "audience": audience_for(viewer, row.get("audience")),
+                },
+                text="",
+                source_tier="written",
+            )
+        )
+    return out
+
+
+def _other_type_hits(
+    root: Path,
+    q: str,
+    top_k: int,
+    since: str | None,
+    embedding_model: str | None,
+    want_news: bool,
+    written_types: list[str],
+    *,
+    audience: AudienceFilter = "all",
+    viewer: Viewer,
+) -> list[SearchHitModel]:
+    """The hits of every asked type but podcast: news's and each written type's, each type up to
+    ``top_k`` (its own budget, so one type cannot crowd out another before the merge)."""
+    hits: list[SearchHitModel] = []
+    if want_news:
+        hits.extend(
+            _news_hits(root, q, top_k, since, embedding_model, audience=audience, viewer=viewer)
+        )
+    for name in written_types:
+        hits.extend(
+            _written_hits(
+                root, q, name, top_k, since, embedding_model, audience=audience, viewer=viewer
+            )
+        )
+    return hits
+
+
 async def _news_only_response(
     root: Path,
     q: str,
@@ -137,14 +257,27 @@ async def _news_only_response(
     *,
     audience: AudienceFilter = "all",
     viewer: Viewer,
+    written_types: list[str] | None = None,
 ) -> CorpusSearchApiResponse:
-    """A search that asked for no podcast type: news hits only (or none)."""
-    if not want_news:
+    """A search that asked for no podcast type: news hits and each asked written type's (or
+    none), by score, ``top_k`` in all."""
+    written = written_types or []
+    if not want_news and not written:
         return CorpusSearchApiResponse(query=q, results=[], query_type="semantic")
     async with _LANCE_GATE:
         hits = await run_in_threadpool(
-            _news_hits, root, q, top_k, since, embedding_model, audience=audience, viewer=viewer
+            _other_type_hits,
+            root,
+            q,
+            top_k,
+            since,
+            embedding_model,
+            want_news,
+            written,
+            audience=audience,
+            viewer=viewer,
         )
+    hits = sorted(hits, key=lambda h: -h.score)[:top_k]
     return CorpusSearchApiResponse(query=q, results=hits, query_type="semantic")
 
 
@@ -249,9 +382,19 @@ async def search_corpus(
     wanted = {t.strip() for item in (content_types or []) for t in item.split(",") if t.strip()}
     wanted = wanted or {"podcast_episode"}
     want_news = "news_article" in wanted and not episode_id and not grounded_only
+    # A written type's hits, like news's, have no episode and no grounded insight.
+    written_types = [] if episode_id or grounded_only else searchable_written_types(wanted)
     if "podcast_episode" not in wanted:
         return await _news_only_response(
-            root, q, top_k, since, embedding_model, want_news, audience=audience, viewer=viewer
+            root,
+            q,
+            top_k,
+            since,
+            embedding_model,
+            want_news,
+            audience=audience,
+            viewer=viewer,
+            written_types=written_types,
         )
 
     # Run the native hybrid search off the event loop (keeps the loop free for
@@ -295,12 +438,21 @@ async def search_corpus(
         )
         for r in outcome["results"]
     ]
-    if want_news:
+    if want_news or written_types:
         async with _LANCE_GATE:
-            news_hits = await run_in_threadpool(
-                _news_hits, root, q, top_k, since, embedding_model, audience=audience, viewer=viewer
+            other_hits = await run_in_threadpool(
+                _other_type_hits,
+                root,
+                q,
+                top_k,
+                since,
+                embedding_model,
+                want_news,
+                written_types,
+                audience=audience,
+                viewer=viewer,
             )
-        hits = sorted([*hits, *news_hits], key=lambda h: -h.score)[: max(top_k, len(hits))]
+        hits = sorted([*hits, *other_hits], key=lambda h: -h.score)[: max(top_k, len(hits))]
     stats_raw = outcome["lift_stats"]
     lift_stats: CorpusSearchLiftStatsModel | None = None
     if isinstance(stats_raw, dict):
