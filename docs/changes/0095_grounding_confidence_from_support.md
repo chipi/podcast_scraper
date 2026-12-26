@@ -5,6 +5,10 @@ status: open
 issue: batch 4, after A7 (0089)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0095_grounding_confidence_from_support.py
+  - tests/integration/upgrade/test_m0095_grounding_confidence_from_support.py
+  - src/podcast_scraper/upgrade/registry.py
+  - tests/unit/upgrade/test_batch3_registry_order.py
+  - docs/guides/CORPUS_UPGRADE.md
 ---
 
 # 0095: each insight's grounding_confidence is the best score of the support rows it has now
@@ -98,7 +102,9 @@ record, and prod's own count, which comes from the prod session on the operator'
 
 ## 4. Prediction
 
-Dated 2026-12-26, before any code, on `g90`: a copy of `g89` (0085, 0087 and 0088 applied, corpus
+Dated: 2026-12-26T14:17Z
+
+Before any code, on `g90`: a copy of `g89` (0085, 0087 and 0088 applied, corpus
 schema 0042), with 0089 applied for real as run 134 (Database, 2026-12-26 12:50Z). My read, as
 `corpus_ro` in a read-only transaction (`r95_g90.py`, scratchpad), from the stored rows alone:
 
@@ -387,7 +393,31 @@ starts (my chat).
 
 ## 6. Build
 
-_TODO_
+- **Module:** `src/podcast_scraper/upgrade/migrations/m0095_grounding_confidence_from_support.py`
+  (`GroundingConfidenceFromSupportMigration`, to_version 2.8.45), registered after m0089. It
+  refuses, with a `ValueError`, unless the ledger has 0089 `applied`. One SQL read gives each
+  insight's stored value, `grounded`, and its support rows' max `nli_score` and scored count. A
+  grounded insight whose value differs from the max gets the max; an ungrounded insight with a
+  value gets NULL; a grounded insight with no scored row is left and counted (`unscored_left`).
+  It writes through `ctx.rows.update`, one receipt per insight. `verify_rows` is §4's rule over
+  every insight, in one SQL query.
+- **Tests:** `tests/integration/upgrade/test_m0095_grounding_confidence_from_support.py`, the 7
+  named in §4. The fixture is one episode with a stale grounded insight (0.9, rows 0.8 and 0.7), a
+  grounded one that holds its max (0.6), an ungrounded one with a value (0.75) and a grounded one
+  with neither. 0089 is applied to it for real, from a GI file.
+- **Red, then green (bar 6):** before the module existed the file failed collection,
+  "ImportError: cannot import name 'm0095_grounding_confidence_from_support'"
+  (`scratchpad red95.log`). With the module: "7 passed". The tests could not be committed ahead of
+  the module, as §4 named: the commit hook refuses a test file that fails collection. So bar 6's
+  artefact is the recorded red run, not the commit order. (Corrected from §4's third-read row.)
+- **Mutants:** 5 of 5 killed (`scratchpad m95_mutants.py`): the 0089 check removed, the
+  ungrounded value kept, an equal value written, verify blind to ungrounded values, lowered and
+  raised swapped.
+
+**`touches` widened, 2026-12-26 (the standing rule, 0089's record).** `upgrade/registry.py`,
+`tests/unit/upgrade/test_batch3_registry_order.py` and `docs/guides/CORPUS_UPGRADE.md` join this
+record's `touches` from 0089's, because registering m0095 needs them. The order-test line has the
+operator's go (2026-12-26, my chat).
 
 ## 7. Measure
 

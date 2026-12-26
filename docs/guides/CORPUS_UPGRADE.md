@@ -348,6 +348,9 @@ is the source of truth:
   writer now gives it, and remove the reason and `expected` keys from named voices.
 - `0089_insight_support_nli_score` — store each quote's support score on its `insight_support`
   row, from the `SUPPORTED_BY` edges of the GI files under `--corpus-dir`.
+- `0095_grounding_confidence_from_support` — set each grounded insight's `grounding_confidence`
+  to the best score of the support rows it has now, and empty an ungrounded insight's, from the
+  scores 0089 stored.
 
 The GI v3 typed-mentions migration (`0003`) and the speaker, naming and ad-cut repairs are not
 registered here: they ship with the installed extension that owns those artifacts.

@@ -7,9 +7,6 @@ touches:
   - src/podcast_scraper/upgrade/migrations/m0089_insight_support_nli_score.py
   - src/podcast_scraper/db/schema.py
   - src/podcast_scraper/db/migrations_corpus/versions/corpus_0042_support_score.py
-  - src/podcast_scraper/upgrade/registry.py
-  - tests/unit/upgrade/test_batch3_registry_order.py
-  - docs/guides/CORPUS_UPGRADE.md
 ---
 
 # 0089: each quote's support of an insight keeps the score GI gave it
@@ -281,6 +278,11 @@ third read (my chat).
 `tests/unit/upgrade/test_batch3_registry_order.py` and `docs/guides/CORPUS_UPGRADE.md` join this
 record's `touches` from 0088's, because registering m0089 needs them. The standing rule: those three
 files belong to the newest open migration record, and each new registration moves them there.
+
+**`touches` narrowed, 2026-12-26 (the standing rule above).** `upgrade/registry.py`,
+`tests/unit/upgrade/test_batch3_registry_order.py` and `docs/guides/CORPUS_UPGRADE.md` leave this
+record's `touches`; 0089's registration is done, and m0095's registration needs them, so 0095's
+record lists them now. 0089's code, list, outcome and prediction are unchanged.
 
 ## 7. Measure
 
