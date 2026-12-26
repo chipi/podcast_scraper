@@ -24,7 +24,8 @@ Status: withdrawn 2026-12-26, after §3. No module was written, and none will be
 Withdrawn 2026-12-26. Decision: the operator's answer to §3's call, relayed by the database session
 the same day: "0090: withdraw it. Record the 5 bindings as consistent with their labels, with your
 §3 evidence: every stored name agrees, and applying 0090 would cost 502 segments and 74 chunks.
-The record stays as the account and has no module."
+The record stays as the account and has no module." Confirmed by the operator in the ingestion
+session, 2026-12-26 ("1 yes to all").
 
 The 5 bindings in items 194, 221, 486 and 2553 are recorded as consistent with their labels (§3):
 

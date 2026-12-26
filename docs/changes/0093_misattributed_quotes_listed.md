@@ -19,8 +19,8 @@ Class: full. The change would write `evidence.speaker_id`, a voice's `segments.s
 on a transcript turn, an insight's attribution, a search hit's speakers, a person's role in an
 episode. The gate report decides the class at step 7.
 
-Status: §1 to §3 are filled. §3 holds the database session's decisions and two KG calls still open.
-No module exists.
+Status: §1 to §3 are filled; §3's decisions are confirmed by the operator, and three calls on
+sidecars and roles are open. No module exists.
 
 ## 1. Intake
 
@@ -53,7 +53,8 @@ No module exists.
   - the 0083 record (a measured list writing `segments.speaker_id` and `search_chunks.speakers`);
   - Common `stages/gi/db_write.py` (`_name_segment_speakers`: segments follow quote credit, by
     label) and `stages/gi/speakers.py` (`attribute_quote_speakers`);
-  - Public `db/importers/corpus_kg.py` (the writer of `person_roles` and `item_entities`);
+  - Public `db/importers/corpus_kg.py` (the writer of `person_roles` and `item_entities`) and
+    `kg/pipeline.py` (`_append_pipeline_entities`: the builder's host and guest edges);
   - Public `db/search_chunks_writer.py`, `db/corpus_attribution.py`, `db/labels.py`;
   - `upgrade/rows.py`;
   - the reads named in §2.
@@ -71,7 +72,9 @@ session's scratchpad, `item82/`:
 - `q93_trace.py`: the rosters, markers and today's rule;
 - `q93_guest.py`, `q93_2736.py`, `q93_2736b.py`: the guests' entities and the voices;
 - `q93_packet.py`: the reader's packet;
-- `q93_list.py`, `q93_final.py`, `q93_final2.py`: the list and its effect.
+- `q93_list.py`, `q93_final.py`, `q93_final2.py`: the list and its effect;
+- `q93_ct.py`: the guest pairs without a `contributes_to` row;
+- `q93_sc.py`, `q93_turns.py`: the sidecars that store a voice's name or role.
 
 **The candidates.** Every quote whose start segment is in the voice:
 
@@ -159,28 +162,62 @@ in 2419 the host's quote took the guest's credit. Each surface carries that erro
 | `item_segments`' `speaker`, `search_chunks.speakers` | the guest's turns name the host (2736) or nobody (2754); 2419's host turns name nobody | the person, as the writer's rule binds by label; chunks: 31 of 32 (2754), 30 of 31 (2736), 27 of 33 (2419) rewritten (builder's derivation) |
 | `person_roles`, `item_entities` (the episode's people) | the guest is `mentioned`, not a guest; 2754's host also carries the guest role; 2419's host is absent | see the decisions below |
 
-Decisions (the database session, 2026-12-26):
+Decisions (the database session's rulings, 2026-12-26; confirmed by the operator in the ingestion
+session the same day: "1 yes to all"):
 
 1. The 3 WRONG quotes are uncredited, with receipts (rung 2). They span two speakers, which is
    0074's reason for removing a quote, and their stored credit to 11 is wrong.
 2. The 3 UNCLEAR quotes stay as stored and are listed in Not covered.
 3. The label fix is by voice only. The mixed segments are listed in Not covered.
 4. `person_roles`: 5091 in 2754 and 50958 in 2736 go from `mentioned` to `guest`, with receipts.
-5. `item_entities`: since the KG writes a placed guest as a `contributes_to` row with
-   `{"role": "guest"}` (2,937 of 3,624 guest pairs), 0093 adds that row for 5091 in 2754 and for
-   50958 in 2736. The database session's condition was "if a contributes_to row with role guest is
-   what the KG writes for a placed guest". Whether it holds for the remaining 687 pairs was not
-   read. The decision is the database session's, at its read of this section.
+5. 2754: host 11's `contributes_to` row drops the guest role (its `edge_props` keep only
+   `{"role": "host"}`), with a receipt. The guest role came from the misnamed voice.
+6. 2419: 104326 is added as host (`person_roles` `host`, and the `contributes_to` row by the rule
+   below), and 58423's `contributes_to` drops the host role, keeping guest. Both are receipted.
+7. `item_entities` `contributes_to` rows follow the KG builder's rule, below. 5091 in 2754 and
+   50958 in 2736 gain a row with `{"role": "guest"}`, and 104326 in 2419 a row with
+   `{"role": "host"}`.
 
-Open calls (for the database session):
+**The `contributes_to` rule.** The import (`db/importers/corpus_kg.py`, :10-16 and :210-237)
+writes an `item_entities` `contributes_to` row for each `CONTRIBUTES_TO` edge in the item's KG file.
+`person_roles` comes separately, from the Person node's `role` (:239-244). Those edges are written
+by the KG builder: `kg/pipeline.py` `_append_pipeline_entities` (:959-1025) turns every name in the
+speaker pipeline's detected hosts and guests into a Person node with that role. When the item has a
+show node, it also writes a show edge (`HOSTS` / `GUESTS_ON`, KG 3.0's `CONTRIBUTES_TO` with that
+role; `stages/kg/v3_read.py:24`). So a roster host or guest gets both rows, or, in an item with no
+show node, neither.
 
-- 2754's host row. Entity 11's `contributes_to` in 2754 carries the roles host and guest. The guest
-  role came from the misnamed voice. Drop it, so the host carries only host, or leave it to a KG
-  re-import.
-- 2419's KG. The real host 104326 has no `person_roles` or `item_entities` row in 2419, and the
-  guest 58423 carries `contributes_to` with roles host and guest. The relayed decision covered only
-  seq 186's re-credit. Adding 104326 as host, and dropping host from 58423, would make the KG agree
-  with the reader. That is outside what was decided, so it is put here, not done.
+The clone's guest pairs without the row (`q93_ct.py`; 687 of 3,624):
+
+| Pairs | The item has a show edge for anyone | Reading |
+| --- | --- | --- |
+| 190 | no | no show node, so the rule writes no row for anyone |
+| 493 | yes | the guest role did not come through the builder's roster path; where it came from was not traced (one candidate, not verified: Common's m0009 role backfill) |
+| 3 | yes | their `person_roles` have receipts (a migration set them) |
+| 1 | yes | the person has a `contributes_to` row with another role |
+
+All three items here have show edges (host 11 in 2754 and 2736, 58423 in 2419), and in each the
+person is the roster's host or guest by the reader. So the builder's rule writes the row, and 0093
+does too.
+
+Open calls (for the database session; found after the decisions, by `q93_sc.py` and
+`q93_turns.py`). Each extends the label fix to a surface that stores the voice's name or role
+itself:
+
+- **The `turns` sidecar.** Each turn stores its own `speaker_label` and `speaker_role`. After a
+  label fix on `segments` alone, the turns would still name the host:
+  - 2754: all 56 SPEAKER_01 turns carry the current label (role `guest`, already right);
+  - 2736: the sidecar holds 1 turn for the whole episode, SPEAKER_01's, with the current label and
+    role `host`;
+  - 2419: its 22 SPEAKER_00 turns already carry the host's label and role, so nothing changes.
+  The proposal: rewrite those turns' `speaker_label`, and 2736's `speaker_role`, with receipts.
+- **2736's `segments.speaker_role`.** All 772 SPEAKER_01 rows carry `host`. The reader found the
+  voice is the guest. The proposal: `guest`, with receipts, in the same write as the label.
+- **`speaker_diagnostics`.** 2754's SPEAKER_01 entry has `resolved_name` equal to the current
+  label (source `self_intro`, role `guest`). It is the naming stage's own trace of how the voice got
+  that name. The proposal: leave it as stored, as a record of the error, and list it in Not covered.
+- `context` and `bridge` hold the current label 3 and 1 times in 2754. That is the host's short
+  first name, which the text also says. Not a speaker field; left as stored.
 
 Samples read: the two readers' packets (`q93_packet.py`, `q93_2736p.py`), and the facts in §2.
 

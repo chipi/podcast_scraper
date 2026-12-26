@@ -326,7 +326,8 @@ the how-to's checklist and 0072's §4. Its 8 items, in brief, and what was done:
 
 No row was removed.
 
-Decided (the database session, 2026-12-26):
+Decided (the database session, 2026-12-26; confirmed by the operator in the ingestion session the
+same day: "1 yes to all"):
 
 - The 22 dropped quotes on bound segments stay uncredited, and the exclusion rule stays as measured.
   Narrowing it now would be a rule picked after seeing its result. A bound segment with an
