@@ -9,6 +9,7 @@ per-user routes. Provider, session secret, and per-user data dir come from ``app
 from __future__ import annotations
 
 import logging
+import re
 import secrets
 import time
 from dataclasses import replace
@@ -40,6 +41,10 @@ logger = logging.getLogger(__name__)
 
 #: Upper bound on ``return_to`` — it travels inside the signed OAuth ``state`` (#1977).
 _MAX_RETURN_TO_CHARS = 512
+
+#: The app's own sign-in value (Common #221): URL-safe base64 characters, bounded, so it can
+#: ride the signed ``state`` and the link back to the app unescaped.
+_APP_STATE = re.compile(r"[A-Za-z0-9_-]{1,128}")
 
 router = APIRouter(tags=["app"])
 
@@ -178,6 +183,24 @@ def require_viewer_access(request: Request) -> User:
     return user
 
 
+def _safe_app_state(value: object) -> str:
+    """The app's sign-in value when it is URL-safe and at most 128 characters, else ``\"\"``.
+
+    Anything else is ignored, not refused: an app that sent a bad value still signs in, and its
+    link carries no value, which the app that sent one refuses (Common #221).
+    """
+    if isinstance(value, str) and _APP_STATE.fullmatch(value):
+        return value
+    return ""
+
+
+def _with_app_state(deep_link: str, app_state: object) -> str:
+    """``deep_link`` with ``&app_state=<value>`` appended when a valid value was signed with the
+    sign-in; unchanged otherwise, so an app that sent none gets today's link byte for byte."""
+    value = _safe_app_state(app_state)
+    return f"{deep_link}&app_state={value}" if value else deep_link
+
+
 def _safe_return_to(value: str | None) -> str | None:
     """Open-redirect guard for the post-login ``return_to``.
 
@@ -221,6 +244,13 @@ def app_auth_login(
         alias="provider",
         description="Which configured provider to use (e.g. 'apple'); the primary when absent.",
     ),
+    app_state: str | None = Query(
+        default=None,
+        description=(
+            "The native app's value for this sign-in (Common #221), returned on the link back to "
+            "the app. URL-safe, at most 128 characters; anything else is ignored."
+        ),
+    ),
 ) -> RedirectResponse:
     """Begin the OAuth flow: redirect to the provider with a CSRF state cookie.
 
@@ -257,6 +287,9 @@ def app_auth_login(
             # Which provider must complete this flow. The callback reads it from the VERIFIED
             # state, never from a request parameter, so a callback cannot be steered to another.
             "provider": provider.name,
+            # Signed with the rest, so the link back to the app returns what the app sent
+            # (Common #221). Only set when valid: a payload without it is today's.
+            **({"app_state": safe} if (safe := _safe_app_state(app_state)) else {}),
         },
         secret,
     )
@@ -451,7 +484,9 @@ def _complete_callback(
     # it and sends it as a Bearer header. The token rides the URL fragment (never logged/cached by
     # proxies the way a query string is), and the state cookie is cleared either way.
     if saved.get("platform") == "native":
-        deep_link = f"{_native_scheme(request)}://auth#token={token}"
+        deep_link = _with_app_state(
+            f"{_native_scheme(request)}://auth#token={token}", saved.get("app_state")
+        )
         resp = RedirectResponse(deep_link, status_code=status)
         resp.delete_cookie(app_sessions.STATE_COOKIE)
         return resp
@@ -698,6 +733,9 @@ class MagicLinkRequest(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     platform: str | None = None
     return_to: str | None = Field(default=None, max_length=_MAX_RETURN_TO_CHARS)
+    #: The native app's value for this sign-in (Common #221). Not length-checked here: a bad one
+    #: is ignored, never answered with a 422, so the answer stays the same for every request.
+    app_state: str | None = None
 
 
 def _magic_link_url(request: Request, token: str) -> str:
@@ -750,7 +788,10 @@ def app_auth_magic_request(
         )
         return {"ok": True}
 
-    token, token_id = app_magic_link.issue(email, secret, now=now)
+    # The app's value goes inside the signed token, never in the link's query (Common #221).
+    token, token_id = app_magic_link.issue(
+        email, secret, now=now, app_state=_safe_app_state(body.app_state)
+    )
     link = _magic_link_url(request, token)
     if body.platform == "native":
         link = f"{link}&platform=native"
@@ -874,7 +915,10 @@ def app_auth_magic_verify(
     if platform == "native":
         # Same contract as the OAuth callback: the token rides the fragment (never logged or cached
         # the way a query string is). `new` tells the shell which screen to open.
-        deep_link = f"{_native_scheme(request)}://auth#token={session}&new={'1' if is_new else '0'}"
+        deep_link = _with_app_state(
+            f"{_native_scheme(request)}://auth#token={session}&new={'1' if is_new else '0'}",
+            payload.get("app_state"),
+        )
         return RedirectResponse(deep_link, status_code=307)
 
     dest = _safe_return_to(return_to) or (_NEW_ACCOUNT_DEST if is_new else _RETURNING_DEST)

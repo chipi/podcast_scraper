@@ -86,11 +86,16 @@ def normalise_email(raw: str) -> str:
     return (raw or "").strip().lower()
 
 
-def issue(email: str, secret: str, *, now: int | None = None) -> tuple[str, str]:
+def issue(
+    email: str, secret: str, *, now: int | None = None, app_state: str = ""
+) -> tuple[str, str]:
     """Mint a signed, single-use sign-in token for ``email``. Returns ``(token, token_id)``.
 
     ``token_id`` is random rather than derived from the email: it is written to disk on use, and a
     derived id would turn that directory into a list of who signed in and when.
+
+    ``app_state``, the native app's value for this sign-in (Common #221), is signed into the token
+    when set, so the link cannot carry another; the caller checks its shape.
     """
     token_id = secrets.token_urlsafe(16)
     payload: dict[str, Any] = {
@@ -99,6 +104,8 @@ def issue(email: str, secret: str, *, now: int | None = None) -> tuple[str, str]
         "jti": token_id,
         "iat": int(time.time()) if now is None else now,
     }
+    if app_state:
+        payload["app_state"] = app_state
     return app_sessions.sign(payload, secret), token_id
 
 
