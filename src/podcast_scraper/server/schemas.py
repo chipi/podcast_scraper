@@ -3954,6 +3954,14 @@ class SearchHitModel(BaseModel):
             "Derived from metadata.doc_type; stable across all retrieval paths."
         ),
     )
+    date_unverified: bool | None = Field(
+        default=None,
+        description=(
+            "Insight hits only (batch 4 item A6): true when the year in the insight could not "
+            "be matched to what its supporting quotes say, false otherwise; null on other hits. "
+            "A lifted insight carries the same field in lifted.insight."
+        ),
+    )
     supporting_quotes: list[dict[str, Any]] | None = Field(
         default=None,
         description=(
@@ -5815,6 +5823,13 @@ class CanonicalInsightMember(BaseModel):
     text: str | None = None
     similarity: float | None = None
     attributed: bool = False
+    date_unverified: bool = Field(
+        default=False,
+        description=(
+            "Batch 4 item A6: true when the year in the insight could not be matched to what its "
+            "shown quotes say (label 'Date unverified')."
+        ),
+    )
     item_natural_id: str
     item_slug: str | None = None
     item_title: str | None = None

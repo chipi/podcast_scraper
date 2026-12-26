@@ -427,6 +427,8 @@ _GI_INSIGHT_PROPS = (
     "position_hint",
     "attributed",
     "surfaced",
+    # Batch 4 item A6: the read-time flag, false when the year is not in doubt.
+    "date_unverified",
 )
 #: The quote fields a Quote node carries, by their GI 4.0 names.
 _GI_QUOTE_PROPS = ("text", "start_ms", "end_ms", "char_start", "char_end")

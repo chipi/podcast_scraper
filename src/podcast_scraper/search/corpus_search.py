@@ -34,6 +34,7 @@ from podcast_scraper.search.cli_handlers import (
     _parse_since,
     _quotes_for_insight,
     merged_episode_gi_paths,
+    with_supporting_quotes,
 )
 from podcast_scraper.search.episode_gi import (
     episode_gi,
@@ -818,7 +819,7 @@ def _enrich_lift_and_slice(
                     continue
                 art = episode_gi(gi_cache, meta.get("episode_id"))
                 if isinstance(art, dict):
-                    row["supporting_quotes"] = _quotes_for_insight(art, meta["source_id"], people)
+                    with_supporting_quotes(row, _quotes_for_insight(art, meta["source_id"], people))
         return whole, _lift_stats_for_page(whole)
     # Every other step works row by row and only drops rows, so enriching the candidates in rank
     # order until the page is full gives the same page as enriching all of them: episode-related

@@ -1605,6 +1605,7 @@ def test_a_transcript_chunk_lifts_to_the_shown_insight_whose_quote_overlaps_it_m
             "grounded": True,
             "insight_type": "claim",
             "position_hint": None,
+            "date_unverified": False,
         },
         "quote": {"timestamp_start_ms": 1000, "timestamp_end_ms": 2000},
         "speaker": {"id": "person:ada", "display_name": "Ada"},

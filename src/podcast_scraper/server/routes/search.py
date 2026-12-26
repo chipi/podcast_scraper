@@ -434,6 +434,7 @@ async def search_corpus(
             text=str(r["text"]),
             source_tier=str(r["source_tier"]),
             supporting_quotes=r["supporting_quotes"],
+            date_unverified=r.get("date_unverified"),
             lifted=r["lifted"],
         )
         for r in outcome["results"]

@@ -539,7 +539,8 @@ def transcript_lifts(
 ) -> dict[str, dict[str, Any]]:
     """Transcript search hits by their index id to the insight each lifts to (plan row 22 search
     M2), in ``transcript_chunk_lift``'s ``lifted`` shape: ``insight`` (``id``, ``text``,
-    ``grounded``, ``insight_type``, ``position_hint``), ``quote`` (its times, 0 when untimed),
+    ``grounded``, ``insight_type``, ``position_hint``, and ``date_unverified`` over all its shown
+    quotes, batch 4 item A6), ``quote`` (its times, 0 when untimed),
     ``speaker`` (the quote's canonical person and shown label, left out for none or a raw
     label) and ``topic`` (the insight's first ``ABOUT``, canonical). The quote is the one of the
     chunk's document whose range overlaps the chunk's by the most characters, among the quotes
@@ -590,6 +591,25 @@ def transcript_lifts(
         .lateral("topic")
     )
     speaker = _shown_label_of(k)
+    # The lifted insight's shown quotes and its item's publication time, for its date flag only.
+    s2, ev2, ci2 = (
+        fk_free(insight_support).alias(),
+        fk_free(evidence).alias(),
+        fk_free(content_items).alias(),
+    )
+    said = (
+        select(func.array_agg(aggregate_order_by(ev2.c.text, s2.c.ord)))
+        .select_from(s2.join(ev2, ev2.c.evidence_id == s2.c.evidence_id))
+        .where(s2.c.insight_id == i.c.insight_id, quote_shown(ev2, viewer=viewer))
+        .correlate_except(s2, ev2)
+        .scalar_subquery()
+    )
+    published = (
+        select(ci2.c.published_at)
+        .where(ci2.c.item_id == i.c.item_id)
+        .correlate_except(ci2)
+        .scalar_subquery()
+    )
     statement = (
         select(
             sc.c.natural_id.label("chunk"),
@@ -604,6 +624,8 @@ def transcript_lifts(
             case((raw_speaker_label(speaker), None), else_=speaker).label("speaker_name"),
             topic.c.topic_id,
             topic.c.topic_name,
+            said.label("said"),
+            published.label("published_at"),
         )
         .select_from(
             sc.join(
@@ -638,6 +660,8 @@ def transcript_lifts(
         )
         .ext(distinct_on(sc.c.natural_id.collate("C")))
     )
+    from podcast_scraper.insight_dates import date_unverified
+
     out: dict[str, dict[str, Any]] = {}
     for row in _rows(conn, statement):
         lifted: dict[str, Any] = {
@@ -647,6 +671,9 @@ def transcript_lifts(
                 "grounded": bool(row["grounded"]),
                 "insight_type": row["insight_type"],
                 "position_hint": row["position_hint"],
+                "date_unverified": date_unverified(
+                    row["text"], row["said"] or [], row["published_at"]
+                ),
             },
             "quote": {
                 "timestamp_start_ms": row["start_ms"] or 0,
@@ -1515,6 +1542,7 @@ def _insight_columns(
     viewer: Viewer,
     quote_fields: Optional[Collection[str]] = None,
 ) -> list[Any]:
+    published = fk_free(content_items).alias()
     return [
         *[i.c[name] for name in INSIGHT_COLUMNS if name != "position_hint"],
         # REAL is float4: read as itself it widens to 0.30000001192092896. Through its text (the
@@ -1522,14 +1550,46 @@ def _insight_columns(
         cast(cast(i.c.position_hint, Text), Float(53)).label("position_hint"),
         _quotes_of(i, quote_fields, rule=quote_rule, viewer=viewer).label("quotes"),
         _mentions_of(i).label("mentions"),
+        # Read for the date flag only (:func:`_flag_dates`) and dropped before a row is returned.
+        select(published.c.published_at)
+        .where(published.c.item_id == i.c.item_id)
+        .correlate_except(published)
+        .scalar_subquery()
+        .label(_PUBLISHED_AT),
     ]
 
 
-def _with_attribution(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+#: The item's publication time an insight row carries until :func:`_with_attribution` drops it.
+_PUBLISHED_AT = "_insight_published_at"
+_UNREAD = object()
+
+
+def _with_attribution(rows: list[dict[str, Any]], *, dated: bool = True) -> list[dict[str, Any]]:
+    """:func:`_attribute` and ``translated_from`` on each row, and the date flag when ``dated``
+    (:func:`_flag_dates`): every serving read; the enrichers' read leaves it out, so the GI they
+    fingerprint (``rows_inputs.gi_doc``) is unchanged by it."""
+    published = [row.pop(_PUBLISHED_AT, _UNREAD) for row in rows]
     for row in rows:
         _attribute(row)
         row["translated_from"] = next(
             (q["translated_from"] for q in row["quotes"] if q["translated_from"]), None
+        )
+    return _flag_dates(rows, published) if dated else rows
+
+
+def _flag_dates(rows: list[dict[str, Any]], published: list[Any]) -> list[dict[str, Any]]:
+    """Set ``date_unverified`` (batch 4 item A6, ``insight_dates.date_unverified``) on each row
+    read with its text, its quotes' texts and its item's publication time: over the quotes the
+    row carries, which are the ones its reader is shown. A row read without them (a perspective
+    take, the enrichers' text-free quotes) is left as it was: the flag cannot be judged from it."""
+    from podcast_scraper.insight_dates import date_unverified
+
+    for row, published_at in zip(rows, published):
+        quotes = row.get("quotes") or []
+        if published_at is _UNREAD or "text" not in row or any("text" not in q for q in quotes):
+            continue
+        row["date_unverified"] = date_unverified(
+            row["text"], [q["text"] for q in quotes], published_at
         )
     return rows
 
@@ -1575,7 +1635,7 @@ def item_insights(
         .where(i.c.item_id.in_(keys), insight_rule(i, viewer=viewer))
         .order_by(i.c.item_id, i.c.rank, i.c.insight_id)
     )
-    return mark_surfaced(_with_attribution(_bulk_rows(conn, statement)))
+    return mark_surfaced(_with_attribution(_bulk_rows(conn, statement), dated=shown_only))
 
 
 #: The insight columns clip scoring reads (Player's reel cold path, ``gi_view.insights_from_gi``

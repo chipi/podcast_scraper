@@ -292,6 +292,18 @@ def _quotes_for_insight(
     return quotes
 
 
+def with_supporting_quotes(row: Dict[str, Any], quotes: List[Dict[str, Any]]) -> None:
+    """Set an insight hit's ``supporting_quotes`` and, from them, its ``date_unverified``
+    (batch 4 item A6): the hit's insight text against the quotes it shows and its
+    ``metadata.publish_date``, the rule the insight's rows are flagged by."""
+    from podcast_scraper.insight_dates import date_unverified
+
+    row["supporting_quotes"] = quotes
+    row["date_unverified"] = date_unverified(
+        row.get("text"), [q.get("text") for q in quotes], row["metadata"].get("publish_date")
+    )
+
+
 def _speaker_matches(
     sid: Any, key: str, id_map: Optional[Dict[str, str]], rows: bool = False
 ) -> bool:
@@ -577,7 +589,7 @@ def _enrich_hit(
             docs[ep] = art
     if not isinstance(art, dict):
         return row
-    row["supporting_quotes"] = _quotes_for_insight(art, src, people)
+    with_supporting_quotes(row, _quotes_for_insight(art, src, people))
     return row
 
 

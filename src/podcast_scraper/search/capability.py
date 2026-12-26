@@ -55,7 +55,7 @@ def structured_corpus_search(
     tool: runs :func:`run_corpus_search`, stamps each hit with its ``source_tier``
     (PRD-033 FR1.1) and the response with the detected ``query_type`` (FR1.4). Returns a
     plain dict: ``{query_type, results: [{doc_id, score, metadata, text, source_tier,
-    supporting_quotes, lifted}], error, detail, lift_stats}``.
+    supporting_quotes, date_unverified, lifted}], error, detail, lift_stats}``.
     """
     query_type = classify_query(query)
     outcome = run_corpus_search(
@@ -96,6 +96,7 @@ def structured_corpus_search(
                 "text": str(row.get("text") or ""),
                 "source_tier": tier_for_doc_type(str(meta.get("doc_type") or "")),
                 "supporting_quotes": row.get("supporting_quotes"),
+                "date_unverified": row.get("date_unverified"),
                 "lifted": lifted if isinstance(lifted, dict) else None,
             }
         )
