@@ -67,8 +67,9 @@ def _gate(root: Path):
 _SRC_PATH = r"(?:[\w./-]*/)?src/\w+/[\w./*-]+\.\w+"
 #: Commands that rewrite the files they name: every guarded path in such a command is a target.
 _IN_PLACE = re.compile(
-    r"\bsed\s+(?:-[a-zA-Z]*\s+)*-i|\bperl\s+-[a-z]*i|\bblack\b(?!.*--check)|"
-    r"\bisort\b(?!.*--check)|\bpatch\b|\bgit\s+mv\b|\bmv\b|\bcp\b|\btee\b|\btruncate\b|\brm\b"
+    r"\bsed\s+(?:-[a-zA-Z]*\s+)*-i|\bperl\s+-[a-z]*i|"
+    r"\bblack\b(?!.*--(?:check|diff)\b)|\bisort\b(?!.*--(?:check|diff)\b)|"
+    r"\bpatch\b|\bgit\s+mv\b|\bmv\b|\bcp\b|\btee\b|\btruncate\b|\brm\b"
 )
 #: A redirect's target (``> path`` / ``>> path``), not a file descriptor duplication like 2>&1.
 _REDIRECT = re.compile(r"(?<![0-9&])>>?\s*(" + _SRC_PATH + ")")

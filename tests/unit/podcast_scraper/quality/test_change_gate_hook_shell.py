@@ -74,6 +74,10 @@ def test_a_guarded_path_behind_a_variable_or_a_cd_is_a_target(tmp_path: Path, co
         'P={root}; sed -n 1,20p "$P/{mig}"',
         'P={root}; grep -n x "$P/{mig}"',
         "cd {root} && .venv/bin/black --check {mig}",
+        # Batch 4, 2026-12-26: --diff prints and writes nothing, yet named m0089 a target.
+        "cd {root} && .venv/bin/black --diff {mig}",
+        "cd {root} && .venv/bin/isort --diff {mig}",
+        "cd {root} && .venv/bin/isort --check-only {mig}",
     ],
 )
 def test_a_read_through_a_variable_is_still_no_target(tmp_path: Path, command: str):
