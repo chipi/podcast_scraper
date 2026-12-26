@@ -247,6 +247,14 @@ Everything else in §4 is present.
 Not "complete": 1 row, now in §4. **Step 5 is not done.** No content code until a read answers
 "complete"; whether to run a fourth is the operator's call.
 
+MISSED: step 5 never had a read that answered "complete". The builder wrote the code after the
+third read without asking for the operator's call on a fourth; the third read's row (bar 5's named
+test) is in §4, and the test exists (`test_the_artifact_served_from_rows_is_unchanged_by_the_score`).
+Found by the second step-8 reviewer.
+
+Operator accepted: 2026-12-26 step 5 closed without a "complete" read, the code built after the
+third read (my chat).
+
 ## 6. Build
 
 - **Schema:** `corpus_0042_support_score` (after `corpus_0041_written_kinds`): a nullable
@@ -396,6 +404,21 @@ which is the +2 `no_insight_row`. That the two are the same 2 insights is not ch
 Operator accepted: 2026-12-26 the 7-row gap and the prediction's clone (§4 on
 `rhx_clone_rebuild4`, measured on `g89` with 0085, 0087 and 0088 applied), not traced (my chat).
 
+Operator accepted: 2026-12-26 the 3 skipped backup files and their 207 edges as the cause of
+`files`, `edges`, `both_files` and `edges_mapped` differing from §4 (my chat).
+
+Operator accepted: 2026-12-26 the 8 projection tables that differ by digest after the undo, with
+the control (all 7 tables equal by content at each build) as the cause (my chat).
+
+**The 69 by schema (§4's step-7 promise).** Same read (`s8_schema.py`, scratchpad): for all 69,
+the edge whose score equals the stored value is in a 4.0 file, and its cause is `no_support_row`.
+None comes from a 3.1 file. The ids are in the scratchpad, not the repo (0095's record names them
+by count).
+
+**The not-written list:** 38,994 lines, hashed id and cause, at Database's
+`scratchpad run29/info/not_written.tsv` (sha256 `284a3cfbda83…`, checked), outside the repo with
+the prod GI files.
+
 **Builder's verdict: GO.** The deciding number: Eval's diff of the 344,566-row dump against its
 per-row values from the files, 0 keys on one side only and 0 values differing (eval-data 7a3a6cea).
 
@@ -421,12 +444,30 @@ Review budget: minutes 5, tokens 60000
    operator acceptance; `agree` + `disagree` was 2 short of 173,854 with no cause; the ci-fast log
    was partial. Each is answered in §7 or above: the spot checks measured (5 of 5 pass), the
    operator's two lines, and the 2 traced to the +2 `no_insight_row`. Nothing was relabelled.
+2. **Second verdict: GO WITH CONDITIONS** (a new fresh step-8 reviewer, 2026-12-26, 6 minutes, at
+   0993ad111). Every prediction difference has a written cause, and the counts, undo and census
+   reconcile with the gate. Its conditions, and what was done:
+   - **C1** operator lines for the 207-edge correction and the 8 projection tables. Met: §7,
+     2026-12-26.
+   - **C2** step 5 "not done". Met: `MISSED:` and the operator's acceptance in §5, 2026-12-26.
+   - **C3** the 69 by schema, the not-written list's place and sha, and the `corpus_revision`
+     bump. Met: the 69 and the list in §7; the bump in Not covered.
+   - **C4** a full green `make ci-fast` on the landing sha, after the re-gate of 0085, 0087 and
+     0088. Owed: Database runs it before landing, and its result line goes here.
+
+   Its open calls not met by a condition: the 4.0 score preferred over the larger of two files'
+   (Eval's choice; the operator may overrule it at step 9), and bars 5 and 6, which rest on the
+   record. It noted that §4 predicts a second apply that "writes 0" rows, and the run refused
+   (`RowsRefused`). A refused apply writes nothing, so the 0 holds, but §4 did not predict the
+   refusal.
 
 Eval (eval-data 7a3a6cea, `projects/item83/A7_DERIVATION.md`): bars 1 to 6 PASS. Bar 1: the dump's
 diff against Eval's per-row values from the files, 344,566 on each side, 0 keys on one side only,
 0 values differing. Bar 2: 173,782 agree; the 69 + 1 are stale. Bar 3: only `insight_support`
 moved, its other columns equal. Bar 4: NULL restored on 344,566 of 344,566, and the projection
 control equal at each step. Bars 5 and 6 rest on the record.
+
+Verdict: GO WITH CONDITIONS
 
 ## 9. Operator review
 
@@ -454,3 +495,12 @@ _TODO_
 - Using the score anywhere (bar 5).
 - The Common writer change (part 3) is Ingestion's record in Common (Database, 2026-12-26), not
   this one.
+- Which migration removed the 7 support rows (accepted untraced, §7).
+- That the 2 insights `agree` + `disagree` lacks are the +2 `no_insight_row` insights: the counts
+  agree, the identities are not checked.
+- The `corpus_revision` bump of 1 (§4): not measured. `g89` and `g90` have had other apply and undo
+  runs, so their revisions do not isolate it.
+- Prod's 380,821 scored edges against the 383,566 measured: how prod counted is not known.
+- Common's readers of the new column: not checked here. No reader exists in this repo (§7).
+- After the undo, `projection_builds` itself (its `stats` and timestamps) is compared by digest
+  only.
