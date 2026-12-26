@@ -1,30 +1,24 @@
-"""0085's change gate on rhx_clone_rebuild4 as the migrator: a rolled-back apply. The URL is built
-here from Infra's postgres.env and never printed or logged; Common is loaded through 0081's
-entry-point shim from a Common checkout, nothing installed.
+"""0085's change gate on rhx_clone_rebuild4 as the migrator: a rolled-back apply. The URL holds no
+password: libpq reads it from the pgpass file PGPASSFILE names (Infra's rebuild4 pgpass), so no
+script here reads a key. Common is loaded through 0081's entry-point shim from a Common checkout,
+nothing installed.
 
-    env PYTHONPATH=<public worktree>/src TMPDIR=<scratch> python gate85.py PUBLIC_WT COMMON_WT OUT
+    env PGPASSFILE=/work/infra/rhx/secrets/rebuild4/pgpass PYTHONPATH=<public worktree>/src \
+        TMPDIR=<scratch> python gate85.py PUBLIC_WT COMMON_WT OUT
 """
 
+import os
 import sys
 from pathlib import Path
-from urllib.parse import quote
 
 DB = "rhx_clone_rebuild4"
-ENV = Path("/work/infra/rhx/state/postgres.env")
 SNAPSHOT = "prod-pg-20261218T203156Z-2661f7e219c6"
 
 
 def migrator_url() -> str:
-    pw = None
-    for line in ENV.read_text(encoding="utf-8").splitlines():
-        if line.startswith("PG_MIGRATOR_PASSWORD="):
-            pw = line.split("=", 1)[1].strip().strip("'\"")
-    if not pw:
-        raise SystemExit(f"no PG_MIGRATOR_PASSWORD in {ENV}")
-    return (
-        f"postgresql+psycopg://migrator:{quote(pw, safe='')}@127.0.0.1:33400/{DB}"
-        "?application_name=public-gate85"
-    )
+    if not os.environ.get("PGPASSFILE"):
+        raise SystemExit("PGPASSFILE is unset: point it at Infra's rebuild4 pgpass")
+    return f"postgresql+psycopg://migrator@127.0.0.1:33400/{DB}?application_name=public-gate85"
 
 
 def main(public: Path, common: Path, out: Path) -> int:
