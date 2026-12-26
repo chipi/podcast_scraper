@@ -60,8 +60,8 @@ Status: §1 to §5 are filled; the second step-5 read is below. No module exists
   - Public `db/search_chunks_writer.py` (`refresh_item_chunk_speakers`, :123: the writer of
     `search_chunks.speakers`);
   - Public `db/corpus_checks.py` (`check-corpus`'s checks, §4);
-  - the reads named in §2, and `q92_vt.py`, `q92_step5.py`, `q92_apos.py`, `q92_art.py` and
-    `q92_cc.py` (§4, §5).
+  - the reads named in §2, and `q92_vt.py`, `q92_step5.py`, `q92_apos.py`, `q92_art.py`,
+    `q92_cc.py` and `q92_conv.py` (§4, §5).
 - Not an open GitHub issue; none is opened.
 
 ## 2. Outcome and baseline
@@ -205,7 +205,7 @@ Integers on `rhx_clone_rebuild4` (read-only, 2026-12-26; `q92_ents.py`, `q92_sur
 | `evidence` rows changed | — | 1,577 (of 1,964 in the items) |
 | `evidence` of the 35 items naming a person | 0 | 1,577 |
 | `segments` rows changed | — | 45,770 = 22,919 raw + 22,851 adfree: every segment whose label equals a credited person's; all unbound, all `voice_type` NULL (`q92_vt.py`). By identity: 75 voices with their entity and row counts in `voices.tsv` |
-| item-entity pairs the write binds to more than one voice | — | 3 of 72: items 416 and 428 (entity 9796) and 419 (entity 10061), two voices each sharing one label (`voices.tsv`) |
+| item-entity pairs the write binds to more than one voice | — | 3 of 72: items 416 and 428 (entity 9796) and 419 (entity 10061), two voices each sharing one label (`voices.tsv`). None converses by roster.py's rule (≥10 alternations and each ≥5% of talk; Common's `_alternations` over the stored raw segments, `q92_conv.py`): 416 13 alternations, shares 0.191 / 0.011; 419 75, 0.591 / 0.024; 428 21, 0.019 / 0.165. Each has one voice under 5%, so no entry is held out |
 | `segments` of the 35 items not written | — | every segment not in `voices.tsv`'s voices |
 | `insight_attribution` rows of the 35 items | 0 | 1,021 (of 1,598 insights), by id in `0092_quote_speakers_attributed_again/attribution_after.tsv` (`q92_step5.py`) |
 | dropped quotes whose start segment the segment rule still binds | — | 22 of the 31 (the other 9 start on a label no listed person carries): the quote stays uncredited while its segment names the person |
@@ -259,9 +259,11 @@ Must not move (counts on the clone before, `q92_step5.py`):
 - `check-corpus`: the failing set after equals the before set, with the same counts. Before, on the
   clone (`q92_cc.py`: `db.corpus_checks.run_checks` over all 37 checks in one read-only transaction,
   `PODCAST_PUBLISHERS_FILE` set to infra-common's `config/news/publishers.yaml`): 2 failing,
-  `natural_id_refs` 377 and `news_publisher_ids` 160. Whether that registry is the one the corpus is
-  served with was not checked, so the 160 may be partly a registry mismatch; it is the same before
-  and after either way, since 0092 writes no news item.
+  `natural_id_refs` 377 and `news_publisher_ids` 160. The registry's source: prod's images read
+  `PODCAST_PUBLISHERS_FILE=/app/output/publishers.yaml` (infra-common `docker/api/Dockerfile:22`,
+  `docker/pipeline-llm/Dockerfile:19`), a copy on the corpus volume seeded by hand from that same
+  infra-common file (its header). Whether prod's copy has drifted from the seed was not read (no
+  prod reads). 0092 writes no news item, so the count is the same before and after either way.
 
 Trade-rule moves by identity: none from one person to another. All 1,577 quotes move from no
 person to the person the list names (the list file, by quote id). All 1,021 attribution rows are
