@@ -1,0 +1,9 @@
+table	item_id	entity_id	write	what
+person_roles	2754	5091	update	role mentioned -> guest
+person_roles	2736	50958	update	role mentioned -> guest
+person_roles	2419	104326	insert	role host
+item_entities	2754	5091	insert	contributes_to [{role: guest}]
+item_entities	2736	50958	insert	contributes_to [{role: guest}]
+item_entities	2419	104326	insert	contributes_to [{role: host}]
+item_entities	2754	11	update	contributes_to edge_props [host, guest] -> [host]
+item_entities	2419	58423	update	contributes_to edge_props [host, guest] -> [guest]

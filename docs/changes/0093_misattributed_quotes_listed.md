@@ -19,8 +19,8 @@ Class: full. The change would write `evidence.speaker_id`, a voice's `segments.s
 on a transcript turn, an insight's attribution, a search hit's speakers, a person's role in an
 episode. The gate report decides the class at step 7.
 
-Status: §1 to §4 are filled. §3's decisions 1 to 7 are confirmed by the operator; 8 to 10 are the
-database session's. §5 waits on the step-5 read. No module exists.
+Status: §1 to §5 are filled. §3's decisions 1 to 7 are confirmed by the operator; 8 to 10 are the
+database session's. No module exists.
 
 ## 1. Intake
 
@@ -47,6 +47,8 @@ database session's. §5 waits on the step-5 read. No module exists.
 - Reading list:
   - `docs/guides/CORPUS_CHANGE_METHOD.md`;
   - the 0091 record (§2: the refusals of 2419 and 2754);
+  - the 0092 record (§4: the gating rows and `check-corpus`'s before set on this clone) and 0072's
+    `scoreboard_rows.sql`;
   - the 0072 record and `m0072_published_names_completed.py` (re-crediting quotes and rewriting
     `insight_attribution` with receipts);
   - Common's 0074 record (quotes spanning two voices are removed);
@@ -271,12 +273,15 @@ Integers on `rhx_clone_rebuild4` (read-only, 2026-12-26; `q93_art.py`, `q93_fina
 | items stamped | — | 3 (2754, 2736, 2419) |
 | `evidence` rows changed | — | 129: 2754 67 to 5091 and 2 to none; 2736 58 to 50958 and 1 to none; 2419 1 to 104326 |
 | quotes of the three items credited to 11 that are the guests' | 125 | 0 (the 3 UNCLEAR stay with 11) |
-| `segments` rows changed | — | 1,828 = 2754 770 (label, person) + 2736 772 (label, role, person) + 2419 286 (person) |
-| `item_sidecars` rows changed (`turns`) | — | 2 (2754, 2736): 57 turns, by id in `turns_rewritten.tsv` |
+| `segments` rows changed | — | 1,828 = 2754 770 (label, person) + 2736 772 (label, role, person) + 2419 286 (person), by id in `segments_changed.tsv`. 2736's role part rests on decision 9 |
+| `item_segments`' `speaker` (a read over `segments`, `db/intents.py:2183`, not a table) | — | changes for the same 1,828 segments: 2754 and 2419 from none, 2736 from 11's natural id, to the listed person's |
+| `item_sidecars` rows changed (`turns`) | — | 2 (2754, 2736): 57 turns, by id in `turns_rewritten.tsv`. Rests on decision 8 |
 | `search_chunks` rows rewritten | — | 88 of 96 = 31 + 30 + 27, by chunk id in `chunks_rewritten.tsv` (the builder's derivation); 8 unchanged |
 | `insight_attribution` rows changed | — | 75 of the three items' 123 insights: 37 from 11 to 5091, 37 from 11 to 50958, 1 from 58423 to 104326, by id in `attribution_changed.tsv` |
-| `person_roles` rows | — | 3: 2 updated (5091/2754, 50958/2736 to `guest`), 1 inserted (104326/2419 `host`) |
-| `item_entities` rows | — | 5: 3 inserted (`contributes_to` for 5091, 50958, 104326) and 2 `edge_props` updated (11 in 2754 drops guest; 58423 in 2419 drops host) |
+| `person_roles` rows | — | 3: 2 updated (5091/2754, 50958/2736 to `guest`), 1 inserted (104326/2419 `host`), by id in `kg_rows.tsv` |
+| `item_entities` rows | — | 5: 3 inserted (`contributes_to` for 5091, 50958, 104326) and 2 `edge_props` updated (11 in 2754 drops guest; 58423 in 2419 drops host), by id in `kg_rows.tsv` |
+| readers of `evidence.speaker_id` (person pages, person tools) | — | read the 129 changed quotes; no row of theirs is written |
+| projections (`person_rankings`, `topic_speakers`) | — | 0 rows written; rebuilt from these rows at the next projections build |
 | receipts | 0 | 2,133 = `evidence` 129 + `segments` 1,828 + `item_sidecars` 2 + `search_chunks` 88 + `insight_attribution` 75 + `person_roles` 3 + `item_entities` 5 + `content_items` 3 |
 | rows changed in any other table | — | 0 (the framework's own tables and `corpus_revision` aside) |
 | a second apply | — | refused by rule 1, 0 receipts |
@@ -308,28 +313,59 @@ guest who says them (5091, 50958). 1 quote and 1 attribution row move from guest
 104326. 3 quotes move from 11 to none. All are by id in `list_by_id.tsv` and
 `attribution_changed.tsv`.
 
-Step-8 spot checks (each can fail):
+Step-8 spot checks (each can fail; each names the artefact it reads):
 
-- (a) The transcript of 2754 and 2736, read in the after-state (`shown_speakers` and the turns): the
-  guest's turns show the guest's name, and the host's turns the host's.
-- (b) Five listed quotes per item (in `list_by_id.tsv` order, the first, middle and last two) read
-  against the reader's evidence: speaker equals the list.
-- (c) The 3 uncredited quotes have no speaker, and the 3 UNCLEAR ones still read 11.
-- (d) The KG rows of the three items equal decisions 4 to 7, and every other KG row of them is
-  unchanged.
-- (e) Three chunks from `chunks_rewritten.tsv` and one unchanged chunk.
-- (f) `derive_attribution` over the three items after the apply equals the stored rows and
-  `attribution_changed.tsv`'s after column.
-- (g) Negative controls: a listed quote whose span is moved into another voice; a voice given a
-  second label; a list with an entry added or removed. Each refuses with 0 receipts.
-- (h) The apply-undo-apply drill: a hash of the three items' rows in every table above before; the
-  undo restores it; a second apply gives the same after-state.
-- (i) At step 10, on prod's restore, the §2 reads run again before the apply. A different count,
-  credit, label or KG row reopens this section.
+- (a) The after-state excerpts (step 7) of these turns and segments: 2754 turns `t0001` and
+  `t0111`, 2736 turn `t0000`; segments (document, seq) 2754 (8262, 13) and (8262, 574), 2736
+  (8208, 0) and (8208, 479), 2419 (7257, 0) and (7257, 459). The guest's turns and segments show
+  the guest's label and person (2736: role `guest`), and 2419's show 104326. 2736 seq 0 is host
+  speech inside the guest's voice (Not covered); the check is that the write reached it.
+- (b) Listed quotes in the after-state excerpts: for 2754 and 2736, the first, the middle (by
+  `list_by_id.tsv` order) and the last two of each; for 2419, its one quote. The speaker equals
+  `list_by_id.tsv`.
+- (c) The 3 uncredited quotes (empty third column of `list_by_id.tsv`) have no speaker, and the 3
+  UNCLEAR ones still read 11.
+- (d) The KG rows of the three items equal `kg_rows.tsv`, and the gate's `rows_changed_by_table`
+  shows `person_roles` 3 and `item_entities` 5.
+- (e) Chunks 216335, 216350 and 216365 (2754), 215733, 215748 and 215762 (2736), 206202,
+  206218 and 206234 (2419) equal `chunks_rewritten.tsv`'s after column; 216366, 215763 and 206205
+  are unchanged.
+- (f) The gate's verify result for `insight_attribution`: the three items' rows equal
+  `derive_attribution`'s output, and the changed ones equal `attribution_changed.tsv`.
+- (g) The step-6 tests' results in the ci-fast log, one per negative control: a listed quote whose
+  span is moved into another voice, a voice given a second label, and a list with an entry added
+  or removed. Each refuses with 0 receipts.
+- (h) The apply-undo-apply drill's recorded output in §7: a hash of the three items' rows in every
+  table above before; the undo restores it; a second apply gives the same after-state.
+- (i) The receipts by table in the gate's `rows_changed_by_table` equal the receipts row above
+  (2,133).
+
+At step 10, not step 8: on prod's restore, the §2 reads run again before the apply. A different
+count, credit, label or KG row reopens this section.
 
 ## 5. Acceptance
 
-_TODO_
+The step-5 reader (a fresh sonnet reviewer, 2026-12-26, read-only, 4 minutes) read the dated §1
+to §4. Its 5 items, and what was done:
+
+1. The reading list omitted the 0092 record and `scoreboard_rows.sql`, which §4 draws on. Added.
+   No snapshot id: the clone has none, which §2 says.
+2. The segment and KG moves were not by identity. Now `segments_changed.tsv` (1,828 rows) and
+   `kg_rows.tsv` (8 rows).
+3. `item_segments`' `speaker` and the person pages, tools and projections had no row. Added:
+   `item_segments` is a read over `segments`, not a table, and changes for the same 1,828; the
+   person readers read the 129 quotes; projections write 0 rows.
+4. Spot checks (f) to (i) named no artefact or needed a run, and (a), (b) and (e) named no ids.
+   Each now names its artefact and ids; the step-10 read is out of the step-8 list.
+5. Decisions 8 to 10 rest on the database session's word, not confirmed in this session. The rows
+   that depend on them say so (the turns row and 2736's role part of the segments row). The
+   operator's confirmation, if given, is recorded here.
+
+The reader named the spot checks it will read at step 8: the uncredits and the UNCLEAR quotes (here
+(c)); the artefacts' row counts against §4 and the gate's receipts by table (here (d) and (i)); and
+two 2754 turns and 2736's turn (here (a)).
+
+No row was removed.
 
 ## Not covered
 
