@@ -677,11 +677,44 @@ def run_search_cli(args: Namespace, logger: logging.Logger) -> int:
     return EXIT_SUCCESS
 
 
+def _pipeline_engine() -> Any:
+    from podcast_scraper.db.engines import pipeline_rw_engine
+    from podcast_scraper.db.settings import require_pipeline_for_index
+
+    require_pipeline_for_index()
+    return pipeline_rw_engine()
+
+
+def _forget_named_items(path: Path, cfg: config.Config, logger: logging.Logger) -> bool:
+    """``--reindex-items``: forget the listed items' fingerprints for the build's model. False,
+    with nothing forgotten, when the list is empty or names something that is no item."""
+    from podcast_scraper.search import two_tier_rows
+
+    names = {line.strip() for line in path.read_text(encoding="utf-8").splitlines()} - {""}
+    if not names:
+        logger.error("index: --reindex-items %s names no item", path)
+        return False
+    try:
+        forgotten = two_tier_rows.forget_item_fingerprints(
+            _pipeline_engine(), names, model_id=cfg.vector_embedding_model
+        )
+    except ValueError as exc:
+        logger.error("index: --reindex-items: %s", exc)
+        return False
+    logger.info("index: forgot %s fingerprint(s) of %s named item(s)", forgotten, len(names))
+    return True
+
+
 def run_index_cli(args: Namespace, logger: logging.Logger) -> int:
     """Update or inspect the LanceDB corpus search index."""
     output_dir = getattr(args, "output_dir", None)
     if not output_dir:
         logger.error("index: --output-dir is required")
+        return EXIT_INVALID_ARGS
+    if getattr(args, "reindex_items", None) and (
+        getattr(args, "rebuild", False) or getattr(args, "stats", False)
+    ):
+        logger.error("index: --reindex-items is an incremental run; not with --rebuild or --stats")
         return EXIT_INVALID_ARGS
 
     _vit_raw = getattr(args, "vector_index_types", None)
@@ -730,6 +763,10 @@ def run_index_cli(args: Namespace, logger: logging.Logger) -> int:
         }
         print(json.dumps(blob, indent=2))
         return EXIT_SUCCESS
+
+    reindex_items = getattr(args, "reindex_items", None)
+    if reindex_items and not _forget_named_items(Path(reindex_items), cfg, logger):
+        return EXIT_INVALID_ARGS
 
     try:
         stats = index_corpus(
@@ -885,6 +922,14 @@ def parse_index_argv(argv: Sequence[str]) -> Namespace:
         "--stats",
         action="store_true",
         help="Print index statistics as JSON and exit",
+    )
+    parser.add_argument(
+        "--reindex-items",
+        default=None,
+        metavar="FILE",
+        help="File of item natural ids, one per line: forget their index fingerprints, then run "
+        "the incremental index, so exactly those items are re-indexed from their rows (rung 3 "
+        "for a payload the fingerprint does not hash).",
     )
     parser.add_argument(
         "--index-path",

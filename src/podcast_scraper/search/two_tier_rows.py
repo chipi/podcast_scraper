@@ -345,6 +345,32 @@ def _forget_fingerprints(engine: Engine, scope: str, model_id: str, object_ids: 
         )
 
 
+def forget_item_fingerprints(engine: Engine, item_natural_ids: Set[str], *, model_id: str) -> int:
+    """Rung 3 for a payload the fingerprint does not hash (``grounding_confidence``, 0095): delete
+    the named items' ``index_fingerprints`` rows for ``model_id``, so the next incremental build
+    re-indexes exactly those items from their rows, with no new embedding. Raises ``ValueError``
+    and deletes nothing when a name is no item. Returns the rows deleted."""
+    names = set(item_natural_ids)
+    with engine.begin() as conn:
+        known = set(
+            conn.execute(
+                select(content_items.c.natural_id).where(content_items.c.natural_id.in_(names))
+            ).scalars()
+        )
+        unknown = sorted(names - known)
+        if unknown:
+            raise ValueError(f"not an item: {', '.join(unknown)}")
+        return conn.execute(
+            delete(index_fingerprints).where(
+                and_(
+                    index_fingerprints.c.scope == ITEM,
+                    index_fingerprints.c.model == model_id,
+                    index_fingerprints.c.object_id.in_(sorted(names)),
+                )
+            )
+        ).rowcount
+
+
 def _prune_exactly(
     writer: _TierWriter, emitted_ids: Dict[str, Dict[str, set]], item_ids: Set[str]
 ) -> int:
