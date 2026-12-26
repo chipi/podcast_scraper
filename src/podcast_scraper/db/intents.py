@@ -3437,7 +3437,9 @@ def topic_perspective_takes(
     counted; the caller orders the insights itself and reads the whole rows of the ones it shows
     (:func:`insights_by_natural_id`). ``about`` names the asked ids each insight is about
     (:func:`_about_asked`), so a caller asking for many topics at once groups the takes per
-    topic (database's review R10). One statement."""
+    topic (database's review R10). One statement, read in FETCHes (:func:`_bulk_rows`): 96 topics'
+    takes were 21 MB, and as one read a GIL-starved warm had it cancelled by the statement_timeout
+    (rhx_clone_rebuild4, 2026-12-26)."""
     keys = _keys(topic_ids, "topic ids")
     if not keys:
         return []
@@ -3471,7 +3473,7 @@ def topic_perspective_takes(
         )
         .where(*where)
     )
-    return _with_attribution(_rows(conn, statement))
+    return _with_attribution(_bulk_rows(conn, statement))
 
 
 def insights_by_natural_id(

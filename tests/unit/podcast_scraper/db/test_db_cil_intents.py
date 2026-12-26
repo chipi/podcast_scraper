@@ -110,6 +110,32 @@ def test_topic_insights_order_topics_by_code_point_whatever_the_database_collati
     conn.rollback()
 
 
+def test_topic_perspective_takes_are_read_in_fetches(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """The warm's rising-topic quotes read 96 topics' takes as one statement: 43,881 rows, 21 MB,
+    1.4 s on the server, and with 10 or 30 CPU-bound threads in the client the 5 s
+    statement_timeout cancelled it 4 times of 4, skipping the warm step. In FETCHes of a cursor
+    the same read finished 6 times of 6 with the same rows (rhx_clone_rebuild4, 2026-12-26)."""
+    from podcast_scraper.db import engines
+
+    c = Corpus(conn)
+    c.entity("topic:law")
+    c.insight("law", c.items["2"], 6, about=["topic:law"])
+    fetched: list[int] = []
+    read = engines.bulk_rows
+
+    def counted(conn: Any, statement: Any, **kw: Any) -> list[tuple[Any, ...]]:
+        rows = read(conn, statement, **kw)
+        fetched.append(len(rows))
+        return rows
+
+    monkeypatch.setattr(engines, "bulk_rows", counted)
+    rows = intents.topic_perspective_takes(conn, ["topic:law"], viewer=Viewer.ADMIN)
+    assert [r["natural_id"] for r in rows] == ["insight:law"]
+    assert fetched == [1]
+
+
 def test_topic_perspective_takes_say_which_asked_topics_each_insight_is_about(
     conn: Connection,  # noqa: F811
 ) -> None:
