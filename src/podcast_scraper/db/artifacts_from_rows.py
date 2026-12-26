@@ -314,13 +314,17 @@ def kg_nodes_from_rows(
     ``object``) as :func:`kg_artifacts_from_rows` writes them (id, KG node type, properties), in
     its order, by item id; an item with none of them has none. For a reader of one kind of node,
     which leaves the rest of each artifact unread: the trend's news topics are 42% of the news
-    items' nodes (PX-1.1, 2026-12-26). One statement; none for no items or no kinds."""
+    items' nodes (PX-1.1, 2026-12-26). One statement, read in FETCHes (``engines.bulk_rows``): as
+    one transfer it outlasted the 5 s statement_timeout in a starved cold start (A23, 2026-12-26);
+    none for no items or no kinds."""
+    from podcast_scraper.db.engines import bulk_rows
+
     keys = sorted({int(i) for i in item_ids})
     if not keys or not kinds:
         return {}
     out: Dict[int, List[Dict[str, Any]]] = {}
-    for item_id, _entity_id, _position, written_id, kind, props, role in conn.execute(
-        _node_rows(keys, kinds)
+    for item_id, _entity_id, _position, written_id, kind, props, role in bulk_rows(
+        conn, _node_rows(keys, kinds)
     ):
         out.setdefault(item_id, []).append(
             {
