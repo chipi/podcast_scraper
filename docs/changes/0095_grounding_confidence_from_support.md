@@ -60,6 +60,9 @@ prod GI copy outside `upgrade-backups` (`BARS_0095.md`, not re-run by me):
 My baseline on a clone with 0089 applied for real is still to come (Database is arranging the
 clone). Until it exists, the 70 are Eval's count on `g89`, where 0089 was measured and rolled back.
 
+**Update, 2026-12-26:** the clone is `g90` (a copy of `g89` with 0089 applied as run 134), and my
+read of it is §4's table. The step-7 gate runs on `g90`, and its counts must equal §4's.
+
 ## 3. Diagnosis by loss
 
 One cause: `grounding_confidence` is written once, by the GI writer, from the edges of that run.
@@ -142,13 +145,13 @@ answered: 0.
   | high | high | 19 |
   | moderate | moderate | 7 |
 
-  44 of the 69 change band. The ungrounded one has no score after, so its band is
-  `insufficient`. A file's own `grounding_nli_min` can move the floor; whether any of the 70's
-  files set one is not checked, and §7 lists each band from the served value.
+  43 of the 69 change band (33 + 5 + 5); 26 keep it. With the ungrounded one, which goes from low
+  to `insufficient`, 44 of the 70. (Corrected at the second step-5 read: this line first said "44
+  of the 69".) The files' floors are checked in the rows added below.
 - **The search index:** an insight's index row carries the value in its payload, and the
-  fingerprint does not hash it (§1). Predicted: one insight row per changed insight, so 70 rows
-  get a targeted update, 69 with the new value and 1 with the key removed. The count of index rows
-  per insight is not read yet; §7 lists them.
+  fingerprint does not hash it (§1). Predicted: 69 index rows get a targeted update with the new
+  value; the ungrounded insight has no index row (rows added below). (Corrected at the second
+  step-5 read: this line first said 70 rows, 1 with the key removed.)
 - **Served reads** (§1's list): each reads the column at request time, so they change with it.
   Nothing is stored from them.
 
@@ -187,6 +190,19 @@ answered: 0.
   `test_undo_restores_the_values`, `test_a_second_apply_is_refused`,
   `test_it_refuses_without_0089_applied`.
 
+**Rows added by the second step-5 read (2026-12-26):**
+
+- **The index half of bar 4:** a step-7 check reads the 69 changed insights' index rows by id
+  after the targeted update. Predicted: 0 of 69 whose payload value differs from the list's
+  `after`; the ungrounded insight still has no row; the rows of the other 177,007 insights
+  unchanged. On the clone the builder runs the rung-3 update. On prod it is a run step after the
+  apply, named in the handover (§10). m0095 itself writes rows only.
+- **The run ledger:** `migration_runs` gains 1 row per run (57 on `g90`), and `migration_receipts`
+  gains 70. No other table gains a row. `corpus_revision` moves by 1 (`upgrade/rows.py`,
+  `bump_corpus_revision`).
+- **Bar 1 by id:** the 70 insight ids in the apply's receipts equal the frozen list's ids, as sets
+  (70 = 69 + 1).
+
 **Step-8 spot checks added by the step-5 read:**
 
 1. `insight:0e8824891d9e34d8` is NULL after, and its `grounded` is still false.
@@ -194,6 +210,11 @@ answered: 0.
    rows, read by id. Also one of the 19 high-to-high insights, whose value still changed.
 3. m0095 refuses to run on a clone without 0089 applied
    (`test_it_refuses_without_0089_applied`).
+4. The receipts' 70 ids equal the frozen list's ids.
+5. One of the 177,007 untouched insights: grounded, its value equal to the max, no receipt, its
+   row unchanged.
+6. The undo: all 87 table digests equal to before; the second apply refused, with 0 receipts.
+7. One changed insight's search-index payload value, read by id, equals the list's `after`.
 
 **Not predicted:** prod's count (12 more GI files there, so more rows after 0089); the writer's
 re-sync question (§3 (b)); how the ungrounded value arose (§3 (c)).
@@ -236,6 +257,25 @@ by id; m0095 refuses without 0089.
 (Condensed from the reviewer's 10 lines; every row is kept.) All 8 rows and the 3 spot checks are
 added to §4 above; none is removed. Not "complete", so **step 5 is not done**: no content code
 until a read answers "complete".
+
+**Second read, 2026-12-26** (a new fresh step-5 agent, 4 minutes, at a61690dbc):
+
+```text
+REVIEW 0095_grounding_confidence_from_support  2026-12-26  commit a61690dbc  reviewer fresh step-5 agent (second read)  minutes 4
+Rows the prediction still lacks:
+1. The band cells sum to 43 changes (33+5+5), not 44; fix and name the population.
+2. The index line says 70 rows, 1 with the key removed; the ungrounded one has no row, so 69.
+3. No artefact answers the index half of bar 4; name the check and who runs rung 3.
+4. §2 says the clone baseline is still to come; g90 exists. Name the step-7 clone.
+5. Name any run or ledger table that gains a row, with its +N.
+6. Bar 1: the receipts' 70 ids equal the list's ids, as sets.
+Spot checks: receipts' ids equal the list's; one untouched insight unchanged; undo with all 87
+digests equal and the second apply at 0 receipts; one index payload by id against `after`.
+```
+
+(Condensed; every row is kept.) Rows 1 and 2 corrected two numbers of mine in §4; each correction
+is marked where it stands. Rows 3 to 6 and the 4 spot checks are added. Not "complete": **step 5
+is not done**.
 
 ## 6. Build
 
