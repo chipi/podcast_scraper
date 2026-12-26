@@ -538,6 +538,8 @@ Verdict: GO
 
 **Outcome (2026-12-26, after the warm timeout fix, PX-2.10 and item 73):** 40c9d1ce4 (the GI map reads two columns), 643738c2b (topic_perspective_takes in FETCHes) and 2fe5a175d (item 73, the board summarizer's reads in FETCHes) change modules in the digest closure. The gate on `g87b` (0085 applied) at 2fe5a175d (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, `code_digest` `0a2776a4c311…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 5446318ffe09e5245457a8b2dbdc3ba14ef46c7a150881fc5ab6936dbe40b139. It replaces outcome d6a97fa1.
 
+**Outcome (2026-12-26, after PX-1.1's kg_nodes_from_rows):** e3b6bd116 (kg_nodes_from_rows, an item's KG nodes of some kinds, sharing kg_artifacts_from_rows' node statement) changes a module in the digest closure. The gate on `g87b` (0085 applied) at e3b6bd116 (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, `code_digest` `5fca8c9ec03d…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 96d25e4ef8fcca0fe4b5a5aef6c69ddec9c0e44c2114329ab3778ef1786bb29e. It replaces outcome 5446318f.
+
 ## 9. Operator review
 
 _TODO_

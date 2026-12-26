@@ -33,15 +33,15 @@
   "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/g88",
   "code": {
     "dirty": false,
-    "sha": "2fe5a175d6dd1ad6d818d3f6d4d6eb538014dc2e"
+    "sha": "e3b6bd116d7a7698a46fde8b04a48c573f57c98f"
   },
-  "code_digest": "0a2776a4c3110a13060412d4368d808ee172274034453b868f09d211c45b7401",
+  "code_digest": "5fca8c9ec03d4e820b196d078d49ac97129f9cca321ade630a806400543db78c",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-26T08:41:01Z",
+  "measured_at": "2026-12-26T09:02:30Z",
   "migration": "0088_unnamed_voice_reasons_current",
   "plan": [
     {

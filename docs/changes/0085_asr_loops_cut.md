@@ -1251,6 +1251,8 @@ times in the treated outputs. Insight 113090's appears in neither, because it is
 
 **Outcome (2026-12-26, after the warm timeout fix, PX-2.10 and item 73):** 40c9d1ce4 (the GI map reads two columns), 643738c2b (topic_perspective_takes in FETCHes) and 2fe5a175d (item 73, the board summarizer's reads in FETCHes) change modules in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at 2fe5a175d (clean tree), rolled back: `rows_changed` 16625, `code_digest` `0a2776a4c311…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome db21f085d7ad1a2f1cf531bdd50d1d8dcef90e5df73247eaf56abee1b145d8a0. It replaces outcome 563bdd5a.
 
+**Outcome (2026-12-26, after PX-1.1's kg_nodes_from_rows):** e3b6bd116 (kg_nodes_from_rows, an item's KG nodes of some kinds, sharing kg_artifacts_from_rows' node statement) changes a module in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at e3b6bd116 (clean tree), rolled back: `rows_changed` 16625, `code_digest` `5fca8c9ec03d…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 34dc06b305df1231a603042c526d8377ce21f1773783544da68b6268628f9591. It replaces outcome db21f085.
+
 ## 9. Operator review
 
 _TODO._
