@@ -73,7 +73,7 @@ item's stored adfree segments in order, every quote, and the sidecar voices, fro
 written from the clone. Its verdicts, quoted with names left out:
 
 - **2375, CONFIRMED.** "Same person. The question voice (SPEAKER_08) and the full-name voice
-  (SPEAKER_07) look like one reporter." The full-name voice narrates in the studio, and the
+  (SPEAKER_07) look like one reporter." The full-name voice narrates the episode, and the
   short-form voice is the same "I" on field tape:
   - seq 38-40: the narration's "I went behind the scenes…" runs straight into the field tape's
     first person;
