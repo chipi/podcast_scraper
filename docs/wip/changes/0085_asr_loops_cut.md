@@ -1241,6 +1241,8 @@ times in the treated outputs. Insight 113090's appears in neither, because it is
 
 **Outcome (2026-12-26, after 0088, the src comments and A9 WP6a):** 0088's registration, Ingestion's src comments (886508964) and A9 WP6a's index seam (a81e2de37) change modules in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at c3e497d72 (clean tree), rolled back: `rows_changed` 16625, `code_digest` `f80199306c85…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome a959ab90b52bef141a979a7cf58d6f653cdff83755af7fb261233f81f0a85004. It replaces outcome 7649ec79.
 
+**Outcome (2026-12-26, after the docstrings):** four missing docstrings (7e7ccdd06; make docstrings was red at 1f4c7a71d) change modules in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at 7e7ccdd06 (clean tree), rolled back: `rows_changed` 16625, `code_digest` `f9aac8d0bd52…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome d418f246638f8de0d880947c20456dce0e1b73c23eb0dcd90129e3607965a760. It replaces outcome a959ab90.
+
 ## 9. Operator review
 
 _TODO._

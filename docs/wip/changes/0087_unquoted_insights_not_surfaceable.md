@@ -528,6 +528,8 @@ Verdict: GO
 
 **Outcome (2026-12-26, after 0088, the src comments and A9 WP6a):** 0088's registration, Ingestion's src comments (886508964) and A9 WP6a's index seam (a81e2de37) change modules in the digest closure. The gate on `g87b` (0085 applied) at c3e497d72 (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, `code_digest` `f80199306c85…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome ae8d3559fbeaf124ab486f2311d8609066e78068e9dadaa845248e7e3991ec10. It replaces outcome e1e875b5.
 
+**Outcome (2026-12-26, after the docstrings):** four missing docstrings (7e7ccdd06; make docstrings was red at 1f4c7a71d) change modules in the digest closure. The gate on `g87b` (0085 applied) at 7e7ccdd06 (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, `code_digest` `f9aac8d0bd52…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 1cb51c895b2ecba7f48eef5c3deed314e674fac2c5d1cdf71c8f29c0cea3200d. It replaces outcome ae8d3559.
+
 ## 9. Operator review
 
 _TODO_
