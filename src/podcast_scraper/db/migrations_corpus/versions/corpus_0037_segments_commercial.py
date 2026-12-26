@@ -31,5 +31,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Back to corpus_0036: the index is dropped; the canonical build scans segments again."""
     schema = context.config.attributes["plane"]
     op.drop_index("segments_commercial_idx", table_name="segments", schema=schema)

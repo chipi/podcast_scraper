@@ -33,6 +33,7 @@ def slot_iso(slot: datetime) -> str:
 
 
 def attempt_natural_id(entry: str, slot: datetime, attempt: int) -> str:
+    """The attempt's ``natural_id``: ``job:{entry}:{slot}:{attempt}``, so a retry is its own row."""
     return f"{PREFIX}{entry}:{slot_iso(slot)}:{attempt}"
 
 

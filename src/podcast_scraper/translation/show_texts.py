@@ -174,6 +174,7 @@ def source_sha256(text: Optional[str]) -> Optional[str]:
 
 
 def show_translation_path(feed_dir: str | Path) -> Path:
+    """The path of the feed's ``show.translation.json``."""
     return Path(feed_dir) / SHOW_TRANSLATION_FILENAME
 
 

@@ -165,6 +165,7 @@ class JobsWorker:
         return marked
 
     def wait(self, timeout: Optional[float] = None) -> bool:
+        """Block until ``stop`` is called or *timeout* passes; ``True`` when it was called."""
         return self._stopped.wait(timeout)
 
     @property
