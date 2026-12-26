@@ -894,8 +894,12 @@ class TestMistralProviderE2E:
                 ), "Summary should exist in metadata when generate_summaries=True"
                 summary_data = metadata_content.get("summary", {})
                 if isinstance(summary_data, dict):
-                    short_summary = summary_data.get("short_summary", "")
-                    assert len(short_summary) > 0, "Summary should not be empty"
+                    bullets = summary_data.get("bullets") or []
+                    assert len(bullets) > 0, "Summary should not be empty"
+                    # Batch 4 A19: new runs write no short_summary.
+                    assert (
+                        "short_summary" not in summary_data
+                    ), "a new run writes no summary.short_summary"
                 else:
                     assert len(str(summary_data)) > 0, "Summary should not be empty"
 

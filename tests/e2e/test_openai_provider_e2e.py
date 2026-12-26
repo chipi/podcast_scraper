@@ -857,9 +857,10 @@ class TestOpenAIProviderE2E:
                     ), "Summary should have bullets field (normalized schema)"
                     assert isinstance(summary_data["bullets"], list), "bullets should be a list"
                     assert len(summary_data["bullets"]) > 0, "bullets should not be empty"
-                    # short_summary is computed from bullets
-                    short_summary = summary_data.get("short_summary", "")
-                    assert len(short_summary) > 0, "Summary should not be empty"
+                    # Batch 4 A19: new runs write no short_summary.
+                    assert (
+                        "short_summary" not in summary_data
+                    ), "a new run writes no summary.short_summary"
                 else:
                     assert False, "Summary should be a dict with normalized schema format"
 
