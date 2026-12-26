@@ -933,7 +933,9 @@ def entity_id_map(conn: Connection, types: Collection[str]) -> dict[str, str]:
         .join(canonical, canonical.c.entity_id == entities.c.canonical_id)
         .where(entities.c.canonical_id != entities.c.entity_id, entities.c.type.in_(wanted))
     )
-    return {written: joined for written, joined in conn.execute(statement).all()}
+    from podcast_scraper.db.engines import bulk_rows
+
+    return {written: joined for written, joined in bulk_rows(conn, statement)}
 
 
 def entity_id_map_of(
@@ -1229,7 +1231,9 @@ def shown_labels_by_type(conn: Connection, types: Collection[str]) -> dict[str, 
         .select_from(entities.join(canon, canon.c.entity_id == entities.c.canonical_id))
         .where(entities.c.type.in_(wanted))
     )
-    return {natural_id: label for natural_id, label in conn.execute(statement).all()}
+    from podcast_scraper.db.engines import bulk_rows
+
+    return {natural_id: label for natural_id, label in bulk_rows(conn, statement)}
 
 
 def shown_labels_of(
@@ -1353,7 +1357,7 @@ def item_entities_of(
             taken.c.role,
         )
     )
-    return _rows(conn, statement)
+    return _bulk_rows(conn, statement)
 
 
 def entity_items(
@@ -1571,7 +1575,7 @@ def item_insights(
         .where(i.c.item_id.in_(keys), insight_rule(i, viewer=viewer))
         .order_by(i.c.item_id, i.c.rank, i.c.insight_id)
     )
-    return mark_surfaced(_with_attribution(_rows(conn, statement)))
+    return mark_surfaced(_with_attribution(_bulk_rows(conn, statement)))
 
 
 #: The insight columns clip scoring reads (Player's reel cold path, ``gi_view.insights_from_gi``
@@ -5074,6 +5078,11 @@ def undecided_canonicals(conn: Connection) -> set[str]:
     statement = (
         select(canon.c.natural_id)
         .join(cluster, cluster.c.canonical_id == canon.c.entity_id)
-        .where(cluster.c.build_id == published, cluster.c.display_evidence == literal({}, JSONB))
+        .where(
+            cluster.c.build_id == published,
+            cluster.c.display_evidence == cast(literal("{}"), JSONB),
+        )
     )
-    return {natural_id for (natural_id,) in conn.execute(statement)}
+    from podcast_scraper.db.engines import bulk_rows
+
+    return {natural_id for (natural_id,) in bulk_rows(conn, statement)}
