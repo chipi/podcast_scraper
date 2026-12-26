@@ -78,14 +78,14 @@ One cause: the row import drops the score, so no read can use a quote's own supp
 The build, in three parts, each held as the bars require:
 
 1. **Schema:** a nullable `insight_support.nli_score` (REAL, as GI writes a float), by a new corpus
-   revision, expand-only. The revision's number is corpus_0041 or corpus_0042: WP6b's
-   corpus_0041 (`public/a9-wp6b`, held for the operator) is the other claimant, and whichever lands
-   second takes 0042. **It moves the corpus head, so it breaks the same four migration-history
-   tests as WP6b** (`test_the_corpus_history_has_one_head`,
+   revision, expand-only: corpus_0042, after WP6b's corpus_0041 (my reading of the operator's
+   "Yes to all", 2026-12-26: WP6b's revision was built first and keeps 0041). **It moves the corpus
+   head, so it edits the same four migration-history tests as WP6b**
+   (`test_the_corpus_history_has_one_head`,
    `test_a_fresh_corpus_schema_writes_a_history_row_per_revision`,
    `test_two_parallel_corpus_upgrades_apply_each_revision_once`,
-   `test_a_held_table_lock_times_the_upgrade_out_and_it_retries_until_released`). Editing them
-   needs the operator's go.
+   `test_a_held_table_lock_times_the_upgrade_out_and_it_retries_until_released`).
+   Operator accepted: 2026-12-26 editing those four tests for the new revision.
 2. **Backfill (m0089):** on rows, from the stored GI files beside the corpus. Each `SUPPORTED_BY`
    edge maps to a row by `insights.natural_id` and `evidence.natural_id`; only an edge that maps to
    exactly one row is written. When a 4.0 and a 3.1 file both map to one row, the 4.0 file's score
@@ -145,7 +145,10 @@ Rows added by the step-5 read (2026-12-26):
 - **Bar 4, undo:** after the undo, `nli_score` is NULL on 344,573 of 344,573 rows, and
   `insight_id`, `evidence_id` and `ord` are unchanged. A second apply after the first writes 0
   rows.
-- **Bar 5:** no read path, API response or `/api/artifacts` output changes.
+- **Bar 5:** no read path, API response or `/api/artifacts` output changes. The check that can
+  fail: `test_the_artifact_served_from_rows_is_unchanged_by_the_score` serves one fixture item's
+  GI file through `/api/artifacts` before and after the backfill and asserts the bytes are equal.
+  The gate's `files_changed_by_suffix` (0) and scoreboard rows (0 differ) cover the rest.
 - **Bar 6, tests red then green:**
   - `test_the_corpus_schema_has_a_nullable_support_score` (the revision against `schema.py`);
   - `test_an_edge_that_maps_to_one_row_writes_its_score`;
@@ -226,7 +229,20 @@ VERDICT: GO. Every bar has an integer or a named check, and the only gaps are th
 
 It listed 3 rows still to add, so its answer is not "complete". All 3 are now in §4: spot check 3
 rewritten so it can fail (0 support rows), files changed 0, and the 69's split by schema left to
-step 7. No third read has been run since.
+step 7.
+
+**Third read, 2026-12-26**, run on the operator's yes in Public's chat ("Yes to all"). A new fresh
+agent read §1 to §4 only. It used about 4 minutes; no token budget was set.
+
+```text
+REVIEW 0089_insight_support_nli_score 2026-12-26 reviewer fresh step-5 agent minutes 4
+Row to add to §4:
+1. Bar 5, the artefact that answers it: a named check that can fail (files_changed_by_suffix and scoreboard rows plus a test that /api/artifacts output is byte-equal before and after for one fixture item, or a named test).
+Everything else in §4 is present.
+```
+
+Not "complete": 1 row, now in §4. **Step 5 is not done.** No content code until a read answers
+"complete"; whether to run a fourth is the operator's call.
 
 ## 6. Build
 
