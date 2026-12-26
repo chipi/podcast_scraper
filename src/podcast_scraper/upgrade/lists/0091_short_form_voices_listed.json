@@ -1,0 +1,14 @@
+{
+ "migration": "0091_short_form_voices_listed",
+ "measured_on": "rhx_clone_rebuild4",
+ "entries": [
+  {
+   "item": "c22e3a01-0e27-4d49-b742-1fc7ae94d4f3",
+   "voice": "SPEAKER_08",
+   "label": "Michael",
+   "entity": "person:michael-barbaro",
+   "basis": "hand_confirmed",
+   "evidence": "a fresh reader, 2026-12-26: CONFIRMED, one reporter in two voices; seq 38-40 (the narration runs into the field tape's first person), seq 400-403 (the voice gives the short form as its own name, the full-name voice carries on the exchange), seq 634 (the full-name voice closes in the host's name)"
+  }
+ ]
+}

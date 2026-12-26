@@ -17,10 +17,8 @@ only once this record has a line `Operator accepted: YYYY-MM-DD <what>`.
 Class: full. The change would write `segments.speaker_id` of a served item, which a listener sees
 (the transcript's speaker per segment). The gate report decides the class at step 7.
 
-Status: §1 to §4 are filled, and §5 holds the step-5 read. Of the three candidates, the reader
-confirmed one and refused two, so the list holds one entry. The two refusals show quotes credited to
-the wrong person, which is a different defect (0093) and not this record's to fix (§2, "What the
-refusals found"). No module exists.
+Status: §1 to §6 are filled; 0091 is not registered yet (§6). The step-7 gate waits on a
+clone in prod's applied order.
 
 ## 1. Intake
 
@@ -293,6 +291,73 @@ the how-to's checklist and 0083's §4. Its output, quoted (6 items, in brief):
 
 No row was removed. Open from it: the gating integers and the `check-corpus` before set (item 3),
 taken at step 7.
+
+## 6. Build
+
+Tests first: `tests/integration/upgrade/test_m0091_short_form_voices_listed.py`, written before the
+module. Red: `ImportError: cannot import name 'm0091_short_form_voices_listed'` (module-wide, as
+0083's: every test red for that one reason).
+
+- **The list** `src/podcast_scraper/upgrade/lists/0091_short_form_voices_listed.json`: §2's one
+  entry `{item, voice, label, entity, basis, evidence}`, written by `q91_list.py` from the clone's
+  rows (read-only): item `c22e3a01-0e27-4d49-b742-1fc7ae94d4f3`, voice SPEAKER_08, the voice's one
+  label, the entity by natural id (sha256 `f86b8a4495ba…45f3`, as §4), basis `hand_confirmed`, and
+  the reader's deciding segments and verdict as `evidence` (D13).
+- **The migration** `src/podcast_scraper/upgrade/migrations/m0091_short_form_voices_listed.py`
+  (`to_version` 2.8.41, 2.8.(number - 50)). `EXPECTED` holds the same entry, and `ENTITY_SHA256`
+  the record's hash.
+  - Apply, in §4's order: rule 5 first, then rules 1, 2, 3, 3b (restated), 4 and 4b for the entry
+    (reasons collected, every check before the first write), then the write. Any refusal refuses
+    the whole run, naming item, label and why.
+  - The write is §4's: the entity's id on the item's segments with the label, `speaker_id IS NULL`
+    and `voice_type IS NULL`, every document, through `ctx.rows.update`. Then each written
+    document's chunks, with the writer's own `search_chunks_writer.range_speakers`, written only
+    where they differ. Then the item's `updated_at`.
+  - Verify reads `EXPECTED` and the rows: the entity's natural id hashes to `ENTITY_SHA256`; every
+    segment with the label carries the entity and is the listed voice's; rule 3b still holds; the
+    receipts are on `segments` (the listed voice's NULL segments with the label), `search_chunks`
+    and `content_items` (exactly the listed item); and the SQL drift query finds no chunk of the
+    item off its segments.
+  - Undo is the framework's.
+- **A second apply:** §4 says it refuses by rule 4. In the code the framework refuses it first
+  (`applied already`, the ledger); rule 4 would refuse it too, which the test checks by reading
+  `_why_not` on the applied rows.
+- **Tests** (35):
+  - the apply names exactly the field voice's 8 segments on a small corpus (raw and adfree, one
+    chunk rewritten, the unlisted twin item untouched; 10 receipts);
+  - twelve refusals with 0 receipts and the rows unchanged: not a person, not its own canonical,
+    no evidence of the entity, a second evidence speaker with the short label and with the full
+    label, a span onto a third label, no span in the listed label, no span at all, a `voice_type`,
+    another `speaker_id`, nothing left to name, another voice with the label;
+  - five selections that are not the list; another basis and a repeated item;
+  - the dry run; a second apply refused, then undo (10 receipts, digests equal) and apply writing
+    the same;
+  - verify failing before the apply and passing after; verify failing, nothing landing, when the
+    chunks do not follow; the writer's own `refresh_item_chunk_speakers` finding 0 rows to change
+    after the apply;
+  - verify re-checking the span rule, a segment of another voice with the label, the entity's
+    hash, and five receipts the apply does not write;
+  - the shipped constants are the shipped list, which is the record's one entry with its evidence.
+- **Mutants** (`mutate.py` of the replay skill, `mut_m91.sh`): 12, each removing one check. The
+  first run left two alive:
+  - verify's 4b check, which no test reached. Added the test with a segment of another voice
+    bound to the person;
+  - a voice filter in the write, which rule 4b made redundant. It was removed, so the write is §4's,
+    and the mutant now removes the label filter instead.
+
+  Second run: 12 of 12 killed. Each fails for the reason it should: the apply is not refused, and
+  verify or the refusal test fails.
+- **Gates:** `make gates-changed SINCE=origin/batch-4/public` printed `GATES: PASS` (the formatter,
+  isort, flake8, mypy, bandit, docstrings, test-policy, pytest "789 passed, 75 skipped",
+  markdownlint, docs, codespell).
+- **A development dry run** on `rhx_clone_rebuild4` as `migrator`, 2026-12-26, with no other
+  migrator session live (`q91_dry.py`): `dry_run` ok, 151 receipts, 1 item, counts `{'entries': 1,
+  'segments': 150, 'chunks': 0, 'refused': 0}`, verify ok. That is §4's 150 + 1. Afterwards 2375
+  still holds 366 segments bound to 53595 and 150 SPEAKER_08 segments unbound. This is not the
+  step-7 gate, which runs on a clone in prod's applied order.
+- **Registration:** not yet. Registering 0091 in `upgrade/registry.py` adds it to
+  `tests/unit/upgrade/test_batch3_registry_order.py`'s list, which is a change to a test and waits
+  on the operator's go in the ingestion session.
 
 ## Not covered
 
