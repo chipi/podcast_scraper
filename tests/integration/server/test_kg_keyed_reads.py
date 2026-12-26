@@ -275,13 +275,16 @@ def storyline_rows(changed_rows: dict[str, Any]) -> Iterator[dict[str, Any]]:
     cluster_id = None
     try:
         with engine.begin() as db:
-            published = "(SELECT build_id FROM corpus.cluster_builds WHERE state = 'published')"
+            published = db.exec_driver_sql(
+                "SELECT build_id FROM corpus.cluster_builds WHERE state = 'published'"
+            ).scalar_one()
             last_two = list(
                 db.exec_driver_sql(
                     "SELECT c.cluster_id, i.natural_id FROM corpus.clusters c"
                     " JOIN corpus.cluster_ids i ON i.cluster_id = c.cluster_id"
-                    f" WHERE c.kind = 'storyline' AND c.build_id = {published}"
-                    " ORDER BY c.position DESC LIMIT 2"
+                    " WHERE c.kind = 'storyline' AND c.build_id = %s"
+                    " ORDER BY c.position DESC LIMIT 2",
+                    (published,),
                 ).all()
             )
             assert len(last_two) == 2
@@ -291,17 +294,17 @@ def storyline_rows(changed_rows: dict[str, Any]) -> Iterator[dict[str, Any]]:
                 " JOIN corpus.entities g ON g.canonical_id = t.canonical_id"
                 " JOIN corpus.item_nodes n ON n.entity_id = g.entity_id"
                 " JOIN corpus.content_items c ON c.item_id = n.item_id"
-                f" WHERE m.build_id = {published} AND m.cluster_id = %s"
+                " WHERE m.build_id = %s AND m.cluster_id = %s"
                 " AND c.content_type = 'podcast_episode'"
             )
-            items = [r[0] for r in db.exec_driver_sql(naming, (last_two[1][0],))]
+            items = [r[0] for r in db.exec_driver_sql(naming, (published, last_two[1][0]))]
             cluster_id = last_two[0][0]
             members = [
                 r[0]
                 for r in db.exec_driver_sql(
                     "SELECT to_jsonb(m) FROM corpus.cluster_members m"
-                    f" WHERE m.build_id = {published} AND m.cluster_id = %s",
-                    (cluster_id,),
+                    " WHERE m.build_id = %s AND m.cluster_id = %s",
+                    (published, cluster_id),
                 )
             ]
             news_topic = db.exec_driver_sql(
@@ -314,9 +317,8 @@ def storyline_rows(changed_rows: dict[str, Any]) -> Iterator[dict[str, Any]]:
                 " ORDER BY e.entity_id LIMIT 1"
             ).scalar_one()
             db.exec_driver_sql(
-                f"DELETE FROM corpus.cluster_members WHERE build_id = {published}"
-                " AND cluster_id = %s",
-                (cluster_id,),
+                "DELETE FROM corpus.cluster_members WHERE build_id = %s AND cluster_id = %s",
+                (published, cluster_id),
             )
             db.exec_driver_sql(
                 "INSERT INTO corpus.cluster_members"
@@ -350,16 +352,16 @@ def storyline_rows(changed_rows: dict[str, Any]) -> Iterator[dict[str, Any]]:
             ).scalar_one()
             details = list(
                 db.exec_driver_sql(
-                    f"SELECT build_id, detail FROM corpus.clusters WHERE cluster_id = %s"
-                    f" AND build_id = {published}",
-                    (cluster_id,),
+                    "SELECT build_id, detail FROM corpus.clusters WHERE cluster_id = %s"
+                    " AND build_id = %s",
+                    (cluster_id, published),
                 ).all()
             )
             db.exec_driver_sql(
                 "UPDATE corpus.clusters SET detail = detail || jsonb_build_object("
-                f" 'news_scores', jsonb_build_object(%s::text, 1.0)) WHERE cluster_id = %s"
-                f" AND build_id = {published}",
-                (article, cluster_id),
+                " 'news_scores', jsonb_build_object(%s::text, 1.0)) WHERE cluster_id = %s"
+                " AND build_id = %s",
+                (article, cluster_id, published),
             )
         perf_cache.clear(kg_index._IDS_NS)
         perf_cache.clear(kg_index._INDEX_NS)
