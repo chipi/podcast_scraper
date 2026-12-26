@@ -178,7 +178,10 @@ X.Y this was checked" — future migrations can rely on that history.
    through `Extension.corpus_migrations` instead ([ADR-174](../adr/ADR-174-extension-corpus-migrations.md)).
    The numbering is one sequence across every package, so take the next number
    no installed package uses. The registry refuses a number used twice and the
-   retired `0032` and `0067`.
+   retired `0032` and `0067`. The three registration files (`upgrade/registry.py`,
+   `tests/unit/upgrade/test_batch3_registry_order.py` and this page) belong to the newest open
+   migration record's `touches`: each new registration moves them there from the record before
+   it (operator, 2026-12-26).
 3. **Bump the producer format version.** Edit
    `config/corpus_snapshot_format.json` and increment `corpus_format_version`
    when the migration is user-visible in the on-disk corpus (any change a
@@ -343,6 +346,8 @@ is the source of truth:
   surfaceable, routed by its tier as the GI writer routes it.
 - `0088_unnamed_voice_reasons_current` — store each speaker-diagnostics voice reason as the
   writer now gives it, and remove the reason and `expected` keys from named voices.
+- `0089_insight_support_nli_score` — store each quote's support score on its `insight_support`
+  row, from the `SUPPORTED_BY` edges of the GI files under `--corpus-dir`.
 
 The GI v3 typed-mentions migration (`0003`) and the speaker, naming and ad-cut repairs are not
 registered here: they ship with the installed extension that owns those artifacts.

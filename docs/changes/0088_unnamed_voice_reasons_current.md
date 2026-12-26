@@ -5,9 +5,6 @@ status: open
 issue: none
 touches:
   - src/podcast_scraper/upgrade/migrations/m0088_unnamed_voice_reasons_current.py
-  - src/podcast_scraper/upgrade/registry.py
-  - tests/unit/upgrade/test_batch3_registry_order.py
-  - docs/guides/CORPUS_UPGRADE.md
   - tests/unit/podcast_scraper/upgrade/test_m0088_unnamed_voice_reasons_current.py
   - tests/integration/upgrade/test_m0088_unnamed_voice_reasons_current.py
 ---
@@ -244,6 +241,11 @@ point, a test per path, is §6.
   the re-gate.
 - **Not yet run:** the whole suite, and the measure on a clone with 0085 and 0087 applied. No X3
   clone held both: rhx_clone_rebuild4 had applied up to 0084, and g87b up to 0085. §7 made one.
+
+**`touches` narrowed, 2026-12-26 (operator, Database's chat).** `upgrade/registry.py`,
+`tests/unit/upgrade/test_batch3_registry_order.py` and `docs/guides/CORPUS_UPGRADE.md` leave this
+record's `touches`; 0088's registration is done, and m0089's registration needs them, so A7's
+record lists them now. 0088's code, list, outcome and prediction are unchanged.
 
 ## 7. Measure
 

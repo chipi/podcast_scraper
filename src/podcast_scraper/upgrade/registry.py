@@ -51,6 +51,7 @@ from .migrations.m0087_unquoted_insights_not_surfaceable import (
     UnquotedInsightsNotSurfaceableMigration,
 )
 from .migrations.m0088_unnamed_voice_reasons_current import UnnamedVoiceReasonsCurrentMigration
+from .migrations.m0089_insight_support_nli_score import InsightSupportNliScoreMigration
 
 # Source of truth, declared in intended apply order. 0001 migrates from FAISS when
 # present; 0002 builds natively only when 0001 left no index — together they
@@ -168,6 +169,9 @@ _MIGRATIONS: List[Migration] = [
     AsrLoopsCutMigration(),
     UnquotedInsightsNotSurfaceableMigration(),
     UnnamedVoiceReasonsCurrentMigration(),
+    # 0089 backfills insight_support.nli_score from the GI files beside the corpus
+    # (docs/changes/0089_insight_support_nli_score.md), at 2.8.39.
+    InsightSupportNliScoreMigration(),
 ]
 
 

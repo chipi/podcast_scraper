@@ -70,7 +70,11 @@ def edge_hash(source: str, target: str) -> str:
 
 
 def _gi_files(root: Path) -> Iterator[Path]:
-    yield from sorted(root.rglob("*.gi.json"))
+    """Every GI file under ``root`` by the corpus walk's rule (no dot-directory, no
+    ``sources/``), in path order."""
+    from podcast_scraper.utils.corpus_walk import corpus_rglob
+
+    yield from sorted(corpus_rglob(root, "*.gi.json"))
 
 
 def _edges(path: Path) -> Tuple[str, List[Tuple[str, str, Optional[float]]]]:

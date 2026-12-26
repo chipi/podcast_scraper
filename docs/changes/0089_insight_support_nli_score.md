@@ -8,6 +8,8 @@ touches:
   - src/podcast_scraper/db/schema.py
   - src/podcast_scraper/db/migrations_corpus/versions/corpus_0042_support_score.py
   - src/podcast_scraper/upgrade/registry.py
+  - tests/unit/upgrade/test_batch3_registry_order.py
+  - docs/guides/CORPUS_UPGRADE.md
 ---
 
 # 0089: each quote's support of an insight keeps the score GI gave it
@@ -247,7 +249,30 @@ Not "complete": 1 row, now in §4. **Step 5 is not done.** No content code until
 
 ## 6. Build
 
-_TODO_
+- **Schema:** `corpus_0042_support_score` (after `corpus_0041_written_kinds`): a nullable
+  `insight_support.nli_score`, REAL; `schema.py` agrees. Test:
+  `tests/unit/podcast_scraper/db/test_insight_support_score.py`, red before the revision. The four
+  history tests name the revision, on the operator's go in §3.
+- **Backfill:** `src/podcast_scraper/upgrade/migrations/m0089_insight_support_nli_score.py`
+  (`InsightSupportNliScoreMigration`, to_version 2.8.39). It reads every `*.gi.json` under
+  `upgrade run --database --corpus-dir PATH` by the corpus walk's rule (`corpus_rglob`). It maps
+  each `SUPPORTED_BY` edge by `insights.natural_id` and `evidence.natural_id`. Both are unique
+  (`insights_natural_id_key`, `evidence_natural_id_key`), so an edge maps to one row or none, and
+  `many_rows` is 0 by construction. A scored edge that maps to a support row is written, and the
+  4.0 file's score wins. Every other edge is logged as `0089 not written <hash> <cause>`, where the
+  hash is sha256 of the two ids, cut to 16 hex. Verify reads the files again in the apply's
+  transaction. Undo is the framework's, from the receipts.
+- **Tests:** `tests/integration/upgrade/test_m0089_insight_support_nli_score.py`, 8, red before the
+  module (ImportError): the record's six, plus a refused run with no `--corpus-dir` and a dry run
+  that writes nothing. The served rows and the GI file from rows are equal before and after
+  (bar 5).
+- **Writer half:** Ingestion's (Common `db_import`, `db_write`), built against this branch's
+  revision.
+
+**`touches` widened, 2026-12-26 (operator, Database's chat).** `upgrade/registry.py`,
+`tests/unit/upgrade/test_batch3_registry_order.py` and `docs/guides/CORPUS_UPGRADE.md` join this
+record's `touches` from 0088's, because registering m0089 needs them. The standing rule: those three
+files belong to the newest open migration record, and each new registration moves them there.
 
 ## 7. Measure
 
