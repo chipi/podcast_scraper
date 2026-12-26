@@ -18,7 +18,8 @@ Class: full. The change would write `evidence.speaker_id`, `segments.speaker_id`
 derived from them, which a listener sees (a quote's speaker, an insight's attribution, a
 transcript turn's person, a search hit's speakers). The gate report decides the class at step 7.
 
-Status: §1 to §5 are filled; the second step-5 read is below. No module exists.
+Status: §1 to §6 are filled; 0092 is not registered yet, and the replay script's Common commit
+is to come (§6).
 
 ## 1. Intake
 
@@ -368,6 +369,83 @@ Notes:
 - The apostrophe-name guest (item 494, entity 11937, 14 credits; `q92_apos.py`): the stored label
   has no apostrophe and is not equal to the roster name, but is `comparable`-equal to it, so rule 3
   and the segment rule match it. Spot check (k) reads it.
+
+## 6. Build
+
+Tests first: `tests/integration/upgrade/test_m0092_quote_speakers_attributed_again.py`, written
+before the module. Red: `ImportError` on the missing `m0092_quote_speakers_attributed_again`
+(module-wide, every test red for that one reason).
+
+- **The list** `src/podcast_scraper/upgrade/lists/0092_quote_speakers_attributed_again.json`:
+  1,577 entries `{item, quote, person}` by natural id, sorted by item and quote. They are §2's
+  replay credits less the 31 the exclusion rule drops, 35 items and 35 persons, none in 0093's items.
+  The sha256 of the sorted `item<TAB>quote<TAB>person` lines is
+  `0c5d187be04ffb260bd729e0bec25c519226c4c258046dfb7a9dfcea72eda2b4`, held as `EXPECTED_SHA256`
+  beside `EXPECTED_COUNT` 1,577. The list was written from the replay's stored output
+  (`q92_list.py`). The replay script itself is committed in the extension's repo under `scripts/`
+  (the database session's ruling, 2026-12-26), and it must print the same sha. That commit is
+  not made yet; its path and commit are added here when it is.
+- **The migration** `src/podcast_scraper/upgrade/migrations/m0092_quote_speakers_attributed_again.py`
+  (`to_version` 2.8.42).
+  - Apply: rule 5 first (the file's count and sha256), then rules 1 to 4 for every entry, reasons
+    collected before the first write. Any refusal refuses the whole run, naming item, quote and why.
+  - The write is §4's, per item: each listed quote's `speaker_id`; the person's id on every
+    segment of the item (every document) whose label is `comparable`-equal to a listed person's
+    stored label, with `speaker_id` and `voice_type` NULL; the item's chunks with the writer's
+    `range_speakers`, where they differ; the item's `insight_attribution` by `first_speakers` (the
+    rule `derive_attribution` writes), row by row where it differs, as 0072 does; the stamp. Every
+    row goes through `ctx.rows`.
+  - Verify reads the list file only after holding it to the count and sha. It checks that every
+    listed quote carries its person; that no unbound, untyped segment of a listed item has a
+    listed person's label; that each item's stored attribution equals `first_speakers` over the
+    stored rows; and that the SQL drift query finds no chunk off its segments. The receipts must
+    be only listed uncredited quotes, the items' unbound segments with a listed label, the items'
+    chunks and attribution, and exactly the items' stamps.
+- **Where the code differs from §4's words:**
+  - Rule 3 also refuses an item where two listed persons share a `comparable` label, or a listed
+    person's label is empty, so the segment write is one person per label. 0 entries trip it on
+    the clone (the dry run below refused none).
+  - Rule 1's "served" is read through the visibility rule, `graph._served(content_items,
+    Viewer.ADMIN)` (`served = 1`, whatever the audience). The guard test
+    `test_no_read_bypasses_served.py` refuses a bare read of `served`.
+  - A second apply is refused first by the framework (`applied already`). Rule 1 would refuse it
+    too, which the test checks on the applied rows.
+- **A correction to §4:** "4 of 37 person ids" counted the persons of the replay's 1,608 credits,
+  before the exclusion rule. The list's 1,577 credits name 35 persons, and 4 of their canonicals
+  have a decided display in build 11 (`q92_recount.py`: "replay credits: 1608 persons: 37", "list
+  entries: 1577 persons: 35 persons only in dropped credits: 2", "list persons' canonicals: 35
+  with a decided display: 4").
+- **Tests** (30), on a small corpus: a host, a guest whose segment label keeps an apostrophe its
+  stored label drops, an unnamed voice, a commercial voice and a host-labelled commercial segment,
+  four insights (one with a stale attribution row), and an unlisted twin item.
+  - The apply credits exactly the 3 listed quotes, binds 14 segments, rewrites 4 chunks (one
+    chunk stays empty), adds 2 attribution rows and removes the stale one: 24 receipts, verify ok.
+  - Ten refusals with 0 receipts and the rows unchanged: not served, no such quote, already
+    credited, no such person, not a person, not its own canonical, the start label, a span label,
+    an excluded quote added (§4 spot check p), two persons sharing a label.
+  - An unnamed segment of the quote's own voice does not exclude it. A quote listed twice is
+    refused. Three selections that are not the list (missing, extra, another person).
+  - The dry run. A second apply refused; undo (24 receipts, digests equal) and apply writing the
+    same.
+  - Verify failing before the apply and passing after; failing, with nothing landing, when the
+    chunks, the segments or the attribution do not follow; refusing five receipts the apply does
+    not write and a list file that is not the expected one.
+  - After the apply, the chunk writer's `refresh_item_chunk_speakers` changes 0 rows and
+    `derive_attribution` writes the stored rows again.
+  - The shipped list is 1,577 entries with the expected sha, 35 items, none of 0093's.
+- **Mutants** (`mutate.py`, `mut_m92.sh`): 23, one per rule and per derived write or verify check.
+  Before the first run, two paths had no test: the write's `voice_type` filter and the attribution
+  delete. The host-labelled commercial segment and the stale row were added for them. The first run
+  left one alive: rule 4's "another voice", which the own-voice test now kills. After the
+  formatter, the full run again: 23 of 23 killed.
+- **Gates:** `make gates-changed SINCE=origin/batch-4/public` printed `GATES: PASS`.
+- **A development dry run** on `rhx_clone_rebuild4` as `migrator`, 2026-12-26, after the database
+  session's re-gate ended and with 0 migrator sessions live (`q92_dry.py`): `dry_run` ok, 49,594
+  receipts, 35 items; counts quotes 1,577, segments 45,770, chunks 1,191, attribution added 1,021,
+  removed 0, refused 0; verify ok, receipts by table `content_items` 35, `evidence` 1,577,
+  `insight_attribution` 1,021, `search_chunks` 1,191, `segments` 45,770. Each equals §4. This is
+  not the step-7 gate.
+- **Registration:** not yet, as 0091 (§6 there).
 
 ## Not covered
 
