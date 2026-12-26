@@ -193,6 +193,41 @@ def test_an_items_kg_nodes_of_some_kinds_are_its_artifacts_nodes_of_those_kinds(
     assert sum(map(len, some.values())) > 0
 
 
+def test_the_news_items_kg_nodes_are_read_in_fetches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The news items' nodes as one statement outlasted the 5 s statement_timeout in a starved
+    cold start: A23's pairs on rhx_player_p46 cancelled it in both images (2026-12-26), skipping the
+    news_nodes warm and failing /api/app/news with a 500. In FETCHes of a cursor
+    (``engines.bulk_rows``) the timeout limits each FETCH; the nodes are the same."""
+    from podcast_scraper.db import engines
+    from podcast_scraper.db.artifacts_from_rows import kg_nodes_from_rows
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from tests._corpus_rows import corpus_rows_settled
+
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    with corpus_rows_settled():
+        ids = [
+            r.item_id
+            for r in catalog_cache.cached_catalog(tmp_path / "none", viewer=Viewer.ADMIN)
+            if r.kg_relative_path and r.item_id is not None
+        ]
+    with read_connection(corpus_ro_engine()) as conn:
+        whole = kg_nodes_from_rows(conn, ids, ("topic", "person"))
+        fetched: List[int] = []
+        read = engines.bulk_rows
+
+        def counted(conn: Any, statement: Any, **kw: Any) -> List[Tuple[Any, ...]]:
+            rows = read(conn, statement, **kw)
+            fetched.append(len(rows))
+            return rows
+
+        monkeypatch.setattr(engines, "bulk_rows", counted)
+        assert kg_nodes_from_rows(conn, ids, ("topic", "person")) == whole
+    assert fetched == [sum(map(len, whole.values()))] and fetched[0] > 0
+
+
 def test_every_items_gi_from_rows_names_its_episode_and_show_as_its_file_does(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
