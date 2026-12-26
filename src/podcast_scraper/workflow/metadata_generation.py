@@ -3640,6 +3640,12 @@ def _determine_kg_path(metadata_path: str) -> str:
     return os.path.splitext(metadata_path)[0] + ".kg.json"
 
 
+#: Not written by a new run (batch 4 item A19): ``short_summary`` is the first two bullets joined,
+#: a copy of what the bullets already hold. ``SummaryMetadata`` still computes it, because landed
+#: migration 0068 dumps it from there, and an item that stored it keeps it.
+_NOT_WRITTEN: Dict[str, Any] = {"summary": {"short_summary"}}
+
+
 def _serialize_metadata(
     metadata_doc: EpisodeMetadataDocument,
     metadata_path: str,
@@ -3664,7 +3670,9 @@ def _serialize_metadata(
     if cfg.metadata_format == "json":
         # Time serialization separately from I/O
         json_start = time.time()
-        content_str = metadata_doc.model_dump_json(indent=2, exclude_none=False)
+        content_str = metadata_doc.model_dump_json(
+            indent=2, exclude_none=False, exclude=_NOT_WRITTEN
+        )
         item_doc = _item_document(json.loads(content_str))
         if item_doc is not None:
             content_str = json.dumps(item_doc, indent=2, ensure_ascii=False)
@@ -3691,7 +3699,7 @@ def _serialize_metadata(
     else:  # yaml
         # Time serialization separately from I/O
         yaml_start = time.time()
-        content_dict = metadata_doc.model_dump(exclude_none=False)
+        content_dict = metadata_doc.model_dump(exclude_none=False, exclude=_NOT_WRITTEN)
         if _non_podcast_item_type() is not None:
             item_doc = _item_document(json.loads(json.dumps(content_dict, default=str)))
             if item_doc is not None:
