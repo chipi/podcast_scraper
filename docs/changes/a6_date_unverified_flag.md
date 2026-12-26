@@ -135,6 +135,27 @@ was needed (`a6_rows.py`, scratchpad):
 - **Search against intents:** for each of the 155, the search hit's `metadata.publish_date` gives
   the same year as `content_items.published_at`. Step 7 checks it id by id.
 
+Rows added by the third step-5 read (2026-12-26):
+
+- **The intents that Player and its MCP read**, each called on the snapshot at step 7. The calls
+  are the intents' own; Player's routes and renderers stay outside this repo.
+  - `insights_by_natural_id` with every shown insight's id: flagged 155, exactly the 155, none
+    outside them; rows returned equal before and after.
+  - `topic_insights`, `topic_perspective_takes` and `person_brief`, swept over every topic and
+    person on the snapshot: the union of flagged ids is a subset of the 155, and no row outside
+    the 155 is flagged. Each call returns the same rows before and after. The count of the 155
+    these sweeps reach is not predicted; step 7 states it.
+  - `item_clip_insights`: its columns (`CLIP_INSIGHT_COLUMNS`) are clip scoring's and are not
+    served to a reader. Not reached: it gains no field, and its rows are byte-equal before and
+    after.
+- **Byte-equality, its artefact:** step 7 writes a before-and-after diff of every served insight
+  row, for each surface and intent above, with `date_unverified` removed. The check fails on any
+  difference. A scenario test does the same over the test corpus:
+  `test_the_flag_is_the_only_field_that_changes`.
+- **Canonical members, its failing check:** step 7 reads which build `/api/canonical-insights`
+  serves. If it is not the highest `build_id`, the 2 is restated for the served build before the
+  verdict.
+
 ### Step-8 spot checks
 
 Each can fail:
@@ -203,7 +224,22 @@ VERDICT: GO  Every bar has an integer or a named check, and the gaps below are a
 
 It listed 5 rows still to add, so its answer is not "complete". All 5 are now in §4: other served
 fields byte-equal, the search count as an equality that can fail, the scoreboard rows named, a
-search spot check, and the NULL `published_at` test item. No third read has been run since.
+search spot check, and the NULL `published_at` test item.
+
+**Third read, 2026-12-26.** A new fresh agent read §1 to §4 only. It used about 4 minutes; no token
+budget was set.
+
+```text
+REVIEW a6_date_unverified_flag 2026-12-26 reviewer fresh step-5 agent minutes 4
+Add to §4:
+1. Intents surfaces not predicted (topic_insights, insights_by_natural_id, topic_perspective_takes, person_brief, item_clip_insights): an integer or "not reached, because" for each.
+2. Byte-equality has no checking artefact: name a before/after diff or a test.
+3. Canonical caveat needs a failing check: the served build equals the highest build_id, else the 2 is restated.
+```
+
+Not "complete". All 3 rows are now in §4. On Database's ruling of 2026-12-26 there is no fourth
+read tonight: **step 5 is not done**, and this read's verdict goes on the operator's morning list.
+No content code until a read answers "complete".
 
 ## 6. Build
 
