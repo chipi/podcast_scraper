@@ -9,7 +9,7 @@ touches:
 
 # 0095: each insight's grounding_confidence is the best score of the support rows it has now
 
-Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4. Every section is filled
+Method: [CORPUS_CHANGE_METHOD.md](../guides/CORPUS_CHANGE_METHOD.md) §4. Every section is filled
 before the step after it starts. A skipped step is written `MISSED: <what and why>`, and it counts
 only once this record has a line `Operator accepted: YYYY-MM-DD <what>`.
 
@@ -95,7 +95,78 @@ record, and prod's own count, which comes from the prod session on the operator'
 
 ## 4. Prediction
 
-_TODO_
+Dated 2026-12-26, before any code, on `g90`: a copy of `g89` (0085, 0087 and 0088 applied, corpus
+schema 0042), with 0089 applied for real as run 134 (Database, 2026-12-26 12:50Z). My read, as
+`corpus_ro` in a read-only transaction (`r95_g90.py`, scratchpad), from the stored rows alone:
+
+| On `g90` | Count |
+| --- | ---: |
+| `insights` rows | 177,077 |
+| with a `grounding_confidence` | 173,852 |
+| `insight_support` rows, `nli_score` NULL | 344,566, 0 NULL |
+| grounded, value equal to the max of its rows' `nli_score` | 173,782 |
+| grounded, value above that max (to lower) | 69 |
+| grounded, value below that max | 0 |
+| ungrounded, with a value (to empty): `insight:0e8824891d9e34d8` | 1 |
+| grounded, value, no support row | 0 |
+| grounded, value, support rows but none scored | 0 |
+| grounded, no value, a scored support row | 0 |
+
+Both columns are `real`, so equality is exact. Eval's read of `g90` gives the same 69, 1, 0 and
+173,852 (Database's relay, 2026-12-26), and the same scope as at 9b040bb2. Open point (a) of §3 is
+answered: 0.
+
+**The apply, predicted:**
+
+- `insights`: 70 rows change, in `grounding_confidence` only. 69 get the max of their rows'
+  `nli_score`, each lower than before, new values from 0.75 to 0.95. 1 gets NULL. 70 receipts.
+- **After:** 173,851 insights with a value, every grounded one equal to its rows' max, and 0
+  ungrounded with a value (bar 3's rule over all 177,077).
+- **Must not move:** every other column of `insights`, `grounded` included; `insight_support`,
+  `nli_score` included; every other table except the receipts, by digest; 177,077 `insights`
+  rows.
+- **Second apply:** writes nothing.
+- **Undo:** the 70 values back exactly, every digest equal to before.
+
+**Derived surfaces, predicted:**
+
+- **The band** (Common's `band()`, band table v1, at the table's default floor; `r95_bands.py`,
+  scratchpad). For the 69:
+
+  | Before | After | Insights |
+  | --- | --- | ---: |
+  | high | moderate | 33 |
+  | high | low | 5 |
+  | moderate | low | 5 |
+  | high | high | 19 |
+  | moderate | moderate | 7 |
+
+  44 of the 69 change band. The ungrounded one has no score after, so its band is
+  `insufficient`. A file's own `grounding_nli_min` can move the floor; whether any of the 70's
+  files set one is not checked, and §7 lists each band from the served value.
+- **The search index:** an insight's index row carries the value in its payload, and the
+  fingerprint does not hash it (§1). Predicted: one insight row per changed insight, so 70 rows
+  get a targeted update, 69 with the new value and 1 with the key removed. The count of index rows
+  per insight is not read yet; §7 lists them.
+- **Served reads** (§1's list): each reads the column at request time, so they change with it.
+  Nothing is stored from them.
+
+**Not predicted:** prod's count (12 more GI files there, so more rows after 0089); the writer's
+re-sync question (§3 (b)); how the ungrounded value arose (§3 (c)).
+
+### 4b. Eval's bars, copied unchanged (eval-data 9b040bb2, `projects/batch4/BARS_0095.md`)
+
+1. **Exact:** the 69 get the max `nli_score` of their current `insight_support` rows, and the 1 gets NULL. No other
+   insight row changes. Each is matched by id to eval's list, and any count off by one fails.
+2. **Must not move:** every other column of `insights` (`grounded` included); `insight_support`, `nli_score`
+   included; every other table except the receipts, by digest. The insight row count stays the same.
+3. **The rule holds after:** every grounded insight with a scored support row has `grounding_confidence` equal to the
+   max; no ungrounded insight has one.
+4. **Derived surfaces:** the grounding band (`grounding_bands.py`) and anything served by it are listed per changed
+   insight, before and after. The search index reads `grounding_confidence`, so its affected rows are refreshed
+   (ladder rung 3) and listed, or the record shows that none is affected.
+5. **Undo:** restores the 70 values exactly, with every digest equal to before.
+6. **Tests red then green**, written before the module.
 
 ## 5. Acceptance
 
