@@ -18,7 +18,7 @@ Class: full. The change would write a voice's `segments.speaker_label`, `speaker
 `speaker_role`, and the rows derived from them, which a listener sees: the name on a transcript
 turn, a quote's speaker, a search hit's speakers. The gate report decides the class at step 7.
 
-Status: §1 to §5 are filled. §3's decisions are the database session's. No module exists.
+Status: §1 to §5 are filled, and §3's decisions are confirmed by the operator. No module exists.
 
 ## 1. Intake
 
@@ -109,8 +109,9 @@ the host), and 0093 fixes it.
 
 ## 3. Diagnosis by loss
 
-Decisions (the database session, 2026-12-26, on §2's three calls; not confirmed in the ingestion
-session):
+Decisions (the database session, 2026-12-26, on §2's three calls; confirmed by the operator in
+the ingestion session the same day: "Yes", to "Confirm 0093's decisions 8-10 and 0094's decisions
+1-3?"):
 
 1. **"Unnamed"** is the state of a voice the naming stage could not name: `speaker_label` to the
    voice id, `speaker_id` and `speaker_role` to NULL, and the voice's `turns` entries the same.

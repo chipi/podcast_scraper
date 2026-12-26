@@ -19,8 +19,8 @@ Class: full. The change would write `evidence.speaker_id`, a voice's `segments.s
 on a transcript turn, an insight's attribution, a search hit's speakers, a person's role in an
 episode. The gate report decides the class at step 7.
 
-Status: §1 to §5 are filled. §3's decisions 1 to 7 are confirmed by the operator; 8 to 10 are the
-database session's. No module exists.
+Status: §1 to §5 are filled, and all of §3's decisions are confirmed by the operator. No module
+exists.
 
 ## 1. Intake
 
@@ -203,8 +203,8 @@ person is the roster's host or guest by the reader. So the builder's rule writes
 does too.
 
 Decisions 8 to 10 (the database session, 2026-12-26, on calls this record raised after the first
-seven; the database session states the operator gave it these calls in its own chat; not confirmed
-in the ingestion session). Each extends the label fix to a surface that stores the voice's name or
+seven; confirmed by the operator in the ingestion session the same day: "Yes", to "Confirm 0093's
+decisions 8-10 and 0094's decisions 1-3?"). Each extends the label fix to a surface that stores the voice's name or
 role itself (`q93_sc.py`, `q93_turns.py`):
 
 - **8. The `turns` sidecar.** Each turn stores its own `speaker_label` and `speaker_role`. 2754's 56
@@ -357,9 +357,9 @@ to §4. Its 5 items, and what was done:
    person readers read the 129 quotes; projections write 0 rows.
 4. Spot checks (f) to (i) named no artefact or needed a run, and (a), (b) and (e) named no ids.
    Each now names its artefact and ids; the step-10 read is out of the step-8 list.
-5. Decisions 8 to 10 rest on the database session's word, not confirmed in this session. The rows
-   that depend on them say so (the turns row and 2736's role part of the segments row). The
-   operator's confirmation, if given, is recorded here.
+5. Decisions 8 to 10 rested on the database session's word. The rows that depend on them say so
+   (the turns row and 2736's role part of the segments row). The operator confirmed them in the
+   ingestion session, 2026-12-26 (§3).
 
 The reader named the spot checks it will read at step 8: the uncredits and the UNCLEAR quotes (here
 (c)); the artefacts' row counts against §4 and the gate's receipts by table (here (d) and (i)); and
