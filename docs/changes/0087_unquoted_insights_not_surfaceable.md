@@ -536,6 +536,8 @@ Verdict: GO
 
 **Outcome (2026-12-26, after A9 WP6c and A34):** A9 WP6c (03ccbfe58, the written search) and A34 (830a0807f, the sign-in link's app_state) change modules in the digest closure. The gate on `g87b` (0085 applied) at 830a0807f (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, `code_digest` `48da38758115…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome d6a97fa19af998c0834d868c3bae55962e44cb496363db9b3f43f4d767f0d0ef. It replaces outcome 37d334bb.
 
+**Outcome (2026-12-26, after the warm timeout fix, PX-2.10 and item 73):** 40c9d1ce4 (the GI map reads two columns), 643738c2b (topic_perspective_takes in FETCHes) and 2fe5a175d (item 73, the board summarizer's reads in FETCHes) change modules in the digest closure. The gate on `g87b` (0085 applied) at 2fe5a175d (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, `code_digest` `0a2776a4c311…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 5446318ffe09e5245457a8b2dbdc3ba14ef46c7a150881fc5ab6936dbe40b139. It replaces outcome d6a97fa1.
+
 ## 9. Operator review
 
 _TODO_

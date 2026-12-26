@@ -1249,6 +1249,8 @@ times in the treated outputs. Insight 113090's appears in neither, because it is
 
 **Outcome (2026-12-26, after A9 WP6c and A34):** A9 WP6c (03ccbfe58, the written search) and A34 (830a0807f, the sign-in link's app_state) change modules in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at 830a0807f (clean tree), rolled back: `rows_changed` 16625, `code_digest` `48da38758115…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 563bdd5a1ff9681473ab8fda7ce7a9613a453bf9cef726128097dde5b837e137. It replaces outcome bd86436e.
 
+**Outcome (2026-12-26, after the warm timeout fix, PX-2.10 and item 73):** 40c9d1ce4 (the GI map reads two columns), 643738c2b (topic_perspective_takes in FETCHes) and 2fe5a175d (item 73, the board summarizer's reads in FETCHes) change modules in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at 2fe5a175d (clean tree), rolled back: `rows_changed` 16625, `code_digest` `0a2776a4c311…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome db21f085d7ad1a2f1cf531bdd50d1d8dcef90e5df73247eaf56abee1b145d8a0. It replaces outcome 563bdd5a.
+
 ## 9. Operator review
 
 _TODO._
