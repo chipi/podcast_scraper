@@ -19,8 +19,8 @@ Class: full. The change would write `evidence.speaker_id`, a voice's `segments.s
 on a transcript turn, an insight's attribution, a search hit's speakers, a person's role in an
 episode. The gate report decides the class at step 7.
 
-Status: §1 to §3 are filled; §3's decisions are confirmed by the operator, and three calls on
-sidecars and roles are open. No module exists.
+Status: §1 to §4 are filled. §3's decisions 1 to 7 are confirmed by the operator; 8 to 10 are the
+database session's. §5 waits on the step-5 read. No module exists.
 
 ## 1. Intake
 
@@ -200,30 +200,132 @@ All three items here have show edges (host 11 in 2754 and 2736, 58423 in 2419), 
 person is the roster's host or guest by the reader. So the builder's rule writes the row, and 0093
 does too.
 
-Open calls (for the database session; found after the decisions, by `q93_sc.py` and
-`q93_turns.py`). Each extends the label fix to a surface that stores the voice's name or role
-itself:
+Decisions 8 to 10 (the database session, 2026-12-26, on calls this record raised after the first
+seven; the database session states the operator gave it these calls in its own chat; not confirmed
+in the ingestion session). Each extends the label fix to a surface that stores the voice's name or
+role itself (`q93_sc.py`, `q93_turns.py`):
 
-- **The `turns` sidecar.** Each turn stores its own `speaker_label` and `speaker_role`. After a
-  label fix on `segments` alone, the turns would still name the host:
-  - 2754: all 56 SPEAKER_01 turns carry the current label (role `guest`, already right);
-  - 2736: the sidecar holds 1 turn for the whole episode, SPEAKER_01's, with the current label and
-    role `host`;
-  - 2419: its 22 SPEAKER_00 turns already carry the host's label and role, so nothing changes.
-  The proposal: rewrite those turns' `speaker_label`, and 2736's `speaker_role`, with receipts.
-- **2736's `segments.speaker_role`.** All 772 SPEAKER_01 rows carry `host`. The reader found the
-  voice is the guest. The proposal: `guest`, with receipts, in the same write as the label.
-- **`speaker_diagnostics`.** 2754's SPEAKER_01 entry has `resolved_name` equal to the current
-  label (source `self_intro`, role `guest`). It is the naming stage's own trace of how the voice got
-  that name. The proposal: leave it as stored, as a record of the error, and list it in Not covered.
-- `context` and `bridge` hold the current label 3 and 1 times in 2754. That is the host's short
-  first name, which the text also says. Not a speaker field; left as stored.
+- **8. The `turns` sidecar.** Each turn stores its own `speaker_label` and `speaker_role`. 2754's 56
+  SPEAKER_01 turns take the guest's label (their role is already `guest`), and 2736's single turn
+  (SPEAKER_01's) takes the guest's label and role `guest`. Both are receipted. 2419's 22
+  SPEAKER_00 turns already carry the host's label and role, so nothing changes there. 2736's
+  sidecar holds one turn for the whole episode, a turns defect of its own, which 0093 does not fix
+  (Not covered).
+- **9. 2736's `segments.speaker_role`.** All 772 SPEAKER_01 rows go from `host` to `guest`, in the
+  same write as the label, with receipts. 2754's voice is already `guest` and 2419's `host`.
+- **10. `speaker_diagnostics`** stays as stored, as the naming stage's trace of the error (2754
+  SPEAKER_01's `resolved_name` is the current label, source `self_intro`). Listed in Not covered.
+
+`context` and `bridge` hold the current label 3 and 1 times in 2754. That is the host's short first
+name, which the text also says; it is not a speaker field and is left as stored.
 
 Samples read: the two readers' packets (`q93_packet.py`, `q93_2736p.py`), and the facts in §2.
 
 ## 4. Prediction
 
-_TODO_
+Dated: 2026-12-26T09:25Z
+
+The rule (migration `0093_misattributed_quotes_listed`, to be written at step 6):
+
+- **The selection** is the shipped list `upgrade/lists/0093_misattributed_quotes_listed.json`, 129
+  entries `{item, quote, person}`: item and quote by natural id, the person by entity natural id,
+  or null for an uncredit. It holds one voice entry per relabelled item as well:
+  `{item, voice, label, role}` (2754 SPEAKER_01 and 2736 SPEAKER_01, with the guest's stored label;
+  2736's role `guest`). The KG rows of §3's decisions 4 to 7 are entries too. `EXPECTED` in the code
+  holds the counts and a sha256 of the sorted entries. By id, the list is `list_by_id.tsv`.
+- **One transaction, every check before the first write.** Apply refuses the whole run, naming
+  the entry and why, unless all of these hold:
+  1. each item exists and is served, and each listed quote exists in it with the stored credit
+     `list_by_id.tsv`'s baseline names (11 in 2754 and 2736, 58423 in 2419);
+  2. each person is a `person` and its own canonical (5091, 50958, 104326);
+  3. each listed quote's span lies wholly in the listed voice (129 of 129 today);
+  4. each relabelled voice has one label today, the one §2 names, and no segment of it carries a
+     `voice_type`;
+  5. the KG rows are as §2's table says (the roles and `edge_props` named there);
+  6. the list file is the shipped one and the selection is exactly it.
+- **The write, in one transaction, each row through `ctx.rows.update` or `insert` with a receipt:**
+  - `evidence.speaker_id` on the 129 quotes: 126 to the listed person, 3 to NULL;
+  - `segments` of the three voices, every document: `speaker_label` to the guest's stored label
+    (2754, 2736), `speaker_role` to `guest` (2736), `speaker_id` to the listed person (all three);
+  - the `turns` sidecar of 2754 and 2736: the 57 turns' fields of decision 8;
+  - `search_chunks.speakers` recomputed for the three items' chunks as the writer derives it,
+    written where it differs;
+  - `insight_attribution` re-derived for the three items by `derive_attribution`, its difference
+    written row by row;
+  - `person_roles` and `item_entities` per decisions 4 to 7;
+  - each item stamped (`content_items.updated_at`).
+- **Verify** reads `EXPECTED` and the rows: every listed quote carries its person or none; the
+  voices carry their label, role and person; the items' `insight_attribution` equals
+  `derive_attribution`'s output; `search_chunks.speakers` equal the writer's derivation; the KG
+  rows are decisions 4 to 7's; the receipts cover exactly the tables below.
+- **Undo** restores from the receipts, refusing if a row no longer holds its receipt's after-image.
+- **A second apply** refuses by rule 1 (the listed quotes no longer hold their baseline credit) and
+  writes 0 receipts.
+
+Integers on `rhx_clone_rebuild4` (read-only, 2026-12-26; `q93_art.py`, `q93_final2.py`):
+
+| Number | Before | After |
+| --- | --- | --- |
+| list entries (quotes) | — | 129 = 126 re-credits + 3 uncredits |
+| entries refused | — | 0 |
+| items stamped | — | 3 (2754, 2736, 2419) |
+| `evidence` rows changed | — | 129: 2754 67 to 5091 and 2 to none; 2736 58 to 50958 and 1 to none; 2419 1 to 104326 |
+| quotes of the three items credited to 11 that are the guests' | 125 | 0 (the 3 UNCLEAR stay with 11) |
+| `segments` rows changed | — | 1,828 = 2754 770 (label, person) + 2736 772 (label, role, person) + 2419 286 (person) |
+| `item_sidecars` rows changed (`turns`) | — | 2 (2754, 2736): 57 turns, by id in `turns_rewritten.tsv` |
+| `search_chunks` rows rewritten | — | 88 of 96 = 31 + 30 + 27, by chunk id in `chunks_rewritten.tsv` (the builder's derivation); 8 unchanged |
+| `insight_attribution` rows changed | — | 75 of the three items' 123 insights: 37 from 11 to 5091, 37 from 11 to 50958, 1 from 58423 to 104326, by id in `attribution_changed.tsv` |
+| `person_roles` rows | — | 3: 2 updated (5091/2754, 50958/2736 to `guest`), 1 inserted (104326/2419 `host`) |
+| `item_entities` rows | — | 5: 3 inserted (`contributes_to` for 5091, 50958, 104326) and 2 `edge_props` updated (11 in 2754 drops guest; 58423 in 2419 drops host) |
+| receipts | 0 | 2,133 = `evidence` 129 + `segments` 1,828 + `item_sidecars` 2 + `search_chunks` 88 + `insight_attribution` 75 + `person_roles` 3 + `item_entities` 5 + `content_items` 3 |
+| rows changed in any other table | — | 0 (the framework's own tables and `corpus_revision` aside) |
+| a second apply | — | refused by rule 1, 0 receipts |
+
+Population reached: 3 items (all served), 129 quotes, 3 voices. Not reached: every other item,
+including the 22 shared-name pairs (item 3, 0094) and 0091's and 0092's items.
+
+Must not move:
+
+- the gating rows (0072's `scoreboard_rows.sql`, measured on the clone for 0092): insights
+  177,079; S1 23,967; S1n 0; S1c 0; S2 23,967 / 16,127 / 67; S12 0. 0093 writes no
+  `insights` column, no quote text or offset, and a first quote's segment that carried a person's
+  name before carries one after, so S1n's "named" holds;
+- `check-corpus`: the failing set after equals the before set measured for 0092 on the same clone
+  (2 of 37 failing: `natural_id_refs` 377, `news_publisher_ids` 160);
+- the 3 UNCLEAR quotes (credited to 11) and every other quote of the three items;
+- every other voice's segments in the three items, and every segment column not named above
+  (text, times, `voice_type`, `voice_id`);
+- the cleaned documents of the three items;
+- the 8 unchanged chunks; `embeddings`;
+- the `speaker_diagnostics`, `context`, `bridge` and `asr` sidecars; every `turns` entry not in
+  `turns_rewritten.tsv`;
+- `insights`, `insight_support`, `insight_mentions`, `entities`, `identity_*`, `cluster_*`;
+- the three items' other `person_roles` and `item_entities` rows (11's `host` role and its
+  `mentions` rows; the guests' `mentions` rows).
+
+Trade-rule moves by identity: 125 quotes and 74 attribution rows move from the host (11) to the
+guest who says them (5091, 50958). 1 quote and 1 attribution row move from guest 58423 to host
+104326. 3 quotes move from 11 to none. All are by id in `list_by_id.tsv` and
+`attribution_changed.tsv`.
+
+Step-8 spot checks (each can fail):
+
+- (a) The transcript of 2754 and 2736, read in the after-state (`shown_speakers` and the turns): the
+  guest's turns show the guest's name, and the host's turns the host's.
+- (b) Five listed quotes per item (in `list_by_id.tsv` order, the first, middle and last two) read
+  against the reader's evidence: speaker equals the list.
+- (c) The 3 uncredited quotes have no speaker, and the 3 UNCLEAR ones still read 11.
+- (d) The KG rows of the three items equal decisions 4 to 7, and every other KG row of them is
+  unchanged.
+- (e) Three chunks from `chunks_rewritten.tsv` and one unchanged chunk.
+- (f) `derive_attribution` over the three items after the apply equals the stored rows and
+  `attribution_changed.tsv`'s after column.
+- (g) Negative controls: a listed quote whose span is moved into another voice; a voice given a
+  second label; a list with an entry added or removed. Each refuses with 0 receipts.
+- (h) The apply-undo-apply drill: a hash of the three items' rows in every table above before; the
+  undo restores it; a second apply gives the same after-state.
+- (i) At step 10, on prod's restore, the §2 reads run again before the apply. A different count,
+  credit, label or KG row reopens this section.
 
 ## 5. Acceptance
 
@@ -239,4 +341,6 @@ _TODO_
   SPEAKER_00 at 2754 seq 7.
 - Other items of the same feeds with the same naming shape: not searched beyond the item-3 pairs
   and 2736.
+- `speaker_diagnostics` keeps the naming stage's trace (decision 10).
+- 2736's `turns` sidecar holds one turn for the whole episode: a turns defect of its own.
 - The reader read text, not audio.
