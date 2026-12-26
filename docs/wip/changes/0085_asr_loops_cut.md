@@ -1243,6 +1243,8 @@ times in the treated outputs. Insight 113090's appears in neither, because it is
 
 **Outcome (2026-12-26, after the docstrings):** four missing docstrings (7e7ccdd06; make docstrings was red at 1f4c7a71d) change modules in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at 7e7ccdd06 (clean tree), rolled back: `rows_changed` 16625, `code_digest` `f9aac8d0bd52…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome d418f246638f8de0d880947c20456dce0e1b73c23eb0dcd90129e3607965a760. It replaces outcome a959ab90.
 
+**Outcome (2026-12-26, after A33):** A33's sync path for a written type (44f564ce3, db/corpus_writer.py) changes a module in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at 44f564ce3 (clean tree), rolled back: `rows_changed` 16625, `code_digest` `3bb069e54893…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome de3c824806bf394f09cf35c5d15b49ef7a9b9bc4707815e27848f1f362912f0b. It replaces outcome d418f246.
+
 ## 9. Operator review
 
 _TODO._
