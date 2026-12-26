@@ -227,6 +227,36 @@ answered: 0.
 - **Bar 6's red artefact:** the commit that adds the 7 named tests precedes the module's commit,
   and §6 records that run's failures (ImportError on the module) before the module exists.
 
+**Rows added by the fourth step-5 read (2026-12-26):**
+
+- **Derived views and enrichers:** 0 stored surfaces besides the search index read the value. No
+  SQL or materialized view covers `insights` (none in `db/migrations_corpus/versions`); the
+  projections builder does not read it (`db/projections.py`); no in-transaction or after-commit
+  surface is registered in this repo (`upgrade/rows.py:69-72`, empty). Common's readers
+  (`cil_rows.py:359`, `perspectives.py:29`, `gi_view.py:242`, `cil_queries.py:1399`) read it at
+  request time and store nothing.
+- **The gate fields for bars 1 and 2:** `rows_changed_by_table` in the step-7 gate report, with
+  `insights` 70 and every other table 0 (the gate's apply rolls back, so the ledger rows are read
+  in the check's real apply, below).
+- **Bar 5's end state after the undo,** from `upgrade/rows.py:1361-1466`:
+  - `insights`: the 70 values as before.
+  - `migration_receipts`: the undo keeps the apply's 70 and writes none, so 2,462,700.
+  - `migration_runs`: +1 for the apply and +1 for the undo, so 59.
+  - `corpus_revision`: +1 for the apply and +1 for the undo.
+  - The projections: the undo drops every projections build and builds one again
+    (`_drop_projection_builds`, since no receipt names a projection table). So the 7 projection
+    tables and `projection_builds` differ by digest, as on 0089. Predicted equal by content,
+    because the builder does not read the value.
+
+  So bar 5's "every digest equal to before" holds for `insights` and the other tables, not for
+  these four groups. Whether that meets bar 5 is for the step-8 reviewer and Eval, as on 0087 and
+  0089.
+- **Bar 1's integers:** of the 69, `after < before` on 69, and `after` in [0.75, 0.95] on 69 (0
+  outside); min 0.75, max 0.95 (`r95_ints.py`).
+- **Served reads:** a step-7 check reads one changed id through the graph (`db/graph.py:1912`) and
+  through the API's insight model (`server/schemas.py:480`), each against the list's `after`:
+  population 1 per surface, 0 mismatches.
+
 **Step-8 spot checks added by the step-5 read:**
 
 1. `insight:0e8824891d9e34d8` is NULL after, and its `grounded` is still false.
@@ -237,11 +267,16 @@ answered: 0.
 4. The receipts' 70 ids equal the frozen list's ids.
 5. One of the 177,007 untouched insights: grounded, its value equal to the max, no receipt, its
    row unchanged.
-6. The undo: all 87 table digests equal to before; the second apply refused, with 0 receipts.
+6. The undo: `insights` and every table outside the undo's own exceptions (below) equal to
+   before by digest; the second apply refused, with 0 receipts. (Corrected at the fourth step-5
+   read: this line first said all 87 digests equal, which the undo's ledger rows and projection
+   rebuild make false.)
 7. One changed insight's search-index payload value, read by id, equals the list's `after`.
 8. One of the 26 band-keeping insights whose value changed: its value moved, its band did not;
    and `verify_rows`' count of off-rule insights over all 177,077 is 0.
 9. After the dry run, all 87 table digests equal to before.
+10. One of the 177,007 untouched insights that has an index row: its payload, read by id,
+    unchanged.
 
 **Not predicted:** prod's count (12 more GI files there, so more rows after 0089); the writer's
 re-sync question (§3 (b)); how the ungrounded value arose (§3 (c)).
@@ -325,6 +360,25 @@ threshold binds as `double`, so 25 drop at 0.90, not 38; corrected and marked in
 "43 changed, 27 kept" counted the ungrounded one as keeping its band; it moves low to
 insufficient, so §4 says 44 and 26 of the 70. Rows 1 to 7 and the 2 spot checks are added. Not
 "complete": **step 5 is not done**. A fourth read is the operator's call.
+
+The operator chose a fourth read (2026-12-26, my chat).
+
+**Fourth read, 2026-12-26** (a new fresh step-5 agent, 4 minutes, at 5a6300c56):
+
+```text
+REVIEW 0095_grounding_confidence_from_support  2026-12-26  commit 5a6300c56  reviewer fresh step-5 agent (fourth read, prediction)  minutes 4
+Rows the prediction still lacks:
+1. Derived views and enrichers that read grounding_confidence: an integer, and what happens to each.
+2. The gate fields that answer bars 1 and 2.
+3. Bar 5 after undo: the end state of migration_receipts, migration_runs and corpus_revision;
+   spot check 6's "all 87 digests equal" conflicts with receipts kept.
+4. Bar 1's integers: after < before on the 69; after in [0.75, 0.95] on the 69.
+5. Served reads: a check reading one changed id through the graph or the API.
+Spot check: one untouched insight with an index row, its payload unchanged.
+```
+
+(Condensed; every row is kept.) Row 3 found spot check 6 wrong; corrected and marked. All 5 rows
+and the spot check are added. Not "complete": **step 5 is not done**.
 
 ## 6. Build
 
