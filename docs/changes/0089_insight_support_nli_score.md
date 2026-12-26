@@ -474,7 +474,7 @@ Verdict: GO WITH CONDITIONS
 - **C1** Operator lines for the 207-edge correction and the 8 projection tables. Met: §7, 2026-12-26.
 - **C2** Step 5 recorded. Met: `MISSED:` and the operator's acceptance in §5, 2026-12-26.
 - **C3** The 69 by schema, the not-written list's place and sha, the `corpus_revision` bump. Met: §7 and Not covered.
-- **C4** A full green `make ci-fast` on the landing sha, after the re-gate of 0085, 0087 and 0088. Owed: Database, before landing.
+- **C4** A full green `make ci-fast` on the landing sha, after the re-gate of 0085, 0087 and 0088. Owed: Database, before landing. Met (Database, at the landing sha 07b3bd4c2, 2026-12-26): `make ci-fast` with the test database ran every step green, test steps "15,490, 1,938, 105 and 33 passed, 0 failed", except docs, which failed on the worktree's borrowed venv; re-run with `PYTHONPATH=src`, as `scripts/tools/gates_changed.sh` sets it: "Documentation built", exit 0, then build exit 0. Common `served_rows` at 5de39b49: 217 passed. Whole suite: 19,554 passed.
 
 **Outcome (2026-12-26):** built from the gate on `g89` at 7be94419a (clean tree; `code_digest` `02f7862553ff…`, equal to the tree's at 3295e52f4) by `scripts/measure/build_outcome.py`: `src/podcast_scraper/upgrade/outcomes/0089_insight_support_nli_score.json`, outcome ebd892f14e51ac5983bf16f2b6297e5f210072cbbd82a1d9b35bf4ea0f71032a.
 
