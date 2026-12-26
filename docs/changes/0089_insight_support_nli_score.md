@@ -469,6 +469,11 @@ control equal at each step. Bars 5 and 6 rest on the record.
 
 Verdict: GO WITH CONDITIONS
 
+- **C1** Operator lines for the 207-edge correction and the 8 projection tables. Met: §7, 2026-12-26.
+- **C2** Step 5 recorded. Met: `MISSED:` and the operator's acceptance in §5, 2026-12-26.
+- **C3** The 69 by schema, the not-written list's place and sha, the `corpus_revision` bump. Met: §7 and Not covered.
+- **C4** A full green `make ci-fast` on the landing sha, after the re-gate of 0085, 0087 and 0088. Owed: Database, before landing.
+
 ## 9. Operator review
 
 _TODO_
