@@ -18,8 +18,7 @@ Class: full. The change would write a voice's `segments.speaker_label`, `speaker
 `speaker_role`, and the rows derived from them, which a listener sees: the name on a transcript
 turn, a quote's speaker, a search hit's speakers. The gate report decides the class at step 7.
 
-Status: §1 to §4 are filled; §5 waits on the step-5 read. §3's decisions are the database
-session's. No module exists.
+Status: §1 to §5 are filled. §3's decisions are the database session's. No module exists.
 
 ## 1. Intake
 
@@ -165,8 +164,9 @@ Dated: 2026-12-26T09:33Z
 The rule (migration `0094_shared_name_voices_unnamed`, to be written at step 6):
 
 - **The selection** is the shipped list `upgrade/lists/0094_shared_name_voices_unnamed.json`: 2
-  entries `{item, voice, label, entity}` (item and entity by natural id; the label is the voice's
-  stored label today), with the quotes to uncredit by natural id. `EXPECTED` holds the counts and a
+  entries `{item, voice, label, entity, evidence}` (item and entity by natural id; the label is the
+  voice's stored label today; `evidence` the deciding segments and the reader's verdict, D13, as in
+  `0094_shared_name_voices_unnamed/entries.tsv`), with the quotes to uncredit by natural id. `EXPECTED` holds the counts and a
   sha256 of the sorted entries. By id: `0094_shared_name_voices_unnamed/segments_changed.tsv` and
   `quotes_uncredited.tsv`.
 - **One transaction, every check before the first write.** Apply refuses the whole run unless:
@@ -188,7 +188,8 @@ Integers on `rhx_clone_rebuild4` (read-only, 2026-12-26; `q94_art.py`):
 
 | Number | Before | After |
 | --- | --- | --- |
-| list entries (voices) | — | 2 |
+| the change's own outcome: voices among the 22 conversing shared-name pairs bound to a person whom stored evidence shows to be another voice of the item | 2 (1612 SPEAKER_00, 3538 SPEAKER_02) | 0 |
+| list entries (voices) | — | 2, each with its deciding segments in `entries.tsv` |
 | entries refused | — | 0 |
 | items stamped | — | 2 (1612, 3538) |
 | `segments` rows changed | — | 290 = 1612 182 (91 + 91) + 3538 108 (54 + 54), by id in `segments_changed.tsv` |
@@ -197,6 +198,8 @@ Integers on `rhx_clone_rebuild4` (read-only, 2026-12-26; `q94_art.py`):
 | `search_chunks` rows rewritten | — | 2 of 67 (both 1612), by id in `chunks_rewritten.tsv` (the builder's derivation) |
 | `insight_attribution` rows | — | 10 removed: 1612 1 of 10 insights, 3538 9 of 40, by id in `attribution_changed.tsv` |
 | segments of the two items still bound after | — | 1612 836, 3538 166 (the voices that keep the name, and the items' other bound voices) |
+| `item_segments`' `speaker` (a read over `segments`, `db/intents.py:2183`, not a table) | — | changes for the same 290 segments, to none |
+| 3328's rows written (`segments`, `evidence`, `item_sidecars`, `search_chunks`, `insight_attribution`, `content_items`) | — | 0, and it is not stamped |
 | `person_roles`, `item_entities` rows | — | 0 |
 | receipts | 0 | 331 = `evidence` 25 + `segments` 290 + `item_sidecars` 2 + `search_chunks` 2 + `insight_attribution` 10 + `content_items` 2 |
 | rows changed in any other table | — | 0 (the framework's own tables and `corpus_revision` aside) |
@@ -217,31 +220,56 @@ Must not move:
 - every other segment, quote, chunk and turn of the two items; their cleaned documents;
 - `person_roles`, `item_entities`, `insights`, `insight_support`, `entities`, `identity_*`,
   `embeddings`, the `speaker_diagnostics`, `context`, `bridge` and `asr` sidecars;
-- 3328: nothing of it is written.
+- 3328: nothing of it is written (the §4 row above).
+
+Order with the other records of this batch: 0094 shares no item with 0091 (2375), 0092 (the 35
+items of one feed, 410 to 497) or 0093 (2754, 2736, 2419), so it applies before or after any of
+them with the same counts.
 
 Trade-rule moves by identity: 25 quotes and 10 attribution rows move from the bound host (38719 in
 1612, 85344 in 3538) to none, by id in `quotes_uncredited.tsv` and `attribution_changed.tsv`.
 
 Step-8 spot checks (each names what it reads):
 
-- (a) After-state excerpts of 1612 seq 366, 400 and 498 and 3538 seq 2, 30 and 224 (adfree): the
-  label is the voice id and no person is bound; 1612 SPEAKER_02 and 3538 SPEAKER_04 still name the
-  host.
+- (a) After-state excerpts of 1612 seq 366 and 400 and 3538 seq 2, 30 and 224 (adfree): the label
+  is the voice id and no person is bound. 1612 SPEAKER_02 and 3538 SPEAKER_04 still name the host,
+  with their segment counts unchanged (356 and 166). The gate shows no changed row for 3328.
 - (b) The 25 quotes of `quotes_uncredited.tsv` have no speaker (the gate's `evidence` row count, and
   3 read in the excerpts).
 - (c) The 2 chunks of `chunks_rewritten.tsv` equal its after column, and one unchanged chunk of
-  each item keeps the host.
-- (d) The gate's verify result for `insight_attribution` equals `attribution_changed.tsv`.
+  each item keeps the host. The after column is checked against the writer's own code path
+  (`db/search_chunks_writer.py` `refresh_item_chunk_speakers`) by a step-6 test, whose result is in
+  the ci-fast log.
+- (d) The gate's verify result for `insight_attribution` equals `attribution_changed.tsv`, and
+  none of the 10 removed insights has a supporting quote credited to another person (each goes to
+  none because no other quote of the insight names one, `q94_art.py`).
 - (e) The step-6 tests' results in the ci-fast log: a voice whose label is not its twin's, a quote
   not credited to the listed entity, and a changed list each refuse with 0 receipts.
-- (f) The apply-undo-apply drill's recorded output in §7.
+- (f) The apply-undo-apply drill's recorded output in §7, with its receipts counts by table.
 - (g) The gate's `rows_changed_by_table` equals the receipts row (331).
 
 At step 10, not step 8: on prod's restore the §2 reads run again before the apply.
 
 ## 5. Acceptance
 
-_TODO_
+The step-5 reader (a fresh sonnet reviewer, 2026-12-26, read-only, 4 minutes) read the dated §1 to
+§4. It found the reading list complete and the artefacts' row counts equal to §4. Its 5 rows, and
+what was done:
+
+1. The change's own outcome had no before and after integer. Added: 2 to 0, among the 22
+   conversing shared-name pairs.
+2. D13: the entries carried no deciding evidence. Added `evidence` to the entry shape, with the
+   deciding segments and verdict per entry in `entries.tsv`.
+3. 3328 had no must-not-move row. Added: 0 rows in each table, not stamped.
+4. `item_segments` was not said to be a read. Added: a read over `segments`, changing for the same
+   290.
+5. The order with 0093. 0094 shares no item with 0091, 0092 or 0093, which §4 now says.
+
+Spot checks, from the reader: (a) drops 1612 seq 498 (a mixed segment) and adds the kept voices'
+counts and 3328's zero; (c) is tied to the writer's code path through a step-6 test; (d) adds the
+check that no removed insight has another credited quote; (f) adds the drill's receipts counts.
+
+No row was removed.
 
 ## Not covered
 

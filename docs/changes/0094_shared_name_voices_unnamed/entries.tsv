@@ -1,0 +1,3 @@
+item_id	voice_id	entity_id	deciding_segments	verdict
+1612	SPEAKER_00	38719	seq 400, 483 (the hosts address it by a first name that is neither host's); seq 365 (arrives as a guest)	second reader: REFUSED as the second host, the voice is the guest
+3538	SPEAKER_02	85344	seq 138-142 (SPEAKER_04 states the name and narrates in the first person); seq 2 (SPEAKER_02 names the person as someone else)	first reader: CONFIRMED SPEAKER_04 keeps the name
