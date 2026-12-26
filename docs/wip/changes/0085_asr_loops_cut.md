@@ -1245,6 +1245,8 @@ times in the treated outputs. Insight 113090's appears in neither, because it is
 
 **Outcome (2026-12-26, after A33):** A33's sync path for a written type (44f564ce3, db/corpus_writer.py) changes a module in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at 44f564ce3 (clean tree), rolled back: `rows_changed` 16625, `code_digest` `3bb069e54893…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome de3c824806bf394f09cf35c5d15b49ef7a9b9bc4707815e27848f1f362912f0b. It replaces outcome d418f246.
 
+**Outcome (2026-12-26, after A9 WP6b):** A9 WP6b (9d38764c6, 189e2da50: the written index and corpus_0041_written_kinds) changes modules in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at 189e2da50 (clean tree), rolled back: `rows_changed` 16625, `code_digest` `45b78055bcc7…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome bd86436e558cb44faf960abd324857823f19c9a954512aead462cd91cc8fab55. It replaces outcome de3c8248.
+
 ## 9. Operator review
 
 _TODO._

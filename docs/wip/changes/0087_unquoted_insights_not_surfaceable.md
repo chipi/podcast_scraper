@@ -532,6 +532,8 @@ Verdict: GO
 
 **Outcome (2026-12-26, after A33):** A33's sync path for a written type (44f564ce3, db/corpus_writer.py) changes a module in the digest closure. The gate on `g87b` (0085 applied) at 44f564ce3 (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, `code_digest` `3bb069e54893…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 583094854ed2ed25cf802276c3784ffe36c564a655f93e588e8150b0a537ffec. It replaces outcome 1cb51c89.
 
+**Outcome (2026-12-26, after A9 WP6b):** A9 WP6b (9d38764c6, 189e2da50: the written index and corpus_0041_written_kinds) changes modules in the digest closure. The gate on `g87b` (0085 applied) at 189e2da50 (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, `code_digest` `45b78055bcc7…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 37d334bb2b636b5a9a0d547f22bb0c2d6fd62170025a5e16ad782c8282894786. It replaces outcome 58309485.
+
 ## 9. Operator review
 
 _TODO_
