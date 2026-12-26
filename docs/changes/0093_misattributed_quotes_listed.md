@@ -376,6 +376,12 @@ MISSED: the red run before the module. The test file was written first but first
 the module existed: 28 passed and 1 failed, the shipped-list test on the placeholder sha. No run
 showed the tests failing on the old code. The mutants below are the evidence that they can fail.
 
+After the build, not before it (2026-12-26T12:01Z): the same test file over Public 2a6c4797c,
+which has no `m0093` module or list, is red with `ImportError` on the missing
+`m0093_misattributed_quotes_listed` (module-wide: collection stops, every test red for that one
+reason; `red_m93.sh`). This shows the file cannot pass without the module. It is not the red run
+before the module, so the MISSED line above stands until the operator accepts it.
+
 - **The list** `src/podcast_scraper/upgrade/lists/0093_misattributed_quotes_listed.json`, by
   natural id, written from the clone (`q93_listfile.py`):
   - `quotes`: 129 entries `{item, quote, credited, person}`, `credited` being the stored credit
