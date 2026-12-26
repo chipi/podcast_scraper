@@ -32,6 +32,10 @@ CONTRACT: dict[str, tuple[str, str]] = {
         "static",
         "a pure function of its three string arguments",
     ),
+    "server/kg_index.py::normalize_label": (
+        "static",
+        "a pure function of its one string argument",
+    ),
     "server/og/card.py::_font": ("static", "a font file shipped with the code"),
     "server/og/render_cache.py::_rendered_cache": (
         "static",
