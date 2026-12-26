@@ -94,8 +94,11 @@ On `rhx_clone_rebuild4` at corpus_revision 2236:
 - Stored rows changed: 0 in every table (every table's digest equal before and after).
 - Insights served per surface: unchanged. `/api/artifacts` GI files, canonical members and
   `/api/search` insight hits list the same insights in the same order, each with one more field.
-- Gating scoreboard numbers: no move. None of them reads a served flag. The exact rows are taken
-  from the gate report at step 7.
+- Gating scoreboard numbers: no move: every scoreboard row of method §3. None of them reads a served
+  flag.
+- Every served property of an insight other than `date_unverified` is byte-equal before and after,
+  on every surface. `_GI_INSIGHT_PROPS` (`db/artifacts_from_rows.py:356`) is the one allowlist
+  where a stray field could appear; it gains exactly `date_unverified`.
 - Population not reached: wrongly dated insights the rule misses (recall unmeasured), insights with
   no `published_at`, and surfaces outside this repo until Player renders the field.
 
@@ -110,7 +113,9 @@ was needed (`a6_rows.py`, scratchpad):
     serves is checked at step 7.
   - `/api/search` insight hits and lifted insights: not predicted as an integer, because the
     index is not on the clone. Step 7 queries the two-tier index built from the clone and counts
-    the 155 among its insight rows.
+    the 155 among its insight rows. The prediction is an equality that can fail: the flagged
+    search insight rows equal the number of the 155 present in the index, and none is flagged
+    outside the 155.
   - Each surface's count of served insights is equal before and after, and each flagged insight
     keeps its position. Step 7's per-surface census checks it.
 - **Bar 4, wording:** the field is `date_unverified` (boolean), the only field added. Its label,
@@ -138,8 +143,11 @@ Each can fail:
    is in its old place.
 2. One both-FALSE_FLAG id: the label says "unverified", not "wrong".
 3. One insight whose year is in a quote: `date_unverified: false`.
-4. One insight from a test item with no `published_at`: not flagged.
+4. One insight from a test item whose stored `published_at` is NULL (the snapshot has 0 such real
+   insights): not flagged.
 5. One flagged id: its search hit and its intents row agree.
+6. One flagged id on `/api/search`: its hit carries the flag, and the id appears once, at its old
+   rank.
 
 ### 4b. Eval's bars (copied from 6cbc52cb)
 
@@ -179,8 +187,23 @@ What was done with it:
   - showing 41 false flags in 155 (precision 63.2%), the wording carrying it;
   - a later snapshot where the shown-quotes and all-quotes readings differ. This record
     decides the shown-quotes reading; the operator accepts or overrules it.
-- The reviewer's numbers and verdict are its own. No second read has been run after the rows were
-  added.
+- The reviewer's numbers and verdict are its own.
+
+**Second read, 2026-12-26.** A new fresh agent, with no context from the first read, read §1 to §4
+only. Review budget: minutes 5, tokens unset (the read used 32540).
+
+```text
+REVIEW a6_date_unverified_flag  2026-12-26  commit not stated in §1-4  reviewer fresh step-5 agent  minutes 4
+INPUTS READ: docs/guides/CORPUS_CHANGE_METHOD.md §4a; docs/guides/CORPUS_CHANGE_HOWTO.md "Reference: what the review checks"; docs/wip/changes/a6_date_unverified_flag.md §1-4 (§5 not read)
+PREDICTION CHECK: bars 1, 2, 4 complete; bar 3 155 artifacts, 2 canonical, search a named step-7 check; bar 5 three named tests; must not move stated; population not reached stated; 5 spot checks, each can fail
+OPEN CALLS: shown quotes vs every support quote; 41 of 155 both-FALSE_FLAG shown; "latest build" vs the served build, deferred to step 7
+DOUBTED NUMBER: none
+VERDICT: GO  Every bar has an integer or a named check, and the gaps below are additive rows, not blockers.
+```
+
+It listed 5 rows still to add, so its answer is not "complete". All 5 are now in §4: other served
+fields byte-equal, the search count as an equality that can fail, the scoreboard rows named, a
+search spot check, and the NULL `published_at` test item. No third read has been run since.
 
 ## 6. Build
 
