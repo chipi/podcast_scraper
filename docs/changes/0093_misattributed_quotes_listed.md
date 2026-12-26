@@ -367,6 +367,114 @@ two 2754 turns and 2736's turn (here (a)).
 
 No row was removed.
 
+## 6. Build
+
+Tests: `tests/integration/upgrade/test_m0093_misattributed_quotes_listed.py`, written before the
+module.
+
+MISSED: the red run before the module. The test file was written first but first run only after
+the module existed: 28 passed and 1 failed, the shipped-list test on the placeholder sha. No run
+showed the tests failing on the old code. The mutants below are the evidence that they can fail.
+
+- **The list** `src/podcast_scraper/upgrade/lists/0093_misattributed_quotes_listed.json`, by
+  natural id, written from the clone (`q93_listfile.py`):
+  - `quotes`: 129 entries `{item, quote, credited, person}`, `credited` being the stored credit
+    rule 1 checks and `person` null for the 3 uncredits;
+  - `voices`: 3 entries with the label, role and person before and after (2754 and 2736 take the
+    guest's label, 2736 the role `guest`; 2419 keeps its label and role and takes 104326);
+  - `person_roles`: 3 entries and `contributes_to`: 5 entries, `kg_rows.tsv`'s rows.
+
+  `q93_listcheck.py` read it back to ids on the clone and found it equal to `list_by_id.tsv` (129
+  rows), `kg_rows.tsv` (8 rows), and §4's voices (770, 772 and 286 segments): "CHECK PASS". The
+  sha256 of its sorted entry lines (`listed_sha256`, one tab-separated line per entry, kind first)
+  is `27c809b6a95843e6d4b7925ee413c327b4315e488464f41f5ef8b826942ea8eb`. The code holds it as
+  `EXPECTED_SHA256`, beside `EXPECTED_COUNTS` (quotes 129, uncredits 3, voices 3,
+  `person_roles` 3, `contributes_to` 5).
+- **The migration** `src/podcast_scraper/upgrade/migrations/m0093_misattributed_quotes_listed.py`
+  (`to_version` 2.8.43).
+  - Apply checks the list against the expected counts and sha first (rule 6). It then collects
+    every entry's failures of rules 1 to 5 before the first write. Any refusal refuses the whole
+    run, naming the item and why.
+  - The write is §4's, every row through `ctx.rows`. It covers the quotes; the voices' segments in
+    every document; the voices' turns in the `turns` sidecar, with the sidecar's `updated_at`, as
+    0088 writes a sidecar; `person_roles` and the edges; then, per item, the chunks with
+    `range_speakers`, `insight_attribution` by `first_speakers`, and the stamp.
+  - Verify reads the list only after holding it to the counts and sha. It checks that every quote
+    carries its person or none; that each voice's segments carry its label, role and person and
+    its turns its label and role; and that the KG rows are the listed after-state, with the old
+    role gone. It checks that each item's attribution is the readers' rule and that the SQL drift
+    query finds no chunk off its segments. The receipts must be only of the listed quotes, the
+    listed voices' segments, the items' `turns` sidecars, chunks and attribution, the listed
+    persons' KG rows, and exactly the items' stamps.
+- **Corrections to §4's receipts row**, found before the build and agreed with the database
+  session (2026-12-26):
+  - `person_roles`' key is `(item_id, person_id, role)`, and `Rows.update` refuses a key change
+    (`upgrade/rows.py`, "update changes its primary key"). So decision 4's `mentioned` to `guest`
+    is a receipted delete and a receipted insert. The table is 5 receipts (2 deletes, 3 inserts),
+    not 3. Before the build, a read of the clone found no `(2754, 5091, guest)` or
+    `(2736, 50958, guest)` row to collide, and no `(2419, 58423, host)` row for the 2419 ruling to
+    delete. 58423's host role in 2419 is only in its edge's `edge_props`, which §4 counts. Rule 5
+    refuses an existing after-role.
+  - `insight_attribution`'s key is `(insight_id, person_id)`, so each of its 75 changes is a
+    delete and an insert, as 0072 writes it: 150 receipts, not 75. §4 counted rows changed as
+    receipts.
+  - The receipts total is therefore 2,210, not 2,133. Every rows-changed figure of §4 stands.
+- **Where the code differs from §4's words:**
+  - Rule 2 is checked for every person the list writes: quotes, voices, roles and each edge it
+    adds.
+  - An edge added carries its item's `published_at` and `content_type`, as the KG import writes
+    one (`db/importers/corpus_kg.py`).
+  - Rule 1's "served" is read through `graph._served(content_items, Viewer.ADMIN)`, as 0092.
+  - A second apply is refused first by the framework (`applied already`). Rule 1 refuses it too,
+    which a test checks on the applied rows.
+- **Tests** (38), on a small corpus with three items. Item `a` has 2736's shape: the guest's voice
+  carries the host's name and role and is bound to the host. Item `b` has 2419's shape: the
+  host's voice is unbound and one of its quotes is credited to the guest. Item `u` is `a`'s
+  unlisted twin. Each item has a raw and an adfree document, insights, chunks, KG rows and a
+  `turns` sidecar.
+  - The apply writes exactly the listed quotes, voices, turns, chunks, attribution, roles, edges
+    and stamps: 33 receipts by table, verify ok. The twin and every other voice and turn are
+    unchanged.
+  - Thirteen refusals with 0 receipts and the rows unchanged: not served, a moved credit, no
+    such quote, not a person, not its own canonical, a span out of the voice, a second label, a
+    `voice_type`, a role already held, a role missing, other `edge_props`, an existing edge, and
+    an edge to an entity that is not a person.
+  - Four selections that are not the shipped list (a quote missing, a quote added, a voice's
+    label, a KG entry missing). The dry run. A second apply refused; undo (33 receipts, digests
+    equal) and apply writing the same.
+  - Verify failing before the apply and passing after. It fails, with nothing landing, when the
+    chunks, the attribution, the voice, the turns or the KG rows do not follow. After the apply
+    it refuses an old role put back, old `edge_props` put back, seven receipts the apply does not
+    write, and a list that is not the expected one.
+  - After the apply, `refresh_item_chunk_speakers` changes 0 rows and `derive_attribution` writes
+    the stored rows again. The shipped list has the expected counts and sha and names §4's three
+    items.
+- **Mutants** (`mutate.py`, `mut_m93.sh`): 40, one per rule, write and verify check. The first
+  run left 11 alive, each a missing test:
+  - rule 2 for an edge-only entity;
+  - an added edge's `published_at` and `content_type`;
+  - verify's old-role and `edge_props` checks;
+  - six receipt checks (other tables, stamps, quotes, sidecars, items, KG rows).
+
+  The tests above were added for them. One of the 11, `write_edge_type`, was an equivalent mutant
+  under the seed: it wrote `news_article`, the seeded items' own type. It was changed to write
+  `podcast_episode` after it survived. That is a change to a check after seeing its result, put
+  to the operator in the ingestion session on 2026-12-26; the answer is not yet confirmed. With
+  that mutant, all 11 were killed, each by the test meant for it. After `_why_not` was split by
+  rule (flake8's complexity limit), the full run again: 40 of 40 killed.
+- **Gates:** `make gates-changed SINCE=origin/batch-4/public` printed `GATES: PASS`.
+- **A development dry run** on `rhx_clone_rebuild4` as `migrator`, 2026-12-26, after the database
+  session's re-gate ended and with 0 migrator sessions live (`q93_dry.py`): `dry_run` ok, 2,210
+  receipts, 3 items, verify ok. Counts: quotes 126 re-credited and 3 uncredited, segments
+  1,828, turns 57, chunks 88, attribution changed 75, `person_roles` 3, edges 5, refused 0.
+  Receipts by table: `content_items` 3, `evidence` 129, `insight_attribution` 150,
+  `item_entities` 5, `item_sidecars` 2, `person_roles` 5, `search_chunks` 88, `segments`
+  1,828. Each equals §4 with the corrections above. A read after it found the rows as before (the
+  three voices still unbound, bound to 11 and unbound; the quotes' credits unchanged). This is
+  not the step-7 gate.
+- **Registration:** not yet. Its line in `test_batch3_registry_order.py` is a test change and has
+  not been put to the operator.
+
 ## Not covered
 
 - Prod: every number is the clone's.

@@ -1,0 +1,898 @@
+{
+ "migration": "0093_misattributed_quotes_listed",
+ "measured_on": "rhx_clone_rebuild4",
+ "quotes": [
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:027d63fd67de6b7b",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:083c5bee1ae83224",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:166abbac09e346ff",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:17811c308393d854",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:1b08035dddee1690",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:270fac34ef4e3bf1",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:28927ec5ed1a971d",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:2f0531d8a2a2cac1",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:2f5e6cc3c9e4c17e",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:3d7564ae191ef34f",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:3f26e2c74f3cd97e",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:44db0556e9e6e4ec",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:51890f72e332cc5d",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:532c06d3112dd6fd",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:585c5432efc7c98f",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:60b02ec2934dbf62",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:61798937a710ef59",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:65e220d7b4252b53",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:684a0155557c395a",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:6a073635ce66529b",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:6c81610fa7211a2b",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:6ca39a7d652e4fe7",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:6d9c27f1d74f16ae",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:6ee5d054db91f3a9",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:6f633da4c549a4ca",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:717a2471c9d17233",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:76b80869f60d9936",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:7766c2846376b81d",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:77b6a8971d2a48f1",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:7f0cd512fd950e78",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:845f836c70211e4e",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:86598e9f93154c96",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:87a1f690cb5b4354",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:9071dae86986bdaa",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:92fff127d70e9ccb",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:9a602689a38c4cb4",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:af35552c884ca254",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:af9482227a0b7baf",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:afacd502000db97e",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:b074cd3cc0d8a07c",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:b2136df0eb59a5ff",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:b829e75a230e1366",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:b949e6803da29507",
+   "credited": "person:hannah-fry",
+   "person": null
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:bb46f0575266c111",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:bc63863fdb2121d3",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:c1b29648cb33a843",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:c2a302c19e07d72b",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:c5634a0d432d88de",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:c86792d755db05f7",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:c90d1bef96b732fd",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:d10c02a8168d4743",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:d592d1edffbeef44",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:d937980ac1df9a02",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:db4b7ca6ce5bc410",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:dd1578aa5e98cc75",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:df96a8f175c6a89b",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:e631a83be02557b4",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:e87e1151fd92fd32",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:e9b032c44ff5f7f2",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:ea704ad34ddd7b21",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:f2bc45595e84021d",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:f4d2d5458bb5a3e6",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:f4f33e71230d18c3",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:f60a36e173cf8ad8",
+   "credited": "person:hannah-fry",
+   "person": null
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:f627e497c6b04779",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:f7644f6795a5763f",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:f9ecb66d62611018",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:fd24dd3454275e5f",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "quote": "quote:fe73a26a4e6d6368",
+   "credited": "person:hannah-fry",
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "brilliantexperience.podbean.com/d38b8e68-6623-381a-ad55-d229941f82e8",
+   "quote": "quote:e3186efa14db7f65",
+   "credited": "person:john-provine",
+   "person": "person:john"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:02d1b7815a997732",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:02f38afeeeffd109",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:067885dd1f4f0b1a",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:0ac739f92276ce38",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:0feadffa4009bb93",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:14f3fa3c09b2e79b",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:17534b0181d55111",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:1bebccc78ce00709",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:1d7d5337ccb2f25f",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:22e1e9241ed14931",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:2714a9dfbf6b8707",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:27af9747401461d9",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:29800e81a392241e",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:31f0ca503579a6ee",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:32c6d57d5ca4a32d",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:332de0d7731182e7",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:33836443a61c7a20",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:37429d1f85b9d71c",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:3d365ed3a706b69f",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:41d2c95285bec94d",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:47d3b08692f10edb",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:4c0ea11411703b3d",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:4c5a6e2af7f11a06",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:5036e5ec80ae51b1",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:5384eec1765a4fe9",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:551a712052a4f04b",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:5a7e7e8b9536be79",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:667ebda1e5ec77dd",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:687333e5fc4ebf91",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:6d56d41a2df6a172",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:6ea1ecc6c8878c11",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:6fad6d12000f3595",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:70c0574c091c99dc",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:72bf0d453af55d61",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:819cf168112265f6",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:96912865a46978a9",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:982166ec771c6c99",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:a0fd27cc8edc1564",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:a4cb55ed6ea59031",
+   "credited": "person:hannah-fry",
+   "person": null
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:aa8fa547c79d666f",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:b416ff7d1712955c",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:b7d7d27cb7504787",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:bdc18e80eda5e72e",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:c36c6d199f87b9b5",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:c61672b137f2816e",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:c9af3a3b910019a8",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:c9b0bbc9066f2e24",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:c9e7408c6466cc40",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:cdeee8c0a0596fe3",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:d70a4241f8adf628",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:d71d767d3a0fbaa8",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:d8d376648abc9221",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:de066599d6577b17",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:e2ce7bce2735e03a",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:e3163e90545e6552",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:e553cea3c2263035",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:e69bc1744247bd9a",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:ee23c65378f2f433",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "quote": "quote:f159f8410418ba8e",
+   "credited": "person:hannah-fry",
+   "person": "person:john-jumper"
+  }
+ ],
+ "voices": [
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "voice": "SPEAKER_01",
+   "label_before": "Hannah",
+   "label": "Pushmeet Kohli",
+   "role_before": "guest",
+   "role": "guest",
+   "bound_before": null,
+   "person": "person:pushmeet-kohli"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "voice": "SPEAKER_01",
+   "label_before": "Hannah Fry",
+   "label": "John Jumper",
+   "role_before": "host",
+   "role": "guest",
+   "bound_before": "person:hannah-fry",
+   "person": "person:john-jumper"
+  },
+  {
+   "item": "brilliantexperience.podbean.com/d38b8e68-6623-381a-ad55-d229941f82e8",
+   "voice": "SPEAKER_00",
+   "label_before": "John",
+   "label": "John",
+   "role_before": "host",
+   "role": "host",
+   "bound_before": null,
+   "person": "person:john"
+  }
+ ],
+ "person_roles": [
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "person": "person:pushmeet-kohli",
+   "before": "mentioned",
+   "after": "guest"
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "person": "person:john-jumper",
+   "before": "mentioned",
+   "after": "guest"
+  },
+  {
+   "item": "brilliantexperience.podbean.com/d38b8e68-6623-381a-ad55-d229941f82e8",
+   "person": "person:john",
+   "before": null,
+   "after": "host"
+  }
+ ],
+ "contributes_to": [
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "entity": "person:pushmeet-kohli",
+   "before": null,
+   "after": [
+    {
+     "role": "guest"
+    }
+   ]
+  },
+  {
+   "item": "e0a83d5d-b6f0-45db-bc2a-aa953b43c296",
+   "entity": "person:john-jumper",
+   "before": null,
+   "after": [
+    {
+     "role": "guest"
+    }
+   ]
+  },
+  {
+   "item": "brilliantexperience.podbean.com/d38b8e68-6623-381a-ad55-d229941f82e8",
+   "entity": "person:john",
+   "before": null,
+   "after": [
+    {
+     "role": "host"
+    }
+   ]
+  },
+  {
+   "item": "20177d24-05ee-4c8a-92ea-5e7dd479e3c0",
+   "entity": "person:hannah-fry",
+   "before": [
+    {
+     "role": "host"
+    },
+    {
+     "role": "guest"
+    }
+   ],
+   "after": [
+    {
+     "role": "host"
+    }
+   ]
+  },
+  {
+   "item": "brilliantexperience.podbean.com/d38b8e68-6623-381a-ad55-d229941f82e8",
+   "entity": "person:john-provine",
+   "before": [
+    {
+     "role": "host"
+    },
+    {
+     "role": "guest"
+    }
+   ],
+   "after": [
+    {
+     "role": "guest"
+    }
+   ]
+  }
+ ]
+}
