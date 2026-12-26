@@ -156,6 +156,13 @@ Rows added by the third step-5 read (2026-12-26):
   serves. If it is not the highest `build_id`, the 2 is restated for the served build before the
   verdict.
 
+Row added by the fourth step-5 read (2026-12-26):
+
+- **The search index, read-time only:** the change writes 0 index rows. Step 7 builds the
+  two-tier index from the clone before and after the flag code and compares a digest of every
+  LanceDB table (rows by id, every column), as `tests/integration/search/test_index_golden.py`
+  does. The check fails on any difference.
+
 ### Step-8 spot checks
 
 Each can fail:
@@ -237,9 +244,24 @@ Add to §4:
 3. Canonical caveat needs a failing check: the served build equals the highest build_id, else the 2 is restated.
 ```
 
-Not "complete". All 3 rows are now in §4. On Database's ruling of 2026-12-26 there is no fourth
-read tonight: **step 5 is not done**, and this read's verdict goes on the operator's morning list.
-No content code until a read answers "complete".
+Not "complete". All 3 rows are now in §4.
+
+Operator accepted: 2026-12-26 a fourth read; the flag shown with its 41 false flags in 155 (precision
+63.2%), the wording carrying it; the flag computed over the quotes the reader is shown (operator,
+in Public's chat: "Yes to all").
+
+**Fourth read, 2026-12-26.** A new fresh agent read §1 to §4 only. It used about 4 minutes; no
+token budget was set.
+
+```text
+REVIEW a6_date_unverified_flag 2026-12-26 reviewer fresh step-5 agent minutes 4
+Row to add to §4:
+1. Search-index stores unchanged: index rows written 0, and the two-tier index built from the clone byte-equal before and after; step 7 names the artefact. Why: no per-table digest covers the index.
+Everything else in §4 meets the bars and checklist, so no other rows are needed.
+```
+
+Not "complete": 1 row, now in §4. **Step 5 is not done.** No content code until a read answers
+"complete"; whether to run a fifth is the operator's call.
 
 ## 6. Build
 
