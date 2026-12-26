@@ -18,7 +18,7 @@ Class: full. The change would write `evidence.speaker_id`, `segments.speaker_id`
 derived from them, which a listener sees (a quote's speaker, an insight's attribution, a
 transcript turn's person, a search hit's speakers). The gate report decides the class at step 7.
 
-Status: §1 to §5 are filled. Two calls are open in §5. No module exists. Not pushed.
+Status: §1 to §5 are filled; the second step-5 read is below. No module exists.
 
 ## 1. Intake
 
@@ -56,7 +56,12 @@ Status: §1 to §5 are filled. Two calls are open in §5. No module exists. Not 
   - the 0090 record's §3 (the readers of `segments.speaker_id`);
   - the 0075 record (the insights' voice flags, which this change does not write);
   - 0093 (reserved: the misattributed quotes of items 2754 and 2419, kept out of this list);
-  - the reads named in §2, and `q92_vt.py`, `q92_step5.py` and `q92_apos.py` (§4, §5).
+  - 0072's `scoreboard_rows.sql` (the gating rows over rows, §4);
+  - Public `db/search_chunks_writer.py` (`refresh_item_chunk_speakers`, :123: the writer of
+    `search_chunks.speakers`);
+  - Public `db/corpus_checks.py` (`check-corpus`'s checks, §4);
+  - the reads named in §2, and `q92_vt.py`, `q92_step5.py`, `q92_apos.py`, `q92_art.py` and
+    `q92_cc.py` (§4, §5).
 - Not an open GitHub issue; none is opened.
 
 ## 2. Outcome and baseline
@@ -199,11 +204,16 @@ Integers on `rhx_clone_rebuild4` (read-only, 2026-12-26; `q92_ents.py`, `q92_sur
 | items stamped | — | 35 |
 | `evidence` rows changed | — | 1,577 (of 1,964 in the items) |
 | `evidence` of the 35 items naming a person | 0 | 1,577 |
-| `segments` rows changed | — | 45,770 = 22,919 raw + 22,851 adfree: every segment whose label equals a credited person's; all unbound, all `voice_type` NULL (`q92_vt.py`) |
+| `segments` rows changed | — | 45,770 = 22,919 raw + 22,851 adfree: every segment whose label equals a credited person's; all unbound, all `voice_type` NULL (`q92_vt.py`). By identity: 75 voices with their entity and row counts in `voices.tsv` |
+| item-entity pairs the write binds to more than one voice | — | 3 of 72: items 416 and 428 (entity 9796) and 419 (entity 10061), two voices each sharing one label (`voices.tsv`) |
+| `segments` of the 35 items not written | — | every segment not in `voices.tsv`'s voices |
 | `insight_attribution` rows of the 35 items | 0 | 1,021 (of 1,598 insights), by id in `0092_quote_speakers_attributed_again/attribution_after.tsv` (`q92_step5.py`) |
 | dropped quotes whose start segment the segment rule still binds | — | 22 of the 31 (the other 9 start on a label no listed person carries): the quote stays uncredited while its segment names the person |
 | `search_chunks` rows of the 35 items | 1,336 | 1,336 |
-| `search_chunks` rows rewritten | — | 1,191 (the builder's re-derivation: the set of bound `speaker_id`s over each chunk's segment range; step 7 measures it with the writer's own code) |
+| `search_chunks` rows rewritten | — | 1,191, by chunk id with speakers before and after in `chunks_rewritten.tsv` (the builder's derivation: the set of bound `speaker_id`s over each chunk's segment range). Criterion: the gate's rewritten chunk ids equal that file's |
+| `search_chunks` rows of the 35 items unchanged | — | 145 |
+| insights of the 35 items with no attribution row after | 1,598 | 577 (no supporting quote names a person) |
+| listed persons whose canonical has a decided display (build 11) | — | 4 of 37 person ids, none differing from the stored label (`q92_art.py`), so the transcript text a listener reads does not change |
 | receipts | 0 | 49,594 = `evidence` 1,577 + `segments` 45,770 + `search_chunks` 1,191 + `insight_attribution` 1,021 + `content_items` 35 |
 | rows changed in any other table | — | 0 (the framework's own tables and `corpus_revision` aside) |
 | a second apply | — | refused by rule 1, 0 receipts |
@@ -227,7 +237,8 @@ Must not move (counts on the clone before, `q92_step5.py`):
   - S1 23,967;
   - S1n 0;
   - S1c 0;
-  - S2 unknown / unidentified / commercial 23,967 / 16,127 / 67;
+  - S2 unknown / unidentified / commercial 23,967 / 16,127 / 67 (S2's unknown row and S1 are
+    the same population by definition in that SQL: hidden and `unknown`);
   - S12 0;
 - the 387 quotes of the 35 items not on the list: `speaker_id` stays NULL;
 - every `evidence` column other than `speaker_id`, every `search_chunks` column other than
@@ -245,8 +256,12 @@ Must not move (counts on the clone before, `q92_step5.py`):
 - the cleaned documents of the 35 items;
 - `embeddings`;
 - the `turns`, `context`, `speaker_diagnostics`, `asr` and `bridge` sidecars;
-- `check-corpus`: no new failing check. The before set is not in this record: it was not run on
-  the clone, and it is a yes/no at step 7 on `check-corpus`'s output before and after.
+- `check-corpus`: the failing set after equals the before set, with the same counts. Before, on the
+  clone (`q92_cc.py`: `db.corpus_checks.run_checks` over all 37 checks in one read-only transaction,
+  `PODCAST_PUBLISHERS_FILE` set to infra-common's `config/news/publishers.yaml`): 2 failing,
+  `natural_id_refs` 377 and `news_publisher_ids` 160. Whether that registry is the one the corpus is
+  served with was not checked, so the 160 may be partly a registry mismatch; it is the same before
+  and after either way, since 0092 writes no news item.
 
 Trade-rule moves by identity: none from one person to another. All 1,577 quotes move from no
 person to the person the list names (the list file, by quote id). All 1,021 attribution rows are
@@ -254,9 +269,10 @@ new, by insight id and entity id in `attribution_after.tsv`.
 
 Step-8 spot checks (each can fail):
 
-- (a) Read the 10 changed quotes in `0092_quote_speakers_attributed_again/spot_a.tsv` (one from
-  every third item) in the after-state: speaker, the start segment's label and the marker before it
-  agree.
+- (a) Read the 10 changed quotes in `0092_quote_speakers_attributed_again/spot_a.tsv` in the
+  after-state: the speaker equals the file's `predicted_entity_id`, and the start segment's label
+  and the marker before it name that person. Picked by sorting the 35 items by id, taking every
+  third (12) and the first 10 of those, and in each the quote with the lowest natural id.
 - (b) The 31 dropped and the 356 uncredited quotes still have no speaker.
 - (c) A rule-3 control: change one listed quote's start segment label; apply refuses with 0
   receipts.
@@ -275,6 +291,12 @@ Step-8 spot checks (each can fail):
   the markers.
 - (m) (step 5) The 31 dropped quotes' start segments after the apply: 22 bound, 9 not (§4
   table).
+- (n) (second step-5 read) Three voices from `voices.tsv` (one of them 419 SPEAKER_03), read in the
+  after-state: segment speaker against the marker before each turn.
+- (o) (second step-5 read) Three chunks from `chunks_rewritten.tsv` and one unchanged chunk: stored
+  speakers equal the file's after column, and the unchanged one equals its before.
+- (p) (second step-5 read) A rule-4 negative control: add one of the 31 dropped quotes to the
+  list; apply refuses with 0 receipts.
 - (g) At step 10, on prod's restore, the replay runs again read-only. A different list, a quote
   that already has a speaker, or a label census hit reopens this section.
 
@@ -302,14 +324,47 @@ the how-to's checklist and 0072's §4. Its 8 items, in brief, and what was done:
 
 No row was removed.
 
-Open calls (for the database session):
+Decided (the database session, 2026-12-26):
 
-- The 22 dropped quotes on bound segments. Leave them uncredited (the exclusion rule's intent), or
-  narrow the exclusion rule. The segment rule binds by label, as the writer does, and 0092 does not
-  change that rule.
+- The 22 dropped quotes on bound segments stay uncredited, and the exclusion rule stays as measured.
+  Narrowing it now would be a rule picked after seeing its result. A bound segment with an
+  uncredited quote is the state today's 648 unquoted named voices are in (0090 §3).
+- `check-corpus` runs at step 7, before and after the apply.
+
+Order. The first step-5 read (above) ran on the draft before §4 carried its `Dated:` stamp. The
+stamp was then read from the clock (08:45Z, after the read), so by the method that read does not
+count as step 5. A second step-5 read, of the dated record, follows below.
+
+The second step-5 read (a fresh sonnet reviewer, 2026-12-26, read-only, 4 minutes) read the dated
+§1 to §4. It returned 9 items, and each was done as follows:
+
+1. The reading list omitted `scoreboard_rows.sql`, the chunk speakers writer and `check-corpus`.
+   Added to §1.
+2. The 1,191 had no artefact, and "step 7 measures it with the writer's own code" is a void
+   criterion. Now `chunks_rewritten.tsv`, by chunk id, and the criterion is that file's ids.
+3. The segment and chunk moves were counts only. Now `voices.tsv` (75 voices, by entity) and
+   `chunks_rewritten.tsv`. That turned up a new row: 3 item-entity pairs bind two voices that
+   share one label.
+4. `check-corpus` had no before set. It now has one: 2 of 37 failing, with counts.
+5. Missing rows: the decided displays (4 of 37, none differing from the label), the 577 insights
+   with no attribution, the 145 unchanged chunks and the unwritten segments. Added.
+6. S1 and S2's unknown row are equal. That is the same population by definition, and §4 now says
+   so.
+7. No spot check covered the segment and chunk writes. Added (n) and (o).
+8. `spot_a.tsv` had no predicted person and no stated method, and its mtime looked later than the
+   stamp. It now has `start_seq` and `predicted_entity_id`, and the method is in (a). The mtime
+   (08:46:51Z) is the rebase that rewrote the files. Both tsvs were in commit 3e854a850 at
+   08:45:07Z; they were written at the first read's fixes and regenerated with more columns at
+   this one.
+9. Rule 4 "0 fail by construction" was circular. Added the negative control (p).
+
+No row was removed.
+
+Notes:
+
 - The apostrophe-name guest (item 494, entity 11937, 14 credits; `q92_apos.py`): the stored label
   has no apostrophe and is not equal to the roster name, but is `comparable`-equal to it, so rule 3
-  and the segment rule match it. Spot check (k) reads it. Not a call, a note.
+  and the segment rule match it. Spot check (k) reads it.
 
 ## Not covered
 
