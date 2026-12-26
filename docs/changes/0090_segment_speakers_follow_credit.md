@@ -1,7 +1,7 @@
 ---
 id: 0090_segment_speakers_follow_credit
 class: full
-status: open
+status: withdrawn
 issue: none (database's ask, 2026-12-26, batch 4 item A16 4e)
 touches:
   - src/podcast_scraper/upgrade/migrations/m0090_segment_speakers_follow_credit.py
@@ -17,9 +17,24 @@ Class: full. The change would write `segments.speaker_id` of served items and th
 rows cut from them, which a listener sees (the transcript's speaker per segment, a search hit's
 speakers). The gate report decides the class at step 7.
 
-Status: §1 to §3 are filled. §3 finds no loss for the change to recover, and the change would
-remove a speaker that every stored name agrees with. §4 waits on the database session's call
-whether to go on (§3, "The call"). No module exists.
+Status: withdrawn 2026-12-26, after §3. No module was written, and none will be.
+
+## Withdrawn
+
+Withdrawn 2026-12-26. Decision: the operator's answer to §3's call, relayed by the database session
+the same day: "0090: withdraw it. Record the 5 bindings as consistent with their labels, with your
+§3 evidence: every stored name agrees, and applying 0090 would cost 502 segments and 74 chunks.
+The record stays as the account and has no module."
+
+The 5 bindings in items 194, 221, 486 and 2553 are recorded as consistent with their labels (§3):
+
+- for each voice, the segment label, the bound entity's label, the canonical's label, the
+  identity display name and the KG host role all name the same person;
+- applying 0090 would have removed that person from 502 segment rows and 74 `search_chunks` rows.
+
+What stays open is not this record's. §3's option (c), whether a named voice should carry its
+person when no quote credits it (648 voices in 556 items on the clone), is a rule question for its
+own change.
 
 ## 1. Intake
 
@@ -194,11 +209,11 @@ in 556 items are unbound and unquoted today. That is the state this change would
 
 ## 4. Prediction
 
-_TODO_
+Not written: withdrawn after §3.
 
 ## 5. Acceptance
 
-_TODO_
+Not written: withdrawn after §3.
 
 ## Not covered
 
