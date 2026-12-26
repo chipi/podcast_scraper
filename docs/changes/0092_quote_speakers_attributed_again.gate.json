@@ -1,0 +1,499 @@
+{
+  "applied_before": [
+    "0055_seed_embeddings_from_lance",
+    "0063_podcasting_tags",
+    "0066_topic_ids_one_per_label",
+    "0068_summaries_from_stored_replies",
+    "0070_entity_type_counts",
+    "0071_source_publishers",
+    "0072_published_names_completed",
+    "0073_voice_records_agree",
+    "0074_quotes_inside_one_turn",
+    "0075_insight_voice_flags",
+    "0076_turns_from_rows",
+    "0077_summaries_from_unparsed_replies",
+    "0078_news_items_source_title",
+    "0079_operations_rows_from_files",
+    "0080_host_names_guarded",
+    "0081_bridge_ids_on_their_rows",
+    "0082_adfree_cut_on_rows",
+    "0083_segment_speakers_by_stored_label",
+    "0084_cleaned_documents_deleted",
+    "0085_asr_loops_cut",
+    "0087_unquoted_insights_not_surfaceable",
+    "0088_unnamed_voice_reasons_current",
+    "0089_insight_support_nli_score",
+    "0091_short_form_voices_listed"
+  ],
+  "apply_counts": {
+    "attribution_added": 1021,
+    "attribution_changed": 0,
+    "attribution_removed": 0,
+    "chunks": 1191,
+    "entries": 1577,
+    "quotes": 1577,
+    "refused": 0,
+    "segments": 45770
+  },
+  "apply_message": "1577 quote(s) of 35 item(s) credited, 45770 segment(s) bound, 1191 chunk(s) and 1021 attribution row(s) rewritten, as listed in 0092_quote_speakers_attributed_again.json (entries sha256 0c5d187be04ffb260bd729e0bec25c519226c4c258046dfb7a9dfcea72eda2b4)",
+  "clone": "postgresql+psycopg://migrator@127.0.0.1:33400/g92",
+  "code": {
+    "dirty": false,
+    "sha": "99a8940fb1d7c0ec2b1667acd97bc6c2c9f4f57d"
+  },
+  "code_digest": "3f8f8f295e29f71fed2ea1a155f73ccc925df60fd474fb7f1aaef6efe7e94422",
+  "computed_class": "full",
+  "episode_deltas": {},
+  "gating_metrics": [],
+  "gating_moves": {},
+  "kind": "rows",
+  "measured_at": "2026-12-26T21:16:15Z",
+  "migration": "0092_quote_speakers_attributed_again",
+  "plan": [
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 19,
+        "insight_attribution": 17,
+        "search_chunks": 33,
+        "segments": 1046
+      },
+      "inputs_sha256": "7610ffa035d5eaafcf5060f397df2e43e723d48d8ba62108a44d2edbb2470c21",
+      "meta": "sha256:02d62b996fa0711480ae4391c6de0f21e0866c18fae75e76fcc040264b3de546",
+      "written_sha256": "aa32c5ded0332830225f647767cfd2ee4de12ff63be2df276817f115923ade51"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 58,
+        "insight_attribution": 31,
+        "search_chunks": 24,
+        "segments": 960
+      },
+      "inputs_sha256": "5aeb279d763b07d74cb813a32b4a3cc90bd76d449b6771390fa536b403322a42",
+      "meta": "sha256:05e44b29deab3a05e12d6f81ce9808a571d70f874790b55e3f7016bf41445992",
+      "written_sha256": "0be09d8e1e53e54b3c8cd40b06dd1cf1fd72a4b7e8017e1763a13541ec648faf"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 51,
+        "insight_attribution": 36,
+        "search_chunks": 40,
+        "segments": 1452
+      },
+      "inputs_sha256": "d0da290eb53a2a23c073d779b233e3a0f3fd47c3ebbad4fead1fb7c1f76b184e",
+      "meta": "sha256:0a909e1ddce79a9b494b1ac957f3a7f0ba1b0e118f44ac458495d5981ed4601f",
+      "written_sha256": "961cf76c0892f72e8d8c0d7a006cb77242d0919366b656248c58fd55a5e89259"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 47,
+        "insight_attribution": 35,
+        "search_chunks": 42,
+        "segments": 1700
+      },
+      "inputs_sha256": "0faa0a1aee6192d5c4ef67791959b050b0f098287a4fe684effd41d757fc40f5",
+      "meta": "sha256:11cfc7b7a7f8fdf06c9468c43910cf1dbc1c1445d9879b4d063d243f56e1b1b3",
+      "written_sha256": "963862f6c3a42c5ec387b12fe0699199baaeb6f92ceefd636b0a4d909f8b3a13"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 70,
+        "insight_attribution": 41,
+        "search_chunks": 48,
+        "segments": 1622
+      },
+      "inputs_sha256": "c872386eac851df8cd884bcab5f0118b767beceaea1f431b3c87b4ed3979c819",
+      "meta": "sha256:1ab13d85c6d34033aacb27387592cd1b9bb659224c71e4e22b538e15099594c3",
+      "written_sha256": "4e1665b88ac05914d992e70db56ae90d4e8e07edc397daf41aab3dd6c9c61d61"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 118,
+        "insight_attribution": 68,
+        "search_chunks": 34,
+        "segments": 1238
+      },
+      "inputs_sha256": "f7afeb88a1b360f1ff52c39bb37f50b50761257c47d109dfa8ec8242dd28ea97",
+      "meta": "sha256:1ad4e5ebdc4e0a647b5afbed998509d289f69df44fd6a83e58a8702a52089756",
+      "written_sha256": "a728c8e9e7bea89693f7298ed125118c5820cb5b8bb215a179fd2516477f9b87"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 1,
+        "insight_attribution": 1,
+        "search_chunks": 24,
+        "segments": 398
+      },
+      "inputs_sha256": "33310b4e8904d6b58300f8b579456030766b91deff178c1f9fc5faab2495f941",
+      "meta": "sha256:24764cd0120d776e41be2d3484533700c27df5c4b00c7c5e23de43480e009459",
+      "written_sha256": "a46587075a3dac3784042cd709640c2aa2fedb9814a03ec3df16a84ed28da8d2"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 63,
+        "insight_attribution": 38,
+        "search_chunks": 27,
+        "segments": 1082
+      },
+      "inputs_sha256": "423caf623509df1f322eeb3a8ebc43d7e9d083bab818ff16797b3a3fb28d901d",
+      "meta": "sha256:322751cf969cc0349cec82991d44964e60a5a44bd36fdcb6bdf351e0a0a8459d",
+      "written_sha256": "0ffbe2865e742c818d12bbd133f5e54eff9942b68aa29cb5cde41e32738c2eac"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 63,
+        "insight_attribution": 42,
+        "search_chunks": 56,
+        "segments": 2773
+      },
+      "inputs_sha256": "187be91461e247fd9131525e48d319e447077a1c12f5342deeb06ca8a3de31c8",
+      "meta": "sha256:39d1437914b9ead006774e8fb9ddaaa5ed509fc97f33473b8228fa4dd39dcd49",
+      "written_sha256": "e2d4e5caa968d4d7c7d0e5a13155dafe77d03387a5d4d70a03f2da9d7d7da7ee"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 31,
+        "insight_attribution": 23,
+        "search_chunks": 46,
+        "segments": 1266
+      },
+      "inputs_sha256": "65f23bf375743a0fd9a05268f524e702b1a230c4a0ac01a79656cc883b501b39",
+      "meta": "sha256:46dc3657aa12cf3e24f1ce1f5b6062ffe01c9c4fc40025534004f46a383f789f",
+      "written_sha256": "bb65498d27321a648b19f6387d62346acb9297e629228c92b9d51274a7090d8f"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 2,
+        "insight_attribution": 1,
+        "search_chunks": 13,
+        "segments": 212
+      },
+      "inputs_sha256": "c0eca04cc9244d8d7926c6d7413e87948ef7804a5728047e06fd78cd9f54657d",
+      "meta": "sha256:4785d34901bb41abfd51ce0c5c78c6a3f184abf4df4fcbc5f4fca120096c23d7",
+      "written_sha256": "4db3a672648914699006747a2aff2d59b6b670994f8f4a3b9c08f5a1e29b6b3d"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 1,
+        "insight_attribution": 1,
+        "search_chunks": 21,
+        "segments": 206
+      },
+      "inputs_sha256": "ecccc19034830d3a3b14acbe22269ff1aede301f7c9a02b1160d644611d1fd84",
+      "meta": "sha256:47efbfc7e5b74937a425461eb779e8f3efd48f700c476a87a78c78747a64874f",
+      "written_sha256": "5535f27acc8302cd44f29a27ca69327b97a58b4c7d84b916ba679d72f835f5c3"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 78,
+        "insight_attribution": 48,
+        "search_chunks": 37,
+        "segments": 1797
+      },
+      "inputs_sha256": "2eb25fa0de22d617d24efc75ba8adb10519cf319235aca55126e199d54eea058",
+      "meta": "sha256:4c3cb4cfa29c0aabee48740e6bc21ab5d96a038509c8eead507086581490b299",
+      "written_sha256": "73bdc32736aea4fc75e1ec61fec1a928dab923974d9f67154547ad31c5e382a0"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 22,
+        "insight_attribution": 20,
+        "search_chunks": 20,
+        "segments": 624
+      },
+      "inputs_sha256": "b501287472ba22e6cd758286892e112bd96f34324887707696854e189a887b38",
+      "meta": "sha256:4f09e38633a72565f5e9fe4f81ee0718eb058870de27f3ee6361136a8dc4df08",
+      "written_sha256": "326c22d1b492827bd4b0dfd4f8fb26c60ea6d0a3c7c4efae39d8d3e2096d2a95"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 68,
+        "insight_attribution": 39,
+        "search_chunks": 46,
+        "segments": 2271
+      },
+      "inputs_sha256": "476df1a61d0ccfdc08430c67303c81d4aed644903354a8529f1bf1b145aaf451",
+      "meta": "sha256:510cc44a7615e0bcfb0b0f679fcd18afbfc9ee826e382ecc0803151b82458e6d",
+      "written_sha256": "8d767365b8d430dcad57acb1f4dcbfb9bbea641b5687823e6d34e2e1797260be"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 62,
+        "insight_attribution": 39,
+        "search_chunks": 47,
+        "segments": 2294
+      },
+      "inputs_sha256": "87cbb5d6a2a5860fc66a74fbbda64a209377ed2a516eb7eea012d2d68dacd0a0",
+      "meta": "sha256:57c9c3fea75a135db96e598c6778eeec6a993ff1117d055123d5bc507bd39cf4",
+      "written_sha256": "330d48252fcc9508aa0a58df1d37908e760e1ce9acd2f48ff4013247402ac13a"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 17,
+        "insight_attribution": 11,
+        "search_chunks": 19,
+        "segments": 382
+      },
+      "inputs_sha256": "c9f7a79f4058c5711ad3908258612de60c32966d307d98df6257c620f1a3823c",
+      "meta": "sha256:7bcbe178f68e1a44082e3d86a2c1475103b8414ba64f8d0fa4051d5c97e3d4dd",
+      "written_sha256": "d7f9741ed4c6cc5b3ea7618b8bf9c1f2b0b2666b27fc54eb537615619656e73a"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 83,
+        "insight_attribution": 46,
+        "search_chunks": 43,
+        "segments": 2150
+      },
+      "inputs_sha256": "7c5850c7d1319fc8fd288c3306b6353e5a2e4a2b9489b649bf10110c6dfc0034",
+      "meta": "sha256:7c23bb8aad495608807e6c93c04a1b4ce86d7a319a2ce1368d88b2db171fc321",
+      "written_sha256": "af9b5caff96b39b6b944e52b51d7868c02e988d537bf29d02821263aa00cd487"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 39,
+        "insight_attribution": 25,
+        "search_chunks": 23,
+        "segments": 852
+      },
+      "inputs_sha256": "384296fb574ce6f02dd0a4474c8823495b823dc7b215126804eab80d01764adc",
+      "meta": "sha256:7e584f1fd3558d9459f7043d83a88b1da4f90f47b3c3771fcee0858ff3f3c554",
+      "written_sha256": "e58bfdb134a0ab1f00982bf4d8de78bbf58067b625c9a49899e5fb91efca6126"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 5,
+        "insight_attribution": 3,
+        "search_chunks": 16,
+        "segments": 252
+      },
+      "inputs_sha256": "0b0a73a22bc72394939b72c73253c1222a6445baece1fd77fd72a84f0ba59a68",
+      "meta": "sha256:7f2bbdd715319b69c18953116f3e2bc68fd0e7dce51b55295ee66eb9e180ad12",
+      "written_sha256": "8c8a509c732db7c443e04de6ee7bfa28f1e2e36a605e07b124aa3e982e043e55"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 58,
+        "insight_attribution": 49,
+        "search_chunks": 37,
+        "segments": 1512
+      },
+      "inputs_sha256": "1a8747a254f418d2e049acc76a72917fe6b5a216d083ebd66b39bda3332bdb3f",
+      "meta": "sha256:8d8facd833ab570b2a9a29ac5da9a59b6556d12daa44acc9ba94f9784e991c37",
+      "written_sha256": "1b4f53a22424ea8f1cbb5332c996d933dca5ba2dc9153b4372de2dd9a2cfcddb"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 76,
+        "insight_attribution": 46,
+        "search_chunks": 40,
+        "segments": 1376
+      },
+      "inputs_sha256": "d13ca2354879d8f3d7e9ed80c54a851a41eca5bc0ad25bf3bbe783198bb7d91b",
+      "meta": "sha256:978988eeb962fe54db748529c6c0ce117c55a3352cfda6f9fad1aed3dafee2b1",
+      "written_sha256": "ed59880059d505722de684604f1e3f090c2040d682ebf09fd65bf55d45b1a687"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 42,
+        "insight_attribution": 30,
+        "search_chunks": 36,
+        "segments": 1543
+      },
+      "inputs_sha256": "06246c632089acbc676095116c23e265f11110dbffe5121e39de6a0420acf868",
+      "meta": "sha256:9d20a1fccc3f97b59f00adc39bf062a7d909a397311d9cfa87b26786fec179f6",
+      "written_sha256": "6bdd4b700b41290d5d4e1cb84f3b124442bb6c789e79b57d9d3f6b3b24561b2b"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 60,
+        "insight_attribution": 38,
+        "search_chunks": 37,
+        "segments": 1908
+      },
+      "inputs_sha256": "9fbe23b0169a29bfa322e6a99280400ea418a0f423b604e03e19b671708cc7b1",
+      "meta": "sha256:a9c9cf06cf4344e02ffe571a2807cd7f9d39385b190b9e7fd2507f2f9a87d967",
+      "written_sha256": "41aab64e05adde12624c1f30af6f04228007a7033bbaeaf400ab1457d402308a"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 67,
+        "insight_attribution": 37,
+        "search_chunks": 29,
+        "segments": 1182
+      },
+      "inputs_sha256": "eee588172dfa3dcad37f1b38a921374be6df20ba54b2b676f2d9a62ab87cf31d",
+      "meta": "sha256:aae2b7b8897c89a714e109d5243ec05b01dba76dd98bfe663a5710ad6d6defee",
+      "written_sha256": "efbe5ac65e17e29d1dc31d3d2af140ebbb3b5e1407d6d025b19020b40ec3826b"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 31,
+        "insight_attribution": 18,
+        "search_chunks": 33,
+        "segments": 1679
+      },
+      "inputs_sha256": "47d24035ce7e0610a7487f8eeb0660dcebb1a0c77d62b42cd80b57938b64fef4",
+      "meta": "sha256:b1b473571dff651efe202e7ae8b06b115a8c9bea1f2250d2a0f6367f5b0acee9",
+      "written_sha256": "3d0561e1d62128c4ce5c14904d88bbed29a9559551d6c4830ddd74fb8655a4bd"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 57,
+        "insight_attribution": 35,
+        "search_chunks": 38,
+        "segments": 1394
+      },
+      "inputs_sha256": "39c32ec9e2978e72ba3034bc36e3a6dc0f004717553648d52f13739c1d5ade98",
+      "meta": "sha256:b4bc77b978c32c93dae0f98282752fcf021370faf762c89c767918d29131d245",
+      "written_sha256": "b88cb26799b0e5f58dbbc2fde6fae67876b173fa215ce5a2a65c415f44b00961"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 91,
+        "insight_attribution": 52,
+        "search_chunks": 40,
+        "segments": 1942
+      },
+      "inputs_sha256": "2379ae5d4651f7edef72b99a24ba6db689880774311ada186e76138d52c1c5d6",
+      "meta": "sha256:c49edaf98ba74a1e9f0507d7395e0aba531f102804ac9b1f24ac959d7e85d425",
+      "written_sha256": "b702e45c1e9a0f0f3d56e443686ae679da76dca305b7005ce45d37d2c4c5a486"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 17,
+        "insight_attribution": 12,
+        "search_chunks": 24,
+        "segments": 510
+      },
+      "inputs_sha256": "d81ef5f19044706c569904544e0edc01e1a4b5bd43ce52b45e7776c94fe841a4",
+      "meta": "sha256:c87c6e291bcf604a989e8e1f663150d510905ce1b37c469dd9db15ffed37cfc3",
+      "written_sha256": "0aee738172b3b89a5c6a99fd87a0b0f98d79d8450b9bdf91cc7a7831ec520150"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 8,
+        "insight_attribution": 8,
+        "search_chunks": 28,
+        "segments": 270
+      },
+      "inputs_sha256": "b6e1233aad44a6f2a740bcf7c32aa8e5eaa73b66aba183d4de2f28969a85dfc1",
+      "meta": "sha256:dd595ef8e3f8d86aa83b6d8936d8a77257216393b190668ce98d80953d4be5b1",
+      "written_sha256": "d50201bdd0e4784d5c07195adb1d0aec7726f7a9e482c49c342928e0eb51392e"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 4,
+        "insight_attribution": 3,
+        "search_chunks": 27,
+        "segments": 638
+      },
+      "inputs_sha256": "f5ad4d8406d057f13c49efca9b88f830d1ccd7547ac92ebf4ef27396633986eb",
+      "meta": "sha256:e1e358c7b01e177fb0672d31ab73737489e8a265a838bf58af470da08091c597",
+      "written_sha256": "f449e2bec7b139535c54e82e0af837b960b2ff19828d238268808437085a05d6"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 95,
+        "insight_attribution": 69,
+        "search_chunks": 45,
+        "segments": 2131
+      },
+      "inputs_sha256": "a9c3c7e1b0dfeb1c8f2df575762d0d338ba5a6636cca7cdbbfc1f2e44e26fffe",
+      "meta": "sha256:e232abc893a46371853f2c444fb8e2d51aaca018a9512d582b2321e331189bee",
+      "written_sha256": "1600d596b27366282bcf7851380028726f4ba89f36539b07e7dbdb044eb90184"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 29,
+        "insight_attribution": 25,
+        "search_chunks": 41,
+        "segments": 2031
+      },
+      "inputs_sha256": "514284fb2b647d8f54ab023c200367c4e42ac42223746e356e88bd87c43612fa",
+      "meta": "sha256:e6e2c93c2c83f14cdfb7743d3576aa6d1b6b740dacb08560dc53b0fc56b2052a",
+      "written_sha256": "3001e9b754b138f7be9aa225153b7a4cf3d70390e8db2d73f620aa1d2792f9d1"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 16,
+        "insight_attribution": 11,
+        "search_chunks": 45,
+        "segments": 1650
+      },
+      "inputs_sha256": "b09acfda80d652d147e1c6dbf41211dbeed0bba8e9d4d1ba36d68b40c1217a89",
+      "meta": "sha256:f94ce099543427f5a15788743815e6eaa0de7ce49e3162bdef6a8ef3a394ac17",
+      "written_sha256": "12a136bcc229fb0d7fbdd40aaf6d794e4333a3b2b31ace1ab949c7ea3cdbc6b3"
+    },
+    {
+      "counts": {
+        "content_items": 1,
+        "evidence": 28,
+        "insight_attribution": 23,
+        "search_chunks": 32,
+        "segments": 1427
+      },
+      "inputs_sha256": "68dce5d7503f3d292c0a414fe403f0eb7baa37254efb39ec95a455f242f7743a",
+      "meta": "sha256:ffafb6dde4aa3da856c757f3c5ebda91088f663d4c3e785605915b77d487bfe7",
+      "written_sha256": "8247bac2b8aa21d5d87d1783adb332f1391db6d20bb95e67ebda3ea0dadd76b0"
+    }
+  ],
+  "plan_sha256": "acc690780b30b02fa18a91a7ba57263af1d6572bb40f5adb8b3ae6c68888bb0a",
+  "rows_changed": 49594,
+  "rows_changed_by_table": {
+    "content_items": 35,
+    "evidence": 1577,
+    "insight_attribution": 1021,
+    "search_chunks": 1191,
+    "segments": 45770
+  },
+  "scoreboard_after": {},
+  "scoreboard_before": {},
+  "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
+  "verdicts_sha256": null,
+  "verify": {
+    "message": "1577 listed quote(s) of 35 item(s) carry their person, no listed label is left unbound, attribution and chunks follow their rows; receipts {'content_items': 35, 'evidence': 1577, 'insight_attribution': 1021, 'search_chunks': 1191, 'segments': 45770}",
+    "ok": true
+  },
+  "why": [
+    "35 row(s) of content_items written",
+    "1577 row(s) of evidence written",
+    "1021 row(s) of insight_attribution written",
+    "1191 row(s) of search_chunks written",
+    "45770 row(s) of segments written",
+    "no row scoreboard registered: gated on the plan only"
+  ]
+}

@@ -448,7 +448,41 @@ before the module. Red: `ImportError` on the missing `m0092_quote_speakers_attri
   removed 0, refused 0; verify ok, receipts by table `content_items` 35, `evidence` 1,577,
   `insight_attribution` 1,021, `search_chunks` 1,191, `segments` 45,770. Each equals §4. This is
   not the step-7 gate.
-- **Registration:** not yet, as 0091 (§6 there).
+- **Registration:** done at 44173eda5 with 0091, 0093 and 0094 (0094's record, §6), with the
+  operator's go ("1-2 yes", 2026-12-26).
+
+## 7. Measure
+
+Dated: 2026-12-26T21:19Z
+
+**The gate (2026-12-26, ingestion).** `scripts/measure/corpus_change_gate.py` on `g92` (`g90`, the
+infra session's copy, with 0091 applied for real at 21:14:56Z, run 136, 151 receipts, verify ok)
+at 99a8940fb (clean tree; docs only since 44173eda5), rolled back, 21:15:19-21:16:15Z: exit 0,
+`computed_class: full`, `rows_changed` 49,594, `gating_moves` {}, verify ok, `code_digest`
+`3f8f8f295e29…`. The report is `0092_quote_speakers_attributed_again.gate.json`. The password
+came from libpq's pgpass by path, with a URL that carries none.
+
+**Measured against §4:**
+
+| Count | Measured | §4 | Difference |
+| --- | --- | --- | --- |
+| list entries applied | 1,577 | 1,577 | 0 |
+| entries refused | 0 | 0 | 0 |
+| `evidence` rows changed | 1,577 | 1,577 | 0 |
+| `segments` rows changed | 45,770 | 45,770 | 0 |
+| `search_chunks` rows rewritten | 1,191 | 1,191 | 0 |
+| `insight_attribution` rows added | 1,021 | 1,021 | 0 |
+| items stamped (`content_items`) | 35 | 35 | 0 |
+| rows changed in all | 49,594 | 49,594 (receipts) | 0 |
+
+**§4's chunk criterion** ("the gate's rewritten chunk ids equal that file's"). The gate's report
+carries per-item counts, not chunk ids, so it was read from the receipts of 0092's real apply on
+`g93`, a copy of `g92` (21:18:28-21:19:24Z, 49,594 receipts, verify ok, the same counts as the
+gate). `check_0092_chunks_g93.py`, read-only: 1,191 receipts on `search_chunks` against 1,191 rows
+of `chunks_rewritten.tsv`; 0 ids in the file and not rewritten, 0 rewritten and not in the file, 0
+whose `speakers` after differ from the file's. PASS.
+
+**Next:** 0093's gate runs on `g93`.
 
 ## Not covered
 
