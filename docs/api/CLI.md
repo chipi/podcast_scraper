@@ -633,7 +633,10 @@ matches; by default they merge).
 
 `index` takes `--rebuild` (delete the index and rebuild it), `--with-clusters` (re-derive
 `search/topic_clusters.json` after the index), `--stats` (print index statistics as JSON and
-exit), `--index-path` (default `<output-dir>/search`), `--embedding-model`,
+exit), `--reindex-items FILE` (a file of item natural ids, one per line: forget their index
+fingerprints, then run the incremental index, so exactly those items are re-indexed from their
+rows with no new embedding; it refuses a name that is no item, and it does not combine with
+`--rebuild` or `--stats`), `--index-path` (default `<output-dir>/search`), `--embedding-model`,
 `--embedding-provider {sentence_transformers,ollama}` (override `vector_embedding_provider` for
 this run), `--embedding-endpoint` (the base URL of a remote embedding provider, such as an Ollama
 server) and `--vector-index-types` (comma-separated document types to embed; default all).

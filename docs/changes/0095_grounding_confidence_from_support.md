@@ -331,6 +331,23 @@ The other 81 tables have equal counts on both. So, on `g95`:
 Not read: `g95`'s `corpus_revision` value and the 87 digests; the gate reads both before and
 after, so the rows above state them as moves, not values.
 
+**Who reads the index payload's value (2026-12-26, Database's ask, for the cost of leaving the
+69 index rows stale).** The index stores it as the `insights` table's `confidence` column
+(`two_tier_indexer.py:733`, `_grounding_confidence`; 0.0 when absent). Readers in this repo, by
+`grep -rn confidence src/podcast_scraper/search src/podcast_scraper/server`:
+
+- **Ranking:** none. No search or fusion path reads `confidence`.
+- **Filters:** none. The viewer's min-confidence chip is a downstream build's
+  (`SearchFilterBar.test.ts:75`), and `explore`'s `min_confidence` reads the `insights` row, not the
+  index (`intents_explore.py:208`).
+- **Display:** the briefing pack's `confidence_p50`, the median of its insight hits' `confidence`
+  above 0 (`context_pack.py:150-153`), served by `/api` search's briefing route
+  (`server/routes/search.py:533`) and by `compare` (`compare.py:149`, `208-215`), whose summary
+  sentence says which side "shows higher confidence".
+
+So a stale payload moves only a briefing pack's or a comparison's p50, when one of the 69 is among
+its hits. Common's readers of the index are not checked here.
+
 ### 4b. Eval's bars, copied unchanged (eval-data 9b040bb2, `projects/batch4/BARS_0095.md`)
 
 1. **Exact:** the 69 get the max `nli_score` of their current `insight_support` rows, and the 1 gets NULL. No other
@@ -487,6 +504,77 @@ verify ok ("every insight holds its support rows' best score, or none when ungro
 
 The gate rolls back, so it reads no receipt ids, ledger rows, index rows or undo. Those are the
 apply-and-undo check's, still to run.
+
+**The rows half: dry run, apply, second apply and undo on `g95` (2026-12-26, Public).** At
+ebb3c4e2b's tree (0095's code as gated), as `migrator` through libpq's pgpass
+(`check95.py`, scratchpad; output `check95/check95.json`). 83 tables digested by content
+(the 87 less the 4 ledger tables), 419 s a pass:
+
+| Check | Measured | §4 |
+| --- | --- | --- |
+| dry run: counts | lowered 69, raised 0, emptied 1, unscored_left 0 | same |
+| dry run: tables moved | none | none (spot check 9) |
+| apply (run 146): status, receipts | ok, 70 | 70 |
+| apply: verify | ok, 0 off the rule over all 177,077 (spot check 8) | 0 |
+| apply: tables moved | `insights` only; its other columns equal | `insights` only |
+| receipts: tables | `insights` only | same |
+| receipts: ids against the list | equal as sets, 70 (spot check 4) | 70 = 69 + 1 |
+| receipts: before and after values against the list | 0 of 70 differ | 0 |
+| stored values after, against the list's `after` | 70 of 70 equal | 70 |
+| `migration_receipts` | 2,514,916 to 2,514,986 | +70 |
+| `corpus_revision` | 2,254 to 2,255 | +1 |
+| second apply | refused, `RowsRefused`, "is applied already", 0 receipts | refused |
+| undo (run 148): status, receipts | ok, 70 | 70 restored |
+| after the undo: values against the list's `before` | 70 of 70 equal | 70 |
+| after the undo: tables differing from before | the 7 projection tables and `projection_builds` | the same 8 (§4, bar 5) |
+| after the undo: `migration_receipts`, `corpus_revision` | 2,514,986; 2,256 | 2,514,986; +2 |
+
+**One count differs from §4: `migration_runs`.** It went 61 before, 62 after the dry run, 63
+after the apply, 64 after the refused second apply and 65 after the undo. §4 predicted 62 after
+the apply and 63 after the undo, counting only the apply and the undo. The dry run and the
+refused second apply each write a run row too. The apply's and the undo's own rows are +1 each,
+as §4 says; the 2 more are the check's own extra runs. Nothing else in §4's ledger rows differs.
+
+**The spot checks answered by the same run:**
+
+1. `insight:0e8824891d9e34d8` is NULL after the apply, `grounded` still false. Pass.
+2. A high-to-low insight, `insight:37ae0e7dd6b5199c`: 0.75 after, the max of its rows 0.75. A
+   high-to-high one, `insight:00411ebdcada2a99`: 0.91 after (0.94 before), the max 0.91. Pass.
+3. The refusal without 0089: by `test_it_refuses_without_0089_applied` (§6), not on the clone.
+4. Receipts' ids equal the list's. Pass.
+5. An untouched insight, `insight:0001bee64c3baac1`: grounded, 0.80, its rows' max 0.80, not in
+   the list and so with no receipt. Pass.
+6. The undo: `insights` and every table outside the 8 projection tables equal to before by
+   digest; the second apply refused with 0 receipts. Pass.
+7. An index payload, read by id: not measured (the index half, below).
+8. Over all 177,077, `verify_rows` finds 0 off the rule. The band-keeping insight is covered by
+   item 2's high-to-high one. Pass.
+9. After the dry run, no table moved. Pass.
+
+Spot check 10 also reads an index row (below). The projections control (each build's 7 tables by
+content, as 0089's) has not run yet; it waits for a free disk and a free `migrator` slot.
+
+**The index half on the clone: not measured.** §4 promised that on the clone the builder runs the
+rung-3 update for the 69 index rows and reads their payloads by id, after the apply and after the
+undo. No entry point for that existed (the fingerprint does not hash the value, and the only way
+to make a build re-index a chosen item was the private `_forget_fingerprints`), and `g95` has no
+LanceDB index built from it; a full build is hours long (after-0049's index on prod: 40 min and
+5,148 MiB on 8 cores). I wrote §4's row without checking that a tool existed.
+
+MISSED: the index rows of the 69, read by id after the rung-3 update on the clone, after the apply
+and after the undo (§4, the second and third step-5 reads' index rows, and spot checks 7 and 10).
+
+Operator accepted: 2026-12-26 the clone's index half as not measured, for the reason above, with
+the entry point built and tested instead (Database's chat, option (a); and my chat, "Rows half,
+MISSED").
+
+The entry point is `index --reindex-items FILE` (`search/cli_handlers.py`), over
+`two_tier_rows.forget_item_fingerprints`, at 4e4f38eee. Its tests, on a fixture LanceDB index
+(`tests/integration/search/test_reindex_named_items.py`): the named item's insight row takes the
+new value with no new embedding, the other item's rows are byte-equal, a second run writes the same
+rows, a build without forgetting keeps the old value, and a name that is no item is refused with
+nothing forgotten. Red first: 3 of 4 failed on the missing function, and the fourth (the stale
+value) passed. 5 of 5 mutants killed. §10 names it as the prod run step.
 
 ## 8. Verdict
 
