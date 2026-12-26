@@ -607,3 +607,51 @@ The operator's answers (2026-12-22):
    `config/profiles/prod_dgx_full.yaml` (`git log -S 'llm_pipeline_mode: bundled'` on that file
    finds none), and C5's `bundled` arm called `summarize_bundled` directly. No configuration
    changes.
+
+## The staged check on production's model (D13)
+
+Dated: 2026-12-26T13:38Z
+
+The build's tests run against fakes (§6). This check runs the staged summary path once against
+the model production runs summaries on. It was run on the operator's go in the ingestion session
+("Go", 2026-12-26). It answers batch 4 failure D13: item 64's real-model staged check had been
+replaced by a mock server.
+
+- **What ran:** `item64_staged_check.py` in the ingestion session's scratchpad (`item82/`, sha256
+  `3bd2421be5efa2069a62a77603e87e6df83fa05826f7867df3c0558747e2b1c1`), on this repo at
+  `2a6c4797c`. It calls `metadata_generation._generate_episode_summary`, the function
+  `test_summary_prose_staged.py` drives with a fake. Here the summary provider is the real one,
+  built from the `dev_dgx_full` profile, which the script checked before any call: provider
+  `vllm`, mode `staged`, model `NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4`. The route is the DGX's
+  vLLM through the homelab LiteLLM gateway, with the gateway key from the main checkout's
+  gitignored `.env`. No other stage ran.
+- **Input:** three transcripts of `tests/fixtures/app-validation-corpus` (`p01_e01`, `p02_e01`,
+  `p01_e02`).
+- **The cap:** 3 `summarize` calls an episode and 9 in all; a further call raises before it is
+  sent.
+- **Result** (13:33-13:36Z, "CHECK PASS"):
+
+  | Episode | Calls | `summary` | `summary_long` | Bullets | Time |
+  | --- | --- | --- | --- | --- | --- |
+  | 1 | 3 | 73 words | 535 words | 4 | 65.6 s |
+  | 2 | 3 | 62 words | 561 words | 4 | 64.2 s |
+  | 3 | 3 | 67 words | 532 words | 4 | 61.7 s |
+
+  "calls in all: 9 (cap 9)". Against the decided bars (answer 4 above, and batch 4's list):
+  `summary` at 62-73 words is inside 40-80, and `summary_long` at 532-561 is inside 250-750.
+- **A failed first attempt** (13:32Z): the script did not call `provider.initialize()`, so the
+  provider refused the first summary call ("OpenAIProvider summarization not initialized. Call
+  initialize() first.") before sending any request: the guard is the first statement of
+  `summarize`. No generation call went out. The script was fixed and run again.
+
+Not covered by this check:
+
+- the rest of the pipeline in staged mode (insights, quotes, KG);
+- real episodes: these are 3 fixture transcripts, not the stratified sample of about 50 on the
+  clone that batch 4's list plans (with the longest transcript, a translated one, and one with no
+  ad-free text), and not its stamped per-episode lines with tokens;
+- production's own runtime configuration: the call went through the dev gateway route to the same
+  model;
+- requests other than the 9 `summarize` calls: the cap counted only those, and whether the provider
+  also sent a `/tokenize` or `/v1/models` request was not checked;
+- the summaries' content: only their lengths and the call count were read.
