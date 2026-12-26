@@ -380,6 +380,11 @@ Spot check: one untouched insight with an index row, its payload unchanged.
 (Condensed; every row is kept.) Row 3 found spot check 6 wrong; corrected and marked. All 5 rows
 and the spot check are added. Not "complete": **step 5 is not done**.
 
+MISSED: no step-5 read answered "complete"; four reads added 8, 6, 7 and 5 rows, every one kept.
+
+Operator accepted: 2026-12-26 step 5 closed after four reads with all their rows added; the build
+starts (my chat).
+
 ## 6. Build
 
 _TODO_
