@@ -383,8 +383,11 @@ before the module. Red: `ImportError` on the missing `m0092_quote_speakers_attri
   `0c5d187be04ffb260bd729e0bec25c519226c4c258046dfb7a9dfcea72eda2b4`, held as `EXPECTED_SHA256`
   beside `EXPECTED_COUNT` 1,577. The list was written from the replay's stored output
   (`q92_list.py`). The replay script itself is committed in the extension's repo under `scripts/`
-  (the database session's ruling, 2026-12-26), and it must print the same sha. That commit is
-  not made yet; its path and commit are added here when it is.
+  (the database session's ruling, 2026-12-26), and it must print the same sha. It is
+  `scripts/measure/m0092_quote_speakers_replay.py`, commit `0017a3ec8a6d`, landed with the
+  extension's batch 4 branch on 2026-12-26. Run on the clone, it printed "credits 1608, dropped
+  31, entries 1577" and entries sha256 `0c5d187be04f…2b4`, and wrote the shipped list byte for
+  byte (`m92_replay_check.sh`).
 - **The migration** `src/podcast_scraper/upgrade/migrations/m0092_quote_speakers_attributed_again.py`
   (`to_version` 2.8.42).
   - Apply: rule 5 first (the file's count and sha256), then rules 1 to 4 for every entry, reasons
