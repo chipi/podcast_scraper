@@ -1,0 +1,147 @@
+{
+ "migration": "0094_shared_name_voices_unnamed",
+ "measured_on": "rhx_clone_rebuild4",
+ "voices": [
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "voice": "SPEAKER_02",
+   "label": "Alex",
+   "entity": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152",
+   "evidence": "seq 138-142 (SPEAKER_04 states the name and narrates in the first person); seq 2 (SPEAKER_02 names the person as someone else); first reader: CONFIRMED SPEAKER_04 keeps the name"
+  },
+  {
+   "item": "af9faf99-720f-44ad-9208-4d38f6c44e73",
+   "voice": "SPEAKER_00",
+   "label": "Casey Newton",
+   "entity": "person:casey-newton",
+   "evidence": "seq 400, 483 (the hosts address it by a first name that is neither host's); seq 365 (arrives as a guest); second reader: REFUSED as the second host, the voice is the guest"
+  }
+ ],
+ "quotes": [
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:0b8837cb8ddd5e49",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:12b56c9a042e12bd",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:3203994f874cc5e2",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:332920d6f9ab084b",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:417503ebcea40eec",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:52eae3f726099be7",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:63e88be9ae5d81d0",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:6ac5f122e942484e",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:71aff7d382ba0cd4",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:8457ff92d8fb546d",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:8a0bb0a208eaba2a",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:8fcfc48cdbf649d3",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:9419b7eca91d1bcc",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:a2e420069e9f47da",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:a6ec7c86b117fd4e",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:b2ab97de500c207a",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:b99d41b6d765c7a7",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:bbb495212948a271",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:bed927671b44c0b2",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:c5c5cb803df959af",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:e7eb189f7225a5bd",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "1689a44a-a66a-4008-aabd-7e745227f152",
+   "quote": "quote:f2cf92f6d244e6ad",
+   "credited": "person:unresolved-alex-1689a44a-a66a-4008-aabd-7e745227f152"
+  },
+  {
+   "item": "af9faf99-720f-44ad-9208-4d38f6c44e73",
+   "quote": "quote:5b43b24710f1dc60",
+   "credited": "person:casey-newton"
+  },
+  {
+   "item": "af9faf99-720f-44ad-9208-4d38f6c44e73",
+   "quote": "quote:babdfaa16f9002f7",
+   "credited": "person:casey-newton"
+  },
+  {
+   "item": "af9faf99-720f-44ad-9208-4d38f6c44e73",
+   "quote": "quote:fd4261246a2cea8c",
+   "credited": "person:casey-newton"
+  }
+ ]
+}

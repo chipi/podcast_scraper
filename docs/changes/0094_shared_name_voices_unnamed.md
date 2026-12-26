@@ -272,6 +272,87 @@ check that no removed insight has another credited quote; (f) adds the drill's r
 
 No row was removed.
 
+## 6. Build
+
+Tests first: `tests/integration/upgrade/test_m0094_shared_name_voices_unnamed.py`, written and
+run before the module (2026-12-26T12:04Z). Red: `ImportError` on the missing
+`m0094_shared_name_voices_unnamed` (module-wide: collection stops, every test red for that one
+reason).
+
+- **The list** `src/podcast_scraper/upgrade/lists/0094_shared_name_voices_unnamed.json`, by
+  natural id, written from the clone (`q94_listfile.py`):
+  - `voices`: 2 entries `{item, voice, label, entity, evidence}`, `evidence` being `entries.tsv`'s
+    deciding segments and verdict (D13);
+  - `quotes`: 25 entries `{item, quote, credited}`, `quotes_uncredited.tsv`'s rows.
+
+  `q94_listcheck.py` read it back to ids on the clone. It equals `entries.tsv` and
+  `quotes_uncredited.tsv`, and the voices' segment counts equal `segments_changed.tsv`'s (182 and
+  108): "CHECK PASS". The sha256 of its sorted entry lines (`listed_sha256`) is
+  `9da931540756748debaa62a61214856241c83865365b1e71e344b68ca7fd2ff5`. The code holds it as
+  `EXPECTED_SHA256`, beside `EXPECTED_COUNTS` (voices 2, quotes 25).
+- **The migration** `src/podcast_scraper/upgrade/migrations/m0094_shared_name_voices_unnamed.py`
+  (`to_version` 2.8.44).
+  - Apply checks the list against the expected counts and sha first (rule 4). It then collects
+    every entry's failures of rules 1 to 3 before the first write. Any refusal refuses the whole
+    run, naming the item and why.
+  - The write is §4's, every row through `ctx.rows`. Each voice's segments in every document take
+    `speaker_label` the voice id and `speaker_id` and `speaker_role` NULL. Its `turns` entries
+    take the same label and a NULL role, with the sidecar's `updated_at`, as 0088 writes a
+    sidecar. The listed quotes lose their speaker. Then, per item, come the chunks with
+    `range_speakers`, `insight_attribution` by `first_speakers`, and the stamp.
+  - Verify reads the list only after holding it to the counts and sha. It checks that each voice's
+    segments and turns are an unnamed voice's; that the voice that keeps the name still carries
+    the label bound to the person; that every listed quote has no speaker; that each item's
+    attribution is the readers' rule; and that the SQL drift query finds no chunk off its
+    segments. The receipts must be only of the listed quotes, the listed voices' segments, the
+    items' `turns` sidecars, chunks and attribution, and exactly the items' stamps.
+- **Where the code differs from §4's words:**
+  - Rule 3 also refuses a quote that starts in the voice, is credited to the listed person and is
+    not listed, so the selection is every such quote. 0 trip it on the clone: the dry run below
+    refused none.
+  - Rule 1's "the voice that keeps the name" is another voice of the item with a segment that
+    carries the listed label and is bound to the listed person.
+  - An unnamed turn's role is NULL, as decision 1 says. On the clone, 3,280 turns whose label is
+    their voice id have a NULL role, against 1,117 `host` and 60 `guest` (a read of 200 `turns`
+    sidecars).
+  - Rule 1's "served" is read through `graph._served(content_items, Viewer.ADMIN)`, as 0092 and
+    0093.
+  - A second apply is refused first by the framework (`applied already`). Rule 1 refuses it too
+    (the label is no longer the listed one), which a test checks on the applied rows.
+- **Tests** (33), on a small corpus of one listed item and its unlisted twin, each with a raw and
+  an adfree document. SPEAKER_00 shares the host's name with SPEAKER_02, the voice that keeps it,
+  and SPEAKER_01 is a second host. There are five quotes, four insights, four chunks and a
+  `turns` sidecar.
+  - The apply unnames exactly SPEAKER_00's 6 segments and 2 turns and uncredits its 2 quotes. Two
+    chunks go empty, and one keeps the host through SPEAKER_02. One attribution row is removed,
+    and one passes to the second host through its insight's second quote. That is 15 receipts by
+    table, verify ok, with the twin unchanged.
+  - Ten refusals with 0 receipts and the rows unchanged: not served, a second label, no voice
+    keeping the name, a segment bound elsewhere, a `voice_type`, a quote starting elsewhere, a
+    quote credited elsewhere, a credited quote of the voice left unlisted, no such quote, no
+    such entity.
+  - Three selections that are not the shipped list, and a voice listed twice. The dry run. A
+    second apply refused; undo (15 receipts, digests equal) and apply writing the same.
+  - Verify failing before the apply and passing after. It fails, with nothing landing, when the
+    chunks, the attribution, the voice or the turns do not follow. After the apply it refuses a
+    listed quote credited again, the voice that keeps the name losing it, six receipts the apply
+    does not write, and a list that is not the expected one.
+  - After the apply, `refresh_item_chunk_speakers` changes 0 rows and `derive_attribution` writes
+    the stored rows again. The shipped list has the expected counts and sha.
+- **Mutants** (`mutate.py`, `mut_m94.sh`): 33, one per rule, write and verify check. The first
+  run left one alive, verify's check that a listed quote has no speaker. The test of a listed
+  quote credited again was added for it, and it kills it. 33 of 33 killed.
+- **Gates:** `make gates-changed SINCE=origin/batch-4/public` printed `GATES: PASS`.
+- **A development dry run** on `rhx_clone_rebuild4` as `migrator`, 2026-12-26T12:15Z, after the
+  database session's gate on another clone ended and with 0 migrator sessions live
+  (`q94_dry.py`): `dry_run` ok, 331 receipts, 2 items, verify ok. Counts: voices 2, segments 290,
+  turns 16, quotes 25, chunks 2, attribution removed 10, refused 0. Receipts by table:
+  `content_items` 2, `evidence` 25, `insight_attribution` 10, `item_sidecars` 2, `search_chunks`
+  2, `segments` 290. Each equals §4. This is not the step-7 gate.
+- **Registration:** not yet. The operator approved its line in `test_batch3_registry_order.py`
+  in the ingestion session ("6 yes", 2026-12-26). It is added with 0091's to 0093's once 0089
+  lands.
+
 ## Not covered
 
 - Prod: every number is the clone's.

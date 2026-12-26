@@ -382,6 +382,8 @@ which has no `m0093` module or list, is red with `ImportError` on the missing
 reason; `red_m93.sh`). This shows the file cannot pass without the module. It is not the red run
 before the module, so the MISSED line above stands until the operator accepts it.
 
+Operator accepted: 2026-12-26 the red run before the module was missed (the ingestion session, "2 i accept").
+
 - **The list** `src/podcast_scraper/upgrade/lists/0093_misattributed_quotes_listed.json`, by
   natural id, written from the clone (`q93_listfile.py`):
   - `quotes`: 129 entries `{item, quote, credited, person}`, `credited` being the stored credit
@@ -465,7 +467,7 @@ before the module, so the MISSED line above stands until the operator accepts it
   The tests above were added for them. One of the 11, `write_edge_type`, was an equivalent mutant
   under the seed: it wrote `news_article`, the seeded items' own type. It was changed to write
   `podcast_episode` after it survived. That is a change to a check after seeing its result, put
-  to the operator in the ingestion session on 2026-12-26; the answer is not yet confirmed. With
+  to the operator, who accepted it in the ingestion session the same day ("1 yes"). With
   that mutant, all 11 were killed, each by the test meant for it. After `_why_not` was split by
   rule (flake8's complexity limit), the full run again: 40 of 40 killed.
 - **Gates:** `make gates-changed SINCE=origin/batch-4/public` printed `GATES: PASS`.
@@ -478,8 +480,9 @@ before the module, so the MISSED line above stands until the operator accepts it
   1,828. Each equals §4 with the corrections above. A read after it found the rows as before (the
   three voices still unbound, bound to 11 and unbound; the quotes' credits unchanged). This is
   not the step-7 gate.
-- **Registration:** not yet. Its line in `test_batch3_registry_order.py` is a test change and has
-  not been put to the operator.
+- **Registration:** not yet. The operator approved its line in `test_batch3_registry_order.py` in
+  the ingestion session ("6 yes", 2026-12-26). It is added with 0091's, 0092's and 0094's once
+  0089 lands.
 
 ## Not covered
 
