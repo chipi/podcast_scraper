@@ -474,6 +474,8 @@ Verdict: GO WITH CONDITIONS
 - **C3** The 69 by schema, the not-written list's place and sha, the `corpus_revision` bump. Met: §7 and Not covered.
 - **C4** A full green `make ci-fast` on the landing sha, after the re-gate of 0085, 0087 and 0088. Owed: Database, before landing.
 
+**Outcome (2026-12-26):** built from the gate on `g89` at 7be94419a (clean tree; `code_digest` `02f7862553ff…`, equal to the tree's at 3295e52f4) by `scripts/measure/build_outcome.py`: `src/podcast_scraper/upgrade/outcomes/0089_insight_support_nli_score.json`, outcome ebd892f14e51ac5983bf16f2b6297e5f210072cbbd82a1d9b35bf4ea0f71032a.
+
 ## 9. Operator review
 
 _TODO_
