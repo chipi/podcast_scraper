@@ -109,7 +109,10 @@ _LOGICAL_TIER = {
 #: Every ``embeddings`` kind this build writes (``embedding_key``, the storylines and the news
 #: rows): the kinds its sweep owns. Another writer's kinds are never swept.
 BUILD_KINDS = frozenset(
-    {"transcript", "summary", STORYLINE, NEWS} | _NODE_KINDS | _ITEM_KINDS | _ENTITY_KINDS
+    {"transcript", "summary", STORYLINE, NEWS, "written", "written_topic"}
+    | _NODE_KINDS
+    | _ITEM_KINDS
+    | _ENTITY_KINDS
 )
 
 Embed = Callable[[List[str]], Sequence[Sequence[float]]]

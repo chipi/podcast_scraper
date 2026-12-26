@@ -142,6 +142,14 @@ def indexed_types() -> Tuple["ContentType", ...]:
     )
 
 
+def written_index_part(run: Any) -> None:
+    """The part a written type declares to be indexed (``IndexSpec(part=written_index_part)``):
+    its passages and topics in tables of their own (``search.written_index``, #2835 WP6b)."""
+    from .search.written_index import index_written_items
+
+    index_written_items(run)
+
+
 def _podcast_index_part(run: Any) -> None:
     from .search.two_tier_rows import index_podcast_items
 

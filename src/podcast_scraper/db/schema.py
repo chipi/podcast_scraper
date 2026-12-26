@@ -976,7 +976,8 @@ search_chunks = Table(
 
 _EMBEDDING_KINDS = (
     "'insight', 'quote', 'transcript', 'summary', 'summary_short', 'kg_topic', 'kg_entity', "
-    "'episode_title', 'episode_description', 'storyline', 'news', 'topic_label'"
+    "'episode_title', 'episode_description', 'storyline', 'news', 'topic_label', 'written', "
+    "'written_topic'"
 )
 
 # Keyed by the object's natural id (most kinds have no table yet); ``text_hash`` lets a re-index
