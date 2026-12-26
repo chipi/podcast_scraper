@@ -540,6 +540,8 @@ Verdict: GO
 
 **Outcome (2026-12-26, after PX-1.1's kg_nodes_from_rows):** e3b6bd116 (kg_nodes_from_rows, an item's KG nodes of some kinds, sharing kg_artifacts_from_rows' node statement) changes a module in the digest closure. The gate on `g87b` (0085 applied) at e3b6bd116 (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, `code_digest` `5fca8c9ec03d…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 96d25e4ef8fcca0fe4b5a5aef6c69ddec9c0e44c2114329ab3778ef1786bb29e. It replaces outcome 5446318f.
 
+**Outcome (2026-12-26, after row 1's cheaper KG index build):** 5ef057bb1 (the KG index build reads the news nodes and bylines alone, and caches its pure checks) changes modules in the digest closure; 62548e0ad adds its cache to the cache contract, test only. The gate on `g87b` (0085 applied) at 62548e0ad (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, `code_digest` `c8280464248c…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 010d522dc2980c4952d4dd61dae3704e5bc1837363002f5e841b96c3b225c1ac. It replaces outcome 96d25e4e.
+
 ## 9. Operator review
 
 _TODO_
