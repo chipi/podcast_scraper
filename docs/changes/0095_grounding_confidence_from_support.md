@@ -67,6 +67,12 @@ clone). Until it exists, the 70 are Eval's count on `g89`, where 0089 was measur
 **Update, 2026-12-26:** the clone is `g90` (a copy of `g89` with 0089 applied as run 134), and my
 read of it is §4's table. The step-7 gate runs on `g90`, and its counts must equal §4's.
 
+**Correction, 2026-12-26 (Database):** the gate runs on `g95`, which is `g90` with 0091 to 0094
+applied, as prod's order runs them before 0095. Whether 0091 to 0094 write `insight_support`,
+`evidence` or `grounding_confidence` is not checked. Before the gate, the same read-only read is
+run on `g95` and compared with §4's table and the frozen list by id. Either this section records
+that `g95` equals `g90` on every row, or §4 gets a dated revision with `g95`'s numbers.
+
 ## 3. Diagnosis by loss
 
 One cause: `grounding_confidence` is written once, by the GI writer, from the edges of that run.
