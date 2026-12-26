@@ -131,7 +131,11 @@ Rows added by the step-5 read (2026-12-26):
 - **Rows changed** (the gate's `rows_changed_by_table`): `insight_support` 344,573, the
   receipts 344,573 (one per row written), and 0 in every other table. `corpus_revision` moves
   from 2236 to 2237: `upgrade/rows.py:1107` bumps it once when an apply writes receipts. Gating
-  scoreboard: 0 rows differ.
+  scoreboard: 0 rows differ. Files changed (`files_changed_by_suffix`): 0, since the migration is
+  on rows and reads the GI files without writing them.
+- **The 69's split by file schema** (how many rest on a 4.0 file and how many on a 3.1 file):
+  not predicted. Step 7 lists each of the 69 with its file's schema, and spot check 4 draws from
+  that list.
 - **The not-written list:** 38,987 entries (38,593 with no insight row, 394 with no support row),
   each with a hashed edge id and its cause; 0 entries that match more than one row. Bar 1's "by id"
   means this hashed id: an edge's ids hold no text, but the list stays out of the repo as Eval's
@@ -165,7 +169,8 @@ Each can fail:
 
 1. One of the 2 rows whose two files differ holds the 4.0 file's score.
 2. One of the 213 rows that both files match holds the 4.0 value.
-3. The 1 insight with no mapped score: named, its support rows scored by their own edges, and its
+3. The 1 insight with no mapped score: named, with 0 `insight_support` rows (every support row
+   on the clone has an edge, so an insight with a row would have a score), and its
    `grounding_confidence` unmoved.
 4. Three of the 69, each listed with its cause.
 5. Three of the 369 edges with no support row, by hashed id, each with its cause.
@@ -207,7 +212,21 @@ What was done with it:
 - **Open call 5** (the four history tests and the 0041/0042 order) is the operator's, at the morning
   review.
 - The D9 tracker check was not done by the reviewer. §1 cites the plan's row, not the tracker.
-- No second read has been run after the rows were added.
+**Second read, 2026-12-26.** A new fresh agent, with no context from the first read, read §1 to §4
+only. Review budget: minutes 5, tokens unset (the read used 35132).
+
+```text
+REVIEW 0089  2026-12-26  commit not given (worktree wt-a67)  reviewer fresh agent (step 5)  minutes 4
+INPUTS READ: docs/guides/CORPUS_CHANGE_METHOD.md §4a; docs/guides/CORPUS_CHANGE_HOWTO.md "Reference: what the review checks"; docs/wip/changes/0089_insight_support_nli_score.md §1 to §4b (§5 not read)
+STEP 5 CHECKS: 6 of 6 bars with an integer or a named check; counts add up (344,786 + 38,593 + 394 = 383,773); must not move stated; population not reached named; 5 spot checks, one (3) unable to fail as written; rows changed by table predicted, corpus_revision 2236 to 2237
+OPEN CALLS: revision 0041 or 0042 against WP6b; the four history tests; 4.0 over 3.1; the 69 stale values unmoved; Common's writer change with or before this one
+DOUBTED NUMBER: none
+VERDICT: GO. Every bar has an integer or a named check, and the only gaps are the three rows below.
+```
+
+It listed 3 rows still to add, so its answer is not "complete". All 3 are now in §4: spot check 3
+rewritten so it can fail (0 support rows), files changed 0, and the 69's split by schema left to
+step 7. No third read has been run since.
 
 ## 6. Build
 
@@ -245,4 +264,5 @@ _TODO_
 - Whether prod's files on the box today equal the 2026-12-25 copy: the per-episode plan at step 10
   answers it.
 - Using the score anywhere (bar 5).
-- The Common writer change (part 3) is Common's record, not this one.
+- The Common writer change (part 3) is Ingestion's record in Common (Database, 2026-12-26), not
+  this one.
