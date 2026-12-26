@@ -349,9 +349,13 @@ reason).
   turns 16, quotes 25, chunks 2, attribution removed 10, refused 0. Receipts by table:
   `content_items` 2, `evidence` 25, `insight_attribution` 10, `item_sidecars` 2, `search_chunks`
   2, `segments` 290. Each equals §4. This is not the step-7 gate.
-- **Registration:** not yet. The operator approved its line in `test_batch3_registry_order.py`
-  in the ingestion session ("6 yes", 2026-12-26). It is added with 0091's to 0093's once 0089
-  lands.
+- **Registration:** 0091-0094 are registered together at 2.8.41-2.8.44, after 0089 (2.8.39,
+  landed at batch-4/public 07b3bd4c2) and before 0095 (2.8.45), on public/0095-grounding
+  4883c842f as the database session asked. The operator approved the lines in
+  `test_batch3_registry_order.py` in the ingestion session, 2026-12-26: 0091's and 0092's ("1-2
+  yes"), then 0093's and 0094's ("6 yes"). 0090 joins
+  `RETIRED_NUMBERS`. The three registration files stay in 0095's record's `touches`, the newest
+  open record (`CORPUS_UPGRADE.md`, "Register it").
 
 ## Not covered
 

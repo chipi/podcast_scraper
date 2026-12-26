@@ -52,6 +52,12 @@ from .migrations.m0087_unquoted_insights_not_surfaceable import (
 )
 from .migrations.m0088_unnamed_voice_reasons_current import UnnamedVoiceReasonsCurrentMigration
 from .migrations.m0089_insight_support_nli_score import InsightSupportNliScoreMigration
+from .migrations.m0091_short_form_voices_listed import ShortFormVoicesListedMigration
+from .migrations.m0092_quote_speakers_attributed_again import (
+    QuoteSpeakersAttributedAgainMigration,
+)
+from .migrations.m0093_misattributed_quotes_listed import MisattributedQuotesListedMigration
+from .migrations.m0094_shared_name_voices_unnamed import SharedNameVoicesUnnamedMigration
 from .migrations.m0095_grounding_confidence_from_support import (
     GroundingConfidenceFromSupportMigration,
 )
@@ -175,6 +181,12 @@ _MIGRATIONS: List[Migration] = [
     # 0089 backfills insight_support.nli_score from the GI files beside the corpus
     # (docs/changes/0089_insight_support_nli_score.md), at 2.8.39.
     InsightSupportNliScoreMigration(),
+    # 0091-0094 correct listed voices and quotes from stored evidence, at 2.8.41-2.8.44
+    # (docs/changes/0091_short_form_voices_listed.md to 0094_shared_name_voices_unnamed.md).
+    ShortFormVoicesListedMigration(),
+    QuoteSpeakersAttributedAgainMigration(),
+    MisattributedQuotesListedMigration(),
+    SharedNameVoicesUnnamedMigration(),
     # 0095 sets grounding_confidence from the support rows' scores 0089 stored
     # (docs/changes/0095_grounding_confidence_from_support.md), at 2.8.45.
     GroundingConfidenceFromSupportMigration(),
@@ -183,8 +195,9 @@ _MIGRATIONS: List[Migration] = [
 
 #: Numbers that were used and must never be again: a corpus's ledger may already name them.
 #: 0067 was withdrawn before any deploy (``docs/wip/changes/0067_summary_from_stored_text.md``);
-#: its record keeps the number.
-RETIRED_NUMBERS = frozenset({"0032", "0067"})
+#: its record keeps the number. 0090 was withdrawn before any code
+#: (``docs/changes/0090_segment_speakers_follow_credit.md``).
+RETIRED_NUMBERS = frozenset({"0032", "0067", "0090"})
 
 _ID = re.compile(r"^(\d{4})_[a-z0-9_]+$")
 

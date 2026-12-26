@@ -178,7 +178,7 @@ X.Y this was checked" — future migrations can rely on that history.
    through `Extension.corpus_migrations` instead ([ADR-174](../adr/ADR-174-extension-corpus-migrations.md)).
    The numbering is one sequence across every package, so take the next number
    no installed package uses. The registry refuses a number used twice and the
-   retired `0032` and `0067`. The three registration files (`upgrade/registry.py`,
+   retired `0032`, `0067` and `0090`. The three registration files (`upgrade/registry.py`,
    `tests/unit/upgrade/test_batch3_registry_order.py` and this page) belong to the newest open
    migration record's `touches`: each new registration moves them there from the record before
    it (operator, 2026-12-26).
@@ -275,7 +275,8 @@ deploys. See the fixture's own `README.md` for the detailed contract.
 
 The ids this repository registers (`upgrade/registry.py`, files under
 `upgrade/migrations/`), in apply order. Gaps in the numbering belong to an installed
-extension's migrations (`Extension.corpus_migrations`, ADR-174) or are retired (`0032`, `0067`).
+extension's migrations (`Extension.corpus_migrations`, ADR-174) or are retired (`0032`, `0067`,
+`0090`).
 
 - `0001_faiss_to_lance` — **historical, now a recorded no-op.** It once migrated an
   existing FAISS index into the two-tier LanceDB layout; FAISS is no longer supported
@@ -348,6 +349,14 @@ is the source of truth:
   writer now gives it, and remove the reason and `expected` keys from named voices.
 - `0089_insight_support_nli_score` — store each quote's support score on its `insight_support`
   row, from the `SUPPORTED_BY` edges of the GI files under `--corpus-dir`.
+- `0091_short_form_voices_listed` — a voice labelled with a short form of its person's name takes
+  that person, by a confirmed list.
+- `0092_quote_speakers_attributed_again` — one feed's quotes take the speaker GI's own rule gives
+  them today, by a measured list.
+- `0093_misattributed_quotes_listed` — a guest's quotes, credited to the host, go to the guest, by
+  a confirmed list.
+- `0094_shared_name_voices_unnamed` — in three episodes, the voice that wrongly shares a host's
+  name is unnamed.
 - `0095_grounding_confidence_from_support` — set each grounded insight's `grounding_confidence`
   to the best score of the support rows it has now, and empty an ungrounded insight's, from the
   scores 0089 stored.

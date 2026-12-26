@@ -35,6 +35,10 @@ PUBLIC = [
     ("0087_unquoted_insights_not_surfaceable", "2.8.37"),
     ("0088_unnamed_voice_reasons_current", "2.8.38"),
     ("0089_insight_support_nli_score", "2.8.39"),
+    ("0091_short_form_voices_listed", "2.8.41"),
+    ("0092_quote_speakers_attributed_again", "2.8.42"),
+    ("0093_misattributed_quotes_listed", "2.8.43"),
+    ("0094_shared_name_voices_unnamed", "2.8.44"),
     ("0095_grounding_confidence_from_support", "2.8.45"),
 ]
 COMMON = [("0074_quotes_inside_one_turn", "2.8.24"), ("0076_turns_from_rows", "2.8.26")]
