@@ -20,11 +20,13 @@ from typing import Any, Collection, Optional, Sequence
 from sqlalchemy import (
     and_,
     case,
+    cast,
     distinct,
     func,
     literal,
     not_,
     or_,
+    REAL,
     select,
     true,
     union,
@@ -212,7 +214,10 @@ def explore_insight_keys(
     if speakers is not None:
         where.append(speakers)
     if min_confidence is not None and min_confidence > 0:
-        where.append(and_(confidence.is_not(None), confidence >= min_confidence))
+        # The column is REAL: compared with the float8 a caller passes, a stored 0.9 (float4's
+        # 0.899999976) fell below 0.9. Cast to REAL, the threshold has the column's precision.
+        bound = cast(literal(min_confidence), REAL)
+        where.append(and_(confidence.is_not(None), confidence >= bound))
     first = confidence if order == "confidence" else items.c.published_at
     statement = (
         select(items.c.item_id, i.c.natural_id.label("insight"))

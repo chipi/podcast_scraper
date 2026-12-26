@@ -245,6 +245,22 @@ def test_explore_min_confidence_above_zero_keeps_those_that_reach_it(
     conn.rollback()
 
 
+@pytest.mark.parametrize("stored", [0.9, 0.95])
+def test_explore_min_confidence_keeps_a_value_stored_exactly_at_it(
+    conn: Connection, stored: float  # noqa: F811
+) -> None:
+    """The column is REAL: a stored 0.9 is float4's 0.899999976, below the float8 0.9 a caller
+    passes, so an uncast threshold dropped the insight that sits exactly on it (batch 4 A43)."""
+    source = _source(conn)
+    item, doc = _gi(conn, source, "1", "a")
+    _shown(conn, item, doc, "on", 1, grounding_confidence=stored)
+    _shown(conn, item, doc, "below", 2, grounding_confidence=stored - 0.01)
+    assert _keys(
+        explore.explore_insight_keys(conn, min_confidence=stored, viewer=Viewer.ADMIN)
+    ) == ["insight:on"]
+    conn.rollback()
+
+
 @pytest.mark.parametrize("limit", [0, -1, 501])
 def test_explore_and_the_leaderboard_refuse_a_limit_outside_1_to_500(
     conn: Connection, limit: int  # noqa: F811
