@@ -373,6 +373,29 @@ properties (bar 5's equality). No projection reads it (the control above). No se
 it. Common's writer half (Ingestion) is the column's first writer after the backfill; Common's
 readers are not checked here.
 
+**The step-8 spot checks (§4), answered 2026-12-26.** Read-only on `g90` (0089 applied, run 134)
+as `corpus_ro`, with the GI files by m0089's own walk and the gate's not-written list
+(`run29/info/not_written.tsv`); `s8_spot.py`, scratchpad. Hashes are `edge_hash`, as m0089 logs.
+
+1. **Pass.** Of the 2 rows whose files differ, `1bcba62ee01a07cf` (4.0 0.92, 3.1 0.96) holds 0.92.
+2. **Pass.** Of the 6 rows both files match (213 counted the backups, above),
+   `54198ff30a56550f` (both 0.95) holds 0.95.
+3. **Pass.** The insight with no mapped score is `insight:0e8824891d9e34d8`: ungrounded, 0
+   `insight_support` rows, `grounding_confidence` 0.75, which 0089 does not move. Its one edge is
+   `no_support_row`. It is 0095's ungrounded insight.
+4. **Pass.** Three of the 69: in each, the stored value equals the score of an edge whose support
+   row and evidence row are both gone, logged `no_support_row`. Edges `e6832c74e2e215af` (stored
+   0.94, best row now 0.91), `395be414b89ee92f` (0.95, 0.90) and `d18b0d3d7c23d201` (0.90, 0.85).
+5. **Pass.** Three `no_support_row` edges, `011e6f4ce73034e4`, `01d00f1074bf6018` and
+   `0428fbc13113cf6c`: each has its insight row and no evidence row, so no support row.
+
+**`agree` + `disagree` is 173,852, not 173,854.** `g90` holds 173,852 insights with a
+`grounding_confidence` (0095's §4 read), and `rhx_clone_rebuild4` held 173,854 (§2). 2 fewer,
+which is the +2 `no_insight_row`. That the two are the same 2 insights is not checked.
+
+Operator accepted: 2026-12-26 the 7-row gap and the prediction's clone (§4 on
+`rhx_clone_rebuild4`, measured on `g89` with 0085, 0087 and 0088 applied), not traced (my chat).
+
 **Builder's verdict: GO.** The deciding number: Eval's diff of the 344,566-row dump against its
 per-row values from the files, 0 keys on one side only and 0 values differing (eval-data 7a3a6cea).
 
@@ -381,7 +404,29 @@ here. How Prod counted is not known.
 
 ## 8. Verdict
 
-_TODO_
+**`make ci-fast` on 9d36069f2** (`scratchpad cifast_0089.log`): every stage through test-fast ran;
+test-fast gave "1 failed, 15482 passed". The one failure is the landing check,
+`test_every_registered_migration_under_the_regime_is_allowed_to_land`, and its refusals are 0085,
+0087 and 0088 stale (their outcomes need the re-gate at the landing sha) and 0089's step 8 not done.
+The two stages after it, run on their own: build exit 0; docs exit 0, with `PYTHONPATH=src`,
+because this worktree borrows another checkout's venv.
+
+Operator accepted: 2026-12-26 this ci-fast log for step 8, with a full green `make ci-fast` owed
+on the landing sha after the re-gate (my chat).
+
+Review budget: minutes 5, tokens 60000
+
+1. **First verdict: INCOMPLETE** (a fresh step-8 reviewer, 2026-12-26, 5 minutes). Its findings:
+   the five §4 spot checks had no answers; the 7-row gap and the prediction's clone had no
+   operator acceptance; `agree` + `disagree` was 2 short of 173,854 with no cause; the ci-fast log
+   was partial. Each is answered in §7 or above: the spot checks measured (5 of 5 pass), the
+   operator's two lines, and the 2 traced to the +2 `no_insight_row`. Nothing was relabelled.
+
+Eval (eval-data 7a3a6cea, `projects/item83/A7_DERIVATION.md`): bars 1 to 6 PASS. Bar 1: the dump's
+diff against Eval's per-row values from the files, 344,566 on each side, 0 keys on one side only,
+0 values differing. Bar 2: 173,782 agree; the 69 + 1 are stale. Bar 3: only `insight_support`
+moved, its other columns equal. Bar 4: NULL restored on 344,566 of 344,566, and the projection
+control equal at each step. Bars 5 and 6 rest on the record.
 
 ## 9. Operator review
 
