@@ -526,6 +526,8 @@ Verdict: GO
 
 **Outcome (2026-12-25, after A4's upload timing):** A4's per-copy timing changes utils/storage_backend.py, a module in the digest closure. The gate on `g87b` (0085 applied) at c6a8a25fb (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome e1e875b58be5e181d3ee4d7e9df4cd93dc151dd303d4b2b14fd16f732e83ac97. It replaces outcome f038411c.
 
+**Outcome (2026-12-26, after 0088, the src comments and A9 WP6a):** 0088's registration, Ingestion's src comments (886508964) and A9 WP6a's index seam (a81e2de37) change modules in the digest closure. The gate on `g87b` (0085 applied) at c3e497d72 (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, `code_digest` `f80199306c85…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome ae8d3559fbeaf124ab486f2311d8609066e78068e9dadaa845248e7e3991ec10. It replaces outcome e1e875b5.
+
 ## 9. Operator review
 
 _TODO_

@@ -391,10 +391,12 @@ call.
 Verdict: GO WITH CONDITIONS
 
 - **C1** The gate re-runs on g88 at the commit that lands, and the outcome is built there
-  (`scripts/measure/build_outcome.py`). Not met yet.
+  (`scripts/measure/build_outcome.py`). Met at c3e497d72 (the Outcome below).
 - **C2** The operator accepts bar 5's deviation, or the tests are rebuilt red first. Not met yet.
 
 **Before landing:** the gate report pins 2bfdc9782. Later commits on public/kg-entities-of-rows
 move the code digest of 0088, 0085 and 0087 (the registry imports m0088). 0088's outcome is built at
 the re-gate's commit (`scripts/measure/build_outcome.py`), after a fresh gate run on g88 at that
 commit.
+
+**Outcome (2026-12-26):** the gate on `g88` (a copy of g87b; 0085 and 0087 applied) at c3e497d72 (clean tree), rolled back, 11.9 s: `computed_class: full`, `rows_changed` 1683, only `item_sidecars`, `gating_moves` {}, `applied_before` 21, `code_digest` `f80199306c85…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report pinned at 2bfdc9782, only `code`, `code_digest` and `measured_at` differ. `src/podcast_scraper/upgrade/outcomes/0088_unnamed_voice_reasons_current.json`, outcome f61d663fc4ab23037a175f8361247980f76440248a2f61646e6d9c336a0e73c1.

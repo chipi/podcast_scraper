@@ -1239,6 +1239,8 @@ times in the treated outputs. Insight 113090's appears in neither, because it is
 
 **Outcome (2026-12-25, after A4's upload timing):** A4's per-copy timing changes utils/storage_backend.py, a module in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at c6a8a25fb (clean tree), rolled back: `rows_changed` 16625, `code_digest` `e812e79f4b5b…`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 7649ec7908189b03626ab890d3522f896849a5a92a32f5de8d18fbb2a6f2417a. It replaces outcome d091a56c.
 
+**Outcome (2026-12-26, after 0088, the src comments and A9 WP6a):** 0088's registration, Ingestion's src comments (886508964) and A9 WP6a's index seam (a81e2de37) change modules in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at c3e497d72 (clean tree), rolled back: `rows_changed` 16625, `code_digest` `f80199306c85…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome a959ab90b52bef141a979a7cf58d6f653cdff83755af7fb261233f81f0a85004. It replaces outcome 7649ec79.
+
 ## 9. Operator review
 
 _TODO._
