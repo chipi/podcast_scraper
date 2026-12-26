@@ -14,7 +14,7 @@ touches:
 
 # 0089: each quote's support of an insight keeps the score GI gave it
 
-Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4. Every section is filled
+Method: [CORPUS_CHANGE_METHOD.md](../guides/CORPUS_CHANGE_METHOD.md) §4. Every section is filled
 before the step after it starts. A skipped step is written `MISSED: <what and why>`, and it counts
 only once this record has a line `Operator accepted: YYYY-MM-DD <what>`.
 

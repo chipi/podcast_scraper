@@ -16,7 +16,7 @@ touches:
 # 0031 — the voices 0029 named, shown the way a fresh run shows a named person
 
 Method: [CORPUS_CHANGE_METHOD.md](../guides/CORPUS_CHANGE_METHOD.md) §4. The first change to go
-through the change gate ([README.md](README.md)). It was built BEFORE the gate existed, on
+through the change gate ([the how-to](../guides/CORPUS_CHANGE_HOWTO.md)). It was built BEFORE the gate existed, on
 2026-10-18, straight from the task, and steps 1, 4 and 5 were skipped. They are marked MISSED
 below with what was skipped; the gate lets the change land only once the operator accepts each.
 
@@ -39,7 +39,6 @@ MISSED: no reading list was written before the build. Written after it, 2026-10-
 - `gi/pipeline.py` `_apply_voice_flags`, `_voice_type_for_char_range`, `_apply_route_and_tag`: how a
   fresh run decides an insight is hidden (the voice of its first grounded quote).
 - Prod's report 2026-10-17: 0029 verify FAIL, 1 episode left (Migraine, a 10-13 run).
-
 
 **Revision B (2026-10-18), read before its code:**
 
@@ -79,7 +78,6 @@ sets the name and never clears the voice type on segments, quotes or insights.
 Two of 0029's episodes were reprocessed after it (10-13 Migraine, 10-14 Catherine Liu) and came
 back with the guest unnamed (same voice, same words: 66% and 86% of the talk).
 
-
 **Revision B:** no automatic rule separates this case on the data
 (`scratchpad/lost/addr_features.py`, `host_shape.py`, all 76 entries): vocatives score 0 on the
 wrong entry and up to 11 on correct guests; "named host, stated guest, dominant voice" fires on 4,
@@ -91,7 +89,6 @@ the designed rule waits for S7 (C). Reviewer's hand read: 1 wrong of 53 shown vo
 
 MISSED: no prediction was written before the build. The numbers in step 7 were measured first,
 so a prediction written now would not be one.
-
 
 Dated: 2026-10-18T08:15
 
@@ -259,6 +256,7 @@ Dated: 2026-10-18T12:59
 **Revision B.6 prediction** (after the B.5 GO and its clean-commit measurement at 11:46:49; found
 by `make ci-fast`). Two defects, no change to what 0031 plans, writes or verifies on a corpus that
 serves episodes:
+
 1. `_serves_nothing` (B.5) looks for metadata with a plain `rglob` under `feeds/`, which also walks
    the dot-directories the corpus excludes (snapshots, upgrade backups). The repo's rule
    (`test_corpus_walk.py::test_no_corpus_scanner_walks_without_the_exclusion_rule`, red in
@@ -292,6 +290,7 @@ empty corpus": the vacuous pass C-a exists to stop. That was B.5's defect. The w
 `corpus_rglob(root, "*.metadata.json")`: exactly the files the selection sees, with every
 dot-directory excluded at any depth. This is the reviewer's third mutant of 12:59 taken as the
 design, not killed. Tests:
+
 - metadata only under a dot-directory (`feeds/.x/...` and `.trash/...`) with a manifest → PASS,
   "an empty corpus";
 - metadata outside `feeds/` (a run directory at the root) with the selection returning nothing →
@@ -357,6 +356,7 @@ and that stops the hook's run until each row is accepted with a cause
 reviewer to confirm). The verdicts file is the plan-level input, hashed as `verdicts_sha256`.
 
 **Revision B.6 build.**
+
 - `_serves_nothing` walks `corpus_rglob(root, "*.metadata.json")`, the served selection's own walk.
 - The 13 docstrings: 7 in `outcome_hook.py`, plus `Recorder.note` and `.inputs`, `Verdicts.get`,
   `verdicts_path`, `Record.touches` and `DerivedSurfacesEpisode.plan`.
@@ -494,6 +494,7 @@ Verdict: NO-GO (revision B.2, 2026-10-18)
 
 **Revision B.2, step-8 reviewer (fresh advisor), 2026-10-18: NO-GO.** Its files:
 `scratchpad/reviewer5/verdicts_0031_step8.tsv` (13 reads), `criteria_0031_step8.tsv`.
+
 - PASS: every gating number and the 29 ids with its own scoreboard code; counts 54 / 0 / 1 / 1,896 /
   403 reproduced by its own apply (byte-identical); E's transcripts, quotes and ad map; the 28 ad-map
   set; nothing else moved but the 22 metadata counts; reads 11 of 11 CORRECT; verify's 2,454
@@ -506,7 +507,6 @@ Verdict: NO-GO (revision B.2, 2026-10-18)
   loss needs the operator at step 9.
 - Back to step 3 (diagnosis in the verdict), restated at step 4 (B.3, 09:27).
 
-
 Verdict: GO WITH CONDITIONS (revision B.3, 2026-10-18)
 
 **Revision B.3, the same step-8 reviewer: GO WITH CONDITIONS.** Every criterion of 08:22, 08:45
@@ -516,6 +516,7 @@ and 09:27 passed on its own apply of B.3 to a fresh clone30 copy (files:
 the same 22; the same 245 changed files as B.2; undo 403 / 0, twice, and a hand-edited file refused;
 verify fails on each of its edits; 55 of 55 mutations killed; the conversion script reproduces
 f3587fde; 11 reads CORRECT. Conditions:
+
 - **C1** (generic rule, latent for 0031): a WRONG_PERSON verdict on an entry 0029 RENAMED (old name
   set) is mishandled: with old role "guest" verify demands None and the next plan refuses the
   episode; with old role None the wrong role stays. Fix before any other migration reads verdicts.
@@ -523,7 +524,6 @@ f3587fde; 11 reads CORRECT. Conditions:
   `tested_tree.sha256` or re-run the gate on the commit.
 - **C3** the roster/hosts loss (L8) to the operator at step 9.
 - For step 0: what S7/S8 and the hook must show for 0031 (the reviewer's list, in its report).
-
 
 Verdict: GO WITH CONDITIONS (revision B.4, 2026-10-18)
 
@@ -537,6 +537,7 @@ hashed inputs in all 54 episodes. Removing 85 unhashed sibling files one at a ti
 decisions. Verify passes where no listed episode is served and fails on unreadable metadata.
 Undo/re-apply/undo gave 403 / 0 with 0 differences. Mutations: 65 of 65 killed; tests: 441 passed.
 Conditions (LOW, code or record, no re-measure):
+
 - **C-a** verify on "no listed episode is served" passes on a root that serves nothing (a wrong
   root passes vacuously): print the served total and fail when it is 0; test the empty corpus.
 - **C-b** the record names the verdicts file as a plan input, but not the served-selection reads
@@ -592,6 +593,7 @@ its condition carried.
 ## 9. Operator review
 
 Approval, 2026-10-19: push, A, go. The three questions it answers:
+
 - push 5a6068338 (the outcome re-measured on 417189d4d);
 - A: freeze changes to 0031's import closure until 0031 is applied, rather than moving the stale
   check to the deploy path;
@@ -604,6 +606,7 @@ Approval, 2026-10-19: push, A, go. The three questions it answers:
 05:24 to 05:29Z; no reprocess, sweep or pipeline container up, job registry 0 running / 0
 queued; code from `git archive` on PYTHONPATH as the corpus owner; nothing written: `find -newermt` shows
 only `.viewer/jobs.jsonl` and its lock;).
+
 - Prod ledger: 0029 at 2026-10-12T18:45:18Z, 0030 at 2026-10-17T20:39:44Z; pending exactly
   `0031_named_voices_shown`.
 - At 417189d4d with outcome 155b178a…: refused, "the installed code is not the code that was

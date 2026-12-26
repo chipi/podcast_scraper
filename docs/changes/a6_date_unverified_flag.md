@@ -16,7 +16,7 @@ touches:
 
 # a6_date_unverified_flag: an insight whose year its quotes contradict is shown with "date unverified"
 
-Method: [CORPUS_CHANGE_METHOD.md](../../guides/CORPUS_CHANGE_METHOD.md) §4. Every section is filled
+Method: [CORPUS_CHANGE_METHOD.md](../guides/CORPUS_CHANGE_METHOD.md) §4. Every section is filled
 before the step after it starts. A skipped step is written `MISSED: <what and why>`, and it counts
 only once this record has a line `Operator accepted: YYYY-MM-DD <what>`.
 
