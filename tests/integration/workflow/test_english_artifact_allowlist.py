@@ -67,7 +67,7 @@ import pytest
 from pydantic import BaseModel
 
 from podcast_scraper.workflow import processing_manifest as pm
-from podcast_scraper.workflow.metadata_generation import EpisodeMetadataDocument
+from podcast_scraper.workflow.metadata_generation import _NOT_WRITTEN, EpisodeMetadataDocument
 
 pytestmark = pytest.mark.integration
 
@@ -390,12 +390,21 @@ class TestArtifactShape:
         Asserted against the source text deliberately. There is no way to observe the flag from
         outside the call, and an assumption that cannot be observed is exactly the kind that
         should be pinned loudly rather than trusted.
+
+        Since batch 4 item A19 the writer also leaves out ``_NOT_WRITTEN``, which is
+        ``summary.short_summary`` alone. So the model over-states the on-disk shape by exactly
+        that one field, and the set is pinned here: a second field left out moves the shape too.
         """
         src = _WRITER_SOURCE.read_text(encoding="utf-8")
-        assert "model_dump_json(indent=2, exclude_none=False)" in src, (
+        flat = " ".join(src.split())
+        assert "model_dump_json( indent=2, exclude_none=False, exclude=_NOT_WRITTEN )" in flat, (
             "the episode-metadata writer no longer dumps with exclude_none=False. The model's "
             "field tree is then NOT the on-disk shape, and _metadata_key_paths() over-states "
             "it. Derive the baseline from a dumped instance instead."
+        )
+        assert _NOT_WRITTEN == {"summary": {"short_summary"}}, (
+            "the writer leaves out more than summary.short_summary; the model's field tree "
+            "over-states the on-disk shape by those fields too."
         )
 
     def test_the_model_declares_the_blocks_the_arc_touches(self) -> None:
