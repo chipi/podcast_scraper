@@ -276,7 +276,57 @@ files belong to the newest open migration record, and each new registration move
 
 ## 7. Measure
 
-_TODO_
+**The gate (2026-12-26, Database).** `scripts/measure/corpus_change_gate.py` on `g89` (0085, 0087
+and 0088 applied; corpus schema 0042) at 7be94419a (clean tree), with `--corpus-dir
+/work/infra/rhx/prod-gi-20261225/corpus`, rolled back: exit 0 in 255.6 s, `computed_class: full`,
+`rows_changed` 344,566, only `insight_support`, `gating_moves` {}, verify ok, `code_digest`
+`02f7862553ff…`. The report is `0089_insight_support_nli_score.gate.json`.
+
+**Measured against §4:**
+
+| Count | Measured | §4 | Difference |
+| --- | --- | --- | --- |
+| `files` | 4,604 | 4,607 | −3 |
+| `edges` | 383,566 | 383,773 | −207 |
+| `both_files` | 6 | 213 | −207 |
+| `both_files_differ` | 2 | 2 | 0 |
+| `edges_mapped` | 344,572 | 344,786 | −214 |
+| `rows_written` | 344,566 | 344,573 | −7 |
+| `no_insight_row` | 38,595 | 38,593 | +2 |
+| `no_support_row` | 399 | 394 | +5 |
+| `many_rows` | 0 | 0 | 0 |
+| `disagree` | 70 | 69 | +1 |
+| `agree` | 173,782 | — | — |
+| `unscored` | 0 | — | — |
+
+**The 3 files and the 207 edges, from the files.** A count over the same directory
+(`find … -name '*.gi.json'`: 4,607; a script that reads each file's `SUPPORTED_BY` edges):
+
+- The 3 files `corpus_rglob` skips are backup copies under a dot-directory, in one feed:
+  `.podcast_scraper/upgrade-backups/ledger-respell-20261106T…/metadata/` (1 file) and
+  `…/ledger-respell-20261110T…/metadata/` (2 files). Each is schema 3.1.
+- They hold 86, 57 and 64 `SUPPORTED_BY` edges, 207 in all. Every one of the 207 is also in a
+  kept 4.0 file.
+- The 4,604 kept files (4,066 at 4.0, 538 at 3.1) hold 383,566 edges, the measured `edges`.
+  Among them, 6 edges are in a 4.0 file and another file, the measured `both_files`.
+
+So §4's derivation walked the backups too: 383,773 − 207 = 383,566, and 213 − 207 = 6. The 207
+backup edges were among §4's `edges_mapped` as well, since they repeat mapped 4.0 edges.
+
+**The 7 rows, by arithmetic only.** Without the 207: 344,786 − 207 = 344,579 against 344,572,
+7 fewer mapped edges. `rows_written` is 7 fewer, and `no_insight_row` (+2) and `no_support_row`
+(+5) add to 7. So 7 edges that mapped on §4's clone map to no row on `g89`. The cause is not
+checked. Database's candidate is that 0085's loop cuts moved evidence and support rows; §4's clone
+had none of 0085, 0087 and 0088 applied.
+
+**Not explained yet:**
+
+- which 7 edges, and which migration took their rows: this needs the 7 hashes from the gate's
+  `0089 not written` lines (not logged at INFO in this run) and the clone §4 used;
+- the one more `disagree` (70 against 69).
+
+**Prod's count.** Prod's report of 380,821 scored edges is 2,745 under the 383,566 measured
+here. How Prod counted is not known.
 
 ## 8. Verdict
 
