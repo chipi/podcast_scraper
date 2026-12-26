@@ -8,6 +8,9 @@ touches:
   - src/podcast_scraper/db/intents.py
   - src/podcast_scraper/db/artifacts_from_rows.py
   - src/podcast_scraper/search/corpus_search.py
+  - src/podcast_scraper/search/cli_handlers.py
+  - src/podcast_scraper/search/capability.py
+  - src/podcast_scraper/server/routes/search.py
   - src/podcast_scraper/server/schemas.py
 ---
 
