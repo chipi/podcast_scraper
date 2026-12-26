@@ -357,7 +357,38 @@ module. Red: `ImportError: cannot import name 'm0091_short_form_voices_listed'` 
   step-7 gate, which runs on a clone in prod's applied order.
 - **Registration:** not yet. Registering 0091 in `upgrade/registry.py` adds it to
   `tests/unit/upgrade/test_batch3_registry_order.py`'s list, which is a change to a test and waits
-  on the operator's go in the ingestion session.
+  on the operator's go in the ingestion session. Done at 44173eda5 (0094's record, §6), with the
+  operator's go ("1-2 yes", 2026-12-26).
+
+## 7. Measure
+
+Dated: 2026-12-26T21:12Z
+
+**The gate (2026-12-26, ingestion).** `scripts/measure/corpus_change_gate.py` on `g90` (0085, 0087,
+0088 and 0089 applied, newest ledger row 0089, run 134) at 44173eda5 (clean tree), rolled back,
+21:10:20-21:10:22Z: exit 0, `computed_class: full`, `rows_changed` 151, `gating_moves` {}, verify
+ok, `code_digest` `3f8f8f295e29…`, the digest the database session's re-gate of 0085-0089 ran on.
+The report is `0091_short_form_voices_listed.gate.json`. The password came from libpq's pgpass by
+path (`PGPASSFILE`, written by the infra session), with a URL that carries none; the report's
+`clone` is `postgresql+psycopg://migrator@127.0.0.1:33400/g90`.
+
+**Measured against §4:**
+
+| Count | Measured | §4 | Difference |
+| --- | --- | --- | --- |
+| list entries applied | 1 | 1 | 0 |
+| entries refused | 0 | 0 | 0 |
+| `segments` rows changed | 150 | 150 | 0 |
+| `content_items` rows changed | 1 | 1 | 0 |
+| `search_chunks` rows rewritten | 0 | 0 | 0 |
+| rows changed in all | 151 | 151 (receipts) | 0 |
+| rows changed in any other table | 0 | 0 | 0 |
+
+Verify: "1 listed voice(s) carry their entity on every segment of the label, the span rule holds,
+150 segment, 0 chunk and 1 item receipt(s), 0 chunk(s) off their segments".
+
+**Next (the database session's chain, 2026-12-26):** 0091 is applied for real on `g92`, a copy of
+`g90` the infra session makes; `g90` stays the untouched gate clone. 0092's gate then runs on `g92`.
 
 ## Not covered
 

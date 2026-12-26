@@ -1,0 +1,77 @@
+{
+  "applied_before": [
+    "0055_seed_embeddings_from_lance",
+    "0063_podcasting_tags",
+    "0066_topic_ids_one_per_label",
+    "0068_summaries_from_stored_replies",
+    "0070_entity_type_counts",
+    "0071_source_publishers",
+    "0072_published_names_completed",
+    "0073_voice_records_agree",
+    "0074_quotes_inside_one_turn",
+    "0075_insight_voice_flags",
+    "0076_turns_from_rows",
+    "0077_summaries_from_unparsed_replies",
+    "0078_news_items_source_title",
+    "0079_operations_rows_from_files",
+    "0080_host_names_guarded",
+    "0081_bridge_ids_on_their_rows",
+    "0082_adfree_cut_on_rows",
+    "0083_segment_speakers_by_stored_label",
+    "0084_cleaned_documents_deleted",
+    "0085_asr_loops_cut",
+    "0087_unquoted_insights_not_surfaceable",
+    "0088_unnamed_voice_reasons_current",
+    "0089_insight_support_nli_score"
+  ],
+  "apply_counts": {
+    "chunks": 0,
+    "entries": 1,
+    "refused": 0,
+    "segments": 150
+  },
+  "apply_message": "150 segment(s) of 1 listed voice(s) named, 0 chunk(s) given their speakers, as listed in 0091_short_form_voices_listed.json sha256 59f8500426ae8872d9144e983dfff3e5b2bb546e8ab08e0ea1cf04388d508f32",
+  "clone": "postgresql+psycopg://migrator@127.0.0.1:33400/g90",
+  "code": {
+    "dirty": false,
+    "sha": "44173eda5690d0ef5255e16c63f6602c291598a5"
+  },
+  "code_digest": "3f8f8f295e29f71fed2ea1a155f73ccc925df60fd474fb7f1aaef6efe7e94422",
+  "computed_class": "full",
+  "episode_deltas": {},
+  "gating_metrics": [],
+  "gating_moves": {},
+  "kind": "rows",
+  "measured_at": "2026-12-26T21:10:22Z",
+  "migration": "0091_short_form_voices_listed",
+  "plan": [
+    {
+      "counts": {
+        "content_items": 1,
+        "segments": 150
+      },
+      "inputs_sha256": "e4d0bb6562fe8e8ddd4929ac3b61deb5d465f53b08d197ec625687b6c7a310aa",
+      "meta": "sha256:634195f352c7fa7182727eacd737948fbb94f3c86e6f1982e2ab967b36ea4682",
+      "written_sha256": "893dba3af464139daa611d455d8d6cced8f72744186efb30a6e19acae868b12a"
+    }
+  ],
+  "plan_sha256": "6df7b58216c1483647f252bcd4795d9620d5eb1c0eb99a5f4a1f1512fbe3db84",
+  "rows_changed": 151,
+  "rows_changed_by_table": {
+    "content_items": 1,
+    "segments": 150
+  },
+  "scoreboard_after": {},
+  "scoreboard_before": {},
+  "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
+  "verdicts_sha256": null,
+  "verify": {
+    "message": "1 listed voice(s) carry their entity on every segment of the label, the span rule holds, 150 segment, 0 chunk and 1 item receipt(s), 0 chunk(s) off their segments",
+    "ok": true
+  },
+  "why": [
+    "1 row(s) of content_items written",
+    "150 row(s) of segments written",
+    "no row scoreboard registered: gated on the plan only"
+  ]
+}
