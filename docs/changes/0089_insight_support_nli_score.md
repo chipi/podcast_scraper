@@ -476,6 +476,8 @@ Verdict: GO WITH CONDITIONS
 
 **Outcome (2026-12-26):** built from the gate on `g89` at 7be94419a (clean tree; `code_digest` `02f7862553ff…`, equal to the tree's at 3295e52f4) by `scripts/measure/build_outcome.py`: `src/podcast_scraper/upgrade/outcomes/0089_insight_support_nli_score.json`, outcome ebd892f14e51ac5983bf16f2b6297e5f210072cbbd82a1d9b35bf4ea0f71032a.
 
+**Outcome (2026-12-26, at A7's landing, with A19 and A23's KG nodes fix):** A19 (b05d6bc0e) and A23's eb8b41acf change modules in the digest closure. The gate on `g89` (0085, 0087 and 0088 applied; corpus schema 0042; GI files `/work/infra/rhx/prod-gi-20261225/corpus`) at eb8b41acf (clean tree), rolled back: `computed_class: full`, `rows_changed` 344566, only `insight_support`, `gating_moves` {}, verify ok, `code_digest` `2068a7eb0602…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`, 213.7 s. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 900c0a05abd8b19cfa4f5932b117473155ff1fd31fd3ba3b82f84b9ee282f97b. It replaces outcome ebd892f1.
+
 ## 9. Operator review
 
 _TODO_

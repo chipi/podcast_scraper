@@ -1257,6 +1257,8 @@ times in the treated outputs. Insight 113090's appears in neither, because it is
 
 **Outcome (2026-12-26, after A6, the date_unverified flag):** c5e243886 (A6: an insight whose year its shown quotes contradict is served with date_unverified) changes modules in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at 2bf7c2db4 (clean tree), rolled back: `rows_changed` 16625, `code_digest` `481de056a809…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome a94db9892ecd686a057bbe0ae92f21bc46264aa8c7656df4ae8ede707baf7427. It replaces outcome c14858f7.
 
+**Outcome (2026-12-26, at A7's landing, with A19 and A23's KG nodes fix):** A7 (54b724f90, 7be94419a: corpus_0042 and m0089), A19 (b05d6bc0e: new runs write no summary.short_summary) and A23's eb8b41acf (the news items' KG nodes read in FETCHes) change modules in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at eb8b41acf (clean tree), rolled back: `rows_changed` 16625, `code_digest` `2068a7eb0602…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 5a13f6edbb4447defd9bd72dcb0aec26125261ee2ee92861212911a3adcd0bc1. It replaces outcome a94db989.
+
 ## 9. Operator review
 
 _TODO._

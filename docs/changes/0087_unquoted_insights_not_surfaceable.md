@@ -544,6 +544,8 @@ Verdict: GO
 
 **Outcome (2026-12-26, after A6, the date_unverified flag):** c5e243886 (A6: an insight whose year its shown quotes contradict is served with date_unverified) changes modules in the digest closure. The gate on `g87b` (0085 applied) at 2bf7c2db4 (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, `code_digest` `481de056a809…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome f372c40459a89e957784ba627daa4e003bfcd966714e9e9fcd1fc7cdc155f89e. It replaces outcome 010d522d.
 
+**Outcome (2026-12-26, at A7's landing, with A19 and A23's KG nodes fix):** A7 (54b724f90, 7be94419a: corpus_0042 and m0089), A19 (b05d6bc0e: new runs write no summary.short_summary) and A23's eb8b41acf (the news items' KG nodes read in FETCHes) change modules in the digest closure. The gate on `g87b` (0085 applied) at eb8b41acf (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, `code_digest` `2068a7eb0602…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 7256c0dffe6d6dfdb01fc878cbd429c0a73eb09b88a19dea783769a55c18f5b4. It replaces outcome f372c404.
+
 ## 9. Operator review
 
 _TODO_
