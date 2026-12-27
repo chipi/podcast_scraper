@@ -153,3 +153,90 @@ def test_the_build_allocates_float32_vectors_not_a_float_list_per_row(
         tracemalloc.stop()
     print(f"tracemalloc peak {peak / 2**20:.1f} MiB for {n} rows")
     assert peak < n * 2_500, f"peak {peak / 2**20:.1f} MiB for {n} rows"
+
+
+def test_the_tables_are_written_from_batches_of_write_batch_rows_with_the_same_content(
+    corpus: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Handed one whole Arrow table, LanceDB's create_table raised the process's high-water RSS by
+    400 MiB for the news table's 113,223 rows; handed a reader of 1,024-row batches, by 156 MiB
+    (synthetic rows of rhx's shape, lancedb 0.41.0, batch 5, 2026-12-27). Lance allocates outside
+    tracemalloc, so this pins the hand-over: one create_table call a table, so a failed write
+    still keeps the old table, fed batches of at most WRITE_BATCH rows."""
+    import lancedb
+    import pyarrow as pa
+
+    monkeypatch.setattr(two_tier_indexer, "_embed_many", _embed_many)
+    monkeypatch.setattr(news_index, "WRITE_BATCH", 2, raising=False)
+    rows, aux = news_rows(corpus), news_topic_rows(corpus)
+    assert len(rows) > 2 and len(aux) > 2
+
+    seen: Dict[str, List[Any]] = {}
+    create_table = lancedb.db.LanceDBConnection.create_table
+
+    def spy(self: Any, name: str, data: Any = None, *args: Any, **kwargs: Any) -> Any:
+        seen.setdefault(name, []).append(type(data).__name__)
+        if isinstance(data, pa.RecordBatchReader):
+            batches = list(data)
+            seen[name].append([b.num_rows for b in batches])
+            data = pa.RecordBatchReader.from_batches(data.schema, batches)
+        return create_table(self, name, data, *args, **kwargs)
+
+    monkeypatch.setattr(lancedb.db.LanceDBConnection, "create_table", spy)
+    before, after = tmp_path / "before", tmp_path / "after"
+    _per_row_build(before, rows, aux)
+    seen.clear()
+    assert build_news_table(after, rows, "fake", allow_download=False) == len(rows)
+    assert build_news_aux_table(after, aux, "fake", allow_download=False) == len(aux)
+
+    for name, n in ((TABLE, len(rows)), (AUX_TABLE, len(aux))):
+        kinds = seen.get(name)
+        assert kinds and kinds[0] == "RecordBatchReader", (name, kinds)
+        assert len(kinds) == 2, f"{name}: one create_table call, got {kinds}"
+        sizes = kinds[1]
+        assert sum(sizes) == n and max(sizes) <= 2, (name, sizes)
+        old, new = _table(before, name), _table(after, name)
+        assert new.schema == old.schema, name
+        for column in old.column_names:
+            if column != "embedding":
+                assert new.column(column).to_pylist() == old.column(column).to_pylist(), column
+        assert np.array_equal(
+            np.stack(new.column("embedding").to_numpy(zero_copy_only=False)),
+            np.stack(old.column("embedding").to_numpy(zero_copy_only=False)),
+        ), name
+
+
+def test_a_batch_that_fails_inside_the_write_keeps_the_old_tables(
+    corpus: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Batches are built while Lance writes, so a batch that fails fails inside create_table: the
+    overwrite is not committed and the previous tables keep serving, as an embedding failure
+    before the write always did."""
+    monkeypatch.setattr(two_tier_indexer, "_embed_many", _embed_many)
+    rows, aux = news_rows(corpus), news_topic_rows(corpus)
+    lance = tmp_path / "lance"
+    assert build_news_table(lance, rows, "fake", allow_download=False) == len(rows)
+    assert build_news_aux_table(lance, aux, "fake", allow_download=False) == len(aux)
+    before = {name: _table(lance, name).to_pylist() for name in (TABLE, AUX_TABLE)}
+
+    monkeypatch.setattr(news_index, "WRITE_BATCH", 2, raising=False)
+    calls = {"n": 0}
+    vector_column = news_index._vector_column
+
+    def fails_second(vectors: Any) -> Any:
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("batch failed")
+        return vector_column(vectors)
+
+    monkeypatch.setattr(news_index, "_vector_column", fails_second)
+    changed = [dict(r, text=r["text"] + " changed") for r in rows]
+    with pytest.raises(RuntimeError):
+        build_news_table(lance, changed, "fake", allow_download=False)
+    calls["n"] = 0
+    with pytest.raises(RuntimeError):
+        build_news_aux_table(
+            lance, [dict(r, text=r["text"] + " x") for r in aux], "fake", allow_download=False
+        )
+    for name in (TABLE, AUX_TABLE):
+        assert _table(lance, name).to_pylist() == before[name], name

@@ -76,3 +76,33 @@ def test_more_whole_texts_than_one_intent_call_takes_give_the_same_rows(
     assert len(whole) > 1, "the fixture holds two whole texts"
     assert _without_path(news) == _without_path(news_rows(root))
     conn.rollback()
+
+
+def test_the_topics_are_read_as_topic_nodes_alone_not_whole_kg_artifacts(
+    conn: Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """The topic rows read only the news items' Topic nodes. Whole KG artifacts for every served
+    news item raised the news build's RSS by 135 MiB on rhx's 4,226 items (batch 5, 2026-12-27),
+    to keep the Topic nodes and drop the rest."""
+    from podcast_scraper.db import artifacts_from_rows
+
+    root, _unmined = _corpus(tmp_path)
+    import_corpus(conn, root, registry=load_registry(PUBLISHERS), unlisted="review")
+    asked: list[tuple[str, ...]] = []
+    nodes = artifacts_from_rows.kg_nodes_from_rows
+
+    def whole(*_a: Any, **_k: Any) -> Any:
+        raise AssertionError("whole KG artifacts were read")
+
+    def topic_only(c: Any, item_ids: Any, kinds: Any) -> Any:
+        asked.append(tuple(kinds))
+        return nodes(c, item_ids, kinds)
+
+    monkeypatch.setattr(artifacts_from_rows, "kg_artifacts_from_rows", whole)
+    monkeypatch.setattr(artifacts_from_rows, "kg_nodes_from_rows", topic_only)
+    _news, topics = news_index_rows_from_rows(conn)
+    assert asked == [("topic",)]
+    assert sorted(topics, key=lambda r: r["id"]) == sorted(
+        news_topic_rows(root), key=lambda r: r["id"]
+    )
+    conn.rollback()
