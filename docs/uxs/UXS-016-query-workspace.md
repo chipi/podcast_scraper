@@ -219,7 +219,7 @@ Draft's planned names; what shipped differs, and Playwright targets the shipped 
 | `episode-inline-search-field` / `-results` | **not built** |
 | `workspace-no-corpus` card | **not built as a card**: a muted line in `SearchPanel.vue` ("Set corpus path in the status bar to enable search."), no testid |
 
-Playwright coverage: per-surface Tier-1 mocked specs + Tier-2 production-shaped specs (RFC-107 §T1); Tier-3 real-corpus spec `web/workbench/e2e/validation/search-real-corpus.spec.ts`.
+Playwright coverage: per-surface Tier-1 mocked specs + Tier-2 production-shaped specs (RFC-107 §T1); the Tier-3 real-corpus walk, `web/workbench/e2e/validation/real-corpus.spec.ts`, covers search too.
 
 ---
 

@@ -545,8 +545,10 @@ For deterministic enrichers, add to
 `register_deterministic_enrichers()` helper + `ALL_DETERMINISTIC_ENRICHER_IDS`.
 
 For embedding / ML / LLM enrichers (which take an injected provider /
-scorer), add a builder to ``src/podcast_scraper/enrichment/ml_wiring.py``'s
-``_ML_ENRICHER_BUILDERS`` map. The builder signature is
+scorer), the wiring is an installed extension's: it sets
+``EnrichmentContribution.ml_wiring`` (`src/podcast_scraper/extensions.py`), a callable
+``(enricher_registry, enricher_set) -> None`` that the CLI runs under ``--with-ml``. The extension
+keeps a map from enricher id to builder. The builder signature is
 ``(provider_instance, knobs: dict) -> Enricher`` — ``knobs`` is the
 per-enricher config dict with ``provider`` / ``enabled`` / ``opt_in``
 already stripped, so a builder only sees the actual tunable knobs:
@@ -560,7 +562,7 @@ _ML_ENRICHER_BUILDERS["my_enricher"] = _build_my_enricher
 ```
 
 When the CLI sees ``--with-ml`` or the workflow auto-passes it,
-``register_ml_enrichers()`` walks the active EnricherSet, looks up
+the extension's ``ml_wiring`` walks the active EnricherSet, looks up
 the matching builder, instantiates the provider via the
 [provider-type registry](#provider-type-registry), and registers the
 enricher.

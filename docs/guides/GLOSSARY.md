@@ -228,7 +228,7 @@ Marked with `@pytest.mark.critical_path`.
 
 ### E2E server
 
-A FastAPI test server (`tests/e2e/e2e_server.py`) that mocks external APIs (OpenAI,
+A local HTTP test server (`tests/e2e/fixtures/e2e_http_server.py`) that mocks external APIs (OpenAI,
 RSS feeds) for E2E testing without hitting real endpoints.
 
 ### E2E test

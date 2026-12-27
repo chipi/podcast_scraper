@@ -15,7 +15,6 @@
   - `web/workbench/src/components/dashboard/DashboardView.vue`
   - `web/workbench/src/components/dashboard/BriefingCard.vue`
   - `web/workbench/src/components/dashboard/IndexStatusCard.vue`
-  - `web/workbench/src/components/dashboard/TopicClustersStatusBlock.vue`
   - `web/workbench/src/utils/chartRegister.ts`
   - `web/workbench/src/stores/indexStats.ts`, `web/workbench/src/stores/dashboardNav.ts`
 - **Shell IA:** [WORKBENCH_IA.md](WORKBENCH_IA.md) — canonical shell layout, navigation axes, subject rail, status bar, first-run behavior
@@ -888,7 +887,7 @@ file: check sibling `*.gi.json` and `*.kg.json` existence, group by
 `publish_date` month and `feed_id`. No GI/KG file reading — just
 existence checks. Fast.
 
-**Test:** `tests/unit/podcast_scraper/server/test_viewer_corpus_coverage.py`
+**Test:** `tests/integration/server/test_viewer_corpus_coverage.py`
 
 #### 8.2 `GET /api/corpus/persons/top`
 

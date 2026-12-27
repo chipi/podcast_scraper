@@ -26,6 +26,15 @@ The test's list also names routes a downstream build mounts (the consumer app's 
 unsubscribe, person photo, organisation logo, app-exit and version routes, and an MCP OAuth
 server); a public-only server does not serve them.
 
+### Native app sign-in
+
+A native app that starts a sign-in can send a value of its own as `app_state`, on
+`GET /api/app/auth/login` or in the body of `POST /api/app/auth/email/request`. The server signs it
+into the OAuth state or the email link's token and appends `&app_state=<value>` to the link back to
+the app, so the app can tell a sign-in it started from one it did not. Only 1 to 128 characters of
+`A-Z a-z 0-9 _ -` are taken; anything else is ignored, not refused. A sign-in without one gets a
+link without one.
+
 ### The admin surface and cross-site writes
 
 - **Admin routes are restricted to a private network, not on the public edge.** `/api/app/admin/*` (users, access policy),
@@ -88,10 +97,10 @@ own gating, and nothing here describes rate limits, CORS, or the reverse proxy a
 | GET | `/api/corpus/documents/run-summary` | corpus | Return `corpus_run_summary.json` at corpus root (**404** if missing). | `path` |
 | GET | `/api/corpus/runs/summary` | corpus | Discover `run.json` under the tree (capped), compact metrics per file for Dashboard. | `path` |
 | GET | `/api/corpus/coverage` | corpus | GI/KG sibling-file presence per episode; aggregates by publish month and feed (Dashboard). | `path` |
-| GET | `/api/app/auth/login` | app | **Consumer platform auth**: begin the single-provider OAuth code flow — **307** redirect to the provider with a signed CSRF state cookie. **503** when auth is unconfigured (no `APP_SESSION_SECRET` / OAuth creds). | — |
+| GET | `/api/app/auth/login` | app | **Consumer platform auth**: begin the OAuth code flow with the primary provider, or the one `provider` names — **307** redirect to the provider with a signed CSRF state cookie. **503** when auth is unconfigured (no `APP_SESSION_SECRET` / OAuth creds). | `provider`, `platform`, `return_to`, `grant`, `app_state` |
 | GET | `/api/app/auth/callback` | app | **Consumer platform auth**: complete OAuth — verify state, exchange code, upsert the user (plain per-user files), set an HMAC-signed session cookie, **307** to `/`. **400** invalid state; **403** account not on the sign-in allowlist; **502** exchange failure. | `code`, `state` |
 | POST | `/api/app/auth/logout` | app | **Consumer platform auth**: clear the session cookie (**204**). | — |
-| GET | `/api/app/me` | app | **Consumer platform auth**: the signed-in user's `{user_id, email, name}`; **401** when not authenticated. Gate dependency `get_current_user` for per-user routes. | — |
+| GET | `/api/app/me` | app | **Consumer platform auth**: the signed-in user, among others `user_id`, `email`, `name` and `shows_review` (an admin's "Show items in review" choice, below); **401** when not authenticated. Gate dependency `get_current_user` for per-user routes. | — |
 | DELETE | `/api/app/me` | app | Delete the signed-in account at once and for good. The body must be `{"confirm": "DELETE"}`. **204**. | — |
 | GET | `/api/app/admin/access-policy` | app-admin | Who may sign in — the persisted policy when there is one, else the startup env policy. | — |
 | PUT | `/api/app/admin/access-policy` | app-admin | Replace the sign-in access policy. Takes effect on the NEXT sign-in — no redeploy. | — |
@@ -103,7 +112,7 @@ own gating, and nothing here describes rate limits, CORS, or the reverse proxy a
 | DELETE | `/api/app/admin/users/{user_id}` | app-admin | Hard-delete a user (admin-only). An admin cannot delete their own account. | — |
 | GET | `/api/app/auth/dev-users` | app | Predefined dev identities for the sign-in picker — only when the MOCK provider is active. | — |
 | POST | `/api/app/auth/email/code` | app | Sign in the store-review address with its code (see ``app_review_signin``). | — |
-| POST | `/api/app/auth/email/request` | app | Send a sign-in link to ``email``. ALWAYS answers 202, whatever the address is. | — |
+| POST | `/api/app/auth/email/request` | app | Send a sign-in link to ``email``. ALWAYS answers 202, whatever the address is. | JSON body: `email`; optional `app_state` |
 | GET | `/api/app/auth/email/verify` | app | Consume a sign-in link: create or sign in the account, then redirect. | `token`, `platform`, `return_to` |
 | GET | `/api/app/auth/status` | app | Whether platform auth is *configured*, plus the signed-in user (if any) — never 401s. | — |
 | GET | `/api/app/graph-events/session/{session_id}` | app | One session's ordered event timeline (admin only) — the step-by-step view + replay source. | — |
@@ -156,7 +165,10 @@ own gating, and nothing here describes rate limits, CORS, or the reverse proxy a
 (`db/viewer.py`), and a reader who is not an admin is served only public shows and their
 episodes. On the `full` serve posture, a private operator deployment, every operator-plane
 reader counts as the admin; see
-[Server Guide — Serve postures](../guides/SERVER_GUIDE.md#serve-postures). For an admin, `/api/corpus/feeds`, `/api/corpus/episodes` and
+[Server Guide — Serve postures](../guides/SERVER_GUIDE.md#serve-postures). On every other posture an
+admin also reads as the public until they turn on **Show items in review**, the
+`show_items_in_review` key of `/api/app/preferences` (`true` turns it on; off by default). The key
+means nothing for any other role. For a reader who counts as the admin, `/api/corpus/feeds`, `/api/corpus/episodes` and
 `/api/search` take `audience=all|review|public` (default `all`) to narrow the answer, and each
 feed and episode item carries its `audience`. For anyone else the parameter changes nothing,
 and items carry no audience.
@@ -170,7 +182,17 @@ embeddings, fused by RRF over LanceDB, with compound results
 ([RFC-090](../rfc/RFC-090-hybrid-retrieval.md)). With no usable index the response reports
 `no_index`.
 
-**Every hit** carries `source_tier` (`insight`, `segment` or `aux`, derived from `doc_type`).
+**Content types.** `content_types` (repeat the parameter, or separate with commas) names the types
+to search. Without it only podcast episodes are searched. `news_article` adds news, and a type an
+installed extension registers is added when it opts in to the written index and is searchable
+([Semantic Search Guide — written types](../guides/SEMANTIC_SEARCH_GUIDE.md#written-types)). A name
+that is neither has no hits. Each type brings up to `top_k` hits, merged by score. `since` applies to
+every type; `episode_id` and `grounded_only` leave out news and written types.
+
+**Every hit** carries `content_type` and `source_tier`: `insight`, `segment` or `aux` for a podcast
+hit (derived from `doc_type`), `news` for a news hit and `written` for a registered written type. A
+news or written hit is one per item: `text` is empty, and `news_item` or `written_item` carries the
+metadata a surface may show ([ADR-179](../adr/ADR-179-article-text-extracted-never-served.md)).
 **The response** carries `query_type`, the detected intent: `entity_lookup`, `raw_evidence`,
 `temporal_tracking`, `cross_show_synthesis` or `semantic`, from RFC-090's rules router.
 
@@ -184,6 +206,12 @@ the returned page, after `top_k`.
 and `speaker_name` mirror `.gi.json`, so they are `null` or absent when the segments have no
 diarization labels
 ([Development Guide — GI quote `speaker_id`](../guides/DEVELOPMENT_GUIDE.md#gi-quote-speaker-id)).
+
+**`date_unverified`**, on insight hits and in `lifted.insight`, is `true` when the insight names a
+year that its shown quotes do not support: a phrase such as "last year" resolves, from the episode's
+publication year, only to years the insight does not name, and one of the insight's years appears in
+none of those quotes. It says the year is unverified, not that it is wrong. It is computed at read
+time and nothing stored changes (`insight_dates.py`). It is `null` on other hits.
 
 **Served from rows**, insight hits are grouped by canonical insight: one hit per canonical, its
 best-ranked member. Every insight hit's `metadata` and every `lifted.insight` carry:

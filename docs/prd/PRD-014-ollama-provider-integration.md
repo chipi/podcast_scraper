@@ -109,6 +109,9 @@ ollama_summary_user_prompt: str = Field(
 )
 ```
 
+**Amended:** `ollama_summary_system_prompt` and `ollama_summary_user_prompt` no longer exist. The
+episode summary's prompt ships with the code, and a config that sets either field fails validation.
+
 **Environment-based defaults:**
 
 - **Test environment**: `llama3.2:latest` (smaller, faster for testing)

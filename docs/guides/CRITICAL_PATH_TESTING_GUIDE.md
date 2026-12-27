@@ -288,49 +288,21 @@ When deciding what to test, ask:
 
 ### Integration-Fast Tests
 
-**6 tests covering critical path:**
+`make test-integration-fast` runs every integration test marked `critical_path` or `app`, without the
+`ml_models` ones. The component-level tests of the path itself are in
+`tests/integration/workflow/test_component_workflows.py`:
 
-1. **`test_full_workflow_with_ner_and_summarization`**  **ESSENTIAL (ML Providers)**
-   - File: `tests/integration/test_component_workflows.py::TestRSSToMetadataWorkflow`
-   - Validates: RSS → Parse → Download/Transcribe → **NER** → **Local Summarization** → Metadata → Files
-   - Uses: RSS feed with audio URL, mocked Whisper, mocked NER, mocked local summarization
-   - **This is the complete critical path with ML providers**
-
-2. **`test_full_workflow_with_openai_providers`**  **ESSENTIAL (OpenAI Providers)**
-   - File: `tests/integration/test_component_workflows.py::TestRSSToMetadataWorkflow`
-   - Validates: RSS → Parse → Download/Transcribe → **OpenAI Speaker Detection** →
-     **OpenAI Summarization** → Metadata → Files
-
-   - Uses: RSS feed with audio URL, mocked OpenAI transcription, speaker detection, and summarization
-   - **This is the complete critical path with OpenAI providers**
-
-   - File: `tests/integration/test_component_workflows.py::TestRSSToMetadataWorkflow`
-   - Validates: RSS → Parse → Download Transcript → Metadata → Files
-   - Uses: RSS feed with transcript URL
-
-3. **`test_rss_to_transcription_workflow`** (Path 2: Transcription)
-   - File: `tests/integration/test_component_workflows.py::TestRSSToMetadataWorkflow`
-   - Validates: RSS → Parse → Download Audio → Whisper Transcription → Metadata → Files
-   - Uses: RSS feed without transcript URL (has audio URL)
-
-4. **`test_episode_processor_audio_download_and_transcription`**
-   - File: `tests/integration/test_component_workflows.py::TestRSSToMetadataWorkflow`
-   - Validates: Episode processor functions for audio download and transcription
-   - Uses: Mocked Whisper transcription
-
-5. **`test_speaker_detection_in_transcription_workflow`**
-   - File: `tests/integration/test_component_workflows.py::TestRSSToMetadataWorkflow`
-   - Validates: RSS → Parse → Download Audio → Transcribe → **NER** → Metadata → Files
-   - Uses: Mocked Whisper and NER
-   - **Note**: Covers NER but not summarization (use test_full_workflow_with_ner_and_summarization for complete path)
-
-**Execution Time**: ~8-9 seconds
+- `TestRSSParsingToEpisodeWorkflow`: RSS feed to episodes, for one and for several episodes.
+- `TestRSSToMetadataWorkflow::test_rss_to_metadata_generation` (path 1, download): RSS → Parse →
+  Download Transcript → Metadata → Files, for a feed with a transcript URL.
+- The other tests of `TestRSSToMetadataWorkflow`: concurrent processing, and recovery from a failed
+  download or transcription.
 
 ### E2E-Fast Tests
 
-**3 tests covering critical path:**
-
-All E2E tests use `transcribe_missing=True`, so they validate Path 2 (transcription):
+`make test-e2e-fast` runs every E2E test marked `critical_path`, the `ml_models` ones last and one at
+a time. One basic test covers each entry point. They use `transcribe_missing=True`, so they validate
+path 2 (transcription):
 
 1. **`test_cli_basic_transcript_download`** (CLI)
    - File: `tests/e2e/test_basic_e2e.py::TestBasicCLIE2E`
@@ -347,15 +319,17 @@ All E2E tests use `transcribe_missing=True`, so they validate Path 2 (transcript
    - Validates: `service.run(config)` transcription end-to-end
    - Uses: `transcribe_missing=True`
 
-**Execution Time**: ~30-45 seconds (with minimal audio file)
+The transcription half of the component workflows runs here too, with a real Whisper model, in
+`tests/e2e/test_component_workflows_ml_e2e.py::TestRSSToMetadataWorkflowML`:
+`test_rss_to_transcription_workflow` and `test_episode_processor_audio_download_and_transcription`.
 
 ### Test Coverage Matrix
 
 | Scenario | Integration-Fast | E2E-Fast |
 | ---------- | ------------------ | ---------- |
 | Transcript URL exists → Download | `test_rss_to_metadata_generation` | (not needed, covered in integration) |
-| No transcript URL → Transcribe | `test_rss_to_transcription_workflow` | All 3 E2E tests |
-| Episode processor transcription | `test_episode_processor_audio_download_and_transcription` | (component-level, integration is sufficient) |
+| No transcript URL → Transcribe | (needs a real model, covered in E2E) | The 3 entry-point tests and `test_rss_to_transcription_workflow` |
+| Episode processor transcription | (needs a real model, covered in E2E) | `test_episode_processor_audio_download_and_transcription` |
 
 ## Using This Guide
 
@@ -406,5 +380,5 @@ critical path is solid, then expand to extended features.
 - [Unit Testing Guide](UNIT_TESTING_GUIDE.md) - Unit test implementation
 - [Integration Testing Guide](INTEGRATION_TESTING_GUIDE.md) - Integration test guidelines
 - [E2E Testing Guide](E2E_TESTING_GUIDE.md) - E2E testing with real ML
-- Critical path tests: `tests/integration/test_component_workflows.py`
+- Critical path tests: `tests/integration/workflow/test_component_workflows.py`
 - Critical path E2E tests: `tests/e2e/test_basic_e2e.py`

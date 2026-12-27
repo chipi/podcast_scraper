@@ -115,6 +115,9 @@ deepseek_summary_user_prompt: str = Field(
 )
 ```
 
+**Amended:** `deepseek_summary_system_prompt` and `deepseek_summary_user_prompt` no longer exist. The
+episode summary's prompt ships with the code, and a config that sets either field fails validation.
+
 **Environment-based defaults:**
 
 - **Test environment**: `deepseek-chat` (fast, extremely cheap)

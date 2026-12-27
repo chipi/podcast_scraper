@@ -729,7 +729,7 @@ So **shared is the default DRY implementation**; **per-provider folders remain t
 
 **When to override:** Model-specific quirks, A/B experiments, or provider policy text. **Keep shared when:** The change improves the contract for all APIs equally.
 
-**Related:** In-repo overview `src/podcast_scraper/prompts/shared/README.md`; config fields `summary_prompt_params` and `*_summary_*_prompt` in [Configuration](../api/CONFIGURATION.md).
+**Related:** In-repo overview `src/podcast_scraper/prompts/shared/README.md`; config fields `summary_prompt_params`, `*_speaker_*_prompt` and the board and storyline `*_summary_*_prompt` fields in [Configuration](../api/CONFIGURATION.md).
 
 ## Benefits
 

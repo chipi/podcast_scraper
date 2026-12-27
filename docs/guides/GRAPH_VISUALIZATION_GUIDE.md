@@ -16,6 +16,19 @@ you care about; the sections are deliberately independent.
 
 This guide is the "reference book" — what each dial does and why.
 
+**What this repository's viewer draws.** It has five lenses of its own: `nodeSizeByDegree`,
+`bridgeRing`, `aggregatedEdges`, `coGuestEdges` and `personCommunities` (`stores/graphLenses.ts`). It
+does not have the parts below. They are drawn only where an installed extension registers them
+(`graphLenses`, `graphPanels`, `graphStylesheet`, `graphCanvasPlugins` in
+`web/workbench/src/extensions/index.ts`):
+
+- the velocity halo, person credibility border, theme region tint and consensus edges;
+- the top-down load mode and its `SuperTheme` nodes;
+- the theme cluster legend and its focus store.
+
+Their sections describe the behaviour. The flags, stores and functions they name are not in
+`web/workbench/src`.
+
 ---
 
 ## Table of contents
@@ -227,8 +240,7 @@ disable via the "Bridge nodes" row in Lenses.
 
 **Enricher:** `temporal_velocity` — computes `velocity_last_over_6mo`
 per Topic and per Person. Thresholds shared with the reader's arc-tint
-colour via `web/workbench/src/utils/trend.ts` — the graph and the arcs
-tell the same story.
+colour — the graph and the arcs tell the same story.
 
 **Gate:** `useGraphLensesStore.velocityHalo`. Row hidden entirely when the
 `temporal_velocity` corpus artifact is absent (probed on chip mount +
@@ -237,8 +249,7 @@ controls per operator direction).
 
 **Code:**
 
-- Lens overlay: `web/workbench/src/utils/cyGraphLensOverlays.ts` —
-  `applyVelocityHaloClasses` / `clearVelocityHaloClasses`.
+- Lens overlay: a registered `graphLenses` entry.
 - Availability probe: `web/workbench/src/composables/useEnrichmentEnvelopeCache.ts`
   (Map-based cache; probed once per corpus path).
 
@@ -292,7 +303,7 @@ adding a fourth border layer.
 
 **Code:**
 
-- `web/workbench/src/utils/cyGraphLensOverlays.ts` — `applyPersonCommunityClasses`.
+- `web/workbench/src/utils/cyGraphLensOverlays.ts` — `applyPersonCommunityRegions`.
 - Enricher: `guest_coappearance`, provided by an installed extension.
 
 ---
@@ -335,11 +346,10 @@ retain their opt-in.
 
 **Code:**
 
-- `web/workbench/src/components/graph/GraphCanvas.vue` — `applyThemeRegionClasses`.
-- Propagation: `web/workbench/src/utils/topicClustersOverlay.ts`.
-- Enricher: `src/podcast_scraper/enrichment/enrichers/topic_theme_clusters.py`.
-- Legend: `web/workbench/src/components/graph/ThemeClusterLegend.vue`
-  (see §Legend).
+- Palette: `web/workbench/src/utils/themeRegionPalette.ts`; the propagation and the lens are a
+  registered extension's.
+- Enricher: `topic_theme_clusters`, provided by an installed extension.
+- Legend: see §Legend.
 
 **Live count (prod-v2):** 161 nodes tagged across 4 hash-buckets.
 
@@ -658,8 +668,8 @@ Quote isn't. The `filtersActive` computed does the deviation math.
 `allowedTypes.SuperTheme = true` so the canvas isn't emptied by a stale
 "SuperTheme unchecked" filter state.
 
-**Code:** `web/workbench/src/stores/graphFilters.ts` — top-down routing
-plus SuperTheme force-through.
+**Code:** the extension that provides the mode. `stores/graphFilters.ts` in this repository has no
+such override.
 
 ---
 
@@ -697,8 +707,8 @@ persisted to localStorage and synced to the server via USERPREFS-1.
 `lenses.resetToDefaults()` — sets defaults back to `nodeSizeByDegree=on`,
 `bridgeRing=on`, everything else off.
 
-**Test coverage:** `utils/cyGraphLensOverlays.test.ts` (21 tests) covers
-apply/clear for all 8 lenses via a hand-rolled MockCore — null/happy
+**Test coverage:** `utils/cyGraphLensOverlays.test.ts` covers
+apply/clear for the co-guest edges and the person communities via a hand-rolled MockCore — null/happy
 paths, threshold boundaries, dedupe rules, weight preservation.
 
 ---
@@ -746,17 +756,15 @@ approach.
 
 **Code:**
 
-- Slice derivation: `web/workbench/src/utils/topDownSlice.ts`.
-- Search auto-expand: `GraphCanvas.vue::maybeExpandTopDownForPendingFocus`.
-- Filter routing: `stores/graphFilters.ts`.
+None of it is in this repository; an installed extension provides the mode.
 
 ---
 
 ## Legend
 
 The Theme Cluster Legend is a floating panel — one entry per theme cluster
-in the current corpus, coloured by the theme-region palette hash. It lives
-in `web/workbench/src/components/graph/ThemeClusterLegend.vue`.
+in the current corpus, coloured by the theme-region palette hash. It is a
+panel an extension registers (`graphPanels`).
 
 ### Hierarchical rollup (Tier 7-1)
 
@@ -795,8 +803,6 @@ and dims all nodes outside the focused theme region.
 the search-reveals-hidden and expand-on-tap flows in top-down mode. Single
 focus is cleaner to reason about.
 
-**Store:** `web/workbench/src/stores/graphThemeFocus.ts`.
-
 ---
 
 ## State stores
@@ -805,18 +811,18 @@ Full store map for the graph:
 
 | Store | File | Responsibility |
 | ------- | ------ | --------------- |
-| `useGraphLensesStore` | `stores/graphLenses.ts` | 9 lens flags + resetToDefaults; localStorage + USERPREFS-1 |
-| `useGraphFiltersStore` | `stores/graphFilters.ts` | `allowedTypes`, `filteredArtifact`, top-down routing, SuperTheme force-through |
-| `useGraphThemeFocusStore` | `stores/graphThemeFocus.ts` | Single focus bus for legend interaction |
+| `useGraphLensesStore` | `stores/graphLenses.ts` | 5 lens flags, the flags of registered lenses, `resetToDefaults`; localStorage + USERPREFS-1 |
+| `useGraphFiltersStore` | `stores/graphFilters.ts` | `allowedTypes`, `filteredArtifact`, node and edge type filters |
 | `useGraphExplorerStore` | `stores/graphExplorer.ts` | Ego expansion, cross-episode re-scope |
 | `useGraphHandoffStore` | `stores/graphHandoff.ts` | Handoff FSM (see `VIEWER_GRAPH_SPEC.md`) |
-| `useArtifactsStore` | `stores/artifacts.ts` | Merged GI+KG artifact; `displayArtifact`, `topDownDisplayArtifact` computeds |
+| `useArtifactsStore` | `stores/artifacts.ts` | Merged GI+KG artifact; `displayArtifact` computed |
 
-**USERPREFS-1** (`web/workbench/src/composables/useUserPreferences.ts` +
-`api/userPreferencesApi.ts`): file-backed per-user preferences. Read on
+**USERPREFS-1** (`web/workbench/src/stores/userPreferences.ts` +
+`api/userPreferencesApi.ts`): per-user preferences. Read on
 mount, patched on each toggle, replaced on `resetToDefaults`. Backend at
-`src/podcast_scraper/server/routes/app_user_preferences.py` — one JSON blob
-per user, versioned via optimistic concurrency.
+`src/podcast_scraper/server/routes/app_user_preferences.py` — one JSON
+object per user, in the `user_preferences` table. A patch is merged in the database, so two tabs do
+not overwrite each other's keys.
 
 **localStorage-first**: every persisted flag reads localStorage synchronously
 at store init, then reconciles with the server-side value on the async

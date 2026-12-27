@@ -224,7 +224,12 @@ This PRD addresses issue #17 by providing automated summarization capabilities t
 
 ## Integration with Metadata Pipeline
 
-Summaries are stored in episode metadata documents following PRD-004/RFC-011 structure:
+Summaries are stored in episode metadata documents following PRD-004/RFC-011 structure.
+
+**Amended:** the block written today holds `summary` (the short form), `summary_long`, `bullets`, `title`
+and `schema_status` (`SummaryMetadata` in `workflow/metadata_generation.py`). It has no
+`key_takeaways`, and a new run writes no `short_summary`; a stored `short_summary` is still shown. The
+original design was:
 
 ````json
 {

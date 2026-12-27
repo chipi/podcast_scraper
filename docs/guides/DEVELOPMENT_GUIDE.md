@@ -53,11 +53,7 @@ make test                      # All tests
 make test-fast                 # Unit + critical path integration + critical path E2E
 
 # Manual validation (not CI — run from laptop when needed)
-make pipeline-validate                              # All providers × full pipeline
-make pipeline-validate PROVIDER=gemini MODEL=gemini-2.5-flash-lite  # Single provider
-make pipeline-validate PV_ARGS="--all-cloud"        # 6 cloud providers
-make pipeline-validate PV_ARGS="--all-local"        # Core 5 Ollama (ADR-077)
-make transcription-sweep                            # Local Whisper model comparison
+make pipeline-check BASE=origin/main   # Compare the pipeline's decisions with main's (PIPELINE_CHECK.md)
 ```
 
 ### Fast Validation for Changed Files
@@ -1549,7 +1545,7 @@ So exit code 0 means "the run finished", not "every episode succeeded". Use the 
 | `cache` | ML model cache management (`--status`, `--clean`) |
 | `serve` | Start the FastAPI viewer server (`--output-dir`) |
 | `search` | Semantic search over a corpus index |
-| `index` | Build or rebuild the LanceDB search index from the corpus files (the file scan) |
+| `index` | Update or rebuild the LanceDB search index from the corpus database rows (incremental unless `--rebuild`) |
 | `index-two-tier` | Build the two-tier search index from the corpus database rows |
 | `upgrade` | Corpus migrations: `status`, `list`, `run` (`--database` for rows), `verify`, `undo`, `surfaces`, `rerun` |
 | `db` | The database: `upgrade`, `status`, `check`, `import`, `import-corpus`, `build-projections`, `check-corpus` |
