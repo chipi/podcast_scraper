@@ -50,6 +50,26 @@ def test_no_profile_is_todays_lookup(prompt_dir: Path, profile: Optional[str]) -
     assert store.get_prompt_source(NAME) == "base {{ text }}\n"
 
 
+def test_the_metadata_names_and_hashes_the_template_used(prompt_dir: Path) -> None:
+    written = store.get_prompt_metadata(NAME, profile="written")
+    assert written["name"] == f"written/{NAME}"
+    assert written["file"] == f"written/{NAME}.j2"
+    assert written["sha256"] == store.hash_text("written {{ text }}\n")
+    spoken = store.get_prompt_metadata(NAME, profile="spoken")
+    assert spoken == store.get_prompt_metadata(NAME)
+
+
+@pytest.mark.parametrize("profile", [None, ""])
+def test_no_profile_is_todays_metadata(prompt_dir: Path, profile: Optional[str]) -> None:
+    today = {"name": NAME, "file": f"{NAME}.j2", "sha256": store.hash_text("base {{ text }}\n")}
+    assert store.get_prompt_metadata(NAME, profile=profile) == today
+    assert store.get_prompt_metadata(NAME) == today
+    assert store.get_prompt_metadata(NAME, {"a": 1}, profile=profile) == {
+        **today,
+        "params": {"a": 1},
+    }
+
+
 def test_a_profile_keyword_stays_a_template_parameter(prompt_dir: Path) -> None:
     # Template parameters come from config (summary_prompt_params): a key named profile must not
     # change which template a podcast gets.
