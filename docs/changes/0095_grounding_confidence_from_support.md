@@ -612,6 +612,13 @@ The API's insight model (`server/schemas.py:480`) is built from the GI artifact 
 rebuilds (`server/app_moments.py:275`, through an extension's `insights_from_gi`), so its input is
 measured; the model itself is not built here, because its builder is the extension's.
 
+MISSED: one changed id read through the API's insight model (`server/schemas.py:480`) against the
+list's `after` (§4's served reads, population 1).
+
+Operator accepted: 2026-12-27 the API model's read as not measured, with its input, the GI
+artifact rebuilt from rows, measured above; the model's builder is an extension's, which does not
+load here (my chat).
+
 **Explore at 0.90 differs from §4: 38, not 25.** §4's 25 and the list's `explore_dropped_at` at
 0.90 were counted with the threshold bound as `double`, as explore bound it on `g90` (§4: "a stored
 0.90 widens to 0.8999999762 and is below 0.90"). The code under this gate carries A43's fix,
@@ -656,7 +663,58 @@ value) passed. 5 of 5 mutants killed. §10 names it as the prod run step.
 
 ## 8. Verdict
 
-_TODO_
+**`make ci-fast` on 640ae19a4** (the tests' type fix on e60180cef; `scratchpad cifast_0095b.log`):
+format-check, lint, lint-markdown, check-doc-structure, llms-txt-check, type, security,
+complexity, deadcode, docstrings, spelling, check-test-policy, quality-metrics-ci and
+profile-drift-check passed. test-fast gave "1 failed, 15496 passed, 87 skipped". The one failure
+is the landing check, `test_every_registered_migration_under_the_regime_is_allowed_to_land`. On
+that tree it listed 6 refusals, because 640ae19a4 does not hold 0091 to 0094's verdicts
+(7ec3669c2). Run alone on 12030e60f, it lists only 0095's step 8. The stages after test-fast did
+not run (`set -e`). A run of `ci-fast` before it, on a58452017, stopped at type on 3 mypy errors in
+the two new test files, which 12030e60f fixes. A green `make ci-fast` on the landing sha is
+owed (C4 below).
+
+The two reviews were launched with no stated budget. Their own runs, from the session's records:
+the first 59 s and 60,727 tokens, the second 48 s and 55,713 tokens. Each reported "about 4" and
+"about 5" minutes by its own count.
+
+1. **First verdict: GO WITH CONDITIONS** (a fresh step-8 reviewer, 2026-12-27, at c1e2baba5). Its
+   conditions, and what was done:
+   - **C1** the band pairs, the GI-from-rows diff, the served reads, bar 1's range and explore's
+     counts, measured or MISSED. Met: measured on `g95` (§7, the reads while applied), except the
+     API model's read, MISSED and accepted; explore's 38 at 0.90 accepted.
+   - **C2** operator lines for `migration_runs`, the 8 projection tables and bar 6's red run.
+     Met: §7, 2026-12-27.
+   - **C3** §10, the prod run step. Met: §10.
+   - **C4** a green `make ci-fast` on the landing sha. Owed.
+   - **C5** the outcome after the verdict, from the gate report `ecef75df4162…`. Below.
+2. **Second verdict: GO WITH CONDITIONS** (a new fresh step-8 reviewer, 2026-12-27, at
+   ceacc8d95). It found §7 faithful to the three raw outputs (no mismatch), C2 met, and C1 and C3
+   met but for the gaps below. Its conditions, and what was done:
+   - **C1** the API model's read, measured or MISSED with an operator line. Met: MISSED and
+     accepted (§7).
+   - **C2** a prod check that the apply's receipt ids equal the list's 70. Met: §10 step 2, and
+     step 1 names the outcome hook's plan diff, which stops an apply whose items differ.
+   - **C3** the read-back's tool. Met: §10 step 5,
+     `0095_grounding_confidence_from_support/readback.py`, tested on a fixture index
+     (`test_readback.py`, red first on the missing module, then 5 passed).
+   - **C4** the nightly rule, and N < 47 with the missing items re-indexed anyway. Met: §10 step 4.
+     My first §10 said a smaller N meant items the run would not re-index. That was wrong: an item
+     with no stored fingerprint is re-indexed, as every incremental run does.
+   - **C5** the landing sha's `make ci-fast`, then the outcome. As the first review's C4 and C5.
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** The band pairs, the GI-from-rows diff, the served reads, bar 1's range and explore's counts. Met: §7, measured on `g95` 2026-12-27; the API model's read MISSED and accepted; explore's 38 at 0.90 accepted.
+- **C2** Operator lines for `migration_runs`, the 8 projection tables and bar 6's red run. Met: §7, 2026-12-27.
+- **C3** §10's prod run step: the items derived on prod and compared, the receipts by id, `--reindex-items` under the nightly guards with the N cases, and the read-back by `readback.py`. Met: §10.
+- **C4** A full green `make ci-fast` on the landing sha. Owed: Database, before landing.
+- **C5** The outcome built from the gate report `ecef75df4162…` after this verdict. Met: below.
+
+**Outcome (2026-12-27):** built from the gate on `g95` at a58452017 (clean tree; `code_digest`
+`1c598573bb03…`) by `scripts/measure/build_outcome.py`:
+`src/podcast_scraper/upgrade/outcomes/0095_grounding_confidence_from_support.json`, outcome
+602aa281c75ebc320e15dfb1936bdffffeee788e1c0c39101f9727d46377fa7a.
 
 ## 9. Operator review
 
@@ -668,25 +726,48 @@ The prod apply runs alone, after 0094, on the operator's go in prod's chat. Afte
 updates the search index's rows of the changed insights (ladder rung 3). The clone did not measure
 that step (§7, MISSED), so prod is the first place the index half is read.
 
-1. **Apply.** `upgrade run` with 0095 alone pending (the outcome hook's exits apply). Expected:
-   70 receipts, `lowered` 69, `emptied` 1, verify ok.
-2. **The items, derived on prod and compared.** Read-only: the items of the 70 insight ids in
-   the list (`insights` joined to `content_items` on `item_id`, their `natural_id`). Hash each with
+1. **Apply.** `upgrade run` with 0095 alone pending. The outcome hook compares prod's per-item
+   plan with the clone's first and stops with exit 4 on any difference (the corpus-migration
+   skill), so an insight that changes on prod and not on the clone, or the other way round, stops
+   the run before it writes. Expected: 70 receipts, `lowered` 69, `emptied` 1, verify ok.
+2. **The receipts, compared by id.** Read-only, after the apply: the `insights` receipts of the
+   apply's run, joined to `insights` by `insight_id` for their `natural_id`. Their set must equal
+   the list's 70 ids, and each receipt's after-value the list's `after` (as `real`). Any
+   difference stops here, before the index step: the migration's owner decides on m0095's undo.
+3. **The items, derived on prod and compared.** Read-only: the items of the 70 insight ids
+   (`insights` joined to `content_items` on `item_id`, their `natural_id`). Hash each with
    `outcome_hook.plan_key` and compare the set with `index_items.json`'s 47 `items`. Any difference
    stops the step: the clone is a 2026-12-18 dump and prod has had nightlies since, so an item can
    have moved. The plain ids go to a file on the box, one per line, never into this repo.
-3. **The index step.** `python -m podcast_scraper.cli index --output-dir <corpus> --reindex-items
-   <that file>` (4e4f38eee), in the nightly's shape (the corpus-migration skill's index steps). It
-   forgets the 47 items' fingerprints, then runs the incremental index, which re-indexes exactly
-   those items from their rows with no new embedding. Its log line `forgot N fingerprint(s) of 47
-   named item(s)` must have N = 47: a smaller N means items with no fingerprint for the build's
-   model, which the run would not re-index. Stop and send the log to the owner.
-4. **The read-back.** For each of the 69 insights with an index row, read its row in the index's
-   `insights` table by id: `confidence` equals the list's `after` (as `real`). The ungrounded
-   `insight:0e8824891d9e34d8` has no row. Population 69, mismatches 0. Then 10 rows of untouched
-   insights in the same items, read by id: `confidence` equals their stored value.
-5. **The undo, if needed.** m0095's undo restores the 70 values from the receipts, then steps 2 to
-   4 again, with step 4 read against the list's `before`.
+4. **The index step.** `python -m podcast_scraper.cli index --output-dir <corpus> --reindex-items
+   <that file>` (4e4f38eee), in the nightly's shape and with its guards (the corpus-migration
+   skill's index steps): outside the nightly window, with the nightly paused and no other index or
+   pipeline run up, so no other build writes the index at the same time. It forgets the 47 items'
+   fingerprints, then runs the incremental index, which re-indexes those items from their rows with
+   no new embedding. It also re-indexes any other item whose stored fingerprint differs from its
+   rows', as every incremental run does. Its log line is `forgot N fingerprint(s) of 47 named
+   item(s)`:
+   - N = 47: as expected.
+   - 0 < N < 47: the other items had no fingerprint for the build's model. The run re-indexes them
+     anyway (no stored fingerprint is a difference), so this alone is not a failure; step 5 decides.
+     Send the log to the owner with step 5's result.
+   - N = 0: no item has a fingerprint for the configured model, so the build's model is not the
+     index's, and the run would re-index every item. The flag runs before the index, so stop the
+     command at that log line if it can be stopped, and in any case send the log to the owner
+     before anything else runs.
+5. **The read-back.** `env PYTHONPATH=<image src> python
+   docs/changes/0095_grounding_confidence_from_support/readback.py <index dir>
+   docs/changes/0095_grounding_confidence_from_support.list.json after` (tested on a fixture index,
+   `test_readback.py`). It reads the index's `insights` table by each row's `source_id` (the
+   insight's natural id). Expected: `READBACK PASS: population 69, mismatches 0, missing 0,
+   unexpected 0`. "unexpected 0" means the ungrounded `insight:0e8824891d9e34d8` has no row. Any
+   other line stops here, and the owner reads its JSON.
+6. **The undo, if needed.** m0095's undo restores the 70 values from the receipts. Then steps 3 to
+   5 again, with step 5's last argument `before`.
+
+Not checked by these steps: index rows of insights outside the 70 in the 47 items. Their payloads
+come from their own rows, which 0095 does not write. Also not checked: how long the index step
+takes on prod.
 
 ## 11. After apply / deploy
 
