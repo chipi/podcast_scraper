@@ -86,11 +86,17 @@ def test_entity_id_map_of_is_the_whole_maps_entries_of_those_ids(
 
 @pytest.mark.parametrize("viewer", [Viewer.PUBLIC, Viewer.ADMIN])
 def test_items_naming_are_the_kg_items_naming_each_ids_canonical_group(
-    conn: Connection, viewer: Viewer  # noqa: F811
+    conn: Connection,  # noqa: F811
+    viewer: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The whole reads' answer: an item names an id when one of its KG nodes (``kg_item_nodes``)
     has the same canonical (``entity_id_map``). With joins, so a node names an id through an alias;
     a show in review (ADMIN sees it), an unserved item and an item with no KG."""
+    from tests._small_intent_cap import at_the_real_cap
+
+    # One statement up to the real cap; its callers chunk by it (``tests._small_intent_cap``).
+    at_the_real_cap(monkeypatch)
     import_corpus(conn, _CORPUS, unlisted="public")
     _join_some(conn)
     items = list(

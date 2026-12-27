@@ -208,6 +208,10 @@ def test_kg_entity_ids_among_are_the_asked_ids_kg_entity_ids_holds(
     viewer: Viewer,
     with_person_map: bool,
 ) -> None:
+    from tests._small_intent_cap import at_the_real_cap
+
+    # One statement up to the real cap; its callers chunk by it (``tests._small_intent_cap``).
+    at_the_real_cap(monkeypatch)
     from tests._corpus_rows import corpus_rows_settled
 
     root = _from_rows(monkeypatch, tmp_path, with_person_map)
@@ -409,6 +413,10 @@ def test_storyline_opens_among_is_whether_the_storyline_card_opens(
     """``storyline_opens_among``: per asked id, whether ``build_storyline_card`` gives a card
     whose counts hold a type the listener's Show news setting shows, for every storyline of the
     published build, a member topic's id (the card's other form) and an unknown id."""
+    from tests._small_intent_cap import at_the_real_cap
+
+    # One statement up to the real cap; its callers chunk by it (``tests._small_intent_cap``).
+    at_the_real_cap(monkeypatch)
     from podcast_scraper.content_types import shown_types
     from podcast_scraper.server import relational_view
     from tests._corpus_rows import corpus_rows_settled
@@ -449,6 +457,10 @@ def test_storyline_opens_among_is_whether_the_storyline_card_opens(
 def test_kg_episodes_of_entities_are_the_index_s_episodes_of_each_id(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, changed_rows: dict[str, Any], viewer: Viewer
 ) -> None:
+    from tests._small_intent_cap import at_the_real_cap
+
+    # One statement up to the real cap; its callers chunk by it (``tests._small_intent_cap``).
+    at_the_real_cap(monkeypatch)
     from tests._corpus_rows import corpus_rows_settled
 
     root = _from_rows(monkeypatch, tmp_path, with_person_map=True)

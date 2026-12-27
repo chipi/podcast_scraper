@@ -22,8 +22,14 @@ _CORPUS = Path(__file__).resolve().parents[2] / "fixtures" / "app-validation-cor
 
 @pytest.mark.parametrize("viewer", [Viewer.PUBLIC, Viewer.ADMIN])
 def test_catalog_rows_of_slugs_and_natural_ids_are_the_catalogs_rows(
-    conn: Connection, viewer: Viewer  # noqa: F811
+    conn: Connection,  # noqa: F811
+    viewer: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from tests._small_intent_cap import at_the_real_cap
+
+    # One statement up to the real cap; its callers chunk by it (``tests._small_intent_cap``).
+    at_the_real_cap(monkeypatch)
     import_corpus(conn, _CORPUS, unlisted="public")
     whole = catalog_from_rows(conn, viewer=viewer)
     assert len(whole) >= 6, "the fixture must hold several episodes, or this proves nothing"
