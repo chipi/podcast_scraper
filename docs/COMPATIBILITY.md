@@ -15,6 +15,9 @@ Related: [GitHub #796](https://github.com/chipi/podcast_scraper/issues/796) (sys
 | 2.5.0 | 2.4.0 | 2.6.0 | `corpus_manifest` schema 1.1 (`cost_rollup`, PR #650). Older manifests still load with defaults. |
 | 2.4.0 | 2.0.0 | 2.5.x | The cross-layer identity design canonical GI/KG identity (GIL 2.0, KG 1.2 finalized). |
 
+This matrix covers code against corpus versions only. For what may change for an extension between
+two commits, see [Extension interface changes](guides/EXTENSION_INTERFACE_CHANGES.md).
+
 ## How to update on release
 
 1. Add a row for the version you are tagging.

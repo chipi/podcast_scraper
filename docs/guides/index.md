@@ -34,6 +34,10 @@ Practical guides for using and developing Podcast Scraper.
 | [Dev/prod env-detect removal](DEV_PROD_ENV_DETECT_REMOVAL.md) | Why the runtime "is this a test run?" heuristic that silently flipped model defaults between test and production values was removed |
 | [Move a surface into a private repository](SPLITTING_A_SURFACE_INTO_A_PRIVATE_REPO.md) | Rules, sweeps and checks for moving a whole surface (infrastructure, operations, a corpus, a research area) out of this repository into a private one |
 | [Add a content type](ADDING_A_CONTENT_TYPE.md) | Declare your own kind of item (memos, filings, reports) in an extension: the fields, what each one drives, and an end-to-end test to copy |
+| [Upgrade an extension to a newer platform commit](UPGRADING_AN_EXTENSION.md) | Test an extension against a new commit in a separate environment, list the migrations it brings before they run, back up, upgrade and roll back |
+| [Extension interface changes](EXTENSION_INTERFACE_CHANGES.md) | Every change to `Extension` and `ContentType`, newest first, and what may change between commits |
+| [How extension jobs and tables fit the platform](EXTENSION_JOBS_AND_TABLES.md) | Where an extension's tables live and why platform migrations never touch them; scheduled jobs and data jobs, and which to use |
+| [Move a scheduled job to a data job](MOVING_A_SCHEDULED_JOB_TO_A_DATA_JOB.md) | Run an extension's scheduled job in the jobs worker instead of the server, with retries and a run row per attempt |
 | [Segfault Mitigation](SEGFAULT_MITIGATION.md) | Diagnosing and mitigating segmentation faults during pipeline execution, particularly at process shutdown |
 
 ## Corpus operations

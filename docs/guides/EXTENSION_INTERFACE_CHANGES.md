@@ -1,0 +1,123 @@
+# Extension interface changes
+
+This page lists every change to the interface an extension builds on, newest first, and says what
+may change between two commits on `main`. Read it before you move your extension's pin to a newer
+commit. The interface is the `Extension` dataclass and its types in
+`src/podcast_scraper/extensions.py`, and `ContentType` in `src/podcast_scraper/content_types.py`.
+
+## What may change between commits
+
+- **No interface version.** The `Extension` dataclass has no API version and the loader checks none.
+  `version_info` only reports your extension's version on `GET /api/version`. Pin a commit hash:
+  the last release tag, `v2.6.1`, predates the interface.
+- **The interface has grown, and changed once.** From the first installed-extension commit
+  (2026-11-03) to the newest change below, no change to `extensions.py` or `content_types.py`
+  removed or renamed a field, a type or a function. One changed a type: on 2026-11-28 the return
+  type of `ContentType.fetch_body` widened from `SourceItem | None` to `FetchedBody`, which also
+  allows `NotFetched`. A hook that returns a `SourceItem` or `None` still works. This is the record
+  so far, not a promise: a later change may remove or change a field, and if one does, it is listed
+  here.
+- **New fields have defaults.** Each field added to `Extension` and `ContentType` after the type was
+  first published has a default, so an extension written against an older commit loads unchanged.
+- **Database schemas move forward.** A newer commit can add corpus, kernel and shared revisions. Your
+  module's tables are not touched by them; see
+  [How extension jobs and tables fit the platform](EXTENSION_JOBS_AND_TABLES.md).
+
+Not covered by this page: changes to modules an extension imports beyond the two above, such as
+`podcast_scraper.stage_hooks`, `podcast_scraper.read_hooks` and the Alembic helper
+`podcast_scraper.db.migrations._env`. Diff them between your two pins, as in step 1 of
+[Upgrade an extension to a newer platform commit](UPGRADING_AN_EXTENSION.md).
+
+## Changes
+
+Dates are the commit dates on `main`.
+
+### 2026-12-27
+
+- `ContentType.gi_reads`: the document kinds the insight step reads for the type, in order. Default
+  `None` reads the item's primary text, as before.
+- `ContentType.gi_max_insights`: the type's own ceiling on insights per item. Default `None` keeps the
+  pipeline's setting.
+- `ContentType.attribution` is now read when a search hit of a written type is served.
+
+### 2026-12-26
+
+- `IndexSpec.part`: the type's own part of the search index build.
+
+### 2026-12-25
+
+- `Extension.data_jobs`, with the new types `DataJob` and `JobRun` and the function `data_jobs()`:
+  jobs that run in a worker process, `python -m podcast_scraper.cli jobs run`, instead of the server. See
+  [the data jobs worker](SERVER_GUIDE.md#data-jobs-worker-rfc-141-7).
+- `ContentType.text_shape`, `document_kinds`, `keeps_versions`, `serves_gi`, `attribution` and
+  `index_spec`, with the new type `IndexSpec`: a type declares its documents and how they are
+  indexed ([ADR-190](../adr/ADR-190-a-content-type-declares-its-documents.md)).
+- `ContentType.entity_items_naming`: the type's items that name given entities, read from the
+  database. A type with `entity_items` and without this hook cannot be read by entity id.
+
+### 2026-12-12
+
+- `ContentType.entity_items`: what the entity readers read for a type the catalog does not hold.
+
+### 2026-12-11
+
+- `ContentType.join_scope`, `group_weight` and `is_shown`: the type's join scope, its weight in
+  groupings, and whether an item may be shown.
+
+### 2026-12-10
+
+- `ItemContext.source_url`.
+
+### 2026-11-28
+
+- `ContentType.fetch_body` returns `FetchedBody`: a `SourceItem`, `None` (skipped) or the new type
+  `NotFetched` (`reason`, `transient`), which says why no text came and whether a later run may
+  succeed. Before, it returned `SourceItem | None`.
+- `SourceItem.cursor`, and `Transport.cursor_key`, `max_items` and `report_listing`.
+
+### 2026-11-19
+
+- `ContentType.fetch_body`, `shape_metadata`, `kg_extend`, `restore_item`, `stage_skip_reason`
+  and `also_listed`; `SourceItem.raw` and `raw_suffix`; `ItemContext.fields`.
+
+### 2026-11-16
+
+- `Extension.prompt_dirs`, `content_types`, `transports`, `corpus_scoreboard` and `config_model`,
+  with the type `CorpusScoreboard` and the functions `corpus_scoreboards()` and
+  `extension_config_models()`. The module `content_types.py` is first published, with
+  `ContentType`, `StageProfile`, `SourceItem`, `Transport` and `ItemContext` ([ADR-177](../adr/ADR-177-content-types-and-transports-are-seams.md),
+  [ADR-182](../adr/ADR-182-extension-owned-configuration.md)).
+
+### 2026-11-09
+
+- `Extension.pipeline_hooks` and `read_hooks`
+  ([ADR-176](../adr/ADR-176-extension-seams-for-the-split.md)).
+- `RouterMount.advertises`: the `/api/health` flags a router serves.
+
+### 2026-11-08
+
+- `Extension.corpus_migrations`: an extension's corpus migrations, numbered with the platform's
+  ([ADR-174](../adr/ADR-174-extension-corpus-migrations.md)).
+
+### 2026-11-06
+
+- `Extension.database`, with the type `DbModule`: the extension's own tables and Alembic history
+  ([ADR-172](../adr/ADR-172-module-migration-histories-and-readiness.md)).
+
+### 2026-11-05
+
+- `Extension.app_data_files` and `version_info`, with the function `extension_versions()`.
+
+### 2026-11-03
+
+- The first installed-extension interface: `Extension` with `name`, `routers`, `account_deleted`,
+  `account_created`, `enrichment`, `groupings`, `share_cards`, `app_configured`, `server_started`,
+  `job_kinds`, `cli_commands`, `engagement_series`, `oauth_providers` and `cache_stats`, loaded from
+  the entry-point group `podcast_scraper.extensions`
+  ([ADR-168](../adr/ADR-168-installed-extensions.md)).
+
+## Related
+
+- [Upgrade an extension to a newer platform commit](UPGRADING_AN_EXTENSION.md)
+- [How extension jobs and tables fit the platform](EXTENSION_JOBS_AND_TABLES.md)
+- [Add a content type](ADDING_A_CONTENT_TYPE.md)

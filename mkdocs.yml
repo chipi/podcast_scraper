@@ -48,6 +48,10 @@ nav:
       - Provider Deep Dives: guides/PROVIDER_DEEP_DIVES.md
       - Move a surface into a private repository: guides/SPLITTING_A_SURFACE_INTO_A_PRIVATE_REPO.md
       - Add a content type: guides/ADDING_A_CONTENT_TYPE.md
+      - Upgrade an extension to a newer platform commit: guides/UPGRADING_AN_EXTENSION.md
+      - Extension interface changes: guides/EXTENSION_INTERFACE_CHANGES.md
+      - How extension jobs and tables fit the platform: guides/EXTENSION_JOBS_AND_TABLES.md
+      - Move a scheduled job to a data job: guides/MOVING_A_SCHEDULED_JOB_TO_A_DATA_JOB.md
       # Eval reports, performance reports and perf traces are not published here: they quote
       # episode transcripts and gold references, so there is deliberately no link to them.
       - ML Model Comparison Guide: guides/ML_MODEL_COMPARISON_GUIDE.md
