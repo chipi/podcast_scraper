@@ -32,6 +32,7 @@
     "attribution_removed": 0,
     "chunks": 88,
     "edges": 5,
+    "kg_persons_added": 1,
     "person_roles": 3,
     "quotes": 126,
     "refused": 0,
@@ -43,15 +44,15 @@
   "clone": "postgresql+psycopg://migrator@127.0.0.1:33400/g93",
   "code": {
     "dirty": false,
-    "sha": "a58452017798fef699e8b4ece89f83354ba461e8"
+    "sha": "89de924fbad8cbbaa1c124b7356d08774a87d54b"
   },
-  "code_digest": "1c598573bb03bb33c045b069ff642c0245ae377cefd78a67ff45faf87f71a6b4",
+  "code_digest": "d47dc7f0cc0a73f80e262bf85bbda680c55fc88a434fc6f68388bde8f3fb0fe4",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-27T01:15:28Z",
+  "measured_at": "2026-12-27T23:03:16Z",
   "migration": "0093_misattributed_quotes_listed",
   "plan": [
     {
@@ -75,13 +76,14 @@
         "evidence": 1,
         "insight_attribution": 2,
         "item_entities": 2,
+        "item_nodes": 1,
         "person_roles": 1,
         "search_chunks": 27,
         "segments": 286
       },
       "inputs_sha256": "892bc5caa510cf915618c22dfd524fc88154a7de12fa31006467456db0ad812e",
       "meta": "sha256:937597e1ecd1e229bbbd7f02fd072e45b693b3ff72798caebc6981561072d3cc",
-      "written_sha256": "c8c61d1849181143fa7d57af8f85faa37a8bb3ba4b98a6b512606ea7afffc6af"
+      "written_sha256": "6f24ed66bfcd53e602011209e186e87674fd5970dc608222b27de883b9221f4e"
     },
     {
       "counts": {
@@ -99,13 +101,14 @@
       "written_sha256": "46ee14b126f8ba7d3d4615cf203f8a7fcb28257a605979338e4be2848cc1a948"
     }
   ],
-  "plan_sha256": "241d5b8228ce8443d114a0eb1682cc7103ad8a5a098b22b5839d02adb6b08340",
-  "rows_changed": 2210,
+  "plan_sha256": "dd506b82975efdd6e1789b7deb181d07ee0bcc347e2d7ac65e80923170e3e6c8",
+  "rows_changed": 2211,
   "rows_changed_by_table": {
     "content_items": 3,
     "evidence": 129,
     "insight_attribution": 150,
     "item_entities": 5,
+    "item_nodes": 1,
     "item_sidecars": 2,
     "person_roles": 5,
     "search_chunks": 88,
@@ -116,7 +119,7 @@
   "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
   "verdicts_sha256": null,
   "verify": {
-    "message": "129 listed quote(s), 3 voice(s) and the KG rows of 3 item(s) are as listed; attribution and chunks follow their rows; receipts {'content_items': 3, 'evidence': 129, 'insight_attribution': 150, 'item_entities': 5, 'item_sidecars': 2, 'person_roles': 5, 'search_chunks': 88, 'segments': 1828}",
+    "message": "129 listed quote(s), 3 voice(s) and the KG rows of 3 item(s) are as listed; attribution and chunks follow their rows; receipts {'content_items': 3, 'evidence': 129, 'insight_attribution': 150, 'item_entities': 5, 'item_nodes': 1, 'item_sidecars': 2, 'person_roles': 5, 'search_chunks': 88, 'segments': 1828}",
     "ok": true
   },
   "why": [
@@ -124,6 +127,7 @@
     "129 row(s) of evidence written",
     "150 row(s) of insight_attribution written",
     "5 row(s) of item_entities written",
+    "1 row(s) of item_nodes written",
     "2 row(s) of item_sidecars written",
     "5 row(s) of person_roles written",
     "88 row(s) of search_chunks written",

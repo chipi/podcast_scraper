@@ -613,6 +613,123 @@ not checked by item id.
 
 **Next:** 0093 is applied for real on `g94`, a copy of `g93`; 0094's gate then runs on `g94`.
 
+### Revision 1: the measure again, on the revised module
+
+Dated: 2026-12-27T23:11Z
+
+Everything above this heading is of the module before Revision 1 (§4) and stands as written. This
+block repeats it on 89de924fb (branch `db/b4-0093-measure`, clean tree), `PYTHONPATH` the
+worktree's `src` (`podcast_scraper.__file__` is in the worktree), on the same rhx databases:
+`g93` (0092 applied, 0093 not) as the gate's base, and `g94` (`g93` plus the old 0093). The
+migrator's password came from libpq's pgpass by path, with URLs that carry none; the migrator
+allows 2 connections, so each command ran alone.
+
+**The clone read before the run** (23:03Z, read-only, `corpus_ro`): `select item_id, entity_id,
+position from corpus.item_nodes where (item_id, entity_id) in ((2754,5091), (2736,50958),
+(2419,104326), (2754,11), (2419,58423))` on `g93` returned 4 rows: (2419, 58423), (2736, 50958),
+(2754, 11), (2754, 5091). Only (2419, 104326) has no node, as Revision 1 predicted; the
+inference that the other two added edges have their node held.
+
+**The gate** (`corpus_change_gate.py --migration 0093_misattributed_quotes_listed --database-url
+postgresql+psycopg://migrator@127.0.0.1:33400/g93 --snapshot prod-pg-20261218T203156Z-2661f7e219c6
+--out docs/changes/0093_misattributed_quotes_listed.gate.json`), rolled back, 23:03:10-23:03:16Z:
+exit 0, `computed_class: full`, `rows_changed` 2,211, `gating_moves` {}, verify ok, code
+89de924fb (`dirty: false`), `code_digest` `d47dc7f0cc0a…`, `plan_sha256` `dd506b82975e…`. The
+report beside this record is the new one. Against the one it replaces, the differences are
+`kg_persons_added` 1, `item_nodes` 1 in `rows_changed_by_table`, `rows_changed` 2,211, the verify
+message's receipts (now naming `item_nodes` 1), the code, digest, plan and written hashes (item
+2419's), and `measured_at`.
+
+| Count | Measured | Revision 1's prediction | Difference |
+| --- | --- | --- | --- |
+| `item_nodes` rows inserted (entity 104326, item 2419) | 1 | 1 | 0 |
+| `kg_persons_added` | 1 | 1 | 0 |
+| quotes re-credited / uncredited | 126 / 3 | 126 / 3 | 0 |
+| `evidence` rows changed | 129 | 129 | 0 |
+| `segments` rows changed | 1,828 | 1,828 | 0 |
+| turns rewritten (`item_sidecars`) | 57 turns, 2 rows | 57, 2 | 0 |
+| `search_chunks` rows rewritten | 88 | 88 | 0 |
+| `insight_attribution` rows (75 changed) | 150 | 150 | 0 |
+| `person_roles` rows | 5 | 5 | 0 |
+| `item_entities` rows (5 edges) | 5 | 5 | 0 |
+| items stamped (`content_items`) | 3 | 3 | 0 |
+| entries refused | 0 | 0 | 0 |
+| rows changed in all | 2,211 | 2,211 | 0 |
+
+The outcome (`build_outcome.py --migration 0093_misattributed_quotes_listed`, exit 0): see §8.
+
+**The real apply on `g94`**, as `migrator` (`PODCAST_DATABASE_MIGRATOR_URL` a URL with no
+password):
+
+- before: the digest of `g94` with the old 0093 (`digest.sh`, below) differs from `g93`'s in
+  `content_items`, `evidence`, `insight_attribution`, `item_entities`, `item_sidecars`,
+  `person_roles`, `search_chunks`, `segments` and the projection tables;
+- `upgrade undo --migration 0093_misattributed_quotes_listed --yes`, 23:05:26Z: exit 0, run 146:
+  ok, 2,210 receipts, 3 items (the old apply's, run 144);
+- `g94` against `g93`: equal in every table the digest reads except `content_items`, the 7
+  projection tables (`cluster_reach`, `entity_item_counts`, `entity_type_counts`, `entity_weeks`,
+  `person_rankings`, `topic_relations`, `topic_speakers`) and `corpus_revision` and
+  `projection_builds`. The undo rebuilt the projections. `content_items` differs in 35 rows'
+  `updated_at` only (the hash over the other columns is equal, 8,186 rows on both) and in none of
+  the three items: `g93` took a later 0092 write (`updated_at` 2026-12-27 00:09:55Z) after `g94`
+  was copied from it. So `g94` equals `g93` in every table 0093 writes, `item_nodes` included;
+- `upgrade run --database --to 2.8.43 --yes`, 23:06:59Z: exit 0, run 147: ok, **2,211 receipts**,
+  3 items; its stored result has `kg_persons_added` 1, `item_nodes` 1 in `receipts_by_table`, and
+  verify ok;
+- undo again, 23:07:49Z: exit 0, run 148: ok, 2,211 receipts. `g94` against the first undo's
+  state: only the projection tables, `corpus_revision` and `projection_builds` differ (rebuilt);
+  `item_nodes` is back to 180,405 rows, as `g93`;
+- re-apply, 23:09:07Z: exit 0, run 149: ok, 2,211 receipts, the same counts, verify ok;
+- the receipts of runs 147 and 149: 2,211 each; the same hash over target table, key, and the
+  before and after images with `updated_at` left out, `-64333077541569847500` on both;
+- the receipts of run 149 without `item_nodes`: 2,210, the same hash (`-71242354055171517895`) as
+  the old apply's run 144, so the revision adds the one node and changes no other receipt;
+- the corpus ledger on `g94`: 0093 `applied`, last run 149.
+
+One command was not what §7's drill did. After run 147 I ran `upgrade run --database --to 2.8.43
+--yes` again meaning to repeat §7's refused second apply (run 142). It did not refuse on "applied
+already": it chose the next pending migration, 0094, and the outcome hook stopped it ("OUTCOME
+HOOK: 0094_shared_name_voices_unnamed: the installed code is not the code that was measured"),
+exit 3. No ledger row was written for it (runs 146 to 149 are the four above, 0094 has no run on
+`g94`), and the refused second apply of 0093 itself was not repeated on the revised module.
+
+**The digest** (`digest.sh` in the scratchpad: for each of 67 tables of schema `corpus`, the row
+count and the sum of the first 64 bits of `md5(row::text)`, order independent; the four ledger
+tables `migration_receipts`, `migration_runs`, `corpus_migrations` and `job_leases` and the
+`segments_p*` partitions apart). `embeddings` and `podcast_word_timings` are counted only: the
+read-only role's statement timeout cancelled their hash. The repo has no `s8_digest.py`; §8's
+earlier scripts were in the ingestion session's scratchpad.
+
+**Checks after the real apply on `g94`** (run 149, read-only, `corpus_ro`):
+
+- (a) the edges with no node: `select count(*) from corpus.item_entities ie where ie.role in
+  ('mentions','contributes_to') and not exists (select 1 from corpus.item_nodes n where
+  n.item_id = ie.item_id and n.entity_id = ie.entity_id)`: **0** on `g94` (and 0 on `g93`). Not
+  measured: its value with the old 0093 applied, which I did not read before the undo;
+- (b) `item_nodes` holds (2419, 104326), position 26, props `{"label": "John"}`; the item's other
+  24 nodes before it end at position 25. `item_nodes` has 180,406 rows on `g94`, 180,405 on `g93`;
+- (c) `kg_artifacts_from_rows` (`db/artifacts_from_rows.py`) over all 8,186 items in chunks of 500
+  (`check_cd.py`): no exception, 8,175 artifacts, 4.2 s. Item 2419's artifact has 27 nodes
+  (`g93`: 26), including `person:john`, and a `CONTRIBUTES_TO` edge from `person:john` to its
+  podcast. 2736: 28 nodes and 29 edges (`g93`: 28 and 28); 2754: 27 and 28 (`g93`: 27 and 28).
+  2419's edge count is 27 on both: `g93` had two `CONTRIBUTES_TO` edges for 58423 (its roles host
+  and guest), `g94` one for 58423 and one for 104326;
+- (d) the reader's note, from rows (`check_cd.py`, `item_docs_from_rows` with the defaults 250
+  and 50 tokens and `_episode_fingerprint` with a fixed model id, `g93` against `g94`): for the
+  three items and 40 other items (a random sample of seed 93), the fingerprint changes for 2419
+  alone. Item 2419 has 76 documents on `g93` and 77 on `g94`: the one added is
+  `kg_entity:sha256_b9a72e57…__brilliantexperience.podbean.com/d38b8e68-…:person:john`; none is
+  removed and none changed. The fingerprints of 2736 and 2754 and of the 40 others are equal. So
+  2419's fingerprint input changes, by exactly the one `kg_entity` row. **Not measured:** an index
+  build (no LanceDB index was read or written), so 2419's re-embedding by the next incremental
+  build is read from the fingerprint, not seen; and the other 8,143 items' fingerprints, which no
+  receipt touches (the receipts name 3 items) and which I did not compute.
+
+**Not covered here:** the old module's §7 numbers are not repeated beyond the table above (every
+other count equals them); the column-by-column read, the gating rows, `check-corpus`, the
+after-state read through `intents.item_segments`, the stamps and the projections comparison of
+§8 were not re-run on the revised module; the search index; prod.
+
 ## 8. Verdict
 
 Dated: 2026-12-27T01:08Z
@@ -804,6 +921,44 @@ Verdict: GO WITH CONDITIONS
 - **C4** Not covered gains the three items. Met: (a), (b) and (c) below.
 
 **Outcome (2026-12-27):** built from the gate on `g93` at a58452017 (clean tree; `code_digest` `1c598573bb03…`) by `scripts/measure/build_outcome.py`: `src/podcast_scraper/upgrade/outcomes/0093_misattributed_quotes_listed.json`, outcome ac2d2b64b13b29bfbe1cd51fb2ec0a30b6d233ff684762f34940420b7bfb884d.
+
+### Revision 1: the verdict again
+
+Dated: 2026-12-27T23:12Z
+
+Everything above this heading is of the module before Revision 1: the `make ci-fast` line, the
+step-8 review at a58452017, its verdict and its outcome. None of it is evidence for the revised
+module (§4, Revision 1). What is measured on the revised module is in §7's Revision 1 block.
+
+**The builder's verdict on Revision 1: GO WITH CONDITIONS.** The deciding number: 2,211 receipts
+and every count of §4's table as §6 corrects it, with `item_nodes` 1 and `kg_persons_added` 1, are
+Revision 1's dated prediction exactly (0 differences in 13 rows); the edges with no node are 0; item
+2419's KG reads from rows; the undo and re-apply write the same 2,211 receipts. The conditions:
+
+- **C5** A green `make ci-fast` on the landing tree of the revised module, with its tests among the
+  passes (42 in `test_m0093_misattributed_quotes_listed.py`, by §4's count). I did not run it, and
+  I ran no test in this measure.
+- **C6** A fresh step-8 review of Revision 1, never the builder, the step-5 agent or the
+  Revision 1 acceptance reader, with a `Review budget:` line and the step-8 block. None was
+  launched here.
+- **C7** The outcome below, built from the gate on `g93` at 89de924fb, named in the record's last
+  `Verdict:` line (`outcome <sha256>`). `build_outcome.py` accepted the record's existing last
+  `Verdict:` line, the one for the module before the revision; the line does not name this
+  outcome.
+
+**Outcome (2026-12-27, Revision 1):** built from the gate on `g93` at 89de924fb (clean tree;
+`code_digest` `d47dc7f0cc0a…`) by `scripts/measure/build_outcome.py --migration
+0093_misattributed_quotes_listed` (exit 0): `src/podcast_scraper/upgrade/outcomes/0093_misattributed_quotes_listed.json`,
+outcome 29bc33f56560e00b39fc431fb82b8072c3d7b4377e44505a5c4185bae6190777. It replaces the outcome
+of the paragraph above (ac2d2b64…).
+
+**Not covered by this verdict:** §8's column-by-column, gating-row, `check-corpus`, `item_segments`
+after-state, stamps and projections reads, and §4's spot checks (a) to (c) and (e) to (g), were
+not re-run on the revised module. Their results above are of the module before the revision; the
+digest comparison here shows `evidence`, `segments` and the other tables 0093 writes equal to the
+old apply's, except `item_nodes`, which gains the one row (and `content_items`' and
+`item_sidecars`' `updated_at`, which move with each apply). The index build, prod, and the
+projections after the new apply (which were not rebuilt) are not measured.
 
 ## 9. Operator review
 
