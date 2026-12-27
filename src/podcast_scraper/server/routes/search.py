@@ -159,12 +159,13 @@ def _written_hits(
     (``written_index.shown_by_type``), so an item withheld or hidden since the build is dropped
     and no indexed text is returned (ADR-179), as a news hit is. ``audience`` narrows an admin's
     as it does news."""
+    from podcast_scraper.content_types import attributed_entity
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
-    from podcast_scraper.db.intents import served_items_of_type
+    from podcast_scraper.db.intents import attributions_of, served_items_of_type
     from podcast_scraper.search.backends.lancedb_backend import LanceDBBackend
     from podcast_scraper.search.hybrid_search import lance_index_dir
     from podcast_scraper.search.written_index import search_written, shown_by_type
-    from podcast_scraper.server.schemas import WrittenItem
+    from podcast_scraper.server.schemas import WrittenAttribution, WrittenItem
     from podcast_scraper.utils.utc import utc_sort_key
 
     lance_dir = lance_index_dir(root)
@@ -182,17 +183,23 @@ def _written_hits(
         return []
     with read_connection(corpus_ro_engine()) as conn:
         rows = served_items_of_type(conn, content_type, [i for i, _ in found], viewer=viewer)
-    shown = {
-        r["natural_id"]: r
-        for r in rows
-        if shown_by_type(content_type, r["type_attrs"])
-        and keeps(r.get("audience"), audience, viewer)
-    }
+        shown = {
+            r["natural_id"]: r
+            for r in rows
+            if shown_by_type(content_type, r["type_attrs"])
+            and keeps(r.get("audience"), audience, viewer)
+        }
+        named = {
+            natural: attributed_entity(conn, content_type, int(row["item_id"]))
+            for natural, row in shown.items()
+        }
+        attributions = attributions_of(conn, {n for n in named.values() if n}, viewer=viewer)
     out: list[SearchHitModel] = []
     for item_id, score in found:
         row = shown.get(item_id)
         if row is None:
             continue
+        attribution = attributions.get(named.get(item_id) or "")
         out.append(
             SearchHitModel(
                 doc_id=item_id,
@@ -205,6 +212,7 @@ def _written_hits(
                     source_id=row["source_natural_id"],
                     published_at=utc_sort_key(row["published_at"]) or None,
                     language=row["language"],
+                    attributed_to=WrittenAttribution(**attribution) if attribution else None,
                 ),
                 metadata={
                     "doc_type": content_type,

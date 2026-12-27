@@ -1304,6 +1304,28 @@ def shown_labels_of(
     return {natural_id: label for natural_id, label in conn.execute(statement).all()}
 
 
+def attributions_of(
+    conn: Connection, natural_ids: Collection[str], *, viewer: Viewer
+) -> dict[str, dict[str, str]]:
+    """These written ids, as a written item's type attributes its text to them (#2830), to their
+    canonical's written id, type and :func:`shown_labels_of`'s label for ``viewer``. An unknown
+    id, and one whose label ``viewer`` is not shown, are left out. Two statements, none for no
+    ids."""
+    labels = shown_labels_of(conn, natural_ids, viewer=viewer)
+    if not labels:
+        return {}
+    canon = fk_free(entities).alias("canon")
+    statement = (
+        select(entities.c.natural_id, canon.c.natural_id, canon.c.type)
+        .select_from(entities.join(canon, canon.c.entity_id == entities.c.canonical_id))
+        .where(entities.c.natural_id.in_(_keys(sorted(labels), "natural ids")))
+    )
+    return {
+        written: {"entity_id": joined, "label": labels[written], "type": kind}
+        for written, joined, kind in conn.execute(statement).all()
+    }
+
+
 def canonical_ids_of(conn: Connection, natural_ids: Collection[str]) -> dict[str, str]:
     """These written ids, each that is an alias, to its canonical's written id: for a stored
     reference read back after a re-id (CADR-003 decision 6, ``graph_events``). A canonical itself

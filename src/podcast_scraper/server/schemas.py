@@ -5672,6 +5672,15 @@ class NewsItem(BaseModel):
     metadata_relative_path: str = ""
 
 
+class WrittenAttribution(BaseModel):
+    """The entity a written item's text is attributed to (an author, issuer or publisher), from
+    its type's ``attribution`` hook (#2830), as its canonical entity."""
+
+    entity_id: str
+    label: str
+    type: str
+
+
 class WrittenItem(BaseModel):
     """An item of a registered written type as a search hit shows it (#2835 WP6c). Metadata only:
     no field carries its documents' text (ADR-179)."""
@@ -5682,6 +5691,13 @@ class WrittenItem(BaseModel):
     source_id: Optional[str] = None
     published_at: Optional[str] = None
     language: Optional[str] = None
+    attributed_to: Optional[WrittenAttribution] = Field(
+        default=None,
+        description=(
+            "Who the item's text is attributed to, by its type's attribution hook; null when the "
+            "type has none, it names nobody, or the entity's label is not shown to the viewer."
+        ),
+    )
 
 
 class NewsItemsResponse(BaseModel):

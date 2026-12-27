@@ -264,6 +264,11 @@ class ContentType:
             raise RegistryError(f"content type {self.name!r}: a document kind is named twice")
         if self.serves_gi and not self.document_kinds:
             raise RegistryError(f"content type {self.name!r}: serves_gi with no document kind")
+        if self.attribution is not None and self.text_shape != WRITTEN:
+            raise RegistryError(
+                f"content type {self.name!r}: attribution is for written text; a timed type's "
+                "segments name their speakers"
+            )
         spec = self.index_spec
         if spec is not None and not set(spec.document_kinds) <= set(self.document_kinds):
             raise RegistryError(
@@ -554,6 +559,16 @@ def gi_content_types() -> Tuple[str, ...]:
     """The registered types whose grounded insights are served, built-in first, by their
     :attr:`ContentType.serves_gi` (Common #220)."""
     return tuple(n for n, t in registry()[0].items() if t.serves_gi)
+
+
+def attributed_entity(conn: Any, name: str, item_id: int) -> Optional[str]:
+    """The written id of the entity an item of type ``name`` is attributed to, by its type's
+    :attr:`ContentType.attribution` (#2830); ``None`` for a type nothing registers, one with no
+    hook, or an item the hook names nobody for."""
+    ctype = registry()[0].get(name)
+    if ctype is None or ctype.attribution is None:
+        return None
+    return ctype.attribution(conn, item_id)
 
 
 def content_type(name: Optional[str]) -> ContentType:
