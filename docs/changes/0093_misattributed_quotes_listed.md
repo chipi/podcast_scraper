@@ -343,6 +343,73 @@ Step-8 spot checks (each can fail; each names the artefact it reads):
 At step 10, not step 8: on prod's restore, the §2 reads run again before the apply. A different
 count, credit, label or KG row reopens this section.
 
+### Revision 1: an added edge's person gets its KG node first
+
+Dated: 2026-12-27T22:59Z (first written 22:52Z; the prediction corrected after the step-5 reader's
+first read, before any measured run)
+
+Found by public after 0093 was built: `_write_kg` inserted the `contributes_to` edge
+(2419, 104326) with no `item_nodes` row for 104326 in 2419. Every reader names an edge from the
+item's nodes, and `db/artifacts_from_rows.py:238` raised `KeyError` on it, which failed each whole
+enrichment run and returned a 500 on the relational routes whose scope holds 2419 (public's read at
+6963412a0). Prod has never applied 0093 (registration 44173eda5 is not an ancestor of prod's public
+c9103c1e2), so the fix goes in 0093 itself, the database session's route (a), on the operator's go
+(2026-12-27, Ingestion's chat). The code and its tests were written before this revision, on
+`batch-4/public-0093` from 6963412a0; no measured run has happened since. §7's measurement,
+§7 (h)'s undo and re-apply and §8's GO WITH CONDITIONS are of the module before this revision, so
+they are reopened: the clone run repeats them on the revised module.
+
+- **The change.** In `_write_kg`, an edge to add whose person has no `item_nodes` row in its item
+  gets one first, through `ctx.rows`: position = the item's highest plus 1, `props`
+  `{"label": <the listed voice's label for that item and person>}`, as 0072 writes a node
+  (`m0072_published_names_completed.py:950-966`). The counts gain `kg_persons_added`. Rule 5 gains
+  one check: an edge to add is to one of the item's nodes, or to the person of a listed voice of
+  the item (whose label names the node); otherwise the run is refused. Verify gains one: every
+  listed edge's person has an `item_nodes` row in its item. `item_nodes` joins the tables whose
+  receipts verify reads, held to the listed people.
+- **The shipped list against the new rule 5.** All 3 edges to add have a listed voice for their
+  item and person (read from the list file), so the rule refuses none of them.
+- **The prediction, integers, on a clone at 0092 (g92).** `item_nodes` rows inserted: 1, for
+  104326 in 2419, from public's read. The other two added edges (5091 in 2754, 50958 in 2736) are
+  predicted to have their node already. That is an inference, not a read: each person has a
+  `person_roles` row in its item (§4's `person_roles` row: 2 updated), and the KG import writes a
+  node for each entity of the item's KG; a `person_roles` row alone does not prove a node. The
+  clone run confirms it first with one read (below). `kg_persons_added` 1. Receipts 2,211 = 2,210 plus
+  `item_nodes` 1: §6 corrects §4's 2,133 to 2,210, and §7 and §8 measured 2,210; §4's 2,133 is
+  superseded. Every other number of §4's table, as §6 corrects it, is unchanged. If the clone shows
+  a second node added, this prediction was wrong and the revision says so.
+- **The clone reads before the run**, both read-only:
+  `select item_id, entity_id from corpus.item_nodes where (item_id, entity_id) in (...)` over the
+  five listed edges' (item, person) pairs, expecting exactly 4 rows: every listed edge's person but
+  104326 in 2419 already has a node. That covers the two added edges this revision predicts hold
+  their node, and the two changed edges (11 in 2754, 58423 in 2419), whose node the equivalent
+  mutant below rests on.
+- **Derived surfaces.** The node is a new KG fact of 2419: the next search index build adds one
+  `kg_entity` row for 104326 in 2419 (`search/rows_source.py:85-102` builds one row per canonical
+  entity of the item's nodes), so 2419's episode fingerprint changes and the next incremental build
+  re-embeds 2419 (§10 step 3, revised); and the enrichment run reads it through
+  `artifacts_from_rows`. Other
+  readers of `item_nodes` are not enumerated here.
+- **The tests**, red on 6963412a0's module (6 failed, 35 passed, of 41), then green (42 passed:
+  the 41, and `unlisted_node`, added after the mutants showed the receipt check untested):
+  - the test world now seeds each item's KG nodes, as the KG import writes them, and item `b`
+    (2419's shape) has none for the person whose edge 0093 adds;
+  - `test_an_added_edge_to_a_person_with_no_node_writes_the_node_first`: `b` gains that node at
+    the next position with the voice's label, `a`'s nodes are unchanged, `kg_persons_added` is 1,
+    and `kg_artifacts_from_rows` reads both items;
+  - rule 5 refuses an added edge with no node and no listed voice (`edge_without_node`);
+  - verify refuses a run whose added node is gone (`node_gone`) and an `item_nodes` receipt the
+    list does not name (`unlisted_node`);
+  - the receipts by table gain `item_nodes` 1, and the undo digest covers `item_nodes`.
+- **Mutants** (mutate.py, a py_compile precheck, the 0093 test file): 9 of 10 killed.
+  - Killed: no node written; a node for every added edge; position 0; the label the entity's id;
+    not counted; rule 5's node check off; verify's node check off; `item_nodes` not a written
+    table; the receipt check skipping `item_nodes` (it survived until `unlisted_node`).
+  - Survived, equivalent: writing the node for a changed edge too. A changed edge's person always
+    has a node, since the KG import writes a node for each edge's entity
+    (`artifacts_from_rows.py:212-214`), so no corpus row tells the two apart.
+- **Must not move:** every row §4 lists other than the one node; the list file and its sha256.
+
 ## 5. Acceptance
 
 The step-5 reader (a fresh sonnet reviewer, 2026-12-26, read-only, 4 minutes) read the dated §1
@@ -366,6 +433,35 @@ The reader named the spot checks it will read at step 8: the uncredits and the U
 two 2754 turns and 2736's turn (here (a)).
 
 No row was removed.
+
+### Revision 1's acceptance
+
+Dated: 2026-12-27T23:00Z
+
+One fresh reader (a sonnet reviewer, read-only, launched by the ingestion session; about 12
+minutes, then 4 for the second read) read Revision 1 against §4, §6 to §8, §10 and the staged
+diff of the module and its tests at `batch-4/public-0093` (from 6963412a0). It ran no test and no
+database read.
+
+- First read: NOT ACCEPTED, the code judged correct. Its findings, each fixed in Revision 1 before
+  the second read:
+  1. the receipts prediction started from §4's superseded 2,133: now 2,211 = 2,210 plus 1;
+  2. §10 step 3 said 0093 writes no `item_nodes`: now 2419 gains a `kg_entity` row and is
+     re-embedded by the next incremental index build;
+  3. §7, §7 (h) and §8 were not reopened: now they are, for the revised module;
+  4. the red and green test counts did not reconcile: now 41 at red, 42 with `unlisted_node`;
+  5. "the other two added edges have their node" read as a fact: now an inference, with a clone
+     read named;
+  6. the equivalent mutant rested on the importer, not the corpus: that read covers the two
+     changed edges too (5 pairs, 4 rows expected).
+- Second read: ACCEPT. Its notes, none blocking: the clone run should confirm that 2419's
+  fingerprint changes and no other item's does; the new `kg_entity` row exists because the node's
+  label is non-empty (`_kg_vector_row`); the test and mutant counts rest on runs it could not
+  repeat, which the reopened clone run verifies.
+- Code, confirmed by the reader at m0093:455-461 (rule 5), :618-632 (the node write), :807-808
+  (verify) and :84, :844 (receipts): no defect. The `{"label"}` props are enough for every reader
+  it traced (`kg_node_properties`, `rows_source._kg_rows`, `_kg_embed_text_entity`,
+  `intents.py:1123`, `:1182`).
 
 ## 6. Build
 
@@ -731,7 +827,10 @@ _TODO_
    rewritten whole by every build that writes (`two_tier_indexer.py:1173-1175`). Which rows the
    index holds does not depend on a speaker (`db/graph.py:515-541`). `search_chunks.speakers` is
    0093's own write (agreed with the database session, 2026-12-26). The KG edges 0093 adds
-   reach the index's `kg_entity` rows only through `item_nodes`, which 0093 does not write.
+   reach the index's `kg_entity` rows only through `item_nodes`. Revision 1 (§4) writes one node,
+   104326 in 2419, so 2419 gains one `kg_entity` row, its fingerprint changes, and the next
+   incremental index build re-embeds 2419 alone; no separate step is needed, and no other item's
+   fingerprint moves.
 
 ## 11. After apply / deploy
 

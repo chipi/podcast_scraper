@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import create_engine, func, insert, select, update
 from sqlalchemy.engine import Engine
 
+from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
 from podcast_scraper.db.corpus_rows import item_row
 from podcast_scraper.db.schema import (
     content_items,
@@ -26,6 +27,7 @@ from podcast_scraper.db.schema import (
     insight_support,
     insights,
     item_entities,
+    item_nodes,
     item_sidecars,
     migration_receipts,
     person_roles,
@@ -100,6 +102,10 @@ EDGES = {
     "b": [("guest2", [{"role": "host"}, {"role": "guest"}])],
 }
 EDGES["u"] = EDGES["a"]
+#: The KG nodes per item, in position order: every person with a role or an edge, as the KG
+#: import writes them. Item ``b`` has none for ``host2``, whose edge 0093 adds (item 2419's shape).
+NODES = {"a": ["host", "guest"], "b": ["guest2"]}
+NODES["u"] = NODES["a"]
 #: The turns sidecar per item: ``(turn_id, voice, label, role)``.
 TURNS = {
     "a": [
@@ -273,6 +279,15 @@ def _seed(engine: Engine) -> World:
                 c.execute(
                     insert(person_roles).values(item_id=item_id, person_id=ent[who], role=role)
                 )
+            for position, who in enumerate(NODES[key]):
+                c.execute(
+                    insert(item_nodes).values(
+                        item_id=item_id,
+                        entity_id=ent[who],
+                        position=position,
+                        props={"label": next(lab for s, _n, lab in ENTITIES if s == who)},
+                    )
+                )
             for who, props in EDGES[key]:
                 c.execute(
                     insert(item_entities).values(
@@ -379,6 +394,7 @@ TABLES = [
     insight_attribution,
     person_roles,
     item_entities,
+    item_nodes,
     content_items,
 ]
 
@@ -413,6 +429,7 @@ RECEIPTS = {
     "insight_attribution": 4,
     "person_roles": 3,
     "item_entities": 4,
+    "item_nodes": 1,
     "content_items": 2,
 }
 
@@ -532,6 +549,39 @@ def test_apply_corrects_the_listed_quotes_voices_and_people(
     assert outcome.result["verify"]["ok"] is True, outcome.result["verify"]
 
 
+def _nodes(engine: Engine, item: int) -> List[Tuple[int, int, Dict[str, Any]]]:
+    with engine.connect() as c:
+        return [
+            (int(r[0]), int(r[1]), dict(r[2]))
+            for r in c.execute(
+                select(item_nodes.c.entity_id, item_nodes.c.position, item_nodes.c.props)
+                .where(item_nodes.c.item_id == item)
+                .order_by(item_nodes.c.position)
+            )
+        ]
+
+
+def test_an_added_edge_to_a_person_with_no_node_writes_the_node_first(
+    engine: Engine, migrator: Engine, tmp_path: Path
+) -> None:
+    """Item 2419's shape: the list adds ``b``'s host edge, and ``b`` has no node for the host. The
+    KG reader names each edge from the item's nodes (artifacts_from_rows.py:238), so an edge with
+    no node failed every enrichment run with a KeyError."""
+    w = _seed(engine)
+    ent, ids = w.ents, w.item_ids
+    a_before = _nodes(engine, ids["a"])
+    outcome = _run(migrator, _list(tmp_path, _doc(w)))
+    assert _nodes(engine, ids["b"]) == [
+        (ent["guest2"], 0, {"label": "Bo Park"}),
+        (ent["host2"], 1, {"label": "Ann Lee"}),
+    ]
+    assert _nodes(engine, ids["a"]) == a_before
+    assert outcome.result["counts"]["kg_persons_added"] == 1
+    with engine.connect() as c:
+        kg = kg_artifacts_from_rows(c, [ids["a"], ids["b"]])
+    assert set(kg) == {ids["a"], ids["b"]}
+
+
 def _break(engine: Engine, w: World, case: str, doc: Dict[str, Any]) -> str:
     """Put the rows or the list in the state of one refusal; returns the words it names."""
     ent, a = w.ents, w.item_ids["a"]
@@ -618,6 +668,11 @@ def _break(engine: Engine, w: World, case: str, doc: Dict[str, Any]) -> str:
                 {"item": w.items["a"], "entity": "person:other", "before": None, "after": []}
             )
             return "is not a person"
+        if case == "edge_without_node":
+            doc["contributes_to"].append(
+                {"item": w.items["a"], "entity": "person:other", "before": None, "after": []}
+            )
+            return "has no node in the item and no listed voice to name one"
     raise AssertionError(case)
 
 
@@ -637,6 +692,7 @@ def _break(engine: Engine, w: World, case: str, doc: Dict[str, Any]) -> str:
         "edge_props",
         "edge_exists",
         "edge_not_a_person",
+        "edge_without_node",
     ],
 )
 def test_an_entry_the_rules_do_not_hold_refuses_the_run_and_writes_nothing(
@@ -787,6 +843,7 @@ def test_the_derived_rows_are_the_writers_own(
     [
         ("old_role_back", "person_roles are not the listed"),
         ("edge_props_back", "contributes_to edge_props are not"),
+        ("node_gone", "has no item_nodes row"),
     ],
 )
 def test_verify_refuses_a_kg_row_that_is_not_the_lists_after_state(
@@ -800,6 +857,13 @@ def test_verify_refuses_a_kg_row_that_is_not_the_lists_after_state(
         if case == "old_role_back":
             c.execute(
                 insert(person_roles).values(item_id=a, person_id=ent["guest"], role="mentioned")
+            )
+        elif case == "node_gone":
+            b = w.item_ids["b"]
+            c.execute(
+                item_nodes.delete().where(
+                    item_nodes.c.item_id == b, item_nodes.c.entity_id == ent["host2"]
+                )
             )
         else:
             c.execute(
@@ -843,6 +907,7 @@ def _extra_receipt(engine: Engine, table: str, before: Dict[str, Any]) -> None:
         ("other_sidecar", "a sidecar receipt that is not a listed item's turns"),
         ("unlisted_chunk", "a receipt of an item the list does not name"),
         ("unlisted_role", "a person_roles receipt the list does not name"),
+        ("unlisted_node", "a item_nodes receipt the list does not name"),
     ],
 )
 def test_verify_refuses_a_receipt_the_apply_does_not_write(
@@ -865,6 +930,7 @@ def test_verify_refuses_a_receipt_the_apply_does_not_write(
             "person_roles",
             {"item_id": a, "person_id": w.ents["other"], "role": "guest"},
         ),
+        "unlisted_node": ("item_nodes", {"item_id": a, "entity_id": w.ents["other"]}),
     }
     _extra_receipt(engine, *extras[case])
     with migrator.connect() as c:

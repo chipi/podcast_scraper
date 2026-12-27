@@ -18,7 +18,8 @@ run, naming the item and why:
    a ``voice_type``;
 5. the KG rows are the listed before-state: the ``person_roles`` row to replace exists and the one
    to write does not; an edge to add does not exist and an edge to change holds the listed
-   ``edge_props``;
+   ``edge_props``; and an edge to add is to one of the item's KG nodes, or to the person of a
+   listed voice of the item, whose node the write adds;
 6. the list file is the shipped list: its counts and sha256 are :data:`EXPECTED_COUNTS` and
    :data:`EXPECTED_SHA256`.
 
@@ -27,8 +28,11 @@ The write, each row through ``ctx.rows`` (a receipt, so undo restores it): each 
 turns in the ``turns`` sidecar (label and role); the items' ``search_chunks.speakers`` with the
 chunk writer's ``range_speakers``, where they differ; the items' ``insight_attribution`` by the
 readers' rule (``first_speakers``), row by row; the ``person_roles`` rows (a role is part of the
-key, so a changed role is a delete and an insert); the ``contributes_to`` edges; and each item
-stamped. Record: ``docs/changes/0093_misattributed_quotes_listed.md``.
+key, so a changed role is a delete and an insert); the ``contributes_to`` edges, each added one
+after its person's ``item_nodes`` row when the item has none (the next position, labelled with the
+listed voice's label, as 0072 writes a node: every reader names an edge from the item's nodes,
+``artifacts_from_rows``); and each item stamped. Record:
+``docs/changes/0093_misattributed_quotes_listed.md``.
 """
 
 from __future__ import annotations
@@ -51,6 +55,7 @@ from ...db.schema import (
     insight_attribution,
     insights,
     item_entities,
+    item_nodes,
     item_sidecars,
     migration_receipts,
     person_roles,
@@ -76,6 +81,7 @@ EXPECTED_COUNTS = {
 EXPECTED_SHA256 = "27c809b6a95843e6d4b7925ee413c327b4315e488464f41f5ef8b826942ea8eb"
 EDGE = "contributes_to"
 _WRITTEN = {
+    "item_nodes",
     "evidence",
     "segments",
     "item_sidecars",
@@ -447,7 +453,29 @@ def _kg_why(conn: Connection, listed: Listed, found: Dict[str, int]) -> List[str
             why.append(f"{at}: already has a contributes_to row")
         elif e.before is not None and props != e.before:
             why.append(f"{at}: contributes_to edge_props are {props}, not the listed {e.before}")
+        if (
+            e.before is None
+            and not _has_node(conn, item, eid)
+            and _voice_label(listed, e.item, e.entity) is None
+        ):
+            why.append(f"{at}: has no node in the item and no listed voice to name one")
     return why
+
+
+def _has_node(conn: Connection, item: int, entity: int) -> bool:
+    return (
+        conn.execute(
+            select(item_nodes.c.entity_id).where(
+                item_nodes.c.item_id == item, item_nodes.c.entity_id == entity
+            )
+        ).first()
+        is not None
+    )
+
+
+def _voice_label(listed: Listed, item: str, person: str) -> Optional[str]:
+    """The label a listed voice of ``item`` gives ``person``, or ``None``."""
+    return next((v.label for v in listed.voices if v.item == item and v.person == person), None)
 
 
 def _write_voice(ctx: RowContext, item: int, v: Voice, person: int) -> int:
@@ -585,7 +613,25 @@ def _write_kg(ctx: RowContext, listed: Listed, ids: Dict[str, int], counts: Dict
         written += 1
     for e in listed.edges:
         item, eid = ids[e.item], _entity_id(ctx.conn, e.entity)
+        assert eid is not None  # rule 2: every person the list writes is a person
         key = {"item_id": item, "entity_id": eid, "role": EDGE}
+        if e.before is None and not _has_node(ctx.conn, item, eid):
+            position = ctx.conn.execute(
+                select(func.coalesce(func.max(item_nodes.c.position), -1) + 1).where(
+                    item_nodes.c.item_id == item
+                )
+            ).scalar_one()
+            ctx.rows.insert(
+                "item_nodes",
+                {
+                    "item_id": item,
+                    "entity_id": eid,
+                    "position": int(position),
+                    "props": {"label": _voice_label(listed, e.item, e.entity)},
+                },
+            )
+            counts["kg_persons_added"] += 1
+            written += 1
         if e.before is None:
             published_at, content_type = ctx.conn.execute(
                 select(content_items.c.published_at, content_items.c.content_type).where(
@@ -666,6 +712,7 @@ class MisattributedQuotesListedMigration(RowMigration):
             "attribution_changed": 0,
             "person_roles": 0,
             "edges": 0,
+            "kg_persons_added": 0,
             "refused": 0,
         }
         ids: Dict[str, int] = {}
@@ -757,6 +804,8 @@ class MisattributedQuotesListedMigration(RowMigration):
             assert eid is not None
             if _edge_props(conn, ids[e.item], eid) != e.after:
                 return False, f"{e.item} {e.entity}: contributes_to edge_props are not {e.after}"
+            if not _has_node(conn, ids[e.item], eid):
+                return False, f"{e.item} {e.entity}: the edge's person has no item_nodes row"
         for natural_id, item in sorted(ids.items()):
             if _derived_attribution(conn, item) != _stored_attribution(conn, item):
                 return False, f"{natural_id}: insight_attribution is not the readers' rule"
@@ -792,7 +841,7 @@ class MisattributedQuotesListedMigration(RowMigration):
                 return False, f"a sidecar receipt that is not a listed item's turns: {state}"
             if table in ("search_chunks", "insight_attribution") and item not in items:
                 return False, f"a receipt of an item the list does not name: {state}"
-            if table in ("person_roles", "item_entities"):
+            if table in ("person_roles", "item_entities", "item_nodes"):
                 who = state.get("person_id", state.get("entity_id"))
                 if (item, None if who is None else int(who)) not in people:
                     return False, f"a {table} receipt the list does not name: {state}"
