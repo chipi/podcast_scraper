@@ -50,8 +50,13 @@ lists, which is what the content-type seam exists to avoid.
      (`two_tier_rows.rows_by_spec`), after the item's search chunks are stored; news's part reads
      its spec in `news_index_rows_from_rows`.
 
+   Two more fields tell GI how to read a long document (Common #220): `gi_reads`, the declared
+   kinds GI extracts from, in order (unset: the item's primary text), and `gi_max_insights`, the
+   type's insight ceiling in place of the run's (unset: the run's). Common's GI reads both.
+
    A declaration that contradicts itself is refused when the type is built: a shape without kinds,
-   a kind named twice, GI served with no document, an index of an undeclared kind.
+   a kind named twice, GI served with no document, an index of an undeclared kind, GI reading no
+   kind or an undeclared one, a ceiling below 1.
 2. **Podcast and news are the first two users,** declaring what the fixed lists said: a podcast's
    timed `transcript`, replaced in place; a news article's written `article`, versioned. Both
    serve GI. A test pins that the derived lists equal the old ones.

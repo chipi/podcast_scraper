@@ -244,6 +244,12 @@ class ContentType:
     attribution: Optional[Callable[[Any, int], Optional[str]]] = None
     #: What the search index holds of its items (#2835); ``None``: only its topics' vectors.
     index_spec: Optional[IndexSpec] = None
+    #: The document kinds GI extracts from, in order (Common #220: the type names the parts GI
+    #: reads). ``None``: the item's primary text, as before.
+    gi_reads: Optional[Tuple[str, ...]] = None
+    #: The most insights GI keeps for one item of this type, in place of the run's ceiling
+    #: (Common #220). ``None``: the run's ceiling, as before.
+    gi_max_insights: Optional[int] = None
 
     def __post_init__(self) -> None:
         if self.source_kind not in SOURCE_KINDS:
@@ -274,6 +280,19 @@ class ContentType:
             raise RegistryError(
                 f"content type {self.name!r}: index_spec names document kinds it does not declare"
             )
+        if self.gi_reads is not None and (
+            not self.gi_reads
+            or len(set(self.gi_reads)) != len(self.gi_reads)
+            or not set(self.gi_reads) <= set(self.document_kinds)
+        ):
+            raise RegistryError(
+                f"content type {self.name!r}: gi_reads names no kind, a kind twice, or a kind "
+                "it does not declare"
+            )
+        if self.gi_max_insights is not None and (
+            isinstance(self.gi_max_insights, bool) or self.gi_max_insights < 1
+        ):
+            raise RegistryError(f"content type {self.name!r}: gi_max_insights is below 1")
 
 
 @dataclass(frozen=True)

@@ -131,6 +131,8 @@ The field table is the part of this page to look things up in; the fields are in
 | `serves_gi` | Whether the type's grounded insights (claims with quotes that support them) are served. |
 | `attribution` | `(connection, item id) -> entity id`: who a written item's text is by. A search hit serves it as `written_item.attributed_to`. |
 | `index_spec` | The search index. See the list below. |
+| `gi_reads` | The declared kinds GI extracts from, in order. Unset: the item's primary text. |
+| `gi_max_insights` | The most insights GI keeps for one item, in place of the run's ceiling. Unset: the run's ceiling. |
 
 `index_spec` has three fields:
 
@@ -156,6 +158,8 @@ none of a podcast's audio rows.
 | `RegistryError: ... attribution is for written text` | The type declares `attribution` but is not `written`. | Remove the hook: a timed type's segments name their speakers. |
 | `RegistryError: ... index_spec names document kinds it does not declare` | `index_spec.document_kinds` holds a kind the type lacks. | Declare it in `document_kinds`, or drop it from the spec. |
 | `RegistryError: ... names transport ..., which nothing registers` | `default_transport` names no registered transport. | Register the transport in the same `Extension`. |
+| `RegistryError: ... gi_reads names no kind, a kind twice, or a kind it does not declare` | `gi_reads` is empty, repeats a kind, or names a kind not in `document_kinds`. | Name each declared kind once. |
+| `RegistryError: ... gi_max_insights is below 1` | The ceiling is 0, negative, or a boolean. | Set a whole number of at least 1, or leave it unset. |
 | `DocumentRefused: content type ... declares no '...' documents` | A writer was given a kind the type does not declare. | Add the kind to `document_kinds`. |
 | No search hits for the type | `part` is not `ct.written_index_part`, or `searchable` is `False`. | Set both, then rebuild the index. |
 | The packaged prompt is used, not the override | The file is not at `<prompt dir>/<profile>/<name>.j2`. | Check the path against `prompt_dirs` and the prompt's name. |
