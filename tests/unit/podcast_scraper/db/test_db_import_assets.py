@@ -167,12 +167,17 @@ def test_what_cannot_be_registered_is_refused_and_listed(conn: Connection, tmp_p
 
 
 def _merge(conn: Connection, a: str, b: str, action: str = "merge") -> None:
+    """A decision of the published build (one at most: identity_builds_one_published_idx)."""
     build_id = conn.execute(
-        text(
-            "INSERT INTO corpus.identity_builds (rule_version, state) VALUES ('t', 'built') "
-            "RETURNING build_id"
-        )
-    ).scalar_one()
+        text("SELECT build_id FROM corpus.identity_builds WHERE state = 'published'")
+    ).scalar_one_or_none()
+    if build_id is None:
+        build_id = conn.execute(
+            text(
+                "INSERT INTO corpus.identity_builds (rule_version, state) VALUES ('t', 'published')"
+                " RETURNING build_id"
+            )
+        ).scalar_one()
     scope = {"person": "person", "org": "organisation"}[a.split(":")[0]]
     conn.execute(
         text(
@@ -248,6 +253,43 @@ def test_a_slug_with_no_entity_takes_the_one_entity_of_its_kind_it_was_merged_in
         "person:eve": "person_images/eva.jpg",
         "person:eva": "person_images/eva.jpg",
     }
+
+
+def _retired_merge(conn: Connection, a: str, b: str) -> None:
+    build_id = conn.execute(
+        text(
+            "INSERT INTO corpus.identity_builds (rule_version, state) VALUES ('old', 'retired') "
+            "RETURNING build_id"
+        )
+    ).scalar_one()
+    conn.execute(
+        text(
+            "INSERT INTO corpus.identity_changes (build_id, scope, action, subject_a, subject_b,"
+            " basis, decided_by, decided_at) VALUES (:b, 'person', 'merge', :x, :y, 'rule', 't',"
+            " now())"
+        ),
+        {"b": build_id, "x": a, "y": b},
+    )
+
+
+def test_a_merge_only_a_retired_build_made_steers_no_image(
+    conn: Connection, tmp_path: Path
+) -> None:
+    """A retired build's merges are ones the identity rule has since cut (batch 5 row 0k): only
+    the published build's merges name where an image with no entity belongs."""
+    root = _corpus(tmp_path, conn)
+    conn.execute(insert(entities).values([entity_row("person:holly", "Holly")]))
+    conn.execute(insert(entities).values([entity_row("person:paula", "Paula")]))
+    _file(root, "enrichments/person_images/bolly.jpg", b"bolly")
+    _retired_merge(conn, "person:bolly", "person:holly")
+    _file(root, "enrichments/person_images/pauly.jpg", b"pauly")
+    _retired_merge(conn, "person:pauly", "person:holly")
+    _merge(conn, "person:pauly", "person:paula")
+    written = import_assets(conn, root, tmp_path / "assets")
+    assert written.merged == 1
+    assert ("enrichments/person_images/bolly.jpg", "no entity person:bolly") in written.skipped
+    photos = intents.entity_assets(conn, "photo", ["person:holly", "person:paula"])
+    assert {k: v["path"] for k, v in photos.items()} == {"person:paula": "person_images/pauly.jpg"}
 
 
 def test_a_dry_run_copies_nothing_and_registers_what_the_copy_would_allow(

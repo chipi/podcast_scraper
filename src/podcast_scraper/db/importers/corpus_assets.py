@@ -45,6 +45,7 @@ from podcast_scraper.db.schema import (
     assets,
     content_items,
     entities,
+    identity_builds,
     identity_changes,
     sources,
 )
@@ -379,14 +380,19 @@ def _sidecar(path: Path) -> Optional[dict[str, Any]]:
 
 def _merged_into(conn: Connection, kind: str, natural_ids: list[str]) -> dict[str, set[int]]:
     """Each of ``natural_ids`` (written ids with no entity) to the canonical entities of ``kind``
-    its merge decisions name. A decision's direction is not fixed (either subject can be the one
-    kept), so the other subject of each is taken, and then its canonical, kept only when it is of
-    ``kind``: an org's logo never becomes a person's photo."""
+    the published identity build's merge decisions name. A retired build's merges are ones the
+    identity rule has since cut (batch 5 row 0k), so they steer nothing. A decision's direction is
+    not fixed (either subject can be the one kept), so the other subject of each is taken, and then
+    its canonical, kept only when it is of ``kind``: an org's logo never becomes a person's photo.
+    """
     if not natural_ids:
         return {}
     wanted = set(natural_ids)
     decisions = conn.execute(
-        select(identity_changes.c.subject_a, identity_changes.c.subject_b).where(
+        select(identity_changes.c.subject_a, identity_changes.c.subject_b)
+        .join(identity_builds, identity_builds.c.build_id == identity_changes.c.build_id)
+        .where(
+            identity_builds.c.state == "published",
             identity_changes.c.action == "merge",
             or_(
                 identity_changes.c.subject_a.in_(natural_ids),
