@@ -12,12 +12,14 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from podcast_scraper.db.settings import assets_root
 from podcast_scraper.rss.downloader import http_get
+from podcast_scraper.utils.corpus_walk import corpus_rglob
 from podcast_scraper.utils.path_validation import (
     resolves_under_root,
     safe_relpath_under_corpus_root,
@@ -154,10 +156,15 @@ def download_podcast_artwork(
     # The serving API mounts the corpus READ-ONLY, so a downscale it cannot find is never made
     # there: it serves the full image instead (measured on prod, 200 KB for a 320px slot). The
     # writer has write access — make both now. Best effort: a missing one only costs bytes.
+    write_small(Path(corpus_root), dest_str)
     write_thumbnail(Path(corpus_root), dest_str)
     write_medium(Path(corpus_root), dest_str)
     return rel_posix
 
+
+#: Longest edge of a queue-row cover (``size=small``): a 56 CSS px row at 3x (infra#184 item 2),
+#: where a 320px thumbnail was drawn at about 52 px.
+SMALL_MAX_PX = 168
 
 #: Longest edge of a list/card thumbnail (served by ``GET /api/app/artwork?size=thumb``).
 THUMB_MAX_PX = 320
@@ -170,7 +177,14 @@ MEDIUM_MAX_PX = 1024
 #: Every downscale of an original, each at ``corpus-art/derived/<kind>/<stem>.jpg``. A reader that
 #: screens art (the binary route's review screen, Player's guard) reads this list, so a new kind
 #: is screened once it is added here (database, 2026-12-13).
-DERIVED_ART_KINDS: Tuple[str, ...] = ("thumb", "medium")
+DERIVED_ART_KINDS: Tuple[str, ...] = ("thumb", "medium", "small")
+
+#: Each kind's longest edge.
+DERIVED_ART_MAX_PX: Dict[str, int] = {
+    "small": SMALL_MAX_PX,
+    "thumb": THUMB_MAX_PX,
+    "medium": MEDIUM_MAX_PX,
+}
 
 
 def _derived_path(corpus_root: Path, original_abs: str, kind: str) -> Path:
@@ -190,6 +204,7 @@ def _write_derived(corpus_root: Path, original_abs: str, kind: str, max_px: int)
     dst = _derived_path(corpus_root, original_abs, kind)
     if dst.is_file():
         return True
+    tmp = dst.with_name(dst.name + ".tmp")
     try:
         from PIL import Image
 
@@ -197,12 +212,16 @@ def _write_derived(corpus_root: Path, original_abs: str, kind: str, max_px: int)
         with Image.open(original_abs) as im:
             img = im.convert("RGB") if im.mode not in ("RGB", "L") else im
             img.thumbnail((max_px, max_px))
-            tmp = dst.with_name(dst.name + ".tmp")
             img.save(tmp, format="JPEG", quality=85, optimize=True)
         os.replace(tmp, dst)
         return True
     except Exception as exc:  # noqa: BLE001 - undecodable / unwritable -> the original is served
         logger.debug("%s not written for %s: %s", kind, original_abs, exc)
+        # A half-written downscale is never left where a later run or a reader could find it.
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
         return False
 
 
@@ -222,6 +241,11 @@ def write_thumbnail(corpus_root: Path, original_abs: str) -> bool:
     return _write_derived(corpus_root, original_abs, "thumb", THUMB_MAX_PX)
 
 
+def write_small(corpus_root: Path, original_abs: str) -> bool:
+    """Make the queue-row copy if it is missing (never upscaled). ``True`` when it exists."""
+    return _write_derived(corpus_root, original_abs, "small", SMALL_MAX_PX)
+
+
 def medium_path(corpus_root: Path, original_abs: str) -> Path:
     """Where the player-sized copy lives: ``corpus-art/derived/medium/<stem>.jpg``."""
     return _derived_path(corpus_root, original_abs, "medium")
@@ -230,3 +254,58 @@ def medium_path(corpus_root: Path, original_abs: str) -> Path:
 def write_medium(corpus_root: Path, original_abs: str) -> bool:
     """Make the player-sized copy if it is missing (never upscaled). ``True`` when it exists."""
     return _write_derived(corpus_root, original_abs, "medium", MEDIUM_MAX_PX)
+
+
+@dataclass
+class DownscaleCounts:
+    """What a backfill of one downscale kind saw and did over the art store."""
+
+    originals: int = 0
+    present: int = 0
+    to_write: int = 0
+    written: int = 0
+    unreadable: List[str] = field(default_factory=list)
+
+
+def stored_originals(store: Path) -> List[Path]:
+    """Every original in the art store's content-addressed tree (``<store>/sha256/``), by path."""
+    tree = Path(store) / "sha256"
+    if not tree.is_dir():
+        return []
+    return sorted(p for p in corpus_rglob(tree, "*") if p.is_file() and not p.name.endswith(".tmp"))
+
+
+def backfill_downscales(corpus_root: Path, kind: str, *, dry_run: bool) -> DownscaleCounts:
+    """Write the missing *kind* downscale of every original in the art store the readers serve
+    (:func:`art_store_dir`), each atomically; a dry run writes nothing and opens each missing
+    one's original to count what could not be written. Idempotent: a downscale present is never
+    rewritten, so a second run writes nothing."""
+    if kind not in DERIVED_ART_KINDS:
+        raise ValueError(f"downscale kind {kind!r} is not in DERIVED_ART_KINDS")
+    counts = DownscaleCounts()
+    for original in stored_originals(art_store_dir(corpus_root)):
+        counts.originals += 1
+        if _derived_path(corpus_root, str(original), kind).is_file():
+            counts.present += 1
+            continue
+        if dry_run:
+            if _decodes(original):
+                counts.to_write += 1
+            else:
+                counts.unreadable.append(str(original))
+        elif _write_derived(corpus_root, str(original), kind, DERIVED_ART_MAX_PX[kind]):
+            counts.written += 1
+        else:
+            counts.unreadable.append(str(original))
+    return counts
+
+
+def _decodes(original: Path) -> bool:
+    try:
+        from PIL import Image
+
+        with Image.open(original) as im:
+            im.load()
+        return True
+    except Exception:  # noqa: BLE001 - any decode failure: the original is served, as today
+        return False

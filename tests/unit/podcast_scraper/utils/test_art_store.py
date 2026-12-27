@@ -14,6 +14,7 @@ from podcast_scraper.utils.corpus_artwork import (
     art_ref,
     art_store_dir,
     DERIVED_ART_KINDS,
+    derived_art_path,
     medium_path,
     thumbnail_path,
 )
@@ -76,8 +77,11 @@ def test_every_downscale_is_a_kind_in_the_one_list(tmp_path: Path) -> None:
     """A reader that screens art (Player's guard, the binary route's review screen) reads
     ``DERIVED_ART_KINDS`` instead of scanning call sites (database, 2026-12-13)."""
     original = str(art_store_dir(tmp_path) / "sha256" / "ab" / "cd" / "abcd.png")
-    assert DERIVED_ART_KINDS == ("thumb", "medium")
+    assert DERIVED_ART_KINDS == ("thumb", "medium", "small")
     assert thumbnail_path(tmp_path, original) == _derived_path(tmp_path, original, "thumb")
+    assert derived_art_path(tmp_path, original, "small") == _derived_path(
+        tmp_path, original, "small"
+    )
     assert medium_path(tmp_path, original) == _derived_path(tmp_path, original, "medium")
     for kind in DERIVED_ART_KINDS:
         assert _derived_path(tmp_path, original, kind).parent.name == kind

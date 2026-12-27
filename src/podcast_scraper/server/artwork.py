@@ -6,8 +6,9 @@ is the deliberate counterpart to *bridge-never-rehost* for audio: audio is the l
 licensed product we stream from origin every play; cover art is a small promotional asset
 that every player caches, so we store it once and serve our copy, cached hard.
 
-Three sizes, all from the local original (we downscale, never upscale):
+Four sizes, all from the local original (we downscale, never upscale):
 
+- ``small`` — a ≤168px downscale for queue rows (56 CSS px at 3x, infra#184 item 2).
 - ``thumb`` — a ≤320px downscale for every list, card and tile.
 - ``medium`` — a ≤1024px downscale for the Player's hero, the lock screen and offline copies.
 - ``large`` — the original bytes. No consumer screen asks for it: originals run to 3000², which a
@@ -41,8 +42,8 @@ logger = logging.getLogger(__name__)
 def artwork_url(relpath: str | None, size: str = "thumb") -> str | None:
     """Build the consumer artwork URL for a corpus-relative art path, or ``None``.
 
-    ``size`` is ``thumb`` (lists/cards) or ``medium`` (player). Returns ``None`` when there is
-    no local art, so callers fall back to the remote feed image URL.
+    ``size`` is ``small`` (queue rows), ``thumb`` (lists/cards) or ``medium`` (player). Returns
+    ``None`` when there is no local art, so callers fall back to the remote feed image URL.
     """
     if not relpath or not str(relpath).strip():
         return None

@@ -1,5 +1,6 @@
 """CLI for the database (ADR-169): ``podcast_scraper db upgrade | status | check | import |
-import-corpus | import-assets | seed-enrichment-inputs | build-projections | check-corpus``.
+import-corpus | import-assets | seed-enrichment-inputs | build-projections | check-corpus |
+artwork-downscales``.
 
 - ``upgrade --plane P``: bring ``shared``, ``corpus`` and plane ``P``'s schema to head. The prod
   migrate step; the API never does this at start. ``--sql`` prints the SQL it would run (from the
@@ -55,6 +56,12 @@ import-corpus | import-assets | seed-enrichment-inputs | build-projections | che
   ``PASS name`` or ``FAIL name: N e.g. id, id`` (up to five ids), then ``CHECK-CORPUS: PASS`` or
   ``CHECK-CORPUS: FAIL``. Exit 0 only when every check passes, 1 on a failure or an unknown name.
   ``--list`` prints the names and reasons, with no database.
+- ``artwork-downscales --corpus DIR --kind small|thumb|medium [--dry-run]``: write the missing
+  downscale of that kind for every original in the art store the readers serve
+  (``corpus_artwork.art_store_dir``: under ``PODCAST_ASSETS_ROOT`` when it is set), each written
+  to a temp file and renamed. Prints originals seen, downscales present, written (``--dry-run``:
+  to write, nothing written) and unreadable originals, which keep being served whole. Touches no
+  database; idempotent. Exit 0 unless it fails outright.
 
 The database is ``PODCAST_DATABASE_URL`` (the migrating role in the migrate step).
 """
@@ -169,6 +176,22 @@ def parse_db_argv(argv: Sequence[str]) -> argparse.Namespace:
     )
     projections.add_argument(
         "--dry-run", action="store_true", help="Roll the transaction back; report only."
+    )
+    downscales = sub.add_parser(
+        "artwork-downscales",
+        help="Write the missing downscales of one kind for every stored cover (no database)",
+    )
+    downscales.add_argument(
+        "--corpus",
+        required=True,
+        type=Path,
+        help="The corpus (its art store, unless assets moved).",
+    )
+    downscales.add_argument(
+        "--kind", required=True, choices=("small", "thumb", "medium"), help="The downscale kind."
+    )
+    downscales.add_argument(
+        "--dry-run", action="store_true", help="Write nothing; print what a run would write."
     )
     check = sub.add_parser(
         "check-corpus", help="Check the corpus rows for consistency (read-only, one query each)"
@@ -563,6 +586,21 @@ def _check_corpus(args: argparse.Namespace, log: logging.Logger) -> int:
     return 0 if ok else 1
 
 
+def _artwork_downscales(args: argparse.Namespace, log: logging.Logger) -> int:
+    from podcast_scraper.utils import corpus_artwork
+
+    counts = corpus_artwork.backfill_downscales(args.corpus, args.kind, dry_run=args.dry_run)
+    verb = "to write" if args.dry_run else "written"
+    done = counts.to_write if args.dry_run else counts.written
+    print(
+        f"artwork-downscales {args.kind}: originals {counts.originals}, present {counts.present},"
+        f" {verb} {done}, unreadable {len(counts.unreadable)}"
+    )
+    for path in counts.unreadable[:20]:
+        print(f"  unreadable: {path}")
+    return 0
+
+
 def run_db_cli(args: argparse.Namespace, log: logging.Logger) -> int:
     """Run one ``db`` subcommand; 0 on success, 1 on error, 2 for ``status`` or ``check`` when
     behind."""
@@ -576,6 +614,7 @@ def run_db_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         "seed-enrichment-inputs": _seed_enrichment_inputs,
         "build-projections": _build_projections,
         "check-corpus": _check_corpus,
+        "artwork-downscales": _artwork_downscales,
     }
     try:
         return handlers[args.db_subcommand](args, log)
