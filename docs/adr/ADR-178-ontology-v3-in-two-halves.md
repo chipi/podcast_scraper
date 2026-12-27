@@ -38,7 +38,8 @@ The migration is the large, risky part, and news only needs the schema.
      - a character range in a named document of the item, always, with its variant for
        translations;
      - a time range only when timed (an untimed quote carries no time, never 0);
-     - an optional page and section for documents.
+     - an optional page and section for documents (`evidence.page`, at least 1, and
+       `evidence.section`, from corpus_0043; a quote read carries each only when set).
      - Untimed types write paragraph segments without times, so evidence anchors to a segment
        range for every type (DECISIONS rule 3).
    - **the item id** is read wherever `episode_id` is read for evidence, starting with the identity

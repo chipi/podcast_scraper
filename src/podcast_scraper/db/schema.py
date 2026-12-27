@@ -1229,6 +1229,10 @@ evidence = Table(
     Column("translated_from", Text, nullable=True),
     Column("char_start", Integer, nullable=True),
     Column("char_end", Integer, nullable=True),
+    # corpus_0043: where in a long written document the quote falls (ADR-178); null for podcast
+    # and news evidence.
+    Column("section", Text, nullable=True),
+    Column("page", Integer, nullable=True),
     UniqueConstraint("natural_id", name="evidence_natural_id_key"),
     ForeignKeyConstraint(
         ["item_id", "document_id"],

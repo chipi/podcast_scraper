@@ -470,6 +470,7 @@ VALUES = {
     ("evidence", "end_ms"),
     ("evidence", "end_offset"),
     ("evidence", "end_seq"),
+    ("evidence", "page"),
     ("evidence", "start_ms"),
     ("evidence", "start_offset"),
     ("evidence", "start_seq"),
