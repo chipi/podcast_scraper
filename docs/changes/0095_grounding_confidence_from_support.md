@@ -566,9 +566,12 @@ as 0089's control:
 
 So 0095's apply and undo move no projection, and the 8 tables that differ after check95's undo
 differ by rebuild alone, as on 0089. The first row's 2 tables differ before 0095 was applied, so
-they are not 0095's. Build 37 was published before this run; why it differs from a fresh build is
-not established here (sent to Ingestion, whose 0094 runs came just before). `g95` ends with 0095
-undone.
+they are not 0095's. Why they differ (Ingestion, 2026-12-27, from the code and `g95`'s build
+times): an undo drops every projections build and builds one from the undone rows
+(`upgrade/rows.py:1398`, `1453-1457`), and an apply builds none. Build 37 was built during 0094's
+undo (run 150, 00:34:44Z), and 0094's re-apply (run 151) built nothing, so 37 showed the rows
+without 0094. The 2 tables are 0094's change to the projections, recorded in 0094's §8. Build 40,
+at 0095's undo, is the first on `g95` with 0094 applied. `g95` ends with 0095 undone.
 
 **The index half on the clone: not measured.** §4 promised that on the clone the builder runs the
 rung-3 update for the 69 index rows and reads their payloads by id, after the apply and after the
