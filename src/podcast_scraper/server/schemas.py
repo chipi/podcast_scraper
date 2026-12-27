@@ -2278,6 +2278,11 @@ class McpTokenMeta(BaseModel):
     label: str = Field(description="User-chosen label (e.g. the agent name).")
     created_at: int = Field(description="Unix time created.")
     last_used_at: int | None = Field(default=None, description="Unix time last used, or null.")
+    scope: str = Field(
+        default="mcp:read",
+        description='What the token may do, space-separated: "mcp:read" or "mcp:read mcp:write".',
+    )
+    expires_at: int | None = Field(default=None, description="Unix time it expires, or null.")
 
 
 class McpTokensResponse(BaseModel):
@@ -2290,6 +2295,10 @@ class McpTokenCreate(BaseModel):
     """POST /api/app/mcp/tokens body."""
 
     label: str = Field(min_length=1, max_length=120, description="A label for the token/agent.")
+    scope: Literal["mcp:read", "mcp:read mcp:write"] = Field(
+        default="mcp:read", description="Read only (the default), or read and write."
+    )
+    expires_in_days: int = Field(default=90, ge=1, le=365, description="Days until it expires.")
 
 
 class McpTokenCreated(BaseModel):

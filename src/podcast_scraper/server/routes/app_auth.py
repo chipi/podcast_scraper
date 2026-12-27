@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 
 from podcast_scraper.extensions import run_account_created
 from podcast_scraper.server import (
+    agent_auth,
     app_access_store,
     app_account_deletion,
     app_magic_link,
@@ -137,7 +138,9 @@ def get_current_user(request: Request) -> User:
     payload = app_sessions.verify(request.cookies.get(app_sessions.SESSION_COOKIE), secret)
     if not payload:
         payload = app_sessions.verify(_bearer_token(request), secret)
-    user_id = payload.get("user_id") if payload else None
+    if not payload:
+        return _agent_user(request, data_dir)
+    user_id = payload.get("user_id")
     user = get_user(data_dir, str(user_id)) if user_id else None
     if user is None or user.disabled:
         raise HTTPException(status_code=401, detail="Not authenticated.")
@@ -148,15 +151,43 @@ def get_current_user(request: Request) -> User:
     return user
 
 
+def _agent_user(request: Request, data_dir: Path) -> User:
+    """The user whose agent token the bearer is (RFC-143 §4.1), with the write gate applied.
+
+    ``get_current_user`` runs more than once in a request that reaches it both by ``Depends`` and
+    by a direct call (``get_admin_user``); the grant is verified, gated and audited once."""
+    held_user = getattr(request.state, "app_user", None)
+    if agent_auth.agent_principal(request) is not None and isinstance(held_user, User):
+        return held_user
+    bearer = _bearer_token(request)
+    verifier = agent_auth.verifier_of(request)
+    grant = verifier(bearer) if bearer and verifier is not None else None
+    if grant is None or agent_auth.expired(grant):
+        raise HTTPException(status_code=401, detail="Not authenticated.")
+    user = get_user(data_dir, grant.user_id)
+    if user is None or user.disabled or not user.mcp_access:
+        raise HTTPException(status_code=401, detail="Not authenticated.")
+    agent_auth.check_agent_write(request, grant)
+    user = app_user_preferences.with_review_choice(data_dir, user) or user
+    request.state.app_user = user
+    request.state.agent_principal = grant
+    return user
+
+
 def get_optional_user(request: Request) -> User | None:
     """Resolve the session to a ``User``, or ``None`` when unauthenticated (no 401).
 
     For read surfaces that personalize *when* signed in but stay open otherwise (e.g. the
     discovery feed): an anonymous request simply gets the un-personalized response.
+
+    An agent's refused write is raised, not answered as anonymous: the route would otherwise
+    carry it out as a signed-out caller.
     """
     try:
         return get_current_user(request)
-    except HTTPException:
+    except HTTPException as exc:
+        if exc.detail in agent_auth.REFUSALS:
+            raise
         return None
 
 
