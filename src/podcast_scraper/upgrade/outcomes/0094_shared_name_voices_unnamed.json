@@ -32,7 +32,7 @@
  "code_sha": "a58452017798fef699e8b4ece89f83354ba461e8",
  "computed_class": "full",
  "conditions": [
-  "- **C1** The operator accepts spot check (a) as recorded, and the output of `s8_spot_0094b.py` is",
+  "- **C1** The operator accepts spot check (a) as recorded (accepted by the operator in Database's chat,",
   "- **C2** A green `make ci-fast` on the landing tree, with the cases of",
   "- **C3** The digest statement, and \u00a74's 836. The digest: met, by the gate paragraph above and the"
  ],

@@ -491,6 +491,8 @@ gate report's scoreboard is empty (`scoreboard_before` and `scoreboard_after` ar
 them. The digest shows none of the gating tables moved, the gating rows are the same on `g90` and
 `g92`, and `check-corpus` on `g90`, the clone 0091 was applied from, equals `g92`'s. The MISSED line stands until the operator accepts it.
 
+Operator accepted: 2026-12-27, in Database's chat, the MISSED line above (the step-7 before-sets, replaced by the step-8 reads).
+
 **The builder's verdict: GO WITH CONDITIONS.** Every count is §4's, the class is full, the undo and
 re-apply reconcile, and the spot checks that ran pass. The conditions:
 
@@ -533,7 +535,7 @@ C4 §8 either measures or marks "not measured" the 7 §4 rows that have no value
 
 Verdict: GO WITH CONDITIONS
 
-- **C1** The operator accepts the MISSED line above. Owed: the operator, at step 9.
+- **C1** The operator accepts the MISSED line above. Met: accepted by the operator in Database's chat, 2026-12-27.
 - **C2** A green `make ci-fast` on the landing tree, with the cases of
   `test_m0091_short_form_voices_listed.py` (35 collected at a58452017), among them
   `test_an_entry_the_rules_do_not_hold_refuses_the_run_and_writes_nothing` and
@@ -550,7 +552,7 @@ Verdict: GO WITH CONDITIONS
   in (item, document variant, seq) order, and the first 3 changed segments of each. 0091 has one
   voice, so they are its first 3 changed segments: adfree seq 37, 40 and 41.
 
-**Outcome (2026-12-27):** built from the gate on `g90` at a58452017 (clean tree; `code_digest` `1c598573bb03…`) by `scripts/measure/build_outcome.py`: `src/podcast_scraper/upgrade/outcomes/0091_short_form_voices_listed.json`, outcome 5ab9d9550dd2bac1964722430a1e828c77c228965be552fe3626aefe6ee9ede0.
+**Outcome (2026-12-27):** built from the gate on `g90` at a58452017 (clean tree; `code_digest` `1c598573bb03…`) by `scripts/measure/build_outcome.py`: `src/podcast_scraper/upgrade/outcomes/0091_short_form_voices_listed.json`, outcome 3cb251dfd963f21b92ff47baa248451f88eb1d5392a680d9e99c83444161b512 (rebuilt 2026-12-27 once the operator accepted C1; it replaces 5ab9d955).
 
 ## 9. Operator review
 

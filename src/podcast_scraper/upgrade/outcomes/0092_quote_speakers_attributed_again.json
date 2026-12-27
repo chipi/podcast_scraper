@@ -30,7 +30,7 @@
  "code_sha": "a58452017798fef699e8b4ece89f83354ba461e8",
  "computed_class": "full",
  "conditions": [
-  "- **C1** The operator accepts the MISSED line above. Owed: the operator, at step 9.",
+  "- **C1** The operator accepts the MISSED line above. Met: accepted by the operator in Database's chat, 2026-12-27.",
   "- **C2** A green `make ci-fast` on the landing tree, with the 30 cases of",
   "- **C3** The digest statement. Met: the gate paragraph above, and the gate run again at a58452017.",
   "- **C4** The 31 dropped credits listed by quote id, with the item and the reason. Met:"

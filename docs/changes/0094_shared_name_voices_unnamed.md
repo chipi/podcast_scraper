@@ -572,7 +572,8 @@ C3 §8 gains a line saying the gate was measured at code digest 3f8f8f295e29 on 
 
 Verdict: GO WITH CONDITIONS
 
-- **C1** The operator accepts spot check (a) as recorded, and the output of `s8_spot_0094b.py` is
+- **C1** The operator accepts spot check (a) as recorded (accepted by the operator in Database's chat,
+  2026-12-27), and the output of `s8_spot_0094b.py` is
   saved beside `spot_0094.json`. The output: met. `s8/spot_0094b.txt` in the ingestion session's
   scratchpad, not committed, because it holds a name. It comes from a read-only run on `g95` before
   01:21Z on 2026-12-27, after the public session's run 153, and holds the lines quoted in (a):
@@ -590,7 +591,7 @@ Verdict: GO WITH CONDITIONS
   not measured. The 356 of the kept voice SPEAKER_02 were read; 1612's other kept voices were not
   counted. A read-only count on `g95` would close it; it runs only on the operator's approval.
 
-**Outcome (2026-12-27):** built from the gate on `g94` at a58452017 (clean tree; `code_digest` `1c598573bb03…`) by `scripts/measure/build_outcome.py`: `src/podcast_scraper/upgrade/outcomes/0094_shared_name_voices_unnamed.json`, outcome f0d799d96ef077fca3bec2bef54dff0a68d4acd99596e95977df97a8fff3303c.
+**Outcome (2026-12-27):** built from the gate on `g94` at a58452017 (clean tree; `code_digest` `1c598573bb03…`) by `scripts/measure/build_outcome.py`: `src/podcast_scraper/upgrade/outcomes/0094_shared_name_voices_unnamed.json`, outcome 81ddceadb2163dd3d7e56a6025a4c19ad8b47962be27d4316c64490ac20bad0b (rebuilt 2026-12-27 once the operator accepted C1; it replaces f0d799d9).
 
 ## 9. Operator review
 

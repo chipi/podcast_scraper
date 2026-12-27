@@ -610,6 +610,8 @@ step 8, on `g92` and `g93`, and the gate's scoreboard is empty (`{}`). The step-
 `check-corpus` and the gating rows are the same before and after, and the column check shows no
 other column moved. The MISSED line stands until the operator accepts it.
 
+Operator accepted: 2026-12-27, in Database's chat, the MISSED line above (check-corpus and the gating rows at step 8, not step 7).
+
 **The builder's verdict: GO WITH CONDITIONS.** Every count is §4's, the class is full, the undo and
 re-apply reconcile, and the spot checks that ran pass, (j) with 1 of its 3 cases existing. The
 conditions:
@@ -697,7 +699,7 @@ C4 The 31 dropped credits are listed by quote id, with the item and the reason, 
 
 Verdict: GO WITH CONDITIONS
 
-- **C1** The operator accepts the MISSED line above. Owed: the operator, at step 9.
+- **C1** The operator accepts the MISSED line above. Met: accepted by the operator in Database's chat, 2026-12-27.
 - **C2** A green `make ci-fast` on the landing tree, with the 30 cases of
   `test_m0092_quote_speakers_attributed_again.py` among its passes, and the tree it ran on named.
   Owed: the database session, once on the landing tree (a58452017 or later).
@@ -709,7 +711,7 @@ Verdict: GO WITH CONDITIONS
   same for all 31: the exclusion rule (§2). Which side of the quote met the rule, and whether the
   start segment is bound, are not in the stored output; (m)'s 22 bound and 9 not are counts only.
 
-**Outcome (2026-12-27):** built from the gate on `g92` at a58452017 (clean tree; `code_digest` `1c598573bb03…`) by `scripts/measure/build_outcome.py`: `src/podcast_scraper/upgrade/outcomes/0092_quote_speakers_attributed_again.json`, outcome 719029943e3063d8b0f09fadff85754c380791c086c41a1d4a6a4903c6a2e121.
+**Outcome (2026-12-27):** built from the gate on `g92` at a58452017 (clean tree; `code_digest` `1c598573bb03…`) by `scripts/measure/build_outcome.py`: `src/podcast_scraper/upgrade/outcomes/0092_quote_speakers_attributed_again.json`, outcome 3c07447b8e19747799b30743dd149e915793a479bdaa17919cc6f358303b487e (rebuilt 2026-12-27 once the operator accepted C1; it replaces 71902994).
 
 ## 9. Operator review
 
