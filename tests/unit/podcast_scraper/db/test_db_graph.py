@@ -1267,6 +1267,29 @@ def test_carried_by_answers_for_more_ids_than_one_statement_may_bind(conn: Conne
     assert graph.carried_by(conn, asked, viewer=Viewer.ADMIN) == {"topic:other", "topic:ai"}
 
 
+def test_carried_by_asks_in_one_statement_whatever_the_number_of_ids(conn: Connection) -> None:
+    """The ids go as one array, so 70,000 of them are one statement per viewer, not four, and none
+    for no ids (item 2, batch 5: 20,000 as an IN list took 1.5 s against 1.1 s as an array)."""
+    c = Corpus(conn)
+    _review_only_topic(c)
+    asked = [f"topic:none-{i}" for i in range(70_000)] + ["topic:other", "topic:ai"]
+    seen: list[str] = []
+
+    def count(_conn: Any, _cursor: Any, statement: str, *_: Any) -> None:
+        seen.append(statement)
+
+    event.listen(conn, "before_cursor_execute", count)
+    try:
+        assert graph.carried_by(conn, asked, viewer=Viewer.PUBLIC) == {"topic:ai"}
+        assert len(seen) == 1
+        assert graph.carried_by(conn, asked, viewer=Viewer.ADMIN) == {"topic:other", "topic:ai"}
+        assert len(seen) == 2
+        assert graph.carried_by(conn, [], viewer=Viewer.PUBLIC) == set()
+        assert len(seen) == 2
+    finally:
+        event.remove(conn, "before_cursor_execute", count)
+
+
 def test_the_types_of_the_reached_entities_are_read_for_more_ids_than_one_statement_may_bind(
     conn: Connection,
 ) -> None:

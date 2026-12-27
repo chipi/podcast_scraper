@@ -231,26 +231,26 @@ def _carried(canonical_id: Any, viewer: Viewer) -> ColumnElement[bool]:
     )
 
 
-#: Ids per statement of ``carried_by`` and ``_entity_types``: Postgres binds at most 65,535
-#: parameters in one, and an enrichment output can name more ids than that (40,764 in the walk
-#: corpus's temporal_velocity), as can a walk's last step.
+#: Ids per statement of ``_entity_types``: Postgres binds at most 65,535 parameters in one, and a
+#: walk's last step can reach more entities than that.
 _CARRIED_CHUNK = 20_000
 
 
 def carried_by(conn: Connection, natural_ids: Collection[str], *, viewer: Viewer) -> set[str]:
     """Of the entities ``natural_ids``, those an item ``viewer`` sees carries (:func:`_carried`):
-    what a reader that serves an entity by its id (its photo, its logo) may show. One
-    statement per :data:`_CARRIED_CHUNK` ids."""
+    what a reader that serves an entity by its id (its photo, its logo) may show. One statement
+    whatever the number of ids, which go as one array: an enrichment output can name more than
+    the 65,535 parameters a statement binds (40,764 in the walk corpus's temporal_velocity), and
+    20,000 of them as an IN list took 1.5 s against 1.1 s as an array (rhx, 2026-12-27)."""
     wanted = sorted(set(natural_ids))
+    if not wanted:
+        return set()
     e = fk_free(entities).alias()
-    out: set[str] = set()
-    for start in range(0, len(wanted), _CARRIED_CHUNK):
-        statement = select(e.c.natural_id).where(
-            e.c.natural_id.in_(wanted[start : start + _CARRIED_CHUNK]),
-            _carried(e.c.canonical_id, viewer),
-        )
-        out.update(str(n) for n in conn.execute(statement).scalars())
-    return out
+    statement = select(e.c.natural_id).where(
+        e.c.natural_id == func.any(literal(wanted, ARRAY(Text))),
+        _carried(e.c.canonical_id, viewer),
+    )
+    return {str(n) for n in conn.execute(statement).scalars()}
 
 
 _SLUG_RUN = re.compile(r"[^a-z0-9]+")
