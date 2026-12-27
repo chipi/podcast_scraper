@@ -61,7 +61,11 @@ from podcast_scraper.db.corpus_rows import (
     source_attrs,
     source_row_for,
 )
-from podcast_scraper.db.corpus_writer import mark_has_transcript, publisher_entity_id
+from podcast_scraper.db.corpus_writer import (
+    item_written_type,
+    mark_has_transcript,
+    publisher_entity_id,
+)
 from podcast_scraper.db.importers.corpus_documents import (
     ARTICLE,
     DocumentRefused,
@@ -278,6 +282,13 @@ def _write_documents(
     if not directory.is_dir():
         return [], "", (0, 0)
     modules = (0, 0)
+    written_type = None if is_news(member.doc) else item_written_type(conn, item_id, member.doc)
+    if written_type is not None:
+        # As the pipeline's writer (corpus_writer.sync_rows): its first declared kind, cut as
+        # written text, and none of a podcast's audio rows.
+        files = transcript_files(directory, base, episode_language(dict(member.doc)))
+        kind = written_type.document_kinds[0]
+        return import_documents(conn, item_id, files, kind=kind), kind, modules
     if is_news(member.doc):
         files = transcript_files(directory, base, member.doc.get("language"))
         written = import_documents(

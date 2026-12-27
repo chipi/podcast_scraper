@@ -1200,7 +1200,7 @@ def sync_rows(
                 doc, metadata_relpath=relpath or "", has_bridge=has_bridge, translation=translation
             )
             root = _corpus_root(metadata_path, relpath) if relpath is not None else None
-            written_type = None if news else _written_type(conn, item_id, doc)
+            written_type = None if news else item_written_type(conn, item_id, doc)
             if written_type is not None:
                 synced = sync_documents(
                     conn,
@@ -1282,7 +1282,9 @@ def sync_rows(
             _release(engine, holder)
 
 
-def _written_type(conn: Connection, item_id: int, doc: Mapping[str, Any]) -> Optional[ContentType]:
+def item_written_type(
+    conn: Connection, item_id: int, doc: Mapping[str, Any]
+) -> Optional[ContentType]:
     """The item's registered type when it is a written one other than news (batch 4 A33): the
     text-in path writes its metadata episode-shaped, so its keys are a podcast's, but its body is
     its type's first declared kind, cut as written text, and it has none of a podcast's audio
