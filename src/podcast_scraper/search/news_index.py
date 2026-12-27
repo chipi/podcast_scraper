@@ -159,7 +159,7 @@ def news_topic_rows(corpus_root: Path) -> List[Dict[str, Any]]:
 
 
 def news_index_rows_from_rows(
-    conn: "Connection",
+    conn: "Connection", spec: Any = None
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """:func:`news_rows` and :func:`news_topic_rows` from the corpus rows, with no corpus dir:
     the served news items (``intents.served_news_items``, rebuilt as their metadata by
@@ -167,7 +167,11 @@ def news_index_rows_from_rows(
     paragraph: ``document_cut.paragraph_cuts``, which cuts every 11-29 snapshot body as the file
     split does) and their KG Topic nodes (``kg_nodes_from_rows``, the Topic kind alone). Through
     the same row builders, so the ids are the file build's; ``metadata_relative_path`` is empty, as
-    on every surface served from rows."""
+    on every surface served from rows.
+
+    ``spec`` is news's ``IndexSpec`` (#2835); ``None`` is the one news declares. Not
+    ``searchable``: no news row, so no hit; its paragraphs are read from its declared kinds'
+    segments only. The topics are its items' whatever it says (ADR-185)."""
     from podcast_scraper.db import intents
     from podcast_scraper.db.artifacts_from_rows import kg_nodes_from_rows
     from podcast_scraper.db.importers.corpus_documents import ARTICLE
@@ -178,20 +182,24 @@ def news_index_rows_from_rows(
         (int(r["item_id"]), doc_from_row(r))
         for r in intents.served_news_items(conn, viewer=Viewer.ADMIN)
     ]
+    searchable = True if spec is None else spec.searchable
+    kinds = (ARTICLE,) if spec is None else tuple(spec.document_kinds)
     indexed = [(row_id, doc) for row_id, doc in served if indexable(doc)]
-    whole = [row_id for row_id, doc in indexed if _whole_text(doc)]
+    whole = [row_id for row_id, doc in indexed if _whole_text(doc)] if searchable else []
     paras: Dict[int, List[str]] = {}
-    for start in range(0, len(whole), intents.MAX_KEYS):
-        chunk = whole[start : start + intents.MAX_KEYS]
-        for segment in intents.item_segments(conn, chunk, kind=ARTICLE):
-            text = str(segment["text"] or "").strip()
-            if text:
-                paras.setdefault(int(segment["item_id"]), []).append(text)
+    for kind in kinds:
+        for start in range(0, len(whole), intents.MAX_KEYS):
+            chunk = whole[start : start + intents.MAX_KEYS]
+            for segment in intents.item_segments(conn, chunk, kind=kind):
+                text = str(segment["text"] or "").strip()
+                if text:
+                    paras.setdefault(int(segment["item_id"]), []).append(text)
     topic_nodes = kg_nodes_from_rows(conn, [row_id for row_id, _doc in indexed], ["topic"])
     news: List[Dict[str, Any]] = []
     topics: List[Dict[str, Any]] = []
     for row_id, doc in indexed:
-        news.extend(_item_rows(doc, paras.get(row_id, []), ""))
+        if searchable:
+            news.extend(_item_rows(doc, paras.get(row_id, []), ""))
         topics.extend(_topic_rows(doc, {"nodes": topic_nodes.get(row_id, [])}))
     return news, topics
 
@@ -218,7 +226,9 @@ def index_news_items(run: Any) -> None:
     from podcast_scraper.search import two_tier_rows
 
     with run.engine.connect() as conn:
-        news, topics = news_index_rows_from_rows(conn)
+        news, topics = news_index_rows_from_rows(
+            conn, two_tier_rows.index_spec_of(run.content_type)
+        )
     two_tier_rows._build_news_rows(
         run.backend,
         run.lance_path,
