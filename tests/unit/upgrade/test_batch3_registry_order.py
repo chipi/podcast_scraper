@@ -40,6 +40,7 @@ PUBLIC = [
     ("0093_misattributed_quotes_listed", "2.8.43"),
     ("0094_shared_name_voices_unnamed", "2.8.44"),
     ("0095_grounding_confidence_from_support", "2.8.45"),
+    ("0096_about_edges_ranked", "2.8.46"),
 ]
 COMMON = [("0074_quotes_inside_one_turn", "2.8.24"), ("0076_turns_from_rows", "2.8.26")]
 

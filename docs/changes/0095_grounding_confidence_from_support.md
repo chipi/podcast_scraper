@@ -362,6 +362,22 @@ its hits. Common's readers of the index are not checked here.
 5. **Undo:** restores the 70 values exactly, with every digest equal to before.
 6. **Tests red then green**, written before the module.
 
+### Revision: `registry.py` registers 0096
+
+Dated: 2026-12-27T20:47Z
+
+Measured on 2026-12-27T01:22Z; this record's `touches` lists `registry.py` (the standing rule,
+0089's record), and batch 5 registers 0096 after 0095 (0068's record, revision 6, has the line,
+the integers and the landing count).
+
+- **What moves for 0095:** its code digest, as for every registered migration (`upgrade.registry`
+  is in the import closure). Its outcome is already stale (measured on `1c598573bb03`, the tree's
+  is `a77b8b971b17` before the edit), so the landing check's line for 0095 stays "the outcome is
+  stale", with a new tree digest. It is rebuilt with batch 5's outcomes, as at batch 4's landing
+  (0085's record, the 2026-12-27 outcome note).
+- **What does not:** 0095's selection, rule, counts and index step. Its plan and inputs do not
+  name 0096, and 0096 runs after it in registry order, so 0095's §4 and §7 numbers stand.
+
 ## 5. Acceptance
 
 **First read, 2026-12-26** (a fresh step-5 agent, 4 minutes, at 7523d4dbf):
@@ -451,6 +467,14 @@ MISSED: no step-5 read answered "complete"; four reads added 8, 6, 7 and 5 rows,
 
 Operator accepted: 2026-12-26 step 5 closed after four reads with all their rows added; the build
 starts (my chat).
+
+**Revision (registers 0096)'s acceptance:**
+
+Dated: 2026-12-27T20:50Z
+
+The same reader and pass as 0068's "Revision 6's acceptance" (the Ingestion session, about 15
+minutes): accept. Its digest moves; its line stays "the outcome is stale" (seen at a77b8b971b17
+before, and at 91939240516a on a copy with the edit); its §4 and §7 numbers do not depend on 0096.
 
 ## 6. Build
 

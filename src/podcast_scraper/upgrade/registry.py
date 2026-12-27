@@ -61,6 +61,7 @@ from .migrations.m0094_shared_name_voices_unnamed import SharedNameVoicesUnnamed
 from .migrations.m0095_grounding_confidence_from_support import (
     GroundingConfidenceFromSupportMigration,
 )
+from .migrations.m0096_about_edges_ranked import AboutEdgesRankedMigration
 
 # Source of truth, declared in intended apply order. 0001 migrates from FAISS when
 # present; 0002 builds natively only when 0001 left no index — together they
@@ -190,6 +191,9 @@ _MIGRATIONS: List[Migration] = [
     # 0095 sets grounding_confidence from the support rows' scores 0089 stored
     # (docs/changes/0095_grounding_confidence_from_support.md), at 2.8.45.
     GroundingConfidenceFromSupportMigration(),
+    # 0096 keeps each insight's best 2 ABOUT edges at cosine 0.25, scored, from stored vectors
+    # (docs/changes/0096_about_edges_ranked.md), at 2.8.46.
+    AboutEdgesRankedMigration(),
 ]
 
 

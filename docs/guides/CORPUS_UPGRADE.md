@@ -360,6 +360,9 @@ is the source of truth:
 - `0095_grounding_confidence_from_support` — set each grounded insight's `grounding_confidence`
   to the best score of the support rows it has now, and empty an ungrounded insight's, from the
   scores 0089 stored.
+- `0096_about_edges_ranked` — keep each insight's best 2 ABOUT edges at a cosine of 0.25 or more,
+  with the cosine as confidence, scored from the stored vectors; an insight with no current
+  vector keeps its edges.
 
 The GI v3 typed-mentions migration (`0003`) and the speaker, naming and ad-cut repairs are not
 registered here: they ship with the installed extension that owns those artifacts.

@@ -390,6 +390,46 @@ now, on `rehearsal/batch-3-lock` (the lock's own procedure run early on `rhx`).
   `test_registry_consistency.py`, `test_extension_corpus_migrations.py` (at
   `tests/unit/podcast_scraper/upgrade/`; revision 4 cited a `quality/` path that does not exist).
 
+### Revision 6: `registry.py` registers 0096
+
+Dated: 2026-12-27T20:47Z
+
+0096 (`docs/changes/0096_about_edges_ranked.md`, steps 1-6 filled, Ingestion its reviewer) is on
+`public/b5-public` unregistered, as cd6fafe0c; it registers now for batch 5 (database, my chat;
+the operator's go for the registry pin, 2026-12-27).
+
+- **The change.** One import, `from .migrations.m0096_about_edges_ranked import
+  AboutEdgesRankedMigration`, and one entry `AboutEdgesRankedMigration()` after
+  `GroundingConfidenceFromSupportMigration()`, with a comment naming the record. No other line of
+  `registry.py`.
+- **The order, integers.** 37 migrations are registered before the edit (`get_migrations()`, no
+  extension, on this tree), 38 after. 0096 is at `to_version` 2.8.46
+  (`m0096_about_edges_ranked.py:140`), strictly above 0095's 2.8.45.
+  `tests/unit/upgrade/test_batch3_registry_order.py` gains the row
+  `("0096_about_edges_ranked", "2.8.46")` in `PUBLIC` (the operator's go); its tests stay two.
+- **The landing test.** `test_every_registered_migration_under_the_regime_is_allowed_to_land`
+  refuses 9 today (0085, 0087, 0088, 0089 and 0091 to 0095, each "the outcome is stale"; run on
+  this tree before the edit). After it: 10, the same 9 and 0096 ("no gate report
+  0096_about_edges_ranked.gate.json": the check stops there, `change_gate.py:418-422`, before the
+  outcome; it is measured on `pub0096` once registered). The accepted known state, not a new
+  failure. (Corrected at acceptance: the first draft said "no shipped outcome".)
+- **Code digests move.** `upgrade.registry` is in every migration's import closure, so the tree's
+  digest moves from `a77b8b971b17` (today's, printed for 0095 by the landing check) for every
+  registered migration. 0068 is landed (`change_gate.py:473-481`: a landed record is checked on
+  its applied steps, not its digest), so the landing check does not compare its outcome
+  (`93744e5f…`, already not the tree's). (Corrected at acceptance: the first draft said 0068 is
+  before the regime; the regime starts at 0031, `config/corpus_change_gate.json:5`.) 0068's plan
+  and inputs do not
+  name 0096: no number of §4 or §7 moves.
+- **Must not move:** no migration module, no outcome file, no other registry entry,
+  `tests/unit/upgrade/test_registry_consistency.py` (the first draft named a
+  `tests/unit/podcast_scraper/upgrade/` path that does not exist, as revision 5's note on revision 4
+  did; corrected after the acceptance, path only).
+
+**After the edit (2026-12-27):** `registered 38 refusals 10`, the nine stale at tree digest
+916ce8f1e8c8 and "0096_about_edges_ranked: no gate report", as predicted with the acceptance's
+corrections. The order test, the consistency test and 0096's tests: `28 passed`.
+
 ## 5. Acceptance
 
 Dated: 2026-12-11T07:37
@@ -461,6 +501,45 @@ digest `4937406f`. Its notes: the count "12 ids today" for the landing test was 
 is the count printed on this tree before the edit); and the digest claim depends on
 `upgrade/__init__.py:30`, a `TYPE_CHECKING` import that `outcome_hook._imports` counts (it walks
 the AST), so it is true and fragile.
+
+### Revision 6's acceptance
+
+Dated: 2026-12-27T20:50Z
+
+One independent reader (the Ingestion session, also 0096's step-5 reviewer, about 15 minutes)
+read Revision 6 here and 0095's matching revision against the code at cd6fafe0c plus these two
+record edits. RECORD 0068: accept, with two corrections to Revision 6, both applied above.
+RECORD 0095: accept.
+
+Confirmed:
+
+- The class: `AboutEdgesRankedMigration` (`m0096_about_edges_ranked.py:135`), id
+  `0096_about_edges_ranked` (`:34`), `to_version` 2.8.46 (`:140`), strictly above 0095's 2.8.45
+  (`m0095_grounding_confidence_from_support.py:62`).
+- The module at cd6fafe0c is the code accepted in 0096's §5: its AST equals the reviewed file, so
+  it differs by formatting only.
+- `registry.py` ends at `GroundingConfidenceFromSupportMigration()` (`:192`), so the entry goes
+  after it.
+- The landing check (`digests.py` with no extension), on this tree before the edit: `registered
+  37 refusals 9`, the nine "the outcome is stale" lines for 0085, 0087-0089 and 0091-0095, at
+  tree digest a77b8b971b17.
+- The same check with the one import and the one entry applied to a copy of `src` at HEAD
+  (records read from this tree): `registered 38 refusals 10`. The same nine are stale at a new
+  tree digest (91939240516a on that copy; the edit as committed, with its comment, may print
+  another), plus one line for 0096.
+- 0068's shipped outcome digest is 93744e5f8d02, as stated.
+
+Corrections (applied to Revision 6):
+
+1. "0068 is before the regime (`change_gate.py:409`)" was false: `regime_from_migration` is "0031"
+   (`config/corpus_change_gate.json:5`), so 0068 is checked. Its outcome is not compared with the
+   tree's digest because its record is `status: landed` (`change_gate.py:473-481`).
+2. 0096's refusal is "no gate report 0096_about_edges_ranked.gate.json
+   (scripts/measure/corpus_change_gate.py)", not "no shipped outcome": `check_landing` stops at the
+   missing gate report (`:418-422`) before the outcome check (`:446-458`). The count of 10 stands.
+
+Not checked by the reader: the order test's run after its new row; `test_registry_consistency.py`;
+the digest of the edit as committed.
 
 ## 6. Build
 
