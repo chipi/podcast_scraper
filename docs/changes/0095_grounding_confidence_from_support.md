@@ -740,9 +740,15 @@ that step (§7, MISSED), so prod is the first place the index half is read.
    stops the step: the clone is a 2026-12-18 dump and prod has had nightlies since, so an item can
    have moved. The plain ids go to a file on the box, one per line, never into this repo.
 4. **The index step.** `python -m podcast_scraper.cli index --output-dir <corpus> --reindex-items
-   <that file>` (4e4f38eee), in the nightly's shape and with its guards (the corpus-migration
-   skill's index steps): outside the nightly window, with the nightly paused and no other index or
-   pipeline run up, so no other build writes the index at the same time. It forgets the 47 items'
+   <that file>` (4e4f38eee), as its own one-off in the nightly's index shape and with its guards
+   (the corpus-migration skill's index steps: `docker run --memory 6g --memory-swap 8g`): outside
+   the nightly window, with the nightly paused and no other index or pipeline run up, so no other
+   build writes the index at the same time. It does not run inside `pipeline-llm` under that
+   container's 2560m no-swap cap (Infra, 2026-12-27): the incremental run walks every served item
+   whatever items are named (every document's metadata, about 550 MiB on rhx, then the news build
+   and the sweep), so its memory is close to a nightly incremental index's, and whether it fits
+   2560m is not measured (operator, 2026-12-27, my chat: no measurement, its own one-off on the
+   operator's go in prod's chat). It forgets the 47 items'
    fingerprints, then runs the incremental index, which re-indexes those items from their rows with
    no new embedding. It also re-indexes any other item whose stored fingerprint differs from its
    rows', as every incremental run does. Its log line is `forgot N fingerprint(s) of 47 named
