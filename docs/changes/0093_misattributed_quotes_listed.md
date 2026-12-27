@@ -337,8 +337,9 @@ Step-8 spot checks (each can fail; each names the artefact it reads):
   or removed. Each refuses with 0 receipts.
 - (h) The apply-undo-apply drill's recorded output in §7: a hash of the three items' rows in every
   table above before; the undo restores it; a second apply gives the same after-state.
-- (i) The receipts by table in the gate's `rows_changed_by_table` equal the receipts row above
-  (2,133).
+- (i) The receipts by table in the gate's `rows_changed_by_table` equal the receipts total as §6
+  corrects it (2,210; the 2,133 predicted above missed 75 `insight_attribution` and 2
+  `person_roles` rows).
 
 At step 10, not step 8: on prod's restore, the §2 reads run again before the apply. A different
 count, credit, label or KG row reopens this section.
