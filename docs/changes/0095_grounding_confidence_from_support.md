@@ -551,8 +551,24 @@ as §4 says; the 2 more are the check's own extra runs. Nothing else in §4's le
    item 2's high-to-high one. Pass.
 9. After the dry run, no table moved. Pass.
 
-Spot check 10 also reads an index row (below). The projections control (each build's 7 tables by
-content, as 0089's) has not run yet; it waits for a free disk and a free `migrator` slot.
+Spot check 10 also reads an index row (below).
+
+**The projections control (2026-12-27 00:47Z, Public).** On `g95` after Ingestion's 0094 runs
+(0094 re-applied as run 151), as `migrator` (`control95.py`, scratchpad; output
+`control95/control95.json`). Each build's 7 tables compared by content with `build_id` left out,
+as 0089's control:
+
+| Step | Builds | Tables equal |
+| --- | --- | --- |
+| a fresh build on the same data | 37 against 38 | 5 of 7; `person_rankings` and `topic_speakers` differ |
+| 0095 applied (run 152), then a build | 38 against 39 | 7 of 7 |
+| 0095's undo (run 153), and its rebuild | 39 against 40 | 7 of 7 |
+
+So 0095's apply and undo move no projection, and the 8 tables that differ after check95's undo
+differ by rebuild alone, as on 0089. The first row's 2 tables differ before 0095 was applied, so
+they are not 0095's. Build 37 was published before this run; why it differs from a fresh build is
+not established here (sent to Ingestion, whose 0094 runs came just before). `g95` ends with 0095
+undone.
 
 **The index half on the clone: not measured.** §4 promised that on the clone the builder runs the
 rung-3 update for the 69 index rows and reads their payloads by id, after the apply and after the
