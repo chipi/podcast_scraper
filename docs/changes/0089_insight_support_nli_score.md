@@ -480,6 +480,8 @@ Verdict: GO WITH CONDITIONS
 
 **Outcome (2026-12-26, at A7's landing, with A19 and A23's KG nodes fix):** A19 (b05d6bc0e) and A23's eb8b41acf change modules in the digest closure. The gate on `g89` (0085, 0087 and 0088 applied; corpus schema 0042; GI files `/work/infra/rhx/prod-gi-20261225/corpus`) at eb8b41acf (clean tree), rolled back: `computed_class: full`, `rows_changed` 344566, only `insight_support`, `gating_moves` {}, verify ok, `code_digest` `2068a7eb0602…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`, 213.7 s. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 900c0a05abd8b19cfa4f5932b117473155ff1fd31fd3ba3b82f84b9ee282f97b. It replaces outcome ebd892f1.
 
+**Outcome (2026-12-27, at batch 4's landing, with 0091-0095):** 4e4f38eee (`index --reindex-items`, search/two_tier_rows.py and search/cli_handlers.py) and 0091-0095's registrations change modules in the digest closure. The gate on `g89` (0085, 0087 and 0088 applied; corpus schema 0042) at a58452017 (clean tree), rolled back: `computed_class: full`, `rows_changed` 344566, `gating_moves` {}, 221.5 s, `code_digest` `1c598573bb03…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ, and `clone` lost its password mask: the gate connects through Infra's pgpass file. Outcome 01431fc49878d46c3aadb033e36564669a4c4e9f41fdde9417a76c9977e9ddd6. It replaces outcome 900c0a05.
+
 ## 9. Operator review
 
 _TODO_

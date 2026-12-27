@@ -30,18 +30,18 @@
     "sidecars_read": 3960
   },
   "apply_message": "3843 reason(s) rewritten, 156 added and 365 removed in 1683 of 3960 speaker-diagnostics sidecar(s)",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/g88",
+  "clone": "postgresql+psycopg://migrator@127.0.0.1:33400/g88",
   "code": {
     "dirty": false,
-    "sha": "eb8b41acf9554db76c19bac1df1f8f37acfbedc0"
+    "sha": "a58452017798fef699e8b4ece89f83354ba461e8"
   },
-  "code_digest": "2068a7eb06026fa2a049fbb78d701d8b07c9218952ca20d54cffb117aa89482a",
+  "code_digest": "1c598573bb03bb33c045b069ff642c0245ae377cefd78a67ff45faf87f71a6b4",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-26T16:52:07Z",
+  "measured_at": "2026-12-27T01:19:12Z",
   "migration": "0088_unnamed_voice_reasons_current",
   "plan": [
     {

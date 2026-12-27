@@ -71,18 +71,18 @@
     "words_removed": 6891
   },
   "apply_message": "134 item(s) cut, as listed in 0085_asr_loops_cut.json sha256 814ad2c30203c33801dc79272be1832519eb7036185537e367421885950866ee; left as the rule still flags them: none",
-  "clone": "postgresql+psycopg://migrator:***@127.0.0.1:33400/rhx_clone_rebuild4?application_name=public-gate85",
+  "clone": "postgresql+psycopg://migrator@127.0.0.1:33400/rhx_clone_rebuild4?application_name=public-gate85",
   "code": {
     "dirty": false,
-    "sha": "eb8b41acf9554db76c19bac1df1f8f37acfbedc0"
+    "sha": "a58452017798fef699e8b4ece89f83354ba461e8"
   },
-  "code_digest": "2068a7eb06026fa2a049fbb78d701d8b07c9218952ca20d54cffb117aa89482a",
+  "code_digest": "1c598573bb03bb33c045b069ff642c0245ae377cefd78a67ff45faf87f71a6b4",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-26T16:51:50Z",
+  "measured_at": "2026-12-27T01:18:57Z",
   "migration": "0085_asr_loops_cut",
   "plan": [
     {

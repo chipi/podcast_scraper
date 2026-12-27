@@ -1259,6 +1259,8 @@ times in the treated outputs. Insight 113090's appears in neither, because it is
 
 **Outcome (2026-12-26, at A7's landing, with A19 and A23's KG nodes fix):** A7 (54b724f90, 7be94419a: corpus_0042 and m0089), A19 (b05d6bc0e: new runs write no summary.short_summary) and A23's eb8b41acf (the news items' KG nodes read in FETCHes) change modules in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at eb8b41acf (clean tree), rolled back: `rows_changed` 16625, `code_digest` `2068a7eb0602…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 5a13f6edbb4447defd9bd72dcb0aec26125261ee2ee92861212911a3adcd0bc1. It replaces outcome a94db989.
 
+**Outcome (2026-12-27, at batch 4's landing, with 0091-0095):** 4e4f38eee (`index --reindex-items`, search/two_tier_rows.py and search/cli_handlers.py) and 0091-0095's registrations change modules in the digest closure. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at a58452017 (clean tree), rolled back: `rows_changed` 16625, `code_digest` `1c598573bb03…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ, and `clone` lost its password mask: the gate connects through Infra's pgpass file. Outcome b9716e9230b0406d496ac04027bb6f814f22042731ee80285670d7e55a361f1d. It replaces outcome 5a13f6ed.
+
 ## 9. Operator review
 
 _TODO._
