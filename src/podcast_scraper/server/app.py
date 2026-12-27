@@ -16,6 +16,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.middleware.gzip import GZipMiddleware
 
 from podcast_scraper import __version__, read_hooks
 from podcast_scraper.db.intents import ScopeTooBroad
@@ -85,6 +86,18 @@ ROUTE_LATENCY_BUCKETS = (0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 6
 def _env_truthy(name: str) -> bool:
     v = os.environ.get(name, "").strip().lower()
     return v in ("1", "true", "yes", "on")
+
+
+#: Compress responses in this process, for a server with no proxy in front. Off by default: a
+#: proxy that encodes (Caddy, nginx) does it outside the Python process, which is CPU-bound.
+ENV_GZIP = "PODCAST_SERVE_GZIP"
+
+
+def _install_compression(app: FastAPI) -> None:
+    """gzip a client that accepts it, when :data:`ENV_GZIP` is set. Starlette leaves audio,
+    images, fonts, event streams, ranged (206) and already-encoded responses as they are."""
+    if _env_truthy(ENV_GZIP):
+        app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 
 def serve_feature_kwargs_from_environ() -> dict[str, bool | str | None]:
@@ -904,6 +917,8 @@ def create_app(
     # Inside the access log, which then logs a request that waited on a build once, with its whole
     # time. See build_wait.
     app.add_middleware(BuildWaitMiddleware)
+
+    _install_compression(app)
 
     # Request access log with trace correlation (ADR-119, G1). See _install_access_logging.
     _install_access_logging(app)

@@ -28,6 +28,7 @@ from fastapi.responses import JSONResponse
 from podcast_scraper.db import graph
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import graph_presets
+from podcast_scraper.server.conditional_get import none_match
 from podcast_scraper.server.viewer_access import operator_viewer
 
 router = APIRouter(tags=["graph"])
@@ -123,12 +124,6 @@ def _serve(name: str, raw: dict[str, Any], where: str, *, viewer: Viewer) -> Any
         return _unprocessable([where, field] if field else [where], str(exc))
 
 
-def _none_match(header: str, etag: str) -> bool:
-    """``If-None-Match`` names ``etag``: compared weakly (RFC 9110 §13.1.2), ``*`` matches."""
-    tags = [t.strip() for t in header.split(",") if t.strip()]
-    return "*" in tags or etag in [t[2:] if t.startswith("W/") else t for t in tags]
-
-
 @router.get("/graph/catalogue")
 def graph_catalogue(response: Response) -> dict[str, Any]:
     """What this build's graph engine serves (decision 11). The same for every revision, so it is
@@ -152,7 +147,7 @@ def graph_preset(name: str, request: Request, viewer: Viewer = Depends(operator_
     if isinstance(served, Response):
         return served
     headers = {"ETag": served.etag}
-    if _none_match(request.headers.get("if-none-match", ""), served.etag):
+    if none_match(request.headers.get("if-none-match", ""), served.etag):
         return Response(status_code=304, headers=headers)
     return JSONResponse(content=served.body, headers=headers)
 

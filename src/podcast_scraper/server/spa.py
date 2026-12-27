@@ -12,6 +12,10 @@ Replaces the bare ``StaticFiles(html=True)`` catch-all with three behaviours:
 
 A genuinely missing ASSET (a path whose last segment has a file extension) still 404s — only
 extension-less document routes fall back, so a broken ``/assets/x.js`` never masquerades as HTML.
+
+Caching is nginx's (docker/workbench/default.conf.template), for a server with nothing in front:
+Vite's content-hashed ``/assets/`` are immutable for a year; the shell and every other file are
+``no-cache``, revalidated by ETag, so a deploy shows on the next load.
 """
 
 from __future__ import annotations
@@ -24,10 +28,12 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.responses import HTMLResponse, Response
+from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
 
+from podcast_scraper.server import conditional_get
 from podcast_scraper.server.files_listener_guard import refuses_listeners
 
 # Paths that must hard-404 rather than fall back to the SPA shell — a mistyped API/internal/OG path
@@ -48,6 +54,10 @@ _PATH_KIND = {
     "storyline": "storyline",
     "theme": "theme",
 }
+
+_HASHED_PREFIX = "/assets/"
+CACHE_HASHED = "public, max-age=31536000, immutable"
+CACHE_REVALIDATE = "no-cache"
 
 
 class SpaStaticFiles(StaticFiles):
@@ -77,7 +87,7 @@ class SpaStaticFiles(StaticFiles):
             # The shell itself goes through _document_for too, so it carries the corpus path.
             index = self._index_html()
             if index is not None:
-                return HTMLResponse(await self._document_for(index, req_path, scope))
+                return self._document(await self._document_for(index, req_path, scope), scope)
         try:
             response = await super().get_response(path, scope)
         except StarletteHTTPException as exc:
@@ -85,6 +95,9 @@ class SpaStaticFiles(StaticFiles):
                 raise
             response = None
         if response is not None and response.status_code != 404:
+            # StaticFiles has already answered If-None-Match / If-Modified-Since (a 304 here).
+            hashed = req_path.startswith(_HASHED_PREFIX)
+            response.headers["Cache-Control"] = CACHE_HASHED if hashed else CACHE_REVALIDATE
             return response
 
         # API / internal / OG paths hard-404 (never the SPA shell); a missing asset (has a file
@@ -94,7 +107,18 @@ class SpaStaticFiles(StaticFiles):
         index = self._index_html()
         if index is None:
             raise StarletteHTTPException(status_code=404)
-        return HTMLResponse(await self._document_for(index, req_path, scope))
+        return self._document(await self._document_for(index, req_path, scope), scope)
+
+    @staticmethod
+    def _document(document: str, scope: Any) -> Response:
+        """The shell as served: tagged by its body (it differs per entity path and corpus), a 304
+        when the client holds it, and revalidated on every load."""
+        return conditional_get.respond(
+            Headers(scope=scope).get("if-none-match", ""),
+            document.encode("utf-8"),
+            media_type="text/html; charset=utf-8",
+            headers={"Cache-Control": CACHE_REVALIDATE},
+        )
 
     async def _document_for(self, index: str, req_path: str, scope: Any) -> str:
         """index.html with the server's corpus path, plus OG tags for a shareable entity path."""

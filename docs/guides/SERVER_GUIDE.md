@@ -199,9 +199,25 @@ the extension's to document and are not part of this guide or of public's API. P
 ### Static file mounting
 
 When a built SPA exists at `web/workbench/dist/`, `create_app` mounts
-it at `/` via `StaticFiles(directory=..., html=True)`.
-Pass `--no-static` (or `static_dir=False` in code) to skip mounting and
+it at `/` with `server.spa.SpaStaticFiles`, a `StaticFiles` that falls back to `index.html` for
+client routes. Pass `--no-static` (or `static_dir=False` in code) to skip mounting and
 run the API standalone.
+
+The mount caches as the Workbench's nginx does, so a server with nothing in front behaves the
+same:
+
+- `/assets/` (Vite's content-hashed files): `Cache-Control: public, max-age=31536000, immutable`.
+- The shell (`/`, `/index.html` and every client route) and every other file: `no-cache`, with an
+  ETag. A client that sends the ETag back in `If-None-Match` gets `304 Not Modified`, so a deploy
+  shows on the next load.
+
+Routes that answer conditional reads share `server.conditional_get`: `none_match` compares an
+`If-None-Match` header with an ETag, and `respond` tags a body and answers a match with a 304.
+
+Compression is off by default: a proxy in front (Caddy, nginx) compresses outside the Python
+process. Set `PODCAST_SERVE_GZIP=1` to gzip responses of 1 KiB or more in the server itself.
+Starlette's `GZipMiddleware` leaves audio, images, fonts, event streams, ranged (206) and
+already-encoded responses as they are.
 
 ### CORS
 
@@ -327,6 +343,7 @@ documented with that extension.
 | `PODCAST_SERVE_APP_ONLY`, `PODCAST_SERVE_OPERATOR_PUBLIC` | Serve postures ([Serve postures](#serve-postures)). |
 | `PODCAST_SERVE_CORS_ORIGINS` | Comma-separated web origins trusted for credentialed calls ([CORS](#cors)). |
 | `PODCAST_SERVE_WARM_SEARCH` | Set to `0` to skip the best-effort search warm-up at startup. |
+| `PODCAST_SERVE_GZIP` | Set to `1` to gzip responses in the server, for a deployment with no proxy in front ([Static file mounting](#static-file-mounting)). Off by default. |
 | `PODCAST_SERVE_WORKERS` | Default for `--workers`. |
 | `PODCAST_SCHEDULER_TZ` | Timezone for the in-process feed-sweep scheduler (#708). Defaults to `TZ` env, then `UTC`. |
 | `PODCAST_CORPUS_SERVED_FROM_ROWS` | `1` once the corpus is served from its rows (the cut-over). `serve` then starts without the `--output-dir` directory, a `path=` naming the root passes the gate with it absent, and the caches keyed on `perf_cache.corpus_mtime` key on the catalog's row token. With it on, the corpus readers that have a file path read rows instead. Off, the server reads files, and the listener postures refuse corpus content to non-admins ([Serve postures](#serve-postures)). |
