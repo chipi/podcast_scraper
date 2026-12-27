@@ -543,6 +543,17 @@ the apply and 63 after the undo, counting only the apply and the undo. The dry r
 refused second apply each write a run row too. The apply's and the undo's own rows are +1 each,
 as §4 says; the 2 more are the check's own extra runs. Nothing else in §4's ledger rows differs.
 
+Operator accepted: 2026-12-27 `migration_runs` +4 against §4's +2, the dry run's and the refused
+second apply's run rows as the cause (my chat).
+
+Operator accepted: 2026-12-27 the 7 projection tables and `projection_builds` differing by digest
+after the undo, the undo's rebuild as the cause, with the projections control below (0095's apply
+and undo move none of the 7 by content) (my chat).
+
+Operator accepted: 2026-12-27 bar 6's red artefact as the recorded red run (`red95.log`,
+ImportError on the module) in place of §4's test commit before the module's, because the commit
+hook refuses a test file that cannot be collected (§6) (my chat).
+
 **The spot checks answered by the same run:**
 
 1. `insight:0e8824891d9e34d8` is NULL after the apply, `grounded` still false. Pass.
@@ -581,6 +592,46 @@ undo (run 150, 00:34:44Z), and 0094's re-apply (run 151) built nothing, so 37 sh
 without 0094. The 2 tables are 0094's change to the projections, recorded in 0094's §8. Build 40,
 at 0095's undo, is the first on `g95` with 0094 applied. `g95` ends with 0095 undone.
 
+**The reads while applied (2026-12-27, Public; the step-8 reviewer's C1).** A second apply and
+undo on `g95` (apply run 155, undo run 156, both ok, 70 receipts), as `migrator`, with the reads
+made while 0095 was applied (`check96.py`, scratchpad; output `check96/check96.json`). The reads
+alone were tried first as `corpus_ro` (Infra's own pgpass file), with no write:
+
+| §4 row | Measured | §4 |
+| --- | --- | --- |
+| bar 4's band half: (band before, band after) per insight at its file's floor, Common's `band()` | 70 of 70 equal the list's pairs; 44 change band | 70 equal; 44 change, 26 keep |
+| bar 1's integers: `after < before` on the 69 | 69 | 69 |
+| bar 1's integers: the 69's after range | [0.75, 0.95] | [0.75, 0.95] |
+| the GI artifact rebuilt from rows (`gi_artifacts_from_rows`, admin, all insights), the 47 items' before against after | 70 insight nodes differ, all 70 in the list and only in `grounding_confidence`; 0 other nodes or edges, 0 items with any other change | 70 nodes, 0 others |
+| the same, after the undo against before | 47 of 47 items equal | equal |
+| a served read through the graph (`graph.slice_items`, the node built at `db/graph.py:1912`), `insight:00411ebdcada2a99` | 0.94 before, 0.91 after; the list's `after` 0.91 | the list's `after` |
+| explore's bound at 0.80: of the 69, kept before and not after | 10, the same ids as the list's `explore_dropped_at` | 10 |
+| explore's bound at 0.90 | 38 (57 kept before, 19 after) | 25 |
+
+The API's insight model (`server/schemas.py:480`) is built from the GI artifact the row above
+rebuilds (`server/app_moments.py:275`, through an extension's `insights_from_gi`), so its input is
+measured; the model itself is not built here, because its builder is the extension's.
+
+**Explore at 0.90 differs from §4: 38, not 25.** §4's 25 and the list's `explore_dropped_at` at
+0.90 were counted with the threshold bound as `double`, as explore bound it on `g90` (§4: "a stored
+0.90 widens to 0.8999999762 and is below 0.90"). The code under this gate carries A43's fix,
+which casts the bound to `real` (`db/intents_explore.py:216-219`), so a stored 0.90 now passes a
+0.90 bound. Measured with the shipped expression: 57 of the 69 kept at 0.90 before (§4's "57 by a
+`real` reading"), 19 after, so 38 drop out. At 0.80 the two readings agree, and the 10 equal the
+list by id.
+
+Operator accepted: 2026-12-27 explore's 38 at 0.90 against §4's 25, A43's `real` bound as the
+cause; the list's `explore_dropped_at` stays the `double` reading it was frozen with (my chat).
+
+**The items, for §10 (`0095_grounding_confidence_from_support.index_items.json`).** The same read
+gives each of the 70 insights' item, as `outcome_hook.plan_key` (the sha256 of the item's natural
+id, never the id). The 70 are in 47 items. The 69 with an index row are in 46 of them. The
+ungrounded `insight:0e8824891d9e34d8` is the only changed insight of its item, so its item is the
+47th. It had no index row before (the list's `index_row` false) and has no supporting quote, so it
+emits none after; whether its item's index rows are untouched is not read, since the index half is
+not measured on the clone. §10 re-indexes all 47. m0095 does not read this file, so the code digest
+does not move.
+
 **The index half on the clone: not measured.** §4 promised that on the clone the builder runs the
 rung-3 update for the 69 index rows and reads their payloads by id, after the apply and after the
 undo. No entry point for that existed (the fingerprint does not hash the value, and the only way
@@ -613,7 +664,29 @@ _TODO_
 
 ## 10. Before apply / deploy
 
-_TODO_
+The prod apply runs alone, after 0094, on the operator's go in prod's chat. After it, one run step
+updates the search index's rows of the changed insights (ladder rung 3). The clone did not measure
+that step (§7, MISSED), so prod is the first place the index half is read.
+
+1. **Apply.** `upgrade run` with 0095 alone pending (the outcome hook's exits apply). Expected:
+   70 receipts, `lowered` 69, `emptied` 1, verify ok.
+2. **The items, derived on prod and compared.** Read-only: the items of the 70 insight ids in
+   the list (`insights` joined to `content_items` on `item_id`, their `natural_id`). Hash each with
+   `outcome_hook.plan_key` and compare the set with `index_items.json`'s 47 `items`. Any difference
+   stops the step: the clone is a 2026-12-18 dump and prod has had nightlies since, so an item can
+   have moved. The plain ids go to a file on the box, one per line, never into this repo.
+3. **The index step.** `python -m podcast_scraper.cli index --output-dir <corpus> --reindex-items
+   <that file>` (4e4f38eee), in the nightly's shape (the corpus-migration skill's index steps). It
+   forgets the 47 items' fingerprints, then runs the incremental index, which re-indexes exactly
+   those items from their rows with no new embedding. Its log line `forgot N fingerprint(s) of 47
+   named item(s)` must have N = 47: a smaller N means items with no fingerprint for the build's
+   model, which the run would not re-index. Stop and send the log to the owner.
+4. **The read-back.** For each of the 69 insights with an index row, read its row in the index's
+   `insights` table by id: `confidence` equals the list's `after` (as `real`). The ungrounded
+   `insight:0e8824891d9e34d8` has no row. Population 69, mismatches 0. Then 10 rows of untouched
+   insights in the same items, read by id: `confidence` equals their stored value.
+5. **The undo, if needed.** m0095's undo restores the 70 values from the receipts, then steps 2 to
+   4 again, with step 4 read against the list's `before`.
 
 ## 11. After apply / deploy
 
