@@ -517,6 +517,162 @@ not checked by item id.
 
 **Next:** 0093 is applied for real on `g94`, a copy of `g93`; 0094's gate then runs on `g94`.
 
+## 8. Verdict
+
+Dated: 2026-12-27T01:08Z
+
+**`make ci-fast`.** Owed. Database runs it once on the landing tree of `public/b4-land-0095`, as for
+A7 (database session, 2026-12-27), and its line goes here as a condition.
+
+Review budget: minutes 5, tokens 60000
+
+**The builder's evidence (ingestion, 2026-12-26 to 27).** Scripts in the ingestion session's
+scratchpad, `item82/`. Each reads as `migrator` with the password from libpq's pgpass by path, and
+the URL carries none.
+
+- **The real apply on `g94`** (a copy of `g93`, `apply_0093_g94.py`), run 140,
+  21:24:06-21:24:11Z: ok, 2,210 receipts, verify ok. The counts are the gate's (§7).
+- **Every table, `g93` against `g94`** (`s8_digest.py`, 83 tables, the 4 ledger tables apart).
+  Only `content_items`, `evidence`, `insight_attribution`, `item_entities`, `item_sidecars`,
+  `person_roles`, `search_chunks` and `segments` (and its partitions) differ. `embeddings`,
+  `insights`, `insight_support`, `insight_mentions`, `entities`, the `identity_*` and `cluster_*`
+  tables and every projection table are equal.
+- **Column by column** (`s8_cols.py`, `g94` against `g90`, with 0091 to 0093): PASS. Every
+  changed row is a receipt of 0091 to 0093, and it differs only in the columns they write. With
+  0093's share given as the total less 0091's and 0092's:
+  - `segments`: 47,748 rows (1,828), in `speaker_id`, `speaker_label` and `speaker_role`;
+  - `evidence`: 1,706 (129), in `speaker_id`;
+  - `search_chunks`: 1,279 (88), in `speakers`;
+  - `content_items`: 39 (3), in `updated_at`;
+  - `item_sidecars`: 2, in `body` and `updated_at`;
+  - `insight_attribution`: 1,096 added and 75 removed (75 and 75);
+  - `person_roles`: 3 added and 2 removed;
+  - `item_entities`: 3 added and 2 changed in `edge_props`.
+
+  No item outside the 39 differs in these tables. The allowed columns are the union over 0091 to
+  0093, so on this clone 0092's rows are held only to that union; `g93`'s check holds them to
+  `speaker_id`. This is §4's "every other voice's segments in the three items, and every segment
+  column not named above"
+- **The gating rows** (0072's `scoreboard_rows.sql`, `s8_score.py`): the same on `g90`, `g92`, `g93`, `g94`
+  and `g95`:
+  - insights 177,077;
+  - S1 23,966;
+  - S1n 0;
+  - S1c 3,130;
+  - S2 unknown / unidentified / commercial / `<none>` 23,966 / 16,127 / 67 / 3,130;
+  - S12 0.
+
+  0091 to 0094 move none of them. §4's numbers, from 0092's record on `rhx_clone_rebuild4` before
+  0085 to 0089, are insights 177,079, S1 23,967 and S1c 0, with no `<none>` row. Those differences
+  are already present on `g90`. The 3,130 in S1c and in `<none>` equals 0087's `rows_changed`
+  (3,130 insights made not surfaceable); that 0087 is their cause is not traced row by row
+- **`check-corpus`** (`s8_cc.py`, the 37 checks): the same result for every check on `g93` and
+  `g94`. Failing on both: `natural_id_refs` 387 and `news_publisher_ids` 160. §4's before set,
+  from 0092's record, has `natural_id_refs` 377, measured on `rhx_clone_rebuild4` before 0085 to
+  0089. On `g90`, which has 0085 to 0089 applied, it is already 387. So the 10 come before 0091,
+  and nothing in 0091 to 0094 moves them (database session, 2026-12-26).
+- **The after-state** (`s8_after.py`, `g93` against `g94`, through `intents.item_segments`, raw and
+  adfree): 3,108 segment rows on each side. Of these, `speaker` changed in 1,828, `speaker_label`
+  in 1,542 (770 + 772) and `speaker_role` in 772. No text changed and 3 voices changed. 88 chunks
+  and 129 quotes changed speaker, and `updated_at` moved for exactly the 3 items.
+- **The second apply, undo and re-apply on `g94`:**
+  - run 142, 2026-12-27T00:15:50Z: refused, "0093_misattributed_quotes_listed is applied already";
+  - run 143, undo: ok, 2,210 receipts. Against `g93`'s digest only the 8 projection tables differ.
+    They were rebuilt by the undo (`upgrade/rows.py:1398`, `:1453-1457`) as build 36, at 00:15:52Z;
+  - run 144, re-apply, 00:20:48Z: ok, 2,210 receipts, the same counts (quotes 126 and 3
+    uncredited, segments 1,828, turns 57, chunks 88, attribution changed 75, `person_roles` 3,
+    edges 5, refused 0) and verify. Against `g94`'s digest before the undo, `content_items`,
+    `item_sidecars` and the 8 projection tables differ;
+  - `content_items` and `item_sidecars` (`s8_stamps.py`, against `g90`):
+    - no row outside the receipts differs, and every row with a new `updated_at` is a receipt's:
+      39 `content_items` rows (1 + 35 + 3) and 2 `item_sidecars` rows;
+    - the two sidecar bodies differ from `g90`'s, which is 0093's turns write;
+    - apply runs 140 and 144 name the same rows, 3 and 2, and their `after` states without
+      `updated_at` are equal.
+
+    PASS.
+- **Projections** (`s8_proj.py` on `g94`; Database's ask). Build 36 holds the rows without 0093.
+  Against a fresh build (37; the only input that differs is `corpus_revision`), compared by content
+  with `build_id` left out:
+  - `entity_item_counts` differs by content, at 112,329 rows on both;
+  - `entity_type_counts` goes from 117,309 to 117,310 rows, `entity_weeks` from 149,923 to 149,924,
+    `person_rankings` from 2,858 to 2,859 and `topic_speakers` from 66,732 to 66,761;
+  - `cluster_reach` and `topic_relations` are equal.
+
+  0093 moves projection content in those five tables, from its edges and roles.
+- **Disjointness** (`disjoint_g95.py`): 0093's 2,210 receipts and 3 items share no row and no item
+  with 0091, 0092 or 0094. `DISJOINT: PASS`. This closes §7's "whether either wrote a row of
+  0093's three items was not checked by item id".
+- **The ledger on `g94`** (`s8_ledger_runs.py`): 136 (0091), 138 (0092), 140 apply ok, 142 apply
+  refused, 143 undo ok, 144 apply ok, and no lease. Step 8 added 142 to 144.
+
+**§4's spot checks** (`s8_spot_0093.py` on `g94` after the re-apply, and `g93` for (e)'s unchanged
+chunks). The excerpts are in the scratchpad (`s8/spot_0093_excerpts.txt`), not here, because they
+hold names.
+
+- (a) PASS: segments 2754 (8262, 13) and (8262, 574) and 2736 (8208, 0) and (8208, 479) carry the
+  guest's label and person, with role `guest`. 2419 (7257, 0) and (7257, 459) carry 104326. Turns
+  2754 `t0001` and `t0111` and 2736 `t0000` carry the guest's label and role `guest`. 2736 `t0000`
+  spans segments 0 to 499, the one-turn sidecar of Not covered, and the write reached it.
+- (b) PASS: for 2754 and 2736, the first, the middle and the last two credited quotes of
+  `list_by_id.tsv`, and 2419's one quote, carry the listed person.
+- (c) PASS: the 3 uncredited quotes have no speaker, and the 3 UNCLEAR quotes still read 11.
+- (d) PASS:
+  - `person_roles` holds (2754, 5091, guest), (2736, 50958, guest) and (2419, 104326, host), and no
+    `mentioned` row for the first two;
+  - the `contributes_to` edges carry `kg_rows.tsv`'s `edge_props`;
+  - the gate shows `person_roles` 5 and `item_entities` 5. §4 (d) says `person_roles` 3; §6's
+    correction makes it 5, because a role change is a delete and an insert.
+- (e) PASS: the 9 listed chunks equal `chunks_rewritten.tsv`'s after column. 216366, 215763 and
+  206205 are not in the file and equal their values on `g93`.
+- (f) PASS: the 75 insights of `attribution_changed.tsv` are attributed to their `person_after`
+  only. Verify checks every attribution row of the three items against `first_speakers`.
+- (g) The cases of `tests/integration/upgrade/test_m0093_misattributed_quotes_listed.py`: a span out
+  of the voice, a second label, and the four selections that are not the list. Their result is in
+  the ci-fast log (owed above). They were not run on a clone.
+- (h) PASS: the undo restored `g93`'s state, the projections apart, and the re-apply wrote the same
+  rows (above).
+- (i) PASS: the gate's `rows_changed_by_table` sums to 2,210, equal to the receipts. §4 (i) says
+  2,133; §6's correction makes it 2,210.
+
+**The builder's verdict: GO WITH CONDITIONS.** Every count is §4's with §6's corrections, the class
+is full, the undo and re-apply reconcile, and the spot checks that ran pass. The condition:
+
+- **C1** A green `make ci-fast` on the landing tree, from Database, with the test cases above among
+  its passes.
+
+## 9. Operator review
+
+_TODO_
+
+## 10. Before apply / deploy
+
+1. Prod applies 0093 in registry order (2.8.43, after 0092), as `migrator`, on the operator's go in
+   the acting session's chat. Before it, the §2 reads run again on prod's restore. A different
+   count, credit, label or KG row reopens §4.
+2. Projections: 0093 moves `entity_item_counts`, `entity_type_counts`, `entity_weeks`,
+   `person_rankings` and `topic_speakers` (§8). The deploy builds them once, after the last
+   migration (A30 in `docs/wip/batch4-plan-20261225.md`, the database repo, checked as published),
+   as 0087's §10 step 5 (`docs/changes/0087_unquoted_insights_not_surfaceable.md`, "10. Before
+   apply / deploy").
+3. Search index: no step. `_episode_fingerprint` (`search/two_tier_indexer.py:285`) hashes each
+   row's id and text, and 0093 changes no text. No LanceDB row holds a speaker, because
+   `_episode_documents` (`:725-757`) sets none and the aux table has no speaker column. A quote's
+   `speaker_id` reaches only `search/metadata.json`, through Common's `index_rows_db.py`. That
+   file's two readers, the chunk-offset verifier and the interest index, read no speaker, and it is
+   rewritten whole by every build that writes (`two_tier_indexer.py:1173-1175`). Which rows the
+   index holds does not depend on a speaker (`db/graph.py:515-541`). `search_chunks.speakers` is
+   0093's own write (agreed with the database session, 2026-12-26). The KG edges 0093 adds
+   reach the index's `kg_entity` rows only through `item_nodes`, which 0093 does not write.
+
+## 11. After apply / deploy
+
+_TODO_
+
+## 12. Retrospective
+
+_TODO_
+
 ## Not covered
 
 - Prod: every number is the clone's.
@@ -530,3 +686,4 @@ not checked by item id.
 - `speaker_diagnostics` keeps the naming stage's trace (decision 10).
 - 2736's `turns` sidecar holds one turn for the whole episode: a turns defect of its own.
 - The reader read text, not audio.
+- §4's negative controls (g) ran on the integration test's seeded corpus, not on a clone (§8).

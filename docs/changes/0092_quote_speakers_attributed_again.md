@@ -484,6 +484,172 @@ whose `speakers` after differ from the file's. PASS.
 
 **Next:** 0093's gate runs on `g93`.
 
+## 8. Verdict
+
+Dated: 2026-12-27T01:08Z
+
+**`make ci-fast`.** Owed. Database runs it once on the landing tree of `public/b4-land-0095`, as for
+A7 (database session, 2026-12-27), and its line goes here as a condition.
+
+Review budget: minutes 5, tokens 60000
+
+**The builder's evidence (ingestion, 2026-12-26 to 27).** Scripts in the ingestion session's
+scratchpad, `item82/`. Each reads as `migrator` with the password from libpq's pgpass by path, and
+the URL carries none.
+
+- **The real apply on `g93`** (a copy of `g92`, `apply_0092_g93.py`), run 138,
+  21:18:28-21:19:24Z: ok, 49,594 receipts, verify ok. The counts are the gate's (§7).
+- **Every table, `g92` against `g93`** (`s8_digest.py`, 83 tables, the 4 ledger tables apart).
+  Only `content_items`, `evidence`, `insight_attribution`, `search_chunks` and `segments` (and its
+  partitions) differ. `embeddings`, `insights`, `insight_support`, `insight_mentions`, `entities`,
+  `item_entities`, `person_roles`, every sidecar, the `identity_*` and `cluster_*` tables and every
+  projection table are equal.
+- **Column by column** (`s8_cols.py`, `g93` against `g90`, with 0091 and 0092): PASS. Every
+  changed row is a receipt of 0091 or 0092, and it differs only in the column the migration
+  writes:
+  - `evidence`: 1,577 rows, in `speaker_id`;
+  - `segments`: 45,920 rows (45,770 + 0091's 150), in `speaker_id`;
+  - `search_chunks`: 1,191 rows, in `speakers`;
+  - `content_items`: 36 rows, in `updated_at`;
+  - `insight_attribution`: 1,021 rows added, 0 removed.
+
+  No item outside the 36 differs in these tables. This is §4's "every `evidence` column other than
+  `speaker_id`, every `search_chunks` column other than `speakers`, every `content_items` column
+  other than `updated_at`", and "every segment label, `voice_type`, `speaker_role`, text and time".
+- **The gating rows** (0072's `scoreboard_rows.sql`, `s8_score.py`, read-only, about 40 s a clone): the same on `g90`, `g92`, `g93`, `g94`
+  and `g95`:
+  - insights 177,077;
+  - S1 23,966;
+  - S1n 0;
+  - S1c 3,130;
+  - S2 unknown / unidentified / commercial / `<none>` 23,966 / 16,127 / 67 / 3,130;
+  - S12 0.
+
+  0091 to 0094 move none of them. §4's numbers, from 0092's record on `rhx_clone_rebuild4` before
+  0085 to 0089, are insights 177,079, S1 23,967 and S1c 0, with no `<none>` row. Those differences
+  are already present on `g90`. The 3,130 in S1c and in `<none>` equals 0087's `rows_changed`
+  (3,130 insights made not surfaceable); that 0087 is their cause is not traced row by row.
+- **`check-corpus`** (`s8_cc.py`, the 37 checks): the same result for every check on `g92` and
+  `g93`. Failing on both: `natural_id_refs` 387 and `news_publisher_ids` 160. §4's before set has
+  `natural_id_refs` 377, measured on `rhx_clone_rebuild4` before 0085 to 0089. On `g90`, which has
+  0085 to 0089 applied, it is already 387. So the 10 come before 0091, and nothing in 0091 to 0094
+  moves them (database session, 2026-12-26).
+- **The after-state** (`s8_after.py`, `g92` against `g93`, through `intents.item_segments`, raw and
+  adfree): 67,779 segment rows on each side. Of these, 45,770 changed, in `speaker` only. No text
+  changed. 72 (item, label) voices changed, which is §4's 75 voices less the 3 item-entity pairs
+  whose two voices share one label. 1,191 chunks and 1,577 quotes changed speaker, and
+  `updated_at` moved for exactly the 35 items.
+- **The second apply, undo and re-apply on `g93`:**
+  - runs 140 (2026-12-26T22:02:26Z, a runner stopped for Robotics lab's measurement) and 141
+    (2026-12-27T00:04:48Z): each refused, "0092_quote_speakers_attributed_again is applied
+    already";
+  - run 142, undo: ok, 49,594 receipts. Against `g92`'s digest only the 8 projection tables differ.
+    They were rebuilt by the undo (`upgrade/rows.py:1398`, `:1453-1457`) as build 36, at 00:05:08Z;
+  - run 143, re-apply, 00:09:55Z: ok, 49,594 receipts, the same counts (quotes 1,577, segments
+    45,770, chunks 1,191, attribution added 1,021, refused 0) and verify. Against `g93`'s digest
+    before the undo, `content_items` and the 8 projection tables differ;
+  - `content_items` (`s8_stamps.py`, against `g90`): no row outside 0091's and 0092's receipts
+    differs, and the 36 rows with a new `updated_at` are their receipts' (1 + 35). Apply runs 138
+    and 143 name the same 35 rows, and their `after` states without `updated_at` are equal. PASS.
+- **Projections** (`s8_proj.py` on `g93`; Database's ask). Build 36 holds the rows without 0092.
+  Against a fresh build (37; the only input that differs is `corpus_revision`), compared by content
+  with `build_id` left out:
+  - `person_rankings` goes from 2,832 to 2,858 rows and `topic_speakers` from 66,110 to 66,732;
+  - `entity_item_counts`, `entity_type_counts`, `entity_weeks`, `cluster_reach` and
+    `topic_relations` are equal.
+
+  0092 moves projection content in those two tables. §3 said "rebuilt at the next projections
+  build", and Not covered said the after-numbers were not predicted. Those are the numbers.
+- **Disjointness** (`disjoint_g95.py`): 0092's 49,594 receipts and 35 items share no row and no item
+  with 0091, 0093 or 0094. `DISJOINT: PASS`.
+- **The ledger on `g93`** (`s8_ledger_runs.py`): 136 (0091), 138 apply ok, 140 and 141 apply
+  refused, 142 undo ok, 143 apply ok, and no lease. Step 8 added 140 to 143.
+
+**§4's spot checks** (`s8_spot_0092.py` on `g93`, after the re-apply, and `g92` for (o)'s unchanged
+chunk). The excerpts are in the scratchpad (`s8/spot_0092_excerpts.txt`), not here, because they
+hold names.
+
+- (a) PASS: the 10 quotes of `spot_a.tsv` carry `predicted_entity_id`, start at its `start_seq`, and
+  the start segment is bound to the same person, with that person's label. The marker before the
+  turn is in the excerpt for 2 of the 10 (items 429 and 435), and it names the person. For the other
+  8 the 2-segment window falls inside the voice's own run, so the marker before the turn was not
+  read.
+- (b) PASS: of the 35 items' 1,964 quotes, 387 are not listed: the 31 dropped and 356 others. All
+  387 have no speaker.
+- (c), (d), (p): the cases of `tests/integration/upgrade/test_m0092_quote_speakers_attributed_again.py`
+  on its seeded corpus: the start label (c), the three selections that are not the list (d), and an
+  excluded quote added (p). Each refuses with 0 receipts. Their result is in the ci-fast log (owed
+  above). They were not run on a clone.
+- (e) PASS: the undo restored `g92`'s state, the projections apart, and the re-apply wrote the same
+  rows (above).
+- (f) PASS: the stored `insight_attribution` of the 35 items is 1,021 rows, equal to
+  `attribution_after.tsv` row for row, and verify checks it against `first_speakers` on both apply
+  runs.
+- (g) At step 10.
+- (h) PASS: no listed quote is in 2754 or 2419. The list's 35 items share none with 0093's 3
+  (disjointness above).
+- (i) PASS: sample 14 is credited, and samples 18 and 19 have no speaker.
+- (j) 1, not 3. Only one kept credit sits next to an unlabelled voice whose `voice_type` is outside
+  the exclusion rule's set: item 427, a `commercial` voice of one line before it. The credit begins
+  at a marker line naming its person. No other credit has that shape, so 2 of §4's 3 could not be
+  read.
+- (k) PASS: the guest whose name has an apostrophe holds 14 credits. Two were read. Both carry the
+  person and sit on segments with the person's label. In one, a marker naming the person opens the
+  turn two segments before the quote starts. In the other, the marker is outside the 2-segment
+  window.
+- (l) PASS: items 491 and 442 hold 75 uncredited quotes (15 + 60, §2). Three were read, 2 from 491 and
+  1 from 442. Each lies in an unnamed voice (`unidentified` or `unknown`) with no name marker, so the
+  rule has no one to credit.
+- (m) PASS: of the 31 dropped quotes' start segments, 22 are bound and 9 are not, as §4.
+- (n) PASS: 419 SPEAKER_03, 421 SPEAKER_02 and 421 SPEAKER_05, three turns each. Each turn's marker
+  names the person its segments are bound to.
+- (o) PASS: chunks 127293, 127294 and 127295 equal `chunks_rewritten.tsv`'s after column, and the
+  unchanged chunk 127013 equals its value on `g92`.
+
+MISSED: §5 decided that `check-corpus` runs at step 7, before and after the apply. It first ran at
+step 8, on `g92` and `g93`, and the gate's scoreboard is empty (`{}`). The step-8 reads stand in:
+`check-corpus` and the gating rows are the same before and after, and the column check shows no
+other column moved. The MISSED line stands until the operator accepts it.
+
+**The builder's verdict: GO WITH CONDITIONS.** Every count is §4's, the class is full, the undo and
+re-apply reconcile, and the spot checks that ran pass, (j) with 1 of its 3 cases existing. The
+conditions:
+
+- **C1** The operator accepts the MISSED line above.
+- **C2** A green `make ci-fast` on the landing tree, from Database, with the test cases above among
+  its passes.
+
+## 9. Operator review
+
+_TODO_
+
+## 10. Before apply / deploy
+
+1. Prod applies 0092 in registry order (2.8.42, after 0091), as `migrator`, on the operator's go in
+   the acting session's chat. Before it, §4 (g): the replay runs again on prod's restore,
+   read-only. A different list, a quote that already has a speaker, or a label census hit reopens
+   §4.
+2. Projections: 0092 moves `person_rankings` and `topic_speakers` (§8). The deploy builds them once,
+   after the last migration (A30 in `docs/wip/batch4-plan-20261225.md`, the database repo, checked
+   as published), as 0087's §10 step 5 (`docs/changes/0087_unquoted_insights_not_surfaceable.md`,
+   "10. Before apply / deploy").
+3. Search index: no step. `_episode_fingerprint` (`search/two_tier_indexer.py:285`) hashes each
+   row's id and text, and 0092 changes no text. No LanceDB row holds a speaker, because
+   `_episode_documents` (`:725-757`) sets none and the aux table has no speaker column. A quote's
+   `speaker_id` reaches only `search/metadata.json`, through Common's `index_rows_db.py`. That
+   file's two readers, the chunk-offset verifier and the interest index, read no speaker, and it is
+   rewritten whole by every build that writes (`two_tier_indexer.py:1173-1175`). Which rows the
+   index holds does not depend on a speaker (`db/graph.py:515-541`). `search_chunks.speakers` is
+   0092's own write (agreed with the database session, 2026-12-26).
+
+## 11. After apply / deploy
+
+_TODO_
+
+## 12. Retrospective
+
+_TODO_
+
 ## Not covered
 
 - Prod: every number is the clone's.
@@ -493,3 +659,7 @@ whose `speakers` after differ from the file's. PASS.
   change. Their after-numbers are not predicted here.
 - Whether `insights`' voice flags (0075's rule) should follow the new speakers is not decided here.
   This record writes none.
+- §4's negative controls (c), (d) and (p) ran on the integration test's seeded corpus, not on a
+  clone (§8).
+- Spot check (j) found 1 credit of its shape, not 3 (§8).
+- (a)'s marker before the turn was read for 2 of the 10 quotes (§8).
