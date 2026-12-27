@@ -141,6 +141,33 @@ def embedding_key(doc_id: str, meta: dict, item_natural_id: str) -> Optional[Tup
     raise ValueError(f"{doc_id}: doc type {doc_type!r} has no embeddings kind")
 
 
+def index_spec_of(content_type: str) -> Any:
+    """The registered type's ``IndexSpec`` (#2835), which the podcast walk builds by."""
+    from podcast_scraper.content_types import content_type as registered
+
+    spec = registered(content_type).index_spec
+    if spec is None:
+        raise RuntimeError(f"content type {content_type!r} declares no index_spec")
+    return spec
+
+
+def rows_by_spec(rows: List[Row], spec: Any) -> List[Row]:
+    """The item's index rows its type's ``IndexSpec`` keeps: its KG rows whatever it says
+    (ADR-185, the interest index reads them); with ``searchable``, its hits too, and its
+    transcript chunks only when ``transcript`` is a declared kind."""
+    from podcast_scraper.content_types import TRANSCRIPT
+
+    def kept(meta: Dict[str, Any]) -> bool:
+        doc_type = meta.get("doc_type")
+        if doc_type in _ENTITY_KINDS:
+            return True
+        if not spec.searchable:
+            return False
+        return doc_type != "transcript" or TRANSCRIPT in spec.document_kinds
+
+    return [row for row in rows if kept(row[2])]
+
+
 def logical_tier(doc_type: Any) -> str:
     """The logical tier a document type's rows are in: ``segment`` (``segment_nonen`` too),
     ``insight`` or ``aux``."""
@@ -700,6 +727,7 @@ def _build_podcast_rows(
     # The index is audience-blind; hydration applies the visibility rule (RFC-138 §3).
     served = _served_items(engine, viewer=Viewer.ADMIN, content_type=content_type)
     walked = served if limit_episodes is None else served[: max(0, limit_episodes)]
+    spec = index_spec_of(content_type)
     chunk_outcomes: collections.Counter[str] = collections.Counter()
     for item_id, natural_id, source in walked:
         stats.episodes += 1
@@ -708,12 +736,14 @@ def _build_podcast_rows(
             with engine.connect() as raw:
                 conn = raw.execution_options(isolation_level="REPEATABLE READ")
                 with conn.begin():
-                    rows = item_docs_from_rows(
+                    all_rows = item_docs_from_rows(
                         conn, item_id, target_tokens=target_tokens, overlap_tokens=overlap_tokens
                     )
                     # Every walked item's, skipped or not: a chunk row lost or never written (an
                     # import that could not read the item's transcript file) is written again.
-                    chunk_outcomes[_write_chunks(conn, item_id, rows, holder, held)] += 1
+                    # The chunks serve the transcript reads, so the spec does not narrow them.
+                    chunk_outcomes[_write_chunks(conn, item_id, all_rows, holder, held)] += 1
+                    rows = rows_by_spec(all_rows, spec)
                     live.update(
                         key
                         for doc_id, _t, meta in rows
@@ -738,7 +768,7 @@ def _build_podcast_rows(
             if holder:
                 leases.release(engine, holder)
         if backbone_changed_relpaths is not None:
-            relpath = next((m.get("source_metadata_relative_path") for _, _, m in rows), None)
+            relpath = next((m.get("source_metadata_relative_path") for _, _, m in all_rows), None)
             if relpath not in backbone_changed_relpaths:
                 stats.backbone_disagreements += 1
         seg_docs, ins_docs, aux_docs, linked = _episode_documents(

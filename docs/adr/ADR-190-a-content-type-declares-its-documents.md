@@ -43,7 +43,12 @@ lists, which is what the content-type seam exists to avoid.
      part of the rows index build. The build calls each registered type's part once, in registry
      order (`content_types.indexed_types`), then sweeps the vectors no part kept. Podcast's part
      is its walk into the segment, insight and aux tiers, and runs once a build; news's writes
-     the news tables. A type with no part is not indexed (2026-12-26, #2835 WP6a).
+     the news tables. A type with no part is not indexed (2026-12-26, #2835 WP6a). Every part
+     builds what its spec declares (the operator, 2026-12-27, #2830). A type that is not
+     `searchable` has no hit rows, and only its declared kinds are cut into passages. Its KG rows
+     are indexed whatever it says (ADR-185). Podcast's walk filters each item's rows by its spec
+     (`two_tier_rows.rows_by_spec`), after the item's search chunks are stored; news's part reads
+     its spec in `news_index_rows_from_rows`.
 
    A declaration that contradicts itself is refused when the type is built: a shape without kinds,
    a kind named twice, GI served with no document, an index of an undeclared kind.
