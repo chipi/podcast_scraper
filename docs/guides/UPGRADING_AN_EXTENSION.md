@@ -38,7 +38,13 @@ Three terms used below:
    ```
 
    Check each change against the fields and types your extension uses. The dated list in
-   [Extension interface changes](EXTENSION_INTERFACE_CHANGES.md) says what each change does.
+   [Extension interface changes](EXTENSION_INTERFACE_CHANGES.md) says what each change does, and
+   marks what became required. Your extension may import names from other modules too. List them,
+   and check each one still exists at `NEW`:
+
+   ```bash
+   grep -rhoE "from podcast_scraper[a-z_.]* import [A-Za-z_, ]+" /path/to/your-extension | sort -u
+   ```
 
 2. **Install the new commit in a separate environment.** Keep your working environment as it is.
 
@@ -88,11 +94,16 @@ Three terms used below:
    python -m podcast_scraper.cli db upgrade --plane player --sql
    ```
 
-   The corpus row migrations change corpus rows rather than tables, and have their own list:
+   The corpus migrations that change stored data are listed apart, and `upgrade status` does not
+   list the row migrations:
 
    ```bash
    python -m podcast_scraper.cli upgrade status
    ```
+
+   Most of those listed are corrections to items of the platform's own corpus, not yours. Which
+   ones touch your corpus is explained in
+   [Which corpus migrations apply to your corpus](CORPUS_MIGRATIONS_FOR_YOUR_CORPUS.md).
 
 5. **Upgrade the trial copy, and start your extension against it.** Check that
    `PODCAST_DATABASE_URL` still names `yourdb_trial`, then:
@@ -116,7 +127,9 @@ Three terms used below:
    ```
 
    Start the server with your extension installed against the trial copy, and run the checks you
-   run after a deploy.
+   run after a deploy. Then ingest one item of each of your content types into the trial copy. A
+   type can load and pass your tests and still have its documents refused by the corpus writer at
+   the first write, for a declaration that became required.
 
 6. **Back up the real database.**
 

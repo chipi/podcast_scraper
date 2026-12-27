@@ -5,8 +5,9 @@ this repository registers (see [Registered migrations](#registered-migrations)) 
 two-tier **LanceDB** search index (RFC-090, ADR-099), KG schema versions, the shared
 artwork store, the feed-language backfill and transcript passage times. An [installed
 extension](INSTALLATION_GUIDE.md#extensions-and-a-public-only-install) adds its own steps to the same sequence. Use this when upgrading an on-disk corpus to a newer
-code version — not for fresh corpora (those are produced at the current version by the
-pipeline).
+code version. A fresh ingest writes no ledger, so a freshly built corpus still lists every
+registered migration as pending; for a corpus your own product built, see
+[Which corpus migrations apply to your corpus](CORPUS_MIGRATIONS_FOR_YOUR_CORPUS.md).
 
 **Are you here because you're changing a schema or artifact shape?** Jump to
 [When is a migration required?](#when-is-a-migration-required) — that section is the

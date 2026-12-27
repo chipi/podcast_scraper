@@ -38,6 +38,7 @@ Practical guides for using and developing Podcast Scraper.
 | [Extension interface changes](EXTENSION_INTERFACE_CHANGES.md) | Every change to `Extension` and `ContentType`, newest first, and what may change between commits |
 | [How extension jobs and tables fit the platform](EXTENSION_JOBS_AND_TABLES.md) | Where an extension's tables live and why platform migrations never touch them; scheduled jobs and data jobs, and which to use |
 | [Move a scheduled job to a data job](MOVING_A_SCHEDULED_JOB_TO_A_DATA_JOB.md) | Run an extension's scheduled job in the jobs worker instead of the server, with retries and a run row per attempt |
+| [Which corpus migrations apply to your corpus](CORPUS_MIGRATIONS_FOR_YOUR_CORPUS.md) | Why a corpus your product built lists every migration as pending, the three kinds of corpus migration, and which ones touch your data |
 | [Segfault Mitigation](SEGFAULT_MITIGATION.md) | Diagnosing and mitigating segmentation faults during pipeline execution, particularly at process shutdown |
 
 ## Corpus operations

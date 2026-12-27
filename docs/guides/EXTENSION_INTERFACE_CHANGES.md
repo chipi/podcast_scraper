@@ -10,15 +10,20 @@ commit. The interface is the `Extension` dataclass and its types in
 - **No interface version.** The `Extension` dataclass has no API version and the loader checks none.
   `version_info` only reports your extension's version on `GET /api/version`. Pin a commit hash:
   the last release tag, `v2.6.1`, predates the interface.
-- **The interface has grown, and changed once.** From the first installed-extension commit
-  (2026-11-03) to the newest change below, no change to `extensions.py` or `content_types.py`
-  removed or renamed a field, a type or a function. One changed a type: on 2026-11-28 the return
-  type of `ContentType.fetch_body` widened from `SourceItem | None` to `FetchedBody`, which also
-  allows `NotFetched`. A hook that returns a `SourceItem` or `None` still works. This is the record
-  so far, not a promise: a later change may remove or change a field, and if one does, it is listed
-  here.
-- **New fields have defaults.** Each field added to `Extension` and `ContentType` after the type was
-  first published has a default, so an extension written against an older commit loads unchanged.
+- **Fields are added, not removed.** From the first installed-extension commit (2026-11-03) to the
+  newest change below, no change to `extensions.py` or `content_types.py` removed or renamed a
+  field, a type or a function. One changed a type: on 2026-11-28 the return type of
+  `ContentType.fetch_body` widened from `SourceItem | None` to `FetchedBody`, which also allows
+  `NotFetched`. A hook that returns a `SourceItem` or `None` still works. This is the record so
+  far, not a promise.
+- **A default can mean "refused".** Each field added after a type was first published has a
+  default, so an extension written against an older commit loads. Loading is not the whole check.
+  `ContentType.keeps_versions` defaults to `None`, and the corpus writer refuses the documents of
+  a type that leaves it `None`, at the first write, not at load. The changes below mark each such
+  requirement **Required**.
+- **Names outside these two files also change.** On 2026-12-25 `DOCUMENT_VERSIONS` was removed from
+  `podcast_scraper.db.corpus_writer`. Search your extension for every `podcast_scraper` import, not
+  only those from `extensions` and `content_types`.
 - **Database schemas move forward.** A newer commit can add corpus, kernel and shared revisions. Your
   module's tables are not touched by them; see
   [How extension jobs and tables fit the platform](EXTENSION_JOBS_AND_TABLES.md).
@@ -52,6 +57,15 @@ Dates are the commit dates on `main`.
 - `ContentType.text_shape`, `document_kinds`, `keeps_versions`, `serves_gi`, `attribution` and
   `index_spec`, with the new type `IndexSpec`: a type declares its documents and how they are
   indexed ([ADR-190](../adr/ADR-190-a-content-type-declares-its-documents.md)).
+- **Required** for a type whose items hold text documents: `text_shape`, `document_kinds` and
+  `keeps_versions`. Without them the type loads, and the corpus writer refuses its documents:
+  `content type 'memo' states no document version policy (ContentType.keeps_versions)`, or
+  `content type 'memo' declares no 'body' documents (ContentType.document_kinds: [])`. The built-in
+  podcast type declares `text_shape=TIMED`, `document_kinds=(TRANSCRIPT,)` and
+  `keeps_versions=False`; the news type `WRITTEN`, `(ARTICLE,)` and `True`. All four names are in
+  `podcast_scraper.content_types`.
+- **Removed:** `podcast_scraper.db.corpus_writer.DOCUMENT_VERSIONS`. The type's own
+  `keeps_versions` replaces it.
 - `ContentType.entity_items_naming`: the type's items that name given entities, read from the
   database. A type with `entity_items` and without this hook cannot be read by entity id.
 
@@ -67,6 +81,11 @@ Dates are the commit dates on `main`.
 ### 2026-12-10
 
 - `ItemContext.source_url`.
+
+### 2026-11-29
+
+- `podcast_scraper.db.corpus_writer.DOCUMENT_VERSIONS`: each content type's document version
+  policy, by type name. The writer refused the documents of a type the mapping did not name.
 
 ### 2026-11-28
 
