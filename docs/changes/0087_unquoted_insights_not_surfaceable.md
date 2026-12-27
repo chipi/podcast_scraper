@@ -548,6 +548,8 @@ Verdict: GO
 
 **Outcome (2026-12-27, at batch 4's landing, with 0091-0095):** 4e4f38eee (`index --reindex-items`, search/two_tier_rows.py and search/cli_handlers.py) and 0091-0095's registrations change modules in the digest closure. The gate on `g87b` (0085 applied) at a58452017 (clean tree), rolled back: `rows_changed` 3130, `applied_before` 20, `code_digest` `1c598573bb03…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ, and `clone` lost its password mask: the gate connects through Infra's pgpass file. Outcome 6f0786a2b9f8b67db06e6aae578fb3fe74fbfdb6d2f8424c1ac6a28cc2e41b30. It replaces outcome 7256c0df.
 
+**Outcome (2026-12-27, after 0093's added-edge KG node fix):** 89de924fb (0093 writes an added edge's KG node before the edge; measured at 13c3839ba) changes a module in the digest closure that every migration shares. The gate on `g87b` (0085 applied) at 13c3839ba (clean tree), rolled back: `computed_class: full`, `rows_changed` 3130, `gating_moves` {}, `code_digest` `d47dc7f0cc0a…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome de135ab8e6121f529511300e987e859ed9d7f776102ba3030aafd2fd18bf45ce. It replaces outcome 6f0786a2.
+
 ## 9. Operator review
 
 _TODO_

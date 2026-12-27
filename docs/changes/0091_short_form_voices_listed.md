@@ -554,6 +554,8 @@ Verdict: GO WITH CONDITIONS
 
 **Outcome (2026-12-27):** built from the gate on `g90` at a58452017 (clean tree; `code_digest` `1c598573bb03…`) by `scripts/measure/build_outcome.py`: `src/podcast_scraper/upgrade/outcomes/0091_short_form_voices_listed.json`, outcome 3cb251dfd963f21b92ff47baa248451f88eb1d5392a680d9e99c83444161b512 (rebuilt 2026-12-27 once the operator accepted C1; it replaces 5ab9d955).
 
+**Outcome (2026-12-27, after 0093's added-edge KG node fix):** 89de924fb (0093 writes an added edge's KG node before the edge; measured at 13c3839ba) changes a module in the digest closure that every migration shares. The gate on `g90` (0085, 0087, 0088 and 0089 applied) at 13c3839ba (clean tree), rolled back: `computed_class: full`, `rows_changed` 151, `gating_moves` {}, `code_digest` `d47dc7f0cc0a…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 39ec11dbbc60f2a020553bb1c25da23c45c9156d3f26ee9b80b2c94efdd084e5. It replaces outcome 3cb251df.
+
 ## 9. Operator review
 
 _TODO_

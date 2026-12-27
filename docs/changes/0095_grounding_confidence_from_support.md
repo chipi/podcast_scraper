@@ -716,6 +716,8 @@ Verdict: GO WITH CONDITIONS
 `src/podcast_scraper/upgrade/outcomes/0095_grounding_confidence_from_support.json`, outcome
 ac7aac0315d8270653fd3afd9ec9b173cea8d72dd2814b79ea5a51bd5f990a28, rebuilt 2026-12-27 once C4 was met (it replaces 602aa281).
 
+**Outcome (2026-12-27, after 0093's added-edge KG node fix):** 89de924fb (0093 writes an added edge's KG node before the edge; measured at 13c3839ba) changes a module in the digest closure that every migration shares. The gate on `g95` (`g90` with 0091 to 0094 applied) at 13c3839ba (clean tree), rolled back: `computed_class: full`, `rows_changed` 70, `gating_moves` {}, `code_digest` `d47dc7f0cc0a…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 9d48325f1f0c621e8cecc4c0e72b572090bc6d42aa803b9aa17475d33247b72a. It replaces outcome ac7aac03.
+
 ## 9. Operator review
 
 _TODO_

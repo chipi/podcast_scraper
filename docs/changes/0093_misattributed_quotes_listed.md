@@ -960,6 +960,47 @@ old apply's, except `item_nodes`, which gains the one row (and `content_items`' 
 `item_sidecars`' `updated_at`, which move with each apply). The index build, prod, and the
 projections after the new apply (which were not rebuilt) are not measured.
 
+### Revision 1's step-8 review
+
+Run by a fresh agent launched by the public session (it took no part in building, step 5 or the fix
+proposal), from files only; the public session checked the outcome sha256 and check-corpus's
+`item_nodes` reads itself, and wrote the node's label as the listed voice's after-label to keep a
+name out of this record.
+
+Review budget: minutes 10, tokens 150000
+
+```text
+REVIEW 0093_misattributed_quotes_listed  2026-12-27  commit 13c3839ba  reviewer sonnet subagent (fresh, revision 1, 23:14Z)  minutes 2
+INPUTS READ: docs/guides/CORPUS_CHANGE_HOWTO.md (Step 8); this record's §4, §5, §7 and §8 Revision 1 blocks, the original §8, §10 and Not covered; the gate report and its diff from 6963412a0; git diff 6963412a0..13c3839ba -- src tests; db/artifacts_from_rows.py:205-250
+PREDICTION vs GATE: 13 rows, 13 equal; differs: none
+REQUIRED ITEMS: refusals 0 at the gate, the new rule-5 refusal tested (edge_without_node); code clean 89de924fb; undo recorded (run 148, 2,211); second apply PARTIAL (re-apply runs 147 and 149, 2,211 each, same hash; the refused second apply not repeated on the revised module); census vs gate equal; not-covered present; ci-fast log missing (C5)
+AFTER-STATE READ: the node (2419, 104326) at position 26, label the listed voice's after-label: right; the 3 voices' excerpts unchanged by the revision, not re-read
+OPEN CALLS: the node takes the after-label: right; the label is the voice's label, as 0072 writes: accepted; the refused second apply not repeated: accepted (rule 1 and the applied-already refusal are untouched code); C3 still owes the operator at step 9
+DOUBTED NUMBER: none
+VERDICT: GO WITH CONDITIONS  the 13 predicted numbers equal the gate and the code change is right; ci-fast is unrun on the revised tree and check-corpus must be re-run, read-only, because it reads item_nodes
+```
+
+Conditions: C5 (`make ci-fast` green on the landing tree, 0093's integration tests among the passes),
+C7 (the last `Verdict:` line names the outcome sha), C8 (check-corpus, read-only, on the clone after
+the revised apply, equal to its earlier result). C3 carries over. Findings 3-5 are low: the outcome
+JSON's `conditions` and `verdict` fields still carry C1-C4's text (accepted stale below, so the
+outcome sha named in C7 does not move); `assert eid is not None` in `_write_kg` is documentation only,
+since rule 2 refuses a non-person first; `_voice_label` takes the first listed voice of a person in
+an item, and no listed item has two.
+
+### C8: check-corpus on the revised apply
+
+2026-12-27T23:20Z, the database session, read-only as `corpus_ro`, code 13c3839ba: `db check-corpus`
+on `g93` (at 0092) and on `g94` (after runs 146-149), all 37 checks (36, then `news_publisher_ids`
+with `PODCAST_PUBLISHERS_FILE` set to the registry the clone is served with). Every check gives the
+same result on both: 36 PASS, `natural_id_refs` FAIL 387 on both, as before the revision (§7). The
+new `item_nodes` row changes no check's result. C8 is met.
+
+The outcome JSON's `conditions` and `verdict` fields are accepted stale: they carry the first
+measure's C1-C4, and rebuilding them would move the outcome sha this record names.
+
+Verdict: GO WITH CONDITIONS, revision 1, outcome 29bc33f56560e00b39fc431fb82b8072c3d7b4377e44505a5c4185bae6190777. C7 is this line; C8 is met above; C5 (a green `make ci-fast` on the landing tree) and C3 (the operator, at step 9) stay open.
+
 ## 9. Operator review
 
 _TODO_
