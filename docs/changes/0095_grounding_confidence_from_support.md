@@ -708,13 +708,13 @@ Verdict: GO WITH CONDITIONS
 - **C1** The band pairs, the GI-from-rows diff, the served reads, bar 1's range and explore's counts. Met: §7, measured on `g95` 2026-12-27; the API model's read MISSED and accepted; explore's 38 at 0.90 accepted.
 - **C2** Operator lines for `migration_runs`, the 8 projection tables and bar 6's red run. Met: §7, 2026-12-27.
 - **C3** §10's prod run step: the items derived on prod and compared, the receipts by id, `--reindex-items` under the nightly guards with the N cases, and the read-back by `readback.py`. Met: §10.
-- **C4** A full green `make ci-fast` on the landing sha. Owed: Database, before landing.
+- **C4** A full green `make ci-fast` on the landing sha. Owed: Database, before landing. Met (Database, 2026-12-27, at a81bb4209 on public/b4-land-0095, with the test database): `make ci-fast` exit 0 (`=== ci-fast DONE 2026-12-27 09:12:14 ===`; mypy `Success: no issues found in 2419 source files`; tests 15,497, 2,081, 105 and 33 passed; docs and build exit 0). The security audit printed `SECURITY AUDIT FAILED - reported, NOT blocking (local run)` for the shared venv's filelock 4.2.11, lxml-html-clean 0.4.6 and transformers 5.13.1, which pyproject's floors already exclude; CI resolves them fresh. Its own file run alone on the same tree: 7 passed.
 - **C5** The outcome built from the gate report `ecef75df4162…` after this verdict. Met: below.
 
 **Outcome (2026-12-27):** built from the gate on `g95` at a58452017 (clean tree; `code_digest`
 `1c598573bb03…`) by `scripts/measure/build_outcome.py`:
 `src/podcast_scraper/upgrade/outcomes/0095_grounding_confidence_from_support.json`, outcome
-602aa281c75ebc320e15dfb1936bdffffeee788e1c0c39101f9727d46377fa7a.
+ac7aac0315d8270653fd3afd9ec9b173cea8d72dd2814b79ea5a51bd5f990a28, rebuilt 2026-12-27 once C4 was met (it replaces 602aa281).
 
 ## 9. Operator review
 

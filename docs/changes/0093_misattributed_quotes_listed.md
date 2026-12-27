@@ -521,8 +521,7 @@ not checked by item id.
 
 Dated: 2026-12-27T01:08Z
 
-**`make ci-fast`.** Owed. Database runs it once on the landing tree of `public/b4-land-0095`, as for
-A7 (database session, 2026-12-27), and its line goes here as a condition.
+**`make ci-fast`.** Met (Database, 2026-12-27, at a81bb4209 on public/b4-land-0095, with the test database): `make ci-fast` exit 0 (`=== ci-fast DONE 2026-12-27 09:12:14 ===`; mypy `Success: no issues found in 2419 source files`; tests 15,497, 2,081, 105 and 33 passed; docs and build exit 0). The security audit printed `SECURITY AUDIT FAILED - reported, NOT blocking (local run)` for the shared venv's filelock 4.2.11, lxml-html-clean 0.4.6 and transformers 5.13.1, which pyproject's floors already exclude; CI resolves them fresh. This migration's own file, `tests/integration/upgrade/test_m0093_misattributed_quotes_listed.py`, run alone on the same tree: 38 passed, 0 failed.
 
 Review budget: minutes 5, tokens 60000
 
