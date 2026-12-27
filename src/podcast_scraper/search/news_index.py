@@ -165,11 +165,11 @@ def news_index_rows_from_rows(
     the served news items (``intents.served_news_items``, rebuilt as their metadata by
     ``news_items.doc_from_row``), a whole text's paragraphs (its article's segments, one a
     paragraph: ``document_cut.paragraph_cuts``, which cuts every 11-29 snapshot body as the file
-    split does) and their KG Topic nodes (``kg_artifacts_from_rows``). Through the same row
-    builders, so the ids are the file build's; ``metadata_relative_path`` is empty, as on every
-    surface served from rows."""
+    split does) and their KG Topic nodes (``kg_nodes_from_rows``, the Topic kind alone). Through
+    the same row builders, so the ids are the file build's; ``metadata_relative_path`` is empty, as
+    on every surface served from rows."""
     from podcast_scraper.db import intents
-    from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
+    from podcast_scraper.db.artifacts_from_rows import kg_nodes_from_rows
     from podcast_scraper.db.importers.corpus_documents import ARTICLE
     from podcast_scraper.db.viewer import Viewer
     from podcast_scraper.news_items import doc_from_row
@@ -187,12 +187,12 @@ def news_index_rows_from_rows(
             text = str(segment["text"] or "").strip()
             if text:
                 paras.setdefault(int(segment["item_id"]), []).append(text)
-    arts = kg_artifacts_from_rows(conn, [row_id for row_id, _doc in indexed])
+    topic_nodes = kg_nodes_from_rows(conn, [row_id for row_id, _doc in indexed], ["topic"])
     news: List[Dict[str, Any]] = []
     topics: List[Dict[str, Any]] = []
     for row_id, doc in indexed:
         news.extend(_item_rows(doc, paras.get(row_id, []), ""))
-        topics.extend(_topic_rows(doc, arts.get(row_id) or {}))
+        topics.extend(_topic_rows(doc, {"nodes": topic_nodes.get(row_id, [])}))
     return news, topics
 
 
@@ -203,6 +203,10 @@ def news_index_rows_from_rows(
 #: one thread, 64 took 51 s against 34 s per row; 1,024 rows a call at batch 16 took 25 s.
 EMBED_BATCH = 1024
 ENCODE_BATCH = 16
+#: Rows per Arrow batch handed to Lance's create_table. Handed the news table's 113,223 rows as one
+#: table, it raised the process's high-water RSS by 400 MiB; as a reader of 1,024-row batches, by
+#: 156 MiB (synthetic rows of rhx's shape, lancedb 0.41.0, 2026-12-27). Still one call a table.
+WRITE_BATCH = 1024
 
 
 def index_news_items(run: Any) -> None:
@@ -322,6 +326,29 @@ def _vector_column(vectors: Any) -> Any:
     return pa.FixedSizeListArray.from_arrays(pa.array(vectors.reshape(-1)), vectors.shape[1])
 
 
+def _batches(rows: List[Dict[str, Any]], vectors: Any, schema: Any) -> Any:
+    """``rows`` with their ``vectors`` as a reader of ``WRITE_BATCH``-row batches of ``schema``,
+    each built when Lance asks for it."""
+    import pyarrow as pa
+
+    def batches() -> Any:
+        for start in range(0, len(rows), WRITE_BATCH):
+            part = rows[start : start + WRITE_BATCH]
+            yield pa.RecordBatch.from_arrays(
+                [
+                    (
+                        _vector_column(vectors[start : start + len(part)])
+                        if field.name == "embedding"
+                        else pa.array([row[field.name] for row in part], type=field.type)
+                    )
+                    for field in schema
+                ],
+                schema=schema,
+            )
+
+    return pa.RecordBatchReader.from_batches(schema, batches())
+
+
 def build_news_table(
     lance_dir: Path,
     rows: List[Dict[str, Any]],
@@ -342,8 +369,12 @@ def build_news_table(
         return 0
     # Embed everything before touching the table: a failure here keeps the old table serving.
     vectors = _embedded(rows, model_id, allow_download=allow_download, engine=engine, key=news_key)
-    data = pa.Table.from_pylist(rows).append_column("embedding", _vector_column(vectors))
-    table = db.create_table(TABLE, data=data, mode="overwrite")
+    # Every column of an _item_rows row is text, so no batch infers another type from a null.
+    schema = pa.schema(
+        [pa.field(name, pa.string()) for name in rows[0]]
+        + [pa.field("embedding", pa.list_(pa.float32(), vectors.shape[1]))]
+    )
+    table = db.create_table(TABLE, data=_batches(rows, vectors, schema), mode="overwrite")
     try:
         table.create_fts_index("text", replace=True)
     except Exception as exc:  # noqa: BLE001 - keyword leg degrades to vector-only
@@ -363,7 +394,6 @@ def build_news_aux_table(
     returns the row count. With ``engine``, a row whose text is unchanged keeps its stored
     vector."""
     import lancedb
-    import pyarrow as pa
 
     from podcast_scraper.search.backends.lancedb_backend import _aux_schema
 
@@ -375,15 +405,7 @@ def build_news_aux_table(
     # Embed everything before touching the table: a failure here keeps the old table serving.
     vectors = _embedded(rows, model_id, allow_download=allow_download, engine=engine, key=topic_key)
     schema = _aux_schema(vectors.shape[1])
-    columns = [
-        (
-            _vector_column(vectors)
-            if field.name == "embedding"
-            else pa.array([row[field.name] for row in rows], type=field.type)
-        )
-        for field in schema
-    ]
-    db.create_table(AUX_TABLE, data=pa.Table.from_arrays(columns, schema=schema), mode="overwrite")
+    db.create_table(AUX_TABLE, data=_batches(rows, vectors, schema), mode="overwrite")
     return len(rows)
 
 
