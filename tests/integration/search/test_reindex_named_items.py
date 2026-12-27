@@ -84,7 +84,9 @@ def _insight_table(lance: Path) -> Dict[str, dict]:
 
 
 def _confidence(lance: Path, insight: str) -> float:
-    return next(r["confidence"] for i, r in _insight_table(lance).items() if i.endswith(insight))
+    return float(
+        next(r["confidence"] for i, r in _insight_table(lance).items() if i.endswith(insight))
+    )
 
 
 def _fingerprinted(engine: Engine) -> set:

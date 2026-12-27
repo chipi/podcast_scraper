@@ -44,26 +44,27 @@ def test_the_named_items_are_forgotten_for_the_configured_model_before_the_index
     tmp_path: Path,
 ) -> None:
     calls: List[Any] = []
+
+    def forget(engine: Any, names: set, model_id: str) -> int:
+        calls.append(("forget", engine, names, model_id))
+        return len(names)
+
+    def index(*a: Any, **k: Any) -> SimpleNamespace:
+        calls.append("index")
+        return _STATS
+
     with (
         patch.object(cli_handlers, "_pipeline_engine", return_value="engine"),
-        patch(
-            "podcast_scraper.search.two_tier_rows.forget_item_fingerprints",
-            side_effect=lambda e, names, model_id: calls.append(("forget", e, names, model_id))
-            or len(names),
-        ),
-        patch.object(
-            cli_handlers,
-            "index_corpus",
-            side_effect=lambda *a, **k: calls.append("index") or _STATS,
-        ),
+        patch("podcast_scraper.search.two_tier_rows.forget_item_fingerprints", side_effect=forget),
+        patch.object(cli_handlers, "index_corpus", side_effect=index),
     ):
         args = _args(tmp_path, _items(tmp_path, "ep-1\n\nep-2\n"))
         code = cli_handlers.run_index_cli(args, logging.getLogger("t"))
     assert code == cli_handlers.EXIT_SUCCESS
-    forget, index = calls
-    assert forget[:3] == ("forget", "engine", {"ep-1", "ep-2"}) and isinstance(forget[3], str)
-    assert forget[3]
-    assert index == "index"
+    first, second = calls
+    assert first[:3] == ("forget", "engine", {"ep-1", "ep-2"}) and isinstance(first[3], str)
+    assert first[3]
+    assert second == "index"
 
 
 @pytest.mark.parametrize("flag", ["rebuild", "stats"])
