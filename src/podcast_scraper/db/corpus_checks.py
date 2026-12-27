@@ -651,12 +651,32 @@ CHECKS: tuple[Check, ...] = (
         )
         """,
     ),
+    Check(
+        "document_kinds_declared",
+        "a document's kind is one its item's installed type declares (ContentType.document_kinds, "
+        "ADR-190): the writers refuse any other, and the rows no longer do (corpus_0039), so a "
+        "raw INSERT that bypasses declared_type shows here",
+        """
+        SELECT DISTINCT i.natural_id || ' ' || i.content_type || ' ' || d.kind AS id
+        FROM corpus.documents d
+        JOIN corpus.content_items i ON i.item_id = d.item_id
+        WHERE NOT ((i.content_type || ' ' || d.kind) = ANY(CAST(:declared AS text[])))
+        """,
+        params=lambda: {"declared": _declared_kinds()},
+    ),
 )
 
 #: A JSON path to every string shaped like an entity's written id, at any depth.
 ENTITY_LIKE = '$.** ? (@.type() == "string" && @ like_regex "^(person|org|topic):")'
 
 NAMES = tuple(c.name for c in CHECKS)
+
+
+def _declared_kinds() -> list[str]:
+    """``'<content type> <kind>'`` for every kind an installed type declares."""
+    from podcast_scraper.content_types import registry
+
+    return sorted(f"{n} {k}" for n, t in registry()[0].items() for k in t.document_kinds)
 
 
 def _themes_expected() -> bool:

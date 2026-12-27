@@ -233,6 +233,8 @@ def withdraw(conn: Connection, item_id: int) -> bool:
         )
     ).all()
     for row in newest:
+        # No declared_type check: the row copies a stored series' kind and holds no body, and a
+        # refused withdraw would keep a gone page served (corpus check document_kinds_declared).
         conn.execute(
             insert(documents).values(
                 item_id=item_id,

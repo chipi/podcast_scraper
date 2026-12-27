@@ -71,8 +71,10 @@ lists, which is what the content-type seam exists to avoid.
     (`tests/integration/search/test_index_golden.py`).
 - **Negative:**
   - the rows no longer stop a wrong kind; only the writers do. A writer that bypasses
-    `declared_type` (a raw `INSERT`) is not checked. The corpus checks can add a row-level check
-    against the installed types later;
+    `declared_type` (a raw `INSERT`) is not refused. The corpus check `document_kinds_declared`
+    reports such a row against the installed types (the operator, 2026-12-27, #2830). The news
+    withdraw row is written without `declared_type` on purpose: it copies a stored kind, and a
+    refused withdraw would keep a gone page served;
   - downgrading `corpus_0039` is refused while a row holds a kind outside the two.
 - **Neutral:**
   - podcast and news rows and documents are unchanged: the clone held only `article` documents
