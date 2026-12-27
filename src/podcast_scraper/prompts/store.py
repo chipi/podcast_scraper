@@ -246,6 +246,8 @@ def hash_text(text: str) -> str:
 def get_prompt_metadata(
     name: str,
     params: Dict[str, Any] | None = None,
+    *,
+    profile: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Return metadata describing a prompt configuration.
@@ -259,6 +261,7 @@ def get_prompt_metadata(
     Args:
         name: Logical name, e.g. "openai/summarization/bullets_json_v1"
         params: Optional template parameters
+        profile: As :func:`render_prompt`'s: the metadata names and hashes the template used
 
     Returns:
         Dictionary with prompt metadata
@@ -266,6 +269,7 @@ def get_prompt_metadata(
     Raises:
         PromptNotFoundError: If template file doesn't exist
     """
+    name = _profiled(name, profile)
     rel_path = _rel_path_for_name(name)
     path, base = _template_path_or_raise(rel_path, name)
     source = path.read_text(encoding="utf-8")
