@@ -718,6 +718,12 @@ BROKEN: list[tuple[str, list[str]]] = [
             ),
             _update("content_items", "content_type = 'news_article'", "natural_id = 'ep-1'"),
             _update("item_entities", "content_type = 'news_article'"),
+            # A news item's document is an article (document_kinds_declared).
+            _update(
+                "documents",
+                "kind = 'article'",
+                "item_id = (SELECT item_id FROM corpus.content_items WHERE natural_id = 'ep-1')",
+            ),
             "DELETE FROM corpus.index_fingerprints WHERE scope = 'item' AND object_id = 'ep-1'",
         ],
     ),
@@ -895,6 +901,14 @@ BROKEN: list[tuple[str, list[str]]] = [
             " content_type, title, served, type_attrs) VALUES ('news:1', 'news-1', :source,"
             " 'news-1', 'news_article', 'T', 1,"
             ' \'{"text_status": "full", "has_bridge": true}\')'
+        ],
+    ),
+    # A document of a kind its item's type does not declare, as a raw INSERT can write (#2830).
+    (
+        "document_kinds_declared",
+        [
+            "INSERT INTO corpus.documents (item_id, kind, variant) SELECT item_id, 'attachment',"
+            " 'raw' FROM corpus.content_items WHERE natural_id = 'ep-1'"
         ],
     ),
 ]
@@ -1085,7 +1099,7 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 37
+    assert len(set(NAMES)) == len(NAMES) == 38
     assert all(c.why for c in CHECKS)
     assert all(
         c.offenders is not None or ("corpus." in c.sql and " AS id" in c.sql) for c in CHECKS
