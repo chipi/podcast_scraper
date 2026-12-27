@@ -77,8 +77,16 @@ lists, which is what the content-type seam exists to avoid.
 - **Neutral:**
   - podcast and news rows and documents are unchanged: the clone held only `article` documents
     on news items and only `transcript` documents on podcast items (2026-12-25);
-  - several documents of one kind on one item (two attachments) are an open question on #2830.
-    Today a kind has one served document per item and variant.
+  - one kind has one served document per item and variant (the operator, 2026-12-27, #2830): a
+    type that needs two attachments declares two kinds. The rows keep this with
+    `documents_series_root_key`; a second body of the same kind and variant is a new version (a
+    type that keeps versions) or replaces the first;
+  - `attribution` has a Public reader as well as Common's writer (the operator, 2026-12-27,
+    #2830). `content_types.attributed_entity` calls the hook, and a written type's search hit
+    serves the entity as `WrittenItem.attributed_to`: its canonical's written id, type and shown
+    label, under the viewer's label rule (`intents.attributions_of`). A timed type that declares
+    the hook is refused when it is built. Podcast and news declare none and never reach
+    `WrittenItem`, so their responses do not change.
 
 ## Alternatives considered
 
