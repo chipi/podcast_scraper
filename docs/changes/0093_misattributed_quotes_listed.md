@@ -641,6 +641,75 @@ is full, the undo and re-apply reconcile, and the spot checks that ran pass. The
 - **C1** A green `make ci-fast` on the landing tree, from Database, with the test cases above among
   its passes.
 
+**The gate, run again at the landing tree (2026-12-27, the database session's ask).** The first
+gate (§7) ran at 133c64a87 (clean tree), with `code_digest` `3f8f8f295e29…`. The landing tree, a58452017,
+differs from it in `src` by one commit, 4e4f38eee. That commit adds `forget_item_fingerprints` to
+`search/two_tier_rows.py` and the `--reindex-items` flag to `search/cli_handlers.py`, and it only
+adds lines: 344 added and none removed, over 4 files, 2 of them tests. The digest moved, so the
+migration's import closure reaches those modules. The migration module and its list file have no
+commit since 133c64a87. The gate ran again on `g93` at a58452017 (clean tree), rolled back, at
+01:15:28Z: `computed_class: full`, `rows_changed` 2,210, verify ok, `code_digest` `1c598573bb03…`,
+snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`,
+`code_digest` and `measured_at` differ, compared key by key. The report beside this record is the
+new one.
+
+**The step-8 review (2026-12-27).** One fresh reviewer: a sonnet agent, not the builder, launched
+with the budget above, on the record at a58452017. Its block follows as it returned it, with the
+scratchpad paths shortened: `$R` is the `public/b4-land-0095` worktree and `$S8` is `item82/s8/` in
+the ingestion session's scratchpad.
+
+```text
+REVIEW 0093_misattributed_quotes_listed  2026-12-27  commit a58452017  reviewer sonnet step-8 reviewer  minutes 7
+INPUTS READ: $R/docs/guides/CORPUS_CHANGE_HOWTO.md (Step 8, lines 170-370); $R/docs/changes/0093_misattributed_quotes_listed.md (all); $R/docs/changes/0093_misattributed_quotes_listed.gate.json; $R/src/podcast_scraper/upgrade/lists/0093_misattributed_quotes_listed.json (counts, voices, KG entries); $R/docs/changes/0093_misattributed_quotes_listed/{list_by_id,kg_rows,chunks_rewritten,attribution_changed,turns_rewritten}.tsv (heads and row counts) and segments_changed.tsv (header and 1,828 rows); $S8/{after_0093,excerpts_0093.txt,spot_0093_excerpts.txt,spot_0093,undo_0093,reapply_0093,stamps_g94,cols_g94,proj_g94,cc_g93,cc_g94,score}.json; $R/tests/integration/upgrade/test_m0093_misattributed_quotes_listed.py (lines 620-730, case names); `git -C $R log --stat 133c64a87..a58452017 -- src scripts tests`; the migration's import block. (R and S8 as in the launch prompt.) Not read: disjoint_g95.py output, digest_g9x.json, 0094's files.
+
+PREDICTION vs GATE: 17 rows in §4's table, 14 equal; differs: 
+- `insight_attribution` receipts: predicted 75 / measured 150 / cause in record (§6: key is (insight_id, person_id), so each change is a delete plus an insert) / accepted.
+- `person_roles` rows: predicted 3 / measured 5 / cause in record (§6: key is (item_id, person_id, role), and Rows.update refuses a key change, so 2 delete+insert pairs and 1 insert) / accepted.
+- receipts total: predicted 2,133 / measured 2,210 / cause in record (§6: 2,133 + 75 + 2 = 2,210; I checked the arithmetic) / accepted.
+- second apply: predicted refusal by rule 1 / measured refusal by the framework ("applied already", run 142) / cause in record (§6 says the framework refuses first, and a test covers rule 1) / accepted. The refused run's receipt count is not printed. Undo reverses exactly 2,210 receipts, which are the apply's alone, so the refused run wrote none.
+- Unchanged: evidence 129, segments 1,828, sidecars 2 (57 turns), chunks 88, `item_entities` 5, stamps 3, refused 0, other tables 0 (the gate's `rows_changed_by_table` has exactly 8 tables), `item_segments` speaker 1,828 (after_0093.json), the voice and turn counts.
+- Two predicted rows are not a gate number: "quotes credited to 11 that are the guests': 125 to 0" and "readers: 0 rows". The first rests on the list (67 + 58 = 125) and spot (b) and (c). Neither is a gate row.
+- Gating rows: the record's §8 reports insights 177,077, S1 23,966 and S1c 3,130, against §4's 177,079, 23,967 and 0. Cause in record: already present on g90, and the same on g90 through g95 (score.json confirms). 0093 moves none of them. The attribution of the S1c 3,130 to 0087 is stated as "not traced row by row". Accepted for 0093, but see OPEN CALLS.
+- `check-corpus`: g93 and g94 identical (cc_g93.json, cc_g94.json). Failing: `natural_id_refs` 387 and `news_publisher_ids` 160. §4 said 377; the record's cause is that 0085-0089 moved it before 0091. Accepted.
+
+REQUIRED ITEMS: segment per verdict 3/3 voices, 6/6 non-RIGHT quotes, but not per RIGHT quote (126 of 126 absent; `verdicts_sha256` is null and no verdicts file is attached); refusals 0 at the gate, and 6 non-credited candidates listed (3 uncredits, 3 UNCLEAR) plus 13 test refusal cases listed; code clean 133c64a875357da735c26828c8d3ffd34f9aa350 (`dirty: false`; the landing tree is a58452017, see OPEN CALLS); undo recorded (run 143, 2,210 receipts, g94 equals g93 except the 8 projection tables, which the undo rebuilds); second apply recorded (run 142 refused, 0093 "applied already"; re-apply run 144 wrote the same 2,210 and the same counts, verify ok); census vs gate suffixes equal (`rows_changed_by_table` content_items 3, evidence 129, insight_attribution 150, item_entities 5, item_sidecars 2, person_roles 5, search_chunks 88, segments 1,828 = 2,210, matching §6's corrected receipts row and the dry run; derived surfaces in §8 and §10: 5 projection tables move, search index no step, `check-corpus` unchanged); not-covered present (8 items) but thin on the two points under OPEN CALLS 3 and 4; ci-fast log missing (owed; this is the record's C1).
+
+AFTER-STATE READ: 3 changed voices read (the full set; the cap is 10), 3 right, 0 wrong. I read each as before and after at 3 segments (excerpts_0093.txt): the 2754 guest voice now carries the guest's label and person (role guest); the 2736 voice carries the guest's label, person and role guest (was host); the 2419 voice carries the host person, label and role unchanged. Spot checks 8 of 9 pass as the record reports them (a, b, c, d, e, f, h, i). (g) is unrun, pending ci-fast; the test file has the matching cases (`span_out_of_voice`, `second_label`, and `quote_missing`, `quote_extra`, `voice`, `kg`, each asserting a digest unchanged and 0 receipts). For (b) and (e), spot_0093.json holds a pass boolean (the nine quote ids read are listed for (b)), not the per-row values, so I read those two as the builder's flags.
+
+OPEN CALLS:
+1. Digest moved (3f8f8f295e29 at the gate; the landing tree's has changed). Judgment: not material to the migration. `git log --stat 133c64a87..a58452017 -- src` shows only `search/cli_handlers.py` and `search/two_tier_rows.py` (plus 2 tests), and m0093 imports only `db.graph`, `db.schema`, `db.search_chunks_writer`, `db.viewer` and `upgrade.rows`. I did not check transitive imports or how the digest is computed. The record must say this (C2), and any digest-equality check at landing will fail on it.
+2. 126 RIGHT quotes carry no per-quote deciding segment in the record. Judgment: the voice-level reader evidence plus rule 3 (span wholly in the voice, 129 of 129) is defensible, but the method asks for a segment per verdict, so I read this as a gap to close or have accepted (C3).
+3. By-voice relabel makes host speech inside the guest voices wrong. 2736 seq 0-2, 20, 26, 183 and 2754 seq 95 and 104 carried the host's name before and now carry the guest's. In the 2736 excerpt, seg 0's text still opens with the host's inline name while the label is now the guest's. The record's Not covered says only that the label fix "keeps" them. Accepted as the operator's decision 3, but the not-covered line should say the count flips from host-named to guest-named (C4).
+4. Segment text keeps the old inline "Name:" prefix. In the 2754 excerpt (8262, seq 13), the guest's answer text still opens with the host's short name while the label is the guest's. The record does not address inline prefixes (it covers `context` and `bridge` only). I do not know whether a transcript view shows the prefix, or how many segments carry it. Accepted only if the record says so (C4).
+5. The 3 UNCLEAR quotes stay credited to the host (11), but their start segments (2736 seq 0-2 and 24-26, 2754 seq 276-280) are now labelled and bound to the guest. This is a quote-vs-segment disagreement in served rows, and writer rule `_name_segment_speakers` makes segments follow quote credit. Accepted as decided (§3 decision 2); worth stating in Not covered.
+6. S1c is 3,130 on every clone from g90 to g95, and the report template says it must be 0. 0093 does not move it. The record attributes it to 0087, untraced row by row. Not 0093's, but the operator should see it at step 9.
+7. The record's "Verdict" line is "The builder's verdict:", not a line starting `Verdict:`. Irrelevant if this is not a regime migration; I did not check build_outcome's matcher.
+8. 2736's one-turn `turns` sidecar (a turn spanning segments 0-499) now reads as guest for the whole episode. Listed in Not covered, and the write reached it (spot a).
+
+DOUBTED NUMBER: none. S1c 3,130 and `natural_id_refs` 387 differ from §4's baseline, but the record shows them identical on g90, g93 and g94, so they are not 0093's. No re-measure is requested.
+
+VERDICT: GO WITH CONDITIONS  Every gate and census number equals §4 with §6's recorded corrections and the undo and re-apply reconcile, but ci-fast is still unrun and three record gaps (digest, per-entry evidence, not-covered) are open.
+
+C1 A green `make ci-fast` on the landing tree (Database's run), with the 38 cases of `tests/integration/upgrade/test_m0093_misattributed_quotes_listed.py` among its passes, its line written into §8. This stays the record's C1.
+C2 §8 states that the gate was measured at code digest 3f8f8f295e29 on 133c64a87, and that the landing tree (a58452017) differs only in `search/cli_handlers.py` and `search/two_tier_rows.py`, none imported by m0093. Alternatively, the gate is re-run on the landing tree.
+C3 The record attaches the reader's per-candidate verdicts (so `verdicts_sha256` is not null), or states that the 126 RIGHT quotes rest on the voice-level evidence plus rule 3, with the operator accepting that.
+C4 Not covered gains: (a) the host speech inside the guest voices (2736 seq 0-2, 20, 26, 183; 2754 seq 95, 104) now carries the guest's label, where it carried the host's before; (b) the inline "Name:" prefix in segment text (e.g. 2754 seq 13) still names the host for the guest's turns, with whether a listener sees it, or why not; (c) the 3 UNCLEAR quotes' start segments are bound to the guest while the quotes stay credited to the host.
+```
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** A green `make ci-fast` on the landing tree, with the 38 cases of
+  `test_m0093_misattributed_quotes_listed.py` among its passes. Owed: the database session, once on
+  the landing tree.
+- **C2** The digest statement. Met: the gate paragraph above, and the gate run again at a58452017.
+- **C3** The per-quote verdicts. There is no verdicts file (`verdicts_sha256` is null). The 126
+  RIGHT quotes rest on the reader's verdict for each of the 3 voices plus rule 3, each quote's span
+  wholly inside its voice (129 of 129). No quote has a deciding segment of its own. Owed: the
+  operator's acceptance of that, at step 9.
+- **C4** Not covered gains the three items. Met: (a), (b) and (c) below.
+
+**Outcome (2026-12-27):** built from the gate on `g93` at a58452017 (clean tree; `code_digest` `1c598573bb03…`) by `scripts/measure/build_outcome.py`: `src/podcast_scraper/upgrade/outcomes/0093_misattributed_quotes_listed.json`, outcome ac2d2b64b13b29bfbe1cd51fb2ec0a30b6d233ff684762f34940420b7bfb884d.
+
 ## 9. Operator review
 
 _TODO_
@@ -687,3 +756,12 @@ _TODO_
 - 2736's `turns` sidecar holds one turn for the whole episode: a turns defect of its own.
 - The reader read text, not audio.
 - §4's negative controls (g) ran on the integration test's seeded corpus, not on a clone (§8).
+- (C4 a) Host speech inside the guest voices, 2736 seq 0-2, 20, 26 and 183 and 2754 seq 95 and
+  104, carried the host's label before the apply and carries the guest's after it.
+- (C4 b) Segment text keeps its inline name prefix: for example 2754 seq 13, the guest's answer,
+  still opens with the host's short name while its label is the guest's. Whether a listener or
+  reader sees that prefix where the transcript is served, and how many segments carry one, is
+  not checked.
+- (C4 c) The 3 UNCLEAR quotes stay credited to the host, while their start segments (2736 seq 0-2
+  and 24-26, 2754 seq 276-280) are now labelled and bound to the guest.
+- A deciding segment for each of the 126 RIGHT quotes (§8, C3).

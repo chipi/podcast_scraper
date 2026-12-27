@@ -1,0 +1,56 @@
+{
+ "applied_before": [
+  "0055_seed_embeddings_from_lance",
+  "0063_podcasting_tags",
+  "0066_topic_ids_one_per_label",
+  "0068_summaries_from_stored_replies",
+  "0070_entity_type_counts",
+  "0071_source_publishers",
+  "0072_published_names_completed",
+  "0073_voice_records_agree",
+  "0074_quotes_inside_one_turn",
+  "0075_insight_voice_flags",
+  "0076_turns_from_rows",
+  "0077_summaries_from_unparsed_replies",
+  "0078_news_items_source_title",
+  "0079_operations_rows_from_files",
+  "0080_host_names_guarded",
+  "0081_bridge_ids_on_their_rows",
+  "0082_adfree_cut_on_rows",
+  "0083_segment_speakers_by_stored_label",
+  "0084_cleaned_documents_deleted",
+  "0085_asr_loops_cut",
+  "0087_unquoted_insights_not_surfaceable",
+  "0088_unnamed_voice_reasons_current",
+  "0089_insight_support_nli_score"
+ ],
+ "code_digest": "1c598573bb03bb33c045b069ff642c0245ae377cefd78a67ff45faf87f71a6b4",
+ "code_dirty": false,
+ "code_sha": "a58452017798fef699e8b4ece89f83354ba461e8",
+ "computed_class": "full",
+ "conditions": [
+  "- **C1** The operator accepts the MISSED line above. Owed: the operator, at step 9.",
+  "- **C2** A green `make ci-fast` on the landing tree, with the cases of",
+  "- **C3** The digest statement. Met: the gate paragraph above, and the gate run again at a58452017.",
+  "- **C4** \u00a74's rows with no measured value, and how the excerpts were picked. Marked: not measured."
+ ],
+ "episode_deltas": {},
+ "migration": "0091_short_form_voices_listed",
+ "plan": [
+  {
+   "counts": {
+    "content_items": 1,
+    "segments": 150
+   },
+   "inputs_sha256": "e4d0bb6562fe8e8ddd4929ac3b61deb5d465f53b08d197ec625687b6c7a310aa",
+   "meta": "sha256:634195f352c7fa7182727eacd737948fbb94f3c86e6f1982e2ab967b36ea4682",
+   "written_sha256": "893dba3af464139daa611d455d8d6cced8f72744186efb30a6e19acae868b12a"
+  }
+ ],
+ "plan_sha256": "6df7b58216c1483647f252bcd4795d9620d5eb1c0eb99a5f4a1f1512fbe3db84",
+ "scoreboard_after": {},
+ "scoreboard_before": {},
+ "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
+ "verdict": "GO WITH CONDITIONS",
+ "verdicts_sha256": null
+}

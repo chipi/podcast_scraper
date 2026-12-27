@@ -42,15 +42,15 @@
   "clone": "postgresql+psycopg://migrator@127.0.0.1:33400/g94",
   "code": {
     "dirty": false,
-    "sha": "10dbb68ae38f0c130e849bf1f4fc879d42d1ddb8"
+    "sha": "a58452017798fef699e8b4ece89f83354ba461e8"
   },
-  "code_digest": "3f8f8f295e29f71fed2ea1a155f73ccc925df60fd474fb7f1aaef6efe7e94422",
+  "code_digest": "1c598573bb03bb33c045b069ff642c0245ae377cefd78a67ff45faf87f71a6b4",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-26T21:24:26Z",
+  "measured_at": "2026-12-27T01:15:32Z",
   "migration": "0094_shared_name_voices_unnamed",
   "plan": [
     {

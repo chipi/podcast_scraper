@@ -1,0 +1,74 @@
+{
+ "applied_before": [
+  "0055_seed_embeddings_from_lance",
+  "0063_podcasting_tags",
+  "0066_topic_ids_one_per_label",
+  "0068_summaries_from_stored_replies",
+  "0070_entity_type_counts",
+  "0071_source_publishers",
+  "0072_published_names_completed",
+  "0073_voice_records_agree",
+  "0074_quotes_inside_one_turn",
+  "0075_insight_voice_flags",
+  "0076_turns_from_rows",
+  "0077_summaries_from_unparsed_replies",
+  "0078_news_items_source_title",
+  "0079_operations_rows_from_files",
+  "0080_host_names_guarded",
+  "0081_bridge_ids_on_their_rows",
+  "0082_adfree_cut_on_rows",
+  "0083_segment_speakers_by_stored_label",
+  "0084_cleaned_documents_deleted",
+  "0085_asr_loops_cut",
+  "0087_unquoted_insights_not_surfaceable",
+  "0088_unnamed_voice_reasons_current",
+  "0089_insight_support_nli_score",
+  "0091_short_form_voices_listed",
+  "0092_quote_speakers_attributed_again",
+  "0093_misattributed_quotes_listed"
+ ],
+ "code_digest": "1c598573bb03bb33c045b069ff642c0245ae377cefd78a67ff45faf87f71a6b4",
+ "code_dirty": false,
+ "code_sha": "a58452017798fef699e8b4ece89f83354ba461e8",
+ "computed_class": "full",
+ "conditions": [
+  "- **C1** The operator accepts spot check (a) as recorded, and the output of `s8_spot_0094b.py` is",
+  "- **C2** A green `make ci-fast` on the landing tree, with the cases of",
+  "- **C3** The digest statement, and \u00a74's 836. The digest: met, by the gate paragraph above and the"
+ ],
+ "episode_deltas": {},
+ "migration": "0094_shared_name_voices_unnamed",
+ "plan": [
+  {
+   "counts": {
+    "content_items": 1,
+    "evidence": 22,
+    "insight_attribution": 9,
+    "item_sidecars": 1,
+    "segments": 108
+   },
+   "inputs_sha256": "6b05c395c0c785d91b3b929ad35ced489c0c6f2ddbcd3e3692b579acebd8928f",
+   "meta": "sha256:9af895e5f871a03d46a1b6eb0ad30a98faa25f5b5782adfb62dc2d79f863e28d",
+   "written_sha256": "c7d4ce45dfa2d4d5826db8a67daeb7c3358131a580210e432224cb5fc80fcc20"
+  },
+  {
+   "counts": {
+    "content_items": 1,
+    "evidence": 3,
+    "insight_attribution": 1,
+    "item_sidecars": 1,
+    "search_chunks": 2,
+    "segments": 182
+   },
+   "inputs_sha256": "50c16fecdf8e57905bd79ddad9ccbae78ebb1370e71e759869f5182129abade2",
+   "meta": "sha256:bc78d73e81f37cdd4a4a5b88064aa659650e3e9028a2a5f30da654767affecf7",
+   "written_sha256": "d242a6aa22860d82fc9503cfc78ac6699a0c395c1e7caa40ab5158d75baa0452"
+  }
+ ],
+ "plan_sha256": "cb7d63953e9864e6df76b1796d27496aa24a218050c05d32ee6a5b43b10e2ad1",
+ "scoreboard_after": {},
+ "scoreboard_before": {},
+ "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
+ "verdict": "GO WITH CONDITIONS",
+ "verdicts_sha256": null
+}

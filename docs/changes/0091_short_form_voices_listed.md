@@ -499,6 +499,60 @@ re-apply reconcile, and the spot checks that ran pass. The conditions:
 - **C2** A green `make ci-fast` on the landing tree, from Database, with the test cases above among
   its passes.
 
+**The gate, run again at the landing tree (2026-12-27, the database session's ask).** The first
+gate (§7) ran at 44173eda5 (clean tree), with `code_digest` `3f8f8f295e29…`. The landing tree, a58452017,
+differs from it in `src` by one commit, 4e4f38eee. That commit adds `forget_item_fingerprints` to
+`search/two_tier_rows.py` and the `--reindex-items` flag to `search/cli_handlers.py`, and it only
+adds lines: 344 added and none removed, over 4 files, 2 of them tests. The digest moved, so the
+migration's import closure reaches those modules. The migration module and its list file have no
+commit since 44173eda5. The gate ran again on `g90` at a58452017 (clean tree), rolled back, at
+01:14:21Z: `computed_class: full`, `rows_changed` 151, verify ok, `code_digest` `1c598573bb03…`,
+snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`,
+`code_digest` and `measured_at` differ, compared key by key. The report beside this record is the
+new one.
+
+**The step-8 review (2026-12-27).** One fresh reviewer: a sonnet agent, not the builder, launched
+with the budget above, on the record at a58452017. Its block follows as it returned it, with the
+scratchpad paths shortened: `$R` is the `public/b4-land-0095` worktree and `$S8` is `item82/s8/` in
+the ingestion session's scratchpad.
+
+```text
+REVIEW 0091_short_form_voices_listed  2026-12-27  commit a58452017  reviewer sonnet step-8 reviewer  minutes 5
+INPUTS READ: $R/docs/guides/CORPUS_CHANGE_HOWTO.md (lines 170-370); $R/docs/changes/0091_short_form_voices_listed.md (all); $R/docs/changes/0091_short_form_voices_listed.gate.json; $R/src/podcast_scraper/upgrade/lists/0091_short_form_voices_listed.json; $S8/after_0091.json, excerpts_0091.txt, undo_0091.json, reapply_0091.json, stamps_g92.json, proj_g92.json, cc_g90.json, cc_g92.json, score.json, digest_g90.json and digest_g92.json (table list, compared name by name); $R/tests/integration/upgrade/test_m0091_short_form_voices_listed.py (lines 286-500, case names and asserts); `git -C $R log/diff --stat/show --stat` for 44173eda5..a58452017 and the migration's imports. Not read: the migration body beyond its imports. ci-fast log: none, as briefed.
+PREDICTION vs GATE: 15 rows in §4's table, 8 equal on a measured artefact (list entries 1, refused 0, items stamped 1 [stamps_g92], segments changed 150, search_chunks rewritten 0, receipts 151, other tables 0, second apply refused); 7 rows have no measured value in the gate report or the step-8 outputs; differs: (1) second apply: predicted "refused by rule 4" / measured refused by the ledger ("applied already", run 138) / cause in record §6, and a test reads `_why_not` for rule 4 / accepted. (2) Documents written into 2 (75 raw + 75 adfree): predicted 2 / not measured (the gate plan and after_0091 give only 150 segments) / no cause in record / not accepted, minor, 150 is equal. (3) 2375 bound to the person 366 -> 516: not reported (after_0091 shows 150 changed NULL -> entity, which does not state the total) / no cause / minor. (4) Segments with the listed label by voice, 150 all one voice: not reported as a number; verify's 4b check passed, no integer. (5) Corpus-wide segments with a label and no id 1,565,516 -> 1,565,366: not measured / no cause / minor. (6) search_chunks of 2375 = 23: not reported; the digest shows the table equal, "0 chunk speakers changed". (7) Rules 3b (42 = 33 + 9) and 4 (0): verify says "the span rule holds"; the integers are not reported. Also, §4's baseline differs from the gate clone (insights 177,079 / S1 23,967 / S1c 0 on the old clone vs 177,077 / 23,966 / 3,130 on g90); the record gives the cause (0085-0089 already applied, S1c 3,130 = 0087's rows_changed, "not traced row by row"). Accepted: the same on g90 and g92 and on g93-g95 per score.json.
+REQUIRED ITEMS: segment per verdict 1/1 (the list entry carries its deciding seqs 38-40, 400-403, 634); refusals 2 listed (§2, each with its deciding segments; the list file holds only the confirmed entry); code clean 44173eda5 (gate: dirty false). The landing tree is a58452017. Between them the only src change is 4e4f38eee (search/cli_handlers.py, search/two_tier_rows.py). The migration and list file are untouched since 359fa597d, and the migration imports only db.schema, db.search_chunks_writer and upgrade.rows; undo recorded (run 139, 151 receipts; only the 8 projection tables differ from g90, explained by the framework's projections rebuild at rows.py:1398/1453-1457, the 0087 pattern the operator accepted 2026-12-24); second apply recorded (run 138 refused, run 140 re-apply 151 receipts, same counts, verify ok, stamps PASS); census vs gate suffixes equal (gate rows_changed_by_table = content_items 1 + segments 150; the g90/g92 digests differ in exactly content_items, segments and its partition segments_p06; search_chunks, embeddings, evidence and the rest equal; proj_g92: old and new projection digests equal); not-covered present, 6 bullets (prod, candidates beyond the 87, text-only reader, 2754's attribution cause, negative controls on the seeded corpus not a clone, document 7124 not read on its own). Thin on one point: the MISSED before-sets (below) are not in it. ci-fast log MISSING (owed; the record's C2). Also missing for step 8: the gate's scoreboard is empty (gating_metrics [], "no row scoreboard registered") and the check-corpus before-set was not taken at step 7; the record marks this MISSED, with substitutes (score.json equal g90/g92 across all 9 rows; cc_g90 and cc_g92 identical, same 2 failing checks, 387 and 160, already failing before 0091).
+AFTER-STATE READ: 1 changed voice read (the only one), 1 right, 0 wrong; the excerpts show 3 of the 150 changed segments (adfree seq 37, 40, 41), each with speaker NULL -> the entity, label and role unchanged, text unchanged (after_0091: speaker 150, text 0, quotes 0, chunk speakers 0, 1,296 rows read each side, stamps moved for 2375 only). The reader's confirmation supports the 150 segments as a voice, but I read only 3 of them. spot checks 6 of 12 pass as evidenced (a, e, f, h, k, l); 5 (b, c, d, i, j) rest on tests whose result is owed to the ci-fast log, and I confirmed the named cases exist with the asserts "refuses, 0 receipts, rows unchanged"; (g) is for step 10. (l) is stated PASS but document 7124 is not checked on its own, which the record admits.
+OPEN CALLS: (1) Seq 41 in the excerpt is a bystander-style line ("Good job! Everybody keep moving forward!") inside the confirmed voice; binding is by voice, as the label already credits it, and the 9 quotes in the voice are already credited to the person: accept, but the record should say a diarized voice may carry other people's words. (2) The bound voice keeps role `guest` while the person's other voice is `host`; the change writes only the id, so no role moves: accept. (3) The excerpt sample is 3 of 150, not by a stated rule: accept for a one-voice change, ask the builder to say how the three were picked. (4) The code-digest move (3f8f8f295e29 at the gate, since moved by the search change 4e4f38eee): not material to 0091. The change touches no file the migration imports, and the migration and list are byte-identical in history since the gate. The record's §8 does not say it; it must, with the commit named, before the operator reads it. (5) MISSED (before-sets for the gating numbers and check-corpus): the substitutes are equal on g90/g92 and the digest shows no gating table moved. Reasonable, but it is the operator's to accept (C1). (6) The negative controls ran only on the seeded test corpus (declared in §8 and the not-covered list): accept, conditional on C2. (7) A single reader confirmed the entry (text only, no audio): same standard as 0083's hand_confirmed; accept. (8) The `extra` case replaces §4's "2419 SPEAKER_00" list control with the unlisted twin item: accept, since both are a selection that is not the list.
+DOUBTED NUMBER: none (no number was re-derived; the 7 unmeasured §4 rows above are absences, not doubts. If the operator wants them closed, the builder adds them as a read of the existing g90/g92 clones, at a cost of seconds, with approval).
+VERDICT: GO WITH CONDITIONS  Every measured count equals the prediction and the census equals the gate suffixes, but the ci-fast log that carries the 5 control-case results is missing and the step-7 before-sets are a MISSED line the operator has not yet accepted.
+
+C1 The operator accepts the MISSED line in §8 (the empty step-7 scoreboard and check-corpus before-sets, replaced by the step-8 reads); the record then carries `Operator accepted: <date> <what>`.
+C2 A green `make ci-fast` on the landing tree is attached, with the cases of test_an_entry_the_rules_do_not_hold_refuses_the_run_and_writes_nothing and test_a_selection_that_is_not_the_list_is_refused_and_writes_nothing among the passes; until then (b), (c), (d), (i), (j) are unverified.
+C3 §8 states that the gate was measured at code digest 3f8f8f295e29 / sha 44173eda5, that the landing tree differs by 4e4f38eee (search only, nothing the migration imports), and that the migration and list file are unchanged since the gate.
+C4 §8 either measures or marks "not measured" the 7 §4 rows that have no value (documents 2, 366 -> 516, per-voice 150, corpus-wide 1,565,516 -> 1,565,366, search_chunks 23, the rule 3b and rule 4 integers), and says how the 3 excerpted segments were picked.
+```
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** The operator accepts the MISSED line above. Owed: the operator, at step 9.
+- **C2** A green `make ci-fast` on the landing tree, with the cases of
+  `test_m0091_short_form_voices_listed.py` (35 collected at a58452017), among them
+  `test_an_entry_the_rules_do_not_hold_refuses_the_run_and_writes_nothing` and
+  `test_a_selection_that_is_not_the_list_is_refused_and_writes_nothing` among its passes. Owed: the
+  database session, once on the landing tree.
+- **C3** The digest statement. Met: the gate paragraph above, and the gate run again at a58452017.
+- **C4** §4's rows with no measured value, and how the excerpts were picked. Marked: not measured.
+  These are: documents written into, 2 (75 raw and 75 adfree); 2375's segments bound to the person,
+  366 to 516; segments with the listed label by voice, 150 in one voice; segments corpus-wide with a
+  label and no id, 1,565,516 to 1,565,366; `search_chunks` of 2375, 23; and the rule 3b (42 = 33 + 9)
+  and rule 4 (0) integers. The gate counts the 150 segments and verify's rule checks pass, but none
+  of these integers was read. A read-only read of `g90` and `g92` would close them in seconds; it
+  runs only on the operator's approval. The excerpts are `s8_after.py`'s: the first 10 changed voices
+  in (item, document variant, seq) order, and the first 3 changed segments of each. 0091 has one
+  voice, so they are its first 3 changed segments: adfree seq 37, 40 and 41.
+
+**Outcome (2026-12-27):** built from the gate on `g90` at a58452017 (clean tree; `code_digest` `1c598573bb03…`) by `scripts/measure/build_outcome.py`: `src/podcast_scraper/upgrade/outcomes/0091_short_form_voices_listed.json`, outcome 5ab9d9550dd2bac1964722430a1e828c77c228965be552fe3626aefe6ee9ede0.
+
 ## 9. Operator review
 
 _TODO_
@@ -539,3 +593,6 @@ _TODO_
 - §4's negative controls (b), (c), (d), (i) and (j) ran on the integration test's seeded corpus,
   not on a clone (§8).
 - Document 7124 (2375's cleaned document) is not read on its own after the apply (§8, (l)).
+- A diarized voice can carry another person's words. The bind follows the voice, so they are
+  bound with it: 2375 adfree seq 41 reads as a bystander's line (the step-8 review).
+- §4's rows marked not measured in §8 (C4).

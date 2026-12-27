@@ -619,6 +619,99 @@ conditions:
 - **C2** A green `make ci-fast` on the landing tree, from Database, with the test cases above among
   its passes.
 
+**The gate, run again at the landing tree (2026-12-27, the database session's ask).** The first
+gate (§7) ran at 99a8940fb (clean tree), with `code_digest` `3f8f8f295e29…`. The landing tree, a58452017,
+differs from it in `src` by one commit, 4e4f38eee. That commit adds `forget_item_fingerprints` to
+`search/two_tier_rows.py` and the `--reindex-items` flag to `search/cli_handlers.py`, and it only
+adds lines: 344 added and none removed, over 4 files, 2 of them tests. The digest moved, so the
+migration's import closure reaches those modules. The migration module and its list file have no
+commit since 99a8940fb. The gate ran again on `g92` at a58452017 (clean tree), rolled back, at
+01:15:22Z: `computed_class: full`, `rows_changed` 49,594, verify ok, `code_digest` `1c598573bb03…`,
+snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`,
+`code_digest` and `measured_at` differ, compared key by key. The report beside this record is the
+new one.
+
+**The step-8 review (2026-12-27).** One fresh reviewer: a sonnet agent, not the builder, launched
+with the budget above, on the record at a58452017. Its block follows as it returned it, with the
+scratchpad paths shortened: `$R` is the `public/b4-land-0095` worktree and `$S8` is `item82/s8/` in
+the ingestion session's scratchpad.
+
+```text
+REVIEW 0092_quote_speakers_attributed_again  2026-12-27  commit a58452017  reviewer sonnet step-8 reviewer  minutes 6 (estimate, not clocked; inside the 10-minute stop)
+
+INPUTS READ: all under R=$R and S8=$S8.
+- $R/docs/guides/CORPUS_CHANGE_HOWTO.md (lines 170-370)
+- $R/docs/changes/0092_quote_speakers_attributed_again.md (all)
+- $R/docs/changes/0092_quote_speakers_attributed_again.gate.json (all; I summed its plan counts)
+- $R/src/podcast_scraper/upgrade/lists/0092_quote_speakers_attributed_again.json (header, counts only)
+- The four artefact tsvs in $R/docs/changes/0092_quote_speakers_attributed_again/ (headers, row counts, all of spot_a.tsv)
+- $S8/after_0092.json, excerpts_0092.txt, spot_0092_excerpts.txt, spot_0092.json, undo_0092.json, reapply_0092.json, stamps_g93.json, cols_g93.json, proj_g93.json, cc_g92.json and cc_g93.json (diffed), score.json
+- $R/tests/integration/upgrade/test_m0092_quote_speakers_attributed_again.py (case names and the refusal and second-apply asserts)
+- `git -C $R show` and `log` on 4e4f38eee, and the stat from 99a8940fb to a58452017
+- `code_digest` and `migration_digest` in `upgrade/outcome_hook.py`
+
+PREDICTION vs GATE: 28 rows (§4's 18 table rows, 8 gating numbers, 2 check-corpus numbers), 17 equal.
+
+Gate report against §4:
+- The gate's `rows_changed_by_table` and `apply_counts` equal §4 on every row: 1,577 evidence, 45,770 segments, 1,191 chunks, 1,021 attribution, 35 stamps, 49,594 receipts, 0 refused, 0 rows in other tables.
+- The plan's 35 per-item counts sum to the same totals.
+- The chunk ids equal `chunks_rewritten.tsv` (§7, read from `g93` receipts, 1,191 of 1,191).
+
+Differences and gaps:
+- **72 voices measured / 75 predicted / "3 item-entity pairs share a label" / §8 / accepted.** The cause is in the record (§8: 75 less the 3 pairs whose two voices share one label).
+- **Decided display "4 of 37" / 4 of 35 / §6 correction (`q92_recount`) / accepted.** It was not re-measured at step 8.
+- **Not measured by anyone, no cause needed, but not equal either:** the 1,336 chunks before and after, the 145 unchanged chunks, the 577 insights with no attribution row, and "segments of the 35 items not written". The 577 is 1,598 minus 1,021, arithmetic only. The column check (`cols_g93`) covers the segments row indirectly (every changed row is a receipt).
+- **Second apply:** the outcome matches (refused, 0 receipts). The path differs: §4 said rule 1, the framework's "applied already" refuses first. §6 states this, and a test asserts rule 1 on the applied rows. Accepted.
+- **Insights 177,079 predicted / 177,077 measured.** The cause is not stated; §8 says only that it is already present on `g90`. Accepted as not 0092's, since it is identical on `g90`, `g92` and `g93`.
+- **S1 23,967 / 23,966, and S2 unknown 23,967 / 23,966.** The cause is not stated (same wording as above). Accepted as not 0092's.
+- **S1c 0 / 3,130, and a new `<none>` row 3,130 that §4 did not predict.** The cause is the 3,130 `rows_changed` of 0087, which is equality of two numbers and "not traced row by row" (§8). The value is the same on `g90`, `g92` and `g93`, so 0092 does not move it. Accepted for 0092. See DOUBTED NUMBER.
+- **`natural_id_refs` 377 / 387.** The cause is the 0085-0089 state of `g90` (already 387 there). The cause of the 10 is not named, only "before 0091". Accepted as not 0092's.
+- Equal: S1n 0, S12 0, S2 unidentified 16,127, S2 commercial 67, `news_publisher_ids` 160.
+- The gate report holds no scoreboard (`scoreboard_*` `{}`, "no row scoreboard registered"). The gating rows come from the builder's own `s8_score.py`, not the gate. This is the record's MISSED line and C1.
+
+REQUIRED ITEMS: segment per verdict 0/1,577 stored (no verdicts file: `verdicts_sha256` null; each entry carries item, quote and person only, and rule 3 re-reads the start segment live at apply; thin, see OPEN CALLS); refusals 31 dropped counted per item in §2 but not listed by quote id in the record or its directory (356 uncredited likewise), and 0 refused at apply, so partial; code clean 99a8940fb (`dirty` false) at the gate, ships at a58452017 (see OPEN CALLS); undo recorded (run 142, ok, 49,594 receipts; against `g92` only the 8 projection tables differ, explained by the build 36 rebuild); second apply recorded (runs 140 and 141 refused "applied already"; re-apply run 143 ok with the same counts and verify; `stamps_g93` PASS); census vs gate suffixes equal (`rows_changed_by_table` = §4 = `cols_g93` receipts, 45,920 segments = 45,770 + 0091's 150, and 36 stamps = 35 + 1; 83-table digest differs only in the five tables and the projections); not-covered present (9 lines, each tied to a §8 or §4 item, but see OPEN CALLS on the 2-of-10 marker read); ci-fast log missing (owed, C2). The record has a `Review budget: minutes 5, tokens 60000` line.
+
+AFTER-STATE READ: 10 changed voices read from `excerpts_0092.txt` (items 410, 411, 413 x3, 415 x2, 416 x2, 419), 10 right on what the change does (the speaker is the person and equals the segment's stored label, the turn marker names the same person, and the text is unchanged), 0 wrong; 1 doubtful on content (item 410, see OPEN CALLS). Spot checks 13 of 13 PASS as the record reports them: (a), (b), (e), (f), (h), (i), (j), (k), (l), (m), (n), (o), plus (c), (d) and (p), which are test-only.
+- Of those, 3 passes have a weaker read than §4 wrote: (a)'s marker leg was read for 2 of 10, (j) found 1 of 3 credits, and (c), (d) and (p) ran on the seeded test corpus, not a clone.
+- I counted the test file by name: 30 cases (13 functions, with 10, 3, 3 and 5 parametrized cases), matching §6's "30". (c), (d) and (p) map to `start_label`, the three "selection is not the list" cases (plus the listed-twice case) and `excluded`. I did not run them.
+- `spot_0092.json` and the excerpts agree: speaker equals prediction for the 10 quotes, 387 non-listed quotes have no speaker, and the stored attribution equals `attribution_after.tsv` at 1,021.
+
+OPEN CALLS:
+- Digest drift: the gate's `code_digest` 3f8f8f295e29 is over the migration's import closure plus its list. Between the gate sha 99a8940fb and the landing sha a58452017 the only `src` change is 4e4f38eee (search, 4 files). It adds `forget_item_fingerprints` to `search/two_tier_rows.py` and a CLI flag in `search/cli_handlers.py`, and changes no existing function. `upgrade/` and `db/` are untouched. I judge it does not change 0092's behavior, so it does not move the verdict. The record must still say so, because the closure moved. This is condition C3.
+- Deciding evidence per entry is live, not stored. The list has no per-entry start segment or marker, and the 40-sample reader packets are not in the record. I read rule 3 plus the dry run (1,577 of 1,577, 0 refused) as satisfying the standing check for a rule-based list. A strict reading of "a deciding segment per verdict" would call it missing.
+- The refusals (the 31 dropped credits) are named by item only. The quote ids exist only in scratchpad output and the replay script in another repo. The record should hold them (C4).
+- Item 410's voice binds every segment with the guest's label. In the excerpt, seq 1 is the show-intro line ("Podcasts. Radio. News."), and seq 23 and 30 read like a host's lines under that label. Item 421's host says the same intro line, so in 410 it looks like an inherited diarization mislabel. The label already shows today and 0092 does not write it, but the segment write now also binds `speaker_id` to the guest on those rows. The label census (0 hits) tests token subsets only. Accept, and log it as a follow-up for a label fix, not for 0092.
+- Spot check (a): 8 of 10 PASS lines did not read the marker before the turn (the excerpt window falls inside the voice's own run). The marker leg of the spot check is verified for items 429 and 435 only. This is acceptable, because rule 3 requires the start-segment label and the 1,608 of 1,608 replay equality is the main evidence. It is disclosed in Not covered.
+- Gating-row differences (177,077 / 23,966 / S1c 3,130 / `<none>` 3,130) and `natural_id_refs` 387 are not 0092's, but their causes (the -2, the -1, the +10) are unstated in the record. 0092's own must-not-move claim holds. The method asks each difference to carry a cause, and the record gives one only for the 3,130.
+- The 22 of 31 dropped quotes that sit on bound segments (credit withheld, segment named) was decided on 2026-12-26 and is in §5. I have no objection.
+- 0092's projection moves (`person_rankings` 2,832 to 2,858 and `topic_speakers` 66,110 to 66,732) are measured and §10 routes them to one build after the last migration. Fine.
+
+DOUBTED NUMBER: S1c 3,130 (and the matching `<none>` 3,130 row). The score script labels S1c "must be 0". The record's cause is equality with 0087's `rows_changed`, not traced row by row. It is identical on `g90`, `g92`, `g93`, `g94` and `g95`, so it is not a 0092 number and I do not hold 0092 on it. The doubt is particular to 0087's change. The one re-measure is a count of 0087's receipts (or the S1c query on the pre-0087 clone), run once by the builder with the operator's approval. It belongs to 0087's record, not here. I did not re-measure it. Separately, the -2 and -1 in insights and S1 are unattributed.
+
+VERDICT: GO WITH CONDITIONS  Every gate and step-8 count equals the dated prediction and the undo, second-apply and re-apply, census and column checks are recorded; the gaps are the owed ci-fast log, the unstated digest move and the unlisted refusals.
+
+C1 The operator accepts the MISSED line (`check-corpus` and the gating rows ran at step 8, not step 7).
+C2 A green `make ci-fast` on the landing tree, attached to the record, with the 30 cases of `test_m0092_quote_speakers_attributed_again.py` among its passes. §8 must say whether `ci-fast` ran on a tree at a58452017 or later.
+C3 §8 states that the gate measured `code_digest` 3f8f8f295e29 at 99a8940fb, that the landing closure's digest has since moved, and the cause: 4e4f38eee, additive in the search package, with no `upgrade/` or `db/` change since 99a8940fb. Or re-run the gate (the second option is not required if the first sentence stands).
+C4 The 31 dropped credits are listed by quote id, with the item and the reason, in `docs/changes/0092_quote_speakers_attributed_again/`, built from the stored replay output with no corpus walk.
+```
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** The operator accepts the MISSED line above. Owed: the operator, at step 9.
+- **C2** A green `make ci-fast` on the landing tree, with the 30 cases of
+  `test_m0092_quote_speakers_attributed_again.py` among its passes, and the tree it ran on named.
+  Owed: the database session, once on the landing tree (a58452017 or later).
+- **C3** The digest statement. Met: the gate paragraph above, and the gate run again at a58452017.
+- **C4** The 31 dropped credits listed by quote id, with the item and the reason. Met:
+  `0092_quote_speakers_attributed_again/dropped_credits.tsv`, 31 rows in 12 items, the per-item
+  counts of §2. It is written from the stored replay output, `q92_dropped.json` (sha256
+  `d81fb33c3f33…`, written by `q92_excl.py` on 2026-12-26), with no corpus read. The reason is the
+  same for all 31: the exclusion rule (§2). Which side of the quote met the rule, and whether the
+  start segment is bound, are not in the stored output; (m)'s 22 bound and 9 not are counts only.
+
+**Outcome (2026-12-27):** built from the gate on `g92` at a58452017 (clean tree; `code_digest` `1c598573bb03…`) by `scripts/measure/build_outcome.py`: `src/podcast_scraper/upgrade/outcomes/0092_quote_speakers_attributed_again.json`, outcome 719029943e3063d8b0f09fadff85754c380791c086c41a1d4a6a4903c6a2e121.
+
 ## 9. Operator review
 
 _TODO_
@@ -663,3 +756,9 @@ _TODO_
   clone (§8).
 - Spot check (j) found 1 credit of its shape, not 3 (§8).
 - (a)'s marker before the turn was read for 2 of the 10 quotes (§8).
+- Item 410's voice carries the guest's label on segments the step-8 review read as the host's:
+  seq 1 (the show's intro line) and seq 23 and 30. 0092 binds those segments to the guest. That is a
+  diarization label to fix later, not 0092's write.
+- Insights 177,079 to 177,077 and S1 23,967 to 23,966, between `rhx_clone_rebuild4` and `g90`:
+  the cause is not traced. Both numbers are the same on `g90` and `g92` to `g95`.
+- For each dropped credit, which side of the quote met the exclusion rule (§8, C4).

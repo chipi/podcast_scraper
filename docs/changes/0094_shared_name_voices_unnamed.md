@@ -526,6 +526,73 @@ conditions:
 - **C2** A green `make ci-fast` on the landing tree, from Database, with the test cases above among
   its passes.
 
+**The gate, run again at the landing tree (2026-12-27, the database session's ask).** The first
+gate (§7) ran at 10dbb68ae (clean tree), with `code_digest` `3f8f8f295e29…`. The landing tree, a58452017,
+differs from it in `src` by one commit, 4e4f38eee. That commit adds `forget_item_fingerprints` to
+`search/two_tier_rows.py` and the `--reindex-items` flag to `search/cli_handlers.py`, and it only
+adds lines: 344 added and none removed, over 4 files, 2 of them tests. The digest moved, so the
+migration's import closure reaches those modules. The migration module and its list file have no
+commit since 10dbb68ae. The gate ran again on `g94` at a58452017 (clean tree), rolled back, at
+01:15:32Z: `computed_class: full`, `rows_changed` 331, verify ok, `code_digest` `1c598573bb03…`,
+snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`,
+`code_digest` and `measured_at` differ, compared key by key. The report beside this record is the
+new one.
+
+**The step-8 review (2026-12-27).** One fresh reviewer: a sonnet agent, not the builder, launched
+with the budget above, on the record at a58452017. Its block follows as it returned it, with the
+scratchpad paths shortened: `$R` is the `public/b4-land-0095` worktree and `$S8` is `item82/s8/` in
+the ingestion session's scratchpad.
+
+```text
+REVIEW 0094_shared_name_voices_unnamed  2026-12-27  commit a58452017  reviewer sonnet step-8 reviewer  minutes 6
+INPUTS READ: $R/docs/changes/0094_shared_name_voices_unnamed.md (all); $R/docs/guides/CORPUS_CHANGE_HOWTO.md lines 170-369; $R/docs/changes/0094_shared_name_voices_unnamed.gate.json; $R/docs/changes/0094_shared_name_voices_unnamed/{entries,quotes_uncredited,chunks_rewritten,attribution_changed,turns_rewritten}.tsv and the head of segments_changed.tsv; $S8/{after_0094,excerpts_0094,spot_0094,spot_0094_excerpts,undo_0094,reapply_0094,stamps_g95,cols_g95,cols_g94,proj_0094,score}.json/txt; $S8/excerpts_0093.txt (for comparison only); $S8/../s8_spot_0094b.py; the case names of $R/tests/integration/upgrade/test_m0094_shared_name_voices_unnamed.py (14 tests listed, not run); `git -C $R log --stat 10dbb68ae..a58452017 -- src tests scripts`. Not read in full: the frozen list JSON (size checked only, 5,093 bytes; its sha is in the gate message and §6), segments_changed.tsv beyond its head, cc_g94/cc_g95.json (the record's check-corpus numbers taken as quoted), the migration module, ci-fast log (none exists).
+
+PREDICTION vs GATE: 16 rows in §4's table, 14 equal; differs: (1) "segments of the two items still bound after": 1612 836 / 3538 166: predicted / 166 and the kept voices' 356 are in the spot record, 836 appears in no gate or spot file I read / no cause needed, it is simply unmeasured in the files / not accepted as measured, the gap is small (see C3); (2) "a second apply refused by rule 1, 0 receipts": predicted / measured: run 149 refused by the framework ("applied already"), with no explicit receipts count / cause in record (§6 "A second apply is refused first by the framework", rule 1 checked by a test) / accepted. Must-not-move rows also differ from §4's numbers: insights 177,079 vs 177,077, S1c 0 vs 3,130 (and the `<none>` row), natural_id_refs 377 vs 387; cause in record: they are already present on g90 (0085-0089 applied there), and score.json shows identical values on g90, g92, g93, g94 and g95, gate `gating_moves` is {} / accepted as not 0094's; the S1c cause (0087's 3,130) is stated by the record as not traced row by row, so I do not accept it as an explanation, only as not 0094's.
+
+REQUIRED ITEMS: segment per verdict 2/2 (entries.tsv gives deciding segments and the reader's verdict for both); refusals 0 listed (the gate says refused 0; the reader refused 0 and the 3328 exit and the 1612 "second host" refusal are in §3 and §2); code clean 10dbb68ae38f (gate `dirty` false; it is an ancestor of a58452017, and `git log 10dbb68ae..a58452017` over the migration module and the list file is empty; the only src changes since are 3 search files, 4e4f38eee, none under upgrade/ or db/; code digest 3f8f8f295e29 is the old one and §8 does not say it moved); undo recorded (undo_0094.json: run 150, 331 receipts, only the 8 projection tables differ from g94, cause in §8); second apply recorded (run 149, refused); census vs gate suffixes equal (gate rows_changed_by_table content_items 2, evidence 25, insight_attribution 10, item_sidecars 2, search_chunks 2, segments 290 = 331 = §4's receipts row; cols_g95 minus cols_g94 gives the same 2/25/10/2/2/290, so the "total less g94's" arithmetic in §8 holds); not-covered present (11 lines covering prod, the 19 pairs twice, merged segments, 3328's sidecar, the unnamed guest, mixed segments, step-6 tests not on a clone, spot (a)'s wrong segment, build 37 deleted; it does not list the old speaker-name prefix kept in stored text, see OPEN CALLS); ci-fast log missing (owed, the record's C2)
+
+AFTER-STATE READ: 2 changed voices read (1612 SPEAKER_00, 3538 SPEAKER_02), 2 right, 0 wrong; the excerpts show label = voice id and speaker/role None on 3 segments each, plus 3 quotes (one per... 1612 x1, 3538 x2) that start in an unnamed voice with speaker None, and neighbouring kept voices still named (seq 186/188/206/208 of 3538). The after-state has no row-level read of all 290 segments; after_0094.json says text_changed 0 and fields changed only in speaker, speaker_label, speaker_role on 290 rows. Spot checks 5 of 7 pass: (b), (c), (d), (f), (g) pass; (a) fails as written for 1612 seq 400 (spot_0094.json "pass": false); (e) is not run, it depends on the ci-fast log.
+
+OPEN CALLS:
+- Spot check (a)'s recorded failure (1612 seq 400 named in §4 as the guest's, but it is the kept voice's in both documents): acceptable as recorded. The check named a wrong segment, not a wrong write: the other four segments pass, the kept voices' counts (356, 166) hold, and 3328 is not stamped. Condition: the s8_spot_0094b.py output, which is quoted in §8 but exists only in the builder's terminal, goes into a file beside spot_0094.json so the claim can be re-read (C1).
+- The gate's code digest (3f8f8f295e29) is not the landing tree's. It does not matter for the rows: the migration module and list are byte-for-byte unchanged since 10dbb68ae and the only code that changed is search CLI/row code not imported by an upgrade apply; so the gate stands. It matters for the record: §8 must say so and the ci-fast on the landing tree is what covers the new digest (C3).
+- Stored text keeps the old speaker-name prefix (for example "<host name>:" at the start of the unnamed voice's segments in 1612, "<first name>:" in 3538) and text_changed is 0, so a reader of the transcript text still sees the bound name in front of the guest's or second host's turns while the label says SPEAKER_00 / SPEAKER_02. 0093's excerpts show the same convention, and §4 promised no text change, so it is consistent, but neither §3's loss table nor Not covered says it. Operator decision: accept as 0093's known shape, or list it in Not covered.
+- 1612 seq 365 stays bound to the second host in the kept voice but holds the guest's "thank you for having me" (the spot excerpt shows it as SPEAKER_01's segment). The same mixed-segment shape as seq 0, 449 and 498, which Not covered lists; seq 365 is not listed.
+- 1612's unnamed voice is a guest, "SPEAKER_00 unnamed" is a loss of a name a person had (the bound host's) and not a gain: the guest has no roster entry and no name. Accepted by decision 1 and 2 (operator, 2026-12-26) and listed in Not covered.
+- S1c reads 3,130 on every clone from g90 to g95 against "must be 0": not 0094's (gate `gating_moves` {}), but the cause is untraced in the record; 0087's gate is where it belongs. Not a blocker for 0094.
+- The g94/g95 projection difference (person_rankings, topic_speakers) is stated as 0094's, built from different corpus_revision (2255 vs 2260) with build 37 deleted; the record says so and §10 step 2 handles it at deploy. Accepted.
+
+DOUBTED NUMBER: none. (Unverified only, not doubted: §4's "836" has no measurement in the files I read; one named read on g95 over segments of item 1612 where speaker_id = the bound host would settle it, with the operator's approval, if the builder wants it closed.)
+
+VERDICT: GO WITH CONDITIONS  Every measured count equals the prediction and the census equals the receipts (331), but the ci-fast log is missing and spot check (a) is recorded as failed.
+
+C1 The operator accepts spot check (a) as recorded (seq 400 is the kept voice's, §4's check not rewritten), and the s8_spot_0094b.py output (seq 400 in both documents; 356 and 166 over both documents) is saved to a file beside spot_0094.json.
+C2 A green `make ci-fast` on the landing tree, with the log attached to the record and the 14 cases of test_m0094_shared_name_voices_unnamed.py among its passes (this closes spot checks (c)'s writer path and (e)).
+C3 §8 gains a line saying the gate was measured at code digest 3f8f8f295e29 on 10dbb68ae, the landing digest differs by the search change 4e4f38eee (3 src files, none under upgrade/ or db/), and the migration module and list are unchanged between the two; and §4's "836" row is either measured or marked unmeasured there.
+```
+
+Verdict: GO WITH CONDITIONS
+
+- **C1** The operator accepts spot check (a) as recorded, and the output of `s8_spot_0094b.py` is
+  saved beside `spot_0094.json`. The output: met. `s8/spot_0094b.txt` in the ingestion session's
+  scratchpad, not committed, because it holds a name. It comes from a read-only run on `g95` before
+  01:21Z on 2026-12-27, after the public session's run 153, and holds the lines quoted in (a):
+  - 1612 seq 399 to 401 in both documents, with seq 400 SPEAKER_02's and bound;
+  - 1612 SPEAKER_02 at 356 segments and 3538 SPEAKER_04 at 166 over both documents;
+  - 1612 SPEAKER_00 at 91 segments in each document.
+
+  The acceptance is owed: the operator, at step 9.
+- **C2** A green `make ci-fast` on the landing tree, with the cases of
+  `test_m0094_shared_name_voices_unnamed.py` among its passes (33 collected at a58452017; the
+  review counted 14 tests). Owed: the database session, once on
+  the landing tree.
+- **C3** The digest statement, and §4's 836. The digest: met, by the gate paragraph above and the
+  gate run again at a58452017. §4's "segments of the two items still bound after" for 1612, 836:
+  not measured. The 356 of the kept voice SPEAKER_02 were read; 1612's other kept voices were not
+  counted. A read-only count on `g95` would close it; it runs only on the operator's approval.
+
+**Outcome (2026-12-27):** built from the gate on `g94` at a58452017 (clean tree; `code_digest` `1c598573bb03…`) by `scripts/measure/build_outcome.py`: `src/podcast_scraper/upgrade/outcomes/0094_shared_name_voices_unnamed.json`, outcome f0d799d96ef077fca3bec2bef54dff0a68d4acd99596e95977df97a8fff3303c.
+
 ## 9. Operator review
 
 _TODO_
@@ -571,3 +638,9 @@ _TODO_
 - §4's negative controls (e) ran on the integration test's seeded corpus, not on a clone (§8).
 - Spot check (a) named 1612 seq 400, a segment of the voice that keeps the name (§8).
 - Build 37 on `g95`, made by 0094's undo, was deleted before its inputs were read (§8).
+- Segment text keeps its inline name prefix: in the excerpts, a segment of 1612's unnamed voice
+  still opens with the bound host's name while its label is the voice id. As in 0093, no text
+  changes; how many segments carry a prefix is not counted.
+- A mixed segment in a voice 0094 does not write: 1612 seq 365 is SPEAKER_01's, bound to the
+  second host, and holds the guest's thanks for having them on.
+- §4's 836 for 1612 (§8, C3).
