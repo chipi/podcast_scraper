@@ -1454,6 +1454,10 @@ INSIGHT_COLUMNS = (
 )
 
 
+#: Where in its document a written quote falls (ADR-178, corpus_0043); absent when null.
+_QUOTE_LOCATION = ("section", "page")
+
+
 def _quote_fields(ev: Any, canon: Any) -> list[tuple[str, Any]]:
     """The fields of a quote as every intent that returns one names them (``ev`` is ``evidence``,
     ``canon`` the speaker's canonical entity): :func:`_quotes_of` packs them per insight,
@@ -1485,10 +1489,13 @@ def _quotes_of(
     """The scalar subquery of an insight's supporting quotes as a JSON array in ``ord`` order, each
     with its speaker (the canonical's id and :func:`shown_label`'s label), correlated to ``i``;
     ``fields`` limits the quote fields (:func:`_quote_fields`) packed; ``rule`` is the quotes'
-    (:func:`~podcast_scraper.db.graph.quote_shown` unless given)."""
+    (:func:`~podcast_scraper.db.graph.quote_shown` unless given).
+
+    A quote's ``section`` and ``page`` (corpus_0043) are packed only when set, so podcast and news
+    quotes, which hold neither, keep the keys they had."""
     ev, sup = fk_free(evidence).alias("ev"), fk_free(insight_support).alias("sup")
     spk, canon = fk_free(entities).alias("spk"), fk_free(entities).alias("canon")
-    quote = func.jsonb_build_object(
+    quote: Any = func.jsonb_build_object(
         *[
             part
             for name, expr in _quote_fields(ev, canon)
@@ -1498,6 +1505,12 @@ def _quotes_of(
         "canonical_natural_id",
         canon.c.natural_id,
     )
+    located = [n for n in _QUOTE_LOCATION if fields is None or n in fields]
+    if located:
+        where = func.jsonb_strip_nulls(
+            func.jsonb_build_object(*[p for n in located for p in (n, ev.c[n])])
+        )
+        quote = quote.op("||", return_type=JSONB)(where)
     return (
         select(
             func.coalesce(

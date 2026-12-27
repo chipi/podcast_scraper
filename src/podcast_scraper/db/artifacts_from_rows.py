@@ -435,7 +435,7 @@ _GI_INSIGHT_PROPS = (
     "date_unverified",
 )
 #: The quote fields a Quote node carries, by their GI 4.0 names.
-_GI_QUOTE_PROPS = ("text", "start_ms", "end_ms", "char_start", "char_end")
+_GI_QUOTE_PROPS = ("text", "start_ms", "end_ms", "char_start", "char_end", "section", "page")
 
 
 def _gi_item_node(item: Any) -> Dict[str, Any]:

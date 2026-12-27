@@ -2157,7 +2157,7 @@ def test_the_decided_names_map_is_written_with_the_partial_index_predicate(
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0042_support_score"]
+    assert scripts.get_heads() == ["corpus_0043_evidence_where"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -2201,8 +2201,9 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0040_job_kind",
         "corpus_0041_written_kinds",
         "corpus_0042_support_score",
+        "corpus_0043_evidence_where",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0042_support_score"
+    assert migrate.head_revision("corpus") == "corpus_0043_evidence_where"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2856,9 +2857,11 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0040_job_kind",
             "corpus_0041_written_kinds",
             "corpus_0042_support_score",
+            "corpus_0043_evidence_where",
         ]
-        rows = migrate.history_rows(url, "corpus", limit=42)
+        rows = migrate.history_rows(url, "corpus", limit=43)
         assert [r["revision"] for r in rows] == [
+            "corpus_0043_evidence_where",
             "corpus_0042_support_score",
             "corpus_0041_written_kinds",
             "corpus_0040_job_kind",
@@ -2963,7 +2966,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 42]
+        assert sorted(len(r) for r in results) == [0, 43]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()
