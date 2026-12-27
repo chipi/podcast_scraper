@@ -28,7 +28,7 @@ import os
 from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from jinja2 import Template
 
@@ -175,12 +175,24 @@ def _load_template(name: str) -> Template:
     return template
 
 
-def render_prompt(name: str, **params: Any) -> str:
+def _profiled(name: str, profile: Optional[str]) -> str:
+    """``<profile>/<name>`` when a content type's prompt profile has its own template of that
+    exact name (Common #220), else ``name``. No profile: ``name``, today's lookup."""
+    if not profile:
+        return name
+    override = f"{profile}/{name}"
+    return override if template_exists(override) else name
+
+
+def render_prompt(name: str, profile: Optional[str] = None, /, **params: Any) -> str:
     """
     Render a prompt template with optional parameters.
 
     Args:
         name: Logical name, e.g. "openai/summarization/bullets_json_v1"
+        profile: A content type's ``prompt_profile``: ``<profile>/<name>`` is used where it
+            exists, else ``name``. Positional only: the template parameters come from config
+            (``summary_prompt_params``), so a ``profile=`` keyword stays a template parameter.
         **params: Template parameters passed to Jinja2 .render()
 
     Returns:
@@ -193,17 +205,18 @@ def render_prompt(name: str, **params: Any) -> str:
     Raises:
         PromptNotFoundError: If template file doesn't exist
     """
-    tmpl = _load_template(name)
+    tmpl = _load_template(_profiled(name, profile))
     return tmpl.render(**params).strip()
 
 
-def get_prompt_source(name: str) -> str:
+def get_prompt_source(name: str, *, profile: Optional[str] = None) -> str:
     """
     Return the raw template source text (without rendering).
     Useful for hashing / metadata.
 
     Args:
         name: Logical name, e.g. "openai/summarization/bullets_json_v1"
+        profile: As :func:`render_prompt`'s
 
     Returns:
         Raw template source as string
@@ -211,6 +224,7 @@ def get_prompt_source(name: str) -> str:
     Raises:
         PromptNotFoundError: If template file doesn't exist
     """
+    name = _profiled(name, profile)
     rel_path = _rel_path_for_name(name)
     path, _ = _template_path_or_raise(rel_path, name)
     return path.read_text(encoding="utf-8")
