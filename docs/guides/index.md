@@ -33,6 +33,7 @@ Practical guides for using and developing Podcast Scraper.
 | [Engineering Process](ENGINEERING_PROCESS.md) | How the lifecycle of features, architectural changes and technical decisions is managed through the PRD / UXS / RFC / ADR chain; read before editing PRDs, UXS, RFCs, ADRs or architecture narrative |
 | [Dev/prod env-detect removal](DEV_PROD_ENV_DETECT_REMOVAL.md) | Why the runtime "is this a test run?" heuristic that silently flipped model defaults between test and production values was removed |
 | [Move a surface into a private repository](SPLITTING_A_SURFACE_INTO_A_PRIVATE_REPO.md) | Rules, sweeps and checks for moving a whole surface (infrastructure, operations, a corpus, a research area) out of this repository into a private one |
+| [Add a content type](ADDING_A_CONTENT_TYPE.md) | Declare your own kind of item (memos, filings, reports) in an extension: the fields, what each one drives, and an end-to-end test to copy |
 | [Segfault Mitigation](SEGFAULT_MITIGATION.md) | Diagnosing and mitigating segmentation faults during pipeline execution, particularly at process shutdown |
 
 ## Corpus operations
