@@ -133,7 +133,10 @@ def _built(name: str) -> Any:
         f"{name}_api_key": "test-api-key-123",
         f"{name}_max_context_tokens": _WINDOW,
     }
-    provider = klass(config.Config.model_validate(data))
+    try:
+        provider = klass(config.Config.model_validate(data))
+    except ImportError as exc:  # CI's unit job installs no llm extra: mistralai is missing there
+        pytest.skip(f"cannot construct {cls} in this environment: {exc}")
     provider._summarization_initialized = True
     return provider
 
@@ -158,8 +161,20 @@ def _record(provider: Any, name: str) -> List[str]:
     return sent
 
 
+#: Without its SDK a provider's retry helper falls back to retrying any exception
+#: (``provider_metrics._safe_*_retryable``), so the stub's ``_Sent`` would be sent again.
+_NOT_SENT = (ConnectionError, TimeoutError)
+
+
 def _summarize(provider: Any, text: str) -> None:
-    with patch("time.sleep"), pytest.raises(Exception):
+    metrics = "podcast_scraper.utils.provider_metrics"
+    with (
+        patch("time.sleep"),
+        patch(f"{metrics}._safe_anthropic_retryable", return_value=_NOT_SENT),
+        patch(f"{metrics}._safe_gemini_retryable", return_value=_NOT_SENT),
+        patch(f"{metrics}._safe_openai_retryable", return_value=_NOT_SENT),
+        pytest.raises(Exception),
+    ):
         provider.summarize(text=text, params={"max_length": _MAX_LENGTH})
 
 

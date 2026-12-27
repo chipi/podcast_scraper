@@ -81,7 +81,10 @@ def _built(name: str, **extra: Any) -> Any:
         data[f"{name}_api_key"] = "test-api-key-123"
     cls = _class(name)
     with patch.object(cls, "_validate_ollama_running", create=True, return_value=None):
-        return cls(config.Config.model_validate(data))
+        try:
+            return cls(config.Config.model_validate(data))
+        except ImportError as exc:  # CI's unit job has no llm extra, so no mistralai
+            pytest.skip(f"cannot construct {cls.__name__} in this environment: {exc}")
 
 
 def _bare(name: str, window: Optional[int]) -> Any:
