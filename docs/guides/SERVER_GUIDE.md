@@ -180,7 +180,9 @@ from files:
 - **Who reads.** On **full**, a private operator deployment gated by its network, every
   operator-plane read counts as the admin and sees every show, public or in review. On the two
   listener postures (**app-only**, **operator-public**), a read is for the signed-in user's
-  class, so a non-admin sees public shows only (`server/viewer_access.py`).
+  class, so a non-admin sees public shows only (`server/viewer_access.py`). An admin
+  also sees public shows only, until they turn on **Show items in review** (the
+  `show_items_in_review` preference, off by default).
 - **Files are refused to listeners.** Files carry no show audience, so on **app-only** and
   **operator-public** a non-admin request for corpus content answers **503**, naming the setting,
   unless `PODCAST_CORPUS_SERVED_FROM_ROWS` is on (`server/files_listener_guard.py`). Admins, and
@@ -328,10 +330,38 @@ documented with that extension.
 | `PODCAST_SERVE_CORS_ORIGINS` | Comma-separated web origins trusted for credentialed calls ([CORS](#cors)). |
 | `PODCAST_SERVE_WARM_SEARCH` | Set to `0` to skip the best-effort search warm-up at startup. |
 | `PODCAST_SERVE_WORKERS` | Default for `--workers`. |
+| `PODCAST_DEFAULT_PROFILE` | Profile for a corpus whose `viewer_operator.yaml` names none: seeded into a new file, preselected in the viewer and used by a job. Ignored when no packaged profile has the name. |
+| `PODCAST_JOB_LOG_MAX_BYTES` | Most bytes one pipeline job may write to its log under `.viewer/jobs/`; `0` is unlimited. |
+| `PODCAST_MEM_WATCHDOG_MB` | Once the process's resident memory passes this many MB, log a warning with the requests in flight and each thread's innermost project frames, and again at each further 512 MB (`server/mem_watchdog.py`). Unset or `0` is off. |
 | `PODCAST_SCHEDULER_TZ` | Timezone for the in-process feed-sweep scheduler (#708). Defaults to `TZ` env, then `UTC`. |
 | `PODCAST_CORPUS_SERVED_FROM_ROWS` | `1` once the corpus is served from its rows (the cut-over). `serve` then starts without the `--output-dir` directory, a `path=` naming the root passes the gate with it absent, and the caches keyed on `perf_cache.corpus_mtime` key on the catalog's row token. With it on, the corpus readers that have a file path read rows instead. Off, the server reads files, and the listener postures refuse corpus content to non-admins ([Serve postures](#serve-postures)). |
 | `PODCAST_SEARCH_INDEX_DIR` | Absolute path of the LanceDB search index, for an index kept outside the corpus dir. Unset, the index is `<corpus>/search/lance_index`. Every reader and writer of the index (search, index stats, the indexer, corpus status, language withdrawal) takes it from `hybrid_search.lance_index_dir`. A relative path is refused. The rest of `<corpus>/search` (the write lock, `metadata.json`, topic clusters) stays in the corpus dir. |
 | `PODCAST_ASSETS_ROOT` | Absolute path the corpus's binaries live under once they leave the corpus dir: `corpus-art/` (feed and episode artwork and their downscales), `person_images/` and `org_logos/`. `podcast_scraper db import-assets --from <corpus>` (as `pipeline_rw`: `PODCAST_DATABASE_PIPELINE_RW_URL`) copies them there and registers them as `corpus.assets` rows (a person image's or org logo's licence and artist in `attrs`); the pipeline writes new art there and registers it when it syncs the item. Artwork URLs keep their `ref` (`.podcast_scraper/corpus-art/...`); the catalog takes an item's and its feed's art from `artwork_asset_id`, and `/api/corpus/binary` and the artwork helpers resolve the ref in the store `utils.corpus_artwork.art_store_dir` names. Unset, the store is the corpus's `.podcast_scraper/corpus-art`. A relative path is refused. |
+
+### Sign-in and operator access
+
+| Variable | Purpose |
+| -------- | ------- |
+| `APP_SESSION_SECRET` | Signs session cookies and sign-in state. Unset, platform sign-in is off and its routes answer 503. |
+| `APP_DATA_DIR` | Per-user app data directory. Default: `<corpus>/.app`. |
+| `APP_OAUTH_PROVIDER`, `APP_OAUTH_PROVIDERS` | The primary sign-in provider, and extra providers beside it (comma-separated; today only `apple` can be added this way). `mock` is for development and must be set explicitly. |
+| `APP_SIGNUP_MODE` | `allowlist` (default) admits only the listed addresses; `open` admits any successful sign-in. |
+| `APP_ALLOWED_EMAILS`, `APP_ALLOWED_DOMAINS` | The allowlist, comma-separated. |
+| `APP_OPERATOR_API_KEY` | Key that automation sends as `X-Operator-Key` to the operator API, instead of an admin session. |
+| `APP_OPERATOR_READ_KEY` | A key that opens the operator API's reads only, for a monitor. |
+
+**The saved policy replaces the environment's.** Who may sign in is the policy saved with
+`PUT /api/app/admin/access-policy` once there is one; until then it is `APP_SIGNUP_MODE` and
+`APP_ALLOWED_*`. The server **refuses to start** when any of those three is set beside a saved policy,
+because the list in the environment would decide nothing and still read as the list in force. Remove
+them from the environment; `GET /api/app/admin/access-policy` shows the list that applies.
+
+### Requests that wait on a cache build
+
+When a `GET` needs a cached result that another request is building, it gives its worker thread back
+and runs again when the build is done (`server/build_wait.py`), so a cold server still answers routes
+that read nothing. A request that waited logs one `build_wait` line with its route, its attempts and
+the builds it waited on.
 
 ### CLI entry point
 

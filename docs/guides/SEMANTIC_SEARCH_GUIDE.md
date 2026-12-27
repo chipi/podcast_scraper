@@ -83,6 +83,23 @@ no fallback).
   Record); the KG's value is the relational edges above, consumed by viewer surfaces (PRD-033 /
   RFC-094), not by ranking.
 
+### Written types
+
+News and the written types an extension registers are kept out of the podcast tiers.
+
+- **Opting in.** A `ContentType` is indexed when its `index_spec` names a `part`
+  ([ADR-190](../adr/ADR-190-a-content-type-declares-its-documents.md)). A written type uses
+  `content_types.written_index_part` (`search/written_index.py`).
+- **Tables.** `written` holds one row per item title and per paragraph of each document kind the spec
+  names, when the spec is `searchable`; at most 400 paragraphs per item and kind. `written_aux` holds
+  one row per item and KG topic, whether or not the type is searchable. Their vectors are the
+  `written` and `written_topic` kinds of `corpus.embeddings`; a row whose text is unchanged keeps its
+  vector.
+- **Searching.** `GET /api/search?content_types=<type>` fuses a keyword and a vector leg over the
+  type's rows ([HTTP API](../api/HTTP_API.md#search-get-apisearch)). A hit is built from the item's
+  served row at read time and passes the audience rule and the type's own `is_shown` rule. The
+  indexed text is never returned.
+
 ### Telling whether the index served a query
 
 A stale/broken `lance_index`, an embed failure, or a dim mismatch makes the index unusable; in
@@ -91,7 +108,7 @@ that case the caller reports `no_index` rather than silently degrading. Two sign
 
 - **Score shape:** the hybrid path returns **RRF** scores `1/(60+rank)` — the top
   hit is ≈ `0.016`–`0.03`, always **< 0.1**.
-- **Response fields:** hybrid sets `source_tier` (`insight` / `segment` / `aux`) on every hit
+- **Response fields:** hybrid sets `source_tier` (`insight` / `segment` / `aux`) on every podcast hit
   plus top-level `lift_stats` and `query_type`.
 
 The Tier-3 walk's **V6** spec (`e2e/validation/real-corpus.spec.ts`) asserts exactly this, so a
@@ -166,14 +183,28 @@ python -m podcast_scraper.cli index --output-dir /path/to/run --stats
 python -m podcast_scraper.cli index --output-dir /path/to/run --with-clusters
 ```
 
-`index` is the file scan: it indexes the artifacts on disk. A corpus served from rows is indexed
-by `index-two-tier` (above), which builds from the database rows. `--with-clusters` also
-re-derives `search/topic_clusters.json` after the index. Other flags:
-`--index-path`, `--embedding-model`, `--embedding-provider {sentence_transformers,ollama}`,
+`index` builds from the corpus database rows, as `index-two-tier` (above) does, and needs
+`PODCAST_DATABASE_PIPELINE_RW_URL` too. It is incremental: only items whose fingerprint changed are
+indexed again, unless `--rebuild` is given. `index-two-tier` is always a full reindex.
+`--with-clusters` also re-derives `search/topic_clusters.json` after the index. `--reindex-items FILE`
+forgets the fingerprints of the items the file names (one natural id per line), so the build indexes
+exactly those again from their rows; use it when a value the fingerprint does not cover has changed.
+Other flags: `--index-path`, `--embedding-model`, `--embedding-provider {sentence_transformers,ollama}`,
 `--embedding-endpoint`, `--vector-index-types`.
 
 For a multi-feed tree, **`--output-dir`** should be the **corpus parent** (the directory that
 contains **`feeds/`**), not an individual feed subdirectory.
+
+**Environment variables** of the index build and the search:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PODCAST_INDEX_LOCK_WAIT_SECONDS` | 7200 | How long an index update waits for another one to finish. |
+| `PODCAST_INDEX_TIMEOUT_SECONDS` | 7200 | Time limit of the index update that follows a pipeline run. |
+| `PODCAST_INDEX_CHECKPOINT_EPISODES` | 25 | An incremental build saves its progress every this many re-embedded episodes, so a build that is killed keeps its work. |
+| `PODCAST_EMBED_DEVICE` | `cuda` when available, else `cpu` | Device of the local embedding model. `mps` is never picked by itself, because it can crash the process. |
+| `PODCAST_SEARCH_CONFIG` | `config/search.yaml` | Path of the search config file. |
+| `PODCAST_SEARCH_INDEX_DIR` | `<corpus>/search/lance_index` | Absolute path of the index ([Server Guide](SERVER_GUIDE.md#environment-variable)). |
 
 ### Index upgrade / stale rows (multi-feed)
 
@@ -188,6 +219,14 @@ python -m podcast_scraper.cli index --output-dir /path/to/corpus_parent --rebuil
 Until you rebuild, search may return hits that no longer map cleanly to current files, or miss new
 episodes. See [CORPUS_MULTI_FEED_ARTIFACTS.md](../api/CORPUS_MULTI_FEED_ARTIFACTS.md) for manifest /
 summary contracts.
+
+### A running server and a changed index
+
+The API keeps one open index handle per index directory (`search/index_pool.py`). When a build
+changes the index in place, requests keep using the old handle, which stays readable, while one
+background thread opens the new one; no request waits for it. If opening it fails, the old handle
+stays and the next request tries again. Two cases still open the index on the request: the first
+search of a process, and the first after the directory was deleted and recreated (`index --rebuild`).
 
 ### Index lifecycle: compaction + clean-slate reindex
 

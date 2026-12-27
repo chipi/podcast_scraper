@@ -217,7 +217,7 @@ per view). Both the Person Profile and Position Tracker inherit the same header:
 
 ### Implementation
 
-- New: `web/workbench/src/components/person/PersonLanding.vue`
+- Built as: `web/workbench/src/components/subject/PersonLandingView.vue`
 - Hosts: `PersonProfile.vue` (this UXS) and `PositionTracker.vue` (UXS-009)
 - Both child components omit their own person headers and rely on the landing's
   shared header.

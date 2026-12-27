@@ -27,7 +27,6 @@
   - `web/workbench/src/utils/cyGraphStylesheet.ts`
   - `web/workbench/src/utils/cyCoseLayoutOptions.ts` (COSE tuning for topic clusters + semantic edge lengths)
   - `web/workbench/src/utils/parsing.ts` (Cytoscape node data: `shortLabel`, `recencyWeight`, `confidenceOpacity`, canonical `edgeType`)
-  - `web/workbench/src/utils/topicClustersOverlay.ts` (corpus **TopicCluster** compound parents)
   - `web/workbench/src/stores/graphExplorer.ts` (graph-only time lens + layout prefs; seeded from Digest/Library lens once)
   - `web/workbench/src/utils/graphEpisodeSelection.ts` (graph lens filter + scored episode cap before corpus load)
   - `web/workbench/src/stores/graphFilters.ts`

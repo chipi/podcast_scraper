@@ -343,6 +343,8 @@ OpenAI providers support configurable model selection for dev/test vs production
 
 **Board summaries:** `board_summary_system_prompt` (default `summarization/board_system_v1`), `board_summary_user_prompt` (`summarization/board_user_v1`), `board_summary_document_prompt` (`summarization/board_document_v1`, for BART/LED) and `board_summary_max_tokens` (400) configure the `board-summarizer` sidecar's use of the profile's summary provider. The templates resolve under `prompts/<provider>/summarization/` with the same `shared/` fallback.
 
+**Storyline summaries:** `storyline_summary_system_prompt` (default `summarization/storyline_system_v1`), `storyline_summary_user_prompt` (`summarization/storyline_user_v1`) and `storyline_summary_document_prompt` (`summarization/storyline_document_v1`, for BART/LED) do the same for storylines.
+
 **Summary bullets (all API `summary_provider` values):** Default user templates expect JSON bullet output. Global `summary_prompt_params` supplies `bullet_min` (soft minimum), `max_words_per_bullet`, and optional `bullet_max` (hard cap). Config points at logical names under `prompts/<provider>/summarization/`; if that file is missing, the loader uses `prompts/shared/summarization/` with the **same filename** (see [RFC-017 — Shared summarization templates vs per-provider overrides](../rfc/RFC-017-prompt-management.md) and `src/podcast_scraper/prompts/shared/README.md` in the repository). Parsed JSON with a **title** (or episode title fallback) and **bullets** is stored as **`schema_status: valid`** even when `key_quotes` / `named_entities` are omitted (bullet-only contract).
 
 **Note on Transcription Limits**: The OpenAI Whisper API has a **25 MB file size limit**. The system proactively checks file sizes via HTTP HEAD requests before downloading or attempting transcription with the OpenAI provider. Episodes exceeding this limit will be skipped to avoid API errors and unnecessary bandwidth usage.
@@ -1911,7 +1913,7 @@ except ValidationError as e:
 
 ## Additional shipped fields (catalog only)
 
-`config.py` defines about 470 pydantic fields (468 at the time of writing: `len(Config.model_fields)` less `extension_settings`). This doc walks the ones you
+`config.py` defines about 445 pydantic fields (`len(Config.model_fields)`). This doc walks the ones you
 set most often; the section below catalogues the load-bearing
 fields that weren't in the main tables above. Full source of truth
 remains `src/podcast_scraper/config.py`.
@@ -1978,6 +1980,36 @@ Four independent guards protect a run from runaway spend and from a failing endp
 | `transcription_coverage_failover_provider` | string | `None` | Provider that re-transcribes. `None` means the primary provider; `moss` fails over to the MOSS model. |
 | `enforce_model_governance` | bool | `false` | When true, every active model, including the failover model, must be a registry-sanctioned option, or config validation raises `UnsanctionedModelError`. |
 
+### Reprocessing scope
+
+These choose which stored episodes a run processes again. See [Corpus reprocessing](../guides/CORPUS_REPROCESSING.md).
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `reprocess_source` | `whisper_transcription` or `direct_download` | `None` | Process again only the episodes whose stored `transcript_source` is this value, whatever `skip_existing` says. |
+| `reprocess_episode_ids` | list of strings | `[]` | Process again exactly these episodes, named by episode id or RSS guid, whatever `skip_existing` says. |
+| `reprocess_existing_only` | bool | `false` | Keep only episodes already on disk: new feed items are dropped, and `max_episodes`, `episode_offset`, `episode_since` and `episode_until` are ignored. Audio is still fetched from the feed, so an episode the feed no longer lists cannot be diarized again. |
+| `profile_overrides_feed_pins` | bool | `false` | The run's profile applies to every feed, over a `profile:` in the feeds spec. Set by `POST /api/jobs` when the request names a profile. |
+
+### Transcription, naming and summary extras
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `audio_dedup_enabled` | bool | `true` | Refuse to transcribe audio whose exact bytes the corpus already transcribed under another guid. |
+| `dgx_whisper_punctuation_prompt` | `on_retry`, `always`, `off` | `on_retry` | When the self-hosted Whisper server gets a punctuated first prompt. `on_retry` transcribes again with it only when the result has no punctuation, and keeps the better of the two. |
+| `dgx_whisper_sniff_gate_min_entities` | int | `5` | Named entities the first, quick transcript must hold before the deep transcription runs. Below it the quick one is kept. |
+| `speaker_resolution_llm` | bool | `true` | After diarization, ask the LLM which of the names the metadata states each voice is. It can only match a stated name. Does nothing on a profile without an LLM. |
+| `gemini_context_cache_enabled` | bool | `false` | Use Gemini's explicit context cache for the transcript, so an episode's LLM stages share it. `cache_transcript_prefix` does not drive Gemini. |
+| `summary_max_workers_cpu`, `summary_max_workers_gpu` | int | 4 and 2 (1 in tests) | Episodes summarized in parallel on CPU and on GPU. Lower values use less memory. |
+| `vector_embedding_endpoint` | string | `None` | Base URL of a remote embedding server, such as Ollama. |
+
+### Run metrics files
+
+| Field | Default | Purpose |
+| --- | --- | --- |
+| `metrics_output` | `<output_dir>/metrics.json` | Where the run's metrics are written. An empty string turns the file off. |
+| `jsonl_metrics_path` | `<output_dir>/run.jsonl` | Where the JSONL metrics are written when `jsonl_metrics_enabled` is on. |
+
 ### Audio archive backend
 
 | Field | Default | Purpose |
@@ -2009,10 +2041,10 @@ is enumerated in the main tables:
 - API/base: `<provider>_api_key`, `<provider>_api_base` (mostly for
   self-hosted / gateway routing).
 - Task-scoped prompt overrides:
-  `<provider>_<task>_{system,user}_prompt` where task ∈
-  {`summary`, `cleaning`, `speaker`} (per-provider; not every task ships
-  on every provider). Set these when the default prompts don't fit the
-  your preferred style.
+  `<provider>_speaker_{system,user}_prompt`, for speaker detection only, on `openai`, `deepseek`,
+  `vllm`, `litellm`, `qwen` and `groq`. No setting selects the episode summary's prompt: the
+  `<provider>_summary_{system,user}_prompt` fields and `summary_prompt` were removed, and a config
+  that still sets one fails validation by name.
 - Transcription: `<provider>_transcription_model` where the provider
   offers STT through that field (`openai`, `gemini`, `mistral`, and `groq`; the
   `vllm` and `litellm` fields of that name are unused). Deepgram uses

@@ -115,6 +115,9 @@ anthropic_summary_user_prompt: str = Field(
 )
 ```
 
+**Amended:** `anthropic_summary_system_prompt` and `anthropic_summary_user_prompt` no longer exist. The
+episode summary's prompt ships with the code, and a config that sets either field fails validation.
+
 **Environment-based defaults:**
 - **Test environment**: `claude-haiku-4-5` (Haiku 4.5 alias; fast, cheap)
 - **Production environment**: `claude-3-5-sonnet-20241022` (best quality; verify current Sonnet ids in Anthropic docs)

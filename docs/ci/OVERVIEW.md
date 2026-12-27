@@ -18,7 +18,7 @@ secret scanning, release drafting and metrics collection.
 | Workflow                  | File                  | Purpose                                                                                         | Trigger                                                                                   |
 | ------------------------- | --------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | **Python Application**    | `python-app.yml`      | Main CI pipeline with testing, linting, and builds                                              | Push to the branches under its `on.push.branches`, PR (path-filtered), manual             |
-| **Stack test**            | `stack-test.yml`      | Docker stack integration gate; publishes images from `main` and `release/*`                     | After Python application completes (`workflow_run`), manual                               |
+| **Stack test**            | `stack-test.yml`      | Docker stack integration gate; publishes images from `main` and `hotfix/**`                     | After Python application completes (`workflow_run`), manual                               |
 | **Documentation Deploy**  | `docs.yml`            | Build and deploy MkDocs documentation to GitHub Pages                                           | Push to `main`, PR with doc changes (build only), manual                                  |
 | **CodeQL Security**       | `codeql.yml`          | Security vulnerability scanning                                                                 | Push/PR when Python or workflow files change, scheduled weekly                            |
 | **Docker Build & Test**   | `docker.yml`          | Build and test Docker images                                                                    | Push/PR when the pipeline image's inputs or Python files change, manual                   |
@@ -51,8 +51,12 @@ graph LR
     DK -- workflow_run --> GATE
 ```
 
-- **Stack test** runs after Python application completes on `main` or a `release/*` branch, and
-  publishes images only when Python application succeeded on the same commit.
+- **Stack test** runs after Python application completes on `main`, a `release/*` branch or a
+  `hotfix/**` branch.
+- **Publishing** follows a green stack test on a push to `main` or `hotfix/**` in this repository, or
+  a manual run on one of them. `main` publishes the `:main` and `:sha-<short>` tags; a hotfix branch
+  publishes `:sha-<short>` only, so it never moves `:main`. A `release/*` branch and a pull request
+  publish nothing.
 - **CI Gate** runs after any of Python application, Stack test, CodeQL and Docker completes, and
   reports one verdict for the commit. It is advisory: it blocks nothing.
 - The rest are independent of each other and run in parallel when the same event triggers them.
@@ -62,7 +66,7 @@ graph LR
 
 **`python-app.yml` Workflow:**
 
-- **Branches:** `main`, `release/*` and the others listed under `on.push.branches` in `python-app.yml`, plus manual dispatch
+- **Branches:** `main`, `release/*`, `hotfix/**` (which runs the same push suite as `main`) and the others listed under `on.push.branches` in `python-app.yml`, plus manual dispatch
 - `**.py` (any Python file) and `**.j2`
 - `tests/**` (any test file)
 - `pyproject.toml`, `Makefile`

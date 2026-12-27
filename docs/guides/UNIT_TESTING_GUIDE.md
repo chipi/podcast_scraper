@@ -295,15 +295,15 @@ mock_nlp.return_value = [MagicMock(text="John", label_="PERSON")]
 | Module | Test File |
 | -------- | ----------- |
 | `config.py` | `tests/unit/podcast_scraper/test_config.py` |
-| `filesystem.py` | `tests/unit/podcast_scraper/test_filesystem.py` |
+| `filesystem.py` | `tests/unit/podcast_scraper/utils/test_filesystem.py` |
 | `rss_parser.py` | `tests/unit/podcast_scraper/test_rss_parser.py` |
 | `rss/downloader.py` | `tests/unit/podcast_scraper/test_downloader.py` |
 | `service.py` | `tests/unit/podcast_scraper/test_service.py` |
 | `providers/ml/summarizer.py` | `tests/unit/podcast_scraper/test_summarizer.py` |
-| `metadata.py` | `tests/unit/podcast_scraper/test_metadata.py` |
+| `workflow/metadata_generation.py` | `tests/integration/workflow/test_metadata_integration.py` (integration) |
 | Provider factories | `tests/unit/podcast_scraper/*/test_*_provider.py` |
-| MLProvider | `tests/unit/podcast_scraper/ml/test_ml_provider.py` |
-| OpenAIProvider | `tests/unit/podcast_scraper/openai/test_openai_provider.py` |
+| MLProvider | `tests/integration/providers/ml/test_ml_provider.py` (integration) |
+| OpenAIProvider | `tests/integration/providers/llm/test_openai_provider.py` (integration) |
 
 ## Running Unit Tests
 

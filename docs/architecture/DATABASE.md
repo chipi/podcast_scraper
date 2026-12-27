@@ -135,6 +135,15 @@ registers them. The commands and their flags are in the [reference](DATABASE_REF
   migrations. The pool sizes and timeouts are under
   [Settings](DATABASE_REFERENCE.md#settings). The corpus engine checks at start that the `corpus` schema is
   at the code's head, through `corpus_ro` itself.
+- **Open kinds**: a document's kind is declared by its content type, not by a table constraint, so
+  only the writers refuse an undeclared one
+  ([ADR-190](../adr/ADR-190-a-content-type-declares-its-documents.md)). `documents_retired` lists the
+  documents a migration deleted for good, and no writer brings those back.
+- **Runs and data jobs share `ingestion_runs`**: a row with `job_kind` set is one attempt of an
+  extension's data job, and NULL is a pipeline run. A reader of pipeline runs filters
+  `job_kind IS NULL` ([data jobs worker](../guides/SERVER_GUIDE.md#data-jobs-worker-rfc-141-7)).
+- **Large reads** go through `bulk_rows` (`db/engines.py`), which fetches from a cursor in pieces.
+  The statement timeout then limits each piece, so a slow client does not lose a whole read.
 - **Leases** (`db/leases.py`): `job_leases` rows on a resource (`corpus`, `source:<id>` or
   `build:<kind>`), shared or exclusive, refused at once rather than queued. A job's transaction
   starts with a heartbeat and stops with `LeaseLost` if any of its leases expired, so a job that
