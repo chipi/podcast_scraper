@@ -503,7 +503,15 @@ verify ok ("every insight holds its support rows' best score, or none when ungro
 | other tables in `rows_changed_by_table` | 0 | 0 | 0 |
 
 The gate rolls back, so it reads no receipt ids, ledger rows, index rows or undo. Those are the
-apply-and-undo check's, still to run.
+apply-and-undo check's, below.
+
+**The final re-gate (2026-12-27 01:22:57Z, Database).** The same gate on `g95` at a58452017
+(clean tree; the rung-3 entry point 4e4f38eee and 0091 to 0094's records in), rolled back: exit 0,
+`rows_changed` 70, only `insights`, the same counts, `gating_moves` {}, verify ok, `code_digest`
+`1c598573bb03…`. Against the report it replaces, only `code`, `code_digest` and `measured_at`
+differ. It is the record's gate report now (sha256 `ecef75df4162…`); it replaces `c51eb5c24e04…`.
+The tests-only fix after it (12030e60f) is outside the digest, which hashes the migration's
+import closure in the package and its list file (`outcome_hook.py:231-260`).
 
 **The rows half: dry run, apply, second apply and undo on `g95` (2026-12-26, Public).** At
 ebb3c4e2b's tree (0095's code as gated), as `migrator` through libpq's pgpass
