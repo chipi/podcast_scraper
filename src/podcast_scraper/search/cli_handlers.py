@@ -41,6 +41,8 @@ EXIT_NO_ARTIFACTS = 3
 EXIT_LEDGER_FAILED = 4
 #: Another index update held the index write lock for the whole wait.
 EXIT_INDEX_BUSY = 5
+#: The index build failed or was refused (a schema behind the code, a missing stage hook).
+EXIT_INDEX_FAILED = 6
 
 _PLACEHOLDER_RSS = "https://example.com/.podcast-scraper/vector-cli-placeholder"
 
@@ -780,7 +782,7 @@ def run_index_cli(args: Namespace, logger: logging.Logger) -> int:
 
     if stats.errors:
         for err in stats.errors:
-            logger.warning("%s", err)
+            logger.error("%s", err)
     logger.info(
         "index: scanned=%s skipped=%s reindexed=%s vectors=%s",
         stats.episodes_scanned,
@@ -807,6 +809,13 @@ def run_index_cli(args: Namespace, logger: logging.Logger) -> int:
         from podcast_scraper import stage_hooks
 
         stage_hooks.corpus_indexed(Path(output_dir))
+    # index_corpus keeps a refused build or a lock give-up as errors and returns, for in-pipeline
+    # callers that carry on; this verb is a queued reindex job's and reindex-prod's, so its exit
+    # says so.
+    if getattr(stats, "lock_gave_up", False):
+        return EXIT_INDEX_BUSY
+    if stats.errors:
+        return EXIT_INDEX_FAILED
     return EXIT_SUCCESS
 
 

@@ -50,6 +50,8 @@ class IndexRunStats:
     # signal between the two "what changed" definitions; observational).
     backbone_disagreements: int = 0
     errors: List[str] = field(default_factory=list)
+    #: The run gave up waiting for another update's index lock, so it built nothing.
+    lock_gave_up: bool = False
 
 
 def _embedding_dim(model_id: str) -> int:
@@ -933,6 +935,7 @@ def index_corpus(
             msg = f"index: gave up after {wait:.0f}s waiting for {lock.lock_file}"
             logger.warning(msg)
             stats.errors.append(msg)
+            stats.lock_gave_up = True
             return stats
     try:
         return _index_corpus_locked(out, cfg, stats, rebuild, backbone_changed_relpaths)
