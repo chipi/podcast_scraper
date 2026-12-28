@@ -185,8 +185,17 @@ if [ -n "$tests" ]; then
       echo "    test database: none running; tests that need it fail (make test-db-up)"
     fi
   fi
-  # shellcheck disable=SC2086
-  gate pytest "$PY" -m pytest -q -n 4 -p no:cacheprovider $tests
+  # pytest's temp trees go under TMPDIR, never /tmp: with TMPDIR unset its default pytest-of-<user>
+  # trees filled the X3's /tmp tmpfs to 100% of its inodes on 2026-12-28 (batch-5 row 0q).
+  case "${TMPDIR:-}" in
+    "" | /tmp | /tmp/*)
+      echo "    pytest: TMPDIR is unset or under /tmp; set it to a scratch directory and run again"
+      ran=$((ran + 1)); echo "FAIL pytest"; failed+=(pytest) ;;
+    *)
+      # shellcheck disable=SC2086
+      gate pytest "$PY" -m pytest -q -n 4 -p no:cacheprovider \
+        --basetemp="$TMPDIR/gates-changed-pytest" $tests ;;
+  esac
 fi
 if [ -n "$md" ]; then
   # With lint-markdown's ignores (docs/wip, fixtures, ...), as CI and the commit hook: a docs/wip edit

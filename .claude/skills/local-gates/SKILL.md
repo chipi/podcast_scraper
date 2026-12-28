@@ -13,7 +13,8 @@ make gates-changed SINCE=<ref>        # vs another base
 
 `scripts/tools/gates_changed.sh` does the work. Each gate prints `PASS <gate>` / `FAIL <gate>`;
 the last line is `GATES: PASS` or `GATES: FAIL`, and so is the exit code. It only checks: to
-rewrite files, `make format`.
+rewrite files, `make format`. Set `TMPDIR` to a scratch directory first: the pytest gate refuses an
+unset `TMPDIR` or one under `/tmp`, and writes its temp trees to `$TMPDIR/gates-changed-pytest`.
 
 | Changed | Gates |
 | --- | --- |
