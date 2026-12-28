@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -150,6 +151,13 @@ def test_the_snapshot_is_cached_for_a_few_seconds(
         from podcast_scraper.server.routes import version as route
 
         monkeypatch.setattr(route, "CACHE_SECONDS", 0.0)
+        client.get("/api/version")
+        # A stale snapshot is answered while it is rebuilt on its own thread.
+        deadline = time.monotonic() + 2.0
+        while len(calls) < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert len(calls) == 2
+        monkeypatch.setattr(route, "CACHE_SECONDS", 60.0)
         client.get("/api/version")
         assert len(calls) == 2
 
