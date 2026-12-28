@@ -16,7 +16,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Mapping, Sequence
 
-from sqlalchemy import and_, bindparam, func, or_, select, update
+from sqlalchemy import and_, bindparam, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert, JSONB
 from sqlalchemy.engine import Engine
 
@@ -47,6 +47,30 @@ def next_attempt(engine: Engine, entry: str, slot: datetime) -> int:
     with engine.connect() as conn:
         tails = [nid[len(prefix) :] for nid in conn.execute(stmt).scalars()]
     return max((int(t) for t in tails if t.isdigit()), default=0) + 1
+
+
+def list_attempts(
+    engine: Engine,
+    *,
+    entry: str | None = None,
+    status: str | None = None,
+    limit: int = 50,
+) -> list[dict[str, Any]]:
+    """Job attempt rows, newest first by ``created_at``, in a read-only transaction: each a dict
+    of ``natural_id``, ``status``, ``job_kind``, ``created_at``, ``finished_at`` and ``summary``.
+    ``entry`` matches the whole entry name; pipeline runs never show."""
+    cols = ingestion_runs.c
+    stmt = select(
+        cols.natural_id, cols.status, cols.job_kind, cols.created_at, cols.finished_at, cols.summary
+    ).where(cols.job_kind.is_not(None))
+    if entry is not None:
+        stmt = stmt.where(cols.natural_id.startswith(f"{PREFIX}{entry}:", autoescape=True))
+    if status is not None:
+        stmt = stmt.where(cols.status == status)
+    stmt = stmt.order_by(cols.created_at.desc(), cols.natural_id.desc()).limit(limit)
+    with engine.begin() as conn:
+        conn.execute(text("SET TRANSACTION READ ONLY"))
+        return [dict(row._mapping) for row in conn.execute(stmt)]
 
 
 def _jsonb(value: Mapping[str, Any]) -> Any:

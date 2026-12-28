@@ -498,7 +498,33 @@ data_jobs:
 - **Rows.** Each attempt is an `ingestion_runs` row with `job_kind` set and the natural id
   `job:{entry}:{slot, UTC}:{attempt}`. The worker claims the row before the job runs; a worker
   that finds the id taken does not run the attempt. The run summaries and the corpus status
-  read pipeline runs only.
+  read pipeline runs only. A row's columns:
+
+  | Column | Holds |
+  | --- | --- |
+  | `natural_id` | `job:{entry}:{slot}:{attempt}`, for example `job:daily-fetch:2026-12-25T04:00:00Z:2` |
+  | `status` | `running`, then `succeeded`, `failed` or `stale` |
+  | `job_kind` | the data job kind; a pipeline run's row has none |
+  | `created_at` | when the attempt was claimed, which is when it started |
+  | `finished_at` | when it ended; empty while `running` |
+  | `summary` | the JSON object below |
+
+  The `summary` holds `job_kind`, `entry`, `slot` (UTC), `attempt`, `max_attempts` and
+  `first_attempt` (the slot's attempt 1 id) from the claim. It gains `counts` (what the job
+  passed to `JobRun.record`) as the job runs, `error` (`type`, and `message` cut to 500
+  characters) when the job raised, `ended_by: "signal"` when a signal closed it, and
+  `trigger: "hand"` for a `jobs once` attempt.
+- **Read the rows.** `jobs list` prints the attempts newest first, read in a read-only
+  transaction. It needs the pipeline database and no schedule file:
+
+  ```bash
+  python -m podcast_scraper.cli jobs list [--entry daily-fetch] [--status failed] [--limit 50] [--json]
+  ```
+
+  The table's columns are `ENTRY`, `SLOT`, `ATTEMPT`, `TRIGGER` (`schedule` or `hand`),
+  `STATUS`, `STARTED` and `ERROR` (the error's type). `--json` prints each row as one JSON
+  object with every column above. The command exits 0, also when no row matches, and 2 when the
+  pipeline database is not configured or not reachable.
 - **Retries.** A failed attempt is retried up to the job's `max_attempts`, `backoff_s` seconds
   later, on a timer of its own, so the schedule's next slot is not held.
 - **One worker per schedule per database.** Run exactly one worker for a schedule against a

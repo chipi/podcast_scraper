@@ -16,6 +16,7 @@ for a health port.
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 import signal
@@ -50,6 +51,10 @@ _HAND_SLOT_WINDOWS = (
 )
 #: A worker claiming the same slot between the count and the claim takes the number; try the next.
 _HAND_CLAIM_TRIES = 5
+
+#: ``jobs list --status`` choices: the ``ingestion_runs`` status check (corpus_0022).
+LIST_STATUSES = ("running", "succeeded", "failed", "stale")
+_LIST_HEADER = ("ENTRY", "SLOT", "ATTEMPT", "TRIGGER", "STATUS", "STARTED", "ERROR")
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -417,6 +422,17 @@ def parse_jobs_argv(argv: Sequence[str]) -> argparse.Namespace:
         help="The slot the attempt belongs to, ISO-8601 with an offset "
         "(default: the entry's latest slot at or before now).",
     )
+    listing = sub.add_parser(
+        "list", help="Print the data job attempts' rows, newest first (read-only)."
+    )
+    listing.add_argument("--entry", default=None, help="Only this schedule entry's attempts.")
+    listing.add_argument(
+        "--status", default=None, choices=LIST_STATUSES, help="Only attempts that ended so."
+    )
+    listing.add_argument("--limit", type=int, default=50, help="At most this many rows (50).")
+    listing.add_argument(
+        "--json", action="store_true", help="One JSON object per row instead of a table."
+    )
     run = sub.add_parser("run", help="Start the jobs worker; it runs until SIGTERM or SIGINT.")
     _schedule_args(run)
     run.add_argument(
@@ -446,7 +462,10 @@ def run_jobs_cli(
 ) -> int:
     """``run``: the worker until a signal; ``2`` when it cannot run, ``143`` after SIGTERM.
     ``once``: ``0`` when the attempt succeeded, ``1`` when it did not, ``2`` when it cannot run,
-    ``143`` after SIGTERM (its row closed ``stale``)."""
+    ``143`` after SIGTERM (its row closed ``stale``). ``list``: ``0``, or ``2`` with no
+    pipeline database."""
+    if args.jobs_command == "list":
+        return _list(args, log, engine=engine)
     try:
         from podcast_scraper.extensions import data_jobs
 
@@ -501,3 +520,45 @@ def _run_once(
         return EXIT_REFUSED
     log.info("jobs: %s ended %s", args.entry, outcome)
     return EXIT_OK if outcome == "succeeded" else EXIT_FAILED
+
+
+def _utc_text(value: Optional[datetime]) -> Optional[str]:
+    if value is None:
+        return None
+    return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _list_cells(row: Mapping[str, Any]) -> tuple[str, ...]:
+    summary = row["summary"] or {}
+    error = summary.get("error") or {}
+    return (
+        str(summary.get("entry", "-")),
+        str(summary.get("slot", "-")),
+        str(summary.get("attempt", "-")),
+        str(summary.get("trigger", "schedule")),
+        str(row["status"]),
+        _utc_text(row["created_at"]) or "-",
+        str(error.get("type", "-")),
+    )
+
+
+def _list(args: argparse.Namespace, log: logging.Logger, *, engine: Callable[[], Any]) -> int:
+    from podcast_scraper.db.job_runs import list_attempts
+
+    try:
+        rows = list_attempts(engine(), entry=args.entry, status=args.status, limit=args.limit)
+    except Exception as exc:  # noqa: BLE001 - not configured, unreachable or not at head
+        log.error("jobs: no pipeline database: %s: %s", type(exc).__name__, exc)
+        return EXIT_REFUSED
+    if args.json:
+        for row in rows:
+            body = dict(row)
+            body["created_at"] = _utc_text(row["created_at"])
+            body["finished_at"] = _utc_text(row["finished_at"])
+            print(json.dumps(body, sort_keys=True))
+        return EXIT_OK
+    table = [_LIST_HEADER, *(_list_cells(r) for r in rows)]
+    widths = [max(len(line[i]) for line in table) for i in range(len(_LIST_HEADER))]
+    for line in table:
+        print("  ".join(cell.ljust(w) for cell, w in zip(line, widths)).rstrip())
+    return EXIT_OK
