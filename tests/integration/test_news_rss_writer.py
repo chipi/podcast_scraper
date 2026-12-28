@@ -726,3 +726,59 @@ def test_each_items_language_says_where_it_came_from(
         _, doc = _docs(corpus)[item["stem"]]
         assert doc["language"] == item["lang"]
         assert doc["news_article"]["language_source"] == "page"
+
+
+def _rerun_items(corpus: Path) -> List[str]:
+    """The item ids written again in a later run than their first."""
+    runs: Dict[str, List[str]] = {}
+    for path in corpus.rglob("*.metadata.json"):
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        runs.setdefault(doc["item_id"], []).append(path.parent.parent.name)
+    return sorted(i for i, seen in runs.items() if len(seen) > 1)
+
+
+def test_a_rederive_given_item_ids_rewrites_only_those_items(
+    tmp_path: Path, net: FakeNet, no_podcast_stages: None, registry: Registry
+) -> None:
+    """``--reprocess-episode-ids`` restricts a text source's ``rederive_only`` run to the listed
+    items, as it does a podcast's (scraping's work-list rule): naming one item never re-derives
+    every stored item of the source."""
+    corpus = _run(tmp_path)
+    ids = sorted(doc["item_id"] for _p, doc in _docs(corpus).values())
+    assert len(ids) > 1
+    worklist = tmp_path / "ids.txt"
+    worklist.write_text(ids[0] + "\n", encoding="utf-8")
+
+    _run(tmp_path, "--pipeline-stage", "rederive_only", "--reprocess-episode-ids", str(worklist))
+
+    assert _rerun_items(corpus) == [ids[0]]
+
+
+def test_a_rederive_given_ids_this_source_does_not_hold_rewrites_nothing(
+    tmp_path: Path, net: FakeNet, no_podcast_stages: None, registry: Registry
+) -> None:
+    """A work-list that names none of this source's items re-derives none of them: it never falls
+    back to the whole source, and the run fails naming the id no feed holds, as a podcast
+    work-list's does."""
+    from podcast_scraper import cli
+
+    corpus = _run(tmp_path)
+    worklist = tmp_path / "ids.txt"
+    worklist.write_text("not-an-item-of-this-source\n", encoding="utf-8")
+    argv = [
+        "--feeds-spec",
+        str(tmp_path / "feeds.spec.yaml"),
+        "--output-dir",
+        str(corpus),
+        "--no-transcript-cache",
+        "--pipeline-stage",
+        "rederive_only",
+        "--reprocess-episode-ids",
+        str(worklist),
+    ]
+
+    def podcast(cfg: Any) -> Tuple[int, str]:
+        raise AssertionError("the podcast pipeline must not run for a news source")
+
+    assert cli.main(argv, run_pipeline_fn=podcast) != 0
+    assert _rerun_items(corpus) == []

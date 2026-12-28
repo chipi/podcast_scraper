@@ -530,11 +530,35 @@ def run_text_source(
         if str(getattr(cfg, "pipeline_stage", "") or "") == REDERIVE_ONLY:
             # The stored items again, under this run's profile: nothing fetched, the cursor kept,
             # and every item rewritten (a new run supersedes the old one, newest run per item).
-            return stored_items(source_dir, ctype), None, True
+            return _worklist_items(cfg, stored_items_by_id(source_dir, ctype)), None, True
         listed, next_cursor = list_items(entry, _read_cursor(source_dir, transport.name))
         return listed, next_cursor, False
 
     return _run_text(cfg, entry, ctype, transport, items_of)
+
+
+def _worklist_items(
+    cfg: config.Config, by_id: Dict[str, content_types.SourceItem]
+) -> List[content_types.SourceItem]:
+    """The stored items a re-derive runs on: all of them, or with ``reprocess_episode_ids`` only
+    those it names, by written id or transport id, as a podcast feed's work-list restricts its run
+    (``stages/scraping.py``): a list naming none of this source's items runs none of them."""
+    wanted = set(getattr(cfg, "reprocess_episode_ids", None) or ())
+    if not wanted:
+        return list(by_id.values())
+    from .worklist_report import get_worklist_report
+
+    report = get_worklist_report()
+    report.request(wanted)
+    report.mark_feed_searched()
+    kept = {iid: item for iid, item in by_id.items() if iid in wanted or item.item_id in wanted}
+    report.mark_matched([*kept, *(item.item_id for item in kept.values())])
+    if not kept:
+        logger.info(
+            "text-in: rederive: none of the %d listed item(s) are in this source; nothing to do",
+            len(wanted),
+        )
+    return list(kept.values())
 
 
 def run_text_items(
