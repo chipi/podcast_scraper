@@ -151,3 +151,32 @@ def test_a_scrape_reads_the_held_snapshot_and_builds_nothing(
     families = list(route._VersionCollector().collect())
     assert time.monotonic() - started < 1.0
     assert any(s.labels.get("version") == "9.9.9" for f in families for s in f.samples)
+
+
+def test_a_build_ended_by_a_base_exception_does_not_stop_the_rebuilds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Public's review: a BaseException in the build thread left the rebuild marked in flight,
+    so no later call started another and the snapshot stayed stale for the process's life."""
+
+    class Stop(BaseException):
+        pass
+
+    calls: list[int] = []
+    real = route._database_snapshot
+
+    def database() -> dict:
+        calls.append(1)
+        if len(calls) == 2:
+            raise Stop()
+        return real()
+
+    monkeypatch.setattr(route, "_database_snapshot", database)
+    app = _app(tmp_path)
+    client = TestClient(app)
+    assert client.get("/api/version").status_code == 200
+    monkeypatch.setattr(route, "CACHE_SECONDS", 0.0)
+    for _ in range(3):
+        client.get("/api/version")
+        time.sleep(0.2)
+    assert len(calls) >= 3, calls

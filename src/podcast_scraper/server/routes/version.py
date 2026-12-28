@@ -186,10 +186,12 @@ def _rebuild(app: Any, pending: Future[dict[str, Any]]) -> None:
         data = _build(app)
     except Exception as exc:  # noqa: BLE001 — a first read raises it; the others keep the old one
         logger.warning("version: the snapshot could not be rebuilt", exc_info=True)
-        _done(app, pending)
         pending.set_exception(exc)
         return
-    _done(app, pending)
+    finally:
+        # Whatever ended the build, a BaseException included (Public's review), so a later call
+        # can start another.
+        _done(app, pending)
     pending.set_result(data)
 
 
