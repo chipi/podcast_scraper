@@ -509,7 +509,7 @@ CHECKS: tuple[Check, ...] = (
         "and any string shaped like an entity id (person:, org:, topic:) inside "
         "item_entities.edge_props or item_sidecars.body (plan row 22, seam review M7). Not "
         "identity_changes.subject_a / subject_b: that is the history of merges, and an id that no "
-        "longer exists is what it records (Player's user-state rekeying reads them); no table "
+        "longer exists is what it records; no table "
         "keeps a moved id to check them against (entity_identifiers holds none). Nor "
         "interest_index's values: metadata file paths, which no row holds. Nor a bridge "
         "sidecar's identities[*].aliases and fuzzy_merges: they name the ids the bridge folded "

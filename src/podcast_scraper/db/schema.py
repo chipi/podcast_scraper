@@ -812,7 +812,10 @@ identity_builds = Table(
     ),
 )
 
-# The decision rows of an identity build: what was decided, on what basis, by whom.
+# The decision rows of an identity build: what was decided, on what basis, by whom. ``status`` is
+# constant ('accepted' is the only value its CHECK allows), so the current decisions are those of
+# the build whose identity_builds.state is 'published', never a filter on status: one by status
+# counted a retired build's rows as current (row 0k).
 identity_changes = Table(
     "identity_changes",
     corpus_metadata,
