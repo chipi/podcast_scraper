@@ -621,7 +621,7 @@ jobs:
     runs-on: ubuntu-24.04
     # Was 20 when this job was `npm ci` + Vite. It now mirrors python-app's `viewer-e2e`:
     # [dev,search] (torch + lancedb), MiniLM preload, index build, real API.
-    timeout-minutes: 45
+    timeout-minutes: 60
     needs: [nightly-lint, nightly-build, nightly-test-e2e]
     if: |
       always() &&

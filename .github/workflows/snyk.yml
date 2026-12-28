@@ -99,7 +99,7 @@ jobs:
     name: Snyk - Docker
     runs-on: ubuntu-24.04
     # ML+preload bake can run ~17 min; do not cancel mid-build when another push lands.
-    timeout-minutes: 45
+    timeout-minutes: 60
     needs: snyk-changes
     # PR: only when the Python manifest or the image inputs change (see snyk-dependencies).
     if: github.event_name != 'pull_request' || needs.snyk-changes.outputs.python == 'true'

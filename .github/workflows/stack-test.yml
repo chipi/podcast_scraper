@@ -329,7 +329,7 @@ jobs:
             context: "."
             dockerfile: docker/observability/Dockerfile
             cache_scope: publish-obs
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       REGISTRY: ghcr.io
       OWNER: chipi

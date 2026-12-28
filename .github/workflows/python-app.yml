@@ -281,7 +281,7 @@ jobs:
     # (torch + lancedb, the slow part), preloads MiniLM, builds the two-tier index and boots the
     # API — against a suite whose measured baseline is ~15m for 226 specs. 45 matches the other
     # real-backend e2e jobs; it is headroom, not a hiding place for a hang.
-    timeout-minutes: 45
+    timeout-minutes: 60
     needs: [lint, build, viewer-unit, detect-changes]
     # PR: when the viewer or anything it runs against changes. Main: always. viewer-unit may be
     # SKIPPED on a PR that only touches the server, and that must not block this job.
@@ -1013,7 +1013,7 @@ jobs:
   test-integration:
     runs-on: ubuntu-24.04
     # Large ml-models artifact + full integration suite; align headroom with preload growth.
-    timeout-minutes: 45
+    timeout-minutes: 60  # 2026-12-28: run 52274780325 reached 99% at 45 min on a runner ~40% slower than 9f5192c49's (30.5 min)
     # ``test-unit`` added for fail-fast: don't run expensive integration on Python
     # unit-test failures. Path-A python gate skips this for viewer-only PRs.
     needs: [detect-changes, preload-ml-models, test-unit]
@@ -1188,8 +1188,8 @@ jobs:
     # 35 min was too tight on days when runner network is slow: PR #1274 saw
     # the ml-models artifact download take 24 min once and the ffmpeg apt-get
     # install take 12 min another time, both leaving <10 min for actual tests
-    # before the wall. 50 min gives headroom for either spike.
-    timeout-minutes: 50
+    # before the wall. 60 min gives headroom for either spike.
+    timeout-minutes: 60
     # ``test-unit`` added for fail-fast (don't run integration on Python unit
     # failures). Path-A python gate skips this for viewer-only PRs.
     needs: [detect-changes, preload-ml-models, test-unit]
@@ -1325,7 +1325,7 @@ jobs:
   test-e2e-fast:
     runs-on: ubuntu-24.04
     # After preload: large ml-models artifact restore + pip + ffmpeg + pytest; keep headroom vs preload duration.
-    timeout-minutes: 45
+    timeout-minutes: 60  # same artifact and pip path as test-integration
     # ``test-unit`` added for fail-fast (don't run e2e on Python unit
     # failures). Path-A python gate skips this for viewer-only PRs.
     needs: [detect-changes, preload-ml-models, test-unit]
