@@ -558,6 +558,8 @@ Verdict: GO WITH CONDITIONS
 
 **Outcome (2026-12-28, after e3517a232's perf_cache and server.news_access change):** e3517a232 changes `perf_cache` and `server.news_access`, modules in the digest closure that every migration shares. The gate on `g90` (0085, 0087, 0088 and 0089 applied) at e3517a232 (clean tree), rolled back: `computed_class: full`, `rows_changed` 151, `gating_moves` {}, `code_digest` `dba340b52c90…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 80a91303b009362b05fbf2e34fa780be0a6819489d251f98f2280282274d587a. It replaces outcome 39ec11db.
 
+**Outcome (2026-12-28, after the 22 commits from e3517a232 to d016fbfbb):** those commits change modules in the digest closure that every migration shares (among them `db/intents.py`, `db/corpus_writer.py`, `db/schema.py`, `search/indexer.py`, `search/two_tier_rows.py`, `providers/guardrails/reroll.py`, `content_types.py`). The gate on `g90` (0085, 0087, 0088 and 0089 applied) at d016fbfbb (clean tree), rolled back: `computed_class: full`, `rows_changed` 151, `gating_moves` {}, `code_digest` `8046ce9ae95a…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome e803249fd19353dade72a4aefc8136f5d3fefaff569bee8dbbe2e34dc32cbca9. It replaces outcome 80a91303.
+
 ## 9. Operator review
 
 _TODO_

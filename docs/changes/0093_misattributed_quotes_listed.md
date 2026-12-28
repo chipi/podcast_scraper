@@ -1011,7 +1011,7 @@ test-fast's own commands without coverage: integration 2,085 passed, 46 skipped 
 them); e2e 136 passed and 33 passed (ML); `make docs` and `make build` exit 0. Not covered here:
 the coverage combine, and the masked-password case under a URL with a password.
 
-Verdict: GO WITH CONDITIONS, revision 1, outcome 60b350cf6ba03b1d73267380071d06724d10a456c1162edba16d6d242162ff66.
+Verdict: GO WITH CONDITIONS, revision 1, outcome c3159ec0cde2ca432a8cd678859571750cfe0b82d87b524e7a70877be771469c.
 
 - **C3** The per-quote verdicts: open, owed to the operator at step 9.
 - **C5** A green `make ci-fast` on the landing tree: met (above), but for test_rows' masked-password case, which CI proved on 9f5192c49.
@@ -1019,6 +1019,8 @@ Verdict: GO WITH CONDITIONS, revision 1, outcome 60b350cf6ba03b1d73267380071d067
 - **C8** check-corpus on the revised apply equal to before: met (above).
 
 **Outcome (2026-12-28, after e3517a232's perf_cache and server.news_access change):** e3517a232 changes `perf_cache` and `server.news_access`, modules in the digest closure that every migration shares. The gate on `g93` (at 0092) at e3517a232 (clean tree), rolled back: `computed_class: full`, `rows_changed` 2211, `gating_moves` {}, `code_digest` `dba340b52c90…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. The outcome was built with `--root` on the record as of 7ec3669c2, the version the stale-accepted `conditions` and `verdict` fields come from; against outcome 29bc33f5 only `code_sha` and `code_digest` differ. Outcome 60b350cf. It replaces outcome 29bc33f5.
+
+**Outcome (2026-12-28, after the 22 commits from e3517a232 to d016fbfbb):** those commits change modules in the digest closure that every migration shares (among them `db/intents.py`, `db/corpus_writer.py`, `db/schema.py`, `search/indexer.py`, `search/two_tier_rows.py`, `providers/guardrails/reroll.py`, `content_types.py`). The gate on `g93` (at 0092) at d016fbfbb (clean tree), rolled back: `computed_class: full`, `rows_changed` 2211, `gating_moves` {}, `code_digest` `8046ce9ae95a…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome c3159ec0cde2ca432a8cd678859571750cfe0b82d87b524e7a70877be771469c. It replaces outcome 60b350cf.
 
 ## 9. Operator review
 

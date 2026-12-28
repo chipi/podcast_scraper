@@ -279,8 +279,44 @@ SQL check of the kg_topic stale count.
 
 ## 7. Measure
 
-_TODO_ for Database: a measured run on a clone (the outcome file is produced there; not run in this
-change).
+Dated: 2026-12-28T11:45Z
+
+**The base.** `pub0096` is a copy of `g95` (0091 to 0094 applied, 0095 undone). 0095 comes before 0096 in the
+registry, so it was applied for real first, as `migrator` (`PODCAST_DATABASE_MIGRATOR_URL`
+`postgresql+psycopg://migrator@127.0.0.1:33400/pub0096`, no password in the URL; the password came from libpq's pgpass
+by path): `upgrade run --database --to 2.8.45 --yes`, 10:38Z, exit 0, run 157: ok, 70 receipts, 47 items. Its outcome
+hook accepted 0095's shipped outcome (measured on `g95`, the same applied set). The tree was d016fbfbb.
+
+**The gate.** `scripts/measure/corpus_change_gate.py --migration 0096_about_edges_ranked --database-url
+postgresql+psycopg://migrator@127.0.0.1:33400/pub0096 --snapshot prod-pg-20261218T203156Z-2661f7e219c6 --out
+<scratch>/0096_clean.gate.json`, rolled back, from a clean tree at d016fbfbb (a detached worktree: the first run, from the
+tree that held the other outcomes' changes, reported `dirty: true` and was discarded; it differed from this one only in
+`code` and `measured_at`), finished 11:44Z: exit 0, `computed_class: full`, `rows_changed` 1,730,735 (all
+`insight_mentions`), `gating_moves` {}, verify ok ("every scorable insight keeps its best 2 ABOUT edges at the floor,
+scored"), `code_digest` `8046ce9ae95a…`. The report is `0096_about_edges_ranked.gate.json`.
+
+**Measured against §4 (g95 column, and the 20:22Z amendment):**
+
+| Count | Measured | Predicted | Difference |
+| --- | ---: | ---: | ---: |
+| insights ranked | 173,603 | 173,603 | 0 |
+| `insight_mentions` rows deleted | 1,404,897 | 1,404,897 | 0 |
+| `confidence` set (kept edges) | 325,838 | 325,838 | 0 |
+| insights emptied | 5,796 | 5,796 | 0 |
+| `no_vector` insights | 3,154 | 3,154 | 0 |
+| `topic_vector_missing` insights | 65 | 65 | 0 |
+| receipts (deletes plus confidence updates) | 1,730,735 | 1,730,735 | 0 |
+| ABOUT rows after | 357,776 | 357,776 | 0 |
+| insights with no ABOUT edge after | 6,051 | 6,051 | 0 |
+
+ABOUT rows after is derived, not read after an apply: `pub0096` held 1,762,673 ABOUT rows (read-only, as `corpus_ro`),
+less the 1,404,897 the gate deleted. Insights with none is 255 now (read-only, `not exists` over `insight_mentions`)
+plus the 5,796 emptied. Not read after an apply: `topic_vector_missing` edges (650), the median / p90 / max per insight,
+the 50 topics' four counts, and the null `confidence` count among scorable insights; the gate reports none of them.
+
+**Outcome:** `build_outcome.py --migration 0096_about_edges_ranked` exited 1: "the record's last verdict is not GO".
+§8 has no Verdict yet, so no outcome file exists and the real apply, the undo and the re-apply were not run (the outcome
+hook refuses an apply of a migration with no shipped outcome; that refusal was not tried). Next: step 8's review.
 
 ## 8. Verdict
 

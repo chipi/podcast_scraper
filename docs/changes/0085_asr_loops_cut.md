@@ -1265,6 +1265,8 @@ times in the treated outputs. Insight 113090's appears in neither, because it is
 
 **Outcome (2026-12-28, after e3517a232's perf_cache and server.news_access change):** e3517a232 changes `perf_cache` and `server.news_access`, modules in the digest closure that every migration shares. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at e3517a232 (clean tree), rolled back: `computed_class: full`, `rows_changed` 16625, `gating_moves` {}, `code_digest` `dba340b52c90…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome f9a0e5c1d79d43e3954c31e7e74c239c53ca730682361a302cc3ab09f3a2bc9f. It replaces outcome e1e50381.
 
+**Outcome (2026-12-28, after the 22 commits from e3517a232 to d016fbfbb):** those commits change modules in the digest closure that every migration shares (among them `db/intents.py`, `db/corpus_writer.py`, `db/schema.py`, `search/indexer.py`, `search/two_tier_rows.py`, `providers/guardrails/reroll.py`, `content_types.py`). The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at d016fbfbb (clean tree), rolled back: `computed_class: full`, `rows_changed` 16625, `gating_moves` {}, `code_digest` `8046ce9ae95a…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 404ab1bfe5e5b89def25a1f629f2cf34a4a99f1faee5c94b1c8b338d2566e09d. It replaces outcome f9a0e5c1.
+
 ## 9. Operator review
 
 _TODO._
