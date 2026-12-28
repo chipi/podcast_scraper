@@ -1,0 +1,288 @@
+"""``Extension.identity_evidence``: collected, validated and put in one order (RFC-142)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+from importlib import metadata
+from typing import Any, Mapping
+
+import pytest
+
+from podcast_scraper import extensions
+from podcast_scraper.extensions import (
+    collect_identity_evidence,
+    Extension,
+    has_identity_evidence,
+    IdentityEvidenceFailed,
+    use_extensions,
+)
+from podcast_scraper.identity.evidence import IdentityEvidence, validate
+
+pytestmark = pytest.mark.unit
+
+ACME, CORP, LABS = "org:acme", "org:acme-corporation", "org:acme-labs"
+WRITTEN = {
+    ACME: "Acme",
+    CORP: "Acme Corporation",
+    LABS: "Acme Labs",
+    "person:jane-doe": "Jane Doe",
+}
+
+
+def _group(*ids: str, source: str = "alias", **more: Any) -> dict[str, Any]:
+    return {"ids": list(ids), "source": source, "why": "declared", **more}
+
+
+def _reviewed(*ids: str, **more: Any) -> dict[str, Any]:
+    return _group(
+        *ids, source="reviewed", **{"reviewer": "Sam", "reviewed_at": "2026-12-01", **more}
+    )
+
+
+def _stated(*ids: str, value: str, scheme: str = "lei") -> dict[str, Any]:
+    return _group(*ids, source="identifier", identifier={"scheme": scheme, "value": value})
+
+
+def _apart(a: str, b: str, **more: Any) -> dict[str, Any]:
+    return {"ids": [a, b], "source": "reviewed", "why": "a unit of it", **more}
+
+
+def _doc(**parts: Any) -> dict[str, Any]:
+    return {"version": 1, **parts}
+
+
+def _extension(name: str, document: Any) -> Extension:
+    return Extension(name=name, identity_evidence=lambda written: document)
+
+
+def _reasons(found: IdentityEvidence) -> list[tuple[str, str]]:
+    return [(d["entry"], d["reason"]) for d in found.dropped]
+
+
+@pytest.mark.parametrize(
+    "installed",
+    [
+        [],
+        [Extension(name="no-hook")],
+        [_extension("empty-mapping", {})],
+        [_extension("empty-document", _doc())],
+        [_extension("empty-lists", _doc(groups=[], apart=[]))],
+    ],
+    ids=["no-extension", "no-hook", "empty-mapping", "empty-document", "empty-lists"],
+)
+def test_nothing_supplied_is_nothing_collected(
+    installed: list[Extension], caplog: pytest.LogCaptureFixture
+) -> None:
+    with use_extensions(installed), caplog.at_level(logging.WARNING):
+        assert collect_identity_evidence(WRITTEN) == []
+    assert not caplog.records
+
+
+def test_has_identity_evidence_is_about_the_hook() -> None:
+    with use_extensions([Extension(name="a")]):
+        assert not has_identity_evidence()
+    with use_extensions([Extension(name="a"), _extension("b", {})]):
+        assert has_identity_evidence()
+
+
+def test_a_valid_document_is_taken_whole() -> None:
+    document = _doc(
+        groups=[
+            _reviewed(CORP, ACME, canonical=CORP, display="Acme Corporation"),
+            _stated(ACME, CORP, value="X1"),
+        ],
+        apart=[_apart(LABS, CORP)],
+        alias_rule={"sample": "200 pairs", "precision": 1, "recall": 0.5},
+    )
+    with use_extensions([_extension("acme", document)]):
+        (found,) = collect_identity_evidence(WRITTEN)
+    assert (found.extension, found.dropped, found.supplies) == ("acme", (), True)
+    assert [g["ids"] for g in found.document["groups"]] == [[ACME, CORP], [ACME, CORP]]
+    assert found.document["apart"][0]["ids"] == [CORP, LABS]
+    assert found.document["alias_rule"] == {
+        "sample": "200 pairs",
+        "precision": 1.0,
+        "recall": 0.5,
+    }
+    raw = json.dumps(found.document, sort_keys=True, ensure_ascii=False)
+    assert found.sha256 == hashlib.sha256(raw.encode()).hexdigest()
+
+
+def test_the_order_of_lists_and_extensions_changes_neither_document_nor_hash() -> None:
+    groups = [_group(ACME, CORP), _reviewed(CORP, LABS), _group(ACME, "person:jane-doe")]
+    apart = [_apart(LABS, ACME), _apart(CORP, ACME)]
+
+    def backwards(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [{**e, "ids": e["ids"][::-1]} for e in reversed(entries)]
+
+    one = _extension("b", _doc(groups=groups, apart=apart))
+    other = _extension("b", _doc(groups=backwards(groups), apart=backwards(apart)))
+    second = _extension("a", _doc(groups=[_group(CORP, LABS)]))
+    with use_extensions([one, second]):
+        first_order = collect_identity_evidence(WRITTEN)
+    with use_extensions([second, other]):
+        other_order = collect_identity_evidence(WRITTEN)
+    assert first_order == other_order
+    assert [e.extension for e in first_order] == ["a", "b"]
+
+
+def test_a_repeated_entry_is_kept_once() -> None:
+    found = validate("acme", _doc(groups=[_group(ACME, CORP), _group(CORP, ACME, ACME)]), WRITTEN)
+    assert [g["ids"] for g in found.document["groups"]] == [[ACME, CORP]]
+
+
+@pytest.mark.parametrize(
+    ("group", "reason"),
+    [
+        (_group("person:jane-doe", "person:j-doe"), "not_an_organisation"),
+        (_group(ACME, "person:jane-doe"), "mixed_kinds"),
+        (_group(ACME, "org:unwritten"), "id_not_held"),
+        (_group(ACME, ACME), "fewer_than_two_ids"),
+        ({"ids": "org:acme", "source": "alias", "why": "x"}, "bad_ids"),
+        (_group(ACME, CORP, source="hunch"), "unknown_source"),
+        (_group(ACME, CORP, basis="human"), "unknown_key"),
+        (_group(ACME, CORP, reviewer="Sam"), "unknown_key"),
+        ({"ids": [ACME, CORP], "source": "alias"}, "no_why"),
+        (_group(ACME, CORP, canonical=LABS), "canonical_not_in_ids"),
+        (_group(ACME, CORP, display=" "), "bad_display"),
+        (_group(ACME, CORP, source="reviewed"), "no_reviewer"),
+        (_reviewed(ACME, CORP, reviewed_at="1 December"), "bad_reviewed_at"),
+        (_reviewed(ACME, CORP, reviewed_at="20261201"), "bad_reviewed_at"),
+        (_group(ACME, CORP, source="identifier"), "bad_identifier"),
+        (_stated(ACME, CORP, value=""), "bad_identifier"),
+        ("org:acme", "not_a_mapping"),
+    ],
+)
+def test_an_invalid_group_is_dropped_and_reported_and_the_rest_stays(
+    group: Any, reason: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    good = _group(CORP, LABS)
+    with use_extensions([_extension("acme", _doc(groups=[group, good]))]):
+        with caplog.at_level(logging.WARNING):
+            (found,) = collect_identity_evidence(WRITTEN)
+    assert _reasons(found) == [("group", reason)]
+    assert [g["ids"] for g in found.document["groups"]] == [[CORP, LABS]]
+    assert "acme" in caplog.text and reason in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("pair", "reason"),
+    [
+        ({"ids": [ACME, CORP, LABS], "source": "reviewed", "why": "x"}, "not_a_pair"),
+        (_apart(ACME, "person:jane-doe"), "mixed_kinds"),
+        (_apart(ACME, CORP, reviewer="Sam"), "bad_reviewed_at"),
+    ],
+)
+def test_an_invalid_pair_is_dropped_and_reported(pair: Any, reason: str) -> None:
+    found = validate("acme", _doc(apart=[pair]), WRITTEN)
+    assert _reasons(found) == [("apart", reason)]
+    assert found.document["apart"] == [] and not found.supplies
+
+
+def test_a_keep_apart_pair_wins_over_a_group_holding_both_its_ids() -> None:
+    found = validate(
+        "acme",
+        _doc(groups=[_group(ACME, CORP, LABS), _group(ACME, CORP)], apart=[_apart(LABS, CORP)]),
+        WRITTEN,
+    )
+    assert _reasons(found) == [("group", "contradicts_apart")]
+    assert [g["ids"] for g in found.document["groups"]] == [[ACME, CORP]]
+    assert len(found.document["apart"]) == 1
+
+
+def test_two_groups_stating_different_values_of_one_scheme_are_both_dropped() -> None:
+    found = validate(
+        "acme",
+        _doc(groups=[_stated(ACME, CORP, value="X1"), _stated(CORP, LABS, value="X2")]),
+        WRITTEN,
+    )
+    assert _reasons(found) == [("group", "identifier_values_clash")] * 2
+    assert found.document["groups"] == []
+    other_scheme = [_stated(ACME, CORP, value="X1"), _stated(CORP, LABS, value="X2", scheme="t")]
+    assert validate("acme", _doc(groups=other_scheme), WRITTEN).dropped == ()
+
+
+@pytest.mark.parametrize(
+    ("document", "reason"),
+    [
+        ({"version": 2, "groups": [_group(ACME, CORP)]}, "unknown_version"),
+        ({"version": "1", "groups": [_group(ACME, CORP)]}, "unknown_version"),
+        ({"version": True}, "unknown_version"),
+        ({"groups": [_group(ACME, CORP)]}, "unknown_version"),
+        (_doc(aparts=[_apart(ACME, CORP)]), "unknown_key"),
+        (_doc(groups={}), "wrong_shape"),
+        ([], "not_a_mapping"),
+        (None, "not_a_mapping"),
+    ],
+)
+def test_a_document_that_cannot_be_read_is_refused_whole(document: Any, reason: str) -> None:
+    with use_extensions([_extension("acme", document)]):
+        (found,) = collect_identity_evidence(WRITTEN)
+    assert _reasons(found) == [("document", reason)]
+    assert not found.supplies
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [{"precision": 1.0}, {"sample": "s", "precision": 2, "recall": 0.1}, "measured"],
+)
+def test_a_bad_alias_rule_is_dropped_alone(rule: Any) -> None:
+    found = validate("acme", _doc(groups=[_group(ACME, CORP)], alias_rule=rule), WRITTEN)
+    assert _reasons(found) == [("alias_rule", "wrong_shape")]
+    assert "alias_rule" not in found.document and len(found.document["groups"]) == 1
+
+
+def test_one_extensions_refused_document_leaves_anothers() -> None:
+    with use_extensions(
+        [_extension("bad", {"version": 9}), _extension("good", _doc(groups=[_group(ACME, CORP)]))]
+    ):
+        found = collect_identity_evidence(WRITTEN)
+    assert [(e.extension, e.supplies) for e in found] == [("bad", False), ("good", True)]
+
+
+def test_a_hook_cannot_change_what_the_next_one_reads() -> None:
+    seen: list[Mapping[str, str]] = []
+
+    def takes(written: Any) -> dict[str, Any]:
+        written.clear()
+        return {}
+
+    def reads(written: Mapping[str, str]) -> dict[str, Any]:
+        seen.append(dict(written))
+        return {}
+
+    with use_extensions(
+        [Extension(name="a", identity_evidence=takes), Extension("b", identity_evidence=reads)]
+    ):
+        collect_identity_evidence(dict(WRITTEN))
+    assert seen == [WRITTEN]
+
+
+def test_a_hook_that_raises_stops_with_the_extension_named() -> None:
+    def broken(written: Mapping[str, str]) -> dict[str, Any]:
+        raise KeyError("no registry")
+
+    with use_extensions([Extension(name="acme", identity_evidence=broken)]):
+        with pytest.raises(IdentityEvidenceFailed, match="extension acme: .*KeyError") as failed:
+            collect_identity_evidence(WRITTEN)
+    assert isinstance(failed.value.__cause__, KeyError)
+
+
+def test_an_entry_point_that_does_not_load_is_named(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    broken = metadata.EntryPoint(
+        name="acme", value="acme_not_installed:EXTENSION", group=extensions.ENTRY_POINT_GROUP
+    )
+    named = "extension entry point acme (acme_not_installed:EXTENSION) failed to load"
+    # Undone before teardown, which loads the extensions again.
+    with monkeypatch.context() as patched:
+        patched.setattr(extensions.metadata, "entry_points", lambda group: [broken])
+        patched.setattr(extensions, "_override", None)
+        patched.setattr(extensions, "_discovered", None)
+        with caplog.at_level(logging.ERROR), pytest.raises(ModuleNotFoundError) as failed:
+            collect_identity_evidence(WRITTEN)
+    assert failed.value.__notes__ == [named]
+    assert named in caplog.text

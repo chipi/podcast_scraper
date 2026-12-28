@@ -30,10 +30,11 @@
 second writer of an entity's canonical id. The identity build itself is not in this repository; its
 side is described here by behaviour and specified in a companion record kept with the build.
 
-**What exists.** A probe (a working change with no tests) exists for the extension point, the first
-build and the merge of evidence. **It does not yet follow the design below** in the ways listed under
-[What the probe does differently](#what-the-probe-does-differently); it will be reshaped. Everything
-else is a proposal with no code.
+**What exists.** The first build (I1) and the extension point (I2) are built on this branch: the
+platform collects and validates evidence, and no build applies it yet. A probe (a working change
+with no tests) was made of the merge of evidence (I3); it has been removed and is to be built as
+designed below. [What the probe did differently](#what-the-probe-did-differently) records what it
+did. Everything else is a proposal with no code.
 
 ## Problem Statement
 
@@ -70,7 +71,7 @@ listed the podcast items only.
 
 1. **Known identity reaches the graph.** What a source states about an item is build input.
 2. **Every join is a ledger decision** that names its source and can be withdrawn.
-3. **No unreviewed, unmeasured name joins.** A name match alone only proposes. The probe does not
+3. **No unreviewed, unmeasured name joins.** A name match alone only proposes. The probe did not
    meet this goal: in the measured run its first build merged some tens of organisations with one
    decision recorded, so nearly all joins came from the alias rule, and the one proposal later
    rejected shows that the rule errs. Under this design those joins are proposals.
@@ -252,7 +253,7 @@ proceeds. A held item applies only in an operator-run build under the corpus cha
 
 ### 9. Which builds call the hook
 
-The probe's hook sits in the function that assembles the build's inputs, which the **files import**
+The probe's hook sat in the function that assembles the build's inputs, which the **files import**
 and the **migration gate's build** also reach. The design restricts the hook to the rows build (to be
 built): the files import does not call it, and the gate's build replays the evidence stored with the
 published build instead of calling a product's code inside a gate.
@@ -270,9 +271,9 @@ is itself a served change: under section 6 a split of a served cluster is held a
 operator-run build under the corpus change method. For the first build, the only way back is a copy
 of the database taken before it.
 
-### What the probe does differently
+### What the probe did differently
 
-| Design | Probe today |
+| Design | Probe |
 | --- | --- |
 | Explicit first-build command | Builds automatically when an extension supplies evidence |
 | Versioned schema with `source` | Separate `groups`, `apart`, `canonical`, `display`, with a producer-declared `basis` |
@@ -284,20 +285,22 @@ of the database taken before it.
 | Loss guard and withdrawal | None |
 | Rows build only | The files import and the gate's build reach the hook |
 
-The probe's first-build and evidence changes also give the platform operator nothing: only a
-product's decisions reach a build.
+The probe's first-build and evidence changes also gave the platform operator nothing: only a
+product's decisions reached a build. The first two rows are built as designed (I1, I2), except that
+validation against committed lists and stored identifiers belongs to the merge (I3).
 
 ### The changes
 
-All are in the scope of batch 5. The state is "probe" or "proposed".
+All are in the scope of batch 5. The state is "built on this branch", "probe" (run once, then
+removed) or "proposed".
 
 #### Identity
 
 | # | Change | Smallest generic shape | Out of scope | State | Issue |
 | --- | --- | --- | --- | --- | --- |
-| I1 | A first build on a rows corpus | The explicit command (section 10) | Republishing a retired build | Probe, other shape | Tracked with the build |
-| I2 | The extension point | `Extension.identity_evidence` and the document of section 3 | Fuzzy or model matching; persons | Probe, other shape | [#2847](https://github.com/chipi/podcast_scraper/issues/2847) |
-| I3 | The build merges the evidence | Sections 4 to 9 | Product data in the platform's lists | Probe, other shape | Tracked with the build |
+| I1 | A first build on a rows corpus | The explicit command (section 10) | Republishing a retired build | Built on this branch; tests kept with the build | Tracked with the build |
+| I2 | The extension point | `Extension.identity_evidence` and the document of section 3 | Fuzzy or model matching; persons | Built on this branch: `tests/unit/podcast_scraper/identity/test_evidence.py` | [#2847](https://github.com/chipi/podcast_scraper/issues/2847) |
+| I3 | The build merges the evidence | Sections 4 to 9 | Product data in the platform's lists | Probe | Tracked with the build |
 | I4 | Identifiers persisted; a shared identifier joins | Copy organisation nodes' `identifiers` to `entity_identifiers`; join ids sharing `(scheme, value)` under its own scorer; the clash refusal stays | Looking identifiers up outside; units into parents | Proposed | [#2848](https://github.com/chipi/podcast_scraper/issues/2848); the join is tracked with the build |
 | I5 | A legal-form rule for organisations | A read-only script proposes, a person labels, the rule ships with precision and recall | Brand and former names; persons | Proposed | Tracked with the build |
 | I6 | An operator's decisions as a build input | Stored accept, reject and keep-apart with basis `human`, hashed | The routes and view (W5) | Proposed | Tracked with the build |
@@ -349,7 +352,7 @@ check I3 and I6 against its own case. Nothing else above is reported as in hand.
 2. **Fuzzy or model matching.** No labelled set, and a wrong merge is worse than a split. Rejected.
 3. **Add a product's data to the platform's reviewed lists.** Puts one product's data in the
    platform. Rejected.
-4. **Join on every exact alias.** It is what the probe does; the measured rejection shows it errs, and
+4. **Join on every exact alias.** It is what the probe did; the measured rejection shows it errs, and
    ADR-187 asks for review or measurement. Rejected.
 5. **Merge units into parents.** Loses which of the two a text meant. Rejected.
 6. **New entity kinds in the platform model.** An ontology change before any product has proved a
@@ -389,7 +392,9 @@ Exact counts are in the companion record.
 
 1. **No change without evidence.** For I1, I2 and I3 each, two cases: no hook installed, and a hook
    returning empty. The platform's side will replay this on its own copy of a corpus and expects a
-   **byte-identical** identity build. No byte-for-byte comparison has been made yet.
+   **byte-identical** identity build. For I1 and I2 a test kept with the build pins what a build
+   stores over a fixture corpus to the value the base gave; I3's comparison is still to be made, and
+   none has been made on a copy of a real corpus.
 2. **The measured numbers**, with the way to reproduce them on a copy of a database.
 3. **Gates per commit:** black, isort, flake8, mypy, the tests the commit touches, and a secrets
    scan.
@@ -421,6 +426,14 @@ other numbers.
 
 ### Test coverage
 
+- **I2, built** (`tests/unit/podcast_scraper/identity/test_evidence.py`):
+  `test_nothing_supplied_is_nothing_collected`, `test_a_valid_document_is_taken_whole`,
+  `test_the_order_of_lists_and_extensions_changes_neither_document_nor_hash`,
+  `test_an_invalid_group_is_dropped_and_reported_and_the_rest_stays`,
+  `test_a_keep_apart_pair_wins_over_a_group_holding_both_its_ids`,
+  `test_a_document_that_cannot_be_read_is_refused_whole`,
+  `test_a_hook_that_raises_stops_with_the_extension_named`,
+  `test_an_entry_point_that_does_not_load_is_named`.
 - **I1:** on rows with entity nodes and no build rows, the command publishes build 1 and no other path
   does; a retired build alone still refuses; a refused row alone does not block.
 - **I2, I3:** the two no-change cases; each invalid input is dropped and reported under its extension
@@ -500,7 +513,8 @@ build and extension; new evidence joins.
 **For a product that supplies evidence**, removing or emptying it refuses the build with
 `evidence_lost` until it is withdrawn by command.
 
-The open core gains one optional field and two helper functions for I2.
+The open core gains for I2 one optional field, two helper functions, one error type and the module
+`identity/evidence.py`.
 
 ## Relationship to Other RFCs
 

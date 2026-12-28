@@ -26,6 +26,8 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any, Callable, Iterator, Literal, Mapping, Sequence, Tuple, TYPE_CHECKING
 
+from podcast_scraper.identity import evidence as identity_evidence_schema
+
 if TYPE_CHECKING:
     from fastapi import APIRouter
 
@@ -266,6 +268,12 @@ class CliCommand:
     run: Callable[[Any, logging.Logger], int]
 
 
+#: ``(written id -> label) -> document``: what an extension knows about who is who among the
+#: organisation ids an identity build writes; ``{}`` when it knows nothing. The document's schema,
+#: and what of it is used, are in :mod:`podcast_scraper.identity.evidence` (RFC-142).
+IdentityEvidenceHook = Callable[[Mapping[str, str]], Mapping[str, Any]]
+
+
 @dataclass(frozen=True)
 class Extension:
     """What one installed package adds to the platform. Every part is optional."""
@@ -329,6 +337,8 @@ class Extension:
     #: flat in operator YAML, profiles and ``Config(...)``; loading hands them to this model,
     #: read back with ``cfg.extension(name)``.
     config_model: type | None = None
+    #: Who is who among the ids an identity build writes (:data:`IdentityEvidenceHook`).
+    identity_evidence: IdentityEvidenceHook | None = None
 
 
 def extension_config_models() -> list[tuple[str, type]]:
@@ -373,9 +383,16 @@ def _discover() -> list[Extension]:
     # loads once, so no route registers twice.
     found: dict[str, Extension] = {}
     for ep in metadata.entry_points(group=ENTRY_POINT_GROUP):
-        ext = ep.load()
-        if callable(ext) and not isinstance(ext, Extension):
-            ext = ext()
+        try:
+            ext = ep.load()
+            if callable(ext) and not isinstance(ext, Extension):
+                ext = ext()
+        except Exception as exc:
+            # The same exception, named: whoever catches it now still does.
+            failed = f"extension entry point {ep.name} ({ep.value}) failed to load"
+            logger.error("%s: %s: %s", failed, type(exc).__name__, exc)
+            exc.add_note(failed)
+            raise
         if not isinstance(ext, Extension):
             raise TypeError(f"entry point {ep.name} ({ep.value}) is not an Extension")
         if ext.name in found:
@@ -439,6 +456,45 @@ def data_jobs() -> dict[str, DataJob]:
                 raise ValueError(f"data job kind {kind!r} is also a scheduled job kind")
             found[kind] = job
     return found
+
+
+def has_identity_evidence() -> bool:
+    """Whether an installed extension has an ``identity_evidence`` hook."""
+    return any(ext.identity_evidence is not None for ext in load_extensions())
+
+
+class IdentityEvidenceFailed(RuntimeError):
+    """An extension's ``identity_evidence`` hook raised. A build stops on it: one made without
+    that evidence would undo what an earlier build joined."""
+
+
+def collect_identity_evidence(
+    written: Mapping[str, str],
+) -> list[identity_evidence_schema.IdentityEvidence]:
+    """Each extension's validated evidence over ``written``, by extension name. An extension
+    that has no hook, or whose hook says nothing, is not listed; one whose document was refused
+    or lost entries is, with what was dropped."""
+    out: list[identity_evidence_schema.IdentityEvidence] = []
+    for ext in sorted(load_extensions(), key=lambda e: e.name):
+        if ext.identity_evidence is None:
+            continue
+        try:
+            raw = ext.identity_evidence(dict(written))
+        except Exception as exc:
+            raise IdentityEvidenceFailed(
+                f"extension {ext.name}: identity_evidence failed: {type(exc).__name__}: {exc}"
+            ) from exc
+        found = identity_evidence_schema.validate(ext.name, raw, written)
+        if found.dropped:
+            logger.warning(
+                "extension %s: %d identity evidence entries dropped: %s",
+                ext.name,
+                len(found.dropped),
+                ", ".join(sorted({str(d["reason"]) for d in found.dropped})),
+            )
+        if found.supplies or found.dropped:
+            out.append(found)
+    return out
 
 
 def extension_cache_stats() -> dict[str, Any]:
@@ -533,14 +589,18 @@ __all__ = [
     "EnrichmentContribution",
     "Extension",
     "HostedImage",
+    "IdentityEvidenceFailed",
+    "IdentityEvidenceHook",
     "Plane",
     "RouterMount",
     "ShareCardContribution",
     "cli_command",
+    "collect_identity_evidence",
     "data_jobs",
     "engagement_series",
     "enrichment_contributions",
     "extension_versions",
+    "has_identity_evidence",
     "job_runner",
     "load_extensions",
     "run_account_created",

@@ -39,6 +39,14 @@ Dates are the commit dates on `main`.
 
 ### 2026-12-28
 
+- `Extension.identity_evidence`, with the type `IdentityEvidenceHook`, the functions
+  `has_identity_evidence()` and `collect_identity_evidence()` and the error
+  `IdentityEvidenceFailed`: an extension states which organisation ids are one, and which are not
+  ([RFC-142](../rfc/RFC-142-identity-from-several-feeders.md)). The document's schema, version 1,
+  is in `podcast_scraper.identity.evidence`. So far the platform collects and validates it; no
+  identity build applies it yet. Without the field nothing changes.
+- An installed extension whose entry point fails to load raises the same exception as before, now
+  logged and annotated with the entry point's name.
 - `DataJob(writes_corpus=False)`: set it to `True` when your job writes corpus rows through
   `pipeline_rw`. A worker given `PODCAST_DATABASE_JOBS_RW_URL` opens `pipeline_rw` only for such
   a job; any other job that asks for it gets `DatabaseNotConfigured`. A worker without that URL

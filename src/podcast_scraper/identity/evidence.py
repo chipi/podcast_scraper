@@ -1,0 +1,285 @@
+"""Identity evidence from an extension: its schema, its validation and its canonical form (RFC-142).
+
+An extension states who is who among the organisation ids an identity build writes
+(``Extension.identity_evidence``). This module decides what of that statement is usable. It drops
+what is invalid, says why, and puts the rest in one order, so that neither the order of a list nor
+the order extensions load in changes the document or its hash. It merges nothing: what a valid
+group may do in a build is the build's decision.
+
+The document, version :data:`VERSION`::
+
+    {
+        "version": 1,
+        "groups": [{
+            "ids": ["org:acme", "org:acme-corporation"],
+            "source": "identifier" | "reviewed" | "alias",
+            "why": "text shown to a reviewer",
+            "identifier": {"scheme": "...", "value": "..."},    # source identifier, required
+            "reviewer": "...", "reviewed_at": "YYYY-MM-DD",     # source reviewed, required
+            "canonical": "org:acme-corporation",                # optional, one of ids
+            "display": "Acme Corporation",                      # optional
+        }],
+        "apart": [{"ids": [a, b], "source": ..., "why": "..."}],    # reviewer and reviewed_at
+                                                                    # optional when reviewed
+        "alias_rule": {"sample": "...", "precision": 0.0, "recall": 0.0},    # optional
+    }
+
+``groups``, ``apart`` and ``alias_rule`` may each be left out. An empty mapping says nothing.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass
+from datetime import date
+from itertools import combinations
+from typing import Any, Mapping
+
+VERSION = 1
+SOURCES = ("identifier", "reviewed", "alias")
+#: The one written-id prefix evidence may name.
+ORGANISATION = "org"
+
+_TOP_KEYS = frozenset({"version", "groups", "apart", "alias_rule"})
+_COMMON_KEYS = frozenset({"ids", "source", "why"})
+_REVIEW_KEYS = frozenset({"reviewer", "reviewed_at"})
+_GROUP_KEYS = {
+    "identifier": _COMMON_KEYS | {"canonical", "display", "identifier"},
+    "reviewed": _COMMON_KEYS | {"canonical", "display"} | _REVIEW_KEYS,
+    "alias": _COMMON_KEYS | {"canonical", "display"},
+}
+_APART_KEYS = {
+    "identifier": _COMMON_KEYS,
+    "reviewed": _COMMON_KEYS | _REVIEW_KEYS,
+    "alias": _COMMON_KEYS,
+}
+
+
+@dataclass(frozen=True)
+class IdentityEvidence:
+    """One extension's evidence, validated."""
+
+    extension: str
+    #: The canonical document: ``version``, ``groups``, ``apart`` and, when given, ``alias_rule``.
+    document: Mapping[str, Any]
+    #: The sha256 of ``document`` as UTF-8 JSON with sorted keys.
+    sha256: str
+    #: What was not taken: ``{"entry": "document" | "group" | "apart" | "alias_rule",
+    #: "reason": code, "ids": [...]}``.
+    dropped: tuple[Mapping[str, Any], ...] = ()
+
+    @property
+    def supplies(self) -> bool:
+        """Whether a build has anything to apply from this document."""
+        return bool(self.document["groups"] or self.document["apart"])
+
+
+def _text(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _json(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, ensure_ascii=False)
+
+
+def _ids_of(entry: Any) -> list[str]:
+    ids = entry.get("ids") if isinstance(entry, Mapping) else None
+    if not isinstance(ids, (list, tuple)):
+        return []
+    return sorted({i for i in ids if isinstance(i, str)})
+
+
+def _ids_problem(entry: Mapping[str, Any], written: Mapping[str, str]) -> str | None:
+    ids = entry.get("ids")
+    if not isinstance(ids, (list, tuple)) or not all(_text(i) for i in ids):
+        return "bad_ids"
+    if len(set(ids)) < 2:
+        return "fewer_than_two_ids"
+    kinds = {i.partition(":")[0] for i in ids}
+    if len(kinds) > 1:
+        return "mixed_kinds"
+    if kinds != {ORGANISATION}:
+        return "not_an_organisation"
+    if any(i not in written for i in ids):
+        return "id_not_held"
+    return None
+
+
+def _review_problem(entry: Mapping[str, Any]) -> str | None:
+    if not _text(entry.get("reviewer")):
+        return "no_reviewer"
+    when = entry.get("reviewed_at")
+    try:
+        if not isinstance(when, str) or date.fromisoformat(when).isoformat() != when:
+            return "bad_reviewed_at"
+    except ValueError:
+        return "bad_reviewed_at"
+    return None
+
+
+def _entry_problem(
+    entry: Any, keys: Mapping[str, frozenset[str]], written: Mapping[str, str]
+) -> str | None:
+    """What makes a group or an apart pair unusable on its own, or None."""
+    if not isinstance(entry, Mapping):
+        return "not_a_mapping"
+    source = entry.get("source")
+    if source not in SOURCES:
+        return "unknown_source"
+    if set(entry) - keys[source]:
+        return "unknown_key"
+    if not _text(entry.get("why")):
+        return "no_why"
+    return _ids_problem(entry, written)
+
+
+def _group_problem(group: Any, written: Mapping[str, str]) -> str | None:
+    problem = _entry_problem(group, _GROUP_KEYS, written)
+    if problem:
+        return problem
+    if "canonical" in group and group["canonical"] not in group["ids"]:
+        return "canonical_not_in_ids"
+    if "display" in group and not _text(group["display"]):
+        return "bad_display"
+    if group["source"] == "reviewed":
+        return _review_problem(group)
+    if group["source"] == "identifier":
+        identifier = group.get("identifier")
+        if not (
+            isinstance(identifier, Mapping)
+            and set(identifier) == {"scheme", "value"}
+            and all(_text(v) for v in identifier.values())
+        ):
+            return "bad_identifier"
+    return None
+
+
+def _apart_problem(entry: Any, written: Mapping[str, str]) -> str | None:
+    problem = _entry_problem(entry, _APART_KEYS, written)
+    if problem:
+        return problem
+    if len(set(entry["ids"])) != 2:
+        return "not_a_pair"
+    if _REVIEW_KEYS & set(entry):
+        return _review_problem(entry)
+    return None
+
+
+def _clean(entry: Mapping[str, Any]) -> dict[str, Any]:
+    out = dict(entry)
+    out["ids"] = sorted(set(entry["ids"]))
+    if "identifier" in out:
+        out["identifier"] = dict(out["identifier"])
+    return out
+
+
+def _dropped(entry: str, reason: str, ids: list[str] | None = None) -> dict[str, Any]:
+    return {"entry": entry, "reason": reason, "ids": ids or []}
+
+
+def _contradictions(groups: list[dict[str, Any]], apart: list[dict[str, Any]]) -> dict[int, str]:
+    """``{group index: reason}`` for the groups that contradict a pair or another group directly.
+    A pair wins over a group that holds both of its ids: a split is the safer error. Two groups
+    that share an id and state different values of one scheme are both wrong. A contradiction
+    that needs several groups applied together shows only in the build, which knows which apply."""
+    pairs = [set(p["ids"]) for p in apart]
+    bad = {
+        n: "contradicts_apart"
+        for n, g in enumerate(groups)
+        if any(pair <= set(g["ids"]) for pair in pairs)
+    }
+    stated = [(n, g) for n, g in enumerate(groups) if "identifier" in g]
+    for (n, a), (m, b) in combinations(stated, 2):
+        if (
+            a["identifier"]["scheme"] == b["identifier"]["scheme"]
+            and a["identifier"]["value"] != b["identifier"]["value"]
+            and set(a["ids"]) & set(b["ids"])
+        ):
+            bad.setdefault(n, "identifier_values_clash")
+            bad.setdefault(m, "identifier_values_clash")
+    return bad
+
+
+def _alias_rule(raw: Any) -> dict[str, Any] | None:
+    if not (isinstance(raw, Mapping) and set(raw) == {"sample", "precision", "recall"}):
+        return None
+    if not _text(raw["sample"]):
+        return None
+    for key in ("precision", "recall"):
+        value = raw[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+            return None
+    return {
+        "sample": raw["sample"],
+        "precision": float(raw["precision"]),
+        "recall": float(raw["recall"]),
+    }
+
+
+def _made(
+    extension: str, document: dict[str, Any], dropped: list[dict[str, Any]]
+) -> IdentityEvidence:
+    return IdentityEvidence(
+        extension=extension,
+        document=document,
+        sha256=hashlib.sha256(_json(document).encode()).hexdigest(),
+        dropped=tuple(sorted(dropped, key=_json)),
+    )
+
+
+def validate(extension: str, raw: Any, written: Mapping[str, str]) -> IdentityEvidence:
+    """``extension``'s document ``raw`` over the ids the build holds (``written``). Never raises
+    for what the document says."""
+    empty: dict[str, Any] = {"version": VERSION, "groups": [], "apart": []}
+
+    def refused(reason: str) -> IdentityEvidence:
+        return _made(extension, empty, [_dropped("document", reason)])
+
+    if not isinstance(raw, Mapping):
+        return refused("not_a_mapping")
+    if not raw:
+        return _made(extension, empty, [])
+    version = raw.get("version")
+    if type(version) is not int or version != VERSION:
+        return refused("unknown_version")
+    if set(raw) - _TOP_KEYS:
+        return refused("unknown_key")
+    raw_groups, raw_apart = raw.get("groups", []), raw.get("apart", [])
+    if not isinstance(raw_groups, (list, tuple)) or not isinstance(raw_apart, (list, tuple)):
+        return refused("wrong_shape")
+
+    dropped: list[dict[str, Any]] = []
+    apart: list[dict[str, Any]] = []
+    for entry in raw_apart:
+        problem = _apart_problem(entry, written)
+        if problem:
+            dropped.append(_dropped("apart", problem, _ids_of(entry)))
+        else:
+            apart.append(_clean(entry))
+    groups: list[dict[str, Any]] = []
+    for entry in raw_groups:
+        problem = _group_problem(entry, written)
+        if problem:
+            dropped.append(_dropped("group", problem, _ids_of(entry)))
+        else:
+            groups.append(_clean(entry))
+    bad = _contradictions(groups, apart)
+    dropped += [_dropped("group", why, groups[n]["ids"]) for n, why in bad.items()]
+
+    def ordered(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        unique = {_json(e): e for e in entries}
+        return [unique[key] for key in sorted(unique, key=lambda k: (unique[k]["ids"], k))]
+
+    document = {
+        "version": VERSION,
+        "groups": ordered([g for n, g in enumerate(groups) if n not in bad]),
+        "apart": ordered(apart),
+    }
+    if "alias_rule" in raw:
+        rule = _alias_rule(raw["alias_rule"])
+        if rule is None:
+            dropped.append(_dropped("alias_rule", "wrong_shape"))
+        else:
+            document["alias_rule"] = rule
+    return _made(extension, document, dropped)
