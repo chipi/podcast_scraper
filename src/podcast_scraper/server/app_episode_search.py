@@ -28,7 +28,7 @@ import logging
 import math
 import re
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, NamedTuple, Optional, Sequence, Tuple
 
 from podcast_scraper import read_hooks
 from podcast_scraper.db.settings import corpus_served_from_rows
@@ -746,6 +746,151 @@ def episode_timelines(root: Path, rows: Sequence[CatalogEpisodeRow]) -> List[Tim
         )
         for row in rows
     ]
+
+
+#: Milliseconds either side of a raw window that its ad-free twins are read over: the ad-free cut
+#: matches a raw start to two decimals of a second (:func:`ad_spans_from_segments`).
+_TWIN_MARGIN_MS = 10
+
+
+def window_timelines(
+    items: Sequence[Tuple[int, Sequence[Tuple[int, int]]]],
+    reasons: Optional[Dict[int, str]] = None,
+) -> Dict[int, Optional[Timeline]]:
+    """For each ``(item_id, windows)`` (``app_moments.clip_windows``), served from rows, a timeline
+    that gives every clip in those windows what :func:`episode_timelines` gives it: the segments
+    that overlap them, the ad spans over them and the turn starts inside them, read from those
+    windows alone (batch 5 row 4: a reel read every linked episode's whole transcript).
+
+    ``None`` for an item that needs its whole read:
+
+    - its raw transcript is served with no ad-free one, or an empty one: its ads then come from
+      ``read_hooks.ad_reads`` over the whole transcript;
+    - none of the :data:`WINDOW_LOOKBACK` entries before a window is voiced, so the last voiced
+      entry before it is unread;
+    - a window's starts run backwards in ``seq`` order, where "before the window" in the
+      transcript's order is not the rows before it;
+    - a time is negative. The whole list refuses one anywhere in the transcript, a window only one
+      inside it, so the item is read whole rather than judged on its windows.
+
+    ``reasons``, when given, gets each ``None`` item's reason: ``no_adfree``, ``unvoiced_before``,
+    ``out_of_order`` (a negative time included).
+    """
+    why: Dict[int, str] = {} if reasons is None else reasons
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.importers.corpus_documents import variant_for
+    from podcast_scraper.db.transcript_segments import (
+        documents_with_entries,
+        entries_in_windows,
+        Window,
+        WINDOW_LOOKBACK,
+    )
+
+    asked = {int(i): list(w) for i, w in items if w}
+    if not asked:
+        return {}
+    keys = sorted(asked)
+    out: Dict[int, Optional[Timeline]] = {}
+    with read_connection(corpus_ro_engine()) as conn:
+        served = intents.served_variants_of(conn, keys)
+        docs: Dict[int, Tuple[Optional[int], Optional[int]]] = {}
+        for item_id in keys:
+            language, variants = served.get(item_id, (None, {}))
+            variant = variant_for(intents.READING, variants, language)
+            reading = variants[variant] if variant is not None and variant != "adfree" else None
+            docs[item_id] = (reading, variants.get("adfree"))
+        has = documents_with_entries(
+            conn, {d: i for i, pair in docs.items() for d in pair if d is not None}
+        )
+        plan: Dict[int, Tuple[int, bool]] = {}
+        for item_id, (reading, adfree) in docs.items():
+            reading = reading if reading in has else None
+            adfree = adfree if adfree in has else None
+            if reading is None and adfree is None:
+                out[item_id] = (None, [], frozenset())
+            elif reading is not None and adfree is None:
+                out[item_id] = None
+                why[item_id] = "no_adfree"
+            else:
+                plan[item_id] = (reading or adfree, reading is None)  # type: ignore[assignment]
+        raw_windows = [
+            Window(item_id, doc, lo, hi)
+            for item_id, (doc, _only) in plan.items()
+            for lo, hi in asked[item_id]
+        ]
+        raw = entries_in_windows(conn, raw_windows, before=True)
+        by_item: Dict[int, List[Tuple[Window, Any]]] = {}
+        for window, read in zip(raw_windows, raw):
+            by_item.setdefault(window.item_id, []).append((window, read))
+        twins: List[Window] = []
+        for item_id, reads in by_item.items():
+            if plan[item_id][1]:
+                continue
+            adfree_doc = docs[item_id][1]
+            assert adfree_doc is not None
+            for window, read in reads:
+                starts = [_ms(e["start"]) for e in read.entries] or [window.lo]
+                twins.append(
+                    Window(
+                        item_id,
+                        adfree_doc,
+                        max(0, min(starts) - _TWIN_MARGIN_MS),
+                        window.hi + _TWIN_MARGIN_MS,
+                    )
+                )
+        twin_reads = entries_in_windows(conn, twins, by_start=True)
+    adfree_of: Dict[int, Dict[int, Dict[str, Any]]] = {}
+    for window, read in zip(twins, twin_reads):
+        if not _in_order(read.entries):
+            out[window.item_id] = None
+            why[window.item_id] = "out_of_order"
+        adfree_of.setdefault(window.item_id, {}).update(zip(read.seqs, read.entries))
+    for item_id, reads in by_item.items():
+        if item_id in out:
+            continue
+        timeline, reason = _window_timeline(
+            reads, plan[item_id][1], adfree_of.get(item_id, {}), WINDOW_LOOKBACK
+        )
+        out[item_id] = timeline
+        if reason:
+            why[item_id] = reason
+    return out
+
+
+def _in_order(entries: Sequence[Dict[str, Any]]) -> bool:
+    """The entries' starts never run backwards, and no time is negative."""
+    starts = [float(e["start"]) for e in entries]
+    if any(t < 0 for e in entries for t in (float(e["start"]), float(e["end"]))):
+        return False
+    return all(a <= b for a, b in zip(starts, starts[1:]))
+
+
+def _window_timeline(
+    reads: Sequence[Tuple[Any, Any]],
+    adfree_only: bool,
+    adfree: Mapping[int, Dict[str, Any]],
+    lookback: int,
+) -> Tuple[Optional[Timeline], Optional[str]]:
+    """One item's timeline from its windows' reads, or ``None`` and why when it needs its whole
+    read (:func:`window_timelines`)."""
+    union: Dict[int, Dict[str, Any]] = {}
+    turns: set[int] = set()
+    for window, read in reads:
+        if not _in_order([*read.before, *read.entries]):
+            return None, "out_of_order"
+        before = next((e for e in reversed(read.before) if voiced(e)), None)
+        if before is None and len(read.before) >= lookback:
+            return None, "unvoiced_before"
+        inside = turn_starts_in_window(read.entries, before)
+        turns.update(t for t in inside if window.lo <= t <= window.hi)
+        union.update(zip(read.seqs, read.entries))
+    entries = [union[seq] for seq in sorted(union)]
+    segments = _segments_of(entries)
+    if adfree_only:
+        return (segments, [], frozenset(turns)), None
+    twins = [adfree[seq] for seq in sorted(adfree)]
+    return (segments, ad_spans_from_segments(entries, twins), frozenset(turns)), None
 
 
 def time_hits_by_episode(root: Path, results: List[Any], rows: Iterable[CatalogEpisodeRow]) -> None:

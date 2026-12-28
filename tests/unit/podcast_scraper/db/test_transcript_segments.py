@@ -173,3 +173,41 @@ def test_many_documents_are_read_under_the_bind_limit_with_the_same_entries(
     assert got[served[0]] == raw_segments(conn, item, "raw")
     assert sum(v is None for v in got.values()) == 35_000
     conn.rollback()
+
+
+def test_a_window_reads_the_segment_that_ends_inside_it_across_a_gap(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """``entries_in_windows`` (batch 5 row 4): a window from 6 s before a quote at 60 s starts at
+    the first entry that ends inside it, so a lead-in that starts before the window and ends
+    before the quote, across a gap, is read; a lower bound on the start (``by_start``) loses it."""
+    from sqlalchemy import text
+
+    from podcast_scraper.db.transcript_segments import entries_in_windows, Window
+
+    entries = [
+        {"start": 0.0, "end": 50.0, "text": "Long before.", "speaker_label": "Maya"},
+        {"start": 53.0, "end": 59.0, "text": "The lead-in.", "speaker_label": "Maya"},
+        {"start": 60.5, "end": 80.0, "text": "The quote.", "speaker_label": "Liam"},
+        {"start": 80.0, "end": 100.0, "text": "After.", "speaker_label": "Maya"},
+    ]
+    body = "Maya: Long before.\nMaya: The lead-in.\nLiam: The quote.\nMaya: After.\n"
+    item = _import(conn, tmp_path, body, entries)
+    document = conn.execute(
+        text(
+            "SELECT document_id FROM corpus.documents"
+            " WHERE item_id = :i AND kind = 'transcript' AND variant = 'raw'"
+        ),
+        {"i": item},
+    ).scalar_one()
+    window = Window(item, document, 60_000 - 6_000, 60_000 + 30_000)
+
+    def texts(read: object) -> list:
+        return [e["text"].strip() for e in read.entries]  # type: ignore[attr-defined]
+
+    (read,) = entries_in_windows(conn, [window], before=True)
+    assert texts(read) == ["The lead-in.", "The quote.", "After."]
+    assert [e["text"].strip() for e in read.before] == ["Long before."]
+    (start_bound,) = entries_in_windows(conn, [window], by_start=True)
+    assert texts(start_bound) == ["The quote.", "After."]
+    conn.rollback()

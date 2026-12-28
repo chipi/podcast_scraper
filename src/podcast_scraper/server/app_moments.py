@@ -239,6 +239,31 @@ def build_clip(
     return start, end, _segments_text(segs, start, end)
 
 
+def clip_windows(artifact: Any, config: MomentsConfig, people: Any = None) -> list[tuple[int, int]]:
+    """The stretches of the transcript :func:`score_candidates` reads for ``artifact``'s clips,
+    merged and sorted, as ``(lo_ms, hi_ms)``: a clip starts at most ``clip_lead_max_seconds``
+    before its first timed quote and ends at most ``clip_max_seconds`` after it
+    (:func:`build_clip`), so the segments that overlap these, the ads over them and the turn
+    starts inside them give every clip the whole transcript gives (batch 5 row 4)."""
+    if not isinstance(artifact, dict):
+        return []
+    lead = int(config.clip_lead_max_seconds * 1000)
+    cap = int(config.clip_max_seconds * 1000)
+    spans = []
+    for ins in insights_from_gi(artifact, unattributed_fallback=True, people=people):
+        timed = _timed(ins.quotes)
+        if timed:
+            start = int(timed[0].start_ms or 0)
+            spans.append((max(0, start - lead), start + cap))
+    out: list[tuple[int, int]] = []
+    for lo, hi in sorted(spans):
+        if out and lo <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], hi))
+        else:
+            out.append((lo, hi))
+    return out
+
+
 def _clip_score(seconds: float, config: MomentsConfig) -> float:
     if seconds <= 0:
         return 0.0
