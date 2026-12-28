@@ -41,10 +41,6 @@ LOCK_TIMEOUT_S = 30.0
 _STATUS_STALE = "stale"
 _STATUS_FAILED = "failed"
 _STATUS_CANCELLED = "cancelled"
-#: ``exit_code`` stamped when no exit code is known (``server/jobs.py``): the reconcile found the
-#: process dead, the child ended without one, or the spawn failed. No process is left to close
-#: the job's runs.
-_ORPHAN_EXIT_CODE = -1
 
 _T = TypeVar("_T")
 
@@ -167,16 +163,14 @@ def _locked() -> Iterator[Connection]:
 
 
 def _ends_runs(before: Optional[dict[str, Any]], after: dict[str, Any]) -> bool:
-    """A job just marked stale, or failed with no known exit code (``_ORPHAN_EXIT_CODE``), has no
-    process left to close its runs. Nor may a cancelled one: a cancel can stop the job's container
-    with no unwind (batch 5: g95's run 9587 stayed ``running`` after a nightly's exit-130 cancel).
-    Only runs still ``running`` are closed, so an end the process wrote is kept."""
+    """A job just marked stale, cancelled or failed has no process left to close its runs. A cancel
+    can stop the job's container with no unwind (batch 5: g95's run 9587 stayed ``running`` after
+    a nightly's exit-130 cancel), and a failed process killed with no unwind (-9, the OOM killer)
+    closed none of its own. Only runs still ``running`` are closed, so an end the process wrote is
+    kept."""
     if before is not None and before.get("status") == after.get("status"):
         return False
-    status = after.get("status")
-    return status in (_STATUS_STALE, _STATUS_CANCELLED) or (
-        status == _STATUS_FAILED and after.get("exit_code") == _ORPHAN_EXIT_CODE
-    )
+    return after.get("status") in (_STATUS_STALE, _STATUS_CANCELLED, _STATUS_FAILED)
 
 
 def _apply(conn: Connection, before: list[dict[str, Any]], jobs: list[dict[str, Any]]) -> None:

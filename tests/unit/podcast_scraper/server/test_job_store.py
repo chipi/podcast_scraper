@@ -348,15 +348,29 @@ def test_a_job_reconciled_dead_marks_its_running_runs_stale(tmp_path: Path) -> N
     assert _run_status("job-dead:feed-1") == "stale"
 
 
-def test_an_ordinary_failure_leaves_the_runs_to_their_own_end(tmp_path: Path) -> None:
+@pytest.mark.parametrize("exit_code", [2, -9])
+def test_a_failed_job_closes_the_runs_it_left_running(tmp_path: Path, exit_code: int) -> None:
+    # A job is marked failed once its process has exited; one killed with no unwind (-9, the OOM
+    # killer) never closed its own rows, which then stayed ``running`` for good.
     write_jobs_atomic(tmp_path, [_record("job-x", status="running")])
     _seed_runs("job-x:feed-1")
+
+    def fn(jobs: list[dict[str, Any]]) -> None:
+        jobs[0].update(status="failed", exit_code=exit_code)
+
+    with_jobs_locked_mutate(tmp_path, fn)
+    assert _run_status("job-x:feed-1") == "stale"
+
+
+def test_a_failed_job_keeps_the_end_its_process_wrote(tmp_path: Path) -> None:
+    write_jobs_atomic(tmp_path, [_record("job-x", status="running")])
+    assert record_run("job-x:feed-1", None, status="failed") == "written"
 
     def fn(jobs: list[dict[str, Any]]) -> None:
         jobs[0].update(status="failed", exit_code=2)
 
     with_jobs_locked_mutate(tmp_path, fn)
-    assert _run_status("job-x:feed-1") == "running"
+    assert _run_status("job-x:feed-1") == "failed"
 
 
 def test_mark_job_runs_stale_matches_the_job_id_prefix_only(tmp_path: Path) -> None:
