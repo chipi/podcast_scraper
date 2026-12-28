@@ -445,8 +445,13 @@ def _spell(
             return
         seen.add((kind, norm, cid))
         cell = spellings.setdefault(kind, {}).setdefault(norm, {})
-        first = cid not in cell
-        cell.setdefault(cid, Counter())[content_type] += 1
+        counts = cell.get(cid)
+        first = counts is None
+        if counts is None:
+            # Not setdefault(cid, Counter()): that built a Counter on every note, 149,688 in one
+            # build where only a new cell needs one (rhx, 2026-12-28).
+            counts = cell[cid] = Counter()
+        counts[content_type] += 1
         own = refs.get(f"{kind}|{cid}")
         if own is None:
             own = refs[f"{kind}|{cid}"] = AppEntityRef(id=cid, kind=kind, label=label)
