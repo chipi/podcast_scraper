@@ -782,3 +782,31 @@ def test_a_rederive_given_ids_this_source_does_not_hold_rewrites_nothing(
 
     assert cli.main(argv, run_pipeline_fn=podcast) != 0
     assert _rerun_items(corpus) == []
+
+
+def _people_by_item(corpus: Path) -> Dict[str, Tuple[str, List[str]]]:
+    """Each item's newest run and the people its ``.context.json`` there lists."""
+    out: Dict[str, Tuple[str, List[str]]] = {}
+    for path in corpus.rglob("*.metadata.json"):
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        run = path.parent.parent.name
+        ctx = path.with_name(path.name.replace(".metadata.json", ".context.json"))
+        people = json.loads(ctx.read_text(encoding="utf-8")).get("people") or []
+        if doc["item_id"] not in out or out[doc["item_id"]][0] < run:
+            out[doc["item_id"]] = (run, sorted(p if isinstance(p, str) else str(p) for p in people))
+    return out
+
+
+def test_a_rederive_with_kg_off_keeps_the_people_its_stored_kg_names(
+    tmp_path: Path, net: FakeNet, no_podcast_stages: None, registry: Registry
+) -> None:
+    """A re-derive that runs no KG (a summaries-only re-run) writes each item's context digest from
+    the KG the item already has, not from nothing: its people are those of the stored KG."""
+    corpus = _run(tmp_path, "--generate-kg", "--kg-extraction-source", "metadata_only")
+    before = {i: people for i, (_run_dir, people) in _people_by_item(corpus).items()}
+    assert any(before.values())
+
+    _run(tmp_path, "--pipeline-stage", "rederive_only")
+
+    after = _people_by_item(corpus)
+    assert {i: people for i, (_run_dir, people) in after.items()} == before

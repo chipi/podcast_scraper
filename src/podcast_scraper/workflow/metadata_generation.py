@@ -10,6 +10,7 @@ Low MI (radon): see docs/ci/CODE_QUALITY_TRENDS.md § Low-MI modules.
 from __future__ import annotations
 
 import difflib
+import functools
 import hashlib
 import json
 import logging
@@ -26,6 +27,7 @@ from typing import (
     Dict,
     List,
     Literal,
+    Mapping,
     Optional,
     Sequence,
     Tuple,
@@ -4730,6 +4732,61 @@ def _sync_corpus_rows(
             transcript_writes.forget(transcript)
 
 
+def _stored_id(doc: Mapping[str, Any]) -> Optional[str]:
+    """An item's written id in its metadata: ``item_id``, else its episode's guid."""
+    episode = doc.get("episode")
+    found = doc.get("item_id") or (episode.get("guid") if isinstance(episode, dict) else None)
+    return found if isinstance(found, str) and found else None
+
+
+@functools.lru_cache(maxsize=32)
+def _copies_by_id(source_dir: str, runs: Tuple[str, ...]) -> Dict[str, Tuple[str, ...]]:
+    """Each item's metadata copies in one source or feed directory, by written id, newest run
+    first. Keyed by the run directories present, so a new run reads the directory again."""
+    found: Dict[str, List[Tuple[str, str]]] = {}
+    for run in runs:
+        for meta in Path(source_dir, run).glob("*/*.metadata.json"):
+            try:
+                doc = json.loads(meta.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            iid = _stored_id(doc) if isinstance(doc, dict) else None
+            if iid:
+                found.setdefault(iid, []).append((run, str(meta)))
+    return {
+        iid: tuple(path for _run, path in sorted(copies, reverse=True))
+        for iid, copies in found.items()
+    }
+
+
+def _stored_artifact(metadata_path: str, suffix: str) -> Optional[Dict[str, Any]]:
+    """The item's newest stored ``.gi.json`` or ``.kg.json`` (``suffix``) beside another of its
+    metadata copies in the same source or feed directory (``feeds/<slug>/run_*``,
+    ``sources/<type>/<source>/run_*``), for a re-derive that did not rebuild it. ``None`` when no
+    other copy has a readable one."""
+    this = Path(metadata_path)
+    try:
+        current = json.loads(this.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    iid = _stored_id(current) if isinstance(current, dict) else None
+    source_dir = this.parent.parent.parent
+    if not iid or not source_dir.is_dir():
+        return None
+    runs = tuple(sorted(p.name for p in source_dir.iterdir() if p.name.startswith("run_")))
+    for meta in _copies_by_id(str(source_dir), runs).get(iid, ()):
+        if Path(meta) == this or not meta.endswith(".metadata.json"):
+            continue
+        path = Path(meta[: -len(".metadata.json")] + suffix)
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(doc, dict):
+            return doc
+    return None
+
+
 def generate_episode_metadata(  # noqa: C901
     feed: RssFeed,  # type: ignore[valid-type]
     episode: Episode,  # type: ignore[valid-type]
@@ -5349,10 +5406,19 @@ def generate_episode_metadata(  # noqa: C901
             from ..builders.context_digest_builder import build_context_digest
 
             context_path = context_json_path_adjacent_to_metadata(metadata_path)
+            gi_for_context, kg_for_context = bridge_gi_payload, bridge_kg_payload
+            if cfg.pipeline_stage == "rederive_only":
+                # A re-derive that did not build GI or KG (a summaries-only re-run) rolls the
+                # digest up from the item's stored artifact: built from nothing, its people
+                # were [] although the item's KG names them.
+                if gi_for_context is None:
+                    gi_for_context = _stored_artifact(metadata_path, ".gi.json")
+                if kg_for_context is None:
+                    kg_for_context = _stored_artifact(metadata_path, ".kg.json")
             context_doc = build_context_digest(
                 str(episode_id),
-                gi_artifact=bridge_gi_payload,
-                kg_artifact=bridge_kg_payload,
+                gi_artifact=gi_for_context,
+                kg_artifact=kg_for_context,
                 metadata=metadata_doc.model_dump(mode="json"),
             )
             os.makedirs(os.path.dirname(context_path) or ".", exist_ok=True)
