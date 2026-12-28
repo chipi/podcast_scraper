@@ -1,0 +1,97 @@
+"""GET /api/version waits for no worker thread (the load gate, lock b57b836: cold requests held all
+40 of AnyIO's threads and /version, a sync route, queued behind them for up to 1.6 s): its snapshot
+is held and rebuilt on its own thread, and a signed-in caller's user is read on version's own."""
+
+from __future__ import annotations
+
+import threading
+import time
+from pathlib import Path
+from typing import Iterator
+
+import anyio
+import pytest
+from fastapi.testclient import TestClient
+
+from podcast_scraper.extensions import Extension, use_extensions
+from podcast_scraper.server.routes import version as route
+from tests.integration.server.test_version_route import _app, _build, _login  # noqa: F401
+
+pytestmark = [pytest.mark.integration]
+
+
+@pytest.fixture
+def every_worker_held(tmp_path: Path) -> Iterator[tuple[TestClient, dict, dict]]:
+    """A client on an app whose only worker thread is held by a request that waits until the test
+    ends, with a listener's and an admin's session cookie: every call goes through this client, on
+    its loop, as each ``TestClient`` outside ``with`` runs a loop (and a thread limiter) of its own.
+    """
+    release = threading.Event()
+    with use_extensions([Extension(name="m", version_info=lambda: {"version": "1"})]):
+        app = _app(tmp_path)
+
+        @app.get("/test/hold")
+        def hold() -> dict:
+            release.wait(30)
+            return {}
+
+        with TestClient(app) as anon:
+            listener = _session(_login(app, "listener"))
+            admin = _session(_login(app, "boss"))
+            anon.get("/api/version")  # the first read of the snapshot
+
+            def one_worker() -> None:
+                anyio.to_thread.current_default_thread_limiter().total_tokens = 1
+
+            anon.portal.call(one_worker)  # type: ignore[union-attr]
+            holder = threading.Thread(target=lambda: anon.get("/test/hold"), daemon=True)
+            holder.start()
+            time.sleep(0.3)
+            try:
+                yield anon, listener, admin
+            finally:
+                release.set()
+                holder.join(10)
+
+
+def _session(client: TestClient) -> dict:
+    return {"Cookie": "; ".join(f"{k}={v}" for k, v in client.cookies.items())}
+
+
+def _timed(client: TestClient, headers: dict | None = None) -> tuple[float, dict]:
+    started = time.monotonic()
+    body = client.get("/api/version", headers=headers or {}, timeout=5).json()
+    return time.monotonic() - started, body
+
+
+def test_version_answers_every_caller_while_every_worker_thread_is_held(
+    every_worker_held: tuple[TestClient, dict, dict], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, listener, admin = every_worker_held
+    monkeypatch.setattr(route, "CACHE_SECONDS", 0.0)  # every call finds the snapshot stale
+    for headers, admin_fields in ((None, False), (listener, False), (admin, True), (None, False)):
+        took, body = _timed(client, headers)
+        assert took < 1.0, took
+        assert body["api"]["version"] == "9.9.9"
+        assert ("modules" in body) is admin_fields
+
+
+def test_a_slow_snapshot_rebuild_is_not_waited_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Once read, a stale snapshot is answered while its rebuild runs on its own thread."""
+    slow = threading.Event()
+
+    def database() -> dict:
+        if slow.is_set():
+            time.sleep(2.0)
+        return {"configured": True, "schema_at_head": True}
+
+    monkeypatch.setattr(route, "_database_snapshot", database)
+    client = TestClient(_app(tmp_path))
+    assert client.get("/api/version").status_code == 200
+    monkeypatch.setattr(route, "CACHE_SECONDS", 0.0)
+    slow.set()
+    took, body = _timed(client)
+    assert took < 1.0, took
+    assert body["database"] == {"configured": True, "schema_at_head": True}

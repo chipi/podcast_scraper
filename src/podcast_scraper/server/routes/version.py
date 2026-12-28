@@ -7,9 +7,12 @@ Fast by design (no corpus walk): the snapshot is cached on the app for a few sec
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import threading
 import time
 import weakref
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -19,9 +22,9 @@ from sqlalchemy import create_engine, Engine
 from podcast_scraper import build_info
 from podcast_scraper.corpus_version import assess_corpus_version_compat, corpus_code_version
 from podcast_scraper.extensions import extension_versions
-from podcast_scraper.server import app_roles
+from podcast_scraper.server import app_roles, app_sessions
 from podcast_scraper.server.pathutil import read_manifest_produced_by_under_anchor
-from podcast_scraper.server.routes.app_auth import get_optional_user
+from podcast_scraper.server.routes.app_auth import _bearer_token, get_optional_user
 from podcast_scraper.server.schemas import (
     CorpusProducedBy,
     VersionApi,
@@ -100,6 +103,12 @@ def snapshot(app: Any) -> dict[str, Any]:
     if cached is not None and now - cached[0] < CACHE_SECONDS:
         snap: dict[str, Any] = cached[1]
         return snap
+    return _build(app)
+
+
+def _build(app: Any) -> dict[str, Any]:
+    st = app.state
+    now = time.monotonic()
     api = build_info.build_info()
     data = {
         "release": build_info.deploy_release(),
@@ -113,18 +122,68 @@ def snapshot(app: Any) -> dict[str, Any]:
     return data
 
 
-def _is_admin(request: Request) -> bool:
-    user = get_optional_user(request)
+_HOLD_LOCK = threading.Lock()
+
+
+async def _held_snapshot(app: Any) -> dict[str, Any]:
+    """:func:`snapshot` for the route, never built on the loop or on a worker thread: a stale one
+    is answered while it is rebuilt on its own thread; only an app's first read waits, off the
+    loop, for its build (the load gate, lock b57b836: rebuilt every 5 s on a worker thread, with
+    the corpus manifest, every module's metadata and the database, behind cold requests)."""
+    st = app.state
+    cached = getattr(st, "_version_snapshot", None)
+    if cached is not None and time.monotonic() - cached[0] < CACHE_SECONDS:
+        return dict(cached[1])
+    with _HOLD_LOCK:
+        pending: Future[dict[str, Any]] | None = getattr(st, "_version_rebuild", None)
+        if pending is None:
+            pending = Future()
+            st._version_rebuild = pending
+            threading.Thread(
+                target=_rebuild, args=(app, pending), name="version-snapshot", daemon=True
+            ).start()
+    if cached is not None:
+        return dict(cached[1])
+    built: dict[str, Any] = await asyncio.wrap_future(pending)
+    return dict(built)
+
+
+def _rebuild(app: Any, pending: Future[dict[str, Any]]) -> None:
+    try:
+        data = _build(app)
+    except Exception as exc:  # noqa: BLE001 — a first read raises it; the others keep the old one
+        logger.warning("version: the snapshot could not be rebuilt", exc_info=True)
+        with _HOLD_LOCK:
+            app.state._version_rebuild = None
+        pending.set_exception(exc)
+        return
+    with _HOLD_LOCK:
+        app.state._version_rebuild = None
+    pending.set_result(data)
+
+
+#: Version's own threads for a signed-in caller's user read, so the route never waits for one of
+#: AnyIO's worker threads, which cold requests fill.
+_USER_READS = ThreadPoolExecutor(max_workers=4, thread_name_prefix="version-user")
+
+
+async def _is_admin(request: Request) -> bool:
+    """Whether the caller is an admin: no read for a caller with no session token (the public
+    answer), else ``get_optional_user`` (the user's row, whether they are disabled, their role) on
+    :data:`_USER_READS`."""
+    if not (request.cookies.get(app_sessions.SESSION_COOKIE) or _bearer_token(request)):
+        return False
+    user = await asyncio.wrap_future(_USER_READS.submit(get_optional_user, request))
     return user is not None and app_roles.is_admin(user.role)
 
 
 _PUBLIC_DB_KEYS = ("configured", "schema_at_head")
 
 
-def version_response(request: Request) -> VersionResponse:
+async def version_response(request: Request) -> VersionResponse:
     """The ``/version`` body for this request: public fields, plus admin fields for an admin."""
-    data = snapshot(request.app)
-    admin = _is_admin(request)
+    data = await _held_snapshot(request.app)
+    admin = await _is_admin(request)
     db = data["database"]
     if not admin:
         db = {k: db[k] for k in _PUBLIC_DB_KEYS if k in db}
@@ -141,9 +200,10 @@ def version_response(request: Request) -> VersionResponse:
 
 
 @router.get("/version", response_model=VersionResponse, response_model_exclude_unset=True)
-def get_version(request: Request) -> VersionResponse:
-    """What is running. Signed-out callers get the public fields; admins get more."""
-    return version_response(request)
+async def get_version(request: Request) -> VersionResponse:
+    """What is running. Signed-out callers get the public fields; admins get more. Async and
+    blocking nothing on the loop (:func:`_held_snapshot`, :func:`_is_admin`)."""
+    return await version_response(request)
 
 
 # --- Prometheus info metrics ------------------------------------------------------------------
