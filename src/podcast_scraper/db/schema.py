@@ -360,10 +360,22 @@ ingestion_runs = Table(
     Column("summary", JSONB, nullable=True),
     # corpus_0040: the data job kind of a jobs-worker attempt (RFC-141 §7); NULL is a pipeline run.
     Column("job_kind", Text, nullable=True),
+    # corpus_0044: why a data job attempt ended ``skipped``.
+    Column("end_reason", Text, nullable=True),
     UniqueConstraint("natural_id", name="ingestion_runs_natural_id_key"),
-    # corpus_0022: ``stale`` is a run whose process died before it closed the row.
+    # corpus_0022: ``stale`` is a run whose process died before it closed the row. corpus_0044:
+    # ``skipped`` is a data job attempt that had nothing to do, and only one with a reason.
     CheckConstraint(
-        "status IN ('running', 'succeeded', 'failed', 'stale')", name="ingestion_runs_status_check"
+        "status IN ('running', 'succeeded', 'failed', 'stale', 'skipped')",
+        name="ingestion_runs_status_check",
+    ),
+    CheckConstraint(
+        "end_reason IS NULL OR char_length(end_reason) BETWEEN 1 AND 500",
+        name="ingestion_runs_end_reason_check",
+    ),
+    CheckConstraint(
+        "status <> 'skipped' OR (job_kind IS NOT NULL AND end_reason IS NOT NULL)",
+        name="ingestion_runs_skipped_is_a_job",
     ),
     Index("ingestion_runs_created_idx", text("created_at DESC")),
     Index("ingestion_runs_source_idx", "source_id"),

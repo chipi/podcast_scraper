@@ -64,6 +64,7 @@ An extension can run work on a schedule in two ways. Both keep working; neither 
 | Receives | `(job_name, corpus_root, app)`: it may read `app.state` | a `JobRun`: name, kind, slot, attempt, ids and `record(counts)`; no app |
 | Runs in a public, app-only server | no: an app-only or public-operator server turns the jobs API off | yes: the worker runs beside any server |
 | Retries | none in the scheduler (`server/scheduler.py`) | `max_attempts` and `backoff_s` on the `DataJob` |
+| Nothing to do | no skip state: the job returns, and the run reads as succeeded | raise `JobSkipped(reason)`: the row ends `skipped` with the reason |
 | Run record | the server's job registry, and a file of each job's fire times beside it | one `ingestion_runs` row per attempt, `job_kind` set |
 
 The worker and the server do not share kinds. The server's schedule refuses a data job kind, and the

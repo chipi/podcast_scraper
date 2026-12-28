@@ -24,7 +24,9 @@ from podcast_scraper.db.ingestion_runs import FAILED, RUNNING, STALE, SUCCEEDED
 from podcast_scraper.db.schema import ingestion_runs
 
 PREFIX = "job:"
-ENDED = frozenset({SUCCEEDED, FAILED, STALE})
+#: A data job attempt that had nothing to do (corpus_0044); only a job row with a reason.
+SKIPPED = "skipped"
+ENDED = frozenset({SUCCEEDED, FAILED, STALE, SKIPPED})
 
 
 def slot_iso(slot: datetime) -> str:
@@ -57,11 +59,18 @@ def list_attempts(
     limit: int = 50,
 ) -> list[dict[str, Any]]:
     """Job attempt rows, newest first by ``created_at``, in a read-only transaction: each a dict
-    of ``natural_id``, ``status``, ``job_kind``, ``created_at``, ``finished_at`` and ``summary``.
+    of ``natural_id``, ``status``, ``job_kind``, ``created_at``, ``finished_at``, ``end_reason``
+    and ``summary``.
     ``entry`` matches the whole entry name; pipeline runs never show."""
     cols = ingestion_runs.c
     stmt = select(
-        cols.natural_id, cols.status, cols.job_kind, cols.created_at, cols.finished_at, cols.summary
+        cols.natural_id,
+        cols.status,
+        cols.job_kind,
+        cols.created_at,
+        cols.finished_at,
+        cols.end_reason,
+        cols.summary,
     ).where(cols.job_kind.is_not(None))
     if entry is not None:
         stmt = stmt.where(cols.natural_id.startswith(f"{PREFIX}{entry}:", autoescape=True))
@@ -110,13 +119,23 @@ def merge_summary(engine: Engine, natural_id: str, patch: Mapping[str, Any]) -> 
 
 
 def end_attempt(
-    engine: Engine, natural_id: str, status: str, patch: Mapping[str, Any] | None = None
+    engine: Engine,
+    natural_id: str,
+    status: str,
+    patch: Mapping[str, Any] | None = None,
+    *,
+    end_reason: str | None = None,
 ) -> bool:
     """Close a running attempt as ``status``, merging ``patch`` into its summary. ``False`` when
-    the row is no longer running: a sweep or a signal closed it first, and that stands."""
+    the row is no longer running: a sweep or a signal closed it first, and that stands.
+    ``end_reason`` is written to its column; a ``skipped`` end needs one."""
     if status not in ENDED:
-        raise ValueError(f"an attempt ends succeeded, failed or stale, not {status!r}")
+        raise ValueError(f"an attempt ends succeeded, failed, stale or skipped, not {status!r}")
+    if status == SKIPPED and not end_reason:
+        raise ValueError("a skipped attempt needs its end_reason")
     values: dict[str, Any] = {"status": status, "finished_at": func.now()}
+    if end_reason is not None:
+        values["end_reason"] = end_reason
     if patch:
         values["summary"] = func.coalesce(ingestion_runs.c.summary, _jsonb({})).op("||")(
             _jsonb(patch)

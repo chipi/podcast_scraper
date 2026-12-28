@@ -37,6 +37,13 @@ Not covered by this page: changes to modules an extension imports beyond the two
 
 Dates are the commit dates on `main`.
 
+### 2026-12-28
+
+- `JobSkipped(reason)` and `SKIP_REASON_MAX`: a data job raises `JobSkipped` to end its attempt
+  `skipped` with a reason instead of succeeded or failed. It needs corpus revision
+  `corpus_0044_job_skipped`, which adds `ingestion_runs.end_reason`. See
+  [the data jobs worker](SERVER_GUIDE.md#data-jobs-worker-rfc-141-7).
+
 ### 2026-12-27
 
 - `ContentType.gi_reads`: the document kinds the insight step reads for the type, in order. Default

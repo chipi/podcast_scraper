@@ -25,7 +25,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence
 
-from podcast_scraper.extensions import DataJob, JobRun
+from podcast_scraper.extensions import DataJob, JobRun, JobSkipped
 from podcast_scraper.utils.atomic_io import write_json_atomic
 from podcast_scraper.utils.reason_text import cap_reason
 
@@ -52,8 +52,8 @@ _HAND_SLOT_WINDOWS = (
 #: A worker claiming the same slot between the count and the claim takes the number; try the next.
 _HAND_CLAIM_TRIES = 5
 
-#: ``jobs list --status`` choices: the ``ingestion_runs`` status check (corpus_0022).
-LIST_STATUSES = ("running", "succeeded", "failed", "stale")
+#: ``jobs list --status`` choices: the ``ingestion_runs`` status check (corpus_0022, corpus_0044).
+LIST_STATUSES = ("running", "succeeded", "failed", "stale", "skipped")
 _LIST_HEADER = ("ENTRY", "SLOT", "ATTEMPT", "TRIGGER", "STATUS", "STARTED", "ERROR")
 
 EXIT_OK = 0
@@ -121,6 +121,8 @@ class JobsWorker:
         self._timers: set[threading.Timer] = set()
         self._stopped = threading.Event()
         self._beat: Optional[threading.Thread] = None
+        #: The reason of the last attempt this worker ended ``skipped``, for ``jobs once``.
+        self.last_skip_reason: Optional[str] = None
 
     # --- start and stop -------------------------------------------------
 
@@ -336,6 +338,18 @@ class JobsWorker:
         )
         try:
             job.run(run)
+        except JobSkipped as skip:
+            logger.info("jobs worker: %s skipped: %s", run_id, skip.reason)
+            closed = job_runs.end_attempt(
+                self._engine,
+                run_id,
+                job_runs.SKIPPED,
+                {"end_reason": skip.reason, "counts": counts},
+                end_reason=skip.reason,
+            )
+            outcome = job_runs.SKIPPED if closed else job_runs.STALE
+            if closed:
+                self.last_skip_reason = skip.reason
         except Exception as exc:  # noqa: BLE001 - a job's failure is its row's, never the worker's
             logger.warning("jobs worker: %s failed: %s", run_id, type(exc).__name__)
             error = {"type": type(exc).__name__, "message": cap_reason(str(exc), 500)}
@@ -543,7 +557,9 @@ def _run_once(
         log.error("jobs: %s", exc)
         return EXIT_REFUSED
     log.info("jobs: %s ended %s", args.entry, outcome)
-    return EXIT_OK if outcome == "succeeded" else EXIT_FAILED
+    if outcome == "skipped":
+        print(f"skipped: {worker.last_skip_reason}")
+    return EXIT_OK if outcome in ("succeeded", "skipped") else EXIT_FAILED
 
 
 def _utc_text(value: Optional[datetime]) -> Optional[str]:
@@ -562,7 +578,7 @@ def _list_cells(row: Mapping[str, Any]) -> tuple[str, ...]:
         str(summary.get("trigger", "schedule")),
         str(row["status"]),
         _utc_text(row["created_at"]) or "-",
-        str(error.get("type", "-")),
+        str(row.get("end_reason") or error.get("type", "-")),
     )
 
 

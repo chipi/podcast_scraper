@@ -92,10 +92,28 @@ class JobRun:
     record: Callable[[Mapping[str, Any]], None]
 
 
+#: The longest ``JobSkipped`` reason a row keeps (``ingestion_runs.end_reason``, corpus_0044).
+SKIP_REASON_MAX = 500
+
+
+class JobSkipped(Exception):
+    """Raised by a data job that ran its check and has nothing to do, or found a precondition
+    unmet: the attempt ends ``skipped`` with ``reason`` (cut to :data:`SKIP_REASON_MAX`
+    characters), is not retried, and fires no failure event."""
+
+    def __init__(self, reason: str) -> None:
+        text = (reason or "").strip()
+        if not text:
+            raise ValueError("JobSkipped needs a reason")
+        super().__init__(text)
+        self.reason = text[:SKIP_REASON_MAX]
+
+
 @dataclass(frozen=True)
 class DataJob:
     """A data job the jobs worker runs on its schedule. ``run`` raising fails the attempt; the
     worker then retries up to ``max_attempts`` in all, ``backoff_s`` seconds after each failure.
+    ``run`` raising :class:`JobSkipped` ends it ``skipped`` instead, with no retry.
     The job must be idempotent per slot: an attempt after a failure or a restart repeats work."""
 
     run: Callable[[JobRun], None]
@@ -499,6 +517,8 @@ __all__ = [
     "EngagementSeries",
     "JobRun",
     "JobRunner",
+    "JobSkipped",
+    "SKIP_REASON_MAX",
     "ServerStartedHook",
     "ENTRY_POINT_GROUP",
     "EnrichmentContribution",

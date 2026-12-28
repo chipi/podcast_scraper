@@ -503,17 +503,22 @@ data_jobs:
   | Column | Holds |
   | --- | --- |
   | `natural_id` | `job:{entry}:{slot}:{attempt}`, for example `job:daily-fetch:2026-12-25T04:00:00Z:2` |
-  | `status` | `running`, then `succeeded`, `failed` or `stale` |
+  | `status` | `running`, then `succeeded`, `failed`, `stale` or `skipped` |
   | `job_kind` | the data job kind; a pipeline run's row has none |
   | `created_at` | when the attempt was claimed, which is when it started |
   | `finished_at` | when it ended; empty while `running` |
+  | `end_reason` | why a `skipped` attempt did nothing, 1 to 500 characters; empty otherwise |
   | `summary` | the JSON object below |
 
   The `summary` holds `job_kind`, `entry`, `slot` (UTC), `attempt`, `max_attempts` and
   `first_attempt` (the slot's attempt 1 id) from the claim. It gains `counts` (what the job
   passed to `JobRun.record`) as the job runs, `error` (`type`, and `message` cut to 500
-  characters) when the job raised, `ended_by: "signal"` when a signal closed it, and
-  `trigger: "hand"` for a `jobs once` attempt.
+  characters) when the job raised, `end_reason` when it was skipped, `ended_by: "signal"` when
+  a signal closed it, and `trigger: "hand"` for a `jobs once` attempt.
+- **Skip.** A job that ran its check and has nothing to do, or found a precondition unmet,
+  raises `JobSkipped("reason")` (from `podcast_scraper.extensions`). The attempt ends
+  `skipped` with that reason, cut to 500 characters. It is not retried and logs no
+  `data_job.failed` event. `JobSkipped` with an empty reason raises `ValueError`.
 - **Read the rows.** `jobs list` prints the attempts newest first, read in a read-only
   transaction. It needs the pipeline database and no schedule file:
 
@@ -522,7 +527,8 @@ data_jobs:
   ```
 
   The table's columns are `ENTRY`, `SLOT`, `ATTEMPT`, `TRIGGER` (`schedule` or `hand`),
-  `STATUS`, `STARTED` and `ERROR` (the error's type). `--json` prints each row as one JSON
+  `STATUS`, `STARTED` and `ERROR` (the error's type, or a skip's reason). `--json` prints each
+  row as one JSON
   object with every column above. The command exits 0, also when no row matches, and 2 when the
   pipeline database is not configured or not reachable.
 - **Retries.** A failed attempt is retried up to the job's `max_attempts`, `backoff_s` seconds
@@ -546,7 +552,7 @@ data_jobs:
 - **What a restart loses.** A restart does not run again the attempt it interrupted, and a retry
   that was waiting on its timer is lost with the process. The slot gets no further attempt; the
   next attempt is the next cron slot's. A slot that came while the worker was down is reported
-  as skipped, not run. Write a data job so that its next slot makes up a lost one (load what is
+  by a `pipeline_run.skipped` event and gets no row; it is not run. Write a data job so that its next slot makes up a lost one (load what is
   missing since the last success, not only the slot's own window), and so that running it twice
   does no harm.
 - **A signal does not stop a running job.** After SIGTERM the row says `stale`, but a job
@@ -566,7 +572,7 @@ data_jobs:
   and takes that slot's next attempt number, so its row sits beside the scheduled attempts. Its
   summary says `"trigger": "hand"`; a scheduled attempt's summary has no `trigger`. A disabled
   entry runs too. A `--slot` the entry's cron never fires is refused. The command exits 0 when the
-  attempt succeeded, 1 when it failed or its row was closed first, 2 when it cannot run (the
+  attempt succeeded or was skipped (its last line is then `skipped: <reason>`), 1 when it failed or its row was closed first, 2 when it cannot run (the
   start checks above, or an entry the schedule does not name), and 143 after SIGTERM. Unlike in
   `jobs run`, a signal does stop the job: it runs in the command's own thread, and its row is
   closed `stale`.
