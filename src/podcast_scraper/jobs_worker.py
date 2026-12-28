@@ -647,10 +647,41 @@ def parse_jobs_argv(argv: Sequence[str]) -> argparse.Namespace:
 
 
 def _pipeline_engine() -> Any:
-    from podcast_scraper.db import engines
+    """The run-record engine: ``jobs_rw`` when its URL is set, else ``pipeline_rw``."""
+    from podcast_scraper.db import engines, settings
 
+    jobs_rw = settings.jobs_rw_settings()
+    if jobs_rw is not None:
+        return engines.open_jobs_rw_engine(jobs_rw)
     engines.init_pipeline_engine()
     return engines.pipeline_rw_engine()
+
+
+def _corpus_writers(jobs: Mapping[str, DataJob], log: logging.Logger) -> bool:
+    """On ``jobs_rw``: open ``pipeline_rw`` when an installed job writes the corpus, else refuse
+    it to the process. ``False`` when a writer is installed and ``pipeline_rw`` cannot open."""
+    from podcast_scraper.db import engines, settings
+
+    if settings.jobs_rw_settings() is None:
+        return True
+    writers = sorted(k for k, j in jobs.items() if j.writes_corpus)
+    if not writers:
+        engines.refuse_pipeline_engine(
+            "this jobs worker writes its records as jobs_rw, and no installed data job "
+            "declares writes_corpus=True, so none may open pipeline_rw"
+        )
+        return True
+    try:
+        engines.init_pipeline_engine()
+    except Exception as exc:  # noqa: BLE001 - not configured, unreachable or not at head
+        log.error(
+            "jobs: %s write the corpus and pipeline_rw did not open: %s: %s",
+            ", ".join(writers),
+            type(exc).__name__,
+            exc,
+        )
+        return False
+    return True
 
 
 def run_jobs_cli(
@@ -674,6 +705,8 @@ def run_jobs_cli(
         jobs = data_jobs()
     except Exception as exc:  # noqa: BLE001 - a broken entry point raises while loading
         log.error("jobs: the installed extensions did not load: %s: %s", type(exc).__name__, exc)
+        return EXIT_REFUSED
+    if not _corpus_writers(jobs, log):
         return EXIT_REFUSED
     worker = JobsWorker(
         args.schedule,

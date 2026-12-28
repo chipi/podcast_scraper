@@ -39,6 +39,10 @@ Dates are the commit dates on `main`.
 
 ### 2026-12-28
 
+- `DataJob(writes_corpus=False)`: set it to `True` when your job writes corpus rows through
+  `pipeline_rw`. A worker given `PODCAST_DATABASE_JOBS_RW_URL` opens `pipeline_rw` only for such
+  a job; any other job that asks for it gets `DatabaseNotConfigured`. A worker without that URL
+  is unchanged, so set it now if your job writes the corpus.
 - A `data_jobs:` entry may name `after: <entry>` in place of `cron`, to run for the same slot
   once that entry's slot ends. Its row's summary has `trigger: after` and `after`, the
   upstream attempt's id. An entry without it is unchanged.

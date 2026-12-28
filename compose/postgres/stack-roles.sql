@@ -23,7 +23,8 @@
 \set ON_ERROR_STOP on
 
 SELECT format('CREATE ROLE %I', r)
-FROM unnest(ARRAY['migrator', 'player_rw', 'operator_rw', 'pipeline_rw', 'corpus_ro', 'monitor']) AS r
+FROM unnest(ARRAY['migrator', 'player_rw', 'operator_rw', 'pipeline_rw', 'corpus_ro', 'monitor',
+                  'jobs_rw']) AS r
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r)
 \gexec
 
@@ -65,13 +66,20 @@ ALTER ROLE operator_rw SET plan_cache_mode = force_custom_plan;
 ALTER ROLE pipeline_rw SET plan_cache_mode = force_custom_plan;
 
 -- Connections per role (CRFC-005 §7), so a pool misconfigured in one process cannot take the
--- others' slots. They sum to 56 of max_connections 60: 3 are the superuser's reserved slots and
--- 1 is monitor's (the exporter, one connection, not limited), so it still connects with every
--- role at its limit. A role at its limit is refused at login: "too many connections for role".
+-- others' slots. With jobs_rw's 1 they sum to 57 of max_connections 60, and 3 are the superuser's
+-- reserved slots, so monitor (the exporter, one connection, not limited) has no slot of its own
+-- when every role is at its limit. A role at its limit is refused at login: "too many connections
+-- for role".
 ALTER ROLE corpus_ro   CONNECTION LIMIT 24;
 ALTER ROLE player_rw   CONNECTION LIMIT 14;
 ALTER ROLE operator_rw CONNECTION LIMIT 6;
 ALTER ROLE pipeline_rw CONNECTION LIMIT 10;
+-- jobs_rw: the jobs worker's run records only (public RFC-141 §7, phase 1a+). One connection.
+ALTER ROLE jobs_rw     WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'pw_jobs_rw';
+ALTER ROLE jobs_rw     SET statement_timeout = '15s';
+ALTER ROLE jobs_rw     SET idle_in_transaction_session_timeout = '60s';
+ALTER ROLE jobs_rw     SET plan_cache_mode = force_custom_plan;
+ALTER ROLE jobs_rw     CONNECTION LIMIT 1;
 ALTER ROLE migrator    CONNECTION LIMIT 2;
 
 -- The view postgres-exporter's stat_statements collector reads (the library is preloaded by the
@@ -91,7 +99,7 @@ REVOKE ALL ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO monitor, migrator, pipeline_rw, corpus_ro;
 REVOKE ALL ON DATABASE podcast FROM PUBLIC;  -- stack: the database is podcast
 GRANT CONNECT ON DATABASE podcast  -- stack: the database is podcast
-  TO migrator, player_rw, operator_rw, pipeline_rw, corpus_ro, monitor;
+  TO migrator, player_rw, operator_rw, pipeline_rw, corpus_ro, monitor, jobs_rw;
 
 CREATE SCHEMA IF NOT EXISTS player   AUTHORIZATION migrator;
 CREATE SCHEMA IF NOT EXISTS operator AUTHORIZATION migrator;
@@ -195,4 +203,23 @@ WHERE to_regclass('shared.alembic_version') IS NOT NULL
 -- migration would refuse to start (the database session, 2026-11-06).
 SELECT 'GRANT SELECT ON shared.schema_history TO player_rw, operator_rw'
 WHERE to_regclass('shared.schema_history') IS NOT NULL
+\gexec
+
+-- jobs_rw writes corpus.ingestion_runs and corpus.run_item_outcomes and reads the corpus's version
+-- tables for the start check (public db/engines.py _check_corpus_ready). Nothing else in corpus, no
+-- default privileges, no MAINTAIN. Both ids are identity columns, so INSERT needs no sequence grant.
+-- Conditional, like the shared.* grants above: on a new database the tables exist only after
+-- `db upgrade`, and the next run of this file grants them.
+GRANT USAGE ON SCHEMA corpus TO jobs_rw;
+SELECT 'GRANT SELECT, INSERT, UPDATE ON corpus.ingestion_runs TO jobs_rw'
+WHERE to_regclass('corpus.ingestion_runs') IS NOT NULL
+\gexec
+SELECT 'GRANT SELECT, INSERT ON corpus.run_item_outcomes TO jobs_rw'
+WHERE to_regclass('corpus.run_item_outcomes') IS NOT NULL
+\gexec
+SELECT 'GRANT SELECT ON corpus.alembic_version TO jobs_rw'
+WHERE to_regclass('corpus.alembic_version') IS NOT NULL
+\gexec
+SELECT 'GRANT SELECT ON corpus.schema_history TO jobs_rw'
+WHERE to_regclass('corpus.schema_history') IS NOT NULL
 \gexec

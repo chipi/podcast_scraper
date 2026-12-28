@@ -125,6 +125,9 @@ class DataJob:
     run: Callable[[JobRun], None]
     max_attempts: int = 1
     backoff_s: float = 0.0
+    #: The job writes corpus rows through ``pipeline_rw``. A worker on ``jobs_rw`` opens that
+    #: engine only when an installed job says so, and refuses it to every job otherwise.
+    writes_corpus: bool = False
 
     def __post_init__(self) -> None:
         if self.max_attempts < 1:

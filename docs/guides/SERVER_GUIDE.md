@@ -623,6 +623,14 @@ data_jobs:
   `catch_up` (set it on the chain's first entry: each slot it catches up runs the chain). A
   disabled dependent ends its chain there. `jobs once` on a dependent takes its slot from the
   first entry's cron and runs the rest of the chain after it.
+- **The worker's own role.** Set `PODCAST_DATABASE_JOBS_RW_URL` to a `jobs_rw` URL, and the
+  worker writes its run records as that role. It holds one connection (the role's connection
+  limit is 1) and keeps the role's 15 s statement timeout. `jobs_rw` can write
+  `corpus.ingestion_runs` and `corpus.run_item_outcomes` and nothing else in `corpus`. The worker
+  then opens `pipeline_rw` only when an installed data job declares `writes_corpus=True`. It
+  exits 2 when one does and `pipeline_rw` cannot open, and refuses `pipeline_rw` to every job
+  when none does. Without `PODCAST_DATABASE_JOBS_RW_URL`, the worker writes as `pipeline_rw`,
+  as before.
 - **Health.** `<corpus>/.viewer/jobs_worker_heartbeat.json` is rewritten every 30 seconds with
   `at` (UTC), `pid`, `entries` and `in_flight` (`--heartbeat` moves it). The worker's missed-slot
   state is `<corpus>/.viewer/jobs_worker_state.json`, beside the server's.

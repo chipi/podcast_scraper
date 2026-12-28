@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 #: One schema per API plane (ADR-116). The ``corpus`` schema is not a plane.
@@ -20,6 +20,10 @@ ENV_PLANE = "PODCAST_DB_PLANE"
 # ``corpus_ro`` URL. The writers' URLs are named here for infra to stage; the writers read them.
 ENV_CORPUS_RO_URL = "PODCAST_DATABASE_CORPUS_RO_URL"
 ENV_PIPELINE_RW_URL = "PODCAST_DATABASE_PIPELINE_RW_URL"
+#: The jobs worker's run-record role (RFC-141 §7, phase 1a+); unset, it writes them as pipeline_rw.
+ENV_JOBS_RW_URL = "PODCAST_DATABASE_JOBS_RW_URL"
+#: jobs_rw's own statement timeout, which the engine keeps rather than lifting.
+JOBS_RW_STATEMENT_TIMEOUT_MS = 15_000
 ENV_MIGRATOR_URL = "PODCAST_DATABASE_MIGRATOR_URL"
 #: Set at the cut-over: the corpus is served from its rows, not its files.
 ENV_SERVED_FROM_ROWS = "PODCAST_CORPUS_SERVED_FROM_ROWS"
@@ -335,3 +339,29 @@ class PipelineSettings:
             pool_timeout_s=_pool_timeout(source),
             prepare_threshold=_prepare_threshold(source),
         )
+
+
+def jobs_rw_settings(env: Mapping[str, str] | None = None) -> PipelineSettings | None:
+    """The jobs worker's ``jobs_rw`` engine settings, or ``None`` without
+    ``PODCAST_DATABASE_JOBS_RW_URL``. One connection and no overflow (the role's connection limit
+    is 1), and the role's 15 s statement timeout."""
+    source: Mapping[str, str] = os.environ if env is None else env
+    url = _lookup(source, ENV_JOBS_RW_URL)
+    if not url:
+        return None
+    return PipelineSettings(
+        url=normalize_url(url),
+        statement_timeout_ms=JOBS_RW_STATEMENT_TIMEOUT_MS,
+        idle_tx_timeout_ms=_int_setting(
+            source, ENV_IDLE_TX_TIMEOUT_MS, DEFAULT_IDLE_TX_TIMEOUT_MS, minimum=0
+        ),
+        pool_size=1,
+        max_overflow=0,
+        pool_timeout_s=_pool_timeout(source),
+        prepare_threshold=_prepare_threshold(source),
+    )
+
+
+def replace_pool_timeout(settings: PipelineSettings, seconds: float) -> PipelineSettings:
+    """``settings`` with another pool timeout."""
+    return replace(settings, pool_timeout_s=seconds)

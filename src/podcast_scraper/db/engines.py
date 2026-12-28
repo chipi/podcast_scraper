@@ -316,6 +316,21 @@ def init_pipeline_engine(settings: PipelineSettings | None = None, *, check: boo
         logger.info("pipeline_rw engine ready")
 
 
+def open_jobs_rw_engine(settings: PipelineSettings) -> Engine:
+    """A ``jobs_rw`` engine for the jobs worker's run records (RFC-141 §7, phase 1a+), after
+    the corpus start check on its one connection. The caller owns it; it is not the process's
+    ``pipeline_rw`` engine. Raises ``DatabaseNotReady`` as :func:`init_pipeline_engine` does."""
+    engine = _create(settings, settings.url, read_only=False, execution_options={})
+    try:
+        _check_reachable("jobs_rw", engine)
+        _check_corpus_ready(engine)
+    except Exception:
+        engine.dispose()
+        raise
+    logger.info("jobs_rw engine ready")
+    return engine
+
+
 def pipeline_rw_engine() -> Engine:
     """The ``pipeline_rw`` engine, opened lazily from the environment on first use."""
     if _pipeline is None:
