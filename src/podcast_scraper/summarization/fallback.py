@@ -40,6 +40,7 @@ The wrapper is transparent to callers: pass-through of non-protocol attributes
 
 from __future__ import annotations
 
+import functools
 import logging
 from typing import Any, Callable, cast, Dict, List, Optional, Sequence, Tuple, TypeVar, Union
 
@@ -256,6 +257,9 @@ class FallbackAwareSummarizationProvider:
         )
 
     def _wrap_call(self, method_name: str, primary_fn: Callable[..., Any]) -> Callable[..., Any]:
+        # wraps: a caller choosing what to pass by inspect.signature (a value gate passing
+        # pipeline_metrics to a rater that takes it) must see the primary's parameters.
+        @functools.wraps(primary_fn)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             try:
                 return primary_fn(*args, **kwargs)
