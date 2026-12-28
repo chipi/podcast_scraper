@@ -999,7 +999,18 @@ new `item_nodes` row changes no check's result. C8 is met.
 The outcome JSON's `conditions` and `verdict` fields are accepted stale: they carry the first
 measure's C1-C4, and rebuilding them would move the outcome sha this record names.
 
-Verdict: GO WITH CONDITIONS, revision 1, outcome 29bc33f56560e00b39fc431fb82b8072c3d7b4377e44505a5c4185bae6190777. C7 is this line; C8 is met above; C5 (a green `make ci-fast` on the landing tree) and C3 (the operator, at step 9) stay open.
+### C5: make ci-fast on the landing tree
+
+2026-12-28, the ingestion session on the X3, a clean detached checkout at c60f3121b: `make ci-fast`
+EXIT=2 on one case. Every static stage passed; the unit tier gave 1 failed, 15,496 passed, 87
+skipped. The failure is `test_rows.py::test_the_gate_script_writes_the_report_for_a_migration_on_rows`,
+which asserts a masked password in the clone URL, and that run's test URL carries none (its password
+comes from a pgpass file); it is proven by CI on the push, not here. The later stages, run by
+test-fast's own commands without coverage: integration 2,085 passed, 46 skipped (0093's cases among
+them); e2e 136 passed and 33 passed (ML); `make docs` and `make build` exit 0. Not covered here:
+the coverage combine, and the masked-password case under a URL with a password.
+
+Verdict: GO WITH CONDITIONS, revision 1, outcome 29bc33f56560e00b39fc431fb82b8072c3d7b4377e44505a5c4185bae6190777. C7 is this line; C8 is met above; C5 is met above but for the one case CI proves; C3 (the operator, at step 9) stays open.
 
 ## 9. Operator review
 
