@@ -19,7 +19,7 @@ import re
 import time
 import xml.etree.ElementTree as ET  # nosec B405 (type checks only; parsing is defusedxml)
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import (
     Any,
@@ -4739,25 +4739,54 @@ def _stored_id(doc: Mapping[str, Any]) -> Optional[str]:
     return found if isinstance(found, str) and found else None
 
 
+def _written_ns(doc: Mapping[str, Any]) -> Optional[int]:
+    """When this copy was written, from its own document: an episode's
+    ``processing.processing_timestamp``, an item's ``ingested_at`` (each set on every write), in
+    ns since the epoch. ``None`` when it has neither, or neither parses with an offset."""
+    processing = doc.get("processing")
+    for value in (
+        processing.get("processing_timestamp") if isinstance(processing, dict) else None,
+        doc.get("ingested_at"),
+    ):
+        if not isinstance(value, str):
+            continue
+        try:
+            at = datetime.fromisoformat(value)
+        except ValueError:
+            continue
+        if at.tzinfo is not None:
+            return (at - _EPOCH) // timedelta(microseconds=1) * 1000
+    return None
+
+
+_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+
+
 @functools.lru_cache(maxsize=32)
 def _copies_by_id(source_dir: str, runs: Tuple[str, ...]) -> Dict[str, Tuple[str, ...]]:
     """Each item's metadata copies in one source or feed directory, by written id, newest written
-    first: by the file's time, not the run's name, which a run id or append mode makes sort out of
-    time order (``filesystem.py``). Keyed by the run directories present, so a new run reads the
-    directory again."""
-    found: Dict[str, List[Tuple[int, str]]] = {}
+    first: by the time the copy says it was written (``_written_ns``), else the file's, never the
+    run's name, which a run id or append mode makes sort out of time order (``filesystem.py``).
+    The file's time alone is reset by a restore or a copy that does not keep times. Keyed by the
+    run directories present, so a new run reads the directory again."""
+    found: Dict[str, List[Tuple[int, int, str]]] = {}
     for run in runs:
         for meta in Path(source_dir, run).glob("*/*.metadata.json"):
             try:
                 doc = json.loads(meta.read_text(encoding="utf-8"))
-                written = meta.stat().st_mtime_ns
+                mtime = meta.stat().st_mtime_ns
             except (OSError, ValueError):
                 continue
-            iid = _stored_id(doc) if isinstance(doc, dict) else None
+            if not isinstance(doc, dict):
+                continue
+            iid = _stored_id(doc)
             if iid:
-                found.setdefault(iid, []).append((written, str(meta)))
+                written = _written_ns(doc)
+                found.setdefault(iid, []).append(
+                    (mtime if written is None else written, mtime, str(meta))
+                )
     return {
-        iid: tuple(path for _written, path in sorted(copies, reverse=True))
+        iid: tuple(path for _written, _mtime, path in sorted(copies, reverse=True))
         for iid, copies in found.items()
     }
 
