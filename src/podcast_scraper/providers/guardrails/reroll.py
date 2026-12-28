@@ -16,7 +16,7 @@ breaker (a healthy endpoint returning bad content must not be parked).
 from __future__ import annotations
 
 import logging
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 from ._telemetry import raise_violation
 from .chat import REASON_CHAT_BAD_JSON
@@ -30,6 +30,7 @@ def structured_call_with_reroll(
     *,
     service: str,
     max_reroll: int = 1,
+    pipeline_metrics: Optional[Any] = None,
 ) -> str:
     """Call ``make_call`` and ``validate`` its structured response; re-roll on the same endpoint up
     to ``max_reroll`` times on a validation failure, then raise ``GuardrailViolation``.
@@ -37,9 +38,14 @@ def structured_call_with_reroll(
     ``validate(content)`` must return ``None`` on success and raise on an invalid response (a
     ``GuardrailViolation`` from ``check_chat_response``, a ``json``/schema error, etc. — any
     exception is treated as "invalid response, re-roll"). Returns the first valid ``content``.
+
+    ``pipeline_metrics``, when given, counts each re-roll as ``llm_structured_rerolls`` before its
+    call is made: a re-roll is another paid call, counted even if that call then raises.
     """
     last: Optional[Exception] = None
     for attempt in range(max_reroll + 1):
+        if attempt and pipeline_metrics is not None:
+            pipeline_metrics.llm_structured_rerolls += 1
         content = make_call()
         try:
             validate(content)

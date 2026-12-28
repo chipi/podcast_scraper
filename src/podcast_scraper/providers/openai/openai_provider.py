@@ -1618,12 +1618,17 @@ class OpenAICompatibleProvider(ExtensibleProvider):
                 ) from exc
 
     def complete_text(
-        self, prompt: str, max_tokens: int = 800, stage: str = "speaker_detection"
+        self,
+        prompt: str,
+        max_tokens: int = 800,
+        stage: str = "speaker_detection",
+        pipeline_metrics: Optional[Any] = None,
     ) -> str:
         """One prompt in, one JSON answer out — the generic call the speaker resolver needs.
 
         ``max_tokens`` defaults to the resolver's 800; transcript naming asks for one answer per
         voice of the whole episode and passes more. ``stage`` labels the call's cost and trace.
+        ``pipeline_metrics``, when given, counts each re-roll as ``llm_structured_rerolls``.
 
         `detect_speakers` is asked who speaks BEFORE the audio is downloaded, so it can only answer
         from show notes and returns the people an episode is ABOUT (that is how a CEO became a
@@ -1664,7 +1669,11 @@ class OpenAICompatibleProvider(ExtensibleProvider):
         # ADR-148: one bounded in-place re-roll on a transient invalid JSON response before the
         # guardrail fallover fires. A persistently-bad response still raises GuardrailViolation.
         content = _guardrails.structured_call_with_reroll(
-            _call, _validate, service=self._TELEMETRY_PROVIDER, max_reroll=1
+            _call,
+            _validate,
+            service=self._TELEMETRY_PROVIDER,
+            max_reroll=1,
+            pipeline_metrics=pipeline_metrics,
         )
         return _insight_salvage.strip_json_fence(content)
 

@@ -475,6 +475,17 @@ class Metrics:
     # #193e: of those, the cuts that were a decoding loop (salvaged, not bisected) rather than a
     # budget overrun. Bumped in Common's extract_quotes_bundled.
     gi_quote_extraction_loop_events: int = 0
+    # Bumped by an extension's GI stage: a quote bundle split in two (each half is another full
+    # call, and a split logs nothing), and a quote or entailment bundle reply that is not JSON.
+    gi_evidence_extract_quotes_bundled_bisects: int = 0
+    gi_quote_bundle_json_invalid: int = 0
+    gi_entailment_bundle_json_invalid: int = 0
+    # Bumped by the caller holding the run's metrics, from what the reply's read returned: a quote
+    # bundle recovered from text after its document; a reply whose stray backslashes were read as
+    # text (one per reply); a structured re-roll, another paid call.
+    gi_quote_bundle_salvaged: int = 0
+    llm_reply_backslashes_read: int = 0
+    llm_structured_rerolls: int = 0
 
     # Audio preprocessing metrics
     preprocessing_times: List[float] = field(
@@ -2016,6 +2027,14 @@ class Metrics:
             "llm_cleaning_rejected_chars_lost": self.llm_cleaning_rejected_chars_lost,
             "gi_quote_extraction_truncated_events": (self.gi_quote_extraction_truncated_events),
             "gi_quote_extraction_loop_events": self.gi_quote_extraction_loop_events,
+            "gi_evidence_extract_quotes_bundled_bisects": (
+                self.gi_evidence_extract_quotes_bundled_bisects
+            ),
+            "gi_quote_bundle_json_invalid": self.gi_quote_bundle_json_invalid,
+            "gi_entailment_bundle_json_invalid": self.gi_entailment_bundle_json_invalid,
+            "gi_quote_bundle_salvaged": self.gi_quote_bundle_salvaged,
+            "llm_reply_backslashes_read": self.llm_reply_backslashes_read,
+            "llm_structured_rerolls": self.llm_structured_rerolls,
             "total_episode_estimated_cost_usd": total_episode_estimated_cost_usd,
             "total_stage_cost_usd": total_stage_cost_usd,
             "total_episode_estimated_cost_usd_legacy": total_episode_estimated_cost_usd_legacy,

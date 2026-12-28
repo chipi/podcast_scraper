@@ -75,8 +75,14 @@ def loads_reply(text: str, **kwargs: Any) -> Any:
     A reply that is still not JSON raises the error of the read text: ``err.doc`` is that text,
     and ``err.pos`` a place in it.
     """
+    return loads_reply_counted(text, **kwargs)[0]
+
+
+def loads_reply_counted(text: str, **kwargs: Any) -> Tuple[Any, int]:
+    """:func:`loads_reply`, and the number of stray backslashes it read as text (0 when json read
+    the reply as written), so a caller holding the run's metrics can count the reply."""
     try:
-        return json.loads(text, **kwargs)
+        return json.loads(text, **kwargs), 0
     except json.JSONDecodeError as err:
         if not err.msg.startswith(INVALID_ESCAPE_ERRORS):
             raise
@@ -85,7 +91,7 @@ def loads_reply(text: str, **kwargs: Any) -> Any:
     logger.warning(
         "model reply held %d backslash(es) that start no JSON escape; read them as text", count
     )
-    return value
+    return value, count
 
 
 def strip_code_fences(text: str) -> str:

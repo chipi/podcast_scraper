@@ -617,6 +617,14 @@ class TestFinish(unittest.TestCase):
             "gi_quote_extraction_truncated_events",
             # #193e: of those, the cuts that were a decoding loop, not a budget overrun.
             "gi_quote_extraction_loop_events",
+            # Bumped by the caller holding the run's metrics: bundle splits, bundle replies that
+            # are not JSON, salvaged bundles, backslash reads and structured re-rolls.
+            "gi_evidence_extract_quotes_bundled_bisects",
+            "gi_quote_bundle_json_invalid",
+            "gi_entailment_bundle_json_invalid",
+            "gi_quote_bundle_salvaged",
+            "llm_reply_backslashes_read",
+            "llm_structured_rerolls",
             "total_episode_estimated_cost_usd",
             "total_stage_cost_usd",
             "total_episode_estimated_cost_usd_legacy",

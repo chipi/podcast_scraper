@@ -19,9 +19,10 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any, Dict, List, Optional
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Tuple
 
-from ...utils.json_parsing import loads_reply
+from ...utils.json_parsing import loads_reply_counted, read_stray_backslashes
 
 logger = logging.getLogger(__name__)
 
@@ -184,11 +185,29 @@ def _coerce_quote_strings(raw: Any) -> List[str]:
     return out
 
 
+@dataclass(frozen=True)
+class BundleExtractRead:
+    """What reading a bundled extract reply took: ``salvaged``, its leading document recovered from
+    text the model wrote after it; ``backslashes_read``, the stray backslashes read as text."""
+
+    salvaged: bool = False
+    backslashes_read: int = 0
+
+
 def parse_bundled_extract_response(
     content: str,
     expected_count: int,
 ) -> Dict[int, List[str]]:
-    """Parse the bundled extract response into ``{insight_idx: [quote_text, ...]}``.
+    """:func:`parse_bundled_extract_response_read` without what the read took."""
+    return parse_bundled_extract_response_read(content, expected_count)[0]
+
+
+def parse_bundled_extract_response_read(
+    content: str,
+    expected_count: int,
+) -> Tuple[Dict[int, List[str]], BundleExtractRead]:
+    """Parse the bundled extract response into ``{insight_idx: [quote_text, ...]}``, and say what
+    the read took (:class:`BundleExtractRead`) for the caller holding the run's metrics.
 
     Args:
         content: Raw model response text (may include code fences).
@@ -206,15 +225,17 @@ def parse_bundled_extract_response(
             staged extract path for the whole batch.
     """
     if expected_count <= 0:
-        return {}
+        return {}, BundleExtractRead()
 
     text = _strip_code_fences(content)
     if not text:
         raise BundleExtractParseError("empty content", content_length=len(content or ""))
 
+    salvaged = False
     try:
-        obj = loads_reply(text)
+        obj, backslashes = loads_reply_counted(text)
     except json.JSONDecodeError as exc:
+        backslashes = read_stray_backslashes(text)[1] if exc.doc != text else 0
         text = exc.doc  # the text loads_reply read, which exc.pos is a place in
         # "Extra data" means a COMPLETE, valid document was followed by more text — the model
         # answered and then kept writing (a second document, or prose). The data is all there;
@@ -228,14 +249,14 @@ def parse_bundled_extract_response(
         # would mean inventing structure the model never emitted. The fix for those is
         # constrained decoding at the call site (``response_format={"type": "json_object"}``),
         # not guesswork in the parser.
-        salvaged = _salvage_leading_document(text, exc)
-        if salvaged is not None:
+        leading = _salvage_leading_document(text, exc)
+        if leading is not None:
             logger.warning(
                 "bundled extract: recovered a complete JSON document with %d trailing char(s) "
                 "of extra output (raw_decode salvage)",
                 len(text) - exc.pos,
             )
-            obj = salvaged
+            obj, salvaged = leading, True
         else:
             truncated = _looks_truncated(exc, text)
             # The classification goes in the MESSAGE, not only in the attributes: every
@@ -277,4 +298,4 @@ def parse_bundled_extract_response(
             continue
         out[idx] = _coerce_quote_strings(raw_val)
 
-    return out
+    return out, BundleExtractRead(salvaged=salvaged, backslashes_read=backslashes)
