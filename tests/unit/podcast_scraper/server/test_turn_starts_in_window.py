@@ -3,12 +3,15 @@ reads the window's segments and the last voiced one before it, not the whole tra
 ``turn_starts_in_window`` must then give, for every start inside the window, what the whole-list
 pass gives (``_timeline_of_entries``, itself pinned to the contract path): over every fixture
 transcript, under hooks that show speakers differently, for windows of several sizes at every
-entry, in either order."""
+entry, in any order when the entries carry their transcript position (rows' entries do), and with
+the starts rounded to whole seconds, so equal starts with different voices are common: the whole
+list orders those as the transcript does, and so must the window."""
 
 from __future__ import annotations
 
 import bisect
 import json
+import random
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -79,16 +82,32 @@ def _kept(entry: Any) -> bool:
     return all(t == t and abs(t) != float("inf") for t in times)
 
 
-def _windows_agree(raw: List[Any]) -> Tuple[int, int, int]:
-    """Every window of every size at every entry; returns (windows, starts inside them, starts
-    that only the speaker before the window could make)."""
+def _positioned(raw: List[Any], tied: bool) -> List[Any]:
+    """Each entry with its transcript ``position``, as rows' entries carry it; with ``tied``, its
+    start rounded to a whole second."""
+    out: List[Any] = []
+    for i, e in enumerate(raw):
+        if _kept(e):
+            e = dict(e, position=i)
+            if tied:
+                e["start"] = float(round(float(e["start"])))
+        out.append(e)
+    return out
+
+
+def _windows_agree(raw: List[Any], tied: bool = False) -> Tuple[int, int, int, int]:
+    """Every window of every size at every entry; returns (windows, starts inside them, windows
+    wrong without the speaker before them, windows wrong when their tied entries are not put in
+    transcript order)."""
+    raw = _positioned(raw, tied)
+    rng = random.Random(len(raw))
     _, whole = search._timeline_of_entries(raw)
     rows = sorted(
         (e for e in raw if _kept(e)),
         key=lambda e: float(e["start"]),
     )
     ms = [search._ms(float(e["start"])) for e in rows]
-    windows = starts = by_before = 0
+    windows = starts = by_before = by_order = 0
     for i in range(len(rows)):
         for size in SIZES:
             lo = ms[i]
@@ -99,11 +118,17 @@ def _windows_agree(raw: List[Any]) -> Tuple[int, int, int]:
             expected = frozenset(s for s in whole if lo <= s < hi)
             assert search.turn_starts_in_window(inside, before) == expected, (lo, hi)
             assert search.turn_starts_in_window(inside[::-1], before) == expected, (lo, hi)
+            shuffled = inside[:]
+            rng.shuffle(shuffled)
+            assert search.turn_starts_in_window(shuffled, before) == expected, (lo, hi)
             windows += 1
             starts += len(expected)
             if search.turn_starts_in_window(inside, None) != expected:
                 by_before += 1
-    return windows, starts, by_before
+            unpositioned = [{k: v for k, v in e.items() if k != "position"} for e in inside]
+            if search.turn_starts_in_window(unpositioned[::-1], before) != expected:
+                by_order += 1
+    return windows, starts, by_before, by_order
 
 
 @pytest.mark.parametrize("hook", sorted(HOOKS))
@@ -114,11 +139,42 @@ def test_a_windows_turn_starts_are_the_whole_lists(
     assert len(TRANSCRIPTS) >= 100, "the fixture transcripts moved; the case would be thin"
     windows = starts = by_before = 0
     for _name, raw in TRANSCRIPTS:
-        w, s, b = _windows_agree(raw)
+        w, s, b, _o = _windows_agree(raw)
         windows, starts, by_before = windows + w, starts + s, by_before + b
     assert windows > 10_000
     assert starts > 1_000, "no turn starts: the hook shows no speakers, the case is vacuous"
     assert by_before > 100, "no window needed the speaker before it: that part is untested"
+
+
+@pytest.mark.parametrize("hook", sorted(HOOKS))
+def test_equal_starts_in_a_window_resolve_as_the_transcript_orders_them(
+    monkeypatch: pytest.MonkeyPatch, hook: str
+) -> None:
+    monkeypatch.setattr(read_hooks, "segment_speaker", HOOKS[hook])
+    windows = by_order = 0
+    for _name, raw in TRANSCRIPTS:
+        w, _s, _b, o = _windows_agree(raw, tied=True)
+        windows, by_order = windows + w, by_order + o
+    assert windows > 10_000
+    assert by_order > 100, "no tie of two voices mattered: the order of ties is untested"
+
+
+def test_the_reported_tie_is_the_whole_lists() -> None:
+    """Eval's case (2026-12-28): B and C start together, Bob then Ann in the transcript."""
+    a = {"start": 1.0, "end": 2.0, "text": "a", "speaker_label": "Ann", "position": 0}
+    b = {"start": 2.0, "end": 2.5, "text": "b", "speaker_label": "Bob", "position": 1}
+    c = {"start": 2.0, "end": 3.0, "text": "c", "speaker_label": "Ann", "position": 2}
+    d = {"start": 3.0, "end": 4.0, "text": "d", "speaker_label": "Ann", "position": 3}
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(read_hooks, "segment_speaker", _identity)
+        _, whole = search._timeline_of_entries([a, b, c, d])
+        assert whole == frozenset({2000})
+        for window in ([b, c, d], [c, b, d], [d, c, b]):
+            assert search.turn_starts_in_window(window, a) == whole, window
+        bare = [{k: v for k, v in e.items() if k != "position"} for e in (b, c, d)]
+        assert search.turn_starts_in_window(bare, a) == whole, "without positions: as passed"
+        mixed = [b, bare[1], d]
+        assert search.turn_starts_in_window(mixed, a) == whole, "one without: all as passed"
 
 
 def test_entries_the_whole_list_drops_are_dropped_in_a_window(

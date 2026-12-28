@@ -621,18 +621,31 @@ def voiced(entry: Any) -> bool:
 
 def turn_starts_in_window(entries: Sequence[Any], speaker_before: Optional[Any]) -> frozenset[int]:
     """The turn starts :func:`_timeline_of_entries` finds among ``entries``, a clip window's
-    segments in any order, given ``speaker_before``, the last :func:`voiced` entry before the
-    window (``None``, or an entry that is not voiced, when there is none). For every start inside
-    the window it is what the whole list gives (batch 5 row 4: a clip reads its window, not the
-    transcript). Raises ``ValueError`` on a negative time, which the whole list refuses too.
+    segments (every entry starting in one range), given ``speaker_before``, the last
+    :func:`voiced` entry before the window (``None``, or an entry that is not voiced, when there
+    is none). For every start inside the window it is what the whole list gives (batch 5 row 4: a
+    clip reads its window, not the transcript).
+
+    The whole list orders entries with equal starts as the transcript does, and the next turn can
+    depend on which voice comes last. So when every entry carries an int ``position`` (rows'
+    entries do) they may come in any order; otherwise they must come in transcript order.
+
+    Raises ``ValueError`` on a negative time among ``entries``; the whole list refuses one
+    anywhere in the transcript, so whether to check outside the window is the windowed read's to
+    decide.
 
     Not covered: a named speaker shown with exactly an unidentified voice's label ("Unidentified
     speaker 2"); the whole list compares those as text, this as different voices."""
     prev = _voice(speaker_before) if voiced(speaker_before) else None
     kept = [(start, entry) for entry in entries if (start := _kept_start(entry)) is not None]
-    kept.sort(key=lambda pair: pair[0])
+    positioned = all(type(entry.get("position")) is int for _s, entry in kept)
+    order = [
+        (start, entry["position"] if positioned else index, entry)
+        for index, (start, entry) in enumerate(kept)
+    ]
+    order.sort(key=lambda row: (row[0], row[1]))
     starts: set[int] = set()
-    for start, entry in kept:
+    for start, _at, entry in order:
         voice = _voice(entry)
         if voice is not None and prev is not None and voice != prev:
             starts.add(_ms(start))
