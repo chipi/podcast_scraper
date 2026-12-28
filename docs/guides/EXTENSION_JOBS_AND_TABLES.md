@@ -77,11 +77,22 @@ Use a data job when the job must run in a public, app-only deployment, or when y
 a row per attempt. Use a scheduled job when the job reads the running app's state. To move an
 existing job, follow [Move a scheduled job to a data job](MOVING_A_SCHEDULED_JOB_TO_A_DATA_JOB.md).
 
-What the worker does not do:
+What the worker also does, beyond one attempt per slot (each in the
+[server guide's worker section](SERVER_GUIDE.md)):
 
-- run the slots it missed while it was down: it reports them, as the server's scheduler does;
-- lock out a second worker beyond the claim on each attempt's row;
-- write per-item outcome rows for a data job.
+- runs up to `catch_up: N` slots it missed while it was down, at start;
+- runs an entry `after:` another for the same slot, so days, then series, then heatwaves is three
+  entries, not one job that chains the steps;
+- records what happened to each unit your job handled, with `run.outcome(...)`, so you need no
+  table of your own for "which days loaded";
+- writes its run records as its own `jobs_rw` role when given `PODCAST_DATABASE_JOBS_RW_URL`, and
+  opens `pipeline_rw` only for a job that declares `writes_corpus=True`.
+
+What it does not do:
+
+- run a missed slot beyond `catch_up`, or any slot of the server's `scheduled_jobs:`;
+- run an entry after several others (fan-in), or after an entry in another schedule file;
+- lock out a second worker beyond the claim on each attempt's row.
 
 ## Why it is built this way
 

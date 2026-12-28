@@ -11,6 +11,9 @@ compared in [How extension jobs and tables fit the platform](EXTENSION_JOBS_AND_
   `scheduled_jobs:` in the corpus operator file `viewer_operator.yaml`.
 - **The pipeline database URL** in `PODCAST_DATABASE_PIPELINE_RW_URL`. The worker writes one
   `ingestion_runs` row per attempt and refuses to start without a reachable database at head.
+  With `PODCAST_DATABASE_JOBS_RW_URL` set as well, it writes those rows as `jobs_rw`. Your job
+  then gets `pipeline_rw` only if it declares `DataJob(..., writes_corpus=True)`, so set that if
+  it writes corpus rows.
 
 ## Steps
 

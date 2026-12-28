@@ -1,6 +1,6 @@
 # RFC-141: Non-text content types
 
-- **Status**: Accepted (2026-12-23); §7 phase 1a built (2026-12-25, #2836)
+- **Status**: Accepted (2026-12-23); §7 phase 1a built (2026-12-25, #2836), phase 1a+ built (2026-12-28)
 - **Date**: 2026-12-23
 - **Authors**: Marko Dragoljevic
 - **Stakeholders**: the maintainers (decide the open questions and the amendments in "Changes to
@@ -523,7 +523,7 @@ owner's rulings changed this section as follows.
   the worker was down (they are reported, as the server's are), a lock between two workers
   beyond the claim, and item-outcome rows for data jobs.
 
-**Amendment, phase 1a+ (proposed 2026-12-28).** Four additions to the worker, each asked for by
+**Amendment, phase 1a+ (2026-12-28, built).** Four additions to the worker, each asked for by
 an extension owner. They are a second part of phase 1a,
 not the Rollout's phase 1b (the data entry point), and need none of phases 0 to 1d. Since phase 1a,
 a job can also end `skipped` with a reason (`JobSkipped`, corpus_0044); the second addition uses it.
@@ -957,4 +957,4 @@ This revision changed the design on the points below. Each row states the change
 | 18 | Keys refuse empty components and reserved characters; `validate` can flag single value rows | §6; §3 |
 | 19 | A derived event from a refused dataset gets no item; places sharing a name share one entity | open questions 10 and 11 |
 | 20 | Phase 1a as built: `DataJob` with `max_attempts` and `backoff_s`; a slot and run id in `JobRun`; the worker's own schedule; job rows marked by `job_kind` (corpus_0040) and left out by pipeline readers | §7 "Amendment, phase 1a as built" |
-| 21 | Phase 1a+ (proposed): an entry's `catch_up` runs missed slots, `after` runs one entry after another, `JobRun.outcome` writes per-unit outcomes, and a `jobs_rw` role holds the run records | §7 "Amendment, phase 1a+" |
+| 21 | Phase 1a+: an entry's `catch_up` runs missed slots, `after` runs one entry after another, `JobRun.outcome` writes per-unit outcomes, and a `jobs_rw` role holds the run records | §7 "Amendment, phase 1a+" |
