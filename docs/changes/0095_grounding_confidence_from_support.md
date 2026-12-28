@@ -718,6 +718,8 @@ ac7aac0315d8270653fd3afd9ec9b173cea8d72dd2814b79ea5a51bd5f990a28, rebuilt 2026-1
 
 **Outcome (2026-12-27, after 0093's added-edge KG node fix):** 89de924fb (0093 writes an added edge's KG node before the edge; measured at 13c3839ba) changes a module in the digest closure that every migration shares. The gate on `g95` (`g90` with 0091 to 0094 applied) at 13c3839ba (clean tree), rolled back: `computed_class: full`, `rows_changed` 70, `gating_moves` {}, `code_digest` `d47dc7f0cc0a…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 9d48325f1f0c621e8cecc4c0e72b572090bc6d42aa803b9aa17475d33247b72a. It replaces outcome ac7aac03.
 
+**Outcome (2026-12-28, after e3517a232's perf_cache and server.news_access change):** e3517a232 changes `perf_cache` and `server.news_access`, modules in the digest closure that every migration shares. The gate on `g95` (`g90` with 0091 to 0094 applied) at e3517a232 (clean tree), rolled back: `computed_class: full`, `rows_changed` 70, `gating_moves` {}, `code_digest` `dba340b52c90…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 2646832d31a5c6d410c53c992d459ba82fafaaaf5931307c06897a814ad0104f. It replaces outcome 9d48325f.
+
 ## 9. Operator review
 
 _TODO_

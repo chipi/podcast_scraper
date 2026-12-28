@@ -1263,6 +1263,8 @@ times in the treated outputs. Insight 113090's appears in neither, because it is
 
 **Outcome (2026-12-27, after 0093's added-edge KG node fix):** 89de924fb (0093 writes an added edge's KG node before the edge; measured at 13c3839ba) changes a module in the digest closure that every migration shares. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at 13c3839ba (clean tree), rolled back: `computed_class: full`, `rows_changed` 16625, `gating_moves` {}, `code_digest` `d47dc7f0cc0a…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome e1e50381001b518129fc1279e02f0eb184a10e49cd194a23f24679b1232dc010. It replaces outcome b9716e92.
 
+**Outcome (2026-12-28, after e3517a232's perf_cache and server.news_access change):** e3517a232 changes `perf_cache` and `server.news_access`, modules in the digest closure that every migration shares. The gate (`gate85.py`, Common 0bd35ca0) on `rhx_clone_rebuild4` at e3517a232 (clean tree), rolled back: `computed_class: full`, `rows_changed` 16625, `gating_moves` {}, `code_digest` `dba340b52c90…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome f9a0e5c1d79d43e3954c31e7e74c239c53ca730682361a302cc3ab09f3a2bc9f. It replaces outcome e1e50381.
+
 ## 9. Operator review
 
 _TODO._

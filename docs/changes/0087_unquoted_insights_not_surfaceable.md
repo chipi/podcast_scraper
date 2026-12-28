@@ -550,6 +550,8 @@ Verdict: GO
 
 **Outcome (2026-12-27, after 0093's added-edge KG node fix):** 89de924fb (0093 writes an added edge's KG node before the edge; measured at 13c3839ba) changes a module in the digest closure that every migration shares. The gate on `g87b` (0085 applied) at 13c3839ba (clean tree), rolled back: `computed_class: full`, `rows_changed` 3130, `gating_moves` {}, `code_digest` `d47dc7f0cc0a…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome de135ab8e6121f529511300e987e859ed9d7f776102ba3030aafd2fd18bf45ce. It replaces outcome 6f0786a2.
 
+**Outcome (2026-12-28, after e3517a232's perf_cache and server.news_access change):** e3517a232 changes `perf_cache` and `server.news_access`, modules in the digest closure that every migration shares. The gate on `g87b` (0085 applied) at e3517a232 (clean tree), rolled back: `computed_class: full`, `rows_changed` 3130, `gating_moves` {}, `code_digest` `dba340b52c90…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome ff0828afffae929635dd9a7a41c50f9a59ead5fc0979f25b51f185873df6d307. It replaces outcome de135ab8.
+
 ## 9. Operator review
 
 _TODO_

@@ -26,15 +26,15 @@
   "0091_short_form_voices_listed",
   "0092_quote_speakers_attributed_again"
  ],
- "code_digest": "d47dc7f0cc0a73f80e262bf85bbda680c55fc88a434fc6f68388bde8f3fb0fe4",
+ "code_digest": "dba340b52c902d7c6bd9fc27c1f3338319237b3d914d6c7742c2886fc5f6c899",
  "code_dirty": false,
- "code_sha": "89de924fbad8cbbaa1c124b7356d08774a87d54b",
+ "code_sha": "e3517a23256719d10ee84a4974b5a9fc7384a0af",
  "computed_class": "full",
  "conditions": [
-  "- **C1** A green `make ci-fast` on the landing tree, with the 38 cases of",
-  "- **C2** The digest statement. Met: the gate paragraph above, and the gate run again at a58452017.",
-  "- **C3** The per-quote verdicts. There is no verdicts file (`verdicts_sha256` is null). The 126",
-  "- **C4** Not covered gains the three items. Met: (a), (b) and (c) below."
+  "- **C3** The per-quote verdicts: open, owed to the operator at step 9.",
+  "- **C5** A green `make ci-fast` on the landing tree: met (above), but for test_rows' masked-password case, which CI proved on 9f5192c49.",
+  "- **C7** This line names the outcome: met.",
+  "- **C8** check-corpus on the revised apply equal to before: met (above)."
  ],
  "episode_deltas": {},
  "migration": "0093_misattributed_quotes_listed",
