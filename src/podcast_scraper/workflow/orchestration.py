@@ -1813,6 +1813,19 @@ def _open_run_row(cfg: config.Config, effective_output_dir: str) -> None:
     )
 
 
+def _fail_run_row(cfg: config.Config, effective_output_dir: str) -> None:
+    """The run raised: close its row ``failed`` unless its end was written (none for a dry run).
+    Never raises over the run's own error."""
+    if cfg.dry_run:
+        return
+    try:
+        from podcast_scraper.db import ingestion_runs
+
+        ingestion_runs.fail_running_run(_run_key(cfg, effective_output_dir), cfg.rss_url)
+    except Exception:  # noqa: BLE001 - the run's own error is the one that propagates
+        logger.warning("could not close the run's row after it raised", exc_info=True)
+
+
 def _finalize_run_summary(
     cfg: config.Config,
     run_manifest: Optional[Any],
@@ -3525,6 +3538,9 @@ def run_pipeline(cfg: config.Config) -> Tuple[int, str]:
 
         maybe_update_pipeline_status(cfg, effective_output_dir, stage="done")
         return result
+    except BaseException:
+        _fail_run_row(cfg, effective_output_dir)
+        raise
     finally:
         _end_run_bindings()
         # GitHub #562: allow coercion INFO + screenplay warnings on the next Config / run.

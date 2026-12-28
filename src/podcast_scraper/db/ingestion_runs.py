@@ -10,6 +10,8 @@ while it has none (no episode of the feed was written yet, or a run with no feed
 unchanged): corpus_metrics, the cost aggregation and the run histograms read them by name.
 ``status`` is ``running`` from the run's start; its end writes ``failed`` when the summary carries
 a ``failure_summary`` or its metrics count an error, else ``succeeded``, and sets ``finished_at``.
+A run that raises before its end closes a still ``running`` row ``failed``
+(:func:`fail_running_run`).
 ``stale`` is the job reconcile's, for a run whose process died before its end.
 
 The conventions of ``corpus_writer.sync_rows``: ``not_configured`` with no pipeline database URL;
@@ -119,6 +121,35 @@ def record_run(
             raise SyncFailed(f"ingestion run {natural_id}: {exc}") from exc
         return "failed"
     return _count("written")
+
+
+def fail_running_run(run_key: str, rss_url: Optional[str]) -> str:
+    """Close the run's row ``failed`` if it is still ``running``: the run raised (an error, or a
+    cancel's SIGINT unwinding through it) before its end wrote a status (batch 5: g95's run 9587,
+    a nightly cancelled with exit 130, stayed ``running`` 18 days). An end already written, or a
+    data job's row, is left as it is (``unchanged``). Counted and never raised, as
+    :func:`record_run`, also with the strict setting: the run's own error is the one to see."""
+    if not pipeline_is_configured():
+        return _count("not_configured")
+    natural_id = run_natural_id(run_key, run_source_natural_id(rss_url))
+    try:
+        from podcast_scraper.db.engines import pipeline_rw_engine
+
+        with pipeline_rw_engine().begin() as conn:
+            closed = conn.execute(
+                update(ingestion_runs)
+                .where(
+                    ingestion_runs.c.natural_id == natural_id,
+                    ingestion_runs.c.status == RUNNING,
+                    ingestion_runs.c.job_kind.is_(None),
+                )
+                .values(status=FAILED, finished_at=func.now())
+            ).rowcount
+    except Exception as exc:
+        _count("failed")
+        logger.warning("ingestion run row not closed for %s: %s", natural_id, exc)
+        return "failed"
+    return _count("written" if closed else "unchanged")
 
 
 def _count(outcome: str) -> str:
