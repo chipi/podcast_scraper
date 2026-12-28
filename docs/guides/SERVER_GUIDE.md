@@ -519,6 +519,23 @@ data_jobs:
   function already running is not interrupted: it can keep writing until it returns or the
   process is killed (for example by `docker stop`'s SIGKILL after its timeout). Its end is not
   recorded on the closed row.
+- **Run one attempt by hand.** `jobs once` runs one attempt of an entry now, in the foreground,
+  and sets no retry timer. Use it when a slot's attempts all failed and the cause is fixed, or to
+  try a job:
+
+  ```bash
+  python -m podcast_scraper.cli jobs once --schedule jobs.yaml --corpus-root /path/to/corpus \
+    --entry daily-fetch [--slot 2026-12-25T04:00:00Z]
+  ```
+
+  The attempt belongs to `--slot`, or by default to the entry's latest slot at or before now,
+  and takes that slot's next attempt number, so its row sits beside the scheduled attempts. Its
+  summary says `"trigger": "hand"`; a scheduled attempt's summary has no `trigger`. A disabled
+  entry runs too. A `--slot` the entry's cron never fires is refused. The command exits 0 when the
+  attempt succeeded, 1 when it failed or its row was closed first, 2 when it cannot run (the
+  start checks above, or an entry the schedule does not name), and 143 after SIGTERM. Unlike in
+  `jobs run`, a signal does stop the job: it runs in the command's own thread, and its row is
+  closed `stale`.
 - **Health.** `<corpus>/.viewer/jobs_worker_heartbeat.json` is rewritten every 30 seconds with
   `at` (UTC), `pid`, `entries` and `in_flight` (`--heartbeat` moves it). The worker's missed-slot
   state is `<corpus>/.viewer/jobs_worker_state.json`, beside the server's.

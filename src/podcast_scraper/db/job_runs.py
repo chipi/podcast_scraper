@@ -16,7 +16,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Mapping, Sequence
 
-from sqlalchemy import and_, bindparam, func, or_, update
+from sqlalchemy import and_, bindparam, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert, JSONB
 from sqlalchemy.engine import Engine
 
@@ -35,6 +35,18 @@ def slot_iso(slot: datetime) -> str:
 def attempt_natural_id(entry: str, slot: datetime, attempt: int) -> str:
     """The attempt's ``natural_id``: ``job:{entry}:{slot}:{attempt}``, so a retry is its own row."""
     return f"{PREFIX}{entry}:{slot_iso(slot)}:{attempt}"
+
+
+def next_attempt(engine: Engine, entry: str, slot: datetime) -> int:
+    """One more than the highest attempt any row holds for ``entry``'s ``slot``; 1 when none."""
+    prefix = f"{PREFIX}{entry}:{slot_iso(slot)}:"
+    stmt = select(ingestion_runs.c.natural_id).where(
+        ingestion_runs.c.job_kind.is_not(None),
+        ingestion_runs.c.natural_id.startswith(prefix, autoescape=True),
+    )
+    with engine.connect() as conn:
+        tails = [nid[len(prefix) :] for nid in conn.execute(stmt).scalars()]
+    return max((int(t) for t in tails if t.isdigit()), default=0) + 1
 
 
 def _jsonb(value: Mapping[str, Any]) -> Any:
