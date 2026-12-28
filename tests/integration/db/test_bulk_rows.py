@@ -69,3 +69,46 @@ def test_a_slow_client_is_cancelled_in_one_read_and_not_in_fetches(engine, busy_
     with read_connection(engine) as conn:
         conn.exec_driver_sql("SET statement_timeout = '200ms'")
         assert len(bulk_rows(conn, _STATEMENT, rows_per_fetch=200)) == _ROWS
+
+
+def _fetches(engine, statement, monkeypatch: pytest.MonkeyPatch) -> tuple[list, list[int]]:
+    """``bulk_rows`` of ``statement`` and the rows each of its FETCHes asked for."""
+    import psycopg
+
+    asked: list[int] = []
+    real = psycopg.Cursor.execute
+
+    def execute(self, query, *args, **kwargs):  # type: ignore[no-untyped-def]
+        text = query.as_string(self.connection) if hasattr(query, "as_string") else str(query)
+        if text.startswith("FETCH FORWARD"):
+            asked.append(int(text.split()[2]))
+        return real(self, query, *args, **kwargs)
+
+    monkeypatch.setattr(psycopg.Cursor, "execute", execute)
+    with read_connection(engine) as conn:
+        rows = bulk_rows(conn, statement)
+    return rows, asked
+
+
+def test_wide_rows_are_fetched_in_pages_of_a_bounded_size(engine, monkeypatch) -> None:
+    """The load gate, lock b57b836: ``item_insights`` rows of about 3.4 KB made a first FETCH of
+    5,000 rows about 17 MB, and a GIL-starved reader took it past the 5 s timeout. A first small
+    FETCH sizes the rest to about ``BULK_FETCH_BYTES``; no FETCH asks for more."""
+    from podcast_scraper.db.engines import BULK_FETCH_BYTES, BULK_FETCH_ROWS
+
+    width = 20_000
+    statement = select(
+        func.generate_series(1, 2_000).label("n"), func.repeat("x", width).label("pad")
+    ).order_by("n")
+    rows, asked = _fetches(engine, statement, monkeypatch)
+    assert len(rows) == 2_000
+    assert max(asked) * width <= BULK_FETCH_BYTES * 1.1, asked
+    assert max(asked) < BULK_FETCH_ROWS
+
+
+def test_narrow_rows_still_fetch_bulk_fetch_rows(engine, monkeypatch) -> None:
+    from podcast_scraper.db.engines import BULK_FETCH_ROWS
+
+    rows, asked = _fetches(engine, _STATEMENT, monkeypatch)
+    assert len(rows) == _ROWS
+    assert asked[1] == BULK_FETCH_ROWS, asked
