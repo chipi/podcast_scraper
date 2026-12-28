@@ -192,9 +192,12 @@ if [ -n "$tests" ]; then
       echo "    pytest: TMPDIR is unset or under /tmp; set it to a scratch directory and run again"
       ran=$((ran + 1)); echo "FAIL pytest"; failed+=(pytest) ;;
     *)
+      # One directory per run: pytest empties --basetemp when it starts, so two runs sharing one
+      # would delete each other's live temp trees.
+      basetemp=$(mktemp -d "$TMPDIR/gates-changed-pytest.XXXXXX")
       # shellcheck disable=SC2086
-      gate pytest "$PY" -m pytest -q -n 4 -p no:cacheprovider \
-        --basetemp="$TMPDIR/gates-changed-pytest" $tests ;;
+      gate pytest "$PY" -m pytest -q -n 4 -p no:cacheprovider --basetemp="$basetemp" $tests
+      rm -rf "$basetemp" ;;
   esac
 fi
 if [ -n "$md" ]; then

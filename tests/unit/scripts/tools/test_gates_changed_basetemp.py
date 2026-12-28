@@ -74,6 +74,10 @@ def test_pytest_refuses_to_run_with_tmpdir_under_tmp(tmp_path: Path) -> None:
     assert _pytest_calls(calls) == []
 
 
+def _basetemp(run: str) -> str:
+    return next(a for a in run.split() if a.startswith("--basetemp=")).removeprefix("--basetemp=")
+
+
 def test_pytest_runs_with_its_basetemp_under_tmpdir(tmp_path: Path) -> None:
     repo, calls = _repo(tmp_path)
     scratch = tmp_path / "scratch"
@@ -81,4 +85,19 @@ def test_pytest_runs_with_its_basetemp_under_tmpdir(tmp_path: Path) -> None:
     _gates(repo, str(scratch))
     runs = _pytest_calls(calls)
     assert len(runs) == 1, runs
-    assert f"--basetemp={scratch}/gates-changed-pytest" in runs[0].split()
+    assert Path(_basetemp(runs[0])).parent == scratch
+    assert Path(_basetemp(runs[0])).name.startswith("gates-changed-pytest.")
+
+
+def test_each_run_has_its_own_basetemp_and_removes_it(tmp_path: Path) -> None:
+    # pytest empties --basetemp when it starts: two runs sharing one would delete each other's
+    # live temp trees.
+    repo, calls = _repo(tmp_path)
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    _gates(repo, str(scratch))
+    _gates(repo, str(scratch))
+    runs = _pytest_calls(calls)
+    assert len(runs) == 2, runs
+    assert _basetemp(runs[0]) != _basetemp(runs[1])
+    assert not [p for p in scratch.iterdir() if p.name.startswith("gates-changed-pytest")]
