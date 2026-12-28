@@ -1,0 +1,559 @@
+# RFC-142: Identity from several feeders, and extension content types in Studio and grouping
+
+- **Status**: Draft
+- **Authors**: contributed from a product built on the platform
+- **Stakeholders**: the platform's engineers (identity build, schema, Studio, enrichment); the
+  operator (merge decisions and the order of work)
+- **Related ADRs**:
+  - [ADR-177](../adr/ADR-177-content-types-and-transports-are-seams.md) (content types are seams)
+  - [ADR-185](../adr/ADR-185-an-entity-is-source-agnostic.md) (an entity is source-agnostic)
+  - [ADR-186](../adr/ADR-186-cross-corpus-identity-is-one-build.md) (one identity build over every
+    source type)
+  - [ADR-187](../adr/ADR-187-joins-across-scopes-are-reviewed.md) (joins across scopes are reviewed)
+- **Related RFCs**:
+  - [RFC-139](RFC-139-every-entity-every-source.md) (one entity model and cross-corpus identity)
+  - [RFC-141](RFC-141-non-text-content-types.md) (non-text content types)
+- **Base**: `public/b5-public` at `b0997d2d5`, with the build's repository on its batch 5 branch
+
+## Abstract
+
+- **What:** the identity build takes evidence from a product built on the platform, beside what it
+  reads today: identifiers items state, joins a named person reviewed, and declared aliases. The same
+  contribution lists what Studio, grouping and the job queue need before they treat an extension's
+  content types as they treat podcasts.
+- **Why:** identity today comes from names that are said. A product whose documents carry an
+  identifier, or whose feeds belong to a known organisation, cannot put that knowledge in the graph.
+- **How:** one optional extension point. The build validates the evidence, stores it, applies what is
+  valid as ledger decisions and never rewrites an extracted id.
+
+**Architecture alignment:** this builds on RFC-139 and ADR-186. It adds no node or edge type and no
+second writer of an entity's canonical id. The identity build itself is not in this repository; its
+side is described here by behaviour and specified in a companion record kept with the build.
+
+**What exists.** A probe (a working change with no tests) exists for the extension point, the first
+build and the merge of evidence. **It does not yet follow the design below** in the ways listed under
+[What the probe does differently](#what-the-probe-does-differently); it will be reshaped. Everything
+else is a proposal with no code.
+
+## Problem Statement
+
+The platform was built around podcast episodes. Three of its assumptions do not hold for a product
+that registers its own content types:
+
+1. **Identity comes from names that are said.** The build plans from written names, the spelling
+   rules, per-item bridge aliases and reviewed lists. A document that states who published it, with
+   an identifier, has no way to carry that into the build.
+2. **The consolidation step plans every build afresh.** A join applied once by any other means is
+   reverted by the next build, so knowledge must be a build input.
+3. **The catalogue behind Studio holds one content type.** Items of other types are in the corpus
+   rows and are not listed.
+
+The result is a graph that holds one organisation under several spellings ("Acme", "Acme
+Corporation"), and a product that matches names again at read time on every surface.
+
+**Measured starting point**, on one extension's corpus of under a thousand items of several content
+types (2026-12-28): no identity build had ever been published, and the normal order of work (ingest,
+then enrich) could not make the first one; the platform's rules alone would have merged a handful of
+organisations, and reviewed groups for the product's reference organisations some tens more; Studio
+listed the podcast items only.
+
+**Use cases:**
+
+1. **A document carries an identifier.** Its organisation is one entity under that identifier,
+   whatever the text calls it.
+2. **A product knows two names are one.** After a person accepts it, "Acme" and "Acme Corporation"
+   join on every build; "Acme Corporation" and "Acme Labs", a unit of it, never do.
+3. **An operator inspects the corpus.** Every registered type appears in the graph, the library and
+   coverage, and a wrong join can be seen and rejected.
+
+## Goals
+
+1. **Known identity reaches the graph.** What a source states about an item is build input.
+2. **Every join is a ledger decision** that names its source and can be withdrawn.
+3. **No unreviewed, unmeasured name joins.** A name match alone only proposes. The probe does not
+   meet this goal: in the measured run its first build merged some tens of organisations with one
+   decision recorded, so nearly all joins came from the alias rule, and the one proposal later
+   rejected shows that the rule errs. Under this design those joins are proposals.
+4. **A product that supplies nothing sees no change** from the identity evidence path.
+5. **A registered content type is visible** wherever the platform lists, filters or counts content.
+
+## Constraints and Assumptions
+
+**Constraints:**
+
+- A wrong merge is worse than a split.
+- A served canonical id moves only under the
+  [corpus change method](../guides/CORPUS_CHANGE_METHOD.md). A nightly build never moves one because
+  of extension evidence; such a change is held (see Served canonicals).
+- An entity id is the normalised name, so two different organisations with the same written name are
+  already one row. Nothing here splits a written id per mention.
+- The build's existing refusals are all-or-nothing, so extension input must be checked before it
+  reaches them.
+
+**Assumptions:**
+
+- A product can state, from its own data and the ids the build holds, what it knows about which ids
+  are one organisation and which are not.
+
+## Design and Implementation
+
+### 1. Where identity knowledge comes from
+
+| Feeder | What it states | How it reaches the build |
+| --- | --- | --- |
+| The content type | What it **knows** about an item: publisher or owning organisation, with identifiers | Graph nodes through `ContentType.kg_extend` (exists), and evidence with source `identifier` |
+| A reference set | Organisations the product holds before any item names them, with identifiers and classed aliases | Evidence with source `alias` or `reviewed` |
+| Text extraction | Names found in the text | Nodes as extracted |
+| A person | Accept, reject, keep apart | The platform's decisions, or a product's evidence with source `reviewed` |
+
+A product derives its reference set from its own source registry, so a source added today is known
+before any item names it. An entity row appears in the corpus only once an item writes its id, and
+the build joins ids that exist. Writing what a type knows uses `kg_extend` and `join_scope`, which
+exist; only persisting identifiers is missing (I4).
+
+**Parts are never merged into wholes.** A company and its subsidiary are two entities; the relation
+stays in the product's data and the pair goes into `apart`.
+
+### 2. Evidence has three sources
+
+- **Identifier:** an item states `(scheme, value)`. This is not a name join, and is outside ADR-187.
+- **Reviewed:** a named person accepted this written id for this reference entity, with who and when.
+  It is a reviewed list held by another party, admitted under ADR-187 decision 1 by a one-sentence
+  amendment. Proposed sentence: "A reviewed list held by another party, naming who accepted each
+  pair and when, is a reviewed list under this decision."
+- **Alias:** a label equals a declared alias after normalisation. This is a rule in ADR-187's sense.
+  Alias matches are **proposals** and do not join until a person accepts the pair, or the product's
+  rule ships with precision and recall on a labelled sample of that product's corpus (ADR-187
+  decision 4).
+
+Each build reports its new evidence joins.
+
+A written name is in one of these states:
+
+| State | Meaning |
+| --- | --- |
+| Extracted | The id is written; no evidence speaks about it |
+| Proposed | Evidence offers a join that may not apply yet (an unmeasured alias match) |
+| Held | A join or a cut that would move a served canonical; recorded and reported, not applied |
+| Joined | Applied; the id's `canonical_id` points at its cluster |
+| Rejected | A keep-apart is recorded for the pair |
+
+For example (invented): a maker of display panels, "ACME Display Co.", writes the short name "ACM",
+which is also the abbreviation of a public body, the Aviation and Coastal Ministry. An alias match
+proposes the join; a person rejects it.
+
+### 3. The hook
+
+`Extension.identity_evidence` is optional. It takes `{written id: label}` for the ids the build holds
+and returns a document:
+
+```python
+{
+    "version": 1,
+    "groups": [
+        {
+            "ids": ["org:acme", "org:acme-corporation"],
+            "source": "identifier" | "reviewed" | "alias",
+            "why": "text shown to a reviewer",
+            "identifier": {"scheme": "...", "value": "..."},   # source identifier
+            "reviewer": "...", "reviewed_at": "YYYY-MM-DD",    # source reviewed
+            "canonical": "org:acme-corporation",                # optional
+            "display": "Acme Corporation",                      # optional
+        }
+    ],
+    "apart": [
+        {"ids": ["org:acme-corporation", "org:acme-labs"], "source": "reviewed", "why": "..."}
+    ],
+    # optional: without it, every alias group is a proposal
+    "alias_rule": {"sample": "...", "precision": 0.0, "recall": 0.0},
+}
+```
+
+The producer declares the **source** only. It does not declare a basis.
+
+### 4. Scope and validation
+
+- Evidence covers **organisation ids only**, and one kind per group.
+- The build validates each extension's evidence on its own, **drops** what is invalid and reports it
+  per extension. Invalid: a non-organisation id, a mixed-kind group, an id the build does not hold, a
+  group or pair that contradicts a committed reviewed list (the list wins and the conflict is
+  reported), a group holding two values of one identifier scheme, or a group contradicting another
+  group or pair.
+- The build **never refuses because of what an extension's evidence says**. It does fail or refuse
+  when evidence it should have is missing (below).
+- Every row keeps the **name of the extension** that supplied it.
+
+**Current fault.** In the probe, a mixed-kind group, or an `apart` that contradicts a reviewed group,
+refuses the whole build; an evidence `apart` can split a served cluster with no refusal; and the
+evidence of all extensions is merged anonymously.
+
+### 5. Basis and precedence
+
+The build assigns the basis; the producer declares only the source. Extension evidence is written
+with basis `rule`, scorer `identity-evidence:<extension>`, and the person and date in the row's
+evidence. `human` stays the platform operator's. A product-held decision ranks at the top of
+extension evidence, below committed lists; on conflict the list wins and the conflict is reported. A
+distinct basis value is a later schema change for the database owner.
+
+| Rank | Who | Basis |
+| --- | --- | --- |
+| 1 | A platform operator's run-time decision (I6) | `human` |
+| 2 | The committed reviewed lists | `human` |
+| 3 | A product's reviewed decision: reject, then accept | `rule` |
+| 4 | A product's keep-apart pairs | `rule` |
+| 5 | An identifier an item states | `rule` |
+| 6 | A product's alias rule, once measured | `rule` |
+
+Ranks 1 to 3 against each other are the platform's early leaning and are to be confirmed in review.
+
+**Current faults.** The basis check on `identity_changes` allows only `rule`, `scorer` and `human`.
+The probe writes the producer's string unvalidated, `human` carries powers elsewhere in the build,
+and an evidence display name is recorded as an operator rule.
+
+### 6. Served canonicals
+
+Canonical order: the platform's reviewed canonical, a served canonical, an evidence canonical, the
+rules. Evidence attaches unserved ids to a served cluster, which keeps its id. Evidence groups do not
+count toward the served-canonicals check. A group that would join two served canonicals, or an
+`apart` that would split a served cluster, is held: recorded, reported, not applied, and the build
+proceeds. A held item applies only in an operator-run build under the corpus change method.
+
+### 7. Reproducibility
+
+- The evidence is **sorted canonically** (ids within a group, then groups and pairs, by extension
+  name and ids). Neither the hash nor a decision key depends on list order or extension order.
+- The **full evidence document is stored with the build**, not only its hash. Where it is stored is
+  the database owner's choice.
+- The hook reads the product's data **outside the build's snapshot**, so the two reads can differ.
+  The stored document is what the build used: replaying it against a copy of the corpus at that
+  state gives the same plan, without the product's data.
+
+### 8. Missing evidence
+
+- **A loss guard.** An uninstalled extension, or a hook returning nothing, must not silently undo
+  every evidence join and change served ids on the next build. When an earlier build used evidence
+  from an extension and this one has none from it, the build refuses with `evidence_lost`, modelled
+  on the existing refusal for lost configuration. An **explicit withdrawal command** records that the
+  evidence is meant to go.
+- **A broken extension.** The build loads extensions, so a broken entry point would fail it. The
+  build fails loudly at its start and names the extension. A hook that raises does the same. The
+  published build stays.
+- The guard detects an extension that supplies nothing, not one that supplies less (open question 8).
+
+| Failure | What the build does |
+| --- | --- |
+| Entry point does not load, or the hook raises | Fails at start, names the extension |
+| Unknown `version` or wrong shape | Drops that extension's document and reports it; if it supplied evidence before, `evidence_lost` |
+| An invalid group or pair | Drops it, reports it, proceeds |
+| Conflict with a committed list | The list wins; reported |
+| A join of two served canonicals, or a split of a served cluster | Held, reported, proceeds |
+| Evidence gone (uninstalled, empty) | Refuses `evidence_lost` |
+| Files import over a corpus whose build used evidence | Refuses `evidence_lost` |
+
+### 9. Which builds call the hook
+
+The probe's hook sits in the function that assembles the build's inputs, which the **files import**
+and the **migration gate's build** also reach. The design restricts the hook to the rows build (to be
+built): the files import does not call it, and the gate's build replays the evidence stored with the
+published build instead of calling a product's code inside a gate.
+
+### 10. The first build
+
+The first identity build on a corpus served from rows is an **explicit command** an operator runs
+once, never a side effect of serving or of a scheduled run. It builds only when `identity_builds`
+holds no row other than refused ones.
+
+### 11. Undo
+
+There is no restore of a retired build. Undo is a reject (or a withdrawal) plus a new build, and that
+is itself a served change: under section 6 a split of a served cluster is held and applies only in an
+operator-run build under the corpus change method. For the first build, the only way back is a copy
+of the database taken before it.
+
+### What the probe does differently
+
+| Design | Probe today |
+| --- | --- |
+| Explicit first-build command | Builds automatically when an extension supplies evidence |
+| Versioned schema with `source` | Separate `groups`, `apart`, `canonical`, `display`, with a producer-declared `basis` |
+| Organisation only, validated, dropped per extension, named | Unvalidated, merged anonymously, can refuse the build |
+| Basis `rule`, scorer per extension | Producer's basis string, one scorer |
+| Aliases are proposals | Alias matches join |
+| Served canonical keeps its id; held items | An evidence canonical outranks a served one, and evidence groups count with reviewed ones |
+| Sorted, stored evidence | Hash of the unsorted document only |
+| Loss guard and withdrawal | None |
+| Rows build only | The files import and the gate's build reach the hook |
+
+The probe's first-build and evidence changes also give the platform operator nothing: only a
+product's decisions reach a build.
+
+### The changes
+
+All are in the scope of batch 5. The state is "probe" or "proposed".
+
+#### Identity
+
+| # | Change | Smallest generic shape | Out of scope | State | Issue |
+| --- | --- | --- | --- | --- | --- |
+| I1 | A first build on a rows corpus | The explicit command (section 10) | Republishing a retired build | Probe, other shape | Tracked with the build |
+| I2 | The extension point | `Extension.identity_evidence` and the document of section 3 | Fuzzy or model matching; persons | Probe, other shape | [#2847](https://github.com/chipi/podcast_scraper/issues/2847) |
+| I3 | The build merges the evidence | Sections 4 to 9 | Product data in the platform's lists | Probe, other shape | Tracked with the build |
+| I4 | Identifiers persisted; a shared identifier joins | Copy organisation nodes' `identifiers` to `entity_identifiers`; join ids sharing `(scheme, value)` under its own scorer; the clash refusal stays | Looking identifiers up outside; units into parents | Proposed | [#2848](https://github.com/chipi/podcast_scraper/issues/2848); the join is tracked with the build |
+| I5 | A legal-form rule for organisations | A read-only script proposes, a person labels, the rule ships with precision and recall | Brand and former names; persons | Proposed | Tracked with the build |
+| I6 | An operator's decisions as a build input | Stored accept, reject and keep-apart with basis `human`, hashed | The routes and view (W5) | Proposed | Tracked with the build |
+
+An interface change (I2, W1) needs its entry in
+[the guide to extension interface changes](../guides/EXTENSION_INTERFACE_CHANGES.md). That guide lists
+changes that have landed, so the entry lands with the code.
+
+#### Studio
+
+| # | Change | Smallest generic shape | Out of scope | State | Issue |
+| --- | --- | --- | --- | --- | --- |
+| W1 | The catalogue follows the registry | A type declares on `ContentType` that it is catalogued (never inferred); lists, artifact route, node expansion and digest follow; caps count items per type | Type filters; coverage | Proposed | [#2849](https://github.com/chipi/podcast_scraper/issues/2849) |
+| W2 | Type lists come from the registry | Health lists every type the corpus holds, with a label; filter chip and library sources follow | Indexing (#2835) | Proposed | [#2850](https://github.com/chipi/podcast_scraper/issues/2850) |
+| W3 | One search row per entity | Merge `kg_entity` and `kg_topic` hits by canonical id | Ranking | Proposed | [#2851](https://github.com/chipi/podcast_scraper/issues/2851) |
+| W4 | Coverage per content type | Count rows per type, expect only its profile's stages, no all-clear for a type not counted | The catalogue | Proposed | [#2852](https://github.com/chipi/podcast_scraper/issues/2852) |
+| W5 | The identity ledger is visible | Operator routes over builds, changes, clusters, held items and refusals, a view, then decisions (needs I6) | Republishing an earlier build | Proposed | [#2853](https://github.com/chipi/podcast_scraper/issues/2853) |
+
+#### Grouping and jobs
+
+| # | Change | Smallest generic shape | State | Issue |
+| --- | --- | --- | --- | --- |
+| G1 | Declared type weights apply in formation | Every item at its type's `group_weight`, with the pair minimum set in the same change | Proposed | Tracked with the build |
+| G2 | Storylines on a growing corpus | A decision on the intended behaviour | A question | Tracked with the build |
+| J1 | A queued job that nothing will run says so | A warning, a note beside the job, or a one-shot drain command | Proposed | [#2854](https://github.com/chipi/podcast_scraper/issues/2854) |
+
+**J1 may be covered by RFC-141 phase 1a+: to be checked before anything is built.** As RFC-141
+section 7 describes it, `after` chains data jobs in the jobs worker's schedule, while the stuck job is
+a row of the pipeline job queue that only the server's sweeper promotes, so `after` does not promote
+it. Running enrichment as a data job could remove the need.
+
+The platform's side has independently seen accepted identity merges that were never applied; it will
+check I3 and I6 against its own case. Nothing else above is reported as in hand.
+
+## Key Decisions
+
+1. **Evidence is a stored input to every rows build.** The build plans afresh, so anything applied
+   once is lost at the next run.
+2. **A link is a ledger decision, never an id rewrite.** It can be withdrawn and one code path writes
+   it.
+3. **The build, not the producer, decides what evidence may do.** Basis, rank, validation and served
+   ids are the platform's.
+4. **Product entity classes are not platform kinds.** Kinds stay person, organisation, topic and
+   object; a product keeps classes and relations on its own reference entities.
+
+## Alternatives Considered
+
+1. **Rewrite extracted ids at write time.** Not undoable and a second writer of identity. Rejected.
+2. **Fuzzy or model matching.** No labelled set, and a wrong merge is worse than a split. Rejected.
+3. **Add a product's data to the platform's reviewed lists.** Puts one product's data in the
+   platform. Rejected.
+4. **Join on every exact alias.** It is what the probe does; the measured rejection shows it errs, and
+   ADR-187 asks for review or measurement. Rejected.
+5. **Merge units into parents.** Loses which of the two a text meant. Rejected.
+6. **New entity kinds in the platform model.** An ontology change before any product has proved a
+   taxonomy. Rejected for now.
+7. **A product calls the build with its own list.** The next platform-triggered build would revert it.
+   Rejected.
+
+## Evidence
+
+A real build was run with the probe on a **copy** of one extension's development database.
+
+- Build 1 was published over some twelve thousand clusters; a second run reported its inputs
+  unchanged. Some tens of organisations merged.
+- After the further decisions, build 2 was published, moving a few tens of canonical ids; a second
+  run reported its inputs unchanged.
+- The keep-apart pairs checked were all apart. No build was refused.
+
+**Status of this evidence:**
+
+- The decisions were made **by an agent session reading passages on the copy, not by a person's
+  review**. They are not a labelled set, and no precision figure exists.
+- Saved output exists for both builds, their re-runs, the keep-apart check and the counts after
+  build 2. It does not exist for the organisation count after build 1.
+- The platform's identity unit tests gave 634 passed with and without the probe, with the
+  contributing extension left out. No log of that run is saved with the work: **to be re-run and saved
+  with the first code push**.
+- **The measured database had no published build before**, so the rule about served canonicals was
+  never exercised. A corpus that already has a published build must be measured before the identity
+  core is accepted.
+- The measured build does not follow this design: under it, the alias joins would be proposals.
+
+Exact counts are in the companion record.
+
+## Testing Strategy
+
+### What the platform will check
+
+1. **No change without evidence.** For I1, I2 and I3 each, two cases: no hook installed, and a hook
+   returning empty. The platform's side will replay this on its own copy of a corpus and expects a
+   **byte-identical** identity build. No byte-for-byte comparison has been made yet.
+2. **The measured numbers**, with the way to reproduce them on a copy of a database.
+3. **Gates per commit:** black, isort, flake8, mypy, the tests the commit touches, and a secrets
+   scan.
+
+### Reproducing the measurement
+
+1. Copy the database while its server is stopped, and point every database URL at the copy. Keep a
+   second copy to compare with.
+2. Apply the branch in both repositories and install the extension that supplies evidence.
+3. Count organisation entities, and how many are their own canonical:
+
+   ```sql
+   SELECT count(*),
+          count(*) FILTER (WHERE canonical_id IS NULL OR canonical_id = entity_id)
+   FROM corpus.entities
+   WHERE natural_id LIKE 'org:%';
+   ```
+
+4. Record the decisions the run is to use, in the product's own store.
+5. Make the first build (the explicit command once it exists; the measured run used the identity
+   refresh step with the probe's automatic rule), then run the identity step again. The second run
+   must report its inputs unchanged.
+6. Run the count, read `identity_builds`, check that `job_leases` is empty and that each keep-apart
+   pair still has two canonical ids.
+7. Record further decisions and repeat steps 5 and 6.
+
+The counts depend on the database snapshot, the evidence and the decisions, so another corpus gives
+other numbers.
+
+### Test coverage
+
+- **I1:** on rows with entity nodes and no build rows, the command publishes build 1 and no other path
+  does; a retired build alone still refuses; a refused row alone does not block.
+- **I2, I3:** the two no-change cases; each invalid input is dropped and reported under its extension
+  while the build proceeds; an unmeasured alias does not join; order of lists and extensions changes
+  neither hash nor keys; the stored document replays to the same plan; a served canonical keeps its id
+  and a two-served join or served split is held; `evidence_lost` for an uninstalled and an empty hook,
+  and the withdrawal command; a broken entry point fails with the extension named; the files import
+  does not call the hook.
+- **I4:** a test type writes an identifier once; a second claimant is reported; two ids sharing one
+  identifier join; `apart` still wins.
+- **I5:** precision and recall on the labelled set.
+- **I6:** a person's decision beats a reviewed list; a stored reject survives two builds; removing a
+  decision reverts it.
+- **W1 to W5:** a test extension type appears in artifacts, filters, library and coverage; one search
+  row per entity; the ledger routes return merges, rejects and held items.
+- **G1:** a type at 0.25 counts 0.25; old and new replayed on one frozen snapshot.
+- **J1:** with the jobs API off, a queued job is reported as having no one to run it.
+
+## Rollout and Monitoring
+
+**Rollout plan.** All of it is in batch 5, on branches named `ext/batch-5-seams` in this repository
+and in the build's, based on the batch 5 branches, pushed without pull requests, for the platform's
+session to fold into the batch's single pull request per repository. Each item is reviewed as it
+lands:
+
+1. **The identity core:** the explicit first-build command (I1) first; then I2
+   ([#2847](https://github.com/chipi/podcast_scraper/issues/2847)) and I3; then I4
+   ([#2848](https://github.com/chipi/podcast_scraper/issues/2848), the schema of persisted identifiers
+   reviewed by the platform's database owner first) with its identifier join, I5 with its labelled
+   sample, and I6. The measurement on a corpus with a published build comes before the core is
+   accepted.
+2. **Studio:** W1 ([#2849](https://github.com/chipi/podcast_scraper/issues/2849)) and W2
+   ([#2850](https://github.com/chipi/podcast_scraper/issues/2850)), W3
+   ([#2851](https://github.com/chipi/podcast_scraper/issues/2851); it needs canonical ids from I1 to
+   I3, not persisted identifiers: to be confirmed with the coordinator), W4
+   ([#2852](https://github.com/chipi/podcast_scraper/issues/2852)), W5
+   ([#2853](https://github.com/chipi/podcast_scraper/issues/2853)).
+3. **Grouping and jobs:** G1, J1 ([#2854](https://github.com/chipi/podcast_scraper/issues/2854)), G2.
+
+Each lands as small reviewable commits with its gates and a short note per push.
+
+**Production.** This RFC covers the code, not a production run. Anything that would rewrite rows on a
+production corpus, a first identity build included, is a separate, gated migration on the platform's
+side, under the corpus change method.
+
+**Monitoring:** builds refused and why; canonical ids moved, items held and evidence dropped per
+build and extension; new evidence joins.
+
+**Success criteria:**
+
+1. One organisation the product knows, and a person accepted, is one entity on every surface, after
+   a new ingest too.
+2. No merge a reviewer rejects.
+3. An extension's items are listed, filtered and counted in Studio.
+
+## Compatibility
+
+**For a product that supplies nothing**, per item:
+
+| Item | Byte-identical? | Why |
+| --- | --- | --- |
+| I1 first-build command | Yes | Nothing changes unless an operator runs it |
+| I2, I3 evidence path | Yes, by design; to be tested | No hook, or an empty one, adds no input and no decision |
+| `evidence_lost` | Yes | It can only fire on a corpus whose earlier build used evidence |
+| I4 shared-identifier join | **No** | Identifiers any type states can join or veto |
+| I5 legal-form rule | **No** | A new rule for every corpus |
+| I6 operator decisions | Yes, while none is stored | To be built so that an empty store adds no input |
+| W1 catalogue | **No** wherever a type other than podcasts declares it, news included | Lists and caps change |
+| W2 type lists | To be shown | The lists come from another source |
+| W3 search rows by canonical entity | **No** | Podcast search results change |
+| W4 coverage per type | **No** | Other types are counted and the all-clear changes |
+| W5 ledger view | **No**: additive | New routes and a view |
+| G1 type weights with the pair minimum | **No** | The minimum changes formation |
+| G2 growing corpus | Depends on the decision | |
+| J1 queued-job warning | **No** | A warning or note appears |
+
+**For a product that supplies evidence**, removing or emptying it refuses the build with
+`evidence_lost` until it is withdrawn by command.
+
+The open core gains one optional field and two helper functions for I2.
+
+## Relationship to Other RFCs
+
+[RFC-139](RFC-139-every-entity-every-source.md) sets one identity build over every source type. This
+RFC gives that build an input for what a product knows, within ADR-187's review rule.
+[RFC-141](RFC-141-non-text-content-types.md) adds items with no text, whose identity comes only from
+what the type knows, so it depends on the same feeder.
+
+## Benefits
+
+1. The graph holds what a product knows, so the product stops matching names at read time.
+2. Every join states where it came from and can be withdrawn.
+3. An operator can see and check an extension's content.
+
+## Migration Path
+
+Existing corpora keep their published builds. A corpus with a published build and an extension
+installed gets valid evidence applied by the next rows build, with served ids kept; one with no build
+needs the first-build command. Stored evidence documents (section 7), I4, I6 and a distinct basis
+value may need corpus migrations, which the database owner decides.
+
+## Open Questions
+
+For confirmation, the platform's early leanings:
+
+1. **Precedence:** a person's decision, then committed lists, then extension evidence.
+2. **The first build is an explicit command**, never a side effect of serving.
+3. **Catalogued-ness is declared on the content type**, not inferred. A flag on `ContentType`, or a
+   small spec with the card kind, default caps and digest choice?
+
+Open:
+
+4. **The ADR-187 amendment** of section 2, and what precision and recall a product's alias rule must
+   show.
+5. **Persisted identifiers under the unique constraint.** `entity_identifiers` is unique on
+   `(scheme, value)`, so two written ids stating one identifier need "first holder, conflict
+   reported" or another table shape, and joining needs both claims.
+6. **Do identifiers belong on persons?** KG 3.0 keeps them on organisations only.
+7. **Where the evidence document is stored**, and whether a distinct basis value is added.
+8. **A partial loss of evidence** is not detected by `evidence_lost`. Should a large drop refuse?
+9. **A withdrawal that would split a served cluster:** held like an `apart`, or applied by the
+   withdrawal command?
+10. **Should the hook receive the identifiers** the items state? Today it receives ids and labels.
+
+## References
+
+- **Related RFCs:** [RFC-139](RFC-139-every-entity-every-source.md),
+  [RFC-141](RFC-141-non-text-content-types.md)
+- **Source code:** `src/podcast_scraper/extensions.py` (`Extension`, `load_extensions`),
+  `content_types.py` (`ContentType.kg_extend`, `join_scope`), `db/schema.py` (`identity_changes`,
+  `entity_identifiers`), `server/catalog_cache.py` (`CATALOG_TYPE`), `search/corpus_search.py`
+  (`dedupe_kg_surface_rows`)
+- **Issues:** [#2847](https://github.com/chipi/podcast_scraper/issues/2847) to
+  [#2854](https://github.com/chipi/podcast_scraper/issues/2854)
+- **Base:** `public/b5-public` at `b0997d2d5`. The identity, catalogue and search statements were
+  checked there; the Studio web files were not re-read.
