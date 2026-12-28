@@ -173,6 +173,11 @@ def _ends_runs(before: Optional[dict[str, Any]], after: dict[str, Any]) -> bool:
     return after.get("status") in (_STATUS_STALE, _STATUS_CANCELLED, _STATUS_FAILED)
 
 
+# The cost: whenever a job is in the window, every write (the sweeper's every 30 s) runs one UPDATE
+# whose match is a seq scan of ingestion_runs. Measured on g95 (Database, 12-28, EXPLAIN ANALYZE of
+# the match as a SELECT): 10,415 rows, 276 buffers, 4.3 ms, about 0.01% of one core. It grows with
+# the table; at 10x (about 40 ms a write) add a partial index on (natural_id) WHERE
+# status = 'running' AND job_kind IS NULL.
 def _overdue(after: dict[str, dict[str, Any]], now: datetime) -> list[str]:
     """Terminal jobs whose runs are still closed on every write, with no status change: a cancel
     or a failed client in Docker exec mode can leave the job's container writing after the job
