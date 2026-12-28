@@ -523,6 +523,57 @@ owner's rulings changed this section as follows.
   the worker was down (they are reported, as the server's are), a lock between two workers
   beyond the claim, and item-outcome rows for data jobs.
 
+**Amendment, phase 1a+ (proposed 2026-12-28).** Four additions to the worker, each asked for by
+an extension owner. They are a second part of phase 1a,
+not the Rollout's phase 1b (the data entry point), and need none of phases 0 to 1d. Since phase 1a,
+a job can also end `skipped` with a reason (`JobSkipped`, corpus_0044); the second addition uses it.
+
+- **Missed slots run, when the entry asks.** A schedule entry gains `catch_up: N` (default 0:
+  today's behaviour, a report only). At start, before the scheduler takes over, the worker finds
+  the entry's slots with no row: cron slots after the entry's newest row (or, with no row, after
+  the worker's first start, the state file's `since`) and before now. It runs the newest `N` of
+  them, oldest first, one at a time, each as attempt 1 of its own slot, with
+  `summary.trigger = "catch_up"`. The claim keeps two workers from running one slot twice. A slot
+  beyond `N` is reported as today (`pipeline_run.skipped`, reason `beyond_catch_up`). `N` is at
+  most 31. The cap is the deployment's: the schedule file is the operator's, not the extension's.
+- **One job after another.** An entry may name `after: <entry>` in place of `cron`. When an
+  attempt of the named entry ends `succeeded` or `skipped`, the worker runs the dependent entry
+  for the same slot, as its attempt 1, in the same worker. A `skipped` upstream does not stop the
+  chain: the dependent runs and decides for itself. When the named entry's slot ends with
+  no attempt left (`failed` after its last retry, or `stale`), the dependent gets a `skipped` row
+  for that slot with reason `after <entry> ended <status>`. That row is a record, not an alert:
+  `data_job.failed` already fired for the upstream. A dependent's retries, `jobs once` and
+  catch-up work as for any entry. A chain is checked at load: the named entry must exist in the
+  same file, and a cycle refuses the schedule (exit 2).
+- **Per-unit outcomes.** `JobRun` gains `outcome(key, outcome, detail=None, *, item_id=None)`.
+  It writes a `run_item_outcomes` row for the attempt: `item_id` when the unit is a corpus item,
+  else null, with `detail.key` set to `key` (for example a day, `2026-12-24`). `outcome` is the
+  job's own word (`loaded`, `refused`, `empty`), at most 64 characters. `jobs list --json` gains
+  `outcomes` (counts by outcome), and a new `jobs outcomes --run-id ID` lists one attempt's rows.
+  No schema change: `item_id` is already nullable and `detail` is JSONB.
+- **A narrower worker role.** A new role `jobs_rw` gets `SELECT, INSERT, UPDATE` on
+  `corpus.ingestion_runs` and `SELECT, INSERT` on `corpus.run_item_outcomes`, with `CONNECT` on
+  the database and `USAGE` on the schema, and nothing else in `corpus`. Given `PODCAST_DATABASE_JOBS_RW_URL`, the worker writes its run records through
+  `jobs_rw`. It then opens `pipeline_rw` only when an installed `DataJob` declares
+  `writes_corpus=True`, and refuses at start (exit 2) when one does and no `pipeline_rw` URL is
+  set. Without `PODCAST_DATABASE_JOBS_RW_URL`, nothing changes. A job's own tables stay on the
+  plane engines (§7, "Engines the worker opens").
+
+**Non-goals of phase 1a+:**
+- Catch-up for the server's `scheduled_jobs:`. It stays a report.
+- Catch-up past `N` slots, or of slots before the first start.
+- Fan-in: an entry runs after one entry, not after several.
+- A chain across two schedule files or two workers.
+- A dependent that runs when its upstream failed. It is recorded as skipped, never run.
+- Row-level security for `jobs_rw`. Grants are per table, so `jobs_rw` can update a pipeline
+  run's row in `ingestion_runs`; the worker's own code only writes rows with `job_kind` set.
+  Holding that in the database needs policies for every role reading the table (`pipeline_rw`,
+  `corpus_ro`, `monitor`), and a role left out would read nothing, silently. That is left for a
+  later revision, decided with the database owner. The cheaper route, where that decision starts:
+  a `BEFORE UPDATE` trigger that refuses `jobs_rw` on a row with `job_kind IS NULL`, which holds it
+  in the database with no policy per reader role.
+- A schema change. corpus_0044 is the last one this work needs.
+
 ### 8. Places and events are items and entities (R8)
 
 A place or event is an item of a data type that owns its values and geometry **and** has one linked
@@ -904,3 +955,4 @@ This revision changed the design on the points below. Each row states the change
 | 18 | Keys refuse empty components and reserved characters; `validate` can flag single value rows | §6; §3 |
 | 19 | A derived event from a refused dataset gets no item; places sharing a name share one entity | open questions 10 and 11 |
 | 20 | Phase 1a as built: `DataJob` with `max_attempts` and `backoff_s`; a slot and run id in `JobRun`; the worker's own schedule; job rows marked by `job_kind` (corpus_0040) and left out by pipeline readers | §7 "Amendment, phase 1a as built" |
+| 21 | Phase 1a+ (proposed): an entry's `catch_up` runs missed slots, `after` runs one entry after another, `JobRun.outcome` writes per-unit outcomes, and a `jobs_rw` role holds the run records | §7 "Amendment, phase 1a+" |
