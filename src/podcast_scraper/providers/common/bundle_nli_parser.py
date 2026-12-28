@@ -19,15 +19,20 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any, Dict
+from typing import Any, Dict, Tuple
 
-from ...utils.json_parsing import loads_reply
+from ...utils.json_parsing import loads_reply_counted, read_stray_backslashes
+from .bundle_extract_parser import _salvage_leading_document, BundleExtractRead
 
 logger = logging.getLogger(__name__)
 
 
 class BundleNliParseError(Exception):
     """Raised when the bundled NLI response is unparsable as JSON."""
+
+
+#: What reading a bundled entailment reply took: the same two facts as a quote bundle's.
+BundleNliRead = BundleExtractRead
 
 
 def _strip_code_fences(content: str) -> str:
@@ -61,7 +66,17 @@ def parse_bundled_nli_response(
     content: str,
     expected_count: int,
 ) -> Dict[int, float]:
-    """Parse the bundled NLI response into ``{pair_idx: score}``.
+    """:func:`parse_bundled_nli_response_read` without what the read took."""
+    return parse_bundled_nli_response_read(content, expected_count)[0]
+
+
+def parse_bundled_nli_response_read(
+    content: str,
+    expected_count: int,
+) -> Tuple[Dict[int, float], BundleExtractRead]:
+    """Parse the bundled NLI response into ``{pair_idx: score}``, and say what the read took
+    (:data:`BundleNliRead`) for the caller holding the run's metrics. A complete document the
+    model kept writing after is read (``salvaged``), as for a quote bundle.
 
     Args:
         content: Raw model response text (may include code fences).
@@ -79,16 +94,26 @@ def parse_bundled_nli_response(
             staged per-pair NLI path for the whole batch.
     """
     if expected_count <= 0:
-        return {}
+        return {}, BundleExtractRead()
 
     text = _strip_code_fences(content)
     if not text:
         raise BundleNliParseError("empty content")
 
+    salvaged = False
     try:
-        obj = loads_reply(text)
+        obj, backslashes = loads_reply_counted(text)
     except json.JSONDecodeError as exc:
-        raise BundleNliParseError(f"invalid JSON: {exc}") from exc
+        backslashes = read_stray_backslashes(text)[1] if exc.doc != text else 0
+        leading = _salvage_leading_document(exc.doc, exc)
+        if leading is None:
+            raise BundleNliParseError(f"invalid JSON: {exc}") from exc
+        logger.warning(
+            "bundled NLI: recovered a complete JSON document with %d trailing char(s) "
+            "of extra output (raw_decode salvage)",
+            len(exc.doc) - exc.pos,
+        )
+        obj, salvaged = leading, True
 
     if not isinstance(obj, dict):
         raise BundleNliParseError(f"top-level must be an object, got {type(obj).__name__}")
@@ -113,4 +138,4 @@ def parse_bundled_nli_response(
             continue
         out[idx] = score
 
-    return out
+    return out, BundleExtractRead(salvaged=salvaged, backslashes_read=backslashes)

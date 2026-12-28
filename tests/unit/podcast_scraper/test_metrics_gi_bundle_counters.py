@@ -16,6 +16,7 @@ COUNTERS = (
     "gi_quote_bundle_json_invalid",
     "gi_entailment_bundle_json_invalid",
     "gi_quote_bundle_salvaged",
+    "gi_entailment_bundle_salvaged",
     "llm_reply_backslashes_read",
     "llm_structured_rerolls",
 )

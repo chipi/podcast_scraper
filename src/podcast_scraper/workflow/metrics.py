@@ -481,9 +481,10 @@ class Metrics:
     gi_quote_bundle_json_invalid: int = 0
     gi_entailment_bundle_json_invalid: int = 0
     # Bumped by the caller holding the run's metrics, from what the reply's read returned: a quote
-    # bundle recovered from text after its document; a reply whose stray backslashes were read as
-    # text (one per reply); a structured re-roll, another paid call.
+    # or entailment bundle recovered from text after its document; a reply whose stray backslashes
+    # were read as text (one per reply); a structured re-roll, another paid call.
     gi_quote_bundle_salvaged: int = 0
+    gi_entailment_bundle_salvaged: int = 0
     llm_reply_backslashes_read: int = 0
     llm_structured_rerolls: int = 0
 
@@ -2033,6 +2034,7 @@ class Metrics:
             "gi_quote_bundle_json_invalid": self.gi_quote_bundle_json_invalid,
             "gi_entailment_bundle_json_invalid": self.gi_entailment_bundle_json_invalid,
             "gi_quote_bundle_salvaged": self.gi_quote_bundle_salvaged,
+            "gi_entailment_bundle_salvaged": self.gi_entailment_bundle_salvaged,
             "llm_reply_backslashes_read": self.llm_reply_backslashes_read,
             "llm_structured_rerolls": self.llm_structured_rerolls,
             "total_episode_estimated_cost_usd": total_episode_estimated_cost_usd,
