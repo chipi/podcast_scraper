@@ -409,16 +409,25 @@ def read_connection(engine: Engine) -> Connection:
     return engine.connect().execution_options(isolation_level="AUTOCOMMIT")
 
 
-#: Rows a :func:`bulk_rows` FETCH takes: S6's 95,548 rows (26 MB) in 20 statements.
+#: Rows a :func:`bulk_rows` FETCH takes at most: S6's 95,548 rows (26 MB) in 20 statements.
 BULK_FETCH_ROWS = 5_000
+#: Bytes a :func:`bulk_rows` FETCH takes, about: S6's 1.3 MB a FETCH. ``item_insights`` rows of
+#: about 3.4 KB made 5,000 rows 17 MB, which a GIL-starved reader took past the 5 s timeout (the
+#: load gate, lock b57b836; 0.75 s to a fast reader on the rehearsal clone).
+BULK_FETCH_BYTES = 1_500_000
+#: Rows of the first FETCH, which measures the rows' width for the ones after it: under
+#: :data:`BULK_FETCH_BYTES` for rows of up to 75 KB.
+_FIRST_FETCH_ROWS = 20
 _BULK_CURSORS = itertools.count()
 
 
 def bulk_rows(
     conn: Connection, statement: Executable, *, rows_per_fetch: int = BULK_FETCH_ROWS
 ) -> list[tuple[Any, ...]]:
-    """``conn.execute(statement).all()`` as tuples, read in FETCHes of ``rows_per_fetch`` from a
-    cursor, so the ``statement_timeout`` limits each FETCH, not the whole transfer.
+    """``conn.execute(statement).all()`` as tuples, read in FETCHes from a cursor, so the
+    ``statement_timeout`` limits each FETCH, not the whole transfer. The first FETCH takes
+    :data:`_FIRST_FETCH_ROWS`; the rest about :data:`BULK_FETCH_BYTES` each, sized from its bytes
+    a row, and never more than ``rows_per_fetch``.
 
     One statement's time on the server includes sending its rows. A client that reads them slowly
     holds the server in ClientWrite: S6 (``intents.kg_item_nodes``, 26 MB) ran 115 ms on the server
@@ -446,17 +455,33 @@ def bulk_rows(
     # statement SQLAlchemy's own compiled text, whose values stay bound parameters.
     name = sql.Identifier(f"bulk_rows_{next(_BULK_CURSORS)}")
     declare = sql.SQL("DECLARE {} NO SCROLL CURSOR FOR ").format(name) + sql.SQL(compiled.string)
-    fetch = sql.SQL("FETCH FORWARD {} FROM {}").format(sql.Literal(int(rows_per_fetch)), name)
     rows: list[tuple[Any, ...]] = []
+    page = min(_FIRST_FETCH_ROWS, int(rows_per_fetch))
     with driver.transaction():
         conn.exec_driver_sql(declare.as_string(driver), compiled.params)
         with driver.cursor() as cursor:
+            first = True
             while True:
-                cursor.execute(fetch)
+                cursor.execute(sql.SQL("FETCH FORWARD {} FROM {}").format(sql.Literal(page), name))
+                if first:
+                    first = False
+                    page = _page_rows(cursor.pgresult, int(rows_per_fetch))
                 fetched = cursor.fetchall()
                 if not fetched:
                     return rows
                 rows.extend(tuple(row) for row in fetched)
+
+
+def _page_rows(result: Any, most: int) -> int:
+    """Rows a FETCH takes for about :data:`BULK_FETCH_BYTES`, from the bytes a row of ``result``
+    (the first FETCH's), at least 1 and at most ``most``."""
+    count = result.ntuples if result is not None else 0
+    if not count:
+        return most
+    width = sum(
+        len(result.get_value(r, c) or b"") for r in range(count) for c in range(result.nfields)
+    )
+    return max(1, min(most, BULK_FETCH_BYTES * count // max(1, width)))
 
 
 def read_with_retry(fn: Callable[[Engine], T], *, attempts: int = 3, backoff_s: float = 0.1) -> T:
