@@ -19,7 +19,7 @@ pytestmark = pytest.mark.unit
 
 
 def _athletic_crosspromo_transcript() -> tuple[str, list[dict]]:
-    """A Hard-Fork-shaped episode: Athletic cross-promo read by two non-recurring
+    """A Gossamer-Radio-shaped episode: Athletic cross-promo read by two non-recurring
     voices, then the real two-host conversation. Returns (text, segments)."""
     opening = (
         "Paul Tenorio: I'm Paul Tenorio. I cover soccer for The Athletic.\n"
@@ -115,7 +115,7 @@ def test_recurring_host_intro_is_not_excised() -> None:
     recur throughout must NOT be treated as a cross-promo."""
     text = (
         "Kevin Roose: I'm Kevin Roose.\n"
-        "Casey Newton: And I'm Casey Newton, and this is Hard Fork.\n"
+        "Casey Newton: And I'm Casey Newton, and this is Gossamer Radio.\n"
     )
     segments = [
         {"start": 0.0, "end": 4.0, "speaker": "SPEAKER_00", "text": "I'm Kevin Roose."},
@@ -123,7 +123,7 @@ def test_recurring_host_intro_is_not_excised() -> None:
             "start": 4.0,
             "end": 9.0,
             "speaker": "SPEAKER_01",
-            "text": "And I'm Casey Newton, and this is Hard Fork.",
+            "text": "And I'm Casey Newton, and this is Gossamer Radio.",
         },
     ]
     clock = 9.0

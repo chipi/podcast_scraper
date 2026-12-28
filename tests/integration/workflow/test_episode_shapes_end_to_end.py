@@ -119,7 +119,7 @@ SHAPES = [
             ("Mukami Wairaina", "SPEAKER_01", "guest", "The agritech funding gap is the story."),
             ("Nixon Kanali", "SPEAKER_02", "guest", "And the policy side moved with it."),
         ],
-        feed={"title": "Africa Tech Summit Podcast", "authors": ["Africa Tech Summit"]},
+        feed={"title": "Vantle Hour", "authors": ["Africa Tech Summit"]},
         expect_guests=["Mukami Wairaina", "Nixon Kanali"],
         forbid_speakers=["Africa Tech Summit"],
     ),

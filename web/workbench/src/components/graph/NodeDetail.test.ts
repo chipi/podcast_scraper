@@ -167,12 +167,12 @@ describe('NodeDetail', () => {
   it('renders the podcast view for a podcast id (real node or synthetic)', () => {
     const w = mountDetail({
       viewArtifact: artifactOf([]),
-      nodeId: 'g:podcast:planet-money',
+      nodeId: 'g:podcast:juniper-weekly',
       embedInRail: true,
     })
     expect(w.find('aside').exists()).toBe(true)
     expect(w.find('[data-testid="podcast-node-view"]').exists()).toBe(true)
-    expect(w.find('.node-detail-primary-title').text()).toBe('Planet Money')
+    expect(w.find('.node-detail-primary-title').text()).toBe('Juniper Weekly')
   })
 
   it('renders the panel with the node display name and type chip for a generic node', () => {

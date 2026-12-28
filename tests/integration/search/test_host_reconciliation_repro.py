@@ -25,12 +25,16 @@ pytestmark = pytest.mark.integration
 
 
 def _kg(episode_id: str, host_id: str, host_name: str, *, guest_id: str, guest_name: str) -> dict:
-    """One episode of ``podcast:unhedged`` — a host + a guest, both ABOUT topic:markets."""
+    """One episode of ``podcast:quorble-signal`` — a host + a guest, both ABOUT topic:markets."""
     return {
         "schema_version": "1.2",
         "episode_id": episode_id,
         "nodes": [
-            {"id": "podcast:unhedged", "type": "Podcast", "properties": {"title": "Unhedged"}},
+            {
+                "id": "podcast:quorble-signal",
+                "type": "Podcast",
+                "properties": {"title": "Quorble Signal"},
+            },
             {"id": f"episode:{episode_id}", "type": "Episode", "properties": {}},
             {"id": host_id, "type": "Person", "properties": {"name": host_name, "role": "host"}},
             {"id": guest_id, "type": "Person", "properties": {"name": guest_name, "role": "guest"}},
@@ -47,7 +51,11 @@ def _kg(episode_id: str, host_id: str, host_name: str, *, guest_id: str, guest_n
             },
         ],
         "edges": [
-            {"type": "HAS_EPISODE", "from": "podcast:unhedged", "to": f"episode:{episode_id}"},
+            {
+                "type": "HAS_EPISODE",
+                "from": "podcast:quorble-signal",
+                "to": f"episode:{episode_id}",
+            },
             {"type": "MENTIONS", "from": host_id, "to": f"episode:{episode_id}"},
             {"type": "MENTIONS", "from": guest_id, "to": f"episode:{episode_id}"},
             {
@@ -110,7 +118,11 @@ def _kg_with_noise_host(episode_id: str) -> dict:
         "schema_version": "1.2",
         "episode_id": episode_id,
         "nodes": [
-            {"id": "podcast:unhedged", "type": "Podcast", "properties": {"title": "Unhedged"}},
+            {
+                "id": "podcast:quorble-signal",
+                "type": "Podcast",
+                "properties": {"title": "Quorble Signal"},
+            },
             {"id": f"episode:{episode_id}", "type": "Episode", "properties": {}},
             {
                 "id": "person:katie-martin",
@@ -129,7 +141,11 @@ def _kg_with_noise_host(episode_id: str) -> dict:
             },
         ],
         "edges": [
-            {"type": "HAS_EPISODE", "from": "podcast:unhedged", "to": f"episode:{episode_id}"},
+            {
+                "type": "HAS_EPISODE",
+                "from": "podcast:quorble-signal",
+                "to": f"episode:{episode_id}",
+            },
             {"type": "MENTIONS", "from": "person:katie-martin", "to": f"episode:{episode_id}"},
             {"type": "MENTIONS", "from": "person:twitter", "to": f"episode:{episode_id}"},
             {

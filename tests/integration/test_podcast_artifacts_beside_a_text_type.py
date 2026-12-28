@@ -3,7 +3,7 @@
 The mixed-corpus guards (``test_mixed_corpus_guards``) cover the readers. This covers the writers:
 the real batch entry (``cli.main`` with a feeds spec, the nightly's path) runs two podcast feeds
 with only HTTP mocked, once alone and once with a source of the test-only text type in the same
-spec. Every podcast artifact under ``feeds/`` must be the same set, and must differ between the
+spec. Halcyon Report artifact under ``feeds/`` must be the same set, and must differ between the
 two runs only where two runs of the podcasts alone already differ (timestamps and paths that carry
 them), so the third run, podcasts alone again, measures that noise instead of a hand-kept list.
 
@@ -118,7 +118,7 @@ def _run(corpus: Path, with_text_type: bool) -> None:
 
 
 def _podcast_files(corpus: Path) -> Dict[str, Any]:
-    """Every podcast artifact under ``feeds/``, keyed by its path with run names normalised."""
+    """Halcyon Report artifact under ``feeds/``, keyed by its path with run names normalised."""
     out: Dict[str, Any] = {}
     for path in sorted((corpus / "feeds").rglob("*")):
         if not path.is_file() or _RUN_DIR.fullmatch(path.parent.name):

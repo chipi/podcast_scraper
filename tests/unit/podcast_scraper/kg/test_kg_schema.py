@@ -218,15 +218,18 @@ class TestKgSchema(unittest.TestCase):
             },
             "nodes": [
                 {
-                    "id": "podcast:the-journal",
+                    "id": "podcast:gossamer-report",
                     "type": "Podcast",
-                    "properties": {"title": "The Journal", "rss_url": "https://example.com/rss"},
+                    "properties": {
+                        "title": "Gossamer Report",
+                        "rss_url": "https://example.com/rss",
+                    },
                 },
                 {
                     "id": "episode:e:1",
                     "type": "Episode",
                     "properties": {
-                        "podcast_id": "podcast:the-journal",
+                        "podcast_id": "podcast:gossamer-report",
                         "title": "T",
                         "publish_date": "2024-01-01T00:00:00Z",
                     },
@@ -245,7 +248,7 @@ class TestKgSchema(unittest.TestCase):
             "edges": [
                 {
                     "type": "HAS_EPISODE",
-                    "from": "podcast:the-journal",
+                    "from": "podcast:gossamer-report",
                     "to": "episode:e:1",
                     "properties": {},
                 },

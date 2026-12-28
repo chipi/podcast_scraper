@@ -15,11 +15,11 @@ vi.mock('../../api/corpusLibraryApi', () => ({
 const feeds = {
   path: '/c',
   feeds: [
-    { feed_id: 'nyt-daily', source_id: 'podcast:nyt-daily', display_title: 'The Daily', episode_count: 2 },
+    { feed_id: 'nyt-daily', source_id: 'podcast:nyt-daily', display_title: 'Saffron Report', episode_count: 2 },
     {
       feed_id: 'other',
       source_id: 'podcast:other',
-      display_title: 'Planet Money',
+      display_title: 'Juniper Weekly',
       episode_count: 3,
       podcast_ns: {
         elements: [
@@ -44,14 +44,14 @@ describe('PodcastNodeView finds its show', () => {
   })
 
   it('by KG source id, which is not a slug of the title (GI 4.0 R3b)', async () => {
-    // "podcast:nyt-daily" matches no title slug ("thedaily"); the title match alone left it blank.
+    // "podcast:nyt-daily" matches no title slug ("saffronreport"); the title match alone left it blank.
     mount(PodcastNodeView, { props: { subjectIdOverride: 'k:podcast:nyt-daily' } })
     await flushPromises()
     expect(fetchCorpusEpisodes).toHaveBeenCalledWith('/c', { feedId: 'nyt-daily', limit: 500 })
   })
 
   it('by title for a title-based id, until R3b', async () => {
-    mount(PodcastNodeView, { props: { subjectIdOverride: 'g:podcast:planet-money' } })
+    mount(PodcastNodeView, { props: { subjectIdOverride: 'g:podcast:juniper-weekly' } })
     await flushPromises()
     expect(fetchCorpusEpisodes).toHaveBeenCalledWith('/c', { feedId: 'other', limit: 500 })
   })

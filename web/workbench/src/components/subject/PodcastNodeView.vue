@@ -35,7 +35,7 @@ const podcastId = computed(
   () => props.subjectIdOverride?.trim() || subject.graphNodeCyId?.trim() || '',
 )
 
-/** ``g:podcast:planet-money`` → ``planet money`` (display fallback). */
+/** ``g:podcast:juniper-weekly`` → ``juniper weekly`` (display fallback). */
 function showSlugLabel(id: string): string {
   return id
     .replace(/^(?:g:|k:|kg:)+/, '')

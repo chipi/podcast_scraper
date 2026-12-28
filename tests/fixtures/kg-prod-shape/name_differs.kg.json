@@ -143,7 +143,7 @@
         "name": "Ryan Knutson",
         "label": "Ryan Knutson",
         "role": "host",
-        "description": "Host of The Journal podcast, narrating the episode and interviewing guests."
+        "description": "Host of Gossamer Report podcast, narrating the episode and interviewing guests."
       }
     },
     {
@@ -177,11 +177,11 @@
       }
     },
     {
-      "id": "org:the-journal",
+      "id": "org:gossamer-report",
       "type": "Organization",
       "properties": {
-        "name": "The Journal",
-        "label": "The Journal",
+        "name": "Gossamer Report",
+        "label": "Gossamer Report",
         "role": "mentioned",
         "description": "The Wall Street Journal podcast that produced this episode on beef prices."
       }
@@ -301,7 +301,7 @@
       "properties": {}
     },
     {
-      "from": "org:the-journal",
+      "from": "org:gossamer-report",
       "to": "episode:244dd792-6508-11f1-9de8-43219ea6ca13",
       "type": "MENTIONS",
       "properties": {}

@@ -29,7 +29,7 @@ AUTHORS = ["Mark Galeotti"]
 _NAMED = """WEBVTT
 
 00:00:00.000 --> 00:00:09.000
-<v Mark>Welcome to In Moscow's Shadows. Today, the security services and the war.</v>
+<v Mark>Welcome to Marrow Notes. Today, the security services and the war.</v>
 
 00:00:09.000 --> 00:00:15.000
 <v Anna>Thanks, Mark. Glad to be here, this is something I think about a lot.</v>
@@ -47,7 +47,7 @@ def _episode() -> Any:
 
 
 def _feed(authors: List[str]) -> Any:
-    return models.RssFeed(title="In Moscow's Shadows", items=[], base_url="x", authors=authors)
+    return models.RssFeed(title="Marrow Notes", items=[], base_url="x", authors=authors)
 
 
 def test_a_transcription_job_has_a_feed_authors_field() -> None:

@@ -21,7 +21,7 @@ from podcast_scraper.workflow import episode_processor as ep
 VTT_WITH_VOICES = """WEBVTT
 
 00:00:00.000 --> 00:00:04.000
-<v Joe Wiesenthal>Hello and welcome to Odd Lots, I'm Joe Wiesenthal.
+<v Joe Wiesenthal>Hello and welcome to Pellet Weekly, I'm Joe Wiesenthal.
 
 00:00:04.000 --> 00:00:08.000
 <v Tracy Alloway>And I'm Tracy Alloway.
@@ -30,7 +30,7 @@ VTT_WITH_VOICES = """WEBVTT
 VTT_WITHOUT_VOICES = """WEBVTT
 
 00:00:00.000 --> 00:00:04.000
-Hello and welcome to Odd Lots.
+Hello and welcome to Pellet Weekly.
 """
 
 

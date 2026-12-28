@@ -115,7 +115,7 @@ def _ep(**over: Any) -> Dict[str, Any]:
     base = {
         "guid": "guid-abc",
         "title": "An Episode",
-        "feed_title": "Hard Fork",
+        "feed_title": "Gossamer Radio",
         "media_url": "https://cdn.example.com/ep1.mp3",
         "media_type": "audio/mpeg",
     }
@@ -315,11 +315,14 @@ class TestDryRun:
 
     def test_the_report_groups_by_feed(self) -> None:
         report = bf.plan_backfill(
-            [_ep(guid="a", feed_title="Hard Fork"), _ep(guid="b", feed_title="Planet Money")],
+            [
+                _ep(guid="a", feed_title="Gossamer Radio"),
+                _ep(guid="b", feed_title="Juniper Weekly"),
+            ],
             _FakeBackend(),
         )
         text = bf.format_dry_run(report)
-        assert "Hard Fork" in text and "Planet Money" in text
+        assert "Gossamer Radio" in text and "Juniper Weekly" in text
 
     def test_a_transcript_only_episode_is_skipped_and_counted(self) -> None:
         report = bf.plan_backfill(

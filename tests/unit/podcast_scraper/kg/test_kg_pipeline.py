@@ -407,17 +407,17 @@ class TestKgPipeline(unittest.TestCase):
         art = build_artifact(
             "ep:show",
             "t",
-            podcast_id="podcast:the-journal",
+            podcast_id="podcast:gossamer-report",
             episode_title="Ep",
         )
         validate_artifact(art, strict=True)
         podcasts = [n for n in art["nodes"] if n["type"] == "Podcast"]
         self.assertEqual(len(podcasts), 1)
-        self.assertEqual(podcasts[0]["id"], "podcast:the-journal")
-        self.assertEqual(podcasts[0]["properties"]["title"], "The Journal")
+        self.assertEqual(podcasts[0]["id"], "podcast:gossamer-report")
+        self.assertEqual(podcasts[0]["properties"]["title"], "Gossamer Report")
         has_ep = [e for e in art["edges"] if e["type"] == "HAS_EPISODE"]
         self.assertEqual(len(has_ep), 1)
-        self.assertEqual(has_ep[0]["from"], "podcast:the-journal")
+        self.assertEqual(has_ep[0]["from"], "podcast:gossamer-report")
         self.assertEqual(has_ep[0]["to"], "episode:ep:show")
 
     def test_v2_emission_skips_podcast_unknown_placeholder(self) -> None:

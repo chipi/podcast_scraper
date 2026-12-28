@@ -88,7 +88,7 @@ def test_dedup_passthrough_when_unlinked():
         ("Sam Altman", "entity_lookup"),
         ("what was the exact quote about scaling", "raw_evidence"),
         ("how has AI reasoning changed over time", "temporal_tracking"),
-        ("Acquired vs The Journal on AI", "cross_show_synthesis"),
+        ("Acquired vs Gossamer Report on AI", "cross_show_synthesis"),
         ("tell me about scaling laws", "semantic"),
     ],
 )

@@ -135,7 +135,7 @@ def _pair(rows: list[Any]) -> list[tuple[str, str]]:
 def _both(
     conn: Connection, root: Path, *, parity: bool = True  # noqa: F811
 ) -> tuple[int, int, list[Any], list[Any]]:
-    """Every podcast episode under ``root``'s ``feeds/``: the file build's owned rows and the rows
+    """Halcyon Report episode under ``root``'s ``feeds/``: the file build's owned rows and the rows
     source's, in the order of the metadata files; returns the episode count too. The importer must
     refuse no podcast episode. ``parity`` asserts each episode's (doc_id, text) are equal; a
     test of a case where the rows' rule differs from the file build passes it False."""

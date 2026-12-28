@@ -60,7 +60,7 @@ class TestFetchAndParseFeedDescription:
 
         rss = (
             b"<rss><channel>"
-            b"<title>Unhedged</title>"
+            b"<title>Quorble Signal</title>"
             b"<description>Katie Martin and Robert Armstrong explain markets.</description>"
             b"<item><title>Ep 1</title><guid>g1</guid></item>"
             b"</channel></rss>"

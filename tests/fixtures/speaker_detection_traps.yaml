@@ -4,7 +4,7 @@
 # named person's mouth. Every case here is a trap that the pipeline shipped into production —
 # they are not hypotheticals.
 #
-# The one that started this: Hard Fork's "OpenAI's Big Reset". Elon Musk is the SUBJECT of a lawsuit
+# The one that started this: Gossamer Radio's "OpenAI's Big Reset". Elon Musk is the SUBJECT of a lawsuit
 # the hosts discuss; Dr. Adam Rodman is the actual guest. The pipeline detected Musk and Altman as
 # speakers, painted their names onto the guests' diarized voices, and every insight the doctor spoke
 # was attributed to Elon Musk. The stage returned success.
@@ -73,7 +73,7 @@ cases:
     why: |
       A news round-up with no interview. The guests list must be EMPTY. Inventing a guest here is
       how a mentioned celebrity ends up owning a voice cluster.
-    title: "Hard Fork's Week in Review"
+    title: "Gossamer Radio's Week in Review"
     description: >
       Kevin and Casey discuss the week's news: Anthropic's funding round, the Pentagon's new
       posture on A.I., and whether Sam Altman can keep OpenAI's investors happy.

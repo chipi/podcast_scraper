@@ -489,20 +489,20 @@ def test_show_sources_give_each_show_kg_source_id_and_title() -> None:
     show's title and KG's source id (``_podcast_node_id`` of the feed id KG writes)."""
     g = FakeGraph(
         {
-            "podcast:the-daily": ("podcast", {"title": "The Daily"}),
+            "podcast:saffron-report": ("podcast", {"title": "Saffron Report"}),
             "episode:d1": ("episode", {"feed_id": "nyt-daily"}),
             "podcast:no-feed": ("podcast", {"name": "No Feed"}),
             "episode:n1": ("episode", {}),
         },
         [
-            ("podcast:the-daily", "episode:d1", "HAS_ITEM"),
+            ("podcast:saffron-report", "episode:d1", "HAS_ITEM"),
             ("podcast:no-feed", "episode:n1", "HAS_ITEM"),
         ],
     )
-    out = show_sources(g, ["podcast:the-daily", "podcast:no-feed", "feed-x"])
-    assert out["podcast:the-daily"] == {
+    out = show_sources(g, ["podcast:saffron-report", "podcast:no-feed", "feed-x"])
+    assert out["podcast:saffron-report"] == {
         "source_id": "podcast:nyt-daily",
-        "source_title": "The Daily",
+        "source_title": "Saffron Report",
     }
     # No feed id on its episodes: no source id (never one derived from the title).
     assert out["podcast:no-feed"] == {"source_id": None, "source_title": "No Feed"}

@@ -26,11 +26,11 @@ class TestPlanWindow:
     @pytest.mark.parametrize(
         "feed,median,expected",
         [
-            ("The a16z Show", 49, 28),
-            ("Dwarkesh Podcast", 85, 16),
-            ("The Pragmatic Engineer", 87, 16),
+            ("Halcyon Desk", 49, 28),
+            ("Brindle Radio", 85, 16),
+            ("Pellet Desk", 87, 16),
             ("Lenny's Podcast", 92, 15),
-            ("Ideas of India", 93, 15),
+            ("Brindle Notes", 93, 15),
             ("Latent Space", 75, 18),
         ],
     )

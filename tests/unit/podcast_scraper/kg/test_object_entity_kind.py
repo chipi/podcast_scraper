@@ -110,7 +110,7 @@ class TestTheProductionPollutionIsGone:
                     {"name": "Aaron Levie", "entity_kind": "person"},
                     {"name": "Box", "entity_kind": "company"},
                     {"name": "The Norman Conquest", "entity_kind": "event"},
-                    {"name": "Conversations with Tyler", "entity_kind": "podcast"},
+                    {"name": "Quorble Radio", "entity_kind": "podcast"},
                     {"name": "Machine Learning Street Talk", "entity_kind": "show"},
                     {"name": "Mystery Thing"},
                 ],
@@ -121,7 +121,7 @@ class TestTheProductionPollutionIsGone:
         assert by_kind["Aaron Levie"] == ENTITY_KIND_PERSON
         assert by_kind["Box"] == ENTITY_KIND_ORGANIZATION
         assert by_kind["The Norman Conquest"] == ENTITY_KIND_OBJECT
-        assert by_kind["Conversations with Tyler"] == ENTITY_KIND_OBJECT
+        assert by_kind["Quorble Radio"] == ENTITY_KIND_OBJECT
         assert by_kind["Machine Learning Street Talk"] == ENTITY_KIND_OBJECT
         assert by_kind["Mystery Thing"] == ENTITY_KIND_OBJECT
 

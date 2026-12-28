@@ -118,6 +118,6 @@ def test_an_all_stopword_label_does_not_collapse_into_one_bucket() -> None:
 def test_episode_ids_are_untouched() -> None:
     """``slugify_label`` mints episode and person ids too — canonicalising it globally would have
     reordered and stripped words from those. This is a separate function for that reason."""
-    raw = "The Rest Is History"
-    assert slugify_label(raw) == "the-rest-is-history"
+    raw = "Thistle Desk"
+    assert slugify_label(raw) == "thistle-desk"
     assert canonical_topic_slug(raw) != slugify_label(raw)

@@ -77,7 +77,7 @@ describe('cross-episode entity deduplication', () => {
       extraction: { model_version: 'v1' },
       nodes: [
         { id: 'kg:episode:aaa', type: 'ContentItem', properties: { title: 'Ep1' } },
-        { id: 'kg:entity:aaa:0', type: 'Entity', properties: { name: 'Planet Money', entity_kind: 'organization' } },
+        { id: 'kg:entity:aaa:0', type: 'Entity', properties: { name: 'Juniper Weekly', entity_kind: 'organization' } },
         { id: 'kg:entity:aaa:1', type: 'Entity', properties: { name: 'NPR', entity_kind: 'organization' } },
       ],
       edges: [
@@ -90,7 +90,7 @@ describe('cross-episode entity deduplication', () => {
       extraction: { model_version: 'v1' },
       nodes: [
         { id: 'kg:episode:bbb', type: 'ContentItem', properties: { title: 'Ep2' } },
-        { id: 'kg:entity:bbb:0', type: 'Entity', properties: { name: 'Planet Money', entity_kind: 'organization' } },
+        { id: 'kg:entity:bbb:0', type: 'Entity', properties: { name: 'Juniper Weekly', entity_kind: 'organization' } },
         { id: 'kg:entity:bbb:1', type: 'Entity', properties: { name: 'Alex Goldmark', entity_kind: 'person' } },
       ],
       edges: [
@@ -102,7 +102,7 @@ describe('cross-episode entity deduplication', () => {
     expect(merged).not.toBeNull()
 
     const planetMoneyNodes = (merged.data.nodes ?? []).filter(
-      (n) => n.type === 'Entity' && (n.properties as Record<string, unknown>)?.name === 'Planet Money',
+      (n) => n.type === 'Entity' && (n.properties as Record<string, unknown>)?.name === 'Juniper Weekly',
     )
     expect(planetMoneyNodes).toHaveLength(1)
 
@@ -156,7 +156,7 @@ describe('cross-episode entity deduplication', () => {
       extraction: { model_version: 'v1' },
       nodes: [
         { id: 'kg:episode:aaa', type: 'ContentItem', properties: { title: 'Ep1' } },
-        { id: 'e1', type: 'Entity', properties: { name: 'Planet Money' } },
+        { id: 'e1', type: 'Entity', properties: { name: 'Juniper Weekly' } },
       ],
       edges: [],
     })
@@ -165,7 +165,7 @@ describe('cross-episode entity deduplication', () => {
       extraction: { model_version: 'v1' },
       nodes: [
         { id: 'kg:episode:bbb', type: 'ContentItem', properties: { title: 'Ep2' } },
-        { id: 'e2', type: 'Entity', properties: { name: 'planet money' } },
+        { id: 'e2', type: 'Entity', properties: { name: 'juniper weekly' } },
       ],
       edges: [],
     })

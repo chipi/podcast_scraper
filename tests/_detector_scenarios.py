@@ -107,7 +107,7 @@ DETECTOR_SCENARIOS: Dict[str, DetectorScenario] = {
         ),
         clean_content="We talk about inflation and how the central bank responds to the crisis.",
         host_opening=(
-            "Hello and welcome to Planet Money. I'm your host Alexi, and my guest today is Brian."
+            "Hello and welcome to Juniper Weekly. I'm your host Alexi, and my guest today is Brian."
         ),
         guest_reply="Thank you very much for having me. Glad to be here.",
         guest_name="brian chesky",
@@ -115,7 +115,7 @@ DETECTOR_SCENARIOS: Dict[str, DetectorScenario] = {
         mentioned_name="brian chesky",
         mention="this week we discuss Brian Chesky's decision to restructure Airbnb",
         name_particles=(),
-        leading_junk=(("At Planet Money", "Planet Money"),),
+        leading_junk=(("At Juniper Weekly", "Juniper Weekly"),),
     ),
     "es": DetectorScenario(
         language="es",
@@ -125,7 +125,7 @@ DETECTOR_SCENARIOS: Dict[str, DetectorScenario] = {
         ),
         clean_content=("Hablamos de la inflación y de cómo el banco central responde a la crisis."),
         host_opening=(
-            "Hola y bienvenidos a Planet Money. Soy tu anfitrión Alexi, y mi invitado de hoy es "
+            "Hola y bienvenidos a Juniper Weekly. Soy tu anfitrión Alexi, y mi invitado de hoy es "
             "Brian."
         ),
         guest_reply="Muchas gracias por invitarme. Encantado de estar aquí.",
@@ -134,7 +134,7 @@ DETECTOR_SCENARIOS: Dict[str, DetectorScenario] = {
         mentioned_name="brian chesky",
         mention="esta semana analizamos la decisión de Brian Chesky de reestructurar Airbnb",
         name_particles=("de la Fuente",),
-        leading_junk=(("En Planet Money", "Planet Money"),),
+        leading_junk=(("En Juniper Weekly", "Juniper Weekly"),),
     ),
     "it": DetectorScenario(
         language="it",
@@ -144,8 +144,8 @@ DETECTOR_SCENARIOS: Dict[str, DetectorScenario] = {
         ),
         clean_content=("Parliamo dell'inflazione e di come la banca centrale risponde alla crisi."),
         host_opening=(
-            "Ciao e benvenuti a Planet Money. Sono il vostro conduttore Alexi, e il mio ospite di "
-            "oggi è Brian."
+            "Ciao e benvenuti a Juniper Weekly. Sono il vostro conduttore Alexi, e il mio ospite "
+            "di oggi è Brian."
         ),
         guest_reply="Grazie mille per l'invito. Felice di essere qui.",
         guest_name="brian chesky",
@@ -153,7 +153,7 @@ DETECTOR_SCENARIOS: Dict[str, DetectorScenario] = {
         mentioned_name="brian chesky",
         mention="questa settimana analizziamo la decisione di Brian Chesky",
         name_particles=("Da Vinci", "Di Stefano"),
-        leading_junk=(("Su Planet Money", "Planet Money"),),
+        leading_junk=(("Su Juniper Weekly", "Juniper Weekly"),),
     ),
     "fr": DetectorScenario(
         language="fr",
@@ -166,7 +166,7 @@ DETECTOR_SCENARIOS: Dict[str, DetectorScenario] = {
             "Nous parlons de l'inflation et de la réponse de la banque centrale à la crise."
         ),
         host_opening=(
-            "Bonjour et bienvenue dans Planet Money. Je suis votre hôte Alexi, et mon invité du "
+            "Bonjour et bienvenue dans Juniper Weekly. Je suis votre hôte Alexi, et mon invité du "
             "jour est Brian."
         ),
         guest_reply="Merci beaucoup de m'avoir invité. Ravi d'être là.",
@@ -175,7 +175,7 @@ DETECTOR_SCENARIOS: Dict[str, DetectorScenario] = {
         mentioned_name="brian chesky",
         mention="cette semaine nous analysons la décision de Brian Chesky",
         name_particles=("De Gaulle", "Le Pen", "Du Bois"),
-        leading_junk=(("Chez Planet Money", "Planet Money"),),
+        leading_junk=(("Chez Juniper Weekly", "Juniper Weekly"),),
     ),
     "de": DetectorScenario(
         language="de",
@@ -188,7 +188,7 @@ DETECTOR_SCENARIOS: Dict[str, DetectorScenario] = {
             "Wir sprechen über die Inflation und wie die Zentralbank auf die Krise reagiert."
         ),
         host_opening=(
-            "Hallo und willkommen bei Planet Money. Ich bin euer Gastgeber Alexi, und mein Gast "
+            "Hallo und willkommen bei Juniper Weekly. Ich bin euer Gastgeber Alexi, und mein Gast "
             "heute ist Brian."
         ),
         guest_reply="Vielen Dank für die Einladung. Freut mich, hier zu sein.",
@@ -200,7 +200,7 @@ DETECTOR_SCENARIOS: Dict[str, DetectorScenario] = {
         mentioned_name="brian chesky",
         mention="diese Woche sprechen wir über Brian Chesky und seine Entscheidung",
         name_particles=("von Neumann", "zu Guttenberg"),
-        leading_junk=(("Bei Planet Money", "Planet Money"),),
+        leading_junk=(("Bei Juniper Weekly", "Juniper Weekly"),),
     ),
     "pt": DetectorScenario(
         language="pt",
@@ -210,7 +210,7 @@ DETECTOR_SCENARIOS: Dict[str, DetectorScenario] = {
         ),
         clean_content="Falamos sobre a inflação e como o banco central responde à crise.",
         host_opening=(
-            "Olá e bem-vindos ao Planet Money. Eu sou o seu apresentador Alexi, e meu convidado "
+            "Olá e bem-vindos ao Juniper Weekly. Eu sou o seu apresentador Alexi, e meu convidado "
             "de hoje é Brian."
         ),
         guest_reply="Muito obrigado por me receber. É um prazer estar aqui.",
@@ -219,7 +219,7 @@ DETECTOR_SCENARIOS: Dict[str, DetectorScenario] = {
         mentioned_name="brian chesky",
         mention="esta semana analisamos a decisão de Brian Chesky",
         name_particles=("da Silva", "dos Santos"),
-        leading_junk=(("Em Planet Money", "Planet Money"),),
+        leading_junk=(("Em Juniper Weekly", "Juniper Weekly"),),
     ),
 }
 

@@ -96,7 +96,7 @@
         "name": "Katie Martin",
         "label": "Katie Martin",
         "role": "host",
-        "description": "Host of the Unhedged podcast, markets columnist at the Financial Times."
+        "description": "Host of the Quorble Signal podcast, markets columnist at the Financial Times."
       }
     },
     {
@@ -116,7 +116,7 @@
         "name": "Rob Armstrong",
         "label": "Rob Armstrong",
         "role": "mentioned",
-        "description": "Co-host of Unhedged, mentioned as being away."
+        "description": "Co-host of Quorble Signal, mentioned as being away."
       }
     },
     {
@@ -126,7 +126,7 @@
         "name": "Financial Times",
         "label": "Financial Times",
         "role": "mentioned",
-        "description": "Publisher of the Unhedged podcast and the host's employer."
+        "description": "Publisher of the Quorble Signal podcast and the host's employer."
       }
     },
     {
@@ -136,7 +136,7 @@
         "name": "Pushkin",
         "label": "Pushkin",
         "role": "mentioned",
-        "description": "Production company for the Unhedged podcast."
+        "description": "Production company for the Quorble Signal podcast."
       }
     },
     {

@@ -64,10 +64,10 @@ def _write_episode(corpus: Path, *, feed: str, guid: str, title: str, media_url:
 def corpus(tmp_path: Path, cdn: str) -> Path:
     root = tmp_path / "corpus"
     _write_episode(
-        root, feed="Hard Fork", guid="guid-1", title="Episode One", media_url=f"{cdn}/ep1.mp3"
+        root, feed="Gossamer Radio", guid="guid-1", title="Episode One", media_url=f"{cdn}/ep1.mp3"
     )
     _write_episode(
-        root, feed="Planet Money", guid="guid-2", title="Episode Two", media_url=f"{cdn}/ep2.mp3"
+        root, feed="Juniper Weekly", guid="guid-2", title="Episode Two", media_url=f"{cdn}/ep2.mp3"
     )
     return root
 
@@ -96,7 +96,7 @@ class TestDryRun:
         assert _run(corpus, archive, "--dry-run") == 0
         out = capsys.readouterr().out
         assert "dry-run" in out
-        assert "Hard Fork" in out and "Planet Money" in out
+        assert "Gossamer Radio" in out and "Juniper Weekly" in out
         # Nothing was written: the whole point of a preview.
         assert not archive.exists() or not any(archive.rglob("*.mp3"))
 
@@ -131,7 +131,7 @@ class TestRealRun:
     def test_a_transcript_only_episode_is_skipped_and_counted(
         self, corpus: Path, tmp_path: Path, cdn: str, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        meta = next(corpus.glob("feeds/Hard Fork/run_*/metadata/*.metadata.json"))
+        meta = next(corpus.glob("feeds/Gossamer Radio/run_*/metadata/*.metadata.json"))
         doc = json.loads(meta.read_text(encoding="utf-8"))
         doc["content"].update(transcript_source="direct_download", audio_relpath=None)
         meta.write_text(json.dumps(doc), encoding="utf-8")
@@ -175,7 +175,7 @@ class TestRealRun:
 
     def test_a_feed_selector_scopes_the_pass(self, corpus: Path, tmp_path: Path) -> None:
         archive = tmp_path / "archive"
-        assert _run(corpus, archive, "--feed", "Hard Fork") == 0
+        assert _run(corpus, archive, "--feed", "Gossamer Radio") == 0
         key1 = rel_key_for_guid("guid-1", ".mp3")
         key2 = rel_key_for_guid("guid-2", ".mp3")
         assert key1 is not None and key2 is not None
@@ -220,7 +220,7 @@ class TestHarvestAndSweep:
         original = b"ID3" + b"\x11" * 8192  # distinct from the CDN's _AUDIO — proves no re-download
         local = _write_episode_with_local_audio(
             root,
-            feed="Hard Fork",
+            feed="Gossamer Radio",
             guid="have",
             title="Local One",
             media_url=f"{cdn}/ep1.mp3",
@@ -246,7 +246,7 @@ class TestHarvestAndSweep:
         root = tmp_path / "corpus"
         local = _write_episode_with_local_audio(
             root,
-            feed="Hard Fork",
+            feed="Gossamer Radio",
             guid="have",
             title="Local One",
             media_url=f"{cdn}/ep1.mp3",

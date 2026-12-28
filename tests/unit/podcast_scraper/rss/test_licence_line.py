@@ -128,20 +128,20 @@ def test_f4_a_custom_licence_with_a_url_still_leads() -> None:
 def test_f5_terms_are_named_not_cut() -> None:
     """A radio-network show and a newspaper-published show: the holder, then where the terms
     are, never a sentence cut before its point."""
-    odd_lots = (
+    pellet_weekly = (
         "2026 iHeartMedia, Inc. © Any use of this intellectual property for text and data mining "
         "or computational analysis including as training material for artificial intelligence "
         "systems is strictly prohibited without express written consent from iHeartMedia"
     )
-    hard_fork = (
+    gossamer_radio = (
         "© 2022 THE NEW YORK TIMES COMPANY; The New York Times encourages the use of RSS feeds for "
         "personal use in a news reader or as part of a non-commercial blog, subject to your "
         "agreement to our Terms of Service."
     )
-    assert _line(f"<copyright>{odd_lots}</copyright>") == (
+    assert _line(f"<copyright>{pellet_weekly}</copyright>") == (
         "Copyright: 2026 iHeartMedia, Inc. — terms in the feed"
     )
-    assert _line(f"<copyright>{hard_fork}</copyright>") == (
+    assert _line(f"<copyright>{gossamer_radio}</copyright>") == (
         "Copyright: © 2022 THE NEW YORK TIMES COMPANY — terms in the feed"
     )
 

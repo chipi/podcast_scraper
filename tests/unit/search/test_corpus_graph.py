@@ -285,19 +285,22 @@ def test_reconcile_names_unnamed_host_from_sibling_episode():
     # Network feed: host named in 2 episodes, a bare SPEAKER_03 in a third.
     g = _graph_from(
         _kg_episode(
-            "podcast:unhedged",
+            "podcast:quorble-signal",
             "episode:u1",
             host_id="person:katie-martin",
             host_name="Katie Martin",
         ),
         _kg_episode(
-            "podcast:unhedged",
+            "podcast:quorble-signal",
             "episode:u2",
             host_id="person:katie-martin",
             host_name="Katie Martin",
         ),
         _kg_episode(
-            "podcast:unhedged", "episode:u3", host_id="person:speaker-03", host_name="SPEAKER_03"
+            "podcast:quorble-signal",
+            "episode:u3",
+            host_id="person:speaker-03",
+            host_name="SPEAKER_03",
         ),
     )
     g._reconcile_feed_hosts()
@@ -327,7 +330,7 @@ def test_reconcile_is_noop_without_flag(tmp_path):
     (corpus / "u1.kg.json").write_text(
         json.dumps(
             _kg_episode(
-                "podcast:unhedged",
+                "podcast:quorble-signal",
                 "episode:u1",
                 host_id="person:katie-martin",
                 host_name="Katie Martin",
@@ -337,7 +340,7 @@ def test_reconcile_is_noop_without_flag(tmp_path):
     (corpus / "u2.kg.json").write_text(
         json.dumps(
             _kg_episode(
-                "podcast:unhedged",
+                "podcast:quorble-signal",
                 "episode:u2",
                 host_id="person:katie-martin",
                 host_name="Katie Martin",
@@ -347,7 +350,7 @@ def test_reconcile_is_noop_without_flag(tmp_path):
     (corpus / "u3.kg.json").write_text(
         json.dumps(
             _kg_episode(
-                "podcast:unhedged",
+                "podcast:quorble-signal",
                 "episode:u3",
                 host_id="person:speaker-03",
                 host_name="SPEAKER_03",
@@ -390,22 +393,28 @@ def test_reconcile_merges_episode_scoped_unnamed_hosts_into_recurring_named_host
     # still merges both into the show's single recurring named host.
     g = _graph_from(
         _kg_episode(
-            "podcast:unhedged",
+            "podcast:quorble-signal",
             "episode:u1",
             host_id="person:katie-martin",
             host_name="Katie Martin",
         ),
         _kg_episode(
-            "podcast:unhedged",
+            "podcast:quorble-signal",
             "episode:u2",
             host_id="person:katie-martin",
             host_name="Katie Martin",
         ),
         _kg_episode(
-            "podcast:unhedged", "episode:u3", host_id="person:speaker-u3-03", host_name="SPEAKER_03"
+            "podcast:quorble-signal",
+            "episode:u3",
+            host_id="person:speaker-u3-03",
+            host_name="SPEAKER_03",
         ),
         _kg_episode(
-            "podcast:unhedged", "episode:u4", host_id="person:speaker-u4-03", host_name="SPEAKER_03"
+            "podcast:quorble-signal",
+            "episode:u4",
+            host_id="person:speaker-u4-03",
+            host_name="SPEAKER_03",
         ),
     )
     g._reconcile_feed_hosts()

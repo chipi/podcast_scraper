@@ -286,7 +286,7 @@ class TestWebVttSpeakerWrittenAsCueText:
     _TEXT_PREFIX = (
         "WEBVTT\n\n"
         "00:00:00.000 --> 00:00:04.000\n"
-        "Speaker 1: Hello, Odd Lots listeners. I am Joe Weisenthal.\n\n"
+        "Speaker 1: Hello, Pellet Weekly listeners. I am Joe Weisenthal.\n\n"
         "00:00:04.000 --> 00:00:07.000\n"
         "Speaker 2: And I am Tracy Alloway.\n"
     )
@@ -303,7 +303,7 @@ class TestWebVttSpeakerWrittenAsCueText:
 
         assert "Speaker 1:" not in plain
         assert "Speaker 2:" not in plain
-        assert plain.startswith("Hello, Odd Lots listeners.")
+        assert plain.startswith("Hello, Pellet Weekly listeners.")
 
     def test_a_voice_tag_still_wins_when_both_are_present(self) -> None:
         """Explicit markup beats a text convention."""
@@ -346,7 +346,7 @@ class TestWebVttSpeakerWrittenAsCueText:
         """The asymmetry itself, as a property."""
         srt = (
             "1\n00:00:00,000 --> 00:00:04,000\n"
-            "Speaker 1: Hello, Odd Lots listeners. I am Joe Weisenthal.\n\n"
+            "Speaker 1: Hello, Pellet Weekly listeners. I am Joe Weisenthal.\n\n"
             "2\n00:00:04,000 --> 00:00:07,000\n"
             "Speaker 2: And I am Tracy Alloway.\n"
         )

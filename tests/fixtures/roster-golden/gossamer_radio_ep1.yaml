@@ -13,14 +13,14 @@
 # open #1188 bug (an unnamed ad voice enters the corpus with a GUESTS_ON-shaped role), so
 # adding it here would make this seed non-green. Kept out per "do not encode the wrong value
 # as expected" (SCHEMA.md, honesty workflow).
-id: hard_fork_ep1
+id: gossamer_radio_ep1
 source: reconstructed_from_spec
-show: hard_fork
+show: gossamer_radio
 
 feed:
-  title: "Hard Fork"
+  title: "Gossamer Radio"
   description: >
-    Hard Fork is hosted by two of the most experienced technology journalists around,
+    Gossamer Radio is hosted by two of the most experienced technology journalists around,
     Kevin Roose and Casey Newton, exploring the rapidly changing world of tech.
   authors: ["The New York Times"]
 expected_hosts_from_feed: ["Kevin Roose", "Casey Newton"]
@@ -59,7 +59,7 @@ voice_texts:
     And I'm Amy Lawrence. I cover college football for The Athletic. Check out our new app
     before we get into today's episode.
   HOST_A: >-
-    Welcome to Hard Fork. I'm Kevin Roose, a tech reporter at the New York Times. Later in
+    Welcome to Gossamer Radio. I'm Kevin Roose, a tech reporter at the New York Times. Later in
     the show, my guest today is Dr. Adam Rodman, who returns to discuss AI in medicine.
     Thanks so much everyone, that's the show for this week.
   HOST_B: >-

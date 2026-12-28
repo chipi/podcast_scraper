@@ -32,7 +32,7 @@ def _topic(nid: str, label: str) -> dict:
 
 
 _METADATA = {
-    "feed": {"title": "Planet Money", "language": "en"},
+    "feed": {"title": "Juniper Weekly", "language": "en"},
     "episode": {
         "title": "A pro-worker experiment",
         "published_date": "2026-04-08T07:00:00+00:00",
@@ -69,7 +69,7 @@ def test_basic_and_summary_come_from_metadata() -> None:
     )
     assert d["basic"] == {
         "title": "A pro-worker experiment",
-        "show": "Planet Money",
+        "show": "Juniper Weekly",
         "published_date": "2026-04-08T07:00:00+00:00",
         "duration_seconds": 1541,
         "language": "en",

@@ -175,14 +175,14 @@ def test_a_voice_the_show_cannot_name_carries_the_whole_shows_note_in_a_scope_of
 
 def _on_show(doc: Dict[str, Any], show: str, title: str) -> Dict[str, Any]:
     """``doc`` (an episode of the fixture's own show) as an episode of another show."""
-    moved: Dict[str, Any] = json.loads(json.dumps(doc).replace("podcast:unhedged", show))
+    moved: Dict[str, Any] = json.loads(json.dumps(doc).replace("podcast:quorble-signal", show))
     for node in moved["nodes"]:
         if node["id"] == show:
             node["properties"]["title"] = title
     return moved
 
 
-def _unhedged_voice() -> Dict[str, Dict[str, Any]]:
+def _quorble_signal_voice() -> Dict[str, Dict[str, Any]]:
     """Two episodes of a public show whose host voice no episode names: the show's note."""
     return {
         "u3": kg_as_v3(
@@ -205,8 +205,8 @@ def test_a_shows_note_is_not_put_on_another_shows_voice_after_it_is_unpublished(
     them. Built while that show was public, they carry its note on ``person:speaker-03``. After the
     unpublish a listener's graph of another show's episode holds that id too, and the note named
     the show in review on it."""
-    facts = host_facts_of(list(_unhedged_voice().values()), {}, None)
-    assert "Unhedged" in facts.notes["person:speaker-03"]
+    facts = host_facts_of(list(_quorble_signal_voice().values()), {}, None)
+    assert "Quorble Signal" in facts.notes["person:speaker-03"]
 
     scoped = assemble(
         [_another_shows_voice()],
@@ -224,10 +224,10 @@ def test_a_shows_note_is_not_put_on_another_shows_voice_after_it_is_unpublished(
 def test_a_voice_two_public_shows_share_carries_neither_shows_note() -> None:
     """The whole build leaves a voice that spans shows alone (``_reconcile_feed_hosts``). Facts
     stored before the second show's episode arrived put the first show's note on it."""
-    facts = host_facts_of(list(_unhedged_voice().values()), {}, None)
+    facts = host_facts_of(list(_quorble_signal_voice().values()), {}, None)
 
     scoped = assemble(
-        [_unhedged_voice()["u3"], _another_shows_voice()],
+        [_quorble_signal_voice()["u3"], _another_shows_voice()],
         [],
         identity_map=None,
         people=None,
@@ -256,11 +256,11 @@ def test_a_stored_row_without_the_voices_shows_applies_no_voice_note_or_merge() 
     cannot be placed, so none is applied; a named host's merge and every role still are."""
     from podcast_scraper.search.scoped_graph import host_facts_of_value, host_facts_value
 
-    value = host_facts_value(host_facts_of(list(_unhedged_voice().values()), {}, None))
+    value = host_facts_value(host_facts_of(list(_quorble_signal_voice().values()), {}, None))
     value.pop("shows")
     facts = host_facts_of_value({"facts": value})
 
-    scoped = _scoped_of([_unhedged_voice()["u3"]], facts)
+    scoped = _scoped_of([_quorble_signal_voice()["u3"]], facts)
 
     assert not scoped._nodes["person:speaker-03"].payload.get("recurring_host_note")
 
