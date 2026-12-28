@@ -27,6 +27,14 @@ Three terms used below:
 - **The migrating role's URL for the trial copy** in `PODCAST_DATABASE_URL`. The `db` commands read
   it.
 
+> **Warning: the compose stack upgrades its database when it starts.** If you run
+> `compose/docker-compose.stack.yml`, its one-shot `db-migrate` service runs
+> `db upgrade --plane player` on every `docker compose up`, before `api` starts. Once the stack's
+> api image is built from `NEW`, the next `up` brings `shared`, `corpus`, the kernel and your
+> modules to `NEW`'s heads, with no prompt and no listing first. Some of those revisions cannot be
+> undone. Do steps 1 to 6 before you start the stack on a `NEW` image, and point a trial stack at
+> the trial copy, not at your real database.
+
 ## Steps
 
 1. **Read what changed for extensions.**
