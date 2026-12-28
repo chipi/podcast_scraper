@@ -116,23 +116,25 @@ def _load_pegasus_without_fake_warning(
     # Prepare kwargs for from_pretrained
     # Security: trust_remote_code=False by default (Issue #379)
     # Pegasus models don't have safetensors files, so disable safetensors (like LED models)
-    tokenizer_kwargs = {
+    # Any, not the inferred dict[str, bool]: transformers 5.27 types from_pretrained's keywords
+    # (cache_dir, revision, config, ...), and a dict of bools is checked against each of them.
+    tokenizer_kwargs: Dict[str, Any] = {
         "local_files_only": local_files_only,
         "trust_remote_code": False,  # Security: don't execute remote code
         "use_safetensors": False,  # Pegasus doesn't have safetensors files
     }
-    model_kwargs = {
+    model_kwargs: Dict[str, Any] = {
         "local_files_only": local_files_only,
         "output_loading_info": True,  # Get loading info to validate
         "trust_remote_code": False,  # Security: don't execute remote code
         "use_safetensors": False,  # Pegasus doesn't have safetensors files
     }
     if cache_dir:
-        tokenizer_kwargs["cache_dir"] = cache_dir  # type: ignore[assignment]
-        model_kwargs["cache_dir"] = cache_dir  # type: ignore[assignment]
+        tokenizer_kwargs["cache_dir"] = cache_dir
+        model_kwargs["cache_dir"] = cache_dir
     if revision:
-        tokenizer_kwargs["revision"] = revision  # type: ignore[assignment]
-        model_kwargs["revision"] = revision  # type: ignore[assignment]
+        tokenizer_kwargs["revision"] = revision
+        model_kwargs["revision"] = revision
 
     # Load with silenced warnings
     with _silence_hf_load_noise():
