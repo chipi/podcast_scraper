@@ -589,6 +589,58 @@ def _turn_starts_from(contract: List[TranscriptSegment]) -> frozenset[int]:
     return frozenset(starts)
 
 
+def _kept_start(entry: Any) -> Optional[float]:
+    """An entry's start in seconds when :func:`_timeline_of_entries` keeps it, else ``None``."""
+    if not isinstance(entry, dict) or not isinstance(entry.get("text"), str):
+        return None
+    try:
+        start, end = float(entry["start"]), float(entry["end"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not (math.isfinite(start) and math.isfinite(end)):
+        return None
+    if start < 0 or end < 0:
+        raise ValueError("a segment time is negative")
+    return start
+
+
+def _voice(entry: Any) -> Optional[Tuple[str, str]]:
+    """Who a kept entry shows as, for comparing turns. An unidentified voice is compared by the
+    voice that numbers it, so a window needs no episode-wide numbering."""
+    kind, speaker = read_hooks.segment_speaker(entry)
+    if kind == KIND_UNIDENTIFIED:
+        return KIND_UNIDENTIFIED, _voice_key(entry)
+    return ("", speaker) if speaker else None
+
+
+def voiced(entry: Any) -> bool:
+    """Whether a turn can start or end at ``entry``: the windowed read passes the last voiced
+    entry before its window to :func:`turn_starts_in_window`."""
+    return _kept_start(entry) is not None and _voice(entry) is not None
+
+
+def turn_starts_in_window(entries: Sequence[Any], speaker_before: Optional[Any]) -> frozenset[int]:
+    """The turn starts :func:`_timeline_of_entries` finds among ``entries``, a clip window's
+    segments in any order, given ``speaker_before``, the last :func:`voiced` entry before the
+    window (``None``, or an entry that is not voiced, when there is none). For every start inside
+    the window it is what the whole list gives (batch 5 row 4: a clip reads its window, not the
+    transcript). Raises ``ValueError`` on a negative time, which the whole list refuses too.
+
+    Not covered: a named speaker shown with exactly an unidentified voice's label ("Unidentified
+    speaker 2"); the whole list compares those as text, this as different voices."""
+    prev = _voice(speaker_before) if voiced(speaker_before) else None
+    kept = [(start, entry) for entry in entries if (start := _kept_start(entry)) is not None]
+    kept.sort(key=lambda pair: pair[0])
+    starts: set[int] = set()
+    for start, entry in kept:
+        voice = _voice(entry)
+        if voice is not None and prev is not None and voice != prev:
+            starts.add(_ms(start))
+        if voice is not None:
+            prev = voice
+    return frozenset(starts)
+
+
 def episode_timeline(
     root: Path, row: CatalogEpisodeRow
 ) -> Tuple[Optional[List[Segment]], List[Tuple[int, int]], frozenset[int]]:
