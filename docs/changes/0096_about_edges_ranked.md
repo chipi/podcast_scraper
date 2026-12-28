@@ -318,9 +318,92 @@ the 50 topics' four counts, and the null `confidence` count among scorable insig
 §8 has no Verdict yet, so no outcome file exists and the real apply, the undo and the re-apply were not run (the outcome
 hook refuses an apply of a migration with no shipped outcome; that refusal was not tried). Next: step 8's review.
 
+### The clone drill
+
+Dated: 2026-12-28T13:10Z (`date -u`). On `pub0096`, tree 3aa9ec9b6, the outcome above in place. Writes as `migrator`
+(`PODCAST_DATABASE_MIGRATOR_URL` `postgresql+psycopg://migrator@127.0.0.1:33400/pub0096`, password from libpq's pgpass by
+path), reads as `corpus_ro`.
+
+- Apply: `python -m podcast_scraper.cli upgrade run --database --to 2.8.46 --yes`, 11:57Z to 12:21Z, exit 0,
+  `[apply] run 160: ok, 1730735 receipt(s), 3948 item(s)`.
+- Undo: `upgrade undo --migration 0096_about_edges_ranked --yes`, 12:23Z to 12:35Z, exit 0,
+  `[undo] run 161: ok, 1730735 receipt(s), 3948 item(s)`.
+- Re-apply: the same `upgrade run` as the apply, 12:37Z to 13:09Z, exit 0, `[apply] run 162: ok, 1730735 receipt(s), 3948 item(s)`.
+- A further `upgrade run --database --to 2.8.46 --yes`, 13:09Z, exit 0: `Up to date - no pending migration on rows.`
+  (it wrote nothing; no new run).
+
+Post-apply reads, after run 160 (`a45b.sql` with `psql -A`, `digests.sql`, and a query of the counts below; eval-data
+06091a60). After run 162 only the count query was read again, and gave the same figures:
+
+| Read | Expected (§4) | Measured | |
+| --- | ---: | ---: | --- |
+| ABOUT rows | 357,776 | 357,776 | pass |
+| with a `confidence` | 325,838 | 325,838 | pass |
+| NULL `confidence` | 31,938 | 31,938 | pass |
+| insights with no ABOUT edge | 6,051 | 6,051 | pass |
+| per insight median / p90 / max | 2 / 2 / 10 | 2 / 2 / 10 | pass |
+| NULL-confidence edges of insights with a stored vector (`topic_vector_missing`) | 650 | 650 | pass |
+| NULL-confidence edges of insights with no stored vector (`no_vector`) | 31,288 | 31,288 | pass |
+| `confidence` under 0.25 | 0 | 0 | pass |
+| 50 topics, four counts, topic by topic (`result_0096_g95.json`) | equal | 0 of 50 differ | pass |
+| 50 topics, medians: insights / shares_insight / perspectives / arc weeks | 7 / 3.5 / 1 / 1 | 7 / 3.5 / 1 / 1 | pass |
+| 50 topics: insights in total; with 2 or more perspectives; arc empty | 390; 20; 2 | 390; 20; 2 | pass |
+| `MENTIONS_*`, `insights`, `evidence`, `insight_support`, `embeddings` digests | equal to before | equal | pass |
+| stored shares_insight equals the recompute after the projections build | equal | not measured | NOT MEASURED |
+
+The projections build (`db build-projections`) runs as `pipeline_rw`, whose credential this drill was not given, so it
+was not run; the published build's stored shares_insight rows are the before ones (0 of 50 equal the new recompute).
+Not predicted by §4, measured: 3,076 insights hold 10 edges.
+
+After the undo (run 161): ABOUT rows 1,762,673, none with a `confidence`, median / p90 / max 10 / 10 / 10, 255 with none;
+`a45b.sql` output byte-equal to the output before the apply (`cmp`) and to eval-data's `a45b_pub0096_before.txt`;
+`digests.sql` equal to before. `pub0096` is left with 0096 applied (run 162).
+
 ## 8. Verdict
 
-_TODO_
+Dated: 2026-12-28T11:53:54Z
+
+**The builder's verdict (Database).** The gate on `pub0096` at d016fbfbb (§7: rolled back, clean tree,
+`computed_class: full`, `gating_moves` {}, verify ok) measured every number §4 predicted, g95 column and
+20:22Z amendment, with a difference of 0: insights ranked 173,603, `insight_mentions` rows deleted 1,404,897,
+`confidence` set 325,838, insights emptied 5,796, `no_vector` 3,154, `topic_vector_missing` 65, receipts
+1,730,735. ABOUT rows after (357,776) and insights with no ABOUT edge (6,051) are derived from pre-counts, not
+read after an apply. The median / p90 / max, the NULL `confidence` count, the 650 edges and the 50 topics' four
+counts were not read. They are read on the clone's real apply (C4), and the undo and a second apply (C5)
+are run there too. This verdict is GO WITH CONDITIONS: nothing here is a miss against §4, and the unread rows
+are conditions, not assumed passes.
+
+Review budget: minutes 10, tokens 150000
+
+A fresh sonnet agent launched by the public session ran the review below at 3aa9ec9b6 and ran nothing.
+
+```text
+STEP 8 REVIEW, 0096_about_edges_ranked
+INPUTS READ: 0096_about_edges_ranked.md (all 358 lines); 0096_about_edges_ranked.gate.json (all keys; the plan array only its head); `CORPUS_CHANGE_HOWTO.md` Step 8 (lines 178-201) and the checklist and acceptance criteria (lines 264-343); `CORPUS_CHANGE_METHOD.md` 4a (line 188); 0093's two step-8 blocks (lines 860-990) as the model. For the module and its test, only the ls-files listing, git log --stat, a grep of the migration's counter and verify lines, and a count of 16 test functions. Not read: the migration body, the test bodies, the plan array, the registry and `CORPUS_UPGRADE.md` edits, eval-data (result_0096_g95.json, stale96.py), pub0096 itself, any ci-fast log.
+1. The gate's counts equal §4's g95 column and the amendment: ranked 173,603, deleted 1,404,897, confidence set 325,838, emptied 5,796, no_vector 3,154, topic_vector_missing 65, rows_changed 1,730,735 (all insight_mentions). gating_moves is {}, verify.ok is true, kept equals confidence_set. Matches.
+2. 0095 before 0096 on pub0096: the gate's applied_before ends with 0094 then 0095. Matches on the applied set. Run 157 is in the record text only.
+3. Gate code dirty false at d016fbfbb, digest 8046ce9ae95a. The migration has no commit after 7010bd910, but the digest was not compared on the landing tree. This is the same C2 gap 0093 had.
+4. The 650-edge topic_vector_missing count is not in the gate: §7 line 314 says it was not read after an apply. The edges are untouched by construction, since rows_changed is deletes plus confidence updates only. Not evidenced.
+5. Rows after (357,776) and insights with no edge (6,051) are derived from a pre-count minus the gate's deletes, and the record says so. The post-apply read is not evidenced.
+6. §4 tolerances with no evidence: per-insight median/p90/max 2/2/10, NULL confidence on 31,938 edges, the 50 topics' four counts, and stored shares_insight equal to the recompute after the projections build. §7 says none was read.
+7. Standing checks (HOWTO 298-301) not run: the undo on the clone, a second apply writing nothing, and make ci-fast on the committed tree. Undo and second apply are tested only on the repo's test database.
+8. §8 held only its placeholder: no builder verdict yet (HOWTO line 288 puts step 8 after it), and no Review budget line.
+9. §5's mutants and red-then-green are stated; the test file was not re-read. 16 tests agrees with §6's 16 passed.
+10. Not covered is thinner than covered: it omits the clone undo, the second apply, ci-fast, median/p90/max, the per-topic counts, the projections build and the rung-4 consensus re-run. Does not meet the at-least-as-detailed rule.
+11. Fintel's 1.81 edges per insight, the 25,893 delta, the 255 no-edge insights and 0085's 20 edges are attributed to their sources and not measured here. The kg_topic stale check was not recomputed independently, as the amendment says.
+REQUIRED BEFORE GO: none the method demands now beyond the builder's §8 verdict before the outcome is built. Conditions: C1 the builder's §8 verdict with a Review budget line, then build_outcome. C2 make ci-fast green on the landing tree, the 16 tests among the passes. C3 the gate's digest compared on the landing tree 3aa9ec9b6, or the gate re-run there. C4 the clone apply on pub0096 with the post-apply read, against §4 as written: rows after, insights with no edge, median/p90/max, NULL confidence 31,938, the 650 edges, the 50 topics' four counts. C5 the clone undo (receipts back, a45b.sql equal to its before output) and the second apply writing nothing, both recorded. C6 Not covered extended with item 10's list.
+ON THE TWO OPEN ITEMS: 650-edge count: not required before GO; C4's post-apply read covers it. Per-topic counts: not required before GO, but required before step 9 and prod (§4 lines 169-170), read after a real apply and the projections build on the clone, so they are C4.
+VERDICT: GO WITH CONDITIONS  Every gate number equals §4 and the amendment and the gate is clean at d016fbfbb, but the clone undo, second apply, ci-fast, digest on the landing tree and the post-apply tolerances are not evidenced, and §8 holds no builder verdict.
+```
+
+Verdict: GO WITH CONDITIONS, outcome dd275d33517e5a77ba98bb8ad9f9dfdea3e5d303587e06efbb2b82893d5935aa.
+
+- **C1** this verdict: met.
+- **C2** make ci-fast green on the landing tree, with the 16 tests among the passes: open.
+- **C3** the gate's code digest on the landing tree 3aa9ec9b6: met. `outcome_hook.migration_digest` of the migration at 3aa9ec9b6 is `8046ce9ae95a52809460c6d06c0f269812274881c9a164eb7fec5eca35fe3e37`, equal to the gate report's `code_digest`.
+- **C4** the clone apply with the post-apply reads: met, but for stored shares_insight against the recompute after the projections build, not measured (no pipeline_rw credential). Run 160, 1,730,735 receipts; every post-apply read equals §4 as written (§7, "The clone drill").
+- **C5** the clone undo and second apply: met. Undo run 161, 1,730,735 receipts; ABOUT rows back to 1,762,673 and a45b.sql byte-equal to its before output; re-apply run 162, 1,730,735 receipts; the next apply says "Up to date - no pending migration on rows." (§7, "The clone drill").
+- **C6** Not covered extended: met.
 
 ## 9. Operator review
 
@@ -356,3 +439,10 @@ _TODO_
   entity's `item_nodes` row; the index embeds the item's first node of a canonical group, which
   differs for an edge to a non-canonical member only.
 - The search index and other derived surfaces (above).
+- Added by the step-8 review (item 10), each with where it is read or why it is not:
+  - the clone undo and the second apply: read in §7's clone drill (C5), on `pub0096` only;
+  - `make ci-fast` on the landing tree: C2, not run by the builder here;
+  - the per-insight median / p90 / max, the NULL `confidence` count and the 650 `topic_vector_missing` edges: read after the real apply in §7's clone drill (C4);
+  - the 50 topics' four counts: read in §7's clone drill (C4). Stored shares_insight against the recompute after the projections build: not measured, the build needs `pipeline_rw`;
+  - the topic consensus re-run (rung 4): separate from 0096, not run;
+  - the review ran from files only and did not read the migration body, the test bodies, the plan array, eval-data or `pub0096`.
