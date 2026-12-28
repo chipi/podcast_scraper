@@ -527,6 +527,14 @@ data_jobs:
   pipeline database is not configured or not reachable.
 - **Retries.** A failed attempt is retried up to the job's `max_attempts`, `backoff_s` seconds
   later, on a timer of its own, so the schedule's next slot is not held.
+- **Failure event.** Every attempt that ends `failed` logs one `data_job.failed` event (the
+  `podcast_scraper.events` logger, as the other events) with `entry`, `kind`, `slot_at`,
+  `attempt`, `max_attempts`, `trigger` (`schedule` or `hand`), `run_id` (the row's
+  `natural_id`), `error_type` and `final`. `final` is true when no retry follows, so alert on
+  `final: true`. The error's message is not in the event, only in the row (`jobs list`): it is
+  the job's own text and may carry its data.
+- **Time zone.** Cron expressions are read in `PODCAST_SCHEDULER_TZ`, else `TZ`, else UTC, as
+  for the server's schedules. Slots in row ids, summaries and events are always UTC.
 - **One worker per schedule per database.** Run exactly one worker for a schedule against a
   database. The start sweep matches rows by entry name only, so a second worker started with the
   same schedule marks the first worker's live attempts `stale`; the first worker's job keeps

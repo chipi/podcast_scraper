@@ -70,6 +70,27 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _emit_failed(
+    run_id: str, summary: Mapping[str, Any], trigger: Optional[str], error_type: str, *, final: bool
+) -> None:
+    """``data_job.failed`` for an attempt that ended ``failed``; ``final`` when no retry follows.
+    The error's message is the row's only: it is the job's text, and may carry its data."""
+    from podcast_scraper.obs.events import emit_event
+
+    emit_event(
+        "data_job.failed",
+        entry=summary["entry"],
+        kind=summary["job_kind"],
+        slot_at=summary["slot"],
+        attempt=summary["attempt"],
+        max_attempts=summary["max_attempts"],
+        final=final,
+        trigger=trigger or "schedule",
+        run_id=run_id,
+        error_type=error_type,
+    )
+
+
 class JobsWorker:
     """One worker over one schedule file. ``start`` refuses (``WorkerRefused``) rather than run
     nothing; ``stop(signalled=True)`` marks the in-flight attempts before the scheduler stops."""
@@ -322,7 +343,10 @@ class JobsWorker:
                 self._engine, run_id, job_runs.FAILED, {"error": error, "counts": counts}
             )
             outcome = job_runs.FAILED if closed else job_runs.STALE
-            if closed and retry and attempt < job.max_attempts:
+            retries = closed and retry and attempt < job.max_attempts
+            if closed:
+                _emit_failed(run_id, summary, trigger, type(exc).__name__, final=not retries)
+            if retries:
                 self._retry_later(name, kind, slot, attempt + 1, job.backoff_s)
         else:
             closed = job_runs.end_attempt(
