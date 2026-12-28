@@ -1013,7 +1013,7 @@ jobs:
   test-integration:
     runs-on: ubuntu-24.04
     # Large ml-models artifact + full integration suite; align headroom with preload growth.
-    timeout-minutes: 45
+    timeout-minutes: 60  # 2026-12-28: run 52274780325 reached 99% at 45 min on a runner ~40% slower than 9f5192c49's (30.5 min)
     # ``test-unit`` added for fail-fast: don't run expensive integration on Python
     # unit-test failures. Path-A python gate skips this for viewer-only PRs.
     needs: [detect-changes, preload-ml-models, test-unit]
@@ -1325,7 +1325,7 @@ jobs:
   test-e2e-fast:
     runs-on: ubuntu-24.04
     # After preload: large ml-models artifact restore + pip + ffmpeg + pytest; keep headroom vs preload duration.
-    timeout-minutes: 45
+    timeout-minutes: 60  # same artifact and pip path as test-integration
     # ``test-unit`` added for fail-fast (don't run e2e on Python unit
     # failures). Path-A python gate skips this for viewer-only PRs.
     needs: [detect-changes, preload-ml-models, test-unit]
