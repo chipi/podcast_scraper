@@ -477,7 +477,7 @@ An extension's data jobs (`Extension.data_jobs`) run in a worker process, not in
 worker mounts no route and binds no port, so it runs beside a server in either posture.
 
 ```bash
-podcast_scraper jobs run --schedule jobs.yaml --corpus-root /path/to/corpus
+python -m podcast_scraper.cli jobs run --schedule jobs.yaml --corpus-root /path/to/corpus
 ```
 
 The schedule is the worker's own file. The server never reads it, and the worker never reads
@@ -501,9 +501,24 @@ data_jobs:
   read pipeline runs only.
 - **Retries.** A failed attempt is retried up to the job's `max_attempts`, `backoff_s` seconds
   later, on a timer of its own, so the schedule's next slot is not held.
+- **One worker per schedule per database.** Run exactly one worker for a schedule against a
+  database. The start sweep matches rows by entry name only, so a second worker started with the
+  same schedule marks the first worker's live attempts `stale`; the first worker's job keeps
+  running, and its end is not recorded. Two workers share nothing beyond the claim on each
+  attempt's id.
 - **Restart and stop.** At start the worker marks `stale` the rows its own entries left
   `running`. On SIGTERM or SIGINT it marks its in-flight rows `stale` before it stops, and exits
   with 143 after SIGTERM.
+- **What a restart loses.** A restart does not run again the attempt it interrupted, and a retry
+  that was waiting on its timer is lost with the process. The slot gets no further attempt; the
+  next attempt is the next cron slot's. A slot that came while the worker was down is reported
+  as skipped, not run. Write a data job so that its next slot makes up a lost one (load what is
+  missing since the last success, not only the slot's own window), and so that running it twice
+  does no harm.
+- **A signal does not stop a running job.** After SIGTERM the row says `stale`, but a job
+  function already running is not interrupted: it can keep writing until it returns or the
+  process is killed (for example by `docker stop`'s SIGKILL after its timeout). Its end is not
+  recorded on the closed row.
 - **Health.** `<corpus>/.viewer/jobs_worker_heartbeat.json` is rewritten every 30 seconds with
   `at` (UTC), `pid`, `entries` and `in_flight` (`--heartbeat` moves it). The worker's missed-slot
   state is `<corpus>/.viewer/jobs_worker_state.json`, beside the server's.

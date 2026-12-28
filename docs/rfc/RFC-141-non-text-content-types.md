@@ -485,7 +485,9 @@ errors and the attempt number. Each item's result is a `run_item_outcomes` row (
   already has for a process that died before it closed the row (`schema.py:359`). The next
   attempt is a fresh attempt with the next number. It repeats work the dead attempt may have done, so
   a data job must be idempotent. The natural keys of §6 give that for ingest: a second ingest of the
-  same record finds the same item.
+  same record finds the same item. *Phase 1a as built* starts no attempt for the interrupted slot,
+  and a retry waiting on its timer is lost with the process: the next attempt is the next cron
+  slot's (see the amendment below and the server guide's worker section).
 
 **Not changed:** raw `text()` SQL is still not placed by the engine (`db/engines.py:167`). A data
 job reads and writes through Core like any extension.
@@ -512,7 +514,7 @@ owner's rulings changed this section as follows.
   `mark_job_runs_stale`, and `record_run`'s upsert, which no longer updates a job row.
 - **The sweep** at start marks stale only rows with `job_kind` set, `running`, under an entry in
   that worker's schedule.
-- **The command** is `podcast_scraper jobs run --schedule FILE --corpus-root DIR`, matched before
+- **The command** is `python -m podcast_scraper.cli jobs run --schedule FILE --corpus-root DIR`, matched before
   extension commands. It exits 2 rather than run nothing (see the server guide).
 - **Also in 1a:** a signal marks the in-flight rows stale before exit; a retry waits on a timer
   of its own, so the back-off does not hold the next slot; a heartbeat file stands in for a
@@ -763,7 +765,7 @@ data item writes no GI or KG.
 | R4 | a fixture item passes the five reader tasks (cite, re-fetch, verify, product state, trace) | integration |
 | R5 | the stored file's SHA-256 equals the artefact row; deleting rendered outputs keeps the raw artefact; a mismatched checksum is refused | integration |
 | R6 | a final record supersedes a preliminary one; both evidence rows, both sets of value rows and the raw file remain; only the final rows are current; a second successor of one evidence row is refused; the item id is unchanged | integration |
-| R7 | a scheduled fixture job runs in the worker; a forced failure and a retry leave two readable `ingestion_runs` rows with distinct `natural_id`s; a row left `running` by a killed worker becomes `stale` and the next attempt is a fresh row | integration |
+| R7 | a scheduled fixture job runs in the worker; a forced failure and a retry leave two readable `ingestion_runs` rows with distinct `natural_id`s; a row left `running` by a killed worker becomes `stale`, and the next slot's attempt is a fresh row (phase 1a starts none for the interrupted slot) | integration |
 | R8 | a place ingests with one linked entity; a text item spelling its primary name exactly links to that entity; a value is not in search | integration |
 | R9 | the measurement in §9; the data reads and run-record reads run under `corpus_ro` | integration, dev engine |
 | R12 | a read of a `no` or `to_verify` dataset is refused; a `conditional` one is flagged; the credit line equals `datasets.credit_text`; a derived item with a refused input is refused | integration |
