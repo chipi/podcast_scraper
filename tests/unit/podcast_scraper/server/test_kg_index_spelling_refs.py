@@ -60,6 +60,8 @@ def test_resolve_answers_with_each_spellings_first_label_as_before() -> None:
     assert index.resolve("person", "ada king", both) == AppEntityRef(
         id="p:1", kind="person", label="Ada King"
     )
-    assert index.resolve("person", "ada", {"podcast_episode"}).label == "Ada"
+    assert index.resolve("person", "ada", {"podcast_episode"}) == AppEntityRef(
+        id="p:1", kind="person", label="Ada"
+    )
     assert index.resolve("person", "ada king", {"podcast_episode"}) is None
     assert spellings["person"]["ada"]["p:1"] == Counter({"podcast_episode": 1, "news_item": 1})
