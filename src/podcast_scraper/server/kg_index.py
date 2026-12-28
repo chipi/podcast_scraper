@@ -79,6 +79,7 @@ def iter_kg_entities(
     # ``rows`` decide who sees what: the caller's catalog for its viewer. The nodes are read for
     # every served item and looked up by these rows' ids.
     by_item = served_kg_nodes(viewer=Viewer.ADMIN) if corpus_served_from_rows() else None
+    people = person_display(root)
     for row in rows:
         if not row.has_kg:
             continue
@@ -90,7 +91,7 @@ def iter_kg_entities(
             artifact = load_json_artifact(root, row.kg_relative_path)
             if artifact is None:
                 continue
-        persons, orgs, topics = entities_from_kg(artifact, people=person_display(root))
+        persons, orgs, topics = entities_from_kg(artifact, people=people)
         yield row, persons, orgs, topics
 
 
