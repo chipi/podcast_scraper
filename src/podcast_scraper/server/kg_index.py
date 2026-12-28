@@ -178,7 +178,8 @@ class KgEntityIndex:
     # Every type alike: kind to spelling (``normalize_label``) to the canonical ids it names, each
     # with its items per content type (:meth:`resolve`); each entity's first ref by ``kind|id``, and
     # its first ref under each spelling by ``kind|spelling|id`` (the label that spelling's item
-    # shows: a search for "jane" lists Jane Doe as "Jane Doe", not as another item's spelling).
+    # shows: a search for "jane" lists Jane Doe as "Jane Doe", not as another item's spelling),
+    # held only where it differs from the ``kind|id`` one.
     spellings: dict[str, dict[str, dict[str, Counter[str]]]] = field(default_factory=dict)
     refs: dict[str, AppEntityRef] = field(default_factory=dict)
     # ``other_items`` merged over the types, per kind: what Player's reference integrity reads.
@@ -443,12 +444,16 @@ def _spell(
         if not norm or (kind, norm, cid) in seen:
             return
         seen.add((kind, norm, cid))
-        spellings.setdefault(kind, {}).setdefault(norm, {}).setdefault(cid, Counter())[
-            content_type
-        ] += 1
-        ref = AppEntityRef(id=cid, kind=kind, label=label)
-        refs.setdefault(f"{kind}|{cid}", ref)
-        refs.setdefault(f"{kind}|{norm}|{cid}", ref)
+        cell = spellings.setdefault(kind, {}).setdefault(norm, {})
+        first = cid not in cell
+        cell.setdefault(cid, Counter())[content_type] += 1
+        own = refs.get(f"{kind}|{cid}")
+        if own is None:
+            own = refs[f"{kind}|{cid}"] = AppEntityRef(id=cid, kind=kind, label=label)
+        # Under a spelling only where it differs: resolve falls back to the entity's own ref, and
+        # 97,592 of 97,697 were that ref (rhx, 2026-12-28), 12.8 of each index's 258 MiB.
+        if first and own.label != label:
+            refs[f"{kind}|{norm}|{cid}"] = AppEntityRef(id=cid, kind=kind, label=label)
 
     for p in persons:
         note("person", p.id, p.name, p.name)
