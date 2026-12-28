@@ -35,12 +35,26 @@ So ``corpus_dir`` need not exist.
 from __future__ import annotations
 
 import collections
+import hashlib
 import logging
 import resource
 import uuid
+from array import array
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
+from typing import (
+    Any,
+    Callable,
+    cast,
+    Dict,
+    Iterable,
+    List,
+    Optional,
+    Protocol,
+    Sequence,
+    Set,
+    Tuple,
+)
 
 from sqlalchemy import and_, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -119,6 +133,78 @@ Embed = Callable[[List[str]], Sequence[Sequence[float]]]
 Key = Tuple[str, str]
 
 
+class LiveSet(Protocol):
+    """What the sweep's live set is asked: :class:`LiveKeys`, or any set of keys."""
+
+    def add(self, key: Key, /) -> None:
+        """Hold one key."""
+
+    def update(self, keys: Iterable[Key], /) -> None:
+        """Hold every key of ``keys``."""
+
+    def __contains__(self, key: object, /) -> bool: ...
+
+    def __len__(self) -> int: ...
+
+
+class LiveKeys:
+    """A full build's live vector keys, for the sweep (:func:`_sweep_vectors`), as 8-byte
+    digests. They are held from the walk's start to the sweep, through the build's memory peak
+    (batch 5, the index memory probe); a set of ``(kind, object_id)`` tuples held 84 bytes a key
+    for 12-character ids (tracemalloc, 150,000 keys), more for longer ones. Two keys sharing a
+    digest (about 1 in 2**64 a pair) make the sweep keep a dead vector; it never deletes a live
+    one."""
+
+    def __init__(self) -> None:
+        self._pending = array("q")
+        self._settled: Any = None
+
+    @staticmethod
+    def _digest(key: Key) -> int:
+        kind, object_id = key
+        raw = f"{len(kind)}:{kind}{object_id}".encode("utf-8", "surrogatepass")
+        return int.from_bytes(hashlib.blake2b(raw, digest_size=8).digest(), "little", signed=True)
+
+    def add(self, key: Key) -> None:
+        """Hold one key."""
+        self._pending.append(self._digest(key))
+
+    def update(self, keys: Iterable[Key]) -> None:
+        """Hold every key of ``keys``."""
+        append, digest = self._pending.append, self._digest
+        for key in keys:
+            append(digest(key))
+
+    def _settle(self) -> Any:
+        """The digests sorted and distinct, as one int64 array (numpy sorts in place of a
+        Python int per key)."""
+        import numpy as np
+
+        if self._settled is None or self._pending:
+            pending = np.frombuffer(self._pending, dtype=np.int64) if self._pending else None
+            parts = [p for p in (self._settled, pending) if p is not None]
+            self._settled = np.unique(np.concatenate(parts)) if parts else np.empty(0, np.int64)
+            self._pending = array("q")
+        return self._settled
+
+    def __contains__(self, key: object) -> bool:
+        import numpy as np
+
+        try:
+            kind, object_id = cast(Sequence[object], key)
+        except (TypeError, ValueError):
+            return False
+        if not (isinstance(kind, str) and isinstance(object_id, str)):
+            return False
+        settled = self._settle()
+        digest = np.int64(self._digest((kind, object_id)))
+        at = int(np.searchsorted(settled, digest))
+        return at < len(settled) and settled[at] == digest
+
+    def __len__(self) -> int:
+        return int(len(self._settle()))
+
+
 def embedding_key(doc_id: str, meta: dict, item_natural_id: str) -> Optional[Tuple[str, str]]:
     """``(kind, object_id)`` of an index row on ``embeddings``, or ``None`` for a row that is not
     embedded: a non-English transcript chunk, whose tier keeps no vector. Raises ``ValueError``
@@ -188,7 +274,7 @@ def _build_started(engine: Engine) -> Any:
         return conn.execute(select(func.now())).scalar_one()
 
 
-def _sweep_vectors(engine: Engine, model_id: str, live: Set[Key], started: Any) -> int:
+def _sweep_vectors(engine: Engine, model_id: str, live: LiveSet, started: Any) -> int:
     """Delete every vector of this build's kinds and model that no served item or storyline has
     any more, and that was stored before the build started.
 
@@ -630,7 +716,7 @@ class IndexRun:
     content_type: str = ""
     stats: TwoTierIndexStats = field(default_factory=TwoTierIndexStats)
     backend: Any = None
-    live: Optional[Set[Key]] = None
+    live: Optional[LiveSet] = None
     started: Any = None
 
 
@@ -686,7 +772,7 @@ def _build_podcast_rows(
     limit_episodes: Optional[int],
     backbone_changed_relpaths: Optional[Set[str]],
     content_type: str = PODCAST,
-) -> Tuple[TwoTierIndexStats, Any, Optional[Set[Key]], Any]:
+) -> Tuple[TwoTierIndexStats, Any, Optional[LiveSet], Any]:
     """:func:`build_two_tier_index_from_rows` up to its news build: the walk, the finalize, and a
     full walk's interest index and host facts. Returns the counts, the backend it opened, a full
     walk's live keys (``None`` for a limited walk, which sweeps nothing) and the build's start."""
@@ -722,7 +808,7 @@ def _build_podcast_rows(
     # One scan of the index, before anything is written: what the skip trusts, and what the
     # withdrawal looks for (the walk adds rows only for served items).
     present = _items_by_tier(writer, clear_requested)
-    live: Set[Key] = set()
+    live = LiveKeys()
 
     # The index is audience-blind; hydration applies the visibility rule (RFC-138 §3).
     served = _served_items(engine, viewer=Viewer.ADMIN, content_type=content_type)
