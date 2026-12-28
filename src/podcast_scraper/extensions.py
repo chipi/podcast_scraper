@@ -80,7 +80,12 @@ class JobRun:
     one kind. ``slot`` is the scheduled time the attempt stands for, in UTC, so a job fetches
     what that time names and a retry fetches the same. ``run_id`` is the attempt's
     ``ingestion_runs.natural_id`` (``job:{name}:{slot}:{attempt}``) and ``first_run_id`` the first
-    attempt's. ``record(counts)`` merges counts into the row's ``summary`` under ``counts``."""
+    attempt's. ``record(counts)`` merges counts into the row's ``summary`` under ``counts``.
+    ``outcome(key, outcome, detail=None, *, item_id=None)`` records what happened to one unit the
+    job handled (a day, a file, an item) as a ``run_item_outcomes`` row on the attempt: ``key``
+    names the unit, ``outcome`` is the job's own word (1 to 64 characters, such as ``loaded``),
+    ``item_id`` the corpus item when the unit is one. A ``JobRun`` built without it records
+    nothing."""
 
     name: str
     kind: str
@@ -90,6 +95,7 @@ class JobRun:
     run_id: str
     first_run_id: str
     record: Callable[[Mapping[str, Any]], None]
+    outcome: Callable[..., None] = field(default=lambda *_a, **_k: None)
 
 
 #: The longest ``JobSkipped`` reason a row keeps (``ingestion_runs.end_reason``, corpus_0044).

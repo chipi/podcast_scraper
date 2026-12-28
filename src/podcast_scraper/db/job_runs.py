@@ -21,7 +21,7 @@ from sqlalchemy.dialects.postgresql import insert, JSONB
 from sqlalchemy.engine import Engine
 
 from podcast_scraper.db.ingestion_runs import FAILED, RUNNING, STALE, SUCCEEDED
-from podcast_scraper.db.schema import ingestion_runs
+from podcast_scraper.db.schema import ingestion_runs, run_item_outcomes
 
 PREFIX = "job:"
 #: A data job attempt that had nothing to do (corpus_0044); only a job row with a reason.
@@ -49,6 +49,23 @@ def next_attempt(engine: Engine, entry: str, slot: datetime) -> int:
     with engine.connect() as conn:
         tails = [nid[len(prefix) :] for nid in conn.execute(stmt).scalars()]
     return max((int(t) for t in tails if t.isdigit()), default=0) + 1
+
+
+def newest_slot(engine: Engine, entry: str) -> datetime | None:
+    """The latest slot any row of ``entry`` stands for, any attempt or status; ``None``
+    when it has none. The slot part of a natural id is fixed-width ISO, so the highest id
+    is the latest slot."""
+    prefix = f"{PREFIX}{entry}:"
+    stmt = select(func.max(ingestion_runs.c.natural_id)).where(
+        ingestion_runs.c.job_kind.is_not(None),
+        ingestion_runs.c.natural_id.startswith(prefix, autoescape=True),
+    )
+    with engine.connect() as conn:
+        top = conn.execute(stmt).scalar_one_or_none()
+    if top is None:
+        return None
+    stamp = top[len(prefix) :].rsplit(":", 1)[0]
+    return datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
 
 
 def list_attempts(
@@ -80,6 +97,92 @@ def list_attempts(
     with engine.begin() as conn:
         conn.execute(text("SET TRANSACTION READ ONLY"))
         return [dict(row._mapping) for row in conn.execute(stmt)]
+
+
+#: The longest outcome word a data job may record (``JobRun.outcome``).
+OUTCOME_MAX = 64
+
+
+def add_outcome(
+    engine: Engine,
+    natural_id: str,
+    key: str,
+    outcome: str,
+    detail: Mapping[str, Any] | None = None,
+    *,
+    item_id: int | None = None,
+) -> None:
+    """One ``run_item_outcomes`` row on the attempt ``natural_id``: ``detail`` with ``key`` set.
+    Raises ``ValueError`` for an empty key or an outcome word outside 1 to 64 characters, and
+    ``LookupError`` when no job row has that id."""
+    word = (outcome or "").strip()
+    if not 1 <= len(word) <= OUTCOME_MAX:
+        raise ValueError(f"an outcome is 1 to {OUTCOME_MAX} characters, not {outcome!r}")
+    name = (key or "").strip()
+    if not name:
+        raise ValueError("an outcome needs the key of the unit it is about")
+    body = {**dict(detail or {}), "key": name}
+    with engine.begin() as conn:
+        run = conn.execute(
+            select(ingestion_runs.c.run_id).where(
+                ingestion_runs.c.natural_id == natural_id, ingestion_runs.c.job_kind.is_not(None)
+            )
+        ).scalar_one_or_none()
+        if run is None:
+            raise LookupError(f"no job attempt {natural_id!r}")
+        conn.execute(
+            run_item_outcomes.insert().values(
+                run_id=run, item_id=item_id, outcome=word, detail=body
+            )
+        )
+
+
+def outcomes_of(engine: Engine, natural_id: str) -> list[dict[str, Any]] | None:
+    """The attempt's outcome rows in the order written, each ``key``, ``outcome``, ``item_id``
+    and the rest of ``detail``; ``None`` when no job row has that id. Read-only."""
+    cols = run_item_outcomes.c
+    with engine.begin() as conn:
+        conn.execute(text("SET TRANSACTION READ ONLY"))
+        run = conn.execute(
+            select(ingestion_runs.c.run_id).where(
+                ingestion_runs.c.natural_id == natural_id, ingestion_runs.c.job_kind.is_not(None)
+            )
+        ).scalar_one_or_none()
+        if run is None:
+            return None
+        rows = conn.execute(
+            select(cols.outcome, cols.item_id, cols.detail)
+            .where(cols.run_id == run)
+            .order_by(cols.outcome_id)
+        ).all()
+    out = []
+    for row in rows:
+        detail = dict(row.detail or {})
+        out.append(
+            {"key": detail.pop("key", None), "outcome": row.outcome, "item_id": row.item_id}
+            | {"detail": detail}
+        )
+    return out
+
+
+def outcome_counts(engine: Engine, natural_ids: Sequence[str]) -> dict[str, dict[str, int]]:
+    """Each attempt's outcome counts, ``{natural_id: {outcome: n}}``; attempts with none are
+    absent. Read-only."""
+    if not natural_ids:
+        return {}
+    runs = ingestion_runs.c
+    stmt = (
+        select(runs.natural_id, run_item_outcomes.c.outcome, func.count())
+        .join(run_item_outcomes, run_item_outcomes.c.run_id == runs.run_id)
+        .where(runs.natural_id.in_(list(natural_ids)), runs.job_kind.is_not(None))
+        .group_by(runs.natural_id, run_item_outcomes.c.outcome)
+    )
+    out: dict[str, dict[str, int]] = {}
+    with engine.begin() as conn:
+        conn.execute(text("SET TRANSACTION READ ONLY"))
+        for nid, word, n in conn.execute(stmt):
+            out.setdefault(nid, {})[word] = int(n)
+    return out
 
 
 def _jsonb(value: Mapping[str, Any]) -> Any:

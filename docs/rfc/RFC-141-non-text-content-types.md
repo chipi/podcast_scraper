@@ -542,8 +542,10 @@ a job can also end `skipped` with a reason (`JobSkipped`, corpus_0044); the seco
   chain: the dependent runs and decides for itself. When the named entry's slot ends with
   no attempt left (`failed` after its last retry, or `stale`), the dependent gets a `skipped` row
   for that slot with reason `after <entry> ended <status>`. That row is a record, not an alert:
-  `data_job.failed` already fired for the upstream. A dependent's retries, `jobs once` and
-  catch-up work as for any entry. A chain is checked at load: the named entry must exist in the
+  `data_job.failed` already fired for the upstream. The record passes down the chain with the
+  same reason. A dependent's retries and `jobs once` work as for any entry, its slots taken
+  from the chain's first entry; `catch_up` goes on that first entry, and each slot it catches
+  up runs the chain. A chain is checked at load: the named entry must exist in the
   same file, and a cycle refuses the schedule (exit 2).
 - **Per-unit outcomes.** `JobRun` gains `outcome(key, outcome, detail=None, *, item_id=None)`.
   It writes a `run_item_outcomes` row for the attempt: `item_id` when the unit is a corpus item,

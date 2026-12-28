@@ -16,6 +16,7 @@ for a health port.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import logging
 import os
@@ -35,6 +36,11 @@ logger = logging.getLogger(__name__)
 SCHEDULE_KEY = "data_jobs"
 #: Beside the server's ``scheduler_state.json``, never the same file.
 STATE_RELPATH = ".viewer/jobs_worker_state.json"
+#: The summary ``trigger`` of an attempt the worker ran at start for a missed slot.
+CATCH_UP_TRIGGER = "catch_up"
+#: The summary ``trigger`` of a dependent's attempt, run or recorded after its upstream.
+AFTER_TRIGGER = "after"
+_SKIP_BEYOND_CATCH_UP = "beyond_catch_up"
 HEARTBEAT_RELPATH = ".viewer/jobs_worker_heartbeat.json"
 HEARTBEAT_EVERY_S = 30.0
 #: The scheduler's misfire grace (``SchedulerService._add_apscheduler_job``): a fire is at most
@@ -115,12 +121,15 @@ class JobsWorker:
         self._heartbeat_every_s = heartbeat_every_s
         self._clock = clock
         self._entries: dict[str, Any] = {}
+        #: Each entry's enabled ``after`` dependents, in file order.
+        self._dependents: dict[str, list[str]] = {}
         self._service: Any = None
         self._lock = threading.Lock()
         self._in_flight: set[str] = set()
         self._timers: set[threading.Timer] = set()
         self._stopped = threading.Event()
         self._beat: Optional[threading.Thread] = None
+        self._catching_up: Optional[threading.Thread] = None
         #: The reason of the last attempt this worker ended ``skipped``, for ``jobs once``.
         self.last_skip_reason: Optional[str] = None
 
@@ -148,7 +157,36 @@ class JobsWorker:
             raise WorkerRefused("no installed extension declares a data job")
         entries = self.load()
         self._entries = {e.name: e for e in entries}
+        self._check_chains()
+        self._dependents = {}
+        for e in entries:
+            if e.after is not None and e.enabled:
+                self._dependents.setdefault(e.after, []).append(e.name)
         return entries
+
+    def _check_chains(self) -> None:
+        for e in self._entries.values():
+            if e.after is not None and e.after not in self._entries:
+                raise WorkerRefused(
+                    f"schedule {self._schedule}: {e.name}: after: {e.after} names no entry"
+                )
+        for e in self._entries.values():
+            seen = [e.name]
+            cur = e
+            while cur.after is not None:
+                if cur.after in seen:
+                    loop = " -> ".join([*seen, cur.after])
+                    raise WorkerRefused(f"schedule {self._schedule}: an after cycle: {loop}")
+                seen.append(cur.after)
+                cur = self._entries[cur.after]
+
+    def _root(self, name: str) -> Any:
+        """The cron entry at the head of ``name``'s ``after`` chain (``name``'s own when it has
+        a cron): a dependent's slots are its head's."""
+        cfg = self._entries[name]
+        while cfg.after is not None:
+            cfg = self._entries[cfg.after]
+        return cfg
 
     def _open_engine(self) -> None:
         try:
@@ -173,12 +211,18 @@ class JobsWorker:
             self._corpus_root,
             self._schedule,
             self._fire,
-            load_jobs=lambda _path: entries,
+            load_jobs=lambda _path: [e for e in entries if e.cron],
             state_relpath=STATE_RELPATH,
         )
+        plan = self._plan_catch_up(entries)
         self._service.start()
         if not self._service.running:
             raise WorkerRefused("the scheduler did not start (see the log above)")
+        if plan:
+            self._catching_up = threading.Thread(
+                target=self._catch_up, args=(plan,), name="jobs-catch-up", daemon=True
+            )
+            self._catching_up.start()
         self._write_heartbeat()
         self._beat = threading.Thread(target=self._beat_loop, name="jobs-heartbeat", daemon=True)
         self._beat.start()
@@ -211,6 +255,14 @@ class JobsWorker:
             self._service.shutdown()
         return marked
 
+    def wait_catch_up(self, timeout: Optional[float] = None) -> bool:
+        """Block until the start's catch-up has run; ``True`` when it has (or there was none)."""
+        thread = self._catching_up
+        if thread is None:
+            return True
+        thread.join(timeout)
+        return not thread.is_alive()
+
     def wait(self, timeout: Optional[float] = None) -> bool:
         """Block until ``stop`` is called or *timeout* passes; ``True`` when it was called."""
         return self._stopped.wait(timeout)
@@ -219,6 +271,63 @@ class JobsWorker:
     def in_flight(self) -> list[str]:
         with self._lock:
             return sorted(self._in_flight)
+
+    # --- missed slots ---------------------------------------------------
+
+    def _missed_slots(self, cfg: Any) -> list[datetime]:
+        """``cfg``'s slots after its newest row (with none, after this state file first saw it)
+        and up to now, oldest first; at most ``_SLOT_SCAN_LIMIT``."""
+        from podcast_scraper.db.job_runs import newest_slot
+        from podcast_scraper.server.scheduler import _SLOT_SCAN_LIMIT
+
+        anchor = newest_slot(self._engine, cfg.name) or self._service.first_seen(cfg.name)
+        if anchor is None:
+            return []
+        trigger = self._trigger(cfg.name)
+        end = self._clock() + timedelta(seconds=1)
+        out: list[datetime] = []
+        slot = trigger.get_next_fire_time(None, anchor + timedelta(microseconds=1))
+        while slot is not None and slot < end and len(out) < _SLOT_SCAN_LIMIT:
+            out.append(slot.astimezone(timezone.utc))
+            slot = trigger.get_next_fire_time(slot, slot + timedelta(microseconds=1))
+        return out
+
+    def _plan_catch_up(self, entries: Sequence[Any]) -> list[tuple[str, str, list[datetime]]]:
+        """Before the scheduler starts: each enabled entry's newest ``catch_up`` missed slots to
+        run. Older missed slots are reported (``pipeline_run.skipped``, ``beyond_catch_up``),
+        the newest 31 of them, and all of them are marked so the start's own report skips them."""
+        from podcast_scraper.server.scheduler import _emit_skipped, CATCH_UP_MAX
+
+        plan = []
+        for cfg in entries:
+            if not cfg.enabled or not cfg.catch_up:
+                continue
+            missed = self._missed_slots(cfg)
+            if not missed:
+                continue
+            run, beyond = missed[-cfg.catch_up :], missed[: -cfg.catch_up]
+            for slot in beyond[-CATCH_UP_MAX:]:
+                _emit_skipped(cfg.name, cfg.kind, slot, _SKIP_BEYOND_CATCH_UP)
+            if len(beyond) > CATCH_UP_MAX:
+                logger.warning(
+                    "jobs worker: %s missed %d slot(s) before the %d reported",
+                    cfg.name,
+                    len(beyond) - CATCH_UP_MAX,
+                    CATCH_UP_MAX,
+                )
+            self._service.mark_reported(cfg.name, missed[-1])
+            plan.append((cfg.name, cfg.kind, run))
+        return plan
+
+    def _catch_up(self, plan: Sequence[tuple[str, str, list[datetime]]]) -> None:
+        for name, kind, slots in plan:
+            for slot in slots:
+                if self._stopped.is_set():
+                    return
+                try:
+                    self.run_attempt(name, kind, slot, 1, trigger=CATCH_UP_TRIGGER)
+                except Exception:  # noqa: BLE001 - one slot's record error never stops the rest
+                    logger.exception("jobs worker: catch-up of %s at %s failed", name, slot)
 
     # --- one slot, one attempt -----------------------------------------
 
@@ -230,7 +339,7 @@ class JobsWorker:
         from podcast_scraper.server.scheduler import _last_slot_between, _scheduler_timezone
 
         now = self._clock()
-        trigger = CronTrigger.from_crontab(self._entries[name].cron, timezone=_scheduler_timezone())
+        trigger = CronTrigger.from_crontab(self._root(name).cron, timezone=_scheduler_timezone())
         slot = _last_slot_between(trigger, now - _SLOT_GRACE, now + timedelta(seconds=1))
         return (slot or now.replace(microsecond=0)).astimezone(timezone.utc)
 
@@ -243,7 +352,7 @@ class JobsWorker:
 
         from podcast_scraper.server.scheduler import _scheduler_timezone
 
-        return CronTrigger.from_crontab(self._entries[name].cron, timezone=_scheduler_timezone())
+        return CronTrigger.from_crontab(self._root(name).cron, timezone=_scheduler_timezone())
 
     def _latest_slot(self, name: str) -> datetime:
         from podcast_scraper.server.scheduler import _last_slot_between
@@ -293,6 +402,7 @@ class JobsWorker:
         *,
         trigger: Optional[str] = None,
         retry: bool = True,
+        after: Optional[str] = None,
     ) -> str:
         """Claim, run and close one attempt; on a failure with attempts left and ``retry``, set
         the retry's timer. Returns the attempt's end: ``succeeded``, ``failed``, ``stale`` or
@@ -315,12 +425,15 @@ class JobsWorker:
         }
         if trigger is not None:
             summary["trigger"] = trigger
+        if after is not None:
+            summary["after"] = after
         if not job_runs.claim_attempt(self._engine, run_id, kind, summary):
             logger.info("jobs worker: %s is already claimed; not run", run_id)
             return "taken"
         with self._lock:
             self._in_flight.add(run_id)
         counts: dict[str, Any] = {}
+        retries = False
 
         def record(more: Mapping[str, Any]) -> None:
             counts.update(more)
@@ -335,6 +448,7 @@ class JobsWorker:
             run_id=run_id,
             first_run_id=first,
             record=record,
+            outcome=functools.partial(job_runs.add_outcome, self._engine, run_id),
         )
         try:
             job.run(run)
@@ -370,7 +484,48 @@ class JobsWorker:
         finally:
             with self._lock:
                 self._in_flight.discard(run_id)
+        if not retries:
+            self._hand_on(name, slot, outcome, run_id)
         return outcome
+
+    def _hand_on(self, name: str, slot: datetime, outcome: str, run_id: str) -> None:
+        """After ``name``'s slot has ended: run its dependents for the slot when it succeeded or
+        the job skipped it; record them ``skipped`` when it failed or went stale."""
+        from podcast_scraper.db import job_runs
+
+        for dep in self._dependents.get(name, ()):
+            if self._stopped.is_set():
+                return
+            kind = self._entries[dep].kind
+            if outcome in (job_runs.SUCCEEDED, job_runs.SKIPPED):
+                self.run_attempt(dep, kind, slot, 1, trigger=AFTER_TRIGGER, after=run_id)
+            elif outcome in (job_runs.FAILED, job_runs.STALE):
+                self._record_skipped(dep, kind, slot, f"after {name} ended {outcome}", run_id)
+
+    def _record_skipped(
+        self, name: str, kind: str, slot: datetime, reason: str, upstream: str
+    ) -> None:
+        """A ``skipped`` row for ``name``'s slot without running it, and the same for its own
+        dependents: a record, not an alert (the upstream's failure already alerted)."""
+        from podcast_scraper.db import job_runs
+
+        run_id = job_runs.attempt_natural_id(name, slot, 1)
+        summary = {
+            "job_kind": kind,
+            "entry": name,
+            "slot": job_runs.slot_iso(slot),
+            "attempt": 1,
+            "first_attempt": run_id,
+            "trigger": AFTER_TRIGGER,
+            "after": upstream,
+        }
+        if not job_runs.claim_attempt(self._engine, run_id, kind, summary):
+            return
+        job_runs.end_attempt(
+            self._engine, run_id, job_runs.SKIPPED, {"end_reason": reason}, end_reason=reason
+        )
+        for dep in self._dependents.get(name, ()):
+            self._record_skipped(dep, self._entries[dep].kind, slot, reason, run_id)
 
     def _retry_later(
         self, name: str, kind: str, slot: datetime, attempt: int, delay: float
@@ -471,6 +626,13 @@ def parse_jobs_argv(argv: Sequence[str]) -> argparse.Namespace:
     listing.add_argument(
         "--json", action="store_true", help="One JSON object per row instead of a table."
     )
+    outcomes = sub.add_parser(
+        "outcomes", help="Print one attempt's per-unit outcomes, in the order written (read-only)."
+    )
+    outcomes.add_argument("--run-id", required=True, help="The attempt's natural id (jobs list).")
+    outcomes.add_argument(
+        "--json", action="store_true", help="One JSON object per row instead of a table."
+    )
     run = sub.add_parser("run", help="Start the jobs worker; it runs until SIGTERM or SIGINT.")
     _schedule_args(run)
     run.add_argument(
@@ -504,6 +666,8 @@ def run_jobs_cli(
     pipeline database."""
     if args.jobs_command == "list":
         return _list(args, log, engine=engine)
+    if args.jobs_command == "outcomes":
+        return _outcomes(args, log, engine=engine)
     try:
         from podcast_scraper.extensions import data_jobs
 
@@ -520,20 +684,25 @@ def run_jobs_cli(
     )
     if args.jobs_command == "once":
         return _run_once(worker, args, log, install_signals=install_signals)
-    try:
-        worker.start()
-    except WorkerRefused as exc:
-        log.error("jobs: %s", exc)
-        return EXIT_REFUSED
     received: list[int] = []
 
     def _on_signal(signum: int, _frame: Any) -> None:
         received.append(signum)
         worker.stop(signalled=True)
 
+    # Before start: the heartbeat and the first attempts begin inside it, so a signal from then
+    # on must end the worker by its handler, not by the default action.
     if install_signals:
         signal.signal(signal.SIGTERM, _on_signal)
         signal.signal(signal.SIGINT, _on_signal)
+    try:
+        worker.start()
+    except WorkerRefused as exc:
+        log.error("jobs: %s", exc)
+        return EXIT_REFUSED
+    if received:
+        # Signalled while starting: stop again, for what start set going after the first stop.
+        worker.stop(signalled=True)
     while not worker.wait(1.0):
         pass
     if received and received[0] == signal.SIGTERM:
@@ -583,22 +752,56 @@ def _list_cells(row: Mapping[str, Any]) -> tuple[str, ...]:
 
 
 def _list(args: argparse.Namespace, log: logging.Logger, *, engine: Callable[[], Any]) -> int:
-    from podcast_scraper.db.job_runs import list_attempts
+    from podcast_scraper.db.job_runs import list_attempts, outcome_counts
 
     try:
-        rows = list_attempts(engine(), entry=args.entry, status=args.status, limit=args.limit)
+        db = engine()
+        rows = list_attempts(db, entry=args.entry, status=args.status, limit=args.limit)
     except Exception as exc:  # noqa: BLE001 - not configured, unreachable or not at head
         log.error("jobs: no pipeline database: %s: %s", type(exc).__name__, exc)
         return EXIT_REFUSED
     if args.json:
+        counts = outcome_counts(db, [r["natural_id"] for r in rows])
         for row in rows:
             body = dict(row)
+            body["outcomes"] = counts.get(row["natural_id"], {})
             body["created_at"] = _utc_text(row["created_at"])
             body["finished_at"] = _utc_text(row["finished_at"])
             print(json.dumps(body, sort_keys=True))
         return EXIT_OK
     table = [_LIST_HEADER, *(_list_cells(r) for r in rows)]
     widths = [max(len(line[i]) for line in table) for i in range(len(_LIST_HEADER))]
+    for line in table:
+        print("  ".join(cell.ljust(w) for cell, w in zip(line, widths)).rstrip())
+    return EXIT_OK
+
+
+_OUTCOMES_HEADER = ("KEY", "OUTCOME", "ITEM")
+
+
+def _outcomes(args: argparse.Namespace, log: logging.Logger, *, engine: Callable[[], Any]) -> int:
+    from podcast_scraper.db.job_runs import outcomes_of
+
+    try:
+        rows = outcomes_of(engine(), args.run_id)
+    except Exception as exc:  # noqa: BLE001 - not configured, unreachable or not at head
+        log.error("jobs: no pipeline database: %s: %s", type(exc).__name__, exc)
+        return EXIT_REFUSED
+    if rows is None:
+        log.error("jobs: no job attempt %s", args.run_id)
+        return EXIT_REFUSED
+    if args.json:
+        for row in rows:
+            print(json.dumps(row, sort_keys=True))
+        return EXIT_OK
+    table = [
+        _OUTCOMES_HEADER,
+        *(
+            (str(r["key"]), r["outcome"], "-" if r["item_id"] is None else str(r["item_id"]))
+            for r in rows
+        ),
+    ]
+    widths = [max(len(line[i]) for line in table) for i in range(len(_OUTCOMES_HEADER))]
     for line in table:
         print("  ".join(cell.ljust(w) for cell, w in zip(line, widths)).rstrip())
     return EXIT_OK

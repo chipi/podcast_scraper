@@ -493,6 +493,33 @@ def test_the_command_runs_until_a_signal_and_exits_by_it(
     assert beat.is_file()
 
 
+def test_a_sigterm_during_start_ends_the_worker_by_the_signal(
+    tmp_path: Path, db: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The heartbeat is written inside start(); a signal sent on seeing it used to arrive before
+    # the handlers were installed and killed the process by the default action.
+    started = jobs_worker.JobsWorker.start
+    seen: list[bool] = []
+
+    def start_then_signalled(self: Any) -> int:
+        swept = started(self)
+        os.kill(os.getpid(), signal.SIGTERM)
+        seen.append(self._service.running)
+        return swept
+
+    monkeypatch.setattr(jobs_worker.JobsWorker, "start", start_then_signalled)
+    args = _cli_args(tmp_path, heartbeat=tmp_path / "heartbeat.json")
+    saved = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGINT)}
+    try:
+        with use_extensions([Extension(name="x", data_jobs={"fetch": DataJob(lambda r: None)})]):
+            code = jobs_worker.run_jobs_cli(args, logging.getLogger("t"), engine=lambda: db)
+    finally:
+        for s, handler in saved.items():
+            signal.signal(s, handler)
+    assert code == jobs_worker.EXIT_SIGNAL
+    assert seen == [False]
+
+
 def test_the_command_as_a_subprocess_refuses_without_a_data_job(tmp_path: Path) -> None:
     schedule = _schedule(tmp_path)
     env = dict(os.environ)

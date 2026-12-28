@@ -519,6 +519,15 @@ data_jobs:
   raises `JobSkipped("reason")` (from `podcast_scraper.extensions`). The attempt ends
   `skipped` with that reason, cut to 500 characters. It is not retried and logs no
   `data_job.failed` event. `JobSkipped` with an empty reason raises `ValueError`.
+- **Per-unit outcomes.** A job records what happened to each unit it handled with
+  `run.outcome(key, outcome, detail=None, item_id=None)`: one `run_item_outcomes` row on the
+  attempt, for example `run.outcome("2026-12-24", "loaded", {"rows": 3})`. `key` names the
+  unit (a day, a file), `outcome` is your own word of 1 to 64 characters, and `item_id` is the
+  corpus item when the unit is one. An empty key or word raises `ValueError`, which fails the
+  attempt. Rows written before a failure are kept. Read them with
+  `python -m podcast_scraper.cli jobs outcomes --run-id <natural_id> [--json]`, which exits 2
+  for an id that is not a job attempt; `jobs list --json` carries each attempt's counts as
+  `outcomes`.
 - **Read the rows.** `jobs list` prints the attempts newest first, read in a read-only
   transaction. It needs the pipeline database and no schedule file:
 
@@ -576,6 +585,44 @@ data_jobs:
   start checks above, or an entry the schedule does not name), and 143 after SIGTERM. Unlike in
   `jobs run`, a signal does stop the job: it runs in the command's own thread, and its row is
   closed `stale`.
+- **Missed slots.** By default a slot missed while the worker was down is only reported
+  (`pipeline_run.skipped`). Set `catch_up: N` (0 to 31) on an entry to run the newest `N` of
+  them at start, oldest first, each as attempt 1 of its own slot with `trigger: catch_up`:
+
+  ```yaml
+  data_jobs:
+    - name: daily-fetch
+      cron: "0 4 * * *"
+      kind: fetch
+      catch_up: 7
+  ```
+
+  A missed slot is one after the entry's newest row (any attempt, any status) and up to now.
+  With no row yet, it counts from when the worker's state file first saw the entry, so a new
+  entry catches up nothing. Older missed slots are reported with reason `beyond_catch_up`,
+  the newest 31 of them. `catch_up` is refused under the server's `scheduled_jobs:`.
+- **One job after another.** An entry with `after: <entry>` in place of `cron` runs for the same
+  slot when that entry's slot ends `succeeded` or `skipped`, as attempt 1 with `trigger: after`
+  and `after` set to the upstream attempt's natural id. A skipped upstream does not stop the
+  chain; the dependent decides. When the upstream's slot ends `failed` with no retry left, or
+  `stale`, each dependent down the chain gets a `skipped` row with reason
+  `after <entry> ended <status>` and is not run; only the upstream raised `data_job.failed`.
+
+  ```yaml
+  data_jobs:
+    - name: days
+      cron: "0 4 * * *"
+      kind: days
+    - name: series
+      after: days
+      kind: series
+  ```
+
+  The worker refuses the file (exit 2) when an `after` names no entry, when the chain loops,
+  when an entry has both `cron` and `after` or neither, and when an `after` entry sets
+  `catch_up` (set it on the chain's first entry: each slot it catches up runs the chain). A
+  disabled dependent ends its chain there. `jobs once` on a dependent takes its slot from the
+  first entry's cron and runs the rest of the chain after it.
 - **Health.** `<corpus>/.viewer/jobs_worker_heartbeat.json` is rewritten every 30 seconds with
   `at` (UTC), `pid`, `entries` and `in_flight` (`--heartbeat` moves it). The worker's missed-slot
   state is `<corpus>/.viewer/jobs_worker_state.json`, beside the server's.

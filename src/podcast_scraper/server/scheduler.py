@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 import yaml
-from pydantic import BaseModel, Field, field_validator, ValidationInfo
+from pydantic import BaseModel, Field, field_validator, model_validator, ValidationInfo
 
 from podcast_scraper.extensions import job_runner, load_extensions
 
@@ -46,6 +46,8 @@ logger = logging.getLogger(__name__)
 # It's listed in ``OPERATOR_ONLY_TOP_LEVEL_KEYS`` so the pipeline CLI strips
 # it before Pydantic's ``extra="forbid"`` validates the rest.
 SCHEDULED_JOBS_KEY = "scheduled_jobs"
+#: The most missed slots a ``data_jobs:`` entry may run at the worker's start.
+CATCH_UP_MAX = 31
 
 # Job kinds a schedule can fire. ``pipeline`` (ingestion) is the default for
 # back-compat with existing ``scheduled_jobs:`` entries; ``enrichment`` makes the
@@ -69,11 +71,43 @@ class ScheduledJobConfig(BaseModel):
     """One entry in ``viewer_operator.yaml`` ``scheduled_jobs:``."""
 
     name: str = Field(..., min_length=1, max_length=64)
-    cron: str = Field(..., min_length=1)
+    # Empty only on a data_jobs: entry that names ``after`` instead.
+    cron: str = ""
     enabled: bool = True
     # Which job to fire on the schedule — ``pipeline`` (ingestion) or
     # ``enrichment``. Both run through the identical enqueue → spawn path.
     kind: str = Field(default=JOB_KIND_PIPELINE)
+    # The jobs worker's only: the missed slots it runs at start (RFC-141 §7, phase 1a+).
+    catch_up: int = 0
+    # The jobs worker's only: run for the same slot when this entry's slot ends.
+    after: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _validate_trigger(self, info: ValidationInfo) -> "ScheduledJobConfig":
+        if (info.context or {}).get("kinds") is None:
+            if self.after is not None:
+                raise ValueError("after is a data_jobs: setting; a scheduled job names a cron")
+            if not self.cron:
+                raise ValueError("cron expression must be non-empty")
+            return self
+        if bool(self.cron) == (self.after is not None):
+            raise ValueError("an entry names cron or after, not both and not neither")
+        if self.after is not None and self.catch_up:
+            raise ValueError(
+                "catch_up goes on the chain's first entry; its catch-up runs the dependents"
+            )
+        return self
+
+    @field_validator("catch_up")
+    @classmethod
+    def _validate_catch_up(cls, v: int, info: ValidationInfo) -> int:
+        if v and (info.context or {}).get("kinds") is None:
+            raise ValueError(
+                "catch_up is a data_jobs: setting; the server's schedule only reports a missed slot"
+            )
+        if not 0 <= v <= CATCH_UP_MAX:
+            raise ValueError(f"catch_up must be 0 to {CATCH_UP_MAX}, not {v}")
+        return v
 
     @field_validator("kind")
     @classmethod
@@ -488,6 +522,22 @@ class SchedulerService:
                 raise
         except OSError as exc:
             logger.warning("scheduler: could not write %s (%s)", path, exc.__class__.__name__)
+
+    def first_seen(self, name: str) -> Optional[datetime]:
+        """When this state file first saw job ``name`` enabled; ``None`` before that."""
+        with self._state_lock:
+            return _parse_iso(self._load_state().get(name, {}).get("since"))
+
+    def mark_reported(self, name: str, slot: datetime) -> None:
+        """Record ``slot`` as accounted for, so the missed-slot report at start skips it and
+        every slot before it. The jobs worker calls it for the slots it catches up."""
+        with self._state_lock:
+            state = self._load_state()
+            entry = state.setdefault(name, {})
+            entry.setdefault("since", _iso_utc(slot))
+            entry["last_reported_slot"] = _iso_utc(slot)
+            self._reported[name] = entry["last_reported_slot"]
+            self._save_state(state)
 
     def _record_fire(self, name: str) -> None:
         with self._state_lock:

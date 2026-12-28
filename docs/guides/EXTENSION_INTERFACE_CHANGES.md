@@ -39,6 +39,15 @@ Dates are the commit dates on `main`.
 
 ### 2026-12-28
 
+- A `data_jobs:` entry may name `after: <entry>` in place of `cron`, to run for the same slot
+  once that entry's slot ends. Its row's summary has `trigger: after` and `after`, the
+  upstream attempt's id. An entry without it is unchanged.
+- A `data_jobs:` entry takes `catch_up: N` (0 to 31, default 0): the worker runs the newest `N`
+  slots it missed while down, at start. A job can tell them apart by nothing but `slot`; its
+  row's summary has `trigger: catch_up`. Nothing changes for an entry without it.
+- `JobRun.outcome(key, outcome, detail=None, *, item_id=None)`: a data job records each unit's
+  outcome as a `run_item_outcomes` row. The field has a default, so a `JobRun` your tests build
+  without it still constructs and records nothing.
 - `JobSkipped(reason)` and `SKIP_REASON_MAX`: a data job raises `JobSkipped` to end its attempt
   `skipped` with a reason instead of succeeded or failed. It needs corpus revision
   `corpus_0044_job_skipped`, which adds `ingestion_runs.end_reason`. See
