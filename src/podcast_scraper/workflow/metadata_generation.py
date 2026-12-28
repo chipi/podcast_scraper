@@ -4741,30 +4741,37 @@ def _stored_id(doc: Mapping[str, Any]) -> Optional[str]:
 
 @functools.lru_cache(maxsize=32)
 def _copies_by_id(source_dir: str, runs: Tuple[str, ...]) -> Dict[str, Tuple[str, ...]]:
-    """Each item's metadata copies in one source or feed directory, by written id, newest run
-    first. Keyed by the run directories present, so a new run reads the directory again."""
-    found: Dict[str, List[Tuple[str, str]]] = {}
+    """Each item's metadata copies in one source or feed directory, by written id, newest written
+    first: by the file's time, not the run's name, which a run id or append mode makes sort out of
+    time order (``filesystem.py``). Keyed by the run directories present, so a new run reads the
+    directory again."""
+    found: Dict[str, List[Tuple[int, str]]] = {}
     for run in runs:
         for meta in Path(source_dir, run).glob("*/*.metadata.json"):
             try:
                 doc = json.loads(meta.read_text(encoding="utf-8"))
+                written = meta.stat().st_mtime_ns
             except (OSError, ValueError):
                 continue
             iid = _stored_id(doc) if isinstance(doc, dict) else None
             if iid:
-                found.setdefault(iid, []).append((run, str(meta)))
+                found.setdefault(iid, []).append((written, str(meta)))
     return {
-        iid: tuple(path for _run, path in sorted(copies, reverse=True))
+        iid: tuple(path for _written, path in sorted(copies, reverse=True))
         for iid, copies in found.items()
     }
 
 
 def _stored_artifact(metadata_path: str, suffix: str) -> Optional[Dict[str, Any]]:
-    """The item's newest stored ``.gi.json`` or ``.kg.json`` (``suffix``) beside another of its
-    metadata copies in the same source or feed directory (``feeds/<slug>/run_*``,
-    ``sources/<type>/<source>/run_*``), for a re-derive that did not rebuild it. ``None`` when no
-    other copy has a readable one."""
+    """The item's newest stored ``.gi.json`` or ``.kg.json`` (``suffix``), for a re-derive that
+    did not rebuild it: the one beside this metadata first (an append run reuses its directory,
+    so the item's own is there), then beside its other metadata copies in the same source or feed
+    directory (``feeds/<slug>/run_*``, ``sources/<type>/<source>/run_*``), newest written first.
+    ``None`` when none is readable."""
     this = Path(metadata_path)
+    own = _read_artifact(this, suffix)
+    if own is not None:
+        return own
     try:
         current = json.loads(this.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -4775,16 +4782,26 @@ def _stored_artifact(metadata_path: str, suffix: str) -> Optional[Dict[str, Any]
         return None
     runs = tuple(sorted(p.name for p in source_dir.iterdir() if p.name.startswith("run_")))
     for meta in _copies_by_id(str(source_dir), runs).get(iid, ()):
-        if Path(meta) == this or not meta.endswith(".metadata.json"):
+        if Path(meta) == this:
             continue
-        path = Path(meta[: -len(".metadata.json")] + suffix)
-        try:
-            doc = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if isinstance(doc, dict):
-            return doc
+        found = _read_artifact(Path(meta), suffix)
+        if found is not None:
+            return found
     return None
+
+
+def _read_artifact(metadata: Path, suffix: str) -> Optional[Dict[str, Any]]:
+    """The ``suffix`` artifact beside one ``*.metadata.json``, or ``None``."""
+    name = metadata.name
+    if not name.endswith(".metadata.json"):
+        return None
+    try:
+        doc = json.loads(
+            metadata.with_name(name[: -len(".metadata.json")] + suffix).read_text(encoding="utf-8")
+        )
+    except (OSError, ValueError):
+        return None
+    return doc if isinstance(doc, dict) else None
 
 
 def generate_episode_metadata(  # noqa: C901
