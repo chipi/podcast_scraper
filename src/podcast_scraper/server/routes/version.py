@@ -124,16 +124,52 @@ def _build(app: Any) -> dict[str, Any]:
 
 _HOLD_LOCK = threading.Lock()
 
+#: Seconds an app's first read waits for its snapshot's build; past it the call answers without
+#: the snapshot's extras and the next call starts a new build (Eval's review: a build that hangs on
+#: a database connect hung the first call and every rebuild after it).
+FIRST_BUILD_WAIT_S = 2.0
+
 
 async def _held_snapshot(app: Any) -> dict[str, Any]:
     """:func:`snapshot` for the route, never built on the loop or on a worker thread: a stale one
     is answered while it is rebuilt on its own thread; only an app's first read waits, off the
-    loop, for its build (the load gate, lock b57b836: rebuilt every 5 s on a worker thread, with
-    the corpus manifest, every module's metadata and the database, behind cold requests)."""
-    st = app.state
-    cached = getattr(st, "_version_snapshot", None)
+    loop and for at most :data:`FIRST_BUILD_WAIT_S`, for its build (the load gate, lock b57b836:
+    rebuilt every 5 s on a worker thread, with the corpus manifest, every module's metadata and
+    the database, behind cold requests)."""
+    cached = getattr(app.state, "_version_snapshot", None)
     if cached is not None and time.monotonic() - cached[0] < CACHE_SECONDS:
         return dict(cached[1])
+    pending = _start_rebuild(app)
+    if cached is not None:
+        return dict(cached[1])
+    try:
+        built: dict[str, Any] = await asyncio.wait_for(
+            asyncio.shield(asyncio.wrap_future(pending)), FIRST_BUILD_WAIT_S
+        )
+    except asyncio.TimeoutError:
+        logger.warning(
+            "version: the first snapshot took over %.1f s; answered without it", FIRST_BUILD_WAIT_S
+        )
+        with _HOLD_LOCK:
+            if getattr(app.state, "_version_rebuild", None) is pending:
+                app.state._version_rebuild = None
+        return _without_snapshot()
+    return dict(built)
+
+
+def _held_now(app: Any) -> dict[str, Any] | None:
+    """The held snapshot for a synchronous reader (the Prometheus collector): as
+    :func:`_held_snapshot`, a stale one is returned while it is rebuilt; ``None`` before the
+    first build lands."""
+    cached = getattr(app.state, "_version_snapshot", None)
+    if cached is None or time.monotonic() - cached[0] >= CACHE_SECONDS:
+        _start_rebuild(app)
+    return dict(cached[1]) if cached is not None else None
+
+
+def _start_rebuild(app: Any) -> Future[dict[str, Any]]:
+    """The app's rebuild in flight, started on its own thread when there is none."""
+    st = app.state
     with _HOLD_LOCK:
         pending: Future[dict[str, Any]] | None = getattr(st, "_version_rebuild", None)
         if pending is None:
@@ -142,10 +178,7 @@ async def _held_snapshot(app: Any) -> dict[str, Any]:
             threading.Thread(
                 target=_rebuild, args=(app, pending), name="version-snapshot", daemon=True
             ).start()
-    if cached is not None:
-        return dict(cached[1])
-    built: dict[str, Any] = await asyncio.wrap_future(pending)
-    return dict(built)
+    return pending
 
 
 def _rebuild(app: Any, pending: Future[dict[str, Any]]) -> None:
@@ -153,13 +186,38 @@ def _rebuild(app: Any, pending: Future[dict[str, Any]]) -> None:
         data = _build(app)
     except Exception as exc:  # noqa: BLE001 — a first read raises it; the others keep the old one
         logger.warning("version: the snapshot could not be rebuilt", exc_info=True)
-        with _HOLD_LOCK:
-            app.state._version_rebuild = None
+        _done(app, pending)
         pending.set_exception(exc)
         return
-    with _HOLD_LOCK:
-        app.state._version_rebuild = None
+    _done(app, pending)
     pending.set_result(data)
+
+
+def _done(app: Any, pending: Future[dict[str, Any]]) -> None:
+    # Only its own: a first read that gave up on this build may have started another.
+    with _HOLD_LOCK:
+        if getattr(app.state, "_version_rebuild", None) is pending:
+            app.state._version_rebuild = None
+
+
+def _without_snapshot() -> dict[str, Any]:
+    """What the route can say with no snapshot: the release, from the environment, and the
+    package version; the build file, the database, the corpus and the modules are left unknown."""
+    from podcast_scraper import __version__
+    from podcast_scraper.db import engines
+    from podcast_scraper.db.settings import is_configured
+
+    return {
+        "release": build_info.deploy_release(),
+        "image_release": build_info.image_release(),
+        "api": {"version": __version__, "git_sha": None, "built_at": None},
+        "database": {
+            "configured": bool(engines.engines_open() or is_configured()),
+            "schema_at_head": None,
+        },
+        "corpus": {"code_version": None, "produced_by": None},
+        "modules": [],
+    }
 
 
 #: Version's own threads for a signed-in caller's user read, so the route never waits for one of
@@ -231,7 +289,7 @@ class _VersionCollector:
         data = None
         if target is not None:
             try:
-                data = snapshot(target)
+                data = _held_now(target)
             except Exception:  # noqa: BLE001 — telemetry never breaks the scrape
                 data = None
         if data is not None:

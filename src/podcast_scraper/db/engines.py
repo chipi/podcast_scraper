@@ -415,9 +415,14 @@ BULK_FETCH_ROWS = 5_000
 #: about 3.4 KB made 5,000 rows 17 MB, which a GIL-starved reader took past the 5 s timeout (the
 #: load gate, lock b57b836; 0.75 s to a fast reader on the rehearsal clone).
 BULK_FETCH_BYTES = 1_500_000
-#: Rows of the first FETCH, which measures the rows' width for the ones after it: under
+#: Rows of the first FETCH, which measures the rows' width for the next: under
 #: :data:`BULK_FETCH_BYTES` for rows of up to 75 KB.
 _FIRST_FETCH_ROWS = 20
+#: How much larger than the last a page may grow: rows narrower than the ones after them (Eval's
+#: review: 20 of 10 bytes, then 3.4 KB) cost one page of this many times the narrow ones.
+_PAGE_GROWTH = 4
+#: Rows of a FETCH that :func:`_page_rows` measures, evenly spaced through it.
+_MEASURED_ROWS = 20
 _BULK_CURSORS = itertools.count()
 
 
@@ -427,7 +432,12 @@ def bulk_rows(
     """``conn.execute(statement).all()`` as tuples, read in FETCHes from a cursor, so the
     ``statement_timeout`` limits each FETCH, not the whole transfer. The first FETCH takes
     :data:`_FIRST_FETCH_ROWS`; the rest about :data:`BULK_FETCH_BYTES` each, sized from its bytes
-    a row, and never more than ``rows_per_fetch``.
+    a row, and never more than ``rows_per_fetch``. Each FETCH sizes the next from its own rows,
+    at most :data:`_PAGE_GROWTH` times its own, so rows that widen part-way are not read in a page
+    sized for narrow ones. What is left: rows that widen after a FETCH of narrow ones are read in
+    one page of up to :data:`_PAGE_GROWTH` times that FETCH's rows, never more than
+    ``rows_per_fetch``, before the next is sized from them. A single row wider than the bound is
+    fetched in its page whole: nothing can split a row.
 
     One statement's time on the server includes sending its rows. A client that reads them slowly
     holds the server in ClientWrite: S6 (``intents.kg_item_nodes``, 26 MB) ran 115 ms on the server
@@ -444,6 +454,8 @@ def bulk_rows(
     cursor. No result processing beyond the driver's: for statements whose columns need no result
     processor (the corpus's plain columns and JSONB).
     """
+    if rows_per_fetch < 1:
+        raise ValueError(f"rows_per_fetch must be at least 1, not {rows_per_fetch}")
     if conn.dialect.driver != "psycopg":
         return [tuple(row) for row in conn.execute(statement).all()]
     compiled = statement.compile(dialect=conn.dialect, compile_kwargs={"render_postcompile": True})
@@ -460,12 +472,9 @@ def bulk_rows(
     with driver.transaction():
         conn.exec_driver_sql(declare.as_string(driver), compiled.params)
         with driver.cursor() as cursor:
-            first = True
             while True:
                 cursor.execute(sql.SQL("FETCH FORWARD {} FROM {}").format(sql.Literal(page), name))
-                if first:
-                    first = False
-                    page = _page_rows(cursor.pgresult, int(rows_per_fetch))
+                page = min(page * _PAGE_GROWTH, _page_rows(cursor.pgresult, int(rows_per_fetch)))
                 fetched = cursor.fetchall()
                 if not fetched:
                     return rows
@@ -474,14 +483,14 @@ def bulk_rows(
 
 def _page_rows(result: Any, most: int) -> int:
     """Rows a FETCH takes for about :data:`BULK_FETCH_BYTES`, from the bytes a row of ``result``
-    (the first FETCH's), at least 1 and at most ``most``."""
+    (the last FETCH's, :data:`_MEASURED_ROWS` of its rows), at least 1 and at most ``most``."""
     count = result.ntuples if result is not None else 0
     if not count:
         return most
-    width = sum(
-        len(result.get_value(r, c) or b"") for r in range(count) for c in range(result.nfields)
-    )
-    return max(1, min(most, BULK_FETCH_BYTES * count // max(1, width)))
+    step = max(1, count // _MEASURED_ROWS)
+    measured = range(count - 1, -1, -step)
+    width = sum(len(result.get_value(r, c) or b"") for r in measured for c in range(result.nfields))
+    return max(1, min(most, BULK_FETCH_BYTES * len(measured) // max(1, width)))
 
 
 def read_with_retry(fn: Callable[[Engine], T], *, attempts: int = 3, backoff_s: float = 0.1) -> T:

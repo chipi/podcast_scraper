@@ -107,8 +107,43 @@ def test_wide_rows_are_fetched_in_pages_of_a_bounded_size(engine, monkeypatch) -
 
 
 def test_narrow_rows_still_fetch_bulk_fetch_rows(engine, monkeypatch) -> None:
+    """Pages of narrow rows grow fourfold a FETCH to ``BULK_FETCH_ROWS`` and stay there."""
     from podcast_scraper.db.engines import BULK_FETCH_ROWS
 
     rows, asked = _fetches(engine, _STATEMENT, monkeypatch)
     assert len(rows) == _ROWS
-    assert asked[1] == BULK_FETCH_ROWS, asked
+    assert asked[:5] == [20, 80, 320, 1280, BULK_FETCH_ROWS], asked
+    assert set(asked[4:]) == {BULK_FETCH_ROWS}, asked
+
+
+def test_narrow_leading_rows_do_not_size_a_page_of_wide_ones(engine, monkeypatch) -> None:
+    """Eval's review: 20 rows of 10 bytes, then 5,980 of about 3.4 KB, sized once from the first
+    FETCH, gave a second FETCH of 5,000 wide rows (17 MB). Each FETCH sizes the next from its own
+    rows, and a page grows at most fourfold, so the jump to wide rows costs one page of 4x the
+    narrow rows, not 5,000."""
+    from sqlalchemy import case, literal
+
+    from podcast_scraper.db.engines import BULK_FETCH_BYTES
+
+    narrow, wide, n = 10, 3_400, 6_000
+    series = func.generate_series(1, n).label("n")
+    inner = select(series).subquery()
+    statement = select(
+        inner.c.n,
+        func.repeat("x", case((inner.c.n <= 20, literal(narrow)), else_=literal(wide))).label(
+            "pad"
+        ),
+    ).order_by(inner.c.n)
+    rows, asked = _fetches(engine, statement, monkeypatch)
+    assert len(rows) == n
+    start, worst = 0, 0
+    for size in asked:
+        widths = [narrow if i < 20 else wide for i in range(start, min(n, start + size))]
+        worst = max(worst, sum(widths))
+        start += size
+    assert worst <= BULK_FETCH_BYTES * 1.1, (worst, asked)
+
+
+def test_rows_per_fetch_under_one_is_refused(engine) -> None:
+    with read_connection(engine) as conn, pytest.raises(ValueError, match="rows_per_fetch"):
+        bulk_rows(conn, _STATEMENT, rows_per_fetch=0)

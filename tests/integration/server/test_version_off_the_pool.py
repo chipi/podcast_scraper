@@ -95,3 +95,59 @@ def test_a_slow_snapshot_rebuild_is_not_waited_for(
     took, body = _timed(client)
     assert took < 1.0, took
     assert body["database"] == {"configured": True, "schema_at_head": True}
+
+
+def test_a_hung_first_build_answers_without_its_extras_and_the_next_call_retries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Eval's review V1: a first build that hangs (a database connect that never returns) would
+    hang the first call and every rebuild after it."""
+    hung = threading.Event()
+    calls: list[int] = []
+
+    def database() -> dict:
+        calls.append(1)
+        hung.wait(30)
+        return {"configured": True, "schema_at_head": True}
+
+    monkeypatch.setattr(route, "_database_snapshot", database)
+    monkeypatch.setattr(route, "FIRST_BUILD_WAIT_S", 0.3)
+    client = TestClient(_app(tmp_path))
+    try:
+        took, body = _timed(client)
+        assert took < 2.0, took
+        assert body["release"] == "b5a243d"
+        assert body["database"]["schema_at_head"] is None
+        assert body["corpus"] == {"code_version": None, "produced_by": None}
+        took, _body = _timed(client)
+        assert took < 2.0, took
+        deadline = time.monotonic() + 2.0
+        while len(calls) < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert len(calls) == 2, "the second call did not start a new build"
+    finally:
+        hung.set()
+
+
+def test_a_scrape_reads_the_held_snapshot_and_builds_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Eval's review V2: the collector rebuilt a stale snapshot inline on the scrape's worker
+    thread."""
+    slow = threading.Event()
+
+    def database() -> dict:
+        if slow.is_set():
+            time.sleep(2.0)
+        return {"configured": True, "schema_at_head": True}
+
+    monkeypatch.setattr(route, "_database_snapshot", database)
+    app = _app(tmp_path)
+    TestClient(app).get("/api/version")
+    monkeypatch.setattr(route, "_metrics_app", __import__("weakref").ref(app))
+    monkeypatch.setattr(route, "CACHE_SECONDS", 0.0)
+    slow.set()
+    started = time.monotonic()
+    families = list(route._VersionCollector().collect())
+    assert time.monotonic() - started < 1.0
+    assert any(s.labels.get("version") == "9.9.9" for f in families for s in f.samples)
