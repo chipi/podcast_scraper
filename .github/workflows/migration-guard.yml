@@ -39,6 +39,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0  # need the merge-base for the diff below
+        timeout-minutes: 10
 
       - name: Detect sentinel touches + migration additions
         id: detect

@@ -69,6 +69,7 @@ jobs:
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
     steps:
     - uses: actions/checkout@v7
+      timeout-minutes: 10
 
     - name: Free disk space
       run: |
@@ -168,6 +169,7 @@ jobs:
     timeout-minutes: 10  # Fast checks: format, lint, markdown, type
     steps:
     - uses: actions/checkout@v7
+      timeout-minutes: 10
 
     - name: Set up Python
       uses: actions/setup-python@v7
@@ -204,6 +206,7 @@ jobs:
     needs: [nightly-lint, nightly-build]  # Wait for lint, build to pass (docs removed - doesn't gate security)
     steps:
     - uses: actions/checkout@v7
+      timeout-minutes: 10
 
     - name: Set up Python
       uses: actions/setup-python@v7
@@ -238,6 +241,7 @@ jobs:
     needs: [nightly-metrics]  # Very last step - validates docs after all tests and metrics pass
     steps:
     - uses: actions/checkout@v7
+      timeout-minutes: 10
 
     - name: Free disk space
       run: |
@@ -279,6 +283,7 @@ jobs:
     timeout-minutes: 10
     steps:
     - uses: actions/checkout@v7
+      timeout-minutes: 10
 
     - name: Set up Python
       uses: actions/setup-python@v7
@@ -320,6 +325,7 @@ jobs:
       PODCAST_TEST_DATABASE_URL: postgresql://podcast:podcast@127.0.0.1:5432/postgres
     steps:
     - uses: actions/checkout@v7
+      timeout-minutes: 10
 
     - name: Free disk space
       run: |
@@ -398,6 +404,7 @@ jobs:
     needs: [nightly-lint, nightly-build]
     steps:
     - uses: actions/checkout@v7
+      timeout-minutes: 10
     - uses: actions/setup-node@v7
       with:
         node-version: "22"
@@ -440,6 +447,7 @@ jobs:
       ML_MODELS_VALIDATED: "true"
     steps:
     - uses: actions/checkout@v7
+      timeout-minutes: 10
 
     - name: Free disk space
       run: |
@@ -546,6 +554,7 @@ jobs:
           --health-retries 12
     steps:
     - uses: actions/checkout@v7
+      timeout-minutes: 10
 
     - name: Free disk space
       run: |
@@ -646,6 +655,7 @@ jobs:
       PODCAST_DATABASE_URL: postgresql://podcast:podcast@127.0.0.1:5432/postgres
     steps:
     - uses: actions/checkout@v7
+      timeout-minutes: 10
     # KEEP IN LOCKSTEP WITH python-app.yml `viewer-e2e`. #1619 moved the viewer suite off
     # route-fulfilled mocks onto a real API; python-app's copy was updated, this one was not,
     # and on 2026-08-21 it failed with
@@ -766,6 +776,7 @@ jobs:
       PODCAST_DATABASE_URL: postgresql://podcast:podcast@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 10
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -1020,6 +1031,7 @@ jobs:
           --health-retries 12
     steps:
     - uses: actions/checkout@v7
+      timeout-minutes: 10
 
     - name: Free disk space
       run: |
@@ -1121,6 +1133,7 @@ jobs:
     - uses: actions/checkout@v7
       with:
         fetch-depth: 0
+      timeout-minutes: 10
 
     - name: Set up Python
       uses: actions/setup-python@v7

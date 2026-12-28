@@ -43,6 +43,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v7
+      timeout-minutes: 10
 
     - name: Free disk space
       # #703: cold pipeline (ml) builds tip over the runner's free-disk
@@ -125,6 +126,7 @@ jobs:
             build_args: "INSTALL_EXTRAS=ml\nPRELOAD_ML_MODELS=true"
     steps:
     - uses: actions/checkout@v7
+      timeout-minutes: 10
 
     - name: Free disk space
       # #703: cold pipeline (ml) builds tip over the runner's free-disk

@@ -46,6 +46,7 @@ jobs:
     if: github.event_name != 'pull_request' || needs.snyk-changes.outputs.python == 'true'
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 10
 
       - name: Free disk space
         run: |
@@ -111,6 +112,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 10
 
       # Match docker.yml (#703): hosted toolchains are unused for pure docker builds.
       - name: Free disk space
@@ -223,6 +225,7 @@ jobs:
     if: github.event_name != 'pull_request'
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 10
 
       - name: Free disk space
         run: |
@@ -277,6 +280,7 @@ jobs:
       npm: ${{ steps.filter.outputs.npm }}
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 10
       - uses: dorny/paths-filter@v4
         id: filter
         with:
@@ -306,6 +310,7 @@ jobs:
         app: [workbench]
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 10
       - uses: snyk/actions/setup@master
       # The lockfile is the dependency tree; Snyk reads it without an install.
       - name: Run Snyk on the ${{ matrix.app }} npm tree

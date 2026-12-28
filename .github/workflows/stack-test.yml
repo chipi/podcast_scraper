@@ -82,6 +82,7 @@ jobs:
           # the upstream's SHA so a subsequent push doesn't shift this run
           # off-target. ``workflow_dispatch`` falls back to default ref.
           ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+        timeout-minutes: 10
 
       - name: Free disk space
         # #703: existing dotnet/android/ghc/linuxbrew removal (~16 GB) is not
@@ -350,6 +351,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+        timeout-minutes: 10
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4

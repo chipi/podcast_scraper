@@ -83,6 +83,7 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        timeout-minutes: 10
 
       - name: Set up Python
         uses: actions/setup-python@v7
