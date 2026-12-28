@@ -173,6 +173,29 @@ def _ends_runs(before: Optional[dict[str, Any]], after: dict[str, Any]) -> bool:
     return after.get("status") in (_STATUS_STALE, _STATUS_CANCELLED, _STATUS_FAILED)
 
 
+def _overdue(after: dict[str, dict[str, Any]], now: datetime) -> list[str]:
+    """Terminal jobs whose runs are still closed on every write, with no status change: a cancel
+    or a failed client in Docker exec mode can leave the job's container writing after the job
+    ended, and the runs it opens then are seen by no transition (Eval's row 27 review, G1)."""
+    from podcast_scraper.server.jobs import stale_after_seconds, TERMINAL
+
+    wall = stale_after_seconds()  # 0 (the wall clock off) leaves the window empty
+    overdue = []
+    for job_id, rec in after.items():
+        ended = _parse_iso(rec.get("ended_at"))
+        if rec.get("status") not in TERMINAL or ended is None:
+            continue
+        age = (now - ended).total_seconds()
+        # Lower bound, one wall clock: the reconcile lets a running job live that long, so a
+        # process the end left behind may still be writing until then; past it, none can be.
+        # Upper bound, two: a sweep every 30 s has had a whole wall clock to close the runs,
+        # so a run still open after that predates the sweep (g95's 9587, ended 12-10) and is a
+        # data migration's, with receipts; and each write's sweep stays to recent jobs.
+        if wall < age < 2 * wall:
+            overdue.append(job_id)
+    return overdue
+
+
 def _apply(conn: Connection, before: list[dict[str, Any]], jobs: list[dict[str, Any]]) -> None:
     """Make the table hold *jobs*: upsert what changed or is new, delete what is gone."""
     after: dict[str, dict[str, Any]] = {}
@@ -203,6 +226,7 @@ def _apply(conn: Connection, before: list[dict[str, Any]], jobs: list[dict[str, 
     if gone:
         conn.execute(delete(jobs_table).where(jobs_table.c.natural_id.in_(gone)))
     ended = [j for j, rec in after.items() if _ends_runs(prior.get(j), rec)]
+    ended += _overdue(after, datetime.now(timezone.utc))
     if ended:
         mark_job_runs_stale(conn, ended)
 
