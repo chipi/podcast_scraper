@@ -76,6 +76,12 @@ _CLEARS_ALL = [0]
 _HIDDEN_AT: "OrderedDict[float, frozenset]" = OrderedDict()
 _HIDDEN_KEPT = 64
 _UNREAD = object()
+# Hits read without _LOCK (:func:`_hit`), counted by the thread that read them, each in its own
+# dict: namespace -> [generation, hits]. Only its thread writes it, so no count is lost; a count
+# from before a clear() is left out of stats() by its generation. Registered under _LOCK.
+_HIT_COUNTS = threading.local()
+_HIT_SHARDS: list[Dict[str, list]] = []
+_MISSED = object()
 
 
 class Flight(threading.Event):
@@ -222,6 +228,52 @@ def _ns(namespace: str) -> Dict[Hashable, Tuple[float, Any]]:
     return store
 
 
+def _hit(namespace: str, key: Hashable, token: float) -> Any:
+    """The value stored for ``(namespace, key)`` at ``token``, read without ``_LOCK``; else
+    :data:`_MISSED`.
+
+    An entry is a ``(token, value)`` tuple, stored and replaced whole by one dict assignment, and
+    a namespace's dict is dropped whole by :func:`clear`. On CPython (3.12 here, with the GIL; a
+    free-threaded build locks each dict operation) a reader sees the entry before or after a
+    store, never part of one, as it would by taking the lock just before or after it. Only an
+    exact hit is read here: a stale value is checked against what is hidden now, under the lock.
+    """
+    store = _STORE.get(namespace)
+    if store is None:
+        return _MISSED
+    hit = store.get(key)
+    if hit is None or hit[0] != token:
+        return _MISSED
+    return hit[1]
+
+
+def _count_hit(namespace: str) -> None:
+    """Count a hit :func:`_hit` read, on this thread's own counts."""
+    shard: Optional[Dict[str, list]] = getattr(_HIT_COUNTS, "shard", None)
+    if shard is None:
+        shard = {}
+        _HIT_COUNTS.shard = shard
+        with _LOCK:
+            _HIT_SHARDS.append(shard)
+    generation = _CLEARS_ALL[0], _CLEARS.get(namespace, 0)
+    counted = shard.get(namespace)
+    if counted is None or counted[0] != generation:
+        shard[namespace] = [generation, 1]
+    else:
+        counted[1] += 1
+
+
+def _hits_read_without_lock(namespace: str) -> int:
+    """Call with ``_LOCK`` held."""
+    generation = _generation(namespace)
+    total = 0
+    for shard in _HIT_SHARDS:
+        counted = shard.get(namespace)
+        if counted is not None and counted[0] == generation:
+            total += counted[1]
+    return total
+
+
 def cache_peek(namespace: str, key: Hashable, token: float) -> Any:
     """The cached value for ``(namespace, key)`` if its token matches, else ``None``.
 
@@ -234,9 +286,8 @@ def cache_peek(namespace: str, key: Hashable, token: float) -> Any:
     from a cached ``None``; no caller stores one, and the cost of getting that wrong is one extra
     compute, not a wrong answer.
     """
-    with _LOCK:
-        hit = _ns(namespace).get(key)
-    return hit[1] if hit is not None and hit[0] == token else None
+    value = _hit(namespace, key, token)
+    return None if value is _MISSED else value
 
 
 @contextmanager
@@ -300,7 +351,13 @@ def get_or_compute(
 
     Not a value from before an item became not public (:data:`_HIDDEN_AT`): the caller waits for
     the current one instead.
+
+    A hit takes no lock (:func:`_hit`): only a miss, a stale value or a build does.
     """
+    value = _hit(namespace, key, token)
+    if value is not _MISSED:
+        _count_hit(namespace)
+        return value
     flight_key = (namespace, key, token)
     hidden: Any = _UNREAD
     while True:
@@ -470,6 +527,7 @@ def stats() -> Dict[str, Dict[str, Any]]:
         out: Dict[str, Dict[str, Any]] = {}
         for ns, counters in _STATS.items():
             hits, misses, build_s = counters[0], counters[1], counters[2]
+            hits += _hits_read_without_lock(ns)
             total = hits + misses
             avg_build_s = (build_s / misses) if misses else 0.0
             out[ns] = {

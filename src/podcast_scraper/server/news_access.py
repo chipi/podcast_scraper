@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import threading
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from podcast_scraper import perf_cache
 from podcast_scraper.db.viewer import Viewer
@@ -401,13 +401,17 @@ def _holder(root: Path, relpath: str, kind: str) -> Dict[str, Any]:
 
 def _cluster_item_ids(root: Path, cluster_id: str) -> List[str]:
     """A theme's (``tc:``) members' ``news_item_ids``."""
+    return _theme_items(root).get(cluster_id, [])
+
+
+def _theme_items(root: Path) -> Dict[str, List[str]]:
     found: Dict[str, List[str]] = perf_cache.get_or_compute(
         _NS + "_theme_items",
         str(root),
         perf_cache.corpus_mtime(root),
         lambda: _every_cluster_item_ids(root),
     )
-    return found.get(cluster_id, [])
+    return found
 
 
 def _every_cluster_item_ids(root: Path) -> Dict[str, List[str]]:
@@ -439,13 +443,17 @@ def _storyline_item_ids(root: Path, storyline_id: str) -> List[str]:
     operator 2026-12-02). It replaces the 2026-11-24 union over the member topics' articles for
     news only, which brought off-subject news in through one peripheral topic (l3-review W1);
     a storyline's episodes and voices keep that rule."""
+    return _storyline_items(root).get(storyline_id, [])
+
+
+def _storyline_items(root: Path) -> Dict[str, List[str]]:
     found: Dict[str, List[str]] = perf_cache.get_or_compute(
         _NS + "_storyline_items",
         str(root),
         perf_cache.corpus_mtime(root),
         lambda: _every_storyline_item_ids(root),
     )
-    return found.get(storyline_id, [])
+    return found
 
 
 def _every_storyline_item_ids(root: Path) -> Dict[str, List[str]]:
@@ -473,6 +481,31 @@ def news_items_in_cluster(root: Path, cluster_id: str, *, viewer: Viewer) -> Lis
         wanted = _cluster_item_ids(root, cluster_id)
     # The cluster's few ids looked up, not every served item scanned for each cluster.
     position = _served_position(root, viewer)
+    return _in_served_order(wanted, position)
+
+
+def news_items_in_clusters(
+    root: Path, cluster_ids: Iterable[str], *, viewer: Viewer
+) -> Dict[str, List[Dict[str, Any]]]:
+    """``{cluster_id: news_items_in_cluster(root, cluster_id, viewer=viewer)}`` for every id asked,
+    an id with no items mapping to ``[]``: the theme and storyline maps and the served positions
+    are read once, not once per id (a cold news page asked for about 3,400, rhx 2026-12-28)."""
+    ids = list(dict.fromkeys(cluster_ids))
+    if not ids:
+        return {}
+    position = _served_position(root, viewer)
+    themes = _theme_items(root) if any(not c.startswith("thc:") for c in ids) else {}
+    storylines = _storyline_items(root) if any(c.startswith("thc:") for c in ids) else {}
+    return {
+        c: _in_served_order((storylines if c.startswith("thc:") else themes).get(c, []), position)
+        for c in ids
+    }
+
+
+def _in_served_order(
+    wanted: List[str], position: Dict[str, Tuple[int, Dict[str, Any]]]
+) -> List[Dict[str, Any]]:
+    """The ``wanted`` items the served list holds, in its order."""
     return [item for _, item in sorted(position[i] for i in set(wanted) if i in position)]
 
 
