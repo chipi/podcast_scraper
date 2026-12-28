@@ -159,12 +159,18 @@ async def _held_snapshot(app: Any) -> dict[str, Any]:
 
 def _held_now(app: Any) -> dict[str, Any] | None:
     """The held snapshot for a synchronous reader (the Prometheus collector): as
-    :func:`_held_snapshot`, a stale one is returned while it is rebuilt; ``None`` before the
-    first build lands."""
+    :func:`_held_snapshot`, a stale one is returned while it is rebuilt, and only the first read
+    waits for its build, for at most :data:`FIRST_BUILD_WAIT_S`; ``None`` past that."""
     cached = getattr(app.state, "_version_snapshot", None)
-    if cached is None or time.monotonic() - cached[0] >= CACHE_SECONDS:
-        _start_rebuild(app)
-    return dict(cached[1]) if cached is not None else None
+    if cached is not None and time.monotonic() - cached[0] < CACHE_SECONDS:
+        return dict(cached[1])
+    pending = _start_rebuild(app)
+    if cached is not None:
+        return dict(cached[1])
+    try:
+        return dict(pending.result(timeout=FIRST_BUILD_WAIT_S))
+    except Exception:  # noqa: BLE001 — a scrape without the build lines, not a failed scrape
+        return None
 
 
 def _start_rebuild(app: Any) -> Future[dict[str, Any]]:
@@ -235,6 +241,21 @@ async def _is_admin(request: Request) -> bool:
         return False
     user = await asyncio.wrap_future(_USER_READS.submit(get_optional_user, request))
     return user is not None and app_roles.is_admin(user.role)
+
+
+def _probed_schema() -> dict[str, Any] | None:
+    """The schema block from the ``database`` health probe's last read, held in memory, for the
+    collector: a scrape follows the probe at once and reads nothing, where the held snapshot can
+    be up to :data:`CACHE_SECONDS` and a rebuild behind it. ``None`` without a probe's read of this
+    process's plane."""
+    from podcast_scraper.db import engines
+    from podcast_scraper.db.health_probe import latest_schema_state
+
+    settings = engines.current_settings()
+    held = latest_schema_state()
+    if settings is None or held is None or held.get("plane") != settings.plane:
+        return None
+    return {"configured": True, **held}
 
 
 _PUBLIC_DB_KEYS = ("configured", "schema_at_head")
@@ -310,12 +331,10 @@ class _VersionCollector:
                     ],
                     1,
                 )
-            db = data["database"]
-            if db.get("configured"):
-                at_head = {True: "true", False: "false", None: "unknown"}[db.get("schema_at_head")]
-                schema.add_metric(
-                    [db.get("plane") or "", db.get("current_revision") or "", at_head], 1
-                )
+        db = _probed_schema() or (data["database"] if data is not None else {})
+        if db.get("configured"):
+            at_head = {True: "true", False: "false", None: "unknown"}[db.get("schema_at_head")]
+            schema.add_metric([db.get("plane") or "", db.get("current_revision") or "", at_head], 1)
         yield build
         yield schema
 
