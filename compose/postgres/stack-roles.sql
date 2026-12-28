@@ -66,14 +66,15 @@ ALTER ROLE operator_rw SET plan_cache_mode = force_custom_plan;
 ALTER ROLE pipeline_rw SET plan_cache_mode = force_custom_plan;
 
 -- Connections per role (CRFC-005 §7), so a pool misconfigured in one process cannot take the
--- others' slots. With jobs_rw's 1 they sum to 57 of max_connections 60, and 3 are the superuser's
--- reserved slots, so monitor (the exporter, one connection, not limited) has no slot of its own
--- when every role is at its limit. A role at its limit is refused at login: "too many connections
--- for role".
+-- others' slots. They sum to 56 of max_connections 60: 3 are the superuser's reserved slots and
+-- 1 is monitor's (the exporter, one connection, not limited), so it still connects with every
+-- role at its limit. A role at its limit is refused at login: "too many connections for role".
 ALTER ROLE corpus_ro   CONNECTION LIMIT 24;
 ALTER ROLE player_rw   CONNECTION LIMIT 14;
 ALTER ROLE operator_rw CONNECTION LIMIT 6;
-ALTER ROLE pipeline_rw CONNECTION LIMIT 10;
+-- pipeline_rw 9, was 10, to make room for jobs_rw's 1: its prod pools are 8 (the job's 4 + 2, the
+-- api's 1 + 1) and its 7-day prod peak is 8 (infra, 2026-12-28).
+ALTER ROLE pipeline_rw CONNECTION LIMIT 9;
 -- jobs_rw: the jobs worker's run records only (public RFC-141 §7, phase 1a+). One connection.
 ALTER ROLE jobs_rw     WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'pw_jobs_rw';
 ALTER ROLE jobs_rw     SET statement_timeout = '15s';
