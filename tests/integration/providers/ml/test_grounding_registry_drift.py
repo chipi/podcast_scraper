@@ -19,6 +19,7 @@ from __future__ import annotations
 import pathlib
 
 import pytest
+import yaml
 
 from podcast_scraper.config import Config, GIL_EVIDENCE_ALIGN_SUMMARY_PROVIDERS
 from podcast_scraper.providers.ml import model_registry
@@ -172,8 +173,13 @@ class TestResolvedConfigAgreesWithTheRegistry:
     def test_profile_resolves_to_its_registry_grounder(self, profile: str) -> None:
         try:
             cfg = Config.model_validate({"profile": profile, "generate_gi": True})
-        except Exception:  # noqa: BLE001 — profiles that cannot build are another test's problem
-            pytest.skip(f"profile {profile} does not construct")
+        except Exception:
+            # Only a profile that turns metadata (and so GI) off may fail to take generate_gi;
+            # any other construction failure is a hole in this check and fails here.
+            raw = yaml.safe_load((PROFILE_DIR / f"{profile}.yaml").read_text(encoding="utf-8"))
+            if (raw or {}).get("generate_metadata") is False:
+                pytest.skip(f"profile {profile} runs no metadata stage, so it has no grounder")
+            raise
 
         summary = cfg.summary_provider
         if summary in GIL_EVIDENCE_ALIGN_SUMMARY_PROVIDERS:
