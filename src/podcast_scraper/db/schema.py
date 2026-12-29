@@ -876,6 +876,22 @@ identity_clusters = Table(
     Index("identity_clusters_decided_idx", "build_id", postgresql_where=text(DECIDED_DISPLAY)),
 )
 
+# The evidence each extension stated to an identity build, as the build used it (RFC-142 §7).
+identity_build_evidence = Table(
+    "identity_build_evidence",
+    corpus_metadata,
+    Column(
+        "build_id",
+        BigInteger,
+        ForeignKey("identity_builds.build_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("extension", Text, nullable=False),
+    Column("document", JSONB, nullable=False),
+    Column("sha256", Text, nullable=False),
+    PrimaryKeyConstraint("build_id", "extension", name="identity_build_evidence_pkey"),
+)
+
 identity_members = Table(
     "identity_members",
     corpus_metadata,
