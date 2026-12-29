@@ -1,9 +1,10 @@
 # RFC-145: The nightly as a chain of processes
 
-- **Status**: Draft
+- **Status**: Accepted (2026-12-29: Public's review, five fixes taken in; database's answers to the
+  open questions, now Decisions); not built
 - **Date**: 2026-12-29
 - **Authors**: the ingestion session, for the maintainers
-- **Stakeholders**: the maintainers (decide the open questions); database (the corpus rows, the
+- **Stakeholders**: the maintainers; database (the corpus rows, the
   job registry); infra (the pipeline container's limit, the alert that reads the index's exit
   line); the installed extension whose `corpus_indexed` hooks run in the derive link
 - **Related ADRs**:
@@ -66,8 +67,9 @@ second container with its own limit would be extra memory.
 - Changing what the derivations produce.
 - The service mode (`python -m podcast_scraper.service`). It returns a result to its caller and
   cannot replace itself; no production path runs it. It keeps today's shape.
-- The API's rebuild routes as threads. They should queue the `index --with-clusters` job instead
-  (a separate change); once they do, they use the chain through that job.
+- The topic-clusters rebuild route, still a thread in the API (`server/routes/index_rebuild.py:187`).
+  The index rebuild and the corpus rollback already queue the `index --with-clusters` job
+  (`7836765f3`), so they take the chain through that job.
 
 ## Constraints and assumptions
 
@@ -107,9 +109,9 @@ for memory profiling (`monitor/memray_util.py`, `os.execvpe`).
 |---|---|---|
 | multi-feed batch (the nightly) | `corpus_operations.py:848` `run_index_in_subprocess`, then themes `:885`, `corpus_indexed` `:891`, manifest `:897`, all in the parent | the chain |
 | one-feed run (a new show's spec) | `orchestration.py:2024` `maybe_index_corpus` → `indexer.py:1052` `run_index_in_subprocess`; then themes, `corpus_indexed` (`:2055`) and the manifest (`:2059`) in the parent | the chain: its finalize writes the same handoff at `:2024` and returns, and the pipeline link execs |
-| interim checkpoints during a run | `orchestration.py:969` an index child beside the running pipeline every 25 episodes, then themes in-process every 100 (`:1013`) | off in a chained run (both intervals 0); open question 3 |
-| `index --with-clusters` (the corpus re-index job) | `search/cli_handlers.py:816` `index_corpus`, `:843` themes and `:853` `corpus_indexed`, all in one process | the chain without its first link: the command writes the handoff, then execs the index link |
-| API rebuild routes | `server/routes/index_rebuild.py:72`, `:86`, `:181`, and `corpus_rollback.py:241`: threads in the API | unchanged here; they move to the queued job separately (Non-goals) |
+| interim checkpoints during a run | `orchestration.py:969` an index child beside the running pipeline every 25 episodes, then themes in-process every 100 (`:1013`) | off in a chained run (both intervals 0; Decision 3) |
+| `index --with-clusters` (the corpus re-index job; `POST /api/index/rebuild` and the corpus rollback queue it since `7836765f3`) | `search/cli_handlers.py:836` `index_corpus`, `:864` themes and `:876` `corpus_indexed`, all in one process | the chain without its first link: the command writes the handoff, then execs the index link. Its `config.json` is the `Config` the command builds from `--profile` and `--config`, so the derive link's `topic_cluster_threshold` is the nightly's |
+| the topic-clusters rebuild route | `server/routes/index_rebuild.py:187`: a thread in the API | unchanged (Non-goals) |
 | the index child's own entry | `search/reindex.py:202` | the index link (with `--chain`), or as today without it |
 
 The one-feed run takes the chain rather than routing through the batch finalize: the batch
@@ -118,8 +120,9 @@ finalize also writes the batch's run summary and incidents, which a one-feed run
 The two finalizes disagree today in two places, and the derive link has one rule for both:
 
 - **`corpus_indexed` on a run that changed nothing.** The one-feed run skips it when the delta is
-  empty (`orchestration.py:2054`); the batch runs it every night. The derive link follows the
-  batch until the maintainers decide (open question 1), so the nightly's output does not change.
+  empty (`orchestration.py:2054`); the batch runs it every night. The derive link skips it on an
+  empty delta for both (Decision 1), and advances the manifest only when the themes and every hook
+  succeeded.
 - **The manifest after a failed index.** The one-feed run writes it whenever it has a delta, even
   when the index failed (`orchestration.py:2056-2059`), so the next run sees the episodes as
   unchanged. The batch writes it only after the themes succeed (`corpus_operations.py:893-899`).
@@ -132,13 +135,25 @@ Nothing a link holds crosses the exec, except one lock passed on purpose.
 - **One nightly at a time.** The API's job row stays `running` while it waits on the container
   (`server/jobs.py:1630`), and the container lives through all three links. The guards that look
   for a running pipeline container (the one-off wrapper, the backups) keep seeing it, as today.
-- **The index write lock** (`search/indexer.py:959`, a file lock on `search/.index-write.lock`). The
-  index link takes it as `index_corpus` does today. Today it is released when the index child
-  exits, and the themes then read the index with no lock, so an API rebuild could rewrite the index
-  under them. The chain closes that: the index link makes the lock's descriptor inheritable
-  (`os.set_inheritable`) and names it in the handoff, and the derive link holds it until it exits.
-  An API rebuild started during the derive waits, as it already does during the index
-  (`PODCAST_INDEX_LOCK_WAIT_SECONDS`).
+- **The index write lock** (`search/indexer.py:959-962`, filelock's `UnixFileLock`: an `flock` on
+  its own descriptor of `search/.index-write.lock`). Today it is released when the index child
+  exits, and the themes then read the index with no lock, so an index rebuild could rewrite it under
+  them. The chain closes that by passing the lock to the derive link:
+  - `index_corpus` releases the lock in its `finally` (`indexer.py:941-943`), so the index link
+    cannot call it and then exec. It calls a variant that takes the lock, builds, and on success
+    returns with the lock still held.
+  - The index link makes the lock's descriptor inheritable (`os.set_inheritable`), names its number
+    in the handoff, and execs. An `flock` belongs to the open file description, not the process, so
+    it survives `execv` on an inheritable descriptor (Linux `flock(2)`; to be shown by the test
+    below, not yet run).
+  - The derive link holds it until it exits, and **never constructs a second `FileLock` on that
+    file**. A second `flock` on a new open file description blocks against the inherited one, and
+    `PODCAST_INDEX_LOCK_WAIT_SECONDS` would turn that into a self-deadlock of up to two hours.
+    Public's derive path takes no such lock: the only callers are `cli_handlers.py:738`
+    (`--retrain-indices`), `:1269` (`index-two-tier`) and `indexer.py:924`. The installed
+    extension's `corpus_indexed` hooks take none either (no `FileLock` and no use of the lock file in
+    its source, 2026-12-29); Testing keeps that true.
+  - An index rebuild started during the derive waits, as it already does during the index.
 - **Database leases** (`db/leases.py`). Each writer takes and releases its own: the rows build's
   chunk leases, the groupings publish's `build:groupings`, the projections build. A lease held at
   the exec would stay until its time-to-live ran out, because its heartbeat thread dies with the
@@ -200,22 +215,28 @@ for diagnosis; the pipeline link deletes chain directories older than 7 days whe
   - `corpus_index.completed` from the index link and `corpus_derive.completed` from the derive
     link, each with the `chain_id`, the link's status, its duration and its error class;
   - `nightly_chain.completed` from the last link that runs, with every step's status.
-- **The exit code** is the container's, which the API records (`server/jobs.py:1558-1567`). The last
-  link that runs computes it from the steps:
+- **The exit code** is the container's, which the API records (`server/jobs.py:1594`). The last link
+  that runs computes it from the steps:
   - **0** when the pipeline link returned 0 and the index succeeded;
   - **1** when the pipeline link returned non-zero, or the index failed, timed out or gave up on its
     lock (today's rules, `cli.py:5039-5075`: a feed failure that is not soft, a failed batch-end
     hook, a failed index);
+  - **5 and 6 when the chain started from `cli index`**: that command's own codes for a lock give-up
+    and a failed build (`cli_handlers.py:43` `EXIT_INDEX_BUSY`, `:45` `EXIT_INDEX_FAILED`), which the
+    job row's `error_reason` is read from. The chain keeps them on that path;
   - a link killed by a signal ends the container with that signal's code (137 for the kernel's
     memory kill). The handoff names the link.
-- **Derive failures stay non-fatal**, as today: a failed theme build logs a warning and does not
-  advance the manifest; the extension's hooks never raise. Open question 2.
+- **A failed derivation keeps the run's exit code** (Decision 2): the ingest and the index
+  succeeded, and a failed job row would misreport them. It is not silent: `corpus_derive.completed`
+  is `failed`, `nightly_chain.completed` shows it, it alerts, and the manifest does not advance, so
+  the next night retries. One inconsistency stays and is stated: a derive link that fails in Python
+  exits 0, while one the kernel kills ends the container with 137, a failed run.
 - **The index's alert line.** Production alerts on `"Corpus index subprocess exited"`, which today's
   surviving parent logs (`search/reindex.py:139-146`). In the chain:
   - when the index link fails in Python, it logs the same line before exiting;
   - when it is killed, nothing in the container survives to log it. The API's job monitor reads the
     handoff after a non-zero exit and logs the failed link and its exit code. The alert must match
-    that line too. That is a change to a production alert, for the operator (open question 4).
+    that line too. That is a change to a production alert, for the operator (the open question).
 - **The index's time limit.** Today the parent kills the child at `PODCAST_INDEX_TIMEOUT_SECONDS`.
   The index link enforces its own: a watchdog thread logs today's "timed out" line and closes the
   step at the limit, and `faulthandler.dump_traceback_later(limit + 60, exit=True)` ends the process
@@ -229,8 +250,9 @@ for diagnosis; the pipeline link deletes chain directories older than 7 days whe
 | the pipeline link returned 1 (a feed failure, a failed batch-end hook) | nothing: the index and the derivations still run, as today's finalize runs them | advanced if the themes succeed | 1 |
 | the index failed, timed out or gave up on its lock | derive | not advanced | 1 |
 | the index link was killed | derive | not advanced | the signal's |
-| the themes failed | nothing: `corpus_indexed` still runs, as today | not advanced | unchanged by it |
-| an extension hook failed | nothing (the hooks log and never raise); the projections still build | advanced if the themes succeeded, as today | unchanged by it |
+| the themes failed | nothing: `corpus_indexed` still runs, as today | not advanced | unchanged by it; `corpus_derive.completed` failed |
+| an extension hook failed | nothing; the projections still build | not advanced (Decision 1: the hooks report success) | unchanged by it; `corpus_derive.completed` failed |
+| nothing changed (an empty delta) | themes and `corpus_indexed` (Decision 1) | unchanged | as the other links |
 | the derive link was killed | the rest of the derive | not advanced | the signal's |
 
 The batch-end hooks now run before the index instead of after it. That is safe: the extension's
@@ -279,8 +301,8 @@ whole link (themes, canonical insights, insight clusters) peaked at **2,043 anon
 the insight-cluster payload, with the same 6,455 clusters and 159,270 singletons as built. That is
 517 MiB under the limit, on a copy smaller than production (Not covered).
 
-The scorer's batch size is this repository's (`enrichment/scorers/nli.py:167`); the other two are
-the extension's. None changes this RFC's design; they are the condition for turning the chain on.
+The scorer's batch size is this repository's, and is 16 since `8f45a3141`; the other two are the
+extension's. None changes this RFC's design; they are the condition for turning the chain on.
 
 ## Rollout
 
@@ -304,19 +326,37 @@ the extension's. None changes this RFC's design; they are the condition for turn
   the themes run in another).
 - The manifest: not advanced when the themes fail, for both finalizes (the one-feed path's red test
   first).
-- A real chain: three small Python processes exec'ing each other, the second holding the index
-  lock, checking the lock is held by the third and released at its exit.
+- A real chain: three small Python processes exec'ing each other, the second taking the index
+  lock and exec'ing with it. It checks that the third, the derive link, holds it (a fourth process's
+  non-blocking `flock` on the file is refused while the third runs) and that it is free once the
+  third exits.
+- No second lock: a test that fails if the derive link, or an installed extension's
+  `corpus_indexed` hook, constructs a `FileLock` on the index lock file (`FileLock.__init__` patched
+  to raise for that path while the derive link runs). The extension's own suite runs it over its
+  hooks (its owner, the ingestion session).
+- The hooks' success: a `corpus_indexed` hook that fails leaves the manifest unadvanced.
 - A rehearsal (Rollout step 3) for the memory claims; unit tests cannot hold them.
 
-## Open questions
+## Decisions
 
-1. **`corpus_indexed` on a run that changed nothing.** Skip it on an empty delta for the batch too,
-   as the one-feed run does? It is about 58 minutes a night on production for no change.
-2. **Should a failed derivation fail the run?** Today it does not.
-3. **Interim checkpoints in a chained run.** Off, so no index child runs beside the pipeline? A long
-   backfill then becomes searchable only at its end.
-4. **The index alert.** Match the API monitor's line for a killed index link as well (a production
-   alert change, the operator's decision).
+Database's answers (2026-12-29), under the operator's rule not to redo work when nothing changed:
+
+1. **Skip themes and `corpus_indexed` on an empty delta, for both paths.** The manifest then
+   advances only when the themes **and every `corpus_indexed` hook** succeeded, so the hooks report
+   success instead of only logging; otherwise a hook that failed on a night with changes would be
+   skipped on every empty night after. A hook whose output depends on the date (a trend window)
+   would run every night; the installed extension's hooks have none (their only clock reads stamp a
+   build or mint an id for a new group, 2026-12-29), and the projections' weeks come from the items'
+   own dates (`db/projections.py:186-187`; `now` stamps the build, `:691`).
+2. **A failed derivation keeps the run's exit code**, and is reported (section 5).
+3. **Interim checkpoints are off in a chained run.** A long backfill runs in slices (`max_episodes`
+   per job), each ending in a chain. A queued re-index cannot help mid-backfill: the queue runs one
+   job per corpus by default (`server/jobs.py:165`).
+
+## Open question
+
+1. **The index alert.** Match the API monitor's line for a killed index link as well: a production
+   alert change, the operator's decision.
 
 ## Not covered
 
