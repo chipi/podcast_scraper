@@ -35,6 +35,7 @@ conftest with its own, can register and use them too.
 from __future__ import annotations
 
 import fnmatch
+import sys
 import threading
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -194,6 +195,20 @@ def _empty_corpus_tables(conn: Connection) -> None:
             conn.execute(table.delete())
 
 
+def _rebind_imported(patch: pytest.MonkeyPatch, name: str, real: Any, replacement: Any) -> None:
+    """Patch ``name`` in every loaded podcast_scraper module that holds ``real``.
+
+    A module that imported the name before this session fixture ran (routes.corpus_binary,
+    public_scope: imported with the app at collection) keeps the real one, which skips connect():
+    alone, such a test met an unconfigured corpus engine (batch 5 row 57)."""
+    for module in list(sys.modules.values()):
+        if (
+            getattr(module, "__name__", "").startswith("podcast_scraper.")
+            and getattr(module, name, None) is real
+        ):
+            patch.setattr(module, name, replacement)
+
+
 def corpus_rows_patch() -> Iterator[None]:
     """Register as a session-scoped autouse fixture."""
     from podcast_scraper import perf_cache
@@ -325,6 +340,7 @@ def corpus_rows_patch() -> Iterator[None]:
         patch.setattr(catalog_cache, "_key", key)
         patch.setattr(catalog_cache, "_catalog_rows", rows)
         patch.setattr(catalog_cache, "catalog_token", current_token)
+        _rebind_imported(patch, "catalog_token", real_token, current_token)
         patch.setattr(corpus_search, "_enrich_lift_and_slice", search_rows)
         patch.setattr(two_tier_rows, "build_index_from_corpus_rows", index_rows)
         patch.setattr(Starlette, "__call__", serving)
