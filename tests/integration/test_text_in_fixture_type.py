@@ -6,7 +6,7 @@ lists items already carrying their text. The run goes through the one dispatch p
 
 - write each item's body under ``transcripts/`` and a metadata document that records
   ``content_type`` (decision 6), with the item id as its guid;
-- rewrite the run summary at the corpus root, so the ``corpus_mtime`` cache token moves;
+- stamp the corpus manifest (its row, and the file beside the runs);
 - keep the transport's cursor beside the runs, so the next run lists only newer items;
 - never reach transcription, diarization or ad cleaning (decision 4).
 """
@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import dataclasses
 import json
-import os
 from pathlib import Path
 from typing import Any, List, Optional, Tuple
 
@@ -139,13 +138,23 @@ def test_a_text_source_runs_end_to_end(tmp_path: Path, monkeypatch: pytest.Monke
     assert cursor == {"transport": "fixture_feed", "cursor": "3"}
 
 
-def test_a_batch_of_a_text_source_moves_the_cache_token_and_resumes_from_its_cursor(
+def _manifest_row_written() -> bool:
+    from sqlalchemy import text
+
+    from podcast_scraper.db import rw_engine
+
+    with rw_engine().begin() as conn:
+        return conn.execute(
+            text("SELECT EXISTS (SELECT 1 FROM corpus.corpus_meta WHERE key = 'corpus_manifest')")
+        ).scalar_one()
+
+
+def test_a_batch_of_a_text_source_stamps_the_run_and_resumes_from_its_cursor(
     tmp_path: Path,
 ) -> None:
-    """Through the multi-feed loop, as a feeds spec names it: the batch rewrites the corpus run
-    summary (the ``corpus_mtime`` token moves), and a second batch lists only what is new."""
+    """Through the multi-feed loop, as a feeds spec names it: the batch stamps the corpus run
+    summary, and a second batch lists only what is new."""
     from podcast_scraper import cli
-    from podcast_scraper.perf_cache import corpus_mtime
 
     corpus = tmp_path / "corpus"
     spec = tmp_path / "feeds.spec.yaml"
@@ -162,15 +171,10 @@ def test_a_batch_of_a_text_source_moves_the_cache_token_and_resumes_from_its_cur
     argv = ["--feeds-spec", str(spec), "--output-dir", str(corpus), "--no-transcript-cache"]
     with use_extensions([_ext(_transport(listed))]):
         assert cli.main(argv, run_pipeline_fn=podcast) == 0
-        summary = corpus / "corpus_run_summary.json"
-        assert summary.is_file()
-        first = corpus_mtime(corpus)
-        assert first == summary.stat().st_mtime
+        assert (corpus / "corpus_run_summary.json").is_file()
         assert len(_metadata_docs(corpus)) == 2
 
-        os.utime(summary, (first - 60, first - 60))
         assert cli.main(argv, run_pipeline_fn=podcast) == 0
-    assert corpus_mtime(corpus) > first - 60
     assert listed == [None, "3"]
     assert len(_metadata_docs(corpus)) == 2  # the second batch listed nothing new
     # A non-podcast source lives under sources/<type>/, never feeds/ (podcast-only walkers skip
@@ -255,11 +259,10 @@ def test_a_text_sources_workspace_resolves_to_its_corpus_root(tmp_path: Path) ->
     assert run_index.corpus_root_from_cfg(cfg) == root
 
 
-def test_a_service_run_text_source_moves_the_cache_token(tmp_path: Path) -> None:
+def test_a_service_run_text_source_stamps_the_corpus_manifest(tmp_path: Path) -> None:
     """A text source given through a service config stamps the corpus manifest at the corpus
-    root, so the corpus_mtime token the caches key on moves, as for a podcast feed."""
+    root (its file and its row), as for a podcast feed."""
     from podcast_scraper import service
-    from podcast_scraper.perf_cache import corpus_mtime
 
     corpus = tmp_path / "corpus"
     corpus.mkdir()
@@ -274,12 +277,12 @@ def test_a_service_run_text_source_moves_the_cache_token(tmp_path: Path) -> None
             "generate_summaries": False,
         }
     )
-    before = corpus_mtime(corpus)
     with use_extensions([_ext(_transport([]))]):
         result = service.run(cfg)
     assert result.success, result.error
     assert (corpus / "corpus_manifest.json").is_file()
-    assert corpus_mtime(corpus) > before
+    assert _manifest_row_written()
+    assert _manifest_row_written()
     assert not (corpus / "sources" / "test_text_item" / "corpus_manifest.json").exists()
 
 
