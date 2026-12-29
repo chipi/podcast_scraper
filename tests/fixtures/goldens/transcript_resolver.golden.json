@@ -118,13 +118,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p01_e01.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p01_e01.segments.json",
         "transcripts/p01_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p01_e01.segments.json",
-      "B2_viewer_text_route": "p01_e01.txt",
       "C_summary_faithfulness": "transcripts/p01_e01.txt"
     },
     "app-validation-corpus/v3::feeds/p01/run_20260101-000000/metadata/p01_e02.metadata.json": {
@@ -150,13 +148,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p01_e02.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p01_e02.segments.json",
         "transcripts/p01_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p01_e02.segments.json",
-      "B2_viewer_text_route": "p01_e02.txt",
       "C_summary_faithfulness": "transcripts/p01_e02.txt"
     },
     "app-validation-corpus/v3::feeds/p01/run_20260101-000000/metadata/p01_e03.metadata.json": {
@@ -182,13 +178,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p01_e03.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p01_e03.segments.json",
         "transcripts/p01_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p01_e03.segments.json",
-      "B2_viewer_text_route": "p01_e03.txt",
       "C_summary_faithfulness": "transcripts/p01_e03.txt"
     },
     "app-validation-corpus/v3::feeds/p01/run_20260101-000000/metadata/p01_e04.metadata.json": {
@@ -213,13 +207,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p01_e04.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p01_e04.segments.json",
         "transcripts/p01_e04.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p01_e04.segments.json",
-      "B2_viewer_text_route": "p01_e04.txt",
       "C_summary_faithfulness": "transcripts/p01_e04.txt"
     },
     "app-validation-corpus/v3::feeds/p02/run_20260101-000000/metadata/p02_e01.metadata.json": {
@@ -245,13 +237,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p02_e01.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p02_e01.segments.json",
         "transcripts/p02_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p02_e01.segments.json",
-      "B2_viewer_text_route": "p02_e01.txt",
       "C_summary_faithfulness": "transcripts/p02_e01.txt"
     },
     "app-validation-corpus/v3::feeds/p02/run_20260101-000000/metadata/p02_e02.metadata.json": {
@@ -277,13 +267,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p02_e02.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p02_e02.segments.json",
         "transcripts/p02_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p02_e02.segments.json",
-      "B2_viewer_text_route": "p02_e02.txt",
       "C_summary_faithfulness": "transcripts/p02_e02.txt"
     },
     "app-validation-corpus/v3::feeds/p02/run_20260101-000000/metadata/p02_e03.metadata.json": {
@@ -309,13 +297,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p02_e03.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p02_e03.segments.json",
         "transcripts/p02_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p02_e03.segments.json",
-      "B2_viewer_text_route": "p02_e03.txt",
       "C_summary_faithfulness": "transcripts/p02_e03.txt"
     },
     "app-validation-corpus/v3::feeds/p02/run_20260101-000000/metadata/p02_e04.metadata.json": {
@@ -340,13 +326,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p02_e04.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p02_e04.segments.json",
         "transcripts/p02_e04.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p02_e04.segments.json",
-      "B2_viewer_text_route": "p02_e04.txt",
       "C_summary_faithfulness": "transcripts/p02_e04.txt"
     },
     "app-validation-corpus/v3::feeds/p02/run_20260101-000000/metadata/p02_e05.metadata.json": {
@@ -372,13 +356,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p02_e05.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p02_e05.segments.json",
         "transcripts/p02_e05.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p02_e05.segments.json",
-      "B2_viewer_text_route": "p02_e05.txt",
       "C_summary_faithfulness": "transcripts/p02_e05.txt"
     },
     "app-validation-corpus/v3::feeds/p03/run_20260101-000000/metadata/p03_e01.metadata.json": {
@@ -404,13 +386,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p03_e01.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p03_e01.segments.json",
         "transcripts/p03_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p03_e01.segments.json",
-      "B2_viewer_text_route": "p03_e01.txt",
       "C_summary_faithfulness": "transcripts/p03_e01.txt"
     },
     "app-validation-corpus/v3::feeds/p03/run_20260101-000000/metadata/p03_e02.metadata.json": {
@@ -436,13 +416,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p03_e02.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p03_e02.segments.json",
         "transcripts/p03_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p03_e02.segments.json",
-      "B2_viewer_text_route": "p03_e02.txt",
       "C_summary_faithfulness": "transcripts/p03_e02.txt"
     },
     "app-validation-corpus/v3::feeds/p03/run_20260101-000000/metadata/p03_e03.metadata.json": {
@@ -468,13 +446,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p03_e03.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p03_e03.segments.json",
         "transcripts/p03_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p03_e03.segments.json",
-      "B2_viewer_text_route": "p03_e03.txt",
       "C_summary_faithfulness": "transcripts/p03_e03.txt"
     },
     "app-validation-corpus/v3::feeds/p03/run_20260101-000000/metadata/p03_e04.metadata.json": {
@@ -499,13 +475,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p03_e04.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p03_e04.segments.json",
         "transcripts/p03_e04.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p03_e04.segments.json",
-      "B2_viewer_text_route": "p03_e04.txt",
       "C_summary_faithfulness": "transcripts/p03_e04.txt"
     },
     "app-validation-corpus/v3::feeds/p04/run_20260101-000000/metadata/p04_e01.metadata.json": {
@@ -531,13 +505,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p04_e01.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p04_e01.segments.json",
         "transcripts/p04_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p04_e01.segments.json",
-      "B2_viewer_text_route": "p04_e01.txt",
       "C_summary_faithfulness": "transcripts/p04_e01.txt"
     },
     "app-validation-corpus/v3::feeds/p04/run_20260101-000000/metadata/p04_e02.metadata.json": {
@@ -563,13 +535,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p04_e02.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p04_e02.segments.json",
         "transcripts/p04_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p04_e02.segments.json",
-      "B2_viewer_text_route": "p04_e02.txt",
       "C_summary_faithfulness": "transcripts/p04_e02.txt"
     },
     "app-validation-corpus/v3::feeds/p04/run_20260101-000000/metadata/p04_e03.metadata.json": {
@@ -595,13 +565,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p04_e03.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p04_e03.segments.json",
         "transcripts/p04_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p04_e03.segments.json",
-      "B2_viewer_text_route": "p04_e03.txt",
       "C_summary_faithfulness": "transcripts/p04_e03.txt"
     },
     "app-validation-corpus/v3::feeds/p04/run_20260101-000000/metadata/p04_e04.metadata.json": {
@@ -627,13 +595,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p04_e04.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p04_e04.segments.json",
         "transcripts/p04_e04.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p04_e04.segments.json",
-      "B2_viewer_text_route": "p04_e04.txt",
       "C_summary_faithfulness": "transcripts/p04_e04.txt"
     },
     "app-validation-corpus/v3::feeds/p05/run_20260101-000000/metadata/p05_e01.metadata.json": {
@@ -659,13 +625,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p05_e01.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p05_e01.segments.json",
         "transcripts/p05_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p05_e01.segments.json",
-      "B2_viewer_text_route": "p05_e01.txt",
       "C_summary_faithfulness": "transcripts/p05_e01.txt"
     },
     "app-validation-corpus/v3::feeds/p05/run_20260101-000000/metadata/p05_e02.metadata.json": {
@@ -691,13 +655,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p05_e02.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p05_e02.segments.json",
         "transcripts/p05_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p05_e02.segments.json",
-      "B2_viewer_text_route": "p05_e02.txt",
       "C_summary_faithfulness": "transcripts/p05_e02.txt"
     },
     "app-validation-corpus/v3::feeds/p05/run_20260101-000000/metadata/p05_e03.metadata.json": {
@@ -723,13 +685,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p05_e03.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p05_e03.segments.json",
         "transcripts/p05_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p05_e03.segments.json",
-      "B2_viewer_text_route": "p05_e03.txt",
       "C_summary_faithfulness": "transcripts/p05_e03.txt"
     },
     "app-validation-corpus/v3::feeds/p05/run_20260101-000000/metadata/p05_e04.metadata.json": {
@@ -755,13 +715,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p05_e04.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p05_e04.segments.json",
         "transcripts/p05_e04.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p05_e04.segments.json",
-      "B2_viewer_text_route": "p05_e04.txt",
       "C_summary_faithfulness": "transcripts/p05_e04.txt"
     },
     "app-validation-corpus/v3::feeds/p05/run_20260101-000000/metadata/p05_e05.metadata.json": {
@@ -787,13 +745,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p05_e05.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p05_e05.segments.json",
         "transcripts/p05_e05.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p05_e05.segments.json",
-      "B2_viewer_text_route": "p05_e05.txt",
       "C_summary_faithfulness": "transcripts/p05_e05.txt"
     },
     "app-validation-corpus/v3::feeds/p06/run_20260101-000000/metadata/p06_e01.metadata.json": {
@@ -819,13 +775,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p06_e01.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p06_e01.segments.json",
         "transcripts/p06_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p06_e01.segments.json",
-      "B2_viewer_text_route": "p06_e01.txt",
       "C_summary_faithfulness": "transcripts/p06_e01.txt"
     },
     "app-validation-corpus/v3::feeds/p06/run_20260101-000000/metadata/p06_e02.metadata.json": {
@@ -851,13 +805,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p06_e02.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p06_e02.segments.json",
         "transcripts/p06_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p06_e02.segments.json",
-      "B2_viewer_text_route": "p06_e02.txt",
       "C_summary_faithfulness": "transcripts/p06_e02.txt"
     },
     "app-validation-corpus/v3::feeds/p06/run_20260101-000000/metadata/p06_e03.metadata.json": {
@@ -883,13 +835,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p06_e03.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p06_e03.segments.json",
         "transcripts/p06_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p06_e03.segments.json",
-      "B2_viewer_text_route": "p06_e03.txt",
       "C_summary_faithfulness": "transcripts/p06_e03.txt"
     },
     "app-validation-corpus/v3::feeds/p06/run_20260101-000000/metadata/p06_e04.metadata.json": {
@@ -915,13 +865,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p06_e04.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p06_e04.segments.json",
         "transcripts/p06_e04.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p06_e04.segments.json",
-      "B2_viewer_text_route": "p06_e04.txt",
       "C_summary_faithfulness": "transcripts/p06_e04.txt"
     },
     "app-validation-corpus/v3::feeds/p06/run_20260101-000000/metadata/p06_e05.metadata.json": {
@@ -945,13 +893,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p06_e05.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p06_e05.segments.json",
         "transcripts/p06_e05.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p06_e05.segments.json",
-      "B2_viewer_text_route": "p06_e05.txt",
       "C_summary_faithfulness": "transcripts/p06_e05.txt"
     },
     "app-validation-corpus/v3::feeds/p06/run_20260101-000000/metadata/p06_e06.metadata.json": {
@@ -976,13 +922,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p06_e06.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p06_e06.segments.json",
         "transcripts/p06_e06.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p06_e06.segments.json",
-      "B2_viewer_text_route": "p06_e06.txt",
       "C_summary_faithfulness": "transcripts/p06_e06.txt"
     },
     "app-validation-corpus/v3::feeds/p07/run_20260101-000000/metadata/p07_e01.metadata.json": {
@@ -1008,13 +952,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p07_e01.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p07_e01.segments.json",
         "transcripts/p07_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p07_e01.segments.json",
-      "B2_viewer_text_route": "p07_e01.txt",
       "C_summary_faithfulness": "transcripts/p07_e01.txt"
     },
     "app-validation-corpus/v3::feeds/p07/run_20260101-000000/metadata/p07_e02.metadata.json": {
@@ -1040,13 +982,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p07_e02.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p07_e02.segments.json",
         "transcripts/p07_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p07_e02.segments.json",
-      "B2_viewer_text_route": "p07_e02.txt",
       "C_summary_faithfulness": "transcripts/p07_e02.txt"
     },
     "app-validation-corpus/v3::feeds/p07/run_20260101-000000/metadata/p07_e03.metadata.json": {
@@ -1071,13 +1011,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p07_e03.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p07_e03.segments.json",
         "transcripts/p07_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p07_e03.segments.json",
-      "B2_viewer_text_route": "p07_e03.txt",
       "C_summary_faithfulness": "transcripts/p07_e03.txt"
     },
     "app-validation-corpus/v3::feeds/p07/run_20260101-000000/metadata/p07_e04.metadata.json": {
@@ -1102,13 +1040,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p07_e04.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p07_e04.segments.json",
         "transcripts/p07_e04.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p07_e04.segments.json",
-      "B2_viewer_text_route": "p07_e04.txt",
       "C_summary_faithfulness": "transcripts/p07_e04.txt"
     },
     "app-validation-corpus/v3::feeds/p08/run_20260101-000000/metadata/p08_e01.metadata.json": {
@@ -1134,13 +1070,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p08_e01.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p08_e01.segments.json",
         "transcripts/p08_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p08_e01.segments.json",
-      "B2_viewer_text_route": "p08_e01.txt",
       "C_summary_faithfulness": "transcripts/p08_e01.txt"
     },
     "app-validation-corpus/v3::feeds/p08/run_20260101-000000/metadata/p08_e02.metadata.json": {
@@ -1166,13 +1100,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p08_e02.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p08_e02.segments.json",
         "transcripts/p08_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p08_e02.segments.json",
-      "B2_viewer_text_route": "p08_e02.txt",
       "C_summary_faithfulness": "transcripts/p08_e02.txt"
     },
     "app-validation-corpus/v3::feeds/p08/run_20260101-000000/metadata/p08_e03.metadata.json": {
@@ -1198,13 +1130,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p08_e03.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p08_e03.segments.json",
         "transcripts/p08_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p08_e03.segments.json",
-      "B2_viewer_text_route": "p08_e03.txt",
       "C_summary_faithfulness": "transcripts/p08_e03.txt"
     },
     "app-validation-corpus/v3::feeds/p08/run_20260101-000000/metadata/p08_e04.metadata.json": {
@@ -1230,13 +1160,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p08_e04.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p08_e04.segments.json",
         "transcripts/p08_e04.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p08_e04.segments.json",
-      "B2_viewer_text_route": "p08_e04.txt",
       "C_summary_faithfulness": "transcripts/p08_e04.txt"
     },
     "app-validation-corpus/v3::feeds/p09/run_20260101-000000/metadata/p09_e01.metadata.json": {
@@ -1262,13 +1190,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p09_e01.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p09_e01.segments.json",
         "transcripts/p09_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p09_e01.segments.json",
-      "B2_viewer_text_route": "p09_e01.txt",
       "C_summary_faithfulness": "transcripts/p09_e01.txt"
     },
     "app-validation-corpus/v3::feeds/p09/run_20260101-000000/metadata/p09_e02.metadata.json": {
@@ -1294,13 +1220,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p09_e02.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p09_e02.segments.json",
         "transcripts/p09_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p09_e02.segments.json",
-      "B2_viewer_text_route": "p09_e02.txt",
       "C_summary_faithfulness": "transcripts/p09_e02.txt"
     },
     "app-validation-corpus/v3::feeds/p09/run_20260101-000000/metadata/p09_e03.metadata.json": {
@@ -1326,13 +1250,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p09_e03.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p09_e03.segments.json",
         "transcripts/p09_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p09_e03.segments.json",
-      "B2_viewer_text_route": "p09_e03.txt",
       "C_summary_faithfulness": "transcripts/p09_e03.txt"
     },
     "app-validation-corpus/v3::feeds/p09/run_20260101-000000/metadata/p09_e04.metadata.json": {
@@ -1358,13 +1280,11 @@
         "shape": "raw"
       },
       "A8_m0009_sidecar": "transcripts/p09_e04.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p09_e04.segments.json",
         "transcripts/p09_e04.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p09_e04.segments.json",
-      "B2_viewer_text_route": "p09_e04.txt",
       "C_summary_faithfulness": "transcripts/p09_e04.txt"
     },
     "app-validation-corpus/v3::feeds/p10/run_20260101-000000/metadata/p10_e01.metadata.json": {
@@ -1386,13 +1306,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p10_e01.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p10_e01.segments.json",
         "transcripts/p10_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p10_e01.segments.json",
-      "B2_viewer_text_route": "p10_e01.txt",
       "C_summary_faithfulness": "transcripts/p10_e01.txt"
     },
     "app-validation-corpus/v3::feeds/p10/run_20260101-000000/metadata/p10_e02.metadata.json": {
@@ -1417,13 +1335,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p10_e02.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p10_e02.segments.json",
         "transcripts/p10_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p10_e02.segments.json",
-      "B2_viewer_text_route": "p10_e02.txt",
       "C_summary_faithfulness": "transcripts/p10_e02.txt"
     },
     "app-validation-corpus/v3::feeds/p10/run_20260101-000000/metadata/p10_e03.metadata.json": {
@@ -1448,13 +1364,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p10_e03.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p10_e03.segments.json",
         "transcripts/p10_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p10_e03.segments.json",
-      "B2_viewer_text_route": "p10_e03.txt",
       "C_summary_faithfulness": "transcripts/p10_e03.txt"
     },
     "app-validation-corpus/v3::feeds/p11/run_20260101-000000/metadata/p11_e01.metadata.json": {
@@ -1476,13 +1390,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p11_e01.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p11_e01.segments.json",
         "transcripts/p11_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p11_e01.segments.json",
-      "B2_viewer_text_route": "p11_e01.txt",
       "C_summary_faithfulness": "transcripts/p11_e01.txt"
     },
     "app-validation-corpus/v3::feeds/p11/run_20260101-000000/metadata/p11_e02.metadata.json": {
@@ -1507,13 +1419,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p11_e02.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p11_e02.segments.json",
         "transcripts/p11_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p11_e02.segments.json",
-      "B2_viewer_text_route": "p11_e02.txt",
       "C_summary_faithfulness": "transcripts/p11_e02.txt"
     },
     "app-validation-corpus/v3::feeds/p11/run_20260101-000000/metadata/p11_e03.metadata.json": {
@@ -1538,13 +1448,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p11_e03.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p11_e03.segments.json",
         "transcripts/p11_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p11_e03.segments.json",
-      "B2_viewer_text_route": "p11_e03.txt",
       "C_summary_faithfulness": "transcripts/p11_e03.txt"
     },
     "app-validation-corpus/v3::feeds/p12/run_20260101-000000/metadata/p12_e01.metadata.json": {
@@ -1566,13 +1474,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p12_e01.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p12_e01.segments.json",
         "transcripts/p12_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p12_e01.segments.json",
-      "B2_viewer_text_route": "p12_e01.txt",
       "C_summary_faithfulness": "transcripts/p12_e01.txt"
     },
     "app-validation-corpus/v3::feeds/p12/run_20260101-000000/metadata/p12_e02.metadata.json": {
@@ -1597,13 +1503,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p12_e02.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p12_e02.segments.json",
         "transcripts/p12_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p12_e02.segments.json",
-      "B2_viewer_text_route": "p12_e02.txt",
       "C_summary_faithfulness": "transcripts/p12_e02.txt"
     },
     "app-validation-corpus/v3::feeds/p12/run_20260101-000000/metadata/p12_e03.metadata.json": {
@@ -1628,13 +1532,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p12_e03.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p12_e03.segments.json",
         "transcripts/p12_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p12_e03.segments.json",
-      "B2_viewer_text_route": "p12_e03.txt",
       "C_summary_faithfulness": "transcripts/p12_e03.txt"
     },
     "app-validation-corpus/v3::feeds/p13/run_20260101-000000/metadata/p13_e01.metadata.json": {
@@ -1656,13 +1558,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p13_e01.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p13_e01.segments.json",
         "transcripts/p13_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p13_e01.segments.json",
-      "B2_viewer_text_route": "p13_e01.txt",
       "C_summary_faithfulness": "transcripts/p13_e01.txt"
     },
     "app-validation-corpus/v3::feeds/p13/run_20260101-000000/metadata/p13_e02.metadata.json": {
@@ -1687,13 +1587,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p13_e02.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p13_e02.segments.json",
         "transcripts/p13_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p13_e02.segments.json",
-      "B2_viewer_text_route": "p13_e02.txt",
       "C_summary_faithfulness": "transcripts/p13_e02.txt"
     },
     "app-validation-corpus/v3::feeds/p13/run_20260101-000000/metadata/p13_e03.metadata.json": {
@@ -1718,13 +1616,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p13_e03.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p13_e03.segments.json",
         "transcripts/p13_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p13_e03.segments.json",
-      "B2_viewer_text_route": "p13_e03.txt",
       "C_summary_faithfulness": "transcripts/p13_e03.txt"
     },
     "app-validation-corpus/v3::feeds/p14/run_20260101-000000/metadata/p14_e01.metadata.json": {
@@ -1746,13 +1642,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p14_e01.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p14_e01.segments.json",
         "transcripts/p14_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p14_e01.segments.json",
-      "B2_viewer_text_route": "p14_e01.txt",
       "C_summary_faithfulness": "transcripts/p14_e01.txt"
     },
     "app-validation-corpus/v3::feeds/p14/run_20260101-000000/metadata/p14_e02.metadata.json": {
@@ -1777,13 +1671,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p14_e02.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p14_e02.segments.json",
         "transcripts/p14_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p14_e02.segments.json",
-      "B2_viewer_text_route": "p14_e02.txt",
       "C_summary_faithfulness": "transcripts/p14_e02.txt"
     },
     "app-validation-corpus/v3::feeds/p14/run_20260101-000000/metadata/p14_e03.metadata.json": {
@@ -1808,13 +1700,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p14_e03.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "raw",
       "B1_player_segments_order": [
         "transcripts/p14_e03.segments.json",
         "transcripts/p14_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p14_e03.segments.json",
-      "B2_viewer_text_route": "p14_e03.txt",
       "C_summary_faithfulness": "transcripts/p14_e03.txt"
     },
     "viewer-validation-corpus/v3::feeds/p01/metadata/p01_e01.metadata.json": {
@@ -1840,13 +1730,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p01_e01.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p01_e01.segments.json",
         "transcripts/p01_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p01_e01.adfree.segments.json",
-      "B2_viewer_text_route": "p01_e01.txt",
       "C_summary_faithfulness": "transcripts/p01_e01.txt"
     },
     "viewer-validation-corpus/v3::feeds/p01/metadata/p01_e02.metadata.json": {
@@ -1872,13 +1760,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p01_e02.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p01_e02.segments.json",
         "transcripts/p01_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p01_e02.adfree.segments.json",
-      "B2_viewer_text_route": "p01_e02.txt",
       "C_summary_faithfulness": "transcripts/p01_e02.txt"
     },
     "viewer-validation-corpus/v3::feeds/p01/metadata/p01_e03.metadata.json": {
@@ -1904,13 +1790,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p01_e03.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p01_e03.segments.json",
         "transcripts/p01_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p01_e03.adfree.segments.json",
-      "B2_viewer_text_route": "p01_e03.txt",
       "C_summary_faithfulness": "transcripts/p01_e03.txt"
     },
     "viewer-validation-corpus/v3::feeds/p01/metadata/p01_e04.metadata.json": {
@@ -1935,13 +1819,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p01_e04.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p01_e04.segments.json",
         "transcripts/p01_e04.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p01_e04.adfree.segments.json",
-      "B2_viewer_text_route": "p01_e04.txt",
       "C_summary_faithfulness": "transcripts/p01_e04.txt"
     },
     "viewer-validation-corpus/v3::feeds/p02/metadata/p02_e01.metadata.json": {
@@ -1967,13 +1849,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p02_e01.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p02_e01.segments.json",
         "transcripts/p02_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p02_e01.adfree.segments.json",
-      "B2_viewer_text_route": "p02_e01.txt",
       "C_summary_faithfulness": "transcripts/p02_e01.txt"
     },
     "viewer-validation-corpus/v3::feeds/p02/metadata/p02_e02.metadata.json": {
@@ -1999,13 +1879,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p02_e02.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p02_e02.segments.json",
         "transcripts/p02_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p02_e02.adfree.segments.json",
-      "B2_viewer_text_route": "p02_e02.txt",
       "C_summary_faithfulness": "transcripts/p02_e02.txt"
     },
     "viewer-validation-corpus/v3::feeds/p02/metadata/p02_e03.metadata.json": {
@@ -2031,13 +1909,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p02_e03.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p02_e03.segments.json",
         "transcripts/p02_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p02_e03.adfree.segments.json",
-      "B2_viewer_text_route": "p02_e03.txt",
       "C_summary_faithfulness": "transcripts/p02_e03.txt"
     },
     "viewer-validation-corpus/v3::feeds/p02/metadata/p02_e04.metadata.json": {
@@ -2062,13 +1938,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p02_e04.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p02_e04.segments.json",
         "transcripts/p02_e04.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p02_e04.adfree.segments.json",
-      "B2_viewer_text_route": "p02_e04.txt",
       "C_summary_faithfulness": "transcripts/p02_e04.txt"
     },
     "viewer-validation-corpus/v3::feeds/p02/metadata/p02_e05.metadata.json": {
@@ -2094,13 +1968,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p02_e05.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p02_e05.segments.json",
         "transcripts/p02_e05.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p02_e05.adfree.segments.json",
-      "B2_viewer_text_route": "p02_e05.txt",
       "C_summary_faithfulness": "transcripts/p02_e05.txt"
     },
     "viewer-validation-corpus/v3::feeds/p03/metadata/p03_e01.metadata.json": {
@@ -2126,13 +1998,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p03_e01.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p03_e01.segments.json",
         "transcripts/p03_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p03_e01.adfree.segments.json",
-      "B2_viewer_text_route": "p03_e01.txt",
       "C_summary_faithfulness": "transcripts/p03_e01.txt"
     },
     "viewer-validation-corpus/v3::feeds/p03/metadata/p03_e02.metadata.json": {
@@ -2158,13 +2028,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p03_e02.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p03_e02.segments.json",
         "transcripts/p03_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p03_e02.adfree.segments.json",
-      "B2_viewer_text_route": "p03_e02.txt",
       "C_summary_faithfulness": "transcripts/p03_e02.txt"
     },
     "viewer-validation-corpus/v3::feeds/p03/metadata/p03_e03.metadata.json": {
@@ -2190,13 +2058,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p03_e03.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p03_e03.segments.json",
         "transcripts/p03_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p03_e03.adfree.segments.json",
-      "B2_viewer_text_route": "p03_e03.txt",
       "C_summary_faithfulness": "transcripts/p03_e03.txt"
     },
     "viewer-validation-corpus/v3::feeds/p03/metadata/p03_e04.metadata.json": {
@@ -2221,13 +2087,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p03_e04.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p03_e04.segments.json",
         "transcripts/p03_e04.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p03_e04.adfree.segments.json",
-      "B2_viewer_text_route": "p03_e04.txt",
       "C_summary_faithfulness": "transcripts/p03_e04.txt"
     },
     "viewer-validation-corpus/v3::feeds/p04/metadata/p04_e01.metadata.json": {
@@ -2253,13 +2117,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p04_e01.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p04_e01.segments.json",
         "transcripts/p04_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p04_e01.adfree.segments.json",
-      "B2_viewer_text_route": "p04_e01.txt",
       "C_summary_faithfulness": "transcripts/p04_e01.txt"
     },
     "viewer-validation-corpus/v3::feeds/p04/metadata/p04_e02.metadata.json": {
@@ -2285,13 +2147,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p04_e02.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p04_e02.segments.json",
         "transcripts/p04_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p04_e02.adfree.segments.json",
-      "B2_viewer_text_route": "p04_e02.txt",
       "C_summary_faithfulness": "transcripts/p04_e02.txt"
     },
     "viewer-validation-corpus/v3::feeds/p04/metadata/p04_e03.metadata.json": {
@@ -2317,13 +2177,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p04_e03.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p04_e03.segments.json",
         "transcripts/p04_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p04_e03.adfree.segments.json",
-      "B2_viewer_text_route": "p04_e03.txt",
       "C_summary_faithfulness": "transcripts/p04_e03.txt"
     },
     "viewer-validation-corpus/v3::feeds/p04/metadata/p04_e04.metadata.json": {
@@ -2349,13 +2207,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p04_e04.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p04_e04.segments.json",
         "transcripts/p04_e04.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p04_e04.adfree.segments.json",
-      "B2_viewer_text_route": "p04_e04.txt",
       "C_summary_faithfulness": "transcripts/p04_e04.txt"
     },
     "viewer-validation-corpus/v3::feeds/p05/metadata/p05_e01.metadata.json": {
@@ -2381,13 +2237,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p05_e01.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p05_e01.segments.json",
         "transcripts/p05_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p05_e01.adfree.segments.json",
-      "B2_viewer_text_route": "p05_e01.txt",
       "C_summary_faithfulness": "transcripts/p05_e01.txt"
     },
     "viewer-validation-corpus/v3::feeds/p05/metadata/p05_e02.metadata.json": {
@@ -2413,13 +2267,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p05_e02.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p05_e02.segments.json",
         "transcripts/p05_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p05_e02.adfree.segments.json",
-      "B2_viewer_text_route": "p05_e02.txt",
       "C_summary_faithfulness": "transcripts/p05_e02.txt"
     },
     "viewer-validation-corpus/v3::feeds/p05/metadata/p05_e03.metadata.json": {
@@ -2445,13 +2297,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p05_e03.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p05_e03.segments.json",
         "transcripts/p05_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p05_e03.adfree.segments.json",
-      "B2_viewer_text_route": "p05_e03.txt",
       "C_summary_faithfulness": "transcripts/p05_e03.txt"
     },
     "viewer-validation-corpus/v3::feeds/p05/metadata/p05_e04.metadata.json": {
@@ -2477,13 +2327,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p05_e04.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p05_e04.segments.json",
         "transcripts/p05_e04.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p05_e04.adfree.segments.json",
-      "B2_viewer_text_route": "p05_e04.txt",
       "C_summary_faithfulness": "transcripts/p05_e04.txt"
     },
     "viewer-validation-corpus/v3::feeds/p05/metadata/p05_e05.metadata.json": {
@@ -2509,13 +2357,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p05_e05.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p05_e05.segments.json",
         "transcripts/p05_e05.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p05_e05.adfree.segments.json",
-      "B2_viewer_text_route": "p05_e05.txt",
       "C_summary_faithfulness": "transcripts/p05_e05.txt"
     },
     "viewer-validation-corpus/v3::feeds/p06/metadata/p06_e01.metadata.json": {
@@ -2541,13 +2387,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p06_e01.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p06_e01.segments.json",
         "transcripts/p06_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p06_e01.adfree.segments.json",
-      "B2_viewer_text_route": "p06_e01.txt",
       "C_summary_faithfulness": "transcripts/p06_e01.txt"
     },
     "viewer-validation-corpus/v3::feeds/p06/metadata/p06_e02.metadata.json": {
@@ -2573,13 +2417,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p06_e02.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p06_e02.segments.json",
         "transcripts/p06_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p06_e02.adfree.segments.json",
-      "B2_viewer_text_route": "p06_e02.txt",
       "C_summary_faithfulness": "transcripts/p06_e02.txt"
     },
     "viewer-validation-corpus/v3::feeds/p06/metadata/p06_e03.metadata.json": {
@@ -2605,13 +2447,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p06_e03.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p06_e03.segments.json",
         "transcripts/p06_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p06_e03.adfree.segments.json",
-      "B2_viewer_text_route": "p06_e03.txt",
       "C_summary_faithfulness": "transcripts/p06_e03.txt"
     },
     "viewer-validation-corpus/v3::feeds/p06/metadata/p06_e04.metadata.json": {
@@ -2637,13 +2477,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p06_e04.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p06_e04.segments.json",
         "transcripts/p06_e04.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p06_e04.adfree.segments.json",
-      "B2_viewer_text_route": "p06_e04.txt",
       "C_summary_faithfulness": "transcripts/p06_e04.txt"
     },
     "viewer-validation-corpus/v3::feeds/p06/metadata/p06_e05.metadata.json": {
@@ -2667,13 +2505,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p06_e05.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p06_e05.segments.json",
         "transcripts/p06_e05.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p06_e05.adfree.segments.json",
-      "B2_viewer_text_route": "p06_e05.txt",
       "C_summary_faithfulness": "transcripts/p06_e05.txt"
     },
     "viewer-validation-corpus/v3::feeds/p06/metadata/p06_e06.metadata.json": {
@@ -2698,13 +2534,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p06_e06.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p06_e06.segments.json",
         "transcripts/p06_e06.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p06_e06.adfree.segments.json",
-      "B2_viewer_text_route": "p06_e06.txt",
       "C_summary_faithfulness": "transcripts/p06_e06.txt"
     },
     "viewer-validation-corpus/v3::feeds/p07/metadata/p07_e01.metadata.json": {
@@ -2730,13 +2564,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p07_e01.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p07_e01.segments.json",
         "transcripts/p07_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p07_e01.adfree.segments.json",
-      "B2_viewer_text_route": "p07_e01.txt",
       "C_summary_faithfulness": "transcripts/p07_e01.txt"
     },
     "viewer-validation-corpus/v3::feeds/p07/metadata/p07_e02.metadata.json": {
@@ -2762,13 +2594,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p07_e02.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p07_e02.segments.json",
         "transcripts/p07_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p07_e02.adfree.segments.json",
-      "B2_viewer_text_route": "p07_e02.txt",
       "C_summary_faithfulness": "transcripts/p07_e02.txt"
     },
     "viewer-validation-corpus/v3::feeds/p07/metadata/p07_e03.metadata.json": {
@@ -2793,13 +2623,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p07_e03.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p07_e03.segments.json",
         "transcripts/p07_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p07_e03.adfree.segments.json",
-      "B2_viewer_text_route": "p07_e03.txt",
       "C_summary_faithfulness": "transcripts/p07_e03.txt"
     },
     "viewer-validation-corpus/v3::feeds/p07/metadata/p07_e04.metadata.json": {
@@ -2824,13 +2652,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p07_e04.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p07_e04.segments.json",
         "transcripts/p07_e04.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p07_e04.adfree.segments.json",
-      "B2_viewer_text_route": "p07_e04.txt",
       "C_summary_faithfulness": "transcripts/p07_e04.txt"
     },
     "viewer-validation-corpus/v3::feeds/p08/metadata/p08_e01.metadata.json": {
@@ -2856,13 +2682,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p08_e01.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p08_e01.segments.json",
         "transcripts/p08_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p08_e01.adfree.segments.json",
-      "B2_viewer_text_route": "p08_e01.txt",
       "C_summary_faithfulness": "transcripts/p08_e01.txt"
     },
     "viewer-validation-corpus/v3::feeds/p08/metadata/p08_e02.metadata.json": {
@@ -2888,13 +2712,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p08_e02.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p08_e02.segments.json",
         "transcripts/p08_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p08_e02.adfree.segments.json",
-      "B2_viewer_text_route": "p08_e02.txt",
       "C_summary_faithfulness": "transcripts/p08_e02.txt"
     },
     "viewer-validation-corpus/v3::feeds/p08/metadata/p08_e03.metadata.json": {
@@ -2920,13 +2742,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p08_e03.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p08_e03.segments.json",
         "transcripts/p08_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p08_e03.adfree.segments.json",
-      "B2_viewer_text_route": "p08_e03.txt",
       "C_summary_faithfulness": "transcripts/p08_e03.txt"
     },
     "viewer-validation-corpus/v3::feeds/p08/metadata/p08_e04.metadata.json": {
@@ -2952,13 +2772,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p08_e04.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p08_e04.segments.json",
         "transcripts/p08_e04.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p08_e04.adfree.segments.json",
-      "B2_viewer_text_route": "p08_e04.txt",
       "C_summary_faithfulness": "transcripts/p08_e04.txt"
     },
     "viewer-validation-corpus/v3::feeds/p09/metadata/p09_e01.metadata.json": {
@@ -2984,13 +2802,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p09_e01.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p09_e01.segments.json",
         "transcripts/p09_e01.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p09_e01.adfree.segments.json",
-      "B2_viewer_text_route": "p09_e01.txt",
       "C_summary_faithfulness": "transcripts/p09_e01.txt"
     },
     "viewer-validation-corpus/v3::feeds/p09/metadata/p09_e02.metadata.json": {
@@ -3016,13 +2832,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p09_e02.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p09_e02.segments.json",
         "transcripts/p09_e02.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p09_e02.adfree.segments.json",
-      "B2_viewer_text_route": "p09_e02.txt",
       "C_summary_faithfulness": "transcripts/p09_e02.txt"
     },
     "viewer-validation-corpus/v3::feeds/p09/metadata/p09_e03.metadata.json": {
@@ -3048,13 +2862,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p09_e03.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p09_e03.segments.json",
         "transcripts/p09_e03.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p09_e03.adfree.segments.json",
-      "B2_viewer_text_route": "p09_e03.txt",
       "C_summary_faithfulness": "transcripts/p09_e03.txt"
     },
     "viewer-validation-corpus/v3::feeds/p09/metadata/p09_e04.metadata.json": {
@@ -3080,13 +2892,11 @@
         "shape": "adfree"
       },
       "A8_m0009_sidecar": "transcripts/p09_e04.adfree.segments.json",
-      "A9_capability_audit_opening_variant": "adfree",
       "B1_player_segments_order": [
         "transcripts/p09_e04.segments.json",
         "transcripts/p09_e04.adfree.segments.json"
       ],
       "B1_player_segments_resolved": "transcripts/p09_e04.adfree.segments.json",
-      "B2_viewer_text_route": "p09_e04.txt",
       "C_summary_faithfulness": "transcripts/p09_e04.txt"
     }
   }
