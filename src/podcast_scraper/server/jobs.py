@@ -1252,6 +1252,15 @@ def docker_exec_mode() -> bool:
     return os.environ.get("PODCAST_PIPELINE_EXEC_MODE", "").strip().lower() == "docker"
 
 
+def subprocess_exec_mode() -> bool:
+    """True when jobs may run as child processes of this server (local development only)."""
+    return os.environ.get("PODCAST_PIPELINE_EXEC_MODE", "").strip().lower() == "subprocess"
+
+
+class PipelineExecModeUnset(RuntimeError):
+    """A job would have started as a child of the server without being told to."""
+
+
 def default_prior_boot_probe() -> Callable[[dict[str, Any]], bool | None]:
     """How to tell whether a job from a *previous* server boot is still running.
 
@@ -1506,6 +1515,14 @@ async def spawn_pipeline_subprocess(
             proc = await factory(argv, corpus_root, log_abs)
         return cast(asyncio.subprocess.Process, proc)
 
+    # A child of this server runs inside the server's own memory limit (the api's 4g on prod,
+    # beside the requests it serves), so it is started only when asked for by name; a missing
+    # or misspelt mode, or docker mode with no factory installed, refuses (batch 5 row 48 P3).
+    if not subprocess_exec_mode():
+        raise PipelineExecModeUnset(
+            "no job factory, and PODCAST_PIPELINE_EXEC_MODE is not 'subprocess': set it to "
+            "'docker' (production) or 'subprocess' (local development)"
+        )
     log_abs.parent.mkdir(parents=True, exist_ok=True)
     proc = await asyncio.create_subprocess_exec(
         *argv,

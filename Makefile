@@ -800,6 +800,7 @@ serve-api:
 		export APP_ADMIN_EMAILS=$${APP_ADMIN_EMAILS:-dev@localhost} && \
 		export APP_ALLOWED_DOMAINS=$${APP_ALLOWED_DOMAINS:-e2e.local,localhost} && \
 		export APP_SEED_USERS_FILE=$${APP_SEED_USERS_FILE:-config/dev-seed-users.json} && \
+		export PODCAST_PIPELINE_EXEC_MODE=$${PODCAST_PIPELINE_EXEC_MODE:-subprocess} && \
 		if [ -f .env.obs.dev ]; then set -a; . ./.env.obs.dev; set +a; echo "[obs] streaming to homelab as environment=dev instance=$(notdir $(CURDIR))-$${PODCAST_OBS_PORT:-8000}"; fi && \
 		export PODCAST_OBS_PORT=$${PODCAST_OBS_PORT:-8000} && \
 		$(DEV_DB_RUN) \

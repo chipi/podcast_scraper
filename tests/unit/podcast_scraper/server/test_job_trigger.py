@@ -61,7 +61,10 @@ def test_trigger_survives_argv_from_record(corpus: Path) -> None:
     assert _flag(argv_from_record(rec) or []) == "nightly"
 
 
-def test_subprocess_path_receives_the_trigger(corpus: Path) -> None:
+def test_subprocess_path_receives_the_trigger(
+    corpus: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PODCAST_PIPELINE_EXEC_MODE", "subprocess")  # the child path needs it (P3)
     rec = enqueue_pipeline_job(corpus, corpus / "viewer_operator.yaml", trigger="nightly")
     argv = argv_from_record(rec)
     assert argv is not None
