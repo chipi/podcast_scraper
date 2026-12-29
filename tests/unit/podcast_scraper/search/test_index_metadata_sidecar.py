@@ -19,7 +19,7 @@ class _Backend:
     def create_indices(self, rebuild: frozenset = frozenset()) -> None:
         pass
 
-    def compact(self) -> None:
+    def compact(self, *, only_if_due: bool = False) -> None:
         pass
 
 

@@ -1248,8 +1248,10 @@ def _finalize_index_build(
     # Reclaim the fragments + superseded versions this build created, so the index stays bounded
     # across full AND incremental reindexes; it also folds the build's new rows into the existing
     # indices. Then only a missing index is created, or every one a full reindex replaced (batch 5
-    # row 39: rebuilding them all every night cost +1,552 MiB native and killed the nightly).
-    backend.compact()
+    # row 39: rebuilding them all every night cost +1,552 MiB native and killed the nightly). An
+    # incremental build compacts only a table that is due (row 48: +359 to +457 MiB every night
+    # with changes); a full reindex compacts every table.
+    backend.compact(only_if_due=not clear_requested)
     backend.create_indices(
         rebuild=(
             frozenset((*LanceDBBackend.DENSE_TIERS, *LanceDBBackend.KEYWORD_ONLY_TIERS))

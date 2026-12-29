@@ -28,6 +28,7 @@ from typing import (
     Mapping,
     Optional,
     Sequence,
+    Tuple,
     TYPE_CHECKING,
 )
 
@@ -89,6 +90,15 @@ _SEGMENT_NONEN_TABLE = "segments_nonen"
 # reclaims anything now older than the window). LanceDB's own default is 7 days for this reason —
 # our earlier ``timedelta(0)`` opted out of that safety for disk and stranded concurrent readers.
 _COMPACT_RETENTION = timedelta(minutes=10)
+
+# When an incremental build's compact is due for a table (``compact(only_if_due=True)``, batch 5
+# row 48): any one of these passed. Compacting every table on every night with changes cost +359
+# to +457 MiB native on ing39 (179 changed items); what it does can wait, since an unindexed row is
+# still found by a flat scan, only more slowly. These values are chosen, not measured: a nightly
+# merge writes a few fragments a table, so compaction comes every few weeks of quiet nights.
+_COMPACT_SMALL_FRAGMENTS = 100
+_COMPACT_UNINDEXED_SHARE = 0.05
+_COMPACT_DELETED_SHARE = 0.05
 
 #: The index meta's ``{tier: rows}``: how many rows each tier's vector index was trained on.
 VECTOR_TRAINED_ROWS = "vector_trained_rows"
@@ -563,7 +573,7 @@ class LanceDBBackend:
                 )
         return out
 
-    def compact(self) -> None:
+    def compact(self, *, only_if_due: bool = False) -> None:
         """Compact data fragments + prune old versions on every table.
 
         LanceDB is MVCC and the indexer upserts **one document at a time**, so each
@@ -574,15 +584,52 @@ class LanceDBBackend:
         ``_COMPACT_RETENTION``, which keeps that grace window for any in-flight reader
         on the just-superseded version (see the constant). Best-effort: a compaction
         failure must never fail the build.
+
+        ``only_if_due`` (an incremental build) compacts only the tables :meth:`_compact_due` says
+        are due, and logs the numbers for the others.
         """
         for tier in (*self.DENSE_TIERS, *self.KEYWORD_ONLY_TIERS):
             table = self._open_if_exists(tier)
             if table is None:
                 continue
+            if only_if_due:
+                due, why = self._compact_due(table)
+                if not due:
+                    logger.info("LanceDB compaction not due for %s table: %s", tier, why)
+                    continue
             try:
                 table.optimize(cleanup_older_than=_COMPACT_RETENTION)
             except Exception as exc:  # noqa: BLE001 - optimize is best-effort
                 logger.warning("LanceDB compaction skipped for %s table: %s", tier, exc)
+
+    @staticmethod
+    def _compact_due(table: Any) -> Tuple[bool, str]:
+        """Whether a table passes a compaction threshold, and the numbers; due when its stats
+        cannot be read, so an unreadable table is never left to grow."""
+        try:
+            stats = table.stats()
+            rows = max(1, int(stats.get("num_rows") or 0))
+            small = int((stats.get("fragment_stats") or {}).get("num_small_fragments") or 0)
+            deleted = int(stats.get("num_deleted_rows") or 0)
+            unindexed = max(
+                (
+                    int(table.index_stats(i.name).num_unindexed_rows or 0)
+                    for i in table.list_indices()
+                ),
+                default=0,
+            )
+        except Exception as exc:  # noqa: BLE001 - unknown is due
+            return True, f"stats unreadable ({exc})"
+        why = (
+            f"{small} small fragment(s), {unindexed} unindexed and {deleted} deleted row(s) "
+            f"of {rows}"
+        )
+        due = (
+            small >= _COMPACT_SMALL_FRAGMENTS
+            or unindexed > _COMPACT_UNINDEXED_SHARE * rows
+            or deleted > _COMPACT_DELETED_SHARE * rows
+        )
+        return due, why
 
     def _tables_for_tier(self, tier: Tier, *, keyword: bool = False) -> List[str]:
         """The tiers to read for this request.

@@ -1311,9 +1311,9 @@ def test_the_model_is_released_after_the_last_embed_and_before_compact(
 
     real_compact = LanceDBBackend.compact
 
-    def compact(self: LanceDBBackend) -> None:
+    def compact(self: LanceDBBackend, *, only_if_due: bool = False) -> None:
         order.append("compact")
-        real_compact(self)
+        real_compact(self, only_if_due=only_if_due)
 
     def release() -> bool:
         order.append("release")

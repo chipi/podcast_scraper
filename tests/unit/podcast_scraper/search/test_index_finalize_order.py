@@ -27,8 +27,8 @@ class _Backend:
     def create_indices(self, rebuild: frozenset = frozenset()) -> None:
         self.calls.append(("create_indices", rebuild))
 
-    def compact(self) -> None:
-        self.calls.append("compact")
+    def compact(self, *, only_if_due: bool = False) -> None:
+        self.calls.append("compact if due" if only_if_due else "compact")
 
     def clear_tier_mvcc(self, _tier: str) -> None:
         pass
@@ -51,7 +51,7 @@ def _finalize(tmp_path: Path, backend: _Backend, *, clear_requested: bool) -> No
 def test_an_incremental_build_compacts_first_and_rebuilds_nothing(tmp_path: Path) -> None:
     backend = _Backend()
     _finalize(tmp_path, backend, clear_requested=False)
-    assert backend.calls == ["write_index_meta", "compact", ("create_indices", frozenset())]
+    assert backend.calls == ["write_index_meta", "compact if due", ("create_indices", frozenset())]
 
 
 def test_a_full_reindex_rebuilds_every_tier(tmp_path: Path) -> None:
