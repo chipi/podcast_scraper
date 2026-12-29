@@ -363,3 +363,65 @@ def test_an_entry_point_that_does_not_load_is_named(
             collect_identity_evidence(WRITTEN)
     assert failed.value.__notes__ == [named]
     assert named in caplog.text
+
+
+# ---------------------------------------------------------------- text the database cannot store
+
+_BAD = ["a\x00b", "a\ud800b"]
+
+
+@pytest.mark.parametrize("bad", _BAD, ids=["nul", "surrogate"])
+@pytest.mark.parametrize(
+    "entry",
+    [
+        lambda bad: _group(ACME, CORP, why=bad),
+        lambda bad: _group(ACME, CORP, display=bad),
+        lambda bad: _reviewed(ACME, CORP, reviewer=bad),
+        lambda bad: _stated(ACME, CORP, value=bad),
+        lambda bad: _stated(ACME, CORP, value="1", scheme=bad),
+        lambda bad: _group(ACME, CORP, **{bad: "x"}),
+        lambda bad: _group(ACME, bad),
+    ],
+    ids=["why", "display", "reviewer", "value", "scheme", "key", "id"],
+)
+def test_a_group_holding_text_no_column_takes_is_dropped_and_the_rest_stays(
+    entry: Any, bad: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    good = _group(CORP, LABS)
+    with use_extensions([_extension("acme", _doc(groups=[entry(bad), good]))]):
+        with caplog.at_level(logging.WARNING):
+            (found,) = collect_identity_evidence(WRITTEN)
+    assert _reasons(found) == [("group", "unstorable_text")]
+    assert [g["ids"] for g in found.document["groups"]] == [[CORP, LABS]]
+    json.dumps([found.document, found.dropped], ensure_ascii=False).encode()
+    assert "\x00" not in json.dumps([found.document, found.dropped], ensure_ascii=False)
+
+
+@pytest.mark.parametrize("bad", _BAD, ids=["nul", "surrogate"])
+def test_a_pair_an_alias_rule_or_a_key_holding_such_text_is_dropped_and_reported(
+    bad: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    document = _doc(
+        groups=[_group(CORP, LABS)],
+        apart=[_apart(ACME, LABS, why=bad)],
+        alias_rule={"sample": bad, "precision": 1.0, "recall": 1.0},
+        **{bad: 1},
+    )
+    with use_extensions([_extension("acme", document)]):
+        with caplog.at_level(logging.WARNING):
+            (found,) = collect_identity_evidence(WRITTEN)
+
+    assert sorted(_reasons(found)) == [
+        ("alias_rule", "unstorable_text"),
+        ("apart", "unstorable_text"),
+        ("document", "unknown_key"),
+    ]
+    assert found.document == {
+        "version": 1,
+        "groups": [_group(CORP, LABS)],
+        "apart": [],
+    }
+    escaped = {"a\x00b": "a\\x00b", "a\ud800b": "a\\ud800b"}[bad]
+    assert [d["key"] for d in found.dropped if "key" in d] == [escaped]
+    assert escaped in caplog.text
+    caplog.text.encode()

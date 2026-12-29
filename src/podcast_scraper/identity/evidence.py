@@ -32,6 +32,10 @@ The document, version :data:`VERSION`::
 ``declared``; a group has no ``declared`` source, and a pair no ``identifier`` or ``alias`` one.
 ``groups``, ``apart`` and ``alias_rule`` may each be left out. An empty mapping says nothing. An
 unknown top-level key is dropped and reported; an unknown key inside an entry drops the entry.
+
+Text no column takes (a NUL, or a surrogate no UTF-8 holds) drops the entry, pair or ``alias_rule``
+that holds it, as ``unstorable_text``: a build stores what it takes, and an extension never stops it
+through what it says.
 """
 
 from __future__ import annotations
@@ -91,11 +95,36 @@ def _json(value: Any) -> str:
     return json.dumps(value, sort_keys=True, ensure_ascii=False)
 
 
+def _storable(text: str) -> bool:
+    """Whether a text or JSONB column takes ``text``."""
+    if "\x00" in text:
+        return False
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def _unstorable(value: Any) -> bool:
+    """Whether any string in ``value``, a key included, is not :func:`_storable`."""
+    if isinstance(value, str):
+        return not _storable(value)
+    if isinstance(value, Mapping):
+        return any(_unstorable(k) or _unstorable(v) for k, v in value.items())
+    return isinstance(value, (list, tuple)) and any(_unstorable(v) for v in value)
+
+
+def _shown(text: str) -> str:
+    """``text`` as a report or a log can hold it."""
+    return text.replace("\x00", "\\x00").encode("utf-8", "backslashreplace").decode("utf-8")
+
+
 def _ids_of(entry: Any) -> list[str]:
     ids = entry.get("ids") if isinstance(entry, Mapping) else None
     if not isinstance(ids, (list, tuple)):
         return []
-    return sorted({i for i in ids if isinstance(i, str)})
+    return sorted({_shown(i) for i in ids if isinstance(i, str)})
 
 
 def _ids_problem(entry: Mapping[str, Any], written: Mapping[str, str]) -> str | None:
@@ -132,6 +161,8 @@ def _entry_problem(
     """What makes a group or an apart pair unusable on its own, or None."""
     if not isinstance(entry, Mapping):
         return "not_a_mapping"
+    if _unstorable(entry):
+        return "unstorable_text"
     source = entry.get("source")
     if not isinstance(source, str) or source not in keys:
         return "unknown_source"
@@ -278,7 +309,8 @@ def validate(extension: str, raw: Any, written: Mapping[str, str]) -> IdentityEv
         return refused("wrong_shape")
 
     dropped: list[dict[str, Any]] = [
-        {**_dropped("document", "unknown_key"), "key": str(key)} for key in set(raw) - _TOP_KEYS
+        {**_dropped("document", "unknown_key"), "key": _shown(str(key))}
+        for key in set(raw) - _TOP_KEYS
     ]
     apart: list[dict[str, Any]] = []
     for entry in raw_apart:
@@ -308,9 +340,11 @@ def validate(extension: str, raw: Any, written: Mapping[str, str]) -> IdentityEv
         "apart": ordered([p for m, p in enumerate(apart) if m not in bad_pairs]),
     }
     if "alias_rule" in raw:
-        rule = _alias_rule(raw["alias_rule"])
+        stated = raw["alias_rule"]
+        rule = None if _unstorable(stated) else _alias_rule(stated)
         if rule is None:
-            dropped.append(_dropped("alias_rule", "wrong_shape"))
+            why = "unstorable_text" if _unstorable(stated) else "wrong_shape"
+            dropped.append(_dropped("alias_rule", why))
         else:
             document["alias_rule"] = rule
     return _made(extension, document, dropped)
