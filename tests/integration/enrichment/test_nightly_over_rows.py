@@ -445,17 +445,17 @@ def test_a_second_nightly_over_rows_does_no_work_and_a_changed_episode_alone_re_
 class _CorpusIncremental:
     """Corpus scope with a delta: records which path (full or incremental) ran, and the delta."""
 
-    def __init__(self, version: str = "1.0.0") -> None:
+    def __init__(self, version: str = "1.0.0", enricher_id: str = "corpus_inc") -> None:
         self.full_calls = 0
         self.deltas: list[Any] = []
         self.fail = False
         self.manifest = EnricherManifest(
-            id="corpus_inc",
+            id=enricher_id,
             version=version,
             scope=EnricherScope.CORPUS,
             tier=EnricherTier.DETERMINISTIC,
             reads=["gi", "kg"],
-            writes="corpus_inc.json",
+            writes=f"{enricher_id}.json",
             description="records full vs incremental dispatch",
             supports_incremental=True,
         )
@@ -471,10 +471,10 @@ class _CorpusIncremental:
         return EnricherResult(status="ok", data={"mode": "incremental"}, records_written=1)
 
 
-def _cursor() -> Any:
+def _cursor(enricher_id: str = "corpus_inc") -> Any:
     from podcast_scraper.enrichment import rows_inputs
 
-    return rows_inputs.meta_value("enrichment_cursor:corpus_inc")
+    return rows_inputs.meta_value(f"enrichment_cursor:{enricher_id}")
 
 
 def test_a_corpus_enrichers_delta_runs_off_its_cursor_row(
@@ -534,6 +534,33 @@ def test_a_corpus_enrichers_delta_runs_off_its_cursor_row(
         _run_one(served, forced, force=True)
         assert forced.full_calls == 1 and forced.deltas == []
     assert _files(served) == sorted([*OPERATOR_FILES, *RUN_STATE])
+
+
+def test_an_enricher_whose_output_is_not_imported_still_runs_incrementally(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``topic_similarity``'s output is not published (``NOT_IMPORTED``: no surface reads it), so
+    its publish ends ``nothing_to_publish``. Its delta cursor is about the run's inputs, not
+    about rows having been published, so the second run is a delta pass all the same."""
+    from tests._corpus_rows import corpus_rows_settled
+
+    monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    served = _served(tmp_path)
+    _over_rows(monkeypatch)
+    episodes = sorted(b.episode_id for b in discover_episode_bundles(served, viewer=Viewer.ADMIN))
+    with corpus_rows_settled():
+        first = _CorpusIncremental(enricher_id="topic_similarity")
+        _run_one(served, first)
+        assert first.full_calls == 1 and first.deltas == []
+        written = _cursor("topic_similarity")
+        assert written is not None and sorted(written["fingerprints"]) == episodes
+
+        _change_publish_date(episodes[1])
+        second = _CorpusIncremental(enricher_id="topic_similarity")
+        _run_one(served, second)
+        assert second.full_calls == 0 and len(second.deltas) == 1
+        assert second.deltas[0].changed_ids == {episodes[1]}
 
 
 class _EntityLike:

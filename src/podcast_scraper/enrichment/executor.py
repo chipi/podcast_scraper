@@ -332,6 +332,10 @@ _RUN_SCAN: contextvars.ContextVar[_StalenessScan | None] = contextvars.ContextVa
 )
 
 
+#: The publish outcomes that left a run's outputs unwritten, so its cursor must not advance.
+_PUBLISH_LOST = frozenset({"failed", "lease_refused", "not_configured"})
+
+
 def _run_scan() -> _StalenessScan:
     """The run's shared reads; outside a run, fresh ones, so a direct call reads afresh."""
     return _RUN_SCAN.get() or _StalenessScan()
@@ -920,7 +924,10 @@ class EnrichmentExecutor:
 
         def publish() -> None:
             outcome = publish_after_run(self._corpus_root, enricher_id, run=run)
-            if cursor is None or outcome != "published":
+            # The cursor is about the run's inputs: it advances unless the publish lost the
+            # outputs. An enricher whose output is not imported (topic_similarity) ends
+            # nothing_to_publish on every run, and its next run is still a delta.
+            if cursor is None or outcome in _PUBLISH_LOST:
                 return
             from podcast_scraper.enrichment import rows_inputs
 
