@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Literal, Optional, TYPE_CHECKING
 
 from podcast_scraper import __version__, stage_hooks
 from podcast_scraper.corpus_version import build_produced_by
-from podcast_scraper.utils import filesystem
+from podcast_scraper.utils import filesystem, memory
 from podcast_scraper.utils.audio_payload_limits import is_provider_audio_payload_limit_error
 from podcast_scraper.utils.reason_text import cap_reason
 
@@ -842,6 +842,9 @@ def finalize_multi_feed_batch(
             "skip_auto_vector_index": False,
         }
     )
+    # This process waits for the index child in the same memory cgroup, holding what the run left:
+    # give back what it freed first, and log what it still holds (batch 5 row 45).
+    memory.release_before_child("corpus index")
     index_ok = run_index_in_subprocess(
         corpus_parent,
         idx_cfg,
