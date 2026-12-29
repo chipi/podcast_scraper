@@ -53,6 +53,10 @@ _NAMESPACES = (
     "app_catalog_not_public",
     "app_slug_index",
     "search_rows_episode_gi",
+    # stale_ok too, and keyed by cluster: they answered the earlier import's groupings to a card
+    # built after this one.
+    "groupings_served",
+    "groupings_served_by_topic",
 )
 #: The API's own catalog functions, while :func:`corpus_rows_patch` replaces them.
 _REAL: dict[str, Any] = {}
@@ -254,9 +258,8 @@ def corpus_rows_patch() -> Iterator[None]:
             loaded.update(root=key, stamp=stamp, token=token())
             # Every item has a new id now (a real import keeps them): a stale_ok cache entry
             # would serve rows for deleted items to a test that writes after a read (Player #93).
-            # All namespaces, not the four above: the groupings' and the news' are stale_ok too and
-            # answered the earlier import's clusters to a card built after this one.
-            perf_cache.clear()
+            for namespace in _NAMESPACES:
+                perf_cache.clear(namespace)
 
     _IMPORT[:] = [ensure]
 
@@ -370,7 +373,12 @@ def publish_corpus(root: Path) -> None:
     the artifact listing)."""
     if not _IMPORT:
         raise RuntimeError("publish_corpus needs corpus_rows_patch active")
+    from podcast_scraper.server import catalog_cache
+
     _IMPORT[0](Path(root))
+    # As the API's first read after a publish: it notes what the new token hides, which a stale_ok
+    # cache needs to serve its earlier value while it rebuilds (``perf_cache.note_hidden``).
+    catalog_cache.hidden_items()
 
 
 def write_episode(

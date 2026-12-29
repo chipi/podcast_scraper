@@ -18,6 +18,7 @@ from podcast_scraper import perf_cache
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.kg.v3_file import to_v3_file
 from podcast_scraper.server import kg_index
+from tests._corpus_rows import publish_corpus
 
 pytestmark = [pytest.mark.unit]
 
@@ -53,11 +54,13 @@ def _write_episode(
 
 
 def _stamp(root: Path, mtime: float) -> None:
+    """The ingest: the corpus's rows are published as the files stand, moving the catalog token."""
     stamp = root / "corpus_run_summary.json"
     stamp.write_text("{}", encoding="utf-8")
     import os
 
     os.utime(stamp, (mtime, mtime))
+    publish_corpus(root)
 
 
 @pytest.fixture(autouse=True)

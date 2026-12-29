@@ -22,7 +22,6 @@ def _org(n: str) -> AppEntity:
 def test_the_kg_index_lists_a_topic_and_an_org_once_under_their_canonical_ids(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr(kg_index, "corpus_served_from_rows", lambda: True)
     monkeypatch.setattr(
         kg_index,
         "served_entity_id_map",
@@ -87,7 +86,6 @@ def test_the_umbrella_constants_are_the_data_layers() -> None:
 
 
 def _index_of_two_episodes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
-    monkeypatch.setattr(kg_index, "corpus_served_from_rows", lambda: True)
     monkeypatch.setattr(
         kg_index,
         "served_entity_id_map",
