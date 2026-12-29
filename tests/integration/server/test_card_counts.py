@@ -226,6 +226,17 @@ def test_a_spelling_names_the_entity_most_items_name_under_it(corpus: Path) -> N
     assert index.resolve("person", "no such spelling", entity_types()) is None
 
 
+@pytest.fixture
+def _groupings_installed() -> Iterator[None]:
+    """Rows give themes and storylines only while an installed extension provides groupings."""
+    from podcast_scraper.extensions import Extension, use_extensions
+    from podcast_scraper.search.groupings import TopicGroupings
+
+    with use_extensions([Extension(name="groupings-provider", groupings=TopicGroupings())]):
+        yield
+
+
+@pytest.mark.usefixtures("_groupings_installed")
 def test_a_grouping_only_articles_give_has_its_card_from_rows(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
