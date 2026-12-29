@@ -249,77 +249,6 @@ class TestServerViewerSearchPatched:
         assert captured["query"] == "climate"
 
 
-class TestServerViewerCorpusTextFile:
-    """``GET /api/corpus/text-file`` served from files — inline transcripts and JSON (viewer
-    parity). Pinned to files: from rows only a served transcript is found (the class below)."""
-
-    @pytest.fixture(autouse=True)
-    def _from_files(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-
-    def test_serves_txt_under_corpus_root(self, tmp_path: Path) -> None:
-        notes = tmp_path / "notes"
-        notes.mkdir()
-        (notes / "hello.txt").write_text("transcript body", encoding="utf-8")
-        http_client = TestClient(create_app(tmp_path, static_dir=False))
-        resp = http_client.get(
-            "/api/corpus/text-file",
-            params={"path": str(tmp_path), "relpath": "notes/hello.txt"},
-        )
-        assert resp.status_code == 200
-        assert resp.text == "transcript body"
-        ctype = (resp.headers.get("content-type") or "").lower()
-        assert "text/plain" in ctype
-
-    def test_cleaned_txt_fallback_when_raw_missing(self, tmp_path: Path) -> None:
-        transcripts = tmp_path / "transcripts"
-        transcripts.mkdir()
-        (transcripts / "ep.cleaned.txt").write_text("cleaned-only", encoding="utf-8")
-        http_client = TestClient(create_app(tmp_path, static_dir=False))
-        resp = http_client.get(
-            "/api/corpus/text-file",
-            params={"path": str(tmp_path), "relpath": "transcripts/ep.txt"},
-        )
-        assert resp.status_code == 200
-        assert resp.text == "cleaned-only"
-
-    def test_json_uses_json_media_type(self, tmp_path: Path) -> None:
-        (tmp_path / "sidecar.json").write_text('{"a": 1}', encoding="utf-8")
-        http_client = TestClient(create_app(tmp_path, static_dir=False))
-        resp = http_client.get(
-            "/api/corpus/text-file",
-            params={"path": str(tmp_path), "relpath": "sidecar.json"},
-        )
-        assert resp.status_code == 200
-        assert resp.json() == {"a": 1}
-        ctype = (resp.headers.get("content-type") or "").lower()
-        assert "application/json" in ctype
-
-    def test_disallowed_suffix_returns_400(self, tmp_path: Path) -> None:
-        http_client = TestClient(create_app(tmp_path, static_dir=False))
-        resp = http_client.get(
-            "/api/corpus/text-file",
-            params={"path": str(tmp_path), "relpath": "evil.bin"},
-        )
-        assert resp.status_code == 400
-
-    def test_missing_file_returns_404(self, tmp_path: Path) -> None:
-        http_client = TestClient(create_app(tmp_path, static_dir=False))
-        resp = http_client.get(
-            "/api/corpus/text-file",
-            params={"path": str(tmp_path), "relpath": "missing.txt"},
-        )
-        assert resp.status_code == 404
-
-    def test_empty_relpath_returns_400(self, tmp_path: Path) -> None:
-        http_client = TestClient(create_app(tmp_path, static_dir=False))
-        resp = http_client.get(
-            "/api/corpus/text-file",
-            params={"path": str(tmp_path), "relpath": ""},
-        )
-        assert resp.status_code == 400
-
-
 class TestServerViewerCorpusTextFileFromRows:
     """``GET /api/corpus/text-file`` served from rows: a served transcript's path gives its body;
     any other path, a bad suffix included, is not found, and the answer names nothing of it."""
@@ -347,6 +276,9 @@ class TestServerViewerCorpusTextFileFromRows:
         relpath = detail.json()["transcript_relative_path"]
         assert relpath == f"{_RUN}/transcripts/{_STEM}.txt"
         return str(relpath)
+
+    def test_an_empty_relpath_is_a_bad_request(self, corpus: Path) -> None:
+        assert self._get(corpus, "").status_code == 400
 
     def test_a_served_transcript_path_gives_its_body(self, corpus: Path) -> None:
         resp = self._get(corpus, self._transcript(corpus))

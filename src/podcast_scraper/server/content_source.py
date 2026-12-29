@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast, Optional, Protocol
 
-from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.app_moments import episode_has_moments
 from podcast_scraper.server.artwork import artwork_url
@@ -167,8 +166,9 @@ def _rows_content_block(row: CatalogEpisodeRow) -> dict[str, Any]:
 
 def episode_content_block(corpus_root: Path, row: CatalogEpisodeRow) -> dict[str, Any]:
     """The episode's metadata ``content`` block (empty when absent): served from rows its item
-    row's (:func:`_rows_content_block`), with no file read; else the metadata file's."""
-    if corpus_served_from_rows() and row.item_id is not None:
+    row's (:func:`_rows_content_block`), with no file read; a row with no item id has the metadata
+    file's."""
+    if row.item_id is not None:
         return _rows_content_block(row)
     doc = _load_metadata_doc(corpus_root / row.metadata_relative_path)
     content = doc.get("content") if isinstance(doc, dict) else None
@@ -189,9 +189,9 @@ def row_to_summary(
 ) -> AppEpisodeSummary:
     """Map a catalog row to the consumer card shape (one metadata read for transcript).
 
-    Served from rows, the transcript and moments flags are the row's, with no file read. With
+    The transcript and moments flags are the row's, with no file read. With
     ``viewer``, the card says its audience to an admin (RFC-138 §6.1)."""
-    from_rows = corpus_served_from_rows() and row.has_transcript is not None
+    from_rows = row.has_transcript is not None
     if from_rows:
         has_transcript = bool(row.has_transcript)
         has_moments = bool(row.has_moments)

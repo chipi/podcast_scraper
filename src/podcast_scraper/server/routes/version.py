@@ -13,7 +13,6 @@ import threading
 import time
 import weakref
 from concurrent.futures import Future, ThreadPoolExecutor
-from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -23,7 +22,6 @@ from podcast_scraper import build_info
 from podcast_scraper.corpus_version import assess_corpus_version_compat, corpus_code_version
 from podcast_scraper.extensions import extension_versions
 from podcast_scraper.server import app_roles, app_sessions
-from podcast_scraper.server.pathutil import read_manifest_produced_by_under_anchor
 from podcast_scraper.server.routes.app_auth import _bearer_token, get_optional_user
 from podcast_scraper.server.schemas import (
     CorpusProducedBy,
@@ -80,11 +78,10 @@ def _database_snapshot() -> dict[str, Any]:
 
 
 def _corpus_snapshot(st: Any) -> dict[str, Any]:
-    """The corpus stamp ``/api/health`` computes for the default output dir."""
-    anchor = getattr(st, "output_dir", None)
-    if not isinstance(anchor, Path) or not anchor.is_dir():
-        return {"code_version": None, "produced_by": None}
-    raw = read_manifest_produced_by_under_anchor(anchor, anchor)
+    """The corpus stamp ``/api/health`` computes: the ``corpus_manifest`` row's."""
+    from podcast_scraper.server.routes.health import _rows_produced_by
+
+    raw = _rows_produced_by()
     corpus_ver, _warning = assess_corpus_version_compat(raw)
     produced_by = None
     if raw and corpus_code_version(raw) is not None:

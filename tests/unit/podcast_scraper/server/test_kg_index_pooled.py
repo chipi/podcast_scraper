@@ -15,6 +15,7 @@ import pytest
 from podcast_scraper import perf_cache
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server import kg_index
+from tests._corpus_rows import publish_corpus
 
 FIXTURE = Path("tests/fixtures/app-validation-corpus/v3")
 
@@ -24,7 +25,9 @@ def root() -> Path:
     if not FIXTURE.is_dir():
         pytest.fail(f"fixture corpus missing: {FIXTURE}")
     perf_cache.clear()
-    return Path(os.path.abspath(FIXTURE))
+    corpus = Path(os.path.abspath(FIXTURE))
+    publish_corpus(corpus)
+    return corpus
 
 
 def test_the_shared_index_equals_the_unshared_one(

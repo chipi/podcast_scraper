@@ -16,7 +16,7 @@ import pytest
 
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import groupings
-from podcast_scraper.server import relational_view as rv
+from podcast_scraper.server import catalog_cache, relational_view as rv
 from podcast_scraper.server.schemas import AppClusterCard, AppClusterCardWithNews
 
 _FIXTURE = Path("tests/fixtures/app-validation-corpus")
@@ -71,6 +71,8 @@ def corpus(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     )
     monkeypatch.setattr(groupings, "installed", lambda: stand_in)
     monkeypatch.setenv("PODCAST_PUBLISHERS_FILE", str(_FIXTURE / "publishers.fixture.yaml"))
+    # The rows hold one corpus root at a time: reading the catalog imports this copy.
+    catalog_cache.cached_catalog(root, viewer=Viewer.ADMIN)
     return root
 
 
@@ -173,6 +175,15 @@ def _articles_only(corpus: Path) -> None:
     """Player's repro: a theme and a storyline whose member topics no episode names, one article
     giving both (O2 lets news topics form groupings)."""
     members = [{"topic_id": f"topic:wire-{n}", "label": f"Wire {n}"} for n in range(4)]
+    # The groupings import refuses a member with no entity row: the article's KG names these topics.
+    kg = next(corpus.glob("sources/news_article/**/risk-desks.kg.json"))
+    graph = json.loads(kg.read_text(encoding="utf-8"))
+    for m in members:
+        graph["nodes"].append(
+            {"id": m["topic_id"], "type": "Topic", "properties": {"label": m["label"]}}
+        )
+        graph["edges"].append({"type": "MENTIONS", "from": m["topic_id"], "to": _SUMMARY_NEW})
+    kg.write_text(json.dumps(graph), encoding="utf-8")
     themes = corpus / "search" / "topic_clusters.json"
     doc = json.loads(themes.read_text(encoding="utf-8"))
     holder = doc["data"] if isinstance(doc.get("data"), dict) else doc
@@ -196,6 +207,8 @@ def _articles_only(corpus: Path) -> None:
         }
     )
     storylines.write_text(json.dumps(doc), encoding="utf-8")
+    # A file changed since the import: reading the catalog imports the corpus again.
+    catalog_cache.cached_catalog(corpus, viewer=Viewer.ADMIN)
 
 
 @pytest.mark.parametrize(
@@ -227,4 +240,5 @@ def test_a_grouping_with_no_episode_and_no_article_has_no_card(corpus: Path) -> 
             for m in c["members"]:
                 m["news_item_ids"] = []
     path.write_text(json.dumps(doc), encoding="utf-8")
+    catalog_cache.cached_catalog(corpus, viewer=Viewer.ADMIN)
     assert rv.build_theme_card(corpus, "tc:wire-desks", viewer=Viewer.PUBLIC) is None

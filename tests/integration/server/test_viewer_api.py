@@ -59,7 +59,7 @@ def test_get_artifact_404(tmp_path: Path) -> None:
 def test_get_artifact_rejects_non_gi_kg_suffix(tmp_path: Path) -> None:
     meta = tmp_path / "metadata"
     meta.mkdir()
-    (meta / "readme.txt").write_text("x", encoding="utf-8")
+    (meta / "readme.txt").write_text("readme secret", encoding="utf-8")
 
     app = create_app(tmp_path, static_dir=False)
     client = TestClient(app)
@@ -67,4 +67,5 @@ def test_get_artifact_rejects_non_gi_kg_suffix(tmp_path: Path) -> None:
         "/api/artifacts/metadata/readme.txt",
         params={"path": str(tmp_path)},
     )
-    assert response.status_code == 400
+    assert response.status_code == 404
+    assert "readme secret" not in response.text

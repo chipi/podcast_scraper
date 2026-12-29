@@ -7,11 +7,11 @@ entities an insight mentions, a show's episodes, and the cross-show synthesis of
 
 Corpus resolution and the ``path`` override mirror ``/api/search``. The graph is built
 with ``derive_speaker_links=True`` so the synthesized ``STATES`` edges (Person→Insight)
-exist for ``positions`` / ``who-said``; it is process-cached by ``get_corpus_graph``.
+exist for ``positions`` / ``who-said``.
 
-Served from rows, each route builds only its subject's scope (``scoped_corpus_graph``, plan row
-49): the items naming the subject, plus a second hop for the 2-hop queries, newest first under the
-cap. ``truncated`` says the cap cut the scope.
+Each route builds only its subject's scope (``scoped_corpus_graph``, plan row 49): the items
+naming the subject, plus a second hop for the 2-hop queries, newest first under the cap.
+``truncated`` says the cap cut the scope.
 """
 
 from __future__ import annotations
@@ -21,10 +21,8 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
 
-from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import relational_queries as rq
-from podcast_scraper.search.corpus_graph import get_corpus_graph
 from podcast_scraper.search.relational_capability import rerank_relational_insights
 from podcast_scraper.search.scoped_graph import scoped_corpus_graph
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
@@ -52,22 +50,20 @@ def _root_or_none(request: Request, path: str | None) -> Path | None:
 
 def _graph_or_none(request: Request, path: str | None, **subject: Any) -> tuple[Any, bool]:
     """Resolve the corpus root and return the graph answering ``subject`` and whether the cap cut
-    it, or ``(None, False)`` if unconfigured. Off rows, the whole cached graph, never cut."""
+    it, or ``(None, False)`` if unconfigured."""
     root = _root_or_none(request, path)
     if root is None:
         return None, False
     # reconcile_hosts (#1056): names recurring network-feed hosts across a show so the
     # viewer's connectivity surfaces match the MCP's (one relational layer, two front-ends).
-    if corpus_served_from_rows():
-        # An aggregate, one answer for everyone (RFC-138 §4): the public view, as the MCP's.
-        return scoped_corpus_graph(
-            root,
-            derive_speaker_links=True,
-            reconcile_hosts=True,
-            viewer=Viewer.PUBLIC,
-            **subject,
-        )
-    return get_corpus_graph(root, derive_speaker_links=True, reconcile_hosts=True), False
+    # An aggregate, one answer for everyone (RFC-138 §4): the public view, as the MCP's.
+    return scoped_corpus_graph(
+        root,
+        derive_speaker_links=True,
+        reconcile_hosts=True,
+        viewer=Viewer.PUBLIC,
+        **subject,
+    )
 
 
 def _episode_item(episode: str) -> str:

@@ -30,7 +30,6 @@ from podcast_scraper.server.app_release_store import (
 )
 from podcast_scraper.server.pathutil import (
     CorpusPathRequestError,
-    read_manifest_produced_by_under_anchor,
     resolve_corpus_path_param,
 )
 from podcast_scraper.server.schemas import CorpusProducedBy, HealthResponse
@@ -198,8 +197,8 @@ def _rows_produced_by() -> dict[str, Any] | None:
 
 
 def _rows_have_news() -> bool:
-    """Served from rows, whether a served news row exists (the root only keys ``news_access``'s
-    cache there); ``False`` when the rows cannot be read, as :func:`_content_types` answers."""
+    """Whether a served news row exists (the root only keys ``news_access``'s cache);
+    ``False`` when the rows cannot be read."""
     from sqlalchemy.exc import SQLAlchemyError
 
     from podcast_scraper.server.news_access import corpus_has_news
@@ -312,29 +311,17 @@ async def health(
 ) -> HealthResponse:
     """Server health check."""
     st = request.app.state
-    produced_by_raw = None
-    corpus_ver = None
-    warning = None
     default_output_dir = getattr(st, "output_dir", None)
     anchor = default_output_dir if isinstance(default_output_dir, Path) else None
-    corpus_dir: Path | None = None
     if path is not None and str(path).strip():
         try:
-            corpus_dir = _corpus_dir_for_health(path, anchor)
+            _corpus_dir_for_health(path, anchor)
         except CorpusPathRequestError as exc:
             raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
-    else:
-        corpus_dir = _corpus_dir_for_health(None, anchor)
-    from podcast_scraper.db.settings import corpus_served_from_rows
 
     holds = _holds(st)
-    from_rows = corpus_served_from_rows()
-    if from_rows:
-        produced_by_raw = await holds["produced_by"]()
-        corpus_ver, warning = assess_corpus_version_compat(produced_by_raw)
-    elif corpus_dir is not None and anchor is not None:
-        produced_by_raw = read_manifest_produced_by_under_anchor(corpus_dir, anchor)
-        corpus_ver, warning = assess_corpus_version_compat(produced_by_raw)
+    produced_by_raw = await holds["produced_by"]()
+    corpus_ver, warning = assess_corpus_version_compat(produced_by_raw)
     corpus_produced_by = None
     if produced_by_raw:
         cv = corpus_code_version(produced_by_raw)
@@ -353,11 +340,8 @@ async def health(
     # `app_data_dir` is the same state `app_auth._data_dir` resolves against.
     client = player_client_health(st, await holds["released"]() or {})
     auth_ready = client["auth_ready"]
-    if from_rows:
-        has_news = await holds["has_news"]()
-        content_types = ["podcast_episode"] + (["news_article"] if has_news else [])
-    else:
-        content_types = _content_types(corpus_dir)
+    has_news = await holds["has_news"]()
+    content_types = ["podcast_episode"] + (["news_article"] if has_news else [])
     return HealthResponse().model_copy(
         update={
             "status": "ok" if auth_ready else "degraded",
@@ -391,22 +375,6 @@ async def health_ready() -> dict[str, Any]:
     from podcast_scraper.health_contract import health_body
 
     return health_body(build_info.image_release() or build_info.deploy_release() or __version__)
-
-
-def _content_types(corpus_dir: Path | None) -> list[str]:
-    """Served from files, ``podcast_episode``, plus ``news_article`` when the corpus dir holds a
-    shown news item (served from rows, :func:`_rows_have_news` is held instead)."""
-    types = ["podcast_episode"]
-    if corpus_dir is not None:
-        from podcast_scraper.server.news_access import corpus_has_news
-
-        try:
-            # Anonymous (RFC-138 §4); viewer_access is not imported here, app_auth imports health.
-            if corpus_has_news(Path(corpus_dir), viewer=Viewer.PUBLIC):
-                types.append("news_article")
-        except OSError:
-            pass
-    return types
 
 
 #: Health flags a stage router serves (``RouterMount.advertises``), reported from what is mounted.

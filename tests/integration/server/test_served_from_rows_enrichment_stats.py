@@ -36,13 +36,53 @@ def _stats(root: Path) -> Dict[str, Dict[str, Any]]:
     return {r["enricher_id"]: r for r in got.json()["enrichers"] if r["scope"] == "corpus"}
 
 
+def _files_stats(root: Path) -> Dict[str, Dict[str, Any]]:
+    """The oracle: each corpus enricher judged from the fixture's own envelope file (read straight
+    from the json), as the staleness rule reads an envelope: its status, version and instant."""
+    import json
+
+    from podcast_scraper.enrichment.eval.admission import known_enricher_manifests
+    from podcast_scraper.server.enrichment_staleness import (
+        REASON_LAST_RUN_FAILED,
+        REASON_NEVER_RAN,
+        REASON_VERSION_CHANGED,
+    )
+
+    out: Dict[str, Dict[str, Any]] = {}
+    for enricher_id, manifest in known_enricher_manifests().items():
+        if manifest.scope.value != "corpus":
+            continue
+        path = root / "enrichments" / manifest.writes
+        if not path.is_file():
+            out[enricher_id] = {
+                "last_status": None,
+                "output_version": None,
+                "reasons": [REASON_NEVER_RAN],
+                "last_computed_at": None,
+            }
+            continue
+        env = json.loads(path.read_text(encoding="utf-8"))
+        reasons = []
+        if env.get("enricher_version") != manifest.version:
+            reasons.append(REASON_VERSION_CHANGED)
+        if env.get("status") != "ok":
+            reasons.append(REASON_LAST_RUN_FAILED)
+        out[enricher_id] = {
+            "last_status": env.get("status"),
+            "output_version": env.get("enricher_version"),
+            "reasons": reasons,
+            "last_computed_at": env.get("computed_at"),
+        }
+    return out
+
+
 def test_enrichment_stats_served_from_rows_judge_each_corpus_enricher_by_its_build(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from tests._corpus_rows import corpus_rows_settled
 
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    files = _stats(APP_VALIDATION_CORPUS)
+    files = _files_stats(APP_VALIDATION_CORPUS)
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")

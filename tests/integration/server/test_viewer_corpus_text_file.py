@@ -8,21 +8,22 @@ import pytest
 from fastapi.testclient import TestClient
 
 from podcast_scraper.server.app import create_app
+from tests._corpus_rows import write_episode
 
 pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
 
 
 def test_corpus_text_file_returns_plain_text(tmp_path: Path) -> None:
-    sub = tmp_path / "feeds" / "show"
-    sub.mkdir(parents=True)
-    target = sub / "notes.txt"
-    target.write_text("hello transcript", encoding="utf-8")
+    run = "feeds/show/run_1"
+    write_episode(tmp_path, f"{run}/metadata/notes", feed_id="show", episode_id="e1")
+    (tmp_path / run / "transcripts").mkdir(parents=True)
+    (tmp_path / run / "transcripts" / "notes.txt").write_text("hello transcript", encoding="utf-8")
 
     app = create_app(tmp_path, static_dir=False)
     client = TestClient(app)
     r = client.get(
         "/api/corpus/text-file",
-        params={"path": str(tmp_path), "relpath": "feeds/show/notes.txt"},
+        params={"path": str(tmp_path), "relpath": f"{run}/transcripts/notes.txt"},
     )
     assert r.status_code == 200
     assert r.text == "hello transcript"
@@ -38,7 +39,8 @@ def test_corpus_text_file_rejects_bad_suffix(tmp_path: Path) -> None:
         "/api/corpus/text-file",
         params={"path": str(tmp_path), "relpath": "secret.exe"},
     )
-    assert r.status_code == 400
+    assert r.status_code == 404
+    assert "MZ" not in r.text
 
 
 def test_corpus_text_file_returns_json(tmp_path: Path) -> None:
@@ -63,18 +65,22 @@ def test_corpus_text_file_never_serves_the_speakers_diagnostics(tmp_path: Path) 
     client = TestClient(app)
     for relpath in ("01 - ep.speakers.diagnostics.json", "01 - ep.Speakers.Diagnostics.JSON"):
         r = client.get("/api/corpus/text-file", params={"path": str(tmp_path), "relpath": relpath})
-        assert r.status_code == 400, relpath
+        assert r.status_code == 404, relpath
         assert "0.1" not in r.text
 
 
 def test_corpus_text_file_blocks_traversal(tmp_path: Path) -> None:
-    app = create_app(tmp_path, static_dir=False)
+    root = tmp_path / "root"
+    root.mkdir()
+    (tmp_path / "outside.txt").write_text("outside secret", encoding="utf-8")
+    app = create_app(root, static_dir=False)
     client = TestClient(app)
     r = client.get(
         "/api/corpus/text-file",
-        params={"path": str(tmp_path), "relpath": "../outside.txt"},
+        params={"path": str(root), "relpath": "../outside.txt"},
     )
-    assert r.status_code == 400
+    assert r.status_code == 404
+    assert "outside secret" not in r.text
 
 
 def test_corpus_text_file_missing_404(tmp_path: Path) -> None:
@@ -123,7 +129,9 @@ def test_corpus_text_file_serves_raw_when_cleaned_path_requested_but_missing(
 
 def test_corpus_text_file_serves_adfree_base_when_present(tmp_path: Path) -> None:
     """#974: GI transcript_ref points at the ad-free base; serve it directly."""
-    sub = tmp_path / "transcripts"
+    run = "feeds/show/run_1"
+    write_episode(tmp_path, f"{run}/metadata/ep", feed_id="show", episode_id="e1")
+    sub = tmp_path / run / "transcripts"
     sub.mkdir(parents=True)
     (sub / "ep.adfree.txt").write_text("ad free base", encoding="utf-8")
 
@@ -131,7 +139,7 @@ def test_corpus_text_file_serves_adfree_base_when_present(tmp_path: Path) -> Non
     client = TestClient(app)
     r = client.get(
         "/api/corpus/text-file",
-        params={"path": str(tmp_path), "relpath": "transcripts/ep.adfree.txt"},
+        params={"path": str(tmp_path), "relpath": f"{run}/transcripts/ep.adfree.txt"},
     )
     assert r.status_code == 200
     assert r.text == "ad free base"
@@ -154,7 +162,9 @@ def test_corpus_text_file_serves_raw_when_adfree_requested_but_missing(tmp_path:
 
 
 def test_corpus_text_file_prefers_raw_txt_when_both_exist(tmp_path: Path) -> None:
-    sub = tmp_path / "transcripts"
+    run = "feeds/show/run_1"
+    write_episode(tmp_path, f"{run}/metadata/ep", feed_id="show", episode_id="e1")
+    sub = tmp_path / run / "transcripts"
     sub.mkdir(parents=True)
     (sub / "ep.txt").write_text("raw", encoding="utf-8")
     (sub / "ep.cleaned.txt").write_text("cleaned", encoding="utf-8")
@@ -163,7 +173,7 @@ def test_corpus_text_file_prefers_raw_txt_when_both_exist(tmp_path: Path) -> Non
     client = TestClient(app)
     r = client.get(
         "/api/corpus/text-file",
-        params={"path": str(tmp_path), "relpath": "transcripts/ep.txt"},
+        params={"path": str(tmp_path), "relpath": f"{run}/transcripts/ep.txt"},
     )
     assert r.status_code == 200
     assert r.text == "raw"

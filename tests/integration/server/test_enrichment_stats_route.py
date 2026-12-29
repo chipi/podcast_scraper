@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from podcast_scraper.server.app import create_app
 from podcast_scraper.server.pipeline_job_registry import read_jobs
+from tests._corpus_rows import serve_envelopes
 
 pytestmark = pytest.mark.integration
 
@@ -45,28 +46,34 @@ def client(tmp_path: Path) -> TestClient:
     return TestClient(app)
 
 
-def test_stats_goes_quiet_when_corpus_scope_current(client: TestClient, tmp_path: Path) -> None:
+def test_stats_goes_quiet_when_corpus_scope_current(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from podcast_scraper.enrichment.eval.admission import known_enricher_manifests
+    from podcast_scraper.server import corpus_access
 
-    enrich_dir = tmp_path / "enrichments"
-    enrich_dir.mkdir(exist_ok=True)
-    for m in known_enricher_manifests().values():
-        if m.scope.value != "corpus":
-            continue
-        (enrich_dir / m.writes).write_text(
-            json.dumps(
-                {
-                    "derived": True,
-                    "computed_at": "2099-01-01T00:00:00Z",
-                    "enricher_id": m.id,
-                    "enricher_version": m.version,
-                    "schema_version": "1.0",
-                    "status": "ok",
-                    "data": {},
-                }
-            ),
-            encoding="utf-8",
-        )
+    envelopes = {
+        m.id: {
+            "derived": True,
+            "computed_at": "2099-01-01T00:00:00Z",
+            "enricher_id": m.id,
+            "enricher_version": m.version,
+            "schema_version": "1.0",
+            "status": "ok",
+            "data": {},
+        }
+        for m in known_enricher_manifests().values()
+        if m.scope.value == "corpus"
+    }
+    # topic_similarity's output is not imported, so it stays a file; the theme clusters are the
+    # groupings' own file, served from the cluster build.
+    (tmp_path / "enrichments").mkdir(exist_ok=True)
+    (tmp_path / "enrichments" / "topic_similarity.json").write_text(
+        json.dumps(envelopes.pop("topic_similarity")), encoding="utf-8"
+    )
+    storylines = envelopes.pop("topic_theme_clusters")
+    monkeypatch.setattr(corpus_access, "_storylines_from_rows", lambda _root: storylines)
+    serve_envelopes(monkeypatch, envelopes)
     body = client.get("/api/enrichment/stats").json()
     assert body["reenrich_recommended"] is False
     assert body["reenrich_reasons"] == []

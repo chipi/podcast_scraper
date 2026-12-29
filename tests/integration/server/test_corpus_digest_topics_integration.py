@@ -245,8 +245,6 @@ def test_digest_topic_bands_are_computed_again_when_the_catalog_changes_without_
         return CorpusSearchOutcome(results=[{"score": 0.9, "text": "c", "metadata": meta}])
 
     monkeypatch.setattr(corpus_digest, "run_corpus_search", fake_run)
-    # Rows mode for the bands' stamp only: the rest of this request reads the files above.
-    monkeypatch.setattr(corpus_digest, "corpus_served_from_rows", lambda: True)
     token = {"v": 1.0}
     monkeypatch.setattr(corpus_digest.catalog_cache, "catalog_token", lambda: token["v"])
     corpus_digest.clear_digest_topics_cache()

@@ -63,8 +63,6 @@ def test_the_kg_index_and_umbrella_topics_from_rows_equal_the_files(
 
     monkeypatch.setattr(kg_index, "_shown_topic_org_labels", shown_from_rows)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
-    monkeypatch.setattr(kg_index, "load_json_artifact", _no_file)
-    monkeypatch.setattr(feed_signals, "_read_kg_artifact", _no_file)
     with corpus_rows_settled():
         from_rows = kg_index.build_kg_index(missing, viewer=Viewer.ADMIN)
         topics_from_rows = app_umbrellas.corpus_episode_topics(missing)
@@ -132,7 +130,6 @@ def test_a_merged_topic_from_rows_is_found_by_each_of_its_spellings(
     monkeypatch.setattr(kg_index, "person_display", lambda root: plain_display(Path(root)))
     assert catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
-    monkeypatch.setattr(kg_index, "load_json_artifact", _no_file)
     with corpus_rows_settled():
         index = kg_index.build_kg_index(tmp_path / "no-corpus-here", viewer=Viewer.ADMIN)
 
@@ -180,7 +177,6 @@ def test_every_shows_feed_signals_from_rows_equal_the_files(
         for f in feeds
     }
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
-    monkeypatch.setattr(feed_signals, "_read_kg_artifact", _no_file)
     # The stand-in is the files' only: served from rows no themes file may be read.
     monkeypatch.setattr(groupings, "load_theme_payload", lambda _root: None)
     with corpus_rows_settled():
@@ -236,7 +232,6 @@ def test_the_entity_ids_are_the_kg_index_s_without_building_it(
     root = APP_VALIDATION_CORPUS
     if rows:
         monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
-        monkeypatch.setattr(kg_index, "load_json_artifact", _no_file)
         root = tmp_path / "no-corpus-here"
     else:
         monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)

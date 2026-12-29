@@ -1,6 +1,6 @@
 """Viewer API: GET /api/relational/* (RFC-094 §2, #882).
 
-Requires ``fastapi`` (``pip install -e '.[dev]'``). The corpus graph is mocked with a
+Requires ``fastapi`` (``pip install -e '.[dev]'``). The scoped corpus graph is mocked with a
 hand-built typed graph so the tests assert routing + edge-type semantics, not artifact
 loading (``tests/unit/search`` covers the graph and query layer directly).
 """
@@ -73,8 +73,8 @@ def _fixture_graph() -> _FakeGraph:
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     graph = _fixture_graph()
     monkeypatch.setattr(
-        "podcast_scraper.server.routes.relational.get_corpus_graph",
-        lambda *a, **k: graph,
+        "podcast_scraper.server.routes.relational.scoped_corpus_graph",
+        lambda *a, **k: (graph, False),
     )
     return TestClient(create_app(tmp_path, static_dir=False))
 
@@ -110,7 +110,8 @@ def test_insight_detail_returns_own_text_quotes_topics_entities(
         ],
     )
     monkeypatch.setattr(
-        "podcast_scraper.server.routes.relational.get_corpus_graph", lambda *a, **k: graph
+        "podcast_scraper.server.routes.relational.scoped_corpus_graph",
+        lambda *a, **k: (graph, False),
     )
     client = TestClient(create_app(tmp_path, static_dir=False))
     body = client.get(
@@ -145,8 +146,8 @@ def test_positions_hybrid_reranks_by_relevance(
         [("person:p", "insight:a", "STATES"), ("person:p", "insight:b", "STATES")],
     )
     monkeypatch.setattr(
-        "podcast_scraper.server.routes.relational.get_corpus_graph",
-        lambda *a, **k: graph,
+        "podcast_scraper.server.routes.relational.scoped_corpus_graph",
+        lambda *a, **k: (graph, False),
     )
     # Hybrid scores insight:b above insight:a → re-rank flips structural order.
     from podcast_scraper.search.corpus_search import CorpusSearchOutcome
@@ -181,8 +182,8 @@ def test_positions_keeps_structural_order_when_search_fails(
         [("person:p", "insight:a", "STATES"), ("person:p", "insight:b", "STATES")],
     )
     monkeypatch.setattr(
-        "podcast_scraper.server.routes.relational.get_corpus_graph",
-        lambda *a, **k: graph,
+        "podcast_scraper.server.routes.relational.scoped_corpus_graph",
+        lambda *a, **k: (graph, False),
     )
 
     def boom(*_a: object, **_k: object) -> object:
@@ -287,8 +288,8 @@ def test_related_topics_via_shared_insight(tmp_path: Path, monkeypatch: pytest.M
         [("insight:1", "topic:a", "ABOUT"), ("insight:1", "topic:b", "ABOUT")],
     )
     monkeypatch.setattr(
-        "podcast_scraper.server.routes.relational.get_corpus_graph",
-        lambda *a, **k: graph,
+        "podcast_scraper.server.routes.relational.scoped_corpus_graph",
+        lambda *a, **k: (graph, False),
     )
     client = TestClient(create_app(tmp_path, static_dir=False))
     body = client.get("/api/relational/related-topics", params={"topic": "topic:a"}).json()
@@ -345,8 +346,8 @@ def _typed_mentions_graph() -> _FakeGraph:
 def typed_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     graph = _typed_mentions_graph()
     monkeypatch.setattr(
-        "podcast_scraper.server.routes.relational.get_corpus_graph",
-        lambda *a, **k: graph,
+        "podcast_scraper.server.routes.relational.scoped_corpus_graph",
+        lambda *a, **k: (graph, False),
     )
     return TestClient(create_app(tmp_path, static_dir=False))
 
@@ -440,7 +441,7 @@ _ROWS_SCOPES = [
 
 @pytest.mark.parametrize("route,params,scope", _ROWS_SCOPES)
 @pytest.mark.parametrize("truncated", [False, True])
-def test_on_rows_each_route_builds_its_subjects_scope_and_says_when_it_was_cut(
+def test_each_route_builds_its_subjects_scope_and_says_when_it_was_cut(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     route: str,
@@ -448,19 +449,12 @@ def test_on_rows_each_route_builds_its_subjects_scope_and_says_when_it_was_cut(
     scope: Dict[str, object],
     truncated: bool,
 ) -> None:
-    from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
-
     asked: List[Dict[str, object]] = []
 
     def scoped(root: Path, **kwargs: object) -> Tuple[_FakeGraph, bool]:
         asked.append(kwargs)
         return _fixture_graph(), truncated
 
-    def whole(*a: object, **k: object) -> None:
-        raise AssertionError("the whole graph is never built on rows")
-
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
-    monkeypatch.setattr("podcast_scraper.server.routes.relational.get_corpus_graph", whole)
     monkeypatch.setattr("podcast_scraper.server.routes.relational.scoped_corpus_graph", scoped)
     client = TestClient(create_app(tmp_path, static_dir=False))
 

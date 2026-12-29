@@ -143,7 +143,9 @@ def test_a_scrape_reads_the_schema_revision_from_the_probe(
     mine: List[str] = []
 
     def record(conn: Any, cursor: Any, statement: str, *args: Any) -> None:
-        if threading.get_ident() == here:
+        # The corpus stamp is the manifest row, read for each snapshot as health reads it; the
+        # probe's schema revision is what a scrape must not read again.
+        if threading.get_ident() == here and "corpus_meta" not in statement:
             mine.append(statement)
 
     app = create_app(tmp_path, static_dir=False)

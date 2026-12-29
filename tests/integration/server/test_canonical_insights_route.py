@@ -1,5 +1,5 @@
 """GET /api/canonical-insights/{canonical_id} (plan row 27): a current canonical, a merged old id
-that resolves, a split one answered 409 with the new ids, and nothing when not served from rows."""
+that resolves, and a split one answered 409 with the new ids."""
 
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ def client(conn: Connection, monkeypatch: pytest.MonkeyPatch) -> Any:  # noqa: F
 
 
 def test_the_route_serves_a_canonical_resolves_a_merge_and_refuses_a_split(
-    conn: Connection, client: Any, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    conn: Connection, client: Any  # noqa: F811
 ) -> None:
     _corpus(conn)
     publish_groupings(
@@ -106,8 +106,6 @@ def test_the_route_serves_a_canonical_resolves_a_merge_and_refuses_a_split(
         "canonical_ids": [C2, C4],
     }
     assert client.get("/api/canonical-insights/not-a-uuid").status_code == 404
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "0")
-    assert client.get(f"/api/canonical-insights/{C2}").status_code == 404
     conn.rollback()
 
 

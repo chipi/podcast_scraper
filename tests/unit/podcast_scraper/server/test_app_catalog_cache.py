@@ -83,6 +83,9 @@ def test_invalidates_when_the_rows_change(tmp_path: Path) -> None:
     try:
         with corpus_rows_settled():
             assert len(catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)) == 1
+            # Every request of the API notes what the token hides; a stale value is served only
+            # from a token whose hidden set is known.
+            catalog_cache.hidden_items()
             with writer.begin() as conn:
                 source_id = ensure_source(conn, doc)
                 upsert_item(conn, doc, source_id, metadata_relpath="metadata/0002.metadata.json")

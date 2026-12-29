@@ -16,6 +16,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
 from podcast_scraper.server.app import create_app
+from tests._corpus_rows import write_episode
 
 pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
 
@@ -115,13 +116,20 @@ class TestHealth:
 class TestArtifacts:
 
     def test_load_kg_artifact(self, client: TestClient, corpus: Path) -> None:
+        # The rows hold the episodes the importer accepts (schema 3.0 KG), as the artifact is served.
+        write_episode(
+            corpus,
+            "metadata/ep1",
+            episode_id="ep1",
+            nodes=[{"id": "topic:climate", "type": "Topic", "properties": {"label": "climate"}}],
+        )
         resp = client.get(
             "/api/artifacts/metadata/ep1.kg.json",
             params={"path": str(corpus)},
         )
         assert resp.status_code == 200
         data = resp.json()
-        assert "knowledge_graph" in data
+        assert "topic:climate" in {n["id"] for n in data["nodes"]}
 
     def test_traversal_blocked(self, client: TestClient, corpus: Path) -> None:
         resp = client.get(

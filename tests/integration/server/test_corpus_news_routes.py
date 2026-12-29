@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from podcast_scraper.server.app import create_app
+from tests._corpus_rows import publish_corpus
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 
 pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
@@ -25,7 +26,18 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     root = tmp_path / "corpus"
     shutil.copytree(_FIXTURE / "v3", root)
     monkeypatch.setenv("PODCAST_PUBLISHERS_FILE", str(_FIXTURE / "publishers.fixture.yaml"))
+    publish_corpus(root)
     return TestClient(create_app(root, static_dir=False))
+
+
+def _rows_kg_path(kg_file: Path) -> str:
+    """The artifact path of a news item's KG on rows: no file backs it, the item's id names it."""
+    from podcast_scraper.news_items import rows_metadata_relative_path
+
+    meta = json.loads(
+        kg_file.with_name(kg_file.name[: -len(".kg.json")] + ".metadata.json").read_text()
+    )
+    return rows_metadata_relative_path(meta["item_id"]).replace(".metadata.json", ".kg.json")
 
 
 def test_health_lists_news_when_the_corpus_holds_it(client: TestClient) -> None:
@@ -66,7 +78,7 @@ def test_the_item_read_carries_its_kg_nodes(client: TestClient) -> None:
     risk = next(i for i in items if i["title"] == _RISK)
     body = client.get("/api/corpus/news/item", params={"item_id": risk["item_id"]}).json()
     assert body["item"]["item_id"] == risk["item_id"]
-    assert body["kg_relative_path"].endswith("risk-desks.kg.json")
+    assert body["kg_relative_path"] is None  # the rows keep no file path
     authors = [n["id"] for n in body["kg_nodes"] if n.get("role") == "author"]
     assert authors == ["person:ana-example"]
 
@@ -245,9 +257,7 @@ def test_the_artifact_route_serves_shown_news_kgs_only(client: TestClient, tmp_p
     kgs = sorted((root / "sources" / "news_article").rglob("*.kg.json"))
     assert len(kgs) == 7
     for p in kgs:
-        res = client.get(
-            "/api/artifacts/" + p.relative_to(root).as_posix(), params={"path": str(root)}
-        )
+        res = client.get("/api/artifacts/" + _rows_kg_path(p), params={"path": str(root)})
         withheld = p.name in ("withheld.kg.json", "untranslated.kg.json", "trail-video.kg.json")
         assert res.status_code == (404 if withheld else 200), p.name
         assert "WITHHELD-ITEM-TITLE" not in res.text and "NEWS-BODY-MARKER" not in res.text
@@ -296,16 +306,15 @@ def test_an_older_runs_kg_is_refused_once_a_newer_run_withholds_the_item(
     older run's KG of an item a newer run withholds is refused (review 2026-11-19)."""
     root = tmp_path / "corpus"
     meta = next((root / "sources" / "news_article").rglob("risk-desks.metadata.json"))
-    kg_rel = meta.with_name("risk-desks.kg.json").relative_to(root).as_posix()
+    kg_rel = _rows_kg_path(meta.with_name("risk-desks.kg.json"))
     assert client.get("/api/artifacts/" + kg_rel, params={"path": str(root)}).status_code == 200
     newer = meta.parents[2] / "run_20261119-090000" / "metadata"
     newer.mkdir(parents=True)
     doc = json.loads(meta.read_text(encoding="utf-8"))
     doc.update(serveable="none", fetched_at="2026-11-19T09:00:00Z")
     (newer / meta.name).write_text(json.dumps(doc), encoding="utf-8")
-    from podcast_scraper import perf_cache
-
-    perf_cache.clear()
+    shutil.copy(meta.with_name("risk-desks.kg.json"), newer)  # the importer wants the KG beside it
+    publish_corpus(root)
     titles = [i["title"] for i in client.get("/api/corpus/news/items").json()["items"]]
     assert "Risk desks learn to sit still" not in titles
     assert client.get("/api/artifacts/" + kg_rel, params={"path": str(root)}).status_code == 404

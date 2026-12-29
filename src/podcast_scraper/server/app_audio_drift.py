@@ -12,8 +12,6 @@ reads it to choose what to map. Both: ``python -m podcast_scraper.audio_sync``.
 
 from __future__ import annotations
 
-import json
-import os
 from pathlib import Path
 from typing import Any, Dict, Iterable, Optional, Tuple
 
@@ -22,32 +20,19 @@ from podcast_scraper.db.viewer import Viewer
 DRIFT_FILE = "audio_timing_drift.json"
 
 
-MAPS_FILE = "audio_time_maps.json"
 _MAPS_NS = "audio_time_maps"
 Anchors = Tuple[Tuple[float, float], ...]
 
 
 def _anchors(entry: Any) -> Optional[Anchors]:
-    """One episode's entry of the maps file, sorted; ``None`` when it holds no readable anchor."""
+    """One episode's ``audio_time_map`` sidecar, sorted; ``None`` when it holds no readable
+    anchor."""
     anchors = entry.get("anchors") if isinstance(entry, dict) else None
     try:
         pairs = tuple(sorted((float(a), float(o)) for a, o in anchors or []))
     except (TypeError, ValueError):
         return None
     return pairs or None
-
-
-def _load_maps(path: Path) -> Dict[str, Anchors]:
-    try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    out: Dict[str, Anchors] = {}
-    for rel, entry in (doc.items() if isinstance(doc, dict) else []):
-        pairs = _anchors(entry)
-        if pairs:
-            out[str(rel)] = pairs
-    return out
 
 
 def maps_from_rows(conn: Any, served: Iterable[Tuple[str, int]]) -> Dict[str, Anchors]:
@@ -84,29 +69,17 @@ def _maps_of_rows(root: Path, *, viewer: Viewer) -> Dict[str, Anchors]:
 def time_maps(root: Path, *, viewer: Viewer) -> Dict[str, Anchors]:
     """Per episode (metadata path), anchors ``(transcript_s, offset_s)`` written by ``build-maps``
     (``python -m podcast_scraper.audio_sync``): from ``transcript_s`` on, the served stream runs
-    ``offset_s`` seconds later than the transcript. Absent or unreadable file means no maps.
-    Served from rows they are the episodes' ``audio_time_map`` sidecars, cached on the catalog
-    token."""
+    ``offset_s`` seconds later than the transcript. They are the episodes' ``audio_time_map``
+    sidecars, cached on the catalog token."""
     from podcast_scraper import perf_cache
-    from podcast_scraper.db.settings import corpus_served_from_rows
 
-    if corpus_served_from_rows():
-        rows: Dict[str, Anchors] = perf_cache.get_or_compute(
-            _MAPS_NS,
-            f"{Path(root)}|{viewer.value}",
-            perf_cache.corpus_mtime(root),
-            lambda: _maps_of_rows(root, viewer=viewer),
-        )
-        return rows
-    path = Path(root) / MAPS_FILE
-    try:
-        token = os.stat(path).st_mtime
-    except OSError:
-        return {}
-    result: Dict[str, Anchors] = perf_cache.get_or_compute(
-        _MAPS_NS, str(path), token, lambda: _load_maps(path)
+    rows: Dict[str, Anchors] = perf_cache.get_or_compute(
+        _MAPS_NS,
+        f"{Path(root)}|{viewer.value}",
+        perf_cache.corpus_mtime(root),
+        lambda: _maps_of_rows(root, viewer=viewer),
     )
-    return result
+    return rows
 
 
 def to_stream(anchors: Anchors, t: float) -> float:

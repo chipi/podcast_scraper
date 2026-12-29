@@ -175,6 +175,8 @@ services:
       PODCAST_DB_PLANE: player
       PODCAST_DATABASE_CORPUS_RO_URL: postgresql://corpus_ro:${PG_CORPUS_RO_PASSWORD:-corpus_ro}@postgres:5432/podcast
       PODCAST_DATABASE_PIPELINE_RW_URL: postgresql://pipeline_rw:${PG_PIPELINE_RW_PASSWORD:-pipeline_rw}@postgres:5432/podcast
+      # The corpus is served from its rows, as on prod and stage; 0 only to reproduce the files era.
+      PODCAST_CORPUS_SERVED_FROM_ROWS: ${PODCAST_CORPUS_SERVED_FROM_ROWS:-1}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -263,6 +265,7 @@ services:
       # these interpolate from the api's environment, the defaults when it sets none.
       PODCAST_DATABASE_PIPELINE_RW_URL: postgresql://pipeline_rw:${PG_PIPELINE_RW_PASSWORD:-pipeline_rw}@postgres:5432/podcast
       PODCAST_DATABASE_CORPUS_RO_URL: postgresql://corpus_ro:${PG_CORPUS_RO_PASSWORD:-corpus_ro}@postgres:5432/podcast
+      PODCAST_CORPUS_SERVED_FROM_ROWS: ${PODCAST_CORPUS_SERVED_FROM_ROWS:-1}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -348,6 +351,7 @@ services:
       # these interpolate from the api's environment, the defaults when it sets none.
       PODCAST_DATABASE_PIPELINE_RW_URL: postgresql://pipeline_rw:${PG_PIPELINE_RW_PASSWORD:-pipeline_rw}@postgres:5432/podcast
       PODCAST_DATABASE_CORPUS_RO_URL: postgresql://corpus_ro:${PG_CORPUS_RO_PASSWORD:-corpus_ro}@postgres:5432/podcast
+      PODCAST_CORPUS_SERVED_FROM_ROWS: ${PODCAST_CORPUS_SERVED_FROM_ROWS:-1}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

@@ -1,8 +1,10 @@
-"""Corpus signals read each enrichment envelope through the per-file artifact cache: the same data
-as parsing each file, and one parsed copy shared with every other reader of that file."""
+"""Corpus signals read each enrichment envelope through the artifact cache: the same data as the
+fixture's own files hold (read here straight from them), and one copy shared with every other
+reader of that envelope."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -11,6 +13,7 @@ import pytest
 from podcast_scraper import perf_cache
 from podcast_scraper.server import corpus_signals as cs
 from podcast_scraper.server.corpus_access import cached_json_artifact
+from tests._corpus_rows import publish_corpus
 
 pytestmark = [pytest.mark.unit]
 
@@ -21,6 +24,7 @@ WANTED = {"temporal_velocity", "topic_cooccurrence_corpus", "guest_coappearance"
 @pytest.fixture(autouse=True)
 def _empty_caches() -> Iterator[None]:
     perf_cache.clear()
+    publish_corpus(CORPUS)
     yield
     perf_cache.clear()
 
@@ -30,8 +34,8 @@ def _parsed_one_by_one(wanted: set[str]) -> dict:
     for path in sorted((CORPUS / "enrichments").glob("*.json")):
         if path.stem not in wanted or path.name in cs._SUMMARY_FILES:
             continue
-        parsed = cs.parse_envelope(path)
-        if parsed is not None and parsed.get("data") is not None:
+        parsed = json.loads(path.read_text(encoding="utf-8"))
+        if parsed.get("status") in (None, "ok") and parsed.get("data") is not None:
             out[str(parsed.get("enricher_id") or path.stem)] = parsed["data"]
     return out
 

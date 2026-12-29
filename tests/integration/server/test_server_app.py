@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 pytest.importorskip("fastapi")
 
 from podcast_scraper.server.app import create_app, create_app_for_uvicorn
+from tests._corpus_rows import write_episode
 
 pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
 
@@ -209,9 +210,12 @@ def test_api_corpus_text_file_not_shadowed_by_static_mount(tmp_path: Path) -> No
     """Regression: ``mount('/', StaticFiles)`` must not swallow ``/api/corpus/text-file``."""
     with patch("podcast_scraper.server.app._default_static_dir", return_value=tmp_path):
         app = create_app(tmp_path, static_dir=True)
-    (tmp_path / "t.txt").write_text("hi", encoding="utf-8")
+    run = "feeds/f/run_1"
+    write_episode(tmp_path, f"{run}/metadata/t", episode_id="e1")
+    (tmp_path / run / "transcripts").mkdir(parents=True)
+    (tmp_path / run / "transcripts" / "t.txt").write_text("hi", encoding="utf-8")
     client = TestClient(app)
-    r = client.get("/api/corpus/text-file", params={"relpath": "t.txt"})
+    r = client.get("/api/corpus/text-file", params={"relpath": f"{run}/transcripts/t.txt"})
     assert r.status_code == 200
     assert r.text == "hi"
 

@@ -1,5 +1,5 @@
-"""Served from rows, a library row's ``enrichments_available`` is the rows' answer, never a probe of
-the envelope files: a row with no item id has none (review of #2721, item 9)."""
+"""A library row's ``enrichments_available`` is the rows' answer, never a probe of the envelope
+files: a row with no item id has none (review of #2721, item 9)."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def _corpus(tmp_path: Path) -> str:
     return meta.relative_to(tmp_path).as_posix()
 
 
-def test_served_from_rows_a_row_without_an_item_id_has_no_enrichments(
+def test_a_row_without_an_item_id_has_no_enrichments(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The registry lists none without an installed stage: two stand in.
@@ -38,8 +38,6 @@ def test_served_from_rows_a_row_without_an_item_id_has_no_enrichments(
     ids = corpus_library.episode_scope_enricher_ids()
     available = {7: {eid: True for eid in ids}}
     of = corpus_library._row_enrichments_available
-    assert of(tmp_path, _Row(None, relpath), available) == {eid: False for eid in ids}
-    assert of(tmp_path, _Row(7, relpath), available) == {eid: True for eid in ids}
-    assert of(tmp_path, _Row(8, relpath), available) == {eid: False for eid in ids}
-    # From files (no rows answer) the envelope files are probed, as before.
-    assert of(tmp_path, _Row(None, relpath), None) == {eid: True for eid in ids}
+    assert of(_Row(None, relpath), available) == {eid: False for eid in ids}
+    assert of(_Row(7, relpath), available) == {eid: True for eid in ids}
+    assert of(_Row(8, relpath), available) == {eid: False for eid in ids}

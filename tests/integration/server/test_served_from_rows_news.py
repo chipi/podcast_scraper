@@ -15,6 +15,7 @@ from typing import Any, Dict, List
 import pytest
 from fastapi.testclient import TestClient
 
+from podcast_scraper import news_items
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.news_items import rows_metadata_relative_path
@@ -204,7 +205,7 @@ def test_a_served_items_kg_is_read_from_rows_where_its_path_says_and_a_withheld_
     )
     files = {
         i["item_id"]: i["metadata_relative_path"]
-        for i in news_access.served_items(APP_VALIDATION_CORPUS)
+        for i in news_items.served_items(APP_VALIDATION_CORPUS)
     }
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     missing = tmp_path / "no-corpus-here"

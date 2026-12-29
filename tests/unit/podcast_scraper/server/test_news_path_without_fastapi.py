@@ -9,6 +9,7 @@ The test runs the path in a child interpreter where ``import fastapi`` fails, as
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -43,7 +44,12 @@ def test_cluster_news_path_imports_no_fastapi(tmp_path: Path) -> None:
         [sys.executable, "-c", _CHILD, str(tmp_path)],
         capture_output=True,
         text=True,
-        env={"PYTHONPATH": str(_SRC), "PATH": "/usr/bin:/bin"},
+        env={
+            "PYTHONPATH": str(_SRC),
+            "PATH": "/usr/bin:/bin",
+            # The rows are read as the corpus_ro role, as in the pipeline image.
+            "PODCAST_DATABASE_CORPUS_RO_URL": os.environ["PODCAST_DATABASE_CORPUS_RO_URL"],
+        },
         timeout=120,
     )
     assert child.returncode == 0 and "NEWS-PATH-OK" in child.stdout, child.stderr[-2000:]

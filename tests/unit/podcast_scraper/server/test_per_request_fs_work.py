@@ -1,7 +1,7 @@
-"""The api's per-request filesystem work stays out: a corpus root is resolved once per process,
-and the news token's folder glob is held as the catalog token is (Player's sampler, 2026-12-18:
-``realpath``, ``glob`` and ``stat`` re-derived per request were ~26% of the api's CPU under 32
-clients). A candidate path under a root is still resolved on every call: that is the check."""
+"""The api's per-request work stays out: a corpus root is resolved once per process, and the news
+token's rows read is held as the catalog token is (Player's sampler, 2026-12-18: ``realpath``,
+``glob`` and ``stat`` re-derived per request were ~26% of the api's CPU under 32 clients). A
+candidate path under a root is still resolved on every call: that is the check."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from typing import Any, Iterator
 import pytest
 
 from podcast_scraper import perf_cache
-from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.server import catalog_cache, news_access
 from podcast_scraper.utils import path_validation
 
@@ -38,24 +37,18 @@ def realpaths(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
 
 
 @pytest.fixture
-def globs(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
-    seen: list[str] = []
-    real = Path.glob
+def token_reads(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Path]]:
+    """Count the news token's reads of the rows; the hold is what keeps them per request."""
+    seen: list[Path] = []
 
-    def counting(self: Path, pattern: str, *a: Any, **kw: Any) -> Any:
-        seen.append(pattern)
-        return real(self, pattern, *a, **kw)
+    def _rows_token(root: Path) -> float:
+        seen.append(root)
+        return 1.0
 
-    holds: dict = getattr(news_access, "_HOLDS", {})
-    holds.clear()
-    monkeypatch.setattr(Path, "glob", counting)
+    news_access._HOLDS.clear()
+    monkeypatch.setattr(news_access, "_rows_token", _rows_token)
     yield seen
-    holds.clear()
-
-
-def _news_corpus(tmp_path: Path) -> Path:
-    (tmp_path / "sources" / "news_article" / "feed-a" / "run-1" / "metadata").mkdir(parents=True)
-    return tmp_path
+    news_access._HOLDS.clear()
 
 
 def test_a_corpus_root_is_resolved_once_per_process(tmp_path: Path, realpaths: list[str]) -> None:
@@ -93,65 +86,36 @@ def test_a_symlink_out_of_the_root_is_still_refused(tmp_path: Path, realpaths: l
     assert path_validation.resolves_under_root(root / "escape.json", root) is False
 
 
-def test_the_news_token_globs_once_per_request(
-    tmp_path: Path, globs: list[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    root = _news_corpus(tmp_path)
+def test_the_news_token_is_read_once_per_request(tmp_path: Path, token_reads: list[Path]) -> None:
     for _ in range(2):
         with catalog_cache.request_scope():
-            tokens = {news_access._token(root) for _ in range(5)}
+            tokens = {news_access._token(tmp_path) for _ in range(5)}
         assert len(tokens) == 1
-    assert globs == ["*/*/metadata", "*/*/metadata"]
+    assert token_reads == [tmp_path, tmp_path]
 
 
 def test_outside_a_request_the_news_token_is_read_on_every_call(
-    tmp_path: Path, globs: list[str], monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, token_reads: list[Path]
 ) -> None:
     """No hold across requests (database, 2026-12-18): a rights change is served from the next
     request, so a call outside any request (a job, a CLI) holds nothing either."""
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    root = _news_corpus(tmp_path)
-    news_access._token(root)
-    news_access._token(root)
-    assert globs == ["*/*/metadata", "*/*/metadata"]
+    news_access._token(tmp_path)
+    news_access._token(tmp_path)
+    assert token_reads == [tmp_path, tmp_path]
 
 
-def test_served_from_rows_the_rows_token_is_read_once_per_request(
-    tmp_path: Path, globs: list[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
-    reads: list[Path] = []
-
-    def _rows_token(root: Path) -> float:
-        reads.append(root)
-        return 1.0
-
-    monkeypatch.setattr(news_access, "_rows_token", _rows_token)
-    with catalog_cache.request_scope():
-        for _ in range(5):
-            news_access._token(tmp_path)
-    assert reads == [tmp_path]
-
-
-def test_a_fresh_block_reads_the_news_token_again(
-    tmp_path: Path, globs: list[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    root = _news_corpus(tmp_path)
-    news_access._token(root)
+def test_a_fresh_block_reads_the_news_token_again(tmp_path: Path, token_reads: list[Path]) -> None:
+    news_access._token(tmp_path)
     with perf_cache.fresh():
-        news_access._token(root)
-        news_access._token(root)
-    assert globs == ["*/*/metadata", "*/*/metadata"]
+        news_access._token(tmp_path)
+        news_access._token(tmp_path)
+    assert token_reads == [tmp_path, tmp_path]
 
 
 def test_past_the_hold_the_news_token_is_read_again(
-    tmp_path: Path, globs: list[str], monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, token_reads: list[Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     monkeypatch.setattr(catalog_cache, "TOKEN_HOLD_S", 0.0)
-    root = _news_corpus(tmp_path)
-    news_access._token(root)
-    news_access._token(root)
-    assert globs == ["*/*/metadata", "*/*/metadata"]
+    news_access._token(tmp_path)
+    news_access._token(tmp_path)
+    assert token_reads == [tmp_path, tmp_path]

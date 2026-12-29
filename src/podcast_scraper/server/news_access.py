@@ -1,15 +1,14 @@
 """The shown news items of a corpus, for every reader of them (News 1.0, RFC-134 §10; UXS-019).
 
-Every item goes through :func:`podcast_scraper.news_items.served_items`, so an item whose
+Every item goes through :func:`podcast_scraper.news_items.served_items_from_rows`, so an item whose
 ``serveable`` is ``none`` never appears and nothing here carries the article body (ADR-179).
 
 This module imports no fastapi: the Player's board summarizer runs the cluster cards' news path
 (:func:`podcast_scraper.server.relational_view._with_news`) in public's pipeline-llm image, which
 has none. The routes in :mod:`podcast_scraper.server.routes.corpus_news` import from here.
 
-Who sees what (RFC-138 §3): served from rows, the cache holds every served item with its
-``audience``, and each reader takes a required ``viewer``; a ``Viewer.PUBLIC`` reader gets the
-``public`` items only. Files have no audience: every item read from files is public.
+Who sees what (RFC-138 §3): the cache holds every served item with its ``audience``, and each
+reader takes a required ``viewer``; a ``Viewer.PUBLIC`` reader gets the ``public`` items only.
 """
 
 from __future__ import annotations
@@ -20,7 +19,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from podcast_scraper import perf_cache
 from podcast_scraper.db.viewer import Viewer
-from podcast_scraper.news_items import item_kg, kg_nodes, served_items, served_items_from_rows
+from podcast_scraper.news_items import kg_nodes, served_items_from_rows
 from podcast_scraper.publishers import load_registry, registry_path
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.catalog_cache import _TokenHold
@@ -46,40 +45,9 @@ def _held(root: Path, read: Callable[[Path], float]) -> float:
     return float(hold())
 
 
-def _news_token(root: Path) -> float:
-    """What the news caches are valid for: the corpus token (an ingest moves it), the newest
-    ``metadata/`` folder of any news run (the writer replaces a metadata file by renaming a new one
-    into place, which moves its folder's time, so one item's rights changing shows here), and the
-    publisher registry file. Stats one folder per run, not one file per item.
-
-    The three are combined by hash, not ``max``: served from rows the corpus token is a hash of
-    the rows, not a time, and the largest value would hide a newer folder time. The registry's path
-    is in the hash too: a registry file older than the folders is hidden by ``max``, and the items
-    a reader cached under another registry (the KG index reads them for every corpus) would be
-    served as these."""
-    stamps: list[float] = []
-    for meta in (root / "sources" / "news_article").glob("*/*/metadata"):
-        try:
-            stamps.append(meta.stat().st_mtime)
-        except OSError:
-            continue
-    try:
-        stamps.append(registry_path().stat().st_mtime)
-    except OSError:
-        pass
-    newest = max(stamps) if stamps else -1.0
-    return float(hash((perf_cache.corpus_mtime(root), newest, str(registry_path()))) & _TOKEN_BITS)
-
-
-def _from_rows() -> bool:
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    return corpus_served_from_rows()
-
-
 def _rows_token(root: Path) -> float:
-    """Served from rows: the corpus token (a hash of the rows) and the publisher registry file, its
-    path and its time."""
+    """What the news caches are valid for: the corpus token (a hash of the rows) and the publisher
+    registry file, its path and its time."""
     try:
         registry = registry_path().stat().st_mtime
     except OSError:
@@ -90,7 +58,7 @@ def _rows_token(root: Path) -> float:
 
 
 def _token(root: Path) -> float:
-    return _held(root, _rows_token if _from_rows() else _news_token)
+    return _held(root, _rows_token)
 
 
 def _logo_route(org_id: str) -> str:
@@ -99,7 +67,7 @@ def _logo_route(org_id: str) -> str:
 
 
 def _served_rows(root: Path) -> Dict[str, Any]:
-    """Served from rows: every served news item (``items``, each with its ``audience``) and their
+    """Every served news item (``items``, each with its ``audience``) and their
     row ids by item id (``ids``), cached on :func:`_rows_token`. A publisher whose organisation
     has a registered logo carries ``icon_url`` (plan row 26)."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
@@ -126,31 +94,22 @@ def _served_rows(root: Path) -> Dict[str, Any]:
 
 
 def cached_served_items(root: Path, *, viewer: Viewer) -> List[Dict[str, Any]]:
-    """:func:`served_items` for ``root`` that ``viewer`` may see, cached until a news item or the
-    registry changes (:func:`_news_token`); served from rows, the same items built from the
-    rows."""
-    if _from_rows():
-        if viewer.sees_review:
-            rows_items: List[Dict[str, Any]] = _served_rows(root)["items"]
-            return rows_items
-        # Cached with the rows: filtered on every call, each reader of a listener's list paid a
-        # pass over every served item, and a cache keyed on the list never hit (prod 2026-12-22).
-        # The rows are read inside the build, after the token: rows read before it could be older
-        # than the token they would be stored under.
-        public: List[Dict[str, Any]] = perf_cache.get_or_compute(
-            _NS + "_public",
-            str(root),
-            _held(root, _rows_token),
-            lambda: [i for i in _served_rows(root)["items"] if i.get("audience") == "public"],
-        )
-        return public
-    items: List[Dict[str, Any]] = perf_cache.get_or_compute(
-        _NS,
+    """The served items for ``root`` that ``viewer`` may see, built from the rows and cached until
+    the corpus or the registry changes (:func:`_rows_token`)."""
+    if viewer.sees_review:
+        rows_items: List[Dict[str, Any]] = _served_rows(root)["items"]
+        return rows_items
+    # Cached with the rows: filtered on every call, each reader of a listener's list paid a pass
+    # over every served item, and a cache keyed on the list never hit (prod 2026-12-22).
+    # The rows are read inside the build, after the token: rows read before it could be older
+    # than the token they would be stored under.
+    public: List[Dict[str, Any]] = perf_cache.get_or_compute(
+        _NS + "_public",
         str(root),
-        _held(root, _news_token),
-        lambda: served_items(root, load_registry()),
+        _held(root, _rows_token),
+        lambda: [i for i in _served_rows(root)["items"] if i.get("audience") == "public"],
     )
-    return items
+    return public
 
 
 def _kg_nodes_from_rows(root: Path, item_ids: List[str]) -> Dict[str, List[Dict[str, Any]]]:
@@ -202,12 +161,9 @@ def served_kg_row_id(root: Path, relpath: str, *, viewer: Viewer) -> Optional[in
 
 
 def served_item_kg(root: Path, item: Dict[str, Any]) -> Dict[str, Any]:
-    """A served item's KG as :func:`item_kg` gives it; served from rows, its nodes from its KG
-    rows and no file path."""
-    if _from_rows():
-        nodes = _kg_nodes_from_rows(root, [item["item_id"]]).get(item["item_id"], [])
-        return {"kg_relative_path": None, "kg_nodes": nodes}
-    return item_kg(root, item["metadata_relative_path"])
+    """A served item's KG: its nodes from its KG rows and no file path."""
+    nodes = _kg_nodes_from_rows(root, [item["item_id"]]).get(item["item_id"], [])
+    return {"kg_relative_path": None, "kg_nodes": nodes}
 
 
 def items_with_nodes(
@@ -217,18 +173,8 @@ def items_with_nodes(
     its KG names (``id``, ``type``, ``label``, and ``role`` ``author`` for a byline author), in
     :func:`cached_served_items` order."""
     items = cached_served_items(root, viewer=viewer)
-    from_rows = _kg_nodes_from_rows(root, [i["item_id"] for i in items]) if _from_rows() else None
-    return [
-        (
-            item,
-            (
-                from_rows.get(item["item_id"], [])
-                if from_rows is not None
-                else item_kg(root, item["metadata_relative_path"])["kg_nodes"]
-            ),
-        )
-        for item in items
-    ]
+    from_rows = _kg_nodes_from_rows(root, [i["item_id"] for i in items])
+    return [(item, from_rows.get(item["item_id"], [])) for item in items]
 
 
 def entity_items(root: Path, *, viewer: Viewer) -> List[Tuple[str, Dict[str, Any]]]:
@@ -365,16 +311,7 @@ def node_label(root: Path, node_id: str, item_ids: List[str]) -> Optional[str]:
     """``node_id``'s label as the first of ``item_ids`` naming it writes it; None if none does."""
     if not item_ids:
         return None
-    if _from_rows():
-        by_item = _kg_nodes_from_rows(root, item_ids)
-    else:
-        # Files: every item is public; the caller chose ``item_ids`` among what it may see.
-        items = {i["item_id"]: i for i in cached_served_items(root, viewer=Viewer.PUBLIC)}
-        by_item = {
-            i: item_kg(root, items[i]["metadata_relative_path"])["kg_nodes"]
-            for i in item_ids
-            if i in items
-        }
+    by_item = _kg_nodes_from_rows(root, item_ids)
     for item_id in item_ids:
         for node in by_item.get(item_id, []):
             if node.get("id") == node_id and node.get("label"):
@@ -382,21 +319,11 @@ def node_label(root: Path, node_id: str, item_ids: List[str]) -> Optional[str]:
     return None
 
 
-#: Where the themes keep their members' ``news_item_ids`` (Common's piece A), under ``data``.
-_THEMES_FILE = "search/topic_clusters.json"
+def _holder(root: Path, kind: str) -> Dict[str, Any]:
+    """The groupings' clusters holder (``corpus_access.groupings_from_rows``)."""
+    from podcast_scraper.server.corpus_access import groupings_from_rows
 
-
-def _holder(root: Path, relpath: str, kind: str) -> Dict[str, Any]:
-    """The groupings file's clusters holder (``data``, or the document itself); served from rows,
-    ``corpus_access.groupings_from_rows``."""
-    from podcast_scraper.server.corpus_access import cached_json_artifact, groupings_from_rows
-
-    if _from_rows():
-        return groupings_from_rows(root, kind)
-
-    doc = cached_json_artifact(root, relpath) or {}
-    data = doc.get("data")
-    return data if isinstance(data, dict) else doc
+    return groupings_from_rows(root, kind)
 
 
 def _cluster_item_ids(root: Path, cluster_id: str) -> List[str]:
@@ -417,7 +344,7 @@ def _theme_items(root: Path) -> Dict[str, List[str]]:
 def _every_cluster_item_ids(root: Path) -> Dict[str, List[str]]:
     """Every theme's members' ``news_item_ids``, read in one pass: scanned per theme, a rail asking
     for each of its themes scanned every theme for each (prod 2026-12-22)."""
-    holder = _holder(root, _THEMES_FILE, "theme")
+    holder = _holder(root, "theme")
     out: Dict[str, List[str]] = {}
     for cluster in holder.get("clusters") or []:
         if not isinstance(cluster, dict) or not cluster.get("graph_compound_parent_id"):
@@ -432,10 +359,6 @@ def _every_cluster_item_ids(root: Path) -> Dict[str, List[str]]:
                         ids[item_id] = None
         out[str(cluster["graph_compound_parent_id"])] = list(ids)
     return out
-
-
-#: The storylines' membership (Common's theme-clusters enrichment, under ``data``).
-_STORYLINES_FILE = "enrichments/topic_theme_clusters.json"
 
 
 def _storyline_item_ids(root: Path, storyline_id: str) -> List[str]:
@@ -458,7 +381,7 @@ def _storyline_items(root: Path) -> Dict[str, List[str]]:
 
 def _every_storyline_item_ids(root: Path) -> Dict[str, List[str]]:
     """Every storyline's scored articles, read in one pass (the first cluster of an id wins)."""
-    holder = _holder(root, _STORYLINES_FILE, "storyline")
+    holder = _holder(root, "storyline")
     out: Dict[str, List[str]] = {}
     for cluster in holder.get("clusters") or []:
         if not isinstance(cluster, dict) or not cluster.get("graph_compound_parent_id"):

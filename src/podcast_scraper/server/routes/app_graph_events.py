@@ -85,13 +85,10 @@ def graph_events_session(
     request: Request, session_id: str, _admin: User = Depends(get_admin_user)
 ) -> dict[str, Any]:
     """One session's ordered event timeline (admin only) — the step-by-step view + replay source.
-    Served from rows, each replayed node id reads as its canonical (CADR-003 decision 6), so a
-    topic re-id since the session still loads; the stored events are not rewritten."""
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
+    Each replayed node id reads as its canonical (CADR-003 decision 6), so a topic re-id since the
+    session still loads; the stored events are not rewritten."""
     events = app_graph_telemetry.session_events(_all_events(request), session_id)
-    if corpus_served_from_rows():
-        ids = sorted(app_graph_telemetry.replayed_ids(events))
-        if ids:
-            events = app_graph_telemetry.with_canonical_ids(events, _canonical_ids(ids))
+    ids = sorted(app_graph_telemetry.replayed_ids(events))
+    if ids:
+        events = app_graph_telemetry.with_canonical_ids(events, _canonical_ids(ids))
     return {"session_id": session_id, "events": events}

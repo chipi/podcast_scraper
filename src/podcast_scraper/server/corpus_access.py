@@ -88,9 +88,7 @@ def _served_envelope(root: Path, relpath: str) -> tuple[bool, dict | None]:
     """``(True, envelope)`` when ``relpath`` is a corpus envelope served from rows: an enrichment
     output's (:func:`_envelope_from_rows`), the storyline file's (:func:`_storylines_from_rows`)
     or the theme file's (:func:`_themes_from_rows`)."""
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    if not relpath or not corpus_served_from_rows():
+    if not relpath:
         return False, None
     if relpath.replace(os.sep, "/") == STORYLINES_RELPATH:
         return True, _storylines_from_rows(root)

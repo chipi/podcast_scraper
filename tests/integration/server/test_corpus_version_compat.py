@@ -16,6 +16,7 @@ from podcast_scraper.server.app import create_app
 
 pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
 
+from tests._corpus_rows import publish_corpus
 from tests._fixtures import fixtures_dir
 
 FIXTURE_CORPUS = fixtures_dir("viewer-validation-corpus")
@@ -37,6 +38,7 @@ def prior_release_corpus(tmp_path: Path) -> Path:
         "cost_rollup": {"total_cost_usd": 0.0, "run_count": 0},
     }
     (dest / "corpus_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    publish_corpus(dest)
     return dest
 
 

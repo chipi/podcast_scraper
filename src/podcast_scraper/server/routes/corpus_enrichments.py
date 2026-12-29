@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import json
 import os
-import threading
 from pathlib import Path
 from typing import Any
 
@@ -47,20 +46,6 @@ from podcast_scraper.utils.path_validation import (
 )
 
 router = APIRouter(tags=["corpus_enrichments"])
-
-# Parsed-catalogue cache for GET /corpus/enrichments (list). Every envelope is JSON-parsed to read
-# its metadata, and topic_cooccurrence_corpus alone is multi-MB, so re-parsing them all on every
-# viewer poll is the route's cost. Keyed by the enrichments dir + its mtime: envelopes and
-# run_summary.json are written atomically (tmp + os.replace — see enrichment/health.py:283), so the
-# DIRECTORY mtime bumps on every add / remove / rewrite — a precise, stat-only freshness signal.
-#
-# Hand-rolled (not perf_cache.get_or_compute) on purpose: get_or_compute needs a compute closure,
-# and wrapping the list body in one would reindent the path-injection-sensitive glob below and
-# re-attribute its (dismissed, false-positive) CodeQL alert to this diff — the exact churn the loop
-# comment in the route warns against. The key is the absolute dir path, so entries never collide.
-_CATALOGUE_LOCK = threading.Lock()
-_CATALOGUE_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
-
 
 # Enricher ids are stable strings — restrict to a safe identifier pattern so
 # a stray ``..`` or ``/`` can't escape the corpus root.
@@ -121,88 +106,7 @@ def list_corpus_enrichments(
     stored size told a creator a show in review was in an output (the fable advisor's router
     sweep, 2026-12-14).
     """
-    root = _resolve_corpus(request, path)
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    if corpus_served_from_rows():
-        return _list_from_rows(root, viewer)
-    enrichments_dir = root / "enrichments"
-    if not enrichments_dir.is_dir():
-        return {"enrichments": []}
-
-    # Serve the parsed catalogue from cache when the enrichments dir hasn't changed since (mtime
-    # token; see the module-level cache above). Checked BEFORE the loop so a hit skips every parse.
-    cache_key = f"{os.path.normpath(str(enrichments_dir))}::{viewer.value}"
-    # root is _resolve_corpus-validated (resolve_corpus_path_param raises on escape); "enrichments"
-    # is a constant segment and getmtime only stats it.
-    # codeql[py/path-injection] -- enrichments_dir under a validated corpus root (Type 1).
-    dir_token = os.path.getmtime(enrichments_dir)
-    with _CATALOGUE_LOCK:
-        cached = _CATALOGUE_CACHE.get(cache_key)
-        if cached is not None and cached[0] == dir_token:
-            return cached[1]
-
-    # One directory walk, read fully before anything is decided.
-    #
-    # The run summary is taken from this SAME glob rather than by joining
-    # ``enrichments_dir / "run_summary.json"``. ``enrichments_dir`` derives from the ``path``
-    # query parameter, so that join is a path-traversal sink — CodeQL flagged it high severity
-    # and was right. Sourcing it from the glob removes the sink instead of sanitising it, costs
-    # one fewer directory read, and matches how every other file here is reached.
-    #
-    # Two passes and not one: ``produced_by_latest_run`` needs the summary for EVERY row, and
-    # ``run_summary.json`` sorts in the middle of the listing — deciding as we went would leave
-    # alphabetically-earlier enrichers marked "unknown" purely because of their name.
-    #
-    # The loop variable keeps its original name deliberately. CodeQL carries a pre-existing
-    # alert on this glob (``enrichments_dir`` descends from the ``path`` query parameter), and
-    # renaming the variable re-attributed that alert to this PR as if it were new. The path IS
-    # validated — ``resolve_corpus_path_param`` normalises against the trusted server anchor
-    # and RAISES when the result escapes it — so the finding is a false positive that CodeQL's
-    # taint model cannot see through. Fighting that model inside a shared resolver is not this
-    # PR's business; touching the line only to rename a variable was.
-    envelopes: list[tuple[Path, dict[str, Any]]] = []
-    latest_run_ids: set[str] | None = None
-    for envelope_path in sorted(enrichments_dir.glob("*.json")):
-        try:
-            parsed = json.loads(envelope_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            continue
-        if not isinstance(parsed, dict):
-            continue
-        if envelope_path.name == "run_summary.json":
-            # The executor's own bookkeeping output — not an envelope, but it is what records
-            # which enrichers the last run produced.
-            latest_run_ids = _enricher_ids_from_summary(parsed)
-            continue
-        envelopes.append((envelope_path, parsed))
-
-    items: list[dict[str, Any]] = []
-    for envelope, parsed in envelopes:
-        enricher_id = parsed.get("enricher_id") or envelope.stem
-        items.append(
-            {
-                "enricher_id": enricher_id,
-                "enricher_version": parsed.get("enricher_version"),
-                "schema_version": parsed.get("schema_version"),
-                "file": envelope.name,
-                "size_bytes": (
-                    envelope.stat().st_size
-                    if viewer.sees_review
-                    else _served_size(root, enricher_id, parsed, viewer)
-                ),
-                # When this artifact was computed — the field that makes staleness legible.
-                "computed_at": parsed.get("computed_at"),
-                # True / False / None (unknown: no run summary to compare against).
-                "produced_by_latest_run": (
-                    None if latest_run_ids is None else enricher_id in latest_run_ids
-                ),
-            }
-        )
-    result = {"enrichments": items}
-    with _CATALOGUE_LOCK:
-        _CATALOGUE_CACHE[cache_key] = (dir_token, result)
-    return result
+    return _list_from_rows(_resolve_corpus(request, path), viewer)
 
 
 def _served_size(root: Path, enricher_id: str, envelope: dict[str, Any], viewer: Viewer) -> int:
@@ -212,11 +116,10 @@ def _served_size(root: Path, enricher_id: str, envelope: dict[str, Any], viewer:
 
 
 def _list_from_rows(root: Path, viewer: Viewer) -> dict[str, Any]:
-    """Served from rows, each enricher with a published corpus build and the storyline file (the
+    """Each enricher with a published corpus build and the storyline file (the
     cluster build's kept envelope), as their reassembled envelopes, in enricher id order.
     ``schema_version`` is not kept by any row (None); ``produced_by_latest_run`` is read from the
-    newest ``enrichment_runs`` row's summary (``read_run_summary``), as the file listing reads
-    ``run_summary.json``."""
+    newest ``enrichment_runs`` row's summary (``read_run_summary``)."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.enrichment_envelopes import corpus_enricher_ids
     from podcast_scraper.enrichment.run_summary import read_run_summary
@@ -289,9 +192,8 @@ def get_corpus_enrichment(
     root = _resolve_corpus(request, path)
     from podcast_scraper.server.corpus_access import _served_envelope
 
-    # Served from rows: an enrichment output's envelope or the storyline file's (kept with the
-    # cluster build); anything the import keeps as a file (bookkeeping, topic_similarity) is read
-    # as a file below.
+    # An enrichment output's envelope or the storyline file's (kept with the cluster build);
+    # anything the import keeps as a file (bookkeeping, topic_similarity) is read as a file below.
     served, from_rows = _served_envelope(root, f"enrichments/{enricher_id}.json")
     if served:
         if from_rows is None:
@@ -365,7 +267,7 @@ def _spelled(root: Path, enricher_id: str, envelope: dict[str, Any]) -> dict[str
 def _episode_envelope_from_rows(
     root: Path, metadata_relpath: str, enricher_id: str, *, viewer: Viewer
 ) -> dict[str, Any]:
-    """Served from rows: the item whose catalog row has this metadata path, and its envelope from
+    """The item whose catalog row has this metadata path, and its envelope from
     its published build (``db.enrichment_envelopes.episode_envelope``); 404 as for a missing
     file."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
@@ -403,44 +305,16 @@ def get_episode_enrichment(
     path: str | None = Query(default=None, description="Corpus output dir."),
     viewer: Viewer = Depends(operator_viewer),
 ) -> dict[str, Any]:
-    """Read a single episode-scope enrichment envelope (404 if absent).
-
-    Episode-scope envelopes live alongside the metadata file under
-    ``<metadata_dir>/enrichments/<stem>.<enricher_id>.json``.
-    """
+    """Read a single episode-scope enrichment envelope (404 if absent), from the episode's
+    published build."""
     import re
 
     if not re.match(_ENRICHER_ID_PATTERN, enricher_id):
         raise HTTPException(status_code=400, detail="invalid enricher_id")
     root = _resolve_corpus(request, path)
-    from podcast_scraper.db.settings import corpus_served_from_rows
     from podcast_scraper.server.shown_enrichments import shown_episode_envelope
 
-    if corpus_served_from_rows():
-        envelope = _episode_envelope_from_rows(root, metadata_relpath, enricher_id, viewer=viewer)
-        return shown_episode_envelope(root, enricher_id, envelope, viewer=viewer)
-    # codeql[py/path-injection] — metadata_relpath is fed through
-    # safe_relpath_under_corpus_root which rejects absolute paths,
-    # empty paths, and ``..`` segments before any filesystem access.
-    safe_meta = safe_relpath_under_corpus_root(root, metadata_relpath)
-    if safe_meta is None:
-        raise HTTPException(status_code=400, detail="metadata_relpath must be a safe relpath")
-    meta_path = Path(safe_meta)
-    if not meta_path.name.endswith(".metadata.json"):
-        raise HTTPException(
-            status_code=400, detail="metadata_relpath must point at *.metadata.json"
-        )
-    stem = meta_path.name[: -len(".metadata.json")]
-    # The enricher_id is the strict regex above; the filename is
-    # ``{stem}.{enricher_id}.json`` — a single fixed segment.
-    enrich_dir = meta_path.parent / "enrichments"
-    rel_under_root = enrich_dir.relative_to(root)
-    safe_envelope = safe_relpath_under_corpus_root(
-        root, f"{rel_under_root.as_posix()}/{stem}.{enricher_id}.json"
-    )
-    if safe_envelope is None:
-        raise HTTPException(status_code=400, detail="invalid envelope path")
-    envelope = _read_envelope(Path(safe_envelope))
+    envelope = _episode_envelope_from_rows(root, metadata_relpath, enricher_id, viewer=viewer)
     return shown_episode_envelope(root, enricher_id, envelope, viewer=viewer)
 
 

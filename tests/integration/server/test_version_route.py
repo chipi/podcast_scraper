@@ -10,7 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from podcast_scraper.db import migrate
+from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.extensions import Extension, use_extensions
+from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.app import create_app
 from podcast_scraper.server.app_access import AccessPolicy
 from podcast_scraper.server.app_oauth import MockOAuthProvider
@@ -174,6 +176,8 @@ def test_the_corpus_stamp_is_the_one_health_reports(tmp_path: Path) -> None:
             }
         )
     )
+    # The rows hold the manifest once the corpus is imported, which a catalog read does.
+    catalog_cache.cached_catalog(tmp_path, viewer=Viewer.ADMIN)
     app = _app(tmp_path)
     client = TestClient(app)
     corpus = client.get("/api/version").json()["corpus"]

@@ -27,7 +27,6 @@ from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.app import create_app
 from podcast_scraper.server.cil_digest_topics import (
     cil_digest_topics_for_rows,
-    load_topic_cluster_index,
     row_matches_library_topic_cluster_filter,
 )
 from tests.integration.conftest import APP_VALIDATION_CORPUS
@@ -54,12 +53,11 @@ def _rule(themes: bool = True) -> tuple[Dict[int, List[Dict[str, Any]]], set[int
 
 def _served(missing: Path) -> tuple[Any, list, set]:
     rows = catalog_cache.cached_catalog(missing, viewer=Viewer.ADMIN)
-    index = load_topic_cluster_index(missing)
-    served = cil_digest_topics_for_rows(missing, rows, index)
+    served = cil_digest_topics_for_rows(rows)
     matched = {
         r.item_id
         for r in rows
-        if row_matches_library_topic_cluster_filter(missing, r, index, viewer=Viewer.ADMIN)
+        if row_matches_library_topic_cluster_filter(r, viewer=Viewer.ADMIN)
     }
     return rows, served, matched
 

@@ -3,16 +3,13 @@
 from __future__ import annotations
 
 import functools
-import json
 import os
 import re
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from podcast_scraper import perf_cache, read_hooks
-from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.kg.pipeline import _podcast_node_id
 from podcast_scraper.search.corpus_similar import episode_scope_key, run_similar_episodes
@@ -26,12 +23,10 @@ from podcast_scraper.server.catalog_cache import current_catalog, current_catalo
 from podcast_scraper.server.cil_digest_topics import (
     build_cil_digest_topics_for_row,
     cil_digest_topics_for_rows,
-    load_topic_cluster_index,
     row_matches_library_topic_cluster_filter,
 )
 from podcast_scraper.server.corpus_catalog import (
     aggregate_feeds,
-    catalog_row_for_metadata_path,
     CatalogEpisodeRow,
     decode_catalog_cursor,
     episode_list_summary_preview,
@@ -107,35 +102,12 @@ def episode_scope_enricher_ids() -> tuple[str, ...]:
     )
 
 
-def _resolve_episode_enrichments_available(
-    corpus_root: Path, metadata_relpath: str
-) -> dict[str, bool]:
-    """Cheap on-disk probe — does each episode-scope enricher have an
-    envelope for this episode? The viewer / consumer uses this to skip
-    the GET round-trip when the envelope doesn't exist.
-    """
-    rel = (metadata_relpath or "").strip()
-    if not rel or not rel.endswith(".metadata.json"):
-        return {eid: False for eid in episode_scope_enricher_ids()}
-    meta_path = corpus_root / rel
-    stem = meta_path.name[: -len(".metadata.json")]
-    enrich_dir = meta_path.parent / "enrichments"
-    return {
-        eid: (enrich_dir / f"{stem}.{eid}.json").is_file() for eid in episode_scope_enricher_ids()
-    }
-
-
 def _episode_enrichments_available_by_item(
     rows: list[CatalogEpisodeRow],
-) -> Optional[dict[int, dict[str, bool]]]:
-    """Served from rows, each row's ``enrichments_available`` from the published per-item
-    outputs, for a whole page in calls of ``intents.MAX_KEYS`` ids (``intents.item_enricher_ids``;
-    a page takes up to 1000); None from files, where
-    :func:`_resolve_episode_enrichments_available` probes each envelope file."""
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    if not corpus_served_from_rows():
-        return None
+) -> dict[int, dict[str, bool]]:
+    """Each row's ``enrichments_available`` from the published per-item outputs, for a whole page
+    in calls of ``intents.MAX_KEYS`` ids (``intents.item_enricher_ids``; a page takes up to
+    1000)."""
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
@@ -153,14 +125,9 @@ def _episode_enrichments_available_by_item(
     }
 
 
-def _row_enrichments_available(
-    corpus_root: Path, row: Any, available: Optional[dict[int, dict[str, bool]]]
-) -> dict[str, bool]:
-    """One row's ``enrichments_available``: served from rows (``available`` given) the rows'
-    answer, none for a row without an item or without outputs, never a probe of the files; from
-    files, :func:`_resolve_episode_enrichments_available`."""
-    if available is None:
-        return _resolve_episode_enrichments_available(corpus_root, row.metadata_relative_path)
+def _row_enrichments_available(row: Any, available: dict[int, dict[str, bool]]) -> dict[str, bool]:
+    """One row's ``enrichments_available``: the rows' answer, none for a row without an item or
+    without outputs, never a probe of the files."""
     none = {eid: False for eid in episode_scope_enricher_ids()}
     if row.item_id is None:
         return none
@@ -226,12 +193,8 @@ def _metadata_suffix_ok(name: str) -> bool:
 def _episode_metadata_target(root: Path, metadata_relpath: str) -> tuple[str, str]:
     """The sanitised absolute target and the corpus-relative posix path of an episode's metadata.
 
-    Served from rows the path only names the catalog row, so the file need not exist; from files
-    a missing one is a 404."""
+    The path only names the catalog row, so the file need not exist."""
     target = _safe_metadata_path_str(root, metadata_relpath)
-    # codeql[py/path-injection] -- target from normpath+startswith in safe_relpath.
-    if not corpus_served_from_rows() and not os.path.isfile(target):
-        raise HTTPException(status_code=404, detail="Metadata file not found.")
     # codeql[py/path-injection] -- target sanitized above.
     if not _metadata_suffix_ok(os.path.basename(target)):
         raise HTTPException(status_code=400, detail="Not an episode metadata file.")
@@ -300,42 +263,6 @@ def corpus_resolve_episode_artifacts(
     )
 
 
-def _kg_node_episodes(
-    root: Path, node_id: str, max_episodes: int | None, *, viewer: Viewer
-) -> tuple[str, list[dict[str, Any]], bool, int | None]:
-    """The episodes whose KG carries *node_id*, from the KG index, when no stage reads bridges.
-
-    Without the cross-layer stage (a build without GI) the bridge answer is always empty, so the
-    graph could never bring in a topic, person or organisation outside its first slice. The KG
-    index holds the same "which episodes mention it" for the KG's own nodes.
-    """
-    from podcast_scraper.server.kg_index import get_kg_index
-
-    canon = re.sub(r"^[gk]:", "", node_id.strip())
-    # The current index, not the previous one while it rebuilds (#2486, as current_catalog).
-    with perf_cache.fresh():
-        index = get_kg_index(root, viewer=viewer)
-    if canon.startswith("topic:"):
-        found = index.topic_episodes(canon)
-    elif canon.startswith("person:"):
-        found = index.person_episodes(canon)
-    else:
-        found = index.org_episodes(canon)
-    total = len(found)
-    kept = found[:max_episodes] if max_episodes else found
-    rows = [
-        {
-            "gi_relative_path": "",
-            "kg_relative_path": e.row.kg_relative_path,
-            "bridge_relative_path": "",
-            "episode_id": e.row.episode_id,
-        }
-        for e in kept
-        if e.row.kg_relative_path
-    ]
-    return canon, rows, len(kept) < total, total
-
-
 def _row_node_episodes(
     root: Path, node_id: str, max_episodes: int | None, *, viewer: Viewer
 ) -> tuple[str, list[dict[str, Any]], bool, int | None]:
@@ -371,28 +298,18 @@ def _row_node_episodes(
 
 def node_episodes(
     root: Path,
-    anchor: Path | str | None,
     node_id: str,
     max_episodes: int | None,
     *,
     viewer: Viewer,
 ) -> tuple[str, list[dict[str, Any]], bool, int | None]:
-    """The episodes that name *node_id*: served from rows, the rows' (``intents.entity_episodes``);
-    else the bridge stage's answer when one is installed, else the KG index's. The one source for
-    node-episodes and for anything that links to a node's rail."""
-    if corpus_served_from_rows():
-        return _row_node_episodes(root, node_id, max_episodes, viewer=viewer)
-    root_s = str(root.resolve())
-    anchor_path = str(Path(anchor).resolve()) if anchor is not None else root_s
-    if read_hooks.bridge_node_episodes_installed():
-        return read_hooks.bridge_node_episodes(
-            root_s, anchor_path, node_id, max_episodes=max_episodes
-        )
-    return _kg_node_episodes(root, node_id, max_episodes, viewer=viewer)
+    """The episodes that name *node_id*, from the rows (``intents.entity_episodes``). The one
+    source for node-episodes and for anything that links to a node's rail."""
+    return _row_node_episodes(root, node_id, max_episodes, viewer=viewer)
 
 
 def _text_or_none(value: Any) -> str | None:
-    """A relpath as the response has it: ``""`` from the files' answers, ``None`` from rows."""
+    """A relpath as the response has it: ``None`` where the item lacks the kind."""
     return None if value is None else str(value)
 
 
@@ -402,33 +319,19 @@ def corpus_node_episodes(
     body: CorpusNodeEpisodesRequest,
     viewer: Viewer = Depends(operator_viewer),
 ) -> CorpusNodeEpisodesResponse:
-    """List episodes whose bridge.json references a canonical CIL id (node-episodes API).
-
-    Sync ``def`` (no awaits) so the bridge scan runs in the threadpool; the scan itself is served
-    from the corpus-mtime bridge-bundle cache.
-    """
+    """List the episodes that name a canonical CIL id (node-episodes API)."""
     anchor = getattr(request.app.state, "output_dir", None)
     root = _resolve_corpus_root(body.path, anchor)
     root_s = str(root.resolve())
     canon, rows, truncated, total_matched = node_episodes(
-        root, anchor, body.node_id, body.max_episodes, viewer=viewer
+        root, body.node_id, body.max_episodes, viewer=viewer
     )
-    # The display fields come from the catalog, joined here on the KG path, so the rails never
+    # The display fields come from the catalog, joined here on the item, so the rails never
     # read or join artifact files in the browser.
-    if corpus_served_from_rows():
-        by_item = {
-            row.item_id: row
-            for row in current_catalog(root, viewer=viewer)
-            if row.item_id is not None
-        }
-        shown = [by_item.get(r["item_id"]) for r in rows]
-    else:
-        by_kg = {
-            row.kg_relative_path: row
-            for row in current_catalog(root, viewer=viewer)
-            if row.kg_relative_path
-        }
-        shown = [by_kg.get(str(r["kg_relative_path"])) for r in rows]
+    by_item = {
+        row.item_id: row for row in current_catalog(root, viewer=viewer) if row.item_id is not None
+    }
+    shown = [by_item.get(r["item_id"]) for r in rows]
     items = []
     for r, row in zip(rows, shown):
         items.append(
@@ -629,14 +532,9 @@ def corpus_episodes(
         has_kg=has_kg,
         has_video=has_video,
     )
-    cluster_index = (
-        load_topic_cluster_index(root) if (topic_cluster_only or with_cil_topics) else None
-    )
-    if topic_cluster_only and cluster_index is not None:
+    if topic_cluster_only:
         filtered = [
-            r
-            for r in filtered
-            if row_matches_library_topic_cluster_filter(root, r, cluster_index, viewer=viewer)
+            r for r in filtered if row_matches_library_topic_cluster_filter(r, viewer=viewer)
         ]
     if sort == "oldest":
         # ``filtered`` is newest-first (catalog sort_key); reverse before paginating so the
@@ -646,9 +544,7 @@ def corpus_episodes(
     page_rows, next_cur = slice_page(filtered, offset, limit)
     available = _episode_enrichments_available_by_item(page_rows)
     pills_by_row = (
-        cil_digest_topics_for_rows(root, page_rows, cluster_index)
-        if with_cil_topics and cluster_index is not None
-        else [[] for _ in page_rows]
+        cil_digest_topics_for_rows(page_rows) if with_cil_topics else [[] for _ in page_rows]
     )
     items = [
         CorpusEpisodeListItem(
@@ -681,7 +577,7 @@ def corpus_episodes(
             has_gi=r.has_gi,
             has_kg=r.has_kg,
             has_video=r.has_video,
-            enrichments_available=_row_enrichments_available(root, r, available),
+            enrichments_available=_row_enrichments_available(r, available),
             audience=audience_for(viewer, r.audience),
         )
         for r, pills in zip(page_rows, pills_by_row)
@@ -715,29 +611,22 @@ def corpus_episode_detail(
     """
     anchor = getattr(request.app.state, "output_dir", None)
     root = _resolve_corpus_root(path, anchor)
-    target, rel_posix = _episode_metadata_target(root, metadata_relpath)
+    _target, rel_posix = _episode_metadata_target(root, metadata_relpath)
     rows = current_catalog_last_run(root, viewer=viewer)
     r = next((row for row in rows if row.metadata_relative_path == rel_posix), None)
     if r is None:
         raise HTTPException(status_code=404, detail="Metadata not in catalog scan.")
     rss_by_feed = feed_rss_url_by_feed_id(rows)
     desc_by_feed = feed_description_by_feed_id(rows)
-    cluster_index = load_topic_cluster_index(root)
-    detail_pills = build_cil_digest_topics_for_row(root, r, cluster_index)
-    if corpus_served_from_rows():
-        bridge_partition = _row_bridge_partition(r.item_id, viewer=viewer)
-    else:
-        bridge_partition = (
-            _load_bridge_partition_summary(root, r.bridge_relative_path) if r.has_bridge else None
-        )
-    # The metadata file names the transcript. Served from rows there is no file to read: the path
-    # derived from the metadata path is the identifier the text-file route reads back from rows.
-    if corpus_served_from_rows() and r.item_id is not None:
-        transcript_relative_path = (
-            derived_transcript_relpath(r.metadata_relative_path) if r.has_transcript else None
-        )
-    else:
-        transcript_relative_path = _read_transcript_relative_path(target, r.metadata_relative_path)
+    detail_pills = build_cil_digest_topics_for_row(r)
+    bridge_partition = _row_bridge_partition(r.item_id, viewer=viewer)
+    # There is no metadata file to read: the path derived from the metadata path is the identifier
+    # the text-file route reads back from rows.
+    transcript_relative_path = (
+        derived_transcript_relpath(r.metadata_relative_path)
+        if r.item_id is not None and r.has_transcript
+        else None
+    )
     audio_url, audio_relative_path = episode_audio(root, r)
     transcript_original_relative_path = source_transcript_relpath(root, r, transcript_relative_path)
     return CorpusEpisodeDetailResponse(
@@ -783,32 +672,25 @@ def source_transcript_relpath(
     root: Path, row: CatalogEpisodeRow, transcript_relpath: str | None
 ) -> str | None:
     """A translated episode's transcript in its own language, ``<stem>.<lang>.txt`` beside the
-    English ``<stem>.txt`` (Studio walk S2): served from rows when the item's served transcript
-    has both an ``en`` and a ``raw`` variant (``rows_transcript_files`` reads the path back as the
-    ``raw`` body), from files when that file exists. None for an episode served in one language."""
+    English ``<stem>.txt`` (Studio walk S2): when the item's served transcript has both an ``en``
+    and a ``raw`` variant (``rows_transcript_files`` reads the path back as the ``raw`` body).
+    None for an episode served in one language."""
     if not transcript_relpath or not transcript_relpath.endswith(".txt"):
         return None
     stem = transcript_relpath[: -len(".txt")]
-    if corpus_served_from_rows():
-        if row.item_id is None:
-            return None
-        from podcast_scraper.db import intents
-        from podcast_scraper.db.engines import corpus_ro_engine, read_connection
-
-        with read_connection(corpus_ro_engine()) as conn:
-            language, variants = intents.served_variants_of(conn, [row.item_id]).get(
-                row.item_id, (None, {})
-            )
-        lang = str(language or "").strip().lower()
-        if not lang or lang == "en" or not {"en", "raw"} <= set(variants):
-            return None
-        return f"{stem}.{lang}.txt"
-    lang = str(row.episode_language or "").strip().lower()
-    if not lang or lang == "en":
+    if row.item_id is None:
         return None
-    candidate = f"{stem}.{lang}.txt"
-    safe = safe_relpath_under_corpus_root(root, candidate)
-    return candidate if safe and os.path.isfile(safe) else None
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    with read_connection(corpus_ro_engine()) as conn:
+        language, variants = intents.served_variants_of(conn, [row.item_id]).get(
+            row.item_id, (None, {})
+        )
+    lang = str(language or "").strip().lower()
+    if not lang or lang == "en" or not {"en", "raw"} <= set(variants):
+        return None
+    return f"{stem}.{lang}.txt"
 
 
 def episode_audio(root: Path, row: CatalogEpisodeRow) -> tuple[str | None, str | None]:
@@ -832,54 +714,6 @@ def episode_audio(root: Path, row: CatalogEpisodeRow) -> tuple[str | None, str |
     return audio_url, corpus_rel if safe and os.path.isfile(safe) else None
 
 
-def _read_transcript_relative_path(
-    metadata_abs_path: str, metadata_relative_path: str
-) -> str | None:
-    """Return the corpus-root-relative transcript path recorded in the
-    episode's metadata JSON, or ``None`` when the field is absent.
-
-    Reads ``content.transcript_file_path`` first (canonical, matches
-    ``search/indexer.py`` and ``content_source.py``) and falls back
-    to ``content.transcript_file`` for legacy metadata. Read errors and
-    JSON parse errors return ``None`` — an absent transcript reference
-    is expected on episodes ingested by a summary-only path.
-
-    The value stored in the metadata JSON is typically relative to the
-    feed-run root (``transcripts/<slug>.txt``), while the client wants a
-    corpus-root-relative path (``feeds/<feed>/<run>/transcripts/…``) so
-    it can pass it straight to ``GET /api/corpus/text-file`` without a
-    second resolution step. Values already starting with ``feeds/`` are
-    passed through unchanged.
-    """
-    try:
-        with open(metadata_abs_path, encoding="utf-8") as handle:
-            payload = json.load(handle)
-    except (OSError, json.JSONDecodeError):
-        return None
-    content = payload.get("content") if isinstance(payload, dict) else None
-    if not isinstance(content, dict):
-        return None
-    raw: str | None = None
-    for key in ("transcript_file_path", "transcript_file"):
-        candidate = content.get(key)
-        if isinstance(candidate, str) and candidate.strip():
-            raw = candidate.strip().replace("\\", "/")
-            break
-    if raw is None:
-        return None
-    if raw.startswith("feeds/"):
-        return raw
-    if "/" in raw:
-        # Prefix with the feed-run root derived from ``feeds/<feed>/<run>/metadata/…``
-        parent = metadata_relative_path.replace("\\", "/")
-        marker = "/metadata/"
-        idx = parent.rfind(marker)
-        if idx != -1:
-            feed_run_root = parent[:idx]
-            return f"{feed_run_root}/{raw}"
-    return raw
-
-
 def _row_bridge_partition(item_id: int | None, *, viewer: Viewer) -> BridgePartitionSummary | None:
     """The identity partition of an item from the rows (``intents.item_identity_partition``),
     summed over the entity types; no bridge.json is read."""
@@ -892,60 +726,6 @@ def _row_bridge_partition(item_id: int | None, *, viewer: Viewer) -> BridgeParti
         by_type = intents.item_identity_partition(conn, [item_id], viewer=viewer)[item_id].values()
     sums = {k: sum(t[k] for t in by_type) for k in ("gi_only", "kg_only", "both")}
     return BridgePartitionSummary(**sums, total=sum(sums.values()))
-
-
-def _load_bridge_partition_summary(
-    root: Path, bridge_relative_path: str | None
-) -> BridgePartitionSummary | None:
-    """Read ``bridge.json`` and count ``gi_only`` / ``kg_only`` / ``both`` identities.
-
-    Returns ``None`` on any read / parse failure or when the file is
-    missing — callers treat that as "no bridge data", matching the
-    legacy per-episode rendering path. #656 Stage B. Served from rows, None: the bridge is not
-    imported (operator, 2026-11-30), and the partition counts every identity type by its GI and KG
-    sources, which plan row 19 derives from rows (database, 2026-11-30).
-    """
-    if corpus_served_from_rows():
-        return None
-    if not bridge_relative_path:
-        return None
-    root_s = os.path.normpath(str(root.resolve()))
-    target = os.path.normpath(os.path.join(root_s, bridge_relative_path))
-    if not target.startswith(root_s + os.sep) and target != root_s:
-        return None
-    try:
-        # codeql[py/path-injection] -- target normalized + prefix-guarded above.
-        with open(target, encoding="utf-8") as fh:
-            payload = json.load(fh)
-    except (OSError, json.JSONDecodeError):
-        return None
-    return _bridge_partition(payload)
-
-
-def _bridge_partition(payload: Any) -> BridgePartitionSummary | None:
-    """A bridge document's identities counted by source; None when it holds no identity list."""
-    identities = payload.get("identities") if isinstance(payload, dict) else None
-    if not isinstance(identities, list):
-        return None
-    gi_only = 0
-    kg_only = 0
-    both = 0
-    for row in identities:
-        if not isinstance(row, dict):
-            continue
-        sources_raw = row.get("sources")
-        sources: dict[str, Any] = sources_raw if isinstance(sources_raw, dict) else {}
-        gi = bool(sources.get("gi"))
-        kg = bool(sources.get("kg"))
-        if gi and kg:
-            both += 1
-        elif gi:
-            gi_only += 1
-        elif kg:
-            kg_only += 1
-    return BridgePartitionSummary(
-        gi_only=gi_only, kg_only=kg_only, both=both, total=gi_only + kg_only + both
-    )
 
 
 @router.get("/corpus/episodes/similar", response_model=CorpusSimilarEpisodesResponse)
@@ -968,10 +748,7 @@ def corpus_episodes_similar(
     root = _resolve_corpus_root(path, anchor)
     _target, rel_posix = _episode_metadata_target(root, metadata_relpath)
     catalog_rows = current_catalog_last_run(root, viewer=viewer)
-    if corpus_served_from_rows():
-        r = next((row for row in catalog_rows if row.metadata_relative_path == rel_posix), None)
-    else:
-        r = catalog_row_for_metadata_path(root, rel_posix)
+    r = next((row for row in catalog_rows if row.metadata_relative_path == rel_posix), None)
     if r is None:
         raise HTTPException(status_code=404, detail="Metadata not in catalog scan.")
 
