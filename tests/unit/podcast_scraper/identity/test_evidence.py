@@ -539,3 +539,29 @@ def test_a_hooks_error_cannot_break_a_log_line() -> None:
             collect_identity_evidence(WRITTEN)
 
     assert str(failed.value).isprintable()
+
+
+# ---------------------------------------------------------------- the stated limits
+
+
+def test_the_hooks_limits_are_the_stated_ones() -> None:
+    assert extensions.IDENTITY_EVIDENCE_WARN_SECONDS == 60
+    assert extensions.IDENTITY_EVIDENCE_DEADLINE_SECONDS == 300
+
+
+def test_the_documents_limits_are_the_stated_ones() -> None:
+    assert evidence_schema.MAX_ENTRIES == 50_000
+    assert evidence_schema.MAX_DOCUMENT_BYTES == 16 * 1024 * 1024
+    assert evidence_schema.MAX_GROUP_IDS == 100
+    assert evidence_schema.MAX_WHY == 2000
+    assert evidence_schema.MAX_TEXT == 512
+
+
+def test_a_full_document_keeps_the_pairs_before_the_groups(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(evidence_schema, "MAX_ENTRIES", 1)
+
+    found = validate("acme", _doc(groups=[_group(ACME, CORP)], apart=[_apart(ACME, LABS)]), WRITTEN)
+
+    assert (len(found.document["apart"]), found.document["groups"]) == (1, [])
