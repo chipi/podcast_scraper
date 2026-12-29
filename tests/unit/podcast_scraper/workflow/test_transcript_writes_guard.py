@@ -308,10 +308,6 @@ def _scan() -> List[_Violation]:
 #: where the path comes from and why it is not a transcript variant}.
 ALLOWED_BY_CATEGORY: Dict[str, Dict[Tuple[str, str], str]] = {
     "Run outputs and metrics": {
-        ("corpus_delta.py", "write_fingerprint_manifest"): (
-            "writes the fingerprint manifest at MANIFEST_FILENAME under the corpus root "
-            "(manifest_path) through a `<name>.tmp`; fixed names, no episode base."
-        ),
         ("db/corpus_writer.py", "_write_deferred"): (
             "writes `<run_dir>/corpus_sync_deferred.jsonl` (DEFERRED_FILE, the name rglob "
             "finds again) through a `.tmp`; transcript names appear only as text inside its "
