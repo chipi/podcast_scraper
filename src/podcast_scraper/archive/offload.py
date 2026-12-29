@@ -265,11 +265,25 @@ def _find_run_dirs(output_dir: str) -> List[str]:
 
 
 def _episode_guid_by_idx_prefix(run_dir: str, media_name: str) -> Optional[str]:
-    """The episode GUID for an unreferenced media file, via its NNNN-index metadata sibling."""
+    """The episode GUID for an unreferenced media file, via its NNNN-index metadata sibling.
+
+    None when two records share the index: a reprocess run before 2026-09-19 numbered its
+    work-list by the on-disk index, so one run dir could hold two episodes at one NNNN, and the
+    first globbed would have named the file another episode's (batch 5 row 47)."""
     prefix = media_name.split(" - ", 1)[0].strip()
     if not prefix.isdigit():
         return None
-    for meta_path in _metadata_dir(run_dir).glob(f"{prefix} - *{_METADATA_SUFFIX}"):
+    siblings = sorted(_metadata_dir(run_dir).glob(f"{prefix} - *{_METADATA_SUFFIX}"))
+    if len(siblings) > 1:
+        logger.warning(
+            "archive: %d metadata records share index %s in %s; %s belongs to none of them",
+            len(siblings),
+            prefix,
+            run_dir,
+            media_name,
+        )
+        return None
+    for meta_path in siblings:
         try:
             doc: Any = json.loads(meta_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
