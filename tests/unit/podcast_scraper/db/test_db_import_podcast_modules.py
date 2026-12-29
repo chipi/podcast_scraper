@@ -171,18 +171,18 @@ def test_an_episodes_sidecars_are_one_row_per_kind_each_its_file_whole(
 def test_the_rows_time_maps_are_the_files_once_imported(
     conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
-    """2c: served from rows, an episode's map is its ``audio_time_map`` sidecar, read as the
-    file reader reads its entry (sorted, a broken entry left out)."""
-    from podcast_scraper.server.app_audio_drift import _load_maps, MAPS_FILE, maps_from_rows
+    """2c: served from rows, an episode's map is its ``audio_time_map`` sidecar, sorted."""
+    from podcast_scraper.db.importers.podcast_modules import TIME_MAPS_FILE
+    from podcast_scraper.server.app_audio_drift import maps_from_rows
 
     _write(tmp_path)
     relpath = f"feeds/rss_example/run_20261101-000000/metadata/{BASE}.metadata.json"
     maps = {relpath: {"anchors": [[600.0, 30.5], [0.0, 0.0]]}}
-    (tmp_path / MAPS_FILE).write_text(json.dumps(maps), "utf-8")
+    (tmp_path / TIME_MAPS_FILE).write_text(json.dumps(maps), "utf-8")
     import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     item_id = conn.execute(select(content_items.c.item_id)).scalar_one()
     from_rows = maps_from_rows(conn, [(relpath, item_id), ("not/served.metadata.json", -1)])
-    assert from_rows == _load_maps(tmp_path / MAPS_FILE) == {relpath: ((0.0, 0.0), (600.0, 30.5))}
+    assert from_rows == {relpath: ((0.0, 0.0), (600.0, 30.5))}
     conn.rollback()
 
 
@@ -192,11 +192,13 @@ def test_the_rows_time_maps_read_a_catalog_larger_than_one_intent_call(
     """The maps are read for every served episode (3,610 on dry0066), more than one by-key
     call takes, so they are read in calls of at most ``MAX_KEYS`` ids (row 31)."""
     from podcast_scraper.db import intents
-    from podcast_scraper.server.app_audio_drift import MAPS_FILE, maps_from_rows
+    from podcast_scraper.db.importers.podcast_modules import TIME_MAPS_FILE
+    from podcast_scraper.server.app_audio_drift import maps_from_rows
 
     _write(tmp_path)
     relpath = f"feeds/rss_example/run_20261101-000000/metadata/{BASE}.metadata.json"
-    (tmp_path / MAPS_FILE).write_text(json.dumps({relpath: {"anchors": [[0.0, 1.0]]}}), "utf-8")
+    maps = {relpath: {"anchors": [[0.0, 1.0]]}}
+    (tmp_path / TIME_MAPS_FILE).write_text(json.dumps(maps), "utf-8")
     import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     item_id = conn.execute(select(content_items.c.item_id)).scalar_one()
     monkeypatch.setattr(intents, "MAX_KEYS", 2)

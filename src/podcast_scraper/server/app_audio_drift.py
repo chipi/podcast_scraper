@@ -12,7 +12,6 @@ reads it to choose what to map. Both: ``python -m podcast_scraper.audio_sync``.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any, Dict, Iterable, Optional, Tuple
 
@@ -21,32 +20,19 @@ from podcast_scraper.db.viewer import Viewer
 DRIFT_FILE = "audio_timing_drift.json"
 
 
-MAPS_FILE = "audio_time_maps.json"
 _MAPS_NS = "audio_time_maps"
 Anchors = Tuple[Tuple[float, float], ...]
 
 
 def _anchors(entry: Any) -> Optional[Anchors]:
-    """One episode's entry of the maps file, sorted; ``None`` when it holds no readable anchor."""
+    """One episode's ``audio_time_map`` sidecar, sorted; ``None`` when it holds no readable
+    anchor."""
     anchors = entry.get("anchors") if isinstance(entry, dict) else None
     try:
         pairs = tuple(sorted((float(a), float(o)) for a, o in anchors or []))
     except (TypeError, ValueError):
         return None
     return pairs or None
-
-
-def _load_maps(path: Path) -> Dict[str, Anchors]:
-    try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    out: Dict[str, Anchors] = {}
-    for rel, entry in (doc.items() if isinstance(doc, dict) else []):
-        pairs = _anchors(entry)
-        if pairs:
-            out[str(rel)] = pairs
-    return out
 
 
 def maps_from_rows(conn: Any, served: Iterable[Tuple[str, int]]) -> Dict[str, Anchors]:
