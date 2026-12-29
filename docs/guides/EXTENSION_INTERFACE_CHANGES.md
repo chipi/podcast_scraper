@@ -39,6 +39,19 @@ Dates are the commit dates on `main`.
 
 ### 2026-12-29
 
+- The identity build now applies what `Extension.identity_evidence` states
+  ([RFC-142](../rfc/RFC-142-identity-from-several-feeders.md)). No signature changes. What a
+  producer should expect:
+  - An `identifier` or `reviewed` group joins. An `alias` group is reported as a proposal and joins
+    nothing, with or without `alias_rule`.
+  - A join or a keep-apart that would move or split a served cluster is held and reported.
+  - A keep-apart two ids still meet past, or one against the platform's lists or ledger, is dropped
+    and reported. So is a group that contradicts one of those, and both entries when two extensions
+    contradict each other.
+  - Once a build took evidence from your extension, a build where it states nothing is refused
+    (`evidence_lost`), an uninstalled package included, until an operator withdraws it.
+- The hook is now called by every identity build from rows, outside any database transaction and
+  with the build's leases held, so keep it short. A hook that raises fails the build.
 - The identity evidence document (version 1, `podcast_scraper.identity.evidence`) changed before any
   build applied it:
   - A keep-apart pair's `source` is `reviewed` or `declared`, a new value. `identifier` and `alias`

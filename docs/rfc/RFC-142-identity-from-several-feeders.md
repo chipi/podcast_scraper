@@ -30,11 +30,10 @@
 second writer of an entity's canonical id. The identity build itself is not in this repository; its
 side is described here by behaviour and specified in a companion record kept with the build.
 
-**What exists.** The first build (I1) and the extension point (I2) are built on this branch: the
-platform collects and validates evidence, and no build applies it yet. A probe (a working change
-with no tests) was made of the merge of evidence (I3); it has been removed and is to be built as
-designed below. [What the probe did differently](#what-the-probe-did-differently) records what it
-did. Everything else is a proposal with no code.
+**What exists.** The first build (I1), the extension point (I2) and the merge of evidence into the
+rows build (I3) are built on this branch. An earlier probe of I3 (a working change with no tests)
+was removed; [What the probe did differently](#what-the-probe-did-differently) records what it did.
+Everything else is a proposal with no code.
 
 ## Problem Statement
 
@@ -251,12 +250,17 @@ rules. Evidence attaches unserved ids to a served cluster, which keeps its id. E
 count toward the served-canonicals check. A group that would join two served canonicals, or an
 `apart` that would split a served cluster, is held: recorded, reported, not applied, and the build
 proceeds. A held item applies only in an operator-run build under the corpus change method. A
-withdrawal of evidence that would split a served cluster is held the same way.
+withdrawal of evidence that would split a served cluster is held the same way. So is a join that
+would give a served cluster another canonical, through a committed list's canonical for one of the
+ids it brings. No command applies a held item yet.
 
 A canonical needs no justification of its own: the group's `why` covers it. The build records which
 step chose a cluster's canonical in the evidence of its `confirm` decision (for an evidence
 canonical, naming the extension). Since an evidence canonical ranks below a served one, it decides
 only for clusters that are not served.
+
+A group's `display` is the shown name of the cluster that holds its canonical, after a committed
+list's name and ahead of the rules'; two different ones decide nothing.
 
 ### 7. Reproducibility
 
@@ -296,8 +300,8 @@ only for clusters that are not served.
 ### 9. Which builds call the hook
 
 The probe's hook sat in the function that assembles the build's inputs, which the **files import**
-and the **migration gate's build** also reach. The design restricts the hook to the rows build (to be
-built): the files import does not call it, and the gate's build replays the evidence stored with the
+and the **migration gate's build** also reach. The design restricts the hook to the rows build:
+the files import does not call it, and the gate's build replays the evidence stored with the
 published build instead of calling a product's code inside a gate.
 
 ### 10. The first build
@@ -342,7 +346,7 @@ removed) or "proposed".
 | --- | --- | --- | --- | --- | --- |
 | I1 | A first build on a rows corpus | The explicit command (section 10) | Republishing a retired build | Built on this branch; tests kept with the build | Tracked with the build |
 | I2 | The extension point | `Extension.identity_evidence` and the document of section 3 | Fuzzy or model matching; persons | Built on this branch: `tests/unit/podcast_scraper/identity/test_evidence.py` | [#2847](https://github.com/chipi/podcast_scraper/issues/2847) |
-| I3 | The build merges the evidence | Sections 4 to 9 | Product data in the platform's lists | Probe | Tracked with the build |
+| I3 | The build merges the evidence | Sections 4 to 9 | Product data in the platform's lists | Built on this branch; tests kept with the build | Tracked with the build |
 | I4 | Identifiers persisted; a shared identifier joins | Claims written at ingest; the build joins ids whose claims share `(scheme, value)` under its own scorer, then writes the canonical's identifier; the clash refusal stays (below) | Looking identifiers up outside; units into parents | Proposed | [#2848](https://github.com/chipi/podcast_scraper/issues/2848); the join is tracked with the build |
 | I5 | A legal-form rule for organisations | A read-only script proposes, a person labels, the rule ships with precision and recall | Brand and former names; persons | Proposed | Tracked with the build |
 | I6 | An operator's decisions as a build input | Stored accept, reject and keep-apart with basis `human`, hashed | The routes and view (W5) | Proposed | Tracked with the build |
@@ -442,8 +446,8 @@ Exact counts are in the companion record.
 1. **No change without evidence.** For I1, I2 and I3 each, two cases: no hook installed, and a hook
    returning empty. The platform's side will replay this on its own copy of a corpus and expects a
    **byte-identical** identity build. For I1 and I2 a test kept with the build pins what a build
-   stores over a fixture corpus to the value the base gave; I3's comparison is still to be made, and
-   none has been made on a copy of a real corpus.
+   stores over a fixture corpus to the value the base gave, and I3's two cases are held to the same
+   value. No comparison has been made on a copy of a real corpus.
 2. **The measured numbers**, with the way to reproduce them on a copy of a database.
 3. **Gates per commit:** black, isort, flake8, mypy, the tests the commit touches, and a secrets
    scan.
@@ -549,7 +553,7 @@ build and extension; new evidence joins.
 | Item | Byte-identical? | Why |
 | --- | --- | --- |
 | I1 first-build command | Yes | Nothing changes unless an operator runs it |
-| I2, I3 evidence path | Yes, by design; to be tested | No hook, or an empty one, adds no input and no decision |
+| I2, I3 evidence path | Yes; tested over a fixture corpus, not on a copy of a real one | No hook, or an empty one, adds no input and no decision |
 | `evidence_lost` | Yes | It can only fire on a corpus whose earlier build used evidence |
 | I4 shared-identifier join | **No** | Identifiers any type states can join or veto |
 | I5 legal-form rule | **No** | A new rule for every corpus |
