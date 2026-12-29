@@ -15,6 +15,8 @@ import logging
 import threading
 from typing import Any, cast, ClassVar, Iterable, List, Optional, Union
 
+from podcast_scraper.utils import memory
+
 from .hf_evidence_backend import HFEvidenceBackend
 
 logger = logging.getLogger(__name__)
@@ -100,6 +102,25 @@ class EmbeddingEvidenceBackend(HFEvidenceBackend):
 
 
 # ---- Module-level thin wrappers (public API preserved) -------------------
+
+
+def release_embedding_models() -> bool:
+    """Drop every cached embedding model and hand the freed memory back; ``True`` if one was
+    loaded. A later embed loads the model again.
+
+    The index build calls it once its walk has embedded everything: the model (about 490 MiB on
+    ing39) was otherwise held through compact and the index creation (batch 5 row 48)."""
+    import gc
+
+    with EmbeddingEvidenceBackend._instances_lock:
+        loaded = bool(EmbeddingEvidenceBackend._instances)
+        EmbeddingEvidenceBackend.clear_cache()
+    if not loaded:
+        return False
+    gc.collect()
+    memory.release_freed_memory()
+    logger.info("embedding model released after the index walk")
+    return True
 
 
 def load_embedding_model(

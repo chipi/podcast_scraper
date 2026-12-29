@@ -1291,3 +1291,37 @@ def test_a_withdrawn_news_items_vectors_are_swept_and_the_others_kept(
     left = _vectors(engine)
     assert after <= left
     assert not gone & left
+
+
+def test_the_model_is_released_after_the_last_embed_and_before_compact(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Batch 5 row 48 (4c): the cached model (about 490 MiB on ing39) was held through compact
+    and the index creation; it is released once the walk's last embed is done."""
+    from podcast_scraper.providers.ml import embedding_loader
+
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    order: List[str] = []
+
+    class _Recorded(_Embed):
+        def __call__(self, texts: List[str]) -> Sequence[Sequence[float]]:
+            order.append("embed")
+            return super().__call__(texts)
+
+    real_compact = LanceDBBackend.compact
+
+    def compact(self: LanceDBBackend) -> None:
+        order.append("compact")
+        real_compact(self)
+
+    def release() -> bool:
+        order.append("release")
+        return True
+
+    monkeypatch.setattr(LanceDBBackend, "compact", compact)
+    monkeypatch.setattr(embedding_loader, "release_embedding_models", release)
+    _build(engine, root, lance, _Recorded())
+    assert "embed" in order and order.count("release") == 1
+    assert order.index("release") > max(i for i, step in enumerate(order) if step == "embed")
+    assert order.index("release") < order.index("compact")

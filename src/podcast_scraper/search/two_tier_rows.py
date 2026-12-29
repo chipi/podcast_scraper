@@ -74,6 +74,7 @@ from ..db.settings import (  # noqa: F401 - NoCorpusDatabase is this module's to
 from ..db.viewer import Viewer
 from ..language_withdrawal import EPISODE_TIERS
 from ..languages import primary_language, TARGET_LANGUAGE
+from ..providers.ml import embedding_loader
 from .backends.lancedb_backend import LanceDBBackend
 from .groupings_rows import storyline_index_rows
 from .interest_index import build_interest_index, store_interest_index
@@ -904,6 +905,10 @@ def _build_podcast_rows(
         resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024,
     )
 
+    # The walk has embedded everything it will: give the model back before compact and the index
+    # creation, which held it until now (batch 5 row 48). The news build loads it again if it
+    # has new texts.
+    embedding_loader.release_embedding_models()
     _finalize_index_build(
         writer.backend,
         lance_path,
