@@ -144,9 +144,13 @@ def _manifest_row_written() -> bool:
     from podcast_scraper.db import rw_engine
 
     with rw_engine().begin() as conn:
-        return conn.execute(
-            text("SELECT EXISTS (SELECT 1 FROM corpus.corpus_meta WHERE key = 'corpus_manifest')")
-        ).scalar_one()
+        return bool(
+            conn.execute(
+                text(
+                    "SELECT EXISTS (SELECT 1 FROM corpus.corpus_meta WHERE key = 'corpus_manifest')"
+                )
+            ).scalar_one()
+        )
 
 
 def test_a_batch_of_a_text_source_stamps_the_run_and_resumes_from_its_cursor(
