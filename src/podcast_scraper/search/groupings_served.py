@@ -32,7 +32,9 @@ def _from_rows() -> bool:
 
 def _clusters() -> _Clusters:
     """The published build's themes and storylines (``intents.clusters_of_kind``), cached on the
-    catalog token."""
+    catalog token; none while no installed extension provides groupings, as from files."""
+    if not groupings.available():
+        return [], []
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.server import catalog_cache

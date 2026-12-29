@@ -1,7 +1,8 @@
 """Search's theme and storyline joins served from rows (plan row 22, the Search family): a
 ``kg_topic`` hit takes its theme and a ``storyline`` hit its storyline from the published cluster
 build (``intents.clusters_of_kind``), with the corpus dir empty, and the extension's file readers
-are not asked."""
+are not asked. As from files, only while an extension provides groupings: with none installed a
+hit carries no grouping field and a storyline hit is dropped."""
 
 from __future__ import annotations
 
@@ -17,7 +18,8 @@ from podcast_scraper import perf_cache
 from podcast_scraper.db import engines
 from podcast_scraper.db.importers.corpus_items import import_corpus
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
-from podcast_scraper.search import corpus_search, groupings_rows
+from podcast_scraper.extensions import Extension, use_extensions
+from podcast_scraper.search import corpus_search, groupings, groupings_rows, groupings_served
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_import_corpus import _REGISTRY
 from tests.unit.podcast_scraper.db.test_db_import_enrich import (
@@ -26,6 +28,9 @@ from tests.unit.podcast_scraper.db.test_db_import_enrich import (
     _ITEM,
     _second_episode,
 )
+
+#: An extension that provides groupings: the rows are read only while one is installed.
+_GROUPINGS = Extension(name="groupings-provider", groupings=groupings.TopicGroupings())
 
 
 def _row(doc_type: str, source_id: str) -> Dict[str, Any]:
@@ -64,7 +69,8 @@ def served(
     ):
         monkeypatch.setattr(corpus_search, name, _refuse)
     perf_cache.clear()
-    yield tmp_path
+    with use_extensions([_GROUPINGS]):
+        yield tmp_path
     perf_cache.clear()
     conn.rollback()
 
@@ -137,3 +143,21 @@ def test_search_and_the_served_groupings_read_the_clusters_once(
     groupings_served._clusters()
     corpus_search._served_groupings(served)
     assert sorted(calls) == ["storyline", "theme"]
+
+
+def test_with_no_groupings_extension_rows_give_no_grouping(served: Path) -> None:
+    """Common's test_groupings_extension case on rows: ``use_extensions([])`` strips a hit's
+    ``topic_cluster`` and drops a storyline hit, though the published build has both, and a value
+    read while the extension was installed is not served after."""
+    corpus_search._attach_topic_cluster_metadata([_row("kg_topic", "topic:ml")], served)
+    with use_extensions([]):
+        rows = [_row("kg_topic", "topic:ml"), _row("storyline", "thc:machines")]
+        corpus_search._attach_topic_cluster_metadata(rows, served)
+        kept = corpus_search._attach_storyline_metadata(rows, served)
+        assert "topic_cluster" not in rows[0]["metadata"]
+        assert [r["metadata"]["doc_type"] for r in kept] == ["kg_topic"]
+        assert groupings_served.theme_map_by_topic(served) == {}
+        assert groupings_served.storyline_map_by_topic(served) == {}
+    rows = [_row("kg_topic", "topic:ml")]
+    corpus_search._attach_topic_cluster_metadata(rows, served)
+    assert rows[0]["metadata"]["topic_cluster"]["graph_compound_parent_id"] == "tc:ai"

@@ -262,8 +262,12 @@ def _served_groupings(corpus_root: Path) -> _Groupings:
     published cluster build (``intents.clusters_of_kind``): no corpus file is opened. Cached on the
     catalog token, as :func:`_speaker_id_map` is; the clusters are ``groupings_served``'s cached
     read, so a cold request reads the themes once, not once for each (database's review R2.3)."""
-    from podcast_scraper.search import groupings_rows, groupings_served
+    from podcast_scraper.search import groupings, groupings_rows, groupings_served
     from podcast_scraper.server import catalog_cache
+
+    # Before the cache: a value built while an extension was installed is not served after.
+    if not groupings.available():
+        return {}, {}, {}
 
     def _read() -> _Groupings:
         themes, storylines = groupings_served._clusters()

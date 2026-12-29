@@ -39,6 +39,16 @@ def _refuse(*args: Any, **kwargs: Any) -> Any:
     raise AssertionError("served from rows, the groupings seam's file reader was asked")
 
 
+@pytest.fixture(autouse=True)
+def _groupings_installed() -> Iterator[None]:
+    """Rows give themes and storylines only while an installed extension provides groupings."""
+    from podcast_scraper.extensions import Extension, use_extensions
+    from podcast_scraper.search.groupings import TopicGroupings
+
+    with use_extensions([Extension(name="groupings-provider", groupings=TopicGroupings())]):
+        yield
+
+
 @pytest.fixture
 def served(
     conn: Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811

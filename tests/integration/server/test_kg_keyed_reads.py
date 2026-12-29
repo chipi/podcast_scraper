@@ -53,6 +53,16 @@ def _statements(seen: list[str]) -> list[str]:
 
 
 @pytest.fixture
+def _groupings_installed() -> Iterator[None]:
+    """Rows give themes and storylines only while an installed extension provides groupings."""
+    from podcast_scraper.extensions import Extension, use_extensions
+    from podcast_scraper.search.groupings import TopicGroupings
+
+    with use_extensions([Extension(name="groupings-provider", groupings=TopicGroupings())]):
+        yield
+
+
+@pytest.fixture
 def changed_rows() -> Iterator[dict[str, Any]]:
     """The imported corpus with every fifth entity of each type joined to the one before it, and
     the show of the last KG episode in review; put back after. Yields the review show's source id
@@ -401,6 +411,7 @@ def storyline_rows(changed_rows: dict[str, Any]) -> Iterator[dict[str, Any]]:
         perf_cache.clear(kg_index._INDEX_NS)
 
 
+@pytest.mark.usefixtures("_groupings_installed")
 @pytest.mark.parametrize("news", [False, True])
 @pytest.mark.parametrize("viewer", [Viewer.PUBLIC, Viewer.ADMIN])
 def test_storyline_opens_among_is_whether_the_storyline_card_opens(

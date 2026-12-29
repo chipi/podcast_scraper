@@ -42,6 +42,16 @@ class _Corpus:
 
 
 @pytest.fixture
+def _groupings_installed() -> Iterator[None]:
+    """Rows give themes and storylines only while an installed extension provides groupings."""
+    from podcast_scraper.extensions import Extension, use_extensions
+    from podcast_scraper.search.groupings import TopicGroupings
+
+    with use_extensions([Extension(name="groupings-provider", groupings=TopicGroupings())]):
+        yield
+
+
+@pytest.fixture
 def corpus(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Corpus]:
     from podcast_scraper.db import settings
 
@@ -106,6 +116,7 @@ def test_the_searchs_catalog_by_item_drops_an_unpublished_shows_episodes(
     assert items() == {1}
 
 
+@pytest.mark.usefixtures("_groupings_installed")
 def test_the_themes_and_storylines_drop_an_unpublished_shows_episodes(
     corpus: _Corpus, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
