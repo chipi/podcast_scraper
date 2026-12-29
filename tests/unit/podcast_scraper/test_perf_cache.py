@@ -20,6 +20,15 @@ def _clean():
     perf_cache.clear()
 
 
+@pytest.fixture
+def nothing_hidden(_clean, monkeypatch):
+    """Nothing is hidden now and nothing was at token 1.0, so a value built there is served stale:
+    the stale-while-rebuilding mechanism, apart from the audience's rule (``TestNoStaleValue...``,
+    which sets its own)."""
+    monkeypatch.setattr(perf_cache, "_hidden_now", lambda: frozenset())
+    perf_cache.note_hidden(1.0, frozenset())
+
+
 def test_hit_miss_and_token_invalidation():
     calls = {"n": 0}
 
@@ -103,27 +112,28 @@ def test_caches_none_result():
     assert calls["n"] == 1  # None is a valid cached value
 
 
-def test_lance_mtime_and_corpus_mtime(tmp_path):
+def test_lance_mtime_is_the_sentinel_for_an_absent_path(tmp_path):
     # Absent paths → -1.0 sentinel, never raises.
     assert perf_cache.lance_mtime(tmp_path / "nope") == -1.0
-    assert perf_cache.corpus_mtime(tmp_path / "nope") == -1.0
-    # corpus_mtime prefers corpus_run_summary.json over the dir mtime.
-    (tmp_path / "corpus_run_summary.json").write_text("{}", encoding="utf-8")
-    import os
 
-    assert perf_cache.corpus_mtime(tmp_path) == pytest.approx(
-        os.path.getmtime(tmp_path / "corpus_run_summary.json")
-    )
+
+def test_corpus_mtime_is_the_catalog_token(tmp_path):
+    from podcast_scraper.server import catalog_cache
+
+    assert perf_cache.corpus_mtime(tmp_path / "nope") == catalog_cache.catalog_token()
 
 
 class TestTheTokenSeesAMigration:
-    """A corpus migration must invalidate the caches (advisor S6).
+    """A corpus migration must invalidate the file-stamped state (advisor S6): the identity
+    ledger's ``corpus_content_mtime``. The row token's own test is test_served_from_rows_switch's
+    revision bump.
 
-    ``corpus_mtime`` tokened on ``corpus_run_summary.json`` / ``corpus_manifest.json`` — both
-    written by an INGEST. The m0009 migration rewrites ``*.kg.json`` and the upgrade ledger and
-    touches neither, so every mtime-tokened projection kept serving pre-migration roles until a
-    later ingest or a process restart: the KG entity index, the catalog, momentum person-roles
-    (the exact field the migration changes), top-persons, and the per-artifact loader.
+    The token was ``corpus_mtime`` and tokened on ``corpus_run_summary.json`` /
+    ``corpus_manifest.json``, both written by an INGEST. The m0009 migration rewrites
+    ``*.kg.json`` and the upgrade ledger and touches neither, so every mtime-tokened projection
+    kept serving pre-migration roles until a later ingest or a process restart: the KG entity
+    index, the catalog, momentum person-roles (the exact field the migration changes),
+    top-persons, and the per-artifact loader.
 
     An operator who runs the migration and then looks at the app sees no change and concludes it
     did nothing.
@@ -135,14 +145,14 @@ class TestTheTokenSeesAMigration:
         summary = tmp_path / "corpus_run_summary.json"
         summary.write_text("{}", encoding="utf-8")
         os.utime(summary, (1000.0, 1000.0))
-        before = perf_cache.corpus_mtime(tmp_path)
+        before = perf_cache.corpus_content_mtime(tmp_path)
 
         ledger = tmp_path / "upgrade_ledger.json"
         ledger.write_text("{}", encoding="utf-8")
         os.utime(ledger, (2000.0, 2000.0))
 
         assert (
-            perf_cache.corpus_mtime(tmp_path) != before
+            perf_cache.corpus_content_mtime(tmp_path) != before
         ), "a migration that writes only the ledger must still invalidate the caches"
 
     def test_an_ingest_still_moves_the_token(self, tmp_path: Path) -> None:
@@ -151,12 +161,12 @@ class TestTheTokenSeesAMigration:
         summary = tmp_path / "corpus_run_summary.json"
         summary.write_text("{}", encoding="utf-8")
         os.utime(summary, (1000.0, 1000.0))
-        first = perf_cache.corpus_mtime(tmp_path)
+        first = perf_cache.corpus_content_mtime(tmp_path)
         os.utime(summary, (3000.0, 3000.0))
-        assert perf_cache.corpus_mtime(tmp_path) != first
+        assert perf_cache.corpus_content_mtime(tmp_path) != first
 
     def test_no_corpus_files_is_still_safe(self, tmp_path: Path) -> None:
-        assert isinstance(perf_cache.corpus_mtime(tmp_path), float)
+        assert perf_cache.corpus_content_mtime(tmp_path) == -1.0
 
 
 class TestEveryOutOfBandWriterMovesTheToken:
@@ -183,12 +193,12 @@ class TestEveryOutOfBandWriterMovesTheToken:
     def test_each_watched_file_moves_the_token(self, tmp_path: Path, name: str, writer: str):
         import os
 
-        before = perf_cache.corpus_mtime(tmp_path)
+        before = max(perf_cache.corpus_content_mtime(tmp_path), 0.0)
         stamp = tmp_path / name
         stamp.write_text("{}", encoding="utf-8")
         # Force a clearly-later mtime: the filesystem's resolution is coarser than this test.
         os.utime(stamp, (before + 1000, before + 1000))
-        after = perf_cache.corpus_mtime(tmp_path)
+        after = perf_cache.corpus_content_mtime(tmp_path)
         assert after > before, f"{name} is written by {writer}; without it the caches go stale"
 
     def test_the_token_is_the_max_so_one_stale_file_cannot_mask_a_fresh_one(self, tmp_path: Path):
@@ -197,11 +207,11 @@ class TestEveryOutOfBandWriterMovesTheToken:
         old, new = tmp_path / "corpus_run_summary.json", tmp_path / "corpus_edges_stamp.json"
         old.write_text("{}", encoding="utf-8")
         new.write_text("{}", encoding="utf-8")
-        base = perf_cache.corpus_mtime(tmp_path)
+        base = 1000.0
         os.utime(old, (base + 10, base + 10))
         os.utime(new, (base + 5000, base + 5000))
         # First-found ordering would return the run-summary's older stamp and lose the edge write.
-        assert perf_cache.corpus_mtime(tmp_path) == pytest.approx(base + 5000)
+        assert perf_cache.corpus_content_mtime(tmp_path) == pytest.approx(base + 5000)
 
 
 def _wait_until(predicate) -> None:
@@ -212,6 +222,8 @@ def _wait_until(predicate) -> None:
 
 
 class TestStaleWhileRebuilding:
+    pytestmark = pytest.mark.usefixtures("nothing_hidden")
+
     def test_the_previous_value_serves_while_one_background_build_runs(self):
         perf_cache.get_or_compute("swr", "k", 1.0, lambda: "old", stale_ok=True)
         started, release = threading.Event(), threading.Event()
@@ -309,6 +321,8 @@ class TestStaleWhileRebuilding:
 class TestBuildCounts:
     """Where each build ran, for a test that warms the caches and then asserts the requests after
     it built nothing (database's stall plan, 2026-12-22, batch-4 test 1)."""
+
+    pytestmark = pytest.mark.usefixtures("nothing_hidden")
 
     def test_a_miss_builds_on_the_callers_thread(self):
         perf_cache.get_or_compute("b", "k", 1.0, lambda: "v")
@@ -414,12 +428,6 @@ class TestNoStaleValueAcrossAnUnpublish:
         assert calls[0] == 0
         perf_cache.get_or_compute("plain", "k", 1.0, lambda: "v")
         assert calls[0] == 0
-
-    def test_served_from_files_the_stale_value_is_served(self, monkeypatch):
-        monkeypatch.setattr(perf_cache, "_hidden_now", lambda: None)
-        perf_cache.get_or_compute("swr", "k", 1.0, lambda: "old")
-        assert perf_cache.get_or_compute("swr", "k", 2.0, lambda: "new", stale_ok=True) == "old"
-        assert perf_cache.wait_for_rebuilds()
 
     def test_only_the_last_tokens_are_kept(self):
         for token in range(perf_cache._HIDDEN_KEPT + 1):

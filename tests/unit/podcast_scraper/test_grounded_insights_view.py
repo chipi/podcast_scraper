@@ -15,7 +15,6 @@ from typing import Any, Dict
 import pytest
 
 from podcast_scraper import read_hooks
-from podcast_scraper.corpus_completeness import _collect_edge_types
 from podcast_scraper.enrichment.enrichers._loaders import load_gi, publish_date
 from podcast_scraper.enrichment.protocol import EpisodeArtifactBundle
 from podcast_scraper.grounded_insights_view import gi_read_view, is_gi_v4
@@ -181,12 +180,6 @@ def test_enricher_publish_date_matches(
         return publish_date(load_gi(bundle))
 
     assert date(v4) == date(v3) == "2025-07-03T00:00:00"
-
-
-def test_completeness_sees_has_item(tmp_path: Path, v4: Dict[str, Any]) -> None:
-    _write(tmp_path, v4)
-    edge_types, seen = _collect_edge_types(tmp_path)
-    assert seen == 1 and "HAS_ITEM" in edge_types
 
 
 def test_server_loader_views_gi_files_only(

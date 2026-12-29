@@ -1,7 +1,7 @@
 """Shared per-run corpus delta — the backbone every corpus derivation consumes (RFC-118).
 
 The orchestrator computes ONE per-episode content fingerprint set per run, diffs it
-against the manifest persisted at the corpus root, and hands the resulting
+against the manifest persisted in the corpus's ``corpus_meta`` row, and hands the resulting
 :class:`CorpusDelta` to every corpus-level derivation (vector index, topic clusters,
 corpus enrichment). Consumers stop inventing their own notion of "what changed" —
 one definition, pipeline-wide.
@@ -23,7 +23,6 @@ never stale-skip).
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,8 +35,7 @@ logger = logging.getLogger(__name__)
 # Bump to invalidate every stored fingerprint (recipe change ⇒ full re-derive).
 FINGERPRINT_SCHEMA_VERSION = 1
 
-MANIFEST_FILENAME = "derivation_fingerprints.json"
-#: The manifest's ``corpus_meta`` key over rows (the import's key for the file).
+#: The manifest's ``corpus_meta`` key.
 MANIFEST_KEY = "derivation_fingerprints"
 
 # Marker hashed in place of a missing artifact so present-with-empty-content and
@@ -128,26 +126,13 @@ def episode_derivation_fingerprint(bundle: EpisodeArtifactBundle, conn: Any = No
     return h.hexdigest()
 
 
-def manifest_path(corpus_root: Path) -> Path:
-    """The fingerprint manifest sidecar at the corpus root."""
-    return Path(corpus_root) / MANIFEST_FILENAME
-
-
 def load_fingerprint_manifest(corpus_root: Path) -> Dict[str, str]:
     """Load ``{episode_id: fingerprint}``; ``{}`` when absent, unreadable, or
-    written by a different fingerprint schema (recipe change ⇒ everything changed). Over rows,
-    the ``corpus_meta`` row of :data:`MANIFEST_KEY`."""
-    from podcast_scraper.db.settings import corpus_served_from_rows
+    written by a different fingerprint schema (recipe change ⇒ everything changed): the
+    ``corpus_meta`` row of :data:`MANIFEST_KEY`."""
+    from podcast_scraper.enrichment import rows_inputs
 
-    if corpus_served_from_rows():
-        from podcast_scraper.enrichment import rows_inputs
-
-        data = rows_inputs.meta_value(MANIFEST_KEY)
-    else:
-        try:
-            data = json.loads(manifest_path(corpus_root).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
+    data = rows_inputs.meta_value(MANIFEST_KEY)
     if not isinstance(data, dict) or data.get("schema") != FINGERPRINT_SCHEMA_VERSION:
         return {}
     fps = data.get("fingerprints")
@@ -155,26 +140,14 @@ def load_fingerprint_manifest(corpus_root: Path) -> Dict[str, str]:
 
 
 def write_fingerprint_manifest(corpus_root: Path, fingerprints: Dict[str, str]) -> None:
-    """Atomically persist the manifest (temp + rename; over rows, its ``corpus_meta`` row).
-    Non-fatal on failure."""
-    from podcast_scraper.db.settings import corpus_served_from_rows
+    """Persist the manifest to its ``corpus_meta`` row. Non-fatal on failure."""
+    from podcast_scraper.enrichment import rows_inputs
 
     manifest = {"schema": FINGERPRINT_SCHEMA_VERSION, "fingerprints": fingerprints}
-    if corpus_served_from_rows():
-        from podcast_scraper.enrichment import rows_inputs
-
-        try:
-            rows_inputs.put_meta(MANIFEST_KEY, manifest)
-        except Exception as exc:  # noqa: BLE001 - as the file's: never fail a finished run
-            logger.warning("corpus_delta: could not write %s: %s", MANIFEST_KEY, exc)
-        return
-    p = manifest_path(corpus_root)
     try:
-        tmp = p.with_name(p.name + ".tmp")
-        tmp.write_text(json.dumps(manifest, sort_keys=True), encoding="utf-8")
-        tmp.replace(p)
-    except OSError as exc:  # a manifest hiccup must never fail a finished run
-        logger.warning("corpus_delta: could not write %s: %s", p, exc)
+        rows_inputs.put_meta(MANIFEST_KEY, manifest)
+    except Exception as exc:  # noqa: BLE001 - never fail a finished run
+        logger.warning("corpus_delta: could not write %s: %s", MANIFEST_KEY, exc)
 
 
 def derivation_fingerprint_of(gi: Any, kg: Any) -> str:

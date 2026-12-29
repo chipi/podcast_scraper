@@ -1,8 +1,8 @@
 """Served from rows, the corpus KG index and the umbrella guard's topics read no KG file (Player G2).
 
 The app-validation corpus is imported into the test database (``tests._corpus_rows``). The index
-is built from the files, then from the rows against a corpus directory that does not exist, and
-every map and episode entry is compared. The canonical-id map and the person display are Common's
+is built from the rows against a corpus directory that does not exist, and its episodes and the
+umbrella guard's topics are compared with what the KG files hold. The canonical-id map and the person display are Common's
 hooks (``read_hooks``), which read the identity ledger; both builds are given none, so what is
 compared is this module's own source of nodes.
 """
@@ -15,27 +15,12 @@ from typing import Any
 import pytest
 
 from podcast_scraper import perf_cache
-from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.identity.display import plain_display
 from podcast_scraper.server import app_umbrellas, catalog_cache, feed_signals, kg_index
-from tests.integration.conftest import APP_VALIDATION_CORPUS, APP_VALIDATION_ONE_EPISODE_THEMES
+from tests.integration.conftest import APP_VALIDATION_CORPUS
 
 pytestmark = [pytest.mark.integration, pytest.mark.app]
-
-
-def _shape(index: kg_index.KgEntityIndex) -> dict[str, Any]:
-    return {
-        "episodes": [
-            (e.row.metadata_relative_path, e.persons, e.topics, e.orgs) for e in index.episodes
-        ],
-        "person_to_eps": index.person_to_eps,
-        "topic_to_eps": index.topic_to_eps,
-        "org_to_eps": index.org_to_eps,
-        "person_ref_by_norm": index.person_ref_by_norm,
-        "topic_ref_by_norm": index.topic_ref_by_norm,
-        "org_ref_by_norm": index.org_ref_by_norm,
-    }
 
 
 def _no_file(*_a: object, **_k: object) -> Any:
@@ -45,32 +30,48 @@ def _no_file(*_a: object, **_k: object) -> Any:
 def test_the_kg_index_and_umbrella_topics_from_rows_equal_the_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from podcast_scraper.enrichment.enrichers._loaders import nodes_of_type
+    from podcast_scraper.server.corpus_access import load_json_artifact
+    from podcast_scraper.server.kg_view import entities_from_kg
     from tests._corpus_rows import corpus_rows_settled
 
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setattr(kg_index, "_canonical_person_ids", lambda _root: {})
     monkeypatch.setattr(kg_index, "person_display", lambda root: plain_display(Path(root)))
-    assert catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
-    # A topic its items spell two ways (CADR-003 mints one id from both) shows its one entities
-    # label from rows; the files hold no entities row, so their build is given the same labels.
-    with corpus_rows_settled():
-        shown = kg_index.served_shown_labels(("org", "topic"))
-    shown_from_rows = kg_index._shown_topic_org_labels
-    monkeypatch.setattr(kg_index, "_shown_topic_org_labels", lambda: shown)
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    from_files = kg_index.build_kg_index(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
-    topics_from_files = app_umbrellas.corpus_episode_topics(APP_VALIDATION_CORPUS)
+    rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    assert rows
+    # What each episode's KG file holds, read here as the index once read it.
+    people = plain_display(APP_VALIDATION_CORPUS)
+    in_files = [
+        (r.metadata_relative_path, r.kg_relative_path)
+        for r in rows
+        if r.has_kg and r.kg_relative_path
+    ]
+    episodes_in_files = []
+    topics_in_files = []
+    for metadata, kg in in_files:
+        artifact = load_json_artifact(APP_VALIDATION_CORPUS, kg)
+        assert artifact is not None
+        persons, orgs, topics = entities_from_kg(artifact, people=people)
+        episodes_in_files.append((metadata, persons, topics, orgs))
+        topics_in_files.append(
+            frozenset(str(n["id"]) for n in nodes_of_type(artifact, "Topic") if n.get("id"))
+        )
 
-    monkeypatch.setattr(kg_index, "_shown_topic_org_labels", shown_from_rows)
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
-        from_rows = kg_index.build_kg_index(missing, viewer=Viewer.ADMIN)
+        index = kg_index.build_kg_index(missing, viewer=Viewer.ADMIN)
+        entities = list(kg_index.iter_kg_entities(missing, rows))
         topics_from_rows = app_umbrellas.corpus_episode_topics(missing)
 
-    assert from_files.episodes and from_files.topic_to_eps and from_files.person_to_eps
-    assert _shape(from_rows) == _shape(from_files)
-    assert topics_from_rows == topics_from_files
-    assert any(topics_from_files)
+    # The index then folds topics and orgs under their canonical ids (rows only), so the episodes'
+    # entities are compared as the KG gives them, before that.
+    assert episodes_in_files and index.topic_to_eps and index.person_to_eps
+    assert len(index.episodes) == len(episodes_in_files)
+    assert [
+        (r.metadata_relative_path, persons, topics, orgs) for r, persons, orgs, topics in entities
+    ] == episodes_in_files
+    assert topics_from_rows == topics_in_files
+    assert any(topics_in_files)
 
 
 def test_the_news_items_kg_nodes_from_rows_read_no_whole_artifact(
@@ -88,7 +89,6 @@ def test_the_news_items_kg_nodes_from_rows_read_no_whole_artifact(
 
     missing = tmp_path / "no-corpus-here"
     assert catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
         items = news_access.cached_served_items(missing, viewer=Viewer.ADMIN)
         ids = news_access._served_rows(missing)["ids"]
@@ -129,7 +129,6 @@ def test_a_merged_topic_from_rows_is_found_by_each_of_its_spellings(
     monkeypatch.setattr(kg_index, "_canonical_person_ids", lambda _root: {})
     monkeypatch.setattr(kg_index, "person_display", lambda root: plain_display(Path(root)))
     assert catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
         index = kg_index.build_kg_index(tmp_path / "no-corpus-here", viewer=Viewer.ADMIN)
 
@@ -143,68 +142,37 @@ def test_a_merged_topic_from_rows_is_found_by_each_of_its_spellings(
     }
 
 
-def test_every_shows_feed_signals_from_rows_equal_the_files(
+def test_every_shows_feed_signals_are_read_from_rows(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The show page's signals (``feed_signals.compute_feed_signals``): each show's top topics,
-    people and connectivity from each episode's KG nodes, which served from rows are its
-    item_nodes rows, with no KG file read; its themes and storylines from the published cluster
-    build. The files' themes come through the groupings extension, which is stood in for with the
-    fixture's own themes file, so they are compared with or without one installed (with Common
-    8354f46 installed, rows gave none until the themes read the build)."""
-    import json
-
+    people and connectivity from each episode's KG nodes, which are its item_nodes rows, with no KG
+    file read; its themes and storylines from the published cluster build, with no themes file
+    read, against a corpus directory that does not exist."""
+    from podcast_scraper.extensions import Extension, use_extensions
     from podcast_scraper.search import groupings
+    from podcast_scraper.search.groupings import TopicGroupings
     from tests._corpus_rows import corpus_rows_settled
 
-    themes = json.loads(
-        (APP_VALIDATION_CORPUS / "search" / "topic_clusters.json").read_text(encoding="utf-8")
-    )
-    themes["clusters"] = [
-        c
-        for c in themes["clusters"]
-        if c["graph_compound_parent_id"] not in APP_VALIDATION_ONE_EPISODE_THEMES
-    ]
-    monkeypatch.setattr(groupings, "load_theme_payload", lambda _root: themes)
     missing = tmp_path / "no-corpus-here"
     rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     feeds = sorted({r.feed_id for r in rows if r.has_kg and r.feed_id})
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    from_files = {
-        f: feed_signals.compute_feed_signals(
-            APP_VALIDATION_CORPUS, f, viewer=Viewer.PUBLIC
-        ).model_dump(exclude={"path"})
-        for f in feeds
-    }
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
-    # The stand-in is the files' only: served from rows no themes file may be read.
-    monkeypatch.setattr(groupings, "load_theme_payload", lambda _root: None)
-    with corpus_rows_settled():
-        from_rows = {
-            f: feed_signals.compute_feed_signals(missing, f, viewer=Viewer.PUBLIC).model_dump(
-                exclude={"path"}
-            )
-            for f in feeds
-        }
+    monkeypatch.setattr(groupings, "load_theme_payload", _no_file)
+    # Rows give themes and storylines only while an installed extension provides groupings.
+    with use_extensions([Extension(name="groupings-provider", groupings=TopicGroupings())]):
+        with corpus_rows_settled():
+            from_rows = {
+                f: feed_signals.compute_feed_signals(missing, f, viewer=Viewer.PUBLIC).model_dump(
+                    exclude={"path"}
+                )
+                for f in feeds
+            }
     assert len(feeds) > 3
-    assert all(s["top_topics"] for s in from_files.values())
-    assert any(s["key_people"] for s in from_files.values())
-    assert any(s["dominant_themes"] for s in from_files.values())
-    assert any(s["dominant_storylines"] for s in from_files.values())
-    differ: list[str] = []
-
-    def walk(path: str, x: Any, y: Any) -> None:
-        if isinstance(x, dict) and isinstance(y, dict):
-            for k in sorted(set(x) | set(y), key=str):
-                walk(f"{path}.{k}", x.get(k), y.get(k))
-        elif isinstance(x, list) and isinstance(y, list) and len(x) == len(y):
-            for i, (xi, yi) in enumerate(zip(x, y)):
-                walk(f"{path}[{i}]", xi, yi)
-        elif x != y:
-            differ.append(f"{path}: rows {x!r} files {y!r}"[:300])
-
-    walk("", from_rows, from_files)
-    assert differ == []
+    assert all(s["top_topics"] for s in from_rows.values())
+    assert any(s["key_people"] for s in from_rows.values())
+    assert any(s["dominant_themes"] for s in from_rows.values())
+    assert any(s["dominant_storylines"] for s in from_rows.values())
+    assert not missing.exists()
 
 
 def _index_ids(index: kg_index.KgEntityIndex) -> kg_index.KgEntityIds:
@@ -216,9 +184,8 @@ def _index_ids(index: kg_index.KgEntityIndex) -> kg_index.KgEntityIds:
 
 
 @pytest.mark.parametrize("viewer", [Viewer.PUBLIC, Viewer.ADMIN])
-@pytest.mark.parametrize("rows", [False, True])
 def test_the_entity_ids_are_the_kg_index_s_without_building_it(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, viewer: Viewer, rows: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, viewer: Viewer
 ) -> None:
     """``kg_entity_ids``: the ids the index holds an entity under, each kind, episodes and other
     items alike, without the index (the board summarizer's reference pass, 2026-12-23: the index
@@ -229,12 +196,7 @@ def test_the_entity_ids_are_the_kg_index_s_without_building_it(
     assert catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     # An earlier test's index, kept under its own root, is not one this test built.
     perf_cache.clear(kg_index._INDEX_NS)
-    root = APP_VALIDATION_CORPUS
-    if rows:
-        monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
-        root = tmp_path / "no-corpus-here"
-    else:
-        monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
+    root = tmp_path / "no-corpus-here"
     with corpus_rows_settled():
         expected = _index_ids(kg_index.build_kg_index(root, viewer=viewer))
         got = kg_index.kg_entity_ids(root, viewer=viewer)

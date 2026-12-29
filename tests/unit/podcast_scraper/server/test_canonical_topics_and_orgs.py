@@ -51,13 +51,6 @@ def test_the_kg_index_lists_a_topic_and_an_org_once_under_their_canonical_ids(
     assert index.org_to_eps == {"org:acme": [0, 1]}
 
 
-def test_the_kg_index_from_files_leaves_topic_and_org_ids_as_written(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr(kg_index, "corpus_served_from_rows", lambda: False)
-    assert kg_index._canonical_topic_org_ids() == {}
-
-
 def _episodes(*sets: set[str]) -> list[frozenset[str]]:
     return [frozenset(s) for s in sets]
 

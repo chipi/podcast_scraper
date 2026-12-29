@@ -156,7 +156,7 @@ def _people(names: list[str], cap: int = 2) -> str:
 
 
 def _kg_of(root: Path, rows: list) -> list:
-    """Each row's KG artifact, in order, rebuilt from rows in one batch; None with no KG."""
+    """Each row's KG artifact, in order, rebuilt from rows (one batch); None for a row without."""
     from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 

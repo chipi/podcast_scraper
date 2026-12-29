@@ -80,6 +80,15 @@ def _review_artifacts(corpus: Corpus) -> set[str]:  # noqa: F811
     }
 
 
+def _public_artifacts(corpus: Corpus) -> set[str]:  # noqa: F811
+    """The KG files of the shows not in review."""
+    return {
+        row.kg_relative_path
+        for row in cached_catalog(corpus.root, viewer=Viewer.PUBLIC)
+        if row.kg_relative_path
+    }
+
+
 @pytest.mark.parametrize("posture", _LISTENER_POSTURES)
 @pytest.mark.parametrize("role", [None, "listener", "creator"])
 def test_on_files_a_non_admin_on_a_listener_posture_is_refused(
@@ -112,7 +121,11 @@ def test_on_files_an_admin_is_served(on_files: Corpus, tmp_path: Path, posture: 
     client = _client(_app(on_files.root, tmp_path, posture), "admin")
     r = client.get("/api/artifacts", params={"path": str(on_files.root)})
     assert r.status_code == 200, r.text
-    assert _review_artifacts(on_files) <= {a["relative_path"] for a in r.json()["artifacts"]}
+    listed = {a["relative_path"] for a in r.json()["artifacts"]}
+    # An admin reads as the public until "Show items in review" is on (viewer_of), so the show in
+    # review is withheld from this listing as it is from every listener's.
+    assert _public_artifacts(on_files) and _public_artifacts(on_files) <= listed
+    assert not _review_artifacts(on_files) & listed
 
 
 def test_on_files_the_tailnet_operator_serve_is_unchanged(on_files: Corpus, tmp_path: Path) -> None:

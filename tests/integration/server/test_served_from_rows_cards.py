@@ -18,9 +18,13 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS  # noqa: E402
-from podcast_scraper.server import catalog_cache  # noqa: E402
+from podcast_scraper.server import app_moments, catalog_cache, corpus_catalog  # noqa: E402
 from podcast_scraper.server.app import create_app  # noqa: E402
-from podcast_scraper.server.content_source import row_to_summary  # noqa: E402
+from podcast_scraper.server.content_source import row_to_summary, transcript_relpath  # noqa: E402
+from podcast_scraper.server.corpus_catalog import (  # noqa: E402
+    _load_metadata_doc,
+    CatalogEpisodeRow,
+)
 from tests.integration.conftest import APP_VALIDATION_CORPUS  # noqa: E402
 
 pytestmark = [pytest.mark.integration, pytest.mark.app]
@@ -31,6 +35,13 @@ def missing(tmp_path: Path) -> Path:
     return tmp_path / "no-corpus-here"
 
 
+def _transcript_in_file(root: Path, row: CatalogEpisodeRow) -> bool:
+    """Whether the episode's metadata file names a transcript: what the card read from the file."""
+    doc = _load_metadata_doc(root / row.metadata_relative_path)
+    content = doc.get("content") if isinstance(doc, dict) else None
+    return isinstance(content, dict) and transcript_relpath(content) is not None
+
+
 def test_every_card_has_the_same_transcript_and_moments_flags_from_rows_as_from_files(
     missing: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -38,27 +49,26 @@ def test_every_card_has_the_same_transcript_and_moments_flags_from_rows_as_from_
 
     rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     assert rows
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    from_files = [row_to_summary(APP_VALIDATION_CORPUS, row) for row in rows]
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    from_files = [
+        (
+            _transcript_in_file(APP_VALIDATION_CORPUS, row),
+            app_moments.episode_has_moments(APP_VALIDATION_CORPUS, row),
+        )
+        for row in rows
+    ]
     with corpus_rows_settled():
         from_rows = [row_to_summary(missing, row) for row in rows]
     differ = [
-        (
-            f.slug,
-            (f.has_transcript, f.status, f.has_moments),
-            (r.has_transcript, r.status, r.has_moments),
-        )
+        (r.slug, f, (r.has_transcript, r.has_moments))
         for f, r in zip(from_files, from_rows)
-        if (f.has_transcript, f.status, f.has_moments)
-        != (r.has_transcript, r.status, r.has_moments)
+        if f != (r.has_transcript, r.has_moments) or r.status != ("ready" if f[0] else "pending")
     ]
     assert differ == []
     # The fixture's 55 episodes all have a transcript. How many have moments depends on the
     # installed extension (0 with public alone, 55 with Common's moments rule, database
     # 2026-11-30), so only the parity above is pinned; the moments flag is also carried by the
     # next test.
-    assert (len(rows), sum(f.has_transcript for f in from_files)) == (55, 55)
+    assert (len(rows), sum(f[0] for f in from_files)) == (55, 55)
 
 
 def test_served_from_rows_the_cards_flags_are_the_rows_with_no_file_read(
@@ -66,16 +76,13 @@ def test_served_from_rows_the_cards_flags_are_the_rows_with_no_file_read(
 ) -> None:
     import dataclasses
 
-    from podcast_scraper.server import content_source
-
     row = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)[0]
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
 
     def _no_file(*_a: object, **_k: object) -> bool:
         raise AssertionError("served from rows, the card read a file")
 
-    monkeypatch.setattr(content_source, "_has_transcript", _no_file)
-    monkeypatch.setattr(content_source, "episode_has_moments", _no_file)
+    monkeypatch.setattr(app_moments, "episode_has_moments", _no_file)
+    monkeypatch.setattr(corpus_catalog, "_load_metadata_doc", _no_file)
     on = row_to_summary(missing, dataclasses.replace(row, has_transcript=True, has_moments=True))
     off = row_to_summary(missing, dataclasses.replace(row, has_transcript=False, has_moments=False))
     assert (on.has_transcript, on.status, on.has_moments) == (True, "ready", True)

@@ -22,7 +22,6 @@ from sqlalchemy.engine import Connection
 from podcast_scraper import perf_cache
 from podcast_scraper.db import intents
 from podcast_scraper.db.engines import corpus_ro_engine, read_connection
-from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.identity.display import plain_display
 from podcast_scraper.server import catalog_cache, kg_index
@@ -30,10 +29,6 @@ from tests._database import worker_database_url
 from tests.integration.conftest import APP_VALIDATION_CORPUS
 
 pytestmark = [pytest.mark.integration, pytest.mark.app]
-
-
-def _no_file(*_a: object, **_k: object) -> Any:
-    raise AssertionError("served from rows, a KG file was read")
 
 
 def _counting(db: Connection) -> tuple[list[str], Callable[..., None]]:
@@ -168,7 +163,6 @@ def changed_rows() -> Iterator[dict[str, Any]]:
 
 def _from_rows(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, with_person_map: bool) -> Path:
     monkeypatch.setattr(kg_index, "person_display", lambda root: plain_display(Path(root)))
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     if with_person_map:
         # Common's entity_id_map on rows is the rows' join (Player, 2026-12-25): both reads get it.
         monkeypatch.setattr(

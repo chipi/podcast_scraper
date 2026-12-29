@@ -69,7 +69,7 @@ def normalize_label(text: str) -> str:
 def iter_kg_entities(
     root: Path, rows: Sequence[CatalogEpisodeRow]
 ) -> Iterator[tuple[CatalogEpisodeRow, list[AppEntity], list[AppEntity], list[AppTopic]]]:
-    """Yield ``(row, persons, orgs, topics)`` for each episode with a readable KG artifact.
+    """Yield ``(row, persons, orgs, topics)`` for each episode with a KG.
 
     Each episode's nodes are its ``item_nodes`` rows (one read for the corpus,
     :func:`served_kg_nodes`), given to :func:`entities_from_kg`; no file is read."""
@@ -150,10 +150,10 @@ class KgEntityIndex:
     person_ref_by_norm: dict[str, AppEntityRef]
     topic_ref_by_norm: dict[str, AppEntityRef]
     org_ref_by_norm: dict[str, AppEntityRef]
-    # Written id to canonical id for topics and orgs: a lookup by a written
+    # Written id to canonical id for topics and orgs (empty from files): a lookup by a written
     # id finds its canonical's episodes, the id the episodes are indexed under.
     canonical_of: dict[str, str] = field(default_factory=dict)
-    # Written id to the entity's shown label.
+    # Written id to the entity's shown label (empty from files).
     shown_of: dict[str, str] = field(default_factory=dict)
     # Written id to canonical id for people (the identity build's ``entity_id_map``): the index
     # holds a joined person's episodes under the canonical only.
@@ -291,9 +291,9 @@ _E = TypeVar("_E", AppEntity, AppTopic)
 
 def _canonical_topic_org_ids() -> dict[str, str]:
     """``{written id: canonical id}`` for topics and orgs, from the rows (``intents.
-    entity_id_map``): the ledger map above covers people only, so a topic or an org written under
-    a second id (22,475 ``item_nodes`` rows on the drill) was a second entity on every card.
-    ``{}`` if the rows cannot be read, as for people."""
+    entity_id_map``): the ledger map above covers people only, so a topic or an
+    org written under a second id (22,475 ``item_nodes`` rows on the drill) was a second entity
+    on every card. ``{}`` if the rows cannot be read, as for people."""
     try:
         return served_entity_id_map(("org", "topic"))
     except Exception:  # noqa: BLE001 — a duplicate topic must not cost the reader their cards

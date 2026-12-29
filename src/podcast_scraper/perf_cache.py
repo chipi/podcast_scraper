@@ -189,27 +189,21 @@ def note_hidden(token: float, hidden: frozenset) -> None:
             _HIDDEN_AT.popitem(last=False)
 
 
-def _hidden_now() -> Optional[frozenset]:
-    """The ids of the items not public now, read never stale; ``None`` served from files, where
-    nothing has an audience. Call without ``_LOCK`` held: it reads through this cache."""
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    if not corpus_served_from_rows():
-        return None
+def _hidden_now() -> frozenset:
+    """The ids of the items not public now, read never stale. Call without ``_LOCK`` held: it
+    reads through this cache."""
     from podcast_scraper.server.catalog_cache import hidden_items
 
     return hidden_items()
 
 
-def _may_serve_stale(token: float, hidden: Optional[frozenset], built: Optional[frozenset]) -> bool:
+def _may_serve_stale(token: float, hidden: frozenset, built: Optional[frozenset]) -> bool:
     """Whether a value cached under ``token`` may be served stale while ``hidden`` is what is not
     public now: only when every item hidden now was hidden when it was built. ``built`` is what
     the value recorded at its build (:data:`_BUILT_HIDDEN`); without one, what was noted at its
     token. A cache whose token is not the catalog's (a hash, a file's time) has nothing noted at
     its token, so before the build record every reader of it waited for each rebuild (player-api,
     2026-12-22). Call with ``_LOCK`` held."""
-    if hidden is None:
-        return True
     then = built if built is not None else _HIDDEN_AT.get(token)
     return then is not None and hidden <= then
 
@@ -556,7 +550,7 @@ def lance_mtime(lance_dir: Path | str) -> float:
         return -1.0
 
 
-#: Files every out-of-band writer of corpus ARTIFACTS touches (see :func:`corpus_mtime`).
+#: Files every out-of-band writer of corpus ARTIFACTS touches (see :func:`corpus_content_mtime`).
 _CONTENT_STAMP_NAMES = (
     "corpus_run_summary.json",
     "corpus_manifest.json",
@@ -564,42 +558,31 @@ _CONTENT_STAMP_NAMES = (
     "corpus_edges_stamp.json",
 )
 
-#: The identity ledger. Its own write must move the token the projections key on, so
-#: person pages and the KG index pick up a rebuilt ledger without a restart.
-_IDENTITY_LEDGER_NAME = "identity_ledger.json"
-
 
 def corpus_mtime(root: Path | str) -> float:
-    """Ingest signal: the corpus run-summary mtime (rewritten each run), falling
-    back to the manifest, then the corpus dir mtime. Includes the identity ledger.
+    """Ingest signal: the catalog's row token (item rows written, or a row migration's revision
+    bump). It is a hash, not a time, so a caller compares it for equality only. It is reused
+    within one request or :func:`fresh` block only, so a write reaches these caches from the next
+    request; with the database down the read raises, as every rows reader does. ``root`` is kept
+    for the callers' signature: the token is the corpus's, not a directory's."""
+    from podcast_scraper.server.catalog_cache import catalog_token
 
-    Served from rows there are no such files, and this token would never move: it is the
-    catalog's row token instead (item rows written, or a row migration's revision bump). It is a
-    hash, not a time, so a caller compares it for equality only. It is reused within one request
-    or :func:`fresh` block only, so a write reaches these caches from the next request; with the
-    database down the read raises, as every rows reader does."""
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    if corpus_served_from_rows():
-        from podcast_scraper.server.catalog_cache import catalog_token
-
-        return catalog_token()
-    return _stamp_mtime(Path(root), _CONTENT_STAMP_NAMES + (_IDENTITY_LEDGER_NAME,), True)
+    return catalog_token()
 
 
 def corpus_content_mtime(root: Path | str) -> float:
-    """:func:`corpus_mtime` without the identity ledger: the state of the corpus CONTENT.
+    """The state of the corpus files' CONTENT, from the stamp files' mtimes: the identity ledger
+    records it as the corpus it was built from.
 
-    The ledger records this as the corpus it was built from. A token that included the ledger
-    could never match after the ledger is written. For the same reason it never falls
-    back to the corpus root's own mtime, which the ledger write moves: a corpus with none of the
-    stamp files has no content mtime (-1), and staleness then rests on the kg count.
+    It never falls back to the corpus root's own mtime, which the ledger write moves: a corpus
+    with none of the stamp files has no content mtime (-1), and staleness then rests on the kg
+    count.
     """
-    return _stamp_mtime(Path(root), _CONTENT_STAMP_NAMES, False)
+    return _stamp_mtime(Path(root), _CONTENT_STAMP_NAMES)
 
 
-def _stamp_mtime(root: Path, names: tuple, fall_back_to_root: bool) -> float:
-    """MAX mtime over ``names`` under ``root``; else the root's mtime (if allowed), else -1."""
+def _stamp_mtime(root: Path, names: tuple) -> float:
+    """MAX mtime over ``names`` under ``root``, else -1."""
     stamps = []
     for name in names:
         try:
@@ -623,10 +606,4 @@ def _stamp_mtime(root: Path, names: tuple, fall_back_to_root: bool) -> float:
         # corpus artifacts needs a name in THIS tuple; adding one is the price of not silently
         # serving stale projections.
         return max(stamps)
-    if not fall_back_to_root:
-        return -1.0
-    try:
-        # codeql[py/path-injection] -- same validated corpus root; getmtime stats only (Type 1).
-        return os.path.getmtime(root)
-    except OSError:
-        return -1.0
+    return -1.0

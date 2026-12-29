@@ -436,7 +436,7 @@ def test_over_rows_the_derivation_manifest_and_the_fingerprints_are_rows(
     )
     assert fresh[bundle.episode_id] != absent
     corpus_delta.write_fingerprint_manifest(tmp_path, fresh)
-    assert not corpus_delta.manifest_path(tmp_path).exists()
+    assert not (tmp_path / "derivation_fingerprints.json").exists()
     assert _meta(conn, corpus_delta.MANIFEST_KEY) == {
         "schema": corpus_delta.FINGERPRINT_SCHEMA_VERSION,
         "fingerprints": fresh,

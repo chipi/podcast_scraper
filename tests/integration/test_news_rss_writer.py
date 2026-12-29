@@ -22,6 +22,7 @@ from podcast_scraper import content_types as ct
 from podcast_scraper.news import document, fetch
 from podcast_scraper.publishers import Publisher, Registry
 from podcast_scraper.rss import downloader
+from tests._database import empty_kernel_tables
 
 pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
 
@@ -646,6 +647,9 @@ def test_a_source_that_may_not_be_mined_gets_no_kg(
             assert stages[stage]["ran"] is False
             assert stages[stage]["metrics"]["skipped_reason"] == "not_mineable"
 
+    # The rows hold one corpus: the next corpus directory starts from none, or its run reads the
+    # first one's manifest row as a manifest its own directory lost.
+    empty_kernel_tables()
     run(tmp_path / "open", True)
     assert list((tmp_path / "open").rglob("*.kg.json"))
 
@@ -697,6 +701,7 @@ def test_translation_is_off_by_default_and_the_switch_hands_the_item_its_languag
         assert block["metrics"]["skipped_reason"] == "translation_off"
     assert episode_is_unusable(off[other]["doc"])
 
+    empty_kernel_tables()  # the rows hold one corpus (see test_a_source_that_may_not_be_mined)
     on = run(tmp_path / "on", True)
     translation = on[other]["stages"]["translation"]["metrics"]
     assert translation["source_language"] == other

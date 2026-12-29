@@ -75,12 +75,17 @@ def test_a_new_token_is_a_new_build() -> None:
     assert perf_cache.get_or_compute("ns", "k", 2.0, lambda: "unused") == "new"
 
 
-def test_a_build_running_when_its_namespace_is_cleared_does_not_store_into_it() -> None:
+def test_a_build_running_when_its_namespace_is_cleared_does_not_store_into_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """``clear`` dropped the stored values only: a stale_ok rebuild already queued or running
     stored its value afterwards, so a test whose fixture cleared the namespace read the previous
     test's facts as "stale" (suspected for the scoped-graph flake on 4ec97ee99, CI job
     144384747663)."""
     ns = "test_clear_vs_build"
+    # Nothing is hidden now or was at token 1.0: the old value may be served stale.
+    monkeypatch.setattr(perf_cache, "_hidden_now", lambda: frozenset())
+    perf_cache.note_hidden(1.0, frozenset())
     perf_cache.clear(ns)
     perf_cache.get_or_compute(ns, "k", 1.0, lambda: "old")
     started, release = threading.Event(), threading.Event()

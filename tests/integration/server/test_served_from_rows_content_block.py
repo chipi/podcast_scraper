@@ -30,19 +30,18 @@ def test_the_content_block_from_rows_is_the_files_with_the_corpus_absent(
     from tests._corpus_rows import corpus_rows_settled
 
     rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    files = {
-        r.metadata_relative_path: {
-            k: v
-            for k, v in content_source.episode_content_block(APP_VALIDATION_CORPUS, r).items()
-            if k in KEYS
+    # What each metadata file's ``content`` block holds: the oracle the rows are compared with.
+    files = {}
+    for r in rows:
+        doc = corpus_catalog._load_metadata_doc(APP_VALIDATION_CORPUS / r.metadata_relative_path)
+        content = doc.get("content") if isinstance(doc, dict) else None
+        files[r.metadata_relative_path] = {
+            k: v for k, v in (content if isinstance(content, dict) else {}).items() if k in KEYS
         }
-        for r in rows
-    }
     assert any(files.values()) and any("transcript_file_path" in b for b in files.values())
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
-    for module in (corpus_catalog, content_source, app_episode_search):
+    for module in (corpus_catalog, app_episode_search):
         monkeypatch.setattr(module, "_load_metadata_doc", _no_file)
     with corpus_rows_settled():
         served = catalog_cache.cached_catalog(missing, viewer=Viewer.ADMIN)

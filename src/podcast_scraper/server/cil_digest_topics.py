@@ -6,6 +6,7 @@ from typing import Sequence
 
 from podcast_scraper.db.intents import TOPIC_PILL_CAP
 from podcast_scraper.db.viewer import Viewer
+from podcast_scraper.search import groupings
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
 from podcast_scraper.server.schemas import CilDigestTopicPill
 

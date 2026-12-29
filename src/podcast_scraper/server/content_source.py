@@ -19,12 +19,10 @@ from pathlib import Path
 from typing import Any, cast, Optional, Protocol
 
 from podcast_scraper.db.viewer import Viewer
-from podcast_scraper.server.app_moments import episode_has_moments
 from podcast_scraper.server.artwork import artwork_url
 from podcast_scraper.server.audience_filter import audience_for, AudienceFilter, narrowed
 from podcast_scraper.server.catalog_cache import cached_catalog
 from podcast_scraper.server.corpus_catalog import (
-    _load_metadata_doc,
     CatalogEpisodeRow,
     episode_list_topics,
     filter_rows,
@@ -165,23 +163,9 @@ def _rows_content_block(row: CatalogEpisodeRow) -> dict[str, Any]:
 
 
 def episode_content_block(corpus_root: Path, row: CatalogEpisodeRow) -> dict[str, Any]:
-    """The episode's metadata ``content`` block (empty when absent): served from rows its item
-    row's (:func:`_rows_content_block`), with no file read; a row with no item id has the metadata
-    file's."""
-    if row.item_id is not None:
-        return _rows_content_block(row)
-    doc = _load_metadata_doc(corpus_root / row.metadata_relative_path)
-    content = doc.get("content") if isinstance(doc, dict) else None
-    return content if isinstance(content, dict) else {}
-
-
-def _has_transcript(corpus_root: Path, metadata_relpath: str) -> bool:
-    """Whether the episode's metadata references a transcript file (playable signal)."""
-    doc = _load_metadata_doc(corpus_root / metadata_relpath)
-    content = doc.get("content") if isinstance(doc, dict) else None
-    if not isinstance(content, dict):
-        return False
-    return transcript_relpath(content) is not None
+    """The episode's metadata ``content`` block, from its item row (:func:`_rows_content_block`);
+    no file is read."""
+    return _rows_content_block(row)
 
 
 def row_to_summary(
@@ -191,13 +175,8 @@ def row_to_summary(
 
     The transcript and moments flags are the row's, with no file read. With
     ``viewer``, the card says its audience to an admin (RFC-138 §6.1)."""
-    from_rows = row.has_transcript is not None
-    if from_rows:
-        has_transcript = bool(row.has_transcript)
-        has_moments = bool(row.has_moments)
-    else:
-        has_transcript = _has_transcript(corpus_root, row.metadata_relative_path)
-        has_moments = episode_has_moments(corpus_root, row)
+    has_transcript = bool(row.has_transcript)
+    has_moments = bool(row.has_moments)
     has_summary = bool(row.summary_title or row.summary_bullets or row.summary_text)
     local_art = row.episode_image_local_relpath or row.feed_image_local_relpath
     return AppEpisodeSummary(
