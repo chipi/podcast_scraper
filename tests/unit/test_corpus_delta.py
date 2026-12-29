@@ -19,7 +19,7 @@ from podcast_scraper.corpus_delta import (
     episode_derivation_fingerprint,
     FINGERPRINT_SCHEMA_VERSION,
     load_fingerprint_manifest,
-    manifest_path,
+    MANIFEST_KEY,
     write_fingerprint_manifest,
 )
 from podcast_scraper.enrichment.protocol import EpisodeArtifactBundle
@@ -86,19 +86,22 @@ class TestManifestRoundTrip:
         assert load_fingerprint_manifest(tmp_path) == {}
 
     def test_corrupt_manifest_is_empty(self, tmp_path):
-        manifest_path(tmp_path).write_text("not-json{", encoding="utf-8")
+        from podcast_scraper.enrichment import rows_inputs
+
+        rows_inputs.put_meta(MANIFEST_KEY, "not-an-object")
         assert load_fingerprint_manifest(tmp_path) == {}
 
     def test_schema_mismatch_is_empty(self, tmp_path):
-        manifest_path(tmp_path).write_text(
-            json.dumps({"schema": FINGERPRINT_SCHEMA_VERSION + 1, "fingerprints": {"ep1": "x"}}),
-            encoding="utf-8",
+        from podcast_scraper.enrichment import rows_inputs
+
+        rows_inputs.put_meta(
+            MANIFEST_KEY, {"schema": FINGERPRINT_SCHEMA_VERSION + 1, "fingerprints": {"ep1": "x"}}
         )
         assert load_fingerprint_manifest(tmp_path) == {}
 
-    def test_no_tmp_file_left_behind(self, tmp_path):
+    def test_it_writes_no_file(self, tmp_path):
         write_fingerprint_manifest(tmp_path, {"ep1": "abc"})
-        assert [p.name for p in tmp_path.iterdir()] == ["derivation_fingerprints.json"]
+        assert list(tmp_path.iterdir()) == []
 
 
 class TestComputeCorpusDelta:
@@ -141,11 +144,6 @@ class TestComputeCorpusDelta:
         assert delta.forced
         assert not delta.is_empty
 
-    def test_discovers_bundles_when_none_given(self, tmp_path):
-        _bundle(tmp_path, "ep1")
-        delta = compute_corpus_delta(tmp_path)
-        assert delta.changed_ids == {"ep1"}
-
     def test_fingerprints_cover_all_bundles(self, tmp_path):
         bundles = [_bundle(tmp_path, "ep1"), _bundle(tmp_path, "ep2")]
         delta = compute_corpus_delta(tmp_path, bundles)
@@ -180,7 +178,8 @@ class TestCorpusDeltaContract:
 
 
 class TestComputeCorpusDeltaOnMultiFeedFixture:
-    """The committed multi-feed corpus fixture: real feeds/<slug>/run_<id>/metadata layout."""
+    """The committed multi-feed corpus fixture, imported into the test database: the delta
+    discovers the served items from the rows and fingerprints the documents the rows build."""
 
     FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "app-validation-corpus" / "v3"
 
@@ -188,9 +187,18 @@ class TestComputeCorpusDeltaOnMultiFeedFixture:
     def corpus(self, tmp_path):
         import shutil
 
+        from podcast_scraper.db.viewer import Viewer
+        from podcast_scraper.server import catalog_cache
+
         dest = tmp_path / "corpus"
         shutil.copytree(self.FIXTURE, dest)
+        assert catalog_cache.cached_catalog(dest, viewer=Viewer.ADMIN)  # imports its rows
         return dest
+
+    def test_discovers_the_served_items_when_none_given(self, corpus):
+        delta = compute_corpus_delta(corpus)
+        assert len(delta.all_bundles) > 0
+        assert delta.changed_ids == {b.episode_id for b in delta.all_bundles}
 
     def test_first_run_then_idempotent(self, corpus):
         first = compute_corpus_delta(corpus)
@@ -204,10 +212,19 @@ class TestComputeCorpusDeltaOnMultiFeedFixture:
         )
 
     def test_single_episode_gi_edit_scopes_to_one(self, corpus):
+        from sqlalchemy import text
+
+        from podcast_scraper.db import rw_engine
+
         first = compute_corpus_delta(corpus)
         write_fingerprint_manifest(corpus, first.fingerprints)
-        target = next(b for b in first.all_bundles if b.gi_path is not None)
-        target.gi_path.write_text('{"edited": true}', encoding="utf-8")
+        target = next(b for b in first.all_bundles if b.item_id is not None)
+        with rw_engine().begin() as conn:
+            edited = conn.execute(
+                text("UPDATE corpus.insights SET text = text || ' (edited)' WHERE item_id = :i"),
+                {"i": target.item_id},
+            ).rowcount
+        assert edited
         delta = compute_corpus_delta(corpus)
         assert delta.changed_ids == {target.episode_id}
         assert delta.changed_metadata_relpaths(corpus) == [
