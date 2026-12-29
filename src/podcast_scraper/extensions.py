@@ -17,8 +17,10 @@ package wins (ADR-168 decision 6).
 
 from __future__ import annotations
 
+import contextvars
 import importlib
 import logging
+import threading
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -27,6 +29,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator, Literal, Mapping, Sequence, Tuple, TYPE_CHECKING
 
 from podcast_scraper.identity import evidence as identity_evidence_schema
+from podcast_scraper.utils.reason_text import cap_reason
 
 if TYPE_CHECKING:
     from fastapi import APIRouter
@@ -40,6 +43,11 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 ENTRY_POINT_GROUP = "podcast_scraper.extensions"
+
+#: Seconds an ``identity_evidence`` hook may take before it is warned about, and before the
+#: identity build that called it fails.
+IDENTITY_EVIDENCE_WARN_SECONDS = 60.0
+IDENTITY_EVIDENCE_DEADLINE_SECONDS = 300.0
 
 #: Where a router mounts. ``operator`` is the operator read plane (``/api``, full posture only;
 #: also the curated public operator plane when ``operator_public`` is set), ``app`` the consumer
@@ -464,8 +472,49 @@ def has_identity_evidence() -> bool:
 
 
 class IdentityEvidenceFailed(RuntimeError):
-    """An extension's ``identity_evidence`` hook raised. A build stops on it: one made without
-    that evidence would undo what an earlier build joined."""
+    """An extension's ``identity_evidence`` hook raised, or did not answer in time. A build stops
+    on it: one made without that evidence would undo what an earlier build joined."""
+
+
+def _answer(name: str, hook: IdentityEvidenceHook, written: Mapping[str, str]) -> Any:
+    """``hook``'s document, from a thread of its own, within
+    :data:`IDENTITY_EVIDENCE_DEADLINE_SECONDS`: the build holds its leases while it waits.
+
+    A thread cannot be stopped. Past the deadline the build fails and the hook runs on until it
+    returns or the process ends: it keeps the connections it holds, anything it writes is still
+    written, its result is discarded, and the next build of a long-lived process calls the hook
+    again beside it. The thread is a daemon, so it does not keep a finished process alive."""
+    said: list[tuple[bool, Any]] = []
+
+    def call() -> None:
+        try:
+            said.append((True, hook(dict(written))))
+        except BaseException as exc:  # noqa: BLE001 - raised again by the caller
+            said.append((False, exc))
+
+    context = contextvars.copy_context()
+    thread = threading.Thread(
+        target=context.run, args=(call,), name=f"identity-evidence-{name}", daemon=True
+    )
+    warn, deadline = IDENTITY_EVIDENCE_WARN_SECONDS, IDENTITY_EVIDENCE_DEADLINE_SECONDS
+    thread.start()
+    thread.join(min(warn, deadline))
+    if thread.is_alive():
+        logger.warning(
+            "extension %s: identity_evidence has not answered in %g s; the build fails at %g s",
+            name,
+            warn,
+            deadline,
+        )
+        thread.join(max(deadline - warn, 0))
+    if thread.is_alive():
+        raise IdentityEvidenceFailed(
+            f"extension {name}: identity_evidence did not answer in {deadline:g} s"
+        )
+    answered, value = said[0]
+    if not answered:
+        raise value
+    return value
 
 
 def collect_identity_evidence(
@@ -479,10 +528,13 @@ def collect_identity_evidence(
         if ext.identity_evidence is None:
             continue
         try:
-            raw = ext.identity_evidence(dict(written))
+            raw = _answer(ext.name, ext.identity_evidence, written)
+        except IdentityEvidenceFailed:
+            raise
         except Exception as exc:
+            said = cap_reason(identity_evidence_schema.shown(str(exc)), 500)
             raise IdentityEvidenceFailed(
-                f"extension {ext.name}: identity_evidence failed: {type(exc).__name__}: {exc}"
+                f"extension {ext.name}: identity_evidence failed: {type(exc).__name__}: {said}"
             ) from exc
         found = identity_evidence_schema.validate(ext.name, raw, written)
         if found.dropped:

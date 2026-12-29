@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import threading
+import time
 from importlib import metadata
 from typing import Any, Mapping
 
@@ -18,7 +20,14 @@ from podcast_scraper.extensions import (
     IdentityEvidenceFailed,
     use_extensions,
 )
-from podcast_scraper.identity.evidence import IdentityEvidence, validate
+from podcast_scraper.identity import evidence as evidence_schema
+from podcast_scraper.identity.evidence import (
+    IdentityEvidence,
+    MAX_GROUP_IDS,
+    MAX_TEXT,
+    MAX_WHY,
+    validate,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -425,3 +434,108 @@ def test_a_pair_an_alias_rule_or_a_key_holding_such_text_is_dropped_and_reported
     assert [d["key"] for d in found.dropped if "key" in d] == [escaped]
     assert escaped in caplog.text
     caplog.text.encode()
+
+
+# ---------------------------------------------------------------- bounds, deadline, log lines
+
+
+def test_a_hook_past_its_deadline_fails_the_build_with_the_extension_named(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(extensions, "IDENTITY_EVIDENCE_WARN_SECONDS", 0.05)
+    monkeypatch.setattr(extensions, "IDENTITY_EVIDENCE_DEADLINE_SECONDS", 0.15)
+    release = threading.Event()
+
+    def stuck(written: Mapping[str, str]) -> dict[str, Any]:
+        release.wait(30)
+        return {}
+
+    try:
+        with use_extensions([Extension(name="acme", identity_evidence=stuck)]):
+            with (
+                caplog.at_level(logging.WARNING),
+                pytest.raises(IdentityEvidenceFailed, match="extension acme: .*did not answer"),
+            ):
+                collect_identity_evidence(WRITTEN)
+    finally:
+        release.set()
+    assert "extension acme: identity_evidence has not answered" in caplog.text
+
+
+def test_a_slow_hook_that_answers_in_time_is_warned_about_and_taken(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(extensions, "IDENTITY_EVIDENCE_WARN_SECONDS", 0.01)
+
+    def slow(written: Mapping[str, str]) -> dict[str, Any]:
+        time.sleep(0.1)
+        return _doc(groups=[_group(ACME, CORP)])
+
+    with use_extensions([Extension(name="acme", identity_evidence=slow)]):
+        with caplog.at_level(logging.WARNING):
+            (found,) = collect_identity_evidence(WRITTEN)
+
+    assert found.supplies and "has not answered" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        _group(ACME, CORP, why="w" * (MAX_WHY + 1)),
+        _group(ACME, CORP, display="d" * (MAX_TEXT + 1)),
+        _reviewed(ACME, CORP, reviewer="r" * (MAX_TEXT + 1)),
+        _stated(ACME, CORP, value="v" * (MAX_TEXT + 1)),
+    ],
+    ids=["why", "display", "reviewer", "identifier"],
+)
+def test_a_text_too_long_drops_the_entry(entry: dict[str, Any]) -> None:
+    found = validate("acme", _doc(groups=[entry, _group(ACME, LABS)]), WRITTEN)
+
+    assert _reasons(found) == [("group", "text_too_long")]
+    assert [g["ids"] for g in found.document["groups"]] == [[ACME, LABS]]
+
+
+def test_a_group_of_too_many_ids_is_dropped() -> None:
+    written = {f"org:{n}": "x" for n in range(MAX_GROUP_IDS + 1)}
+
+    found = validate("acme", _doc(groups=[_group(*written)]), written)
+
+    assert _reasons(found) == [("group", "too_many_ids")]
+
+
+@pytest.mark.parametrize(
+    "limit,value", [("MAX_ENTRIES", 1), ("MAX_DOCUMENT_BYTES", 120)], ids=["entries", "bytes"]
+)
+def test_a_document_past_its_bound_keeps_what_fits_and_reports_the_rest(
+    monkeypatch: pytest.MonkeyPatch, limit: str, value: int
+) -> None:
+    monkeypatch.setattr(evidence_schema, limit, value)
+
+    found = validate("acme", _doc(groups=[_group(ACME, CORP), _group(ACME, LABS)]), WRITTEN)
+
+    assert len(found.document["groups"]) == 1
+    assert [(d["entry"], d["reason"], d["count"]) for d in found.dropped] == [
+        ("document", "document_full", 1)
+    ]
+
+
+def test_an_unknown_key_cannot_break_a_log_line(caplog: pytest.LogCaptureFixture) -> None:
+    key = "x\nERROR forged\r\x1b[2J" + "y" * 500
+    with use_extensions([_extension("acme", _doc(**{key: 1}))]):
+        with caplog.at_level(logging.WARNING):
+            (found,) = collect_identity_evidence(WRITTEN)
+
+    (record,) = [r for r in caplog.records if "dropped" in r.getMessage()]
+    assert record.getMessage().isprintable()
+    assert len(found.dropped[0]["key"]) <= 200
+
+
+def test_a_hooks_error_cannot_break_a_log_line() -> None:
+    def broken(written: Mapping[str, str]) -> dict[str, Any]:
+        raise ValueError("a\nERROR forged")
+
+    with use_extensions([Extension(name="acme", identity_evidence=broken)]):
+        with pytest.raises(IdentityEvidenceFailed) as failed:
+            collect_identity_evidence(WRITTEN)
+
+    assert str(failed.value).isprintable()

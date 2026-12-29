@@ -33,6 +33,12 @@ The document, version :data:`VERSION`::
 ``groups``, ``apart`` and ``alias_rule`` may each be left out. An empty mapping says nothing. An
 unknown top-level key is dropped and reported; an unknown key inside an entry drops the entry.
 
+**Bounds.** A ``why`` or a sample over :data:`MAX_WHY` characters, or any other text over
+:data:`MAX_TEXT`, drops its entry (``text_too_long``), and so does a group of more than
+:data:`MAX_GROUP_IDS` ids (``too_many_ids``). A document keeps the entries that fit in
+:data:`MAX_ENTRIES` and :data:`MAX_DOCUMENT_BYTES`, pairs first, in the document's order; the rest
+are counted in one ``document_full`` report. None of this stops a build.
+
 Text no column takes (a NUL, or a surrogate no UTF-8 holds) drops the entry, pair or ``alias_rule``
 that holds it, as ``unstorable_text``: a build stores what it takes, and an extension never stops it
 through what it says.
@@ -53,6 +59,17 @@ GROUP_SOURCES = ("identifier", "reviewed", "alias")
 APART_SOURCES = ("reviewed", "declared")
 #: The one written-id prefix evidence may name.
 ORGANISATION = "org"
+#: Characters a ``why`` (and an ``alias_rule``'s sample) may hold, and any other text of an entry.
+MAX_WHY = 2000
+MAX_TEXT = 512
+#: Ids one group may hold: a build writes a decision per id and keeps the group in each.
+MAX_GROUP_IDS = 100
+#: Groups and pairs one extension's document may hold, and their size as the stored JSON.
+MAX_ENTRIES = 50_000
+MAX_DOCUMENT_BYTES = 16 * 1024 * 1024
+#: Unknown top-level keys named in a report, and the characters of each.
+_KEYS_NAMED = 20
+_KEY_SHOWN = 200
 
 _TOP_KEYS = frozenset({"version", "groups", "apart", "alias_rule"})
 _COMMON_KEYS = frozenset({"ids", "source", "why"})
@@ -115,16 +132,31 @@ def _unstorable(value: Any) -> bool:
     return isinstance(value, (list, tuple)) and any(_unstorable(v) for v in value)
 
 
-def _shown(text: str) -> str:
-    """``text`` as a report or a log can hold it."""
-    return text.replace("\x00", "\\x00").encode("utf-8", "backslashreplace").decode("utf-8")
+def shown(text: str) -> str:
+    """``text`` as a report can hold it and as one log line: every character that does not print,
+    a newline among them, written as its escape."""
+    return "".join(
+        c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in text
+    )
+
+
+def _too_long(entry: Mapping[str, Any]) -> bool:
+    ids = entry.get("ids")
+    identifier = entry.get("identifier")
+    texts = [entry.get(key) for key in ("display", "reviewer", "reviewed_at", "canonical")]
+    texts += list(ids) if isinstance(ids, (list, tuple)) else []
+    texts += list(identifier.values()) if isinstance(identifier, Mapping) else []
+    why = entry.get("why")
+    return (isinstance(why, str) and len(why) > MAX_WHY) or any(
+        isinstance(text, str) and len(text) > MAX_TEXT for text in texts
+    )
 
 
 def _ids_of(entry: Any) -> list[str]:
     ids = entry.get("ids") if isinstance(entry, Mapping) else None
     if not isinstance(ids, (list, tuple)):
         return []
-    return sorted({_shown(i) for i in ids if isinstance(i, str)})
+    return sorted({shown(i[:MAX_TEXT]) for i in ids[:MAX_GROUP_IDS] if isinstance(i, str)})
 
 
 def _ids_problem(entry: Mapping[str, Any], written: Mapping[str, str]) -> str | None:
@@ -163,6 +195,11 @@ def _entry_problem(
         return "not_a_mapping"
     if _unstorable(entry):
         return "unstorable_text"
+    ids = entry.get("ids")
+    if isinstance(ids, (list, tuple)) and len(ids) > MAX_GROUP_IDS:
+        return "too_many_ids"
+    if _too_long(entry):
+        return "text_too_long"
     source = entry.get("source")
     if not isinstance(source, str) or source not in keys:
         return "unknown_source"
@@ -265,7 +302,7 @@ def _contradictions(
 def _alias_rule(raw: Any) -> dict[str, Any] | None:
     if not (isinstance(raw, Mapping) and set(raw) == {"sample", "precision", "recall"}):
         return None
-    if not _text(raw["sample"]):
+    if not _text(raw["sample"]) or len(raw["sample"]) > MAX_WHY:
         return None
     for key in ("precision", "recall"):
         value = raw[key]
@@ -276,6 +313,24 @@ def _alias_rule(raw: Any) -> dict[str, Any] | None:
         "precision": float(raw["precision"]),
         "recall": float(raw["recall"]),
     }
+
+
+def _bounded(
+    apart: list[dict[str, Any]], groups: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], int]:
+    """The pairs and groups that fit a document's bounds, pairs first (a split is the safer
+    error), and how many were left out."""
+    kept: tuple[list[dict[str, Any]], list[dict[str, Any]]] = ([], [])
+    count, size, left = 0, 0, 0
+    for into, entries in zip(kept, (apart, groups)):
+        for entry in entries:
+            more = len(_json(entry).encode())
+            if count < MAX_ENTRIES and size + more <= MAX_DOCUMENT_BYTES:
+                into.append(entry)
+                count, size = count + 1, size + more
+            else:
+                left += 1
+    return kept[0], kept[1], left
 
 
 def _made(
@@ -309,8 +364,8 @@ def validate(extension: str, raw: Any, written: Mapping[str, str]) -> IdentityEv
         return refused("wrong_shape")
 
     dropped: list[dict[str, Any]] = [
-        {**_dropped("document", "unknown_key"), "key": _shown(str(key))}
-        for key in set(raw) - _TOP_KEYS
+        {**_dropped("document", "unknown_key"), "key": shown(str(key))[:_KEY_SHOWN]}
+        for key in sorted(set(raw) - _TOP_KEYS, key=str)[:_KEYS_NAMED]
     ]
     apart: list[dict[str, Any]] = []
     for entry in raw_apart:
@@ -334,11 +389,12 @@ def validate(extension: str, raw: Any, written: Mapping[str, str]) -> IdentityEv
         unique = {_json(e): e for e in entries}
         return [unique[key] for key in sorted(unique, key=lambda k: (unique[k]["ids"], k))]
 
-    document = {
-        "version": VERSION,
-        "groups": ordered([g for n, g in enumerate(groups) if n not in bad]),
-        "apart": ordered([p for m, p in enumerate(apart) if m not in bad_pairs]),
-    }
+    taken_apart = ordered([p for m, p in enumerate(apart) if m not in bad_pairs])
+    taken_groups = ordered([g for n, g in enumerate(groups) if n not in bad])
+    kept_apart, kept_groups, left = _bounded(taken_apart, taken_groups)
+    if left:
+        dropped.append({**_dropped("document", "document_full"), "count": left})
+    document = {"version": VERSION, "groups": kept_groups, "apart": kept_apart}
     if "alias_rule" in raw:
         stated = raw["alias_rule"]
         rule = None if _unstorable(stated) else _alias_rule(stated)
