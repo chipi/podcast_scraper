@@ -409,3 +409,24 @@ def every_hit_has_a_row(monkeypatch: pytest.MonkeyPatch) -> None:
         ]
 
     monkeypatch.setattr(corpus_search, "_chunk_rows", rows)
+
+
+def corpus_database_env(monkeypatch: pytest.MonkeyPatch) -> str:
+    """Point a test's CLI and pipeline runs at the per-process test database, its corpus tables
+    empty: as the general, pipeline and corpus-read roles at once. A run that writes the corpus
+    writes its rows there, and with ``PODCAST_CORPUS_SERVED_FROM_ROWS`` set its reads come back
+    from them. Returns the URL."""
+    from podcast_scraper.db.settings import ENV_CORPUS_RO_URL, ENV_PIPELINE_RW_URL, ENV_URL
+
+    url = worker_database_url()
+    if url is None:
+        pytest.fail(_NO_DATABASE)
+    engine = create_engine(url)
+    try:
+        with engine.begin() as conn:
+            _empty_corpus_tables(conn)
+    finally:
+        engine.dispose()
+    for var in (ENV_URL, ENV_PIPELINE_RW_URL, ENV_CORPUS_RO_URL):
+        monkeypatch.setenv(var, url)
+    return url

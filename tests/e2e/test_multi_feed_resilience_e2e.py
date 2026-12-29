@@ -46,6 +46,15 @@ def _reset_multi_feed_resilience_errors():
     _cleanup_errors()
 
 
+@pytest.fixture(autouse=True)
+def _corpus_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The runs write their corpus rows to the test database, and read them back when the corpus
+    is served from rows."""
+    from tests._corpus_rows import corpus_database_env
+
+    corpus_database_env(monkeypatch)
+
+
 def _read_corpus_run_summary(corpus_parent: Path) -> Dict[str, Any]:
     path = corpus_parent / "corpus_run_summary.json"
     assert path.is_file(), f"expected corpus_run_summary.json at {path}"
