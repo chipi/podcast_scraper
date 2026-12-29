@@ -43,8 +43,9 @@ Two things have no home:
    grants after every migrate, so a new table is never left without grants: `pipeline_rw` reads and
    writes every corpus table, `corpus_ro` reads them, both read the version tables and
    `schema_history` only. No plane role reads or writes `corpus`.
-4. **Upgrade-only, expand-only** (ADR-172 decision 6): revisions have no `downgrade()`; the undo
-   of the cut-over is the previous release on the frozen files.
+4. **Upgrade-only, expand-only** (ADR-172 decision 6): production never runs a downgrade
+   (ADR-169); the undo of the cut-over is the previous release on the frozen files. Amended
+   2026-12-29, see [Amendment: downgrades for dev and rehearsal](#amendment-downgrades-for-dev-and-rehearsal).
 5. **What the ORM cannot say is written as SQL in the revision**: hash partitions, partial and
    covering indexes, trigram indexes, and per-table autovacuum settings. A partition key is right in
    the first revision, because expand-only cannot change it; autovacuum settings go on each
@@ -80,6 +81,24 @@ reference rule are ADR-172's, applied to a second schema.
   partial indexes and settings separately.
 - **Deploy**: infra creates `corpus` and `pg_trgm` before the first `db upgrade` that knows it, and
   runs the corpus grant step after each migrate.
+
+## Amendment: downgrades for dev and rehearsal
+
+- **Status**: Accepted (Database, 2026-12-29)
+
+Decision 4 said revisions have no `downgrade()`. That stopped being true at `corpus_0024`: every
+revision from `corpus_0024` on carries one, and `corpus_0001` to `corpus_0023` carry none. The
+rule the code follows, now the decision:
+
+1. **Production never downgrades** (ADR-169). A release's undo is the previous release's code on
+   the migrated database, which expand-only keeps readable.
+2. **A revision carries a `downgrade()` for dev and rehearsal**: a branch moved back, a rehearsal
+   repeated on a copy. Each is tested down and up again (`test_db_corpus.py`).
+3. **A downgrade refuses when the older schema cannot hold what is stored** (`corpus_0044`
+   refuses while a job is `skipped`), rather than rewrite what a row said. Otherwise it may drop
+   what was written since, and its docstring names what is lost.
+4. **A revision whose rows have no other copy refuses while any row exists** (the operator's
+   decisions, reference datasets), so a downgrade never removes a record no rebuild can restore.
 
 ## Implementation Notes
 
