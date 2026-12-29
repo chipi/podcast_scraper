@@ -4,6 +4,7 @@ Tests for parallelism logging and configuration.
 """
 
 import os
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -1075,6 +1076,52 @@ class TestInterimCheckpointManager(unittest.TestCase):
 
         self.assertEqual(self.pipeline_metrics.interim_index_checkpoint_attempts, 1)
         self.assertEqual(self.pipeline_metrics.interim_index_checkpoint_failures, 1)
+
+    def _coalesced_during_a_worker(self, cooldown: float) -> list:
+        """Start the real watcher, hold the first index open, ask again meanwhile, release it, and
+        return the start time of every index run once the manager is idle."""
+        release = threading.Event()
+        started: list = []
+
+        def index(*_a, **_k):
+            started.append(time.monotonic())
+            if len(started) == 1:
+                release.wait(10.0)
+
+        with (
+            patch.object(orchestration, "_INTERIM_CHECKPOINT_COOLDOWN_SECONDS", cooldown),
+            patch("podcast_scraper.search.indexer.maybe_index_corpus", side_effect=index),
+        ):
+            mgr = orchestration._InterimCheckpointManager(
+                self.cfg, "/tmp/out", self.pipeline_metrics
+            )
+            mgr.start()
+            self.pipeline_metrics.transcripts_downloaded = 25
+            deadline = time.monotonic() + 10.0
+            while not started and time.monotonic() < deadline:
+                time.sleep(0.02)
+            mgr._enqueue_index()
+            self.assertTrue(mgr._index_pending)
+            release.set()
+            deadline = time.monotonic() + 10.0
+            while time.monotonic() < deadline and (
+                len(started) < 2
+                or mgr._index_pending
+                or (mgr._index_thread is not None and mgr._index_thread.is_alive())
+            ):
+                time.sleep(0.02)
+            time.sleep(1.5)
+            mgr.stop()
+        return started
+
+    def test_a_request_coalesced_during_a_worker_runs_once_after_it(self):
+        started = self._coalesced_during_a_worker(cooldown=0.0)
+        self.assertEqual(len(started), 2)
+
+    def test_the_coalesced_run_waits_out_the_cooldown(self):
+        started = self._coalesced_during_a_worker(cooldown=1.0)
+        self.assertEqual(len(started), 2)
+        self.assertGreaterEqual(started[1] - started[0], 1.0)
 
 
 @pytest.mark.unit

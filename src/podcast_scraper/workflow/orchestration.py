@@ -908,7 +908,22 @@ class _InterimCheckpointManager:
             if success_count > self._last_seen_success_count:
                 self._last_seen_success_count = success_count
                 self._maybe_schedule_for_success_count(success_count)
+            self._serve_pending()
             self._stop_event.wait(1.0)
+
+    def _serve_pending(self) -> None:
+        """Run a request that arrived while a worker ran, once no worker runs and the cooldown
+        has passed. The worker cannot start it itself: its own thread is still alive then."""
+        with self._lock:
+            worker_running = self._index_thread is not None and self._index_thread.is_alive()
+            cooled = (
+                time.monotonic() - self._last_index_started_at
+            ) >= _INTERIM_CHECKPOINT_COOLDOWN_SECONDS
+            due = self._index_pending and not worker_running and cooled
+            if due:
+                self._index_pending = False
+        if due:
+            self._enqueue_index()
 
     def _maybe_schedule_for_success_count(self, success_count: int) -> None:
         trigger_index = False
@@ -966,12 +981,6 @@ class _InterimCheckpointManager:
                 index_ok,
                 duration,
             )
-
-        with self._lock:
-            rerun_needed = self._index_pending
-            self._index_pending = False
-        if rerun_needed and not self._stop_event.is_set():
-            self._enqueue_index()
 
 
 def _both_providers_use_mps(
