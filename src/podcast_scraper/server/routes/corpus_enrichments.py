@@ -192,8 +192,8 @@ def get_corpus_enrichment(
     root = _resolve_corpus(request, path)
     from podcast_scraper.server.corpus_access import _served_envelope
 
-    # An enrichment output's envelope or the storyline file's (kept with the cluster build); anything the import keeps as a file (bookkeeping, topic_similarity) is read
-    # as a file below.
+    # An enrichment output's envelope or the storyline file's (kept with the cluster build);
+    # anything the import keeps as a file (bookkeeping, topic_similarity) is read as a file below.
     served, from_rows = _served_envelope(root, f"enrichments/{enricher_id}.json")
     if served:
         if from_rows is None:

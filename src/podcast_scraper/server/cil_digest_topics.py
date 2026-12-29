@@ -37,7 +37,7 @@ def cil_digest_topics_for_rows(rows: Sequence[CatalogEpisodeRow]) -> list[list[C
 
 
 def build_cil_digest_topics_for_row(row: CatalogEpisodeRow) -> list[CilDigestTopicPill]:
-    """Cluster-first capped CIL topic pills for one catalog row (:func:`cil_digest_topics_for_rows`)."""
+    """Capped CIL topic pills for one catalog row (:func:`cil_digest_topics_for_rows`)."""
     return cil_digest_topics_for_rows([row])[0]
 
 
