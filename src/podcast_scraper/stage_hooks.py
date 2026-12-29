@@ -48,8 +48,9 @@ BatchFinalizedHook = Callable[[Path], None]
 #: its topic clusters), by a single-feed run's finalize (after its topic clusters) and by
 #: ``index --with-clusters``, at the corpus root. For what an owner
 #: derives from the index (the insight clusters, Common #49). Not called when the index build
-#: did not complete. Must not raise.
-CorpusIndexedHook = Callable[[Path], None]
+#: did not complete. Must not raise; returns ``False`` when its work did not complete (``None``
+#: counts as success), so the nightly chain does not skip it on the next empty delta.
+CorpusIndexedHook = Callable[[Path], Optional[bool]]
 #: ``(corpus_root, run_dir)``. End of a run, before local audio is evicted: the last moment the
 #: run's audio is on local disk. Must not raise.
 RunFinalizedHook = Callable[[str, str], None]
@@ -391,19 +392,30 @@ def batch_finalized(corpus_parent: Path) -> None:
             hook(corpus_parent)
 
 
-def corpus_indexed(corpus_root: Path) -> None:
+#: Projections outcomes after which nothing is left for a next run to build.
+_PROJECTIONS_DONE = frozenset({"published", "unchanged", "not_configured"})
+
+
+def corpus_indexed(corpus_root: Path) -> bool:
     """Run every ``corpus_indexed`` stage hook: the built-in ones, then each extension's, in
     load order; then the projections build (``db.projections.after_batch``), last, so it counts
     the grouping build an extension's hook just published (a cluster build it did not count would
     have no reach rows). The hooks must not raise; the build raises ``corpus_writer.SyncFailed``
     when it fails under ``PODCAST_CORPUS_WRITE_STRICT``, as the row writer does, and not
-    otherwise."""
+    otherwise.
+
+    Returns whether all of it succeeded (RFC-145 Decision 1): every hook returned other than
+    ``False``, and the projections build published or had nothing to do. A failed hook does not
+    stop the ones after it. The nightly chain's derive link advances the fingerprint manifest only
+    on ``True``, so a run with no change still retries what failed."""
+    ok = True
     for hooks in _all():
         for hook in hooks.corpus_indexed:
-            hook(corpus_root)
+            if hook(corpus_root) is False:
+                ok = False
     from podcast_scraper.db import projections
 
-    projections.after_batch()
+    return projections.after_batch() in _PROJECTIONS_DONE and ok
 
 
 def index_rows(
