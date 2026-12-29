@@ -41,13 +41,18 @@ def displays(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
         return VIEW
 
     monkeypatch.setattr(kg_index, "person_display", person_display)
-    monkeypatch.setattr(kg_index, "corpus_served_from_rows", lambda: False)
-    monkeypatch.setattr(kg_index, "load_json_artifact", lambda _root, rel: KGS[rel])
+    monkeypatch.setattr(
+        kg_index,
+        "served_kg_nodes",
+        lambda *, viewer: {i: KGS[rel]["nodes"] for i, rel in enumerate(KGS)},
+    )
     return calls
 
 
 def _rows() -> list[Any]:
-    return [SimpleNamespace(has_kg=True, kg_relative_path=rel, item_id=None) for rel in KGS]
+    return [
+        SimpleNamespace(has_kg=True, kg_relative_path=rel, item_id=i) for i, rel in enumerate(KGS)
+    ]
 
 
 def test_the_display_is_read_once_per_pass(tmp_path: Path, displays: list[Path]) -> None:

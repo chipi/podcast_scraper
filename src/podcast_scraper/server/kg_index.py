@@ -36,11 +36,9 @@ from typing import Any, Collection, Iterator, Literal, NamedTuple, Sequence, Typ
 
 from podcast_scraper import perf_cache
 from podcast_scraper.db import intents
-from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.identity.display import person_display, PersonDisplay
 from podcast_scraper.server.catalog_cache import cached_catalog, CATALOG_TYPE, CATALOG_TYPES
-from podcast_scraper.server.corpus_access import load_json_artifact
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
 from podcast_scraper.server.kg_view import entities_from_kg
 from podcast_scraper.server.schemas import AppEntity, AppEntityRef, AppTopic
@@ -71,26 +69,18 @@ def normalize_label(text: str) -> str:
 def iter_kg_entities(
     root: Path, rows: Sequence[CatalogEpisodeRow]
 ) -> Iterator[tuple[CatalogEpisodeRow, list[AppEntity], list[AppEntity], list[AppTopic]]]:
-    """Yield ``(row, persons, orgs, topics)`` for each episode with a readable KG artifact.
+    """Yield ``(row, persons, orgs, topics)`` for each episode with a KG.
 
-    Served from rows, each episode's nodes are its ``item_nodes`` rows (one read for the corpus,
-    :func:`served_kg_nodes`), given to the same :func:`entities_from_kg` the file path uses, so
-    the filters, labels and roles are the file path's; no file is read."""
+    Each episode's nodes are its ``item_nodes`` rows (one read for the corpus,
+    :func:`served_kg_nodes`), given to :func:`entities_from_kg`; no file is read."""
     # ``rows`` decide who sees what: the caller's catalog for its viewer. The nodes are read for
     # every served item and looked up by these rows' ids.
-    by_item = served_kg_nodes(viewer=Viewer.ADMIN) if corpus_served_from_rows() else None
+    by_item = served_kg_nodes(viewer=Viewer.ADMIN)
     people = person_display(root)
     for row in rows:
-        if not row.has_kg:
+        if not row.has_kg or row.item_id is None:
             continue
-        if by_item is not None:
-            if row.item_id is None:
-                continue
-            artifact: Any = {"nodes": by_item.get(row.item_id, [])}
-        else:
-            artifact = load_json_artifact(root, row.kg_relative_path)
-            if artifact is None:
-                continue
+        artifact: Any = {"nodes": by_item.get(row.item_id, [])}
         persons, orgs, topics = entities_from_kg(artifact, people=people)
         yield row, persons, orgs, topics
 
@@ -301,11 +291,9 @@ _E = TypeVar("_E", AppEntity, AppTopic)
 
 def _canonical_topic_org_ids() -> dict[str, str]:
     """``{written id: canonical id}`` for topics and orgs, from the rows (``intents.
-    entity_id_map``): the ledger map above covers people only, so served from rows a topic or an
+    entity_id_map``): the ledger map above covers people only, so a topic or an
     org written under a second id (22,475 ``item_nodes`` rows on the drill) was a second entity
-    on every card. ``{}`` from files, or if the rows cannot be read, as for people."""
-    if not corpus_served_from_rows():
-        return {}
+    on every card. ``{}`` if the rows cannot be read, as for people."""
     try:
         return served_entity_id_map(("org", "topic"))
     except Exception:  # noqa: BLE001 — a duplicate topic must not cost the reader their cards
@@ -315,10 +303,8 @@ def _canonical_topic_org_ids() -> dict[str, str]:
 
 def _shown_topic_org_labels() -> dict[str, str]:
     """``{written id: shown label}`` for topics and orgs (``intents.shown_labels_by_type``), so a
-    card names the canonical by its one label, not the first-seen written name. ``{}`` from
-    files, or if the rows cannot be read."""
-    if not corpus_served_from_rows():
-        return {}
+    card names the canonical by its one label, not the first-seen written name. ``{}`` if the
+    rows cannot be read."""
     try:
         return served_shown_labels(("org", "topic"))
     except Exception:  # noqa: BLE001 — a written name must not cost the reader their cards
