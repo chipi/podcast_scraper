@@ -159,7 +159,6 @@ def changed_rows() -> Iterator[dict[str, Any]]:
 def _from_rows(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, with_person_map: bool) -> Path:
     monkeypatch.setattr(kg_index, "person_display", lambda root: plain_display(Path(root)))
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
-    monkeypatch.setattr(kg_index, "load_json_artifact", _no_file)
     if with_person_map:
         # Common's entity_id_map on rows is the rows' join (Player, 2026-12-25): both reads get it.
         monkeypatch.setattr(
