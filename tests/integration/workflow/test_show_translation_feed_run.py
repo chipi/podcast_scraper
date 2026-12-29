@@ -21,8 +21,25 @@ from podcast_scraper import config, downloader, stage_hooks
 from podcast_scraper.rss.feeds_spec import RssFeedEntry
 from podcast_scraper.translation import factory
 from podcast_scraper.translation.show_texts import load_show_translation
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: F401
 
-pytestmark = [pytest.mark.integration, pytest.mark.module_workflow]
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.module_workflow,
+    pytest.mark.usefixtures("over_rows"),
+]
+
+
+@pytest.fixture(autouse=True)
+def _no_batch_finalized_hooks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The extensions' ``batch_finalized`` hooks measure the served rows (Common's quality stages
+    raise on a corpus with no GI); this test's pipeline writes none."""
+    from podcast_scraper import stage_hooks
+
+    monkeypatch.setattr(stage_hooks, "batch_finalized", lambda _parent: None)
+
 
 _spec = importlib.util.spec_from_file_location(
     "parent_conftest", Path(__file__).parent.parent.parent / "conftest.py"
@@ -120,7 +137,7 @@ def test_a_spanish_feed_run_writes_the_show_and_episode_english(
         ),
     }
 
-    def fetch(url: str, *_a: Any, **_kw: Any) -> Any:
+    def fetch(url: str, *_a: Any, **_kw: Any) -> Any:  # noqa: F811
         resp = responses.get(downloader.normalize_url(url))
         if resp is None:
             raise AssertionError(f"Unexpected HTTP request: {url}")

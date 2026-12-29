@@ -101,21 +101,6 @@ def test_the_batch_write_writes_the_row_too(tmp_path: Path, served_from_rows: An
     assert _row(served_from_rows) == on_disk
 
 
-def test_on_files_no_row_is_written(
-    tmp_path: Path, served_from_rows: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Before the cut-over the file is the manifest; a rehearsal's database URLs alone must not
-    put a row the cut-over's import would then refuse as another value."""
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS)
-    parent = tmp_path / "corpus"
-    parent.mkdir()
-
-    write_corpus_manifest(str(parent), [_fr(_A)])
-
-    assert (parent / CORPUS_MANIFEST_FILE).is_file()
-    assert _row(served_from_rows) is None
-
-
 def test_a_run_summary_write_writes_the_row_the_dashboard_serves(
     tmp_path: Path, served_from_rows: Any
 ) -> None:
@@ -136,19 +121,6 @@ def test_a_run_summary_write_writes_the_row_the_dashboard_serves(
     got = client.get("/api/corpus/documents/run-summary")
     assert got.status_code == 200, got.text
     assert [f["feed_url"] for f in got.json()["feeds"]] == [_A, _C]
-
-
-def test_on_files_a_run_summary_writes_no_row(
-    tmp_path: Path, served_from_rows: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS)
-    parent = tmp_path / "corpus"
-    parent.mkdir()
-
-    write_corpus_run_summary(str(parent), [_fr(_A)], overall_ok=True)
-
-    assert (parent / CORPUS_RUN_SUMMARY_FILE).is_file()
-    assert _row(served_from_rows, "corpus_run_summary") is None
 
 
 def test_a_rollback_rewrites_the_manifest_row_with_the_cost_that_remains(

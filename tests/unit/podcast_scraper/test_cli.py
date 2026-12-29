@@ -25,6 +25,9 @@ import pytest
 
 from podcast_scraper import cli, config
 from podcast_scraper.rss.feeds_spec import RssFeedEntry
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: F401
 
 pytestmark = [pytest.mark.unit, pytest.mark.module_cli]
 
@@ -579,7 +582,7 @@ class TestParseArgsMultiFeed440(unittest.TestCase):
         """A single feed named by ``--rss`` or a one-line ``--rss-file`` reached the single-feed
         config with no URL (it read only the positional), and the run stopped with "RSS URL is
         required" (batch 3 item 10, 2026-12-10)."""
-        url = "https://a.example/feed.xml"
+        url = "https://a.example/feed.xml"  # noqa: F811
         with tempfile.TemporaryDirectory() as out:
             path = os.path.join(out, "feeds.txt")
             with open(path, "w", encoding="utf-8") as fh:
@@ -618,6 +621,7 @@ class TestParseArgsMultiFeed440(unittest.TestCase):
                 os.unlink(fpath)
 
 
+@pytest.mark.usefixtures("over_rows")
 class TestMainMultiFeed440(unittest.TestCase):
     """cli.main multi-feed orchestration with injected pipeline (GitHub #440)."""
 
