@@ -13,6 +13,14 @@ checked against each metadata record's ``processing.processing_timestamp``. When
 token, two runs share the greatest, the processing timestamps order two runs against their tokens,
 or the latest run names two different files, the guid's order is ambiguous and nothing is chosen
 for it: no caller takes a file for an ambiguous guid. A guid with one run is not ambiguous.
+
+A latest run that names no file of its own may have reused another run's transcript: a
+re-derive records the transcript it read (``content.transcript_file_path``,
+``../run_<old>/transcripts/x.txt``, an absolute path before 2026-10-03) and downloads nothing.
+The audio that made that transcript is the file of the run holding it, taken only when that file
+is named after the same episode (a media file is ``media/<transcript stem>.<ext>``,
+``corpus_media.audio_relpath_for_transcript``): prod had a middle run's surviving file carrying
+another episode's title (batch 5 row 40).
 """
 
 from __future__ import annotations
@@ -40,6 +48,8 @@ class RunRecord:
     stamp: Optional[datetime]
     path: Optional[Path]
     payload: Any = None  # what the caller keeps per record (the episode dict of the CLI)
+    #: The transcript the record names, resolved against its run dir (it need not exist).
+    transcript: Optional[Path] = None
 
     @property
     def run_name(self) -> str:
@@ -55,11 +65,17 @@ class GuidRuns:
     orphans: List[Path] = field(default_factory=list)
     latest: Optional[RunRecord] = None
     ambiguous: str = ""
+    #: The record whose file the latest run's audio is, when the latest run names none of its own
+    #: and reused that record's run's transcript (this module's docstring).
+    transcript_owner: Optional[RunRecord] = None
 
     def latest_file(self) -> Optional[Path]:
-        """The file the latest run names, when the order is unambiguous and the file exists."""
+        """The file the latest run names, when the order is unambiguous and the file exists; or,
+        when it names none, the file of the run whose transcript it reused."""
         if self.ambiguous or self.latest is None:
             return None
+        if self.latest.path is None and self.transcript_owner is not None:
+            return self.transcript_owner.path
         return self.latest.path
 
     def other_files(self) -> List[Path]:
@@ -140,6 +156,37 @@ def _decide(item: GuidRuns) -> None:
         item.ambiguous = f"the latest run {top_name} names {len(files)} different files"
         return
     item.latest = next((r for r in by_run[top_dir] if r.path is not None), by_run[top_dir][0])
+    if item.latest.path is None:
+        item.transcript_owner = _transcript_owner(item.latest, by_run, top_dir)
+
+
+def _transcript_path(run_dir: str, value: Any) -> Optional[Path]:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        return Path(os.path.realpath(Path(run_dir) / text))
+    except OSError:
+        return None
+
+
+def _transcript_owner(
+    latest: RunRecord, by_run: Dict[str, List[RunRecord]], top_dir: str
+) -> Optional[RunRecord]:
+    """The record of another run of the guid that holds the transcript ``latest`` names and a file
+    named after it (this module's docstring), or None: none does, or two files would."""
+    if latest.transcript is None:
+        return None
+    transcript = str(latest.transcript)
+    stem = latest.transcript.stem
+    found: Dict[str, RunRecord] = {}
+    for run_dir, recs in by_run.items():
+        if run_dir == top_dir or not transcript.startswith(os.path.realpath(run_dir) + os.sep):
+            continue
+        for rec in recs:
+            if rec.path is not None and rec.path.stem == stem:
+                found[str(rec.path)] = rec
+    return next(iter(found.values())) if len(found) == 1 else None
 
 
 def index_runs(corpus_dir: str) -> Dict[str, GuidRuns]:
@@ -168,7 +215,10 @@ def index_runs(corpus_dir: str) -> Dict[str, GuidRuns]:
                 referenced.add(str(file))
             stamp = _parse_stamp((doc.get("processing") or {}).get("processing_timestamp"))
             item = out.setdefault(guid, GuidRuns(guid))
-            item.records.append(RunRecord(run_dir, stamp, file))
+            transcript = _transcript_path(
+                run_dir, (doc.get("content") or {}).get("transcript_file_path")
+            )
+            item.records.append(RunRecord(run_dir, stamp, file, transcript=transcript))
         media_root = _media_root(run_dir)
         if not media_root.is_dir():
             continue
