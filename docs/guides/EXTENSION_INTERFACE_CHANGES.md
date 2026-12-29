@@ -39,6 +39,21 @@ Dates are the commit dates on `main`.
 
 ### 2026-12-29
 
+- **The identifiers an organisation node states are now stored and join**
+  ([RFC-142](../rfc/RFC-142-identity-from-several-feeders.md), I4). No signature changes. For a
+  content type's identifiers to count:
+  - State them in `kg_extend`, on an `Organization` node with an `org:` id, as
+    `properties.identifiers`: a list of `{"scheme": "...", "value": "..."}` with no other key,
+    both non-empty strings, a scheme of at most 128 bytes and a value of at most 1,024. A node the
+    extraction already made can be given them. Persons' identifiers are not read.
+  - State an identifier only of the organisation the node names, never a parent's on a unit.
+  - Write each value the same way everywhere: nothing is normalised, so `0001` and `1`, or `CIK`
+    and `cik`, are different identifiers.
+  - Two written ids with one `(scheme, value)` are joined by the next identity build, unless a
+    keep-apart, a list, a served canonical or a second value of a scheme stands against it.
+  - An item imported before this change states nothing until it is imported again.
+  - The corpus schema gains `entity_identifier_claims` (`db upgrade`).
+
 - The identity build now applies what `Extension.identity_evidence` states
   ([RFC-142](../rfc/RFC-142-identity-from-several-feeders.md)). No signature changes. What a
   producer should expect:
