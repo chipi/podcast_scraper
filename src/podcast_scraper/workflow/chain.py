@@ -23,6 +23,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, NoReturn, Optional
 
+from podcast_scraper.obs.events import emit_event
+
 logger = logging.getLogger(__name__)
 
 CHAIN_ENV = "PODCAST_NIGHTLY_CHAIN"
@@ -230,10 +232,45 @@ def chain_exit_code(data: Dict[str, Any]) -> int:
     return 1 if pipeline_rc != 0 or index_rc != 0 else 0
 
 
+#: Each link's run event (RFC-145 §5); an alert keys on ``status`` being exactly ``failed``.
+LINK_EVENTS = {LINK_INDEX: "corpus_index.completed", LINK_DERIVE: "corpus_derive.completed"}
+
+
+def link_completed(
+    handoff: Path,
+    link: str,
+    *,
+    status: str,
+    duration_s: float,
+    error_class: Optional[str] = None,
+) -> None:
+    """Emit ``link``'s completed event: ``status`` is ``succeeded`` or ``failed``, nothing else."""
+    if status not in {"succeeded", "failed"}:
+        raise ValueError(f"chain: a link's status is succeeded or failed, not {status!r}")
+    emit_event(
+        LINK_EVENTS[link],
+        chain_id=read_handoff(handoff)["chain_id"],
+        status=status,
+        duration_s=round(duration_s, 3),
+        error_class=error_class,
+    )
+
+
 def finish(handoff: Path) -> int:
-    """End the chain: remove its directory when every step succeeded; return the exit code."""
+    """End the chain: emit ``nightly_chain.completed`` with every step, remove the directory when
+    every step succeeded, and return the exit code. Only the last link that runs calls it."""
     data = read_handoff(handoff)
     code = chain_exit_code(data)
+    emit_event(
+        "nightly_chain.completed",
+        chain_id=data["chain_id"],
+        origin=data.get("origin"),
+        exit_code=code,
+        steps=[
+            {"link": s.get("link"), "status": s.get("status"), "rc": s.get("rc")}
+            for s in data["steps"]
+        ],
+    )
     if all(s.get("status") == "succeeded" for s in data["steps"]):
         shutil.rmtree(Path(handoff).parent, ignore_errors=True)
     return code

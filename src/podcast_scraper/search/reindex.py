@@ -36,6 +36,7 @@ import logging  # noqa: E402
 import subprocess  # noqa: E402
 import sys  # noqa: E402
 import tempfile  # noqa: E402
+import time  # noqa: E402
 from pathlib import Path  # noqa: E402
 from typing import Any, Optional, Sequence  # noqa: E402
 
@@ -168,9 +169,10 @@ def _hard_exit(code: int) -> None:
 def _start_watchdog(handoff: Path, corpus_parent: str, *, rc: int, limit: float) -> Any:
     """The chain link's time limit, which ``subprocess.run(timeout=)`` was before the chain.
 
-    Logs the alerted "timed out" line, closes the index step as failed and exits ``rc`` without
-    unwinding (the build's native threads may never return). ``faulthandler`` backs it up a
-    minute later, in case the interpreter cannot run the timer's thread."""
+    Logs the alerted "timed out" line, closes the index step as failed, ends the chain and exits
+    with its code (``rc`` if that fails) without unwinding (the build's native threads may never
+    return). ``faulthandler`` backs it up a minute later, in case the interpreter cannot run the
+    timer's thread."""
     import faulthandler
     import threading
 
@@ -180,10 +182,19 @@ def _start_watchdog(handoff: Path, corpus_parent: str, *, rc: int, limit: float)
         logger.error(
             "Corpus index subprocess timed out after %.0fs; %s", limit, _rebuildable(corpus_parent)
         )
+        code = rc
         try:
             chain.end_step(handoff, chain.LINK_INDEX, status="failed", rc=rc)
+            chain.link_completed(
+                handoff,
+                chain.LINK_INDEX,
+                status="failed",
+                duration_s=limit,
+                error_class="IndexTimeout",
+            )
+            code = chain.finish(handoff)
         finally:
-            _hard_exit(rc)
+            _hard_exit(code)
 
     timer = threading.Timer(limit, expire)
     timer.daemon = True
@@ -210,6 +221,7 @@ def run_chain_link(handoff: Path) -> int:
     from podcast_scraper.search import indexer
     from podcast_scraper.workflow import chain
 
+    started = time.monotonic()
     chain.begin_step(handoff, chain.LINK_INDEX)
     data = chain.read_handoff(handoff)
     corpus = str(data["corpus_parent"])
@@ -220,15 +232,23 @@ def run_chain_link(handoff: Path) -> int:
     changed = chain.handoff_changed_paths(handoff)
     watchdog = _start_watchdog(handoff, corpus, rc=failed_rc, limit=index_timeout_seconds())
 
-    def fail(rc: int) -> int:
+    def fail(rc: int, error_class: str) -> int:
         _stop_watchdog(watchdog)
         logger.error("Corpus index subprocess exited %s; %s", rc, _rebuildable(corpus))
         chain.end_step(handoff, chain.LINK_INDEX, status="failed", rc=rc)
+        chain.link_completed(
+            handoff,
+            chain.LINK_INDEX,
+            status="failed",
+            duration_s=time.monotonic() - started,
+            error_class=error_class,
+        )
         return chain.finish(handoff)
 
     fd = indexer.hold_index_write_lock(corpus)
     if fd is None:
-        return fail(_CLI_INDEX_BUSY if from_cli else 1)
+        return fail(_CLI_INDEX_BUSY if from_cli else 1, "IndexBusy")
+    error_class = "IndexFailed"
     try:
         stats = indexer.index_corpus(
             corpus,
@@ -241,15 +261,19 @@ def run_chain_link(handoff: Path) -> int:
     except Exception as exc:  # noqa: BLE001 — a raising build is a failed build, as before
         logger.exception("corpus index: the build raised")
         errors = [str(exc)]
+        error_class = type(exc).__name__
     if errors:
         os.close(fd)
         logger.error("corpus index: %d error(s): %s", len(errors), "; ".join(errors[:5]))
-        return fail(failed_rc)
+        return fail(failed_rc, error_class)
     _stop_watchdog(watchdog)
     logger.info("reindex complete: %s", stats)
     os.set_inheritable(fd, True)
     chain.record_index_lock_fd(handoff, fd)
     chain.end_step(handoff, chain.LINK_INDEX, status="succeeded", rc=0)
+    chain.link_completed(
+        handoff, chain.LINK_INDEX, status="succeeded", duration_s=time.monotonic() - started
+    )
     try:
         chain.exec_next(handoff, chain.LINK_DERIVE)
     except chain.LeaseHeldAtExec as exc:
@@ -258,6 +282,13 @@ def run_chain_link(handoff: Path) -> int:
         os.close(fd)
         chain.begin_step(handoff, chain.LINK_DERIVE)
         chain.end_step(handoff, chain.LINK_DERIVE, status="failed", rc=1)
+        chain.link_completed(
+            handoff,
+            chain.LINK_DERIVE,
+            status="failed",
+            duration_s=0.0,
+            error_class=type(exc).__name__,
+        )
         return chain.finish(handoff)
 
 
