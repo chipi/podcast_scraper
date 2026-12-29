@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from podcast_scraper.db import enrichment_rows
 from podcast_scraper.enrichment.config_schema import EnrichmentConfigurationError
 from podcast_scraper.enrichment.executor import (
     EnrichmentExecutor,
@@ -207,15 +208,31 @@ def test_run_emits_run_started_and_completed_jsonl(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_run_single_ok_enricher_writes_envelope(tmp_path: Path) -> None:
+def _published_runs(monkeypatch: pytest.MonkeyPatch) -> dict[str, "enrichment_rows.RunOutputs"]:
+    """The run each enricher hands the publish, by enricher id."""
+    runs: dict[str, enrichment_rows.RunOutputs] = {}
+
+    def record(_root: Path, enricher_id: str, *, run: enrichment_rows.RunOutputs) -> str:
+        runs[enricher_id] = run
+        return "published"
+
+    monkeypatch.setattr(enrichment_rows, "publish_after_run", record)
+    return runs
+
+
+def test_run_single_ok_enricher_hands_its_envelope_to_the_publish(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runs = _published_runs(monkeypatch)
     enricher = _OkEnricher(_manifest("topic_cooccurrence_corpus"), records=5)
     executor = _build_executor(tmp_path, enrichers=[enricher])
     result = asyncio.run(executor.run())
     assert result.status == STATUS_OK
-    # Output envelope was written.
-    out_path = tmp_path / "enrichments" / "topic_cooccurrence_corpus.json"
-    assert out_path.is_file()
-    envelope = json.loads(out_path.read_text())
+    # The corpus dir holds no output: the envelope goes to the publish.
+    assert not (tmp_path / "enrichments" / "topic_cooccurrence_corpus.json").exists()
+    run = runs["topic_cooccurrence_corpus"]
+    assert run.writes == "topic_cooccurrence_corpus.json"
+    envelope = run.envelopes["enrichments/topic_cooccurrence_corpus.json"]
     assert envelope["derived"] is True
     assert envelope["status"] == STATUS_OK
     assert envelope["data"] == {"hello": "world"}
@@ -262,19 +279,21 @@ def _bundle(tmp_path: Path, stem: str = "0001 - ep") -> EpisodeArtifactBundle:
     )
 
 
-def test_run_episode_scope_enricher_writes_per_episode_envelopes(
-    tmp_path: Path,
+def test_run_episode_scope_enricher_hands_per_episode_envelopes_to_the_publish(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    runs = _published_runs(monkeypatch)
     enricher = _OkEnricher(_manifest("episode_x", scope=EnricherScope.EPISODE, writes="ep.json"))
     executor = _build_executor(tmp_path, enrichers=[enricher])
     bundles = [_bundle(tmp_path, stem="0001 - ep"), _bundle(tmp_path, stem="0002 - ep")]
     result = asyncio.run(executor.run(episode_bundles=bundles))
     assert result.status == STATUS_OK
-    # Both episode envelopes written.
-    out1 = tmp_path / "metadata" / "enrichments" / "0001 - ep.ep.json"
-    out2 = tmp_path / "metadata" / "enrichments" / "0002 - ep.ep.json"
-    assert out1.is_file()
-    assert out2.is_file()
+    # Both episode envelopes reach the publish, and no file is written.
+    assert set(runs["episode_x"].envelopes) == {
+        "metadata/enrichments/0001 - ep.ep.json",
+        "metadata/enrichments/0002 - ep.ep.json",
+    }
+    assert not (tmp_path / "metadata" / "enrichments").exists()
     # Both runs counted on the same EnrichmentMetrics record.
     assert result.per_enricher_metrics["episode_x"].runs_total == 2
 
@@ -442,70 +461,6 @@ def test_hard_timeout_marks_status_timeout(tmp_path: Path) -> None:
     assert m.last_run_status == "timeout"
 
 
-def test_a_slow_envelope_write_does_not_time_out_a_co_running_enricher(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The envelope's write fsyncs, and on the event loop a slow fsync held every co-running
-    enricher's ``wait_for`` past its deadline: Common CI 2026-12-21 (jobs 156727702200 and
-    156775153667) reported insight_density and insight_sentiment "hard timeout (5s)" while the
-    loop sat 4.5 s and 8.4 s in ``write_json_atomic``. Their bodies run on a worker thread
-    (``sync_enricher``): one that finished during the block still woke its task after the expired
-    deadline's callback. Here one enricher's write blocks 1.5 s while another's, with a 1 s
-    deadline, runs its short body; that one must not be reported a timeout."""
-    import threading
-    import time
-
-    from podcast_scraper.enrichment import executor as executor_mod
-    from podcast_scraper.enrichment.protocol import sync_enricher
-
-    real_write = executor_mod.write_json_atomic
-    started, writing = threading.Event(), threading.Event()
-
-    def slow_write(path, payload, **kwargs):
-        if Path(path).name.endswith("writer.json"):
-            writing.set()
-            time.sleep(1.5)
-        return real_write(path, payload, **kwargs)
-
-    monkeypatch.setattr(executor_mod, "write_json_atomic", slow_write)
-
-    class _WriterEnricher(_OkEnricher):
-        async def enrich(self, **kw) -> EnricherResult:
-            # Its write starts once the other's deadline runs.
-            while not started.is_set():
-                await asyncio.sleep(0.01)
-            return await super().enrich(**kw)
-
-    writer = _WriterEnricher(_manifest("writer", scope=EnricherScope.EPISODE, writes="writer.json"))
-
-    class _ThreadBodyEnricher:
-        manifest = EnricherManifest(
-            id="waiting",
-            version="1.0.0",
-            scope=EnricherScope.EPISODE,
-            tier=EnricherTier.DETERMINISTIC,
-            reads=[],
-            writes="waiting.json",
-            description="x",
-            expected_duration_s=1,
-        )
-
-        @staticmethod
-        def _body(**_kw: object) -> dict:
-            # Done while the write holds the loop, as the CI runs were.
-            started.set()
-            writing.wait(timeout=10)
-            return {"rows": [1]}
-
-        async def enrich(self, **kw: object) -> EnricherResult:
-            return await sync_enricher(self._body)(**kw)
-
-    executor = _build_executor(tmp_path, enrichers=[_ThreadBodyEnricher(), writer])
-    result = asyncio.run(executor.run(episode_bundles=[_bundle(tmp_path)]))
-    assert result.per_enricher_metrics["waiting"].runs_timeout == 0
-    assert result.status == STATUS_OK
-
-
 # ---------------------------------------------------------------------------
 # Cancellation via cancel_event (cooperative)
 # ---------------------------------------------------------------------------
@@ -565,84 +520,7 @@ def test_a_cancelled_run_stops_before_the_next_bundle(tmp_path: Path) -> None:
 
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(cancel_during_the_first_body())
-    assert sorted(p.name for p in tmp_path.rglob("*.sleeper.json")) == []
-
-
-def test_an_envelope_that_lands_after_its_run_is_cancelled_is_published_by_the_next_run(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A cancel of the run task while an envelope write runs on its worker thread: the thread
-    finishes and the file lands, but the run never publishes it. The next run reads the file as
-    current (its GI is unchanged) and skips the episode, so unless it publishes anyway, the rows
-    keep the build from before that file (batch 4 item 53)."""
-    import threading
-
-    from podcast_scraper.db import enrichment_rows
-    from podcast_scraper.enrichment import executor as executor_module
-
-    monkeypatch.setattr(executor_module, "corpus_served_from_rows", lambda: False)
-    monkeypatch.setattr(executor_module, "pipeline_is_configured", lambda: True)
-    published: list[str] = []
-
-    def record(_root: Path, enricher_id: str, **_kw) -> str:
-        published.append(enricher_id)
-        return "published"
-
-    monkeypatch.setattr(enrichment_rows, "publish_after_run", record)
-    real_write = executor_module.write_json_atomic
-    writing, release = threading.Event(), threading.Event()
-
-    def held_write(*a, **kw) -> None:
-        writing.set()
-        release.wait(5)
-        real_write(*a, **kw)
-
-    monkeypatch.setattr(executor_module, "write_json_atomic", held_write)
-    enricher = _OkEnricher(_manifest("writer", scope=EnricherScope.EPISODE, writes="writer.json"))
-    gi = tmp_path / "metadata" / "0001 - ep.gi.json"
-    gi.parent.mkdir(parents=True, exist_ok=True)
-    gi.write_text('{"nodes": []}', encoding="utf-8")
-    bundles = [dataclasses.replace(_bundle(tmp_path), gi_path=gi)]
-
-    async def cancel_during_the_write() -> None:
-        task = asyncio.ensure_future(
-            _build_executor(tmp_path, enrichers=[enricher]).run(episode_bundles=bundles)
-        )
-        while not writing.is_set():
-            await asyncio.sleep(0.01)
-        task.cancel()
-        release.set()
-        await task
-
-    with pytest.raises(asyncio.CancelledError):
-        asyncio.run(cancel_during_the_write())
-    landed = tmp_path / "metadata" / "enrichments" / "0001 - ep.writer.json"
-    for _ in range(500):
-        if landed.is_file():
-            break
-        threading.Event().wait(0.01)
-    assert landed.is_file() and published == []
-    assert enrichment_rows.pending(tmp_path) == {"writer"}
-    monkeypatch.setattr(executor_module, "write_json_atomic", real_write)
-    asyncio.run(_build_executor(tmp_path, enrichers=[enricher]).run(episode_bundles=bundles))
-    assert published == ["writer"]
-
-
-def test_without_a_pipeline_database_an_envelope_write_marks_nothing_pending(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """No publish could clear the mark, so none is written (batch 4 item 53)."""
-    from podcast_scraper.db import enrichment_rows
-    from podcast_scraper.enrichment import executor as executor_module
-
-    monkeypatch.setattr(executor_module, "corpus_served_from_rows", lambda: False)
-    monkeypatch.setattr(executor_module, "pipeline_is_configured", lambda: False)
-    enricher = _OkEnricher(_manifest("writer", scope=EnricherScope.EPISODE, writes="writer.json"))
-    asyncio.run(
-        _build_executor(tmp_path, enrichers=[enricher]).run(episode_bundles=[_bundle(tmp_path)])
-    )
-    assert (tmp_path / "metadata" / "enrichments" / "0001 - ep.writer.json").is_file()
-    assert not enrichment_rows.pending_path(tmp_path).exists()
+    assert not executor._payloads.get("sleeper")
 
 
 def test_operator_config_expected_duration_overrides_manifest(tmp_path: Path) -> None:

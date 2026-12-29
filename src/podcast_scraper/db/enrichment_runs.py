@@ -3,8 +3,8 @@
 One row per run: ``natural_id`` is ``enrichment_run:{run_id}``, ``summary`` the run summary
 unchanged (``enrichment.run_summary.build_run_summary``: the run's fields and ``per_enricher``),
 ``status`` its status (``ok``, ``partial``, ``failed``, ``cancelled``) and ``finished_at`` its end.
-The executor writes it beside ``enrichments/run_summary.json``; served from rows, every reader of
-that file reads the newest row instead (``enrichment.run_summary.read_run_summary``).
+The executor writes it beside ``enrichments/run_summary.json``; every reader of the last run
+reads the newest row instead (``enrichment.run_summary.read_run_summary``).
 
 The conventions of ``ingestion_runs.record_run``: ``not_configured`` with no pipeline database URL;
 a failure is logged and counted, and raised only with ``PODCAST_CORPUS_WRITE_STRICT`` set.
@@ -122,7 +122,7 @@ def _count(outcome: str) -> str:
 
 
 def newest_summary() -> Optional[dict[str, Any]]:
-    """Served from rows, the newest run's summary (``intents.newest_enrichment_run``), or None."""
+    """The newest run's summary (``intents.newest_enrichment_run``), or None."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.intents import newest_enrichment_run
 

@@ -13,6 +13,9 @@ from podcast_scraper.enrichment.run_summary import (
     RUN_SUMMARY_SCHEMA_VERSION,
     write_run_summary,
 )
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: F401
 
 
 def _populated_metrics(
@@ -148,18 +151,23 @@ def test_build_run_summary_includes_multiple_enrichers() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_write_then_read_round_trip(tmp_path: Path) -> None:
+def test_read_returns_the_newest_run_rows_summary(
+    pipeline_db: None, over_rows: None, tmp_path: Path  # noqa: F811
+) -> None:
+    from podcast_scraper.db import enrichment_runs
+
     summary = build_run_summary(
         run_id="job-1",
         parent_run_id=None,
         profile="airgapped",
         started_at="t0",
-        finished_at="t1",
+        finished_at="2026-12-01T00:00:00Z",
         duration_ms=500,
         status="ok",
         per_enricher={"x": _populated_metrics(enricher_id="x")},
     )
     write_run_summary(tmp_path, summary)
+    assert enrichment_runs.record_run(summary) == "written"
 
     payload = read_run_summary(tmp_path)
     assert payload is not None
@@ -168,13 +176,9 @@ def test_write_then_read_round_trip(tmp_path: Path) -> None:
     assert "x" in payload["per_enricher"]
 
 
-def test_read_run_summary_returns_none_when_missing(tmp_path: Path) -> None:
-    assert read_run_summary(tmp_path) is None
-
-
-def test_read_run_summary_returns_none_on_corrupt_json(tmp_path: Path) -> None:
-    (tmp_path / "enrichments").mkdir()
-    (tmp_path / "enrichments" / "run_summary.json").write_text("not valid json", encoding="utf-8")
+def test_read_run_summary_returns_none_when_no_run_has_a_row(
+    over_rows: None, tmp_path: Path  # noqa: F811
+) -> None:
     assert read_run_summary(tmp_path) is None
 
 

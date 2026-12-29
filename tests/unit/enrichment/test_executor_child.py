@@ -10,7 +10,6 @@ child's process group, and Postgres drops the child's statement once its client 
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 import subprocess
 import time
@@ -20,7 +19,7 @@ from typing import Any, Iterator
 import pytest
 from sqlalchemy import text
 
-from podcast_scraper.db import engines, settings
+from podcast_scraper.db import engines, enrichment_rows, settings
 from podcast_scraper.enrichment.executor import CHILD_APPLICATION_PREFIX, EnrichmentExecutor
 from podcast_scraper.enrichment.protocol import (
     EnricherManifest,
@@ -150,8 +149,24 @@ def _run(root: Path, probes: list[Probe], children: int, cap_s: int = 2) -> Any:
     return asyncio.run(_executor(root, probes, children, cap_s).run())
 
 
+#: What each enricher's publish was given in the test's run, by enricher id (the parent publishes
+#: a child's result).
+_PUBLISHED: dict[str, enrichment_rows.RunOutputs] = {}
+
+
+@pytest.fixture(autouse=True)
+def _held_publishes(monkeypatch: pytest.MonkeyPatch) -> None:
+    _PUBLISHED.clear()
+
+    def publish(_root: Path, enricher_id: str, *, run: enrichment_rows.RunOutputs) -> str:
+        _PUBLISHED[enricher_id] = run
+        return "published"
+
+    monkeypatch.setattr(enrichment_rows, "publish_after_run", publish)
+
+
 def _data(root: Path, eid: str) -> dict[str, Any]:
-    envelope = json.loads((root / "enrichments" / f"{eid}.json").read_text(encoding="utf-8"))
+    envelope = _PUBLISHED[eid].envelopes[f"enrichments/{eid}.json"]
     data: dict[str, Any] = envelope["data"]
     return data
 
@@ -281,7 +296,7 @@ def test_a_child_opens_no_pipeline_rw_engine(
     monkeypatch.setenv(settings.ENV_PIPELINE_RW_URL, corpus_ro)
     result = _run(tmp_path, [Probe("writer", pipeline=True)], children=1)
     assert result.per_enricher_metrics["writer"].runs_failed == 1
-    assert not (tmp_path / "enrichments" / "writer.json").exists()
+    assert "writer" not in _PUBLISHED
     assert _backends(corpus_ro, f"{CHILD_APPLICATION_PREFIX}writer") == 0
 
 
@@ -333,4 +348,4 @@ def test_a_child_that_cannot_start_fails_the_run_instead_of_running_in_process(
     monkeypatch.setattr("podcast_scraper.enrichment.executor.CHILD_PYTHON", "/nonexistent/python")
     result = _run(tmp_path, [Probe("probe")], children=1)
     assert result.per_enricher_metrics["probe"].runs_failed == 1
-    assert not (tmp_path / "enrichments" / "probe.json").exists()
+    assert "probe" not in _PUBLISHED

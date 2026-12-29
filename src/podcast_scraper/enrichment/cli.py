@@ -26,7 +26,7 @@ The CLI:
    scorer wiring and are registered by callers that supply it.
 4. For ``--re-enable``: edits health and exits (no run).
 5. Otherwise: discovers episode bundles via
-   :func:`paths.discover_episode_bundles` (latest-run-per-feed dedup)
+   :func:`paths.discover_episode_bundles` (the served items)
    and invokes ``EnrichmentExecutor.run(...)``.
 """
 

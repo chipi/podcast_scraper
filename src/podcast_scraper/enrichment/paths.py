@@ -13,14 +13,10 @@ Invariants:
 
 * Core artifacts are never in the ``enrichments/`` directory.
 * Enrichment artifacts are never outside the ``enrichments/`` directory.
-* ``discover_metadata_files`` (existing) globs ``*.metadata.json`` under
-  ``metadata/``, NOT under ``metadata/enrichments/`` — adding enrichment
-  outputs cannot accidentally surface as core artifacts.
 """
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -88,71 +84,15 @@ def enrichment_run_summary_path(corpus_root: Path) -> Path:
 
 
 def discover_episode_bundles(corpus_root: Path, *, viewer: Viewer) -> list[EpisodeArtifactBundle]:
-    """Discover every episode bundle under *corpus_root* (latest run per feed).
+    """Discover every episode bundle of the corpus's served items.
 
-    Walks the corpus using ``search.corpus_scope.discover_metadata_files`` so
-    the same safe-walk + latest-run-per-feed dedup that the indexer uses also
-    applies to enrichment. For each ``*.metadata.json``, the sibling
-    ``{stem}.gi.json`` / ``{stem}.kg.json`` / ``{stem}.bridge.json`` files
-    are attached when present; missing siblings stay ``None`` so enrichers
-    can short-circuit per their ``manifest.reads`` declaration.
+    Each bundle names the item's GI, KG and bridge documents when it has them; the rest stay
+    ``None`` so enrichers can short-circuit per their ``manifest.reads`` declaration.
 
-    Episode id resolution prefers the metadata's ``episode.guid``, then
-    ``episode_id``, then ``guid``, falling back to the filename stem.
+    Only what is served: the served items' bundles (``rows_inputs.bundles_from_rows``).
 
-    Only what is served, as the walk keeps only that (plan row 22, 0061's trace). With the corpus
-    served from rows, the served items instead (``rows_inputs.bundles_from_rows``).
-
-    ``viewer`` is whose served items the rows read keeps; files have no audience, so the files
-    walk ignores it.
+    ``viewer`` is whose served items the read keeps.
     """
-    from podcast_scraper.db.settings import corpus_served_from_rows
-    from podcast_scraper.search.corpus_scope import discover_metadata_files
+    from podcast_scraper.enrichment.rows_inputs import bundles_from_rows
 
-    if corpus_served_from_rows():
-        from podcast_scraper.enrichment.rows_inputs import bundles_from_rows
-
-        return bundles_from_rows(corpus_root, viewer=viewer)
-
-    bundles: list[EpisodeArtifactBundle] = []
-    for meta_path in discover_metadata_files(corpus_root):
-        name = meta_path.name
-        if not name.endswith(".metadata.json"):
-            continue
-        stem = name[: -len(".metadata.json")]
-        meta_dir = meta_path.parent
-        gi = meta_dir / f"{stem}.gi.json"
-        kg = meta_dir / f"{stem}.kg.json"
-        bridge = meta_dir / f"{stem}.bridge.json"
-        try:
-            payload = json.loads(meta_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            payload = {}
-        episode = payload.get("episode") if isinstance(payload, dict) else None
-        episode_id = ""
-        if isinstance(episode, dict):
-            # ``episode.episode_id`` must be in this chain, not just ``guid``. It is the key
-            # ``corpus_catalog._feed_and_episode_ids`` reads, so anything joining an enricher's
-            # per-episode rows back to the catalog — ``feed_signals._show_grounding`` pooling the
-            # Show rail's quote-backing rate is the live one — matches on it. Measured over
-            # ``tests/fixtures/**``: 102 of 135 metadata files carry ``episode_id`` and NO
-            # ``guid``, so falling back past it to the filename stem made the join miss for all
-            # of them and ``_show_grounding`` return None — indistinguishable on screen from
-            # "this show has no grounding data". Where both keys exist they are equal (0
-            # mismatches over the same 135), so preferring guid first changes nothing there.
-            episode_id = str(episode.get("guid") or episode.get("episode_id") or "")
-        if not episode_id and isinstance(payload, dict):
-            episode_id = str(payload.get("episode_id") or payload.get("guid") or "")
-        if not episode_id:
-            episode_id = stem
-        bundles.append(
-            EpisodeArtifactBundle(
-                metadata_path=meta_path,
-                gi_path=gi if gi.is_file() else None,
-                kg_path=kg if kg.is_file() else None,
-                bridge_path=bridge if bridge.is_file() else None,
-                episode_id=episode_id,
-                stem=stem,
-            )
-        )
-    return bundles
+    return bundles_from_rows(corpus_root, viewer=viewer)

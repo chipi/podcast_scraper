@@ -1,4 +1,4 @@
-"""The nightly's inputs from corpus rows (plan row 24, item 7), under ``corpus_served_from_rows``.
+"""The nightly's inputs from corpus rows (plan row 24, item 7).
 
 A bundle is a served item with a metadata path: it carries the item's id, and its GI, KG and
 bridge paths are ``None``; its ``metadata_path`` is where the files run would have read the
