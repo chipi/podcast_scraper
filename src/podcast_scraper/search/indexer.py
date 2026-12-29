@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
 import logging
 import os
 import shutil
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast, Dict, List, Mapping, Optional, Sequence, Set, Tuple
@@ -894,6 +896,7 @@ def index_corpus(
     *,
     rebuild: bool = False,
     backbone_changed_relpaths: Optional[set] = None,
+    lock_held: bool = False,
 ) -> IndexRunStats:
     """Scan episode metadata under *output_dir*, embed documents, build the LanceDB index.
 
@@ -911,12 +914,17 @@ def index_corpus(
         backbone_changed_relpaths: Corpus-root-relative metadata paths the RFC-118
             backbone delta marked changed; ``None`` when no delta was computed.
             Observational — drives the drift stat, not the skip decision.
+        lock_held: The caller already holds the index write lock
+            (:func:`hold_index_write_lock`, the nightly chain's index link). A second lock on
+            it would wait for the caller itself.
 
     Returns:
         Aggregate run statistics (non-fatal errors are listed in ``errors``).
     """
     stats = IndexRunStats()
     out = Path(output_dir)
+    if lock_held:
+        return _index_corpus_locked(out, cfg, stats, rebuild, backbone_changed_relpaths)
     # ONE WRITER AT A TIME. A pipeline run's post-run update (a subprocess) and the API's
     # POST /api/index/rebuild (a thread in another process) both write this index, and nothing
     # stopped them overlapping — the API's rebuild gate is per-process. Each now waits for the
@@ -960,6 +968,39 @@ def _index_write_lock(out: Path) -> FileLock:
     search_dir = out / "search"
     search_dir.mkdir(parents=True, exist_ok=True)
     return FileLock(str(search_dir / ".index-write.lock"))
+
+
+def hold_index_write_lock(output_dir: str, *, wait: Optional[float] = None) -> Optional[int]:
+    """Take the index write lock on a descriptor of its own; return it, or None on a give-up.
+
+    The same ``flock`` as :func:`_index_write_lock`'s, so each excludes the other, but held by a
+    bare descriptor: the nightly chain's index link keeps it across the exec to the derive link
+    (RFC-145 §3), and a ``FileLock`` is released by filelock's ``atexit`` handler, which the exec
+    runs. The descriptor is not inheritable; the caller closes it to release the lock. Waits up
+    to ``wait`` seconds (default ``PODCAST_INDEX_LOCK_WAIT_SECONDS``)."""
+    search_dir = Path(output_dir) / "search"
+    search_dir.mkdir(parents=True, exist_ok=True)
+    path = search_dir / ".index-write.lock"
+    limit = _index_lock_wait_seconds() if wait is None else wait
+    deadline = time.monotonic() + limit
+    fd = os.open(str(path), os.O_RDWR | os.O_CREAT, 0o644)
+    waiting = False
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd
+        except BlockingIOError:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                os.close(fd)
+                logger.warning("index: gave up after %.0fs waiting for %s", limit, path)
+                return None
+            if not waiting:
+                logger.info(
+                    "index: another index update holds %s; waiting up to %.0fs", path, limit
+                )
+                waiting = True
+            time.sleep(min(1.0, left))
 
 
 def _index_corpus_locked(

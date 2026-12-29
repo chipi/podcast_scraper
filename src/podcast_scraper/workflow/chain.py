@@ -205,6 +205,11 @@ def end_step(handoff: Path, link: str, *, status: str, rc: int) -> None:
     _write_json(Path(handoff), data)
 
 
+def record_index_lock_fd(handoff: Path, fd: int) -> None:
+    """Record the inherited descriptor that holds the index write lock, for the derive link."""
+    _update(handoff, index_lock_fd=int(fd))
+
+
 def _step(data: Dict[str, Any], link: str) -> Optional[Dict[str, Any]]:
     found = [s for s in data.get("steps", []) if s.get("link") == link]
     return found[-1] if found else None

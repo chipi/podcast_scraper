@@ -37,7 +37,7 @@ import subprocess  # noqa: E402
 import sys  # noqa: E402
 import tempfile  # noqa: E402
 from pathlib import Path  # noqa: E402
-from typing import Optional, Sequence  # noqa: E402
+from typing import Any, Optional, Sequence  # noqa: E402
 
 from podcast_scraper import config  # noqa: E402
 
@@ -152,6 +152,115 @@ def run_index_in_subprocess(
     return True
 
 
+#: ``cli index``'s codes, which a queued index job's ``error_reason`` is read from (RFC-145 §5).
+_CLI_INDEX_BUSY = 5
+_CLI_INDEX_FAILED = 6
+
+
+def _rebuildable(corpus_parent: str) -> str:
+    return f"corpus is rebuildable via `python -m podcast_scraper.search.reindex {corpus_parent}`"
+
+
+def _hard_exit(code: int) -> None:
+    os._exit(code)
+
+
+def _start_watchdog(handoff: Path, corpus_parent: str, *, rc: int, limit: float) -> Any:
+    """The chain link's time limit, which ``subprocess.run(timeout=)`` was before the chain.
+
+    Logs the alerted "timed out" line, closes the index step as failed and exits ``rc`` without
+    unwinding (the build's native threads may never return). ``faulthandler`` backs it up a
+    minute later, in case the interpreter cannot run the timer's thread."""
+    import faulthandler
+    import threading
+
+    from podcast_scraper.workflow import chain
+
+    def expire() -> None:
+        logger.error(
+            "Corpus index subprocess timed out after %.0fs; %s", limit, _rebuildable(corpus_parent)
+        )
+        try:
+            chain.end_step(handoff, chain.LINK_INDEX, status="failed", rc=rc)
+        finally:
+            _hard_exit(rc)
+
+    timer = threading.Timer(limit, expire)
+    timer.daemon = True
+    timer.start()
+    faulthandler.dump_traceback_later(limit + 60, exit=True)
+    return timer
+
+
+def _stop_watchdog(timer: Any) -> None:
+    import faulthandler
+
+    timer.cancel()
+    faulthandler.cancel_dump_traceback_later()
+
+
+def run_chain_link(handoff: Path) -> int:
+    """The nightly chain's index link (RFC-145 §3): build the index, then exec the derive link.
+
+    Takes the index write lock on a descriptor of its own and hands it, inheritable, to the
+    derive link, so no other writer runs between the two. On a failure (a lock give-up, a failed
+    or raising build) it logs the line the prod alert matches, closes its step as failed with the
+    chain's code (``cli index``'s 5 or 6 when the chain started there, else 1), releases the lock
+    and ends the chain. Returns only when the chain ends here."""
+    from podcast_scraper.search import indexer
+    from podcast_scraper.workflow import chain
+
+    chain.begin_step(handoff, chain.LINK_INDEX)
+    data = chain.read_handoff(handoff)
+    corpus = str(data["corpus_parent"])
+    from_cli = data.get("origin") == chain.ORIGIN_INDEX_CLI
+    failed_rc = _CLI_INDEX_FAILED if from_cli else 1
+    cfg = config.Config.model_validate(chain.handoff_config(handoff))
+    cfg = cfg.model_copy(update={"output_dir": corpus, "skip_auto_vector_index": False})
+    changed = chain.handoff_changed_paths(handoff)
+    watchdog = _start_watchdog(handoff, corpus, rc=failed_rc, limit=index_timeout_seconds())
+
+    def fail(rc: int) -> int:
+        _stop_watchdog(watchdog)
+        logger.error("Corpus index subprocess exited %s; %s", rc, _rebuildable(corpus))
+        chain.end_step(handoff, chain.LINK_INDEX, status="failed", rc=rc)
+        return chain.finish(handoff)
+
+    fd = indexer.hold_index_write_lock(corpus)
+    if fd is None:
+        return fail(_CLI_INDEX_BUSY if from_cli else 1)
+    try:
+        stats = indexer.index_corpus(
+            corpus,
+            cfg,
+            rebuild=bool(data.get("rebuild")),
+            backbone_changed_relpaths=set(changed) if changed is not None else None,
+            lock_held=True,
+        )
+        errors = list(stats.errors)
+    except Exception as exc:  # noqa: BLE001 — a raising build is a failed build, as before
+        logger.exception("corpus index: the build raised")
+        errors = [str(exc)]
+    if errors:
+        os.close(fd)
+        logger.error("corpus index: %d error(s): %s", len(errors), "; ".join(errors[:5]))
+        return fail(failed_rc)
+    _stop_watchdog(watchdog)
+    logger.info("reindex complete: %s", stats)
+    os.set_inheritable(fd, True)
+    chain.record_index_lock_fd(handoff, fd)
+    chain.end_step(handoff, chain.LINK_INDEX, status="succeeded", rc=0)
+    try:
+        chain.exec_next(handoff, chain.LINK_DERIVE)
+    except chain.LeaseHeldAtExec as exc:
+        # The index is built; the derivations wait for the next run, whose delta still holds them.
+        logger.error("chain: derive link not started: %s", exc)
+        os.close(fd)
+        chain.begin_step(handoff, chain.LINK_DERIVE)
+        chain.end_step(handoff, chain.LINK_DERIVE, status="failed", rc=1)
+        return chain.finish(handoff)
+
+
 def _load_cfg(args: argparse.Namespace) -> "config.Config":
     if args.config_json:
         data = json.loads(Path(args.config_json).read_text(encoding="utf-8"))
@@ -167,7 +276,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         prog="podcast_scraper.search.reindex",
         description="Rebuild a corpus's LanceDB search index from on-disk episode metadata.",
     )
-    parser.add_argument("corpus", help="Corpus directory (the parent that holds feeds/).")
+    parser.add_argument(
+        "corpus", nargs="?", help="Corpus directory (the parent that holds feeds/)."
+    )
+    parser.add_argument(
+        "--chain",
+        help="Run as the nightly chain's index link from this handoff file (RFC-145); every "
+        "other argument comes from the handoff.",
+    )
     parser.add_argument("--config", help="Profile/config YAML or JSON (for standalone use).")
     parser.add_argument(
         "--config-json", help="Path to a serialized Config JSON (used by the pipeline)."
@@ -181,6 +297,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "marked changed (written by run_index_in_subprocess).",
     )
     args = parser.parse_args(argv)
+    if args.chain:
+        return run_chain_link(Path(args.chain))
+    if not args.corpus:
+        parser.error("the corpus directory is required without --chain")
 
     cfg = _load_cfg(args)
     # Standalone --config gives a profile with no corpus binding; force it onto this corpus and
