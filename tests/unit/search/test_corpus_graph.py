@@ -7,11 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from podcast_scraper.search.corpus_graph import (
-    clear_corpus_graph_cache,
-    CorpusGraph,
-    get_corpus_graph,
-)
+from podcast_scraper.search.corpus_graph import CorpusGraph
+from tests._corpus_graph import build_corpus_graph
 
 pytestmark = pytest.mark.unit
 
@@ -79,18 +76,11 @@ def _write_corpus(tmp_path: Path, gi=_GI, kg=_KG) -> Path:
     return tmp_path
 
 
-@pytest.fixture(autouse=True)
-def _clear_cache():
-    clear_corpus_graph_cache()
-    yield
-    clear_corpus_graph_cache()
-
-
 # --- cross-layer join ----------------------------------------------------------
 
 
 def test_layer_prefixed_id_canonicalizes(tmp_path):
-    g = CorpusGraph.build(_write_corpus(tmp_path))
+    g = build_corpus_graph(_write_corpus(tmp_path))
     assert g.get_node("topic:ai") is not None
     assert g.get_node("kg:topic:ai") is None  # canonicalized into topic:ai
 
@@ -99,14 +89,14 @@ def test_layer_prefixed_id_canonicalizes(tmp_path):
 
 
 def test_bfs_respects_max_hops(tmp_path):
-    g = CorpusGraph.build(_write_corpus(tmp_path))
+    g = build_corpus_graph(_write_corpus(tmp_path))
     dist = g.bfs("person:alice", max_hops=1)
     assert "insight:i1" not in dist  # 2 hops away
     assert "episode:e1" in dist and dist["episode:e1"] == 1
 
 
 def test_bfs_unknown_start_returns_empty(tmp_path):
-    g = CorpusGraph.build(_write_corpus(tmp_path))
+    g = build_corpus_graph(_write_corpus(tmp_path))
     assert g.bfs("person:nobody") == {}
 
 
@@ -114,27 +104,15 @@ def test_bfs_unknown_start_returns_empty(tmp_path):
 
 
 def test_empty_corpus_builds_empty_graph(tmp_path):
-    g = CorpusGraph.build(tmp_path)
+    g = build_corpus_graph(tmp_path)
     assert len(g) == 0
     assert g.neighbors("anything") == []
-
-
-# --- cache ---------------------------------------------------------------------
-
-
-def test_get_corpus_graph_caches(tmp_path):
-    _write_corpus(tmp_path)
-    g1 = get_corpus_graph(tmp_path)
-    g2 = get_corpus_graph(tmp_path)
-    assert g1 is g2
-    clear_corpus_graph_cache()
-    assert get_corpus_graph(tmp_path) is not g1
 
 
 def test_build_from_real_fixture_corpus():
     from tests._fixtures import fixtures_dir
 
-    g = CorpusGraph.build(fixtures_dir("viewer-validation-corpus"))
+    g = build_corpus_graph(fixtures_dir("viewer-validation-corpus"))
     assert len(g) > 0
 
 
@@ -145,48 +123,35 @@ def test_build_from_real_fixture_corpus():
 
 
 def test_typed_neighbors_unknown_returns_empty(tmp_path):
-    g = CorpusGraph.build(_write_corpus(tmp_path))
+    g = build_corpus_graph(_write_corpus(tmp_path))
     assert g.typed_neighbors("person:nobody", "STATES") == []
     assert g.typed_neighbors("insight:i1", "NO_SUCH_TYPE") == []
 
 
-def _graph_with_layer(tmp_path, monkeypatch, layer):
-    """The corpus graph with an extension's graph layer (the GI hook, Common's) yielding
-    ``layer``; the KG file names no show, so the layer holds the episode's only show link."""
-    import dataclasses
-
-    from podcast_scraper import builtin_read_hooks
-    from podcast_scraper.extensions import Extension, use_extensions
-    from podcast_scraper.read_hooks import ReadHooks
-
-    monkeypatch.setattr(
-        builtin_read_hooks,
-        "BUILTIN",
-        dataclasses.replace(builtin_read_hooks.BUILTIN, graph_artifacts=None),
-    )
+def _graph_with_layer(tmp_path, layer):
+    """The corpus graph with a GI layer yielding ``layer``; the KG file names no show, so the
+    layer holds the episode's only show link."""
     (tmp_path / "ep1.kg.json").write_text(json.dumps(_KG))
-    hooks = ReadHooks(name="ext", graph_artifacts=lambda *_a, **_k: [("gi", layer)])
-    with use_extensions([Extension(name="ext", read_hooks=hooks)]):
-        return CorpusGraph.build(tmp_path)
+    return build_corpus_graph(tmp_path, gi=[("gi", layer)])
 
 
-def test_a_gi_3_1_layers_item_edge_is_read_as_has_item(tmp_path, monkeypatch):
+def test_a_gi_3_1_layers_item_edge_is_read_as_has_item(tmp_path):
     """A GI 3.1 file names the show-to-episode edge HAS_EPISODE; the graph reads it by GI 4.0
     and KG 3.0's HAS_ITEM (batch 4 item 70), so the episode keeps its show."""
     layer = json.loads(json.dumps(_GI))
-    g = _graph_with_layer(tmp_path, monkeypatch, layer)
+    g = _graph_with_layer(tmp_path, layer)
     assert g.typed_neighbors("episode:e1", "HAS_ITEM") == ["podcast:show1"]
     assert g.typed_neighbors("episode:e1", "HAS_EPISODE") == []
     assert layer == _GI
 
 
-def test_a_gi_4_0_layers_item_edge_is_kept(tmp_path, monkeypatch):
+def test_a_gi_4_0_layers_item_edge_is_kept(tmp_path):
     layer = json.loads(json.dumps(_GI))
     layer["schema_version"] = "4.0"
     for edge in layer["edges"]:
         if edge["type"] == "HAS_EPISODE":
             edge["type"] = "HAS_ITEM"
-    g = _graph_with_layer(tmp_path, monkeypatch, layer)
+    g = _graph_with_layer(tmp_path, layer)
     assert g.typed_neighbors("episode:e1", "HAS_ITEM") == ["podcast:show1"]
 
 
@@ -217,7 +182,7 @@ def _write_variant_corpus(tmp_path):
 
 def test_identity_map_collapses_variant_nodes(tmp_path):
     corpus = _write_variant_corpus(tmp_path)
-    g = CorpusGraph.build(corpus, identity_map={"org:cargil": "org:cargill"})
+    g = build_corpus_graph(corpus, identity_map={"org:cargil": "org:cargill"})
     # Variant collapsed: it has no node of its own; looked up, it is the canonical's node.
     assert "org:cargil" not in g.nodes_by_type(g.get_node("org:cargill").type)
     assert g.get_node("org:cargil").id == "org:cargill"
@@ -230,7 +195,7 @@ def test_a_joined_member_id_finds_the_groups_node_everywhere(tmp_path):
     """Prod 2026-11-08: `resolve_entity` returned a ledger member id, and every graph tool then
     answered "not in corpus", because the graph holds only canonical ids and looked the member
     up as given."""
-    g = CorpusGraph.build(
+    g = build_corpus_graph(
         _write_variant_corpus(tmp_path), identity_map={"org:cargil": "org:cargill"}
     )
     assert set(g.neighbors("org:cargil")) == set(g.neighbors("org:cargill"))
@@ -242,7 +207,7 @@ def test_a_joined_member_id_finds_the_groups_node_everywhere(tmp_path):
 
 
 def test_no_identity_map_keeps_variants_separate(tmp_path):
-    g = CorpusGraph.build(_write_variant_corpus(tmp_path))
+    g = build_corpus_graph(_write_variant_corpus(tmp_path))
     assert g.get_node("org:cargil") is not None
     assert g.get_node("org:cargill") is not None
 
@@ -357,9 +322,9 @@ def test_reconcile_is_noop_without_flag(tmp_path):
             )
         )
     )
-    plain = CorpusGraph.build(corpus)
+    plain = build_corpus_graph(corpus)
     assert plain.get_node("person:speaker-03") is not None  # untouched by default
-    reconciled = CorpusGraph.build(corpus, reconcile_hosts=True)
+    reconciled = build_corpus_graph(corpus, reconcile_hosts=True)
     assert reconciled.get_node("person:speaker-03") is None  # opt-in merges
 
 

@@ -26,11 +26,9 @@ Consumer: RFC-091 `KGProximitySearch` (separate module, builds on `bfs()`).
 from __future__ import annotations
 
 import logging
-import threading
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any, Dict, Iterator, List, Mapping, Optional, Set, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
 from .. import read_hooks
 from ..graph_id_utils import (
@@ -415,62 +413,6 @@ class CorpusGraph:
                 seen_edges.add(key)
                 self._add_edge(cf, ct, etype)
 
-    @classmethod
-    def build(
-        cls,
-        corpus_dir: Path | str,
-        *,
-        validate: bool = False,
-        derive_speaker_links: bool = False,
-        reconcile_hosts: bool = False,
-        identity_map: Optional[Dict[str, str]] = None,
-        people: Optional[Any] = None,
-        topic_spellings: Optional[Mapping[str, Tuple[str, str]]] = None,
-    ) -> "CorpusGraph":
-        """Build the unified graph from all GI + KG artifacts under *corpus_dir*.
-
-        When ``derive_speaker_links`` is True, add 1-hop ``person ↔ insight``
-        shortcuts (see ``_derive_speaker_links``). Off by default so the graph is
-        a faithful union of the artifacts; RFC-091's proximity layer opts in.
-
-        When ``reconcile_hosts`` is True, name recurring network-feed hosts across a
-        show's episodes (see ``_reconcile_feed_hosts``, #1056). Off by default; the
-        exploration/relational surfaces opt in.
-
-        ``identity_map`` (#852) is an optional ``variant_id → canonical_id`` map
-        (e.g. from entity canonicalization) applied at ingest so cross-episode
-        spelling variants collapse to one node.
-
-        ``topic_spellings`` (``{topic id: (label, slug)}``) is how a topic its items spell
-        differently is shown; served from rows it defaults to the entities rows'
-        (``artifacts_from_rows.topic_spellings_from_rows``). The files hold no such row, so there a
-        topic keeps the last item's spelling unless it is given.
-        """
-        corpus_dir = Path(corpus_dir)
-        graph = cls(identity_map=identity_map, people=people)
-        # KG first, then GI: GI payloads win on overlap (see _upsert_node).
-        for data in _kg_artifacts(corpus_dir, validate=validate):
-            graph._ingest(data, "kg")
-        for source, data in read_hooks.graph_artifacts(corpus_dir, validate=validate):
-            graph._ingest(data, source)
-        if derive_speaker_links:
-            graph._derive_speaker_links()
-        if reconcile_hosts:
-            graph._reconcile_feed_hosts()
-        if topic_spellings is None:
-            topic_spellings = _topic_spellings_from_rows()
-        graph._spell_topics(topic_spellings)
-        graph._spell_people()  # after any merge, so it sees the final ids
-        from ..utils.memory import release_freed_memory
-
-        release_freed_memory()
-        logger.debug(
-            "Built corpus graph: %d nodes, %d adjacency entries",
-            len(graph._nodes),
-            len(graph._adj),
-        )
-        return graph
-
     # --- access ----------------------------------------------------------------
     #
     # Every lookup takes an id through the identity map first. The graph holds only canonical ids,
@@ -546,119 +488,10 @@ class CorpusGraph:
         return len(self._nodes)
 
 
-# Process-level cache (mirrors providers/ml/embedding_loader.py): graphs are
-# expensive to build and reused across searches. Keyed by resolved corpus path.
-_corpus_graphs: Dict[tuple[str, bool, bool, bool, float], CorpusGraph] = {}
-_corpus_graphs_lock = threading.Lock()
-
-
 def _topic_spellings_from_rows() -> Dict[str, Tuple[str, str]]:
-    """Served from rows, the entities rows' spelling of each topic its items spell differently;
-    from the files, none."""
-    from ..db.settings import corpus_served_from_rows
-
-    if not corpus_served_from_rows():
-        return {}
+    """The entities rows' spelling of each topic its items spell differently."""
     from ..db.artifacts_from_rows import topic_spellings_from_rows
     from ..db.engines import corpus_ro_engine, read_connection
 
     with read_connection(corpus_ro_engine()) as conn:
         return topic_spellings_from_rows(conn)
-
-
-def _kg_artifacts(corpus_dir: Path, *, validate: bool) -> Iterator[Dict[str, Any]]:
-    """Each served item's KG artifact: from the files, the newest run's per episode, matching the
-    catalog's membership rule (a superseded run must not shape the graph the API serves); served
-    from rows, the catalog's items rebuilt from rows."""
-    from ..db.settings import corpus_served_from_rows
-
-    if corpus_served_from_rows():
-        from ..db.artifacts_from_rows import kg_artifacts_from_rows
-        from ..db.engines import corpus_ro_engine, read_connection
-        from ..db.viewer import Viewer
-        from ..server.catalog_cache import cached_catalog
-
-        # The corpus graph is one cached answer for everyone (RFC-138 §4): the public view.
-        item_ids = [
-            r.item_id
-            for r in cached_catalog(corpus_dir, viewer=Viewer.PUBLIC)
-            if r.item_id is not None
-        ]
-        with read_connection(corpus_ro_engine()) as conn:
-            built = kg_artifacts_from_rows(conn, item_ids)
-        yield from (built[i] for i in item_ids if i in built)
-        return
-    from ..kg.corpus import (
-        iter_kg_artifacts,
-        newest_run_artifact_paths,
-        scan_kg_artifact_paths,
-    )
-
-    paths = newest_run_artifact_paths(corpus_dir, scan_kg_artifact_paths(corpus_dir), ".kg.json")
-    for _path, data in iter_kg_artifacts(paths, validate=validate):
-        yield data
-
-
-def get_corpus_graph(
-    corpus_dir: Path | str,
-    *,
-    validate: bool = False,
-    derive_speaker_links: bool = False,
-    reconcile_hosts: bool = False,
-    canonicalize_entities: bool = True,
-) -> CorpusGraph:
-    """Return the cached cross-layer graph for *corpus_dir*, building it once.
-
-    ``canonicalize_entities`` (default True — the production path) builds the
-    cross-episode entity canonical map (#852) from the corpus and applies it so
-    spelling variants (a first name and its variant spelling) collapse to one node. The map is
-    derived deterministically from ``corpus_dir``, so it stays out of the cache key.
-    Pass False for a faithful artifact union.
-
-    ``reconcile_hosts`` (#1056) names recurring network-feed hosts across a show's
-    episodes; the exploration/relational surfaces opt in.
-    """
-    # The corpus token is PART OF THE KEY. Without it this graph was built once per process and
-    # never rebuilt — not after a corpus migration, not after a re-enrich, not after an ingest
-    # (#2065 advisor S6) — and `clear_corpus_graph_cache` has no callers under `src/`, so nothing
-    # was going to clear it either. Same token as every other corpus-derived cache so they
-    # invalidate together; `reconcile_hosts` demotes hosts at SERVE time, so a stale graph here
-    # disagrees with kg.json about who hosted with nothing to indicate why.
-    from podcast_scraper import perf_cache
-
-    _root = str(Path(corpus_dir).resolve())
-    key = (
-        _root,
-        derive_speaker_links,
-        reconcile_hosts,
-        canonicalize_entities,
-        perf_cache.corpus_mtime(_root),
-    )
-    with _corpus_graphs_lock:
-        if key not in _corpus_graphs:
-            # Drop stale generations so a long-lived process does not accumulate one graph per
-            # ingest — these are large.
-            for stale in [k for k in _corpus_graphs if k[0] == _root and k[4] != key[4]]:
-                _corpus_graphs.pop(stale, None)
-            identity_map: Optional[Dict[str, str]] = None
-            people = None
-            if canonicalize_entities:
-                from ..identity.display import person_display
-
-                identity_map = read_hooks.entity_id_map(corpus_dir)
-                people = person_display(corpus_dir)
-            _corpus_graphs[key] = CorpusGraph.build(
-                corpus_dir,
-                validate=validate,
-                derive_speaker_links=derive_speaker_links,
-                reconcile_hosts=reconcile_hosts,
-                identity_map=identity_map,
-                people=people,
-            )
-        return _corpus_graphs[key]
-
-
-def clear_corpus_graph_cache() -> None:
-    """Clear the process cache (tests / after corpus re-index)."""
-    with _corpus_graphs_lock:
-        _corpus_graphs.clear()

@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from podcast_scraper.search.corpus_graph import CorpusGraph
+from tests._corpus_graph import build_corpus_graph
 
 pytestmark = pytest.mark.integration
 
@@ -35,6 +35,6 @@ def _repo_fixture() -> Path:
 def test_reconciliation_is_safe_on_real_fixture() -> None:
     # Reconciliation must never crash or empty a real corpus; node count is stable
     # (this fixture has no network-feed unnamed-host pattern to merge).
-    plain = CorpusGraph.build(_repo_fixture(), derive_speaker_links=True)
-    reconciled = CorpusGraph.build(_repo_fixture(), derive_speaker_links=True, reconcile_hosts=True)
+    plain = build_corpus_graph(_repo_fixture(), derive_speaker_links=True)
+    reconciled = build_corpus_graph(_repo_fixture(), derive_speaker_links=True, reconcile_hosts=True)
     assert len(reconciled) == len(plain)  # nothing to merge here → identical

@@ -31,6 +31,9 @@ def token(monkeypatch: pytest.MonkeyPatch) -> Iterator[List[float]]:
     perf_cache.clear()
     now = [1.0]
     monkeypatch.setattr(perf_cache, "corpus_mtime", lambda root: now[0])
+    # The audience rule on a stale serve is perf_cache's own (test_perf_cache); here only the
+    # single-flight and the held facts are under test.
+    monkeypatch.setattr(perf_cache, "_hidden_now", lambda: None)
     yield now
     perf_cache.wait_for_rebuilds(5)
     perf_cache.clear()

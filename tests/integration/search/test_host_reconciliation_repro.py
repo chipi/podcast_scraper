@@ -5,7 +5,7 @@ the fix. This builds a corpus *on disk* in the shape that surfaced the bug on pr
 a network-authored show (feed author is the org, so the per-episode roster can't name the
 host) where one episode happens to name the host but a sibling episode
 leaves the same recurring voice as a bare ``SPEAKER_03`` — and exercises the **real**
-``CorpusGraph`` artifact-load path (not a hand-built graph), asserting both the bug
+``CorpusGraph`` ingest path over artifact files (not a hand-built graph), asserting both the bug
 (without reconciliation the voice is anonymous and disconnected) and the fix (with it the
 voice is named across the show). It also walks the relational ``co_speakers`` surface an
 agent/viewer hits, so the regression is guarded where humans see it.
@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from podcast_scraper.search import relational_queries as rq
-from podcast_scraper.search.corpus_graph import CorpusGraph
+from tests._corpus_graph import build_corpus_graph
 
 pytestmark = pytest.mark.integration
 
@@ -92,7 +92,7 @@ def _network_feed_corpus(tmp_path: Path) -> Path:
 def test_network_feed_host_is_anonymous_without_reconciliation(tmp_path: Path) -> None:
     # The bug: the third episode's host is a disconnected SPEAKER_03; the named host
     # never reaches that episode, so connectivity over it is anonymous.
-    graph = CorpusGraph.build(_network_feed_corpus(tmp_path), derive_speaker_links=True)
+    graph = build_corpus_graph(_network_feed_corpus(tmp_path), derive_speaker_links=True)
     assert graph.get_node("person:speaker-03") is not None
     assert "episode:u3" not in graph.neighbors("person:katie-martin")
 
@@ -101,7 +101,7 @@ def test_network_feed_host_named_across_show_with_reconciliation(tmp_path: Path)
     # The fix: feed-anchored reconciliation folds the SPEAKER_03 voice into the host, so she
     # is named across all three episodes and the relational surface an agent/viewer hits
     # (co_speakers) reaches the guest from the previously-anonymous episode.
-    graph = CorpusGraph.build(
+    graph = build_corpus_graph(
         _network_feed_corpus(tmp_path), derive_speaker_links=True, reconcile_hosts=True
     )
     assert graph.get_node("person:speaker-03") is None  # merged away
@@ -163,7 +163,7 @@ def test_voice_match_demotes_speechless_metadata_host(tmp_path: Path) -> None:
     noise like 'Twitter') is demoted to 'mentioned'; the real speaking host is kept."""
     for eid in ("u1", "u2"):
         (tmp_path / f"{eid}.kg.json").write_text(json.dumps(_kg_with_noise_host(eid)))
-    graph = CorpusGraph.build(tmp_path, derive_speaker_links=True, reconcile_hosts=True)
+    graph = build_corpus_graph(tmp_path, derive_speaker_links=True, reconcile_hosts=True)
     katie = graph.get_node("person:katie-martin")
     twitter = graph.get_node("person:twitter")
     assert katie is not None and katie.payload.get("role") == "host"  # speaks → kept
@@ -175,6 +175,6 @@ def test_voice_match_off_without_reconciliation(tmp_path: Path) -> None:
     part of the opt-in reconcile pass, not the raw graph."""
     for eid in ("u1", "u2"):
         (tmp_path / f"{eid}.kg.json").write_text(json.dumps(_kg_with_noise_host(eid)))
-    graph = CorpusGraph.build(tmp_path, derive_speaker_links=True)
+    graph = build_corpus_graph(tmp_path, derive_speaker_links=True)
     twitter = graph.get_node("person:twitter")
     assert twitter is not None and twitter.payload.get("role") == "host"  # untouched
