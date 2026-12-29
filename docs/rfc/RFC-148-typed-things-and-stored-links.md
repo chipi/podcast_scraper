@@ -1,0 +1,454 @@
+# RFC-148: Typed things and stored links
+
+- **Status**: Draft
+- **Date**: 2026-12-29
+- **Authors**: Marko Dragoljevic
+- **Stakeholders**: the operator (author of RFC-141; decides the changes to accepted decisions);
+  database (tables, grants, the migration and its downgrade); public (the code)
+- **Related ADRs**:
+  - [ADR-101](../adr/ADR-101-drop-legacy-kg-gi-shape.md),
+    [ADR-104](../adr/ADR-104-enrichment-layer-boundary-vs-kg-direct.md),
+    [ADR-156](../adr/ADR-156-topics-come-only-from-the-extractor.md),
+    [ADR-181](../adr/ADR-181-a-content-types-own-fields.md),
+    [ADR-183](../adr/ADR-183-the-graph-api.md),
+    [ADR-184](../adr/ADR-184-the-corpus-schema-and-its-histories.md),
+    [ADR-185](../adr/ADR-185-an-entity-is-source-agnostic.md),
+    [ADR-186](../adr/ADR-186-cross-corpus-identity-is-one-build.md),
+    [ADR-187](../adr/ADR-187-joins-across-scopes-are-reviewed.md),
+    [ADR-190](../adr/ADR-190-a-content-type-declares-its-documents.md)
+- **Related RFCs**:
+  - [RFC-141](RFC-141-non-text-content-types.md): the dataset registry this RFC builds and extends
+  - [RFC-146](RFC-146-identity-from-several-feeders.md): identifiers and reviewed joins
+  - [RFC-139](RFC-139-every-entity-every-source.md): one entity model
+
+## Abstract
+
+- **What:** a registry in which the platform and its modules declare types of things and links; tables
+  that store a link between two things; and, on every statement of a link, where it comes from.
+- **Why:** the graph can say who and what a document is about. It cannot keep "A depends on B", so no
+  question that needs a link between two things can be asked.
+- **How:** types are declared in code, as content types are. One row holds a link; a separate row holds
+  each statement of it, in a table per origin. A corpus that declares nothing behaves as today.
+
+This RFC is the ground only. It does not extract typed things from text, read STIX, match names or
+infer anything. Each of those gets its own RFC and builds on this one.
+
+## Terms
+
+- **Thing:** an entity: a row of `entities`.
+- **Kind:** the registered type of a thing, for example `event`. Finer than `entities.type`, which stays
+  `person`, `org`, `topic` or `object`.
+- **Link:** a typed, directed relation from one thing to another.
+- **Statement:** one source saying that a link holds. A link has one or more.
+- **Origin:** what kind of source a statement is: `extracted`, `reference` or `inferred`.
+- **Release:** one published state of a dataset, as loaded.
+
+## Problem statement
+
+1. **Everything that is not a person or an organisation is a topic or an object.** The database accepts
+   four entity types (`_ENTITY_TYPES`, `db/schema.py`), and `kg.v3.schema.json` six node types. A route,
+   an event and a rule cannot be told apart.
+2. **A link between two things is not stored.** An item's file can carry `RELATED_TO` or `PUBLISHED_BY`;
+   the importer counts them as `unstored` (`db/importers/corpus_kg.py`). The bulk import prints the
+   count. The pipeline's writer discards it (`db/corpus_writer.py`, the `import_kg` call).
+3. **Nothing says where a link comes from.**
+
+**Use cases.** Each was walked by hand on real documents before this design.
+
+| | Case | What must be stored |
+| --- | --- | --- |
+| 1 | A carmaker's annual report says a shortage of semiconductors can stop its production; a chip factory burns | an extracted link, with its quote; a reference link from the factory to what it makes |
+| 2 | A terminal operator says it depends on a named pipeline; the pipeline is attacked | two extracted links to one thing |
+| 3 | A catalogue of attack techniques is loaded, then its next release | tens of thousands of reference links, with release and licence, and what the new release dropped |
+| 4 | An item names only a unit; the unit belongs to a company | a reference link; the two are never merged |
+| 5 | A corpus of podcasts that declares nothing | nothing: no row, no changed byte |
+
+## What real catalogues show
+
+Counted on 2026-12-29 on MITRE ATT&CK's public STIX 2.1 files. They shape several decisions below.
+
+| Finding | Numbers | What follows |
+| --- | --- | --- |
+| Names do not identify things | enterprise: 51 names shared by more than one live object | the id never comes from the name (§3) |
+| Public numbers are reused | enterprise: 224 of 4,655 numbers are on two objects; in none of them are both live | the id comes from the permanent key; the number is an identifier of the live object only (§3) |
+| Releases remove links | industrial, 18.1 to the current file: 202 of 1,373 links gone, 652 new; 16.1 to 18.1: 436 of 1,555 gone, 254 new | links have a first and an until release (§5) |
+| "Modified" says little | 1,103 of the 1,171 links kept from 18.1 have a new `modified` date | compare content, not the date (§5) |
+| Two datasets hold the same object | 94 things and 25 links are in both the industrial and the enterprise file | a thing and a link can be stated by several datasets (§4) |
+| Hubs exist | 18 enterprise things have over 200 links, the largest 537 | the graph's cap of 200 per type will cut them, and says so (§7) |
+| A truncated download looks like success | one fetch stopped at 10.6 of 55.7 MB with HTTP status 200 | a release is checked before it replaces anything (§5) |
+
+## Goals
+
+| # | Goal | Accepted when |
+| --- | --- | --- |
+| G1 | A module declares kinds of things and links | a test module's types appear in the registry; a clash or an incomplete declaration stops the load with its name |
+| G2 | A link is stored once, with every statement of it | the same link from two items and one dataset is one link and three statements |
+| G3 | Origins cannot be mixed | each origin has its own table with its own required columns |
+| G4 | A dataset's next release is loaded without losing the last | after two releases, both states can be read; loading the same file again writes nothing |
+| G5 | What may be shown is decided by the source | a link stated only by an unserved item, or a dataset not cleared for display, is not served |
+| G6 | Nothing changes for a corpus that declares nothing | golden tests and a byte comparison of files, slices and responses |
+
+## Non-goals
+
+- **No extraction of typed things or links from text.** The tables take what a later stage writes.
+- **No STIX reader and no catalogue.** The tests use a small fixture dataset.
+- **No matching of a name in a text to a known thing,** beyond an exact identifier.
+- **No inferred links.** The third origin is named so that nobody uses the other two for it. Its table
+  comes with the RFC that defines rules and chains.
+- **No measurements, files, places or maps:** `dataset_evidence`, `dataset_evidence_inputs` and
+  `artefacts` stay with RFC-141's later phases, unchanged.
+- **No change to people, organisations, topics or existing ids.**
+
+## Constraints and assumptions
+
+- Expand-only: the migration adds tables and one nullable column (ADR-184 decision 4).
+- Only `pipeline_rw` writes corpus tables; reads use `corpus_ro`.
+- An id already served never changes.
+- Names of private modules and their kinds do not appear in the platform's schema or code.
+- Assumption: a reference dataset can name each of its things by a key that is stable across releases.
+  A dataset that cannot is not loadable by this design.
+
+## Design
+
+### 1. The registry
+
+`src/podcast_scraper/knowledge_types.py` holds two frozen dataclasses and the registry. An extension adds
+its own through two new optional fields, `Extension.thing_types` and `Extension.link_types`.
+
+```python
+@dataclass(frozen=True)
+class ThingType:
+    name: str                     # "event"; an extension's is "<extension>.<name>"
+    label: str                    # singular and plural, on screen
+    plural: str
+    base: str                     # entities.type it is stored under: person, org, topic, object
+    definition: str               # one sentence
+    is_not: str                   # the nearest thing it is confused with
+    same_when: str                # how two mentions are known to be one
+    origins: frozenset[str]       # which origins may state it
+    attributes: Mapping[str, Attribute] = {}
+    examples: tuple[str, ...] = ()          # at least two, real, with their source
+    counter_examples: tuple[str, ...] = ()  # at least one
+
+@dataclass(frozen=True)
+class LinkType:
+    name: str                     # "depends_on"
+    label: str                    # "depends on", read from -> to
+    inverse_label: str            # "is depended on by"
+    from_kinds: frozenset[str]    # kinds, or a base type for any thing under it
+    to_kinds: frozenset[str]
+    edge_class: str               # the ontology's class: structural, descriptive, attribution, discovery
+    definition: str
+    is_not: str
+    origins: frozenset[str]
+    attributes: Mapping[str, Attribute] = {}
+    examples: tuple[str, ...] = ()
+    counter_examples: tuple[str, ...] = ()
+```
+
+`Attribute` has a type (`text`, `number`, `date`, `boolean` or `enum` with its values), whether it is
+required, and a one-line meaning.
+
+**Rules, checked when the registry is built:**
+
+- A name is lower case with underscores. An extension's name carries the extension's prefix, so two
+  modules cannot clash. The platform's names have none.
+- Definition, `is_not`, `same_when`, two examples and one counter-example are required.
+- A link type names only kinds that exist. An unknown origin or base is refused.
+- A bad declaration raises `RegistryError` naming the type, as a bad content type does today.
+
+**The platform's own types** are declared in the same form: Person, Organization, Topic and Object as
+kinds, and the stored edges of ADR-183 as link types. They describe what exists. Nothing is stored
+differently because of it, and a test holds the declared list equal to the graph engine's edge list.
+
+**One source of truth.** The page on types in the documentation is generated from the registry, and a
+test fails when it is stale. Extraction prompts take definitions from the registry when a later stage
+extracts typed things.
+
+**The database does not list types,** as it does not list document kinds (ADR-190). The writers refuse
+an undeclared type, and a corpus check, `declared_types`, reports rows whose type no installed module
+declares.
+
+**When a module is uninstalled,** its rows stay. They are served with their raw type name and no
+attributes, and the check reports them. Nothing is deleted because a package is missing.
+
+### 2. A thing's kind
+
+`entities` gains one nullable column, `kind`. NULL is every row of today. `type` keeps its four values,
+its CHECK and its place in every id, so the code that reads `object` keeps working.
+
+- A kind is written when the row is created, and only a dataset release may change it later.
+- A module's kind stores under its declared `base`, which is `object` for most.
+- Two rows with different kinds are never joined by an identity build. A row with no kind can join one
+  that has a kind; the joined thing shows the kind.
+
+### 3. The id of a reference thing
+
+`object:{scheme}:{key}`, or `org:{scheme}:{key}` for an organisation the dataset introduces, where
+`{key}` is the dataset's **permanent key** for the thing. For STIX it is the object's own `id`:
+
+```text
+object:stix:attack-pattern--3f886f2a-874f-4333-b794-aa6075009b1c
+```
+
+- The public number (`T1190`) is an **identifier**: one `entity_identifiers` row, scheme `mitre-attack`.
+  It belongs to the live object. When a release retires the object, its identifier row goes.
+- A text that states the number reaches the thing by that identifier.
+- A text that states only a name reaches it by a reviewed join, never by looking alike (ADR-187).
+- Two datasets with the same key name one thing. That is right for STIX, whose ids are global. A
+  dataset with local keys uses its own provider and dataset id as the scheme.
+
+The label is the dataset's name for the thing and may repeat.
+
+### 4. The tables
+
+All in the `corpus` history, revision `corpus_0047` (held by the database owner).
+
+**`datasets`**, as RFC-141 §4 defines it, with its R12 columns from the start: `provider`, `dataset_id`,
+`title`, `doi`, `landing_url`, `licence`, `licence_url`, `credit_text`, `show`, `show_basis`. Unique on
+(`provider`, `dataset_id`). `show` defaults to `to_verify`; `yes` and `conditional` need a
+`credit_text`.
+
+**`dataset_releases`** is new:
+
+| Column | Meaning |
+| --- | --- |
+| `dataset_pk`, `ordinal` | the key; `ordinal` counts the releases loaded, from 1 |
+| `version` | the publisher's own version, as text |
+| `released_at` | the publisher's date, null when it gives none |
+| `retrieved_at` | when it was fetched |
+| `source_url`, `sha256`, `size_bytes` | what was fetched |
+| `state` | `current` or `superseded`; one current release per dataset, by a partial unique index |
+| `counts` | things and links added, kept, changed and gone |
+
+**`reference_things`**: what a dataset says about a thing.
+
+| Column | Meaning |
+| --- | --- |
+| `entity_id` | the thing |
+| `dataset_pk`, `external_key` | whose statement, under which key |
+| `first_ordinal` | the first release loaded that says this |
+| `until_ordinal` | the first release that no longer says it; null while it is current |
+| `props` | the declared attributes, and the description |
+
+The key is (`dataset_pk`, `external_key`, `first_ordinal`).
+
+**`links`**: one row per link.
+
+| Column | Meaning |
+| --- | --- |
+| `link_id` | surrogate key |
+| `from_id`, `to_id` | the things, as written ids' rows, not canonical ones |
+| `type` | the registered link type |
+
+Unique on (`from_id`, `type`, `to_id`), with an index on (`to_id`, `type`). A link to itself is refused.
+
+**`link_quotes`**: a statement of origin `extracted`.
+
+| Column | Meaning |
+| --- | --- |
+| `link_id`, `item_id`, `document_id` | the link, and the document that says it |
+| `start_seq`, `start_offset`, `end_seq`, `end_offset`, `char_start`, `char_end`, `section`, `page` | the place, by the evidence contract of ADR-178, with the same checks as `evidence` |
+| `text` | the quote, verbatim |
+| `verdict` | `unchecked`, `supported` or `refused`: whether the quote says this link |
+| `props` | the declared attributes of this statement |
+
+**`link_releases`**: a statement of origin `reference`. Its columns are those of `reference_things`, with
+`link_id` in place of `entity_id`. A dataset with no key for a link uses `from|type|to`.
+
+**Why a table per origin.** One table with an `origin` column would need every required column to be
+nullable. Here a quote cannot be stored without its place, nor a reference without its release.
+
+**Why not `evidence`.** Its rows are an item's insight quotes, and the stage that writes insights owns
+them. A link's quote in that table would depend on another writer's replacement of an item's rows.
+
+**What is outside both.** A type that states a link from an item's metadata, with no quote, has no
+extracted statement to make. It declares a dataset (its own source list, with a version and a licence)
+and states a reference. Use case 4 is stored this way.
+
+### 5. Writing
+
+**From an item.** One function, `write_item_links(conn, item_id, links)`, in the transaction that writes
+the item's graph:
+
+1. refuse a type nobody declared, an end of the wrong kind, a missing required attribute, or a quote
+   whose text is not at its place in the document; each is dropped and reported, never the whole item;
+2. delete the item's `link_quotes`, then write the new ones;
+3. delete links this left without a statement.
+
+A quote whose content did not change keeps its verdict.
+
+**From a dataset.** `load_release(conn, dataset, release)` runs under a lease per dataset, in one
+transaction:
+
+1. **Same bytes as the current release:** nothing is written.
+2. **Older than the current release,** by the publisher's date: refused, unless the operator says so.
+3. **Validate all of it first:** every type declared, every link's ends in the release, every key once.
+4. **Compare** with the current state by key and content, leaving out dates of modification.
+5. **Guard:** if more than half of the current things or links would go, refuse and print the counts.
+   The operator can confirm. Half is a proposal: the largest real loss measured was 28%.
+6. **Write:** new rows get this `ordinal` as `first_ordinal`; a gone or changed row gets it as
+   `until_ordinal`, and a changed one a new row beside it. Nothing is deleted.
+7. Set the release current, write its counts and bump `corpus_revision`.
+
+A thing the publisher replaced with another keeps its row and gains a `replaced_by` link. The two are not
+merged: a reader sees that one replaced the other.
+
+**Deletion.**
+
+| What goes | What happens |
+| --- | --- |
+| An item | its quotes go with it, by cascade; links left with no statement are not served, and the next sweep removes them |
+| An item is withheld or not served | its quotes stay and are not served |
+| A dataset is withdrawn | set `show` to `no`: nothing of it is served from the next read |
+| A dataset is removed for good | an operator command deletes its statements, then links and reference things nobody else states. Things an item also names stay |
+| Two things are joined by identity | links stay on the written ids and are read under the canonical one; a link whose ends became one thing is not served |
+
+### 6. What is served
+
+A statement is served when its source is:
+
+- **extracted:** the item is visible to the viewer, by the graph's one visibility rule, and the verdict
+  is `supported`;
+- **reference:** the dataset's `show` is `yes`, or `conditional` with the flag passed on.
+
+A link is served when one of its statements is. A thing no item carries is served when a dataset that may
+be shown states it. That is a new branch in the graph engine's `_carried`, which today answers "not
+there" for a thing no visible item names.
+
+A served link always carries its origins, and for each: the quote and its document, or the dataset,
+version, date, licence and credit line.
+
+**A past day.** An extracted statement counts from its item's `published_at`. A reference statement
+counts from its first release's `released_at` (`retrieved_at` when there is none) until its until
+release's. The columns allow the read; the read itself is a later RFC. A dataset first loaded today says
+nothing about last year.
+
+### 7. The graph
+
+The engine (`db/graph.py`) reads `links` as one more edge source in the same statement per step, so the
+statement counts its tests assert do not change. A link's `type` is its registered name; `properties`
+gains `origins`. Fan-out and budgets apply as to any edge, and `truncated` reports a cut.
+
+By default a slice shows links only between nodes it already returns. No preset walks to a reference
+thing on its own, so a loaded catalogue does not fill a graph.
+
+### 8. The item's file
+
+A new schema version, KG 3.1, is 3.0 plus two optional parts: `kind` on an Object or Organization node,
+and a top-level `links` list, each with its type, ends and quotes. The writer emits 3.1 only for an item
+that has one of the two, and 3.0 otherwise. The importer and the validator accept both. The export from
+rows writes links back, so a file and its rows agree.
+
+Reference data never goes into an item's file.
+
+The pipeline's writer reports what `import_kg` could not store, as the bulk import does.
+
+### 9. Limits
+
+Beyond a limit the writer refuses and reports; it never cuts silently.
+
+| What | Limit | Why |
+| --- | --- | --- |
+| Links from one item | 200 | a runaway extraction |
+| A quote | 1,000 characters | a quote, not a copy of the document |
+| `props` of a statement | 16 KB | the largest link object measured is 8.9 KB |
+| Things in a release | 100,000 | 20 times enterprise ATT&CK |
+| Links in a release | 500,000 | over 20 times enterprise ATT&CK (21,993) |
+
+They are proposals. Enterprise ATT&CK adds at most 4,882 things and 21,993 links with one statement each;
+the disk size and load time are not measured and are part of the build's first step.
+
+## Changes to accepted decisions
+
+The operator accepted these changes on 2026-12-29. The RFC edits no ADR: each change becomes a dated note
+in its document once the database owner has reviewed the schema and this RFC is accepted.
+
+| Decision | Change |
+| --- | --- |
+| **RFC-141 §4** | gains the table `dataset_releases`. `dataset_evidence` and its area check stay as they are, and catalogue links never go there |
+| **RFC-141 §8**, "the entity's written id comes from the place's primary name" | for a thing a dataset states, the id comes from the dataset's permanent key. A place in a text then joins by an identifier or a reviewed alias. RFC-141's test of an exact name (R8) changes to a reviewed one |
+| **ADR-185, decision 2**, "never a kind of entity" | add: "A module may declare kinds of things and links (RFC-148). A kind belongs to the thing, not to the source that names it; every source type may name a thing of any kind." |
+| **ADR-186** | add: "Two entities with different kinds are never joined." |
+| **ADR-187**, "An identical written id is one entity" | kept. Add: "The written id of a thing a dataset states is its permanent key, so an equal name does not join it." |
+| **ADR-101** | the accepted versions gain KG 3.1 |
+| **ADR-183, decision 10** | the edge table gains "registered link types, from `links`"; decision 8's `properties` gains `origins` |
+
+**Kept, with no change:** ADR-104 (a link that is walked belongs in the graph, a score does not);
+ADR-156 (a typed thing is not a topic, and only the extractor makes topics); ADR-181 (no column per type
+on the item table; `kind` is one column on entities for every type); ADR-190 (types are declared, not
+listed in DDL).
+
+## Migration and rollback
+
+`corpus_0047` creates six tables, adds the nullable `entities.kind` with a partial index on it, and
+backfills nothing. Grants come from the deployment's grant step.
+
+- **Release order:** the migration first, with no reader or writer. Then the registry, the writers and
+  the readers, each in its own commit.
+- **Going back a release:** the previous code runs on the migrated database, since nothing it reads
+  changed.
+- **Downgrade:** refuses while any of the new tables holds a row or any entity has a kind, and otherwise
+  drops them. This follows the revisions since `corpus_0043`; ADR-184 decision 4 says revisions have no
+  downgrade, and the two should be reconciled.
+- **Undoing a bad release load:** a command makes the previous release current again: it deletes the rows
+  the load opened, clears the `until_ordinal` it set and removes the release. Only the newest release can
+  be undone.
+
+Loading a dataset on a production corpus changes what is served, so it follows the
+[corpus change method](../guides/CORPUS_CHANGE_METHOD.md).
+
+## Alternatives considered
+
+1. **Widen `entities.type` with new values.** The type is the id's prefix and is named in some 20 files
+   of the code. Every one would need a rule for every new type. Rejected for `kind`.
+2. **An `origin` column on one statements table.** Rejected in §4.
+3. **Each module keeps its links in its own tables.** No shared read could follow a link from one module
+   to another. Rejected: it is the present state.
+4. **Store each release whole.** Simple, and 22,000 rows a release for one catalogue, most of them
+   repeated. Rejected for ranges.
+5. **Keep only the newest release.** Loses what was known on a past day, which is how a join is tested.
+   Rejected.
+6. **The public number as the id.** 224 numbers in one catalogue are on two objects. Rejected.
+7. **Put a catalogue's links in an item's graph file.** One file of tens of thousands of edges, rewritten
+   on each release, with no place for the version. Rejected.
+
+## Testing strategy
+
+| Goal | Test |
+| --- | --- |
+| G1 | `test_a_types_declaration_is_complete_or_refused`, `test_two_extensions_cannot_clash`, `test_the_platforms_types_equal_the_engines_edges`, `test_the_types_page_is_current` |
+| G2 | `test_one_link_many_statements`, `test_a_reimport_replaces_only_that_items_quotes`, `test_a_link_left_with_no_statement_goes`, `test_an_unchanged_quote_keeps_its_verdict` |
+| G3 | the table checks: a quote with no place and a reference with no release are refused by the database |
+| G4 | `test_the_same_file_twice_writes_nothing`, `test_a_gone_link_is_closed_not_deleted`, `test_a_truncated_release_is_refused`, `test_a_large_loss_needs_a_confirmation`, `test_undo_restores_the_previous_release`, `test_a_retired_object_gives_up_its_number` |
+| G5 | `test_a_dataset_to_verify_serves_nothing`, `test_a_link_of_a_hidden_item_is_hidden`, `test_an_unchecked_quote_is_not_served`, `test_a_viewer_never_sees_a_review_only_link` |
+| G6 | the existing golden and end-to-end tests; a byte comparison of item files, slices and responses with and without the change; the graph's statement counts |
+| Limits | one test each, at the limit and above it |
+
+The fixture dataset is small, written for the tests, and holds each awkward case found in the real files:
+a shared name, a reused number, a replaced object, an object in two datasets, a hub.
+
+Before acceptance on real data: load enterprise ATT&CK's current file and an earlier release on the dev
+engine, and record rows, size and time.
+
+## Open questions
+
+1. **Who set `show`, and when?** RFC-141 §4 says each write records it, and lists no column for it. Add
+   two columns to `datasets` in this migration, or keep a log? For the database owner.
+2. **`entity_identifiers` for objects.** RFC-141 §8 plans it for places. The identity build reads the rows
+   no build wrote as stored identifiers and may refuse on a clash. Does it look at organisations only?
+   To be checked with the build's owner before the table is used here.
+3. **The reviewed join for objects.** Reviewed lists and evidence cover people, organisations and topics
+   today. A text that says "Suez Canal" needs one to reach a reference thing. It belongs to the matching
+   RFC; until then only identifiers match.
+4. **Is one supported quote enough** to serve a link, or should some link types need more?
+
+## Not covered
+
+- **Not measured:** disk size, load time and slice speed with a catalogue loaded; how many things change
+  content between two releases.
+- **Not designed:** extraction and its check of a quote; the STIX reader; matching; rules, chains and
+  grades; reads as of a day; what surfaces show and how; the review of a dataset's licence.
+- **Not verified:** that each of the 20 or so files naming `object` is right for a thing with a kind; that the
+  deployment's grant step covers the new tables, which ADR-184 states; the behaviour of a private stage
+  that writes entities itself.
