@@ -145,6 +145,7 @@ INDEXES = {
     "identity_changes_build_idx",
     "entity_identifier_claims_item_idx",
     "entity_identifier_claims_identifier_idx",
+    "entity_identifiers_build_idx",
     "identity_clusters_canonical_idx",
     "identity_members_member_idx",
     "search_chunks_document_idx",

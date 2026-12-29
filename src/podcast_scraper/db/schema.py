@@ -787,9 +787,24 @@ entity_identifiers = Table(
     ),
     Column("scheme", Text, nullable=False),
     Column("value", Text, nullable=False),
+    # The identity build that wrote the row, or last kept it (RFC-142, I4); NULL for a row no build
+    # wrote. A build a row names cannot be removed: the row would go, or pass for somebody else's.
+    Column(
+        "build_id",
+        BigInteger,
+        ForeignKey("identity_builds.build_id", ondelete="RESTRICT"),
+        nullable=True,
+    ),
     PrimaryKeyConstraint("entity_id", "scheme", name="entity_identifiers_pkey"),
     UniqueConstraint("scheme", "value", name="entity_identifiers_scheme_value_key"),
+    Index("entity_identifiers_build_idx", "build_id"),
 )
+
+#: UTF-8 bytes an identifier claim's scheme and value may hold: the claim's key is a B-tree entry,
+#: which Postgres refuses past about 2,700 bytes. The import drops a longer one and the table
+#: refuses it (corpus_0046).
+SCHEME_BYTES = 128
+VALUE_BYTES = 1024
 
 # Every identifier an item states for an entity (RFC-142, I4): ``entity_identifiers`` holds one
 # entity per identifier, so two written ids stating one are kept here and joined by the identity
@@ -817,6 +832,10 @@ entity_identifier_claims = Table(
         "entity_id", "scheme", "value", "item_id", name="entity_identifier_claims_pkey"
     ),
     CheckConstraint("scheme <> '' AND value <> ''", name="entity_identifier_claims_stated_check"),
+    CheckConstraint(
+        f"octet_length(scheme) <= {SCHEME_BYTES} AND octet_length(value) <= {VALUE_BYTES}",
+        name="entity_identifier_claims_bytes_check",
+    ),
     Index("entity_identifier_claims_item_idx", "item_id"),
     Index("entity_identifier_claims_identifier_idx", "scheme", "value"),
     postgresql_with=_EDGE_STORAGE,
