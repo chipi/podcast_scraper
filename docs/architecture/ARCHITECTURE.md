@@ -11,9 +11,10 @@
 > one each hook answers its plain default. Sections below that describe those stages say so. App
 > state and the corpus live in Postgres
 > ([ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md),
-> [Database architecture](DATABASE.md)). A local run reads the corpus from its files; a deployment
-> sets `PODCAST_CORPUS_SERVED_FROM_ROWS=1` and serves it from the `corpus` schema. Where this page
-> describes a file read, the rows mode reads the same data from rows.
+> [Database architecture](DATABASE.md)). Every run serves the corpus from the `corpus` schema:
+> prod, stage, `make serve-api` and the stack compose set `PODCAST_CORPUS_SERVED_FROM_ROWS=1`. The
+> file-read code is still in the tree until it is retired; where this page describes a file read,
+> the rows mode reads the same data from rows.
 
 ## Navigation
 

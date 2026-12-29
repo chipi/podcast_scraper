@@ -181,3 +181,41 @@ def test_serve_api_runs_through_dev_db() -> None:
     recipe = makefile.split("\nserve-api:", 1)[1].split("\nserve-ui:", 1)[0]
     assert "$(DEV_DB_RUN)" in recipe and "cli serve" in recipe
     assert "docker" not in recipe.lower()
+
+
+def test_the_corpus_is_imported_into_rows_once_per_data_dir(tmp_path: Path, monkeypatch) -> None:
+    corpus = tmp_path / "output"
+    corpus.mkdir()
+    server = FakeServer(tmp_path / "pgdata")
+    monkeypatch.setattr(dev_db, "choose", lambda env: server)
+    calls: list[list[str]] = []
+    monkeypatch.setattr(dev_db, "_cli", _cli_ok(calls))
+    seen: dict[str, str] = {}
+
+    def popen(cmd, env):
+        seen.update(env)
+        return FakeProc(0)
+
+    env = {"PODCAST_DEV_DB_FIXTURES": "0", "PODCAST_DEV_DB_CORPUS": str(corpus)}
+    for _ in range(2):
+        assert dev_db.run(["serve"], env, popen=popen) == 0
+    imports = [c for c in calls if c[0] == "import-corpus"]
+    assert imports == [["import-corpus", "--root", str(corpus.resolve()), "--unlisted", "public"]]
+    # The one dev role reads and writes the corpus.
+    assert seen["PODCAST_DATABASE_CORPUS_RO_URL"] == seen["PODCAST_DATABASE_URL"]
+    assert seen["PODCAST_DATABASE_PIPELINE_RW_URL"] == seen["PODCAST_DATABASE_URL"]
+
+
+def test_no_corpus_import_into_a_database_it_does_not_own(monkeypatch) -> None:
+    calls: list[list[str]] = []
+    monkeypatch.setattr(dev_db, "_cli", _cli_ok(calls))
+    env = {"PODCAST_DATABASE_URL": "postgresql://h/db", "PODCAST_DEV_DB_CORPUS": "/nonexistent"}
+    assert dev_db.run(["serve"], env, popen=lambda cmd, env: FakeProc(0)) == 0
+    assert not [c for c in calls if c[0] == "import-corpus"]
+
+
+def test_serve_api_serves_from_rows_by_default() -> None:
+    makefile = (_SCRIPT.parents[2] / "Makefile").read_text()
+    recipe = makefile.split("\nserve-api:", 1)[1].split("\nserve-ui:", 1)[0]
+    assert "export PODCAST_CORPUS_SERVED_FROM_ROWS=$${PODCAST_CORPUS_SERVED_FROM_ROWS:-1}" in recipe
+    assert "PODCAST_DEV_DB_CORPUS=$${PODCAST_DEV_DB_CORPUS:-$(SERVE_OUTPUT_DIR)}" in recipe

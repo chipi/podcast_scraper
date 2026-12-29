@@ -5,6 +5,12 @@ Starts a PostgreSQL for this checkout, migrates both planes (``db upgrade``, whi
 ``shared`` to its head first), loads the dev fixtures once, runs ``CMD`` with
 ``PODCAST_DATABASE_URL`` set, and stops the database when ``CMD`` exits (Ctrl+C included).
 
+The corpus is served from rows, as on prod and stage: ``PODCAST_DATABASE_CORPUS_RO_URL`` and
+``PODCAST_DATABASE_PIPELINE_RW_URL`` default to the same URL (one dev role), and the corpus
+``PODCAST_DEV_DB_CORPUS`` names (``make serve-api`` passes ``SERVE_OUTPUT_DIR``) is written into the
+``corpus`` schema with ``db import-corpus`` the first time a data dir sees that path. After it the
+rows are the corpus: a pipeline run with the URL set writes them, and a re-import is not repeated.
+
 Where the server comes from (``PODCAST_DEV_DB``):
 
 - ``embedded`` (default): the ``embedded-postgres`` wheel from the ``[dev]`` extra, PostgreSQL 18.6.
@@ -34,6 +40,8 @@ from typing import Any, Callable
 
 REPO = Path(__file__).resolve().parents[2]
 PLANES = ("player", "operator")
+# The two corpus roles share the dev server's one role: the URLs the API reads and writes by.
+CORPUS_URL_ENVS = ("PODCAST_DATABASE_CORPUS_RO_URL", "PODCAST_DATABASE_PIPELINE_RW_URL")
 DEFAULT_FIXTURES = REPO / "tests/fixtures/viewer-validation-corpus/v3/.app"
 # Unix-domain socket paths are limited to ~104 bytes (macOS) / 108 (Linux), socket name included.
 _SOCKET_PATH_LIMIT = 90
@@ -186,8 +194,37 @@ def fixtures_dir(env: dict[str, str]) -> Path | None:
     return Path(raw)
 
 
-def prepare(url: str, env: dict[str, str], marker: Path | None, fixtures: Path | None) -> int:
-    """Migrate both planes, then import the fixtures once (``marker`` records it). 0 = ready."""
+def corpus_dir(env: dict[str, str]) -> Path | None:
+    raw = (env.get("PODCAST_DEV_DB_CORPUS") or "").strip()
+    return Path(raw).expanduser().resolve() if raw else None
+
+
+def _import_corpus(corpus: Path, marker: Path, env: dict[str, str]) -> int:
+    """Write ``corpus`` into the ``corpus`` schema once per data dir (``marker`` lists them)."""
+    done = marker.read_text().splitlines() if marker.exists() else []
+    if str(corpus) in done:
+        return 0
+    if not corpus.is_dir():
+        _log(f"corpus dir {corpus} does not exist; nothing to import (the rows start empty)")
+        return 0
+    r = _cli(["import-corpus", "--root", str(corpus), "--unlisted", "public"], env)
+    if r.returncode != 0:
+        _log(f"corpus import from {corpus} failed (exit {r.returncode}):\n{r.stdout}{r.stderr}")
+        return r.returncode
+    marker.write_text("".join(f"{line}\n" for line in [*done, str(corpus)]))
+    _log(f"corpus {corpus} imported into rows (once; delete {marker} to import again)")
+    return 0
+
+
+def prepare(
+    url: str,
+    env: dict[str, str],
+    marker: Path | None,
+    fixtures: Path | None,
+    corpus: Path | None = None,
+) -> int:
+    """Migrate both planes, then import the fixtures and the corpus once each (a marker records
+    it). 0 = ready."""
     for plane in PLANES:
         r = _cli(["upgrade", "--plane", plane], env)
         if r.returncode != 0:
@@ -195,7 +232,13 @@ def prepare(url: str, env: dict[str, str], marker: Path | None, fixtures: Path |
             return r.returncode
         lines = [ln for ln in r.stdout.splitlines() if ln.startswith(("plane ", "applied:"))]
         _log("; ".join(lines) or f"{plane}: migrated")
-    if marker is None or fixtures is None or marker.exists():
+    if marker is None:
+        return 0
+    if corpus is not None:
+        rc = _import_corpus(corpus, marker.with_name(f"{marker.name}.corpus"), env)
+        if rc != 0:
+            return rc
+    if fixtures is None or marker.exists():
         return 0
     if not fixtures.is_dir():
         _log(f"fixtures dir {fixtures} does not exist")
@@ -225,8 +268,10 @@ def run(
         marker = server.pgdata.parent / f"{server.pgdata.name}.fixtures-loaded"
         _log(f"{type(server).__name__.removesuffix('Server').lower()} PostgreSQL at {url}")
     child_env["PODCAST_DATABASE_URL"] = url
+    for name in CORPUS_URL_ENVS:
+        child_env.setdefault(name, url)
     try:
-        rc = prepare(url, child_env, marker, fixtures_dir(env))
+        rc = prepare(url, child_env, marker, fixtures_dir(env), corpus_dir(env))
         if rc != 0:
             return rc
         proc = popen(cmd, env=child_env)

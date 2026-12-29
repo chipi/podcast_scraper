@@ -206,7 +206,7 @@ make stack-test-up
 
 The named `corpus_data` volume survives the rebuild — your existing artifacts and operator config stay intact.
 
-The compose files do not set `PODCAST_CORPUS_SERVED_FROM_ROWS`, so in this stack the `api` serves the corpus from the files on `corpus_data`. Set it (`1`) in the `api` environment to serve from the rows in Postgres, as production does after its cut-over.
+The stack compose sets `PODCAST_CORPUS_SERVED_FROM_ROWS=1` (default, on `api`, `pipeline` and `pipeline-llm`), so the `api` serves the corpus from the rows in Postgres, as production does. `db-migrate` brings `shared`, `corpus` and the player plane to head; the pipeline writes the rows as its jobs run. Files already on `corpus_data` from an older run are not in the rows: import them with `db import-corpus --root <dir>` (as `pipeline_rw`).
 
 ## Tear down
 

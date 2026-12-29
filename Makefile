@@ -792,6 +792,8 @@ serve-api:
 	@# sign-in work out of the box (also required to exercise personalization). serve-api is local-only
 	@# (prod runs via compose/stack with a real provider), so the mock default is safe here. Override
 	@# any of these env vars to disable or point elsewhere; NEVER use the mock provider outside dev.
+	@# PODCAST_CORPUS_SERVED_FROM_ROWS: local runs serve the corpus from rows, as prod and stage do;
+	@# dev_db.py imports $(SERVE_OUTPUT_DIR) into the dev database the first time (PODCAST_DEV_DB_CORPUS).
 	@# APP_ALLOWED_DOMAINS: the sign-in allowlist defaults to empty, so without it every mock user
 	@# (<hint>@e2e.local, dev@localhost) got 403. Both domains are dev-only; no real account has them.
 	@export PYTHONPATH="${PYTHONPATH}:$(PWD)/src" && export KMP_DUPLICATE_LIB_OK=$${KMP_DUPLICATE_LIB_OK:-TRUE} && \
@@ -801,6 +803,8 @@ serve-api:
 		export APP_ALLOWED_DOMAINS=$${APP_ALLOWED_DOMAINS:-e2e.local,localhost} && \
 		export APP_SEED_USERS_FILE=$${APP_SEED_USERS_FILE:-config/dev-seed-users.json} && \
 		export PODCAST_PIPELINE_EXEC_MODE=$${PODCAST_PIPELINE_EXEC_MODE:-subprocess} && \
+		export PODCAST_CORPUS_SERVED_FROM_ROWS=$${PODCAST_CORPUS_SERVED_FROM_ROWS:-1} && \
+		export PODCAST_DEV_DB_CORPUS=$${PODCAST_DEV_DB_CORPUS:-$(SERVE_OUTPUT_DIR)} && \
 		if [ -f .env.obs.dev ]; then set -a; . ./.env.obs.dev; set +a; echo "[obs] streaming to homelab as environment=dev instance=$(notdir $(CURDIR))-$${PODCAST_OBS_PORT:-8000}"; fi && \
 		export PODCAST_OBS_PORT=$${PODCAST_OBS_PORT:-8000} && \
 		$(DEV_DB_RUN) \
