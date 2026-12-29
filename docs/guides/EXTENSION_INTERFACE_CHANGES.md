@@ -51,8 +51,10 @@ Dates are the commit dates on `main`.
     and `cik`, are different identifiers.
   - Two written ids with one `(scheme, value)` are joined by the next identity build, unless a
     keep-apart, a list, a served canonical or a second value of a scheme stands against it.
+  - An entry holding a NUL is dropped, from the node's properties too.
   - An item imported before this change states nothing until it is imported again.
-  - The corpus schema gains `entity_identifier_claims` (`db upgrade`).
+  - The corpus schema gains `entity_identifier_claims` and `entity_identifiers.build_id`
+    (`db upgrade`).
 
 - The identity build now applies what `Extension.identity_evidence` states
   ([RFC-142](../rfc/RFC-142-identity-from-several-feeders.md)). No signature changes. What a
@@ -60,6 +62,7 @@ Dates are the commit dates on `main`.
   - An `identifier` or `reviewed` group joins. An `alias` group is reported as a proposal and joins
     nothing, with or without `alias_rule`.
   - A join or a keep-apart that would move or split a served cluster is held and reported.
+  - A group, pair or `alias_rule` holding a NUL or a lone surrogate is dropped (`unstorable_text`).
   - A keep-apart two ids still meet past, or one against the platform's lists or ledger, is dropped
     and reported. So is a group that contradicts one of those, and both entries when two extensions
     contradict each other.

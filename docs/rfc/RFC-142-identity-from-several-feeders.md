@@ -212,6 +212,8 @@ The producer declares the **source** only. It does not declare a basis.
   is therefore read as not supplied, and only the report says so. An unknown key inside a group or a
   pair drops that entry; `why` is required. An unknown `version` still refuses the document
   (section 8).
+- **Text no column takes** (a NUL, or a surrogate UTF-8 cannot hold) drops the group, pair or
+  `alias_rule` that holds it (`unstorable_text`), so what an extension states never stops a build.
 - Contradictions **between extensions** are not checked when each document is validated: the merge
   (I3) checks them, with a symmetric rule (both dropped).
 - The build **never refuses because of what an extension's evidence says**. It does fail or refuse
@@ -255,6 +257,13 @@ proceeds. A held item applies only in an operator-run build under the corpus cha
 withdrawal of evidence that would split a served cluster is held the same way. So is a join that
 would give a served cluster another canonical, through a committed list's canonical for one of the
 ids it brings. No command applies a held item yet.
+
+A keep-apart against a served join is held **and reported** whatever the join rests on (an
+identifier, the legal-form rule, an extension's group), a `declared` pair as a `reviewed` one: it is
+something to decide, with its ids, its `source` and the reason, in the build's report and in the
+cluster's `confirm` decision. A `reviewed` pair that another extension's group contradicts is not
+applied (section 4), and where the two ids are served as one it is held too
+(`contradicts_extension_group`).
 
 A canonical needs no justification of its own: the group's `why` covers it. The build records which
 step chose a cluster's canonical in the evidence of its `confirm` decision (for an evidence
@@ -355,7 +364,8 @@ removed) or "proposed".
 
 **The shape of I4, as the database owner answered.** `entity_identifiers` stays. Beside it a claims
 table is written at ingest, `entity_identifier_claims (entity_id, scheme, value, item_id,
-extension)`, unique on all but `extension`. The build joins the ids whose claims share
+extension)`, unique on all but `extension`, a scheme of at most 128 bytes and a value of at most
+1,024 (the table refuses what the import drops). The build joins the ids whose claims share
 `(scheme, value)` and then writes the canonical's identifier to `entity_identifiers`; a clash stays a
 refusal. The migration is its own commit, with its record reviewed before the code that writes the
 table.
@@ -364,7 +374,9 @@ table.
 
 - **The claims** are written by the one per-item KG writer, from `Organization` nodes only, and
   replaced when the item is imported again. An entry kg.v3.schema.json would not take, or one too
-  long to index, is dropped with a warning. An item that is not served keeps its claims, and the
+  long to index, is dropped with a warning. An entry holding a NUL is dropped with the same warning
+  from the node's own properties too, since no column takes it; a NUL anywhere else in a node still
+  refuses the item. An item that is not served keeps its claims, and the
   build does not read them. `extension` is NULL for the platform's own content types.
 - **The join** is a decision on basis `rule`, scorer `identity-identifier`, naming the scheme, the
   value and at most five items. It is judged after the extensions' groups, so an identifier never
@@ -373,13 +385,16 @@ table.
 - **The refusal that stays** is the one over `entity_identifiers` rows that no build wrote. **A
   claim never refuses a build** (section 4): a claims join that would bring two values of one
   scheme is left out, and two values inside a component the platform's own rules make are reported
-  and written to nobody. This reading of "a clash stays a refusal" is open question 8.
+  and written to nobody. The platform confirmed this in review: a clash only claims show is dropped
+  and reported.
 - **`entity_identifiers`** gets, per organisation cluster, each scheme its members claim one value
-  of, on the canonical. A value two clusters claim is written to neither. The build's `inputs`
-  names the rows it wrote; a later build moves or removes only those, and reads only the others as
-  stored identifiers.
+  of, on the canonical: one value per scheme and organisation. A value two clusters claim is
+  written to neither. A row a build writes names it (`entity_identifiers.build_id`, nullable, in
+  the claims migration); a later build that keeps the row re-stamps it, moves or removes only rows
+  that name a build, and reads only the others as stored identifiers. A build that changes nothing
+  writes nothing. A build a row names cannot be deleted.
 - A files import over a corpus whose build joined by identifier refuses
-  (`identifier_joins_lost`).
+  (`identifier_joins_lost`), as `evidence_lost` does for evidence.
 
 An interface change (I2, W1) needs its entry in
 [the guide to extension interface changes](../guides/EXTENSION_INTERFACE_CHANGES.md). That guide lists
@@ -634,15 +649,13 @@ Open:
 6. **A partial loss of evidence** is not detected by `evidence_lost`. Should a large drop refuse?
 7. **Should the hook receive the identifiers** the items state? It receives ids and labels, and no
    identifiers until this is decided.
-8. **Should two claimed values of one scheme inside a platform component refuse the build?** As
-   built they do not: they are reported.
-9. **Which schemes hold one value per organisation?** The build treats every scheme as
-   single-valued, so two share classes' tickers or two web domains keep an identifier join out.
 
-Answered in review, and recorded above: the shape of persisted identifiers under the unique
-constraint (the claims table, I4), where the evidence document is stored and that no basis value is
-added (sections 5 and 7), and that a withdrawal which would split a served cluster is held
-(section 6).
+Answered in review, and recorded above: a clash only claims show is dropped and reported, never a
+refusal; every scheme holds one value per organisation, and a value two clusters claim is written to
+neither; a written identifier row names its build; a keep-apart against a served join is held and
+reported; the shape of persisted identifiers under the unique constraint (the claims table, I4),
+where the evidence document is stored and that no basis value is added (sections 5 and 7), and that
+a withdrawal which would split a served cluster is held (section 6).
 
 ## References
 
