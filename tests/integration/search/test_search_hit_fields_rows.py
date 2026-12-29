@@ -82,7 +82,6 @@ def served(engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> I
         "_enrich_lift_and_slice",
         getattr(corpus_search._enrich_lift_and_slice, "__wrapped__"),
     )
-    monkeypatch.setattr(corpus_search, "_metadata_relpath_by_scope_from_corpus", _refuse)
     monkeypatch.setattr(cli_handlers, "_backfill_display_titles_from_corpus", _refuse)
     perf_cache.clear()
     with corpus_rows_settled():

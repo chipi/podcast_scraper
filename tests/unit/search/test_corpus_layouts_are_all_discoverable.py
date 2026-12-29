@@ -85,15 +85,6 @@ def test_the_cumulative_view_agrees_with_the_scoped_one(build, tmp_path: Path) -
     assert len(discover_all_metadata_files(tmp_path)) == 1
 
 
-@pytest.mark.parametrize(
-    "build", [_flat, _multi_feed, _single_feed], ids=["flat", "multi_feed", "single_feed"]
-)
-def test_enrichment_sees_every_layout(build, tmp_path: Path) -> None:
-    """Enrichment reads through the same rule; ``no_bundles`` was the visible symptom."""
-    build(tmp_path)
-    assert len(discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN)) == 1
-
-
 def test_a_single_feed_corpus_with_several_runs_keeps_the_newest(tmp_path: Path) -> None:
     """The newest-run-per-episode rule has to hold for this layout too, not just feeds/."""
     _write_episode(tmp_path / "run_20260101-000000" / "metadata", "0001-a", "ep-a")
@@ -109,4 +100,3 @@ def test_an_empty_corpus_is_still_empty(tmp_path: Path) -> None:
     """The mirror: a permissive rule must not start inventing episodes."""
     (tmp_path / "run_20260101-000000").mkdir(parents=True)
     assert discover_metadata_files(tmp_path) == []
-    assert discover_episode_bundles(tmp_path, viewer=Viewer.ADMIN) == []

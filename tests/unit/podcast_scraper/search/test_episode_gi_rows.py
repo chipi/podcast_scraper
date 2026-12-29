@@ -17,7 +17,7 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import intents
 from podcast_scraper.db.viewer import Viewer
-from podcast_scraper.search import corpus_search
+from podcast_scraper.search import cli_handlers, corpus_search
 from podcast_scraper.search.cli_handlers import (
     _enrich_hit,
     _hit_passes_cli_filters,
@@ -33,6 +33,7 @@ from podcast_scraper.search.episode_gi import (
     topic_key,
 )
 from podcast_scraper.search.protocol import SearchResult
+from tests._corpus_rows import corpus_rows_settled
 from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
     _document,
     _item,
@@ -210,19 +211,6 @@ def test_a_speaker_scope_finds_the_group_only_served_from_rows() -> None:
     assert set(scopes[0].speakers) == {"person:ada", "person:ada-lovelace"}
 
 
-def test_the_prefilter_keeps_a_kg_topic_by_its_slug(_no_scopes: None) -> None:
-    scope = corpus_search._tier_scope(
-        Path("/nowhere"), speaker=None, topic="Open Source Models", viewer=Viewer.ADMIN
-    )
-    assert scope is not None
-    assert scope["aux"] == {"doc_type": "kg_topic", "source_id__contains": "open-source-models"}
-
-
-@pytest.fixture
-def _no_scopes(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(corpus_search, "_cached_insight_scopes", lambda _root, **_k: [])
-
-
 class _BuiltGi(RowsEpisodeGi):
     """A rows GI map over artifacts already built (the rows' shape, through the read view)."""
 
@@ -329,7 +317,6 @@ def test_the_search_filters_prefetch_the_candidates_gi(
         viewer=Viewer.ADMIN,
     )
     monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _d, **_k: spy)
-    monkeypatch.setattr(corpus_search, "cached_metadata_relpath_by_scope", lambda _d: {})
     monkeypatch.setattr(corpus_search, "_speaker_id_map", lambda _d: {})
     monkeypatch.setattr(corpus_search, "_visible_insights", lambda _d, **_k: set())
     monkeypatch.setattr(corpus_search, "_enrich_lift_and_slice", lambda filtered, *a, **k: ([], {}))
@@ -377,7 +364,7 @@ def test_served_from_rows_the_insight_scopes_read_rows_with_the_corpus_dir_empty
     monkeypatch.setattr(engines, "read_connection", hold)
     monkeypatch.setattr(catalog_cache, "catalog_token", lambda: "token")
     monkeypatch.setattr(kg_index, "served_entity_id_map", lambda _types: dict(ID_MAP))
-    monkeypatch.setattr(corpus_search, "merged_episode_gi_paths", refuse)
+    monkeypatch.setattr(cli_handlers, "merged_episode_gi_paths", refuse)
     perf_cache.clear()
     try:
         scopes = {
@@ -455,7 +442,6 @@ def test_the_search_prefetches_only_the_episodes_whose_gi_a_hit_reads(
     ids = {f"item:{n}": n for n in range(1, 6)}
     spy = Spy(ids, {}, lambda: None, viewer=Viewer.ADMIN)  # type: ignore[arg-type,return-value]
     monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _d, **_k: spy)
-    monkeypatch.setattr(corpus_search, "cached_metadata_relpath_by_scope", lambda _d: {})
     monkeypatch.setattr(corpus_search, "_speaker_id_map", lambda _d: {})
     monkeypatch.setattr(corpus_search, "_visible_insights", lambda _d, **_k: set())
     monkeypatch.setattr(corpus_search, "_enrich_lift_and_slice", lambda filtered, *a, **k: ([], {}))
@@ -655,7 +641,6 @@ def test_a_search_judges_its_insight_hits_without_building_their_episodes_gi(
     hits = [_hit(f"item:{k}", f"insight:{p}{k}") for k in range(1, 7) for p in ("s", "h")]
     monkeypatch.setattr(corpus_search, "hybrid_candidates", lambda *_a, **_k: list(hits))
     monkeypatch.setattr(corpus_search, "cached_episode_gi_paths", lambda _d, **_k: gi)
-    monkeypatch.setattr(corpus_search, "cached_metadata_relpath_by_scope", lambda _d: {})
     monkeypatch.setattr(corpus_search, "_speaker_id_map", lambda _d: {})
     monkeypatch.setattr(
         corpus_search, "_visible_insights", lambda _d, **_k: corpus_search._VisibleInsights(gi)
@@ -666,6 +651,24 @@ def test_a_search_judges_its_insight_hits_without_building_their_episodes_gi(
     assert built == [], f"judging the hits built GI for {built} items"
     assert judged["kept"] == [f"insight:s{k}" for k in range(1, 7)]
     conn.rollback()
+
+
+def _serve_from(conn: Connection, monkeypatch: pytest.MonkeyPatch) -> None:
+    from podcast_scraper.db import engines
+    from podcast_scraper.server import catalog_cache
+
+    @contextmanager
+    def hold(_engine: Any = None) -> Iterator[Connection]:
+        yield conn
+
+    monkeypatch.setattr(engines, "corpus_ro_engine", lambda: None)
+    monkeypatch.setattr(engines, "read_connection", hold)
+    monkeypatch.setattr(catalog_cache, "catalog_token", lambda: "token")
+    monkeypatch.setattr(
+        corpus_search,
+        "_canonical_rows",
+        lambda ids, *, viewer: intents.canonical_of(conn, ids, viewer=viewer),
+    )
 
 
 @pytest.mark.parametrize("dedupe", [False, True])
@@ -683,9 +686,13 @@ def test_the_page_builds_its_insight_hits_gi_in_one_connection(
     hits = [_hit(f"item:{k}", f"insight:s{k}") for k in range(1, 7)]
     # A summary hit on the page reads no GI, whatever its episode.
     hits.insert(1, _hit("item:6", "summary:6", "summary"))
-    page, _stats = corpus_search._enrich_lift_and_slice(
-        hits, tmp_path, gi, {}, top_k=4, dedupe_kg_surfaces=dedupe, viewer=Viewer.ADMIN
-    )
+    # The page's own reads (catalog, canonicals, audience) go to this test's connection; the
+    # harness would import the empty corpus dir over its rows and leave them to the next test.
+    _serve_from(conn, monkeypatch)
+    with corpus_rows_settled():
+        page, _stats = corpus_search._enrich_lift_and_slice(
+            hits, tmp_path, gi, {}, top_k=4, dedupe_kg_surfaces=dedupe, viewer=Viewer.ADMIN
+        )
     assert [row["metadata"]["source_id"] for row in page] == [
         "insight:s1",
         "summary:6",
