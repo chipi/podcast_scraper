@@ -40,7 +40,7 @@ Dates are the commit dates on `main`.
 ### 2026-12-29
 
 - **The identifiers an organisation node states are now stored and join**
-  ([RFC-142](../rfc/RFC-142-identity-from-several-feeders.md), I4). No signature changes. For a
+  ([RFC-146](../rfc/RFC-146-identity-from-several-feeders.md), I4). No signature changes. For a
   content type's identifiers to count:
   - State them in `kg_extend`, on an `Organization` node with an `org:` id, as
     `properties.identifiers`: a list of `{"scheme": "...", "value": "..."}` with no other key,
@@ -57,7 +57,7 @@ Dates are the commit dates on `main`.
     (`db upgrade`).
 
 - The identity build now applies what `Extension.identity_evidence` states
-  ([RFC-142](../rfc/RFC-142-identity-from-several-feeders.md)). No signature changes. What a
+  ([RFC-146](../rfc/RFC-146-identity-from-several-feeders.md)). No signature changes. What a
   producer should expect:
   - An `identifier` or `reviewed` group joins. An `alias` group is reported as a proposal and joins
     nothing, with or without `alias_rule`.
@@ -87,7 +87,7 @@ Dates are the commit dates on `main`.
 - `Extension.identity_evidence`, with the type `IdentityEvidenceHook`, the functions
   `has_identity_evidence()` and `collect_identity_evidence()` and the error
   `IdentityEvidenceFailed`: an extension states which organisation ids are one, and which are not
-  ([RFC-142](../rfc/RFC-142-identity-from-several-feeders.md)). The document's schema, version 1,
+  ([RFC-146](../rfc/RFC-146-identity-from-several-feeders.md)). The document's schema, version 1,
   is in `podcast_scraper.identity.evidence`. So far the platform collects and validates it; no
   identity build applies it yet. Without the field nothing changes.
 - An installed extension whose entry point fails to load raises the same exception as before, now

@@ -15,7 +15,7 @@ depends_on = None
 
 def upgrade() -> None:
     """Create ``entity_identifier_claims``: per written entity, the ``(scheme, value)`` each item
-    states for it (RFC-142, I4). ``entity_identifiers`` holds one identifier per scheme and one
+    states for it (RFC-146, I4). ``entity_identifiers`` holds one identifier per scheme and one
     entity per identifier, so it cannot keep two written ids that state one identifier; this table
     keeps every claim and the identity build joins them.
 

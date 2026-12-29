@@ -1,4 +1,4 @@
-"""Identity evidence from an extension: its schema, its validation and its canonical form (RFC-142).
+"""Identity evidence from an extension: its schema, its validation and its canonical form (RFC-146).
 
 An extension states who is who among the organisation ids an identity build writes
 (``Extension.identity_evidence``). This module decides what of that statement is usable. It drops

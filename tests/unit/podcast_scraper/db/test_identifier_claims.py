@@ -1,5 +1,5 @@
 """The identifiers an item's organisations state become claims when its graph is imported
-(RFC-142, I4): one per organisation, identifier and item, replaced when the item is imported
+(RFC-146, I4): one per organisation, identifier and item, replaced when the item is imported
 again."""
 
 from __future__ import annotations

@@ -25,7 +25,7 @@ the caller's transaction:
   entity's, the written id's and ``person_roles``' (corpus_0027), read back by
   ``artifacts_from_rows.kg_node_properties``;
 - ``entity_identifier_claims``: each ``(scheme, value)`` an Organization node's ``identifiers``
-  states, for the identity build to join by (RFC-142, I4). The values are stored as written; an
+  states, for the identity build to join by (RFC-146, I4). The values are stored as written; an
   entry kg.v3.schema.json would not take, or one too long to index, is dropped with a warning and
   the item is imported without it. An entry holding a NUL character, which no column takes, is
   dropped the same way from the node's properties too.

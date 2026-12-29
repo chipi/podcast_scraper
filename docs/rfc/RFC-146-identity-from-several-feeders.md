@@ -1,4 +1,4 @@
-# RFC-142: Identity from several feeders, and extension content types in Studio and grouping
+# RFC-146: Identity from several feeders, and extension content types in Studio and grouping
 
 - **Status**: Draft
 - **Authors**: contributed from a product built on the platform

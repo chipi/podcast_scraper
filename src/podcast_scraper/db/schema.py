@@ -787,7 +787,7 @@ entity_identifiers = Table(
     ),
     Column("scheme", Text, nullable=False),
     Column("value", Text, nullable=False),
-    # The identity build that wrote the row, or last kept it (RFC-142, I4); NULL for a row no build
+    # The identity build that wrote the row, or last kept it (RFC-146, I4); NULL for a row no build
     # wrote. A build a row names cannot be removed: the row would go, or pass for somebody else's.
     Column(
         "build_id",
@@ -806,7 +806,7 @@ entity_identifiers = Table(
 SCHEME_BYTES = 128
 VALUE_BYTES = 1024
 
-# Every identifier an item states for an entity (RFC-142, I4): ``entity_identifiers`` holds one
+# Every identifier an item states for an entity (RFC-146, I4): ``entity_identifiers`` holds one
 # entity per identifier, so two written ids stating one are kept here and joined by the identity
 # build. ``extension`` is NULL for the platform's own content types. An item's re-import replaces
 # its claims.
@@ -926,7 +926,7 @@ identity_clusters = Table(
     Index("identity_clusters_decided_idx", "build_id", postgresql_where=text(DECIDED_DISPLAY)),
 )
 
-# The evidence each extension stated to an identity build, as the build used it (RFC-142 §7).
+# The evidence each extension stated to an identity build, as the build used it (RFC-146 §7).
 identity_build_evidence = Table(
     "identity_build_evidence",
     corpus_metadata,

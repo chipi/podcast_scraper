@@ -16,7 +16,7 @@ depends_on = None
 
 def upgrade() -> None:
     """Create ``identity_build_evidence``: per identity build and extension, the validated evidence
-    document the build used (RFC-142 section 7) and its sha256. The build's ``inputs`` keeps only
+    document the build used (RFC-146 section 7) and its sha256. The build's ``inputs`` keeps only
     the hashes; the document is what replays the build without the extension's data. A row goes
     with its build (``ON DELETE CASCADE``).
 

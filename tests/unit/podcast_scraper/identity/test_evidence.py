@@ -1,4 +1,4 @@
-"""``Extension.identity_evidence``: collected, validated and put in one order (RFC-142)."""
+"""``Extension.identity_evidence``: collected, validated and put in one order (RFC-146)."""
 
 from __future__ import annotations
 

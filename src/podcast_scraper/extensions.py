@@ -270,7 +270,7 @@ class CliCommand:
 
 #: ``(written id -> label) -> document``: what an extension knows about who is who among the
 #: organisation ids an identity build writes; ``{}`` when it knows nothing. The document's schema,
-#: and what of it is used, are in :mod:`podcast_scraper.identity.evidence` (RFC-142).
+#: and what of it is used, are in :mod:`podcast_scraper.identity.evidence` (RFC-146).
 IdentityEvidenceHook = Callable[[Mapping[str, str]], Mapping[str, Any]]
 
 
