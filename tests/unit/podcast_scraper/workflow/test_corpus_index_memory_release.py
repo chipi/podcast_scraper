@@ -36,7 +36,6 @@ def _no_batch_finalized_hooks(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(stage_hooks, "batch_finalized", lambda _parent: None)
 
 
-
 class _Cfg(SimpleNamespace):
     def model_copy(self, update: Any) -> "_Cfg":
         return _Cfg(**{**vars(self), **update})

@@ -988,7 +988,9 @@ def sync_episode(
     pipeline, unless ``PODCAST_CORPUS_WRITE_STRICT`` is set (:class:`SyncFailed`).
 
     ``written`` is every artifact file this run wrote for the item, as its writers reported them.
-    A file of an existing item's that is not in it does not replace its rows (:func:`sync_rows`); a GI file not in it is not given to the hooks."""
+    A file of an existing item's that is not in it does not replace its rows
+    (:func:`sync_rows`); a GI file not in it is not given to the hooks.
+    """
     done = frozenset(Path(p) for p in written)
     kept: set[str] = set()
     outcome = sync_rows(

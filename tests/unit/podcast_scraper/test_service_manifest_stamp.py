@@ -25,7 +25,6 @@ def _no_batch_finalized_hooks(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(stage_hooks, "batch_finalized", lambda _parent: None)
 
 
-
 @pytest.mark.unit
 def test_service_run_stamps_corpus_manifest(tmp_path: Path) -> None:
     corpus = tmp_path / "corpus"

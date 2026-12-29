@@ -34,7 +34,6 @@ def _no_batch_finalized_hooks(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(stage_hooks, "batch_finalized", lambda _parent: None)
 
 
-
 def test_single_feed_run_writes_corpus_run_summary(tmp_path: Path) -> None:
     """P1.5: single-feed runs refresh corpus_run_summary.json (was --feeds-spec batches only)."""
     parent = tmp_path / "corpus"
@@ -139,7 +138,7 @@ def test_manifest_feed_rows_to_results_parses_failure_kind() -> None:
 _A, _B, _C = (f"https://{h}.example/feed.xml" for h in ("a", "b", "c"))
 
 
-def _fr(url: str, n: int = 1) -> MultiFeedFeedResult:
+def _fr(url: str, n: int = 1) -> MultiFeedFeedResult:  # noqa: F811
     return MultiFeedFeedResult(url, True, None, n, finished_at=utc_iso_now())
 
 
@@ -148,9 +147,9 @@ def _two_feed_corpus(tmp_path: Path) -> Path:
     from podcast_scraper.utils import filesystem
 
     parent = tmp_path / "corpus"
-    for url in (_A, _B):
-        (parent / "feeds" / filesystem.feed_workspace_dirname(url)).mkdir(parents=True)
-        upsert_corpus_manifest_feed(str(parent), _fr(url))
+    for feed in (_A, _B):
+        (parent / "feeds" / filesystem.feed_workspace_dirname(feed)).mkdir(parents=True)
+        upsert_corpus_manifest_feed(str(parent), _fr(feed))
     doc = json.loads((parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8"))
     assert sorted(f["feed_url"] for f in doc["feeds"]) == [_A, _B]
     return parent
@@ -161,7 +160,8 @@ def test_a_missing_manifest_beside_other_feeds_only_warns(
 ) -> None:
     """Other feeds' workspaces do not prove a manifest was lost: a corpus can have them and never
     have had one (test_mixed_corpus_guards' fixture corpus has 14 and no manifest). With no stored
-    row (the stub: the stamps above wrote one) the upsert creates the file, with a warning that names them."""
+    row (the test removes the one the stamps wrote) the upsert creates the file, with a warning
+    that names them."""
     import logging
 
     from podcast_scraper.enrichment import rows_inputs

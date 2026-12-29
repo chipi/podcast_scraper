@@ -19,11 +19,10 @@ pytestmark = pytest.mark.integration
 # silently-unverified one). The exporter genuinely needs the real client to prove the emitted
 # series and their labels, so the test belongs in this tier rather than being mocked hollow.
 prometheus_client = pytest.importorskip("prometheus_client")
+from podcast_scraper.server import enrichment_run_prometheus as erp  # noqa: E402
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: E402,F401
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: E402,F401
 from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: E402,F401
-
-from podcast_scraper.server import enrichment_run_prometheus as erp  # noqa: E402
 
 _SUMMARY = {
     "duration_ms": 45032,

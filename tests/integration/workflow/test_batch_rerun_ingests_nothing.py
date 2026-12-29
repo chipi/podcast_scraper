@@ -100,7 +100,7 @@ class TestBatchRerunIngestsNothing(unittest.TestCase):
             ),
         }
 
-        def _side_effect(url, user_agent, timeout, stream=False):
+        def _side_effect(url, user_agent, timeout, stream=False):  # noqa: F811
             normalized = downloader.normalize_url(url)
             factory = responses.get(normalized)
             if factory is None:

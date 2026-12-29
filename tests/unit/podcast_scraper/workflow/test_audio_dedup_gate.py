@@ -160,7 +160,11 @@ def _sync_feed(cfg: config.Config, directory: Path, guid: str) -> None:
     from podcast_scraper.workflow.metadata_generation import generate_feed_id
 
     doc = {
-        "feed": {"feed_id": generate_feed_id(str(cfg.rss_url)), "title": "A show", "language": "en"},
+        "feed": {
+            "feed_id": generate_feed_id(str(cfg.rss_url)),
+            "title": "A show",
+            "language": "en",
+        },
         "episode": {
             "episode_id": f"episode:{guid}",
             "guid": guid,

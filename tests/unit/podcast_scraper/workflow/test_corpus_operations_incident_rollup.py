@@ -29,7 +29,6 @@ def _no_batch_finalized_hooks(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(stage_hooks, "batch_finalized", lambda _parent: None)
 
 
-
 @pytest.mark.unit
 class TestParseCorpusIncidentJsonlWindow(unittest.TestCase):
     def test_mid_file_offset_skips_partial_line(self) -> None:

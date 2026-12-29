@@ -15,6 +15,7 @@ import unittest
 from unittest.mock import patch
 
 import pytest
+
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: F401
@@ -32,7 +33,6 @@ def _no_batch_finalized_hooks(monkeypatch: pytest.MonkeyPatch) -> None:
     from podcast_scraper import stage_hooks
 
     monkeypatch.setattr(stage_hooks, "batch_finalized", lambda _parent: None)
-
 
 
 class TestServiceResult(unittest.TestCase):

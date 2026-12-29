@@ -35,7 +35,6 @@ def _no_batch_finalized_hooks(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(stage_hooks, "batch_finalized", lambda _parent: None)
 
 
-
 def _recorder(calls: List[Tuple[str, Path]], who: str) -> PipelineHooks:
     return PipelineHooks(name=who, corpus_indexed=(lambda root: calls.append((who, root)),))
 

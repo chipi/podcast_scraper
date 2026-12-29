@@ -1,8 +1,8 @@
 """The audio dedup gate (#1656) on ``audio_fingerprints`` rows (tracker w-public, corpus_0012).
 
 The four operations ``utils.audio_fingerprint`` runs, keyed by the feed's source row (the
-cut-over imported each feed's ``.podcast_scraper/audio-fingerprints.json``). Every one is a single statement on the primary key ``(source_id, digest)`` or a range of
-it:
+cut-over imported each feed's ``.podcast_scraper/audio-fingerprints.json``). Every one is a
+single statement on the primary key ``(source_id, digest)`` or a range of it:
 
 - :func:`duplicate_of`: the episode already transcribed from these bytes, unless it is this
   identity (a retry);

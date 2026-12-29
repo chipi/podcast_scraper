@@ -3,8 +3,8 @@
 ``test_staleness.py`` covers the decision function. This file covers the thing that actually
 matters: that the executor *acts* on it, and — more importantly — that an upstream repair is
 not silently skipped. The runs over a real corpus's rows (a second run does no work, a changed
-episode alone re-runs, a delta cursor) are ``tests/integration/enrichment/test_nightly_over_rows.py``'s;
-here the rows readers are stubbed, and a publish is held in memory.
+episode alone re-runs, a delta cursor) are ``test_nightly_over_rows.py``'s; here the rows readers
+are stubbed, and a publish is held in memory.
 
 The failure being guarded against is subtle and expensive. Key staleness on
 ``enricher_version``/``schema_version`` alone (the fields already persisted, so the obvious
@@ -101,9 +101,9 @@ def _executor(corpus_root: Path, enricher: _CountingEnricher) -> EnrichmentExecu
 
 @pytest.fixture(autouse=True)
 def _held_publish_and_meta(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """A run's publish and its ``corpus_meta`` rows (the delta cursors) held in memory: what a
-    publish takes is the returned ``{enricher_id: RunOutputs}``, and a published enricher's previous output is
-    what its last publish was given."""
+    """A run's publish and its ``corpus_meta`` rows (the delta cursors) held in memory: what each
+    publish took is the returned ``{enricher_id: RunOutputs}``, and a published enricher's previous
+    output is what its last publish was given."""
     from podcast_scraper.db import enrichment_rows
     from podcast_scraper.enrichment import rows_inputs
 
@@ -224,8 +224,6 @@ class TestNoCorpusWalkOnTheLoop:
     def test_an_entity_full_pass_over_rows_is_built_off_the_loop(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        import podcast_scraper.enrichment.executor as executor_module
-
         bundles = [_make_episode(tmp_path, "0001 - ep")]
         enricher = _LoopThreadRecorder()
         enricher._manifest = EnricherManifest(

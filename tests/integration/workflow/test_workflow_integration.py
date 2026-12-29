@@ -28,7 +28,11 @@ import podcast_scraper
 import podcast_scraper.cli as cli
 from podcast_scraper import config, downloader
 
-pytestmark = [pytest.mark.integration, pytest.mark.module_workflow, pytest.mark.usefixtures("over_rows")]
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.module_workflow,
+    pytest.mark.usefixtures("over_rows"),
+]
 
 
 @pytest.fixture(autouse=True)
@@ -38,7 +42,6 @@ def _no_batch_finalized_hooks(monkeypatch: pytest.MonkeyPatch) -> None:
     from podcast_scraper import stage_hooks
 
     monkeypatch.setattr(stage_hooks, "batch_finalized", lambda _parent: None)
-
 
 
 # Add tests directory to path for conftest import
@@ -103,7 +106,7 @@ class TestIntegrationMain(unittest.TestCase):
     def _mock_http_map(self, mapping):
         """Return side effect function for fetch_url using mapping dict."""
 
-        def _side_effect(url, user_agent, timeout, stream=False):
+        def _side_effect(url, user_agent, timeout, stream=False):  # noqa: F811
             normalized = downloader.normalize_url(url)
             resp = mapping.get(normalized)
             if resp is None:
@@ -526,7 +529,7 @@ class TestIntegrationMain(unittest.TestCase):
 
             observed_timeouts = []
 
-            def tracking_open(url, user_agent, timeout, stream=False):
+            def tracking_open(url, user_agent, timeout, stream=False):  # noqa: F811
                 observed_timeouts.append(timeout)
                 return self._mock_http_map(responses)(url, user_agent, timeout, stream)
 
@@ -620,7 +623,7 @@ class TestLibraryAPIIntegration(unittest.TestCase):
             Side effect function for fetch_url
         """
 
-        def _side_effect(url, user_agent=None, timeout=None, stream=False):
+        def _side_effect(url, user_agent=None, timeout=None, stream=False):  # noqa: F811
             normalized = downloader.normalize_url(url)
             resp = responses.get(normalized)
             if resp is None:
@@ -811,7 +814,7 @@ class TestLibraryAPIIntegration(unittest.TestCase):
         invalid_url = "https://invalid-feed.example.com/feed.xml"
 
         # Mock HTTP error
-        def _side_effect(url, user_agent=None, timeout=None, stream=False):
+        def _side_effect(url, user_agent=None, timeout=None, stream=False):  # noqa: F811
             raise requests.RequestException("Connection failed")
 
         with (

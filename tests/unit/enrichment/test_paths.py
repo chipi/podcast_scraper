@@ -22,8 +22,8 @@ from podcast_scraper.enrichment.paths import (
 )
 from podcast_scraper.enrichment.protocol import EpisodeArtifactBundle
 from tests.unit.podcast_scraper.db.test_corpus_rows import _episode
-from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_import_corpus import _REGISTRY, _write as _write_episode
 from tests.unit.podcast_scraper.db.test_db_import_enrich import _RUN
@@ -177,7 +177,7 @@ def test_enrichment_paths_never_overwrite_core_artifacts(tmp_path: Path) -> None
 # ---------------------------------------------------------------------------
 
 
-def _imported(url: str, root: Path) -> None:
+def _imported(url: str, root: Path) -> None:  # noqa: F811
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:
         import_corpus(db, root, registry=_REGISTRY, unlisted="review")
