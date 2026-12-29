@@ -77,8 +77,17 @@ def upload_timeout_s(size_bytes: int) -> int:
     return min(UPLOAD_TIMEOUT_CAP_S, max(UPLOAD_TIMEOUT_FLOOR_S, scaled))
 
 
+#: What rclone prints when the remote named has no section in its config (v1.75.2): a
+#: configuration error no retry can fix.
+_NO_CONFIG_SECTION = "didn't find section in config file"
+
+
 class StorageBackendError(RuntimeError):
     """A storage backend is misconfigured or unusable — raised loud, never swallowed."""
+
+
+class _RemoteNotConfigured(StorageBackendError):
+    """rclone has no config section for the remote: an upload stops at once, with no retry."""
 
 
 @dataclass(frozen=True)
@@ -568,7 +577,17 @@ class RcloneStorageBackend(StorageBackend):
             return None
         wall = upload_timeout_s(size)
         for attempt in range(1, UPLOAD_ATTEMPTS + 1):
-            backup = self._replace_attempt(src_path, rel_key, size, wall, attempt, want)
+            try:
+                backup = self._replace_attempt(src_path, rel_key, size, wall, attempt, want)
+            except _RemoteNotConfigured as exc:
+                logger.error(
+                    "audio archive (rclone): remote %r is not configured, so %s was not "
+                    "replaced and is not retried: %s",
+                    self.remote,
+                    self._target(rel_key),
+                    exc,
+                )
+                return None
             if backup is not None:
                 return Replaced(want, backup)
             if attempt < UPLOAD_ATTEMPTS:
@@ -599,8 +618,18 @@ class RcloneStorageBackend(StorageBackend):
             # Checked before every attempt: a concurrent upload of the same guid may have landed.
             if self.exists(rel_key):
                 return True
-            if self._upload_attempt(src_path, rel_key, size, wall, attempt):
-                return True
+            try:
+                if self._upload_attempt(src_path, rel_key, size, wall, attempt):
+                    return True
+            except _RemoteNotConfigured as exc:
+                logger.error(
+                    "audio archive (rclone): remote %r is not configured, so %s was not "
+                    "uploaded and is not retried: %s",
+                    self.remote,
+                    src_path,
+                    exc,
+                )
+                return False
             if attempt < UPLOAD_ATTEMPTS:
                 self._sleep(UPLOAD_BACKOFF_S[attempt - 1])
         logger.error(
@@ -691,6 +720,9 @@ class RcloneStorageBackend(StorageBackend):
             return None
         how = "copied" if proc.returncode == 0 else "failed"
         self._log_copy(attempt, size, started, how, target)
+        if proc.returncode != 0 and _NO_CONFIG_SECTION in (proc.stderr or ""):
+            # Nothing reached the remote: rclone could not open it, so there is no partial.
+            raise _RemoteNotConfigured(cap_reason((proc.stderr or "").strip(), 400))
         if proc.returncode != 0:
             logger.error(
                 "audio archive (rclone): upload attempt %d failed %s -> %s (rc=%s): %s",
