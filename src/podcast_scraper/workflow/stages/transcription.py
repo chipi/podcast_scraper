@@ -39,7 +39,7 @@ def _hosts_for_episode(result: Any, job: Any) -> Set[str]:
     return stage_hooks.episode_hosts(result, job.episode, people)
 
 
-from ..helpers import update_metric_safely
+from ..helpers import download_args_of, episode_of_job, update_metric_safely
 
 
 # Use wrapper function if available (for testability)
@@ -287,14 +287,10 @@ def process_transcription_jobs(
 
                     # Generate metadata if enabled
                     if cfg.generate_metadata:
-                        episode_obj = next((ep for ep in episodes if ep.idx == job.idx), None)
+                        episode_obj = episode_of_job(job, episodes)
                         if episode_obj:
-                            # Find detected names for this episode
-                            detected_names_for_ep = None
-                            for args in download_args:
-                                if args[0].idx == job.idx:
-                                    detected_names_for_ep = args[7]
-                                    break
+                            own_args = download_args_of(episode_obj, download_args)
+                            detected_names_for_ep = own_args[7] if own_args else None
                             # Extract spaCy model from summary_provider if available (Issue #387)
                             nlp = None
                             if summary_provider is not None:
@@ -337,7 +333,7 @@ def process_transcription_jobs(
                 )
                 # Record per-episode failure for run index (Issue #429)
                 if pipeline_metrics is not None:
-                    episode_obj = next((ep for ep in episodes if ep.idx == job.idx), None)
+                    episode_obj = episode_of_job(job, episodes)
                     if episode_obj is not None:
                         from ..helpers import get_episode_id_from_episode
 
@@ -618,14 +614,10 @@ def process_transcription_jobs_concurrent(  # noqa: C901
 
                 # Queue processing job if metadata generation is enabled
                 if cfg.generate_metadata:
-                    episode_obj = next((ep for ep in episodes if ep.idx == job.idx), None)
+                    episode_obj = episode_of_job(job, episodes)
                     if episode_obj:
-                        # Find detected names for this episode
-                        detected_names_for_ep = None
-                        for args in download_args:
-                            if args[0].idx == job.idx:
-                                detected_names_for_ep = args[7]
-                                break
+                        own_args = download_args_of(episode_obj, download_args)
+                        detected_names_for_ep = own_args[7] if own_args else None
                         processing_job = ProcessingJob(
                             episode=episode_obj,
                             transcript_path=transcript_path or "",
@@ -656,7 +648,7 @@ def process_transcription_jobs_concurrent(  # noqa: C901
             )
             # Record per-episode failure for run index (Issue #429)
             if pipeline_metrics is not None:
-                episode_obj = next((ep for ep in episodes if ep.idx == job.idx), None)
+                episode_obj = episode_of_job(job, episodes)
                 if episode_obj is not None:
                     from ..helpers import get_episode_id_from_episode
 

@@ -1319,11 +1319,14 @@ def _process_episodes_concurrent(
                 args,
                 cfg,
                 pipeline_metrics,
-            ): args[0].idx
+            ): args
             for args in download_args
         }
         for future in as_completed(future_map):
-            idx = future_map[future]
+            # Each future keeps its own episode's arguments: found again by index, two episodes
+            # at one index got the first one's (batch 5 row 47).
+            own_args = future_map[future]
+            idx = own_args[0].idx
             try:
                 success, transcript_path, transcript_source, bytes_downloaded = future.result()
                 if bytes_downloaded:
@@ -1352,7 +1355,7 @@ def _process_episodes_concurrent(
                     if pipeline_metrics is not None:
                         from ..helpers import get_episode_id_from_episode
 
-                        episode_obj = next((ep for ep in episodes if ep.idx == idx), None)
+                        episode_obj = own_args[0]
                         if episode_obj:
                             episode_id, episode_number = get_episode_id_from_episode(
                                 episode_obj, cfg.rss_url or ""
@@ -1364,14 +1367,9 @@ def _process_episodes_concurrent(
                     # Queue processing job if metadata generation enabled and transcript available
                     # Skip if transcript_source is None (Whisper pending) - queued after
                     if cfg.generate_metadata and transcript_source is not None:
-                        episode_obj = next((ep for ep in episodes if ep.idx == idx), None)
+                        episode_obj = own_args[0]
                         if episode_obj:
-                            # Find detected names for this episode
-                            detected_names_for_ep = None
-                            for args in download_args:
-                                if args[0].idx == idx:
-                                    detected_names_for_ep = args[7]
-                                    break
+                            detected_names_for_ep = own_args[7]
                             transcript_source_typed = cast(
                                 Literal["direct_download", "whisper_transcription"],
                                 transcript_source,

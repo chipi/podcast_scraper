@@ -25,6 +25,38 @@ else:
 logger = logging.getLogger(__name__)
 
 
+def episode_of_job(job: Any, episodes: List[Any]) -> Optional[Any]:
+    """The Episode a transcription job was made for: the one it carries, else the only one at
+    its index, else None.
+
+    Found by ``ep.idx == job.idx`` alone, two jobs at one index both got the first Episode there:
+    a reprocess run before 11213135c (2026-09-19) gave its work-list repeated indices, and wrote
+    episode G's record with episode B's transcript and media (batch 5 row 47). Nothing holds the
+    index unique, so a repeated one finds nothing rather than a guess."""
+    own = getattr(job, "episode", None)
+    if own is not None:
+        return own
+    idx = getattr(job, "idx", None)
+    at_index = [ep for ep in episodes if ep.idx == idx]
+    if len(at_index) > 1:
+        logger.warning(
+            "[%s] %d episodes share this index and the job names none of them; no metadata for it",
+            idx,
+            len(at_index),
+        )
+    return at_index[0] if len(at_index) == 1 else None
+
+
+def download_args_of(episode: Any, download_args: List[Tuple]) -> Optional[Tuple]:
+    """The download arguments of ``episode`` itself (their first item is the Episode), else the
+    only ones at its index; not whichever episode shares its index."""
+    own = next((args for args in download_args if args and args[0] is episode), None)
+    if own is not None:
+        return own
+    at_index = [args for args in download_args if args and args[0].idx == episode.idx]
+    return at_index[0] if len(at_index) == 1 else None
+
+
 def update_metric_safely(
     pipeline_metrics: metrics.Metrics,
     metric_name: str,
