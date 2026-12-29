@@ -13,6 +13,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
 from podcast_scraper.server.app import create_app
+from tests._corpus_rows import publish_corpus, write_episode
 
 pytestmark = [pytest.mark.integration]
 
@@ -113,6 +114,7 @@ def test_corpus_manifest_and_run_summary_documents(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
+    publish_corpus(tmp_path)
     app = create_app(tmp_path, static_dir=False)
     client = TestClient(app)
 
@@ -128,6 +130,7 @@ def test_corpus_manifest_and_run_summary_documents(tmp_path: Path) -> None:
     empty.mkdir()
     # A corpus without a manifest is a normal state (single-feed runs), not an error: a 404 here
     # put a console error on every Dashboard visit (public-only walk, 2026-11-17).
+    publish_corpus(empty)
     miss = client.get("/api/corpus/documents/manifest", params={"path": str(empty)})
     assert miss.status_code == 200
     assert miss.json() is None
@@ -158,7 +161,10 @@ def test_corpus_runs_summary_discovers_run_json(tmp_path: Path) -> None:
         },
     }
     (run_dir / "run.json").write_text(json.dumps(run_payload), encoding="utf-8")
+    # A run belongs to the source its episodes name: the rows hold no run of a feed with none.
+    write_episode(tmp_path, "feeds/pod/run_2024/metadata/e1", feed_id="pod", episode_id="e1")
 
+    publish_corpus(tmp_path)
     app = create_app(tmp_path, static_dir=False)
     client = TestClient(app)
     r = client.get("/api/corpus/runs/summary", params={"path": str(tmp_path)})
@@ -170,7 +176,7 @@ def test_corpus_runs_summary_discovers_run_json(tmp_path: Path) -> None:
     assert row["run_duration_seconds"] == 120.5
     assert row["episode_outcomes"]["ok"] == 2
     assert row["episode_outcomes"]["failed"] == 1
-    assert "feeds/pod" in row["relative_path"]
+    assert "run_2024" in row["relative_path"]  # the run's natural id; the rows hold no path
     # #1269 / UXS-006 §6.5: feed_id inferred from ``feeds/<dir>/run_*/run.json``.
     assert row["feed_id"] == "pod"
 
@@ -192,11 +198,18 @@ def test_corpus_runs_summary_feed_id_per_feed_directory(tmp_path: Path) -> None:
             },
         }
         (d / "run.json").write_text(json.dumps(payload), encoding="utf-8")
+        write_episode(
+            tmp_path,
+            f"feeds/{feed_dir}/{run_dir_name}/metadata/e_{run_id}",
+            feed_id=feed_dir,
+            episode_id=f"e_{run_id}",
+        )
 
     write("rss_alpha_hash", "run_20240601", "r-a1", ok=3, failed=0)
     write("rss_beta_hash", "run_20240601", "r-b1", ok=2, failed=1)
     write("rss_alpha_hash", "run_20240602", "r-a2", ok=4, failed=0)
 
+    publish_corpus(tmp_path)
     app = create_app(tmp_path, static_dir=False)
     client = TestClient(app)
     r = client.get("/api/corpus/runs/summary", params={"path": str(tmp_path)})
@@ -225,6 +238,7 @@ def test_corpus_runs_summary_feed_id_absent_for_legacy_flat_layout(tmp_path: Pat
     }
     (run_dir / "run.json").write_text(json.dumps(payload), encoding="utf-8")
 
+    publish_corpus(tmp_path)
     app = create_app(tmp_path, static_dir=False)
     client = TestClient(app)
     r = client.get("/api/corpus/runs/summary", params={"path": str(tmp_path)})
@@ -234,8 +248,11 @@ def test_corpus_runs_summary_feed_id_absent_for_legacy_flat_layout(tmp_path: Pat
 
 def test_corpus_runs_summary_legacy_string_episode_statuses(tmp_path: Path) -> None:
     """Older run.json used default=str for dataclass episode rows — parse status from repr."""
-    run_dir = tmp_path / "run_legacy"
-    run_dir.mkdir()
+    run_dir = tmp_path / "feeds" / "legacy" / "run_legacy"
+    run_dir.mkdir(parents=True)
+    write_episode(
+        tmp_path, "feeds/legacy/run_legacy/metadata/e1", feed_id="legacy", episode_id="e1"
+    )
     ok_row = (
         "EpisodeStatus(episode_id='e1', episode_number=1, status='ok', "
         "error_type=None, error_message=None, stage=None, retry_count=0)"
@@ -252,6 +269,7 @@ def test_corpus_runs_summary_legacy_string_episode_statuses(tmp_path: Path) -> N
     }
     (run_dir / "run.json").write_text(json.dumps(run_payload), encoding="utf-8")
 
+    publish_corpus(tmp_path)
     app = create_app(tmp_path, static_dir=False)
     client = TestClient(app)
     r = client.get("/api/corpus/runs/summary", params={"path": str(tmp_path)})
