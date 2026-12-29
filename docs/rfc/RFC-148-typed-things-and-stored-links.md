@@ -554,7 +554,8 @@ backfills nothing. Grants come from the deployment's grant step.
   release that reads it, not further.
 - **Downgrade:** refuses while a dataset or a link is stored or any entity has a kind, and otherwise drops
   the tables, the log included, as `corpus_0044` to `corpus_0046` do. It is for development and rehearsal; production never
-  runs one (ADR-169). The database owner amends ADR-184 decision 4, which says there are none.
+  runs one (ADR-169). ADR-184 decision 4, which says there are none, is amended by the database owner
+  in a change of its own.
 - **Existing tests to extend:** `test_rows_plan_stable.py` lists every time column and fails until the new
   ones are classed.
 - **Undoing a bad release load:** a command makes the previous release current again: it deletes the rows
@@ -563,6 +564,14 @@ backfills nothing. Grants come from the deployment's grant step.
 
 Loading a dataset on a production corpus changes what is served, so it follows the
 [corpus change method](../guides/CORPUS_CHANGE_METHOD.md).
+
+**Precondition: no dataset is loaded on a served corpus before this holds, with a test.** An item can name
+a thing by the id a dataset gives it. The item's row would then make the graph serve that thing, whatever
+the dataset's rule says. So `_carried` in the graph engine, and every reader that takes an entity's id,
+leave out a thing that a dataset states or ever stated, whatever links to it. When the graph engine learns
+to read datasets (section 6), it serves such a thing if a dataset that may be shown states it, and only
+then. The rule sits in the readers and not in the writers, because private modules write items too. **Not
+built:** today three readers that list entities do this, and the graph engine and the readers by id do not.
 
 ## Alternatives considered
 
