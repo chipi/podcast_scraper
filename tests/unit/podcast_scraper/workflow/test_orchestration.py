@@ -4,6 +4,7 @@ Tests for parallelism logging and configuration.
 """
 
 import os
+import time
 import unittest
 from pathlib import Path
 from typing import Any, Dict
@@ -965,7 +966,7 @@ class TestCleanupProviders(unittest.TestCase):
 
 @pytest.mark.unit
 class TestInterimCheckpointManager(unittest.TestCase):
-    """Tests for asynchronous interim index/topic-cluster checkpoint scheduling."""
+    """Tests for asynchronous interim index checkpoint scheduling."""
 
     def setUp(self):
         from podcast_scraper.workflow import metrics
@@ -976,17 +977,58 @@ class TestInterimCheckpointManager(unittest.TestCase):
             vector_search=True,
         )
 
-    def test_defaults_use_25_100_when_unset(self):
+    def test_the_index_default_is_25_when_unset(self):
         mgr = orchestration._InterimCheckpointManager(self.cfg, "/tmp/out", self.pipeline_metrics)
         self.assertEqual(mgr._index_interval, 25)
-        self.assertEqual(mgr._cluster_interval, 100)
+
+    def _run_past_every_interval(self, cfg) -> tuple:
+        # No cooldown, and the worker left to finish: the index and cluster requests both land
+        # before the first worker reads them.
+        with (
+            patch.object(orchestration, "_INTERIM_CHECKPOINT_COOLDOWN_SECONDS", 0.0),
+            patch("podcast_scraper.search.indexer.maybe_index_corpus") as index,
+            patch(
+                "podcast_scraper.workflow.orchestration._maybe_build_topic_clusters_after_index"
+            ) as themes,
+        ):
+            mgr = orchestration._InterimCheckpointManager(cfg, "/tmp/out", self.pipeline_metrics)
+            mgr.start()
+            self.pipeline_metrics.transcripts_downloaded = 250
+            deadline = time.monotonic() + 10.0
+            while time.monotonic() < deadline and not (
+                index.called
+                and not (mgr._index_thread is not None and mgr._index_thread.is_alive())
+            ):
+                time.sleep(0.05)
+            mgr.stop()
+        self.assertTrue(index.called)
+        return index, themes
+
+    def test_a_run_past_every_interval_builds_no_themes_before_finalize(self):
+        # The themes build of a large corpus needs the memory the nightly chain gives its derive
+        # link (ing39 Night B, 2026-12-29: one component of 10,607 topics). In a checkpoint it
+        # runs inside the pipeline process, beside the run's models, so a run that crosses the
+        # interval indexes and leaves themes to the finalize or the chain's derive link.
+        index, themes = self._run_past_every_interval(self.cfg)
+        index.assert_called_with("/tmp/out", self.cfg)
+        themes.assert_not_called()
+        self.assertEqual(self.pipeline_metrics.interim_topic_cluster_checkpoint_attempts, 0)
+
+    def test_the_cluster_setting_no_longer_starts_a_themes_build(self):
+        cfg = config.Config(
+            rss_url="https://example.com/feed.xml",
+            vector_search=True,
+            interim_index_checkpoint_every_episodes=1,
+            interim_topic_cluster_checkpoint_every_episodes=1,
+        )
+        _, themes = self._run_past_every_interval(cfg)
+        themes.assert_not_called()
 
     def test_zero_disables_checkpoints(self):
         cfg = config.Config(
             rss_url="https://example.com/feed.xml",
             vector_search=True,
             interim_index_checkpoint_every_episodes=0,
-            interim_topic_cluster_checkpoint_every_episodes=0,
         )
         mgr = orchestration._InterimCheckpointManager(cfg, "/tmp/out", self.pipeline_metrics)
         self.assertFalse(mgr.is_enabled())
@@ -997,16 +1039,14 @@ class TestInterimCheckpointManager(unittest.TestCase):
             rss_url="https://example.com/feed.xml",
             vector_search=True,
             interim_index_checkpoint_every_episodes=2,
-            interim_topic_cluster_checkpoint_every_episodes=3,
         )
         mgr = orchestration._InterimCheckpointManager(cfg, "/tmp/out", self.pipeline_metrics)
         mgr._maybe_schedule_for_success_count(1)
+        mock_enqueue.assert_not_called()
         mgr._maybe_schedule_for_success_count(2)
         mgr._maybe_schedule_for_success_count(3)
-        # Episode 2 triggers index checkpoint.
-        mock_enqueue.assert_any_call(cluster_requested=False)
-        # Episode 3 triggers cluster checkpoint (which requires index first).
-        mock_enqueue.assert_any_call(cluster_requested=True)
+        mgr._maybe_schedule_for_success_count(4)
+        self.assertEqual(mock_enqueue.call_count, 2)
 
     def test_enqueue_coalesces_when_index_worker_running(self):
         mgr = orchestration._InterimCheckpointManager(self.cfg, "/tmp/out", self.pipeline_metrics)
@@ -1014,48 +1054,25 @@ class TestInterimCheckpointManager(unittest.TestCase):
         running_thread.is_alive.return_value = True
         mgr._index_thread = running_thread
 
-        mgr._enqueue_index(cluster_requested=True)
+        mgr._enqueue_index()
 
         self.assertTrue(mgr._index_pending)
-        self.assertTrue(mgr._cluster_pending)
 
-    @patch("podcast_scraper.workflow.orchestration._maybe_build_topic_clusters_after_index")
     @patch("podcast_scraper.search.indexer.maybe_index_corpus")
-    def test_index_worker_runs_cluster_when_requested(self, mock_maybe_index, mock_topic_clusters):
-        cfg = config.Config(
-            rss_url="https://example.com/feed.xml",
-            vector_search=True,
-            interim_index_checkpoint_every_episodes=1,
-            interim_topic_cluster_checkpoint_every_episodes=1,
-        )
-        mgr = orchestration._InterimCheckpointManager(cfg, "/tmp/out", self.pipeline_metrics)
-        mgr._cluster_requested = True
+    def test_index_worker_indexes(self, mock_maybe_index):
+        mgr = orchestration._InterimCheckpointManager(self.cfg, "/tmp/out", self.pipeline_metrics)
         mgr._run_index_worker()
 
-        mock_maybe_index.assert_called_once_with("/tmp/out", cfg)
-        mock_topic_clusters.assert_called_once()
+        mock_maybe_index.assert_called_once_with("/tmp/out", self.cfg)
         self.assertEqual(self.pipeline_metrics.interim_index_checkpoint_attempts, 1)
         self.assertEqual(self.pipeline_metrics.interim_index_checkpoint_success, 1)
-        self.assertEqual(self.pipeline_metrics.interim_topic_cluster_checkpoint_attempts, 1)
-        self.assertEqual(self.pipeline_metrics.interim_topic_cluster_checkpoint_success, 1)
 
-    @patch("podcast_scraper.workflow.orchestration._maybe_build_topic_clusters_after_index")
     @patch("podcast_scraper.search.indexer.maybe_index_corpus")
-    def test_index_failure_is_best_effort_and_skips_cluster(
-        self, mock_maybe_index, mock_topic_clusters
-    ):
+    def test_index_failure_is_best_effort(self, mock_maybe_index):
         mock_maybe_index.side_effect = RuntimeError("index fail")
-        cfg = config.Config(
-            rss_url="https://example.com/feed.xml",
-            vector_search=True,
-            interim_index_checkpoint_every_episodes=1,
-            interim_topic_cluster_checkpoint_every_episodes=1,
-        )
-        mgr = orchestration._InterimCheckpointManager(cfg, "/tmp/out", self.pipeline_metrics)
-        mgr._cluster_requested = True
+        mgr = orchestration._InterimCheckpointManager(self.cfg, "/tmp/out", self.pipeline_metrics)
         mgr._run_index_worker()
 
-        mock_topic_clusters.assert_not_called()
         self.assertEqual(self.pipeline_metrics.interim_index_checkpoint_attempts, 1)
         self.assertEqual(self.pipeline_metrics.interim_index_checkpoint_failures, 1)
 

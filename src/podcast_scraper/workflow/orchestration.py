@@ -844,7 +844,14 @@ def _join_worker_threads_before_cleanup(
 
 
 class _InterimCheckpointManager:
-    """Best-effort, non-blocking checkpoint scheduler for index/topic clusters."""
+    """Best-effort, non-blocking interim index checkpoints.
+
+    A checkpoint only indexes. Themes (topic clusters) are built at finalize, or by the nightly
+    chain's derive link: a checkpoint runs inside the pipeline process, beside the run's models,
+    and the themes build of a large corpus needs memory of its own (ing39 Night B, 2026-12-29:
+    one component of 10,607 topics). ``interim_topic_cluster_checkpoint_every_episodes`` is
+    accepted and has no effect.
+    """
 
     def __init__(self, cfg: config.Config, output_dir: str, pipeline_metrics: Any) -> None:
         self._cfg = cfg
@@ -855,34 +862,24 @@ class _InterimCheckpointManager:
         self._watcher_thread: Optional[threading.Thread] = None
         self._index_thread: Optional[threading.Thread] = None
         self._index_pending = False
-        self._cluster_pending = False
-        self._cluster_requested = False
         self._last_index_started_at = 0.0
-        self._last_cluster_started_at = 0.0
         self._last_seen_success_count = 0
         self._next_index_threshold = 0
-        self._next_cluster_threshold = 0
 
         index_cfg = cfg.interim_index_checkpoint_every_episodes
-        cluster_cfg = cfg.interim_topic_cluster_checkpoint_every_episodes
         self._index_interval = 25 if index_cfg is None else max(0, int(index_cfg))
-        self._cluster_interval = 100 if cluster_cfg is None else max(0, int(cluster_cfg))
         from podcast_scraper.workflow import chain
 
         if chain.armed():
             # RFC-145 Decision 3: a chained run indexes once, in its index link; a checkpoint's
             # index child beside this process would be charged to the same memory limit.
-            self._index_interval = self._cluster_interval = 0
+            self._index_interval = 0
 
         if self._index_interval > 0:
             self._next_index_threshold = self._index_interval
-        if self._cluster_interval > 0:
-            self._next_cluster_threshold = self._cluster_interval
 
     def is_enabled(self) -> bool:
-        return getattr(self._cfg, "vector_search", False) and (
-            self._index_interval > 0 or self._cluster_interval > 0
-        )
+        return getattr(self._cfg, "vector_search", False) and self._index_interval > 0
 
     def start(self) -> None:
         if not self.is_enabled():
@@ -915,39 +912,23 @@ class _InterimCheckpointManager:
 
     def _maybe_schedule_for_success_count(self, success_count: int) -> None:
         trigger_index = False
-        trigger_cluster = False
         with self._lock:
             if self._index_interval > 0 and success_count >= self._next_index_threshold:
                 trigger_index = True
                 while self._next_index_threshold <= success_count:
                     self._next_index_threshold += self._index_interval
-            if self._cluster_interval > 0 and success_count >= self._next_cluster_threshold:
-                trigger_cluster = True
-                while self._next_cluster_threshold <= success_count:
-                    self._next_cluster_threshold += self._cluster_interval
 
         if trigger_index:
-            self._enqueue_index(cluster_requested=False)
-        if trigger_cluster:
-            # Cluster checkpoints require an index refresh first.
-            self._enqueue_index(cluster_requested=True)
+            self._enqueue_index()
 
-    def _enqueue_index(self, cluster_requested: bool) -> None:
+    def _enqueue_index(self) -> None:
         now = time.monotonic()
         with self._lock:
-            if cluster_requested:
-                self._cluster_requested = True
             worker_running = self._index_thread is not None and self._index_thread.is_alive()
             in_cooldown = (now - self._last_index_started_at) < _INTERIM_CHECKPOINT_COOLDOWN_SECONDS
             if worker_running or in_cooldown:
                 self._index_pending = True
-                if cluster_requested:
-                    self._cluster_pending = True
-                logger.info(
-                    "interim-checkpoint enqueue: kind=index pending=%s cluster_requested=%s",
-                    True,
-                    cluster_requested,
-                )
+                logger.info("interim-checkpoint enqueue: kind=index pending=%s", True)
                 return
             self._last_index_started_at = now
             self._index_thread = threading.Thread(
@@ -958,19 +939,15 @@ class _InterimCheckpointManager:
             self._index_thread.start()
 
     def _run_index_worker(self) -> None:
-        cluster_requested = False
         index_ok = False
         self._pipeline_metrics.interim_index_checkpoint_attempts += 1
         started_at = time.perf_counter()
         try:
             from podcast_scraper.search.indexer import maybe_index_corpus
 
-            with self._lock:
-                cluster_requested = self._cluster_requested
             logger.info(
-                "interim-checkpoint start: kind=index success_count=%s cluster_requested=%s",
+                "interim-checkpoint start: kind=index success_count=%s",
                 self._last_seen_success_count,
-                cluster_requested,
             )
             maybe_index_corpus(self._output_dir, self._cfg)
             index_ok = True
@@ -990,51 +967,11 @@ class _InterimCheckpointManager:
                 duration,
             )
 
-        if cluster_requested and index_ok:
-            self._run_cluster_checkpoint()
-
         with self._lock:
             rerun_needed = self._index_pending
-            rerun_cluster = self._cluster_pending
             self._index_pending = False
-            self._cluster_pending = False
-            self._cluster_requested = False
-            if rerun_cluster:
-                self._cluster_requested = True
         if rerun_needed and not self._stop_event.is_set():
-            self._enqueue_index(cluster_requested=rerun_cluster)
-
-    def _run_cluster_checkpoint(self) -> None:
-        now = time.monotonic()
-        if (now - self._last_cluster_started_at) < _INTERIM_CHECKPOINT_COOLDOWN_SECONDS:
-            return
-        self._last_cluster_started_at = now
-        self._pipeline_metrics.interim_topic_cluster_checkpoint_attempts += 1
-        started_at = time.perf_counter()
-        try:
-            logger.info(
-                "interim-checkpoint start: kind=topic_cluster success_count=%s",
-                self._last_seen_success_count,
-            )
-            _maybe_build_topic_clusters_after_index(
-                self._output_dir,
-                self._pipeline_metrics,
-                threshold=getattr(self._cfg, "topic_cluster_threshold", None),
-            )
-            self._pipeline_metrics.interim_topic_cluster_checkpoint_success += 1
-        except Exception as exc:
-            self._pipeline_metrics.interim_topic_cluster_checkpoint_failures += 1
-            logger.warning(
-                "interim-checkpoint fail: kind=topic_cluster error=%s",
-                format_exception_for_log(exc),
-            )
-        finally:
-            duration = time.perf_counter() - started_at
-            self._pipeline_metrics.interim_topic_cluster_checkpoint_seconds_total += duration
-            logger.info(
-                "interim-checkpoint finish: kind=topic_cluster seconds=%.3f",
-                duration,
-            )
+            self._enqueue_index()
 
 
 def _both_providers_use_mps(

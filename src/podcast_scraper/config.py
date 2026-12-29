@@ -3685,8 +3685,8 @@ class Config(BaseModel):
         ge=0,
         alias="interim_topic_cluster_checkpoint_every_episodes",
         description=(
-            "Optional episode cadence for interim (in-run) topic-clustering checkpoints. "
-            "``None`` uses orchestration defaults; ``0`` disables interim checkpoints."
+            "Accepted and has no effect: interim checkpoints only index. Themes are built at "
+            "finalize, or by the nightly chain's derive link."
         ),
     )
     topic_cluster_threshold: float = Field(

@@ -1627,22 +1627,25 @@ for the pipeline (**`PODCAST_DATABASE_PIPELINE_RW_URL`**), else
 **Hybrid retrieval config (RFC-090).** The hybrid search backend is configured **separately** in **`config/search.yaml`** (not the pipeline `Config` above): **`router.mode`** (`rules` | `ml`). When a two-tier LanceDB index exists at **`<corpus>/search/lance_index`**, `GET /api/search` and `python -m podcast_scraper.cli search` route through hybrid (BM25 + dense + RRF, compounds); when no usable index is present they report `no_index` (FAISS was retired, [ADR-099](../adr/ADR-099-lancedb-first-single-index-search.md); there is no fallback). Build the index with **`make index-two-tier`** (from the corpus database rows; needs **`PODCAST_DATABASE_PIPELINE_RW_URL`**); derive relational edges with **`make enrich-relational-edges`**, a target of the extension's Makefile. See [Semantic Search Guide — Hybrid retrieval](../guides/SEMANTIC_SEARCH_GUIDE.md#hybrid-retrieval-rfc-090).
 
 **Interim search maintenance checkpoints:** During long runs, orchestration can trigger best-effort interim
-indexing/topic clustering before finalize. Optional fields:
+indexing before finalize. A checkpoint only indexes: themes (topic clusters) are built at finalize, or by
+the nightly chain's derive link, because a checkpoint runs inside the pipeline process and the themes
+build of a large corpus needs memory of its own.
 
-- **`interim_index_checkpoint_every_episodes`**: successful-episode cadence for interim vector indexing.
-- **`interim_topic_cluster_checkpoint_every_episodes`**: successful-episode cadence for interim topic
-  clustering.
+- **`interim_index_checkpoint_every_episodes`**: the cadence of interim vector indexing, in episodes that
+  got a transcript in this feed's run. The count starts again for each feed.
+  - **unset**: every `25`
+  - **positive integer**: every that many
+  - **`0`**: no interim indexing
+- **`interim_topic_cluster_checkpoint_every_episodes`**: accepted and has no effect. Interim checkpoints
+  no longer build themes.
 
-Semantics for both fields:
-
-- **unset**: use orchestration defaults (index `25`, topic clusters `100`)
-- **positive integer**: enable interim checkpoints at that cadence
-- **`0`**: disable interim checkpointing for that stage
+A run under the nightly chain (`PODCAST_NIGHTLY_CHAIN`) makes no interim checkpoints: it indexes once, in
+the chain's index link.
 
 Guidance:
 
-- Dev/debug: index `1-10`, topic clusters `25-100`
-- Prod/slow runs: index `25-100`, topic clusters `100-500`
+- Dev/debug: index `1-10`
+- Prod/slow runs: index `25-100`
 - Very low values increase overhead; keep finalize enabled for authoritative end-of-run refresh.
 
 **KG inspect by episode:** **`kg inspect`** (and the extension's **`gi inspect`**) accepts **`--output-dir`** as the corpus parent; if the same **`episode_id`** exists in multiple feeds, pass **`--feed-id`** (same value as metadata **`feed.feed_id`**).
