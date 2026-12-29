@@ -179,8 +179,12 @@ its CHECK and its place in every id, so the code that reads `object` keeps worki
 
 - A kind is written when the row is created, and only a dataset release may change it later.
 - A module's kind stores under its declared `base`, which is `object` for most.
-- Two rows with different kinds are never joined by an identity build. A row with no kind can join one
-  that has a kind; the joined thing shows the kind.
+- A kind takes no part in identity: it is in no written id and no key, and the identity build does not
+  read it. Joining things that are not people, organisations or topics is left to the matching RFC.
+- The column has a CHECK on its form (`event`, `security.technique`), not on a list of values. The values
+  come from the installed modules, which differ between deployments, so a list in DDL would differ too:
+  the reason ADR-190 rejected it for document kinds. The writers and the `declared_types` check hold the
+  list.
 
 ### 3. The id of a reference thing
 
@@ -191,9 +195,10 @@ its CHECK and its place in every id, so the code that reads `object` keeps worki
 object:stix:attack-pattern--3f886f2a-874f-4333-b794-aa6075009b1c
 ```
 
-- The public number (`T1190`) is an **identifier**: one `entity_identifiers` row, scheme `mitre-attack`.
-  It belongs to the live object. When a release retires the object, its identifier row goes.
-- A text that states the number reaches the thing by that identifier.
+- The public number (`T1190`) is an **identifier**: a row of `reference_identifiers` (§4), scheme
+  `mitre-attack`. It belongs to the live object. When a release retires the object, the row is closed.
+- A text that states the number reaches the thing by that identifier. If two datasets give one number to
+  two things, it reaches neither, and the case is reported.
 - A text that states only a name reaches it by a reviewed join, never by looking alike (ADR-187).
 - Two datasets with the same key name one thing. That is right for STIX, whose ids are global. A
   dataset with local keys uses its own provider and dataset id as the scheme.
@@ -207,7 +212,12 @@ All in the `corpus` history, revision `corpus_0047` (held by the database owner)
 **`datasets`**, as RFC-141 §4 defines it, with its R12 columns from the start: `provider`, `dataset_id`,
 `title`, `doi`, `landing_url`, `licence`, `licence_url`, `credit_text`, `show`, `show_basis`. Unique on
 (`provider`, `dataset_id`). `show` defaults to `to_verify`; `yes` and `conditional` need a
-`credit_text`.
+`credit_text`. The row holds the current value.
+
+**`dataset_show_changes`** is new, and is the log RFC-141 §4 asks for ("each write records who made it and
+when"): one row for each write of `show` or `show_basis`, with the dataset, the old and the new value of
+both, who and when. The operator path that sets `show` writes it in the same transaction. Rows are never
+changed.
 
 **`dataset_releases`** is new:
 
@@ -232,6 +242,14 @@ All in the `corpus` history, revision `corpus_0047` (held by the database owner)
 | `props` | the declared attributes, and the description |
 
 The key is (`dataset_pk`, `external_key`, `first_ordinal`).
+
+**`reference_identifiers`**: the public identifiers a dataset gives a thing. `entity_id`, `dataset_pk`,
+`scheme`, `value`, `first_ordinal`, `until_ordinal`. Among current rows, a dataset gives an identifier to
+one thing, by a partial unique index; an index on (`scheme`, `value`) serves the lookup.
+
+They are not in `entity_identifiers`, because the identity build reads every row there that no build
+wrote. The rows would enter its input hash, so each release would call for a new build, and two joined
+ids with different values of one scheme refuse the whole build (`identifier_clash`).
 
 **`links`**: one row per link.
 
@@ -366,22 +384,21 @@ in its document once the database owner has reviewed the schema and this RFC is 
 
 | Decision | Change |
 | --- | --- |
-| **RFC-141 §4** | gains the table `dataset_releases`. `dataset_evidence` and its area check stay as they are, and catalogue links never go there |
-| **RFC-141 §8**, "the entity's written id comes from the place's primary name" | for a thing a dataset states, the id comes from the dataset's permanent key. A place in a text then joins by an identifier or a reviewed alias. RFC-141's test of an exact name (R8) changes to a reviewed one |
+| **RFC-141 §4** | gains the tables `dataset_releases` and `dataset_show_changes`. `dataset_evidence` and its area check stay as they are, and catalogue links never go there |
+| **RFC-141 §8**, "the entity's written id comes from the place's primary name" | for a thing a dataset states, the id comes from the dataset's permanent key. Its identifiers go in `reference_identifiers`, not in `entity_identifiers`. A place in a text then joins by an identifier or a reviewed alias. RFC-141's test of an exact name (R8) changes to a reviewed one |
 | **ADR-185, decision 2**, "never a kind of entity" | add: "A module may declare kinds of things and links (RFC-148). A kind belongs to the thing, not to the source that names it; every source type may name a thing of any kind." |
-| **ADR-186** | add: "Two entities with different kinds are never joined." |
 | **ADR-187**, "An identical written id is one entity" | kept. Add: "The written id of a thing a dataset states is its permanent key, so an equal name does not join it." |
 | **ADR-101** | the accepted versions gain KG 3.1 |
 | **ADR-183, decision 10** | the edge table gains "registered link types, from `links`"; decision 8's `properties` gains `origins` |
 
-**Kept, with no change:** ADR-104 (a link that is walked belongs in the graph, a score does not);
+**Kept, with no change:** ADR-186 (the identity build and its keys do not know kinds); ADR-104 (a link that is walked belongs in the graph, a score does not);
 ADR-156 (a typed thing is not a topic, and only the extractor makes topics); ADR-181 (no column per type
 on the item table; `kind` is one column on entities for every type); ADR-190 (types are declared, not
 listed in DDL).
 
 ## Migration and rollback
 
-`corpus_0047` creates six tables, adds the nullable `entities.kind` with a partial index on it, and
+`corpus_0047` creates eight tables, adds the nullable `entities.kind` with a partial index on it, and
 backfills nothing. Grants come from the deployment's grant step.
 
 - **Release order:** the migration first, with no reader or writer. Then the registry, the writers and
@@ -389,8 +406,8 @@ backfills nothing. Grants come from the deployment's grant step.
 - **Going back a release:** the previous code runs on the migrated database, since nothing it reads
   changed.
 - **Downgrade:** refuses while any of the new tables holds a row or any entity has a kind, and otherwise
-  drops them. This follows the revisions since `corpus_0043`; ADR-184 decision 4 says revisions have no
-  downgrade, and the two should be reconciled.
+  drops them, as `corpus_0044` to `corpus_0046` do. It is for development and rehearsal; production never
+  runs one (ADR-169). The database owner amends ADR-184 decision 4, which says there are none.
 - **Undoing a bad release load:** a command makes the previous release current again: it deletes the rows
   the load opened, clears the `until_ordinal` it set and removes the release. Only the newest release can
   be undone.
@@ -420,9 +437,9 @@ Loading a dataset on a production corpus changes what is served, so it follows t
 | G1 | `test_a_types_declaration_is_complete_or_refused`, `test_two_extensions_cannot_clash`, `test_the_platforms_types_equal_the_engines_edges`, `test_the_types_page_is_current` |
 | G2 | `test_one_link_many_statements`, `test_a_reimport_replaces_only_that_items_quotes`, `test_a_link_left_with_no_statement_goes`, `test_an_unchanged_quote_keeps_its_verdict` |
 | G3 | the table checks: a quote with no place and a reference with no release are refused by the database |
-| G4 | `test_the_same_file_twice_writes_nothing`, `test_a_gone_link_is_closed_not_deleted`, `test_a_truncated_release_is_refused`, `test_a_large_loss_needs_a_confirmation`, `test_undo_restores_the_previous_release`, `test_a_retired_object_gives_up_its_number` |
+| G4 | `test_every_change_of_show_is_logged`, `test_the_same_file_twice_writes_nothing`, `test_a_gone_link_is_closed_not_deleted`, `test_a_truncated_release_is_refused`, `test_a_large_loss_needs_a_confirmation`, `test_undo_restores_the_previous_release`, `test_a_retired_object_gives_up_its_number` |
 | G5 | `test_a_dataset_to_verify_serves_nothing`, `test_a_link_of_a_hidden_item_is_hidden`, `test_an_unchecked_quote_is_not_served`, `test_a_viewer_never_sees_a_review_only_link` |
-| G6 | the existing golden and end-to-end tests; a byte comparison of item files, slices and responses with and without the change; the graph's statement counts |
+| G6 | `test_a_release_leaves_the_identity_builds_inputs_unchanged`; the existing golden and end-to-end tests; a byte comparison of item files, slices and responses with and without the change; the graph's statement counts |
 | Limits | one test each, at the limit and above it |
 
 The fixture dataset is small, written for the tests, and holds each awkward case found in the real files:
@@ -433,15 +450,12 @@ engine, and record rows, size and time.
 
 ## Open questions
 
-1. **Who set `show`, and when?** RFC-141 §4 says each write records it, and lists no column for it. Add
-   two columns to `datasets` in this migration, or keep a log? For the database owner.
-2. **`entity_identifiers` for objects.** RFC-141 §8 plans it for places. The identity build reads the rows
-   no build wrote as stored identifiers and may refuse on a clash. Does it look at organisations only?
-   To be checked with the build's owner before the table is used here.
-3. **The reviewed join for objects.** Reviewed lists and evidence cover people, organisations and topics
+1. **The CHECK on `kind`.** The database owner asked for one on the registry's values; §2 has one on the
+   form only, and says why. To be agreed.
+2. **The reviewed join for objects.** Reviewed lists and evidence cover people, organisations and topics
    today. A text that says "Suez Canal" needs one to reach a reference thing. It belongs to the matching
    RFC; until then only identifiers match.
-4. **Is one supported quote enough** to serve a link, or should some link types need more?
+3. **Is one supported quote enough** to serve a link, or should some link types need more?
 
 ## Not covered
 
