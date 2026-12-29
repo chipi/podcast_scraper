@@ -256,7 +256,8 @@ count toward the served-canonicals check. A group that would join two served can
 proceeds. A held item applies only in an operator-run build under the corpus change method. A
 withdrawal of evidence that would split a served cluster is held the same way. So is a join that
 would give a served cluster another canonical, through a committed list's canonical for one of the
-ids it brings. No command applies a held item yet.
+ids it brings. No command applies a held item yet;
+[Applying a held item](#applying-a-held-item-i7) designs one.
 
 A keep-apart against a served join is held **and reported** whatever the join rests on (an
 identifier, the legal-form rule, an extension's group), a `declared` pair as a `reviewed` one: it is
@@ -328,6 +329,104 @@ is itself a served change: under section 6 a split of a served cluster is held a
 operator-run build under the corpus change method. For the first build, the only way back is a copy
 of the database taken before it.
 
+### Applying a held item (I7)
+
+**Status:** designed, not built; to be built after I5. Nothing below exists.
+
+```text
+identity-held                                               # list, read-only
+identity-apply-held <held id> --reviewer <name> --reason <text> [--apply]
+identity-withdraw-decision <decision id> --reviewer <name> --reason <text> [--apply]
+```
+
+**What the command writes.** A held item is applied by recording a reviewed decision that every later
+rows build reads, never by changing the served rows directly. There are two decisions: `accept` (these
+ids are one) and `apart` (this pair is two). They are the store of I6, an operator's decisions as a
+build input with basis `human`, so that store is built first and this command is its first writer.
+
+**What a held item is.** The build gives each held item an `id`, written with it in the report and in
+the cluster's `confirm` decision, so no new table holds held items. The id is the first 16 hex of a
+sha256 over: the reason, the extension, the source, the sorted ids, what caused it (the group without
+its `why` and `display`, or the published join's scorer, version and pair), and every served cluster
+those ids touch (canonical and members). Names, dates, decision ids, build numbers and the items
+stating a claim are not in it, so a rebuild of the same state keeps the id.
+
+**Refused if the state changed.** The command refuses unless both hold: the build's current inputs
+equal the published build's (`pending_changes` otherwise: run the identity build first, so that an
+apply changes one thing), and the id is in the published build's held items (`held_item_stale` when
+the same reason and ids are held under another id, `held_item_unknown` otherwise).
+
+**What is applied.**
+
+| Held because | Decision | What the build then does |
+| --- | --- | --- |
+| Two served canonicals would meet | `accept` of the group's ids | Both clusters join |
+| A join would give a served cluster another canonical | `accept` of the group's ids | The join applies and the canonical moves |
+| A keep-apart would split a served cluster (`contradicts_extension_group` too) | `apart` of the pair | The cluster is planned again without the pair |
+| A served join is no longer stated (withdrawn evidence, a vanished claim, a changed label, the legal-form rule off) | `apart` of the join's pair | The same |
+
+- A split names a pair, never a side per member: where the other members go follows from the joins
+  that remain, and a member that could go either way is left on its own. The dry run shows it.
+- One decision must not release a second held item. Today a committed list's `apart` drops every
+  published evidence join of the cluster it splits, those no longer stated included, so the build of
+  this command keeps the other held joins, and lists any item the decision resolves.
+- An `accept` or `apart` that contradicts a committed list or a ledger cluster is refused when it is
+  written (`contradicts_list`, `contradicts_ledger`): stored, it would refuse every build.
+
+**Ids.** When two served clusters join, the survivor is the platform's choice as today: a committed
+list's canonical, else the served id seen first. When one splits, the served id stays with the side
+that holds it; the other side takes a canonical by the rules, and a side of one id is no longer a
+served canonical, so a later join can take it without a hold. A retired canonical is handled as any
+build handles a moved one: `entities.canonical_id` of each member and of aliases pointing at it,
+attribution and `about` rows derived again, the items stamped, the corpus revision bumped, and stored
+references resolved at read time (`canonical_ids_of`). The platform rewrites no reference held outside
+the corpus schema: a product that stores follows by id re-keys them from `identity_changes`.
+
+**Where the decision is stored.** A corpus table, a migration reviewed by the database owner:
+`identity_decisions` (id, kind, sorted ids, reviewer, reason, when, the held id, and who withdrew it,
+when and why). Rows are withdrawn, never deleted. Its hash is a build input, so a decision publishes a
+new build and an empty table adds no input. It is loaded beside the committed lists, under its own
+scorer and key, by the rows build and by the migration gate's build. It ranks above everything an
+extension states, the identifiers and the legal-form rule. Ranking it above the committed lists
+(section 5, rank 1) is not part of this command.
+
+**Run.** One held item per run, a dry run unless `--apply`. It takes the identity build's leases,
+reads once, calls the extensions' hooks (stored evidence is not replayed), plans with the decision
+added in memory, and writes decision and build in one transaction. The output is the build report and
+a `decision` part: the item, the decision, each touched cluster before and after, the canonicals that
+move, the members left alone, and any other held item resolved. Exit codes are those of
+`identity-first-build`: 0 published or the dry run would, 1 refused or failed, 2 not a corpus this
+builds, 4 published but the twin repair or projections failed.
+
+**Listing.** `identity-held` reads the published build's `confirm` decisions: id, reason, source,
+extension, ids and the clusters touched. W5 reads the same.
+
+**Undo.** `identity-withdraw-decision` marks the row withdrawn and builds. The served rows do not move
+back by themselves: withdrawing an `accept` or an `apart` leaves a served cluster that the next build
+holds again, to be applied as any other held item.
+
+**Corpus change method.** It applies: served ids move. On a production corpus an apply is a change
+record, a dry run on a copy as the prediction, a copy of the database and the operator's go.
+
+**Tests.** Each kind applied, then a second build unchanged; the survivor, the retired id and no alias
+chain; a three-member split with one member left alone; a vanished claim that returns does not rejoin;
+a stale, an unknown and a pending-changes refusal, each writing nothing; a dry run writes neither
+decision nor build; a decision against a committed list refused; a second held item of the same
+cluster stays held; withdraw holds again; the migration gate's build reads the decision; with no
+decision the golden digest holds.
+
+**Out of scope:** more than one item per run, choosing the canonical, releasing a hold so that the
+build follows the evidence again, persons, republishing a retired build, the view (W5).
+
+**Open questions:**
+
+1. Is this store the one of I6, built first?
+2. Should an operator's decision override a committed list (rank 1), or is the list edited instead?
+3. For a join no longer stated, is a standing `apart` right, or is a "release" wanted, which lets a
+   returning claim join again?
+4. Is refusing while other changes are pending acceptable, on a corpus that ingests all day?
+5. On production, one change record per apply, or one per batch of applies?
+
 ### What the probe did differently
 
 | Design | Probe |
@@ -361,6 +460,7 @@ removed) or "proposed".
 | I4 | Identifiers persisted; a shared identifier joins | Claims written at ingest; the build joins ids whose claims share `(scheme, value)` under its own scorer, then writes the canonical's identifier; the clash refusal stays (below) | Looking identifiers up outside; units into parents | Built on this branch: `tests/unit/podcast_scraper/db/test_identifier_claims.py`; the join's tests are kept with the build | [#2848](https://github.com/chipi/podcast_scraper/issues/2848); the join is tracked with the build |
 | I5 | A legal-form rule for organisations | A read-only script proposes, a person labels, the rule ships with precision and recall | Brand and former names; persons | Built on this branch, switched off; measured on one corpus's labelled pairs, which also shaped its cuts | Tracked with the build |
 | I6 | An operator's decisions as a build input | Stored accept, reject and keep-apart with basis `human`, hashed | The routes and view (W5) | Proposed | Tracked with the build |
+| I7 | Applying a held item | `identity-apply-held`, a dry run by default, one item per run, recorded as a reviewed decision ([design](#applying-a-held-item-i7)) | Batches; an undo command; the Studio view (W5) | Designed, not built; after I5 | Tracked with the build |
 
 **The shape of I4, as the database owner answered.** `entity_identifiers` stays. Beside it a claims
 table is written at ingest, `entity_identifier_claims (entity_id, scheme, value, item_id,
