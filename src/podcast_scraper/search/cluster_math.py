@@ -157,10 +157,151 @@ def cluster_labels_by_threshold(
             next_label += 1
             continue
         idx = np.asarray(members, dtype=np.int64)
-        local = cluster_indices_by_threshold(cosine_similarity_matrix(vectors[idx]), threshold)
+        if len(members) >= IN_PLACE_FROM:
+            local = _large_component_labels(vectors[idx], threshold, step)
+        else:
+            local = cluster_indices_by_threshold(cosine_similarity_matrix(vectors[idx]), threshold)
         labels[idx] = local + next_label
         next_label += int(local.max()) + 1
     return labels
+
+
+#: A component this large clusters in place (:func:`_large_component_labels`); a smaller one
+#: through scipy, which is faster per component. Both give the same labels. 2,048 float32 topics
+#: cost the scipy path about 80 MiB.
+IN_PLACE_FROM = 2048
+
+
+def _large_component_labels(vectors: np.ndarray, threshold: float, block_rows: int) -> np.ndarray:
+    """:func:`cluster_indices_by_threshold` of one component in about one condensed float64 array.
+
+    The scipy path holds the float32 similarity matrix, ``1 - sim`` and its clip (three ``n x n``),
+    the condensed copy, its float64 conversion and ``linkage``'s copy of that: at 12,000 topics it
+    grew 2,486 MiB, and the ing39 rehearsal's derive link was killed at 2,612,280 kB anon on a
+    component of 10,607 (2026-12-29). Here the distances go from row blocks straight into one
+    condensed float64 array (549 MiB at 12,000), and average linkage runs in place on it."""
+    n = int(vectors.shape[0])
+    condensed, finite = _condensed_distances(vectors, block_rows)
+    if not finite:  # pragma: no cover - the same NaN/inf-poison fallback as the scipy path
+        logger.warning(
+            "topic clustering: non-finite distances in a component of %d (NaN/inf input "
+            "embedding?) — falling back to all-singleton clusters",
+            n,
+        )
+        return np.arange(n, dtype=np.int64)
+    from scipy.cluster.hierarchy import fcluster
+
+    tree = _average_linkage_in_place(condensed, n)
+    del condensed
+    raw = fcluster(tree, t=1.0 - threshold, criterion="distance")
+    return np.asarray(raw, dtype=np.int64) - 1
+
+
+def _condensed_distances(
+    vectors: np.ndarray, block_rows: int = CLUSTER_BLOCK_ROWS
+) -> "tuple[np.ndarray, bool]":
+    """``squareform(clip(1 - v @ v.T, 0, 2))`` as float64, from row blocks, and whether it is all
+    finite. Bit for bit the full path's: a block's product equals the full product's rows (both
+    OpenBLAS gemm-shaped; a single row, a gemv, does not), and the subtraction and clip run on the
+    same float32 values."""
+    n = int(vectors.shape[0])
+    out = np.empty(n * (n - 1) // 2, dtype=np.float64)
+    finite = True
+    at = 0
+    step = max(1, int(block_rows))
+    for start in range(0, n, step):
+        part = vectors[start : start + step] @ vectors.T
+        for r in range(part.shape[0]):
+            i = start + r
+            row = np.clip(1.0 - part[r, i + 1 :], 0.0, 2.0)
+            out[at : at + row.shape[0]] = row
+            finite = finite and bool(np.all(np.isfinite(row)))
+            at += row.shape[0]
+        del part
+    return out, finite
+
+
+def _average_linkage_in_place(dists: np.ndarray, n: int) -> np.ndarray:
+    """``scipy.cluster.hierarchy.linkage(dists, method="average")``, overwriting ``dists``.
+
+    scipy's average linkage copies its condensed input before it updates it. This is the same
+    algorithm, scipy's nearest-neighbour chain with its tie rules (a predecessor in the chain wins
+    a tie, then the lowest index), the same Lance-Williams update in the same order, the same
+    stable sort by height and the same relabelling, so the tree is scipy's bit for bit."""
+    ar = np.arange(n, dtype=np.int64)
+    # Condensed index of (i, j), i < j, is base[i] + j.
+    base = n * ar - ar * (ar + 1) // 2 - ar - 1
+    size = np.ones(n, dtype=np.int64)
+    alive = np.ones(n, dtype=bool)
+    tree = np.empty((n - 1, 4), dtype=np.float64)
+    chain: List[int] = []
+
+    def row_index(x: int) -> np.ndarray:
+        return np.where(ar < x, base + x, base[x] + ar)
+
+    for k in range(n - 1):
+        if not chain:
+            chain.append(int(np.flatnonzero(alive)[0]))
+        while True:
+            x = chain[-1]
+            if len(chain) > 1:
+                y = chain[-2]
+                current = float(dists[base[min(x, y)] + max(x, y)])
+            else:
+                y = -1
+                current = np.inf
+            row = dists[row_index(x)]
+            row[~alive] = np.inf
+            row[x] = np.inf
+            nearest = int(np.argmin(row))
+            if row[nearest] < current:
+                current = float(row[nearest])
+                y = nearest
+            if len(chain) > 1 and y == chain[-2]:
+                break
+            chain.append(y)
+        chain.pop()
+        chain.pop()
+        if x > y:
+            x, y = y, x
+        nx, ny = int(size[x]), int(size[y])
+        tree[k] = (x, y, current, nx + ny)
+        size[x] = 0
+        alive[x] = False
+        size[y] = nx + ny
+        others = alive.copy()
+        others[y] = False
+        to_x = row_index(x)[others]
+        to_y = row_index(y)[others]
+        dists[to_y] = (nx * dists[to_x] + ny * dists[to_y]) / (nx + ny)
+
+    order = np.argsort(tree[:, 2], kind="mergesort")
+    tree = tree[order]
+    _relabel(tree, n)
+    return tree
+
+
+def _relabel(tree: np.ndarray, n: int) -> None:
+    """scipy's ``label``: rewrite each merge's two ids as their current cluster ids (``n + k`` for
+    the k-th merge) and its size column, in height order."""
+    parent = np.arange(2 * n - 1, dtype=np.int64)
+    sizes = np.ones(2 * n - 1, dtype=np.int64)
+
+    def find(x: int) -> int:
+        root = x
+        while parent[root] != root:
+            root = int(parent[root])
+        while parent[x] != root:
+            parent[x], x = root, int(parent[x])
+        return root
+
+    for k in range(n - 1):
+        a, b = find(int(tree[k, 0])), find(int(tree[k, 1]))
+        tree[k, 0], tree[k, 1] = (a, b) if a < b else (b, a)
+        new = n + k
+        parent[a] = parent[b] = new
+        sizes[new] = sizes[a] + sizes[b]
+        tree[k, 3] = sizes[new]
 
 
 def pick_centroid_closest_label(
