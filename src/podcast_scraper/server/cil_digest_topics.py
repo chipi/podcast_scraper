@@ -175,16 +175,18 @@ _CLUSTERED_NS = "cil_clustered_items_rows"
 
 
 def _pills_from_rows(item_ids: Sequence[int]) -> dict[int, list[CilDigestTopicPill]]:
-    """``intents.item_topic_pills`` for these items, in batches of the intent's key cap."""
+    """``intents.item_topic_pills`` for these items, in batches of the intent's key cap; clustered
+    only while an installed extension provides themes (ADR-168 decision 1)."""
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
     keys = list(dict.fromkeys(item_ids))
+    themes = groupings.available()
     out: dict[int, list[CilDigestTopicPill]] = {}
     with read_connection(corpus_ro_engine()) as conn:
         for start in range(0, len(keys), intents.MAX_KEYS):
             found = intents.item_topic_pills(
-                conn, keys[start : start + intents.MAX_KEYS], cap=TOPIC_PILL_CAP
+                conn, keys[start : start + intents.MAX_KEYS], cap=TOPIC_PILL_CAP, themes=themes
             )
             for item_id, pills in found.items():
                 out[item_id] = [CilDigestTopicPill(**p) for p in pills]
@@ -278,6 +280,10 @@ def _clustered_items_from_rows(*, viewer: Viewer) -> frozenset[int]:
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.server.catalog_cache import catalog_token
+
+    # Before the cache: a set built while an extension provided themes is not served after.
+    if not groupings.available():
+        return frozenset()
 
     def compute() -> frozenset[int]:
         with read_connection(corpus_ro_engine()) as conn:

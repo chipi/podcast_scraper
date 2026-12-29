@@ -4,8 +4,11 @@ library's "clustered episodes only" filter are ``intents.item_topic_pills``' rul
 docs/wip/topic-pills-decision-20261130.md). The rule's own parts are tested in
 ``tests/unit/podcast_scraper/db/test_db_topic_pills.py``; here the readers serve it.
 
-No groupings extension is stood in for: the published build is the fact, so the pills are
-clustered from rows whether an extension is installed or not (database, 2026-11-30).
+Themes are an extension's surface, and every place the platform reads one has an empty default
+(ADR-168 decision 1): with no groupings extension installed the pills are the item's topics
+unclustered, in node order, and the "clustered episodes only" filter matches nothing; with one
+installed the pills are clustered from the published build. This reverses the 2026-11-30 line that
+the pills were clustered whether an extension was installed or not (database, 2026-12-29).
 """
 
 from __future__ import annotations
@@ -18,7 +21,8 @@ from fastapi.testclient import TestClient
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.db.viewer import Viewer
-from podcast_scraper.search import groupings
+from podcast_scraper.extensions import Extension, use_extensions
+from podcast_scraper.search.groupings import TopicGroupings
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.app import create_app
 from podcast_scraper.server.cil_digest_topics import (
@@ -30,8 +34,11 @@ from tests.integration.conftest import APP_VALIDATION_CORPUS
 
 pytestmark = [pytest.mark.integration, pytest.mark.app]
 
+#: An installed extension that provides groupings.
+_GROUPINGS = Extension(name="groupings-provider", groupings=TopicGroupings())
 
-def _rule() -> tuple[Dict[int, List[Dict[str, Any]]], set[int]]:
+
+def _rule(themes: bool = True) -> tuple[Dict[int, List[Dict[str, Any]]], set[int]]:
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
@@ -40,40 +47,55 @@ def _rule() -> tuple[Dict[int, List[Dict[str, Any]]], set[int]]:
     ]
     with read_connection(corpus_ro_engine()) as conn:
         return (
-            intents.item_topic_pills(conn, [i for i in item_ids if i is not None]),
+            intents.item_topic_pills(conn, [i for i in item_ids if i is not None], themes=themes),
             intents.items_with_cluster_topic(conn, viewer=Viewer.ADMIN),
         )
 
 
-def test_every_rows_pills_and_library_filter_are_the_rule_with_no_extension(
+def _served(missing: Path) -> tuple[Any, list, set]:
+    rows = catalog_cache.cached_catalog(missing, viewer=Viewer.ADMIN)
+    index = load_topic_cluster_index(missing)
+    served = cil_digest_topics_for_rows(missing, rows, index)
+    matched = {
+        r.item_id
+        for r in rows
+        if row_matches_library_topic_cluster_filter(missing, r, index, viewer=Viewer.ADMIN)
+    }
+    return rows, served, matched
+
+
+def _by_item(rows: Any, served: list) -> Dict[int, List[Dict[str, Any]]]:
+    return {
+        r.item_id: [p.model_dump() for p in row_pills]
+        for r, row_pills in zip(rows, served)
+        if row_pills
+    }
+
+
+def test_every_rows_pills_and_library_filter_follow_the_groupings_extension(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from tests._corpus_rows import corpus_rows_settled
 
-    monkeypatch.setattr(groupings, "available", lambda: False)
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
-    pills, clustered = _rule()
+    themed, clustered = _rule()
+    plain, _ = _rule(themes=False)
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
-        rows = catalog_cache.cached_catalog(missing, viewer=Viewer.ADMIN)
-        index = load_topic_cluster_index(missing)
-        served = cil_digest_topics_for_rows(missing, rows, index)
-        matched = {
-            r.item_id
-            for r in rows
-            if row_matches_library_topic_cluster_filter(missing, r, index, viewer=Viewer.ADMIN)
-        }
+        with use_extensions([]):
+            rows, bare, bare_matched = _served(missing)
+        with use_extensions([_GROUPINGS]):
+            rows_with, served, matched = _served(missing)
     assert not missing.exists()
     assert len(rows) == 55
-    assert sum(1 for p in served if p) > 40
+    assert sum(1 for p in bare if p) > 40
+    assert not any(p.in_topic_cluster for row_pills in bare for p in row_pills)
+    assert bare_matched == set()
+    assert _by_item(rows, bare) == plain
     assert any(any(p.in_topic_cluster for p in row_pills) for row_pills in served)
-    assert matched and matched == clustered & {r.item_id for r in rows}
-    assert {
-        r.item_id: [p.model_dump() for p in row_pills]
-        for r, row_pills in zip(rows, served)
-        if row_pills
-    } == pills
+    assert matched and matched == clustered & {r.item_id for r in rows_with}
+    assert _by_item(rows_with, served) == themed
 
 
 def test_the_library_routes_pills_and_filter_are_the_rule(
@@ -90,7 +112,7 @@ def test_the_library_routes_pills_and_filter_are_the_rule(
     }
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
-    with corpus_rows_settled():
+    with corpus_rows_settled(), use_extensions([_GROUPINGS]):
         client = TestClient(create_app(missing, static_dir=False))
         listed = client.get(
             "/api/corpus/episodes",

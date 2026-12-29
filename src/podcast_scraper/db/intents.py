@@ -4555,8 +4555,27 @@ def _themes_of_canonical() -> Any:
     )
 
 
+def _cluster_of_canonical(conn: Connection, canonical_ids: set[int]) -> dict[int, str]:
+    """Each canonical's first theme by position, for :func:`item_topic_pills`. One answer for
+    everyone, the public's: no theme whose id spells an unseen name (ruling (a))."""
+    themes = _themes_of_canonical().subquery()
+    unnamed = sorted(clusters_named_for_unseen(conn, viewer=Viewer.PUBLIC))
+    cluster_of: dict[int, str] = {}
+    for canonical_id, natural_id in conn.execute(
+        select(themes.c.canonical_id, themes.c.natural_id)
+        .where(themes.c.canonical_id.in_(canonical_ids), themes.c.natural_id.not_in(unnamed))
+        .order_by(themes.c.canonical_id, themes.c.position, themes.c.natural_id.collate("C"))
+    ).all():
+        cluster_of.setdefault(int(canonical_id), str(natural_id))
+    return cluster_of
+
+
 def item_topic_pills(
-    conn: Connection, item_ids: Sequence[int], cap: int = TOPIC_PILL_CAP
+    conn: Connection,
+    item_ids: Sequence[int],
+    cap: int = TOPIC_PILL_CAP,
+    *,
+    themes: bool = True,
 ) -> dict[int, list[dict[str, Any]]]:
     """Each item's topics as the listener sees them (operator, 2026-11-30: one answer for an
     episode's topics; docs/wip/topic-pills-decision-20261130.md), ``item_id`` → at most ``cap``
@@ -4574,6 +4593,8 @@ def item_topic_pills(
     - A theme with fewer than two members is not a cluster (a one-topic theme never showed).
     - A topic in two or more themes takes the first by ``clusters.position``, the file's order.
     - Clustered topics first, each block in the order above; then ``cap``.
+    - ``themes=False`` (no installed extension provides groupings, ADR-168 decision 1): no topic
+      is in a cluster and no theme is read, one statement.
     """
     keys = _keys(item_ids, "item ids")
     if not keys:
@@ -4615,19 +4636,9 @@ def item_topic_pills(
     )
     if not found:
         return {}
-    themes = _themes_of_canonical().subquery()
-    # One answer for everyone, the public's: no theme whose id spells an unseen name (ruling (a)).
-    unnamed = sorted(clusters_named_for_unseen(conn, viewer=Viewer.PUBLIC))
-    cluster_of: dict[int, str] = {}
-    for canonical_id, natural_id in conn.execute(
-        select(themes.c.canonical_id, themes.c.natural_id)
-        .where(
-            themes.c.canonical_id.in_({row["canonical_id"] for row in found}),
-            themes.c.natural_id.not_in(unnamed),
-        )
-        .order_by(themes.c.canonical_id, themes.c.position, themes.c.natural_id.collate("C"))
-    ).all():
-        cluster_of.setdefault(int(canonical_id), str(natural_id))
+    cluster_of = (
+        _cluster_of_canonical(conn, {row["canonical_id"] for row in found}) if themes else {}
+    )
     by_item: dict[int, list[dict[str, Any]]] = {}
     for row in found:
         by_item.setdefault(int(row["item_id"]), []).append(row)

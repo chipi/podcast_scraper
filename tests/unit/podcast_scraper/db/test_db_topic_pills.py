@@ -188,6 +188,30 @@ def test_an_items_pills_follow_every_part_of_the_rule(conn: Connection) -> None:
     conn.rollback()
 
 
+def test_without_themes_no_pill_is_clustered_and_the_pills_keep_node_order(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """``themes=False`` (no groupings extension installed, ADR-168): the same topics under the same
+    ids and labels, none in a cluster, in node order with the ``about`` topics after by label, and
+    no theme is read: one statement."""
+    world = _world(conn)
+    with _statements(conn) as seen:
+        got = intents.item_topic_pills(conn, [world["one"]], cap=50, themes=False)
+    assert len(seen) == 1
+    assert got == {
+        world["one"]: [
+            _pill("topic:kg-one", "KG one"),
+            _pill("topic:two", "Two"),
+            _pill("topic:single", "Single"),
+            _pill("topic:c2", "C2"),
+            _pill("topic:clustered", "Clustered"),
+            _pill("topic:alpha", "Alpha"),
+            _pill("topic:beta", "Beta"),
+        ]
+    }
+    conn.rollback()
+
+
 def test_the_cap_keeps_the_first_pills(conn: Connection) -> None:  # noqa: F811
     world = _world(conn)
     assert intents.item_topic_pills(conn, [world["one"]]) == {world["one"]: EVERY[:5]}
