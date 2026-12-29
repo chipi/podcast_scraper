@@ -375,37 +375,45 @@ def test_get_metrics_returns_empty_payload_for_fresh_corpus(app: FastAPI, corpus
     assert r.json() == {"window": "24h", "per_enricher": {}, "window_rollup": {}}
 
 
-def test_get_metrics_rolls_up_the_window_from_the_event_log(app: FastAPI, corpus: Path) -> None:
+def test_get_metrics_rolls_up_the_window_from_the_event_log(
+    app: FastAPI, corpus: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The window was echoed and ignored: the payload was the last run's summary whatever window
-    was asked. ``window_rollup`` aggregates ``enricher.completed`` events inside the window."""
-    import json
+    was asked. ``window_rollup`` aggregates the per-enricher outcomes of the runs inside the
+    window (``enrichment_runs``, one row per run)."""
     from datetime import datetime, timedelta, timezone
+
+    from podcast_scraper.db import intents
 
     now = datetime.now(timezone.utc)
 
-    def ev(hours_ago: float, enricher: str, status: str, ms: int) -> str:
-        ts = (now - timedelta(hours=hours_ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        return json.dumps(
-            {
-                "event_type": "enrichment.enricher.completed",
-                "ts": ts,
-                "enricher_id": enricher,
-                "status": status,
-                "duration_ms": ms,
-                "records_written": 3,
-                "retries": 1 if status != "ok" else 0,
-            }
-        )
+    def run(hours_ago: float, enricher: str, status: str, ms: int) -> dict:
+        return {
+            "natural_id": f"{enricher}-{hours_ago}",
+            "finished_at": now - timedelta(hours=hours_ago),
+            "summary": {
+                "per_enricher": {
+                    enricher: {
+                        "status": status,
+                        "duration_ms": ms,
+                        "records_written": 3,
+                        "retries": 1 if status != "ok" else 0,
+                    }
+                }
+            },
+        }
 
-    lines = [
-        ev(1, "insight_density", "ok", 100),
-        ev(2, "insight_density", "failed", 300),
-        ev(30, "insight_density", "ok", 9000),  # outside 24h
-        ev(3, "grounding_rate", "ok", 50),
-        json.dumps({"event_type": "enrichment.run.started", "ts": now.isoformat()}),
+    runs = [
+        run(30, "insight_density", "ok", 9000),  # outside 24h
+        run(3, "grounding_rate", "ok", 50),
+        run(2, "insight_density", "failed", 300),
+        run(1, "insight_density", "ok", 100),
     ]
-    (corpus / "enrichments").mkdir(parents=True, exist_ok=True)
-    (corpus / "enrichments" / "run.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    monkeypatch.setattr(
+        intents,
+        "enrichment_runs_since",
+        lambda _conn, cutoff: [r for r in runs if r["finished_at"] >= cutoff],
+    )
     client = TestClient(app)
     body = client.get("/api/enrichment/metrics", params={"path": str(corpus)}).json()
     roll = body["window_rollup"]
