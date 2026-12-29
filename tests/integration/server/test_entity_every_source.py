@@ -236,7 +236,7 @@ def test_the_index_keeps_episodes_and_articles_apart_at_the_canonical_level(
 
 def test_the_episode_surfaces_do_not_see_the_articles(corpus: Path) -> None:
     """The catalog, an entity's episodes and the graph's episode lookup stay about listening."""
-    from podcast_scraper.server.routes.corpus_library import _kg_node_episodes
+    from podcast_scraper.server.routes.corpus_library import node_episodes as _kg_node_episodes
 
     rows = catalog_cache.cached_catalog(corpus, viewer=Viewer.PUBLIC)
     assert rows and all(r.episode_id for r in rows)
