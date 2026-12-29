@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from ..utils.storage_backend import file_sha256, StorageBackendError
-from .backfill import already_archived, record_replace_provenance
+from .backfill import already_archived, list_cold, record_replace_provenance
 from .runs import GuidRuns, index_runs
 
 logger = logging.getLogger(__name__)
@@ -104,11 +104,11 @@ def _size(path: Any) -> int:
 def _entries_for(
     guid: str, runs: GuidRuns, cold_key: str, backend: Any, scratch_dir: str
 ) -> List[Entry]:
-    cold = backend.stat(cold_key)
     latest = runs.latest_file()
     local = [str(p) for p in runs.other_files()] + ([str(latest)] if latest else [])
     if not local:
         return []
+    cold = backend.stat(cold_key)
     if cold is None:
         return [Entry(guid, cold_key, GROUP_A, REFUSED, 0, reason="cold size cannot be read")]
     if runs.ambiguous:
@@ -211,9 +211,10 @@ def plan_replace(corpus_dir: str, backend: Any) -> List[Entry]:
     refused, and group B (report only). Reads the corpus and the backend; writes nothing."""
     entries: List[Entry] = []
     scratch = os.path.join(corpus_dir, ".podcast_scraper", "tmp")
+    listing = list_cold(backend)
     for guid, runs in sorted(index_runs(corpus_dir).items()):
         try:
-            cold_key = already_archived(backend, guid)
+            cold_key = already_archived(backend, guid, listing)
             if cold_key is None:
                 continue
             entries.extend(_entries_for(guid, runs, cold_key, backend, scratch))

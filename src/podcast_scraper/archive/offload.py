@@ -32,10 +32,13 @@ import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Iterator, List, Optional, Tuple
+from typing import Any, Callable, Iterator, List, Optional, Tuple, TYPE_CHECKING
 
 from podcast_scraper.utils.corpus_walk import corpus_rglob
 from podcast_scraper.utils.filesystem import names_the_same_episode
+
+if TYPE_CHECKING:
+    from .backfill import ColdListing
 
 logger = logging.getLogger(__name__)
 
@@ -203,7 +206,9 @@ def _iter_run_episode_audio(
         yield guid, media_abs
 
 
-def evict_run_dir(run_dir: str, backend: Any, *, dry_run: bool = False) -> EvictReport:
+def evict_run_dir(
+    run_dir: str, backend: Any, *, dry_run: bool = False, listing: Optional["ColdListing"] = None
+) -> EvictReport:
     """Evict local ``media/`` audio for one run dir, gated on cold-storage presence + SIZE.
 
     For each episode with a resolvable GUID and an existing media file, the local copy is
@@ -223,7 +228,7 @@ def evict_run_dir(run_dir: str, backend: Any, *, dry_run: bool = False) -> Evict
     mispaired: List[Path] = []
     for guid, media_abs in _iter_run_episode_audio(run_dir, mispaired=mispaired):
         try:
-            cold_key = already_archived(backend, guid)
+            cold_key = already_archived(backend, guid, listing)
         except Exception as exc:  # noqa: BLE001 - a backend hiccup must never delete or crash
             logger.error("audio eviction: cold-presence check failed guid=%s: %s", guid, exc)
             report.kept_not_in_cold += 1
@@ -242,7 +247,7 @@ def evict_run_dir(run_dir: str, backend: Any, *, dry_run: bool = False) -> Evict
         # deleting. size() returns None on any transport failure / absent object -> treat as
         # "cannot confirm" -> keep. A positive mismatch means cold holds a different encode.
         try:
-            cold_size = backend.size(cold_key)
+            cold_size = listing.size(cold_key) if listing is not None else backend.size(cold_key)
         except Exception as exc:  # noqa: BLE001 - never let a size probe delete or crash
             logger.error("audio eviction: cold size probe failed guid=%s: %s", guid, exc)
             cold_size = None
@@ -329,7 +334,9 @@ def _episode_guid_by_idx_prefix(run_dir: str, media_name: str) -> Optional[str]:
     return None
 
 
-def evict_orphan_media(run_dir: str, backend: Any, *, dry_run: bool = False) -> EvictReport:
+def evict_orphan_media(
+    run_dir: str, backend: Any, *, dry_run: bool = False, listing: Optional["ColdListing"] = None
+) -> EvictReport:
     """Evict media files NO metadata references, when their EPISODE is archived in cold (#1834).
 
     The referenced-file pass (``evict_run_dir``) reads metadata and so can never see a file
@@ -365,7 +372,7 @@ def evict_orphan_media(run_dir: str, backend: Any, *, dry_run: bool = False) -> 
         cold_key = None
         if guid:
             try:
-                cold_key = already_archived(backend, guid)
+                cold_key = already_archived(backend, guid, listing)
             except Exception as exc:  # noqa: BLE001 - a backend hiccup must never delete
                 logger.error("orphan eviction: cold check failed guid=%s: %s", guid, exc)
         try:
@@ -382,7 +389,7 @@ def evict_orphan_media(run_dir: str, backend: Any, *, dry_run: bool = False) -> 
             )
             continue
         try:
-            cold_size = backend.size(cold_key)
+            cold_size = listing.size(cold_key) if listing is not None else backend.size(cold_key)
         except Exception as exc:  # noqa: BLE001 - a backend hiccup must never delete
             logger.error("orphan eviction: cold size check failed guid=%s: %s", guid, exc)
             cold_size = None
@@ -419,6 +426,7 @@ def sweep_corpus(
     *,
     dry_run: bool = False,
     on_progress: Optional[Callable[[str], None]] = None,
+    listing: Optional["ColdListing"] = None,
 ) -> EvictReport:
     """On-demand orphan sweep: evict local audio already in cold across every run dir.
 
@@ -427,8 +435,9 @@ def sweep_corpus(
 
     ON DEMAND, NOT ON THE RUN PATH. Until 2026-08-21 this was called at the start of every
     ``run_pipeline``, before the run applied its episode work-list, so a one-episode repair paid
-    a whole-corpus cost. Cost is inherent here — one backend round trip per episode — which is
-    exactly why it belongs behind an operator's deliberate dispatch rather than in front of one.
+    a whole-corpus cost: one backend round trip per episode, which is why it belongs behind an
+    operator's deliberate dispatch rather than in front of one. Given a ``listing`` (one listing
+    of cold, ``backfill.list_cold``), presence and size come from it and the round trips go.
 
     ``on_progress`` is called once per run dir with a human-readable line. The in-run version
     reported NOTHING until it finished, so sixteen minutes of work were indistinguishable from a
@@ -442,8 +451,8 @@ def sweep_corpus(
     if on_progress:
         on_progress(f"{len(run_dirs)} run dir(s) under {output_dir}")
     for i, run_dir in enumerate(run_dirs, 1):
-        one = evict_run_dir(run_dir, backend, dry_run=dry_run)
-        one.merge(evict_orphan_media(run_dir, backend, dry_run=dry_run))
+        one = evict_run_dir(run_dir, backend, dry_run=dry_run, listing=listing)
+        one.merge(evict_orphan_media(run_dir, backend, dry_run=dry_run, listing=listing))
         total.merge(one)
         if on_progress:
             on_progress(f"[{i}/{len(run_dirs)}] {os.path.basename(run_dir)}: {one.summary()}")

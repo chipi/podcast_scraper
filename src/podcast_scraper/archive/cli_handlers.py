@@ -217,12 +217,15 @@ def _run_sweep(args: argparse.Namespace) -> int:
     cold, size mismatch, unknowable size) — the guards are what make this safe to run at all,
     so tripping one is not a failure.
     """
+    from .backfill import list_cold
+
     backend = _backend_from_args(args)
     report = sweep_corpus(
         args.corpus,
         backend,
         dry_run=bool(args.dry_run),
         on_progress=lambda line: print(f"  {line}", flush=True),
+        listing=list_cold(backend),
     )
     print(("archive sweep (dry-run): " if args.dry_run else "archive sweep: ") + report.summary())
     if report.kept_not_in_cold:
@@ -253,11 +256,16 @@ def _run_backfill(args: argparse.Namespace) -> int:
     # Index local originals once (run media/ + audio-cache) — this is what makes backfill
     # "move what we already have" instead of re-downloading it.
     local_lookup = bf.build_local_lookup(args.corpus)
+    listing = bf.list_cold(backend)
 
     if args.dry_run:
-        print(bf.format_dry_run(bf.plan_backfill(episodes, backend, local_lookup=local_lookup)))
+        print(
+            bf.format_dry_run(
+                bf.plan_backfill(episodes, backend, local_lookup=local_lookup, listing=listing)
+            )
+        )
         # Preview the cleanup: what local media/ the reconcile would then reclaim (already in cold).
-        print("  " + sweep_corpus(args.corpus, backend, dry_run=True).summary())
+        print("  " + sweep_corpus(args.corpus, backend, dry_run=True, listing=listing).summary())
         return 0
 
     limiter = bf.HostRateLimiter(getattr(args, "rate_limit", bf.DEFAULT_RATE_LIMIT_S))
@@ -272,6 +280,7 @@ def _run_backfill(args: argparse.Namespace) -> int:
             limiter=limiter,
             local_lookup=local_lookup,
             max_attempts=int(getattr(args, "max_retries", bf.DEFAULT_MAX_RETRIES)),
+            listing=listing,
         )
         report.outcomes.append(outcome)
         # Stream progress: a several-hundred-episode pass must be interruptible with the
@@ -286,7 +295,9 @@ def _run_backfill(args: argparse.Namespace) -> int:
     print(bf.format_result(report))
     # Cleanup sweep: reclaim local media/ now confirmed in cold — the just-harvested copies AND
     # lingering garbage from earlier runs. Corpus-wide but safe (confirmed-in-cold + size-guard).
-    print("  " + sweep_corpus(args.corpus, backend, dry_run=False).summary())
+    # Listed again: the pass has just put objects in cold, and the sweep deletes against them.
+    after = bf.list_cold(backend)
+    print("  " + sweep_corpus(args.corpus, backend, dry_run=False, listing=after).summary())
     return 1 if report.counts().get(bf.FETCH_FAILED, 0) else 0
 
 

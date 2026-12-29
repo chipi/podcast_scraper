@@ -351,11 +351,51 @@ def build_local_lookup(corpus_dir: str) -> Callable[[str], Optional[str]]:
     return _lookup
 
 
-def already_archived(backend: Any, guid: str) -> Optional[str]:
+class ColdListing:
+    """Cold's objects, key to size, from one listing of the archive."""
+
+    def __init__(self, sizes: Dict[str, int]) -> None:
+        self.sizes = sizes
+
+    def size(self, rel_key: str) -> Optional[int]:
+        """Bytes cold holds at ``rel_key``, or None when the listing has no such object."""
+        return self.sizes.get(rel_key)
+
+
+def list_cold(backend: Any) -> Optional[ColdListing]:
+    """List cold once, or None when the backend cannot list (each key is then probed).
+
+    A per-key probe is an ``rclone lsjson`` subprocess: prod's dry run of 2026-12-29 spent
+    0.50 s an episode on them, 34 min for 3,981 episodes in cold (batch 5 row 43).
+    """
+    from ..utils.audio_cache import ARCHIVE_KEY_PREFIX
+
+    lister = getattr(backend, "list_sizes", None)
+    if lister is None:
+        return None
+    started = time.monotonic()
+    try:
+        sizes = lister(ARCHIVE_KEY_PREFIX)
+    except Exception as exc:  # noqa: BLE001 - a failed listing falls back to the per-key probe
+        logger.warning("archive: listing cold failed: %s", exc)
+        sizes = None
+    if sizes is None:
+        logger.warning("archive: cold could not be listed; probing each key instead")
+        return None
+    logger.info(
+        "archive: listed %d cold object(s) in %.1fs", len(sizes), time.monotonic() - started
+    )
+    return ColdListing(sizes)
+
+
+def already_archived(
+    backend: Any, guid: str, listing: Optional[ColdListing] = None
+) -> Optional[str]:
     """The archive key already holding this episode, or None.
 
     Probes the same extension list the pipeline writes with, so an episode archived as
-    ``.m4a`` is not re-fetched just because we guessed ``.mp3`` from the URL.
+    ``.m4a`` is not re-fetched just because we guessed ``.mp3`` from the URL. With a
+    ``listing`` the keys are looked up in it and the backend is not asked.
     """
     from ..utils.audio_cache import _LOOKUP_EXTENSIONS, rel_key_for_guid
 
@@ -363,6 +403,10 @@ def already_archived(backend: Any, guid: str) -> Optional[str]:
         rel = rel_key_for_guid(guid, ext)
         if rel is None:
             return None
+        if listing is not None:
+            if listing.size(rel) is not None:
+                return rel
+            continue
         try:
             if backend.exists(rel):
                 return rel
@@ -435,6 +479,7 @@ def backfill_episode(
     opener: Any = None,
     local_lookup: Optional[Callable[[str], Optional[str]]] = None,
     max_attempts: int = DEFAULT_MAX_RETRIES,
+    listing: Optional[ColdListing] = None,
 ) -> EpisodeOutcome:
     """Reconcile one episode's audio into cold. Never raises — always a classified outcome.
 
@@ -455,7 +500,8 @@ def backfill_episode(
     if _is_transcript_only(episode):
         return _out(SKIPPED_TRANSCRIPT_ONLY, detail="transcript-only episode; no audio fetched")
 
-    existing = already_archived(backend, guid)
+    # A listing miss is checked again where it matters: the upload probes the real key first.
+    existing = already_archived(backend, guid, listing)
     if existing is not None:
         # In cold already; its lingering local media/ copy (if any) is reclaimed by the sweep.
         return _out(ALREADY_PRESENT, rel_key=existing)
@@ -523,6 +569,7 @@ def plan_backfill(
     backend: Any,
     *,
     local_lookup: Optional[Callable[[str], Optional[str]]] = None,
+    listing: Optional[ColdListing] = None,
 ) -> BackfillReport:
     """Classify every episode WITHOUT fetching — the ``--dry-run`` half.
 
@@ -549,7 +596,7 @@ def plan_backfill(
             )
             continue
 
-        existing = already_archived(backend, guid)
+        existing = already_archived(backend, guid, listing)
         if existing is not None:
             report.outcomes.append(
                 EpisodeOutcome(guid, title, feed_title, ALREADY_PRESENT, rel_key=existing)

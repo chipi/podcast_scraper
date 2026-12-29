@@ -41,8 +41,9 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
+from podcast_scraper.utils.corpus_walk import corpus_rglob
 from podcast_scraper.utils.reason_text import cap_reason
 
 logger = logging.getLogger(__name__)
@@ -51,6 +52,8 @@ logger = logging.getLogger(__name__)
 # single-object copy of a ~50 MB episode is well under this; the ceiling guards
 # against a hung network mount stalling the pipeline.
 DEFAULT_RCLONE_TIMEOUT_S = 300
+# One recursive listing of the whole archive: prod held 3,981 objects on 2026-12-29.
+LIST_TIMEOUT_S = 1800
 
 # Uploads (batch 4 item 216). Prod's 390 December uploads: a median of 4.2 s, and
 # 2.47 GB and 2.92 GB files in 105.6 s and 57.1 s; the 10 that timed out were 11-126 MB, all in
@@ -128,6 +131,11 @@ class StorageBackend(ABC):
         to match a local file — callers that delete on a size match must treat None as "cannot
         confirm" and keep the file. Local + rclone override with a real stat.
         """
+        return None
+
+    def list_sizes(self, prefix: str) -> Optional[Dict[str, int]]:
+        """Every non-empty object under ``prefix``, key to size, from one listing; None when the
+        backend cannot list. A caller that gets None probes each key instead."""
         return None
 
     def stat(self, rel_key: str) -> Optional[ColdStat]:
@@ -237,6 +245,23 @@ class LocalStorageBackend(StorageBackend):
         except OSError:
             return None
         return None
+
+    def list_sizes(self, prefix: str) -> Optional[Dict[str, int]]:
+        """Every non-empty file under ``prefix``, by its key relative to the root."""
+        top = self._path(prefix)
+        if not top.exists():
+            return None
+        sizes: Dict[str, int] = {}
+        try:
+            for path in corpus_rglob(top, "*"):
+                if path.is_file():
+                    n = path.stat().st_size
+                    if n > 0:
+                        sizes[path.relative_to(self.root).as_posix()] = n
+        except OSError as exc:
+            logger.warning("audio archive (local): listing %s failed: %s", top, exc)
+            return None
+        return sizes
 
     def stat(self, rel_key: str) -> Optional[ColdStat]:
         """Size and mtime (UTC, RFC 3339) of the file at ``rel_key``, or None if absent."""
@@ -439,6 +464,47 @@ class RcloneStorageBackend(StorageBackend):
     def exists(self, rel_key: str) -> bool:
         """True if ``rclone lsjson`` reports a non-empty object at ``rel_key``."""
         return self._lsjson_size(rel_key) is not None
+
+    def list_sizes(self, prefix: str) -> Optional[Dict[str, int]]:
+        """One ``rclone lsjson -R`` of ``prefix``: key to size for each non-empty object. Any
+        failure (timeout, non-zero exit, unparsable JSON) is None, so the caller probes per key:
+        a remote whose prefix does not exist yet is also None, never an empty archive."""
+        target = self._target(prefix)
+        try:
+            proc = self._rclone(
+                "lsjson",
+                "-R",
+                "--no-modtime",
+                "--files-only",
+                target,
+                timeout=max(self.timeout_s, LIST_TIMEOUT_S),
+            )
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            logger.warning("audio archive (rclone): listing %s failed: %s", target, exc)
+            return None
+        if proc.returncode != 0:
+            logger.warning(
+                "audio archive (rclone): listing %s exited %s: %s",
+                target,
+                proc.returncode,
+                cap_reason(str(proc.stderr or ""), 200),
+            )
+            return None
+        try:
+            entries = json.loads(proc.stdout or "[]")
+        except (ValueError, TypeError):
+            return None
+        if not isinstance(entries, list):
+            return None
+        base = str(prefix).strip().strip("/")
+        sizes: Dict[str, int] = {}
+        for e in entries:
+            if not isinstance(e, dict) or e.get("IsDir", False):
+                continue
+            n, rel = e.get("Size", 0), e.get("Path")
+            if isinstance(n, int) and n > 0 and isinstance(rel, str) and rel:
+                sizes[f"{base}/{rel}" if base else rel] = n
+        return sizes
 
     def size(self, rel_key: str) -> Optional[int]:
         """Positive byte size of the object at ``rel_key``, or None if absent/unknowable."""

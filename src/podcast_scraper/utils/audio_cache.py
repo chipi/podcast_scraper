@@ -159,13 +159,16 @@ def copy_into(cached_path: str, dest_path: str) -> bool:
 # ---------------------------------------------------------------------------
 
 
+ARCHIVE_KEY_PREFIX = "sha256"
+
+
 def rel_key_for_guid(guid: Optional[str], ext: str) -> Optional[str]:
     """POSIX archive key for a GUID + extension: ``sha256/<aa>/<bb>/<digest><ext>``."""
     digest = _guid_digest(guid)
     if digest is None:
         return None
     ext = ext if ext.startswith(".") else f".{ext}"
-    return f"sha256/{digest[:2]}/{digest[2:4]}/{digest}{ext}"
+    return f"{ARCHIVE_KEY_PREFIX}/{digest[:2]}/{digest[2:4]}/{digest}{ext}"
 
 
 def resolve_backend(cfg, effective_output_dir: Optional[str]) -> Optional["StorageBackend"]:
