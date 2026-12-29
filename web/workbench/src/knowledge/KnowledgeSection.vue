@@ -1,0 +1,117 @@
+<script setup lang="ts">
+/** What the datasets say of a thing: its number, meaning, text, and each source with its release. */
+import { computed } from 'vue'
+import type { NodeDetailContext } from '../extensions'
+import { useKnowledgeStore } from '../stores/knowledge'
+
+const props = defineProps<{ ctx: NodeDetailContext }>()
+const store = useKnowledgeStore()
+
+const thing = computed(() => store.nodes.get(props.ctx.nodeId) ?? null)
+const kind = computed(() => (thing.value ? store.kinds[thing.value.kind] : undefined))
+
+function text(key: string): string {
+  const v = thing.value?.props[key]
+  return typeof v === 'string' ? v : ''
+}
+
+function list(key: string): string {
+  const v = thing.value?.props[key]
+  return Array.isArray(v) ? v.map(String).join(', ') : ''
+}
+
+/** Only an http(s) address is offered as a link: the text comes from a file. */
+function web(url: string | null | undefined): string {
+  return url && /^https?:\/\//i.test(url) ? url : ''
+}
+
+const facts = computed(() =>
+  (
+    [
+      [
+        'Seen',
+        [text('first_seen').slice(0, 10), text('last_seen').slice(0, 10)].filter(Boolean).join(' to '),
+      ],
+      ['Vendor', text('vendor')],
+      ['Listed on', text('listed_on')],
+      ['Used by ransomware', text('used_by_ransomware')],
+      ['Action asked', text('action')],
+      ['Pattern', text('pattern')],
+      ['Platforms', list('platforms')],
+      ['Also called', list('aliases')],
+    ] as [string, string][]
+  ).filter(([, value]) => value),
+)
+
+const heldBack = computed(() =>
+  (store.left.get(props.ctx.nodeId) ?? []).map(
+    (g) => `${g.count} more ${store.kindPlural(g.kind)} (${store.linkLabel(g.type, g.way === 'in')})`,
+  ),
+)
+</script>
+
+<template>
+  <section v-if="thing" class="space-y-3 text-xs" data-testid="knowledge-section">
+    <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span class="font-semibold text-surface-foreground">{{ store.kindLabel(thing.kind) }}</span>
+      <a
+        v-if="text('number') && web(text('url'))"
+        :href="web(text('url'))"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="font-mono text-primary underline"
+        >{{ text('number') }}</a
+      >
+      <span v-else-if="text('number')" class="font-mono">{{ text('number') }}</span>
+      <span v-if="thing.retired" class="rounded border border-border px-1.5 text-muted">
+        Retired by its publisher
+      </span>
+    </p>
+    <p v-if="kind" class="text-muted">{{ kind.definition }}</p>
+    <p v-if="text('description')" class="whitespace-pre-line leading-relaxed text-surface-foreground">
+      {{ text('description') }}
+    </p>
+    <dl v-if="facts.length" class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1">
+      <template v-for="[name, value] in facts" :key="name">
+        <dt class="text-muted">{{ name }}</dt>
+        <dd class="break-words text-surface-foreground">{{ value }}</dd>
+      </template>
+    </dl>
+    <p v-if="heldBack.length" class="text-muted" data-testid="knowledge-held-back">
+      Not drawn: {{ heldBack.join('; ') }}.
+    </p>
+    <div>
+      <h4 class="font-semibold text-surface-foreground">According to</h4>
+      <ul class="mt-1 space-y-2" data-testid="knowledge-sources">
+        <li v-for="s in thing.sources" :key="s.dataset" class="text-muted">
+          <a
+            v-if="web(s.url)"
+            :href="web(s.url)"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-primary underline"
+            >{{ s.dataset }}</a
+          >
+          <span v-else class="text-surface-foreground">{{ s.dataset }}</span>
+          <span class="block">
+            Version {{ s.version }}{{ s.released_at ? `, ${s.released_at}` : '' }}
+          </span>
+          <span v-if="s.licence" class="block">
+            Licence:
+            <a
+              v-if="web(s.licence_url)"
+              :href="web(s.licence_url)"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="underline"
+              >{{ s.licence }}</a
+            >
+            <template v-else>{{ s.licence }}</template>
+          </span>
+          <span class="block">{{ s.credit }}</span>
+          <span v-if="s.condition" class="block font-semibold">{{ s.condition }}</span>
+        </li>
+      </ul>
+    </div>
+  </section>
+</template>

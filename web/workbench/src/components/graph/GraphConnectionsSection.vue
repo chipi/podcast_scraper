@@ -21,7 +21,7 @@ import {
 import { graphNeighborsForNode, type GraphNeighborRow } from '../../utils/graphNeighbors'
 import type { CompoundNeighborhood } from '../../utils/parsing'
 import { stripLayerPrefixesForCil } from '../../utils/mergeGiKg'
-import { graphTypeAvatarLetter } from '../../utils/graphTypeAvatar'
+import { graphTypeAvatarLetter, graphTypeIcon } from '../../utils/graphTypeAvatar'
 import {
   SEARCH_RESULT_GRAPH_BUTTON_CLASS,
   SEARCH_RESULT_LIBRARY_BUTTON_CLASS,
@@ -115,6 +115,7 @@ const semanticPrefillButtonTooltip =
   "Prefill semantic search with this node's primary text (truncated); switch to Search and run Search to query the index."
 
 function neighborAvatarStyle(vt: string): Record<string, string> {
+  if (graphTypeIcon(vt)) return {}
   const c = graphNodeTypeChrome(vt)
   return {
     backgroundColor: c.background,
@@ -220,7 +221,7 @@ function neighborViaLine(nb: GraphNeighborRow): string {
       :compound-neighborhood="compoundNeighborhood"
     />
     <p
-      v-if="aggregatedNeighborRows !== undefined"
+      v-if="aggregatedNeighborRows?.some((r) => r.viaMemberTopicIds?.length)"
       class="mb-1 text-[9px] leading-snug text-muted"
     >
       Edges from member topics to other nodes in this view. Via shows which member topic each edge
@@ -249,7 +250,13 @@ function neighborViaLine(nb: GraphNeighborRow): string {
           :style="neighborAvatarStyle(nb.visualType)"
           aria-hidden="true"
         >
-          {{ graphTypeAvatarLetter(nb.visualType) }}
+          <img
+            v-if="graphTypeIcon(nb.visualType)"
+            :src="graphTypeIcon(nb.visualType) ?? undefined"
+            alt=""
+            class="size-full object-contain"
+          />
+          <template v-else>{{ graphTypeAvatarLetter(nb.visualType) }}</template>
         </div>
         <div class="min-w-0 flex-1">
           <span

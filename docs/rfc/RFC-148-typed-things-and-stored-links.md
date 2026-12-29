@@ -30,6 +30,14 @@
 - **How:** types are declared in code, as content types are. One row holds a link; a separate row holds
   each statement of it, in a table per origin. A corpus that declares nothing behaves as today.
 
+**Built so far,** on this branch only: the registry, and the reference side: datasets, releases, their
+things, numbers and links (`corpus_0048`, seven of the nine tables), a reader of STIX 2.1 and of CISA's
+list of exploited vulnerabilities, and a view of them on Studio's graph. The database owner has not
+reviewed the migration, so it may change. **Not built:** everything that comes from an item
+(`link_quotes`, `link_decisions`, KG 3.1, a kind stated by an item), links to organisations, the sweep,
+reads of a past day, and links in the graph engine's own slices: Studio reads them through
+`db/knowledge.py`.
+
 This RFC is the ground only. It does not extract typed things from text, read STIX, match names or
 infer anything. Each of those gets its own RFC and builds on this one.
 
@@ -458,7 +466,7 @@ listed in DDL).
 
 ## Migration and rollback
 
-`corpus_0048` creates nine tables, adds the nullable `entities.kind` with a partial index on it, and
+`corpus_0048` and the revision after it create nine tables; the first adds the nullable `entities.kind` with a partial index on it, and
 backfills nothing. Grants come from the deployment's grant step.
 
 - **Release order:** the migration first, with no reader or writer. Then the registry, the writers and

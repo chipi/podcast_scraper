@@ -1,0 +1,556 @@
+"""Store a dataset's releases: things, their public numbers and the links between them.
+
+A release is compared with the current one by the dataset's own keys and by content. What is new is
+opened at this release's ordinal, what is gone or changed is closed at it, and nothing is deleted,
+so an earlier state can still be read. The same bytes twice write nothing.
+
+One transaction, the caller's, and one lock per dataset: its ``datasets`` row, taken ``FOR UPDATE``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections import Counter
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+from typing import Any, Iterable, Iterator, Mapping, Optional, Sequence, TypeVar
+
+from sqlalchemy import and_, bindparam, delete, exists, func, insert, select, Text, update
+from sqlalchemy.dialects.postgresql import ARRAY, distinct_on, insert as pg_insert
+from sqlalchemy.engine import Connection
+
+from podcast_scraper.db.corpus_entities import entity_row
+from podcast_scraper.db.schema import (
+    dataset_releases,
+    dataset_show_changes,
+    datasets,
+    entities,
+    link_releases,
+    links,
+    reference_identifiers,
+    reference_things,
+)
+from podcast_scraper.knowledge_data import DatasetSpec, Release
+from podcast_scraper.knowledge_types import REFERENCE, Registry
+
+MAX_THINGS = 100_000
+MAX_LINKS = 500_000
+MAX_PROPS_BYTES = 16_384
+#: A release that would close more than this share of the current things or links needs a yes.
+LOSS_LIMIT = 1 / 3
+_CHUNK = 2_000
+_DISPLAY = ("show", "show_basis", "licence", "licence_url", "credit_text")
+SHOW_VALUES = ("yes", "conditional", "no", "to_verify")
+
+T = TypeVar("T")
+
+
+class ReleaseRefused(ValueError):
+    """The release is not stored, and why. Nothing was written."""
+
+
+@dataclass(frozen=True)
+class Fetched:
+    """The bytes of a release and where they came from."""
+
+    raw: bytes
+    source_url: str
+    retrieved_at: datetime
+
+    @property
+    def sha256(self) -> str:
+        return hashlib.sha256(self.raw).hexdigest()
+
+
+@dataclass
+class LoadReport:
+    """What one load did."""
+
+    dataset: str
+    ordinal: int
+    version: str
+    unchanged: bool = False
+    things: dict[str, int] = field(default_factory=dict)
+    links: dict[str, int] = field(default_factory=dict)
+    skipped: dict[str, int] = field(default_factory=dict)
+
+    def as_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def _chunks(rows: Sequence[T], size: int = _CHUNK) -> Iterator[Sequence[T]]:
+    for start in range(0, len(rows), size):
+        yield rows[start : start + size]
+
+
+def _validate(release: Release, registry: Registry) -> None:
+    if len(release.things) > MAX_THINGS or len(release.links) > MAX_LINKS:
+        raise ReleaseRefused(
+            f"{len(release.things)} things and {len(release.links)} links are more than "
+            f"{MAX_THINGS} and {MAX_LINKS}"
+        )
+    kinds: dict[str, str] = {}
+    for thing in release.things:
+        if thing.kind not in registry.things:
+            raise ReleaseRefused(f"no module declares the kind {thing.kind!r}")
+        if REFERENCE not in registry.things[thing.kind].origins:
+            raise ReleaseRefused(f"a dataset may not state the kind {thing.kind!r}")
+        if thing.key in kinds:
+            raise ReleaseRefused(f"the key {thing.key!r} is in the release twice")
+        if not thing.label.strip():
+            raise ReleaseRefused(f"{thing.key!r} has no label")
+        _check_props(thing.key, thing.props)
+        kinds[thing.key] = thing.kind
+    seen: set[str] = set()
+    for link in release.links:
+        if link.type not in registry.links:
+            raise ReleaseRefused(f"no module declares the link type {link.type!r}")
+        if REFERENCE not in registry.links[link.type].origins:
+            raise ReleaseRefused(f"a dataset may not state the link type {link.type!r}")
+        if link.key in seen:
+            raise ReleaseRefused(f"the link key {link.key!r} is in the release twice")
+        seen.add(link.key)
+        if link.from_key not in kinds or link.to_key not in kinds:
+            raise ReleaseRefused(f"link {link.key!r} names a thing the release does not hold")
+        if not registry.accepts(link.type, kinds[link.from_key], kinds[link.to_key]):
+            raise ReleaseRefused(
+                f"link {link.key!r}: {link.type} does not run from {kinds[link.from_key]} to "
+                f"{kinds[link.to_key]}"
+            )
+        _check_props(link.key, link.props)
+
+
+def _check_props(key: str, props: Mapping[str, Any]) -> None:
+    size = len(json.dumps(dict(props), ensure_ascii=False).encode())
+    if size > MAX_PROPS_BYTES:
+        raise ReleaseRefused(f"{key!r} carries {size} bytes, more than {MAX_PROPS_BYTES}")
+
+
+def _dataset(conn: Connection, spec: DatasetSpec) -> int:
+    """The dataset's row, made on its first load, and its lock."""
+    conn.execute(
+        pg_insert(datasets)
+        .values(
+            provider=spec.provider,
+            dataset_id=spec.dataset_id,
+            title=spec.title,
+            landing_url=spec.landing_url,
+            licence=spec.licence,
+            licence_url=spec.licence_url,
+            credit_text=spec.credit_text,
+        )
+        .on_conflict_do_nothing(constraint="datasets_provider_dataset_id_key")
+    )
+    return int(
+        conn.execute(
+            select(datasets.c.dataset_pk)
+            .where(datasets.c.provider == spec.provider, datasets.c.dataset_id == spec.dataset_id)
+            .with_for_update()
+        ).scalar_one()
+    )
+
+
+def _entity_ids(conn: Connection, natural_ids: Iterable[str]) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for chunk in _chunks(sorted(set(natural_ids))):
+        ids = bindparam("ids", list(chunk), type_=ARRAY(Text))
+        rows = conn.execute(
+            select(entities.c.natural_id, entities.c.entity_id).where(
+                entities.c.natural_id == func.any(ids)
+            )
+        )
+        out.update({str(n): int(i) for n, i in rows})
+    return out
+
+
+def _guard(what: str, now: int, gone: int, allow_loss: bool) -> None:
+    if now and gone / now > LOSS_LIMIT and not allow_loss:
+        raise ReleaseRefused(
+            f"{gone} of {now} current {what} are not in this file: is it whole? "
+            "Load it with allow_loss if it is"
+        )
+
+
+def load_release(
+    conn: Connection,
+    spec: DatasetSpec,
+    release: Release,
+    fetched: Fetched,
+    registry: Registry,
+    *,
+    allow_loss: bool = False,
+    allow_older: bool = False,
+) -> LoadReport:
+    """Store ``release`` as the dataset's current state; :class:`ReleaseRefused` when it may not
+    be."""
+    from podcast_scraper.upgrade.rows import bump_corpus_revision
+
+    _validate(release, registry)
+    pk = _dataset(conn, spec)
+    current = conn.execute(
+        select(dataset_releases).where(
+            dataset_releases.c.dataset_pk == pk, dataset_releases.c.state == "current"
+        )
+    ).one_or_none()
+    name = f"{spec.provider}/{spec.dataset_id}"
+    skipped = Counter(release.skipped)
+    if current is not None and current.sha256 == fetched.sha256:
+        return LoadReport(name, current.ordinal, current.version, unchanged=True)
+    if (
+        current is not None
+        and current.released_at
+        and release.released_at
+        and release.released_at < current.released_at
+        and not allow_older
+    ):
+        raise ReleaseRefused(
+            f"this release is of {release.released_at.date()}, older than the current one of "
+            f"{current.released_at.date()}"
+        )
+    ordinal = current.ordinal + 1 if current is not None else 1
+
+    rt, lr, ri = reference_things, link_releases, reference_identifiers
+    held_things = {
+        r.external_key: (r.kind, r.label, r.retired, r.props)
+        for r in conn.execute(
+            select(rt.c.external_key, rt.c.kind, rt.c.label, rt.c.retired, rt.c.props).where(
+                rt.c.dataset_pk == pk, rt.c.until_ordinal.is_(None)
+            )
+        )
+    }
+    held_links = {
+        r.external_key: (r.type, r.a, r.b, r.valid_from, r.valid_until, r.props)
+        for r in conn.execute(
+            select(
+                lr.c.external_key,
+                links.c.type,
+                links.c.from_id.label("a"),
+                links.c.to_id.label("b"),
+                lr.c.valid_from,
+                lr.c.valid_until,
+                lr.c.props,
+            )
+            .join(links, links.c.link_id == lr.c.link_id)
+            .where(lr.c.dataset_pk == pk, lr.c.until_ordinal.is_(None))
+        )
+    }
+    held_numbers = {
+        (r.scheme, r.value): r.entity_id
+        for r in conn.execute(
+            select(ri.c.scheme, ri.c.value, ri.c.entity_id).where(
+                ri.c.dataset_pk == pk, ri.c.until_ordinal.is_(None)
+            )
+        )
+    }
+    new_things = {t.key: t for t in release.things}
+    new_links = {k.key: k for k in release.links}
+    gone_things = held_things.keys() - new_things.keys()
+    gone_links = held_links.keys() - new_links.keys()
+    _guard("things", len(held_things), len(gone_things), allow_loss)
+    _guard("links", len(held_links), len(gone_links), allow_loss)
+
+    rows = [entity_row(t.natural_id, t.label) for t in release.things]
+    for part in _chunks(rows):
+        conn.execute(
+            pg_insert(entities)
+            .values(list(part))
+            .on_conflict_do_nothing(index_elements=["natural_id"])
+        )
+    ids = _entity_ids(conn, (t.natural_id for t in release.things))
+    id_of = {t.key: ids[t.natural_id] for t in release.things}
+
+    conn.execute(
+        update(dataset_releases)
+        .where(dataset_releases.c.dataset_pk == pk, dataset_releases.c.state == "current")
+        .values(state="superseded")
+    )
+    conn.execute(
+        insert(dataset_releases).values(
+            dataset_pk=pk,
+            ordinal=ordinal,
+            version=release.version,
+            released_at=release.released_at,
+            retrieved_at=fetched.retrieved_at,
+            source_url=fetched.source_url,
+            sha256=fetched.sha256,
+            size_bytes=len(fetched.raw),
+            state="current",
+        )
+    )
+
+    changed_things = {
+        k
+        for k in held_things.keys() & new_things.keys()
+        if held_things[k]
+        != (
+            new_things[k].kind,
+            new_things[k].label,
+            new_things[k].retired,
+            dict(new_things[k].props),
+        )
+    }
+    _close(conn, rt, pk, ordinal, gone_things | changed_things)
+    added_things = new_things.keys() - held_things.keys()
+    _insert(
+        conn,
+        rt,
+        [
+            {
+                "dataset_pk": pk,
+                "external_key": k,
+                "first_ordinal": ordinal,
+                "entity_id": id_of[k],
+                "kind": new_things[k].kind,
+                "label": new_things[k].label,
+                "retired": new_things[k].retired,
+                "props": dict(new_things[k].props),
+            }
+            for k in sorted(added_things | changed_things)
+        ],
+    )
+    _set_kinds(conn, sorted(id_of.values()))
+    _numbers(conn, pk, ordinal, release, id_of, held_numbers, skipped)
+
+    link_ids = _upsert_links(
+        conn, sorted({(id_of[k.from_key], k.type, id_of[k.to_key]) for k in release.links})
+    )
+
+    def state(key: str) -> tuple[Any, ...]:
+        k = new_links[key]
+        ends = (k.type, id_of[k.from_key], id_of[k.to_key])
+        return (*ends, k.valid_from, k.valid_until, dict(k.props))
+
+    changed_links = {k for k in held_links.keys() & new_links.keys() if held_links[k] != state(k)}
+    _close(conn, lr, pk, ordinal, gone_links | changed_links)
+    added_links = new_links.keys() - held_links.keys()
+    statements = []
+    for key in sorted(added_links | changed_links):
+        k = new_links[key]
+        statements.append(
+            {
+                "dataset_pk": pk,
+                "external_key": key,
+                "first_ordinal": ordinal,
+                "link_id": link_ids[(id_of[k.from_key], k.type, id_of[k.to_key])],
+                "valid_from": k.valid_from,
+                "valid_until": k.valid_until,
+                "props": dict(k.props),
+            }
+        )
+    _insert(conn, lr, statements)
+
+    report = LoadReport(
+        name,
+        ordinal,
+        release.version,
+        things=_tally(new_things, added_things, changed_things, gone_things),
+        links=_tally(new_links, added_links, changed_links, gone_links),
+        skipped=dict(skipped),
+    )
+    conn.execute(
+        update(dataset_releases)
+        .where(dataset_releases.c.dataset_pk == pk, dataset_releases.c.ordinal == ordinal)
+        .values(counts={"things": report.things, "links": report.links, "skipped": report.skipped})
+    )
+    bump_corpus_revision(conn)
+    return report
+
+
+def _tally(now: Any, added: Any, changed: Any, gone: Any) -> dict[str, int]:
+    return {"held": len(now), "added": len(added), "changed": len(changed), "gone": len(gone)}
+
+
+def _close(conn: Connection, table: Any, pk: int, ordinal: int, keys: set[str]) -> None:
+    for part in _chunks(sorted(keys)):
+        conn.execute(
+            update(table)
+            .where(
+                table.c.dataset_pk == pk,
+                table.c.until_ordinal.is_(None),
+                table.c.external_key == func.any(bindparam("ks", list(part), type_=ARRAY(Text))),
+            )
+            .values(until_ordinal=ordinal)
+        )
+
+
+def _insert(conn: Connection, table: Any, rows: Sequence[dict[str, Any]]) -> None:
+    for part in _chunks(rows):
+        conn.execute(insert(table), list(part))
+
+
+def _set_kinds(conn: Connection, entity_ids: Sequence[int]) -> None:
+    """``entities.kind`` from the statements that hold now. Datasets that give one thing two kinds
+    are settled by the one loaded first, so the order of later loads does not decide it."""
+    rt = reference_things
+    said = (
+        select(rt.c.entity_id, rt.c.kind)
+        .where(rt.c.until_ordinal.is_(None))
+        .ext(distinct_on(rt.c.entity_id))
+        .order_by(rt.c.entity_id, rt.c.dataset_pk)
+    )
+    for part in _chunks(entity_ids):
+        s = said.where(rt.c.entity_id.in_(part)).subquery("said")
+        conn.execute(
+            update(entities)
+            .where(
+                entities.c.entity_id == s.c.entity_id, entities.c.kind.is_distinct_from(s.c.kind)
+            )
+            .values(kind=s.c.kind, updated_at=func.now())
+        )
+
+
+def _numbers(
+    conn: Connection,
+    pk: int,
+    ordinal: int,
+    release: Release,
+    id_of: Mapping[str, int],
+    held: Mapping[tuple[str, str], int],
+    skipped: Counter,
+) -> None:
+    """The public numbers of the release. One that two of its things claim is given to neither."""
+    claims: dict[tuple[str, str], set[int]] = {}
+    for thing in release.things:
+        for number in thing.identifiers:
+            claims.setdefault(number, set()).add(id_of[thing.key])
+    wanted = {number: next(iter(who)) for number, who in claims.items() if len(who) == 1}
+    if len(claims) > len(wanted):
+        skipped["public number two things claim"] += len(claims) - len(wanted)
+    ri = reference_identifiers
+    for scheme, value in sorted(n for n, who in held.items() if wanted.get(n) != who):
+        conn.execute(
+            update(ri)
+            .where(
+                ri.c.dataset_pk == pk,
+                ri.c.scheme == scheme,
+                ri.c.value == value,
+                ri.c.until_ordinal.is_(None),
+            )
+            .values(until_ordinal=ordinal)
+        )
+    _insert(
+        conn,
+        ri,
+        [
+            {
+                "dataset_pk": pk,
+                "scheme": scheme,
+                "value": value,
+                "first_ordinal": ordinal,
+                "entity_id": who,
+            }
+            for (scheme, value), who in sorted(wanted.items())
+            if held.get((scheme, value)) != who
+        ],
+    )
+
+
+def _upsert_links(
+    conn: Connection, ends: Sequence[tuple[int, str, int]]
+) -> dict[tuple[int, str, int], int]:
+    """The link row of each pair of ends, made when there is none. ``DO UPDATE`` and not ``DO
+    NOTHING``: it locks a row that exists, so no sweep can take it before its statement is in."""
+    out: dict[tuple[int, str, int], int] = {}
+    for part in _chunks(ends):
+        statement = pg_insert(links).values(
+            [{"from_id": a, "type": t, "to_id": b} for a, t, b in part]
+        )
+        rows = conn.execute(
+            statement.on_conflict_do_update(
+                constraint="links_from_type_to_key", set_={"type": statement.excluded.type}
+            ).returning(links.c.link_id, links.c.from_id, links.c.type, links.c.to_id)
+        )
+        out.update({(r.from_id, r.type, r.to_id): int(r.link_id) for r in rows})
+    return out
+
+
+def undo_release(conn: Connection, provider: str, dataset_id: str) -> int:
+    """Take back the newest release and make the one before it current; returns its ordinal. Links
+    left with no statement go; the things' rows stay, unread. The first release cannot be undone."""
+    from podcast_scraper.upgrade.rows import bump_corpus_revision
+
+    pk = _known(conn, provider, dataset_id)
+    ordinal = conn.execute(
+        select(dataset_releases.c.ordinal).where(
+            dataset_releases.c.dataset_pk == pk, dataset_releases.c.state == "current"
+        )
+    ).scalar_one()
+    if ordinal == 1:
+        raise ReleaseRefused("the first release has none before it: set the dataset's show to no")
+    for table in (link_releases, reference_identifiers, reference_things):
+        conn.execute(
+            delete(table).where(table.c.dataset_pk == pk, table.c.first_ordinal == ordinal)
+        )
+        conn.execute(
+            update(table)
+            .where(table.c.dataset_pk == pk, table.c.until_ordinal == ordinal)
+            .values(until_ordinal=None)
+        )
+    conn.execute(
+        delete(dataset_releases).where(
+            dataset_releases.c.dataset_pk == pk, dataset_releases.c.ordinal == ordinal
+        )
+    )
+    conn.execute(
+        update(dataset_releases)
+        .where(dataset_releases.c.dataset_pk == pk, dataset_releases.c.ordinal == ordinal - 1)
+        .values(state="current")
+    )
+    conn.execute(delete(links).where(~exists().where(link_releases.c.link_id == links.c.link_id)))
+    touched = conn.execute(
+        select(reference_things.c.entity_id)
+        .where(reference_things.c.dataset_pk == pk, reference_things.c.until_ordinal.is_(None))
+        .distinct()
+    ).scalars()
+    _set_kinds(conn, sorted(touched))
+    bump_corpus_revision(conn)
+    return int(ordinal) - 1
+
+
+def _known(conn: Connection, provider: str, dataset_id: str) -> int:
+    pk = conn.execute(
+        select(datasets.c.dataset_pk)
+        .where(and_(datasets.c.provider == provider, datasets.c.dataset_id == dataset_id))
+        .with_for_update()
+    ).scalar_one_or_none()
+    if pk is None:
+        raise ReleaseRefused(f"no dataset {provider}/{dataset_id} is loaded")
+    return int(pk)
+
+
+def set_show(
+    conn: Connection,
+    provider: str,
+    dataset_id: str,
+    *,
+    by: str,
+    show: str,
+    basis: Optional[str] = None,
+    **display: str,
+) -> dict[str, Any]:
+    """Set what may be shown of a dataset (and its ``licence``, ``licence_url`` or ``credit_text``
+    when given), and log the change with who made it. Returns the display fields after it."""
+    from podcast_scraper.upgrade.rows import bump_corpus_revision
+
+    if show not in SHOW_VALUES:
+        raise ReleaseRefused(f"show {show!r} is not one of {list(SHOW_VALUES)}")
+    if not by.strip():
+        raise ReleaseRefused("a change of what is shown names who made it")
+    unknown = sorted(set(display) - set(_DISPLAY))
+    if unknown:
+        raise ReleaseRefused(f"{unknown} is not a display field")
+    pk = _known(conn, provider, dataset_id)
+    columns = [datasets.c[c] for c in _DISPLAY]
+    before = dict(conn.execute(select(*columns).where(datasets.c.dataset_pk == pk)).one()._mapping)
+    after = {**before, **display, "show": show, "show_basis": basis or before["show_basis"]}
+    if show in ("yes", "conditional") and not after["credit_text"]:
+        raise ReleaseRefused("a dataset that is shown needs a credit line")
+    conn.execute(update(datasets).where(datasets.c.dataset_pk == pk).values(**after))
+    conn.execute(
+        insert(dataset_show_changes).values(
+            dataset_pk=pk, before=before, after=after, changed_by=by.strip()
+        )
+    )
+    bump_corpus_revision(conn)
+    return after

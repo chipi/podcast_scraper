@@ -63,6 +63,7 @@ from podcast_scraper.server.routes import (
     internal_jobs,
     internal_outbox,
     jobs,
+    knowledge,
     llm_gateway,
     operator_config,
     ops,
@@ -231,6 +232,8 @@ _OPERATOR_READ_ROUTES = (
     corpus_coverage,
     corpus_digest,
     corpus_enrichments,
+    # What datasets state. Not in the public operator set until its reads are classified there.
+    knowledge,
     ops,
     llm_gateway,
     # Destructive operator rollback (DELETE runs/episodes) — tailnet operator plane only, gated by

@@ -1,0 +1,171 @@
+import { defineStore } from 'pinia'
+import { computed, ref, shallowRef } from 'vue'
+import {
+  fetchKnowledgeDatasets,
+  fetchKnowledgeThing,
+  fetchKnowledgeTypes,
+  type KnowledgeDataset,
+  type KnowledgeEdge,
+  type KnowledgeKind,
+  type KnowledgeLeft,
+  type KnowledgeLinkType,
+  type KnowledgeNode,
+} from '../api/knowledgeApi'
+import { KIND_LOOKS, LINK_LAYOUT } from '../knowledge/kinds'
+import type { ParsedArtifact } from '../types/artifact'
+import { canonicalArtifactEdgeType, unionParsedArtifacts } from '../utils/parsing'
+import { StaleGeneration } from '../utils/staleGeneration'
+
+/**
+ * Things datasets state, opened on the graph one neighbourhood at a time. They belong to no item, so
+ * no artifact file holds them: they are kept here, apart from the artifacts store (which rebuilds
+ * itself from its selected files on every load), and joined to the drawn graph by `drawn`.
+ */
+export const useKnowledgeStore = defineStore('knowledge', () => {
+  const datasets = ref<KnowledgeDataset[]>([])
+  const kinds = ref<Record<string, KnowledgeKind>>({})
+  const linkTypes = ref<Record<string, KnowledgeLinkType>>({})
+  const nodes = shallowRef<ReadonlyMap<string, KnowledgeNode>>(new Map())
+  const edges = shallowRef<ReadonlyMap<string, KnowledgeEdge>>(new Map())
+  /** Neighbours the server held back, by the thing that was opened. */
+  const left = shallowRef<ReadonlyMap<string, KnowledgeLeft[]>>(new Map())
+  const focusId = ref<string | null>(null)
+  const withCorpus = ref(false)
+  const loading = ref(false)
+  const error = ref<string | null>(null)
+  const gate = new StaleGeneration()
+
+  /** Whether any dataset may be shown: without one, nothing of this appears. */
+  const available = computed(() =>
+    datasets.value.some((d) => d.show === 'yes' || d.show === 'conditional'),
+  )
+  const isOpen = computed(() => nodes.value.size > 0)
+
+  /** Reads what is loaded; a server without these routes or without datasets leaves it empty. */
+  async function hydrate(): Promise<void> {
+    try {
+      const [types, held] = await Promise.all([fetchKnowledgeTypes(), fetchKnowledgeDatasets()])
+      kinds.value = Object.fromEntries(types.kinds.map((k) => [k.name, k]))
+      linkTypes.value = Object.fromEntries(types.links.map((l) => [l.name, l]))
+      for (const l of types.links) {
+        LINK_LAYOUT[canonicalArtifactEdgeType(l.name)] = { length: 170, elasticity: 60 }
+      }
+      datasets.value = held.datasets
+    } catch {
+      datasets.value = []
+    }
+  }
+
+  function kindLabel(kind: string): string {
+    return kinds.value[kind]?.label ?? KIND_LOOKS[kind]?.label ?? kind
+  }
+
+  function kindPlural(kind: string): string {
+    return (kinds.value[kind]?.plural ?? kindLabel(kind)).toLowerCase()
+  }
+
+  function linkLabel(type: string, inverse = false): string {
+    const t = linkTypes.value[type]
+    return (inverse ? t?.inverse_label : t?.label) ?? type
+  }
+
+  function has(id: string): boolean {
+    return nodes.value.has(id)
+  }
+
+  /** Opens `id` with its neighbours: alone, or added to what is already open. */
+  async function open(id: string, opts: { add?: boolean } = {}): Promise<boolean> {
+    const seq = gate.bump()
+    loading.value = true
+    error.value = null
+    try {
+      const got = await fetchKnowledgeThing(id)
+      if (gate.isStale(seq)) return false
+      const nextNodes = new Map(opts.add ? nodes.value : [])
+      const nextEdges = new Map(opts.add ? edges.value : [])
+      const nextLeft = new Map(opts.add ? left.value : [])
+      for (const n of got.nodes) nextNodes.set(n.id, n)
+      for (const e of got.edges) nextEdges.set(`${e.from}\0${e.type}\0${e.to}`, e)
+      nextLeft.set(got.id, got.left)
+      edges.value = nextEdges
+      left.value = nextLeft
+      nodes.value = nextNodes
+      focusId.value = got.id
+      return true
+    } catch (e) {
+      if (!gate.isStale(seq)) error.value = e instanceof Error ? e.message : String(e)
+      return false
+    } finally {
+      if (!gate.isStale(seq)) loading.value = false
+    }
+  }
+
+  function close(): void {
+    gate.bump()
+    loading.value = false
+    error.value = null
+    edges.value = new Map()
+    left.value = new Map()
+    nodes.value = new Map()
+    focusId.value = null
+  }
+
+  /** What is open, in the shape the graph draws. */
+  const artifact = computed<ParsedArtifact | null>(() => {
+    if (nodes.value.size === 0) return null
+    const drawnNodes = [...nodes.value.values()].map((n) => ({
+      id: n.id,
+      type: n.kind,
+      // The panel section reads the rest from here, so the generic text and rows do not repeat it.
+      properties: { name: n.label, label: n.label },
+    }))
+    const drawnEdges = [...edges.value.values()].map((e) => ({
+      type: e.type,
+      from: e.from,
+      to: e.to,
+      properties: e.props,
+    }))
+    const nodeTypes: Record<string, number> = {}
+    for (const n of drawnNodes) nodeTypes[n.type] = (nodeTypes[n.type] ?? 0) + 1
+    return {
+      name: 'reference',
+      kind: 'kg',
+      episodeId: null,
+      nodes: drawnNodes.length,
+      edges: drawnEdges.length,
+      nodeTypes,
+      data: { nodes: drawnNodes, edges: drawnEdges },
+    }
+  })
+
+  /** The graph to draw given the corpus's: that one while nothing is open here. */
+  function drawn(corpus: ParsedArtifact | null): ParsedArtifact | null {
+    const mine = artifact.value
+    if (!mine) return corpus
+    return corpus && withCorpus.value ? unionParsedArtifacts(corpus, mine) : mine
+  }
+
+  return {
+    datasets,
+    kinds,
+    linkTypes,
+    nodes,
+    edges,
+    left,
+    focusId,
+    withCorpus,
+    loading,
+    error,
+    available,
+    isOpen,
+    artifact,
+    hydrate,
+    kindLabel,
+    kindPlural,
+    linkLabel,
+    has,
+    open,
+    close,
+    drawn,
+  }
+})

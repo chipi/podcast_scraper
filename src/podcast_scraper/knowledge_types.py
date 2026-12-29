@@ -1,0 +1,177 @@
+"""The registry of kinds of things and of links between them.
+
+A kind is finer than ``entities.type``, which keeps its four values. The platform declares its own
+here; an extension adds more with ``Extension.thing_types`` and ``Extension.link_types``, each name
+carrying the extension's prefix (``security.technique``), so two modules cannot clash. The database
+does not list the names: installed modules differ between deployments. Writers refuse a name nobody
+declares.
+"""
+
+from __future__ import annotations
+
+import importlib
+import re
+from dataclasses import dataclass
+from typing import Any, Iterable, Mapping, Tuple
+
+#: A registered name: the platform's own, or an extension's with its prefix. The CHECK on
+#: ``entities.kind`` and ``links.type`` holds the same pattern.
+NAME_PATTERN = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$"
+_NAME = re.compile(NAME_PATTERN)
+
+EXTRACTED = "extracted"
+REFERENCE = "reference"
+INFERRED = "inferred"
+ORIGINS = frozenset({EXTRACTED, REFERENCE, INFERRED})
+EDGE_CLASSES = frozenset({"structural", "descriptive", "attribution", "discovery", "evidentiary"})
+
+
+class TypeRegistryError(ValueError):
+    """A declaration that is incomplete, clashes with another or names something unknown."""
+
+
+@dataclass(frozen=True)
+class ThingType:
+    """One kind of thing."""
+
+    name: str
+    label: str
+    plural: str
+    definition: str
+    is_not: str
+    same_when: str
+    origins: frozenset[str]
+    examples: Tuple[str, ...]
+    counter_examples: Tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class LinkType:
+    """One kind of link, read from ``from_kinds`` to ``to_kinds``; an empty set takes any kind."""
+
+    name: str
+    label: str
+    inverse_label: str
+    edge_class: str
+    definition: str
+    is_not: str
+    origins: frozenset[str]
+    from_kinds: frozenset[str] = frozenset()
+    to_kinds: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
+class Registry:
+    """Every declared kind and link type, by name."""
+
+    things: Mapping[str, ThingType]
+    links: Mapping[str, LinkType]
+
+    def accepts(self, link: str, from_kind: str, to_kind: str) -> bool:
+        """Whether link type ``link`` may run between things of these kinds."""
+        t = self.links[link]
+        return (not t.from_kinds or from_kind in t.from_kinds) and (
+            not t.to_kinds or to_kind in t.to_kinds
+        )
+
+
+PRODUCT = ThingType(
+    name="product",
+    label="Product",
+    plural="Products",
+    definition="A good, a service or software that one party supplies and others buy or use.",
+    is_not="The company that sells it, or the building that makes it.",
+    same_when="A dataset's key or a reviewed join says so, never an equal name.",
+    origins=frozenset({EXTRACTED, REFERENCE}),
+    examples=(
+        "Orion, by SolarWinds (CISA's list of exploited vulnerabilities, CVE-2020-10148)",
+        "MOVEit Transfer, by Progress (the same list, CVE-2023-34362)",
+    ),
+    counter_examples=("SolarWinds, the company",),
+)
+
+REPLACED_BY = LinkType(
+    name="replaced_by",
+    label="replaced by",
+    inverse_label="replaces",
+    edge_class="structural",
+    definition="The publisher of a dataset says that one of its things took the place of another.",
+    is_not="A merge: both things stay.",
+    origins=frozenset({REFERENCE}),
+)
+
+BUILT_IN_THINGS: Tuple[ThingType, ...] = (PRODUCT,)
+BUILT_IN_LINKS: Tuple[LinkType, ...] = (REPLACED_BY,)
+
+
+def _check_name(name: str, prefix: str | None) -> None:
+    if not _NAME.match(name):
+        raise TypeRegistryError(f"type name {name!r} does not match {NAME_PATTERN}")
+    owner = name.partition(".")[0] if "." in name else None
+    if owner != prefix:
+        expected = f"start with {prefix + '.'!r}" if prefix else "have no prefix"
+        raise TypeRegistryError(f"type name {name!r} must {expected}")
+
+
+def _check_thing(t: ThingType, prefix: str | None) -> None:
+    _check_name(t.name, prefix)
+    for field in ("label", "plural", "definition", "is_not", "same_when"):
+        if not getattr(t, field).strip():
+            raise TypeRegistryError(f"kind {t.name!r} has no {field}")
+    if len(t.examples) < 2 or not t.counter_examples:
+        raise TypeRegistryError(f"kind {t.name!r} needs two examples and a counter-example")
+    if not t.origins or not t.origins <= ORIGINS:
+        raise TypeRegistryError(f"kind {t.name!r} names no origin or an unknown one")
+
+
+def _check_link(t: LinkType, prefix: str | None, things: Mapping[str, ThingType]) -> None:
+    _check_name(t.name, prefix)
+    for field in ("label", "inverse_label", "definition", "is_not"):
+        if not getattr(t, field).strip():
+            raise TypeRegistryError(f"link type {t.name!r} has no {field}")
+    if t.edge_class not in EDGE_CLASSES:
+        raise TypeRegistryError(f"link type {t.name!r}: unknown edge class {t.edge_class!r}")
+    if not t.origins or not t.origins <= ORIGINS:
+        raise TypeRegistryError(f"link type {t.name!r} names no origin or an unknown one")
+    unknown = sorted((t.from_kinds | t.to_kinds) - set(things))
+    if unknown:
+        raise TypeRegistryError(f"link type {t.name!r} names unknown kinds {unknown}")
+
+
+def build(extensions: Iterable[Any]) -> Registry:
+    """The registry of the platform's types and those of ``extensions``; a bad declaration raises
+    :class:`TypeRegistryError` naming it."""
+    things: dict[str, ThingType] = {}
+    links: dict[str, LinkType] = {}
+    parts = [(None, BUILT_IN_THINGS, BUILT_IN_LINKS)]
+    parts += [(e.name, tuple(e.thing_types()), tuple(e.link_types())) for e in extensions]
+    for prefix, declared, _ in parts:
+        for thing in declared:
+            _check_thing(thing, prefix)
+            if thing.name in things:
+                raise TypeRegistryError(f"kind {thing.name!r} is declared twice")
+            things[thing.name] = thing
+    for prefix, _, declared_links in parts:
+        for link in declared_links:
+            _check_link(link, prefix, things)
+            if link.name in links:
+                raise TypeRegistryError(f"link type {link.name!r} is declared twice")
+            links[link.name] = link
+    return Registry(things, links)
+
+
+#: The vocabularies this package ships beside its own types: modules with ``name``,
+#: ``thing_types()``, ``link_types()`` and ``dataset_readers``, as an extension has.
+VOCABULARIES: Tuple[str, ...] = ("podcast_scraper.security_knowledge",)
+
+
+def modules() -> list[Any]:
+    """Whatever declares types: the shipped vocabularies, then the installed extensions."""
+    from podcast_scraper.extensions import load_extensions
+
+    return [importlib.import_module(name) for name in VOCABULARIES] + list(load_extensions())
+
+
+def registry() -> Registry:
+    """The registry of this process."""
+    return build(modules())

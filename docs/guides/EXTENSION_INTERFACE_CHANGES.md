@@ -39,6 +39,16 @@ Dates are the commit dates on `main`.
 
 ### 2026-12-29
 
+- **An extension can declare kinds of things and links, and readers of datasets**
+  ([RFC-148](../rfc/RFC-148-typed-things-and-stored-links.md)). Three new fields on `Extension`, all
+  empty by default: `thing_types`, `link_types` and `dataset_readers`. Each kind and link type is
+  named with the extension's prefix (`security.technique`); an incomplete declaration, or a name
+  declared twice, stops the registry with its name. `podcast_scraper.security_knowledge` is an example.
+  The corpus schema gains seven tables and `entities.kind` (`db upgrade`). A dataset shows nothing
+  until an operator sets it: `podcast_scraper knowledge show <name> yes --by <who>`.
+- Studio's `graphTypeTraits.chrome` takes an optional `icon`, the address of an image shown in the
+  panels in place of the type's letter.
+
 - **A catalogued item's text can be read in Studio.** One new field on `ContentType`:
   `shows_text: bool = False`. A stored document is not permission to serve it
   ([ADR-179](../adr/ADR-179-article-text-extracted-never-served.md)): only a type that sets it has

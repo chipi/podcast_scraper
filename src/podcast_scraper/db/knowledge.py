@@ -1,0 +1,365 @@
+"""Read what datasets state: the datasets, their things, and the links around one thing.
+
+The one reader of a thing a dataset states. A statement is served only when its dataset's ``show``
+is ``yes``, or ``conditional`` with the condition passed on, so a dataset nobody has cleared is not
+there, for any viewer. Only the current release is read.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any, Optional
+
+from sqlalchemy import and_, case, func, literal, or_, select, union_all
+from sqlalchemy.engine import Connection
+from sqlalchemy.sql import ColumnElement
+
+from podcast_scraper.db.fk_free import fk_free
+from podcast_scraper.db.schema import (
+    dataset_releases,
+    datasets,
+    entities,
+    link_releases,
+    links,
+    reference_identifiers,
+    reference_things,
+)
+
+SHOWN = ("yes", "conditional")
+#: The most neighbours of one link type, direction and kind a neighbourhood draws. By kind, so
+#: that a campaign's 50 techniques do not crowd out its 9 pieces of malware.
+PER_GROUP = 12
+MAX_PER_GROUP = 200
+#: The most things of other datasets with the same number.
+MAX_SAME = 25
+MAX_FOUND = 50
+#: The derived link between two things that go by one public number. Never stored.
+SAME_NUMBER = "same_number"
+
+
+def _shown(d: Any) -> ColumnElement[bool]:
+    shown: ColumnElement[bool] = d.c.show.in_(SHOWN)
+    return shown
+
+
+def dataset_list(conn: Connection) -> list[dict[str, Any]]:
+    """Every dataset, shown or not, with its current release and its things by kind: the
+    operator's inventory. It carries no thing of a dataset that is not shown."""
+    d, r, t = datasets, dataset_releases, reference_things
+    kinds: dict[int, dict[str, int]] = {}
+    for pk, kind, n in conn.execute(
+        select(t.c.dataset_pk, t.c.kind, func.count())
+        .where(t.c.until_ordinal.is_(None))
+        .group_by(t.c.dataset_pk, t.c.kind)
+    ):
+        kinds.setdefault(int(pk), {})[str(kind)] = int(n)
+    out = []
+    for row in conn.execute(
+        select(
+            d,
+            r.c.ordinal,
+            r.c.version,
+            r.c.released_at,
+            r.c.retrieved_at,
+            r.c.source_url,
+            r.c.counts,
+        )
+        .select_from(d.join(r, and_(r.c.dataset_pk == d.c.dataset_pk, r.c.state == "current")))
+        .order_by(d.c.provider, d.c.dataset_id)
+    ):
+        out.append(
+            {
+                "id": f"{row.provider}/{row.dataset_id}",
+                "title": row.title,
+                "landing_url": row.landing_url,
+                "licence": row.licence,
+                "licence_url": row.licence_url,
+                "credit": row.credit_text,
+                "show": row.show,
+                "show_basis": row.show_basis,
+                "release": {
+                    "ordinal": row.ordinal,
+                    "version": row.version,
+                    "released_at": row.released_at.isoformat() if row.released_at else None,
+                    "retrieved_at": row.retrieved_at.isoformat(),
+                    "source_url": row.source_url,
+                },
+                "links": int((row.counts or {}).get("links", {}).get("held", 0)),
+                "kinds": kinds.get(int(row.dataset_pk), {}),
+            }
+        )
+    return out
+
+
+def _like(q: str) -> str:
+    return "%" + re.sub(r"([%_\\])", r"\\\1", " ".join(q.lower().split())) + "%"
+
+
+def find(
+    conn: Connection, q: str, *, kind: Optional[str] = None, limit: int = 20
+) -> list[dict[str, Any]]:
+    """Things a shown dataset states whose name holds ``q``, whose alias is ``q`` or that go by the
+    number ``q``: numbers first, then exact names, then things that are not retired."""
+    text = " ".join(q.split())
+    if not text:
+        return []
+    t, d, e, n = reference_things, datasets, entities, reference_identifiers
+    numbered = select(n.c.entity_id).where(
+        n.c.until_ordinal.is_(None), func.lower(n.c.value) == text.lower()
+    )
+    alias = t.c.props["aliases"].op("@>")(func.jsonb_build_array(text))
+    rank = case(
+        (t.c.entity_id.in_(numbered), 0), (func.lower(t.c.label) == text.lower(), 1), else_=2
+    )
+    statement = (
+        select(e.c.natural_id, t.c.kind, t.c.label, t.c.retired, t.c.props, d.c.title)
+        .select_from(
+            t.join(d, d.c.dataset_pk == t.c.dataset_pk).join(e, e.c.entity_id == t.c.entity_id)
+        )
+        .where(
+            _shown(d),
+            t.c.until_ordinal.is_(None),
+            or_(t.c.entity_id.in_(numbered), func.lower(t.c.label).like(_like(text)), alias),
+        )
+        .order_by(t.c.retired, rank, func.length(t.c.label), t.c.label, d.c.dataset_pk)
+    )
+    if kind:
+        statement = statement.where(t.c.kind == kind)
+    out: dict[str, dict[str, Any]] = {}
+    for row in conn.execute(statement.limit(min(limit, MAX_FOUND) * 3)):
+        found = out.setdefault(
+            row.natural_id,
+            {
+                "id": row.natural_id,
+                "kind": row.kind,
+                "label": row.label,
+                "number": (row.props or {}).get("number"),
+                "retired": row.retired,
+                "datasets": [],
+            },
+        )
+        found["datasets"].append(row.title)
+    return list(out.values())[: min(limit, MAX_FOUND)]
+
+
+def _statements(conn: Connection, entity_ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Each thing as a graph node: what every shown dataset says of it, the first loaded first."""
+    t, d, r, e = reference_things, datasets, dataset_releases, entities
+    rows = conn.execute(
+        select(
+            t.c.entity_id,
+            e.c.natural_id,
+            t.c.kind,
+            t.c.label,
+            t.c.retired,
+            t.c.props,
+            d.c.title,
+            d.c.landing_url,
+            d.c.licence,
+            d.c.licence_url,
+            d.c.credit_text,
+            d.c.show,
+            d.c.show_basis,
+            r.c.version,
+            r.c.released_at,
+        )
+        .select_from(
+            t.join(d, d.c.dataset_pk == t.c.dataset_pk)
+            .join(r, and_(r.c.dataset_pk == d.c.dataset_pk, r.c.state == "current"))
+            .join(e, e.c.entity_id == t.c.entity_id)
+        )
+        .where(t.c.entity_id.in_(entity_ids), t.c.until_ordinal.is_(None), _shown(d))
+        .order_by(t.c.entity_id, d.c.dataset_pk)
+    )
+    out: dict[int, dict[str, Any]] = {}
+    for row in rows:
+        node = out.setdefault(
+            int(row.entity_id),
+            {
+                "id": row.natural_id,
+                "kind": row.kind,
+                "label": row.label,
+                "retired": row.retired,
+                "props": dict(row.props or {}),
+                "sources": [],
+            },
+        )
+        node["sources"].append(_source(row))
+    return out
+
+
+def _source(row: Any) -> dict[str, Any]:
+    source = {
+        "origin": "reference",
+        "dataset": row.title,
+        "url": row.landing_url,
+        "version": row.version,
+        "released_at": row.released_at.date().isoformat() if row.released_at else None,
+        "licence": row.licence,
+        "licence_url": row.licence_url,
+        "credit": row.credit_text,
+    }
+    if row.show == "conditional":
+        source["condition"] = row.show_basis or "conditions apply"
+    return source
+
+
+def neighbourhood(
+    conn: Connection, natural_id: str, *, per_group: int = PER_GROUP
+) -> Optional[dict[str, Any]]:
+    """The thing ``natural_id``, the things its links reach and those links, each with the datasets
+    that state it; None when no shown dataset states the thing. At most ``per_group`` neighbours of
+    one link type, direction and kind, those that are not retired first; ``left`` counts the others
+    of each such group."""
+    per_group = max(1, min(per_group, MAX_PER_GROUP))
+    seed = conn.execute(
+        select(entities.c.entity_id).where(entities.c.natural_id == natural_id)
+    ).scalar_one_or_none()
+    if seed is None or seed not in _statements(conn, [int(seed)]):
+        return None
+    k, s, d, t = links, link_releases, datasets, reference_things
+    ends = union_all(
+        select(k.c.link_id, k.c.type, literal("out").label("way"), k.c.to_id.label("other")).where(
+            k.c.from_id == seed
+        ),
+        select(k.c.link_id, k.c.type, literal("in"), k.c.from_id).where(k.c.to_id == seed),
+    ).subquery("ends")
+    stated = (
+        select(ends.c.link_id, ends.c.type, ends.c.way, ends.c.other)
+        .join(s, s.c.link_id == ends.c.link_id)
+        .join(d, d.c.dataset_pk == s.c.dataset_pk)
+        .where(s.c.until_ordinal.is_(None), _shown(d))
+        .distinct()
+        .subquery("stated")
+    )
+    other = (
+        select(
+            t.c.entity_id,
+            func.bool_and(t.c.retired).label("retired"),
+            func.min(t.c.label).label("label"),
+            func.min(t.c.kind).label("kind"),
+        )
+        .join(d, d.c.dataset_pk == t.c.dataset_pk)
+        .where(t.c.until_ordinal.is_(None), _shown(d))
+        .group_by(t.c.entity_id)
+        .subquery("other")
+    )
+    group = (stated.c.type, stated.c.way, other.c.kind)
+    ranked = (
+        select(
+            stated,
+            other.c.kind,
+            func.row_number()
+            .over(partition_by=group, order_by=(other.c.retired, other.c.label, stated.c.other))
+            .label("rank"),
+            func.count().over(partition_by=group).label("total"),
+        )
+        .join(other, other.c.entity_id == stated.c.other)
+        .subquery("ranked")
+    )
+    hits = conn.execute(
+        select(ranked)
+        .where(ranked.c.rank <= per_group)
+        .order_by(ranked.c.type, ranked.c.way, ranked.c.kind, ranked.c.rank)
+    ).all()
+    left: dict[tuple[str, str, str], int] = {}
+    for hit in hits:
+        if hit.total > per_group:
+            left[(hit.type, hit.way, hit.kind)] = int(hit.total) - per_group
+    same = _same_number(conn, int(seed))
+    nodes = _statements(conn, [int(seed), *(int(h.other) for h in hits), *same])
+    said = _link_statements(conn, [int(h.link_id) for h in hits])
+    edges = []
+    for hit in hits:
+        a, b = (int(seed), int(hit.other)) if hit.way == "out" else (int(hit.other), int(seed))
+        about = said[int(hit.link_id)]
+        edges.append(
+            {
+                "type": hit.type,
+                "from": nodes[a]["id"],
+                "to": nodes[b]["id"],
+                "props": about["props"],
+                "sources": about["sources"],
+            }
+        )
+    for twin, number in same.items():
+        if twin in nodes:
+            edges.append(
+                {
+                    "type": SAME_NUMBER,
+                    "from": nodes[int(seed)]["id"],
+                    "to": nodes[twin]["id"],
+                    "props": {"number": number},
+                    "sources": [],
+                }
+            )
+    return {
+        "id": natural_id,
+        "nodes": list(nodes.values()),
+        "edges": edges,
+        "left": [
+            {"type": type_, "way": way, "kind": kind, "count": n}
+            for (type_, way, kind), n in sorted(left.items())
+        ],
+    }
+
+
+def _same_number(conn: Connection, seed: int) -> dict[int, str]:
+    """The things of other datasets that go by one of this thing's public numbers."""
+    mine, theirs = fk_free(reference_identifiers).alias("m"), fk_free(reference_identifiers).alias(
+        "o"
+    )
+    rows = conn.execute(
+        select(theirs.c.entity_id, func.min(theirs.c.value))
+        .select_from(
+            mine.join(
+                theirs, and_(theirs.c.scheme == mine.c.scheme, theirs.c.value == mine.c.value)
+            )
+        )
+        .where(
+            mine.c.entity_id == seed,
+            theirs.c.entity_id != seed,
+            mine.c.until_ordinal.is_(None),
+            theirs.c.until_ordinal.is_(None),
+        )
+        .group_by(theirs.c.entity_id)
+        .order_by(theirs.c.entity_id)
+        .limit(MAX_SAME)
+    )
+    return {int(entity): str(value) for entity, value in rows}
+
+
+def _link_statements(conn: Connection, link_ids: list[int]) -> dict[int, dict[str, Any]]:
+    s, d, r = link_releases, datasets, dataset_releases
+    out: dict[int, dict[str, Any]] = {}
+    for row in conn.execute(
+        select(
+            s.c.link_id,
+            s.c.props,
+            s.c.valid_from,
+            s.c.valid_until,
+            d.c.title,
+            d.c.landing_url,
+            d.c.licence,
+            d.c.licence_url,
+            d.c.credit_text,
+            d.c.show,
+            d.c.show_basis,
+            r.c.version,
+            r.c.released_at,
+        )
+        .select_from(
+            s.join(d, d.c.dataset_pk == s.c.dataset_pk).join(
+                r, and_(r.c.dataset_pk == d.c.dataset_pk, r.c.state == "current")
+            )
+        )
+        .where(s.c.link_id.in_(link_ids), s.c.until_ordinal.is_(None), _shown(d))
+        .order_by(s.c.link_id, d.c.dataset_pk)
+    ):
+        about = out.setdefault(int(row.link_id), {"props": dict(row.props or {}), "sources": []})
+        source = _source(row)
+        for field in ("valid_from", "valid_until"):
+            if getattr(row, field):
+                source[field] = getattr(row, field).isoformat()
+        about["sources"].append(source)
+    return out

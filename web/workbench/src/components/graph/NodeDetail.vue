@@ -17,7 +17,7 @@ import {
   fullPrimaryNodeLabel,
 } from "../../utils/parsing"
 import { copyTextToClipboard } from "../../utils/clipboard"
-import { graphTypeAvatarLetter } from "../../utils/graphTypeAvatar"
+import { graphTypeAvatarLetter, graphTypeIcon } from "../../utils/graphTypeAvatar"
 import { stripLayerPrefixesForCil } from "../../utils/mergeGiKg"
 import { fetchShownLabels } from "../../api/graphLabelsApi"
 import HelpTip from "../shared/HelpTip.vue"
@@ -533,6 +533,7 @@ const personEntityExploreHandoffAriaLabel = computed((): string =>
 )
 
 const nodeTypeAvatarStyle = computed((): Record<string, string> => {
+  if (avatarIcon.value) return {}
   const c = graphNodeTypeChrome(avatarVisualGroup.value)
   return {
     backgroundColor: c.background,
@@ -542,6 +543,7 @@ const nodeTypeAvatarStyle = computed((): Record<string, string> => {
 })
 
 const avatarLetter = computed(() => graphTypeAvatarLetter(avatarVisualGroup.value))
+const avatarIcon = computed(() => graphTypeIcon(avatarVisualGroup.value))
 
 const graphNodeIdTooltip = computed((): string => {
   const id = props.nodeId
@@ -777,6 +779,7 @@ const graphConnectionsCenterInView = computed((): boolean => {
             alt=""
             size-class="h-full w-full"
           />
+          <img v-else-if="avatarIcon" :src="avatarIcon" alt="" class="h-full w-full object-contain" />
           <template v-else>{{ avatarLetter }}</template>
         </div>
         <div class="min-h-0 min-w-0 flex-1 basis-0">

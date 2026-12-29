@@ -1,0 +1,183 @@
+<script setup lang="ts">
+/** A row over the graph: find a thing a dataset states, open it, go back to the corpus. */
+import { computed, onMounted, ref, watch } from 'vue'
+import { findKnowledge, type KnowledgeFound } from '../api/knowledgeApi'
+import { useArtifactsStore } from '../stores/artifacts'
+import { useGraphNavigationStore } from '../stores/graphNavigation'
+import { useKnowledgeStore } from '../stores/knowledge'
+import { useSubjectStore } from '../stores/subject'
+import { StaleGeneration } from '../utils/staleGeneration'
+import { KIND_LOOKS } from './kinds'
+
+const store = useKnowledgeStore()
+const artifacts = useArtifactsStore()
+const subject = useSubjectStore()
+const nav = useGraphNavigationStore()
+const q = ref('')
+const found = ref<KnowledgeFound[]>([])
+const searched = ref('')
+const failed = ref('')
+const active = ref(0)
+const gate = new StaleGeneration()
+let timer: ReturnType<typeof setTimeout> | undefined
+
+onMounted(() => void store.hydrate())
+
+watch(q, (value) => {
+  clearTimeout(timer)
+  const text = value.trim()
+  const seq = gate.bump()
+  failed.value = ''
+  if (text.length < 2) {
+    found.value = []
+    searched.value = ''
+    return
+  }
+  timer = setTimeout(() => void search(text, seq), 200)
+})
+
+async function search(text: string, seq: number): Promise<void> {
+  try {
+    const got = await findKnowledge(text)
+    if (gate.isStale(seq)) return
+    found.value = got.things
+    searched.value = text
+    active.value = 0
+  } catch (e) {
+    if (!gate.isStale(seq)) failed.value = e instanceof Error ? e.message : String(e)
+  }
+}
+
+const focus = computed(() => (store.focusId ? store.nodes.get(store.focusId) : undefined))
+
+async function pick(thing: KnowledgeFound | undefined): Promise<void> {
+  if (!thing) return
+  gate.bump()
+  q.value = ''
+  found.value = []
+  if (!(await store.open(thing.id))) return
+  // Ask the canvas to focus it once drawn: the redraw drops the selection of a graph it replaces.
+  nav.requestFocusNode(thing.id)
+  subject.focusGraphNode(thing.id)
+}
+
+function clear(): void {
+  store.close()
+  subject.clearSubject()
+}
+
+function move(step: number): void {
+  const n = found.value.length
+  if (n) active.value = (active.value + step + n) % n
+}
+</script>
+
+<template>
+  <div
+    v-if="store.available"
+    class="relative z-20 flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-2 py-1.5 text-xs"
+    data-testid="knowledge-panel"
+  >
+    <div class="relative w-full max-w-sm">
+      <input
+        v-model="q"
+        type="search"
+        role="combobox"
+        class="h-7 w-full rounded border border-border bg-surface px-2 text-surface-foreground placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        placeholder="Find in reference data: a name, T1190, CVE-2023-34362"
+        aria-label="Find in reference data"
+        aria-controls="knowledge-results"
+        :aria-expanded="found.length > 0"
+        :aria-activedescendant="found.length ? `knowledge-result-${active}` : undefined"
+        data-testid="knowledge-search"
+        @keydown.down.prevent="move(1)"
+        @keydown.up.prevent="move(-1)"
+        @keydown.enter.prevent="pick(found[active])"
+        @keydown.esc="q = ''"
+      />
+      <ul
+        v-if="found.length"
+        id="knowledge-results"
+        role="listbox"
+        aria-label="Things found"
+        class="absolute left-0 right-0 top-full mt-1 max-h-80 overflow-auto rounded border border-border bg-elevated shadow-lg"
+        data-testid="knowledge-results"
+      >
+        <li
+          v-for="(t, i) in found"
+          :id="`knowledge-result-${i}`"
+          :key="t.id"
+          role="option"
+          :aria-selected="i === active"
+          class="flex cursor-pointer items-center gap-2 px-2 py-1.5"
+          :class="i === active ? 'bg-overlay' : ''"
+          @mousemove="active = i"
+          @click="pick(t)"
+        >
+          <img
+            v-if="KIND_LOOKS[t.kind]?.icon"
+            :src="KIND_LOOKS[t.kind]?.icon"
+            alt=""
+            class="size-6 shrink-0"
+          />
+          <span
+            v-else
+            class="flex size-6 shrink-0 items-center justify-center rounded text-[10px] font-bold text-white"
+            :style="{ backgroundColor: KIND_LOOKS[t.kind]?.background ?? '#495057' }"
+            aria-hidden="true"
+            >{{ store.kindLabel(t.kind).slice(0, 1) }}</span
+          >
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-surface-foreground">{{ t.label }}</span>
+            <span class="block truncate text-[10px] text-muted">
+              {{
+                [
+                  store.kindLabel(t.kind),
+                  t.number,
+                  t.datasets.join(', '),
+                  t.retired ? 'retired' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              }}
+            </span>
+          </span>
+        </li>
+      </ul>
+      <p
+        v-else-if="searched && searched === q.trim()"
+        class="absolute left-0 right-0 top-full mt-1 rounded border border-border bg-elevated px-2 py-1.5 text-muted shadow-lg"
+        role="status"
+      >
+        Nothing in the reference data is called “{{ searched }}”.
+      </p>
+    </div>
+    <template v-if="store.isOpen">
+      <span class="min-w-0 truncate text-muted" role="status" data-testid="knowledge-summary">
+        <strong class="font-semibold text-surface-foreground">{{ focus?.label }}</strong>
+        · {{ store.nodes.size }} things, {{ store.edges.size }} links · double-click one to open its
+        links
+      </span>
+      <label
+        v-if="artifacts.parsedList.length"
+        class="ml-auto inline-flex items-center gap-1 text-muted"
+      >
+        <input v-model="store.withCorpus" type="checkbox" data-testid="knowledge-with-corpus" />
+        with the corpus graph
+      </label>
+      <button
+        type="button"
+        class="rounded border border-border px-2 py-0.5 hover:bg-overlay"
+        :class="artifacts.parsedList.length ? '' : 'ml-auto'"
+        data-testid="knowledge-close"
+        @click="clear"
+      >
+        Close reference data
+      </button>
+    </template>
+    <span v-if="store.loading" class="text-muted" role="status">Loading…</span>
+    <span v-if="failed || store.error" class="text-danger" role="alert">
+      {{ failed || store.error }}
+    </span>
+  </div>
+</template>

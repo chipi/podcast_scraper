@@ -1,0 +1,127 @@
+// @vitest-environment happy-dom
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { KnowledgeNeighbourhood } from '../api/knowledgeApi'
+import type { ParsedArtifact } from '../types/artifact'
+
+const api = vi.hoisted(() => ({
+  fetchKnowledgeTypes: vi.fn(),
+  fetchKnowledgeDatasets: vi.fn(),
+  fetchKnowledgeThing: vi.fn(),
+}))
+vi.mock('../api/knowledgeApi', () => api)
+
+import { artifactTransforms, graphStylesheet, graphTypeTraits } from '../extensions'
+import '../knowledge/register'
+import { KIND_LOOKS } from '../knowledge/kinds'
+import { graphNodeFill, GRAPH_NODE_UNKNOWN_FILL } from '../utils/colors'
+import { graphTypeAvatarLetter, graphTypeIcon } from '../utils/graphTypeAvatar'
+import { toCytoElements } from '../utils/parsing'
+import { useKnowledgeStore } from './knowledge'
+
+function around(id: string, others: string[]): KnowledgeNeighbourhood {
+  const node = (n: string) => ({
+    id: n,
+    kind: 'security.technique',
+    label: n.toUpperCase(),
+    retired: false,
+    props: {},
+    sources: [],
+  })
+  return {
+    id,
+    nodes: [id, ...others].map(node),
+    edges: others.map((o) => ({ type: 'security.uses', from: id, to: o, props: {}, sources: [] })),
+    left: [],
+  }
+}
+
+const corpus: ParsedArtifact = {
+  name: 'corpus',
+  kind: 'kg',
+  episodeId: null,
+  nodes: 1,
+  edges: 0,
+  nodeTypes: { Topic: 1 },
+  data: { nodes: [{ id: 'topic:x', type: 'Topic', properties: { label: 'X' } }], edges: [] },
+}
+
+describe('useKnowledgeStore', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    api.fetchKnowledgeTypes.mockResolvedValue({
+      kinds: [],
+      links: [
+        { name: 'security.uses', label: 'uses', inverse_label: 'used by', definition: '', is_not: '' },
+      ],
+    })
+    api.fetchKnowledgeDatasets.mockResolvedValue({ datasets: [{ show: 'yes' }] })
+  })
+
+  it('leaves the corpus graph as it is until something is opened, and after it is closed', async () => {
+    const store = useKnowledgeStore()
+    expect(store.drawn(corpus)).toBe(corpus)
+    api.fetchKnowledgeThing.mockResolvedValue(around('a', ['b']))
+    await store.open('a')
+    expect(store.drawn(corpus)?.data.nodes?.map((n) => n.id)).toEqual(['a', 'b'])
+    store.withCorpus = true
+    expect(store.drawn(corpus)?.data.nodes?.map((n) => n.id)).toEqual(['topic:x', 'a', 'b'])
+    store.close()
+    expect(store.drawn(corpus)).toBe(corpus)
+  })
+
+  it('adds to what is open on expand, and replaces it on a fresh open', async () => {
+    const store = useKnowledgeStore()
+    api.fetchKnowledgeThing.mockResolvedValueOnce(around('a', ['b']))
+    await store.open('a')
+    api.fetchKnowledgeThing.mockResolvedValueOnce(around('b', ['c']))
+    await store.open('b', { add: true })
+    expect([...store.nodes.keys()]).toEqual(['a', 'b', 'c'])
+    api.fetchKnowledgeThing.mockResolvedValueOnce(around('z', []))
+    await store.open('z')
+    expect([...store.nodes.keys()]).toEqual(['z'])
+  })
+
+  it('keeps what is open when the server fails, and says why', async () => {
+    const store = useKnowledgeStore()
+    api.fetchKnowledgeThing.mockResolvedValueOnce(around('a', []))
+    await store.open('a')
+    api.fetchKnowledgeThing.mockRejectedValueOnce(new Error('gone'))
+    expect(await store.open('b')).toBe(false)
+    expect(store.has('a')).toBe(true)
+    expect(store.error).toBe('gone')
+  })
+
+  it('offers nothing when no dataset may be shown, or the server has no such routes', async () => {
+    const store = useKnowledgeStore()
+    api.fetchKnowledgeDatasets.mockResolvedValueOnce({ datasets: [{ show: 'to_verify' }] })
+    await store.hydrate()
+    expect(store.available).toBe(false)
+    api.fetchKnowledgeTypes.mockRejectedValueOnce(new Error('404'))
+    await store.hydrate()
+    expect(store.available).toBe(false)
+  })
+
+  it('is drawn through the viewer slots, with every link named', async () => {
+    const store = useKnowledgeStore()
+    await store.hydrate()
+    api.fetchKnowledgeThing.mockResolvedValue(around('a', ['b']))
+    await store.open('a')
+    const art = artifactTransforms.list().reduce<ParsedArtifact | null>((x, t) => t.transform(x), null)
+    const edge = toCytoElements(art!).find((e) => e.data.source)
+    const rules = graphStylesheet.list().flatMap((s) => s.rules({ compact: false }))
+    const rule = rules.find((r) => r.selector === `edge[edgeType = "${edge!.data.edgeType}"]`)
+    expect((rule?.style as Record<string, unknown>).label).toBe('uses')
+  })
+
+  it('gives every kind a colour of its own table and an icon or a letter', () => {
+    expect(graphTypeTraits.list().some((t) => t.id === 'knowledge')).toBe(true)
+    for (const kind of Object.keys(KIND_LOOKS)) {
+      expect(graphNodeFill(kind), kind).not.toBe(GRAPH_NODE_UNKNOWN_FILL)
+      expect(graphTypeIcon(kind) ?? graphTypeAvatarLetter(kind), kind).toBeTruthy()
+    }
+    expect(graphTypeAvatarLetter('security.tactic')).toBe('T')
+    expect(graphTypeIcon('Topic')).toBeNull()
+  })
+})

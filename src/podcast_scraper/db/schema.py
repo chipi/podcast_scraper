@@ -8,6 +8,7 @@ and Alembic's per-plane run depend on every kernel table having none. The except
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -16,6 +17,7 @@ from sqlalchemy import (
     Column,
     Date,
     DateTime,
+    false,
     ForeignKey,
     ForeignKeyConstraint,
     func,
@@ -756,6 +758,9 @@ entities = Table(
     _flag("filler"),
     _created_at(),
     Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    # corpus_0048: the registered kind of a thing a dataset states (``knowledge_types``), NULL for
+    # every other row. Such a row is read through ``db.knowledge``, which asks the dataset's rule.
+    Column("kind", Text, nullable=True),
     UniqueConstraint("natural_id", name="entities_natural_id_key"),
     ForeignKeyConstraint(
         ["canonical_id"],
@@ -765,6 +770,8 @@ entities = Table(
         initially="DEFERRED",
     ),
     CheckConstraint(f"type IN ({_ENTITY_TYPES})", name="entities_type_check"),
+    CheckConstraint(r"kind ~ '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$'", name="entities_kind_check"),
+    Index("entities_kind_idx", "kind", postgresql_where=text("kind IS NOT NULL")),
     Index("entities_canonical_idx", "canonical_id"),
     Index("entities_type_label_idx", "type", "normalized_label"),
     Index(
@@ -2260,4 +2267,214 @@ topic_speakers = Table(
     UniqueConstraint("build_id", "topic_id", "rank", name="topic_speakers_rank_key"),
     Index("topic_speakers_topic_idx", "topic_id"),
     Index("topic_speakers_person_idx", "person_id"),
+)
+
+# --- reference knowledge (corpus_0048): what datasets state, release by release ---------------
+
+#: A registered kind's or link type's name (``knowledge_types.NAME_PATTERN``, copied: that module
+#: is the registry, this one the tables; a unit test holds the two equal).
+_TYPE_NAME = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$"
+
+# One row per data product. ``show`` says what a read may display of it, ``to_verify`` until an
+# operator sets it; ``dataset_show_changes`` keeps every change.
+datasets = Table(
+    "datasets",
+    corpus_metadata,
+    _surrogate("dataset_pk"),
+    Column("provider", Text, nullable=False),
+    Column("dataset_id", Text, nullable=False),
+    Column("title", Text, nullable=False),
+    Column("doi", Text, nullable=True),
+    Column("landing_url", Text, nullable=True),
+    Column("licence", Text, nullable=True),
+    Column("licence_url", Text, nullable=True),
+    Column("credit_text", Text, nullable=True),
+    Column("show", Text, nullable=False, server_default=text("'to_verify'")),
+    Column("show_basis", Text, nullable=True),
+    _created_at(),
+    UniqueConstraint("provider", "dataset_id", name="datasets_provider_dataset_id_key"),
+    CheckConstraint(
+        "show IN ('yes', 'conditional', 'no', 'to_verify')", name="datasets_show_check"
+    ),
+    CheckConstraint(
+        "show NOT IN ('yes', 'conditional') OR coalesce(credit_text, '') <> ''",
+        name="datasets_credit_check",
+    ),
+)
+
+# Who set a dataset's display fields, one row per write; a trigger refuses to change one.
+dataset_show_changes = Table(
+    "dataset_show_changes",
+    corpus_metadata,
+    _surrogate("change_id"),
+    Column("dataset_pk", BigInteger, nullable=False),
+    Column("before", JSONB, nullable=False),
+    Column("after", JSONB, nullable=False),
+    Column("changed_by", Text, nullable=False),
+    Column("changed_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    ForeignKeyConstraint(["dataset_pk"], ["datasets.dataset_pk"], name="dataset_show_changes_fkey"),
+    CheckConstraint("changed_by <> ''", name="dataset_show_changes_by_check"),
+    Index("dataset_show_changes_dataset_idx", "dataset_pk"),
+)
+
+# One published state of a dataset, as loaded; ``ordinal`` counts them from 1.
+dataset_releases = Table(
+    "dataset_releases",
+    corpus_metadata,
+    Column("dataset_pk", BigInteger, nullable=False),
+    Column("ordinal", Integer, nullable=False),
+    Column("version", Text, nullable=False),
+    Column("released_at", DateTime(timezone=True), nullable=True),
+    Column("retrieved_at", DateTime(timezone=True), nullable=False),
+    Column("source_url", Text, nullable=False),
+    Column("sha256", Text, nullable=False),
+    Column("size_bytes", BigInteger, nullable=False),
+    Column("state", Text, nullable=False),
+    Column("counts", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    PrimaryKeyConstraint("dataset_pk", "ordinal", name="dataset_releases_pkey"),
+    ForeignKeyConstraint(["dataset_pk"], ["datasets.dataset_pk"], name="dataset_releases_fkey"),
+    CheckConstraint("ordinal >= 1", name="dataset_releases_ordinal_check"),
+    CheckConstraint("state IN ('current', 'superseded')", name="dataset_releases_state_check"),
+    Index(
+        "dataset_releases_current_idx",
+        "dataset_pk",
+        unique=True,
+        postgresql_where=text("state = 'current'"),
+    ),
+)
+
+
+def _of_releases(table: str) -> tuple[Any, ...]:
+    """The keys and the check of a dataset's statement, which holds from the release that first
+    made it (``first_ordinal``) to the first that no longer does (``until_ordinal``)."""
+    release = ["dataset_releases.dataset_pk", "dataset_releases.ordinal"]
+    return (
+        ForeignKeyConstraint(["dataset_pk", "first_ordinal"], release, name=f"{table}_first_fkey"),
+        ForeignKeyConstraint(["dataset_pk", "until_ordinal"], release, name=f"{table}_until_fkey"),
+        CheckConstraint(
+            "until_ordinal IS NULL OR until_ordinal > first_ordinal", name=f"{table}_range_check"
+        ),
+        Index(f"{table}_first_idx", "dataset_pk", "first_ordinal"),
+        Index(f"{table}_until_idx", "dataset_pk", "until_ordinal"),
+    )
+
+
+# What a dataset says of a thing. ``retired``: the publisher keeps it and says not to use it.
+reference_things = Table(
+    "reference_things",
+    corpus_metadata,
+    Column("dataset_pk", BigInteger, nullable=False),
+    Column("external_key", Text, nullable=False),
+    Column("first_ordinal", Integer, nullable=False),
+    Column("until_ordinal", Integer, nullable=True),
+    Column("entity_id", BigInteger, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("label", Text, nullable=False),
+    Column("retired", Boolean, nullable=False, server_default=false()),
+    Column("props", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    PrimaryKeyConstraint(
+        "dataset_pk", "external_key", "first_ordinal", name="reference_things_pkey"
+    ),
+    *_of_releases("reference_things"),
+    ForeignKeyConstraint(
+        ["entity_id"], ["entities.entity_id"], name="reference_things_entity_fkey"
+    ),
+    CheckConstraint(f"kind ~ '{_TYPE_NAME}'", name="reference_things_kind_check"),
+    CheckConstraint(
+        "octet_length(external_key) BETWEEN 1 AND 1024", name="reference_things_key_check"
+    ),
+    Index(
+        "reference_things_current_idx",
+        "dataset_pk",
+        "external_key",
+        unique=True,
+        postgresql_where=text("until_ordinal IS NULL"),
+    ),
+    Index("reference_things_entity_idx", "entity_id"),
+    postgresql_with=_EDGE_STORAGE,
+)
+
+# The public numbers a dataset gives a thing (a technique's, a weakness's). Not in
+# ``entity_identifiers``: the identity build reads every row there that no build wrote.
+reference_identifiers = Table(
+    "reference_identifiers",
+    corpus_metadata,
+    Column("dataset_pk", BigInteger, nullable=False),
+    Column("scheme", Text, nullable=False),
+    Column("value", Text, nullable=False),
+    Column("first_ordinal", Integer, nullable=False),
+    Column("until_ordinal", Integer, nullable=True),
+    Column("entity_id", BigInteger, nullable=False),
+    PrimaryKeyConstraint(
+        "dataset_pk", "scheme", "value", "first_ordinal", name="reference_identifiers_pkey"
+    ),
+    *_of_releases("reference_identifiers"),
+    ForeignKeyConstraint(
+        ["entity_id"], ["entities.entity_id"], name="reference_identifiers_entity_fkey"
+    ),
+    CheckConstraint(
+        "octet_length(scheme) BETWEEN 1 AND 128 AND octet_length(value) BETWEEN 1 AND 1024",
+        name="reference_identifiers_bytes_check",
+    ),
+    Index(
+        "reference_identifiers_current_idx",
+        "scheme",
+        "value",
+        "dataset_pk",
+        unique=True,
+        postgresql_where=text("until_ordinal IS NULL"),
+    ),
+    Index("reference_identifiers_entity_idx", "entity_id"),
+    postgresql_with=_EDGE_STORAGE,
+)
+
+# One row per link between two things, whoever states it. Its statements say where it comes from.
+links = Table(
+    "links",
+    corpus_metadata,
+    _surrogate("link_id"),
+    Column("from_id", BigInteger, nullable=False),
+    Column("type", Text, nullable=False),
+    Column("to_id", BigInteger, nullable=False),
+    UniqueConstraint("from_id", "type", "to_id", name="links_from_type_to_key"),
+    ForeignKeyConstraint(["from_id"], ["entities.entity_id"], name="links_from_fkey"),
+    ForeignKeyConstraint(["to_id"], ["entities.entity_id"], name="links_to_fkey"),
+    CheckConstraint("from_id <> to_id", name="links_distinct_check"),
+    CheckConstraint(f"type ~ '{_TYPE_NAME}'", name="links_type_check"),
+    Index("links_to_type_idx", "to_id", "type"),
+    postgresql_with=_EDGE_STORAGE,
+)
+
+# A dataset's statement of a link. ``valid_from`` and ``valid_until`` are when it was true in the
+# world, set only when the dataset says so; the releases are when the dataset said it.
+link_releases = Table(
+    "link_releases",
+    corpus_metadata,
+    Column("dataset_pk", BigInteger, nullable=False),
+    Column("external_key", Text, nullable=False),
+    Column("first_ordinal", Integer, nullable=False),
+    Column("until_ordinal", Integer, nullable=True),
+    Column("link_id", BigInteger, nullable=False),
+    Column("valid_from", Date, nullable=True),
+    Column("valid_until", Date, nullable=True),
+    Column("props", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    PrimaryKeyConstraint("dataset_pk", "external_key", "first_ordinal", name="link_releases_pkey"),
+    *_of_releases("link_releases"),
+    ForeignKeyConstraint(["link_id"], ["links.link_id"], name="link_releases_link_fkey"),
+    CheckConstraint(
+        "valid_from IS NULL OR valid_until IS NULL OR valid_from <= valid_until",
+        name="link_releases_valid_check",
+    ),
+    CheckConstraint(
+        "octet_length(external_key) BETWEEN 1 AND 4096", name="link_releases_key_check"
+    ),
+    Index(
+        "link_releases_current_idx",
+        "dataset_pk",
+        "external_key",
+        unique=True,
+        postgresql_where=text("until_ordinal IS NULL"),
+    ),
+    Index("link_releases_link_idx", "link_id"),
+    postgresql_with=_EDGE_STORAGE,
 )

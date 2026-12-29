@@ -1,0 +1,105 @@
+"""What datasets state, for Studio: the declared types, the datasets, a search and a thing's links.
+
+- ``GET /api/knowledge/types``: every declared kind and link type, with its meaning.
+- ``GET /api/knowledge/datasets``: the datasets loaded, with release, licence and what is shown.
+- ``GET /api/knowledge/things?q=&kind=``: things by name, alias or public number.
+- ``GET /api/knowledge/thing?id=``: one thing, its neighbours and the links between them, each with
+  the datasets that state it. 404 when no dataset that may be shown states it.
+
+Only datasets an operator cleared are read (``db.knowledge``).
+"""
+
+from __future__ import annotations
+
+from typing import Any, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from podcast_scraper.db.viewer import Viewer
+from podcast_scraper.server.viewer_access import operator_viewer
+
+router = APIRouter(tags=["knowledge"])
+
+
+def _read(fn: Any) -> Any:
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    with read_connection(corpus_ro_engine()) as conn:
+        return fn(conn)
+
+
+@router.get("/knowledge/types")
+def knowledge_types() -> dict[str, Any]:
+    """The registry: what each kind and link type is, and what it is not."""
+    from podcast_scraper.db.knowledge import SAME_NUMBER
+    from podcast_scraper.knowledge_types import registry
+
+    found = registry()
+    return {
+        "kinds": [
+            {
+                "name": t.name,
+                "label": t.label,
+                "plural": t.plural,
+                "definition": t.definition,
+                "is_not": t.is_not,
+            }
+            for t in found.things.values()
+        ],
+        "links": [
+            {
+                "name": t.name,
+                "label": t.label,
+                "inverse_label": t.inverse_label,
+                "definition": t.definition,
+                "is_not": t.is_not,
+            }
+            for t in found.links.values()
+        ]
+        + [
+            {
+                "name": SAME_NUMBER,
+                "label": "same number as",
+                "inverse_label": "same number as",
+                "definition": "Two datasets give both the same public number.",
+                "is_not": "A statement of either dataset.",
+            }
+        ],
+    }
+
+
+@router.get("/knowledge/datasets")
+def knowledge_datasets(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any]:
+    """The inventory of what is loaded."""
+    from podcast_scraper.db import knowledge
+
+    return {"datasets": _read(knowledge.dataset_list)}
+
+
+@router.get("/knowledge/things")
+def knowledge_things(
+    q: str = Query(min_length=2, max_length=200),
+    kind: Optional[str] = Query(default=None, max_length=100),
+    limit: int = Query(default=20, ge=1, le=50),
+    _viewer: Viewer = Depends(operator_viewer),
+) -> dict[str, Any]:
+    """Things whose name, alias or number matches ``q``."""
+    from podcast_scraper.db import knowledge
+
+    return {"things": _read(lambda conn: knowledge.find(conn, q, kind=kind, limit=limit))}
+
+
+@router.get("/knowledge/thing")
+def knowledge_thing(
+    id: str = Query(min_length=1, max_length=1200),
+    per_group: int = Query(default=12, ge=1, le=200),
+    _viewer: Viewer = Depends(operator_viewer),
+) -> dict[str, Any]:
+    """One thing with its neighbours."""
+    from podcast_scraper.db import knowledge
+
+    found = _read(lambda conn: knowledge.neighbourhood(conn, id, per_group=per_group))
+    if found is None:
+        raise HTTPException(status_code=404, detail="no dataset that may be shown states this")
+    out: dict[str, Any] = found
+    return out

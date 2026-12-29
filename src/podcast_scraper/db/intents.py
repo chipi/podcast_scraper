@@ -1313,11 +1313,15 @@ _ENTITY = [entities.c[name] for name in ENTITY_COLUMNS]
 
 def entities_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> list[dict[str, Any]]:
     """The entity rows of these written ids (``topic:...``, ``person:...``); unknown ids are left
-    out. Each carries its own label, so a caller never builds one from the id."""
+    out, and so are the things a dataset states, which ``db.knowledge`` reads. Each carries its own
+    label, so a caller never builds one from the id."""
     keys = _keys(natural_ids, "natural ids")
     if not keys:
         return []
-    return _rows(conn, select(*_ENTITY).where(entities.c.natural_id.in_(keys)))
+    return _rows(
+        conn,
+        select(*_ENTITY).where(entities.c.natural_id.in_(keys), entities.c.kind.is_(None)),
+    )
 
 
 def shown_label(conn: Connection, entity_ids: Collection[int]) -> dict[int, str]:
@@ -1370,9 +1374,11 @@ def shown_labels_by_type(conn: Connection, types: Collection[str]) -> dict[str, 
         return {}
     canon = fk_free(entities).alias("canon")
     statement = (
-        select(entities.c.natural_id, _shown_label_of(canon))
-        .select_from(entities.join(canon, canon.c.entity_id == entities.c.canonical_id))
-        .where(entities.c.type.in_(wanted))
+        select(entities.c.natural_id, _shown_label_of(canon)).select_from(
+            entities.join(canon, canon.c.entity_id == entities.c.canonical_id)
+        )
+        # A thing a dataset states is read through db.knowledge, which asks the dataset's rule.
+        .where(entities.c.type.in_(wanted), entities.c.kind.is_(None))
     )
     from podcast_scraper.db.engines import bulk_rows
 
@@ -1395,7 +1401,7 @@ def shown_labels_of(
     statement = (
         select(entities.c.natural_id, _shown_label_of(canon))
         .select_from(entities.join(canon, canon.c.entity_id == entities.c.canonical_id))
-        .where(entities.c.natural_id.in_(keys))
+        .where(entities.c.natural_id.in_(keys), entities.c.kind.is_(None))
     )
     if not viewer.sees_review:
         member, ie, pr = (

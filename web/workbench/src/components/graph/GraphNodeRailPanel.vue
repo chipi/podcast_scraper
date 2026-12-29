@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { topicGrouping } from '../../extensions'
+import { graphTypeTraits, topicGrouping } from '../../extensions'
 import { useGraphFilterStore } from '../../stores/graphFilters'
 import { useSubjectStore } from '../../stores/subject'
 import { useGraphNavigationStore } from '../../stores/graphNavigation'
@@ -89,7 +89,9 @@ const panelHeading = computed(() => {
     if (kind) return kind
   }
   const t = n.type
-  return typeof t === 'string' && t.trim() ? t.trim() : 'Node'
+  if (typeof t !== 'string' || !t.trim()) return 'Node'
+  // A type a build adds is titled by the name it declares, not by its key.
+  return graphTypeTraits.list().find((g) => g.chrome?.[t])?.chrome?.[t]?.legendLabel ?? t.trim()
 })
 
 function onClose(): void {

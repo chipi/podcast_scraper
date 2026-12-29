@@ -498,6 +498,22 @@ Owning specs:
 
 [`dismissGraphGestureOverlayIfPresent`](helpers.ts) — optional after graph is visible when a spec must click **`.graph-canvas`** or send pointer events to Cytoscape (first-run **`graph-gesture-overlay`** sits above the canvas). Gesture overlay specs omit this on purpose.
 
+### Reference data on the graph (`src/knowledge/`)
+
+Shown only when a dataset may be shown (`GET /api/knowledge/datasets`), over the graph.
+
+| Surface | Hook |
+| --- | --- |
+| The row | `knowledge-panel` |
+| Search box (role `combobox`, name "Find in reference data") | `knowledge-search` |
+| Results (role `listbox`; each `option` opens a thing) | `knowledge-results` |
+| What is open: name, things, links | `knowledge-summary` |
+| Draw the corpus graph too | `knowledge-with-corpus` |
+| Back to the corpus graph | `knowledge-close` |
+| The rail's section, its sources, what was not drawn | `knowledge-section`, `knowledge-sources`, `knowledge-held-back` |
+
+A double-click on a drawn thing adds its links to what is open.
+
 ### Graph Cytoscape (automation hooks)
 
 - **Main** graph (container inside **`.graph-canvas`**): Cytoscape assigns **`graph-label-tier-none`**, **`graph-label-tier-short`**, or **`graph-label-tier-full`** on nodes from **zoom** (`syncGraphLabelTierClasses` in `cyGraphLabelTier.ts`, called from **`GraphCanvas.vue`**). Selection dim uses classes **`graph-dimmed`**, **`graph-focused`**, **`graph-neighbour`**, **`graph-edge-dimmed`**, **`graph-edge-neighbour`** (no `data-testid` on graph elements). **`graph-label-disc.spec.ts`** checks label bounding boxes vs node discs using dev-only **`window.__GIKG_CY_DEV__`** when needed.

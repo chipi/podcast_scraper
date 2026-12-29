@@ -432,14 +432,18 @@ export const graphCanvasPlugins = extensionPoint<GraphCanvasPlugin>('graphCanvas
  *   `episodeId` data, else its connected episode), `yOffset` px from it.
  * - `defaultHidden`: node types the Types filter starts with off (and resets to off), so a
  *   high-count type does not drown the first canvas.
- * - `chrome`: a type's colours (Types chip swatch, panel avatars) and its legend label.
+ * - `chrome`: a type's colours (Types chip swatch, panel avatars), its legend label, and the address
+ *   of an image shown in place of its letter in the panel avatars.
  */
 export interface GraphTypeTraits extends Entry {
   edgeLayout?: Record<string, { length: number; elasticity: number }>
   zoomHidden?: { types: string[]; minZoom: number }
   episodeSatellites?: Array<{ type: string; yOffset: number }>
   defaultHidden?: string[]
-  chrome?: Record<string, { background: string; border: string; labelColor: string; legendLabel?: string }>
+  chrome?: Record<
+    string,
+    { background: string; border: string; labelColor: string; legendLabel?: string; icon?: string }
+  >
 }
 
 export const graphTypeTraits = extensionPoint<GraphTypeTraits>('graphTypeTraits')
