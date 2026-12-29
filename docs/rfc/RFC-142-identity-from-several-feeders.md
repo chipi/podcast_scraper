@@ -106,6 +106,7 @@ listed the podcast items only.
 | A reference set | Organisations the product holds before any item names them, with identifiers and classed aliases | Evidence with source `alias` or `reviewed` |
 | Text extraction | Names found in the text | Nodes as extracted |
 | A person | Accept, reject, keep apart | The platform's decisions, or a product's evidence with source `reviewed` |
+| A product's own data | A unit and its parent, or names listed as distinct, with no person named | A keep-apart pair with source `declared` |
 
 A product derives its reference set from its own source registry, so a source added today is known
 before any item names it. An entity row appears in the corpus only once an item writes its id, and
@@ -113,9 +114,14 @@ the build joins ids that exist. Writing what a type knows uses `kg_extend` and `
 exist; only persisting identifiers is missing (I4).
 
 **Parts are never merged into wholes.** A company and its subsidiary are two entities; the relation
-stays in the product's data and the pair goes into `apart`.
+stays in the product's data and the pair goes into `apart`, as `declared` unless a named person
+decided it.
 
-### 2. Evidence has three sources
+### 2. Evidence has sources
+
+A group has one of three sources (identifier, reviewed, alias). A keep-apart pair has one of two
+(reviewed, declared): an identifier and an alias are ways of saying that names are one, not that two
+are distinct.
 
 - **Identifier:** an item states `(scheme, value)`. This is not a name join, and is outside ADR-187.
 - **Reviewed:** a named person accepted this written id for this reference entity, with who and when.
@@ -126,6 +132,14 @@ stays in the product's data and the pair goes into `apart`.
   Alias matches are **proposals** and do not join until a person accepts the pair, or the product's
   rule ships with precision and recall on a labelled sample of that product's corpus (ADR-187
   decision 4).
+- **Declared** (pairs only): the product states that two ids are distinct and no named person stands
+  behind it.
+
+`reviewed` means a named person, with who and when, on a group and on a pair alike.
+
+**A decision on a name covers only the id that was read,** not its legal-form spellings. Folding
+spellings inside evidence would be an unmeasured alias rule, which ADR-187 decision 4 forbids; it is
+the legal-form rule (I5), with its own labelled sample.
 
 Each build reports its new evidence joins.
 
@@ -146,7 +160,9 @@ proposes the join; a person rejects it.
 ### 3. The hook
 
 `Extension.identity_evidence` is optional. It takes `{written id: label}` for the ids the build holds
-and returns a document:
+and returns a document. The build passes it only what a product can read from the rows: the written
+organisation ids and their labels, no other kinds, and no identifiers until open question 7 is
+decided. Less data is also less to hash and less time inside the build's leases.
 
 ```python
 {
@@ -163,7 +179,12 @@ and returns a document:
         }
     ],
     "apart": [
-        {"ids": ["org:acme-corporation", "org:acme-labs"], "source": "reviewed", "why": "..."}
+        {
+            "ids": ["org:acme-corporation", "org:acme-labs"],
+            "source": "reviewed" | "declared",
+            "why": "...",
+            "reviewer": "...", "reviewed_at": "YYYY-MM-DD",    # source reviewed
+        }
     ],
     # optional: without it, every alias group is a proposal
     "alias_rule": {"sample": "...", "precision": 0.0, "recall": 0.0},
@@ -180,6 +201,18 @@ The producer declares the **source** only. It does not declare a basis.
   group or pair that contradicts a committed reviewed list (the list wins and the conflict is
   reported), a group holding two values of one identifier scheme, or a group contradicting another
   group or pair.
+- **A keep-apart pair against a group** holding both its ids: a `reviewed` pair drops the group,
+  whatever its source. A `declared` pair drops an unreviewed group (identifier or alias); against a
+  `reviewed` group the pair itself is dropped and reported.
+- A dropped group is dropped **whole**: a group `{a, b, c}` with a keep-apart `{a, b}` loses `c`'s
+  join too.
+- An **unknown top-level key** is dropped and reported, and the rest of the document is taken: a
+  producer that adds a field must not fail a build as lost evidence. A misspelt `groups` or `apart`
+  is therefore read as not supplied, and only the report says so. An unknown key inside a group or a
+  pair drops that entry; `why` is required. An unknown `version` still refuses the document
+  (section 8).
+- Contradictions **between extensions** are not checked when each document is validated: the merge
+  (I3) checks them, with a symmetric rule (both dropped).
 - The build **never refuses because of what an extension's evidence says**. It does fail or refuse
   when evidence it should have is missing (below).
 - Every row keeps the **name of the extension** that supplied it.
@@ -193,15 +226,15 @@ evidence of all extensions is merged anonymously.
 The build assigns the basis; the producer declares only the source. Extension evidence is written
 with basis `rule`, scorer `identity-evidence:<extension>`, and the person and date in the row's
 evidence. `human` stays the platform operator's. A product-held decision ranks at the top of
-extension evidence, below committed lists; on conflict the list wins and the conflict is reported. A
-distinct basis value is a later schema change for the database owner.
+extension evidence, below committed lists; on conflict the list wins and the conflict is reported.
+The database owner keeps basis `rule` with that scorer; no basis value is added.
 
 | Rank | Who | Basis |
 | --- | --- | --- |
 | 1 | A platform operator's run-time decision (I6) | `human` |
 | 2 | The committed reviewed lists | `human` |
-| 3 | A product's reviewed decision: reject, then accept | `rule` |
-| 4 | A product's keep-apart pairs | `rule` |
+| 3 | A product's reviewed decision: reject (a `reviewed` pair), then accept | `rule` |
+| 4 | A product's `declared` keep-apart pairs | `rule` |
 | 5 | An identifier an item states | `rule` |
 | 6 | A product's alias rule, once measured | `rule` |
 
@@ -217,14 +250,22 @@ Canonical order: the platform's reviewed canonical, a served canonical, an evide
 rules. Evidence attaches unserved ids to a served cluster, which keeps its id. Evidence groups do not
 count toward the served-canonicals check. A group that would join two served canonicals, or an
 `apart` that would split a served cluster, is held: recorded, reported, not applied, and the build
-proceeds. A held item applies only in an operator-run build under the corpus change method.
+proceeds. A held item applies only in an operator-run build under the corpus change method. A
+withdrawal of evidence that would split a served cluster is held the same way.
+
+A canonical needs no justification of its own: the group's `why` covers it. The build records which
+step chose a cluster's canonical in the evidence of its `confirm` decision (for an evidence
+canonical, naming the extension). Since an evidence canonical ranks below a served one, it decides
+only for clusters that are not served.
 
 ### 7. Reproducibility
 
 - The evidence is **sorted canonically** (ids within a group, then groups and pairs, by extension
   name and ids). Neither the hash nor a decision key depends on list order or extension order.
-- The **full evidence document is stored with the build**, not only its hash. Where it is stored is
-  the database owner's choice.
+- The **full evidence document is stored with the build**, not only its hash, in a new table
+  `identity_build_evidence (build_id, extension, document JSONB, sha256)`, `build_id` referencing the
+  build with `ON DELETE CASCADE`, unique on `(build_id, extension)`. The build's `inputs` keeps only
+  the hashes.
 - The hook reads the product's data **outside the build's snapshot**, so the two reads can differ.
   The stored document is what the build used: replaying it against a copy of the corpus at that
   state gives the same plan, without the product's data.
@@ -239,12 +280,13 @@ proceeds. A held item applies only in an operator-run build under the corpus cha
 - **A broken extension.** The build loads extensions, so a broken entry point would fail it. The
   build fails loudly at its start and names the extension. A hook that raises does the same. The
   published build stays.
-- The guard detects an extension that supplies nothing, not one that supplies less (open question 8).
+- The guard detects an extension that supplies nothing, not one that supplies less (open question 6).
 
 | Failure | What the build does |
 | --- | --- |
 | Entry point does not load, or the hook raises | Fails at start, names the extension |
 | Unknown `version` or wrong shape | Drops that extension's document and reports it; if it supplied evidence before, `evidence_lost` |
+| Unknown top-level key | Drops the key, reports it, takes the rest |
 | An invalid group or pair | Drops it, reports it, proceeds |
 | Conflict with a committed list | The list wins; reported |
 | A join of two served canonicals, or a split of a served cluster | Held, reported, proceeds |
@@ -301,9 +343,16 @@ removed) or "proposed".
 | I1 | A first build on a rows corpus | The explicit command (section 10) | Republishing a retired build | Built on this branch; tests kept with the build | Tracked with the build |
 | I2 | The extension point | `Extension.identity_evidence` and the document of section 3 | Fuzzy or model matching; persons | Built on this branch: `tests/unit/podcast_scraper/identity/test_evidence.py` | [#2847](https://github.com/chipi/podcast_scraper/issues/2847) |
 | I3 | The build merges the evidence | Sections 4 to 9 | Product data in the platform's lists | Probe | Tracked with the build |
-| I4 | Identifiers persisted; a shared identifier joins | Copy organisation nodes' `identifiers` to `entity_identifiers`; join ids sharing `(scheme, value)` under its own scorer; the clash refusal stays | Looking identifiers up outside; units into parents | Proposed | [#2848](https://github.com/chipi/podcast_scraper/issues/2848); the join is tracked with the build |
+| I4 | Identifiers persisted; a shared identifier joins | Claims written at ingest; the build joins ids whose claims share `(scheme, value)` under its own scorer, then writes the canonical's identifier; the clash refusal stays (below) | Looking identifiers up outside; units into parents | Proposed | [#2848](https://github.com/chipi/podcast_scraper/issues/2848); the join is tracked with the build |
 | I5 | A legal-form rule for organisations | A read-only script proposes, a person labels, the rule ships with precision and recall | Brand and former names; persons | Proposed | Tracked with the build |
 | I6 | An operator's decisions as a build input | Stored accept, reject and keep-apart with basis `human`, hashed | The routes and view (W5) | Proposed | Tracked with the build |
+
+**The shape of I4, as the database owner answered.** `entity_identifiers` stays. Beside it a claims
+table is written at ingest, `entity_identifier_claims (entity_id, scheme, value, item_id,
+extension)`, unique on all but `extension`. The build joins the ids whose claims share
+`(scheme, value)` and then writes the canonical's identifier to `entity_identifiers`; a clash stays a
+refusal. The migration is its own commit, with its record reviewed before the code that writes the
+table.
 
 An interface change (I2, W1) needs its entry in
 [the guide to extension interface changes](../guides/EXTENSION_INTERFACE_CHANGES.md). That guide lists
@@ -430,7 +479,11 @@ other numbers.
   `test_nothing_supplied_is_nothing_collected`, `test_a_valid_document_is_taken_whole`,
   `test_the_order_of_lists_and_extensions_changes_neither_document_nor_hash`,
   `test_an_invalid_group_is_dropped_and_reported_and_the_rest_stays`,
-  `test_a_keep_apart_pair_wins_over_a_group_holding_both_its_ids`,
+  `test_a_reviewed_keep_apart_drops_any_group_holding_both_ids_whole`,
+  `test_a_declared_keep_apart_drops_an_unreviewed_group`,
+  `test_a_reviewed_accept_drops_a_declared_keep_apart_which_then_drops_nothing`,
+  `test_an_accept_a_reviewed_reject_dropped_does_not_drop_a_declared_keep_apart`,
+  `test_an_unknown_top_level_key_is_dropped_and_named_and_the_rest_is_taken`,
   `test_a_document_that_cannot_be_read_is_refused_whole`,
   `test_a_hook_that_raises_stops_with_the_extension_named`,
   `test_an_entry_point_that_does_not_load_is_named`.
@@ -468,7 +521,7 @@ lands:
 2. **Studio:** W1 ([#2849](https://github.com/chipi/podcast_scraper/issues/2849)) and W2
    ([#2850](https://github.com/chipi/podcast_scraper/issues/2850)), W3
    ([#2851](https://github.com/chipi/podcast_scraper/issues/2851); it needs canonical ids from I1 to
-   I3, not persisted identifiers: to be confirmed with the coordinator), W4
+   I3 only, not persisted identifiers), W4
    ([#2852](https://github.com/chipi/podcast_scraper/issues/2852)), W5
    ([#2853](https://github.com/chipi/podcast_scraper/issues/2853)).
 3. **Grouping and jobs:** G1, J1 ([#2854](https://github.com/chipi/podcast_scraper/issues/2854)), G2.
@@ -533,8 +586,8 @@ what the type knows, so it depends on the same feeder.
 
 Existing corpora keep their published builds. A corpus with a published build and an extension
 installed gets valid evidence applied by the next rows build, with served ids kept; one with no build
-needs the first-build command. Stored evidence documents (section 7), I4, I6 and a distinct basis
-value may need corpus migrations, which the database owner decides.
+needs the first-build command. The evidence table (section 7) and I4's claims table are corpus
+migrations; I6 may need one, which the database owner decides.
 
 ## Open Questions
 
@@ -549,15 +602,15 @@ Open:
 
 4. **The ADR-187 amendment** of section 2, and what precision and recall a product's alias rule must
    show.
-5. **Persisted identifiers under the unique constraint.** `entity_identifiers` is unique on
-   `(scheme, value)`, so two written ids stating one identifier need "first holder, conflict
-   reported" or another table shape, and joining needs both claims.
-6. **Do identifiers belong on persons?** KG 3.0 keeps them on organisations only.
-7. **Where the evidence document is stored**, and whether a distinct basis value is added.
-8. **A partial loss of evidence** is not detected by `evidence_lost`. Should a large drop refuse?
-9. **A withdrawal that would split a served cluster:** held like an `apart`, or applied by the
-   withdrawal command?
-10. **Should the hook receive the identifiers** the items state? Today it receives ids and labels.
+5. **Do identifiers belong on persons?** KG 3.0 keeps them on organisations only.
+6. **A partial loss of evidence** is not detected by `evidence_lost`. Should a large drop refuse?
+7. **Should the hook receive the identifiers** the items state? It receives ids and labels, and no
+   identifiers until this is decided.
+
+Answered in review, and recorded above: the shape of persisted identifiers under the unique
+constraint (the claims table, I4), where the evidence document is stored and that no basis value is
+added (sections 5 and 7), and that a withdrawal which would split a served cluster is held
+(section 6).
 
 ## References
 

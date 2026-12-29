@@ -486,11 +486,13 @@ def collect_identity_evidence(
             ) from exc
         found = identity_evidence_schema.validate(ext.name, raw, written)
         if found.dropped:
+            keys = sorted(d["key"] for d in found.dropped if "key" in d)
             logger.warning(
-                "extension %s: %d identity evidence entries dropped: %s",
+                "extension %s: %d identity evidence entries dropped: %s%s",
                 ext.name,
                 len(found.dropped),
                 ", ".join(sorted({str(d["reason"]) for d in found.dropped})),
+                f" (unknown keys: {', '.join(keys)})" if keys else "",
             )
         if found.supplies or found.dropped:
             out.append(found)

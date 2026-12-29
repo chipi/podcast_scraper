@@ -19,12 +19,19 @@ The document, version :data:`VERSION`::
             "canonical": "org:acme-corporation",                # optional, one of ids
             "display": "Acme Corporation",                      # optional
         }],
-        "apart": [{"ids": [a, b], "source": ..., "why": "..."}],    # reviewer and reviewed_at
-                                                                    # optional when reviewed
+        "apart": [{
+            "ids": ["org:acme", "org:acme-labs"],
+            "source": "reviewed" | "declared",
+            "why": "text shown to a reviewer",
+            "reviewer": "...", "reviewed_at": "YYYY-MM-DD",     # source reviewed, required
+        }],
         "alias_rule": {"sample": "...", "precision": 0.0, "recall": 0.0},    # optional
     }
 
-``groups``, ``apart`` and ``alias_rule`` may each be left out. An empty mapping says nothing.
+``reviewed`` means a named person, with a date. A keep-apart pair no such person stands behind is
+``declared``; a group has no ``declared`` source, and a pair no ``identifier`` or ``alias`` one.
+``groups``, ``apart`` and ``alias_rule`` may each be left out. An empty mapping says nothing. An
+unknown top-level key is dropped and reported; an unknown key inside an entry drops the entry.
 """
 
 from __future__ import annotations
@@ -37,7 +44,9 @@ from itertools import combinations
 from typing import Any, Mapping
 
 VERSION = 1
-SOURCES = ("identifier", "reviewed", "alias")
+#: A group's sources, and a keep-apart pair's.
+GROUP_SOURCES = ("identifier", "reviewed", "alias")
+APART_SOURCES = ("reviewed", "declared")
 #: The one written-id prefix evidence may name.
 ORGANISATION = "org"
 
@@ -50,9 +59,8 @@ _GROUP_KEYS = {
     "alias": _COMMON_KEYS | {"canonical", "display"},
 }
 _APART_KEYS = {
-    "identifier": _COMMON_KEYS,
     "reviewed": _COMMON_KEYS | _REVIEW_KEYS,
-    "alias": _COMMON_KEYS,
+    "declared": _COMMON_KEYS,
 }
 
 
@@ -66,7 +74,7 @@ class IdentityEvidence:
     #: The sha256 of ``document`` as UTF-8 JSON with sorted keys.
     sha256: str
     #: What was not taken: ``{"entry": "document" | "group" | "apart" | "alias_rule",
-    #: "reason": code, "ids": [...]}``.
+    #: "reason": code, "ids": [...]}``; an unknown top-level key also names its ``key``.
     dropped: tuple[Mapping[str, Any], ...] = ()
 
     @property
@@ -125,7 +133,7 @@ def _entry_problem(
     if not isinstance(entry, Mapping):
         return "not_a_mapping"
     source = entry.get("source")
-    if source not in SOURCES:
+    if not isinstance(source, str) or source not in keys:
         return "unknown_source"
     if set(entry) - keys[source]:
         return "unknown_key"
@@ -161,7 +169,7 @@ def _apart_problem(entry: Any, written: Mapping[str, str]) -> str | None:
         return problem
     if len(set(entry["ids"])) != 2:
         return "not_a_pair"
-    if _REVIEW_KEYS & set(entry):
+    if entry["source"] == "reviewed":
         return _review_problem(entry)
     return None
 
@@ -178,17 +186,39 @@ def _dropped(entry: str, reason: str, ids: list[str] | None = None) -> dict[str,
     return {"entry": entry, "reason": reason, "ids": ids or []}
 
 
-def _contradictions(groups: list[dict[str, Any]], apart: list[dict[str, Any]]) -> dict[int, str]:
-    """``{group index: reason}`` for the groups that contradict a pair or another group directly.
-    A pair wins over a group that holds both of its ids: a split is the safer error. Two groups
-    that share an id and state different values of one scheme are both wrong. A contradiction
-    that needs several groups applied together shows only in the build, which knows which apply."""
-    pairs = [set(p["ids"]) for p in apart]
+def _contradictions(
+    groups: list[dict[str, Any]], apart: list[dict[str, Any]]
+) -> tuple[dict[int, str], dict[int, str]]:
+    """``({group index: reason}, {pair index: reason})`` for the entries of one document that
+    contradict another directly. A reviewed pair wins over any group holding both of its ids: a
+    split is the safer error. A declared pair loses to a reviewed group holding both, and wins over
+    the unreviewed ones. A group goes whole, so its other ids lose their join too. Two groups that
+    share an id and state different values of one scheme are both wrong. A contradiction that
+    needs several groups applied together shows only in the build, which knows which apply.
+
+    Contradictions between extensions are not checked here (each document is validated alone):
+    that is the merge's job, with a symmetric rule (both dropped)."""
+
+    def holding(pair: dict[str, Any], among: list[int]) -> list[int]:
+        return [n for n in among if set(pair["ids"]) <= set(groups[n]["ids"])]
+
+    every = list(range(len(groups)))
     bad = {
         n: "contradicts_apart"
-        for n, g in enumerate(groups)
-        if any(pair <= set(g["ids"]) for pair in pairs)
+        for pair in apart
+        if pair["source"] == "reviewed"
+        for n in holding(pair, every)
     }
+    accepted = [n for n in every if groups[n]["source"] == "reviewed" and n not in bad]
+    unreviewed = [n for n in every if groups[n]["source"] != "reviewed"]
+    bad_pairs: dict[int, str] = {}
+    for m, pair in enumerate(apart):
+        if pair["source"] != "declared":
+            continue
+        if holding(pair, accepted):
+            bad_pairs[m] = "contradicts_reviewed"
+        else:
+            bad.update({n: "contradicts_apart" for n in holding(pair, unreviewed)})
     stated = [(n, g) for n, g in enumerate(groups) if "identifier" in g]
     for (n, a), (m, b) in combinations(stated, 2):
         if (
@@ -198,7 +228,7 @@ def _contradictions(groups: list[dict[str, Any]], apart: list[dict[str, Any]]) -
         ):
             bad.setdefault(n, "identifier_values_clash")
             bad.setdefault(m, "identifier_values_clash")
-    return bad
+    return bad, bad_pairs
 
 
 def _alias_rule(raw: Any) -> dict[str, Any] | None:
@@ -243,13 +273,13 @@ def validate(extension: str, raw: Any, written: Mapping[str, str]) -> IdentityEv
     version = raw.get("version")
     if type(version) is not int or version != VERSION:
         return refused("unknown_version")
-    if set(raw) - _TOP_KEYS:
-        return refused("unknown_key")
     raw_groups, raw_apart = raw.get("groups", []), raw.get("apart", [])
     if not isinstance(raw_groups, (list, tuple)) or not isinstance(raw_apart, (list, tuple)):
         return refused("wrong_shape")
 
-    dropped: list[dict[str, Any]] = []
+    dropped: list[dict[str, Any]] = [
+        {**_dropped("document", "unknown_key"), "key": str(key)} for key in set(raw) - _TOP_KEYS
+    ]
     apart: list[dict[str, Any]] = []
     for entry in raw_apart:
         problem = _apart_problem(entry, written)
@@ -264,8 +294,9 @@ def validate(extension: str, raw: Any, written: Mapping[str, str]) -> IdentityEv
             dropped.append(_dropped("group", problem, _ids_of(entry)))
         else:
             groups.append(_clean(entry))
-    bad = _contradictions(groups, apart)
+    bad, bad_pairs = _contradictions(groups, apart)
     dropped += [_dropped("group", why, groups[n]["ids"]) for n, why in bad.items()]
+    dropped += [_dropped("apart", why, apart[m]["ids"]) for m, why in bad_pairs.items()]
 
     def ordered(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
         unique = {_json(e): e for e in entries}
@@ -274,7 +305,7 @@ def validate(extension: str, raw: Any, written: Mapping[str, str]) -> IdentityEv
     document = {
         "version": VERSION,
         "groups": ordered([g for n, g in enumerate(groups) if n not in bad]),
-        "apart": ordered(apart),
+        "apart": ordered([p for m, p in enumerate(apart) if m not in bad_pairs]),
     }
     if "alias_rule" in raw:
         rule = _alias_rule(raw["alias_rule"])

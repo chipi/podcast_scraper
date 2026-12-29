@@ -37,6 +37,20 @@ Not covered by this page: changes to modules an extension imports beyond the two
 
 Dates are the commit dates on `main`.
 
+### 2026-12-29
+
+- The identity evidence document (version 1, `podcast_scraper.identity.evidence`) changed before any
+  build applied it:
+  - A keep-apart pair's `source` is `reviewed` or `declared`, a new value. `identifier` and `alias`
+    are no longer pair sources; a pair that names one is dropped (`unknown_source`).
+  - A `reviewed` pair requires `reviewer` and `reviewed_at`; without them it is dropped. Send
+    `declared` for a pair no named person decided.
+  - A `declared` pair loses to a `reviewed` group holding both ids and is dropped
+    (`contradicts_reviewed`); a `reviewed` pair drops any group holding both.
+  - An unknown top-level key no longer refuses the document: it is dropped and reported with its
+    `key`.
+  - `SOURCES` is replaced by `GROUP_SOURCES` and `APART_SOURCES`.
+
 ### 2026-12-28
 
 - `Extension.identity_evidence`, with the type `IdentityEvidenceHook`, the functions

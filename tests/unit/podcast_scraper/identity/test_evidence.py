@@ -46,7 +46,18 @@ def _stated(*ids: str, value: str, scheme: str = "lei") -> dict[str, Any]:
 
 
 def _apart(a: str, b: str, **more: Any) -> dict[str, Any]:
-    return {"ids": [a, b], "source": "reviewed", "why": "a unit of it", **more}
+    return {
+        "ids": [a, b],
+        "source": "reviewed",
+        "why": "a unit of it",
+        "reviewer": "Sam",
+        "reviewed_at": "2026-12-01",
+        **more,
+    }
+
+
+def _declared(a: str, b: str, **more: Any) -> dict[str, Any]:
+    return {"ids": [a, b], "source": "declared", "why": "a unit of it", **more}
 
 
 def _doc(**parts: Any) -> dict[str, Any]:
@@ -142,6 +153,8 @@ def test_a_repeated_entry_is_kept_once() -> None:
         (_group(ACME, ACME), "fewer_than_two_ids"),
         ({"ids": "org:acme", "source": "alias", "why": "x"}, "bad_ids"),
         (_group(ACME, CORP, source="hunch"), "unknown_source"),
+        (_group(ACME, CORP, source="declared"), "unknown_source"),
+        ({"ids": [ACME, CORP], "source": ["alias"], "why": "x"}, "unknown_source"),
         (_group(ACME, CORP, basis="human"), "unknown_key"),
         (_group(ACME, CORP, reviewer="Sam"), "unknown_key"),
         ({"ids": [ACME, CORP], "source": "alias"}, "no_why"),
@@ -170,9 +183,15 @@ def test_an_invalid_group_is_dropped_and_reported_and_the_rest_stays(
 @pytest.mark.parametrize(
     ("pair", "reason"),
     [
-        ({"ids": [ACME, CORP, LABS], "source": "reviewed", "why": "x"}, "not_a_pair"),
+        (_apart(ACME, CORP, ids=[ACME, CORP, LABS]), "not_a_pair"),
         (_apart(ACME, "person:jane-doe"), "mixed_kinds"),
-        (_apart(ACME, CORP, reviewer="Sam"), "bad_reviewed_at"),
+        ({"ids": [ACME, CORP], "source": "reviewed", "why": "x"}, "no_reviewer"),
+        (_apart(ACME, CORP, reviewer=" "), "no_reviewer"),
+        ({**_declared(ACME, CORP), "source": "reviewed", "reviewer": "Sam"}, "bad_reviewed_at"),
+        (_apart(ACME, CORP, reviewed_at="yesterday"), "bad_reviewed_at"),
+        (_declared(ACME, CORP, reviewer="Sam"), "unknown_key"),
+        (_declared(ACME, CORP, source="alias"), "unknown_source"),
+        (_declared(ACME, CORP, source="identifier"), "unknown_source"),
     ],
 )
 def test_an_invalid_pair_is_dropped_and_reported(pair: Any, reason: str) -> None:
@@ -181,15 +200,57 @@ def test_an_invalid_pair_is_dropped_and_reported(pair: Any, reason: str) -> None
     assert found.document["apart"] == [] and not found.supplies
 
 
-def test_a_keep_apart_pair_wins_over_a_group_holding_both_its_ids() -> None:
+@pytest.mark.parametrize(
+    "group",
+    [_group(ACME, CORP, LABS), _reviewed(ACME, CORP, LABS), _stated(ACME, CORP, LABS, value="X1")],
+    ids=["alias", "reviewed", "identifier"],
+)
+def test_a_reviewed_keep_apart_drops_any_group_holding_both_ids_whole(
+    group: dict[str, Any],
+) -> None:
+    """The group goes whole: ``LABS`` loses its join to ``ACME`` too."""
+    found = validate("acme", _doc(groups=[group], apart=[_apart(ACME, CORP)]), WRITTEN)
+    assert _reasons(found) == [("group", "contradicts_apart")]
+    assert found.document["groups"] == [] and len(found.document["apart"]) == 1
+
+
+@pytest.mark.parametrize(
+    "group",
+    [_group(ACME, CORP, LABS), _stated(ACME, CORP, LABS, value="X1")],
+    ids=["alias", "identifier"],
+)
+def test_a_declared_keep_apart_drops_an_unreviewed_group(group: dict[str, Any]) -> None:
+    found = validate("acme", _doc(groups=[group], apart=[_declared(ACME, CORP)]), WRITTEN)
+    assert _reasons(found) == [("group", "contradicts_apart")]
+    assert found.document["groups"] == [] and len(found.document["apart"]) == 1
+
+
+def test_a_reviewed_accept_drops_a_declared_keep_apart_which_then_drops_nothing() -> None:
     found = validate(
         "acme",
-        _doc(groups=[_group(ACME, CORP, LABS), _group(ACME, CORP)], apart=[_apart(LABS, CORP)]),
+        _doc(
+            groups=[_reviewed(ACME, CORP), _group(ACME, CORP, LABS)],
+            apart=[_declared(CORP, ACME)],
+        ),
+        WRITTEN,
+    )
+    assert _reasons(found) == [("apart", "contradicts_reviewed")]
+    assert found.dropped[0]["ids"] == [ACME, CORP]
+    assert [g["source"] for g in found.document["groups"]] == ["reviewed", "alias"]
+    assert found.document["apart"] == []
+
+
+def test_an_accept_a_reviewed_reject_dropped_does_not_drop_a_declared_keep_apart() -> None:
+    found = validate(
+        "acme",
+        _doc(
+            groups=[_reviewed(ACME, CORP, LABS)],
+            apart=[_apart(ACME, LABS), _declared(ACME, CORP)],
+        ),
         WRITTEN,
     )
     assert _reasons(found) == [("group", "contradicts_apart")]
-    assert [g["ids"] for g in found.document["groups"]] == [[ACME, CORP]]
-    assert len(found.document["apart"]) == 1
+    assert [p["source"] for p in found.document["apart"]] == ["declared", "reviewed"]
 
 
 def test_two_groups_stating_different_values_of_one_scheme_are_both_dropped() -> None:
@@ -211,7 +272,6 @@ def test_two_groups_stating_different_values_of_one_scheme_are_both_dropped() ->
         ({"version": "1", "groups": [_group(ACME, CORP)]}, "unknown_version"),
         ({"version": True}, "unknown_version"),
         ({"groups": [_group(ACME, CORP)]}, "unknown_version"),
-        (_doc(aparts=[_apart(ACME, CORP)]), "unknown_key"),
         (_doc(groups={}), "wrong_shape"),
         ([], "not_a_mapping"),
         (None, "not_a_mapping"),
@@ -222,6 +282,23 @@ def test_a_document_that_cannot_be_read_is_refused_whole(document: Any, reason: 
         (found,) = collect_identity_evidence(WRITTEN)
     assert _reasons(found) == [("document", reason)]
     assert not found.supplies
+
+
+def test_an_unknown_top_level_key_is_dropped_and_named_and_the_rest_is_taken(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    document = _doc(groups=[_group(ACME, CORP)], generator="x/2", aparts=[_apart(ACME, LABS)])
+    with use_extensions([_extension("acme", document)]):
+        with caplog.at_level(logging.WARNING):
+            (found,) = collect_identity_evidence(WRITTEN)
+    assert list(found.dropped) == [
+        {"entry": "document", "reason": "unknown_key", "ids": [], "key": key}
+        for key in ("aparts", "generator")
+    ]
+    assert found.supplies and set(found.document) == {"version", "groups", "apart"}
+    assert [g["ids"] for g in found.document["groups"]] == [[ACME, CORP]]
+    assert found.sha256 == validate("acme", _doc(groups=[_group(ACME, CORP)]), WRITTEN).sha256
+    assert "acme" in caplog.text and "aparts, generator" in caplog.text
 
 
 @pytest.mark.parametrize(
