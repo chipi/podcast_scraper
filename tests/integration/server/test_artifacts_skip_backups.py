@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from podcast_scraper.server.app import create_app
+from tests._corpus_rows import publish_corpus, write_episode
 
 pytestmark = [pytest.mark.integration]
 
@@ -129,13 +130,8 @@ def test_every_member_episode_is_listed_newest_copy_only_kg(tmp_path: Path) -> N
         f"{newer}/only_new": "ep_new",
     }
     for stem, eid in episodes.items():
-        path = tmp_path / f"{stem}.kg.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"nodes": [], "edges": []}), encoding="utf-8")
-        (tmp_path / f"{stem}.metadata.json").write_text(
-            json.dumps({"feed": {"feed_id": "f"}, "episode": {"episode_id": eid}}),
-            encoding="utf-8",
-        )
+        write_episode(tmp_path, stem, episode_id=eid)
+    publish_corpus(tmp_path)
     client = TestClient(create_app(tmp_path, static_dir=False))
     resp = client.get("/api/artifacts", params={"path": str(tmp_path)})
     assert resp.status_code == 200

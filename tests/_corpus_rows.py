@@ -63,6 +63,13 @@ _REAL: dict[str, Any] = {}
 _SETTLED = [0]
 
 
+#: The root the rows hold now, the stamp of its files and the token the import left: ``ensure``'s
+#: memory. Reset with every test (:func:`corpus_rows_fixture`): the tables are emptied after each
+#: test, and a test that read the same root with the same stamp must import it again.
+_LOADED: dict[str, Optional[object]] = {"root": None, "stamp": None, "token": None}
+#: The harness's import of a root, while :func:`corpus_rows_patch` is active.
+_IMPORT: list[Any] = []
+
 #: Rows ``import_corpus`` never writes; a test's own job and lease rows outlive a re-import.
 _KEPT = ("jobs", "job_leases")
 #: One check-and-import at a time: a route's worker threads and the perf cache's rebuild thread
@@ -209,7 +216,7 @@ def corpus_rows_patch() -> Iterator[None]:
     # The token without its hold: a test reads the rows it just imported.
     token = catalog_cache._read_token
     key_of = catalog_cache._key
-    loaded: dict[str, Optional[object]] = {"root": None, "stamp": None, "token": None}
+    loaded = _LOADED
     # Its own engine: module-scoped fixtures read the catalog before the app engines are set up.
     writer: list[Engine] = []
 
@@ -249,6 +256,8 @@ def corpus_rows_patch() -> Iterator[None]:
             # would serve rows for deleted items to a test that writes after a read (Player #93).
             for namespace in _NAMESPACES:
                 perf_cache.clear(namespace)
+
+    _IMPORT[:] = [ensure]
 
     def key(root: Path) -> str:
         # ``cached_catalog`` evaluates its key before its token: importing here, the token it
@@ -330,6 +339,7 @@ def corpus_rows_patch() -> Iterator[None]:
         patch.setattr(Starlette, "__call__", serving)
         yield
     _REAL.clear()
+    _IMPORT.clear()
     for engine in writer:
         engine.dispose()
     _check_fixture_roots()
@@ -349,10 +359,119 @@ def corpus_rows_settled() -> Iterator[None]:
         _SETTLED[0] -= 1
 
 
+def publish_corpus(root: Path) -> None:
+    """Put ``root``'s files into the corpus rows now: items, KG and GI, transcripts, enrichment
+    envelopes (``enrichments/``, and an episode's beside its metadata), the groupings and the
+    corpus documents (``corpus_manifest.json``, ``corpus_run_summary.json``), as the importer reads
+    them. A test that writes or edits files after a read calls this before the request that must
+    see them. The harness imports a root on any catalog read too; this is the read that names it,
+    for a test whose request reads no catalog first (a corpus-scope envelope, the corpus documents,
+    the artifact listing)."""
+    if not _IMPORT:
+        raise RuntimeError("publish_corpus needs corpus_rows_patch active")
+    _IMPORT[0](Path(root))
+
+
+def write_episode(
+    root: Path,
+    stem: str,
+    *,
+    feed_id: str = "f",
+    episode_id: str,
+    title: str = "Episode",
+    published: str = "2026-02-01T00:00:00",
+    nodes: Optional[list[dict[str, Any]]] = None,
+) -> str:
+    """Write the smallest episode the importer accepts: ``<root>/<stem>.metadata.json`` (the feed
+    named, the episode dated) and ``<stem>.kg.json`` (schema 3.0, its ContentItem node, then
+    ``nodes``). ``stem`` is ``feeds/<feed>/<run>/metadata/<name>``. Returns the metadata path
+    relative to ``root``. Anything thinner is refused by ``import_corpus`` and the catalog lists
+    nothing (it names no source title; its KG is not schema 3.0)."""
+    import json
+
+    meta = Path(root) / f"{stem}.metadata.json"
+    meta.parent.mkdir(parents=True, exist_ok=True)
+    meta.write_text(
+        json.dumps(
+            {
+                "feed": {"feed_id": feed_id, "title": feed_id.upper()},
+                "episode": {
+                    "episode_id": episode_id,
+                    "title": title,
+                    "published_date": f"{published}Z",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    item = {
+        "id": f"episode:{episode_id}",
+        "type": "ContentItem",
+        "properties": {
+            "title": title,
+            "content_type": "podcast_episode",
+            "source_id": f"podcast:{feed_id}",
+            "feed_id": feed_id,
+            "published_at": published,
+        },
+    }
+    kg = {
+        "schema_version": "3.0",
+        "extraction": {
+            "model_version": "test",
+            "extracted_at": published,
+            "document_ref": f"transcripts/{Path(stem).name}.txt",
+            "variant": "raw",
+        },
+        "nodes": [item, *(nodes or [])],
+        "edges": [],
+    }
+    (Path(root) / f"{stem}.kg.json").write_text(json.dumps(kg), encoding="utf-8")
+    return f"{stem}.metadata.json"
+
+
+def serve_envelopes(monkeypatch: pytest.MonkeyPatch, envelopes: dict[str, dict]) -> None:
+    """Serve ``envelopes`` (enricher id to envelope) as the published corpus builds, for one test.
+
+    The rows keep an enricher's output as entity and pair rows that name entities and items the
+    corpus has (``importers.corpus_enrichments`` refuses the rest), so an envelope of made-up
+    people cannot be imported. A test of what a route or a reader does with an envelope gives it
+    here: the rows' reader (``corpus_access._envelope_from_rows``) and the list of the builds
+    (``enrichment_envelopes.corpus_enricher_ids``) answer from this dict, read at call time, so the
+    test may fill it after. What the importer and the reassembly keep is
+    ``test_db_import_enrich`` and ``test_served_from_rows_enrichments``'s."""
+    from podcast_scraper import perf_cache
+    from podcast_scraper.db import enrichment_envelopes
+    from podcast_scraper.server import corpus_access
+
+    def envelope_of(_root: Path, enricher_id: str) -> Optional[dict]:
+        return envelopes.get(enricher_id)
+
+    monkeypatch.setattr(corpus_access, "_envelope_from_rows", envelope_of)
+    monkeypatch.setattr(
+        enrichment_envelopes, "corpus_enricher_ids", lambda _conn: sorted(envelopes)
+    )
+    perf_cache.clear(corpus_access._ARTIFACT_NS)
+
+
+def serve_episode_envelopes(monkeypatch: pytest.MonkeyPatch, envelopes: dict[str, dict]) -> None:
+    """The episode-scope twin of :func:`serve_envelopes`: ``envelopes`` (enricher id to envelope)
+    answer for the episode the test imported (:func:`write_episode`), whatever its item id."""
+    from podcast_scraper.db import enrichment_envelopes
+
+    monkeypatch.setattr(
+        enrichment_envelopes,
+        "episode_envelope",
+        lambda _conn, _item_id, enricher_id: envelopes.get(enricher_id),
+    )
+
+
 def corpus_rows_fixture() -> Iterator[None]:
     """Register as a function-scoped autouse fixture after the database fixture."""
     from podcast_scraper import perf_cache
     from podcast_scraper.server import news_access
+
+    _LOADED.update(root=None, stamp=None, token=None)
 
     # The token moves on every import (the corpus revision is never reset), so a former test's
     # entry for the same root no longer reads as current; clearing still keeps its rows from being
@@ -362,6 +481,7 @@ def corpus_rows_fixture() -> Iterator[None]:
         perf_cache.clear(namespace)
     news_access._HOLDS.clear()
     yield
+    _LOADED.update(root=None, stamp=None, token=None)
     for namespace in _NAMESPACES:
         perf_cache.clear(namespace)
     news_access._HOLDS.clear()

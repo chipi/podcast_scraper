@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from podcast_scraper.server.app import create_app
+from tests._corpus_rows import serve_envelopes, serve_episode_envelopes, write_episode
 
 pytestmark = pytest.mark.integration
 
@@ -36,26 +37,23 @@ def test_list_enrichments_empty_when_no_enrichments_dir(tmp_path: Path) -> None:
     assert r.json() == {"enrichments": []}
 
 
-def test_list_enrichments_returns_each_envelope_compactly(tmp_path: Path) -> None:
-    out = tmp_path / "enrichments"
-    out.mkdir()
-    (out / "topic_similarity.json").write_text(
-        json.dumps(_envelope("topic_similarity", {"topic_count": 12})),
-        encoding="utf-8",
+def test_list_enrichments_returns_each_envelope_compactly(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    serve_envelopes(
+        monkeypatch,
+        {
+            "grounding_rate": _envelope("grounding_rate", {"persons": []}),
+            "guest_coappearance": _envelope("guest_coappearance", {"pairs": []}),
+        },
     )
-    (out / "guest_coappearance.json").write_text(
-        json.dumps(_envelope("guest_coappearance", {"pairs": []})),
-        encoding="utf-8",
-    )
-    (out / "run_summary.json").write_text("{}", encoding="utf-8")  # excluded
-
     app = create_app(tmp_path, static_dir=False)
     client = TestClient(app)
     r = client.get("/api/corpus/enrichments", params={"path": str(tmp_path)})
     assert r.status_code == 200
     items = r.json()["enrichments"]
     ids = {row["enricher_id"] for row in items}
-    assert ids == {"topic_similarity", "guest_coappearance"}
+    assert ids == {"grounding_rate", "guest_coappearance"}
     assert all(row["enricher_version"] == "1.0.0" for row in items)
     assert all(row["size_bytes"] > 0 for row in items)
 
@@ -171,14 +169,12 @@ def test_get_corpus_enrichment_400_when_envelope_corrupt(tmp_path: Path) -> None
 # ---------------------------------------------------------------------------
 
 
-def test_get_episode_enrichment_returns_envelope(tmp_path: Path) -> None:
-    meta_dir = tmp_path / "metadata"
-    meta_dir.mkdir()
-    (meta_dir / "ep1.metadata.json").write_text("{}", encoding="utf-8")
-    enrich_dir = meta_dir / "enrichments"
-    enrich_dir.mkdir()
+def test_get_episode_enrichment_returns_envelope(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_episode(tmp_path, "metadata/ep1", episode_id="ep1")
     payload = _envelope("topic_cooccurrence", {"pairs": []})
-    (enrich_dir / "ep1.topic_cooccurrence.json").write_text(json.dumps(payload), encoding="utf-8")
+    serve_episode_envelopes(monkeypatch, {"topic_cooccurrence": payload})
 
     app = create_app(tmp_path, static_dir=False)
     client = TestClient(app)

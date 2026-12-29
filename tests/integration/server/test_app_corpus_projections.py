@@ -8,7 +8,6 @@ wrappers (filtering, projection, 422s, the no-enricher path) run for real.
 
 from __future__ import annotations
 
-import json
 import time
 from pathlib import Path
 
@@ -24,6 +23,7 @@ from podcast_scraper.server import app_sessions
 from podcast_scraper.server.app import create_app
 from podcast_scraper.server.app_access import AccessPolicy
 from podcast_scraper.server.app_user_store import get_or_create_user
+from tests._corpus_rows import serve_envelopes
 
 pytestmark = [pytest.mark.integration]
 
@@ -41,16 +41,23 @@ def _client(root: Path) -> TestClient:
     return client
 
 
+_ENVELOPES: dict[str, dict[str, object]] = {}
+
+
+@pytest.fixture(autouse=True)
+def _served_envelopes(monkeypatch: pytest.MonkeyPatch) -> None:
+    _ENVELOPES.clear()
+    serve_envelopes(monkeypatch, _ENVELOPES)
+
+
 def _env(root: Path, enricher_id: str, data: object, *, status: str = "ok") -> None:
-    """Write a corpus-scope enrichment envelope to ``<root>/enrichments/<enricher_id>.json``."""
-    out = root / "enrichments"
-    out.mkdir(parents=True, exist_ok=True)
-    (out / f"{enricher_id}.json").write_text(
-        json.dumps(
-            {"enricher_id": enricher_id, "schema_version": 1, "status": status, "data": data}
-        ),
-        encoding="utf-8",
-    )
+    """Publish a corpus-scope enrichment envelope (``tests._corpus_rows.serve_envelopes``)."""
+    _ENVELOPES[enricher_id] = {
+        "enricher_id": enricher_id,
+        "schema_version": 1,
+        "status": status,
+        "data": data,
+    }
 
 
 def _velocity_topic(
@@ -223,7 +230,11 @@ def test_a_consensus_pair_naming_a_hidden_insight_is_not_served(
         },
     )
     shown = {("ep-1", "insight:shown1"), ("ep-2", "insight:shown2")}
-    monkeypatch.setattr(corpus_search, "_visible_insights", lambda _root, **_k: shown)
+    monkeypatch.setattr(
+        corpus_search,
+        "shown_insight_ids_among",
+        lambda _root, ids, **_k: {iid for _episode, iid in shown if iid in set(ids)},
+    )
     body = (
         _client(tmp_path)
         .get(
