@@ -213,6 +213,8 @@ _CORPUS_ROUTES = ("/api/corpus/", "/api/search", "/api/artifacts")
 _NO_FIXTURE_DATA = {
     "/api/corpus/media": "the fixture holds no audio (its README: media is not in the tree)",
     "/api/corpus/documents/run-summary": "returns corpus_run_summary.json, which the fixture lacks",
+    "/api/corpus/items/document": "reads a catalogued extension type's items only, and the fixture "
+    "registers none; also called below with every news item's path and id, each refused",
 }
 _POD_META = "feeds/p01/run_20260101-000000/metadata/p01_e01.metadata.json"
 _POD_TRANSCRIPT = "feeds/p01/run_20260101-000000/transcripts/p01_e01.txt"
@@ -296,6 +298,15 @@ def test_no_read_route_serves_a_news_body(client: TestClient, corpus: Path) -> N
         if not ok and t.startswith(_CORPUS_ROUTES) and t not in _NO_FIXTURE_DATA
     ]
     assert not silent, f"corpus routes that never answered 200: {silent}"
+    # The document route takes its item by an optional path or id, which the loop above leaves
+    # out: asked here for each news item, it must refuse every one.
+    asked = [{"metadata_relpath": m} for m in values["metadata_relpath"] if m != _POD_META]
+    asked += [{"item_id": i} for i in (_ITEM, _WITHHELD_ITEM, _UNUSABLE_ITEM)]
+    assert len(asked) > 3
+    for query in asked:
+        res = client.get("/api/corpus/items/document", params={"path": str(corpus), **query})
+        assert res.status_code == 404, f"{query}: {res.status_code} {res.text[:200]}"
+        assert not _served(res.text, query.values())
     posts: List[Tuple[str, Dict[str, Any]]] = [
         ("/api/corpus/node-episodes", {"node_id": n, "content_types": ["news_article"]})
         for n in values["id"] + ["tc:risk-management", "thc:managing-risk"]

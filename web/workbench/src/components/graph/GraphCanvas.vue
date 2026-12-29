@@ -101,6 +101,8 @@ import {
   toGraphElements,
 } from '../../utils/parsing'
 import { isItemNode, itemNodeEpisodeId } from '../../utils/itemNode'
+import { itemNoun } from '../../utils/contentTypes'
+import { isItemGroup, ITEM_NODES_SELECTOR } from '../../utils/visualGroup'
 import { graphNodeIdFromSearchHit, resolveCyNodeId } from '../../utils/searchFocus'
 import { StaleGeneration } from '../../utils/staleGeneration'
 import GraphBottomBar from './GraphBottomBar.vue'
@@ -312,7 +314,7 @@ async function expandOrCollapseGraphNode(core: Core, cyId: string): Promise<void
       if (meta.endsWith('.metadata.json')) flat.push(meta.replace(/\.metadata\.json$/, '.kg.json'))
     }
     if (flat.length === 0) {
-      graphExpansion.setTruncationLine('No other episodes in the corpus reference this node.')
+      graphExpansion.setTruncationLine(`No other ${itemNoun(2)} in the corpus reference this node.`)
       return
     }
     const prevSel = new Set(artifacts.selectedRelPaths.map((p) => p.replace(/\\/g, '/')))
@@ -1059,7 +1061,7 @@ function cyNodeDataType(n: NodeSingular): string {
 
 /** Cytoscape ``data.type`` mirrors ``visualGroupForNode`` (usually ``Episode``); tolerate casing from parsers. */
 function cyNodeIsEpisodeForSelectionDim(n: NodeSingular): boolean {
-  return cyNodeDataType(n).trim().toLowerCase() === 'episode'
+  return ['episode', 'item'].includes(cyNodeDataType(n).trim().toLowerCase())
 }
 
 /**
@@ -1297,7 +1299,7 @@ function applyTopicDegreeHeat(core: Core): void {
   const maxDegree = 30
   core.batch(() => {
     const sized = core.nodes(
-      '[type = "Topic"], [type = "Episode"], [type = "Entity_person"], [type = "Entity_organization"]',
+      '[type = "Topic"], [type = "Episode"], [type = "Item"], [type = "Entity_person"], [type = "Entity_organization"]',
     )
     sized.forEach((n) => {
       const d = n.degree(false)
@@ -1363,7 +1365,7 @@ const timelineMissingDateCount = ref(0)
  * grid layout so the canvas still renders cleanly.
  */
 function timelineLayoutSpec(core: Core): Record<string, unknown> {
-  const episodeNodes = core.nodes('node[type = "Episode"]')
+  const episodeNodes = core.nodes(ITEM_NODES_SELECTOR)
   if (episodeNodes.empty()) {
     return { name: 'grid', padding: 36 }
   }
@@ -1395,7 +1397,7 @@ function timelineLayoutSpec(core: Core): Record<string, unknown> {
   const placeBand = (selector: string, bandOffset: number): void => {
     core.nodes(selector).forEach((n) => {
       const connectedXs: number[] = []
-      n.neighborhood('node[type = "Episode"]').forEach((e) => {
+      n.neighborhood(ITEM_NODES_SELECTOR).forEach((e) => {
         const p = positions[e.id()]
         if (p) connectedXs.push(p.x)
       })
@@ -1426,7 +1428,7 @@ function timelineLayoutSpec(core: Core): Record<string, unknown> {
       // Fall back to a connected-Episode walk if data.episodeId
       // wasn't set (legacy artifacts).
       const connectedXs: number[] = []
-      n.neighborhood('node[type = "Episode"]').forEach((e) => {
+      n.neighborhood(ITEM_NODES_SELECTOR).forEach((e) => {
         const p = positions[e.id()]
         if (p) connectedXs.push(p.x)
       })
@@ -1655,7 +1657,7 @@ function publishDrawnCounts(core: Core): void {
   core.nodes().forEach((n) => {
     if (bucket && degreeBucketFor(n.degree(false)) !== bucket) return
     nodes += 1
-    if (n.data('type') === 'Episode') episodes += 1
+    if (isItemGroup(String(n.data('type')))) episodes += 1
     if (!n.isParent()) parent.set(n.id(), n.id())
   })
   const find = (x: string): string => {
@@ -1839,8 +1841,8 @@ function fcoseDroppedEdges(core: Core): Collection {
   const types = new Set(graphTypeTraits.list().flatMap((t) => t.zoomHidden?.types ?? []))
   let out = core.collection()
   if (types.size === 0) return out
-  const isEpisode = (n: NodeSingular) => n.data('type') === 'Episode'
-  const reachesEpisode = (n: NodeSingular) => n.neighborhood('node[type = "Episode"]').nonempty()
+  const isEpisode = (n: NodeSingular) => isItemGroup(String(n.data('type')))
+  const reachesEpisode = (n: NodeSingular) => n.neighborhood(ITEM_NODES_SELECTOR).nonempty()
   const anchored = (n: NodeSingular) => !types.has(String(n.data('type') ?? '')) || reachesEpisode(n)
   core.nodes().forEach((n) => {
     if (!types.has(String(n.data('type') ?? ''))) return
@@ -2182,7 +2184,7 @@ function finishLayoutPass(core: Core): void {
         const found = core.nodes().filter((n) => {
           const data = n.data() as Record<string, unknown>
           const type = String(data.type ?? data.kind ?? '')
-          if (type !== 'Episode' && type !== 'episode') return false
+          if (!isItemGroup(type) && type !== 'episode') return false
           const props = (data.properties ?? {}) as Record<string, unknown>
           const mp = String(props.metadata_relative_path ?? data.metadata_relative_path ?? '')
           const eid = String(props.episode_id ?? data.episode_id ?? '')
@@ -2806,7 +2808,7 @@ function tryApplyPendingFsmEnvelopeFromTabReturn(core: Core): boolean {
       const found = core.nodes().filter((n) => {
         const data = n.data() as Record<string, unknown>
         const type = String(data.type ?? data.kind ?? '')
-        if (type !== 'Episode' && type !== 'episode') return false
+        if (!isItemGroup(type) && type !== 'episode') return false
         const props = (data.properties ?? {}) as Record<string, unknown>
         const mp = String(props.metadata_relative_path ?? data.metadata_relative_path ?? '')
         const eid = String(props.episode_id ?? data.episode_id ?? '')
@@ -4903,7 +4905,7 @@ defineExpose({
         data-testid="graph-episode-territory-strip"
       >
         <span class="min-w-0 flex-1">
-          Episode not in current graph view —
+          {{ itemNoun(1) === 'item' ? 'Item' : 'Episode' }} not in current graph view —
           <button
             type="button"
             class="rounded px-0.5 font-medium text-primary underline hover:opacity-90 disabled:opacity-40"

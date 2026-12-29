@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { itemNoun } from '../../utils/contentTypes'
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { useUserPreferencesStore } from '../../stores/userPreferences'
@@ -227,7 +228,7 @@ defineExpose({ reopen })
               <path d="M12 8v8M8 12h8" />
             </svg>
             <span class="shrink-0 font-mono text-surface-foreground">Dbl-click</span>
-            <span class="min-w-0 text-muted">Load more episodes for this node</span>
+            <span class="min-w-0 text-muted">Load more {{ itemNoun(2) }} for this node</span>
           </li>
           <li class="flex gap-3 text-xs">
             <svg
@@ -242,7 +243,7 @@ defineExpose({ reopen })
               <path d="M8 12h8" />
             </svg>
             <span class="shrink-0 font-mono text-surface-foreground">Dbl-click again</span>
-            <span class="min-w-0 text-muted">Collapse loaded episodes</span>
+            <span class="min-w-0 text-muted">Collapse loaded {{ itemNoun(2) }}</span>
           </li>
         </ul>
 
@@ -253,7 +254,7 @@ defineExpose({ reopen })
               :style="{ borderColor: EXPAND_RING_TEAL, backgroundColor: 'transparent' }"
               aria-hidden="true"
             />
-            <span>More episodes available (teal ring)</span>
+            <span>More {{ itemNoun(2) }} available (teal ring)</span>
           </div>
           <div class="mt-1 flex items-center gap-2 text-xs text-muted">
             <span
@@ -261,7 +262,7 @@ defineExpose({ reopen })
               :style="{ borderColor: EXPAND_RING_BLUE, backgroundColor: 'transparent' }"
               aria-hidden="true"
             />
-            <span>Episodes loaded from here (blue ring)</span>
+            <span>{{ itemNoun(2) === 'items' ? 'Items' : 'Episodes' }} loaded from here (blue ring)</span>
           </div>
         </div>
 

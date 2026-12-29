@@ -708,6 +708,12 @@ item open `sources-dialog-index-panel`), `feed-overrides-mocks.spec.ts` (`feed-o
 `feed-override-adv-*`, `feed-override-extras` round-trip, revert to a bare URL, `feed-override-error`,
 server-rejected save).
 
+### Added 2026-12-29
+
+| Spec | Covers | Data |
+| ---- | ------ | ---- |
+| `document-reader-mocks.spec.ts` | A catalogued item of an extension's type: `library-mode-<type>` → `library-type-row` → `document-dialog` / `document-reader`; `document-quote` to its `mark`; `search-written-open` to the `data-target` segment; `document-dialog-close` returns; `episode-detail-read-document` reopens | mocked (the fixture server registers no extension type) |
+
 ### Added 2026-12-13
 
 | Spec | Covers | Data |

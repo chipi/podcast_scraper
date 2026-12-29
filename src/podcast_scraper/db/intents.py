@@ -821,6 +821,80 @@ def content_type_counts(conn: Connection, *, viewer: Viewer) -> list[dict[str, A
     return _rows(conn, statement)
 
 
+def item_id_of(conn: Connection, natural_id: str) -> Optional[int]:
+    """The row id of the item with this natural id, any ``served``; None for an unknown one."""
+    found = conn.execute(
+        select(content_items.c.item_id).where(content_items.c.natural_id == natural_id)
+    ).scalar_one_or_none()
+    return None if found is None else int(found)
+
+
+def natural_id_of(conn: Connection, item_id: int) -> Optional[str]:
+    """The natural id of this item, or None for an unknown row id."""
+    found = conn.execute(
+        select(content_items.c.natural_id).where(content_items.c.item_id == item_id)
+    ).scalar_one_or_none()
+    return None if found is None else str(found)
+
+
+def reading_document(conn: Connection, item_id: int, kind: str) -> Optional[int]:
+    """The id of the item's served document of ``kind`` a reader takes (:data:`READING`), or
+    None when it has none."""
+    language, served = served_variants_of(conn, [item_id], kind).get(item_id, (None, {}))
+    variant = variant_for(READING, served, language)
+    return None if variant is None else served[variant]
+
+
+def document_page(
+    conn: Connection, item_id: int, document_id: int, *, offset: int, limit: int
+) -> tuple[int, list[dict[str, Any]]]:
+    """``(segments in all, the page)`` of one document: ``seq`` from ``offset``, at most
+    ``limit``, each ``seq``, ``text``, ``start_ms`` and ``speaker`` (the shown label of its
+    canonical, null with none). A long document is read by the key, never whole. Two
+    statements."""
+    mine = and_(segments.c.item_id == item_id, segments.c.document_id == document_id)
+    total = conn.execute(select(func.count()).select_from(segments).where(mine)).scalar_one()
+    s = fk_free(segments).alias("s")
+    e, k = fk_free(entities).alias("e"), fk_free(entities).alias("k")
+    statement = (
+        select(s.c.seq, s.c.text, s.c.start_ms, _shown_label_of(k).label("speaker"))
+        .select_from(
+            s.outerjoin(e, e.c.entity_id == s.c.speaker_id).outerjoin(
+                k, k.c.entity_id == e.c.canonical_id
+            )
+        )
+        .where(s.c.item_id == item_id, s.c.document_id == document_id, s.c.seq >= offset)
+        .order_by(s.c.seq)
+        .limit(limit)
+    )
+    return int(total), _rows(conn, statement)
+
+
+def paragraph_seq(conn: Connection, item_id: int, document_id: int, number: int) -> Optional[int]:
+    """The ``seq`` of the document's ``number``-th segment with any text, from 0: how the written
+    index numbers its passages (``search.written_index``). None past the end."""
+    found = conn.execute(
+        select(segments.c.seq)
+        .where(
+            segments.c.item_id == item_id,
+            segments.c.document_id == document_id,
+            segments.c.text.regexp_match(r"\S"),
+        )
+        .order_by(segments.c.seq)
+        .offset(number)
+        .limit(1)
+    ).scalar_one_or_none()
+    return None if found is None else int(found)
+
+
+def evidence_documents(conn: Connection, item_id: int) -> dict[str, int]:
+    """Each of the item's quotes, by natural id, to the document its range is in."""
+    statement = select(evidence.c.natural_id, evidence.c.document_id).where(
+        evidence.c.item_id == item_id
+    )
+    return {str(r[0]): int(r[1]) for r in conn.execute(statement)}
+
+
 def gi_item_ids(
     conn: Connection, content_types: Collection[str], *, viewer: Viewer
 ) -> dict[str, int]:

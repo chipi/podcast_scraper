@@ -39,6 +39,18 @@ Dates are the commit dates on `main`.
 
 ### 2026-12-29
 
+- **A catalogued item's text can be read in Studio.** One new field on `ContentType`:
+  `shows_text: bool = False`. A stored document is not permission to serve it
+  ([ADR-179](../adr/ADR-179-article-text-extracted-never-served.md)): only a type that sets it has
+  its text shown, in pages, by `GET /api/corpus/items/document`, with the transcript route's viewer
+  rule (an item in review is an admin's alone). News is never read there. Without it the item still
+  opens, with its entities and, for a type with `serves_gi`, its insights and quotes.
+
+  A hit of a written type now carries `metadata_relative_path` (for a catalogued type) and
+  `passage`, the best-matching paragraph, so it opens there. The index holds the first 400
+  paragraphs of each document kind, so a longer document is found, and opened at a passage, by
+  those alone.
+
 - **A content type can be shown in Studio**
   ([RFC-142](../rfc/RFC-142-identity-from-several-feeders.md), W1, W2 and W4). Two new fields on
   `ContentType`, both with defaults, so nothing changes for a type that sets neither:

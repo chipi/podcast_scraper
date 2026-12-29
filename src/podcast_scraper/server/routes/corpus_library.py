@@ -775,6 +775,7 @@ def corpus_episode_detail(
     transcript_original_relative_path = source_transcript_relpath(root, r, transcript_relative_path)
     return CorpusEpisodeDetailResponse(
         content_type=_other_type(r),
+        feed_display_title=r.feed_title if _other_type(r) else None,
         path=str(root),
         metadata_relative_path=r.metadata_relative_path,
         feed_id=r.feed_id,

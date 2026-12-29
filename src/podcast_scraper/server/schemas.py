@@ -4874,6 +4874,12 @@ class CorpusEpisodeDetailResponse(BaseModel):
     """Response for GET /api/corpus/episodes/detail."""
 
     path: str
+    feed_display_title: Optional[str] = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="The source's title, for an item that is not a podcast episode (a podcast's "
+        "is in GET /api/corpus/feeds).",
+    )
     content_type: Optional[str] = Field(
         default=None,
         exclude_if=lambda v: v is None,
@@ -5759,10 +5765,80 @@ class WrittenAttribution(BaseModel):
     type: str
 
 
+class DocumentSegment(BaseModel):
+    """One segment of a document: a written text's paragraph, or a timed text's segment."""
+
+    seq: int
+    text: str
+    start_ms: Optional[int] = None
+    speaker: Optional[str] = None
+
+
+class DocumentQuote(BaseModel):
+    """A quote and where it is: from ``start_offset`` in segment ``start_seq`` to
+    ``end_offset`` (exclusive) in ``end_seq``, in characters."""
+
+    text: str
+    start_seq: int
+    start_offset: int
+    end_seq: int
+    end_offset: int
+    speaker: Optional[str] = None
+    section: Optional[str] = None
+    page: Optional[int] = None
+    in_text: bool = Field(description="False: its range is in another document than the shown.")
+
+
+class DocumentInsight(BaseModel):
+    """One shown insight of the item with its quotes."""
+
+    id: str
+    text: str
+    insight_type: str
+    quotes: list[DocumentQuote] = Field(default_factory=list)
+
+
+class DocumentEntity(BaseModel):
+    """One entity the item names."""
+
+    id: str
+    type: str
+    label: str
+
+
+class ItemDocumentResponse(BaseModel):
+    """Response for GET /api/corpus/items/document."""
+
+    path: str
+    metadata_relative_path: str
+    item_id: str
+    content_type: str
+    title: str
+    publish_date: Optional[str] = None
+    text_shown: bool = Field(description="False: the text is not shown (``text_reason``).")
+    text_reason: Optional[Literal["type_does_not_show_text", "no_document"]] = None
+    kind: Optional[str] = Field(default=None, description="The document kind of ``segments``.")
+    kinds: list[str] = Field(default_factory=list, description="The kinds the item holds.")
+    total_segments: int = 0
+    offset: int = 0
+    segments: list[DocumentSegment] = Field(default_factory=list)
+    target_seq: Optional[int] = Field(default=None, description="The segment ``passage`` names.")
+    insights: list[DocumentInsight] = Field(default_factory=list)
+    entities: list[DocumentEntity] = Field(default_factory=list)
+
+
 class WrittenItem(BaseModel):
     """An item of a registered written type as a search hit shows it (#2835 WP6c). Metadata only:
     no field carries its documents' text (ADR-179)."""
 
+    metadata_relative_path: Optional[str] = Field(
+        default=None,
+        description="Set when Studio lists the type: what opens the item.",
+    )
+    passage: Optional[str] = Field(
+        default=None,
+        description="The best-matching paragraph, ``<document kind>.p<n>``; no text of it.",
+    )
     content_type: str
     item_id: str
     title: str

@@ -255,6 +255,9 @@ class ContentType:
     #: Player's catalog stays podcasts (``catalog_cache.CATALOG_TYPES``), and the entity readers
     #: still read this type through :attr:`entity_items`.
     catalogued: bool = False
+    #: Whether Studio may show the stored text of the type's items. A stored document is not
+    #: permission to serve it (ADR-179): off unless the type says so, and news never says so.
+    shows_text: bool = False
     #: The type's plural name on screen (``""``: derived from ``name``, :func:`type_label`).
     label: str = ""
 
@@ -275,6 +278,8 @@ class ContentType:
             )
         if len(set(self.document_kinds)) != len(self.document_kinds):
             raise RegistryError(f"content type {self.name!r}: a document kind is named twice")
+        if self.shows_text and not self.document_kinds:
+            raise RegistryError(f"content type {self.name!r}: shows_text with no document kind")
         if self.serves_gi and not self.document_kinds:
             raise RegistryError(f"content type {self.name!r}: serves_gi with no document kind")
         if self.attribution is not None and self.text_shape != WRITTEN:

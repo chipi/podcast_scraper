@@ -10,6 +10,7 @@
  */
 import { graphTypeTraits } from "../extensions"
 import { nodeKindLabel } from "./visualGroup"
+import { contentTypeLabel, itemGroupLabel } from "./contentTypes"
 
 export const GRAPH_NODE_UNKNOWN_FILL = "#868e96"
 
@@ -106,6 +107,7 @@ export type GraphVisualType = (typeof graphNodeTypesOrdered)[number] | "?" | "En
 
 /** The Types chip lists raw node types, so KG 3.0's ContentItem and Source read as their legend groups. */
 export function graphNodeLegendLabel(rawKey: string): string {
+  if (rawKey.startsWith("ContentItem:")) return contentTypeLabel(rawKey.slice("ContentItem:".length))
   const key = nodeKindLabel(rawKey)
   const trait = traitChrome(key)?.legendLabel
   if (trait && !(key in graphNodeTypeStyles)) return trait
@@ -113,6 +115,7 @@ export function graphNodeLegendLabel(rawKey: string): string {
   if (key === "Entity_organization") return "Entity (organization)"
   if (key === "TopicCluster") return "Topic cluster"
   if (key === "NewsSource") return "News source"
+  if (key === "Item") return itemGroupLabel()
   return key
 }
 

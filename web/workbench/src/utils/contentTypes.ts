@@ -39,3 +39,22 @@ export function itemKindLabel(contentType: string): string {
 export function contentTypeLabel(contentType: string): string {
   return contentTypeInfo.value.find((t) => t.name === contentType)?.label ?? contentType
 }
+
+/** The longest joined type names the legend takes before it says ``Item``. */
+const LEGEND_NAMES_MAX = 24
+
+/** The legend's name for the group of extension items: their types' labels while they fit. */
+export function itemGroupLabel(): string {
+  const names = contentTypeInfo.value
+    .filter((t) => isExtensionType(t.name) && t.catalogued)
+    .map((t) => t.label)
+    .join(', ')
+  return names && names.length <= LEGEND_NAMES_MAX ? names : 'Item'
+}
+
+/** What a count of listed or drawn items is called: ``episodes`` while the corpus holds no other
+ *  type than podcasts and news, else ``items``. */
+export function itemNoun(count: number): string {
+  const one = contentTypeInfo.value.some((t) => isExtensionType(t.name)) ? 'item' : 'episode'
+  return count === 1 ? one : `${one}s`
+}

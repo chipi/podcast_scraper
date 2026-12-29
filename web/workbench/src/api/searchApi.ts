@@ -38,6 +38,10 @@ export interface WrittenItem {
   content_type: string
   item_id: string
   title: string
+  /** Set when Studio lists the type: what opens the item. */
+  metadata_relative_path?: string | null
+  /** The best-matching paragraph, ``<document kind>.p<n>``. */
+  passage?: string | null
   source_id?: string | null
   published_at?: string | null
   language?: string | null

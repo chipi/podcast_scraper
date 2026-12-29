@@ -159,7 +159,7 @@ def _written_hits(
     (``written_index.shown_by_type``), so an item withheld or hidden since the build is dropped
     and no indexed text is returned (ADR-179), as a news hit is. ``audience`` narrows an admin's
     as it does news."""
-    from podcast_scraper.content_types import attributed_entity
+    from podcast_scraper.content_types import attributed_entity, catalogued_types
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.intents import attributions_of, served_items_of_type
     from podcast_scraper.search.backends.lancedb_backend import LanceDBBackend
@@ -175,8 +175,17 @@ def _written_hits(
     model_id = (embedding_model or "").strip() or str(meta.get("embedding_model") or "")
     if not model_id:
         return []
+    passages: dict[str, str] = {}
     try:
-        found = search_written(lance_dir, q, model_id, content_type, top_k=top_k, since=since)
+        found = search_written(
+            lance_dir,
+            q,
+            model_id,
+            content_type,
+            top_k=top_k,
+            since=since,
+            passages=passages,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if not found:
@@ -208,6 +217,12 @@ def _written_hits(
                 written_item=WrittenItem(
                     content_type=content_type,
                     item_id=item_id,
+                    metadata_relative_path=(
+                        (row["type_attrs"] or {}).get("metadata_relative_path")
+                        if content_type in catalogued_types()
+                        else None
+                    ),
+                    passage=passages.get(item_id),
                     title=str(row["title"] or ""),
                     source_id=row["source_natural_id"],
                     published_at=utc_sort_key(row["published_at"]) or None,

@@ -5,6 +5,7 @@
  */
 import { onMounted, ref, watch } from 'vue'
 import { fetchCorpusEpisodes, type CorpusEpisodeListItem } from '../../api/corpusLibraryApi'
+import { useDocumentReaderStore } from '../../stores/documentReader'
 import { useShellStore } from '../../stores/shell'
 import { useSubjectStore } from '../../stores/subject'
 import { contentTypeLabel } from '../../utils/contentTypes'
@@ -14,6 +15,7 @@ const props = defineProps<{ contentType: string }>()
 
 const shell = useShellStore()
 const subject = useSubjectStore()
+const reader = useDocumentReaderStore()
 const items = ref<CorpusEpisodeListItem[]>([])
 const cursor = ref<string | null>(null)
 const total = ref<number | null>(null)
@@ -46,6 +48,7 @@ async function load(append: boolean): Promise<void> {
 }
 
 function open(item: CorpusEpisodeListItem): void {
+  reader.ask(item.metadata_relative_path)
   subject.focusEpisode(item.metadata_relative_path, { uiTitle: item.episode_title })
 }
 

@@ -121,6 +121,8 @@ export type BridgePartitionSummary = {
 }
 
 export type CorpusEpisodeDetailResponse = {
+  /** The source's title, for an item that is not a podcast episode. */
+  feed_display_title?: string
   /** Omitted for a podcast episode. */
   content_type?: string
   path: string
@@ -480,6 +482,8 @@ export async function fetchResolveEpisodeArtifacts(
 }
 
 export type CorpusNodeEpisodeItem = {
+  /** Omitted for a podcast episode. */
+  content_type?: string
   gi_relative_path: string
   kg_relative_path: string
   bridge_relative_path: string

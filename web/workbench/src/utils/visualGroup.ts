@@ -7,9 +7,26 @@ const NODE_KIND_LABEL: Record<string, string> = { ContentItem: "Episode", Source
 /** The kind a raw node type is shown as: ``ContentItem`` as Episode, ``Source`` as Podcast, any other as is.
  *  ``contentType`` is the node's own: an extension's item takes its type's card kind. */
 export function nodeKindLabel(rawType: string, contentType?: unknown): string {
+  if (rawType.startsWith("ContentItem:")) return "Item"
   if (rawType === "ContentItem" && isExtensionType(contentType)) return itemKindLabel(contentType)
   return NODE_KIND_LABEL[rawType] ?? rawType
 }
+
+/** A node's key in the Types filter: its raw type, and an extension type's items each by their
+ *  own type (``ContentItem:<type>``), so they are counted, named and hidden apart from episodes. */
+export function nodeTypeKey(n: RawGraphNode): string {
+  const raw = n.type || "?"
+  const own = n.properties?.content_type
+  return raw === "ContentItem" && isExtensionType(own) ? `${raw}:${own}` : raw
+}
+
+/** The two groups an item node is drawn as: an episode, or an extension type's item. */
+export function isItemGroup(group: string): boolean {
+  return group === "Episode" || group === "Item"
+}
+
+/** Cytoscape selector of every drawn item node. */
+export const ITEM_NODES_SELECTOR = 'node[type = "Episode"], node[type = "Item"]'
 
 /**
  * vis-network group / Cytoscape data.type for styling. Entity split by kind / entity_kind.
