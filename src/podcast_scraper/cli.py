@@ -4368,7 +4368,13 @@ def main(
     run_pipeline_fn: Optional[Callable[[config.Config], Tuple[int, str]]] = None,
     logger: Optional[logging.Logger] = None,
 ) -> int:
-    """Entry point for the CLI; returns an exit status code."""
+    """Entry point for the CLI; returns an exit status code.
+
+    With ``PODCAST_NIGHTLY_CHAIN`` on, a run whose finalize started the nightly chain (RFC-145)
+    does not return: after its ``pipeline_run.completed`` this process becomes the index link."""
+    from .workflow import chain
+
+    chain.arm()
     run_events = _PipelineRunEvents()
     try:
         rc = _main(
@@ -4382,7 +4388,7 @@ def main(
         run_events.finish(None, exc)
         raise
     run_events.finish(rc)
-    return rc
+    return chain.run_pending(rc)
 
 
 def _main(  # noqa: C901 - main function handles multiple command paths

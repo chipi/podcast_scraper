@@ -832,6 +832,20 @@ def run_index_cli(args: Namespace, logger: logging.Logger) -> int:
     if reindex_items and not _forget_named_items(Path(reindex_items), cfg, logger):
         return EXIT_INVALID_ARGS
 
+    from podcast_scraper.workflow import chain
+
+    if getattr(args, "with_clusters", False) and chain.armed():
+        # RFC-145 §2: the chain without its pipeline link. cli.main execs the index link, which
+        # exits with this verb's codes (5 a lock give-up, 6 a failed build); the derive link runs
+        # the themes and corpus_indexed with this Config's topic_cluster_threshold.
+        handoff = chain.start_index_cli_chain(
+            Path(output_dir),
+            config_dump=cfg.model_dump(mode="json"),
+            rebuild=bool(getattr(args, "rebuild", False)),
+        )
+        logger.info("index: chained (%s)", handoff.parent.name)
+        return EXIT_SUCCESS
+
     try:
         stats = index_corpus(
             output_dir,

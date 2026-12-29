@@ -153,11 +153,6 @@ def run_index_in_subprocess(
     return True
 
 
-#: ``cli index``'s codes, which a queued index job's ``error_reason`` is read from (RFC-145 §5).
-_CLI_INDEX_BUSY = 5
-_CLI_INDEX_FAILED = 6
-
-
 def _rebuildable(corpus_parent: str) -> str:
     return f"corpus is rebuildable via `python -m podcast_scraper.search.reindex {corpus_parent}`"
 
@@ -226,7 +221,7 @@ def run_chain_link(handoff: Path) -> int:
     data = chain.read_handoff(handoff)
     corpus = str(data["corpus_parent"])
     from_cli = data.get("origin") == chain.ORIGIN_INDEX_CLI
-    failed_rc = _CLI_INDEX_FAILED if from_cli else 1
+    failed_rc = chain.INDEX_CLI_FAILED if from_cli else 1
     cfg = config.Config.model_validate(chain.handoff_config(handoff))
     cfg = cfg.model_copy(update={"output_dir": corpus, "skip_auto_vector_index": False})
     changed = chain.handoff_changed_paths(handoff)
@@ -247,7 +242,7 @@ def run_chain_link(handoff: Path) -> int:
 
     fd = indexer.hold_index_write_lock(corpus)
     if fd is None:
-        return fail(_CLI_INDEX_BUSY if from_cli else 1, "IndexBusy")
+        return fail(chain.INDEX_CLI_BUSY if from_cli else 1, "IndexBusy")
     error_class = "IndexFailed"
     try:
         stats = indexer.index_corpus(

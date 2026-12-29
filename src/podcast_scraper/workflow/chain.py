@@ -37,6 +37,9 @@ LINK_DERIVE = "derive"
 #: Where the chain started: a pipeline run, or ``cli index --with-clusters`` (the queued index job).
 ORIGIN_PIPELINE = "pipeline"
 ORIGIN_INDEX_CLI = "index_cli"
+#: `cli index`'s codes for a lock give-up and a failed build, kept on that path (§5).
+INDEX_CLI_BUSY = 5
+INDEX_CLI_FAILED = 6
 
 #: The module each link runs as, with ``--chain <handoff>``.
 LINK_MODULES = {
@@ -291,6 +294,92 @@ def prune_old_chains(corpus_parent: Path, *, days: int = KEEP_FAILED_DAYS) -> in
         except OSError as exc:
             logger.warning("chain: could not prune %s: %s", directory, exc)
     return removed
+
+
+#: Set by ``cli.main``: only a process that will exec the next link may start a chain, so no
+#: other entry (a test, an in-process run) writes a handoff nothing would exec.
+_ARMED = False
+#: The handoff a finalize or ``cli index`` wrote in this process, for ``cli.main`` to exec.
+_PENDING: Optional[Path] = None
+
+
+def arm() -> None:
+    """``cli.main``'s call at its start: this process execs a chain a finalize starts."""
+    global _ARMED, _PENDING
+    _ARMED = True
+    _PENDING = None
+
+
+def armed() -> bool:
+    """A finalize starts a chain instead of indexing: the flag is on and ``cli.main`` armed it."""
+    return _ARMED and chain_enabled()
+
+
+def _reset_for_tests() -> None:
+    global _ARMED, _PENDING
+    _ARMED = False
+    _PENDING = None
+
+
+def start_pipeline_chain(corpus_parent: Path, *, config_dump: Dict[str, Any], delta: Any) -> Path:
+    """A finalize's start of a chain where it indexed before: prune old chain directories, write
+    the handoff, open the pipeline link's step (``cli.main`` closes it with the run's code), and
+    leave the handoff for ``cli.main`` to exec."""
+    global _PENDING
+    prune_old_chains(Path(corpus_parent))
+    handoff = new_chain(
+        Path(corpus_parent), config_dump=config_dump, delta=delta, origin=ORIGIN_PIPELINE
+    )
+    begin_step(handoff, LINK_PIPELINE)
+    _PENDING = handoff
+    return handoff
+
+
+def start_index_cli_chain(
+    corpus_parent: Path, *, config_dump: Dict[str, Any], rebuild: bool
+) -> Path:
+    """``cli index --with-clusters``'s start of a chain: the chain without its pipeline link."""
+    global _PENDING
+    prune_old_chains(Path(corpus_parent))
+    handoff = new_chain(
+        Path(corpus_parent),
+        config_dump=config_dump,
+        delta=None,
+        origin=ORIGIN_INDEX_CLI,
+        rebuild=rebuild,
+    )
+    _PENDING = handoff
+    return handoff
+
+
+def take_pending() -> Optional[Path]:
+    """The handoff this process wrote and has not exec'd, cleared."""
+    global _PENDING
+    handoff, _PENDING = _PENDING, None
+    return handoff
+
+
+def run_pending(rc: int) -> int:
+    """``cli.main``'s end, after ``pipeline_run.completed``: exec the index link when this
+    process started a chain, else return ``rc``. The pipeline link's step closes with ``rc``.
+
+    A lease kept alive here closes the index step as failed and ends the chain."""
+    handoff = take_pending()
+    if handoff is None:
+        return rc
+    from_cli = read_handoff(handoff).get("origin") == ORIGIN_INDEX_CLI
+    if not from_cli:
+        end_step(handoff, LINK_PIPELINE, status="succeeded" if rc == 0 else "failed", rc=int(rc))
+    try:
+        exec_next(handoff, LINK_INDEX)
+    except LeaseHeldAtExec as exc:
+        logger.error("chain: index link not started: %s", exc)
+        begin_step(handoff, LINK_INDEX)
+        end_step(handoff, LINK_INDEX, status="failed", rc=INDEX_CLI_FAILED if from_cli else 1)
+        link_completed(
+            handoff, LINK_INDEX, status="failed", duration_s=0.0, error_class=type(exc).__name__
+        )
+        return finish(handoff)
 
 
 def _kept_alive_leases() -> List[str]:

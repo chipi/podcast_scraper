@@ -842,6 +842,17 @@ def finalize_multi_feed_batch(
             "skip_auto_vector_index": False,
         }
     )
+    from podcast_scraper.workflow import chain
+
+    if chain.armed():
+        # RFC-145: the index, the themes, corpus_indexed and the manifest run in the chain's next
+        # two links, each a fresh process in this container; cli.main execs the first of them
+        # after the batch-end hooks and the run's own exit code.
+        handoff = chain.start_pipeline_chain(
+            Path(corpus_parent), config_dump=idx_cfg.model_dump(mode="json"), delta=corpus_delta
+        )
+        logger.info("Corpus index and derivations: chained (%s)", handoff.parent.name)
+        return summary_doc
     # This process waits for the index child in the same memory cgroup, holding what the run left:
     # give back what it freed first, and log what it still holds (batch 5 row 45).
     memory.release_before_child("corpus index")

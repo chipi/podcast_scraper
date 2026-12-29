@@ -867,6 +867,12 @@ class _InterimCheckpointManager:
         cluster_cfg = cfg.interim_topic_cluster_checkpoint_every_episodes
         self._index_interval = 25 if index_cfg is None else max(0, int(index_cfg))
         self._cluster_interval = 100 if cluster_cfg is None else max(0, int(cluster_cfg))
+        from podcast_scraper.workflow import chain
+
+        if chain.armed():
+            # RFC-145 Decision 3: a chained run indexes once, in its index link; a checkpoint's
+            # index child beside this process would be charged to the same memory limit.
+            self._index_interval = self._cluster_interval = 0
 
         if self._index_interval > 0:
             self._next_index_threshold = self._index_interval
@@ -1912,6 +1918,61 @@ def _finalize_ml_cleanup(
         logger.debug("Error during provider cleanup (non-fatal): %s", exc)
 
 
+def _index_and_derive_in_process(
+    cfg: config.Config,
+    _corpus_finalize_dir: str,
+    pipeline_metrics: Any,
+    _corpus_delta: Optional[Any],
+    _index_wanted: bool,
+) -> None:
+    """The one-feed finalize's index, themes, ``corpus_indexed`` and manifest, in this process:
+    every run without the nightly chain (RFC-145)."""
+    from podcast_scraper.search.indexer import maybe_index_corpus
+
+    # Incremental upsert (skips unchanged episodes) — NOT a full rebuild. Adding one
+    # episode stats the corpus and upserts only the new vectors.
+    _indexed = maybe_index_corpus(
+        _corpus_finalize_dir,
+        cfg,
+        backbone_changed_relpaths=(
+            _corpus_delta.changed_metadata_relpaths(Path(_corpus_finalize_dir))
+            if _corpus_delta is not None
+            else None
+        ),
+    )
+    # A multi-feed batch defers BOTH the index and the clusters to finalize_multi_feed_batch,
+    # which builds them at the corpus parent. maybe_index_corpus already honours that flag;
+    # without the same guard here every feed of a nightly warned that a run directory has no
+    # index (2026-10-02: once per feed), for a step that cannot apply there.
+    if getattr(cfg, "skip_auto_vector_index", False) is True:
+        logger.info("topic-clusters + ad signatures: deferred to the multi-feed batch finalize")
+    else:
+        _maybe_build_topic_clusters_after_index(
+            _corpus_finalize_dir,
+            pipeline_metrics,
+            threshold=getattr(cfg, "topic_cluster_threshold", None),
+            delta=_corpus_delta,
+        )
+        stage_hooks.corpus_derived(Path(_corpus_finalize_dir))
+        # As the multi-feed batch does after its index and clusters: what an owner derives
+        # from the index (Common's insight clusters and groupings publish), then the
+        # projections build. A single-feed run never fired it, so its groupings never
+        # reached the rows. Not when the index build did not complete (the hook's contract),
+        # and not when the run changed nothing: Common's insight-clusters rebuild re-embeds
+        # every insight on each call (840 s on snapshot-prod-20261124, ingestion 2026-11-27).
+        # A delta that could not be computed (None) is not known to be empty, so it fires.
+        if _indexed is True and not (_corpus_delta is not None and _corpus_delta.is_empty):
+            stage_hooks.corpus_indexed(Path(_corpus_finalize_dir))
+    # The batch's rule (finalize_multi_feed_batch): after a failed index the fingerprints stay,
+    # so the next run sees these episodes as changed and re-derives. Advancing them made its
+    # delta empty, and the themes skip-gate and the corpus_indexed skip above kept a stale
+    # output (RFC-145 §2). A run that wants no index has nothing derived from one to go stale.
+    if _corpus_delta is not None and (_indexed is True or not _index_wanted):
+        from podcast_scraper.corpus_delta import write_fingerprint_manifest
+
+        write_fingerprint_manifest(Path(_corpus_finalize_dir), _corpus_delta.fingerprints)
+
+
 def _finalize_pipeline(
     cfg: config.Config,
     saved: int,
@@ -1989,8 +2050,6 @@ def _finalize_pipeline(
     _batch_child = is_multi_feed_batch_child(cfg)
     _vidx_t0 = time.perf_counter()
     if getattr(cfg, "vector_search", True):
-        from podcast_scraper.search.indexer import maybe_index_corpus
-
         maybe_update_pipeline_status(
             cfg,
             effective_output_dir,
@@ -2019,49 +2078,25 @@ def _finalize_pipeline(
             if _batch_child
             else _compute_corpus_delta_safe(_corpus_finalize_dir, pipeline_metrics)
         )
-        # Incremental upsert (skips unchanged episodes) — NOT a full rebuild. Adding one
-        # episode stats the corpus and upserts only the new vectors.
-        _indexed = maybe_index_corpus(
-            _corpus_finalize_dir,
-            cfg,
-            backbone_changed_relpaths=(
-                _corpus_delta.changed_metadata_relpaths(Path(_corpus_finalize_dir))
-                if _corpus_delta is not None
-                else None
-            ),
-        )
-        # A multi-feed batch defers BOTH the index and the clusters to finalize_multi_feed_batch,
-        # which builds them at the corpus parent. maybe_index_corpus already honours that flag;
-        # without the same guard here every feed of a nightly warned that a run directory has no
-        # index (2026-10-02: once per feed), for a step that cannot apply there.
-        if getattr(cfg, "skip_auto_vector_index", False) is True:
-            logger.info("topic-clusters + ad signatures: deferred to the multi-feed batch finalize")
-        else:
-            _maybe_build_topic_clusters_after_index(
-                _corpus_finalize_dir,
-                pipeline_metrics,
-                threshold=getattr(cfg, "topic_cluster_threshold", None),
+        from podcast_scraper.workflow import chain
+
+        _index_wanted = getattr(cfg, "skip_auto_vector_index", False) is not True
+        if _index_wanted and chain.armed():
+            # RFC-145: the index, the themes, corpus_indexed and the manifest run in the chain's
+            # next two links; cli.main execs the first after this run's exit code. What reads
+            # segments, not the index, stays here.
+            stage_hooks.corpus_derived(Path(_corpus_finalize_dir))
+            _idx_cfg = cfg.model_copy(update={"output_dir": _corpus_finalize_dir})
+            _handoff = chain.start_pipeline_chain(
+                Path(_corpus_finalize_dir),
+                config_dump=_idx_cfg.model_dump(mode="json"),
                 delta=_corpus_delta,
             )
-            stage_hooks.corpus_derived(Path(_corpus_finalize_dir))
-            # As the multi-feed batch does after its index and clusters: what an owner derives
-            # from the index (Common's insight clusters and groupings publish), then the
-            # projections build. A single-feed run never fired it, so its groupings never
-            # reached the rows. Not when the index build did not complete (the hook's contract),
-            # and not when the run changed nothing: Common's insight-clusters rebuild re-embeds
-            # every insight on each call (840 s on snapshot-prod-20261124, ingestion 2026-11-27).
-            # A delta that could not be computed (None) is not known to be empty, so it fires.
-            if _indexed is True and not (_corpus_delta is not None and _corpus_delta.is_empty):
-                stage_hooks.corpus_indexed(Path(_corpus_finalize_dir))
-        # The batch's rule (finalize_multi_feed_batch): after a failed index the fingerprints stay,
-        # so the next run sees these episodes as changed and re-derives. Advancing them made its
-        # delta empty, and the themes skip-gate and the corpus_indexed skip above kept a stale
-        # output (RFC-145 §2). A run that wants no index has nothing derived from one to go stale.
-        _index_wanted = getattr(cfg, "skip_auto_vector_index", False) is not True
-        if _corpus_delta is not None and (_indexed is True or not _index_wanted):
-            from podcast_scraper.corpus_delta import write_fingerprint_manifest
-
-            write_fingerprint_manifest(Path(_corpus_finalize_dir), _corpus_delta.fingerprints)
+            logger.info("Corpus index and derivations: chained (%s)", _handoff.parent.name)
+        else:
+            _index_and_derive_in_process(
+                cfg, _corpus_finalize_dir, pipeline_metrics, _corpus_delta, _index_wanted
+            )
     pipeline_metrics.vector_index_seconds = round(time.perf_counter() - _vidx_t0, 4)
     if metrics_path:
         try:
