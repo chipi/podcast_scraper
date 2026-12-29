@@ -20,6 +20,8 @@
   - [RFC-141](RFC-141-non-text-content-types.md): the dataset registry this RFC builds and extends
   - [RFC-146](RFC-146-identity-from-several-feeders.md): identifiers and reviewed joins
   - [RFC-139](RFC-139-every-entity-every-source.md): one entity model
+  - [RFC-149](RFC-149-knowledge-packs-and-answer-keys.md): which links are collected, from where, and how
+    they are measured
 
 ## Abstract
 
@@ -171,46 +173,10 @@ required, and a one-line meaning.
 kinds, and the stored edges of ADR-183 as link types. They describe what exists. Nothing is stored
 differently because of it, and a test holds the declared list equal to the graph engine's edge list.
 
-**The base is generic, a use case selects.** Decided by the operator, 2026-12-30: the platform describes more
-than any one product needs. So there are two layers, and only the first is stored.
-
-| Layer | Holds | Example |
-| --- | --- | --- |
-| Base | what a source states, between any kinds of things | a hospital depends on a power station; a company on a supplier, a manager, a customer or its brand; an attack technique on a weakness |
-| Use case | which kinds, links and questions one product or view looks at | "what stops if this factory stops": only `depends_on` that ends at a supplier, place, route or system |
-
-- **A use case never narrows a definition.** What does not interest one product is left out when it reads,
-  never when the text is read. Another product may need it.
-- **A need of one product becomes a kind,** declared by its module, not an exception in a base link.
-- **A thing without a kind is still a thing.** A dependence on something nobody has declared a kind for is
-  stored with an empty kind, so that it can be found and classed later.
-
-**The base links read from text,** to be declared with the first stage that writes them. The test asks about
-two things, A and B, of any kind:
-
-| Link | The source says | It is not |
-| --- | --- | --- |
-| `depends_on` | A relies on B, or trouble with B would harm A | use alone; a higher price alone; B relying on A |
-| `uses` | A uses B, with no word on what its loss would do | a plan to use it; being joined to it |
-| `connected_to` | A and B are joined, physically or technically, with no word on use | use or reliance |
-
-`depends_on` carries two optional attributes, only when the source states them:
-
-- `replaceable`: `no`, `hard`, `with_effort` or `easily`;
-- `impact`: what the source says happens if B stops, in its own words.
-
-**Where the wording comes from.** It is not our own invention. The EU's Digital Operational Resilience Act
-(Regulation 2022/2554, Article 3(22)) calls a function critical when its disruption "would materially impair"
-the entity. The register its supervisors drafted asks how substitutable a provider is, in four steps, and what
-the impact of discontinuing it is. The rules differ from the base in one way: they cover financial firms and
-their technology providers, and the base covers any two things. The US rules for annual reports (Regulation
-S-K, Item 101) list raw materials, customers, employees and trademarks as separate subjects. In the base that
-is a difference of kind, not of link.
-
-**What a first test showed.** Thirty passages of annual reports, four readers, all of them AI agents. Three
-of the readers differed from each other on 1 to 5 passages, and from the fourth on 8 to 10. Seven of the 11
-disputed passages turned on whether a brand, the staff, the company's own equipment or its customers count as
-B. In the base they do. These definitions are to be tested on new passages before anything is extracted.
+**The base is generic, a use case selects** (operator, 2026-12-30). The base stores what a source states,
+between any kinds of things; a product chooses what it reads and narrows no definition.
+[RFC-149](RFC-149-knowledge-packs-and-answer-keys.md) holds the base links, their definitions and how they are
+tested. A link may end in a thing without a kind; the graph leaves such a link out by default.
 
 **One source of truth.** The page on types in the documentation is generated from the registry, and a
 test fails when it is stale. Extraction prompts take definitions from the registry when a later stage
@@ -523,13 +489,14 @@ Decided by the operator, 2026-12-29. On screen a stated link or a stated identit
 Studio checks and manages all of them; its look is for a UXS.
 
 - **Each fact is one line:** from, link, to; its proof (the quote with its document and date, or the
-  dataset with version and licence); its state (shown, hidden, unsure, decided by a person).
+  dataset with version and licence); what checked it, and by whom; and whether it is shown. The word says
+  "this source says so", never "this is true".
 - **It opens on what needs a person:** datasets at `to_verify`, quotes the check refused or was unsure of,
   kinds that disagree, pending links, names that may be one company, held joins. Each is a query over rows,
   never a line in a log.
 - **What one can do:** mark wrong, confirm, undo, add with a reason, approve or hide a whole dataset. Each
   goes through the functions the commands use, asks for a reason and needs an admin.
-- **A confirmed fact with no source left is not shown,** and the page says why.
+- **A fact marked right with no source left is not shown,** and the page says why.
 - **From the graph and the rail,** a fact opens there and can be marked wrong.
 - **Added facts** go to one dataset per deployment, made on the first one. Its releases are the edits.
 

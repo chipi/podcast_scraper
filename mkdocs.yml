@@ -403,6 +403,7 @@ nav:
       - RFC-141 Non-Text Content Types: rfc/RFC-141-non-text-content-types.md
       - RFC-146 Identity from Several Feeders: rfc/RFC-146-identity-from-several-feeders.md
       - RFC-148 Typed Things and Stored Links: rfc/RFC-148-typed-things-and-stored-links.md
+      - RFC-149 Knowledge Packs and Answer Keys: rfc/RFC-149-knowledge-packs-and-answer-keys.md
       - RFC Template: rfc/RFC_TEMPLATE.md
   - API:
       - API Overview: api/index.md

@@ -1,0 +1,274 @@
+# RFC-149: Knowledge packs, their sources and their answer keys
+
+- **Status**: Draft
+- **Date**: 2026-12-30
+- **Authors**: Marko Dragoljevic
+- **Stakeholders**: the operator (decides the words, the pass marks and each pack); database (reads any
+  new table: none is proposed); public (the code)
+- **Related ADRs**:
+  - [ADR-156](../adr/ADR-156-topics-come-only-from-the-extractor.md),
+    [ADR-190](../adr/ADR-190-a-content-type-declares-its-documents.md)
+- **Related RFCs**:
+  - [RFC-148](RFC-148-typed-things-and-stored-links.md): stores and serves things, links and their proof;
+    this RFC says how they are chosen, found and measured
+  - [RFC-141](RFC-141-non-text-content-types.md): datasets, their licence and what may be shown
+  - [RFC-146](RFC-146-identity-from-several-feeders.md): when two names are one thing
+
+## Abstract
+
+- **What:** one repeatable way to add an area of knowledge to the platform (a **pack**), to choose where
+  its facts come from, and to measure how good they are.
+- **Why:** RFC-148 can store any link between any two things. It does not say which to collect, from where,
+  or how anyone would know that they are right. Without a common method each product invents its own.
+- **How:** a generic set of links that every pack shares; a manifest that names what a pack is made of; an
+  order of sources; and an answer key per way of finding links, with pass marks set before the run.
+
+**Built so far:** nothing of this RFC. The security vocabulary and its ten datasets (RFC-148) have the shape
+of a pack without a manifest or an answer key.
+
+## Terms
+
+| Word | Meaning |
+| --- | --- |
+| **Fact** | on screen, one link between two things, or "these two names are one thing", with everything said about it. It means "this source says so", never "this is true" |
+| **Proof** | what a fact rests on: the sentence and its document, or the dataset and its release |
+| **Pack** | an area of knowledge that can be added and removed: its words, sources, ways of finding links and answer keys |
+| **Use case** | a question a product or a view asks. It reads from any number of packs and stores nothing |
+| **Answer key** | passages with labels agreed beforehand, to measure one way of finding links. It is not in the corpus and says nothing about the world |
+
+A pack was first called a slice. In the code a slice is a piece of the graph (`graph-slice/1`), so the word
+is taken.
+
+## Problem statement
+
+1. **Two layers were mixed.** The first definitions of `depends_on` left out a company's staff, customers
+   and brand, because one product had no use for them. Another product would.
+2. **The definitions were not clear enough to label.** Thirty passages from annual reports, four AI readers.
+   Three of them, of one model family, differed from each other on 1 to 5 passages, and from the fourth on 8
+   to 10. Seven of the 11 disputed passages turned on what may be depended on. A person who is not a
+   specialist found the labelling hard, because the guide was written in the words of the design.
+3. **Finding links with a model fails in ways a single score hides.** The label can be wrong, the quote can be
+   missing from the text, or it can be there and not support the label. Early trials showed all three, and
+   that picking from a list of known things is steadier than naming freely.
+4. **No published answer key fits.** A search on 2026-12-29 found no public data, labelled by people, that
+   separates depending on a thing from using it.
+
+**Use cases:**
+
+1. **Security:** which products have this weakness, and who attacks it?
+2. **Investing:** which companies are hit if this factory stops?
+3. **Health, energy, transport and others:** their own questions over the same links.
+
+## Goals
+
+| # | Goal | Accepted when |
+| --- | --- | --- |
+| G1 | One set of base links serves every pack | the same definitions pass their test on passages from at least six areas |
+| G2 | A pack can be added and removed as one | removing it leaves no undeclared type, and nothing of it is served |
+| G3 | Quality is measured before anything is shown | no way of finding links writes to a served corpus without a passed answer key on record |
+| G4 | A source is chosen by the same questions each time | every dataset and document source of a pack has a filled-in source record |
+| G5 | A person who is no specialist can settle a dispute | the question they get is one sentence, about one passage, with yes, no and "can't tell" |
+
+## Non-goals
+
+- **No new state for how true a fact is.** See "Three questions, not one scale".
+- **No storage or serving rules:** they are RFC-148's, with the page for facts (its section 9).
+- **No inferred links,** and no rule that walks a chain.
+- **No choice of the next pack.** That is a plan, not a design.
+
+## Design
+
+### 1. The base is generic, a use case selects
+
+Decided by the operator, 2026-12-30.
+
+- The base stores what a source states, between any kinds of things.
+- A use case chooses kinds, links and questions when it reads. It never narrows a definition: what one
+  product does not need, another may.
+- What one product needs becomes a kind, declared by its pack, not an exception in a base link.
+
+### 2. The base links
+
+The test is about two things, A and B, of any kind.
+
+| Link | The source says | It is not | Example | Counter-example |
+| --- | --- | --- | --- | --- |
+| `depends_on` | A relies on B, or trouble with B would harm A | use alone; a higher price alone; B relying on A | "If our flour mill stopped delivering, we could not bake" | "Many cafés rely on our bread" |
+| `uses` | A uses B, with no word on what its loss would do | a plan to use it; being joined to it | "We plan our shifts with a scheduling app" | "We may use air freight" |
+| `connected_to` | A and B are joined, physically or technically, with no word on use | use or reliance; an agreement on paper | "The terminal has a connection to the pipeline" | "We ship through the pipeline" |
+
+The examples are made up, to teach the difference. The registry asks for real ones with their source, and
+the first run provides them. No reader chose `connected_to` in the first thirty passages, so it stays only if
+a real source needs it.
+
+`depends_on` has two optional attributes, filled only when the source says so: `replaceable` (`no`, `hard`,
+`with_effort`, `easily`) and `impact`, the source's own words on what happens if B stops.
+
+**Where the wording comes from.** The EU's Digital Operational Resilience Act (Regulation 2022/2554, Article
+3(22)) calls a function critical when its disruption "would materially impair" the entity. The register its
+supervisors drafted asks how substitutable a provider is, in four steps, and what the impact of discontinuing
+it is. The act covers financial firms and their technology providers; the base covers any two things. The US
+rules for annual reports (Regulation S-K, Item 101) list raw materials, customers, employees and trademarks as
+separate subjects. In the base that is a difference of kind, not of link.
+
+**A publisher's word is not a base link.** `security.uses` is what a catalogue says about an attacker and a
+technique. The base `uses` is read from a text. A view names the one it means.
+
+**A B without a kind.** A text can name something no pack has a kind for: "our reputation". The link is
+stored with an empty kind. It joins nothing until someone declares the kind, so:
+
+- the graph leaves it out by default, and the page for facts shows the number, not the rows;
+- each run reports the share of links with such an end. Over a third means that the words of the pack are
+  not ready.
+
+### 3. Three questions, not one scale
+
+It is tempting to rank facts: published, stated, confirmed. That mixes three questions, and a catalogue can be
+wrong while a sentence is right. RFC-148 already keeps the answers apart, and the screen shows them apart:
+
+| Question | Stored as (RFC-148) | On screen |
+| --- | --- | --- |
+| Where does it come from? | origin | "from CISA's list of 29 December", "from this sentence" |
+| What checked it? | the quote's verdict; a person's decision | "checked by the quote test", "checked by Ana on 3 January", "not checked" |
+| May it be shown? | the dataset's or item's rule | shown, hidden, needs a look |
+
+The words "true", "proven" and "confirmed" are not used.
+
+### 4. A pack
+
+A pack bundles what already exists. It adds a manifest and no table.
+
+```python
+@dataclass(frozen=True)
+class Pack:
+    name: str                        # "security"
+    question: str                    # what it helps to answer, in one sentence
+    thing_types: tuple[str, ...]     # names from the registry
+    link_types: tuple[str, ...]      # its own, and the base links it fills
+    datasets: tuple[str, ...]        # provider/dataset, each with a source record
+    finders: tuple[str, ...]         # the stages that read links from text
+    answer_keys: tuple[str, ...]     # one per finder
+```
+
+- A module declares it as it declares its types. The registry refuses a manifest that names something absent.
+- `podcast_scraper knowledge packs` lists each with its datasets, what is shown and its last score.
+- Removing a pack hides its datasets first; its rows go by RFC-148's removal command, once that exists.
+
+**Adding one, step by step:** write the question; reuse the base words and add the fewest kinds; choose the
+sources; make the answer key and set its pass marks; load and score in development; show it to the operator;
+only then a served corpus, by the [corpus change method](../guides/CORPUS_CHANGE_METHOD.md).
+
+### 5. Choosing sources
+
+**The order:**
+
+1. **An official or open list.** Nobody has to guess. Each new format needs a reader.
+2. **The structured parts of documents already held,** such as tables and named fields of a filing.
+3. **The text of those documents.** The finder picks from known things before it names a new one, and gives
+   the sentence.
+4. **A person,** who adds a fact with a reason.
+
+**The source record,** one per source, kept beside the reader:
+
+| Question | Why |
+| --- | --- |
+| Who publishes it, and are they the authority or a copy? | a copy is dropped when the original can be had |
+| What does the licence allow: storing, showing, commercial use? | decides `show`; unclear means hidden |
+| Does each thing have a key that lasts? | without one it cannot be loaded (RFC-148) |
+| How often does it change, and does it say what it withdrew? | sets how often it is loaded |
+| How does it correct a mistake, and can we report one? | a wrong fact is fixed at its source |
+| When was each release public? | needed to ask what was known on a day |
+| What does it leave out? | shown with the pack, so that silence is not read as "no" |
+
+### 6. The answer key
+
+An answer key measures one finder on one kind of text. A definition is tested first, a finder second.
+
+**The label guide** asks plain questions about one passage, and the label follows from the answers:
+
+1. Does the text name a particular thing, B, that A relies on or uses?
+2. Does it say that A relies on B, or that trouble with B would hurt A?
+3. If not, does it say that A uses B now?
+
+**Who labels:**
+
+- At least three independent readers from **two model families**. Readers of one family share their mistakes,
+  so their agreement proves little.
+- A person labels ten passages first, blind, before seeing any other answer.
+- After that a person sees only disputes, as a yes-or-no question.
+- A pack whose passages need special knowledge names a specialist. Without one, its score is marked
+  "not checked by a specialist".
+
+**Two sizes, two purposes:**
+
+| Set | Size | What it can tell |
+| --- | --- | --- |
+| Test of the words | 36 passages from six areas, at least a third with no link | whether readers understand the definitions. It is no grade: at 80% right, 30 examples leave about 14 points of doubt either way |
+| Grade of a finder | 100 found links, drawn at random, and 100 passages read in full | about 8 points either way for the found links; and what was missed |
+
+**What is measured,** each as a count:
+
+| Measure | Question |
+| --- | --- |
+| Agreement | do the readers agree: the plain share, and corrected for chance (kappa) |
+| Right label and direction | is it this link, and does it run this way? |
+| Quote in the text | word for word, checked by code |
+| Quote supports it | does the sentence say this? |
+| Right thing | is each end the thing it was joined to? A wrong join is counted on its own |
+| Missed | links in the passages that the finder did not find |
+| False alarm | links found where the passage has none |
+
+**Pass marks, proposed.** They are fixed before a run and not moved after it.
+
+| Mark | Words | Finder |
+| --- | --- | --- |
+| Readers disagree on | at most one passage in five, in each area | |
+| The person disagrees with the majority of readers on | at most 2 of 10 | |
+| Links right | | at least 80 of 100, or that link type is dropped |
+| Quotes not in the text | | none stored; the share refused is reported |
+| Wrong joins | | at most 2 of 100 |
+| Missed | | reported; no mark until there is a first number |
+
+A finder cannot be more certain than its readers: where they agree on 80%, a score of 90% means little.
+
+**Keeping it honest:**
+
+- Passages of an answer key are never used to write a prompt or a definition. Once used, they retire.
+- What people mark on the page for facts is a **separate list**. People see mostly doubtful facts, so it is
+  not a fair sample. It shows which mistakes repeat, and a new answer key then covers them.
+- Every score is stored with the key's version, the finder's version and the date.
+
+## Alternatives considered
+
+- **A level per fact (published, stated, confirmed).** Rejected: section 3.
+- **Narrow definitions per product.** Rejected by the operator: each product would need its own reading of
+  the same text.
+- **Using existing labelled data.** REFinD (annual reports) has no such link and forbids commercial use. The
+  AI supply chain relationships data has a one-sided dependency, but was labelled by a model, with 50 rows
+  checked by people, and forbids commercial use. SC-RED was derived from Wikidata and Wikipedia. FIRE may be
+  reused, and its published rules name no such link.
+- **A table for packs.** Rejected for now: a manifest in code lists and removes them, as content types do.
+
+## Rollout
+
+1. Test the base words on 36 new passages from six areas.
+2. Fix the words, and declare the base links in the registry with real examples.
+3. Add the manifest, and write the security pack's as the first.
+4. The second pack brings the first finder and its answer key.
+
+**Signs that the approach fails:** after two rounds the readers still disagree on more than one passage in
+five; over a third of links end in a thing without a kind; more than a third of quotes are refused; or a plain
+word search answers the pack's question as well.
+
+## Open questions
+
+1. **The pass marks** in section 6 are proposals for the operator.
+2. **Is one supported sentence enough** to show a link, or do some links need two? Shared with RFC-148.
+3. **Which second model family** labels, where it runs and what it costs.
+4. **Specialists:** who checks a pack in health or energy?
+
+## Not covered
+
+Which model finds links, how long documents are cut into passages, and how a name in a text is matched to a
+known thing. The search for existing data covered public sources in English only. The final text of the EU
+register was not read, only its supervisors' published draft.
