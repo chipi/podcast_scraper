@@ -1,0 +1,279 @@
+"""The nightly as a chain of processes (RFC-145): pipeline, then index, then derive.
+
+Each link replaces itself with the next (``os.execv``), in the same container and memory limit, so
+only one link's memory is ever charged. This module is what the links share: the handoff directory
+(``<corpus>/.podcast_scraper/chain/<chain_id>/``) that carries what the next link needs and every
+link's step, the chain's one exit code, and :func:`exec_next`. Every file is written to a temporary
+name and renamed. Off unless ``PODCAST_NIGHTLY_CHAIN`` is set: then every path keeps its old shape.
+"""
+
+from __future__ import annotations
+
+import atexit
+import json
+import logging
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, NoReturn, Optional
+
+logger = logging.getLogger(__name__)
+
+CHAIN_ENV = "PODCAST_NIGHTLY_CHAIN"
+SCHEMA = 1
+
+LINK_PIPELINE = "pipeline"
+LINK_INDEX = "index"
+LINK_DERIVE = "derive"
+
+#: Where the chain started: a pipeline run, or ``cli index --with-clusters`` (the queued index job).
+ORIGIN_PIPELINE = "pipeline"
+ORIGIN_INDEX_CLI = "index_cli"
+
+#: The module each link runs as, with ``--chain <handoff>``.
+LINK_MODULES = {
+    LINK_INDEX: "podcast_scraper.search.reindex",
+    LINK_DERIVE: "podcast_scraper.workflow.derive",
+}
+
+#: A chain directory is kept this long after a failed chain, for diagnosis.
+KEEP_FAILED_DAYS = 7
+
+_HANDOFF = "handoff.json"
+_CONFIG = "config.json"
+_CHANGED = "changed.json"
+_FINGERPRINTS = "fingerprints.json"
+#: ``leases.kept_alive`` names its heartbeat thread ``lease-heartbeat-<holder>``.
+_LEASE_THREAD_PREFIX = "lease-heartbeat-"
+
+
+class HandoffError(RuntimeError):
+    """The handoff is missing, unreadable or of another schema: the link cannot run."""
+
+
+class LeaseHeldAtExec(RuntimeError):
+    """A database lease is kept alive in this process; its heartbeat would die at the exec and the
+    lease would stay taken until its time to live ran out."""
+
+
+def chain_enabled() -> bool:
+    """``PODCAST_NIGHTLY_CHAIN`` is on (``1``, ``true``, ``yes``, ``on``)."""
+    return os.environ.get(CHAIN_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def chain_root(corpus_parent: Path) -> Path:
+    """The directory that holds every chain directory of ``corpus_parent``."""
+    return Path(corpus_parent) / ".podcast_scraper" / "chain"
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _write_json(path: Path, data: Any) -> None:
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, sort_keys=True)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def _read_json(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise HandoffError(f"chain: cannot read {path}: {exc}") from exc
+
+
+def new_chain(
+    corpus_parent: Path,
+    *,
+    config_dump: Dict[str, Any],
+    delta: Any,
+    origin: str,
+    rebuild: bool = False,
+) -> Path:
+    """Write a new chain directory for ``corpus_parent`` and return its handoff's path.
+
+    ``config_dump`` is the index ``Config``'s ``model_dump(mode="json")``. ``delta`` is the run's
+    ``CorpusDelta``, or None when it could not be computed (the index then runs unscoped, and the
+    themes' empty-delta skip does not apply)."""
+    chain_id = f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:6]}"
+    directory = chain_root(corpus_parent) / chain_id
+    directory.mkdir(parents=True)
+    _write_json(directory / _CONFIG, config_dump)
+    corpus_delta: Dict[str, Any] = {"computed": False, "is_empty": False, "summary": None}
+    if delta is not None:
+        _write_json(directory / _CHANGED, delta.changed_metadata_relpaths(Path(corpus_parent)))
+        _write_json(directory / _FINGERPRINTS, dict(delta.fingerprints))
+        corpus_delta = {
+            "computed": True,
+            "is_empty": bool(delta.is_empty),
+            "summary": delta.summary(),
+            "changed_metadata_relpaths": _CHANGED,
+            "fingerprints": _FINGERPRINTS,
+        }
+    handoff = directory / _HANDOFF
+    _write_json(
+        handoff,
+        {
+            "schema": SCHEMA,
+            "chain_id": chain_id,
+            "origin": origin,
+            "corpus_parent": str(corpus_parent),
+            "config_json": _CONFIG,
+            "rebuild": bool(rebuild),
+            "corpus_delta": corpus_delta,
+            "index_lock_fd": None,
+            "steps": [],
+            "next": LINK_INDEX,
+        },
+    )
+    return handoff
+
+
+def read_handoff(handoff: Path) -> Dict[str, Any]:
+    """The handoff, or :class:`HandoffError`."""
+    data = _read_json(Path(handoff))
+    if not isinstance(data, dict) or data.get("schema") != SCHEMA:
+        raise HandoffError(f"chain: {handoff} is not a schema {SCHEMA} handoff")
+    return data
+
+
+def _update(handoff: Path, **fields: Any) -> Dict[str, Any]:
+    data = read_handoff(handoff)
+    data.update(fields)
+    _write_json(Path(handoff), data)
+    return data
+
+
+def handoff_config(handoff: Path) -> Dict[str, Any]:
+    """The index ``Config`` dump the chain was started with."""
+    data = read_handoff(handoff)
+    loaded = _read_json(Path(handoff).parent / str(data["config_json"]))
+    if not isinstance(loaded, dict):
+        raise HandoffError(f"chain: {handoff}'s config is not an object")
+    return loaded
+
+
+def handoff_changed_paths(handoff: Path) -> Optional[List[str]]:
+    """The metadata paths the delta marked changed, or None without a delta."""
+    delta = read_handoff(handoff)["corpus_delta"]
+    if not delta.get("computed"):
+        return None
+    return [str(p) for p in _read_json(Path(handoff).parent / delta["changed_metadata_relpaths"])]
+
+
+def handoff_fingerprints(handoff: Path) -> Optional[Dict[str, str]]:
+    """The fingerprints the manifest advances to, or None without a delta."""
+    delta = read_handoff(handoff)["corpus_delta"]
+    if not delta.get("computed"):
+        return None
+    loaded = _read_json(Path(handoff).parent / delta["fingerprints"])
+    return {str(k): str(v) for k, v in dict(loaded).items()}
+
+
+def begin_step(handoff: Path, link: str) -> None:
+    """Open ``link``'s step as ``running``: a link that dies leaves it so, naming the link."""
+    data = read_handoff(handoff)
+    data["steps"].append(
+        {"link": link, "status": "running", "rc": None, "started_at": _now(), "ended_at": None}
+    )
+    _write_json(Path(handoff), data)
+
+
+def end_step(handoff: Path, link: str, *, status: str, rc: int) -> None:
+    """Close ``link``'s open step with its status (``succeeded`` or ``failed``) and code."""
+    data = read_handoff(handoff)
+    for step in reversed(data["steps"]):
+        if step["link"] == link and step["ended_at"] is None:
+            step.update(status=status, rc=int(rc), ended_at=_now())
+            break
+    else:
+        raise HandoffError(f"chain: {handoff} has no open {link} step")
+    _write_json(Path(handoff), data)
+
+
+def _step(data: Dict[str, Any], link: str) -> Optional[Dict[str, Any]]:
+    found = [s for s in data.get("steps", []) if s.get("link") == link]
+    return found[-1] if found else None
+
+
+def chain_exit_code(data: Dict[str, Any]) -> int:
+    """The chain's one exit code (RFC-145 §5), computed by the last link that runs.
+
+    From ``cli index``: the index's own code (5 a lock give-up, 6 a failed build), which the job
+    row's ``error_reason`` is read from. From a pipeline run: 1 when the pipeline link returned
+    non-zero or the index failed, else 0. A failed derivation never changes it (Decision 2)."""
+    index = _step(data, LINK_INDEX)
+    index_rc = int(index["rc"]) if index and index.get("rc") is not None else 1
+    if data.get("origin") == ORIGIN_INDEX_CLI:
+        return index_rc
+    pipeline = _step(data, LINK_PIPELINE)
+    pipeline_rc = int(pipeline["rc"]) if pipeline and pipeline.get("rc") is not None else 0
+    return 1 if pipeline_rc != 0 or index_rc != 0 else 0
+
+
+def finish(handoff: Path) -> int:
+    """End the chain: remove its directory when every step succeeded; return the exit code."""
+    data = read_handoff(handoff)
+    code = chain_exit_code(data)
+    if all(s.get("status") == "succeeded" for s in data["steps"]):
+        shutil.rmtree(Path(handoff).parent, ignore_errors=True)
+    return code
+
+
+def prune_old_chains(corpus_parent: Path, *, days: int = KEEP_FAILED_DAYS) -> int:
+    """Remove chain directories older than ``days`` (the pipeline link's start); return how many."""
+    root = chain_root(corpus_parent)
+    if not root.is_dir():
+        return 0
+    cutoff = time.time() - days * 86400
+    removed = 0
+    for directory in root.iterdir():
+        try:
+            if directory.is_dir() and directory.stat().st_mtime < cutoff:
+                shutil.rmtree(directory)
+                removed += 1
+        except OSError as exc:
+            logger.warning("chain: could not prune %s: %s", directory, exc)
+    return removed
+
+
+def _kept_alive_leases() -> List[str]:
+    return [
+        t.name[len(_LEASE_THREAD_PREFIX) :]
+        for t in threading.enumerate()
+        if t.is_alive() and t.name.startswith(_LEASE_THREAD_PREFIX)
+    ]
+
+
+def exec_next(handoff: Path, link: str) -> NoReturn:
+    """Replace this process with ``link``: ``python -m <module> --chain <handoff>``.
+
+    Refuses (:class:`LeaseHeldAtExec`) while a database lease is kept alive here. Then it runs the
+    ``atexit`` handlers (logging, the error reporter's flush, the trace exporter), flushes standard
+    output and error, and execs. The process id, the container, its memory cgroup and the open
+    standard streams carry over; other threads and non-inheritable descriptors do not."""
+    held = _kept_alive_leases()
+    if held:
+        raise LeaseHeldAtExec(f"chain: leases kept alive at the exec to {link}: {', '.join(held)}")
+    _update(handoff, next=link)
+    argv = [sys.executable, "-m", LINK_MODULES[link], "--chain", str(handoff)]
+    logger.info("chain: exec %s", " ".join(argv[1:]))
+    atexit._run_exitfuncs()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os.execv(sys.executable, argv)
+    raise AssertionError("os.execv returned")  # pragma: no cover

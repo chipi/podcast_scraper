@@ -349,6 +349,11 @@ ALLOWED_BY_CATEGORY: Dict[str, Dict[Tuple[str, str], str]] = {
             "default `<corpus>/summary_repair_worklist.txt`) and `<destination>.terminal`; "
             "no src caller, and the text is ids and a header, not a transcript."
         ),
+        ("workflow/chain.py", "_write_json"): (
+            "writes only handoff.json, config.json, changed.json and fingerprints.json under "
+            "`<corpus>/.podcast_scraper/chain/<id>/` through a mkstemp temp and os.replace; "
+            "never a transcript variant (RFC-145's handoff; the operator's go, 2026-12-29)."
+        ),
         ("workflow/corpus_operations.py", "write_corpus_manifest"): (
             "writes `<corpus parent>/corpus_manifest.json` (CORPUS_MANIFEST_FILE); a "
             "constant name."
