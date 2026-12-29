@@ -301,8 +301,10 @@ whole link (themes, canonical insights, insight clusters) peaked at **2,043 anon
 the insight-cluster payload, with the same 6,455 clusters and 159,270 singletons as built. That is
 517 MiB under the limit, on a copy smaller than production (Not covered).
 
-The scorer's batch size is this repository's, and is 16 since `8f45a3141`; the other two are the
-extension's. None changes this RFC's design; they are the condition for turning the chain on.
+The scorer's batch size is this repository's: 16 since `8f45a3141`, then 8 (Eval, 2026-12-29: on
+the 1,024 longest texts `predict` peaked at 2,697 MiB at 16 and 2,074 at 8, and 8 and 16 scored
+exactly what 64 did). The other two are the extension's. None changes this RFC's design; they are
+the condition for turning the chain on.
 
 ## Rollout
 

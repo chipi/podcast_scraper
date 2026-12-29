@@ -1,10 +1,10 @@
-"""Batch 5 row 50: 16 pairs a batch scores what 64 did, on the real model (opt-in).
+"""Batch 5 row 50: 8 and 16 pairs a batch score what 64 did, on the real model (opt-in).
 
 A batch pads every pair to the longest in it, so a smaller batch changes the padding each pair
 sees, and with it the float sums in the attention. The softmax probabilities may then differ in
 the last digits, never in what a threshold decides. ``TOLERANCE`` bounds the per-probability
 difference. Ingestion's canonical build at 16 gave a byte-identical payload, so this bound is
-looser than what production showed.
+looser than what production showed, and Eval's 2,048-text check at 8 and 16 differed by 0.0.
 
 Marked ``ml_models`` like ``test_deberta_real_model_optin.py``; NOT run in CI:
 
@@ -67,16 +67,20 @@ def _scores(scorer: Any, pairs: List[Tuple[str, str]]) -> List[Tuple[float, floa
     return [(s.contradiction, s.entailment, s.neutral) for s in out]
 
 
-def test_16_a_batch_scores_what_64_did(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("batch_size", [8, 16])
+def test_a_smaller_batch_scores_what_64_did(
+    monkeypatch: pytest.MonkeyPatch, batch_size: int
+) -> None:
     _require_cached_model()
     from podcast_scraper.enrichment.scorers import nli
 
     pairs = _pairs()
     assert len(pairs) > 64, "the fixture must span more than one 64-pair batch"
     scorer = nli.DeBERTaNliScorer()
-    at_16 = _scores(scorer, pairs)
+    monkeypatch.setattr(nli, "NLI_PREDICT_BATCH_SIZE", batch_size)
+    smaller = _scores(scorer, pairs)
     monkeypatch.setattr(nli, "NLI_PREDICT_BATCH_SIZE", 64)
     at_64 = _scores(scorer, pairs)
-    worst = max(abs(a - b) for x, y in zip(at_16, at_64) for a, b in zip(x, y))
-    print(f"max |p16 - p64| over {len(pairs)} pairs x 3 = {worst:.3e}")
+    worst = max(abs(a - b) for x, y in zip(smaller, at_64) for a, b in zip(x, y))
+    print(f"max |p{batch_size} - p64| over {len(pairs)} pairs x 3 = {worst:.3e}")
     assert worst <= TOLERANCE

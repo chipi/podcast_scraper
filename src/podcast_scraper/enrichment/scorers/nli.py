@@ -31,10 +31,12 @@ from typing import Any
 
 from podcast_scraper.enrichment.scorers.protocol import NliScore
 
-#: Pairs per forward pass in ``score_batch``. 16, not 64: the extension's canonical build peaked
-#: at 1,392 MiB instead of 2,077 and ran 455 s instead of 502, with a byte-identical payload
-#: (batch 5 row 50, ing39), which the nightly chain's derive link needs to fit 2,560 MiB.
-NLI_PREDICT_BATCH_SIZE = 16
+#: Pairs per forward pass in ``score_batch``, which the nightly chain's derive link needs to fit
+#: 2,560 MiB. At 16 the extension's canonical build peaked at 1,392 MiB instead of 2,077 (64) with a
+#: byte-identical payload (batch 5 row 50, ing39). 8, not 16: on the 1,024 longest texts of pub0096
+#: ``predict`` peaked at 2,697 MiB at 16 and 2,074 at 8, and 8 was faster; 8 and 16 scored exactly
+#: what 64 did on those plus 1,024 random texts, with no label or gate flip (Eval, 2026-12-29).
+NLI_PREDICT_BATCH_SIZE = 8
 
 
 @dataclass
