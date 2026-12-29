@@ -36,5 +36,7 @@ def test_reconciliation_is_safe_on_real_fixture() -> None:
     # Reconciliation must never crash or empty a real corpus; node count is stable
     # (this fixture has no network-feed unnamed-host pattern to merge).
     plain = build_corpus_graph(_repo_fixture(), derive_speaker_links=True)
-    reconciled = build_corpus_graph(_repo_fixture(), derive_speaker_links=True, reconcile_hosts=True)
+    reconciled = build_corpus_graph(
+        _repo_fixture(), derive_speaker_links=True, reconcile_hosts=True
+    )
     assert len(reconciled) == len(plain)  # nothing to merge here → identical

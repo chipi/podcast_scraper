@@ -64,7 +64,9 @@ def served_episodes_kg(root: Path | str) -> Iterator[Dict[str, Any]]:
     from podcast_scraper.db.viewer import Viewer
     from podcast_scraper.server.catalog_cache import cached_catalog
 
-    ids = [r.item_id for r in cached_catalog(root, viewer=Viewer.PUBLIC) if r.item_id is not None]
+    ids = [
+        r.item_id for r in cached_catalog(Path(root), viewer=Viewer.PUBLIC) if r.item_id is not None
+    ]
     with read_connection(corpus_ro_engine()) as conn:
         built = kg_artifacts_from_rows(conn, ids)
     yield from (built[i] for i in ids if i in built)
