@@ -175,6 +175,15 @@ def _articles_only(corpus: Path) -> None:
     """Player's repro: a theme and a storyline whose member topics no episode names, one article
     giving both (O2 lets news topics form groupings)."""
     members = [{"topic_id": f"topic:wire-{n}", "label": f"Wire {n}"} for n in range(4)]
+    # The groupings import refuses a member with no entity row: the article's KG names these topics.
+    kg = next(corpus.glob("sources/news_article/**/risk-desks.kg.json"))
+    graph = json.loads(kg.read_text(encoding="utf-8"))
+    for m in members:
+        graph["nodes"].append(
+            {"id": m["topic_id"], "type": "Topic", "properties": {"label": m["label"]}}
+        )
+        graph["edges"].append({"type": "MENTIONS", "from": m["topic_id"], "to": _SUMMARY_NEW})
+    kg.write_text(json.dumps(graph), encoding="utf-8")
     themes = corpus / "search" / "topic_clusters.json"
     doc = json.loads(themes.read_text(encoding="utf-8"))
     holder = doc["data"] if isinstance(doc.get("data"), dict) else doc

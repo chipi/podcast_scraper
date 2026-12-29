@@ -254,8 +254,9 @@ def corpus_rows_patch() -> Iterator[None]:
             loaded.update(root=key, stamp=stamp, token=token())
             # Every item has a new id now (a real import keeps them): a stale_ok cache entry
             # would serve rows for deleted items to a test that writes after a read (Player #93).
-            for namespace in _NAMESPACES:
-                perf_cache.clear(namespace)
+            # All namespaces, not the four above: the groupings' and the news' are stale_ok too and
+            # answered the earlier import's clusters to a card built after this one.
+            perf_cache.clear()
 
     _IMPORT[:] = [ensure]
 
