@@ -156,20 +156,7 @@ def _people(names: list[str], cap: int = 2) -> str:
 
 
 def _kg_of(root: Path, rows: list) -> list:
-    """Each row's KG artifact, in order: served from rows rebuilt from rows (one batch), else its
-    file; None for a row with no KG."""
-    from podcast_scraper.db.settings import corpus_served_from_rows
-    from podcast_scraper.server.corpus_access import load_json_artifact
-
-    if not corpus_served_from_rows():
-        return [
-            (
-                load_json_artifact(root, r.kg_relative_path)
-                if getattr(r, "kg_relative_path", None)
-                else None
-            )
-            for r in rows
-        ]
+    """Each row's KG artifact, in order, rebuilt from rows (one batch); None for a row with no KG."""
     from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 

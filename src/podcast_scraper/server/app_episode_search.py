@@ -15,10 +15,9 @@ only the episode's timed transcript (its ``segments.json``) — no index, no mod
   this still finds the result's words in the timed transcript, which narrows a passage-long chunk
   to the moment they were said, and covers an index not yet migrated.
 
-With the corpus served from rows (``PODCAST_CORPUS_SERVED_FROM_ROWS``) every reader here takes the
-segment entries from ``corpus.segments`` (``db.transcript_segments``: the served raw transcript,
-the ad-free one as the fallback, as the files are tried) and maps them with the same
-``to_contract_segments``; the caches key on the catalog token instead of a file's mtime.
+Every reader here takes the segment entries from ``corpus.segments`` (``db.transcript_segments``:
+the served raw transcript, the ad-free one as the fallback) and maps them with
+``to_contract_segments``; the caches key on the catalog token.
 """
 
 from __future__ import annotations
@@ -31,7 +30,6 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, NamedTuple, Optional, Sequence, Tuple
 
 from podcast_scraper import read_hooks
-from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.document_cut import seconds_to_ms
 from podcast_scraper.server.content_source import transcript_corpus_relpath, transcript_relpath
 from podcast_scraper.server.corpus_catalog import _load_metadata_doc, CatalogEpisodeRow
@@ -290,7 +288,7 @@ def episode_segments_relpath(root: Path, row: CatalogEpisodeRow) -> Optional[str
 
 
 def _from_rows(row: CatalogEpisodeRow) -> bool:
-    return corpus_served_from_rows() and row.item_id is not None
+    return row.item_id is not None
 
 
 class _RowsTimeline(NamedTuple):

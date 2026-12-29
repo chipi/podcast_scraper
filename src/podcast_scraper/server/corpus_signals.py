@@ -55,17 +55,10 @@ def read_corpus_signals(root: Path, wanted: set[str]) -> dict[str, Any]:
     just to discard it — now only the wanted files are read. The envelope's ``enricher_id`` keys
     the result, so discovery semantics match the app's ``/corpus/enrichment``.
     """
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
     enrich_dir = root / "enrichments"
     out: dict[str, Any] = {}
-    if corpus_served_from_rows():
-        # No directory to list: each wanted envelope is reassembled from its rows.
-        paths = [enrich_dir / f"{w}.json" for w in sorted(wanted)]
-    elif not enrich_dir.is_dir():
-        return out
-    else:
-        paths = sorted(enrich_dir.glob("*.json"))
+    # No directory to list: each wanted envelope is reassembled from its rows.
+    paths = [enrich_dir / f"{w}.json" for w in sorted(wanted)]
     for path in paths:
         if path.name in _SUMMARY_FILES:
             continue
@@ -128,10 +121,8 @@ def _named_ids(node: Any, out: set[str]) -> set[str]:
 def review_only_ids(root: Path, ids: set[str], *, viewer: Viewer) -> set[str]:
     """Of ``ids``, those only items ``viewer`` does not see carry: a show in review's own entities,
     insights and the clusters named for them (RFC-138 §3). An id no served item carries at all is
-    not one of them. Empty for a viewer who sees review, and on files, which hold no audience."""
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    if viewer.sees_review or not ids or not corpus_served_from_rows():
+    not one of them. Empty for a viewer who sees review."""
+    if viewer.sees_review or not ids:
         return set()
     from podcast_scraper.db import graph
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection

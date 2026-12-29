@@ -23,7 +23,6 @@ from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.app import create_app
 from podcast_scraper.server.cil_digest_topics import (
     cil_digest_topics_for_rows,
-    load_topic_cluster_index,
     row_matches_library_topic_cluster_filter,
 )
 from tests.integration.conftest import APP_VALIDATION_CORPUS
@@ -57,12 +56,11 @@ def test_every_rows_pills_and_library_filter_are_the_rule_with_no_extension(
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
         rows = catalog_cache.cached_catalog(missing, viewer=Viewer.ADMIN)
-        index = load_topic_cluster_index(missing)
-        served = cil_digest_topics_for_rows(missing, rows, index)
+        served = cil_digest_topics_for_rows(rows)
         matched = {
             r.item_id
             for r in rows
-            if row_matches_library_topic_cluster_filter(missing, r, index, viewer=Viewer.ADMIN)
+            if row_matches_library_topic_cluster_filter(r, viewer=Viewer.ADMIN)
         }
     assert not missing.exists()
     assert len(rows) == 55

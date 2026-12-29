@@ -125,14 +125,8 @@ def _operator_disabled_enricher_ids(corpus_root: Path) -> set:
 
 
 def _newest_artifact_epoch(corpus_root: Path) -> Optional[float]:
-    """The newest GI/KG source's time: the files' newest mtime, or served from rows the newest
-    item's processing time (``intents.newest_item_ingested_at``)."""
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    if not corpus_served_from_rows():
-        from podcast_scraper.search.index_source_mtime import newest_index_source_mtime_epoch
-
-        return newest_index_source_mtime_epoch(corpus_root)
+    """The newest GI/KG source's time: the newest item's processing time
+    (``intents.newest_item_ingested_at``)."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.intents import newest_item_ingested_at
 

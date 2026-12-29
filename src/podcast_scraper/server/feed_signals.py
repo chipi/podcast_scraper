@@ -14,7 +14,6 @@ subset over the same computation.
 
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
 from typing import Any
@@ -49,28 +48,6 @@ from podcast_scraper.server.schemas import (
     FeedSignalTopic,
     FeedSignalTrend,
 )
-
-
-def _read_kg_artifact(root: str, relpath: str) -> dict[str, Any] | None:
-    """Read a catalog-derived KG relpath under the corpus root; None if unreadable.
-
-    ``relpath`` comes from the corpus scan (trusted), but the realpath-under-root
-    check is a cheap defensive guard against a traversal in a malformed row.
-    """
-    # Reject an absolute path or any ``..`` segment before it reaches os.path.join, so a
-    # malformed catalog row can never escape the corpus root (defense-in-depth; the
-    # realpath-under-root check below is the actual containment guard) (#1172).
-    if os.path.isabs(relpath) or os.pardir in Path(relpath).parts:
-        return None
-    try:
-        root_real = os.path.realpath(root)
-        target = os.path.realpath(os.path.join(root, relpath))
-        if not (target == root_real or target.startswith(root_real + os.sep)):
-            return None
-        obj = json.loads(Path(target).read_text(encoding="utf-8"))
-        return obj if isinstance(obj, dict) else None
-    except (OSError, ValueError):
-        return None
 
 
 def _person_like_nodes(art: dict[str, Any]) -> list[dict[str, Any]]:
@@ -264,17 +241,12 @@ def _dominant_themes(
     The show page had no themes at all (operator 2026-10-12); a theme groups topics that MEAN the
     same thing, so it is the show's subject at one level above its topics.
     """
-    from podcast_scraper.db.settings import corpus_served_from_rows
-    from podcast_scraper.search.groupings import grouping_id, load_theme_payload
+    from podcast_scraper.search.groupings import grouping_id
     from podcast_scraper.server.corpus_access import groupings_from_rows
 
-    # Served from rows the published build's themes, whatever extension is installed: the build is
-    # the fact (database, 2026-11-30), as for the topic pills.
-    payload = (
-        groupings_from_rows(Path(root), "theme")
-        if corpus_served_from_rows()
-        else load_theme_payload(root)
-    )
+    # The published build's themes, whatever extension is installed: the build is the fact
+    # (database, 2026-11-30), as for the topic pills.
+    payload = groupings_from_rows(Path(root), "theme")
     clusters = payload.get("clusters") if isinstance(payload, dict) else None
     out: list[FeedSignalTheme] = []
     for c in clusters if isinstance(clusters, list) else []:
@@ -539,25 +511,15 @@ def compute_feed_signals(
     person_roles: dict[str, list[str]] = {}
     show_episode_ids: set[str] = set()
     scanned = 0
-    # Served from rows, an episode's nodes are its item_nodes rows, as app_umbrellas and the KG
-    # index read them (as ``viewer``, as above): the show's signals read only the KG's Topic and
-    # Person nodes.
-    from podcast_scraper.db.settings import corpus_served_from_rows
+    # An episode's nodes are its item_nodes rows, as app_umbrellas and the KG index read them (as
+    # ``viewer``, as above): the show's signals read only the KG's Topic and Person nodes.
     from podcast_scraper.server.kg_index import served_kg_nodes
 
-    by_item = served_kg_nodes(viewer=viewer) if corpus_served_from_rows() else None
+    by_item = served_kg_nodes(viewer=viewer)
     for r in rows[:max_episodes]:
-        art: dict[str, Any] | None
-        if by_item is not None:
-            if not r.has_kg or r.item_id is None:
-                continue
-            art = {"nodes": by_item.get(r.item_id, [])}
-        elif not r.has_kg or not r.kg_relative_path:
+        if not r.has_kg or r.item_id is None:
             continue
-        else:
-            art = _read_kg_artifact(str(root), r.kg_relative_path)
-        if art is None:
-            continue
+        art: dict[str, Any] = {"nodes": by_item.get(r.item_id, [])}
         scanned += 1
         ep_key = r.episode_id or r.metadata_relative_path
         show_episode_ids.add(ep_key)

@@ -11,7 +11,6 @@ endpoints). The scan is the cost; cache later if the corpus grows large enough t
 
 from __future__ import annotations
 
-import os
 import re
 import threading
 import urllib.parse
@@ -23,7 +22,6 @@ from typing import Any, Literal, Mapping, Sequence
 from podcast_scraper import perf_cache, read_hooks
 from podcast_scraper.content_types import content_type, shown_types
 from podcast_scraper.db.viewer import Viewer
-from podcast_scraper.search.groupings import STORYLINES_REL, TOPIC_CLUSTERS_FILENAME
 from podcast_scraper.search.groupings_served import (
     storyline_anchors,
     storyline_lifecycle,
@@ -357,34 +355,17 @@ def resolve_entity(
     )
 
 
-def _artifact_mtime(root: Path, rel: str) -> float:
-    """The artifact's own mtime (0.0 when absent) — the token the two label maps below cache on.
+def _groupings_token() -> float:
+    """The token the two label maps below cache on: the catalog's, which a groupings publish bumps
+    (``corpus_revision``)."""
+    from podcast_scraper.server import catalog_cache
 
-    They used to be ``lru_cache``d on the corpus root ALONE, so a re-enrichment that rewrote the
-    storyline or theme artifact left entity search resolving against the old clusters until the
-    process restarted (2026-10-09). The payload loaders already token on these same mtimes.
-    Served from rows the files are absent (a constant 0.0), so the token is the catalog's, which a
-    groupings publish bumps (``corpus_revision``).
-    """
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    if corpus_served_from_rows():
-        from podcast_scraper.server import catalog_cache
-
-        return catalog_cache.catalog_token()
-    try:
-        # callers pass a validated corpus root; `rel` is a module constant.
-        # codeql[py/path-injection] -- validated corpus root + constant relative path (Type 1).
-        return os.path.getmtime(root / rel)
-    except OSError:
-        return 0.0
+    return catalog_cache.catalog_token()
 
 
 def _theme_ref_by_norm(root: Path) -> Mapping[str, AppEntityRef]:
     """Normalised theme label → ref; cached until the topic-cluster artifact changes."""
-    return _theme_ref_by_norm_at(
-        root, _artifact_mtime(root, os.path.join("search", TOPIC_CLUSTERS_FILENAME))
-    )
+    return _theme_ref_by_norm_at(root, _groupings_token())
 
 
 @lru_cache(maxsize=8)
@@ -420,7 +401,7 @@ def _theme_ref_by_norm_at(root: Path, _token: float) -> Mapping[str, AppEntityRe
 
 def _storyline_ref_by_norm(root: Path) -> Mapping[str, AppEntityRef]:
     """Normalised storyline label → ref; cached until the storyline artifact changes."""
-    return _storyline_ref_by_norm_at(root, _artifact_mtime(root, STORYLINES_REL))
+    return _storyline_ref_by_norm_at(root, _groupings_token())
 
 
 @lru_cache(maxsize=8)
