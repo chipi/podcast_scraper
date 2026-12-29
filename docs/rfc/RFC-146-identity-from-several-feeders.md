@@ -224,7 +224,7 @@ when the interpreter exits is cut off.
 - **Bounds.** A `why` or an `alias_rule` sample holds at most 2,000 characters and any other text
   512 (`text_too_long`); a group holds at most 100 ids (`too_many_ids`). A document keeps the
   entries that fit in 50,000 entries and 16 MiB of stored JSON, pairs first, and counts the rest
-  (`document_full`). A build writes a group's `why` on its first edge alone.
+  (`document_full`, which names the first five). A build writes a group's `why` on its first edge alone.
 - **Text no column takes** (a NUL, or a surrogate UTF-8 cannot hold) drops the group, pair or
   `alias_rule` that holds it (`unstorable_text`), so what an extension states never stops a build.
 - Contradictions **between extensions** are not checked when each document is validated: the merge
@@ -429,7 +429,9 @@ extension, ids and the clusters touched. W5 reads the same.
 
 **Undo.** `identity-withdraw-decision` marks the row withdrawn and builds. The served rows do not move
 back by themselves: withdrawing an `accept` or an `apart` leaves a served cluster that the next build
-holds again, to be applied as any other held item.
+holds again, to be applied as any other held item. It takes the checks an apply takes: it refuses
+while changes are pending, when the build would apply a held join (`releases_held_item`), and when it
+would move a served id (`would_move_served`, naming each move).
 
 **Corpus change method.** It applies: served ids move. On a production corpus an apply is a change
 record, a dry run on a copy as the prediction, a copy of the database and the operator's go.
@@ -449,9 +451,12 @@ build follows the evidence again, persons, republishing a retired build, the vie
 1. One store for I6 and I7, I6 first: `identity_decisions` (`corpus_0047`), rows withdrawn and never
    deleted.
 2. An operator's decision does not override a committed list: a contradicting one is refused when
-   written (`contradicts_list`). One that a later list comes to contradict is ignored by every build
-   and reported (`operator_decisions.ignored`); no build is refused for it. The list wins, so that
-   build moves whatever the list says, served ids included.
+   written (`contradicts_list`). One that a later list comes to contradict is **withdrawn** by the
+   build that publishes without it, in the same transaction, with `withdrawn_by` naming the list
+   (`list:<name>`) and a reason naming the entry, so that removing the entry later brings nothing
+   back. A dry run, a refused build and an unchanged one withdraw nothing; a change of a list is a
+   change of the build's inputs, so the next build publishes and withdraws. No build is refused for
+   it. The list wins, so that build moves whatever the list says, served ids included.
 3. For a join no longer stated, a standing `apart`; there is no "release".
 4. Pending changes refuse (`pending_changes`), and the message names what to run.
 5. One change record per apply (documentation only).
@@ -480,11 +485,12 @@ build follows the evidence again, persons, republishing a retired build, the vie
 - **A build from before held items had ids** is built once more by the next rows build.
 - **Ids of a decision the corpus no longer writes** are left out of it and reported; a decision left
   with fewer than two ids is ignored.
-- **Withdrawing** does not check for pending changes: it builds, as `identity-withdraw-evidence`
-  does. A join that another source still states is not held after an `accept` is withdrawn: it is
+- **Withdrawing** is checked as an apply is, so an `apart` on a pair that a source still states as
+  one, and that would join again by itself, cannot be withdrawn until the source stops. A join that another source still states is not held after an `accept` is withdrawn: it is
   that source's join by then. The command says in words, on a dry run too, what stays joined, who
   states it and what would separate it: undo is then two steps.
-- `identity-held` also lists the standing decisions, with the id that withdrawing takes. Each command
+- `identity-held` also lists the standing decisions, with the id that withdrawing takes, those the
+  published build ignores, and those a committed list withdrew. Each command
   that writes needs `--output-dir`, as the other identity commands do.
 
 ### What the probe did differently
