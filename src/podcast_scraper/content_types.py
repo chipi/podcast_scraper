@@ -250,6 +250,13 @@ class ContentType:
     #: The most insights GI keeps for one item of this type, in place of the run's ceiling
     #: (Common #220). ``None``: the run's ceiling, as before.
     gi_max_insights: Optional[int] = None
+    #: Whether Studio lists the type's items: its artifact listing and graph, node expansion,
+    #: library and digest (#2849). Declared, never inferred. It names Studio's listing only: the
+    #: Player's catalog stays podcasts (``catalog_cache.CATALOG_TYPES``), and the entity readers
+    #: still read this type through :attr:`entity_items`.
+    catalogued: bool = False
+    #: The type's plural name on screen (``""``: derived from ``name``, :func:`type_label`).
+    label: str = ""
 
     def __post_init__(self) -> None:
         if self.source_kind not in SOURCE_KINDS:
@@ -378,6 +385,7 @@ PODCAST = ContentType(
     stage_profile=StageProfile(name="podcast"),
     default_transport=RSS_ENCLOSURE,
     card_kind="episode",
+    label="Podcasts",
     source_kind="podcast",
     join_scope=_show_scope,
     text_shape=TIMED,
@@ -567,6 +575,20 @@ def is_shown(metadata: Dict[str, Any]) -> bool:
     if ctype is None:
         return False
     return ctype.is_shown is None or ctype.is_shown(metadata)
+
+
+def catalogued_types() -> Tuple[str, ...]:
+    """The registered types other than podcasts that declare :attr:`ContentType.catalogued`."""
+    return tuple(n for n, t in registry()[0].items() if t.catalogued and n != PODCAST_EPISODE)
+
+
+def type_label(name: str) -> str:
+    """The plural name ``name``'s items have on screen: its declared label, else one derived from
+    the name (a type nothing registers included)."""
+    ctype = registry()[0].get(name)
+    if ctype is not None and ctype.label:
+        return ctype.label
+    return name.replace("_", " ").capitalize()
 
 
 def document_kinds() -> FrozenSet[str]:

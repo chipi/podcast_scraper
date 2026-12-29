@@ -17,6 +17,21 @@ export interface CoverageFeedItem {
   with_kg: number
 }
 
+export interface CoverageTypeItem {
+  content_type: string
+  label: string
+  registered: boolean
+  counted: boolean
+  total: number
+  expects_kg: boolean
+  expects_gi: boolean
+  with_kg: number
+  with_gi: number
+  missing_kg: number
+  missing_gi: number
+  unlisted: number
+}
+
 export interface CorpusCoverageResponse {
   path: string
   total_episodes: number
@@ -26,6 +41,8 @@ export interface CorpusCoverageResponse {
   with_neither: number
   by_month: CoverageByMonthItem[]
   by_feed: CoverageFeedItem[]
+  /** Every type the corpus holds; omitted when it holds only podcasts and news. */
+  by_type?: CoverageTypeItem[]
 }
 
 async function readJson<T>(res: Response): Promise<T> {

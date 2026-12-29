@@ -73,7 +73,7 @@ async function chooseAudience(v: typeof search.filters.audience): Promise<void> 
     <div :class="enabled ? '' : 'pointer-events-none opacity-50'">
       <SearchDocTypesChip />
     </div>
-    <div v-if="shell.hasNews" :class="enabled ? '' : 'pointer-events-none opacity-50'">
+    <div v-if="shell.hasNews || shell.extensionTypes.some((t) => t.searchable)" :class="enabled ? '' : 'pointer-events-none opacity-50'">
       <SearchTypeChip />
     </div>
     <div :class="enabled ? '' : 'pointer-events-none opacity-50'">

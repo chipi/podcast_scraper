@@ -104,7 +104,7 @@ export function graphNeighborsForNode(
     out.push({
       id: neighborId,
       label: nNode ? nodeLabel(nNode) : neighborId,
-      type: nNode ? nodeKindLabel(String(nNode.type ?? '?')) : '?',
+      type: nNode ? nodeKindLabel(String(nNode.type ?? '?'), nNode.properties?.content_type) : '?',
       visualType: visualGroupForNode(nNode),
       edgeType: String(e.type ?? ''),
       direction,

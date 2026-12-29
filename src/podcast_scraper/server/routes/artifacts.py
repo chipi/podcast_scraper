@@ -95,8 +95,9 @@ def _list_artifacts(base: Path, *, viewer: Viewer) -> ArtifactListResponse:
     if corpus_served_from_rows():
         from podcast_scraper.server.rows_artifacts import listing
 
-        listed = sorted(listing(base, viewer=viewer), key=lambda x: (x.relative_path, x.kind))
-        return ArtifactListResponse(path=str(base), artifacts=listed, hints=[])
+        items_listed, hints = listing(base, viewer=viewer)
+        listed = sorted(items_listed, key=lambda x: (x.relative_path, x.kind))
+        return ArtifactListResponse(path=str(base), artifacts=listed, hints=hints)
     # One walk for every kind, then the membership filter BEFORE any per-file work, so a
     # superseded copy never costs a publish date (2026-10-15: a date for each of 9,531 files).
     found: dict[str, Path] = {}

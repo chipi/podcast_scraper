@@ -96,14 +96,21 @@ export const useSearchStore = defineStore('search', () => {
     contentTypes: ['podcast_episode'] as string[],
   })
 
-  // The Type chip shows only while the corpus holds news. When a corpus without news is opened,
+  // The Type chip offers only what the corpus holds. When a corpus without a chosen type is opened,
   // its value goes back to podcasts: the user could no longer see or change it (review
   // 2026-11-19: a News choice kept sending content_types=news_article to a podcast-only corpus).
   const shell = useShellStore()
+  const searchableTypes = computed(() => [
+    'podcast_episode',
+    ...(shell.hasNews ? ['news_article'] : []),
+    ...shell.extensionTypes.filter((t) => t.searchable).map((t) => t.name),
+  ])
   watch(
-    () => shell.hasNews,
-    (hasNews) => {
-      if (!hasNews) filters.contentTypes = ['podcast_episode']
+    () => searchableTypes.value.join(),
+    () => {
+      if (!filters.contentTypes.every((t) => searchableTypes.value.includes(t))) {
+        filters.contentTypes = ['podcast_episode']
+      }
     },
   )
 
@@ -239,7 +246,7 @@ export const useSearchStore = defineStore('search', () => {
       embeddingModel: filters.embeddingModel.trim() || undefined,
       dedupeKgSurfaces: filters.dedupeKgSurfaces,
       contentTypes:
-        !shell.hasNews ||
+        searchableTypes.value.length === 1 ||
         (filters.contentTypes.length === 1 && filters.contentTypes[0] === 'podcast_episode')
           ? undefined
           : filters.contentTypes,

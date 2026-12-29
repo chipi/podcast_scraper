@@ -46,7 +46,7 @@ from typing import Any, Callable, Dict, Iterator, Optional, Tuple
 from sqlalchemy import func, select
 
 from podcast_scraper import perf_cache
-from podcast_scraper.content_types import PODCAST_EPISODE
+from podcast_scraper.content_types import catalogued_types, PODCAST_EPISODE
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.corpus_catalog import aggregate_feeds, CatalogEpisodeRow
 from podcast_scraper.utils.path_validation import resolved_root
@@ -59,6 +59,7 @@ CATALOG_TYPES = frozenset({CATALOG_TYPE})
 _CATALOG_NS = "app_catalog_rows"
 CATALOG_LAST_RUN_NS = _CATALOG_NS
 _NOT_PUBLIC_NS = "app_catalog_not_public"
+_STUDIO_NS = "studio_catalog_rows"
 _TOKEN_BITS = (1 << 52) - 1
 #: The most seconds a read row token is reused within one request or one ``fresh()`` block.
 TOKEN_HOLD_S = 2.0
@@ -226,6 +227,41 @@ def cached_feeds(root: Path, *, viewer: Viewer) -> list[dict[str, Any]]:
     feeds = aggregate_feeds(list(rows) if hidden is None else _visible(rows, hidden))
     _FEEDS[key] = (rows, hidden, feeds)
     return feeds
+
+
+def _extension_rows(root: Path, types: Tuple[str, ...]) -> list[CatalogEpisodeRow]:
+    """Every served item of ``types`` as catalog rows, cached by :func:`catalog_token`.
+
+    An entry holds about 4 KB an item (the database's row alone is 3.7 KB, ``intents.
+    gi_item_ids``). Past some tens of thousands of items Studio's routes need a slim statement of
+    their own, as search did."""
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.server.catalog_rows import catalog_from_rows
+
+    def _read() -> list[CatalogEpisodeRow]:
+        with read_connection(corpus_ro_engine()) as conn:
+            return catalog_from_rows(conn, viewer=Viewer.ADMIN, content_types=types)
+
+    rows: list[CatalogEpisodeRow] = perf_cache.get_or_compute(
+        _STUDIO_NS, f"{_key(root)}|{','.join(types)}", catalog_token(), _read
+    )
+    return rows
+
+
+def studio_catalog(root: Path, *, viewer: Viewer) -> list[CatalogEpisodeRow]:
+    """Studio's catalog: :func:`current_catalog`, the podcasts, and after it the items of every
+    other catalogued type (``ContentType.catalogued``), each type newest first. With no such type
+    it is :func:`current_catalog` itself. Only Studio's routes read it: the Player's surfaces
+    keep to :func:`cached_catalog`."""
+    rows = current_catalog(root, viewer=viewer)
+    types = tuple(sorted(catalogued_types()))
+    if not types:
+        return rows
+    with perf_cache.fresh():
+        other = _extension_rows(root, types)
+        if not viewer.sees_review:
+            other = _visible(other, not_public_items(root))
+    return rows + other
 
 
 def not_public_items(root: Path) -> frozenset[int]:

@@ -87,6 +87,8 @@ const VISUAL_TYPES = [
   // UXS-019: news items and their sources, loaded when a node is expanded.
   'Article',
   'NewsSource',
+  // #2849: an item of a content type an extension registers.
+  'Item',
 ] as const
 
 /** Tier 1–2 (WIP §3.5): show truncated labels in the medium-zoom band. */
@@ -121,6 +123,7 @@ const NODE_DIAMETER_MAIN_PX: Record<string, number> = {
   Topic: 40,
   Episode: 22,
   Article: 20,
+  Item: 20,
   Entity_person: 12,
   Entity_organization: 12,
   Entity_object: 12,
@@ -462,6 +465,7 @@ export function buildGiKgCyStylesheet(options?: {
     Entity_organization: 'round-rectangle',
     Entity_object: 'diamond',
     Article: 'rectangle',
+    Item: 'round-rectangle',
     NewsSource: 'hexagon',
   }
 

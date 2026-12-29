@@ -76,6 +76,12 @@ export const graphNodeTypeStyles = Object.freeze({
     border: "#3d5a7a",
     labelColor: "#111418",
   },
+  /** #2849: an item of a content type an extension registers; sage, apart from episode and news. */
+  Item: {
+    background: "#a9b89a",
+    border: "#5c6e4a",
+    labelColor: "#111418",
+  },
   /** UXS-019: a news source (a feed or an API query), the ``news`` token, darker. */
   NewsSource: {
     background: "#3d5a7a",
@@ -93,6 +99,7 @@ export const graphNodeTypesOrdered = Object.freeze([
   "Podcast",
   "Article",
   "NewsSource",
+  "Item",
 ] as const)
 
 export type GraphVisualType = (typeof graphNodeTypesOrdered)[number] | "?" | "Entity"

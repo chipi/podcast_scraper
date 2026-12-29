@@ -57,6 +57,8 @@ export type ArtifactListRowForGraph = {
   relative_path: string
   kind: string
   publish_date: string
+  /** Omitted for a podcast episode. */
+  content_type?: string
 }
 
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -126,7 +128,31 @@ function recencyWeightLinear(
   return lo + (hi - lo) * t
 }
 
-type StemBlock = { publishYmd: string; paths: Set<string>; publishMs: number }
+type StemBlock = { publishYmd: string; paths: Set<string>; publishMs: number; type: string }
+
+/**
+ * The first ``cap`` of ``sorted`` taken in turns by content type, each type's own order kept: each
+ * type gets its share of the cap, so a large type cannot push another out. With one type this is
+ * ``sorted.slice(0, cap)``. The cap stays one total, since it bounds what the canvas draws.
+ */
+function takeByType<T>(sorted: T[], typeOf: (item: T) => string, cap: number): T[] {
+  const queues = new Map<string, T[]>()
+  for (const item of sorted) {
+    const type = typeOf(item)
+    const queue = queues.get(type)
+    if (queue) queue.push(item)
+    else queues.set(type, [item])
+  }
+  if (queues.size <= 1) return sorted.slice(0, cap)
+  const chosen = new Set<T>()
+  for (let turn = 0; chosen.size < Math.min(cap, sorted.length); turn += 1) {
+    for (const queue of queues.values()) {
+      const item = queue[turn]
+      if (item !== undefined && chosen.size < cap) chosen.add(item)
+    }
+  }
+  return sorted.filter((item) => chosen.has(item))
+}
 
 /**
  * ``sinceYmd`` empty = all time (score entire corpus; recency uses a trailing ``GRAPH_SCORE_ALL_TIME_DECAY_DAYS``
@@ -157,7 +183,12 @@ export function selectRelPathsForGraphLoad(
     if (!stem) continue
     const rawPd = String(row.publish_date || '').trim()
     const pd = isValidPublishYmd(rawPd) ? rawPd.slice(0, 10) : ''
-    const block = byStem.get(stem) ?? { publishYmd: '', paths: new Set<string>(), publishMs: NaN }
+    const block = byStem.get(stem) ?? {
+      publishYmd: '',
+      paths: new Set<string>(),
+      publishMs: NaN,
+      type: row.content_type ?? '',
+    }
     if (pd && (!block.publishYmd || pd > block.publishYmd)) {
       block.publishYmd = pd
       block.publishMs = publishDayMs(pd)
@@ -204,7 +235,7 @@ export function selectRelPathsForGraphLoad(
   })
 
   const inWindow = scored.length
-  const chosen = scored.slice(0, capN)
+  const chosen = takeByType(scored, (s) => s.block.type, capN)
   const wasCapped = inWindow > capN
 
   const selected = new Set<string>()

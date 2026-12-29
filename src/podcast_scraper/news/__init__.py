@@ -86,6 +86,7 @@ NEWS = ContentType(
     stage_profile=StageProfile(name=NEWS_ARTICLE, stages=frozenset({TRANSLATION, SUMMARY, KG})),
     default_transport=rss.NAME,
     card_kind="article",
+    label="News",
     identity=_identity,
     source_kind="news",
     fetch_body=fetch.fetch_body,

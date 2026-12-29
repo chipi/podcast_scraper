@@ -374,7 +374,8 @@ async function loadDetail(metaPath: string): Promise<void> {
       return
     }
     detail.value = d
-    void loadSimilarEpisodes(seq, metaPath)
+    // Similar peers are podcast episodes; another type's item (``content_type``) has none.
+    if (!d.content_type) void loadSimilarEpisodes(seq, metaPath)
   } catch (e) {
     if (detailLoadGate.isStale(seq)) {
       return

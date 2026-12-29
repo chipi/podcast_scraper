@@ -29,7 +29,7 @@ from typing import Any, Collection, Mapping, Optional, Sequence
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.builders.bridge_artifact_paths import bridge_json_path_adjacent_to_metadata
-from podcast_scraper.content_types import PODCAST_ONLY
+from podcast_scraper.content_types import PODCAST_EPISODE, PODCAST_ONLY
 from podcast_scraper.db import intents
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.rss.podcast_ns import tag_names
@@ -83,7 +83,12 @@ def catalog_row(item: Mapping[str, Any]) -> Optional[CatalogEpisodeRow]:
     if not relpath:
         return None
     gi_rel, kg_rel = _gi_kg_relpaths_from_metadata(relpath)
+    content_type = str(item.get("content_type") or PODCAST_EPISODE)
+    # The artwork route serves the Player's catalog, podcasts: another type's local art would be a
+    # broken image, so its row names none.
+    podcast = content_type == PODCAST_EPISODE
     return CatalogEpisodeRow(
+        content_type=content_type,
         metadata_relative_path=relpath,
         feed_id=item.get("raw_feed_id") or "",
         feed_title=_text(stated, "title"),
@@ -104,8 +109,8 @@ def catalog_row(item: Mapping[str, Any]) -> Optional[CatalogEpisodeRow]:
         episode_image_url=_text(attrs, "image_url"),
         duration_seconds=item.get("duration_s"),
         episode_number=_int(attrs, "episode_number"),
-        feed_image_local_relpath=art_ref(item.get("feed_art_path")),
-        episode_image_local_relpath=art_ref(item.get("episode_art_path")),
+        feed_image_local_relpath=art_ref(item.get("feed_art_path")) if podcast else None,
+        episode_image_local_relpath=art_ref(item.get("episode_art_path")) if podcast else None,
         feed_rss_url=_text(feed, "feed_rss_url"),
         feed_description=_text(feed, "feed_description"),
         episode_description=_text(attrs, "description"),

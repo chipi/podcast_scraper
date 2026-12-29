@@ -15,6 +15,7 @@ from typing import Any, Callable
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from podcast_scraper import __version__
+from podcast_scraper.content_types import registry, type_label
 from podcast_scraper.corpus_version import (
     assess_corpus_version_compat,
     corpus_code_version,
@@ -33,7 +34,7 @@ from podcast_scraper.server.pathutil import (
     read_manifest_produced_by_under_anchor,
     resolve_corpus_path_param,
 )
-from podcast_scraper.server.schemas import CorpusProducedBy, HealthResponse
+from podcast_scraper.server.schemas import ContentTypeInfo, CorpusProducedBy, HealthResponse
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["health"])
@@ -169,6 +170,7 @@ def _holds(st: Any) -> dict[str, _Held]:
         holds = {
             "produced_by": _Held("produced_by", lambda: _rows_produced_by()),
             "has_news": _Held("has_news", lambda: _rows_have_news()),
+            "held_types": _Held("held_types", lambda: _rows_held_types()),
             "released": _Held(
                 "released",
                 lambda: load_released_versions(release_dir(st)),
@@ -210,6 +212,52 @@ def _rows_have_news() -> bool:
     except (SQLAlchemyError, RuntimeError):
         logger.warning("health: the news rows could not be read", exc_info=True)
         return False
+
+
+#: The content types this repository registers: a corpus is asked what else it holds only when an
+#: extension registers one.
+_BUILT_IN_TYPES = frozenset({"podcast_episode", "news_article"})
+
+
+def _extension_types_registered() -> bool:
+    return bool(set(registry()[0]) - _BUILT_IN_TYPES)
+
+
+def _rows_held_types() -> frozenset[str]:
+    """Served from rows, the types with a served public item; empty when the rows cannot be
+    read."""
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    try:
+        with read_connection(corpus_ro_engine()) as conn:
+            return frozenset(intents.held_content_types(conn, viewer=Viewer.PUBLIC))
+    except (SQLAlchemyError, RuntimeError):
+        logger.warning("health: the held content types could not be read", exc_info=True)
+        return frozenset()
+
+
+def _type_info(held: frozenset[str]) -> list[ContentTypeInfo] | None:
+    """The registered types of ``held``, podcasts and news first, or ``None`` when an extension
+    registers none of them. A type nothing registers is not listed here: coverage says it is not
+    counted."""
+    types = registry()[0]
+    mine = [n for n in types if n in held or n == "podcast_episode"]
+    if not set(mine) - _BUILT_IN_TYPES:
+        return None
+    return [
+        ContentTypeInfo(
+            name=n,
+            label=type_label(n),
+            card_kind=types[n].card_kind,
+            catalogued=types[n].catalogued or n == "podcast_episode",
+            searchable=n in _BUILT_IN_TYPES
+            or bool((spec := types[n].index_spec) and spec.searchable and spec.part),
+        )
+        for n in mine
+    ]
 
 
 def _graph_api(request: Request) -> bool:
@@ -358,6 +406,10 @@ async def health(
         content_types = ["podcast_episode"] + (["news_article"] if has_news else [])
     else:
         content_types = _content_types(corpus_dir)
+    type_info = None
+    if from_rows and _extension_types_registered():
+        type_info = _type_info((await holds["held_types"]() or frozenset()) | set(content_types))
+        content_types += [t.name for t in type_info or [] if t.name not in content_types]
     return HealthResponse().model_copy(
         update={
             "status": "ok" if auth_ready else "degraded",
@@ -379,6 +431,7 @@ async def health(
             **_stage_route_flags(st),
             "artifact_kinds": [kind for kind, _suffix in episode_artifact_kinds()],
             "content_types": content_types,
+            "content_type_info": type_info,
         }
     )
 

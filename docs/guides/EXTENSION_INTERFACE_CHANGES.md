@@ -39,6 +39,41 @@ Dates are the commit dates on `main`.
 
 ### 2026-12-29
 
+- **A content type can be shown in Studio**
+  ([RFC-142](../rfc/RFC-142-identity-from-several-feeders.md), W1, W2 and W4). Two new fields on
+  `ContentType`, both with defaults, so nothing changes for a type that sets neither:
+  - `catalogued: bool = False`. `True` lists the type's items in Studio: the artifact listing and
+    graph, "load more" on a node, the Library (one source per type) and the digest. It does not
+    add them to the Player's catalog, and a type outside that catalog still needs `entity_items`
+    to be read by the entity readers.
+  - `label: str = ""`. The type's plural name on screen (`Memos`); derived from `name` when empty.
+
+  ```python
+  ContentType(
+      name="memo",
+      # ... the fields a written type already declares ...
+      card_kind="memo",  # what one item is called in the graph
+      catalogued=True,
+      label="Memos",
+  )
+  ```
+
+  What Studio needs of a catalogued type's items:
+  - A metadata path (`type_attrs.metadata_relative_path`): an item without one is listed nowhere,
+    and coverage counts it as not listed.
+  - Audio, a transcript, a feed and artwork are not needed. Another type's artwork is not shown.
+  - To be offered in the search Type filter, an `index_spec` with `searchable=True` and a `part`,
+    whether or not the type is catalogued.
+
+  Coverage counts every type the corpus holds, catalogued or not, and expects KG and insights only
+  of a type whose `stage_profile` runs them.
+
+  The artifact listing names at most the newest 2,000 items of each such type and says so in
+  `hints`; an older item is still read by its path.
+
+  An item of another type imported by `db import-corpus` now has `has_gi` and `has_kg` set from its
+  rows. **Items imported before this change keep both `false` until imported again.**
+
 - **The identifiers an organisation node states are now stored and join**
   ([RFC-146](../rfc/RFC-146-identity-from-several-feeders.md), I4). No signature changes. For a
   content type's identifiers to count:

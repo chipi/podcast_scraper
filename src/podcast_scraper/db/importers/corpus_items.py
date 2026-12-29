@@ -46,7 +46,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional
 
-from sqlalchemy import insert, or_, select, update
+from sqlalchemy import and_, insert, or_, select, update
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.builders.bridge_artifact_paths import bridge_json_path_adjacent_to_metadata
@@ -157,14 +157,15 @@ def _write_flags(conn: Connection, root: Path, member: _Member, item_id: int) ->
 
 def _flags_from_rows(conn: Connection) -> None:
     """The ``has_gi`` and ``has_kg`` of each podcast episode the catalog does not show (``served``
-    0: :func:`_write_flags` gives it none) as the rows they summarise, an insight and an
-    ``item_nodes`` row: check-corpus's ``item_flags`` rule (plan row 20). ``served`` is what hides
-    an item, so an unusable episode still states its GI and KG (2 on the 11-29 rehearsal held
+    0: :func:`_write_flags` gives it none), and of every item of another type but news
+    (:func:`_write_flags` reads a podcast's files alone), as the rows they summarise, an insight and
+    an ``item_nodes`` row: check-corpus's ``item_flags`` rule (plan row 20). ``served`` is what
+    hides an item, so an unusable episode still states its GI and KG (2 on the 11-29 rehearsal held
     insights and nodes with both flags false). A served episode keeps the catalog's flags: they
     agree with the rows on prod data (3,610 episodes on the 11-29 rehearsal), and a public-only
-    corpus carries no insight rows (the GI import is Common's), so its GI flag must come from
-    the files (database, 2026-12-01). Run after the rows are written: the KG nodes here, the
-    insights by the GI import, before :func:`import_derived`."""
+    corpus carries no insight rows (the GI import is Common's), so its GI flag must come from the
+    files (database, 2026-12-01). Run after the rows are written: the KG nodes here, the insights by
+    the GI import, before :func:`import_derived`."""
     from podcast_scraper.db.schema import insights, item_nodes
 
     has_gi = (
@@ -176,8 +177,12 @@ def _flags_from_rows(conn: Connection) -> None:
     conn.execute(
         update(content_items)
         .where(
-            content_items.c.content_type == "podcast_episode",
-            content_items.c.served == 0,
+            or_(
+                and_(
+                    content_items.c.content_type == "podcast_episode", content_items.c.served == 0
+                ),
+                content_items.c.content_type.not_in(["podcast_episode", "news_article"]),
+            ),
             or_(
                 content_items.c.has_gi.is_distinct_from(has_gi),
                 content_items.c.has_kg.is_distinct_from(has_kg),

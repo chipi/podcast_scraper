@@ -28,6 +28,8 @@ vi.mock('./NewsPublishersView.vue', () => ({
 // Imported after the mocks so LibraryTab picks up the mocked children.
 import LibraryTab from './LibraryTab.vue'
 import { useShellStore } from '../../stores/shell'
+import { nextTick } from 'vue'
+import { contentTypeInfo } from '../../utils/contentTypes'
 
 const STORAGE_KEY = 'workbench.library.mode'
 
@@ -143,5 +145,37 @@ describe('LibraryTab — source first, then view (UXS-019)', () => {
     await w.vm.$nextTick()
     expect(shell.libraryMode).toBe('podcasts')
     expect(w.html()).toContain('library-view-stub')
+  })
+})
+
+describe('LibraryTab with an extension type (#2850)', () => {
+  const memo = { name: 'memo', label: 'Memos', card_kind: 'memo', catalogued: true, searchable: true }
+
+  afterEach(() => {
+    contentTypeInfo.value = []
+  })
+
+  it('offers a source for each catalogued type the corpus holds and lists it', async () => {
+    contentTypeInfo.value = [memo, { ...memo, name: 'note', label: 'Notes', catalogued: false }]
+    const w = mountTab()
+    expect(w.findAll('[data-testid="library-mode"] button').map((b) => b.text())).toEqual([
+      'Podcasts',
+      'Memos',
+    ])
+    await w.get('[data-testid="library-mode-memo"]').trigger('click')
+    expect(useShellStore().libraryMode).toBe('memo')
+    expect(w.find('[data-testid="library-type-list"]').exists()).toBe(true)
+    expect(w.find('[data-testid="library-view-stub"]').exists()).toBe(false)
+  })
+
+  it('goes back to Podcasts, with no source row, on a corpus without such a type', async () => {
+    contentTypeInfo.value = [memo]
+    const shell = useShellStore()
+    shell.libraryMode = 'memo'
+    const w = mountTab()
+    contentTypeInfo.value = []
+    await nextTick()
+    expect(shell.libraryMode).toBe('podcasts')
+    expect(w.find('[data-testid="library-mode"]').exists()).toBe(false)
   })
 })

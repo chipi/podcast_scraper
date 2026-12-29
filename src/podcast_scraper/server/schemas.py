@@ -3417,6 +3417,11 @@ class ArtifactItem(BaseModel):
         description="Episode calendar date (YYYY-MM-DD) from metadata when present; "
         "otherwise UTC calendar date derived from this file's mtime (ingested surrogate).",
     )
+    content_type: Optional[str] = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="The item's content type; omitted for a podcast episode.",
+    )
 
 
 class ArtifactListResponse(BaseModel):
@@ -3436,6 +3441,16 @@ class CorpusProducedBy(BaseModel):
     code_version: str = Field(description="Semver of podcast_scraper that produced the corpus.")
     git_sha: str = Field(description="Short git commit SHA from the producing pipeline run.")
     produced_at: str = Field(description="UTC ISO-8601 timestamp when the stamp was written.")
+
+
+class ContentTypeInfo(BaseModel):
+    """One registered content type the corpus holds, for Studio's labels and filters."""
+
+    name: str
+    label: str
+    card_kind: str = ""
+    catalogued: bool = Field(description="Studio lists its items.")
+    searchable: bool = Field(description="Its items are search hits.")
 
 
 class HealthResponse(BaseModel):
@@ -3581,6 +3596,12 @@ class HealthResponse(BaseModel):
             "``news_article`` when it holds a news item some surface may show (RFC-134 §10). "
             "Absent on older servers: podcasts only."
         ),
+    )
+    content_type_info: Optional[List[ContentTypeInfo]] = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="The registered types the corpus holds, when it holds one an extension "
+        "registers; omitted otherwise.",
     )
     artifact_kinds: Optional[List[str]] = Field(
         default=None,
@@ -4695,6 +4716,11 @@ class CilDigestTopicPill(BaseModel):
 class CorpusEpisodeListItem(BaseModel):
     """Summary row for GET /api/corpus/episodes."""
 
+    content_type: Optional[str] = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="The item's content type; omitted for a podcast episode.",
+    )
     metadata_relative_path: str
     audience: Optional[Literal["public", "review"]] = Field(
         default=None, description=AUDIENCE_FIELD_DESCRIPTION
@@ -4848,6 +4874,11 @@ class CorpusEpisodeDetailResponse(BaseModel):
     """Response for GET /api/corpus/episodes/detail."""
 
     path: str
+    content_type: Optional[str] = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="The item's content type; omitted for a podcast episode.",
+    )
     metadata_relative_path: str
     feed_id: str
     feed_rss_url: str | None = Field(
@@ -5067,6 +5098,11 @@ class CorpusSimilarEpisodesResponse(BaseModel):
 class CorpusDigestRow(BaseModel):
     """One ranked digest row."""
 
+    content_type: Optional[str] = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="The item's content type; omitted for a podcast episode.",
+    )
     metadata_relative_path: str
     feed_id: str
     feed_display_title: str | None = Field(
@@ -5258,6 +5294,28 @@ class CoverageFeedItem(BaseModel):
     with_kg: int = Field(ge=0)
 
 
+class CoverageTypeItem(BaseModel):
+    """One content type the corpus holds, with what coverage counted of it."""
+
+    content_type: str
+    label: str
+    registered: bool = Field(description="False: no installed code registers the type.")
+    counted: bool = Field(description="False: its stages are unknown, so no gap is claimed.")
+    total: int = Field(ge=0, description="Served items.")
+    expects_kg: bool = False
+    expects_gi: bool = False
+    with_kg: int = Field(default=0, ge=0)
+    with_gi: int = Field(default=0, ge=0)
+    missing_kg: int = Field(default=0, ge=0, description="0 when the type expects no KG.")
+    missing_gi: int = Field(default=0, ge=0, description="0 when the type expects no GI.")
+    unlisted: int = Field(
+        default=0,
+        ge=0,
+        description="Items Studio lists nowhere: their type is not catalogued, or they have no "
+        "metadata path.",
+    )
+
+
 class CorpusCoverageResponse(BaseModel):
     """Response for GET /api/corpus/coverage."""
 
@@ -5269,6 +5327,12 @@ class CorpusCoverageResponse(BaseModel):
     with_neither: int = Field(ge=0)
     by_month: list[CoverageByMonthItem] = Field(default_factory=list)
     by_feed: list[CoverageFeedItem] = Field(default_factory=list)
+    by_type: Optional[list[CoverageTypeItem]] = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="Every type the corpus holds; omitted when it holds only podcasts and news. "
+        "The figures above count podcast episodes alone.",
+    )
 
 
 class TopPersonItem(BaseModel):
@@ -5415,6 +5479,11 @@ class CorpusNodeEpisodeItem(BaseModel):
         description="Null when the corpus is served from rows: there is no file."
     )
     episode_id: str | None = None
+    content_type: Optional[str] = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="The item's content type; omitted for a podcast episode.",
+    )
     # From the catalog row, so a rail lists the episode without reading its files.
     episode_title: str | None = None
     feed_id: str | None = None

@@ -141,7 +141,7 @@ const inferredKindFromId = computed(
 const nodeType = computed(() => {
   const n = node.value
   if (!n) return inferredKindFromId.value ?? "?"
-  return nodeKindLabel(String(n.type ?? "?"))
+  return nodeKindLabel(String(n.type ?? "?"), n.properties?.content_type)
 })
 
 const isQuoteNode = computed(() => nodeType.value.trim().toLowerCase() === "quote")

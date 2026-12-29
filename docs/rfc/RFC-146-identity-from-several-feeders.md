@@ -504,10 +504,10 @@ changes that have landed, so the entry lands with the code.
 
 | # | Change | Smallest generic shape | Out of scope | State | Issue |
 | --- | --- | --- | --- | --- | --- |
-| W1 | The catalogue follows the registry | A type declares on `ContentType` that it is catalogued (never inferred); lists, artifact route, node expansion and digest follow; caps count items per type | Type filters; coverage | Proposed | [#2849](https://github.com/chipi/podcast_scraper/issues/2849) |
-| W2 | Type lists come from the registry | Health lists every type the corpus holds, with a label; filter chip and library sources follow | Indexing (#2835) | Proposed | [#2850](https://github.com/chipi/podcast_scraper/issues/2850) |
+| W1 | The catalogue follows the registry | A type declares `ContentType.catalogued` (never inferred); artifact listing and route, node expansion, library list and digest follow; caps count items per type (the graph's default load shares its one cap between types in turn). The Player's catalogue stays podcasts | Type filters; coverage | Built (batch 5) | [#2849](https://github.com/chipi/podcast_scraper/issues/2849) |
+| W2 | Type lists come from the registry | Health lists every registered type the corpus holds, with `ContentType.label`; the search Type filter and the Library sources follow | Indexing (#2835) | Built (batch 5) | [#2850](https://github.com/chipi/podcast_scraper/issues/2850) |
 | W3 | One search row per entity | Merge `kg_entity` and `kg_topic` hits by canonical id | Ranking | Proposed | [#2851](https://github.com/chipi/podcast_scraper/issues/2851) |
-| W4 | Coverage per content type | Count rows per type, expect only its profile's stages, no all-clear for a type not counted | The catalogue | Proposed | [#2852](https://github.com/chipi/podcast_scraper/issues/2852) |
+| W4 | Coverage per content type | Coverage counts rows per type, expects only its profile's stages, and reports an unregistered type as not counted; the all-clear needs every type counted and complete | The catalogue | Built (batch 5) | [#2852](https://github.com/chipi/podcast_scraper/issues/2852) |
 | W5 | The identity ledger is visible | Operator routes over builds, changes, clusters, held items and refusals, a view, then decisions (needs I6) | Republishing an earlier build | Proposed | [#2853](https://github.com/chipi/podcast_scraper/issues/2853) |
 
 #### Grouping and jobs
@@ -697,10 +697,10 @@ build and extension; new evidence joins.
 | I4 shared-identifier join | Yes on a corpus with no claims; **No** otherwise | Identifiers any type states can join |
 | I5 legal-form rule | **No** | A new rule for every corpus |
 | I6 operator decisions | Yes, while none is stored | To be built so that an empty store adds no input |
-| W1 catalogue | **No** wherever a type other than podcasts declares it, news included | Lists and caps change |
-| W2 type lists | To be shown | The lists come from another source |
+| W1 catalogue | **No** wherever a type other than podcasts declares it; with none, the same responses (compared over a fixture corpus of podcasts and news) | Lists and caps change |
+| W2 type lists | Yes while no extension type is held (compared over the same corpus) | The new health field and the new content types appear only with one |
 | W3 search rows by canonical entity | **No** | Podcast search results change |
-| W4 coverage per type | **No** | Other types are counted and the all-clear changes |
+| W4 coverage per type | Yes on a corpus of podcasts and news; **No** with another type held | Every held type is counted, news included, and the all-clear changes |
 | W5 ledger view | **No**: additive | New routes and a view |
 | G1 type weights with the pair minimum | **No** | The minimum changes formation |
 | G2 growing corpus | Depends on the decision | |

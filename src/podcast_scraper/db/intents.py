@@ -779,6 +779,48 @@ def catalog_items(
     return _bulk_rows(conn, statement.order_by(content_items.c.item_id))
 
 
+def held_content_types(conn: Connection, *, viewer: Viewer) -> set[str]:
+    """The content types with a served item ``viewer`` may see. One statement."""
+    statement = select(content_items.c.content_type).where(_served(content_items, viewer))
+    return {str(r[0]) for r in conn.execute(statement.distinct())}
+
+
+def content_type_counts(conn: Connection, *, viewer: Viewer) -> list[dict[str, Any]]:
+    """Per content type of the served items ``viewer`` may see: ``content_type``, ``total``,
+    ``with_kg``, ``with_gi`` and ``unpathed`` (no metadata path, so no catalog row). The flags are
+    the item's columns, but a news item's KG is read from its rows, since no writer flags news
+    (``corpus_items._write_flags``). One statement."""
+    has_kg = case(
+        (
+            content_items.c.content_type == "news_article",
+            exists().where(item_nodes.c.item_id == content_items.c.item_id),
+        ),
+        else_=content_items.c.has_kg,
+    )
+    items = (
+        select(
+            content_items.c.content_type,
+            has_kg.label("has_kg"),
+            content_items.c.has_gi,
+            content_items.c.type_attrs["metadata_relative_path"].astext.label("path"),
+        )
+        .where(_served(content_items, viewer))
+        .subquery("held")
+    )
+    statement = (
+        select(
+            items.c.content_type,
+            func.count().label("total"),
+            func.count().filter(items.c.has_kg.is_(True)).label("with_kg"),
+            func.count().filter(items.c.has_gi.is_(True)).label("with_gi"),
+            func.count().filter(items.c.path.is_(None)).label("unpathed"),
+        )
+        .group_by(items.c.content_type)
+        .order_by(items.c.content_type)
+    )
+    return _rows(conn, statement)
+
+
 def gi_item_ids(
     conn: Connection, content_types: Collection[str], *, viewer: Viewer
 ) -> dict[str, int]:

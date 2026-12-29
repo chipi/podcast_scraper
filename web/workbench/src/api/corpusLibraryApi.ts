@@ -121,6 +121,8 @@ export type BridgePartitionSummary = {
 }
 
 export type CorpusEpisodeDetailResponse = {
+  /** Omitted for a podcast episode. */
+  content_type?: string
   path: string
   metadata_relative_path: string
   feed_id: string
@@ -301,6 +303,8 @@ export async function fetchFeedSignals(
 }
 
 export type FetchEpisodesOptions = {
+  /** A catalogued content type to list in place of podcast episodes. */
+  contentType?: string
   /** When set (including empty string for ungrouped episodes), filters by ``feed_id``. */
   feedId?: string
   /** RFC-138 §6.1: narrow an admin's list to the shows in review or the published ones. */
@@ -330,6 +334,7 @@ export async function fetchCorpusEpisodes(
   options: FetchEpisodesOptions = {},
 ): Promise<CorpusEpisodesResponse> {
   const q = new URLSearchParams({ path: corpusPath.trim() })
+  if (options.contentType) q.set('content_type', options.contentType)
   if (options.feedId !== undefined) {
     q.set('feed_id', options.feedId)
   }

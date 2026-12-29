@@ -12,6 +12,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from podcast_scraper import perf_cache, read_hooks
+from podcast_scraper.content_types import catalogued_types, PODCAST_EPISODE, PODCAST_ONLY
 from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.kg.pipeline import _podcast_node_id
@@ -22,7 +23,11 @@ from podcast_scraper.server.audience_filter import (
     AudienceFilter,
     narrowed,
 )
-from podcast_scraper.server.catalog_cache import current_catalog, current_catalog_last_run
+from podcast_scraper.server.catalog_cache import (
+    current_catalog,
+    current_catalog_last_run,
+    studio_catalog,
+)
 from podcast_scraper.server.cil_digest_topics import (
     build_cil_digest_topics_for_row,
     cil_digest_topics_for_rows,
@@ -348,10 +353,18 @@ def _row_node_episodes(
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
     canon = re.sub(r"^(?:g:|k:|kg:)+", "", node_id.strip())
+    # One read a type, so the cap counts each type's items: a type with many names cannot push
+    # another's out.
+    found: list[dict[str, Any]] = []
+    total = 0
     with read_connection(corpus_ro_engine()) as conn:
-        found = intents.entity_episodes(conn, canon, limit=max_episodes or None, viewer=viewer)
-    total = found[0]["total"] if found else 0
-    by_item = {r.item_id: r for r in current_catalog(root, viewer=viewer) if r.item_id is not None}
+        for types in [PODCAST_ONLY, *({t} for t in sorted(catalogued_types()))]:
+            mine = intents.entity_episodes(
+                conn, canon, types, limit=max_episodes or None, viewer=viewer
+            )
+            total += mine[0]["total"] if mine else 0
+            found.extend(mine)
+    by_item = {r.item_id: r for r in studio_catalog(root, viewer=viewer) if r.item_id is not None}
     rows = []
     for e in found:
         row = by_item.get(e["item_id"])
@@ -418,7 +431,7 @@ def corpus_node_episodes(
     if corpus_served_from_rows():
         by_item = {
             row.item_id: row
-            for row in current_catalog(root, viewer=viewer)
+            for row in studio_catalog(root, viewer=viewer)
             if row.item_id is not None
         }
         shown = [by_item.get(r["item_id"]) for r in rows]
@@ -437,6 +450,7 @@ def corpus_node_episodes(
                 kg_relative_path=_text_or_none(r["kg_relative_path"]),
                 bridge_relative_path=_text_or_none(r["bridge_relative_path"]),
                 episode_id=r.get("episode_id") if isinstance(r.get("episode_id"), str) else None,
+                content_type=_other_type(row) if row else None,
                 episode_title=row.episode_title if row else None,
                 feed_id=row.feed_id if row else None,
                 feed_title=row.feed_title if row else None,
@@ -470,6 +484,11 @@ def corpus_node_episodes(
         truncated=truncated,
         total_matched=total_matched,
     )
+
+
+def _other_type(row: CatalogEpisodeRow) -> str | None:
+    """The row's content type as a response names it: ``None`` for a podcast."""
+    return None if row.content_type == PODCAST_EPISODE else row.content_type
 
 
 @router.get("/corpus/feeds", response_model=CorpusFeedsResponse)
@@ -560,6 +579,10 @@ def corpus_feed_signals(
 def corpus_episodes(
     request: Request,
     path: str | None = Query(default=None, description="Corpus root."),
+    content_type: str | None = Query(
+        default=None,
+        description="A catalogued content type to list in place of podcast episodes.",
+    ),
     feed_id: str | None = Query(default=None, description="Exact feed_id filter."),
     q: str | None = Query(default=None, description="Case-insensitive substring on episode title."),
     topic_q: str | None = Query(
@@ -614,7 +637,12 @@ def corpus_episodes(
     """
     anchor = getattr(request.app.state, "output_dir", None)
     root = _resolve_corpus_root(path, anchor)
-    rows = current_catalog(root, viewer=viewer)
+    if content_type in (None, PODCAST_EPISODE):
+        rows = current_catalog(root, viewer=viewer)
+    elif content_type in catalogued_types():
+        rows = [r for r in studio_catalog(root, viewer=viewer) if r.content_type == content_type]
+    else:
+        raise HTTPException(status_code=400, detail="That content type is not catalogued.")
     titles_by_feed = feed_display_title_by_feed_id(rows)
     rss_by_feed = feed_rss_url_by_feed_id(rows)
     desc_by_feed = feed_description_by_feed_id(rows)
@@ -652,9 +680,11 @@ def corpus_episodes(
     )
     items = [
         CorpusEpisodeListItem(
+            content_type=_other_type(r),
             metadata_relative_path=r.metadata_relative_path,
             feed_id=r.feed_id,
-            source_id=_podcast_node_id(r.feed_id),
+            # Another type's source is no podcast node.
+            source_id=None if _other_type(r) else _podcast_node_id(r.feed_id),
             feed_display_title=resolve_feed_display_title(r, titles_by_feed),
             feed_rss_url=resolve_feed_rss_url(r, rss_by_feed),
             feed_description=resolve_feed_description(r, desc_by_feed),
@@ -718,6 +748,9 @@ def corpus_episode_detail(
     target, rel_posix = _episode_metadata_target(root, metadata_relpath)
     rows = current_catalog_last_run(root, viewer=viewer)
     r = next((row for row in rows if row.metadata_relative_path == rel_posix), None)
+    if r is None and catalogued_types():
+        rows = studio_catalog(root, viewer=viewer)
+        r = next((row for row in rows if row.metadata_relative_path == rel_posix), None)
     if r is None:
         raise HTTPException(status_code=404, detail="Metadata not in catalog scan.")
     rss_by_feed = feed_rss_url_by_feed_id(rows)
@@ -741,6 +774,7 @@ def corpus_episode_detail(
     audio_url, audio_relative_path = episode_audio(root, r)
     transcript_original_relative_path = source_transcript_relpath(root, r, transcript_relative_path)
     return CorpusEpisodeDetailResponse(
+        content_type=_other_type(r),
         path=str(root),
         metadata_relative_path=r.metadata_relative_path,
         feed_id=r.feed_id,

@@ -17,20 +17,26 @@ from datetime import timezone
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Tuple
 
+from podcast_scraper.content_types import PODCAST_EPISODE, type_label
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.schemas import ArtifactItem
 
 Kind = Literal["kg", "gi", "bridge"]
 
+#: The most items of one catalogued type other than podcasts the listing names, newest first: the
+#: one response that carries every item to the browser. Counted per type, so a large type takes
+#: nothing from another; an item past it is still read by its path.
+LISTED_PER_TYPE = 2000
+
 
 def _artifacts(root: Path, *, viewer: Viewer) -> Dict[str, Tuple[Kind, int, Any]]:
     """Each served artifact's relpath: its kind, item id and catalog row."""
     from podcast_scraper.search.corpus_scope import episode_artifact_kinds
-    from podcast_scraper.server.catalog_cache import cached_catalog
+    from podcast_scraper.server.catalog_cache import studio_catalog
 
     installed = {kind for kind, _suffix in episode_artifact_kinds()}
     out: Dict[str, Tuple[Kind, int, Any]] = {}
-    for r in cached_catalog(root, viewer=viewer):
+    for r in studio_catalog(root, viewer=viewer):
         if r.item_id is None:
             continue
         kinds: Tuple[Tuple[Kind, bool, Optional[str]], ...] = (
@@ -75,18 +81,42 @@ def artifact(root: Path, relpath: str, *, viewer: Viewer) -> Optional[Dict[str, 
     return body if isinstance(body, dict) else None
 
 
-def listing(root: Path, *, viewer: Viewer) -> List[ArtifactItem]:
-    """Each served episode's artifacts, as the listing gives a file, from the catalog. One
-    statement, for the items' last writes."""
+def _capped(
+    found: Dict[str, Tuple[Kind, int, Any]],
+) -> Tuple[Dict[str, Tuple[Kind, int, Any]], List[str]]:
+    """``found`` with at most :data:`LISTED_PER_TYPE` items of each type but podcasts (the
+    catalog gives each type newest first), and a hint for each type cut."""
+    taken: Dict[str, set[int]] = {}
+    held: Dict[str, set[int]] = {}
+    out: Dict[str, Tuple[Kind, int, Any]] = {}
+    for rel, (kind, item_id, r) in found.items():
+        if r.content_type != PODCAST_EPISODE:
+            held.setdefault(r.content_type, set()).add(item_id)
+            mine = taken.setdefault(r.content_type, set())
+            if item_id not in mine and len(mine) >= LISTED_PER_TYPE:
+                continue
+            mine.add(item_id)
+        out[rel] = (kind, item_id, r)
+    hints = [
+        f"{type_label(name)}: the newest {len(taken[name])} of {len(ids)} items are listed."
+        for name, ids in sorted(held.items())
+        if len(ids) > len(taken[name])
+    ]
+    return out, hints
+
+
+def listing(root: Path, *, viewer: Viewer) -> Tuple[List[ArtifactItem], List[str]]:
+    """Each served item's artifacts, as the listing gives a file, from Studio's catalog, and the
+    hints of what was left out. One statement, for the items' last writes."""
     from sqlalchemy import select
 
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.schema import content_items
 
-    found = _artifacts(root, viewer=viewer)
+    found, hints = _capped(_artifacts(root, viewer=viewer))
     ids = sorted({item_id for _kind, item_id, _r in found.values()})
     if not ids:
-        return []
+        return [], hints
     with read_connection(corpus_ro_engine()) as conn:
         written = dict(
             conn.execute(
@@ -106,6 +136,7 @@ def listing(root: Path, *, viewer: Viewer) -> List[ArtifactItem]:
                 size_bytes=0,
                 mtime_utc=at.isoformat().replace("+00:00", "Z"),
                 publish_date=r.publish_date or at.date().isoformat(),
+                content_type=None if r.content_type == PODCAST_EPISODE else r.content_type,
             )
         )
-    return items
+    return items, hints
