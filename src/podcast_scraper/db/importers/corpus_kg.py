@@ -27,7 +27,8 @@ the caller's transaction:
 - ``entity_identifier_claims``: each ``(scheme, value)`` an Organization node's ``identifiers``
   states, for the identity build to join by (RFC-142, I4). The values are stored as written; an
   entry kg.v3.schema.json would not take, or one too long to index, is dropped with a warning and
-  the item is imported without it.
+  the item is imported without it. An entry holding a NUL character, which no column takes, is
+  dropped the same way from the node's properties too.
 
 An item imported again is replaced, not added to: its ``item_nodes``, ``person_roles``,
 ``entity_identifier_claims`` and the ``item_entities`` rows this importer writes go first. The
@@ -64,7 +65,9 @@ from podcast_scraper.db.schema import (
     item_entities,
     item_nodes,
     person_roles,
+    SCHEME_BYTES,
     sources,
+    VALUE_BYTES,
 )
 from podcast_scraper.extensions import load_extensions
 from podcast_scraper.kg.filters import topic_evidence_slug
@@ -72,10 +75,6 @@ from podcast_scraper.news_items import NEWS_ARTICLE
 
 logger = logging.getLogger(__name__)
 
-#: UTF-8 bytes a claim's scheme and value may hold: the claim's key is a B-tree entry, which
-#: Postgres refuses past about 2,700 bytes, and a refused row would refuse the whole item.
-SCHEME_BYTES = 128
-VALUE_BYTES = 1024
 #: The one KG version imported (kg.v3.schema.json).
 KG_VERSION = "3.0"
 #: The KG 3.0 node types that are entities.
@@ -140,12 +139,36 @@ def _stated(written_id: str, node: Mapping[str, Any]) -> set[tuple[str, str]]:
 
 
 def _claimable(text: Any, size: int) -> bool:
-    return (
-        isinstance(text, str)
-        and bool(text)
-        and "\x00" not in text
-        and len(text.encode("utf-8", "replace")) <= size
-    )
+    return isinstance(text, str) and bool(text) and len(text.encode("utf-8", "replace")) <= size
+
+
+def _holds_nul(value: Any) -> bool:
+    """Whether any string in ``value``, a key included, holds a NUL: neither JSONB nor text
+    takes one."""
+    if isinstance(value, str):
+        return "\x00" in value
+    if isinstance(value, Mapping):
+        return any(_holds_nul(k) or _holds_nul(v) for k, v in value.items())
+    return isinstance(value, list) and any(_holds_nul(v) for v in value)
+
+
+def _without_nul_identifiers(written_id: str, node: Mapping[str, Any]) -> Mapping[str, Any]:
+    """The Organization ``node`` without the entries of its ``identifiers`` that hold a NUL, each
+    dropped with :func:`_stated`'s warning; ``identifiers`` that are no list and hold one go whole.
+    A NUL anywhere else in the node stays and refuses the item."""
+    props = _props(node)
+    stated = props.get("identifiers")
+    if node.get("type") != "Organization" or not _holds_nul(stated):
+        return node
+    entries = stated if isinstance(stated, list) else [stated]
+    for entry in entries:
+        if _holds_nul(entry):
+            logger.warning("malformed identifier of %s dropped: %.200r", written_id, entry)
+    if isinstance(stated, list):
+        props["identifiers"] = [entry for entry in stated if not _holds_nul(entry)]
+    else:
+        del props["identifiers"]
+    return {**node, "properties": props}
 
 
 def _extension_of(content_type: str) -> Optional[str]:
@@ -282,7 +305,7 @@ def import_kg(
             continue
         if node["id"] in nodes:
             raise DocumentRefused(f"KG node {node['id']} is in the file twice")
-        nodes[node["id"]] = node
+        nodes[node["id"]] = _without_nul_identifiers(str(node["id"]), node)
         position[node["id"]] = index
     rows: dict[str, dict[str, Any]] = {}
     for written_id, node in nodes.items():

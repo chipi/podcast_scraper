@@ -10,13 +10,19 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import insert, select, text
 from sqlalchemy.engine import Connection
+from sqlalchemy.exc import DataError, IntegrityError
 
 from podcast_scraper import content_types as ct
 from podcast_scraper.db.corpus_writer import write_kg
-from podcast_scraper.db.importers.corpus_kg import import_kg
-from podcast_scraper.db.schema import content_items, entities, entity_identifier_claims
+from podcast_scraper.db.importers.corpus_kg import import_kg, SCHEME_BYTES, VALUE_BYTES
+from podcast_scraper.db.schema import (
+    content_items,
+    entities,
+    entity_identifier_claims,
+    item_nodes,
+)
 from podcast_scraper.extensions import Extension, load_extensions, use_extensions
 from podcast_scraper.workflow.metadata_generation import _kg_v3_for_item
 from tests.unit.podcast_scraper.db.test_db_corpus import _item, _source, conn, url  # noqa: F401
@@ -194,6 +200,7 @@ def test_two_written_ids_stating_one_identifier_each_keep_their_claim(
         [{"scheme": "reg", "value": "1", "note": "x"}],
         [{"scheme": "reg", "value": "x" * 2000}],
         [{"scheme": "s" * 200, "value": "1"}],
+        [{"scheme": "reg", "value": "é" * 600}],  # 600 characters, 1,200 bytes
     ],
 )
 def test_a_malformed_identifier_is_dropped_and_logged_and_the_item_is_imported(
@@ -212,6 +219,106 @@ def test_a_malformed_identifier_is_dropped_and_logged_and_the_item_is_imported(
 
     assert _claims(conn) == [("org:good", "reg", "2", "item:1", "probe")]
     assert "org:acme" in caplog.text
+
+
+def _props(db: Connection, written: str) -> Dict[str, Any]:
+    """The node's own properties as ``item_nodes`` holds them."""
+    props: Dict[str, Any] = db.execute(
+        select(item_nodes.c.props)
+        .select_from(item_nodes.join(entities, entities.c.entity_id == item_nodes.c.entity_id))
+        .where(entities.c.natural_id == written)
+    ).scalar_one()
+    return props
+
+
+@pytest.mark.parametrize(
+    "nul",
+    [
+        {"scheme": "reg", "value": "1\x002"},
+        {"scheme": "re\x00g", "value": "1"},
+        {"scheme": "reg", "value": "1", "note": "\x00"},
+        {"scheme": "reg", "value": "1", "\x00": "note"},
+        "reg:\x001",
+    ],
+)
+def test_an_identifier_holding_a_nul_is_dropped_from_the_node_and_the_claims(
+    conn: Connection,  # noqa: F811
+    probe: None,
+    nul: Any,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    kept, also = {"scheme": "reg", "value": "2"}, {"scheme": "web", "value": "a.test"}
+    node = _node("org:acme", identifiers=[kept, nul, also], description="d")
+
+    with caplog.at_level(logging.WARNING):
+        _write(conn, _new_item(conn), _hand_made(node))
+
+    assert [c[1:3] for c in _claims(conn)] == [("reg", "2"), ("web", "a.test")]
+    assert _props(conn, "org:acme") == {
+        "name": "org:acme",
+        "identifiers": [kept, also],
+        "description": "d",
+    }
+    assert caplog.text.count("malformed identifier of org:acme dropped") == 1
+    assert node["properties"]["identifiers"] == [kept, nul, also], "the caller's graph is read only"
+
+
+def test_identifiers_that_are_no_list_and_hold_a_nul_are_dropped_whole(
+    conn: Connection, probe: None  # noqa: F811
+) -> None:
+    _write(
+        conn,
+        _new_item(conn),
+        _hand_made(_node("org:acme", identifiers="reg:\x00", description="d")),
+    )
+
+    assert _claims(conn) == []
+    assert _props(conn, "org:acme") == {"name": "org:acme", "description": "d"}
+
+
+@pytest.mark.parametrize(
+    "node",
+    [
+        _node("org:acme", description="a\x00b"),
+        _node("person:jane", "Person", identifiers=_stated(("reg", "1\x00"))),
+    ],
+)
+def test_a_nul_elsewhere_in_a_node_still_fails_the_item(
+    conn: Connection, probe: None, node: Dict[str, Any]  # noqa: F811
+) -> None:
+    item = _new_item(conn)
+
+    with pytest.raises(DataError):
+        _write(conn, item, _hand_made(node))
+
+
+@pytest.mark.parametrize(
+    "scheme,value",
+    [("s" * (SCHEME_BYTES + 1), "1"), ("reg", "é" * (VALUE_BYTES // 2) + "x")],
+)
+def test_the_table_refuses_what_the_import_drops_for_its_length(
+    conn: Connection, scheme: str, value: str  # noqa: F811
+) -> None:
+    item = _new_item(conn)
+    _write(conn, item, _hand_made(_node("org:acme")))
+    entity = conn.execute(select(entities.c.entity_id)).scalar_one()
+
+    with pytest.raises(IntegrityError, match="entity_identifier_claims_bytes_check"):
+        conn.execute(
+            insert(entity_identifier_claims).values(
+                entity_id=entity, scheme=scheme, value=value, item_id=item
+            )
+        )
+
+
+def test_the_longest_scheme_and_value_the_import_takes_are_stored(
+    conn: Connection, probe: None  # noqa: F811
+) -> None:
+    longest = ("s" * SCHEME_BYTES, "é" * (VALUE_BYTES // 2))
+
+    _write(conn, _new_item(conn), _hand_made(_node("org:a", identifiers=_stated(longest))))
+
+    assert [c[1:3] for c in _claims(conn)] == [longest]
 
 
 def test_a_value_is_stored_as_stated(conn: Connection, probe: None) -> None:  # noqa: F811
