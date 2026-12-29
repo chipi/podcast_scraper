@@ -31,7 +31,8 @@ second writer of an entity's canonical id. The identity build itself is not in t
 side is described here by behaviour and specified in a companion record kept with the build.
 
 **What exists.** The first build (I1), the extension point (I2), the merge of evidence into the
-rows build (I3) and the identifiers items state, with the join over them (I4), are built on this
+rows build (I3), the identifiers items state, with the join over them (I4), and the legal-form rule
+(I5, switched off) are built on this
 branch. An earlier probe of I3 (a working change with no tests)
 was removed; [What the probe did differently](#what-the-probe-did-differently) records what it did.
 Everything else is a proposal with no code.
@@ -349,7 +350,7 @@ removed) or "proposed".
 | I2 | The extension point | `Extension.identity_evidence` and the document of section 3 | Fuzzy or model matching; persons | Built on this branch: `tests/unit/podcast_scraper/identity/test_evidence.py` | [#2847](https://github.com/chipi/podcast_scraper/issues/2847) |
 | I3 | The build merges the evidence | Sections 4 to 9 | Product data in the platform's lists | Built on this branch; tests kept with the build | Tracked with the build |
 | I4 | Identifiers persisted; a shared identifier joins | Claims written at ingest; the build joins ids whose claims share `(scheme, value)` under its own scorer, then writes the canonical's identifier; the clash refusal stays (below) | Looking identifiers up outside; units into parents | Built on this branch: `tests/unit/podcast_scraper/db/test_identifier_claims.py`; the join's tests are kept with the build | [#2848](https://github.com/chipi/podcast_scraper/issues/2848); the join is tracked with the build |
-| I5 | A legal-form rule for organisations | A read-only script proposes, a person labels, the rule ships with precision and recall | Brand and former names; persons | Proposed | Tracked with the build |
+| I5 | A legal-form rule for organisations | A read-only script proposes, a person labels, the rule ships with precision and recall | Brand and former names; persons | Built on this branch, switched off; measured on one corpus's labelled pairs, which also shaped its cuts | Tracked with the build |
 | I6 | An operator's decisions as a build input | Stored accept, reject and keep-apart with basis `human`, hashed | The routes and view (W5) | Proposed | Tracked with the build |
 
 **The shape of I4, as the database owner answered.** `entity_identifiers` stays. Beside it a claims
