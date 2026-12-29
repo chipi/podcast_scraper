@@ -14,15 +14,20 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import Iterator
 
 import pytest
 
 from podcast_scraper import config
+from podcast_scraper.db import audio_fingerprints as fingerprint_rows
 from podcast_scraper.models import Episode
 from podcast_scraper.utils import audio_fingerprint
 from podcast_scraper.workflow import episode_processor
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: F401
 
-pytestmark = [pytest.mark.unit]
+pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("over_rows")]
 
 
 # Above MIN_FINGERPRINT_BYTES (256 KiB) — content identity only applies to plausible episodes.
@@ -45,8 +50,9 @@ def _episode(idx: int, guid: str, title: str, media_url: str) -> Episode:
 
 
 @pytest.fixture()
-def corpus(tmp_path: Path, monkeypatch) -> Path:
+def corpus(tmp_path: Path, monkeypatch) -> Iterator[Path]:
     audio_fingerprint.reset_pending_for_tests()
+    fingerprint_rows._HELD.clear()
 
     def _fake_download(episode, cfg, temp_media, pipeline_metrics, effective_output_dir):
         Path(temp_media).write_bytes(AUDIO_BYTES)
@@ -54,7 +60,8 @@ def corpus(tmp_path: Path, monkeypatch) -> Path:
 
     monkeypatch.setattr(episode_processor, "_download_or_reuse_media", _fake_download)
     (tmp_path / "tmp").mkdir()
-    return tmp_path
+    yield tmp_path
+    fingerprint_rows._HELD.clear()
 
 
 def _cfg(tmp_path: Path, **overrides) -> config.Config:
@@ -144,20 +151,29 @@ def test_the_gate_has_a_kill_switch(corpus: Path):
     assert _schedule(cfg, corpus, _episode(2, "guid-b", "Ep 2", "https://cdn/b.mp3")) is not None
 
 
-def test_registration_survives_and_is_atomic_on_disk(corpus: Path):
-    """The index is real JSON at the corpus root, keyed by digest, carrying the identity."""
-    cfg = _cfg(corpus)
-    job = _schedule(cfg, corpus, _episode(1, "guid-a", "Ep", "https://cdn/a.mp3"))
-    assert job is not None and job.audio_sha256, "the job must carry the digest it was hashed with"
-    episode_processor._register_audio_fingerprint(job, cfg, str(corpus), "transcripts/0001.txt")
-
-    index_file = corpus / audio_fingerprint.INDEX_RELPATH
-    assert index_file.exists()
+def _sync_feed(cfg: config.Config, directory: Path, guid: str) -> None:
+    """The episode's rows, as its sync writes them: the fingerprint the gate held for the feed
+    becomes a row, and a later copy's skip can be recorded against it."""
     import json
 
-    entry = json.loads(index_file.read_text())[job.audio_sha256]
-    assert entry["identity"] == "guid-a"
-    assert entry["transcript_path"] == "transcripts/0001.txt"
+    from podcast_scraper.db.corpus_writer import sync_episode
+    from podcast_scraper.workflow.metadata_generation import generate_feed_id
+
+    doc = {
+        "feed": {"feed_id": generate_feed_id(str(cfg.rss_url)), "title": "A show", "language": "en"},
+        "episode": {
+            "episode_id": f"episode:{guid}",
+            "guid": guid,
+            "title": "E",
+            "language": "en",
+            "published_date": "2026-11-20T08:00:00+00:00",
+        },
+    }
+    meta = directory / f"{guid}.metadata.json"
+    meta.write_text(json.dumps(doc), encoding="utf-8")
+    transcript = directory / "transcript.txt"
+    transcript.write_text("Hello.\n", encoding="utf-8")
+    assert sync_episode(meta, transcript) == "written"
 
 
 def _item(guid: str) -> ET.Element:
@@ -179,6 +195,7 @@ def test_a_skipped_republish_is_not_selected_again_next_night(corpus: Path):
     first = _schedule(cfg, corpus, _episode(1, "guid-original", "The Episode", "https://cdn/a.mp3"))
     assert first is not None
     episode_processor._register_audio_fingerprint(first, cfg, str(corpus), "transcripts/0001.txt")
+    _sync_feed(cfg, corpus, "guid-original")
     audio_fingerprint.reset_pending_for_tests()
     assert (
         _schedule(cfg, corpus, _episode(2, "guid-republish", "Rerun", "https://cdn/b.mp3")) is None
@@ -195,7 +212,7 @@ def test_a_same_run_twin_skip_is_not_remembered(corpus: Path):
     assert _schedule(cfg, corpus, _episode(1, "guid-a", "Ep", "https://cdn/a.mp3")) is not None
     assert _schedule(cfg, corpus, _episode(2, "guid-b", "Ep 2", "https://cdn/b.mp3")) is None
 
-    assert audio_fingerprint.known_duplicate_identities(str(corpus)) == set()
+    assert audio_fingerprint.known_duplicate_identities(str(corpus), feed_url=cfg.rss_url) == set()
 
 
 def test_re_recording_the_original_keeps_its_duplicates(corpus: Path):
@@ -204,9 +221,11 @@ def test_re_recording_the_original_keeps_its_duplicates(corpus: Path):
     first = _schedule(cfg, corpus, _episode(1, "guid-a", "Ep", "https://cdn/a.mp3"))
     assert first is not None
     episode_processor._register_audio_fingerprint(first, cfg, str(corpus), "transcripts/0001.txt")
+    _sync_feed(cfg, corpus, "guid-a")
     audio_fingerprint.reset_pending_for_tests()
     assert _schedule(cfg, corpus, _episode(2, "guid-b", "Ep 2", "https://cdn/b.mp3")) is None
 
     episode_processor._register_audio_fingerprint(first, cfg, str(corpus), "transcripts/0001.txt")
 
-    assert audio_fingerprint.known_duplicate_identities(str(corpus)) == {"guid-b"}
+    known = audio_fingerprint.known_duplicate_identities(str(corpus), feed_url=cfg.rss_url)
+    assert known == {"guid-b"}

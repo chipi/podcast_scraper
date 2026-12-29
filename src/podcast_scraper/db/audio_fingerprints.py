@@ -1,14 +1,13 @@
 """The audio dedup gate (#1656) on ``audio_fingerprints`` rows (tracker w-public, corpus_0012).
 
-The same four operations ``utils.audio_fingerprint`` runs on a feed's
-``.podcast_scraper/audio-fingerprints.json``, keyed by the feed's source row instead of its
-directory. Every one is a single statement on the primary key ``(source_id, digest)`` or a range of
+The four operations ``utils.audio_fingerprint`` runs, keyed by the feed's source row (the
+cut-over imported each feed's ``.podcast_scraper/audio-fingerprints.json``). Every one is a single statement on the primary key ``(source_id, digest)`` or a range of
 it:
 
 - :func:`duplicate_of`: the episode already transcribed from these bytes, unless it is this
   identity (a retry);
 - :func:`record`: a transcript exists for these bytes; a re-record keeps the identities already
-  skipped as its copies, as the file version does;
+  skipped as its copies;
 - :func:`record_duplicate`: an identity was skipped as a copy; nothing when the digest has no row
   (a same-run twin's original may still fail) or the identity is already listed;
 - :func:`known_duplicate_identities`: every identity a source's gate skipped, which
