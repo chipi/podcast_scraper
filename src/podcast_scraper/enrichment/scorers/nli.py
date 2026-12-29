@@ -31,6 +31,11 @@ from typing import Any
 
 from podcast_scraper.enrichment.scorers.protocol import NliScore
 
+#: Pairs per forward pass in ``score_batch``. 16, not 64: the extension's canonical build peaked
+#: at 1,392 MiB instead of 2,077 and ran 455 s instead of 502, with a byte-identical payload
+#: (batch 5 row 50, ing39), which the nightly chain's derive link needs to fit 2,560 MiB.
+NLI_PREDICT_BATCH_SIZE = 16
+
 
 @dataclass
 class FixedNliScorer:
@@ -164,7 +169,7 @@ class DeBERTaNliScorer:
             rows = await asyncio.to_thread(
                 self._model.predict,  # type: ignore[attr-defined]
                 list(pairs),
-                batch_size=64,
+                batch_size=NLI_PREDICT_BATCH_SIZE,
             )
         except Exception as exc:  # pragma: no cover — runtime path
             from podcast_scraper.enrichment.resilience import ScorerTimeoutError
