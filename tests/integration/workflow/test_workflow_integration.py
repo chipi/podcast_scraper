@@ -28,7 +28,17 @@ import podcast_scraper
 import podcast_scraper.cli as cli
 from podcast_scraper import config, downloader
 
-pytestmark = [pytest.mark.integration, pytest.mark.module_workflow]
+pytestmark = [pytest.mark.integration, pytest.mark.module_workflow, pytest.mark.usefixtures("over_rows")]
+
+
+@pytest.fixture(autouse=True)
+def _no_batch_finalized_hooks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The extensions' ``batch_finalized`` hooks measure the served rows (Common's quality stages
+    raise on a corpus with no GI); this test's pipeline writes none."""
+    from podcast_scraper import stage_hooks
+
+    monkeypatch.setattr(stage_hooks, "batch_finalized", lambda _parent: None)
+
 
 
 # Add tests directory to path for conftest import
@@ -40,6 +50,9 @@ if str(tests_dir) not in sys.path:
 import importlib.util
 
 from tests.integration.conftest import requires
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: F401
 
 parent_conftest_path = tests_dir / "conftest.py"
 spec = importlib.util.spec_from_file_location("parent_conftest", parent_conftest_path)

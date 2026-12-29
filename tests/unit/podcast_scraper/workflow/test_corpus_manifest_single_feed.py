@@ -18,6 +18,21 @@ from podcast_scraper.workflow.corpus_operations import (
     utc_iso_now,
     write_corpus_run_summary,
 )
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: F401
+
+pytestmark = pytest.mark.usefixtures("over_rows")
+
+
+@pytest.fixture(autouse=True)
+def _no_batch_finalized_hooks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The extensions' ``batch_finalized`` hooks measure the served rows (Common's naming coverage
+    raises when it finds none); this test's batch has none."""
+    from podcast_scraper import stage_hooks
+
+    monkeypatch.setattr(stage_hooks, "batch_finalized", lambda _parent: None)
+
 
 
 def test_single_feed_run_writes_corpus_run_summary(tmp_path: Path) -> None:
@@ -141,16 +156,19 @@ def _two_feed_corpus(tmp_path: Path) -> Path:
     return parent
 
 
-def test_a_missing_manifest_beside_other_feeds_only_warns_on_files(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
+def test_a_missing_manifest_beside_other_feeds_only_warns(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Other feeds' workspaces do not prove a manifest was lost: a corpus can have them and never
-    have had one (test_mixed_corpus_guards' fixture corpus has 14 and no manifest). On files the
-    upsert creates the file as before, with a warning that names them."""
+    have had one (test_mixed_corpus_guards' fixture corpus has 14 and no manifest). With no stored
+    row (the stub: the stamps above wrote one) the upsert creates the file, with a warning that names them."""
     import logging
+
+    from podcast_scraper.enrichment import rows_inputs
 
     parent = _two_feed_corpus(tmp_path)
     (parent / CORPUS_MANIFEST_FILE).unlink()
+    monkeypatch.setattr(rows_inputs, "meta_value", lambda key: None)
     with caplog.at_level(logging.WARNING, logger="podcast_scraper.workflow.corpus_operations"):
         upsert_corpus_manifest_feed(str(parent), _fr(_C))
     doc = json.loads((parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8"))
@@ -170,13 +188,12 @@ def test_an_unreadable_manifest_is_refused_and_left_as_it_is(tmp_path: Path) -> 
     assert (parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8") == "{not json"
 
 
-def test_served_from_rows_a_failed_row_write_leaves_the_file_as_it_was(
+def test_a_failed_row_write_leaves_the_file_as_it_was(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Fable review P-L2: the file was written before the corpus_meta row, so a row that failed
     left the file ahead of the row the dashboard reads, and the rollback route's re-aggregation
     logged it as a plain failure. The row goes first: a failed row write changes nothing."""
-    from podcast_scraper.db import settings
     from podcast_scraper.enrichment import rows_inputs
     from podcast_scraper.workflow.corpus_operations import write_corpus_manifest
 
@@ -186,7 +203,6 @@ def test_served_from_rows_a_failed_row_write_leaves_the_file_as_it_was(
     def refused(key: str, doc: object) -> None:
         raise RuntimeError("the corpus_meta write failed")
 
-    monkeypatch.setattr(settings, "corpus_served_from_rows", lambda: True)
     monkeypatch.setattr(rows_inputs, "put_meta", refused)
     with pytest.raises(RuntimeError, match="corpus_meta"):
         write_corpus_manifest(str(parent), [_fr(_A, 9)])
@@ -246,19 +262,17 @@ def test_a_manifest_that_parses_but_holds_no_feeds_list_is_refused(
     assert (parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8") == body
 
 
-def test_served_from_rows_a_stored_manifest_row_means_the_file_was_lost(
+def test_a_stored_manifest_row_means_the_file_was_lost(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Served from rows the feeds' workspaces need not be on disk (a rows-mode restore leaves them
-    out); the cut-over's ``corpus_manifest`` row says the corpus had a manifest."""
+    """The feeds' workspaces need not be on disk (a restore from rows leaves them out); the
+    cut-over's ``corpus_manifest`` row says the corpus had a manifest."""
 
-    from podcast_scraper.db import settings
     from podcast_scraper.enrichment import rows_inputs
     from podcast_scraper.workflow.corpus_operations import CorpusManifestMissing
 
     parent = tmp_path / "corpus"
     parent.mkdir()
-    monkeypatch.setattr(settings, "corpus_served_from_rows", lambda: True)
     monkeypatch.setattr(
         rows_inputs,
         "meta_value",
@@ -276,7 +290,6 @@ def test_a_new_corpus_or_its_first_feed_still_writes_its_manifest(
 ) -> None:
     """No manifest, no other feed's workspace and no stored row: a new corpus, written as before.
     The run's own workspace exists by the time it stamps the manifest, and is not another feed."""
-    from podcast_scraper.db import settings
     from podcast_scraper.enrichment import rows_inputs
     from podcast_scraper.utils import filesystem
 
@@ -288,7 +301,6 @@ def test_a_new_corpus_or_its_first_feed_still_writes_its_manifest(
 
     rows_parent = tmp_path / "rows"
     rows_parent.mkdir()
-    monkeypatch.setattr(settings, "corpus_served_from_rows", lambda: True)
     monkeypatch.setattr(rows_inputs, "meta_value", lambda key: None)
     upsert_corpus_manifest_feed(str(rows_parent), _fr(_B))
     doc = json.loads((rows_parent / CORPUS_MANIFEST_FILE).read_text(encoding="utf-8"))

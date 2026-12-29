@@ -284,17 +284,14 @@ class CorpusManifestMissing(RuntimeError):
 
 
 def _evidence_of_a_lost_manifest(parent: Path) -> Optional[str]:
-    """Why a corpus with no ``corpus_manifest.json`` must have had one, or ``None``: served from
-    rows, the ``corpus_manifest`` row the cut-over imported from the file (a rows-mode restore
-    leaves the file out). Other feeds' workspaces are not evidence: a corpus can have them and never
+    """Why a corpus with no ``corpus_manifest.json`` must have had one, or ``None``: the
+    ``corpus_manifest`` row the cut-over imported from the file (a restore from rows leaves the
+    file out). Other feeds' workspaces are not evidence: a corpus can have them and never
     have had a manifest (``corpus_metrics``: a corpus without one is a normal state)."""
-    from podcast_scraper.db.settings import corpus_served_from_rows
+    from podcast_scraper.enrichment import rows_inputs
 
-    if corpus_served_from_rows():
-        from podcast_scraper.enrichment import rows_inputs
-
-        if rows_inputs.meta_value("corpus_manifest") is not None:
-            return "the corpus_meta row 'corpus_manifest', imported from it at the cut-over"
+    if rows_inputs.meta_value("corpus_manifest") is not None:
+        return "the corpus_meta row 'corpus_manifest', imported from it at the cut-over"
     return None
 
 
@@ -388,8 +385,8 @@ def write_corpus_manifest(
     corpus_parent: str,
     feed_results: List[MultiFeedFeedResult],
 ) -> None:
-    """Write ``corpus_manifest.json`` at the corpus parent (GitHub #506); served from rows, its
-    ``corpus_meta`` row too, which is what the dashboard reads (database, 2026-12-13)."""
+    """Write ``corpus_manifest.json`` at the corpus parent (GitHub #506), and its
+    ``corpus_meta`` row, which is what the dashboard reads (database, 2026-12-13)."""
     parent = Path(filesystem.validate_and_normalize_output_dir(corpus_parent))
     feeds_out: List[Dict[str, Any]] = []
     for fr in feed_results:
@@ -408,14 +405,11 @@ def write_corpus_manifest(
         "cost_rollup": cost_rollup,
     }
     path = parent / CORPUS_MANIFEST_FILE
-    from podcast_scraper.db.settings import corpus_served_from_rows
+    from podcast_scraper.enrichment import rows_inputs
 
     # The row first: it is what the dashboard reads, and a failed row write then leaves the file
     # as it was instead of ahead of the row (fable review P-L2).
-    if corpus_served_from_rows():
-        from podcast_scraper.enrichment import rows_inputs
-
-        rows_inputs.put_meta("corpus_manifest", doc)
+    rows_inputs.put_meta("corpus_manifest", doc)
     parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     logger.info(
@@ -481,8 +475,8 @@ def write_corpus_run_summary(
     batch_incidents: Optional[Dict[str, Any]] = None,
     per_feed_incidents: Optional[Dict[str, Dict[str, int]]] = None,
 ) -> Dict[str, Any]:
-    """Write machine-readable batch summary JSON (GitHub #506); served from rows, its
-    ``corpus_meta`` row too, which is what the dashboard reads (database, 2026-12-13). Returns the
+    """Write machine-readable batch summary JSON (GitHub #506), and its
+    ``corpus_meta`` row, which is what the dashboard reads (database, 2026-12-13). Returns the
     written document."""
     parent = Path(filesystem.validate_and_normalize_output_dir(corpus_parent))
     doc = build_corpus_run_summary_document(
@@ -494,12 +488,9 @@ def write_corpus_run_summary(
     )
     path = parent / CORPUS_RUN_SUMMARY_FILE
     path.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    from podcast_scraper.db.settings import corpus_served_from_rows
+    from podcast_scraper.enrichment import rows_inputs
 
-    if corpus_served_from_rows():
-        from podcast_scraper.enrichment import rows_inputs
-
-        rows_inputs.put_meta("corpus_run_summary", doc)
+    rows_inputs.put_meta("corpus_run_summary", doc)
     logger.info("Wrote corpus run summary: %s", path)
     logger.info(
         "corpus_multi_feed_summary: %s", json.dumps(doc, ensure_ascii=False, sort_keys=True)

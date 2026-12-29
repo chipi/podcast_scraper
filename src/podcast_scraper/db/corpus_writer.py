@@ -127,7 +127,7 @@ from podcast_scraper.db.schema import (
     segments,
     sources,
 )
-from podcast_scraper.db.settings import corpus_served_from_rows, pipeline_is_configured
+from podcast_scraper.db.settings import pipeline_is_configured
 from podcast_scraper.document_cut import DocumentCutError
 from podcast_scraper.languages import episode_language
 from podcast_scraper.publishers import load_registry, Registry
@@ -988,8 +988,7 @@ def sync_episode(
     pipeline, unless ``PODCAST_CORPUS_WRITE_STRICT`` is set (:class:`SyncFailed`).
 
     ``written`` is every artifact file this run wrote for the item, as its writers reported them.
-    Under rows (:func:`corpus_served_from_rows`), a file of an existing item's that is not in it
-    does not replace its rows (:func:`sync_rows`); a GI file not in it is not given to the hooks."""
+    A file of an existing item's that is not in it does not replace its rows (:func:`sync_rows`); a GI file not in it is not given to the hooks."""
     done = frozenset(Path(p) for p in written)
     kept: set[str] = set()
     outcome = sync_rows(
@@ -1107,12 +1106,11 @@ def sync_rows(
     either). Never raises unless the strict setting is on. An item the pipeline marked not served
     is synced too, with ``served`` 0: which items are served is the read side's.
 
-    Under rows (:func:`corpus_served_from_rows`), for an item already stored: its KG and bridge
+    For an item already stored: its KG and bridge
     rows are not replaced from a file that is not in ``written`` (this run's files), its
     ``type_attrs`` and ``source_attrs`` keep the keys the metadata does not state
     (:func:`upsert_item`), and each kind kept (:data:`GI` too, which :func:`sync_episode` then
-    withholds from the hooks) goes in ``kept`` and is logged once for the item. Outside rows
-    nothing of this applies.
+    withholds from the hooks) goes in ``kept`` and is logged once for the item.
     """
     if not pipeline_is_configured():
         return _count("not_configured")
@@ -1160,7 +1158,7 @@ def sync_rows(
                 # withdraw row.
                 _DEFERRED.pop(str(metadata_path), None)
                 return _count("withdrawn")
-            stored = corpus_served_from_rows() and item_id_for(conn, natural_id) is not None
+            stored = item_id_for(conn, natural_id) is not None
             source_id = ensure_source(conn, doc, registry=registry, show=show)
             item_id = upsert_item(
                 conn,

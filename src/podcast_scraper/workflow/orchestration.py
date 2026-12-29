@@ -2476,29 +2476,18 @@ def skip_topic_clusters_on_empty_delta(
 ) -> bool:
     """Outer RFC-118 skip-gate: reuse the existing clusters artifact when nothing changed.
 
-    Returns True (skip) only when the artifact exists, parses, and records the same
-    ``embedding_model`` the live index was built with — the one divergence an empty
-    corpus delta cannot see. Metrics are populated from the existing payload so the
-    run summary reports real counts, plus ``topic_clusters_skipped_delta_empty`` so
-    a skip is distinguishable from a build.
-
-    Over rows the artifact is the published theme build's recorded document fields
-    (``intents.cluster_build_meta``): there is no ``topic_clusters.json`` beside the index.
+    Returns True (skip) only when the published theme build's recorded document fields
+    (``intents.cluster_build_meta``) exist and record the same ``embedding_model`` the live
+    index was built with — the one divergence an empty corpus delta cannot see. Metrics are
+    populated from that payload so the run summary reports real counts, plus
+    ``topic_clusters_skipped_delta_empty`` so a skip is distinguishable from a build.
 
     Reads the index's ``index_meta.json`` sidecar directly (not via LanceDBBackend,
     whose constructor opens a live lancedb connection) — the gate must stay cheap
     and importable without the search ML stack.
     """
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    rows = corpus_served_from_rows()
-    target = index_dir / "topic_clusters.json"
-    if not rows and not target.is_file():
-        return False
     try:
-        payload = (
-            _published_theme_stats() if rows else json.loads(target.read_text(encoding="utf-8"))
-        )
+        payload = _published_theme_stats()
         index_meta = json.loads((lance_dir / "index_meta.json").read_text(encoding="utf-8"))
         index_model = str(index_meta.get("embedding_model") or "")
     except Exception:  # noqa: BLE001 — unreadable artifact/index meta → build normally
@@ -2516,7 +2505,7 @@ def skip_topic_clusters_on_empty_delta(
         pipeline_metrics.topic_cluster_singletons = int(payload.get("singletons") or 0)
     logger.info(
         "topic-clusters: skipped (corpus delta empty; %s current for model %s)",
-        "the published theme build" if rows else target.name,
+        "the published theme build",
         index_model or "<unset>",
     )
     return True
