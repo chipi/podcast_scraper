@@ -249,7 +249,12 @@ def test_the_role_check_lists_exactly_the_roles_in_app_roles() -> None:
 
     from podcast_scraper.server import app_roles
 
-    (check,) = [c for c in users.constraints if isinstance(c, CheckConstraint)]
+    # By name: the table has a second check since 0004 (users_plan_check, RFC-142).
+    (check,) = [
+        c
+        for c in users.constraints
+        if isinstance(c, CheckConstraint) and c.name == "users_role_check"
+    ]
     import re
 
     assert tuple(re.findall(r"'(\w+)'", str(check.sqltext))) == app_roles.ROLES
@@ -259,6 +264,27 @@ def test_the_role_check_lists_exactly_the_roles_in_app_roles() -> None:
     listed = re.search(r"role IN \(([^)]*)\)", migration)
     assert listed is not None
     assert tuple(re.findall(r"'(\w+)'", listed.group(1))) == app_roles.ROLES
+
+
+def test_the_plan_check_lists_exactly_the_plans_in_app_plans() -> None:
+    import re
+
+    from sqlalchemy import CheckConstraint
+
+    from podcast_scraper.server import app_plans
+
+    (check,) = [
+        c
+        for c in users.constraints
+        if isinstance(c, CheckConstraint) and c.name == "users_plan_check"
+    ]
+    assert tuple(re.findall(r"'(\w+)'", str(check.sqltext))) == app_plans.PLANS
+    migration = (
+        Path(migrate.__file__).parent / "migrations" / "versions" / "0004_plans.py"
+    ).read_text()
+    listed = re.search(r"\bplan IN \(([^)]*)\)", migration)
+    assert listed is not None
+    assert tuple(re.findall(r"'(\w+)'", listed.group(1))) == app_plans.PLANS
 
 
 def test_a_duplicate_analytics_id_is_rejected(url: str) -> None:
