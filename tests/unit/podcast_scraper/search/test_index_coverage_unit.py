@@ -47,6 +47,7 @@ class _Table:
 
 def _backend(monkeypatch: pytest.MonkeyPatch, tables: dict[str, _Table]) -> LanceDBBackend:
     b = object.__new__(LanceDBBackend)
+    b.path = str(Path(__file__).parent / "no-index-here")  # create_indices reads the index meta
     monkeypatch.setattr(b, "_open_if_exists", lambda tier: tables.get(tier))
     return b
 

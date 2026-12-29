@@ -707,6 +707,43 @@ def _forget_named_items(path: Path, cfg: config.Config, logger: logging.Logger) 
     return True
 
 
+def _retrain_indices(output_dir: Path, logger: logging.Logger) -> int:
+    """``index --retrain-indices``: every index of the existing tables recreated from their rows,
+    under the lock a build holds (batch 5 row 39)."""
+    from filelock import Timeout
+
+    from podcast_scraper.search.backends.lancedb_backend import DEFAULT_EMBED_DIM, LanceDBBackend
+    from podcast_scraper.search.hybrid_search import lance_index_dir
+    from podcast_scraper.search.indexer import _index_lock_wait_seconds, _index_write_lock
+
+    lance_path = lance_index_dir(output_dir)
+    meta = LanceDBBackend(str(lance_path)).read_index_meta() if lance_path.is_dir() else None
+    if meta is None:
+        logger.error("index: --retrain-indices: no finished index at %s", lance_path)
+        return EXIT_NO_ARTIFACTS
+    lock = _index_write_lock(output_dir)
+    try:
+        lock.acquire(timeout=_index_lock_wait_seconds())
+    except Timeout:
+        logger.error("index: another index update holds %s", lock.lock_file)
+        return EXIT_INDEX_BUSY
+    try:
+        backend = LanceDBBackend(
+            str(lance_path), embed_dim=int(meta.get("embed_dim") or DEFAULT_EMBED_DIM)
+        )
+        backend.compact()
+        backend.create_indices(
+            rebuild=frozenset((*LanceDBBackend.DENSE_TIERS, *LanceDBBackend.KEYWORD_ONLY_TIERS))
+        )
+    except Exception as exc:
+        logger.error("index: --retrain-indices: %s", format_exception_for_log(exc))
+        return EXIT_INDEX_FAILED
+    finally:
+        lock.release()
+    logger.info("index: every index of %s retrained", lance_path)
+    return EXIT_SUCCESS
+
+
 def run_index_cli(args: Namespace, logger: logging.Logger) -> int:
     """Update or inspect the LanceDB corpus search index."""
     output_dir = getattr(args, "output_dir", None)
@@ -718,6 +755,11 @@ def run_index_cli(args: Namespace, logger: logging.Logger) -> int:
     ):
         logger.error("index: --reindex-items is an incremental run; not with --rebuild or --stats")
         return EXIT_INVALID_ARGS
+    if getattr(args, "retrain_indices", False):
+        if any(getattr(args, k, None) for k in ("rebuild", "stats", "reindex_items")):
+            logger.error("index: --retrain-indices runs alone")
+            return EXIT_INVALID_ARGS
+        return _retrain_indices(Path(output_dir), logger)
 
     _vit_raw = getattr(args, "vector_index_types", None)
     _vit_list: Optional[List[str]] = None
@@ -931,6 +973,14 @@ def parse_index_argv(argv: Sequence[str]) -> Namespace:
         "--stats",
         action="store_true",
         help="Print index statistics as JSON and exit",
+    )
+    parser.add_argument(
+        "--retrain-indices",
+        action="store_true",
+        help="Recreate every FTS and vector index of the existing index from its rows, and exit: "
+        "no walk, no embedding. A build never retrains (it costs what a full index rebuild does); "
+        "it warns when a vector index serves twice the rows it was trained on. Run it as a "
+        "one-off with memory.",
     )
     parser.add_argument(
         "--reindex-items",

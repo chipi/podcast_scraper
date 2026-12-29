@@ -1164,10 +1164,18 @@ def _finalize_index_build(
     if backend is None:
         return
     backend.write_index_meta(model_id)  # query path must embed in the same space
-    backend.create_indices()
     # Reclaim the fragments + superseded versions this build created, so the index stays bounded
-    # across full AND incremental reindexes.
+    # across full AND incremental reindexes; it also folds the build's new rows into the existing
+    # indices. Then only a missing index is created, or every one a full reindex replaced (batch 5
+    # row 39: rebuilding them all every night cost +1,552 MiB native and killed the nightly).
     backend.compact()
+    backend.create_indices(
+        rebuild=(
+            frozenset((*LanceDBBackend.DENSE_TIERS, *LanceDBBackend.KEYWORD_ONLY_TIERS))
+            if clear_requested
+            else frozenset()
+        )
+    )
     # Re-emit the FAISS-era ``metadata.json`` sidecar (doc_id -> meta) next to the index; the GIL
     # chunk-offset verifier reads char_start/char_end from it. Streamed: as one str it was 606 M
     # chars and held 2.3 GB on g66, plus its UTF-8 copy (database's review R13).

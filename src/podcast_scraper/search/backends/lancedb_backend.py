@@ -18,7 +18,17 @@ import threading
 import time
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, TYPE_CHECKING
+from typing import (
+    AbstractSet,
+    Any,
+    Callable,
+    Dict,
+    Iterator,
+    List,
+    Optional,
+    Sequence,
+    TYPE_CHECKING,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +88,11 @@ _SEGMENT_NONEN_TABLE = "segments_nonen"
 # reclaims anything now older than the window). LanceDB's own default is 7 days for this reason —
 # our earlier ``timedelta(0)`` opted out of that safety for disk and stranded concurrent readers.
 _COMPACT_RETENTION = timedelta(minutes=10)
+
+#: The index meta's ``{tier: rows}``: how many rows each tier's vector index was trained on.
+VECTOR_TRAINED_ROWS = "vector_trained_rows"
+#: A vector index serving this many times the rows it was trained on is reported for a retrain.
+_RETRAIN_GROWTH = 2
 
 
 def _segment_field_type(name: str, dim: int) -> "pa.DataType":
@@ -241,6 +256,35 @@ def _vector_slot() -> "Iterator[None]":
         slots.release()
 
 
+def _index_kinds(table: Any) -> set:
+    """``{"fts", "vector"}``, or the part of it the table has. Unreadable: none, so the caller
+    creates both, as every build did before."""
+    try:
+        return {
+            "fts" if "fts" in str(idx.index_type).lower() else "vector"
+            for idx in table.list_indices()
+        }
+    except Exception:  # noqa: BLE001 - an unreadable list means build them, not fail the build
+        return set()
+
+
+def _report_growth(tier: str, n_rows: int, trained: Dict[str, int]) -> None:
+    """Say when a vector index serves ``_RETRAIN_GROWTH`` times the rows it was trained on. An
+    index with no count on record (built before the count was kept) takes ``n_rows`` as its own."""
+    if tier not in trained:
+        trained[tier] = n_rows
+        return
+    if n_rows >= _RETRAIN_GROWTH * trained[tier]:
+        logger.warning(
+            "LanceDB vector index for the %s table was trained on %d rows and now serves %d: "
+            "retrain it with a one-off `index --retrain-indices` (the build does not, it would "
+            "cost what a full index rebuild does)",
+            tier,
+            trained[tier],
+            n_rows,
+        )
+
+
 class LanceDBBackend:
     """Embedded LanceDB backend (segments + insights + aux), BM25 + vector per tier."""
 
@@ -286,11 +330,28 @@ class LanceDBBackend:
     # ``# codeql[...]`` pragma at the sink (docs/ci/CODEQL_DISMISSALS.md Type 1; the
     # corpus path is sanitized cross-function at the route, which CodeQL cannot model).
 
-    def write_index_meta(self, embedding_model: str) -> None:
-        """Record the embedding model + dim alongside the index (queries must match)."""
+    def write_index_meta(
+        self, embedding_model: str, *, document: Optional[Dict[str, Any]] = None
+    ) -> None:
+        """Record the embedding model + dim alongside the index (queries must match), keeping
+        the rows each vector index was trained on. ``document``: the whole meta as read and
+        updated by ``create_indices``, written as it is (its model, dim and schema version are
+        the build's, not this backend's)."""
         import json
         import os
 
+        meta: Dict[str, Any]
+        if document is not None:
+            meta = document
+        else:
+            meta = {
+                "embedding_model": embedding_model,
+                "embed_dim": self.embed_dim,
+                "schema_version": LANCE_SCHEMA_VERSION,
+            }
+            trained = (self.read_index_meta() or {}).get(VECTOR_TRAINED_ROWS)
+            if isinstance(trained, dict):
+                meta[VECTOR_TRAINED_ROWS] = trained
         root_res = safe_resolve_directory(Path(self.path))
         if root_res is None:
             return
@@ -301,11 +362,6 @@ class LanceDBBackend:
         meta_path = normpath_if_under_root(os.path.normpath(verified), root_s)
         if not meta_path:
             return
-        meta = {
-            "embedding_model": embedding_model,
-            "embed_dim": self.embed_dim,
-            "schema_version": LANCE_SCHEMA_VERSION,
-        }
         # codeql[py/path-injection] -- meta_path via normpath_if_under_root (Type 1).
         with open(meta_path, "w", encoding="utf-8") as fh:
             json.dump(meta, fh)
@@ -403,8 +459,17 @@ class LanceDBBackend:
         """
         return self._open_if_exists(tier) is not None
 
-    def create_indices(self) -> None:
-        """Create FTS (required for BM25) + vector indices on all tables that exist.
+    def create_indices(self, rebuild: AbstractSet[str] = frozenset()) -> None:
+        """Create the FTS (required for BM25) and vector indices a table is missing, and every
+        index of a tier in ``rebuild``.
+
+        An index that exists is left alone: ``compact`` (``optimize``) folds new rows into it, and
+        rows no index covers yet are searched by a scan. Rebuilding every index on every build
+        took +1,552 MiB native in 10 s on ing39 with nothing re-indexed (batch 5 row 39), which
+        killed the nightly under its cap. ``rebuild`` is for what a full reindex replaced, and for
+        ``index --retrain-indices``. The rows a vector index was trained on go into the index meta
+        (when there is one); once a tier holds ``_RETRAIN_GROWTH`` times as many, this says so and
+        still trains nothing, since a retrain costs what the rebuild did.
 
         The vector ANN (IVF) index is built only above ``_MIN_VECTOR_INDEX_ROWS``:
         training an IVF index on too few rows can **SIGSEGV** in the native lance
@@ -414,6 +479,9 @@ class LanceDBBackend:
         search anyway, so the ANN index is unnecessary. An empty table is skipped
         entirely.
         """
+        meta = self.read_index_meta()
+        trained: Dict[str, int] = dict((meta or {}).get(VECTOR_TRAINED_ROWS) or {})
+        recorded = dict(trained)
         # The non-English tier is included for FTS and EXCLUDED from the vector index below —
         # it has no `embedding` column to index, which is the point of the separate table (S2.9).
         for tier in (*self.DENSE_TIERS, *self.KEYWORD_ONLY_TIERS):
@@ -426,13 +494,20 @@ class LanceDBBackend:
                 n_rows = 0
             if n_rows <= 0:
                 continue  # nothing to index; a native build on 0 rows can SIGSEGV
-            table.create_fts_index("text", replace=True)
+            again = tier in rebuild
+            present = _index_kinds(table)
+            if again or "fts" not in present:
+                table.create_fts_index("text", replace=True)
             if tier in self.KEYWORD_ONLY_TIERS:
                 continue  # no vector column: BM25 is the only retrieval this tier supports
             if n_rows < self._MIN_VECTOR_INDEX_ROWS or _exact_vectors():
                 continue  # brute-force search below the ANN training floor, or when asked for
+            if not again and "vector" in present:
+                _report_growth(tier, n_rows, trained)
+                continue
             try:
                 table.create_index(vector_column_name="embedding", replace=True)
+                trained[tier] = n_rows
             except Exception as exc:  # noqa: BLE001 - the build must not fail on it, but say so
                 # Above the floor a missing ANN index is not harmless: every vector query then
                 # scans the whole embedding column, slower and with memory growing with the rows
@@ -444,6 +519,11 @@ class LanceDBBackend:
                     n_rows,
                     exc,
                 )
+        if meta is not None and trained != recorded:
+            self.write_index_meta(
+                str(meta.get("embedding_model") or ""),
+                document={**meta, VECTOR_TRAINED_ROWS: trained},
+            )
 
     def index_coverage(self) -> List[Dict[str, Any]]:
         """Per table: its rows, and for each index kind (``vector``, ``fts``) whether it exists and

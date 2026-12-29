@@ -16,7 +16,7 @@ class _Backend:
     def write_index_meta(self, _model_id: str) -> None:
         pass
 
-    def create_indices(self) -> None:
+    def create_indices(self, rebuild: frozenset = frozenset()) -> None:
         pass
 
     def compact(self) -> None:
