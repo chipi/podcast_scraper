@@ -30,8 +30,9 @@
 second writer of an entity's canonical id. The identity build itself is not in this repository; its
 side is described here by behaviour and specified in a companion record kept with the build.
 
-**What exists.** The first build (I1), the extension point (I2) and the merge of evidence into the
-rows build (I3) are built on this branch. An earlier probe of I3 (a working change with no tests)
+**What exists.** The first build (I1), the extension point (I2), the merge of evidence into the
+rows build (I3) and the identifiers items state, with the join over them (I4), are built on this
+branch. An earlier probe of I3 (a working change with no tests)
 was removed; [What the probe did differently](#what-the-probe-did-differently) records what it did.
 Everything else is a proposal with no code.
 
@@ -110,7 +111,7 @@ listed the podcast items only.
 A product derives its reference set from its own source registry, so a source added today is known
 before any item names it. An entity row appears in the corpus only once an item writes its id, and
 the build joins ids that exist. Writing what a type knows uses `kg_extend` and `join_scope`, which
-exist; only persisting identifiers is missing (I4).
+exist, and an organisation's identifiers are persisted as claims when its item is imported (I4).
 
 **Parts are never merged into wholes.** A company and its subsidiary are two entities; the relation
 stays in the product's data and the pair goes into `apart`, as `declared` unless a named person
@@ -347,7 +348,7 @@ removed) or "proposed".
 | I1 | A first build on a rows corpus | The explicit command (section 10) | Republishing a retired build | Built on this branch; tests kept with the build | Tracked with the build |
 | I2 | The extension point | `Extension.identity_evidence` and the document of section 3 | Fuzzy or model matching; persons | Built on this branch: `tests/unit/podcast_scraper/identity/test_evidence.py` | [#2847](https://github.com/chipi/podcast_scraper/issues/2847) |
 | I3 | The build merges the evidence | Sections 4 to 9 | Product data in the platform's lists | Built on this branch; tests kept with the build | Tracked with the build |
-| I4 | Identifiers persisted; a shared identifier joins | Claims written at ingest; the build joins ids whose claims share `(scheme, value)` under its own scorer, then writes the canonical's identifier; the clash refusal stays (below) | Looking identifiers up outside; units into parents | Proposed | [#2848](https://github.com/chipi/podcast_scraper/issues/2848); the join is tracked with the build |
+| I4 | Identifiers persisted; a shared identifier joins | Claims written at ingest; the build joins ids whose claims share `(scheme, value)` under its own scorer, then writes the canonical's identifier; the clash refusal stays (below) | Looking identifiers up outside; units into parents | Built on this branch: `tests/unit/podcast_scraper/db/test_identifier_claims.py`; the join's tests are kept with the build | [#2848](https://github.com/chipi/podcast_scraper/issues/2848); the join is tracked with the build |
 | I5 | A legal-form rule for organisations | A read-only script proposes, a person labels, the rule ships with precision and recall | Brand and former names; persons | Proposed | Tracked with the build |
 | I6 | An operator's decisions as a build input | Stored accept, reject and keep-apart with basis `human`, hashed | The routes and view (W5) | Proposed | Tracked with the build |
 
@@ -357,6 +358,27 @@ extension)`, unique on all but `extension`. The build joins the ids whose claims
 `(scheme, value)` and then writes the canonical's identifier to `entity_identifiers`; a clash stays a
 refusal. The migration is its own commit, with its record reviewed before the code that writes the
 table.
+
+**As built.**
+
+- **The claims** are written by the one per-item KG writer, from `Organization` nodes only, and
+  replaced when the item is imported again. An entry kg.v3.schema.json would not take, or one too
+  long to index, is dropped with a warning. An item that is not served keeps its claims, and the
+  build does not read them. `extension` is NULL for the platform's own content types.
+- **The join** is a decision on basis `rule`, scorer `identity-identifier`, naming the scheme, the
+  value and at most five items. It is judged after the extensions' groups, so an identifier never
+  outranks a reviewed or declared pair, a list or a ledger block, and never moves or joins served
+  canonicals. A join the published build made that no item states now is held.
+- **The refusal that stays** is the one over `entity_identifiers` rows that no build wrote. **A
+  claim never refuses a build** (section 4): a claims join that would bring two values of one
+  scheme is left out, and two values inside a component the platform's own rules make are reported
+  and written to nobody. This reading of "a clash stays a refusal" is open question 8.
+- **`entity_identifiers`** gets, per organisation cluster, each scheme its members claim one value
+  of, on the canonical. A value two clusters claim is written to neither. The build's `inputs`
+  names the rows it wrote; a later build moves or removes only those, and reads only the others as
+  stored identifiers.
+- A files import over a corpus whose build joined by identifier refuses
+  (`identifier_joins_lost`).
 
 An interface change (I2, W1) needs its entry in
 [the guide to extension interface changes](../guides/EXTENSION_INTERFACE_CHANGES.md). That guide lists
@@ -499,8 +521,9 @@ other numbers.
   and a two-served join or served split is held; `evidence_lost` for an uninstalled and an empty hook,
   and the withdrawal command; a broken entry point fails with the extension named; the files import
   does not call the hook.
-- **I4:** a test type writes an identifier once; a second claimant is reported; two ids sharing one
-  identifier join; `apart` still wins.
+- **I4:** a test type writes an identifier once; a second claimant keeps its own claim; two ids
+  sharing one identifier join; `apart` still wins; served canonicals are kept; a build with no
+  claims writes what the base wrote.
 - **I5:** precision and recall on the labelled set.
 - **I6:** a person's decision beats a reviewed list; a stored reject survives two builds; removing a
   decision reverts it.
@@ -555,7 +578,7 @@ build and extension; new evidence joins.
 | I1 first-build command | Yes | Nothing changes unless an operator runs it |
 | I2, I3 evidence path | Yes; tested over a fixture corpus, not on a copy of a real one | No hook, or an empty one, adds no input and no decision |
 | `evidence_lost` | Yes | It can only fire on a corpus whose earlier build used evidence |
-| I4 shared-identifier join | **No** | Identifiers any type states can join or veto |
+| I4 shared-identifier join | Yes on a corpus with no claims; **No** otherwise | Identifiers any type states can join |
 | I5 legal-form rule | **No** | A new rule for every corpus |
 | I6 operator decisions | Yes, while none is stored | To be built so that an empty store adds no input |
 | W1 catalogue | **No** wherever a type other than podcasts declares it, news included | Lists and caps change |
@@ -610,6 +633,10 @@ Open:
 6. **A partial loss of evidence** is not detected by `evidence_lost`. Should a large drop refuse?
 7. **Should the hook receive the identifiers** the items state? It receives ids and labels, and no
    identifiers until this is decided.
+8. **Should two claimed values of one scheme inside a platform component refuse the build?** As
+   built they do not: they are reported.
+9. **Which schemes hold one value per organisation?** The build treats every scheme as
+   single-valued, so two share classes' tickers or two web domains keep an identifier join out.
 
 Answered in review, and recorded above: the shape of persisted identifiers under the unique
 constraint (the claims table, I4), where the evidence document is stored and that no basis value is
