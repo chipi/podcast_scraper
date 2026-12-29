@@ -66,9 +66,9 @@ def test_without_the_insight_stage_only_kg_artifacts_are_listed(tmp_path: Path) 
     from podcast_scraper.extensions import use_extensions
     from podcast_scraper.stage_hooks import PipelineHooks
 
-    for suffix in (".gi.json", ".kg.json", ".bridge.json", ".metadata.json"):
+    write_episode(tmp_path, LIVE, episode_id="ep")
+    for suffix in (".gi.json", ".bridge.json"):
         path = tmp_path / f"{LIVE}{suffix}"
-        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"nodes": [], "edges": []}), encoding="utf-8")
     with (
         patch.object(builtin_stage_hooks, "BUILTIN", PipelineHooks(name="b")),
@@ -78,16 +78,13 @@ def test_without_the_insight_stage_only_kg_artifacts_are_listed(tmp_path: Path) 
         resp = client.get("/api/artifacts", params={"path": str(tmp_path)})
         assert {a["relative_path"] for a in resp.json()["artifacts"]} == {f"{LIVE}.kg.json"}
         gi = client.get(f"/api/artifacts/{LIVE}.gi.json", params={"path": str(tmp_path)})
-        assert gi.status_code == 400
+        assert gi.status_code == 404  # the rows hold no GI to serve
 
 
 def test_backups_are_not_listed_kg_only(tmp_path: Path) -> None:
     """Public's own kind: backup and trash copies of a kg.json are never listed."""
     for stem in (LIVE, *BOOKKEEPING):
-        for suffix in (".kg.json", ".metadata.json"):
-            path = tmp_path / f"{stem}{suffix}"
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps({"nodes": [], "edges": []}), encoding="utf-8")
+        write_episode(tmp_path, stem, episode_id="ep")
     client = TestClient(create_app(tmp_path, static_dir=False))
     resp = client.get("/api/artifacts", params={"path": str(tmp_path)})
     assert resp.status_code == 200
@@ -99,9 +96,7 @@ def test_only_the_latest_run_is_listed_kg_only(
 ) -> None:
     """The latest-run filter runs before the per-file publish-date work."""
     for run in ("run_1", "run_2", "run_3"):
-        path = tmp_path / f"feeds/f/{run}/metadata/ep.kg.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"nodes": [], "edges": []}), encoding="utf-8")
+        write_episode(tmp_path, f"feeds/f/{run}/metadata/ep", episode_id="ep")
     dated: list[str] = []
 
     def spy(base, rel, mtime):
