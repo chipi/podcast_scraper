@@ -14,11 +14,10 @@ from fastapi.responses import JSONResponse
 from podcast_scraper.server.index_rebuild import (
     CorpusRebuildGate,
     gate_for_corpus,
-    newest_reindex_job,
+    job_writing_themes,
     NoJobQueue,
     queue_corpus_reindex,
 )
-from podcast_scraper.server.jobs import STATUS_QUEUED, STATUS_RUNNING
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
 from podcast_scraper.server.routes.app_auth import require_viewer_access
 from podcast_scraper.server.schemas import IndexRebuildAccepted
@@ -172,13 +171,14 @@ def rebuild_topic_clusters(
         raise HTTPException(status_code=400, detail="Corpus path is required (query or default).")
 
     corpus_key = os.path.normpath(os.path.realpath(str(root.resolve())))
-    # The index job re-derives themes itself; one queued or running would race this thread on
-    # search/ (the gate kept them apart while the index built in a thread here too).
-    job = newest_reindex_job(Path(corpus_key))
-    if job is not None and job.get("status") in (STATUS_QUEUED, STATUS_RUNNING):
+    # A running job (a pipeline run, an index job) re-derives the themes itself, and a queued
+    # index job will: either would race this thread on search/ (the gate kept them apart only
+    # while the index built in a thread here too).
+    job = job_writing_themes(Path(corpus_key))
+    if job is not None:
         raise HTTPException(
             status_code=409,
-            detail=f"Index job {job.get('job_id')} is {job.get('status')}; it rebuilds the themes.",
+            detail=f"Job {job.get('job_id')} is {job.get('status')}; it rebuilds the themes.",
         )
     gate = gate_for_corpus(request.app, root)
     if not gate.try_begin():

@@ -180,6 +180,37 @@ def test_the_themes_route_waits_for_a_queued_index_job(
     assert job_id in response.json()["detail"]
 
 
+def test_the_themes_route_waits_for_a_running_pipeline_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A nightly is a pipeline job, not an index job, and it re-derives the themes after its
+    index: a themes rebuild in the api beside it would write the same topic_clusters.json."""
+    from podcast_scraper.search import groupings
+    from podcast_scraper.server.routes.app_auth import require_viewer_access
+
+    monkeypatch.setattr(groupings, "available", lambda: True)
+    corpus = _corpus(tmp_path)
+
+    def add(rows: List[dict]) -> None:
+        rows.append(
+            jobs._new_job_record(
+                job_id="nightly-1",
+                argv=["python", "-m", "podcast_scraper.cli"],
+                log_relpath=".viewer/jobs/nightly-1.log",
+                status=jobs.STATUS_RUNNING,
+            )
+        )
+
+    jobs.with_jobs_locked_mutate(corpus, add)
+    app = create_app(corpus, static_dir=False, enable_jobs_api=True)
+    app.dependency_overrides[require_viewer_access] = lambda: None
+    response = TestClient(app).post(
+        "/api/corpus/topic-clusters/rebuild", params={"path": str(corpus)}
+    )
+    assert response.status_code == 409
+    assert "nightly-1" in response.json()["detail"]
+
+
 def test_the_drain_after_queueing_skips_an_api_that_cannot_spawn(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

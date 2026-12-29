@@ -113,23 +113,42 @@ async def _drain_unless_paused(app: FastAPI, corpus_resolved: Path) -> None:
         logger.warning("index job: drain after enqueue failed (%s); the sweeper retries", exc)
 
 
-def newest_reindex_job(corpus_resolved: Path) -> Dict[str, Any] | None:
-    """The newest ``corpus_reindex`` row of the corpus's jobs, or None. A plain read, not the
+def _job_rows(corpus_resolved: Path) -> list[Dict[str, Any]]:
+    """The corpus's job rows, or none when the registry cannot be read. A plain read, not the
     registry lock: the workbench polls stats, and a poll must not wait on a job's write."""
     from sqlalchemy.exc import SQLAlchemyError
 
     from podcast_scraper.db.engines import DatabaseNotReady
     from podcast_scraper.db.settings import NoCorpusDatabase
-    from podcast_scraper.server.jobs import COMMAND_REINDEX
     from podcast_scraper.server.pipeline_job_registry import read_jobs
 
     try:
-        rows = read_jobs(corpus_resolved)
+        return read_jobs(corpus_resolved)
     except (NoCorpusDatabase, DatabaseNotReady, SQLAlchemyError, OSError, ValueError) as exc:
-        logger.warning("index stats: jobs unreadable (%s); reporting no index job", exc)
-        return None
-    jobs = [j for j in rows if j.get("command_type") == COMMAND_REINDEX]
+        logger.warning("index stats: jobs unreadable (%s); reporting no job", exc)
+        return []
+
+
+def newest_reindex_job(corpus_resolved: Path) -> Dict[str, Any] | None:
+    """The newest ``corpus_reindex`` row of the corpus's jobs, or None."""
+    from podcast_scraper.server.jobs import COMMAND_REINDEX
+
+    jobs = [j for j in _job_rows(corpus_resolved) if j.get("command_type") == COMMAND_REINDEX]
     return max(jobs, key=lambda j: str(j.get("created_at") or "")) if jobs else None
+
+
+def job_writing_themes(corpus_resolved: Path) -> Dict[str, Any] | None:
+    """A job that will write ``search/`` while a themes rebuild in the api would: any running
+    job (a pipeline run re-derives the themes after its index), or a queued index job."""
+    from podcast_scraper.server.jobs import COMMAND_REINDEX, STATUS_QUEUED, STATUS_RUNNING
+
+    for job in _job_rows(corpus_resolved):
+        status = job.get("status")
+        if status == STATUS_RUNNING or (
+            status == STATUS_QUEUED and job.get("command_type") == COMMAND_REINDEX
+        ):
+            return job
+    return None
 
 
 def rebuild_status_snapshot(app: FastAPI, corpus_resolved: Path) -> Tuple[bool, bool, str | None]:
