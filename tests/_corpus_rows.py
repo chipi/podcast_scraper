@@ -22,7 +22,9 @@ that moved fails the session, naming the root: the rows tests read after the wri
 A read that names no root (the catalog token, then a rows query) checks the root of the request
 it is read in: the app's ``output_dir``, or the root the request's own reads last named. Outside a
 request it checks the root imported last, on the test's own thread only: a server's background
-reader, which can run on into a later test, imports nothing.
+reader, which can run on into a later test, imports nothing. A rows read that is no catalog read
+(``read_connection(corpus_ro_engine())``: a graph, a keyed read, a theme count) imports the
+request's root when the rows hold another, before its first statement.
 
 The patch is session-wide, so module-scoped fixtures that read the catalog get rows too;
 :func:`corpus_rows_fixture` clears the catalog caches around each test. The change check costs
@@ -40,6 +42,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Iterator, Optional
+from urllib.parse import parse_qs
 
 import pytest
 from sqlalchemy import create_engine
@@ -74,14 +77,17 @@ _LOADED: dict[str, Optional[object]] = {"root": None, "stamp": None, "token": No
 #: The harness's import of a root, while :func:`corpus_rows_patch` is active.
 _IMPORT: list[Any] = []
 
-#: Rows ``import_corpus`` never writes; a test's own job and lease rows outlive a re-import.
-_KEPT = ("jobs", "job_leases")
+#: Rows ``import_corpus`` never writes; a test's job, lease and query-log rows outlive a re-import.
+_KEPT = ("jobs", "job_leases", "search_queries")
 #: One check-and-import at a time: a route's worker threads and the perf cache's rebuild thread
 #: read the catalog at once, and two imports interleaved commit one's rows between the other's
 #: deletes (a ForeignKeyViolation on ``cluster_ids``, Player's suite, 2026-11-27).
 _ENSURE = threading.Lock()
+#: Set while this thread imports: the import's own token read opens the ``corpus_ro`` engine, which
+#: must not ask for an import.
+_ENSURING = threading.local()
 #: The corpus root of the request being served, while an app serves one (``serving``).
-_REQUEST_ROOT: ContextVar[Optional[dict[str, Path]]] = ContextVar(
+_REQUEST_ROOT: ContextVar[Optional[dict[str, Any]]] = ContextVar(
     "corpus_rows_request_root", default=None
 )
 
@@ -111,6 +117,9 @@ _RUNTIME_PATTERNS = (
     "users/*/listen.jsonl",
     "enrichments/*.delta_cursor.json",
     "enrichments/*.vectors_cache.json",
+    # The index writer's temp file, renamed to ``search/metadata.json`` (listed above); its leading
+    # dot (``two_tier_indexer``, ``f".{name}."``) is why the prefix test above misses it.
+    "search/.metadata.json.*.tmp",
 )
 
 
@@ -205,6 +214,50 @@ def _empty_corpus_tables(conn: Connection) -> None:
             conn.execute(table.delete())
 
 
+def _query_path(scope: Any) -> Optional[str]:
+    """A route's ``?path=`` when it names a directory: the corpus it reads, as the catalog's own
+    reads take it."""
+    named = parse_qs(scope.get("query_string", b"").decode("latin-1")).get("path")
+    return named[0] if named and Path(named[0]).is_dir() else None
+
+
+def _name_request_root(root: Path) -> None:
+    request = _REQUEST_ROOT.get()
+    if request is not None:
+        request["root"] = Path(root)
+
+
+def _request_root_to_import(loaded: dict[str, Optional[object]]) -> Optional[Path]:
+    """The root of the request this thread serves when the rows hold another one, else None: not in
+    a settled block, and not while this thread is importing."""
+    request = _REQUEST_ROOT.get()
+    if _SETTLED[0] or getattr(_ENSURING, "active", False) or request is None:
+        return None
+    if not request.get("live"):
+        return None
+    root = request["root"]
+    return root if root.is_dir() and str(root.resolve()) != loaded["root"] else None
+
+
+def _connect_checked(real_connect: Any, loaded: dict[str, Optional[object]], ensure: Any) -> Any:
+    """``Engine.connect`` that imports the request's corpus before the ``corpus_ro`` engine opens a
+    connection. Every rows read opens its connection there, however it got the engine, so the
+    corpus is imported before the first one, whatever it reads (a graph, a keyed read, a theme
+    count), not only before a catalog read. Once per root: a later change is the catalog token's to
+    see."""
+    from podcast_scraper.db import engines
+
+    def connect_checked(engine: Engine, *args: Any, **kwargs: Any) -> Connection:
+        held = engines._corpus
+        wanted = _request_root_to_import(loaded) if held and engine is held[1] else None
+        if wanted is not None:
+            ensure(wanted)
+        connection: Connection = real_connect(engine, *args, **kwargs)
+        return connection
+
+    return connect_checked
+
+
 def corpus_rows_patch() -> Iterator[None]:
     """Register as a session-scoped autouse fixture."""
     from podcast_scraper import perf_cache
@@ -233,33 +286,38 @@ def corpus_rows_patch() -> Iterator[None]:
             writer.append(create_engine(url))
 
     def ensure(root: Path) -> None:
-        request = _REQUEST_ROOT.get()
-        if request is not None:
-            request["root"] = Path(root)
+        _name_request_root(root)
         with _ENSURE:
-            connect()
-            key = str(Path(root).resolve())
-            stamp = _session_stamp(Path(root))
-            if (key, stamp, token()) == (loaded["root"], loaded["stamp"], loaded["token"]):
-                return
-            with writer[0].begin() as conn:
-                _empty_corpus_tables(conn)
-                # The fixture corpora stand for published shows (RFC-138): public, not review.
-                import_corpus(conn, Path(key), unlisted="public")
-                import_search_chunks(conn, Path(key))
-                # The corpus's art, registered in place (no assets root): the catalog's artwork
-                # is the registered asset (plan row 14).
-                import_assets(conn, Path(key), None)
-                written = analyze.written_tables(conn)
-            # As ``db import-corpus`` does after its commit: a test must not plan on the empty
-            # statistics of tables it has just filled.
-            with writer[0].begin() as conn:
-                analyze.analyze(conn, written)
-            loaded.update(root=key, stamp=stamp, token=token())
-            # Every item has a new id now (a real import keeps them): a stale_ok cache entry
-            # would serve rows for deleted items to a test that writes after a read (Player #93).
-            for namespace in _NAMESPACES:
-                perf_cache.clear(namespace)
+            _ENSURING.active = True
+            try:
+                _import_if_changed(root)
+            finally:
+                _ENSURING.active = False
+
+    def _import_if_changed(root: Path) -> None:
+        connect()
+        key = str(Path(root).resolve())
+        stamp = _session_stamp(Path(root))
+        if (key, stamp, token()) == (loaded["root"], loaded["stamp"], loaded["token"]):
+            return
+        with writer[0].begin() as conn:
+            _empty_corpus_tables(conn)
+            # The fixture corpora stand for published shows (RFC-138): public, not review.
+            import_corpus(conn, Path(key), unlisted="public")
+            import_search_chunks(conn, Path(key))
+            # The corpus's art, registered in place (no assets root): the catalog's artwork
+            # is the registered asset (plan row 14).
+            import_assets(conn, Path(key), None)
+            written = analyze.written_tables(conn)
+        # As ``db import-corpus`` does after its commit: a test must not plan on the empty
+        # statistics of tables it has just filled.
+        with writer[0].begin() as conn:
+            analyze.analyze(conn, written)
+        loaded.update(root=key, stamp=stamp, token=token())
+        # Every item has a new id now (a real import keeps them): a stale_ok cache entry
+        # would serve rows for deleted items to a test that writes after a read (Player #93).
+        for namespace in _NAMESPACES:
+            perf_cache.clear(namespace)
 
     _IMPORT[:] = [ensure]
 
@@ -318,6 +376,8 @@ def corpus_rows_patch() -> Iterator[None]:
             ensure(Path(str(loaded["root"])))
         return token()
 
+    connect_checked = _connect_checked(Engine.connect, loaded, ensure)
+
     from starlette.applications import Starlette
 
     serve = Starlette.__call__
@@ -327,7 +387,10 @@ def corpus_rows_patch() -> Iterator[None]:
         root = getattr(app.state, "output_dir", None)
         if root is None or _REQUEST_ROOT.get() is not None:
             return await serve(app, scope, receive, send)
-        held = _REQUEST_ROOT.set({"root": Path(root)})
+        # ``live``: a request, not the app's lifespan, whose background threads run on into the
+        # teardown and must not import over it (a deadlock against the tables' TRUNCATE).
+        root = _query_path(scope) or root
+        held = _REQUEST_ROOT.set({"root": Path(root), "live": scope.get("type") != "lifespan"})
         try:
             return await serve(app, scope, receive, send)
         finally:
@@ -338,6 +401,7 @@ def corpus_rows_patch() -> Iterator[None]:
         patch.setattr(catalog_cache, "_key", key)
         patch.setattr(catalog_cache, "_catalog_rows", rows)
         patch.setattr(catalog_cache, "catalog_token", current_token)
+        patch.setattr(Engine, "connect", connect_checked)
         patch.setattr(corpus_search, "_enrich_lift_and_slice", search_rows)
         patch.setattr(two_tier_rows, "build_index_from_corpus_rows", index_rows)
         patch.setattr(Starlette, "__call__", serving)
