@@ -28,12 +28,14 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterator, List, Optional, Tuple
 
 from podcast_scraper.utils.corpus_walk import corpus_rglob
+from podcast_scraper.utils.filesystem import names_the_same_episode
 
 logger = logging.getLogger(__name__)
 
@@ -142,11 +144,32 @@ def _safe_media_path(run_dir: str, audio_relpath: str) -> Optional[Path]:
     return Path(real)
 
 
-def _iter_run_episode_audio(run_dir: str) -> Iterator[Tuple[str, Path]]:
+_INDEXED_STEM = re.compile(r"^\d+ - ")
+
+
+def names_its_own_episode(meta_path: Path, media_abs: Path) -> bool:
+    """Does a record's media file name the episode the record is named for?
+
+    A reprocess run before 2026-09-19 found a job's Episode by ``ep.idx == job.idx`` with a
+    work-list whose indices repeated, and wrote episode G's record (G's file name, G's guid) with
+    the media and transcript of the episode B it shared an index with (batch 5 row 47). The
+    media file is named after its transcript, so its stem names B. Only the ``NNNN - title`` form
+    the pipeline writes is judged; any other pair of names is taken as it is."""
+    meta_stem = meta_path.name[: -len(_METADATA_SUFFIX)]
+    if not (_INDEXED_STEM.match(meta_stem) and _INDEXED_STEM.match(media_abs.stem)):
+        return True
+    return names_the_same_episode(meta_stem, media_abs.stem)
+
+
+def _iter_run_episode_audio(
+    run_dir: str, *, mispaired: Optional[List[Path]] = None
+) -> Iterator[Tuple[str, Path]]:
     """Yield ``(guid, media_abs_path)`` for each episode record whose media file exists.
 
     Reads the authoritative ``metadata/*.metadata.json`` records rather than scanning
-    ``media/`` blindly, so eviction only ever considers audio the run actually produced.
+    ``media/`` blindly, so eviction only ever considers audio the run actually produced. A record
+    whose media names another episode (:func:`names_its_own_episode`) is not yielded: the file
+    is no guid's, and goes in ``mispaired`` when one is passed.
     """
     md = _metadata_dir(run_dir)
     if not md.is_dir():
@@ -168,6 +191,15 @@ def _iter_run_episode_audio(run_dir: str) -> Iterator[Tuple[str, Path]]:
         media_abs = _safe_media_path(run_dir, audio_relpath)
         if media_abs is None or not media_abs.is_file():
             continue
+        if not names_its_own_episode(meta_path, media_abs):
+            logger.warning(
+                "archive: %s names %s, another episode's media; it is no guid's file",
+                meta_path,
+                media_abs.name,
+            )
+            if mispaired is not None:
+                mispaired.append(media_abs)
+            continue
         yield guid, media_abs
 
 
@@ -188,7 +220,8 @@ def evict_run_dir(run_dir: str, backend: Any, *, dry_run: bool = False) -> Evict
     if backend is None:
         return report
 
-    for guid, media_abs in _iter_run_episode_audio(run_dir):
+    mispaired: List[Path] = []
+    for guid, media_abs in _iter_run_episode_audio(run_dir, mispaired=mispaired):
         try:
             cold_key = already_archived(backend, guid)
         except Exception as exc:  # noqa: BLE001 - a backend hiccup must never delete or crash
@@ -240,6 +273,7 @@ def evict_run_dir(run_dir: str, backend: Any, *, dry_run: bool = False) -> Evict
         except OSError as exc:
             logger.error("audio eviction: failed to remove %s: %s", media_abs, exc)
             report.kept_unlink_failed += 1
+    report.kept_no_guid += len(mispaired)
 
     # Log the summary whenever the pass DID anything — including an all-unlink-failed run, so a
     # run dir where every eviction failed is not silent at the summary level (each failure also
@@ -315,7 +349,12 @@ def evict_orphan_media(run_dir: str, backend: Any, *, dry_run: bool = False) -> 
     report = EvictReport(dry_run=dry_run)
     if backend is None:
         return report
-    referenced = {str(media_abs) for _guid, media_abs in _iter_run_episode_audio(run_dir)}
+    # A mispaired file is referenced, by a record that is not its episode's: no guid's orphan
+    # either, or the index prefix would hand it to that record's guid again.
+    mispaired: List[Path] = []
+    referenced = {
+        str(media_abs) for _guid, media_abs in _iter_run_episode_audio(run_dir, mispaired=mispaired)
+    } | {str(p) for p in mispaired}
     media_root = _media_root(run_dir)
     if not media_root.is_dir():
         return report

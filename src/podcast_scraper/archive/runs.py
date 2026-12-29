@@ -34,7 +34,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..utils.filesystem import TIMESTAMP_FORMAT
-from .offload import _find_run_dirs, _metadata_dir, _METADATA_SUFFIX, _safe_media_path
+from .offload import (
+    _find_run_dirs,
+    _metadata_dir,
+    _METADATA_SUFFIX,
+    _safe_media_path,
+    names_its_own_episode,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +74,9 @@ class GuidRuns:
     #: The record whose file the latest run's audio is, when the latest run names none of its own
     #: and reused that record's run's transcript (this module's docstring).
     transcript_owner: Optional[RunRecord] = None
+    #: Files a record of this guid names that are another episode's media
+    #: (``offload.names_its_own_episode``): never this guid's file, never compared with its cold.
+    mispaired: List[Path] = field(default_factory=list)
 
     def latest_file(self) -> Optional[Path]:
         """The file the latest run names, when the order is unambiguous and the file exists; or,
@@ -215,6 +224,9 @@ def index_runs(corpus_dir: str) -> Dict[str, GuidRuns]:
                 referenced.add(str(file))
             stamp = _parse_stamp((doc.get("processing") or {}).get("processing_timestamp"))
             item = out.setdefault(guid, GuidRuns(guid))
+            if file is not None and not names_its_own_episode(meta_path, file):
+                item.mispaired.append(file)
+                file = None  # still this guid's run, but not its file, nor anyone's orphan
             transcript = _transcript_path(
                 run_dir, (doc.get("content") or {}).get("transcript_file_path")
             )
