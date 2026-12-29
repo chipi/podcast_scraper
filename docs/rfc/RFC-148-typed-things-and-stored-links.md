@@ -207,7 +207,7 @@ The label is the dataset's name for the thing and may repeat.
 
 ### 4. The tables
 
-All in the `corpus` history, revision `corpus_0047` (held by the database owner).
+All in the `corpus` history, revision `corpus_0048`, the next free one (the database owner gives the number).
 
 **`datasets`**, as RFC-141 §4 defines it, with its R12 columns from the start: `provider`, `dataset_id`,
 `title`, `doi`, `landing_url`, `licence`, `licence_url`, `credit_text`, `show`, `show_basis`. Unique on
@@ -398,7 +398,7 @@ listed in DDL).
 
 ## Migration and rollback
 
-`corpus_0047` creates eight tables, adds the nullable `entities.kind` with a partial index on it, and
+`corpus_0048` creates eight tables, adds the nullable `entities.kind` with a partial index on it, and
 backfills nothing. Grants come from the deployment's grant step.
 
 - **Release order:** the migration first, with no reader or writer. Then the registry, the writers and
