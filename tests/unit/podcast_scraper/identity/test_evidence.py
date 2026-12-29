@@ -565,3 +565,23 @@ def test_a_full_document_keeps_the_pairs_before_the_groups(
     found = validate("acme", _doc(groups=[_group(ACME, CORP)], apart=[_apart(ACME, LABS)]), WRITTEN)
 
     assert (len(found.document["apart"]), found.document["groups"]) == (1, [])
+
+
+def test_a_full_document_names_the_first_entries_it_leaves_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(evidence_schema, "MAX_ENTRIES", 1)
+    bad = "org:x\nforged" + "y" * 400
+    written = {**WRITTEN, bad: "x", **{f"org:n{n:02d}": "x" for n in range(20)}}
+    groups = [_group(ACME, CORP), _group(ACME, bad)]
+    groups += [_group(f"org:n{n:02d}", f"org:n{n + 1:02d}") for n in range(0, 18, 2)]
+
+    found = validate("acme", _doc(groups=groups), written)
+
+    (full,) = [d for d in found.dropped if d["reason"] == "document_full"]
+    assert full["count"] == len(groups) - 1
+    assert len(full["first"]) == 5
+    assert full["first"][0]["entry"] == "group"
+    shown = [i for entry in full["first"] for i in entry["ids"]]
+    assert all(i.isprintable() and len(i) <= 80 for i in shown)
+    assert any("forged" in i for i in shown)

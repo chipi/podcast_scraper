@@ -37,7 +37,8 @@ unknown top-level key is dropped and reported; an unknown key inside an entry dr
 :data:`MAX_TEXT`, drops its entry (``text_too_long``), and so does a group of more than
 :data:`MAX_GROUP_IDS` ids (``too_many_ids``). A document keeps the entries that fit in
 :data:`MAX_ENTRIES` and :data:`MAX_DOCUMENT_BYTES`, pairs first, in the document's order; the rest
-are counted in one ``document_full`` report. None of this stops a build.
+are counted in one ``document_full`` report, which names the first of them (``first``), so that a
+join held because an entry was left out can be traced. None of this stops a build.
 
 Text no column takes (a NUL, or a surrogate no UTF-8 holds) drops the entry, pair or ``alias_rule``
 that holds it, as ``unstorable_text``: a build stores what it takes, and an extension never stops it
@@ -70,6 +71,10 @@ MAX_DOCUMENT_BYTES = 16 * 1024 * 1024
 #: Unknown top-level keys named in a report, and the characters of each.
 _KEYS_NAMED = 20
 _KEY_SHOWN = 200
+#: Entries a ``document_full`` report names, and of each its ids and each id's characters.
+_ENTRIES_NAMED = 5
+_IDS_NAMED = 10
+_ID_NAMED = 80
 
 _TOP_KEYS = frozenset({"version", "groups", "apart", "alias_rule"})
 _COMMON_KEYS = frozenset({"ids", "source", "why"})
@@ -317,20 +322,31 @@ def _alias_rule(raw: Any) -> dict[str, Any] | None:
 
 def _bounded(
     apart: list[dict[str, Any]], groups: list[dict[str, Any]]
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], int]:
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[tuple[str, dict[str, Any]]]]:
     """The pairs and groups that fit a document's bounds, pairs first (a split is the safer
-    error), and how many were left out."""
+    error), and what was left out, each with ``apart`` or ``group``."""
     kept: tuple[list[dict[str, Any]], list[dict[str, Any]]] = ([], [])
-    count, size, left = 0, 0, 0
-    for into, entries in zip(kept, (apart, groups)):
+    count, size = 0, 0
+    left: list[tuple[str, dict[str, Any]]] = []
+    for into, kind, entries in zip(kept, ("apart", "group"), (apart, groups)):
         for entry in entries:
             more = len(_json(entry).encode())
             if count < MAX_ENTRIES and size + more <= MAX_DOCUMENT_BYTES:
                 into.append(entry)
                 count, size = count + 1, size + more
             else:
-                left += 1
+                left.append((kind, entry))
     return kept[0], kept[1], left
+
+
+def _left_out(left: list[tuple[str, dict[str, Any]]]) -> dict[str, Any]:
+    """The ``document_full`` report: how many entries were left out, and the first of them, their
+    number, ids and each id's length bounded."""
+    first = [
+        {"entry": kind, "ids": [shown(i)[:_ID_NAMED] for i in entry["ids"][:_IDS_NAMED]]}
+        for kind, entry in left[:_ENTRIES_NAMED]
+    ]
+    return {**_dropped("document", "document_full"), "count": len(left), "first": first}
 
 
 def _made(
@@ -393,7 +409,7 @@ def validate(extension: str, raw: Any, written: Mapping[str, str]) -> IdentityEv
     taken_groups = ordered([g for n, g in enumerate(groups) if n not in bad])
     kept_apart, kept_groups, left = _bounded(taken_apart, taken_groups)
     if left:
-        dropped.append({**_dropped("document", "document_full"), "count": left})
+        dropped.append(_left_out(left))
     document = {"version": VERSION, "groups": kept_groups, "apart": kept_apart}
     if "alias_rule" in raw:
         stated = raw["alias_rule"]
