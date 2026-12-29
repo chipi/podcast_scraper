@@ -46,10 +46,6 @@ CONTRACT: dict[str, tuple[str, str]] = {
         "the installed enrichers' manifests; extensions are discovered once per process",
     ),
     "server/app_audio_bridge.py::_https_cache": ("ttl", "1 h (_HTTPS_TTL_S)"),
-    "server/routes/corpus_enrichments.py::_CATALOGUE_CACHE": (
-        "mtime",
-        "the enrichments directory mtime, checked on every read",
-    ),
     "server/app_release_store.py::_cache_lock": (
         "ttl",
         "5 s (CACHE_SECONDS) for another process's write; dropped by save_released_version here",

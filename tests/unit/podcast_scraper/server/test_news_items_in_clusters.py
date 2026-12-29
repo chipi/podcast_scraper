@@ -43,13 +43,12 @@ _IDS = ["tc:a", "tc:b", "tc:none", "thc:s", "thc:t", "thc:none"]
 @pytest.fixture(autouse=True)
 def _rows(monkeypatch: pytest.MonkeyPatch) -> None:
     perf_cache.clear()
-    monkeypatch.setattr(news_access, "_from_rows", lambda: True)
     monkeypatch.setattr(news_access, "_served_rows", lambda root: {"items": _ITEMS, "ids": {}})
     monkeypatch.setattr(news_access, "_held", lambda root, read: 1.0)
     monkeypatch.setattr(
         news_access,
         "_holder",
-        lambda root, relpath, kind: _THEMES if kind == "theme" else _STORYLINES,
+        lambda root, kind: _THEMES if kind == "theme" else _STORYLINES,
     )
     monkeypatch.setattr(perf_cache, "corpus_mtime", lambda root: 1.0)
     monkeypatch.setattr(catalog_cache, "catalog_token", lambda: 1.0)

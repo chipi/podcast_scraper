@@ -48,11 +48,10 @@ def _rows(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     _TOKENS.update(rows=1.0, corpus=1.0, catalog=1.0)
     holders: list[str] = []
 
-    def holder(root: Path, relpath: str, kind: str) -> dict[str, Any]:
+    def holder(root: Path, kind: str) -> dict[str, Any]:
         holders.append(kind)
         return _THEMES if kind == "theme" else _STORYLINES
 
-    monkeypatch.setattr(news_access, "_from_rows", lambda: True)
     monkeypatch.setattr(news_access, "_served_rows", lambda root: {"items": _ITEMS, "ids": {}})
     monkeypatch.setattr(news_access, "_held", lambda root, read: _TOKENS["rows"])
     monkeypatch.setattr(news_access, "_holder", holder)

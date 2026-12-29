@@ -126,15 +126,9 @@ _PHOTO_NS = "hosted_photo_urls"
 
 
 def _photo_token(root: Path) -> float:
-    """What the photo map reads: ``person_web.json`` on its own clock (an enrichment run rewrites it
-    without moving the corpus stamps) and the identity ledger the borrows come from, which
-    ``corpus_mtime`` includes."""
-    try:
-        st = (Path(root) / "enrichments" / "person_web.json").stat()
-        web = (st.st_mtime_ns, st.st_size)
-    except OSError:
-        web = (-1, -1)
-    return float(hash((perf_cache.corpus_mtime(root), web)))
+    """What the photo map reads: the person_web envelope and the identity ledger the borrows come
+    from, both rows: the catalog token (``corpus_mtime``)."""
+    return perf_cache.corpus_mtime(root)
 
 
 def _hosted_photos(root: Path) -> dict[str, str]:
