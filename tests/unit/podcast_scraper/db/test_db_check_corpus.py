@@ -522,8 +522,30 @@ _SHOWN = [
     _update("insights", "grounded = true", "natural_id = 'insight:1'"),
 ]
 
+
 # (check, the statements that break one row of the consistent corpus, with ``:name`` binds from
 # the corpus namespace). Each must fail that check and no other.
+def _stated(*kinds: str) -> list[str]:
+    """One thing that a dataset per kind states."""
+    out = [
+        "INSERT INTO corpus.entities (natural_id, type, label, normalized_label)"
+        " VALUES ('object:x:1', 'object', 'X', 'x')"
+    ]
+    for kind in kinds:
+        out += [
+            "INSERT INTO corpus.datasets (provider, dataset_id, title)"
+            f" VALUES ('p', '{kind}', 'T')",
+            "INSERT INTO corpus.dataset_releases (dataset_pk, ordinal, version, retrieved_at,"
+            " source_url, sha256, size_bytes, state) SELECT dataset_pk, 1, 'v', now(), 'u',"
+            f" repeat('0', 64), 0, 'current' FROM corpus.datasets WHERE dataset_id = '{kind}'",
+            "INSERT INTO corpus.reference_things (dataset_pk, external_key, first_ordinal,"
+            f" entity_id, kind, label) SELECT dataset_pk, '1', 1, e.entity_id, '{kind}', 'X'"
+            " FROM corpus.datasets, corpus.entities e"
+            f" WHERE dataset_id = '{kind}' AND e.natural_id = 'object:x:1'",
+        ]
+    return out
+
+
 BROKEN: list[tuple[str, list[str]]] = [
     (
         "canonical_insight_members_served",
@@ -911,6 +933,9 @@ BROKEN: list[tuple[str, list[str]]] = [
             " 'raw' FROM corpus.content_items WHERE natural_id = 'ep-1'"
         ],
     ),
+    # A kind no installed module declares, as a raw INSERT can write.
+    ("declared_types", _stated("shop.gadget")),
+    ("kinds_disagree", _stated("product", "security.tool")),
 ]
 
 
@@ -1099,7 +1124,7 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 38
+    assert len(set(NAMES)) == len(NAMES) == 40
     assert all(c.why for c in CHECKS)
     assert all(
         c.offenders is not None or ("corpus." in c.sql and " AS id" in c.sql) for c in CHECKS

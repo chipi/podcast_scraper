@@ -17,13 +17,14 @@ from datetime import datetime
 from typing import Any, Iterable, Iterator, Mapping, Optional, Sequence, TypeVar
 
 from sqlalchemy import and_, bindparam, delete, exists, func, insert, select, Text, update
-from sqlalchemy.dialects.postgresql import ARRAY, distinct_on, insert as pg_insert
+from sqlalchemy.dialects.postgresql import ARRAY, insert as pg_insert
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.corpus_entities import entity_row
+from podcast_scraper.db.fk_free import fk_free
 from podcast_scraper.db.schema import (
+    corpus_metadata,
     dataset_releases,
-    dataset_show_changes,
     datasets,
     entities,
     link_releases,
@@ -128,7 +129,8 @@ def _check_props(key: str, props: Mapping[str, Any]) -> None:
 
 
 def _dataset(conn: Connection, spec: DatasetSpec) -> int:
-    """The dataset's row, made on its first load, and its lock."""
+    """The dataset's row, made on its first load, and its lock. A load gives the credit line at
+    most: the licence and what may be shown are an operator's to set (:func:`set_show`)."""
     conn.execute(
         pg_insert(datasets)
         .values(
@@ -136,8 +138,6 @@ def _dataset(conn: Connection, spec: DatasetSpec) -> int:
             dataset_id=spec.dataset_id,
             title=spec.title,
             landing_url=spec.landing_url,
-            licence=spec.licence,
-            licence_url=spec.licence_url,
             credit_text=spec.credit_text,
         )
         .on_conflict_do_nothing(constraint="datasets_provider_dataset_id_key")
@@ -309,7 +309,8 @@ def load_release(
             for k in sorted(added_things | changed_things)
         ],
     )
-    _set_kinds(conn, sorted(id_of.values()))
+    closed = _entity_ids_of(conn, pk, gone_things)
+    _set_kinds(conn, sorted({*id_of.values(), *closed}))
     _numbers(conn, pk, ordinal, release, id_of, held_numbers, skipped)
 
     link_ids = _upsert_links(
@@ -380,24 +381,39 @@ def _insert(conn: Connection, table: Any, rows: Sequence[dict[str, Any]]) -> Non
 
 
 def _set_kinds(conn: Connection, entity_ids: Sequence[int]) -> None:
-    """``entities.kind`` from the statements that hold now. Datasets that give one thing two kinds
-    are settled by the one loaded first, so the order of later loads does not decide it."""
+    """``entities.kind`` from the statements that hold now, NULL when none does. Datasets that give
+    one thing two kinds are settled by the one loaded first, so the order of later loads does not
+    decide it; the ``kinds_disagree`` check reports the thing."""
     rt = reference_things
     said = (
-        select(rt.c.entity_id, rt.c.kind)
-        .where(rt.c.until_ordinal.is_(None))
-        .ext(distinct_on(rt.c.entity_id))
-        .order_by(rt.c.entity_id, rt.c.dataset_pk)
+        select(rt.c.kind)
+        .where(rt.c.entity_id == entities.c.entity_id, rt.c.until_ordinal.is_(None))
+        .order_by(rt.c.dataset_pk)
+        .limit(1)
+        .scalar_subquery()
     )
     for part in _chunks(entity_ids):
-        s = said.where(rt.c.entity_id.in_(part)).subquery("said")
         conn.execute(
             update(entities)
-            .where(
-                entities.c.entity_id == s.c.entity_id, entities.c.kind.is_distinct_from(s.c.kind)
-            )
-            .values(kind=s.c.kind, updated_at=func.now())
+            .where(entities.c.entity_id.in_(part), entities.c.kind.is_distinct_from(said))
+            .values(kind=said, updated_at=func.now())
         )
+
+
+def _entity_ids_of(conn: Connection, pk: int, keys: set[str]) -> set[int]:
+    """The things the dataset ever stated under ``keys``."""
+    out: set[int] = set()
+    for part in _chunks(sorted(keys)):
+        wanted = bindparam("ks", list(part), type_=ARRAY(Text))
+        out.update(
+            conn.execute(
+                select(reference_things.c.entity_id).where(
+                    reference_things.c.dataset_pk == pk,
+                    reference_things.c.external_key == func.any(wanted),
+                )
+            ).scalars()
+        )
+    return out
 
 
 def _numbers(
@@ -450,7 +466,9 @@ def _upsert_links(
     conn: Connection, ends: Sequence[tuple[int, str, int]]
 ) -> dict[tuple[int, str, int], int]:
     """The link row of each pair of ends, made when there is none. ``DO UPDATE`` and not ``DO
-    NOTHING``: it locks a row that exists, so no sweep can take it before its statement is in."""
+    NOTHING``: it locks a row that exists, so nothing can take it before its statement is in. Each
+    release so rewrites every row it states, some 25,000 for the largest known; autovacuum is set
+    for it on the table."""
     out: dict[tuple[int, str, int], int] = {}
     for part in _chunks(ends):
         statement = pg_insert(links).values(
@@ -466,8 +484,9 @@ def _upsert_links(
 
 
 def undo_release(conn: Connection, provider: str, dataset_id: str) -> int:
-    """Take back the newest release and make the one before it current; returns its ordinal. Links
-    left with no statement go; the things' rows stay, unread. The first release cannot be undone."""
+    """Take back the newest release and make the one before it current; returns its ordinal. What
+    only that release introduced goes with it: its links that nothing else states, and its things
+    that nothing else refers to. The first release cannot be undone."""
     from podcast_scraper.upgrade.rows import bump_corpus_revision
 
     pk = _known(conn, provider, dataset_id)
@@ -478,6 +497,19 @@ def undo_release(conn: Connection, provider: str, dataset_id: str) -> int:
     ).scalar_one()
     if ordinal == 1:
         raise ReleaseRefused("the first release has none before it: set the dataset's show to no")
+
+    def opened(table: Any, column: Any) -> list[int]:
+        rows = select(column).where(table.c.dataset_pk == pk, table.c.first_ordinal == ordinal)
+        return sorted(set(conn.execute(rows).scalars()))
+
+    its_things = opened(reference_things, reference_things.c.entity_id)
+    its_links = opened(link_releases, link_releases.c.link_id)
+    reopened = conn.execute(
+        select(reference_things.c.entity_id).where(
+            reference_things.c.dataset_pk == pk, reference_things.c.until_ordinal == ordinal
+        )
+    ).scalars()
+    touched = sorted({*its_things, *reopened})
     for table in (link_releases, reference_identifiers, reference_things):
         conn.execute(
             delete(table).where(table.c.dataset_pk == pk, table.c.first_ordinal == ordinal)
@@ -497,15 +529,32 @@ def undo_release(conn: Connection, provider: str, dataset_id: str) -> int:
         .where(dataset_releases.c.dataset_pk == pk, dataset_releases.c.ordinal == ordinal - 1)
         .values(state="current")
     )
-    conn.execute(delete(links).where(~exists().where(link_releases.c.link_id == links.c.link_id)))
-    touched = conn.execute(
-        select(reference_things.c.entity_id)
-        .where(reference_things.c.dataset_pk == pk, reference_things.c.until_ordinal.is_(None))
-        .distinct()
-    ).scalars()
-    _set_kinds(conn, sorted(touched))
+    for part in _chunks(its_links):
+        _delete_unreferenced(conn, links, links.c.link_id, part)
+    for part in _chunks(its_things):
+        _delete_unreferenced(conn, entities, entities.c.entity_id, part)
+    _set_kinds(conn, touched)
     bump_corpus_revision(conn)
     return int(ordinal) - 1
+
+
+def _delete_unreferenced(conn: Connection, table: Any, key: Any, ids: Sequence[int]) -> None:
+    """Delete the rows ``ids`` of ``table`` that no foreign key of the corpus refers to. They are
+    locked first, so a writer that has just taken one is waited for, and the delete, a statement of
+    its own, sees what it wrote."""
+    conn.execute(select(key).where(key.in_(ids)).with_for_update())
+    conditions = [key.in_(ids)]
+    for other in corpus_metadata.sorted_tables:
+        for fk in other.foreign_keys:
+            if fk.column is not key:
+                continue
+            row = fk_free(other).alias()
+            refers = row.c[fk.parent.name] == key
+            if other is table:
+                # An entity is its own canonical: only another row's reference keeps it.
+                refers = and_(refers, row.c[key.name] != key)
+            conditions.append(~exists().where(refers))
+    conn.execute(delete(table).where(*conditions))
 
 
 def _known(conn: Connection, provider: str, dataset_id: str) -> int:
@@ -529,28 +578,28 @@ def set_show(
     basis: Optional[str] = None,
     **display: str,
 ) -> dict[str, Any]:
-    """Set what may be shown of a dataset (and its ``licence``, ``licence_url`` or ``credit_text``
-    when given), and log the change with who made it. Returns the display fields after it."""
+    """Set what may be shown of a dataset, and its ``licence``, ``licence_url`` or ``credit_text``
+    when given; returns the display fields after it. ``basis`` None keeps the one there is, an empty
+    one clears it. The table's trigger logs the write under ``by``: the caller's word for who
+    decided, not a checked identity."""
     from podcast_scraper.upgrade.rows import bump_corpus_revision
 
     if show not in SHOW_VALUES:
         raise ReleaseRefused(f"show {show!r} is not one of {list(SHOW_VALUES)}")
     if not by.strip():
         raise ReleaseRefused("a change of what is shown names who made it")
-    unknown = sorted(set(display) - set(_DISPLAY))
+    unknown = sorted(set(display) - {"licence", "licence_url", "credit_text"})
     if unknown:
         raise ReleaseRefused(f"{unknown} is not a display field")
     pk = _known(conn, provider, dataset_id)
     columns = [datasets.c[c] for c in _DISPLAY]
     before = dict(conn.execute(select(*columns).where(datasets.c.dataset_pk == pk)).one()._mapping)
-    after = {**before, **display, "show": show, "show_basis": basis or before["show_basis"]}
+    after = {**before, **display, "show": show}
+    if basis is not None:
+        after["show_basis"] = basis.strip() or None
     if show in ("yes", "conditional") and not after["credit_text"]:
         raise ReleaseRefused("a dataset that is shown needs a credit line")
+    conn.execute(select(func.set_config("podcast.changed_by", by.strip(), True)))
     conn.execute(update(datasets).where(datasets.c.dataset_pk == pk).values(**after))
-    conn.execute(
-        insert(dataset_show_changes).values(
-            dataset_pk=pk, before=before, after=after, changed_by=by.strip()
-        )
-    )
     bump_corpus_revision(conn)
     return after

@@ -3,6 +3,9 @@ is stored, and what may be read. Every test rolls its transaction back."""
 
 from __future__ import annotations
 
+import importlib
+import json
+import logging
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -10,11 +13,12 @@ from typing import Any, Optional
 
 import pytest
 from alembic import command
-from sqlalchemy import create_engine, func, select, text
+from sqlalchemy import create_engine, func, insert, select, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from podcast_scraper.db import intents, knowledge, knowledge_store as store, migrate
+from podcast_scraper.db.corpus_entities import entity_row
 from podcast_scraper.db.schema import (
     corpus_revision,
     dataset_releases,
@@ -26,8 +30,10 @@ from podcast_scraper.db.schema import (
     reference_things,
 )
 from podcast_scraper.db.settings import normalize_url
+from podcast_scraper.db.viewer import Viewer
+from podcast_scraper.knowledge_cli import parse_knowledge_argv, run_knowledge_cli
 from podcast_scraper.knowledge_data import DatasetSpec, Link, Release, Thing
-from podcast_scraper.knowledge_types import registry
+from podcast_scraper.knowledge_types import NAME_PATTERN, registry
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 
 pytestmark = pytest.mark.unit
@@ -192,6 +198,7 @@ def test_a_dataset_nobody_cleared_serves_nothing(conn: Connection) -> None:
     assert knowledge.neighbourhood(conn, A.natural_id) is None
     assert intents.entities_by_natural_ids(conn, [A.natural_id]) == []
     assert A.natural_id not in intents.shown_labels_by_type(conn, ["object"])
+    assert intents.shown_labels_of(conn, [A.natural_id], viewer=Viewer.ADMIN) == {}
     _show(conn)
     assert [t["id"] for t in knowledge.find(conn, "a")] == [A.natural_id]
     _show(conn, "no")
@@ -222,8 +229,7 @@ def test_every_change_of_show_is_logged_and_the_log_is_never_changed(conn: Conne
     _load(conn, FIRST)
     _show(conn, "yes", basis="the terms, read")
     _show(conn, "no")
-    rows = conn.execute(select(dataset_show_changes).order_by(dataset_show_changes.c.change_id))
-    assert [(r.before["show"], r.after["show"], r.changed_by) for r in rows] == [
+    assert [(b and b["show"], a["show"], by) for b, a, by in _log(conn)][1:] == [
         ("to_verify", "yes", "tester"),
         ("yes", "no", "tester"),
     ]
@@ -231,6 +237,91 @@ def test_every_change_of_show_is_logged_and_the_log_is_never_changed(conn: Conne
         conn.execute(text("UPDATE corpus.dataset_show_changes SET changed_by = 'x'"))
     with pytest.raises(store.ReleaseRefused, match="names who made it"):
         store.set_show(conn, SPEC.provider, SPEC.dataset_id, by=" ", show="yes")
+
+
+def _log(conn: Connection) -> list[tuple[Any, Any, str]]:
+    log = dataset_show_changes.c
+    rows = conn.execute(select(log.before, log.after, log.changed_by).order_by(log.change_id))
+    return [tuple(r) for r in rows]
+
+
+def test_a_write_past_the_function_is_logged_too(conn: Connection) -> None:
+    _load(conn, FIRST)
+    conn.execute(text("UPDATE corpus.datasets SET show = 'yes'"))
+    before, after, by = _log(conn)[-1]
+    assert (before["show"], after["show"]) == ("to_verify", "yes")
+    assert by == conn.execute(text("SELECT current_user")).scalar_one()
+
+
+def test_a_load_states_no_licence_and_shows_nothing(conn: Connection) -> None:
+    _load(conn, FIRST)
+    ((before, after, _),) = _log(conn)
+    assert before is None
+    assert after == {
+        "show": "to_verify",
+        "show_basis": None,
+        "licence": None,
+        "licence_url": None,
+        "credit_text": "C",
+    }
+
+
+def test_a_basis_can_be_cleared(conn: Connection) -> None:
+    _load(conn, FIRST)
+    _show(conn, basis="read")
+    _show(conn)
+    assert _log(conn)[-1][1]["show_basis"] == "read"
+    _show(conn, basis="")
+    assert _log(conn)[-1][1]["show_basis"] is None
+
+
+def test_a_dataset_can_be_removed_after_it_was_shown_and_its_log_stays(conn: Connection) -> None:
+    _load(conn, _release([A]))
+    _show(conn)
+    for table in ("reference_things", "dataset_releases", "datasets"):
+        conn.execute(text(f"DELETE FROM corpus.{table}"))  # nosec B608
+    assert len(_log(conn)) == 2
+
+
+def _kind(conn: Connection, thing: Thing) -> Optional[str]:
+    return conn.execute(
+        select(entities.c.kind).where(entities.c.natural_id == thing.natural_id)
+    ).scalar_one()
+
+
+def test_a_kind_follows_what_is_stated_now(conn: Connection) -> None:
+    _load(conn, FIRST)
+    assert _kind(conn, D) == "security.technique"
+    _load(conn, _release([A, B, C], FIRST.links[:2], day=2), allow_loss=True)
+    assert _kind(conn, D) is None
+    assert intents.entities_by_natural_ids(conn, [D.natural_id]) == []
+    store.undo_release(conn, SPEC.provider, SPEC.dataset_id)
+    assert _kind(conn, D) == "security.technique"
+
+
+def test_a_thing_no_dataset_states_is_read_as_before_whatever_its_kind(conn: Connection) -> None:
+    for natural_id, kind in (("object:own-1", None), ("object:own-2", "product")):
+        conn.execute(insert(entities).values(**entity_row(natural_id, "Own"), kind=kind))
+    ids = ["object:own-1", "object:own-2"]
+    assert [e["natural_id"] for e in intents.entities_by_natural_ids(conn, ids)] == ids
+    assert set(ids) <= set(intents.shown_labels_by_type(conn, ["object"]))
+    assert set(intents.shown_labels_of(conn, ids, viewer=Viewer.ADMIN)) == set(ids)
+
+
+def test_undo_takes_only_what_its_release_introduced(conn: Connection) -> None:
+    _load(conn, FIRST)
+    ends = conn.execute(select(entities.c.entity_id).order_by(entities.c.entity_id.desc()).limit(2))
+    b, a = ends.scalars()
+    # A link no dataset states, as a later writer or a person's decision may leave one.
+    conn.execute(insert(links).values(from_id=a, type="security.targets", to_id=b))
+    new, named = _thing("new"), _thing("named")
+    _load(conn, _release([*FIRST.things, new, named], [*FIRST.links, _uses("a", "new")], day=2))
+    _load(conn, _release([named]), spec=OTHER)
+    store.undo_release(conn, SPEC.provider, SPEC.dataset_id)
+    kept = set(conn.execute(select(entities.c.natural_id)).scalars())
+    assert new.natural_id not in kept and named.natural_id in kept
+    types = conn.execute(select(links.c.type, func.count()).group_by(links.c.type)).all()
+    assert {t: n for t, n in types} == {"security.targets": 1, "security.uses": 4}
 
 
 def test_neighbours_are_capped_by_kind_and_the_rest_counted(conn: Connection) -> None:
@@ -258,6 +349,15 @@ def test_things_with_one_number_meet_across_datasets(conn: Connection) -> None:
     assert found is not None
     assert [(e["type"], e["to"]) for e in found["edges"]] == [("same_number", "object:test:x")]
     assert {t["id"] for t in knowledge.find(conn, "t9999")} == {A.natural_id, "object:test:x"}
+
+
+def test_a_number_only_a_hidden_dataset_gives_finds_nothing(conn: Connection) -> None:
+    _load(conn, _release([A, B]))
+    _load(conn, _release([replace(A, identifiers=(("cve", "CVE-1999-1"),))]), spec=OTHER)
+    _show(conn)
+    assert knowledge.find(conn, "CVE-1999-1") == []
+    _show(conn, spec=OTHER)
+    assert [t["id"] for t in knowledge.find(conn, "CVE-1999-1")] == [A.natural_id]
 
 
 def test_a_number_two_things_claim_goes_to_neither(conn: Connection) -> None:
@@ -329,3 +429,33 @@ def test_the_downgrade_refuses_while_a_dataset_is_stored(url: str) -> None:  # n
             c.execute(text("DELETE FROM corpus.datasets WHERE provider = 't'"))
             c.commit()
     engine.dispose()
+
+
+def test_the_migration_holds_the_registrys_name_pattern() -> None:
+    module = importlib.import_module(
+        "podcast_scraper.db.migrations_corpus.versions.corpus_0048_reference_knowledge"
+    )
+    assert module._NAME == NAME_PATTERN
+
+
+def test_a_dataset_whose_reader_is_gone_can_still_be_hidden(
+    url: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]  # noqa: F811
+) -> None:
+    engine = create_engine(normalize_url(url))
+    monkeypatch.setattr("podcast_scraper.db.engines.pipeline_rw_engine", lambda: engine)
+    log = logging.getLogger("test")
+    try:
+        with engine.begin() as c:
+            _load(c, _release([A]))
+            _show(c)
+        args = parse_knowledge_argv(["show", "test/catalogue", "no", "--by", "tester"])
+        assert run_knowledge_cli(args, log) == 0
+        assert json.loads(capsys.readouterr().out)["show"] == "no"
+        assert run_knowledge_cli(parse_knowledge_argv(["load", "test/catalogue"]), log) == 2
+        assert run_knowledge_cli(parse_knowledge_argv(["undo", "test/nothing"]), log) == 1
+    finally:
+        with engine.begin() as c:
+            for table in ("reference_things", "dataset_releases", "datasets"):
+                c.execute(text(f"DELETE FROM corpus.{table}"))  # nosec B608
+            c.execute(text("DELETE FROM corpus.entities WHERE natural_id LIKE 'object:test:%'"))
+        engine.dispose()

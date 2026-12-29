@@ -75,6 +75,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import aggregate_order_by, ARRAY, distinct_on, JSONB, JSONPATH
 from sqlalchemy.engine import Connection
+from sqlalchemy.sql import ColumnElement
 
 from podcast_scraper.content_types import document_kinds, gi_content_types, PODCAST_ONLY
 from podcast_scraper.db.fk_free import fk_free
@@ -145,6 +146,7 @@ from podcast_scraper.db.schema import (
     person_rankings,
     person_roles,
     projection_builds,
+    reference_things,
     search_chunks,
     search_queries,
     segments,
@@ -1311,6 +1313,12 @@ PERSON_ITEM_ROLES = ("host", "guest", "author")
 _ENTITY = [entities.c[name] for name in ENTITY_COLUMNS]
 
 
+def _of_no_dataset() -> ColumnElement[bool]:
+    """No dataset states, or ever stated, this ``entities`` row. One that does is read through
+    ``db.knowledge``, which asks the dataset's rule on what may be shown."""
+    return ~exists().where(reference_things.c.entity_id == entities.c.entity_id)
+
+
 def entities_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> list[dict[str, Any]]:
     """The entity rows of these written ids (``topic:...``, ``person:...``); unknown ids are left
     out, and so are the things a dataset states, which ``db.knowledge`` reads. Each carries its own
@@ -1320,7 +1328,7 @@ def entities_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> lis
         return []
     return _rows(
         conn,
-        select(*_ENTITY).where(entities.c.natural_id.in_(keys), entities.c.kind.is_(None)),
+        select(*_ENTITY).where(entities.c.natural_id.in_(keys), _of_no_dataset()),
     )
 
 
@@ -1378,7 +1386,7 @@ def shown_labels_by_type(conn: Connection, types: Collection[str]) -> dict[str, 
             entities.join(canon, canon.c.entity_id == entities.c.canonical_id)
         )
         # A thing a dataset states is read through db.knowledge, which asks the dataset's rule.
-        .where(entities.c.type.in_(wanted), entities.c.kind.is_(None))
+        .where(entities.c.type.in_(wanted), _of_no_dataset())
     )
     from podcast_scraper.db.engines import bulk_rows
 
@@ -1401,7 +1409,7 @@ def shown_labels_of(
     statement = (
         select(entities.c.natural_id, _shown_label_of(canon))
         .select_from(entities.join(canon, canon.c.entity_id == entities.c.canonical_id))
-        .where(entities.c.natural_id.in_(keys), entities.c.kind.is_(None))
+        .where(entities.c.natural_id.in_(keys), _of_no_dataset())
     )
     if not viewer.sees_review:
         member, ie, pr = (

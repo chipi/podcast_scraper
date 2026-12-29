@@ -2300,21 +2300,24 @@ datasets = Table(
         "show NOT IN ('yes', 'conditional') OR coalesce(credit_text, '') <> ''",
         name="datasets_credit_check",
     ),
+    CheckConstraint("provider <> '' AND dataset_id <> ''", name="datasets_named_check"),
 )
 
-# Who set a dataset's display fields, one row per write; a trigger refuses to change one.
+# Who set a dataset's display fields, one row per write. The ``datasets_log_show`` trigger writes
+# it, taking who from the setting ``podcast.changed_by``, and another refuses to change a row. No
+# foreign key: the log outlives its dataset.
 dataset_show_changes = Table(
     "dataset_show_changes",
     corpus_metadata,
     _surrogate("change_id"),
-    Column("dataset_pk", BigInteger, nullable=False),
-    Column("before", JSONB, nullable=False),
+    Column("provider", Text, nullable=False),
+    Column("dataset_id", Text, nullable=False),
+    Column("before", JSONB, nullable=True),
     Column("after", JSONB, nullable=False),
     Column("changed_by", Text, nullable=False),
     Column("changed_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-    ForeignKeyConstraint(["dataset_pk"], ["datasets.dataset_pk"], name="dataset_show_changes_fkey"),
     CheckConstraint("changed_by <> ''", name="dataset_show_changes_by_check"),
-    Index("dataset_show_changes_dataset_idx", "dataset_pk"),
+    Index("dataset_show_changes_dataset_idx", "provider", "dataset_id"),
 )
 
 # One published state of a dataset, as loaded; ``ordinal`` counts them from 1.
@@ -2332,8 +2335,14 @@ dataset_releases = Table(
     Column("state", Text, nullable=False),
     Column("counts", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     PrimaryKeyConstraint("dataset_pk", "ordinal", name="dataset_releases_pkey"),
-    ForeignKeyConstraint(["dataset_pk"], ["datasets.dataset_pk"], name="dataset_releases_fkey"),
+    ForeignKeyConstraint(
+        ["dataset_pk"], ["datasets.dataset_pk"], name="dataset_releases_fkey", ondelete="RESTRICT"
+    ),
     CheckConstraint("ordinal >= 1", name="dataset_releases_ordinal_check"),
+    CheckConstraint(
+        "version <> '' AND sha256 ~ '^[0-9a-f]{64}$' AND size_bytes >= 0",
+        name="dataset_releases_fetched_check",
+    ),
     CheckConstraint("state IN ('current', 'superseded')", name="dataset_releases_state_check"),
     Index(
         "dataset_releases_current_idx",
@@ -2349,8 +2358,18 @@ def _of_releases(table: str) -> tuple[Any, ...]:
     made it (``first_ordinal``) to the first that no longer does (``until_ordinal``)."""
     release = ["dataset_releases.dataset_pk", "dataset_releases.ordinal"]
     return (
-        ForeignKeyConstraint(["dataset_pk", "first_ordinal"], release, name=f"{table}_first_fkey"),
-        ForeignKeyConstraint(["dataset_pk", "until_ordinal"], release, name=f"{table}_until_fkey"),
+        ForeignKeyConstraint(
+            ["dataset_pk", "first_ordinal"],
+            release,
+            name=f"{table}_first_fkey",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["dataset_pk", "until_ordinal"],
+            release,
+            name=f"{table}_until_fkey",
+            ondelete="RESTRICT",
+        ),
         CheckConstraint(
             "until_ordinal IS NULL OR until_ordinal > first_ordinal", name=f"{table}_range_check"
         ),
@@ -2377,7 +2396,10 @@ reference_things = Table(
     ),
     *_of_releases("reference_things"),
     ForeignKeyConstraint(
-        ["entity_id"], ["entities.entity_id"], name="reference_things_entity_fkey"
+        ["entity_id"],
+        ["entities.entity_id"],
+        name="reference_things_entity_fkey",
+        ondelete="RESTRICT",
     ),
     CheckConstraint(f"kind ~ '{_TYPE_NAME}'", name="reference_things_kind_check"),
     CheckConstraint(
@@ -2410,7 +2432,10 @@ reference_identifiers = Table(
     ),
     *_of_releases("reference_identifiers"),
     ForeignKeyConstraint(
-        ["entity_id"], ["entities.entity_id"], name="reference_identifiers_entity_fkey"
+        ["entity_id"],
+        ["entities.entity_id"],
+        name="reference_identifiers_entity_fkey",
+        ondelete="RESTRICT",
     ),
     CheckConstraint(
         "octet_length(scheme) BETWEEN 1 AND 128 AND octet_length(value) BETWEEN 1 AND 1024",
@@ -2437,8 +2462,12 @@ links = Table(
     Column("type", Text, nullable=False),
     Column("to_id", BigInteger, nullable=False),
     UniqueConstraint("from_id", "type", "to_id", name="links_from_type_to_key"),
-    ForeignKeyConstraint(["from_id"], ["entities.entity_id"], name="links_from_fkey"),
-    ForeignKeyConstraint(["to_id"], ["entities.entity_id"], name="links_to_fkey"),
+    ForeignKeyConstraint(
+        ["from_id"], ["entities.entity_id"], name="links_from_fkey", ondelete="RESTRICT"
+    ),
+    ForeignKeyConstraint(
+        ["to_id"], ["entities.entity_id"], name="links_to_fkey", ondelete="RESTRICT"
+    ),
     CheckConstraint("from_id <> to_id", name="links_distinct_check"),
     CheckConstraint(f"type ~ '{_TYPE_NAME}'", name="links_type_check"),
     Index("links_to_type_idx", "to_id", "type"),
@@ -2460,7 +2489,9 @@ link_releases = Table(
     Column("props", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     PrimaryKeyConstraint("dataset_pk", "external_key", "first_ordinal", name="link_releases_pkey"),
     *_of_releases("link_releases"),
-    ForeignKeyConstraint(["link_id"], ["links.link_id"], name="link_releases_link_fkey"),
+    ForeignKeyConstraint(
+        ["link_id"], ["links.link_id"], name="link_releases_link_fkey", ondelete="RESTRICT"
+    ),
     CheckConstraint(
         "valid_from IS NULL OR valid_until IS NULL OR valid_from <= valid_until",
         name="link_releases_valid_check",

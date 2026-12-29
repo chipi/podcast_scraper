@@ -49,6 +49,11 @@ def test_a_types_declaration_is_complete_or_refused(module: Any, says: str) -> N
         kt.build([module])
 
 
+def test_a_name_ends_where_it_ends() -> None:
+    with pytest.raises(kt.TypeRegistryError, match="does not match"):
+        kt.build([_module(things=(replace(GADGET, name="shop.gadget\n"),), links=())])
+
+
 def test_two_extensions_cannot_clash() -> None:
     other = _module(name="market", things=(GADGET,), links=())
     with pytest.raises(kt.TypeRegistryError, match="must start with 'market.'"):

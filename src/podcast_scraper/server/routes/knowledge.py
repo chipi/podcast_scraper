@@ -29,7 +29,7 @@ def _read(fn: Any) -> Any:
 
 
 @router.get("/knowledge/types")
-def knowledge_types() -> dict[str, Any]:
+def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any]:
     """The registry: what each kind and link type is, and what it is not."""
     from podcast_scraper.db.knowledge import SAME_NUMBER
     from podcast_scraper.knowledge_types import registry

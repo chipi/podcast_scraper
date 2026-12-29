@@ -29,12 +29,12 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
     load.add_argument("--allow-loss", action="store_true", help="a much smaller file is whole")
     load.add_argument("--allow-older", action="store_true", help="load an older release")
     show = sub.add_parser("show", help="set what a read may show of a dataset")
-    show.add_argument("name")
+    show.add_argument("name", help="a known name, or provider/dataset as `list` prints it")
     show.add_argument("value", choices=("yes", "conditional", "no", "to_verify"))
     show.add_argument("--by", required=True, help="who decides this")
     show.add_argument("--basis", help="what it rests on; for conditional, the condition")
     undo = sub.add_parser("undo", help="take back a dataset's newest release")
-    undo.add_argument("name")
+    undo.add_argument("name", help="a known name, or provider/dataset as `list` prints it")
     args = parser.parse_args(list(argv))
     args.command = "knowledge"
     return args
@@ -82,24 +82,32 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         with engine.connect() as conn:
             print(json.dumps(knowledge.dataset_list(conn), indent=2))
         return 0
-    if args.name not in specs:
+    # A dataset stays manageable when the module that reads it is gone: `show` and `undo` take the
+    # id its row has.
+    reader, spec = specs.get(args.name, (None, None))
+    provider, _, dataset_id = args.name.partition("/")
+    if spec is not None:
+        provider, dataset_id = spec.provider, spec.dataset_id
+    elif args.action == "load" or not dataset_id:
         print(f"unknown dataset {args.name!r}: see `knowledge known`", file=sys.stderr)
         return 2
-    reader, spec = specs[args.name]
     try:
         with engine.begin() as conn:
             if args.action == "show":
+                # The licence as its publisher states it, taken on by whoever decides to show it.
+                licence = {"licence": spec.licence, "licence_url": spec.licence_url} if spec else {}
                 after = store.set_show(
                     conn,
-                    spec.provider,
-                    spec.dataset_id,
+                    provider,
+                    dataset_id,
                     by=args.by,
                     show=args.value,
                     basis=args.basis,
+                    **licence,
                 )
                 print(json.dumps(after))
             elif args.action == "undo":
-                ordinal = store.undo_release(conn, spec.provider, spec.dataset_id)
+                ordinal = store.undo_release(conn, provider, dataset_id)
                 print(json.dumps({"current": ordinal}))
             else:
                 if args.file and args.file.stat().st_size > MAX_BYTES:

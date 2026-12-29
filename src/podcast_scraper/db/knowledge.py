@@ -99,13 +99,17 @@ def find(
     conn: Connection, q: str, *, kind: Optional[str] = None, limit: int = 20
 ) -> list[dict[str, Any]]:
     """Things a shown dataset states whose name holds ``q``, whose alias is ``q`` or that go by the
-    number ``q``: numbers first, then exact names, then things that are not retired."""
+    number ``q``: numbers first, then exact names, then things that are not retired. It reads every
+    current name: no index serves a word inside one, and a dataset holds 100,000 things at most."""
     text = " ".join(q.split())
     if not text:
         return []
     t, d, e, n = reference_things, datasets, entities, reference_identifiers
-    numbered = select(n.c.entity_id).where(
-        n.c.until_ordinal.is_(None), func.lower(n.c.value) == text.lower()
+    of = fk_free(datasets).alias("nd")
+    numbered = (
+        select(n.c.entity_id)
+        .join(of, of.c.dataset_pk == n.c.dataset_pk)
+        .where(_shown(of), n.c.until_ordinal.is_(None), func.lower(n.c.value) == text.lower())
     )
     alias = t.c.props["aliases"].op("@>")(func.jsonb_build_array(text))
     rank = case(
@@ -240,7 +244,7 @@ def neighbourhood(
             func.min(t.c.kind).label("kind"),
         )
         .join(d, d.c.dataset_pk == t.c.dataset_pk)
-        .where(t.c.until_ordinal.is_(None), _shown(d))
+        .where(t.c.until_ordinal.is_(None), _shown(d), t.c.entity_id.in_(select(stated.c.other)))
         .group_by(t.c.entity_id)
         .subquery("other")
     )
@@ -305,7 +309,8 @@ def neighbourhood(
 
 
 def _same_number(conn: Connection, seed: int) -> dict[int, str]:
-    """The things of other datasets that go by one of this thing's public numbers."""
+    """The things that go by one of this thing's public numbers, as shown datasets give them."""
+    d1, d2 = fk_free(datasets).alias("d1"), fk_free(datasets).alias("d2")
     mine, theirs = fk_free(reference_identifiers).alias("m"), fk_free(reference_identifiers).alias(
         "o"
     )
@@ -315,8 +320,12 @@ def _same_number(conn: Connection, seed: int) -> dict[int, str]:
             mine.join(
                 theirs, and_(theirs.c.scheme == mine.c.scheme, theirs.c.value == mine.c.value)
             )
+            .join(d1, d1.c.dataset_pk == mine.c.dataset_pk)
+            .join(d2, d2.c.dataset_pk == theirs.c.dataset_pk)
         )
         .where(
+            _shown(d1),
+            _shown(d2),
             mine.c.entity_id == seed,
             theirs.c.entity_id != seed,
             mine.c.until_ordinal.is_(None),

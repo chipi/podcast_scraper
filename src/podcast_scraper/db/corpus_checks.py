@@ -664,6 +664,34 @@ CHECKS: tuple[Check, ...] = (
         """,
         params=lambda: {"declared": _declared_kinds()},
     ),
+    Check(
+        "declared_types",
+        "a current thing's kind and a current link's type are ones an installed module declares "
+        "(knowledge_types): the writers refuse any other, and the rows only check the form",
+        """
+        SELECT DISTINCT 'kind ' || t.kind AS id
+        FROM corpus.reference_things t
+        WHERE t.until_ordinal IS NULL AND NOT (t.kind = ANY(CAST(:kinds AS text[])))
+        UNION
+        SELECT DISTINCT 'link ' || l.type
+        FROM corpus.links l
+        WHERE NOT (l.type = ANY(CAST(:links AS text[])))
+        """,
+        params=lambda: _declared_types(),
+    ),
+    Check(
+        "kinds_disagree",
+        "datasets that state one thing give it one kind; where they differ, the one loaded first "
+        "is shown",
+        """
+        SELECT e.natural_id || ' ' || string_agg(DISTINCT t.kind, ' ' ORDER BY t.kind) AS id
+        FROM corpus.reference_things t
+        JOIN corpus.entities e ON e.entity_id = t.entity_id
+        WHERE t.until_ordinal IS NULL
+        GROUP BY e.natural_id
+        HAVING count(DISTINCT t.kind) > 1
+        """,
+    ),
 )
 
 #: A JSON path to every string shaped like an entity's written id, at any depth.
@@ -677,6 +705,14 @@ def _declared_kinds() -> list[str]:
     from podcast_scraper.content_types import registry
 
     return sorted(f"{n} {k}" for n, t in registry()[0].items() for k in t.document_kinds)
+
+
+def _declared_types() -> dict[str, list[str]]:
+    """The kinds and the link types the installed modules declare."""
+    from podcast_scraper.knowledge_types import registry
+
+    found = registry()
+    return {"kinds": sorted(found.things), "links": sorted(found.links)}
 
 
 def _themes_expected() -> bool:

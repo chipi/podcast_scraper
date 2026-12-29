@@ -32,8 +32,9 @@
 
 **Built so far,** on this branch only: the registry, and the reference side: datasets, releases, their
 things, numbers and links (`corpus_0048`, seven of the nine tables), a reader of STIX 2.1 and of CISA's
-list of exploited vulnerabilities, and a view of them on Studio's graph. The database owner has not
-reviewed the migration, so it may change. **Not built:** everything that comes from an item
+list of exploited vulnerabilities, and a view of them on Studio's graph. The database owner has
+reviewed the migration once and it was changed for it; it is not accepted yet. A thing a dataset states is
+stored as an `object`; `base` and `attributes` of section 1 come with the item side. **Not built:** everything that comes from an item
 (`link_quotes`, `link_decisions`, KG 3.1, a kind stated by an item), links to organisations, the sweep,
 reads of a past day, and links in the graph engine's own slices: Studio reads them through
 `db/knowledge.py`.
@@ -112,7 +113,8 @@ Counted on 2026-12-29 on MITRE ATT&CK's public STIX 2.1 files. They shape severa
 - Expand-only: the migration adds tables and one nullable column (ADR-184 decision 4).
 - Only `pipeline_rw` writes corpus tables; reads use `corpus_ro`.
 - An id already served never changes.
-- Names of private modules and their kinds do not appear in the platform's schema or code.
+- Names of private modules and their kinds do not appear in the platform's schema or code. The security
+  vocabulary (`podcast_scraper.security_knowledge`) is public and ships with the platform.
 - Assumption: a reference dataset can name each of its things by a key that is stable across releases.
   A dataset that cannot is not loadable by this design.
 
@@ -186,16 +188,28 @@ attributes, and the check reports them. Nothing is deleted because a package is 
 its CHECK and its place in every id, so the code that reads `object` keeps working.
 
 - **A kind is derived from statements,** so the order of imports does not decide it. An item states a kind
-  on the node in its file (kept in `item_nodes`); a dataset states one in `reference_things`. The column
-  holds the kind of a dataset that may be shown, else the one kind every item states. When statements
-  disagree it is NULL, and the `kinds_disagree` check reports the thing with each kind and who states it.
+  on the node in its file (kept in `item_nodes`); a dataset states one in `reference_things`.
+  1. A dataset's word comes first; of two datasets, the one loaded first.
+  2. Else the kind that more than two thirds of the **served** items state. An item a reader may not see
+     has no say.
+  3. Else NULL.
+- Any disagreement is reported by the `kinds_disagree` check, with each kind and who states it.
+- **Who keeps the column current:** the release load and its undo, for every thing they open or close; the
+  item writer, for the things of the item before and after; and whatever changes an item's `served`. A
+  change of `show` and an uninstalled module change no kind.
+- **A link whose end changes kind** stays stored. If its type no longer accepts that kind, it is not
+  served, and the `declared_types` check reports it. An empty kind is accepted by a type that names no
+  kinds, and by no other.
+- **What hides a dataset's thing is not its kind.** The readers that list entities leave out a thing that a
+  dataset states or ever stated; it is read through one reader, which asks the dataset's rule. A thing
+  only items state is read as before, whatever its kind.
 - A module's kind stores under its declared `base`, which is `object` for most.
 - A kind takes no part in identity: it is in no written id and no key, and the identity build does not
   read it. Joining things that are not people, organisations or topics is left to the matching RFC.
 - The column has a CHECK on its form (`event`, `security.technique`), not on a list of values. The values
   come from the installed modules, which differ between deployments, so a list in DDL would differ too:
   the reason ADR-190 rejected it for document kinds. The writers and the `declared_types` check hold the
-  list.
+  list. The pattern is `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$`.
 
 ### 3. The id of a reference thing
 
@@ -216,14 +230,21 @@ object:stix:attack-pattern--3f886f2a-874f-4333-b794-aa6075009b1c
 The label is the dataset's name for the thing and may repeat.
 
 **A dataset introduces no person, organisation or topic.** It may link an organisation the corpus already
-holds, by its written id; a link that names one it does not hold is dropped and reported. A second way of
+holds, by its written id. A link that names one it does not hold yet is kept as pending, with both
+written ids, and tried again by the nightly and by each load of the dataset, the same file included. A second way of
 minting organisation ids would let an item bring such an id into the identity build, where its label
 could join another by name. How a catalogue's vendor meets an organisation is for the matching RFC.
 
 **A number stated by an item.** An Object node may carry `identifiers`, as an Organization node does. The
 importer stores them in `entity_identifier_claims`, whose reader in the identity build takes
 organisations only. The item's thing and the reference thing meet when both hold the same (`scheme`,
-`value`), looked up at read time, so it does not matter which was loaded first.
+`value`), looked up at read time, so it does not matter which was loaded first. The reader is
+`db.knowledge.neighbourhood`: from a reference thing through `reference_identifiers` to the claims of
+served items, and back. It adds a `same_number` link that is never stored.
+
+This needs three changes in the importer (`db/importers/corpus_kg.py`), which today does each for
+organisations only: write the claims, drop an identifier that holds a NUL without refusing the item, and
+keep `identifiers` on the node.
 
 ### 4. The tables
 
@@ -235,9 +256,18 @@ All in the `corpus` history, revision `corpus_0048`, the next free one (the data
 `credit_text`. The row holds the current value.
 
 **`dataset_show_changes`** is new, and is the log RFC-141 §4 asks for ("each write records who made it and
-when"): one row for each write of `show` or `show_basis`, with the dataset, the old and the new value of
-both, who and when. The operator path that sets `show` writes it in the same transaction. Rows are never
-changed.
+when").
+
+| Column | Meaning |
+| --- | --- |
+| `change_id` | key |
+| `provider`, `dataset_id` | the dataset, by name and not by a foreign key: the log outlives it |
+| `before`, `after` | `show`, `show_basis`, `licence`, `licence_url` and `credit_text`; `before` is null for a new dataset |
+| `changed_by`, `changed_at` | who and when. Who is the word of whoever ran the command, not a checked identity |
+
+A trigger on `datasets` writes it, so a write that goes past the command is logged too. Another trigger
+refuses an update or a delete of a row. Neither stops a `TRUNCATE`: production's grants must not give one.
+A load sets no licence. The operator takes on the publisher's licence by the act of showing.
 
 **`dataset_releases`** is new:
 
@@ -263,6 +293,11 @@ changed.
 | `props` | the declared attributes, and the description |
 
 The key is (`dataset_pk`, `external_key`, `first_ordinal`).
+
+**Keys and limits.** Every foreign key is `RESTRICT`, so what a dataset stated is taken away only by a
+command that knows the order. The two exceptions come with the item side: `link_quotes` goes with its item
+by cascade, and `link_decisions` has none. A scheme holds at most 128 bytes, an identifier's value and a
+thing's key 1,024.
 
 **`reference_identifiers`**: the public identifiers a dataset gives a thing. `entity_id`, `dataset_pk`,
 `scheme`, `value`, `first_ordinal`, `until_ordinal`. Among current rows, a dataset gives an identifier to
@@ -296,8 +331,9 @@ Unique on (`from_id`, `type`, `to_id`), with an index on (`to_id`, `type`). A li
 **`link_releases`**: a statement of origin `reference`. Its columns are those of `reference_things`, with
 `link_id` in place of `entity_id` and `kind`. A dataset with no key for a link uses `from|type|to`.
 
-**When a link was true.** Both statement tables have `valid_from` and `valid_until`: dates, null unless the
-source states them. They are the source's word on the world. The releases and the item's date are our
+**When a link was true.** Both statement tables have `valid_from` and `valid_until`: of type `date`, null
+unless the source states them, and in order when both are there. The dataset's reader sets them, or the
+stage that reads an item, from the words of the quote. They are the source's word on the world. The releases and the item's date are our
 record of who said it when. The two answer different questions (§6).
 
 **`link_decisions`**: a named person's word on a link, in the shape of `identity_decisions`.
@@ -308,11 +344,16 @@ record of who said it when. The two answer different questions (§6).
 | `kind` | `wrong` (never serve this link) or `right` (serve it, whatever the check of a quote said) |
 | `from_id`, `type`, `to_id` | the link, by its parts, so that a decision outlives the row |
 | `reviewer`, `reason`, `decided_at` | who, why, when; required |
+| | `from_id` and `to_id` are written ids, as text. At most one decision on a link stands at a time |
 | `withdrawn_by`, `withdrawn_at`, `withdrawn_reason` | all or none. A decision is withdrawn, never deleted |
 
 A decision that stands wins over every later extraction and release. It is not a fourth origin: `right`
 adds no source, and a link with no statement is not served. A person who knows a link that no source holds
 adds it to a dataset of their own, with a version and a licence.
+
+**A decision covers every spelling.** It is matched at read time on the canonical things at both ends, so a
+"wrong" on one spelling hides the same link stated on another. Links are counted the same way: two
+spellings of one link are one.
 
 **The words of RFC-146 here:** *stated* is `extracted`, or an identifier claim; *declared* is `reference`;
 *reviewed* is a decision.
@@ -342,8 +383,9 @@ decision stands either way.
 **No writer deletes a link.** Two writers could meet: one finds no statement and deletes, while the other
 adds one. A link with no statement is not served, so nothing is lost by waiting. A sweep, run by the
 nightly and by command, deletes links with neither a statement nor a decision. It takes each row
-`FOR UPDATE SKIP LOCKED` and looks again. A writer upserts the link in the transaction that adds its
-statement, which holds the row until commit.
+`FOR UPDATE SKIP LOCKED` and looks again. A writer upserts the link with `ON CONFLICT DO UPDATE`, which
+locks a row that exists, where `DO NOTHING` would not. The one exception is the undo of a release, which
+deletes the links that release introduced and nothing else refers to, after locking them.
 
 **From a dataset.** `load_release(conn, dataset, release)` runs under a lease per dataset, in one
 transaction:
@@ -369,7 +411,7 @@ merged: a reader sees that one replaced the other.
 | An item | its quotes go with it, by cascade; links left with no statement are not served, and the next sweep removes them |
 | An item is withheld or not served | its quotes stay and are not served |
 | A dataset is withdrawn | set `show` to `no`: nothing of it is served from the next read |
-| A dataset is removed for good | an operator command deletes its statements, then reference things nobody else states; the sweep takes the links. Things an item also names stay |
+| A dataset is removed for good (not built) | an operator command deletes its statements, then reference things nobody else states; the sweep takes the links. Things an item also names stay |
 | Two things are joined by identity | links stay on the written ids and are read under the canonical one; a link whose ends became one thing is not served |
 
 ### 6. What is served
@@ -395,7 +437,7 @@ is always so.
 A standing `wrong` decision hides a link from every surface. A standing `right` one replaces the verdict
 for its quotes, not the rules on who may see the item.
 
-**A past day** is two questions, and a read must say which it asks:
+**A past day** is two questions, and each link of a chain is asked one of them:
 
 - **Known on that day:** what a source had said by then, and we could have shown.
 - **True on that day:** what we know now about that day: `valid_from` and `valid_until` cover it, whenever
@@ -403,7 +445,11 @@ for its quotes, not the rules on who may see the item.
 
 A canal is an example. That ocean freight moves through it will be loaded years after 2021. A read of what
 was *known* in 2021 leaves it out. A read of what was *true* takes it in, if its source gives the dates,
-and must be labelled so. A test of foresight says which of the two it used.
+and must be labelled so.
+
+One chain can need both. A company's dependence must have been *known* by then: its report says so, and
+gives no dates. The route must have been *true* then: it is loaded later, with dates. So a rule states,
+for each of its links, which question it asks, and the chain shows it.
 
 For the first question, an extracted statement counts from its item's `published_at`. A reference statement
 counts from its first release's `released_at` (`retrieved_at` when there is none) until its until
@@ -429,7 +475,38 @@ Reference data never goes into an item's file.
 
 The pipeline's writer reports what `import_kg` could not store, as the bulk import does.
 
-### 9. Limits
+### 9. One page for facts
+
+Decided by the operator, 2026-12-29. On screen a stated link or a stated identity is a **fact**. One page in
+Studio checks and manages all of them; its look is for a UXS.
+
+- **Each fact is one line:** from, link, to; its proof (the quote with its document and date, or the
+  dataset with version and licence); its state (shown, hidden, unsure, decided by a person).
+- **It opens on what needs a person:** datasets at `to_verify`, quotes the check refused or was unsure of,
+  kinds that disagree, pending links, names that may be one company, held joins. Each is a query over rows,
+  never a line in a log.
+- **What one can do:** mark wrong, confirm, undo, add with a reason, approve or hide a whole dataset. Each
+  goes through the functions the commands use, asks for a reason and needs an admin.
+- **A confirmed fact with no source left is not shown,** and the page says why.
+- **From the graph and the rail,** a fact opens there and can be marked wrong.
+- **Added facts** go to one dataset per deployment, made on the first one. Its releases are the edits.
+
+**The order proposed:** first the datasets (their data exists), then names (RFC-146 has theirs), then links
+from text, when they exist.
+
+### 10. A module's own facts
+
+Decided by the operator, 2026-12-29: a product may show its own facts at once, and facts from outside always
+wait for an operator. It amends RFC-141 §4, where every dataset waits. It holds only when all of this does:
+
+1. The module declares the dataset as its own, with its basis and credit line. The dataset's provider is the
+   module's name, so it cannot pass off another publisher's data.
+2. The file ships in the module's package. A dataset fetched from an address is never a module's own.
+3. The log records the module and its version as who showed it.
+4. An operator's word wins and lasts: once an operator has set `show`, no later version of the module
+   changes it.
+
+### 11. Limits
 
 Beyond a limit the writer refuses and reports; it never cuts silently.
 
@@ -452,6 +529,7 @@ in its document once the database owner has reviewed the schema and this RFC is 
 
 | Decision | Change |
 | --- | --- |
+| **RFC-141 §4**, "a dataset with no operator record keeps `show = to_verify`" | except a module's own dataset, under the four conditions of §10 |
 | **RFC-141 §4** | gains the tables `dataset_releases` and `dataset_show_changes`. `dataset_evidence` and its area check stay as they are, and catalogue links never go there |
 | **RFC-141 §8**, "the entity's written id comes from the place's primary name" | for a thing a dataset states, the id comes from the dataset's permanent key. Its identifiers go in `reference_identifiers`, not in `entity_identifiers`. A place in a text then joins by an identifier or a reviewed alias. RFC-141's test of an exact name (R8) changes to a reviewed one |
 | **ADR-185, decision 2**, "never a kind of entity" | add: "A module may declare kinds of things and links (RFC-148). A kind belongs to the thing, not to the source that names it; every source type may name a thing of any kind." |
@@ -469,12 +547,13 @@ listed in DDL).
 `corpus_0048` and the revision after it create nine tables; the first adds the nullable `entities.kind` with a partial index on it, and
 backfills nothing. Grants come from the deployment's grant step.
 
-- **Release order:** the migration first, with no reader or writer. Then the registry, the writers and
-  the readers, each in its own commit.
-- **Going back a release:** the previous code runs on the migrated database, since nothing it reads
-  changed.
-- **Downgrade:** refuses while any of the new tables holds a row or any entity has a kind, and otherwise
-  drops them, as `corpus_0044` to `corpus_0046` do. It is for development and rehearsal; production never
+- **Release order:** the migration; then, in a release of its own, the readers that accept KG 3.1; and only
+  after that release is everywhere, a writer that emits it.
+- **Going back a release:** the code before `corpus_0048` runs on the migrated database, since nothing it
+  reads changed. The code before KG 3.1 refuses a 3.1 file, so once one is written the way back is to the
+  release that reads it, not further.
+- **Downgrade:** refuses while a dataset or a link is stored or any entity has a kind, and otherwise drops
+  the tables, the log included, as `corpus_0044` to `corpus_0046` do. It is for development and rehearsal; production never
   runs one (ADR-169). The database owner amends ADR-184 decision 4, which says there are none.
 - **Existing tests to extend:** `test_rows_plan_stable.py` lists every time column and fails until the new
   ones are classed.
@@ -520,14 +599,11 @@ engine, and record rows, size and time.
 
 ## Open questions
 
-1. **The CHECK on `kind`.** The database owner asked for one on the registry's values; §2 has one on the
-   form only, and says why. To be agreed.
+1. **Two thirds** as the share of items that settles a kind is a guess, to be measured on real items.
 2. **The reviewed join for objects.** Reviewed lists and evidence cover people, organisations and topics
    today. A text that says "Suez Canal" needs one to reach a reference thing. It belongs to the matching
    RFC; until then only identifiers match.
-3. **A module's own list serves nothing until an operator sets `show`,** as RFC-141 decided for every
-   dataset. Is that wanted for a list a module ships itself?
-4. **Is one supported quote enough** to serve a link, or should some link types need more?
+3. **Is one supported quote enough** to serve a link, or should some link types need more?
 
 ## Not covered
 

@@ -105,7 +105,7 @@ BUILT_IN_LINKS: Tuple[LinkType, ...] = (REPLACED_BY,)
 
 
 def _check_name(name: str, prefix: str | None) -> None:
-    if not _NAME.match(name):
+    if not _NAME.fullmatch(name):
         raise TypeRegistryError(f"type name {name!r} does not match {NAME_PATTERN}")
     owner = name.partition(".")[0] if "." in name else None
     if owner != prefix:

@@ -24,7 +24,13 @@ _TABLES = (
     "dataset_show_changes",
     "datasets",
 )
+_DISPLAY = ("show", "show_basis", "licence", "licence_url", "credit_text")
 _STORAGE = "(autovacuum_vacuum_scale_factor = 0.01, autovacuum_analyze_scale_factor = 0.005)"
+
+
+def _fields(row: str) -> str:
+    """The display fields of the trigger's ``row`` as one jsonb."""
+    return "jsonb_build_object(" + ", ".join(f"'{c}', {row}.{c}" for c in _DISPLAY) + ")"
 
 
 def _ranged(table: str, schema: str) -> list:
@@ -34,11 +40,13 @@ def _ranged(table: str, schema: str) -> list:
             ["dataset_pk", "first_ordinal"],
             [f"{schema}.dataset_releases.dataset_pk", f"{schema}.dataset_releases.ordinal"],
             name=f"{table}_first_fkey",
+            ondelete="RESTRICT",
         ),
         sa.ForeignKeyConstraint(
             ["dataset_pk", "until_ordinal"],
             [f"{schema}.dataset_releases.dataset_pk", f"{schema}.dataset_releases.ordinal"],
             name=f"{table}_until_fkey",
+            ondelete="RESTRICT",
         ),
         sa.CheckConstraint(
             "until_ordinal IS NULL OR until_ordinal > first_ordinal", name=f"{table}_range_check"
@@ -50,15 +58,19 @@ def upgrade() -> None:
     """Create seven empty tables and one nullable column (expand-only, ADR-184).
 
     ``datasets`` is one row per data product, with what a read may show of it; ``dataset_releases``
-    one row per state loaded; ``dataset_show_changes`` the log of who set the display fields, which
-    a trigger keeps from being changed. ``reference_things``, ``reference_identifiers`` and
-    ``link_releases`` are a dataset's statements, each from the release that first made it
+    one row per state loaded; ``dataset_show_changes`` the log of who set the display fields: one
+    trigger writes it, another refuses to change it. ``reference_things``, ``reference_identifiers``
+    and ``link_releases`` are a dataset's statements, each from the release that first made it
     (``first_ordinal``) to the first that no longer does (``until_ordinal``, NULL while current).
     ``links`` holds one row per link, whoever states it.
 
     ``entities.kind`` is the registered kind of a thing, NULL for every row of today. Its CHECK is
     on the form of the name: the names come from installed modules, which differ between
-    deployments."""
+    deployments. Adding it reads ``entities`` once under the lock; the column is new and empty.
+
+    The log has no foreign key: it outlives the dataset it is about. Every other foreign key is
+    ``RESTRICT``: what a dataset stated is taken away by a command that knows the order, never by
+    the delete of a row it stands on."""
     schema = context.config.attributes["plane"]
     now = sa.func.now()
     op.create_table(
@@ -81,24 +93,26 @@ def upgrade() -> None:
             "show NOT IN ('yes', 'conditional') OR coalesce(credit_text, '') <> ''",
             name="datasets_credit_check",
         ),
+        sa.CheckConstraint("provider <> '' AND dataset_id <> ''", name="datasets_named_check"),
         schema=schema,
     )
     op.create_table(
         "dataset_show_changes",
         sa.Column("change_id", sa.BigInteger(), sa.Identity(), primary_key=True),
-        sa.Column("dataset_pk", sa.BigInteger(), nullable=False),
-        sa.Column("before", JSONB(), nullable=False),
+        sa.Column("provider", sa.Text(), nullable=False),
+        sa.Column("dataset_id", sa.Text(), nullable=False),
+        sa.Column("before", JSONB(), nullable=True),
         sa.Column("after", JSONB(), nullable=False),
         sa.Column("changed_by", sa.Text(), nullable=False),
         sa.Column("changed_at", sa.DateTime(timezone=True), nullable=False, server_default=now),
-        sa.ForeignKeyConstraint(
-            ["dataset_pk"], [f"{schema}.datasets.dataset_pk"], name="dataset_show_changes_fkey"
-        ),
         sa.CheckConstraint("changed_by <> ''", name="dataset_show_changes_by_check"),
         schema=schema,
     )
     op.create_index(
-        "dataset_show_changes_dataset_idx", "dataset_show_changes", ["dataset_pk"], schema=schema
+        "dataset_show_changes_dataset_idx",
+        "dataset_show_changes",
+        ["provider", "dataset_id"],
+        schema=schema,
     )
     op.execute(
         f"CREATE FUNCTION {schema}.dataset_show_changes_refuse() RETURNS trigger "
@@ -109,6 +123,24 @@ def upgrade() -> None:
         "CREATE TRIGGER dataset_show_changes_immutable BEFORE UPDATE OR DELETE "
         f"ON {schema}.dataset_show_changes FOR EACH ROW "
         f"EXECUTE FUNCTION {schema}.dataset_show_changes_refuse()"
+    )
+    # Written here and not by the caller, so that no write of these columns goes unlogged.
+    op.execute(
+        # Only names fixed in this file go into the text.
+        f"CREATE FUNCTION {schema}.datasets_log_show() "  # nosec B608
+        "RETURNS trigger LANGUAGE plpgsql AS $$ "
+        "DECLARE was jsonb; BEGIN "
+        f"IF TG_OP = 'UPDATE' THEN was := {_fields('OLD')}; END IF; "
+        f"INSERT INTO {schema}.dataset_show_changes "
+        "(provider, dataset_id, before, after, changed_by) "
+        f"VALUES (NEW.provider, NEW.dataset_id, was, {_fields('NEW')}, "
+        "coalesce(nullif(current_setting('podcast.changed_by', true), ''), current_user)); "
+        "RETURN NULL; END $$"
+    )
+    op.execute(
+        "CREATE TRIGGER datasets_log_show AFTER INSERT OR UPDATE OF "
+        f"{', '.join(_DISPLAY)} ON {schema}.datasets "
+        f"FOR EACH ROW EXECUTE FUNCTION {schema}.datasets_log_show()"
     )
     op.create_table(
         "dataset_releases",
@@ -124,7 +156,14 @@ def upgrade() -> None:
         sa.Column("counts", JSONB(), nullable=False, server_default=sa.text("'{}'::jsonb")),
         sa.PrimaryKeyConstraint("dataset_pk", "ordinal", name="dataset_releases_pkey"),
         sa.ForeignKeyConstraint(
-            ["dataset_pk"], [f"{schema}.datasets.dataset_pk"], name="dataset_releases_fkey"
+            ["dataset_pk"],
+            [f"{schema}.datasets.dataset_pk"],
+            name="dataset_releases_fkey",
+            ondelete="RESTRICT",
+        ),
+        sa.CheckConstraint(
+            "version <> '' AND sha256 ~ '^[0-9a-f]{64}$' AND size_bytes >= 0",
+            name="dataset_releases_fetched_check",
         ),
         sa.CheckConstraint("ordinal >= 1", name="dataset_releases_ordinal_check"),
         sa.CheckConstraint(
@@ -156,7 +195,10 @@ def upgrade() -> None:
         ),
         *_ranged("reference_things", schema),
         sa.ForeignKeyConstraint(
-            ["entity_id"], [f"{schema}.entities.entity_id"], name="reference_things_entity_fkey"
+            ["entity_id"],
+            [f"{schema}.entities.entity_id"],
+            name="reference_things_entity_fkey",
+            ondelete="RESTRICT",
         ),
         sa.CheckConstraint(f"kind ~ '{_NAME}'", name="reference_things_kind_check"),
         sa.CheckConstraint(
@@ -189,6 +231,7 @@ def upgrade() -> None:
             ["entity_id"],
             [f"{schema}.entities.entity_id"],
             name="reference_identifiers_entity_fkey",
+            ondelete="RESTRICT",
         ),
         sa.CheckConstraint(
             "octet_length(scheme) BETWEEN 1 AND 128 AND octet_length(value) BETWEEN 1 AND 1024",
@@ -215,9 +258,17 @@ def upgrade() -> None:
         sa.Column("to_id", sa.BigInteger(), nullable=False),
         sa.UniqueConstraint("from_id", "type", "to_id", name="links_from_type_to_key"),
         sa.ForeignKeyConstraint(
-            ["from_id"], [f"{schema}.entities.entity_id"], name="links_from_fkey"
+            ["from_id"],
+            [f"{schema}.entities.entity_id"],
+            name="links_from_fkey",
+            ondelete="RESTRICT",
         ),
-        sa.ForeignKeyConstraint(["to_id"], [f"{schema}.entities.entity_id"], name="links_to_fkey"),
+        sa.ForeignKeyConstraint(
+            ["to_id"],
+            [f"{schema}.entities.entity_id"],
+            name="links_to_fkey",
+            ondelete="RESTRICT",
+        ),
         sa.CheckConstraint("from_id <> to_id", name="links_distinct_check"),
         sa.CheckConstraint(f"type ~ '{_NAME}'", name="links_type_check"),
         schema=schema,
@@ -238,7 +289,10 @@ def upgrade() -> None:
         ),
         *_ranged("link_releases", schema),
         sa.ForeignKeyConstraint(
-            ["link_id"], [f"{schema}.links.link_id"], name="link_releases_link_fkey"
+            ["link_id"],
+            [f"{schema}.links.link_id"],
+            name="link_releases_link_fkey",
+            ondelete="RESTRICT",
         ),
         sa.CheckConstraint(
             "valid_from IS NULL OR valid_until IS NULL OR valid_from <= valid_until",
@@ -280,23 +334,26 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Refuse while any dataset is stored: its releases are the only record of what was known when.
-    Otherwise drop the tables, the log's trigger function and the column."""
+    With none, the foreign keys leave the other tables empty but the log, which goes with them, and
+    ``links``, which is checked. A database that ran this revision before it had the column has none
+    to drop. For development and rehearsal: production never runs a downgrade (ADR-169)."""
     schema = context.config.attributes["plane"]
     bind = op.get_bind()
-    stored = sa.table("datasets", sa.column("dataset_pk"), schema=schema)
-    rows = bind.execute(sa.select(sa.func.count()).select_from(stored)).scalar_one()
-    if rows:
-        raise RuntimeError(
-            f"corpus_0048 downgrade refused: datasets holds {rows} row(s), with their releases "
-            "and the links they state"
-        )
-    kinds = sa.table("entities", sa.column("kind"), schema=schema)
-    rows = bind.execute(sa.select(sa.func.count(kinds.c.kind)).select_from(kinds)).scalar_one()
-    if rows:
-        raise RuntimeError(f"corpus_0048 downgrade refused: {rows} entities row(s) have a kind")
-    op.drop_index("entities_kind_idx", table_name="entities", schema=schema)
-    op.drop_constraint("entities_kind_check", "entities", type_="check", schema=schema)
-    op.drop_column("entities", "kind", schema=schema)
+    for name in ("datasets", "links"):
+        stored = sa.table(name, schema=schema)
+        rows = bind.execute(sa.select(sa.func.count()).select_from(stored)).scalar_one()
+        if rows:
+            raise RuntimeError(f"corpus_0048 downgrade refused: {name} holds {rows} row(s)")
+    columns = sa.inspect(bind).get_columns("entities", schema=schema)
+    if any(column["name"] == "kind" for column in columns):
+        kinds = sa.table("entities", sa.column("kind"), schema=schema)
+        rows = bind.execute(sa.select(sa.func.count(kinds.c.kind)).select_from(kinds)).scalar_one()
+        if rows:
+            raise RuntimeError(f"corpus_0048 downgrade refused: {rows} entities row(s) have a kind")
+        op.drop_index("entities_kind_idx", table_name="entities", schema=schema)
+        op.drop_constraint("entities_kind_check", "entities", type_="check", schema=schema)
+        op.drop_column("entities", "kind", schema=schema)
     for table in _TABLES:
         op.drop_table(table, schema=schema)
     op.execute(f"DROP FUNCTION {schema}.dataset_show_changes_refuse()")
+    op.execute(f"DROP FUNCTION {schema}.datasets_log_show()")
