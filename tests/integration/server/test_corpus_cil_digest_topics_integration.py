@@ -11,8 +11,8 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient
 
-from podcast_scraper.kg.v3_file import to_v3_file
 from podcast_scraper.server.app import create_app
+from tests._corpus_rows import write_episode
 
 pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
 
@@ -23,27 +23,22 @@ def _write_minimal_corpus(
     episode_id: str = "ep-1",
     feed_id: str = "feed-a",
 ) -> None:
-    meta = {
-        "feed": {"feed_id": feed_id, "title": "Feed A"},
-        "episode": {
-            "episode_id": episode_id,
-            "title": "Episode One",
-            "published_date": "2024-06-15T12:00:00Z",
-        },
-        "summary": {"title": "Sum", "bullets": ["Bullet one"]},
-    }
-    mdir = root / "metadata"
-    mdir.mkdir(parents=True, exist_ok=True)
-    (mdir / "one.metadata.json").write_text(json.dumps(meta), encoding="utf-8")
-    (mdir / "one.gi.json").write_text("{}", encoding="utf-8")
-    (mdir / "one.kg.json").write_text(json.dumps(to_v3_file({})), encoding="utf-8")
-    bridge = {
-        "identities": [
-            {"id": "topic:alpha", "display_name": "Alpha"},
-            {"id": "topic:beta", "display_name": "Beta"},
-        ]
-    }
-    (mdir / "one.bridge.json").write_text(json.dumps(bridge), encoding="utf-8")
+    write_episode(
+        root,
+        "metadata/one",
+        feed_id=feed_id,
+        episode_id=episode_id,
+        title="Episode One",
+        published="2024-06-15T12:00:00",
+        nodes=[
+            {"id": f"topic:{n}", "type": "Topic", "properties": {"label": n.title()}}
+            for n in ("alpha", "beta", "gamma")
+        ],
+        edges=[
+            {"type": "MENTIONS", "from": f"topic:{n}", "to": f"episode:{episode_id}"}
+            for n in ("alpha", "beta")
+        ],
+    )
     search = root / "search"
     search.mkdir(parents=True, exist_ok=True)
     clusters = {
