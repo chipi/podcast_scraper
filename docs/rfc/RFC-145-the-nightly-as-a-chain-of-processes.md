@@ -1,7 +1,7 @@
 # RFC-145: The nightly as a chain of processes
 
-- **Status**: Accepted (2026-12-29: Public's review, five fixes taken in; database's answers to the
-  open questions, now Decisions); not built
+- **Status**: Accepted (2026-12-29: Public's review, five fixes taken in; database's answers and the
+  operator's, now Decisions); not built
 - **Date**: 2026-12-29
 - **Authors**: the ingestion session, for the maintainers
 - **Stakeholders**: the maintainers; database (the corpus rows, the
@@ -228,15 +228,15 @@ for diagnosis; the pipeline link deletes chain directories older than 7 days whe
     memory kill). The handoff names the link.
 - **A failed derivation keeps the run's exit code** (Decision 2): the ingest and the index
   succeeded, and a failed job row would misreport them. It is not silent: `corpus_derive.completed`
-  is `failed`, `nightly_chain.completed` shows it, it alerts, and the manifest does not advance, so
-  the next night retries. One inconsistency stays and is stated: a derive link that fails in Python
-  exits 0, while one the kernel kills ends the container with 137, a failed run.
+  is `failed`, `nightly_chain.completed` shows it, it alerts (Decision 5), and the manifest does
+  not advance, so the next night retries. One inconsistency stays and is stated: a derive link that
+  fails in Python exits 0, while one the kernel kills ends the container with 137, a failed run.
 - **The index's alert line.** Production alerts on `"Corpus index subprocess exited"`, which today's
   surviving parent logs (`search/reindex.py:139-146`). In the chain:
   - when the index link fails in Python, it logs the same line before exiting;
   - when it is killed, nothing in the container survives to log it. The API's job monitor reads the
     handoff after a non-zero exit and logs the failed link and its exit code. The alert must match
-    that line too. That is a change to a production alert, for the operator (the open question).
+    that line too: a change to a production alert, which the operator approved (Decision 4).
 - **The index's time limit.** Today the parent kills the child at `PODCAST_INDEX_TIMEOUT_SECONDS`.
   The index link enforces its own: a watchdog thread logs today's "timed out" line and closes the
   step at the limit, and `faulthandler.dump_traceback_later(limit + 60, exit=True)` ends the process
@@ -352,11 +352,11 @@ Database's answers (2026-12-29), under the operator's rule not to redo work when
 3. **Interim checkpoints are off in a chained run.** A long backfill runs in slices (`max_episodes`
    per job), each ending in a chain. A queued re-index cannot help mid-backfill: the queue runs one
    job per corpus by default (`server/jobs.py:165`).
-
-## Open question
-
-1. **The index alert.** Match the API monitor's line for a killed index link as well: a production
-   alert change, the operator's decision.
+4. **The index alert matches the API monitor's line for a killed index link as well** (the
+   operator, 2026-12-29). The alert change ships with the chain, not before it.
+5. **A failed derivation alerts** (the operator, 2026-12-29). The production alert fires on a
+   `corpus_derive.completed` event whose `status` is exactly `failed`, so the derive link emits that
+   literal value and no other spelling of a failure.
 
 ## Not covered
 
