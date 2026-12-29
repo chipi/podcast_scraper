@@ -3755,7 +3755,8 @@ class Config(BaseModel):
         description=(
             "Rows buffered per tier before one LanceDB merge_insert flush during index "
             "build. Larger batches = fewer/bigger transactions (fewer fragments, faster "
-            "build) at higher peak memory; smaller = lower memory. Applies to the "
+            "build). Each flush also costs native memory of its own, so fewer flushes can "
+            "hold less: 8192 held 369 MiB less than 512 on a 3,958-item index. Applies to the "
             "pipeline's incremental reindex as well as a full rebuild."
         ),
     )

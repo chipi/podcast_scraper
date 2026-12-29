@@ -25,6 +25,7 @@ from typing import (
     Dict,
     Iterator,
     List,
+    Mapping,
     Optional,
     Sequence,
     TYPE_CHECKING,
@@ -1037,6 +1038,46 @@ class LanceDBBackend:
                 exc_info=True,
             )
             return 0
+
+    #: Items per delete in :meth:`prune_items_rows`, so one predicate stays a bounded size.
+    _PRUNE_ITEMS_PER_DELETE = 256
+
+    def prune_items_rows(self, tier: str, keep_by_item: Mapping[str, AbstractSet[str]]) -> int:
+        """:meth:`prune_episode_rows` for every item in ``keep_by_item`` with one delete per
+        :attr:`_PRUNE_ITEMS_PER_DELETE` items, the same rows removed.
+
+        Each LanceDB delete writes a deletion file and a version and costs native memory: one per
+        item and tier was 538 deletes for 179 changed items on ing39 (batch 5 row 48), about
+        2 MiB each on aux. The predicate is the per-item ones joined by OR, so an id kept for
+        one item never keeps another item's row."""
+        table = self._open_if_exists(tier) if keep_by_item else None
+        if table is None:
+            return 0
+        clauses = []
+        for item in sorted(keep_by_item):
+            ep = self._sql_str(item)
+            keep_ids = keep_by_item[item]
+            if keep_ids:
+                keep = ", ".join(f"'{self._sql_str(k)}'" for k in sorted(keep_ids))
+                clauses.append(f"(episode_id = '{ep}' AND id NOT IN ({keep}))")
+            else:
+                clauses.append(f"(episode_id = '{ep}')")
+        removed = 0
+        step = self._PRUNE_ITEMS_PER_DELETE
+        for start in range(0, len(clauses), step):
+            try:
+                before = int(table.count_rows())
+                table.delete(" OR ".join(clauses[start : start + step]))
+                removed += max(0, before - int(table.count_rows()))
+            except Exception:  # noqa: BLE001 - a prune failure must not fail the build
+                logger.warning(
+                    "prune_items_rows: delete failed for tier=%s (%d item(s)); stale rows from "
+                    "a superseded run may remain until a full reindex",
+                    tier,
+                    len(clauses[start : start + step]),
+                    exc_info=True,
+                )
+        return removed
 
     def delete(self, doc_id: str, tier: Tier) -> None:
         """Delete a document by id; ``tier="all"`` removes from every table.

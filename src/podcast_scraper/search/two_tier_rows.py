@@ -496,11 +496,13 @@ def _prune_exactly(
     backend = writer.open_existing()
     if backend is None:
         return 0
+    # One delete per tier, not per item and tier: each delete costs native memory (538 of them
+    # for 179 changed items on ing39, about 2 MiB each on aux; batch 5 row 48).
     pruned = 0
-    for item in sorted(item_ids):
-        for tier in EPISODE_TIERS:
-            keep = emitted_ids[_LOGICAL_TIER[tier]].get(item, set())
-            pruned += int(backend.prune_episode_rows(tier, item, set(keep)))
+    for tier in EPISODE_TIERS:
+        emitted = emitted_ids[_LOGICAL_TIER[tier]]
+        keep = {item: set(emitted.get(item, set())) for item in sorted(item_ids)}
+        pruned += int(backend.prune_items_rows(tier, keep))
     return pruned
 
 
@@ -557,9 +559,8 @@ def _withdraw(
         )
         return 0
     if backend is not None:
-        for item in sorted(gone):
-            for tier in EPISODE_TIERS:
-                removed += int(backend.prune_episode_rows(tier, item, keep_ids=set()))
+        for tier in EPISODE_TIERS:
+            removed += int(backend.prune_items_rows(tier, {item: set() for item in sorted(gone)}))
     _forget_fingerprints(engine, ITEM, model_id, gone)
     if removed:
         logger.info("two-tier index (rows): withdrew %d row(s) of %d item(s)", removed, len(gone))
