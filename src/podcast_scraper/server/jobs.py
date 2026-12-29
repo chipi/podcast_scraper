@@ -505,6 +505,23 @@ def _feed_entry_profile(corpus_root: Path, feed_url: str) -> str | None:
     return None
 
 
+def corpus_profile_name(operator_yaml: Path) -> str:
+    """The corpus's profile: the ``profile:`` line of *operator_yaml*, else
+    ``PODCAST_DEFAULT_PROFILE`` (``env_default_profile``), else ``""``. A pipeline run and a queued
+    reindex both resolve it here, so an index a click builds has the nightly's settings."""
+    # Local import — module-level would create a circular: profile_presets
+    # imports nothing from server (today), but the codebase has had churn
+    # and a cycle would be hard to detect; defensive.
+    from podcast_scraper.server.profile_presets import env_default_profile
+
+    try:
+        op_text = operator_yaml.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        op_text = ""
+    profile_name, _body = split_operator_yaml_profile(op_text)
+    return profile_name.strip() or env_default_profile() or ""
+
+
 def build_pipeline_argv(
     corpus_root: Path,
     operator_yaml: Path,
@@ -563,25 +580,11 @@ def build_pipeline_argv(
     it survives :func:`argv_from_record`. A ``manual`` run of a reprocess stage is reported as
     ``reprocess``.
     """
-    # Local import — module-level would create a circular: profile_presets
-    # imports nothing from server (today), but the codebase has had churn
-    # and a cycle would be hard to detect; defensive.
-    from podcast_scraper.server.profile_presets import env_default_profile
-
     exe = sys.executable
     argv: list[str] = [exe, "-m", "podcast_scraper.cli", "--output-dir", str(corpus_root)]
     if run_id:
         argv.extend(["--run-id", str(run_id)])
-    try:
-        op_text = operator_yaml.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        op_text = ""
-    profile_name, _body = split_operator_yaml_profile(op_text)
-    pn = profile_name.strip()
-    if not pn:
-        fallback = env_default_profile()
-        if fallback:
-            pn = fallback
+    pn = corpus_profile_name(operator_yaml)
     if feed_url:
         # 2026-08-28: a feed may pin its OWN profile in feeds.spec.yaml (the mechanism for
         # onboarding feeds onto the DGX while the rest stay on Deepgram). The batch path picks
@@ -1070,17 +1073,22 @@ def build_reindex_argv(
     corpus_root: Path,
     *,
     rebuild: bool = False,
+    operator_yaml: Path | None = None,
 ) -> list[str]:
     """CLI argv for a queued corpus reindex (RFC-118 §5 — the MCP-triggerable lever).
+
+    With *operator_yaml*, the child reads the index settings a pipeline run on this corpus
+    builds with: the corpus's ``--profile`` (:func:`corpus_profile_name`) and the operator YAML
+    as ``--config``. Without them ``index`` builds on the field defaults, and a reindex could
+    write an index (or themes at a threshold) the nightly then disagrees with.
 
     The child is the main CLI's ``index`` verb — NOT ``-m podcast_scraper.search.reindex``
     — because the Docker job factory unconditionally re-prefixes the stored argv tail
     with ``python -m podcast_scraper.cli`` (``_cli_argv_tail``); a bare-module argv would
     arrive in the container as ``podcast_scraper.cli -m …`` and die in argparse. The
-    ``index`` verb builds its own minimal vector config from the corpus (no operator
-    YAML), and the child being a separate process preserves the Arrow/LanceDB crash
-    isolation either way. ``--rebuild`` = full drop-and-rebuild; without it the run is
-    the incremental fingerprint-skip upsert.
+    child being a separate process preserves the Arrow/LanceDB crash isolation.
+    ``--rebuild`` = full drop-and-rebuild; without it the run is the incremental
+    fingerprint-skip upsert.
     """
     argv: list[str] = [
         sys.executable,
@@ -1096,6 +1104,12 @@ def build_reindex_argv(
     ]
     if rebuild:
         argv.append("--rebuild")
+    if operator_yaml is not None:
+        profile = corpus_profile_name(operator_yaml)
+        if profile:
+            argv.extend(["--profile", profile])
+        if operator_yaml.is_file():
+            argv.extend(["--config", str(operator_yaml)])
     return argv
 
 
@@ -1103,23 +1117,24 @@ def enqueue_reindex_job(
     corpus_root: Path,
     *,
     rebuild: bool = False,
+    operator_yaml: Path | None = None,
 ) -> dict[str, Any]:
     """Enqueue a ``corpus_reindex`` job; identical queue semantics to enrichment.
 
-    Exists for callers that cannot spawn (the MCP server, out-of-process CLIs) —
-    the row ALWAYS lands as QUEUED and the API server's drain promotes and spawns
-    the stored argv (the promote/cancel/reconcile paths are ``command_type``-agnostic).
-    There is no immediate-RUNNING branch on purpose: RUNNING is a promise that a
-    process was started, and no current caller of this function can keep it. The
-    HTTP route ``POST /api/index/rebuild`` keeps its in-process thread path; this is
-    the queue-shaped sibling, not a replacement. Coalesces against an identical
-    queued reindex the same way enrichment does.
+    The row ALWAYS lands as QUEUED and the API server's drain promotes and spawns
+    the stored argv (the promote/cancel/reconcile paths are ``command_type``-agnostic),
+    so the build runs as its own process behind whatever the queue is running, never
+    in the api. There is no immediate-RUNNING branch on purpose: RUNNING is a promise
+    that a process was started, and this function cannot keep it. Callers: the MCP's
+    ``/internal/jobs/reindex``, ``POST /api/index/rebuild`` and the corpus rollback
+    (batch 5 P1). Coalesces against an identical queued reindex the same way
+    enrichment does. *operator_yaml*: see :func:`build_reindex_argv`.
     """
 
     def fn(jobs: list[dict[str, Any]]) -> dict[str, Any]:
         job_id = str(uuid.uuid4())
         log_relpath = f".viewer/jobs/{job_id}.log"
-        argv = build_reindex_argv(corpus_root, rebuild=rebuild)
+        argv = build_reindex_argv(corpus_root, rebuild=rebuild, operator_yaml=operator_yaml)
         wanted = argv_summary(argv)
         for j in jobs:
             if (

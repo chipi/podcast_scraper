@@ -1,4 +1,4 @@
-"""POST /api/index/rebuild — background LanceDB index update (GitHub #507 follow-up)."""
+"""POST /api/index/rebuild — queue an index job (GitHub #507 follow-up; batch 5 P1)."""
 
 from __future__ import annotations
 
@@ -6,15 +6,19 @@ import logging
 import os
 import threading
 from pathlib import Path
-from typing import List, Optional
+from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
-from podcast_scraper.search.cli_handlers import _minimal_vector_config
-from podcast_scraper.search.index_source_mtime import invalidate_newest_index_source_mtime_cache
-from podcast_scraper.search.indexer import index_corpus
-from podcast_scraper.server.index_rebuild import CorpusRebuildGate, gate_for_corpus
+from podcast_scraper.server.index_rebuild import (
+    CorpusRebuildGate,
+    gate_for_corpus,
+    newest_reindex_job,
+    NoJobQueue,
+    queue_corpus_reindex,
+)
+from podcast_scraper.server.jobs import STATUS_QUEUED, STATUS_RUNNING
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
 from podcast_scraper.server.routes.app_auth import require_viewer_access
 from podcast_scraper.server.schemas import IndexRebuildAccepted
@@ -30,12 +34,6 @@ def _resolve_corpus_root(path: str | None, fallback: Path | None) -> Path | None
     return fallback
 
 
-def _parse_csv_types(raw: Optional[str]) -> Optional[List[str]]:
-    if not raw or not str(raw).strip():
-        return None
-    return [x.strip() for x in str(raw).split(",") if x.strip()]
-
-
 def resolve_topic_cluster_threshold(request: Request, override: Optional[float] = None) -> float:
     """Threshold for the folded topic_clusters build: explicit override > server config >
     0.75 (the profile default; NOT the 0.35 viewer-validation small-fixture override)."""
@@ -46,60 +44,23 @@ def resolve_topic_cluster_threshold(request: Request, override: Optional[float] 
     return float(val) if val is not None else 0.75
 
 
-def _spawn_rebuild_thread(
-    corpus_key: str,
-    output_dir: str,
-    *,
-    rebuild: bool,
-    vector_index_path: Optional[str],
-    vector_embedding_model: Optional[str],
-    vector_index_types: Optional[List[str]],
-    topic_cluster_threshold: float,
-    gate: CorpusRebuildGate,
-) -> None:
-    """Run ``index_corpus`` off the request thread, then (re)build topic_clusters.json so a single
-    reindex yields a COMPLETE searchable corpus (index + clusters). Without this the clusters file
-    was CLI-only, forcing a docker exec on prod (#14 red smoke). Clears gate + mtime in ``finally``.
-    """
-    err: Optional[str] = None
-    try:
-        cfg = _minimal_vector_config(
-            output_dir,
-            vector_index_path=vector_index_path,
-            vector_embedding_model=vector_embedding_model,
-            vector_index_types=vector_index_types,
-        )
-        stats = index_corpus(output_dir, cfg, rebuild=rebuild)
-        # index_corpus reports a failed build in stats.errors instead of raising (its two-tier
-        # build catches); without this the panel showed "No index built yet" and no reason.
-        build_errors = list(getattr(stats, "errors", None) or [])
-        if build_errors:
-            logger.error(
-                "Background index rebuild failed for %s: %s", corpus_key, "; ".join(build_errors)
-            )
-            err = "; ".join(build_errors)
-            return
-        # Build topic_clusters.json off the just-built LanceDB index (reads search/lance_index);
-        # a no-op when no installed extension provides themes.
-        from podcast_scraper.search.groupings import build_topic_clusters_for_corpus
-
-        build_topic_clusters_for_corpus(output_dir, threshold=topic_cluster_threshold)
-    except Exception as exc:
-        logger.exception("Background index rebuild failed for %s", corpus_key)
-        err = str(exc)
-    finally:
-        gate.end(err)
-        invalidate_newest_index_source_mtime_cache(corpus_key)
+#: Query parameters the route took while it built in its own thread. The queued job builds with
+#: the corpus's own settings (its profile and operator YAML), so they are refused, not ignored.
+_RETIRED_OVERRIDES = ("embedding_model", "vector_index_path", "vector_index_types")
 
 
 @router.post(
     "/index/rebuild",
     response_model=IndexRebuildAccepted,
     status_code=202,
-    responses={409: {"description": "Rebuild already running for this corpus"}},
+    responses={
+        400: {"description": "No corpus, or a retired build override was sent"},
+        503: {"description": "LanceDB unavailable, or this server runs no jobs queue"},
+    },
 )
 def trigger_index_rebuild(
     request: Request,
+    background: BackgroundTasks,
     path: str | None = Query(
         default=None,
         description="Corpus output dir (same as index/stats). Omit for server default.",
@@ -108,20 +69,20 @@ def trigger_index_rebuild(
         default=False,
         description="If true, delete the existing index dir and rebuild from scratch.",
     ),
-    embedding_model: str | None = Query(
-        default=None,
-        description="Override ``vector_embedding_model`` for this run (optional).",
-    ),
-    vector_index_path: str | None = Query(
-        default=None,
-        description="Optional relative or absolute vector index directory override.",
-    ),
-    vector_index_types: str | None = Query(
-        default=None,
-        description="Comma-separated doc types to embed (optional).",
-    ),
 ) -> IndexRebuildAccepted:
-    """Queue an incremental (or full) index build; poll ``GET /api/index/stats`` for progress."""
+    """Queue an index job (``corpus_reindex``) for the corpus; poll ``GET /api/index/stats``.
+
+    The build runs as its own process when the jobs queue reaches it, never in the api (batch 5
+    P1): a click during the nightly runs after it. A second identical request while the first
+    is queued returns the same job.
+    """
+    sent = sorted(k for k in _RETIRED_OVERRIDES if k in request.query_params)
+    if sent:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{', '.join(sent)}: no longer taken; the index job builds with the "
+            "corpus's own profile and operator settings.",
+        )
     try:
         import lancedb  # noqa: F401
     except ImportError:
@@ -139,34 +100,18 @@ def trigger_index_rebuild(
         )
 
     corpus_key = os.path.normpath(os.path.realpath(str(root.resolve())))
-    gate = gate_for_corpus(request.app, root)
-    if not gate.try_begin():
-        raise HTTPException(
-            status_code=409,
-            detail="Index rebuild is already running for this corpus.",
+    try:
+        rec = queue_corpus_reindex(
+            request.app, Path(corpus_key), rebuild=rebuild, background=background
         )
-
-    vit = _parse_csv_types(vector_index_types)
-    thread = threading.Thread(
-        target=_spawn_rebuild_thread,
-        name=f"index-rebuild-{corpus_key}",
-        kwargs={
-            "corpus_key": corpus_key,
-            "output_dir": corpus_key,
-            "rebuild": rebuild,
-            "vector_index_path": vector_index_path,
-            "vector_embedding_model": embedding_model,
-            "vector_index_types": vit,
-            "topic_cluster_threshold": resolve_topic_cluster_threshold(request),
-            "gate": gate,
-        },
-        daemon=True,
-    )
-    thread.start()
+    except NoJobQueue as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
     return IndexRebuildAccepted(
         accepted=True,
         corpus_path=corpus_key,
         rebuild=rebuild,
+        job_id=str(rec["job_id"]),
+        status=str(rec["status"]),
     )
 
 
@@ -227,6 +172,14 @@ def rebuild_topic_clusters(
         raise HTTPException(status_code=400, detail="Corpus path is required (query or default).")
 
     corpus_key = os.path.normpath(os.path.realpath(str(root.resolve())))
+    # The index job re-derives themes itself; one queued or running would race this thread on
+    # search/ (the gate kept them apart while the index built in a thread here too).
+    job = newest_reindex_job(Path(corpus_key))
+    if job is not None and job.get("status") in (STATUS_QUEUED, STATUS_RUNNING):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Index job {job.get('job_id')} is {job.get('status')}; it rebuilds the themes.",
+        )
     gate = gate_for_corpus(request.app, root)
     if not gate.try_begin():
         raise HTTPException(status_code=409, detail="A rebuild is already running for this corpus.")

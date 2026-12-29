@@ -85,6 +85,8 @@ async def enqueue_reindex(
 ) -> InternalJobQueued:
     """Queue a corpus vector reindex; ``rebuild`` is the full drop-and-rebuild."""
     body = body or InternalReindexJobBody()
-    corpus, _operator_yaml = _corpus_and_operator(request, None)
-    rec = await asyncio.to_thread(enqueue_reindex_job, corpus, rebuild=body.rebuild)
+    corpus, operator_yaml = _corpus_and_operator(request, None)
+    rec = await asyncio.to_thread(
+        enqueue_reindex_job, corpus, rebuild=body.rebuild, operator_yaml=operator_yaml
+    )
     return InternalJobQueued.from_record(rec)

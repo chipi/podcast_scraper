@@ -1572,7 +1572,11 @@ defineExpose({
           v-if="indexStats.indexEnvelope?.rebuild_in_progress"
           class="text-[10px] text-muted leading-snug"
         >
-          Background index job running — stats refresh automatically.
+          {{
+            indexStats.indexEnvelope?.rebuild_queued
+              ? 'Index job queued — it starts when the jobs ahead of it finish.'
+              : 'Background index job running — stats refresh automatically.'
+          }}
         </p>
         <p
           v-if="indexStats.indexEnvelope?.rebuild_last_error"

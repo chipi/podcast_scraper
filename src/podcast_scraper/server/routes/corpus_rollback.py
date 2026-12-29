@@ -13,9 +13,10 @@ Safety: gated by the operator middleware (``X-Operator-Key`` / admin session, sa
 ``/api/index/rebuild``); requires a typed ``confirm`` token (must equal the id being deleted);
 supports ``dry_run=true`` (returns the plan, touches nothing); moves artifacts to
 ``<corpus>/.trash/<ts>/`` instead of hard-``rm`` so a mistaken delete is reversible. The delete
-alone leaves stale vectors (the two-tier index upserts by id with no orphan sweep), so it triggers
-a full ``index_corpus(..., rebuild=True)`` via the shared rebuild gate (409 if one is already
-running); topic-clusters recompute after the index (finalize path).
+alone leaves stale vectors (the two-tier index upserts by id with no orphan sweep), so it queues
+a full rebuild as an index job (``corpus_reindex --rebuild``, batch 5 P1), which re-derives the
+topic clusters after the index. The shared rebuild gate is held only while files move (409 if a
+themes rebuild holds it).
 """
 
 from __future__ import annotations
@@ -24,20 +25,20 @@ import logging
 import os
 import re
 import shutil
-import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
-from podcast_scraper.server.index_rebuild import gate_for_corpus
-from podcast_scraper.server.pathutil import CorpusPathRequestError, resolve_corpus_path_param
-from podcast_scraper.server.routes.index_rebuild import (
-    _spawn_rebuild_thread,
-    resolve_topic_cluster_threshold,
+from podcast_scraper.server.index_rebuild import (
+    gate_for_corpus,
+    NoJobQueue,
+    queue_corpus_reindex,
+    require_job_queue,
 )
+from podcast_scraper.server.pathutil import CorpusPathRequestError, resolve_corpus_path_param
 from podcast_scraper.utils import filesystem
 
 logger = logging.getLogger(__name__)
@@ -192,6 +193,7 @@ def _stamp() -> str:
 
 def _rollback(
     request: Request,
+    background: BackgroundTasks,
     *,
     scope: str,
     target_id: str,
@@ -225,7 +227,11 @@ def _rollback(
     # Defense-in-depth: never move anything resolving outside the corpus root.
     _assert_under_root(root, targets)
 
-    # 409 BEFORE moving anything — never leave a half-deleted corpus with no rebuild running.
+    # 503 and 409 BEFORE moving anything — never leave a half-deleted corpus with no rebuild.
+    try:
+        require_job_queue(request.app)
+    except NoJobQueue as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
     gate = gate_for_corpus(request.app, root)
     if not gate.try_begin():
         raise HTTPException(status_code=409, detail="An index rebuild is already running.")
@@ -236,23 +242,9 @@ def _rollback(
     except Exception:
         gate.end("rollback aborted before rebuild")
         raise
-    # Hand the already-acquired gate to the rebuild thread (don't re-acquire).
+    gate.end(None)
     corpus_key = os.path.normpath(os.path.realpath(str(root)))
-    threading.Thread(
-        target=_spawn_rebuild_thread,
-        name=f"corpus-rollback-rebuild-{corpus_key}",
-        kwargs={
-            "corpus_key": corpus_key,
-            "output_dir": corpus_key,
-            "rebuild": True,
-            "vector_index_path": None,
-            "vector_embedding_model": None,
-            "vector_index_types": None,
-            "topic_cluster_threshold": resolve_topic_cluster_threshold(request),
-            "gate": gate,
-        },
-        daemon=True,
-    ).start()
+    rec = queue_corpus_reindex(request.app, Path(corpus_key), rebuild=True, background=background)
 
     summary: Dict[str, Any] = {
         "removed": moved,
@@ -261,7 +253,11 @@ def _rollback(
         "episodes_dropped": episodes,
         "catalog_episode_count": remaining,
         "cost_rollup_total_usd": new_cost,
-        "rebuild": {"status": "in_progress", "poll": "/api/index/stats"},
+        "rebuild": {
+            "status": str(rec["status"]),
+            "job_id": str(rec["job_id"]),
+            "poll": "/api/index/stats",
+        },
     }
     return JSONResponse(status_code=202, content=summary)
 
@@ -269,6 +265,7 @@ def _rollback(
 @router.delete("/corpus/runs/{run_id}", responses={404: {}, 409: {}, 400: {}})
 def delete_corpus_run(
     request: Request,
+    background: BackgroundTasks,
     run_id: str,
     path: str | None = Query(default=None, description="Corpus root. Omit for server default."),
     confirm: str | None = Query(default=None, description="Must equal run_id to confirm delete."),
@@ -282,6 +279,7 @@ def delete_corpus_run(
         raise HTTPException(status_code=404, detail=f"No run dir found for run_id {run_id!r}.")
     return _rollback(
         request,
+        background,
         scope="run",
         target_id=run_id,
         targets=targets,
@@ -295,6 +293,7 @@ def delete_corpus_run(
 @router.delete("/corpus/episodes/{episode_id}", responses={404: {}, 409: {}, 400: {}})
 def delete_corpus_episode(
     request: Request,
+    background: BackgroundTasks,
     episode_id: str,
     path: str | None = Query(default=None, description="Corpus root. Omit for server default."),
     confirm: str | None = Query(
@@ -311,6 +310,7 @@ def delete_corpus_episode(
         )
     return _rollback(
         request,
+        background,
         scope="episode",
         target_id=episode_id,
         targets=files,

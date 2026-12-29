@@ -3901,11 +3901,18 @@ class IndexStatsEnvelope(BaseModel):
     )
     rebuild_in_progress: bool = Field(
         default=False,
-        description="True while POST /api/index/rebuild is running for this corpus.",
+        description="True while an index job for this corpus is queued or running, or a themes "
+        "rebuild runs in the api.",
+    )
+    rebuild_queued: bool = Field(
+        default=False,
+        description="True while the newest index job waits in the jobs queue (behind the "
+        "nightly, say) and has not started.",
     )
     rebuild_last_error: str | None = Field(
         default=None,
-        description="Last background rebuild error message, if any.",
+        description="Why the newest index job failed (its error_reason), else the last themes "
+        "rebuild error, if any.",
     )
 
 
@@ -3933,6 +3940,15 @@ class IndexRebuildAccepted(BaseModel):
     accepted: bool = True
     corpus_path: str = Field(description="Resolved corpus root that was queued.")
     rebuild: bool = Field(description="Whether a full rebuild was requested.")
+    job_id: str | None = Field(
+        default=None,
+        description="The corpus_reindex job; an identical request already queued returns it.",
+    )
+    status: str | None = Field(
+        default=None,
+        description="The job's status: queued until the jobs queue starts it (one job runs per "
+        "corpus at a time by default, so a click during the nightly runs after it).",
+    )
 
 
 class SearchHitModel(BaseModel):

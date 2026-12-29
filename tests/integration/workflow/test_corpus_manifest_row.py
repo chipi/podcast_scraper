@@ -173,7 +173,10 @@ def test_a_rollback_rewrites_the_manifest_row_with_the_cost_that_remains(
         (run / "metrics.json").write_text(json.dumps({"llm_gi_cost_usd": cost}), encoding="utf-8")
     write_corpus_manifest(str(parent), [])
     assert _row(served_from_rows)["cost_rollup"]["total_cost_usd"] == 5.0
-    monkeypatch.setattr(corpus_rollback, "_spawn_rebuild_thread", lambda **k: k["gate"].end(None))
+    monkeypatch.setattr(
+        corpus_rollback, "queue_corpus_reindex", lambda *a, **k: {"job_id": "j", "status": "queued"}
+    )
+    monkeypatch.setattr(corpus_rollback, "require_job_queue", lambda _app: None)
     app = create_app(parent, static_dir=False)
     app.state.operator_api_key = "k"
     client = TestClient(app)

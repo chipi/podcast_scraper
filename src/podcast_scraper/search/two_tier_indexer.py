@@ -1215,6 +1215,7 @@ class IndexMetadataSink:
         return Path(out.name)
 
     def discard(self) -> None:
+        """Close and remove the temp file; the sidecar on disk is left as it was."""
         if self._file is not None:
             self._file.close()
             Path(self._file.name).unlink(missing_ok=True)

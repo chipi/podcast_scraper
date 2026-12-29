@@ -1,15 +1,14 @@
 """Operator corpus rollback API — DELETE runs/episodes to trash + reindex (incremental-add P0.2).
 
-Covers the safe-rollback contract without a real LanceDB build: the index rebuild is delegated to
-the shared _spawn_rebuild_thread machinery (tested in test_index_rebuild / the fold test), so here
-we mock it and assert it is kicked with rebuild=True. Everything else — trash-move recoverability,
-dry_run, confirm token, 404/409, the operator guard, episode-scoped delete — is asserted for real.
+Covers the safe-rollback contract without a real LanceDB build: the index rebuild is queued as an
+index job (queue_corpus_reindex, tested in test_index_rebuild), so here we fake the queue call and
+assert it asks for rebuild=True. Everything else — trash-move recoverability, dry_run, confirm
+token, 404/409, the operator guard, episode-scoped delete — is asserted for real.
 """
 
 from __future__ import annotations
 
 import json
-import time
 from pathlib import Path
 from typing import Any, Dict
 
@@ -37,17 +36,25 @@ def _seed_run(corpus: Path, run_id: str, idx: int, guid: str, episode_id: str) -
     )
 
 
+def _queue_nothing(monkeypatch: pytest.MonkeyPatch, seen: Dict[str, Any] | None = None) -> None:
+    """The rollback queues its rebuild as an index job (batch 5 P1); record the call instead of
+    writing a job row, and stand in for a server that runs the jobs queue."""
+
+    def queue(_app: Any, root: Path, *, rebuild: bool, background: Any) -> Dict[str, Any]:
+        if seen is not None:
+            seen.update(root=root, rebuild=rebuild)
+        return {"job_id": "j-rollback", "status": "queued"}
+
+    monkeypatch.setattr(corpus_rollback, "queue_corpus_reindex", queue)
+    monkeypatch.setattr(corpus_rollback, "require_job_queue", lambda _app: None)
+
+
 @pytest.fixture
 def client_and_corpus(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     corpus = tmp_path / "corpus"
     _seed_run(corpus, "R1", 1, "g1", "ep-1")
     spawned: Dict[str, Any] = {}
-
-    def _fake_spawn(**kwargs: Any) -> None:
-        spawned.update(kwargs)
-        kwargs["gate"].end(None)  # release the rebuild gate as the real thread would
-
-    monkeypatch.setattr(corpus_rollback, "_spawn_rebuild_thread", _fake_spawn)
+    _queue_nothing(monkeypatch, spawned)
     app = create_app(corpus, static_dir=False)
     # A destructive DELETE fails closed without a configured credential — set one + present it so
     # the happy-path tests exercise the real gate (the no-credential 403 is asserted separately).
@@ -55,12 +62,6 @@ def client_and_corpus(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     client = TestClient(app)
     client.headers["X-Operator-Key"] = "test-op-key"
     return client, corpus, spawned, app
-
-
-def _wait(cond, timeout: float = 2.0) -> None:
-    end = time.time() + timeout
-    while time.time() < end and not cond():
-        time.sleep(0.02)
 
 
 def test_delete_run_moves_to_trash_and_triggers_rebuild(client_and_corpus):
@@ -74,15 +75,14 @@ def test_delete_run_moves_to_trash_and_triggers_rebuild(client_and_corpus):
     assert r.status_code == 202, r.text
     body = r.json()
     assert body["episodes_dropped"] == 1
-    assert body["rebuild"]["status"] == "in_progress"
+    assert (body["rebuild"]["status"], body["rebuild"]["job_id"]) == ("queued", "j-rollback")
 
     # Live dir gone; contents recoverable under .trash/ (not hard-rm'd).
     assert not run_dir.exists()
     trashed = list((corpus / ".trash").rglob("run_R1/metadata/0001 - Ep 1.metadata.json"))
     assert trashed, "run must be recoverable from .trash/"
 
-    # Full rebuild kicked (sweeps orphaned vectors — the two-tier index has no orphan sweep).
-    _wait(lambda: "rebuild" in spawned)
+    # Full rebuild queued (sweeps orphaned vectors — the two-tier index has no orphan sweep).
     assert spawned["rebuild"] is True
 
 
@@ -130,7 +130,7 @@ def test_episode_scoped_delete_removes_only_that_episode(tmp_path: Path, monkeyp
     corpus = tmp_path / "corpus"
     _seed_run(corpus, "append_h", 1, "g1", "ep-1")
     _seed_run(corpus, "append_h", 2, "g2", "ep-2")  # same run dir, two appended episodes
-    monkeypatch.setattr(corpus_rollback, "_spawn_rebuild_thread", lambda **k: k["gate"].end(None))
+    _queue_nothing(monkeypatch)
     app = create_app(corpus, static_dir=False)
     app.state.operator_api_key = "k"
     client = TestClient(app)
@@ -148,7 +148,7 @@ def test_episode_scoped_delete_removes_only_that_episode(tmp_path: Path, monkeyp
 def test_operator_guard_blocks_without_key(tmp_path: Path, monkeypatch):
     corpus = tmp_path / "corpus"
     _seed_run(corpus, "R1", 1, "g1", "ep-1")
-    monkeypatch.setattr(corpus_rollback, "_spawn_rebuild_thread", lambda **k: k["gate"].end(None))
+    _queue_nothing(monkeypatch)
     app = create_app(corpus, static_dir=False)
     app.state.operator_api_key = "secret-key"  # enable enforcement
     client = TestClient(app)
@@ -181,7 +181,7 @@ def test_delete_run_reaggregates_manifest_cost_downward(tmp_path: Path, monkeypa
     (show / "run_R2" / "metrics.json").write_text('{"llm_gi_cost_usd": 3.0}', encoding="utf-8")
     cops.write_corpus_manifest(str(corpus), [])  # seed manifest (cost_rollup = 5.0 from disk)
 
-    monkeypatch.setattr(corpus_rollback, "_spawn_rebuild_thread", lambda **k: k["gate"].end(None))
+    _queue_nothing(monkeypatch)
     app = create_app(corpus, static_dir=False)
     app.state.operator_api_key = "k"
     client = TestClient(app)
@@ -212,7 +212,7 @@ def test_destructive_delete_fails_closed_without_credential(tmp_path: Path, monk
     bare/misconfigured deploy can't be corpus-wiped by anyone who merely reaches the tailnet."""
     corpus = tmp_path / "corpus"
     _seed_run(corpus, "R1", 1, "g1", "ep-1")
-    monkeypatch.setattr(corpus_rollback, "_spawn_rebuild_thread", lambda **k: k["gate"].end(None))
+    _queue_nothing(monkeypatch)
     app = create_app(corpus, static_dir=False)  # no operator_api_key, no session secret
     client = TestClient(app)
     r = client.request(
@@ -229,7 +229,7 @@ def test_episode_scoped_delete_also_sweeps_media(tmp_path: Path, monkeypatch):
     media = corpus / "feeds" / "rss_show" / "run_append_h" / "media"
     media.mkdir(parents=True, exist_ok=True)
     (media / "0001 - Ep 1.mp3").write_text("audio", encoding="utf-8")
-    monkeypatch.setattr(corpus_rollback, "_spawn_rebuild_thread", lambda **k: k["gate"].end(None))
+    _queue_nothing(monkeypatch)
     app = create_app(corpus, static_dir=False)
     app.state.operator_api_key = "k"
     client = TestClient(app)
@@ -311,7 +311,7 @@ def test_rollback_aborts_and_releases_gate_on_move_failure(tmp_path: Path, monke
     monkeypatch.setattr(
         corpus_rollback, "_move_to_trash", lambda *a, **k: (_ for _ in ()).throw(OSError("disk"))
     )
-    app = create_app(corpus, static_dir=False)
+    app = create_app(corpus, static_dir=False, enable_jobs_api=True)
     app.state.operator_api_key = "k"
     client = TestClient(app, raise_server_exceptions=False)
     client.headers["X-Operator-Key"] = "k"
@@ -332,3 +332,18 @@ def test_consumer_episodes_get_stays_open_under_write_gate(tmp_path: Path):
     client = TestClient(app)
     r = client.get("/api/corpus/episodes", params={"path": str(corpus)})
     assert r.status_code != 403  # consumer read is not operator-gated
+
+
+def test_without_a_jobs_queue_nothing_is_moved(tmp_path: Path) -> None:
+    """A server that runs no jobs queue could not rebuild after the move: 503 before any change."""
+    corpus = tmp_path / "corpus"
+    _seed_run(corpus, "R1", 1, "g1", "ep-1")
+    app = create_app(corpus, static_dir=False)
+    app.state.operator_api_key = "k"
+    client = TestClient(app)
+    client.headers["X-Operator-Key"] = "k"
+    r = client.request(
+        "DELETE", "/api/corpus/runs/R1", params={"path": str(corpus), "confirm": "R1"}
+    )
+    assert r.status_code == 503
+    assert (corpus / "feeds" / "rss_show" / "run_R1").is_dir()

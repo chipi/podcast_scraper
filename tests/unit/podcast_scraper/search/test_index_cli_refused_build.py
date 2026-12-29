@@ -53,7 +53,7 @@ def test_a_refused_build_still_runs_the_clusters_and_hooks_then_fails(
 
     ran: List[str] = []
 
-    def clusters(root: Any) -> dict:
+    def clusters(root: Any, **_kwargs: Any) -> dict:
         ran.append("clusters")
         return {}
 

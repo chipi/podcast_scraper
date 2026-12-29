@@ -47,6 +47,13 @@ EXIT_INDEX_FAILED = 6
 _PLACEHOLDER_RSS = "https://example.com/.podcast-scraper/vector-cli-placeholder"
 
 
+def _is_index_setting(key: str) -> bool:
+    """The settings an index build and its themes step read; ``vector_search`` is forced on."""
+    return (key.startswith("vector_") and key != "vector_search") or (
+        key == "topic_cluster_threshold"
+    )
+
+
 def _minimal_vector_config(
     output_dir: str,
     *,
@@ -56,19 +63,26 @@ def _minimal_vector_config(
     vector_embedding_provider: Optional[str] = None,
     vector_index_types: Optional[List[str]] = None,
     config_path: Optional[str] = None,
+    profile: Optional[str] = None,
 ) -> config.Config:
-    """Build a Config sufficient for embedding + index paths (RSS is unused): the ``vector_*``
-    settings of the config file at ``config_path`` when given, the named overrides on top."""
+    """Build a Config sufficient for embedding + index paths (RSS is unused): the index settings
+    of ``profile``, then of the config file at ``config_path``, then the named overrides, the
+    order a pipeline run resolves them in. Raises ``ValueError`` for a profile that resolves to
+    nothing: a build on the defaults where the profile was meant would disagree with the nightly.
+    """
     payload: Dict[str, Any] = {
         "rss_url": _PLACEHOLDER_RSS,
         "output_dir": output_dir,
         "vector_search": True,
     }
+    if profile:
+        layers, resolved = config.resolve_profile_layers(profile)
+        if not resolved:
+            raise ValueError(f"profile {profile!r} matches no preset or profile file")
+        payload.update((k, v) for k, v in layers.items() if _is_index_setting(k))
     if config_path:
         payload.update(
-            (k, v)
-            for k, v in config.load_config_file(config_path).items()
-            if k.startswith("vector_")
+            (k, v) for k, v in config.load_config_file(config_path).items() if _is_index_setting(k)
         )
     if vector_index_path is not None:
         payload["vector_index_path"] = vector_index_path
@@ -766,14 +780,20 @@ def run_index_cli(args: Namespace, logger: logging.Logger) -> int:
     if isinstance(_vit_raw, str) and _vit_raw.strip():
         _vit_list = [x.strip() for x in _vit_raw.split(",") if x.strip()]
 
-    cfg = _minimal_vector_config(
-        output_dir,
-        vector_index_path=getattr(args, "vector_index_path", None),
-        vector_embedding_model=getattr(args, "embedding_model", None),
-        vector_embedding_endpoint=getattr(args, "embedding_endpoint", None),
-        vector_embedding_provider=getattr(args, "embedding_provider", None),
-        vector_index_types=_vit_list,
-    )
+    try:
+        cfg = _minimal_vector_config(
+            output_dir,
+            vector_index_path=getattr(args, "vector_index_path", None),
+            vector_embedding_model=getattr(args, "embedding_model", None),
+            vector_embedding_endpoint=getattr(args, "embedding_endpoint", None),
+            vector_embedding_provider=getattr(args, "embedding_provider", None),
+            vector_index_types=_vit_list,
+            config_path=getattr(args, "config", None),
+            profile=getattr(args, "profile", None),
+        )
+    except ValueError as exc:
+        logger.error("index: %s", exc)
+        return EXIT_INVALID_ARGS
 
     index_dir = _resolve_index_dir(Path(output_dir), getattr(args, "vector_index_path", None))
 
@@ -840,7 +860,10 @@ def run_index_cli(args: Namespace, logger: logging.Logger) -> int:
         try:
             from podcast_scraper.search.groupings import build_topic_clusters_for_corpus
 
-            payload = build_topic_clusters_for_corpus(output_dir) or {}
+            payload = (
+                build_topic_clusters_for_corpus(output_dir, threshold=cfg.topic_cluster_threshold)
+                or {}
+            )
             logger.info(
                 "index: topic clusters re-derived (topics=%s clusters=%s)",
                 payload.get("topic_count"),
@@ -968,6 +991,18 @@ def parse_index_argv(argv: Sequence[str]) -> Namespace:
         action="store_true",
         help="Re-derive search/topic_clusters.json after the index (parity with "
         "POST /api/index/rebuild; used by the queued corpus_reindex job).",
+    )
+    parser.add_argument(
+        "--profile",
+        default=None,
+        help="Read the index settings (vector_*, topic_cluster_threshold) of this profile, as a "
+        "pipeline run with it does. The queued corpus_reindex job passes the corpus's.",
+    )
+    parser.add_argument(
+        "--config",
+        default=None,
+        help="Read the index settings of this config file (the operator YAML) over the "
+        "profile's; the flags below override both.",
     )
     parser.add_argument(
         "--stats",

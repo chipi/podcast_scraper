@@ -22,6 +22,8 @@ export interface IndexStatsEnvelope {
   artifact_newest_mtime?: string | null
   search_root_hints?: string[]
   rebuild_in_progress?: boolean
+  /** The index job waits in the jobs queue (behind the nightly, say) and has not started. */
+  rebuild_queued?: boolean
   rebuild_last_error?: string | null
 }
 
@@ -29,6 +31,8 @@ export interface IndexRebuildAccepted {
   accepted: boolean
   corpus_path: string
   rebuild: boolean
+  job_id?: string | null
+  status?: string | null
 }
 
 export interface IndexTimeseriesMonth {

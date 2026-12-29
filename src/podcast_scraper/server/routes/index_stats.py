@@ -104,7 +104,7 @@ def index_stats(
 
 
 def _index_stats(request: Request, root: Path, embedding_model: str | None) -> IndexStatsEnvelope:
-    rb_prog, rb_err = rebuild_status_snapshot(request.app, root)
+    rb_prog, rb_queued, rb_err = rebuild_status_snapshot(request.app, root)
     from podcast_scraper.search.hybrid_search import lance_index_dir
 
     index_dir = (root / "search").resolve()
@@ -144,6 +144,7 @@ def _index_stats(request: Request, root: Path, embedding_model: str | None) -> I
             artifact_newest_mtime=st.artifact_newest_mtime,
             search_root_hints=st.search_root_hints,
             rebuild_in_progress=rb_prog,
+            rebuild_queued=rb_queued,
             rebuild_last_error=rb_err,
         )
 
@@ -174,6 +175,7 @@ def _index_stats(request: Request, root: Path, embedding_model: str | None) -> I
         artifact_newest_mtime=st.artifact_newest_mtime,
         search_root_hints=st.search_root_hints,
         rebuild_in_progress=rb_prog,
+        rebuild_queued=rb_queued,
         rebuild_last_error=rb_err,
     )
 
