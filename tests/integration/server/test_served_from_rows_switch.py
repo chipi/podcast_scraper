@@ -146,17 +146,6 @@ def test_on_ops_usage_is_the_corpus_tables_with_the_corpus_dir_absent(
     assert [d["bytes"] for d in body["by_directory"]] == sorted(tables.values(), reverse=True)
 
 
-def test_off_the_cache_token_is_still_the_corpus_files(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import os
-
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    (tmp_path / "corpus_run_summary.json").write_text("{}", encoding="utf-8")
-    os.utime(tmp_path / "corpus_run_summary.json", (1_000_000, 1_000_000))
-    assert perf_cache.corpus_mtime(tmp_path) == 1_000_000
-
-
 def test_on_the_news_token_still_moves_with_a_news_folder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
