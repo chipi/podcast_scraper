@@ -1325,3 +1325,32 @@ def test_the_model_is_released_after_the_last_embed_and_before_compact(
     assert "embed" in order and order.count("release") == 1
     assert order.index("release") > max(i for i, step in enumerate(order) if step == "embed")
     assert order.index("release") < order.index("compact")
+
+
+def test_the_sidecar_is_streamed_with_each_doc_id_once_and_dropped_on_a_night_with_no_change(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Batch 5 row 48 (1): the walk writes metadata.json as it goes, holding only the interest
+    index's KG fields; an unchanged second build leaves the first build's sidecar in place."""
+    root, lance = tmp_path / "corpus", tmp_path / "search" / "lance"
+    _corpus(engine, root)
+    sinks: List[Any] = []
+    real_init = two_tier_rows.IndexMetadataSink.__init__
+
+    def spy(self: Any, path: Path) -> None:
+        real_init(self, path)
+        sinks.append(self)
+
+    monkeypatch.setattr(two_tier_rows.IndexMetadataSink, "__init__", spy)
+    _build(engine, root, lance, _Embed())
+    sidecar = lance.parent / "metadata.json"
+    pairs = json.loads(sidecar.read_text(encoding="utf-8"), object_pairs_hook=list)
+    ids = [doc_id for doc_id, _ in pairs]
+    assert ids and len(ids) == len(set(ids))
+    assert len(sinks) == 1 and len(sinks[0]) == len(ids)
+    assert len(sinks[0].kg_entries) < len(ids)
+    first = sidecar.read_bytes()
+
+    _build(engine, root, lance, _Embed())
+    assert sidecar.read_bytes() == first
+    assert not list(lance.parent.glob(".metadata.json*"))

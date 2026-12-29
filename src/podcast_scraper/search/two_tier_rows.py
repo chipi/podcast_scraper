@@ -95,6 +95,7 @@ from .two_tier_indexer import (
     DEFAULT_OVERLAP_TOKENS,
     DEFAULT_TARGET_TOKENS,
     DEFAULT_UPSERT_BATCH_SIZE,
+    IndexMetadataSink,
     storyline_documents,
     TwoTierIndexStats,
 )
@@ -573,7 +574,7 @@ def _storylines(
     engine: Engine,
     model_id: str,
     embed: Embed,
-    index_metadata: Dict[str, dict],
+    index_metadata: IndexMetadataSink,
     fresh: bool,
 ) -> Tuple[int, Set[str], Dict[str, str]]:
     """Buffer the published cluster build's storyline rows when any changed; returns how many were
@@ -796,7 +797,7 @@ def _build_podcast_rows(
     # item is skipped and the build writes nothing (#1865's failure, from the other side).
     fresh = clear_requested or LanceDBBackend(str(lance_path)).read_index_meta() is None
     save_every = _checkpoint_every()
-    index_metadata: Dict[str, dict] = {}
+    index_metadata = IndexMetadataSink(Path(lance_path).parent / "metadata.json")
     emitted_ids: Dict[str, Dict[str, set]] = {"segment": {}, "insight": {}, "aux": {}}
     writer = _TierWriter(
         lance_path,
@@ -921,7 +922,7 @@ def _build_podcast_rows(
     if limit_episodes is None:
         # The serving path's interest index as a row, from the KG rows just indexed (canonical
         # ids, M1); a limited walk has not seen every item, so it leaves the stored map alone.
-        store_interest_index(engine, build_interest_index(index_metadata))
+        store_interest_index(engine, build_interest_index(index_metadata.kg_entries))
         # The host facts a scoped graph reads, built here so no request runs their whole-corpus
         # statement under corpus_ro's 5 s cap (database, 2026-12-08); same reason to skip a limit.
         # A failure keeps the stored row and must not cost the nightly its news index.

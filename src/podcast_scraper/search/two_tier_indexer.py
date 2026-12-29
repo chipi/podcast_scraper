@@ -24,10 +24,22 @@ import hashlib
 import json
 import logging
 import os
+import tempfile
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, cast, Dict, Iterable, Iterator, List, Optional, Tuple
+from typing import (
+    Any,
+    Callable,
+    cast,
+    Dict,
+    Iterable,
+    Iterator,
+    List,
+    Mapping,
+    Optional,
+    Tuple,
+)
 
 from .. import config as _config, config_constants as _config_constants, stage_hooks as _stage_hooks
 from ..providers.ml import embedding_loader
@@ -40,7 +52,7 @@ from .corpus_scope import (
 )
 from .groupings import STORYLINE_DOC_TYPE, storyline_index_rows
 from .indexer import _collect_docs_for_episode, _load_metadata_file, chunked_bodies
-from .interest_index import build_interest_index, write_interest_index
+from .interest_index import build_interest_index, KG_DOC_TYPES, write_interest_index
 from .segments import link_insights_to_segments, link_insights_to_segments_by_text
 
 logger = logging.getLogger(__name__)
@@ -706,7 +718,7 @@ def _episode_documents(
     vector: Vector,
     grounding_text: Dict[str, str],
     grounding: Dict[str, Tuple[float, Optional[float]]],
-    index_metadata: Dict[str, dict],
+    index_metadata: "Dict[str, dict] | IndexMetadataSink",
 ) -> Tuple[List[SegmentDocument], List[InsightDocument], List[AuxDocument], int]:
     """One episode's rows as the three tiers' documents, each insight linked to the segment that
     holds its grounding quote; returns them and how many insights were linked. The file build and
@@ -1144,6 +1156,71 @@ def _build_news_rows(
         logger.info("news: %d paragraph rows, %d topic rows indexed", n_news, n_topics)
 
 
+_INTEREST_FIELDS = ("doc_type", "source_id", "source_metadata_relative_path")
+
+
+class IndexMetadataSink:
+    """The ``doc_id -> meta`` sidecar, written to a temp file entry by entry as a build walks,
+    holding only what :func:`build_interest_index` reads (``kg_entries``).
+
+    Held as a dict, every walked item's metadata, skipped items too, was 250-350 MiB of Python on
+    ing39 through the whole walk (batch 5 row 48). The temp file is one the OS names in the
+    sidecar's directory; :meth:`finish` closes it, and :func:`_finalize_index_build` moves it into
+    place. :meth:`discard` drops it and leaves the sidecar there as it was. A doc_id written twice
+    is in the file twice, and ``json.load`` keeps the last, as the dict did. A build that died
+    mid-walk left its temp file; the next sink removes it."""
+
+    def __init__(self, sidecar_path: Path) -> None:
+        self.sidecar_path = Path(sidecar_path)
+        self._prefix = f".{self.sidecar_path.name}."
+        for stale in self.sidecar_path.parent.glob(f"{self._prefix}*.tmp"):
+            stale.unlink(missing_ok=True)
+        self._file: Optional[Any] = None
+        self._count = 0
+        self.kg_entries: Dict[str, Dict[str, Any]] = {}
+
+    def _opened(self) -> Any:
+        if self._file is None:
+            self.sidecar_path.parent.mkdir(parents=True, exist_ok=True)
+            self._file = tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=self.sidecar_path.parent,
+                prefix=self._prefix,
+                suffix=".tmp",
+                delete=False,
+            )
+            self._file.write("{")
+        return self._file
+
+    def __setitem__(self, doc_id: str, meta: Dict[str, Any]) -> None:
+        out = self._opened()
+        out.write(",\n" if self._count else "\n")
+        out.write(json.dumps(doc_id, ensure_ascii=False))
+        out.write(": ")
+        out.write(json.dumps(meta, ensure_ascii=False, sort_keys=True))
+        self._count += 1
+        if meta.get("doc_type") in KG_DOC_TYPES:
+            self.kg_entries[doc_id] = {k: meta[k] for k in _INTEREST_FIELDS if k in meta}
+
+    def __len__(self) -> int:
+        return self._count
+
+    def finish(self) -> Path:
+        """Close the object and the file; the path of the finished temp file."""
+        out = self._opened()
+        out.write("\n}")
+        out.close()
+        self._file = None
+        return Path(out.name)
+
+    def discard(self) -> None:
+        if self._file is not None:
+            self._file.close()
+            Path(self._file.name).unlink(missing_ok=True)
+            self._file = None
+
+
 def _finalize_index_build(
     backend: Optional[LanceDBBackend],
     lance_path: str | Path,
@@ -1151,7 +1228,7 @@ def _finalize_index_build(
     clear_requested: bool,
     pre_existing_tiers: set,
     overwritten_tiers: set,
-    index_metadata: Dict[str, dict],
+    index_metadata: "Dict[str, dict] | IndexMetadataSink",
     model_id: str,
 ) -> None:
     """Post-walk finalize: clear stale tiers, write index meta, compact, re-emit the sidecar, and
@@ -1162,6 +1239,10 @@ def _finalize_index_build(
     if clear_requested:
         _finalize_reindex_clear(Path(lance_path), backend, pre_existing_tiers, overwritten_tiers)
     if backend is None:
+        # Nothing was written to the index, so the sidecar from the build that last changed it
+        # stays; a streamed one is dropped.
+        if isinstance(index_metadata, IndexMetadataSink):
+            index_metadata.discard()
         return
     backend.write_index_meta(model_id)  # query path must embed in the same space
     # Reclaim the fragments + superseded versions this build created, so the index stays bounded
@@ -1178,11 +1259,17 @@ def _finalize_index_build(
     )
     # Re-emit the FAISS-era ``metadata.json`` sidecar (doc_id -> meta) next to the index; the GIL
     # chunk-offset verifier reads char_start/char_end from it. Streamed: as one str it was 606 M
-    # chars and held 2.3 GB on g66, plus its UTF-8 copy (database's review R13).
-    with (Path(lance_path).parent / "metadata.json").open("w", encoding="utf-8") as sidecar:
-        json.dump(index_metadata, sidecar, ensure_ascii=False, sort_keys=True)
+    # chars and held 2.3 GB on g66, plus its UTF-8 copy (database's review R13). The rows build
+    # streams it as it walks (IndexMetadataSink) and only renames it into place here.
+    if isinstance(index_metadata, IndexMetadataSink):
+        os.replace(index_metadata.finish(), index_metadata.sidecar_path)
+        interest_source: Mapping[str, Any] = index_metadata.kg_entries
+    else:
+        with (Path(lance_path).parent / "metadata.json").open("w", encoding="utf-8") as sidecar:
+            json.dump(index_metadata, sidecar, ensure_ascii=False, sort_keys=True)
+        interest_source = index_metadata
     # The serving path's interest index, so no request ever parses metadata.json (500 MB on prod).
-    write_interest_index(Path(lance_path).parent, build_interest_index(index_metadata))
+    write_interest_index(Path(lance_path).parent, build_interest_index(interest_source))
     # D2: LanceDB upserts write into per-table SUBDIRS and don't bump the top-level index dir
     # mtime — but read_lance_index_stats() caches on that mtime (perf_cache.lance_mtime) and derives
     # last_updated from it. Bump it after any build that changed the index so the stats endpoint +
