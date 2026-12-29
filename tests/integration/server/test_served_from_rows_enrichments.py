@@ -88,7 +88,7 @@ def _files(root: Path) -> Dict[str, Any]:
     got["list"] = _File(
         {
             "enrichments": [
-                {"enricher_id": e, "produced_by_latest_run": e in latest}
+                {"enricher_id": e, "produced_by_latest_run": e in (latest or set())}
                 for e in [*ENRICHERS, STORYLINES]
             ]
         }

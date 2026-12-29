@@ -1,4 +1,5 @@
-"""The label maps' cache token (``relational_view._groupings_token``): the catalog token, so a re-cluster (a groupings publish bumps ``corpus_revision``) refreshes them."""
+"""The label maps' cache token (``relational_view._groupings_token``): the catalog token, so a
+re-cluster (a groupings publish bumps ``corpus_revision``) refreshes them."""
 
 from __future__ import annotations
 
