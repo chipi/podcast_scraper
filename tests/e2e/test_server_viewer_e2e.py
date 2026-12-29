@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 
 from podcast_scraper.search.corpus_search import CorpusSearchOutcome
 from podcast_scraper.server.app import create_app
+from tests._corpus_rows import write_episode
 
 pytestmark = [pytest.mark.e2e, pytest.mark.critical_path]
 
@@ -57,15 +58,8 @@ def corpus(tmp_path: Path) -> Path:
     }
     (meta / "ep1.gi.json").write_text(json.dumps(gi_payload), encoding="utf-8")
 
-    kg_payload = {
-        "knowledge_graph": {
-            "version": "1.0",
-            "episode_id": "ep1",
-            "nodes": [{"id": "t1", "label": "climate", "type": "topic"}],
-            "edges": [],
-        }
-    }
-    (meta / "ep1.kg.json").write_text(json.dumps(kg_payload), encoding="utf-8")
+    # The KG and metadata as the importer accepts them: the rows list the episode's artifacts.
+    write_episode(tmp_path, "metadata/ep1", episode_id="ep1")
 
     bridge_payload = {
         "schema_version": "3.0",
@@ -278,13 +272,16 @@ class TestServerViewerCorpusTextFile:
     """``GET /api/corpus/text-file`` — inline transcripts and JSON (viewer parity)."""
 
     def test_serves_txt_under_corpus_root(self, tmp_path: Path) -> None:
-        notes = tmp_path / "notes"
-        notes.mkdir()
-        (notes / "hello.txt").write_text("transcript body", encoding="utf-8")
+        run = "feeds/e2e/run_1"
+        write_episode(tmp_path, f"{run}/metadata/hello", feed_id="e2e", episode_id="e1")
+        (tmp_path / run / "transcripts").mkdir(parents=True)
+        (tmp_path / run / "transcripts" / "hello.txt").write_text(
+            "transcript body", encoding="utf-8"
+        )
         http_client = TestClient(create_app(tmp_path, static_dir=False))
         resp = http_client.get(
             "/api/corpus/text-file",
-            params={"path": str(tmp_path), "relpath": "notes/hello.txt"},
+            params={"path": str(tmp_path), "relpath": f"{run}/transcripts/hello.txt"},
         )
         assert resp.status_code == 200
         assert resp.text == "transcript body"
@@ -321,7 +318,7 @@ class TestServerViewerCorpusTextFile:
             "/api/corpus/text-file",
             params={"path": str(tmp_path), "relpath": "evil.bin"},
         )
-        assert resp.status_code == 400
+        assert resp.status_code == 404
 
     def test_missing_file_returns_404(self, tmp_path: Path) -> None:
         http_client = TestClient(create_app(tmp_path, static_dir=False))
