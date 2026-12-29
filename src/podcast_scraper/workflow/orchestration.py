@@ -2053,7 +2053,12 @@ def _finalize_pipeline(
             # A delta that could not be computed (None) is not known to be empty, so it fires.
             if _indexed is True and not (_corpus_delta is not None and _corpus_delta.is_empty):
                 stage_hooks.corpus_indexed(Path(_corpus_finalize_dir))
-        if _corpus_delta is not None:
+        # The batch's rule (finalize_multi_feed_batch): after a failed index the fingerprints stay,
+        # so the next run sees these episodes as changed and re-derives. Advancing them made its
+        # delta empty, and the themes skip-gate and the corpus_indexed skip above kept a stale
+        # output (RFC-145 §2). A run that wants no index has nothing derived from one to go stale.
+        _index_wanted = getattr(cfg, "skip_auto_vector_index", False) is not True
+        if _corpus_delta is not None and (_indexed is True or not _index_wanted):
             from podcast_scraper.corpus_delta import write_fingerprint_manifest
 
             write_fingerprint_manifest(Path(_corpus_finalize_dir), _corpus_delta.fingerprints)
