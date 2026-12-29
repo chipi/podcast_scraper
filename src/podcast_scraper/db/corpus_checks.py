@@ -684,8 +684,11 @@ CHECKS: tuple[Check, ...] = (
         "datasets that state one thing give it one kind; where they differ, the one loaded first "
         "is shown",
         """
-        SELECT e.natural_id || ' ' || string_agg(DISTINCT t.kind, ' ' ORDER BY t.kind) AS id
+        SELECT e.natural_id || ' ' || string_agg(
+            DISTINCT t.kind || ' (' || d.provider || '/' || d.dataset_id || ')', ', '
+        ) AS id
         FROM corpus.reference_things t
+        JOIN corpus.datasets d ON d.dataset_pk = t.dataset_pk
         JOIN corpus.entities e ON e.entity_id = t.entity_id
         WHERE t.until_ordinal IS NULL
         GROUP BY e.natural_id

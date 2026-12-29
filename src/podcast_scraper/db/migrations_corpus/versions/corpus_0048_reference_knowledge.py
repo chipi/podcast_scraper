@@ -59,9 +59,10 @@ def upgrade() -> None:
 
     ``datasets`` is one row per data product, with what a read may show of it; ``dataset_releases``
     one row per state loaded; ``dataset_show_changes`` the log of who set the display fields: one
-    trigger writes it, another refuses to change it. ``reference_things``, ``reference_identifiers``
-    and ``link_releases`` are a dataset's statements, each from the release that first made it
-    (``first_ordinal``) to the first that no longer does (``until_ordinal``, NULL while current).
+    trigger writes it, another refuses any other write. ``reference_things``,
+    ``reference_identifiers`` and ``link_releases`` are a dataset's statements, each from the
+    release that first made it (``first_ordinal``) to the first that no longer does
+    (``until_ordinal``, NULL while current).
     ``links`` holds one row per link, whoever states it.
 
     ``entities.kind`` is the registered kind of a thing, NULL for every row of today. Its CHECK is
@@ -102,10 +103,13 @@ def upgrade() -> None:
         sa.Column("provider", sa.Text(), nullable=False),
         sa.Column("dataset_id", sa.Text(), nullable=False),
         sa.Column("before", JSONB(), nullable=True),
-        sa.Column("after", JSONB(), nullable=False),
+        sa.Column("after", JSONB(), nullable=True),
         sa.Column("changed_by", sa.Text(), nullable=False),
         sa.Column("changed_at", sa.DateTime(timezone=True), nullable=False, server_default=now),
         sa.CheckConstraint("changed_by <> ''", name="dataset_show_changes_by_check"),
+        sa.CheckConstraint(
+            "before IS NOT NULL OR after IS NOT NULL", name="dataset_show_changes_said_check"
+        ),
         schema=schema,
     )
     op.create_index(
@@ -117,10 +121,12 @@ def upgrade() -> None:
     op.execute(
         f"CREATE FUNCTION {schema}.dataset_show_changes_refuse() RETURNS trigger "
         "LANGUAGE plpgsql AS $$ BEGIN "
-        "RAISE EXCEPTION 'dataset_show_changes is a log: a row is never changed'; END $$"
+        # Depth 1 is a statement on the log itself; the trigger on datasets inserts at depth 2.
+        "IF TG_OP = 'INSERT' AND pg_trigger_depth() > 1 THEN RETURN NEW; END IF; "
+        "RAISE EXCEPTION 'dataset_show_changes is a log: only its trigger writes it'; END $$"
     )
     op.execute(
-        "CREATE TRIGGER dataset_show_changes_immutable BEFORE UPDATE OR DELETE "
+        "CREATE TRIGGER dataset_show_changes_immutable BEFORE INSERT OR UPDATE OR DELETE "
         f"ON {schema}.dataset_show_changes FOR EACH ROW "
         f"EXECUTE FUNCTION {schema}.dataset_show_changes_refuse()"
     )
@@ -129,16 +135,18 @@ def upgrade() -> None:
         # Only names fixed in this file go into the text.
         f"CREATE FUNCTION {schema}.datasets_log_show() "  # nosec B608
         "RETURNS trigger LANGUAGE plpgsql AS $$ "
-        "DECLARE was jsonb; BEGIN "
-        f"IF TG_OP = 'UPDATE' THEN was := {_fields('OLD')}; END IF; "
+        "DECLARE was jsonb; became jsonb; BEGIN "
+        f"IF TG_OP <> 'INSERT' THEN was := {_fields('OLD')}; END IF; "
+        f"IF TG_OP <> 'DELETE' THEN became := {_fields('NEW')}; END IF; "
         f"INSERT INTO {schema}.dataset_show_changes "
         "(provider, dataset_id, before, after, changed_by) "
-        f"VALUES (NEW.provider, NEW.dataset_id, was, {_fields('NEW')}, "
+        "VALUES (coalesce(NEW.provider, OLD.provider), "
+        "coalesce(NEW.dataset_id, OLD.dataset_id), was, became, "
         "coalesce(nullif(current_setting('podcast.changed_by', true), ''), current_user)); "
         "RETURN NULL; END $$"
     )
     op.execute(
-        "CREATE TRIGGER datasets_log_show AFTER INSERT OR UPDATE OF "
+        "CREATE TRIGGER datasets_log_show AFTER INSERT OR DELETE OR UPDATE OF "
         f"{', '.join(_DISPLAY)} ON {schema}.datasets "
         f"FOR EACH ROW EXECUTE FUNCTION {schema}.datasets_log_show()"
     )
@@ -335,16 +343,18 @@ def upgrade() -> None:
 def downgrade() -> None:
     """Refuse while any dataset is stored: its releases are the only record of what was known when.
     With none, the foreign keys leave the other tables empty but the log, which goes with them, and
-    ``links``, which is checked. A database that ran this revision before it had the column has none
-    to drop. For development and rehearsal: production never runs a downgrade (ADR-169)."""
+    ``links``, which is checked. It looks at what is there first, so one that stopped half way can
+    be run again. For development and rehearsal: production never runs a downgrade (ADR-169)."""
     schema = context.config.attributes["plane"]
     bind = op.get_bind()
-    for name in ("datasets", "links"):
+    inspector = sa.inspect(bind)
+    present = set(inspector.get_table_names(schema=schema))
+    for name in sorted({"datasets", "links"} & present):
         stored = sa.table(name, schema=schema)
         rows = bind.execute(sa.select(sa.func.count()).select_from(stored)).scalar_one()
         if rows:
             raise RuntimeError(f"corpus_0048 downgrade refused: {name} holds {rows} row(s)")
-    columns = sa.inspect(bind).get_columns("entities", schema=schema)
+    columns = inspector.get_columns("entities", schema=schema)
     if any(column["name"] == "kind" for column in columns):
         kinds = sa.table("entities", sa.column("kind"), schema=schema)
         rows = bind.execute(sa.select(sa.func.count(kinds.c.kind)).select_from(kinds)).scalar_one()
@@ -354,6 +364,7 @@ def downgrade() -> None:
         op.drop_constraint("entities_kind_check", "entities", type_="check", schema=schema)
         op.drop_column("entities", "kind", schema=schema)
     for table in _TABLES:
-        op.drop_table(table, schema=schema)
-    op.execute(f"DROP FUNCTION {schema}.dataset_show_changes_refuse()")
-    op.execute(f"DROP FUNCTION {schema}.datasets_log_show()")
+        if table in present:
+            op.drop_table(table, schema=schema)
+    op.execute(f"DROP FUNCTION IF EXISTS {schema}.dataset_show_changes_refuse()")
+    op.execute(f"DROP FUNCTION IF EXISTS {schema}.datasets_log_show()")

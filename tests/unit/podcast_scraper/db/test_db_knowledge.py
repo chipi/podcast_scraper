@@ -13,11 +13,12 @@ from typing import Any, Optional
 
 import pytest
 from alembic import command
-from sqlalchemy import create_engine, func, insert, select, text
+from sqlalchemy import create_engine, func, insert, select, text, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
-from podcast_scraper.db import intents, knowledge, knowledge_store as store, migrate
+from podcast_scraper.db import graph, intents, knowledge, knowledge_store as store, migrate
 from podcast_scraper.db.corpus_entities import entity_row
 from podcast_scraper.db.schema import (
     corpus_revision,
@@ -25,6 +26,7 @@ from podcast_scraper.db.schema import (
     dataset_show_changes,
     entities,
     entity_identifiers,
+    item_nodes,
     link_releases,
     links,
     reference_things,
@@ -35,6 +37,7 @@ from podcast_scraper.knowledge_cli import parse_knowledge_argv, run_knowledge_cl
 from podcast_scraper.knowledge_data import DatasetSpec, Link, Release, Thing
 from podcast_scraper.knowledge_types import NAME_PATTERN, registry
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_graph import Corpus
 
 pytestmark = pytest.mark.unit
 
@@ -280,7 +283,125 @@ def test_a_dataset_can_be_removed_after_it_was_shown_and_its_log_stays(conn: Con
     _show(conn)
     for table in ("reference_things", "dataset_releases", "datasets"):
         conn.execute(text(f"DELETE FROM corpus.{table}"))  # nosec B608
-    assert len(_log(conn)) == 2
+    before, after, _ = _log(conn)[-1]
+    assert len(_log(conn)) == 3
+    assert before["show"] == "yes" and after is None
+
+
+def test_the_log_takes_no_row_but_its_triggers(conn: Connection) -> None:
+    forged = "INSERT INTO corpus.dataset_show_changes (provider, dataset_id, after, changed_by)"
+    with pytest.raises(DBAPIError, match="only its trigger writes it"):
+        conn.execute(text(f"{forged} VALUES ('test', 'catalogue', '{{}}', 'someone')"))
+
+
+def _named_by_an_item(conn: Connection, thing: Thing, label: str) -> Corpus:
+    """A corpus whose first item, served, names ``thing`` by the id a dataset gives it."""
+    corpus = Corpus(conn)
+    item = corpus.items["1"][0]
+    row = {**entity_row(thing.natural_id, label), "kind": None}
+    conn.execute(pg_insert(entities).values(row).on_conflict_do_nothing())
+    entity = conn.execute(
+        select(entities.c.entity_id).where(entities.c.natural_id == thing.natural_id)
+    ).scalar_one()
+    corpus.e[thing.natural_id] = entity
+    corpus.mention(item, thing.natural_id)
+    conn.execute(
+        insert(item_nodes).values(
+            item_id=item, entity_id=entity, position=90, props={"label": label}
+        )
+    )
+    return corpus
+
+
+def _served_as(conn: Connection, corpus: Corpus, thing: Thing) -> set[str]:
+    """The readers that give ``thing`` out because an item names it."""
+    item, entity, written = corpus.items["1"][0], corpus.e[thing.natural_id], thing.natural_id
+    found = {
+        "graph items": written
+        in {n["id"] for n in graph.slice_items(conn, ["episode:1"], viewer=Viewer.ADMIN)["nodes"]},
+        "graph seed": bool(
+            graph.slice_neighbourhood(conn, written, "node.items", viewer=Viewer.ADMIN)["nodes"]
+        ),
+        "carried": bool(graph.carried_by(conn, [written], viewer=Viewer.ADMIN)),
+        "label": bool(intents.shown_label(conn, [entity])),
+        "labels": bool(intents.shown_labels_of(conn, [written], viewer=Viewer.ADMIN)),
+        "row": bool(intents.entities_by_natural_ids(conn, [written])),
+        "item": written in {r["natural_id"] for r in intents.item_entities_of(conn, [item])},
+    }
+    return {name for name, there in found.items() if there}
+
+
+def test_an_item_does_not_serve_a_datasets_thing(conn: Connection) -> None:
+    own = _thing("own")
+    corpus = _named_by_an_item(conn, own, "Own")
+    everywhere = _served_as(conn, corpus, own)
+    assert len(everywhere) == 7, everywhere
+    _load(conn, FIRST)
+    corpus.e[A.natural_id] = conn.execute(
+        select(entities.c.entity_id).where(entities.c.natural_id == A.natural_id)
+    ).scalar_one()
+    corpus.mention(corpus.items["1"][0], A.natural_id)
+    assert _served_as(conn, corpus, A) == set()
+    assert _served_as(conn, corpus, own) == everywhere
+
+
+def test_a_load_takes_over_a_thing_an_item_named_and_says_so(conn: Connection) -> None:
+    corpus = _named_by_an_item(conn, A, "As the item says")
+    report = _load(conn, FIRST)
+    assert report.taken_from_items == 1
+    assert _served_as(conn, corpus, A) == set()
+
+
+def test_an_alias_of_a_datasets_thing_is_not_served(conn: Connection) -> None:
+    own = _thing("own")
+    corpus = _named_by_an_item(conn, own, "Own")
+    _load(conn, FIRST)
+    canonical = select(entities.c.entity_id).where(entities.c.natural_id == A.natural_id)
+    conn.execute(
+        update(entities)
+        .where(entities.c.natural_id == own.natural_id)
+        .values(canonical_id=canonical.scalar_subquery())
+    )
+    assert intents.canonical_ids_of(conn, [own.natural_id]) == {}
+    assert _served_as(conn, corpus, own) <= {"row", "labels"}
+
+
+def test_undo_gives_a_thing_an_item_names_the_items_label(conn: Connection) -> None:
+    _load(conn, FIRST)
+    new = _thing("new", label="The dataset's words")
+    _load(conn, _release([*FIRST.things, new], FIRST.links, day=2))
+    corpus = _named_by_an_item(conn, new, "The item's words")
+    store.undo_release(conn, SPEC.provider, SPEC.dataset_id)
+    assert intents.shown_label(conn, [corpus.e[new.natural_id]]) == {
+        corpus.e[new.natural_id]: "The item's words"
+    }
+    assert _kind(conn, new) is None
+
+
+def test_a_release_without_a_version_is_refused(conn: Connection) -> None:
+    with pytest.raises(store.ReleaseRefused, match="version"):
+        _load(conn, replace(FIRST, version=" "))
+
+
+def test_two_knowledge_writes_wait_for_each_other(conn: Connection, url: str) -> None:  # noqa: F811
+    _load(conn, FIRST)
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as other:
+            for write in (
+                lambda: _load(other, FIRST, spec=OTHER),
+                lambda: _show(other, spec=OTHER),
+                lambda: store.undo_release(other, OTHER.provider, OTHER.dataset_id),
+            ):
+                other.execute(text("SET LOCAL lock_timeout = '100ms'"))
+                with pytest.raises(DBAPIError, match="lock timeout"):
+                    write()
+                other.rollback()
+            conn.rollback()
+            assert _load(other, FIRST, spec=OTHER).ordinal == 1
+            other.rollback()
+    finally:
+        engine.dispose()
 
 
 def _kind(conn: Connection, thing: Thing) -> Optional[str]:
@@ -450,7 +571,8 @@ def test_a_dataset_whose_reader_is_gone_can_still_be_hidden(
             _show(c)
         args = parse_knowledge_argv(["show", "test/catalogue", "no", "--by", "tester"])
         assert run_knowledge_cli(args, log) == 0
-        assert json.loads(capsys.readouterr().out)["show"] == "no"
+        after = json.loads(capsys.readouterr().out)
+        assert (after["show"], after["licence"]) == ("no", None)
         assert run_knowledge_cli(parse_knowledge_argv(["load", "test/catalogue"]), log) == 2
         assert run_knowledge_cli(parse_knowledge_argv(["undo", "test/nothing"]), log) == 1
     finally:

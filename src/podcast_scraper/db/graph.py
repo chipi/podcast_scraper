@@ -104,6 +104,7 @@ from podcast_scraper.db.schema import (
     item_entities,
     person_roles,
     projection_builds,
+    reference_things,
     sources,
 )
 from podcast_scraper.db.viewer import Viewer
@@ -197,12 +198,21 @@ def _shown(item_id: Any, viewer: Viewer) -> ColumnElement[bool]:
     return exists().where(c.c.item_id == item_id, _served(c, viewer))
 
 
+def of_no_dataset(entity_id: Any) -> ColumnElement[bool]:
+    """No dataset states, or ever stated, the entity ``entity_id``. One that does is read through
+    ``db.knowledge``, which asks the dataset's rule on what may be shown: an item that names it by
+    the dataset's id does not get past that rule."""
+    rt = fk_free(reference_things).alias()
+    return ~exists().where(rt.c.entity_id == entity_id)
+
+
 def _carried(canonical_id: Any, viewer: Viewer) -> ColumnElement[bool]:
     """An item visible to ``viewer`` carries the entity ``canonical_id`` (or a member of it): it
     names it (``item_entities``, ``insight_mentions``), has it as host, guest, author or speaker
     (``person_roles``, ``insight_attribution``, a quote's ``evidence.speaker_id``), or its show is
     published by it. RFC-138 §3: an entity only a show in review carries is the admin's alone, its
-    label too. Each branch has its own ``entities`` alias: one shared across them made a
+    label too. A thing a dataset states is carried by no item (:func:`of_no_dataset`), under its
+    own id or as a member. Each branch has its own ``entities`` alias: one shared across them made a
     cartesian product (SAWarning, Public's review)."""
 
     def by(table: Any, column: str) -> ColumnElement[bool]:
@@ -210,14 +220,18 @@ def _carried(canonical_id: Any, viewer: Viewer) -> ColumnElement[bool]:
         return exists(
             select(literal(1))
             .select_from(t.join(k, t.c[column] == k.c.entity_id))
-            .where(k.c.canonical_id == canonical_id, _shown(t.c.item_id, viewer))
+            .where(
+                k.c.canonical_id == canonical_id,
+                _shown(t.c.item_id, viewer),
+                of_no_dataset(k.c.entity_id),
+            )
         )
 
     k, so, c = fk_free(entities).alias(), fk_free(sources).alias(), fk_free(content_items).alias()
     published = so.join(k, so.c.publisher_id == k.c.entity_id).join(
         c, c.c.source_id == so.c.source_id
     )
-    return or_(
+    carried = or_(
         by(item_entities, "entity_id"),
         by(person_roles, "person_id"),
         by(insight_mentions, "entity_id"),
@@ -226,9 +240,14 @@ def _carried(canonical_id: Any, viewer: Viewer) -> ColumnElement[bool]:
         exists(
             select(literal(1))
             .select_from(published)
-            .where(k.c.canonical_id == canonical_id, _served(c, viewer))
+            .where(
+                k.c.canonical_id == canonical_id,
+                _served(c, viewer),
+                of_no_dataset(k.c.entity_id),
+            )
         ),
     )
+    return and_(of_no_dataset(canonical_id), carried)
 
 
 #: Ids per statement of ``carried_by`` and ``_entity_types``: Postgres binds at most 65,535
@@ -1700,7 +1719,9 @@ def slice_neighbourhood(
     r = _revision()
     e = fk_free(entities).alias("e")
     k = fk_free(entities).alias("k")
-    seed_found: ColumnElement[bool] = e.c.natural_id == node_id
+    seed_found: ColumnElement[bool] = and_(
+        e.c.natural_id == node_id, of_no_dataset(e.c.entity_id), of_no_dataset(e.c.canonical_id)
+    )
     if not viewer.sees_review:
         # A seed no item this viewer sees carries is answered as no seed: a guessed id would
         # otherwise come back with its label (RFC-138 §3).
@@ -1822,7 +1843,8 @@ def _entity_types(conn: Connection, ids: Sequence[int]) -> dict[int, str]:
     for start in range(0, len(wanted), _CARRIED_CHUNK):
         rows = conn.execute(
             select(entities.c.entity_id, entities.c.type).where(
-                entities.c.entity_id.in_(wanted[start : start + _CARRIED_CHUNK])
+                entities.c.entity_id.in_(wanted[start : start + _CARRIED_CHUNK]),
+                of_no_dataset(entities.c.entity_id),
             )
         )
         out.update({row.entity_id: ENTITY_TYPES.get(row.type, row.type) for row in rows})
@@ -1895,7 +1917,7 @@ def _node_rows(conn: Connection, s: _Slice) -> dict[Ref, dict[str, Any]]:
                 func.jsonb_build_object(),
                 entity_held,
             )
-        ).where(entities.c.entity_id.in_(ids[ENTITY])),
+        ).where(entities.c.entity_id.in_(ids[ENTITY]), of_no_dataset(entities.c.entity_id)),
         select(
             *node(
                 INSIGHT,

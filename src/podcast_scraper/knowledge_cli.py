@@ -95,7 +95,12 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         with engine.begin() as conn:
             if args.action == "show":
                 # The licence as its publisher states it, taken on by whoever decides to show it.
-                licence = {"licence": spec.licence, "licence_url": spec.licence_url} if spec else {}
+                stated = (
+                    {"licence": spec.licence, "licence_url": spec.licence_url}
+                    if spec is not None and args.value in ("yes", "conditional")
+                    else {}
+                )
+                licence = {name: value for name, value in stated.items() if value}
                 after = store.set_show(
                     conn,
                     provider,

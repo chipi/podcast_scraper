@@ -75,7 +75,6 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import aggregate_order_by, ARRAY, distinct_on, JSONB, JSONPATH
 from sqlalchemy.engine import Connection
-from sqlalchemy.sql import ColumnElement
 
 from podcast_scraper.content_types import document_kinds, gi_content_types, PODCAST_ONLY
 from podcast_scraper.db.fk_free import fk_free
@@ -89,6 +88,7 @@ from podcast_scraper.db.graph import (  # noqa: F401 - Common imports the two ru
     insight_current,
     insight_shown,
     not_superseded,
+    of_no_dataset,
     quote_current,
     quote_shown,
     raw_speaker_label,
@@ -146,7 +146,6 @@ from podcast_scraper.db.schema import (
     person_rankings,
     person_roles,
     projection_builds,
-    reference_things,
     search_chunks,
     search_queries,
     segments,
@@ -1313,12 +1312,6 @@ PERSON_ITEM_ROLES = ("host", "guest", "author")
 _ENTITY = [entities.c[name] for name in ENTITY_COLUMNS]
 
 
-def _of_no_dataset() -> ColumnElement[bool]:
-    """No dataset states, or ever stated, this ``entities`` row. One that does is read through
-    ``db.knowledge``, which asks the dataset's rule on what may be shown."""
-    return ~exists().where(reference_things.c.entity_id == entities.c.entity_id)
-
-
 def entities_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> list[dict[str, Any]]:
     """The entity rows of these written ids (``topic:...``, ``person:...``); unknown ids are left
     out, and so are the things a dataset states, which ``db.knowledge`` reads. Each carries its own
@@ -1328,7 +1321,9 @@ def entities_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> lis
         return []
     return _rows(
         conn,
-        select(*_ENTITY).where(entities.c.natural_id.in_(keys), _of_no_dataset()),
+        select(*_ENTITY).where(
+            entities.c.natural_id.in_(keys), of_no_dataset(entities.c.entity_id)
+        ),
     )
 
 
@@ -1339,7 +1334,8 @@ def shown_label(conn: Connection, entity_ids: Collection[int]) -> dict[int, str]
     canonical entity's own ``entities.label``. The guard keeps the operator's 2026-11-28 "match
     files" rule for every entity type: an undecided display_name (a title added to a person, a
     topic's punctuation) is not shown. An alias shows its
-    canonical's label, never its own spelling; an entity id not in ``entities`` is left out. Ids,
+    canonical's label, never its own spelling; an entity id not in ``entities`` is left out, and so
+    is a thing a dataset states (``db.knowledge`` reads it). Ids,
     not natural ids, so a caller that already holds rows does not resolve twice. One statement,
     none for no ids."""
     keys = _keys(sorted(set(entity_ids)), "entity ids")
@@ -1349,7 +1345,11 @@ def shown_label(conn: Connection, entity_ids: Collection[int]) -> dict[int, str]
     statement = (
         select(entities.c.entity_id, _shown_label_of(canon))
         .select_from(entities.join(canon, canon.c.entity_id == entities.c.canonical_id))
-        .where(entities.c.entity_id.in_(keys))
+        .where(
+            entities.c.entity_id.in_(keys),
+            of_no_dataset(entities.c.entity_id),
+            of_no_dataset(entities.c.canonical_id),
+        )
     )
     return {entity_id: label for entity_id, label in conn.execute(statement).all()}
 
@@ -1367,7 +1367,11 @@ def shown_speakers(conn: Connection, entity_ids: Collection[int]) -> dict[int, s
     display = _display_name(entities.c.canonical_id)
     statement = (
         select(entities.c.entity_id, display)
-        .where(entities.c.entity_id.in_(keys))
+        .where(
+            entities.c.entity_id.in_(keys),
+            of_no_dataset(entities.c.entity_id),
+            of_no_dataset(entities.c.canonical_id),
+        )
         .where(display.is_not(None))
     )
     return {entity_id: name for entity_id, name in conn.execute(statement).all()}
@@ -1386,7 +1390,7 @@ def shown_labels_by_type(conn: Connection, types: Collection[str]) -> dict[str, 
             entities.join(canon, canon.c.entity_id == entities.c.canonical_id)
         )
         # A thing a dataset states is read through db.knowledge, which asks the dataset's rule.
-        .where(entities.c.type.in_(wanted), _of_no_dataset())
+        .where(entities.c.type.in_(wanted), of_no_dataset(entities.c.entity_id))
     )
     from podcast_scraper.db.engines import bulk_rows
 
@@ -1409,7 +1413,7 @@ def shown_labels_of(
     statement = (
         select(entities.c.natural_id, _shown_label_of(canon))
         .select_from(entities.join(canon, canon.c.entity_id == entities.c.canonical_id))
-        .where(entities.c.natural_id.in_(keys), _of_no_dataset())
+        .where(entities.c.natural_id.in_(keys), of_no_dataset(entities.c.entity_id))
     )
     if not viewer.sees_review:
         member, ie, pr = (
@@ -1467,7 +1471,12 @@ def canonical_ids_of(conn: Connection, natural_ids: Collection[str]) -> dict[str
     statement = (
         select(entities.c.natural_id, canon.c.natural_id)
         .select_from(entities.join(canon, canon.c.entity_id == entities.c.canonical_id))
-        .where(entities.c.natural_id.in_(keys), entities.c.canonical_id != entities.c.entity_id)
+        .where(
+            entities.c.natural_id.in_(keys),
+            entities.c.canonical_id != entities.c.entity_id,
+            of_no_dataset(entities.c.entity_id),
+            of_no_dataset(entities.c.canonical_id),
+        )
     )
     return {written: joined for written, joined in conn.execute(statement).all()}
 
@@ -1500,7 +1509,9 @@ def item_entities_of(
     taken = union_all(carried, hosted).subquery("taken")
     canon = fk_free(entities).alias("canon")
     label = _shown_label_of(canon)
-    conditions = [] if roles is None else [taken.c.role.in_(sorted(roles))]
+    conditions = [of_no_dataset(entities.c.entity_id), of_no_dataset(entities.c.canonical_id)]
+    if roles is not None:
+        conditions.append(taken.c.role.in_(sorted(roles)))
     statement = (
         select(
             taken.c.item_id,
@@ -1527,7 +1538,7 @@ def item_entities_of(
                 ),
             )
         )
-        .where(and_(true(), *conditions))
+        .where(and_(*conditions))
         .order_by(
             taken.c.item_id,
             item_nodes.c.position.asc().nulls_last(),
@@ -4334,10 +4345,12 @@ def trending(
         eid: nid
         for eid, nid in conn.execute(
             select(entities.c.entity_id, entities.c.natural_id).where(
-                entities.c.entity_id.in_([r["entity_id"] for r in ranked])
+                entities.c.entity_id.in_([r["entity_id"] for r in ranked]),
+                of_no_dataset(entities.c.entity_id),
             )
         )
     }
+    ranked = [r for r in ranked if r["entity_id"] in names]
     for row in ranked:
         row["natural_id"] = names[row["entity_id"]]
     ranked.sort(key=lambda r: (-r["trend_score"], -r["velocity"], r["natural_id"]))

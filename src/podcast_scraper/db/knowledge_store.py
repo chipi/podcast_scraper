@@ -4,7 +4,9 @@ A release is compared with the current one by the dataset's own keys and by cont
 opened at this release's ordinal, what is gone or changed is closed at it, and nothing is deleted,
 so an earlier state can still be read. The same bytes twice write nothing.
 
-One transaction, the caller's, and one lock per dataset: its ``datasets`` row, taken ``FOR UPDATE``.
+One transaction, the caller's, and one lock for every write of this module, taken first: two
+datasets may state one thing or one link, and locks taken row by row in two orders would deadlock.
+A person runs these writes, a few a day, so they lose nothing by waiting for each other.
 """
 
 from __future__ import annotations
@@ -22,11 +24,13 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.corpus_entities import entity_row
 from podcast_scraper.db.fk_free import fk_free
+from podcast_scraper.db.graph import of_no_dataset
 from podcast_scraper.db.schema import (
     corpus_metadata,
     dataset_releases,
     datasets,
     entities,
+    item_nodes,
     link_releases,
     links,
     reference_identifiers,
@@ -43,6 +47,9 @@ LOSS_LIMIT = 1 / 3
 _CHUNK = 2_000
 _DISPLAY = ("show", "show_basis", "licence", "licence_url", "credit_text")
 SHOW_VALUES = ("yes", "conditional", "no", "to_verify")
+
+#: The advisory lock of every write here.
+WRITE_LOCK_KEY = 0x6B6E6F77  # "know"
 
 T = TypeVar("T")
 
@@ -72,6 +79,8 @@ class LoadReport:
     ordinal: int
     version: str
     unchanged: bool = False
+    #: Things an item had named under the same id. No item serves them from now on.
+    taken_from_items: int = 0
     things: dict[str, int] = field(default_factory=dict)
     links: dict[str, int] = field(default_factory=dict)
     skipped: dict[str, int] = field(default_factory=dict)
@@ -85,7 +94,13 @@ def _chunks(rows: Sequence[T], size: int = _CHUNK) -> Iterator[Sequence[T]]:
         yield rows[start : start + size]
 
 
+def _lock(conn: Connection) -> None:
+    conn.execute(select(func.pg_advisory_xact_lock(WRITE_LOCK_KEY)))
+
+
 def _validate(release: Release, registry: Registry) -> None:
+    if not release.version.strip():
+        raise ReleaseRefused("the release names no version")
     if len(release.things) > MAX_THINGS or len(release.links) > MAX_LINKS:
         raise ReleaseRefused(
             f"{len(release.things)} things and {len(release.links)} links are more than "
@@ -164,6 +179,18 @@ def _entity_ids(conn: Connection, natural_ids: Iterable[str]) -> dict[str, int]:
     return out
 
 
+def _of_items(conn: Connection, entity_ids: Iterable[int]) -> int:
+    """How many of these rows no dataset states, or ever stated."""
+    total = 0
+    for part in _chunks(sorted(entity_ids)):
+        total += conn.execute(
+            select(func.count())
+            .select_from(entities)
+            .where(entities.c.entity_id.in_(part), of_no_dataset(entities.c.entity_id))
+        ).scalar_one()
+    return total
+
+
 def _guard(what: str, now: int, gone: int, allow_loss: bool) -> None:
     if now and gone / now > LOSS_LIMIT and not allow_loss:
         raise ReleaseRefused(
@@ -187,6 +214,7 @@ def load_release(
     from podcast_scraper.upgrade.rows import bump_corpus_revision
 
     _validate(release, registry)
+    _lock(conn)
     pk = _dataset(conn, spec)
     current = conn.execute(
         select(dataset_releases).where(
@@ -250,6 +278,7 @@ def load_release(
     _guard("things", len(held_things), len(gone_things), allow_loss)
     _guard("links", len(held_links), len(gone_links), allow_loss)
 
+    taken = _of_items(conn, _entity_ids(conn, (t.natural_id for t in release.things)).values())
     rows = [entity_row(t.natural_id, t.label) for t in release.things]
     for part in _chunks(rows):
         conn.execute(
@@ -345,6 +374,7 @@ def load_release(
         name,
         ordinal,
         release.version,
+        taken_from_items=taken,
         things=_tally(new_things, added_things, changed_things, gone_things),
         links=_tally(new_links, added_links, changed_links, gone_links),
         skipped=dict(skipped),
@@ -466,9 +496,9 @@ def _upsert_links(
     conn: Connection, ends: Sequence[tuple[int, str, int]]
 ) -> dict[tuple[int, str, int], int]:
     """The link row of each pair of ends, made when there is none. ``DO UPDATE`` and not ``DO
-    NOTHING``: it locks a row that exists, so nothing can take it before its statement is in. Each
-    release so rewrites every row it states, some 25,000 for the largest known; autovacuum is set
-    for it on the table."""
+    NOTHING``: it locks a row that exists, so nothing can take it before its statement is in. So
+    each release rewrites every link row it states, some 25,000 for the largest known; the table's
+    autovacuum is set for it."""
     out: dict[tuple[int, str, int], int] = {}
     for part in _chunks(ends):
         statement = pg_insert(links).values(
@@ -486,9 +516,11 @@ def _upsert_links(
 def undo_release(conn: Connection, provider: str, dataset_id: str) -> int:
     """Take back the newest release and make the one before it current; returns its ordinal. What
     only that release introduced goes with it: its links that nothing else states, and its things
-    that nothing else refers to. The first release cannot be undone."""
+    that nothing else refers to. A thing that stays because an item names it gets the item's label
+    back. The first release cannot be undone."""
     from podcast_scraper.upgrade.rows import bump_corpus_revision
 
+    _lock(conn)
     pk = _known(conn, provider, dataset_id)
     ordinal = conn.execute(
         select(dataset_releases.c.ordinal).where(
@@ -533,9 +565,39 @@ def undo_release(conn: Connection, provider: str, dataset_id: str) -> int:
         _delete_unreferenced(conn, links, links.c.link_id, part)
     for part in _chunks(its_things):
         _delete_unreferenced(conn, entities, entities.c.entity_id, part)
+        _give_back(conn, part)
     _set_kinds(conn, touched)
     bump_corpus_revision(conn)
     return int(ordinal) - 1
+
+
+def _give_back(conn: Connection, entity_ids: Sequence[int]) -> None:
+    """The label of each thing no dataset states any more becomes the one an item wrote, the oldest
+    item's, else its written id: a dataset's words are not shown once its rule no longer holds."""
+    nodes = item_nodes.c
+    written = (
+        select(func.coalesce(nodes.props["label"].astext, nodes.props["name"].astext))
+        .where(nodes.entity_id == entities.c.entity_id)
+        .order_by(nodes.item_id)
+        .limit(1)
+        .scalar_subquery()
+    )
+    left = conn.execute(
+        select(entities.c.entity_id, entities.c.natural_id, written.label("written")).where(
+            entities.c.entity_id.in_(entity_ids), of_no_dataset(entities.c.entity_id)
+        )
+    ).all()
+    for entity_id, natural_id, label in left:
+        row = entity_row(natural_id, (label or "").strip() or natural_id)
+        conn.execute(
+            update(entities)
+            .where(entities.c.entity_id == entity_id)
+            .values(
+                label=row["label"],
+                normalized_label=row["normalized_label"],
+                updated_at=func.now(),
+            )
+        )
 
 
 def _delete_unreferenced(conn: Connection, table: Any, key: Any, ids: Sequence[int]) -> None:
@@ -591,6 +653,7 @@ def set_show(
     unknown = sorted(set(display) - {"licence", "licence_url", "credit_text"})
     if unknown:
         raise ReleaseRefused(f"{unknown} is not a display field")
+    _lock(conn)
     pk = _known(conn, provider, dataset_id)
     columns = [datasets.c[c] for c in _DISPLAY]
     before = dict(conn.execute(select(*columns).where(datasets.c.dataset_pk == pk)).one()._mapping)

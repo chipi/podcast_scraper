@@ -265,8 +265,9 @@ when").
 | `before`, `after` | `show`, `show_basis`, `licence`, `licence_url` and `credit_text`; `before` is null for a new dataset |
 | `changed_by`, `changed_at` | who and when. Who is the word of whoever ran the command, not a checked identity |
 
-A trigger on `datasets` writes it, so a write that goes past the command is logged too. Another trigger
-refuses an update or a delete of a row. Neither stops a `TRUNCATE`: production's grants must not give one.
+A trigger on `datasets` writes it, so a write that goes past the command is logged too, and so is the
+removal of a dataset (`after` is then null). Another trigger refuses any other write to the log. Neither
+stops a `TRUNCATE`: production's grants must not give one.
 A load sets no licence. The operator takes on the publisher's licence by the act of showing.
 
 **`dataset_releases`** is new:
@@ -411,7 +412,7 @@ merged: a reader sees that one replaced the other.
 | An item | its quotes go with it, by cascade; links left with no statement are not served, and the next sweep removes them |
 | An item is withheld or not served | its quotes stay and are not served |
 | A dataset is withdrawn | set `show` to `no`: nothing of it is served from the next read |
-| A dataset is removed for good (not built) | an operator command deletes its statements, then reference things nobody else states; the sweep takes the links. Things an item also names stay |
+| A dataset is removed for good (not built) | an operator command deletes its statements, then reference things nobody else states; the sweep takes the links. Things an item also names stay, and get the item's label back, as after an undo |
 | Two things are joined by identity | links stay on the written ids and are read under the canonical one; a link whose ends became one thing is not served |
 
 ### 6. What is served
@@ -549,8 +550,11 @@ backfills nothing. Grants come from the deployment's grant step.
 
 - **Release order:** the migration; then, in a release of its own, the readers that accept KG 3.1; and only
   after that release is everywhere, a writer that emits it.
-- **Going back a release:** the code before `corpus_0048` runs on the migrated database, since nothing it
-  reads changed. The code before KG 3.1 refuses a 3.1 file, so once one is written the way back is to the
+- **The first load:** no dataset is loaded in a deployment until every process that reads its corpus runs the
+  code that leaves such things out.
+- **Going back a release:** until the first load, the code before `corpus_0048` runs on the migrated
+  database, since nothing it reads changed. After it, that code would show the labels of datasets nobody
+  approved, so the way back is to the first release that leaves them out. The code before KG 3.1 refuses a 3.1 file, so once one is written the way back is to the
   release that reads it, not further.
 - **Downgrade:** refuses while a dataset or a link is stored or any entity has a kind, and otherwise drops
   the tables, the log included, as `corpus_0044` to `corpus_0046` do. It is for development and rehearsal; production never
@@ -560,18 +564,34 @@ backfills nothing. Grants come from the deployment's grant step.
   ones are classed.
 - **Undoing a bad release load:** a command makes the previous release current again: it deletes the rows
   the load opened, clears the `until_ordinal` it set and removes the release. Only the newest release can
-  be undone.
+  be undone. A thing that only that release stated and that an item also names stays, with the label the
+  item gave it, or its written id when no item recorded one: the dataset's words go with its rule.
+- **One write at a time:** load, undo and show take one advisory lock first, so two datasets that state the
+  same things cannot deadlock.
 
 Loading a dataset on a production corpus changes what is served, so it follows the
 [corpus change method](../guides/CORPUS_CHANGE_METHOD.md).
 
-**Precondition: no dataset is loaded on a served corpus before this holds, with a test.** An item can name
-a thing by the id a dataset gives it. The item's row would then make the graph serve that thing, whatever
-the dataset's rule says. So `_carried` in the graph engine, and every reader that takes an entity's id,
-leave out a thing that a dataset states or ever stated, whatever links to it. When the graph engine learns
-to read datasets (section 6), it serves such a thing if a dataset that may be shown states it, and only
-then. The rule sits in the readers and not in the writers, because private modules write items too. **Not
-built:** today three readers that list entities do this, and the graph engine and the readers by id do not.
+**Precondition for a served corpus: an item does not get past a dataset's rule.** An item can name a thing by
+the id a dataset gives it, and its row would then make the graph serve that thing, whatever `show` says. So a
+thing that a dataset states or ever stated is left out, whatever links to it, by:
+
+- the graph: `_carried`, a walk's seed, its last step and the node rows, for every viewer;
+- the readers that take an id: labels, speakers, an alias's canonical, and the row of a written id;
+- the lists: an item's entities, the labels of a type, and the trending list.
+
+An alias of such a thing is left out of the graph and of the readers by number too. The rule sits in the
+readers and not in the writers, because private modules write items too.
+
+- **The other way round:** a load may state a thing an item had already named under the same id. From then on
+  that thing is the dataset's: the item is served without it, until the graph reads datasets (section 6). The
+  load's report counts them (`taken_from_items`). The ids made from an item's text are `object:{slug}` and
+  never `object:{scheme}:{key}`, so this needs a writer that emits a catalogue's own id.
+- **When the graph reads datasets,** it serves such a thing if a dataset that may be shown states it, and
+  only then.
+- **Not checked one by one:** the other readers that join entities to items. Most select people, topics or
+  organisations, and a dataset's thing is an `object`. They are to be listed and tested before the first load
+  on a served corpus.
 
 ## Alternatives considered
 

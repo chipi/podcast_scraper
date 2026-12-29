@@ -2304,7 +2304,7 @@ datasets = Table(
 )
 
 # Who set a dataset's display fields, one row per write. The ``datasets_log_show`` trigger writes
-# it, taking who from the setting ``podcast.changed_by``, and another refuses to change a row. No
+# it, taking who from the setting ``podcast.changed_by``, and another refuses any other write. No
 # foreign key: the log outlives its dataset.
 dataset_show_changes = Table(
     "dataset_show_changes",
@@ -2313,10 +2313,13 @@ dataset_show_changes = Table(
     Column("provider", Text, nullable=False),
     Column("dataset_id", Text, nullable=False),
     Column("before", JSONB, nullable=True),
-    Column("after", JSONB, nullable=False),
+    Column("after", JSONB, nullable=True),
     Column("changed_by", Text, nullable=False),
     Column("changed_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     CheckConstraint("changed_by <> ''", name="dataset_show_changes_by_check"),
+    CheckConstraint(
+        "before IS NOT NULL OR after IS NOT NULL", name="dataset_show_changes_said_check"
+    ),
     Index("dataset_show_changes_dataset_idx", "provider", "dataset_id"),
 )
 
