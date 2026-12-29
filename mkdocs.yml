@@ -401,7 +401,7 @@ nav:
       - RFC-139 Every Entity, Every Source: rfc/RFC-139-every-entity-every-source.md
       - RFC-140 The MCP Server in the Platform: rfc/RFC-140-mcp-server-in-the-platform.md
       - RFC-141 Non-Text Content Types: rfc/RFC-141-non-text-content-types.md
-      - RFC-143 The Nightly as a Chain of Processes: rfc/RFC-143-the-nightly-as-a-chain-of-processes.md
+      - RFC-145 The Nightly as a Chain of Processes: rfc/RFC-145-the-nightly-as-a-chain-of-processes.md
       - RFC Template: rfc/RFC_TEMPLATE.md
   - API:
       - API Overview: api/index.md

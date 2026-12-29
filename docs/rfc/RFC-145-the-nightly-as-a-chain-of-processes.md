@@ -1,4 +1,4 @@
-# RFC-143: The nightly as a chain of processes
+# RFC-145: The nightly as a chain of processes
 
 - **Status**: Draft
 - **Date**: 2026-12-29
