@@ -27,7 +27,10 @@ from podcast_scraper import cli, config
 from podcast_scraper.rss.feeds_spec import RssFeedEntry
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
-from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F401
+    over_rows,
+    over_served_rows,
+)
 
 pytestmark = [pytest.mark.unit, pytest.mark.module_cli]
 
@@ -621,7 +624,7 @@ class TestParseArgsMultiFeed440(unittest.TestCase):
                 os.unlink(fpath)
 
 
-@pytest.mark.usefixtures("over_rows")
+@pytest.mark.usefixtures("over_served_rows")
 class TestMainMultiFeed440(unittest.TestCase):
     """cli.main multi-feed orchestration with injected pipeline (GitHub #440)."""
 

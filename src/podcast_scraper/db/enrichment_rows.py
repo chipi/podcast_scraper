@@ -54,16 +54,6 @@ def enricher_resource(enricher_id: str) -> str:
     return leases.build_resource(f"enrichment:{enricher_id}")
 
 
-def served_metadata_relpaths(conn: Connection) -> list[str]:
-    """Every served item's metadata file, relative to the corpus root (``type_attrs``'
-    ``metadata_relative_path``, the field the catalog reads)."""
-    relpath = content_items.c.type_attrs["metadata_relative_path"].astext
-    rows = conn.execute(
-        select(relpath).where(content_items.c.served > 0, relpath.is_not(None)).order_by(relpath)
-    )
-    return [str(row[0]) for row in rows]
-
-
 @dataclass(frozen=True)
 class RunOutputs:
     """One enricher's envelopes of a run over rows, keyed as the files would be (relative to the

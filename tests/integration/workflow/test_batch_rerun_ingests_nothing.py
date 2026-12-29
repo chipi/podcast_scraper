@@ -34,15 +34,6 @@ from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # n
 pytestmark = pytest.mark.usefixtures("over_rows")
 
 
-@pytest.fixture(autouse=True)
-def _no_batch_finalized_hooks(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The extensions' ``batch_finalized`` hooks measure the served rows (Common's quality stages
-    raise on a corpus with no GI); this test's pipeline writes none."""
-    from podcast_scraper import stage_hooks
-
-    monkeypatch.setattr(stage_hooks, "batch_finalized", lambda _parent: None)
-
-
 _tests_dir = Path(__file__).parent.parent.parent
 if str(_tests_dir) not in sys.path:
     sys.path.insert(0, str(_tests_dir))

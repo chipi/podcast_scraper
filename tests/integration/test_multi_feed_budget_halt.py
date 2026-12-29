@@ -25,18 +25,12 @@ from podcast_scraper import cli
 from podcast_scraper.workflow.cost_monitoring import CostCapExceeded
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
-from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F401
+    over_rows,
+    over_served_rows,
+)
 
-pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("over_rows")]
-
-
-@pytest.fixture(autouse=True)
-def _no_batch_finalized_hooks(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The extensions' ``batch_finalized`` hooks measure the served rows (Common's quality stages
-    raise on a corpus with no GI); this test's pipeline writes none."""
-    from podcast_scraper import stage_hooks
-
-    monkeypatch.setattr(stage_hooks, "batch_finalized", lambda _parent: None)
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("over_served_rows")]
 
 
 def _feeds_file(tmp_path: Path, n: int) -> Path:

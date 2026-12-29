@@ -2424,7 +2424,6 @@ def _maybe_build_topic_clusters_after_index(
     """
     from podcast_scraper.search.hybrid_search import lance_index_dir
 
-    index_dir = Path(output_dir).resolve() / "search"
     lance_dir = lance_index_dir(Path(output_dir).resolve())
     if not (lance_dir.is_dir() and any(lance_dir.iterdir())):
         logger.warning("topic-clusters: skipped (missing LanceDB index at %s)", lance_dir)
@@ -2432,7 +2431,7 @@ def _maybe_build_topic_clusters_after_index(
         return
 
     if delta is not None and delta.is_empty:
-        skipped = skip_topic_clusters_on_empty_delta(index_dir, lance_dir, pipeline_metrics)
+        skipped = skip_topic_clusters_on_empty_delta(lance_dir, pipeline_metrics)
         if skipped:
             return
 
@@ -2472,7 +2471,7 @@ def _maybe_build_topic_clusters_after_index(
 
 
 def skip_topic_clusters_on_empty_delta(
-    index_dir: Path, lance_dir: Path, pipeline_metrics: Optional[Any] = None
+    lance_dir: Path, pipeline_metrics: Optional[Any] = None
 ) -> bool:
     """Outer RFC-118 skip-gate: reuse the existing clusters artifact when nothing changed.
 

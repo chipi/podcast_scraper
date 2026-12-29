@@ -29,7 +29,10 @@ from podcast_scraper.workflow import corpus_operations, orchestration
 from podcast_scraper.workflow.corpus_operations import MultiFeedFeedResult
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
-from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F401
+    over_rows,
+    over_served_rows,
+)
 from tests.unit.podcast_scraper.workflow.test_corpus_indexed_hook import _Cfg
 
 
@@ -69,7 +72,7 @@ def test_the_single_feed_finalize_builds_themes_from_the_placed_index(
 
 
 def test_the_multi_feed_batch_builds_themes_from_the_placed_index(
-    over_rows: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    over_served_rows: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
 ) -> None:
     placed = _placed(tmp_path, monkeypatch)
     corpus = tmp_path / "corpus"
@@ -89,7 +92,6 @@ def test_the_multi_feed_batch_builds_themes_from_the_placed_index(
         patch("podcast_scraper.search.reindex.run_index_in_subprocess", return_value=True),
         patch("podcast_scraper.search.groupings.build_topic_clusters_for_corpus", _builder(read)),
         patch.object(stage_hooks, "corpus_indexed"),
-        patch.object(stage_hooks, "batch_finalized"),
     ):
         corpus_operations.finalize_multi_feed_batch(str(corpus), cfg, [result])
     assert read == [placed]

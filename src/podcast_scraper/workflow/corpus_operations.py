@@ -874,11 +874,10 @@ def finalize_multi_feed_batch(
             )
 
             _corpus = Path(corpus_parent).resolve()
-            _index_dir = _corpus / "search"
             if not (
                 corpus_delta is not None
                 and corpus_delta.is_empty
-                and skip_topic_clusters_on_empty_delta(_index_dir, lance_index_dir(_corpus))
+                and skip_topic_clusters_on_empty_delta(lance_index_dir(_corpus))
             ):
                 cl_kwargs: Dict[str, Any] = {}
                 thr = getattr(template_cfg, "topic_cluster_threshold", None)

@@ -16,15 +16,6 @@ from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # n
 pytestmark = pytest.mark.usefixtures("over_rows")
 
 
-@pytest.fixture(autouse=True)
-def _no_batch_finalized_hooks(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The extensions' ``batch_finalized`` hooks measure the served rows (Common's naming coverage
-    raises when it finds none); this test's batch has none."""
-    from podcast_scraper import stage_hooks
-
-    monkeypatch.setattr(stage_hooks, "batch_finalized", lambda _parent: None)
-
-
 @pytest.mark.unit
 def test_service_run_stamps_corpus_manifest(tmp_path: Path) -> None:
     corpus = tmp_path / "corpus"

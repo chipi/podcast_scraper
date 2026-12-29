@@ -163,6 +163,99 @@ def _files(served: Path) -> list[str]:
     return sorted(p.relative_to(served).as_posix() for p in served.rglob("*") if p.is_file())
 
 
+def _expected_from_the_fixture() -> tuple[Dict[str, Any], Dict[str, Any]]:
+    """What the run must publish, computed from the fixture's own files and not through the
+    loaders or the enricher: the probe's data per episode (``episode_id`` the file's, topics the
+    KG's Topic ids minus the conversational filler, the publish instant, the bridge document,
+    the metadata's duration), and ``topic_cooccurrence_corpus``'s data (a pair of topics sharing
+    episodes, scored by lift, PMI and NPMI once both recur and neither only ever appears with
+    the other)."""
+    import math
+    from itertools import combinations
+
+    from podcast_scraper.kg.filters import is_filler_topic
+
+    probes: Dict[str, Any] = {}
+    topic_ids: list[list[str]] = []
+    labels: Dict[tuple[str, str], tuple[str, str]] = {}
+    filtered = 0
+    for meta_path in sorted(APP_VALIDATION_CORPUS.glob("feeds/**/*.metadata.json")):
+        read = lambda suffix: json.loads(  # noqa: E731
+            meta_path.with_name(meta_path.name.replace(".metadata.json", suffix)).read_text("utf-8")
+        )
+        meta, kg, bridge = read(".metadata.json"), read(".kg.json"), read(".bridge.json")
+        nodes = kg["nodes"]
+        kept = []
+        for n in nodes:
+            if n["type"] != "Topic":
+                continue
+            props = n.get("properties") or {}
+            if is_filler_topic(props.get("label") or n["id"], props.get("slug") or None):
+                filtered += 1
+                continue
+            kept.append(n)
+        published = next(
+            n["properties"]["published_at"] for n in nodes if n["type"] == "ContentItem"
+        )
+        episode = meta["episode"]
+        probes[episode["episode_id"]] = {
+            "episode_id": episode["episode_id"],
+            "topics": sorted(n["id"] for n in kept),
+            "published": _instant(published),
+            "bridge": bridge,
+            "duration": float(episode["duration_seconds"]),
+        }
+        ids = sorted({n["id"] for n in kept})
+        topic_ids.append(ids)
+        named = {n["id"]: n["properties"]["label"] for n in kept}
+        # A topic's label varies by episode; a pair carries the labels of the last episode (in
+        # path order) that holds both.
+        labels.update({(a, b): (named[a], named[b]) for a, b in combinations(ids, 2)})
+
+    n = len(topic_ids)
+    df: Dict[str, int] = {}
+    together: Dict[tuple[str, str], int] = {}
+    for ids in topic_ids:
+        for t in ids:
+            df[t] = df.get(t, 0) + 1
+        for pair in combinations(ids, 2):
+            together[pair] = together.get(pair, 0) + 1
+    pairs: list[Dict[str, Any]] = []
+    below_floor = saturated = 0
+    for (a, b), cnt in sorted(together.items(), key=lambda kv: (-kv[1], kv[0])):
+        if df[a] < 2 or df[b] < 2:
+            below_floor += 1
+        elif max(df[a], df[b]) <= cnt:
+            saturated += 1
+        else:
+            lift = cnt * n / (df[a] * df[b])
+            pmi = math.log2(lift)
+            pairs.append(
+                {
+                    "topic_a_id": a,
+                    "topic_b_id": b,
+                    "topic_a_label": labels[a, b][0],
+                    "topic_b_label": labels[a, b][1],
+                    "episode_count": cnt,
+                    "topic_a_episode_count": df[a],
+                    "topic_b_episode_count": df[b],
+                    "lift": round(lift, 4),
+                    "pmi": round(pmi, 4),
+                    "npmi": round(pmi / -math.log2(cnt / n), 4) if cnt < n and pmi else 0.0,
+                }
+            )
+    cooccurrence = {
+        "episode_count": n,
+        "pairs": pairs,
+        "min_topic_episode_count": 2,
+        "pairs_below_min_topic_df": below_floor,
+        "topics_filtered_as_filler": filtered,
+        "pairs_without_independent_recurrence": saturated,
+        "partial_reason": None,
+    }
+    return probes, cooccurrence
+
+
 def test_the_nightly_over_rows_publishes_both_scopes_and_leaves_the_dir_as_it_was(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -179,11 +272,17 @@ def test_the_nightly_over_rows_publishes_both_scopes_and_leaves_the_dir_as_it_wa
 
     assert by_path == {}
     assert _files(served) == sorted([*OPERATOR_FILES, *_run_state(ids)])
-    # Not vacuous: both scopes published, and the probe read topics and a duration.
-    probes = [v for k, v in got.items() if k.startswith("rows_probe/")]
-    assert len(probes) == episodes > 0
-    assert any(p["topics"] for p in probes) and any(p["duration"] for p in probes)
-    assert "topic_cooccurrence_corpus" in got
+
+    want_probes, want_cooccurrence = _expected_from_the_fixture()
+    assert len(want_probes) == episodes > 0
+    # Not vacuous: the fixture holds topics, durations and pairs to publish.
+    assert any(p["topics"] for p in want_probes.values())
+    assert any(p["duration"] for p in want_probes.values())
+    assert want_cooccurrence["pairs"]
+    assert {k[len("rows_probe/") :] for k in got if k.startswith("rows_probe/")} == set(want_probes)
+    for episode_id, want in want_probes.items():
+        assert got[f"rows_probe/{episode_id}"] == want, episode_id
+    assert got["topic_cooccurrence_corpus"] == want_cooccurrence
 
 
 class _Counted:

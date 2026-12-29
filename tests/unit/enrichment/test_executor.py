@@ -264,6 +264,22 @@ def test_run_persists_health_after_run(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
+def _stub_item_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The documents of the items :func:`_bundle` names are empty and no build is published: the
+    rows readers an episode's staleness consults, with no database behind them."""
+    from podcast_scraper.enrichment import rows_inputs
+
+    monkeypatch.setattr(rows_inputs, "gi_doc", lambda item_id, conn=None: {})
+    monkeypatch.setattr(rows_inputs, "kg_doc", lambda item_id, conn=None: {})
+    monkeypatch.setattr(rows_inputs, "full_docs", lambda item_ids: {i: ({}, {}) for i in item_ids})
+    monkeypatch.setattr(rows_inputs, "published", lambda enricher_id: rows_inputs.Published(None))
+
+
+@pytest.fixture(autouse=True)
+def _items_without_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    _stub_item_rows(monkeypatch)
+
+
 def _bundle(tmp_path: Path, stem: str = "0001 - ep") -> EpisodeArtifactBundle:
     md = tmp_path / "metadata" / f"{stem}.metadata.json"
     md.parent.mkdir(parents=True, exist_ok=True)
@@ -275,6 +291,7 @@ def _bundle(tmp_path: Path, stem: str = "0001 - ep") -> EpisodeArtifactBundle:
         bridge_path=None,
         episode_id="guid",
         stem=stem,
+        item_id=int(stem[:4]),
     )
 
 

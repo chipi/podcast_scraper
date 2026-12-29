@@ -20,18 +20,12 @@ from podcast_scraper.workflow.corpus_operations import (
 )
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
-from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F401
+    over_rows,
+    over_served_rows,
+)
 
 pytestmark = pytest.mark.usefixtures("over_rows")
-
-
-@pytest.fixture(autouse=True)
-def _no_batch_finalized_hooks(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The extensions' ``batch_finalized`` hooks measure the served rows (Common's naming coverage
-    raises when it finds none); this test's batch has none."""
-    from podcast_scraper import stage_hooks
-
-    monkeypatch.setattr(stage_hooks, "batch_finalized", lambda _parent: None)
 
 
 def test_single_feed_run_writes_corpus_run_summary(tmp_path: Path) -> None:
@@ -223,6 +217,7 @@ def _finalize(parent: Path, batch: list) -> None:
     )
 
 
+@pytest.mark.usefixtures("over_served_rows")
 def test_a_batch_over_some_feeds_keeps_the_other_feeds_rows(tmp_path: Path) -> None:
     """Fable review P-M1: the batch's finalize wrote the manifest (and, served from rows, the
     corpus_meta row) from the batch's feeds alone, while the single-feed upsert keeps the others:

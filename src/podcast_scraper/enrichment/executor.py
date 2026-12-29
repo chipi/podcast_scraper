@@ -49,7 +49,6 @@ from podcast_scraper.corpus_delta import (
     build_delta,
     CorpusDelta,
     derivation_fingerprint_of,
-    episode_derivation_fingerprint,
     fingerprint_bundles,
     FINGERPRINT_SCHEMA_VERSION,
 )
@@ -114,11 +113,9 @@ from podcast_scraper.enrichment.resilience import (
 )
 from podcast_scraper.enrichment.run_summary import build_run_summary, write_run_summary
 from podcast_scraper.enrichment.staleness import (
-    bundle_input_fingerprint,
     EnrichmentRunStats,
     envelope_is_current,
     item_input_fingerprint_of,
-    load_envelope,
     StalenessDecision,
 )
 from podcast_scraper.enrichment.status import write_idle, write_status
@@ -306,15 +303,13 @@ class _StalenessScan:
                     self._fingerprints.setdefault(i, fps)
 
     def fingerprint(self, bundle: EpisodeArtifactBundle) -> str | None:
-        """:func:`bundle_input_fingerprint`, the staleness input fingerprint."""
-        if bundle.item_id is None:
-            return bundle_input_fingerprint(bundle)
+        """The item's input fingerprint, what staleness compares."""
+        assert bundle.item_id is not None
         return self._both(bundle.item_id)[0]
 
     def derivation(self, bundle: EpisodeArtifactBundle) -> str:
-        """:func:`episode_derivation_fingerprint`, what a delta and its cursor compare."""
-        if bundle.item_id is None:
-            return episode_derivation_fingerprint(bundle)
+        """The item's derivation fingerprint, what a delta and its cursor compare."""
+        assert bundle.item_id is not None
         return self._both(bundle.item_id)[1]
 
     def derivations(self, bundles: list[EpisodeArtifactBundle]) -> dict[str, str]:
@@ -1424,13 +1419,6 @@ class EnrichmentExecutor:
         # GI and KG are the enrichment inputs; the metadata sidecar is not (it changes on every
         # re-run for unrelated reasons, which would make every episode permanently stale).
         fingerprint = scan.fingerprint(bundle)
-        if bundle.item_id is None:
-            return envelope_is_current(
-                load_envelope(episode_enrichment_path(bundle, writes)),
-                fingerprint=fingerprint,
-                enricher_version=enricher.manifest.version,
-                schema_version=opts.enricher_schema_version,
-            )
         return self._staleness_over_rows(enricher, bundle, fingerprint, opts, scan)
 
     def _staleness_over_rows(

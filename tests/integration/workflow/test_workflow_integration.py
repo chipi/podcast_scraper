@@ -35,15 +35,6 @@ pytestmark = [
 ]
 
 
-@pytest.fixture(autouse=True)
-def _no_batch_finalized_hooks(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The extensions' ``batch_finalized`` hooks measure the served rows (Common's quality stages
-    raise on a corpus with no GI); this test's pipeline writes none."""
-    from podcast_scraper import stage_hooks
-
-    monkeypatch.setattr(stage_hooks, "batch_finalized", lambda _parent: None)
-
-
 # Add tests directory to path for conftest import
 tests_dir = Path(__file__).parent.parent.parent
 if str(tests_dir) not in sys.path:

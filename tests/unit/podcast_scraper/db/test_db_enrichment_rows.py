@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 from pathlib import Path
 from typing import Any
@@ -27,7 +28,13 @@ from podcast_scraper.enrichment.protocol import (
     EpisodeArtifactBundle,
     STATUS_SKIPPED,
 )
-from tests.unit.enrichment.test_executor import _build_executor, _bundle, _manifest, _OkEnricher
+from tests.unit.enrichment.test_executor import (  # noqa: F401
+    _build_executor,
+    _bundle,
+    _manifest,
+    _OkEnricher,
+    _stub_item_rows,
+)
 from tests.unit.podcast_scraper.db.test_corpus_rows import _episode
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
@@ -71,8 +78,7 @@ def test_a_publish_over_every_served_metadata_file_keeps_an_untouched_episode(
     _corpus(tmp_path)
     _episode_output(tmp_path, 1)
     import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
-    relpaths = enrichment_rows.served_metadata_relpaths(conn)
-    assert relpaths == [_META]
+    relpaths = [_META]
     # This run's episodes (none here) would drop the episode's output; every served one keeps it.
     _episode_output(tmp_path, 2)
     publish_enrichments(conn, read_enrichments(tmp_path, relpaths), "episode_note")
@@ -150,6 +156,7 @@ def test_a_run_publishes_each_enricher_that_wrote_with_the_envelopes_it_wrote(
 ) -> None:
     # Through run(): _write_envelope holds the enricher's envelopes, and the phase calls the
     # publish after each enricher. An enricher that wrote nothing this run is not published.
+    _stub_item_rows(monkeypatch)
     published: dict[str, set[str]] = {}
 
     def publish(root: Path, enricher_id: str, *, run: enrichment_rows.RunOutputs) -> str:
@@ -269,6 +276,20 @@ def over_rows(
 
     monkeypatch.setenv(settings.ENV_CORPUS_RO_URL, url)
     engines.reset_engines()
+
+
+@pytest.fixture
+def over_served_rows(over_rows: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """``over_rows``, with the app fixture corpus served: a batch's finalize hooks measure the
+    served rows, and Common's naming coverage fails a batch over rows that name no episode."""
+    from podcast_scraper.server import catalog_cache
+    from tests.integration.conftest import APP_VALIDATION_CORPUS
+
+    pipeline_url = settings.ENV_PIPELINE_RW_URL
+    held = os.environ[pipeline_url]
+    monkeypatch.delenv(pipeline_url)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    monkeypatch.setenv(pipeline_url, held)
 
 
 def _decide(executor: EnrichmentExecutor, enricher: Any, bundle: Any) -> tuple[bool, str]:
