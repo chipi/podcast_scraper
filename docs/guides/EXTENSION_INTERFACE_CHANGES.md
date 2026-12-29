@@ -44,7 +44,7 @@ Dates are the commit dates on `main`.
   ([ADR-179](../adr/ADR-179-article-text-extracted-never-served.md)): only a type that sets it has
   its text shown, in pages, by `GET /api/corpus/items/document`, with the transcript route's viewer
   rule (an item in review is an admin's alone). News is never read there. Without it the item still
-  opens, with its entities and, for a type with `serves_gi`, its insights and quotes.
+  opens, with its entities and, for a type with `serves_gi`, its insights without their quotes.
 
   A hit of a written type now carries `metadata_relative_path` (for a catalogued type) and
   `passage`, the best-matching paragraph, so it opens there. The index holds the first 400
@@ -52,7 +52,7 @@ Dates are the commit dates on `main`.
   those alone.
 
 - **A content type can be shown in Studio**
-  ([RFC-142](../rfc/RFC-142-identity-from-several-feeders.md), W1, W2 and W4). Two new fields on
+  ([RFC-146](../rfc/RFC-146-identity-from-several-feeders.md), W1, W2 and W4). Two new fields on
   `ContentType`, both with defaults, so nothing changes for a type that sets neither:
   - `catalogued: bool = False`. `True` lists the type's items in Studio: the artifact listing and
     graph, "load more" on a node, the Library (one source per type) and the digest. It does not

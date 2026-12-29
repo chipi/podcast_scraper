@@ -2,7 +2,8 @@
 
 For the items of a catalogued content type other than podcasts and news. Who may read is the
 transcript route's rule (``operator_viewer``, an item in review an admin's alone). The text is
-given only for a type that declares ``ContentType.shows_text`` (ADR-179), a page at a time.
+given only for a type that declares ``ContentType.shows_text`` (ADR-179), a page at a time; so
+are the quotes of its insights, which are the text's own words.
 """
 
 from __future__ import annotations
@@ -159,7 +160,9 @@ def _response(
         return out
     out.entities = _entities(conn, row_id)
     if ctype.serves_gi:
-        out.insights = _insights(conn, row_id, document_id, viewer=viewer)
+        out.insights = _insights(
+            conn, row_id, document_id, viewer=viewer, with_quotes=ctype.shows_text
+        )
     return out
 
 
@@ -174,7 +177,7 @@ def _entities(conn: Any, row_id: int) -> list[DocumentEntity]:
 
 
 def _insights(
-    conn: Any, row_id: int, document_id: Optional[int], *, viewer: Viewer
+    conn: Any, row_id: int, document_id: Optional[int], *, viewer: Viewer, with_quotes: bool
 ) -> list[DocumentInsight]:
     documents = intents.evidence_documents(conn, row_id)
     return [
@@ -194,7 +197,7 @@ def _insights(
                     page=q.get("page"),
                     in_text=documents.get(q["natural_id"]) == document_id,
                 )
-                for q in i["quotes"]
+                for q in (i["quotes"] if with_quotes else ())
             ],
         )
         for i in intents.item_insights(conn, [row_id], viewer=viewer)

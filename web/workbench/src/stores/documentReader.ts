@@ -32,5 +32,10 @@ export const useDocumentReaderStore = defineStore('documentReader', () => {
     return found
   }
 
-  return { request, shownType, ask, take }
+  /** Drops a request for another item: the reader went elsewhere before that item loaded. */
+  function keepOnly(metadataPath: string): void {
+    if (request.value && request.value.metadataPath !== metadataPath) request.value = null
+  }
+
+  return { request, shownType, ask, take, keepOnly }
 })

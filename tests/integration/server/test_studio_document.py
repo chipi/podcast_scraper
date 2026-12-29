@@ -24,6 +24,7 @@ from podcast_scraper.db.schema import (
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.extensions import Extension, use_extensions
+from podcast_scraper.news_items import NEWS_ARTICLE
 from tests._database import worker_database_url
 from tests._sample_content_type import ISSUER, MEMO, memo_type, PRIMARY, TRANSPORT
 from tests.integration.server.test_studio_content_types import _write, _written
@@ -34,6 +35,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from podcast_scraper.server import catalog_cache  # noqa: E402
 from podcast_scraper.server.app import create_app  # noqa: E402
+from podcast_scraper.server.routes import corpus_item_document  # noqa: E402
 
 pytestmark = [pytest.mark.integration, pytest.mark.app]
 
@@ -50,7 +52,12 @@ def _types() -> List[ct.ContentType]:
         catalogued=True, label="Memos", card_kind="memo", shows_text=True, serves_gi=True
     )
     sealed = memo_type(
-        name=SEALED, catalogued=True, card_kind="filing", attribution=None, index_spec=None
+        name=SEALED,
+        catalogued=True,
+        card_kind="filing",
+        attribution=None,
+        index_spec=None,
+        serves_gi=True,
     )
     return [memo, sealed]
 
@@ -195,8 +202,10 @@ def test_a_type_that_does_not_show_its_text_gives_none_of_it(corpus: Path) -> No
     assert body["text_reason"] == "type_does_not_show_text"
     assert "Paragraph 1 of" not in got.text
     assert ISSUER in {e["id"] for e in body["entities"]}
-    # It serves no insights either: the type does not declare serves_gi.
-    assert body["insights"] == []
+    # Its insights are served (serves_gi); their quotes are the text's own words, so are not.
+    (insight,) = body["insights"]
+    assert (insight["text"], insight["quotes"]) == ("The index went up.", [])
+    assert QUOTE not in got.text
 
 
 def test_a_passage_opens_the_window_that_holds_it(corpus: Path) -> None:
@@ -256,6 +265,29 @@ def test_a_news_item_is_never_read_here(corpus: Path) -> None:
         got = _ask(corpus, **asked)
         assert got.status_code == 404, got.text
         assert "zebra" not in got.text
+
+
+def test_a_news_item_is_not_read_here_even_when_news_is_listed(
+    corpus: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with _engine() as engine, engine.begin() as conn:
+        conn.execute(
+            update(content_items)
+            .where(content_items.c.content_type == MEMO)
+            .values(content_type=NEWS_ARTICLE)
+        )
+    for module in (catalog_cache, corpus_item_document):
+        monkeypatch.setattr(module, "catalogued_types", lambda: (NEWS_ARTICLE, SEALED))
+    perf_cache.clear("studio_catalog_rows")
+    listed = {
+        r.metadata_relative_path: r.content_type
+        for r in catalog_cache.studio_catalog(corpus, viewer=Viewer.ADMIN)
+    }
+    assert listed[_meta(MEMO)] == NEWS_ARTICLE
+    got = _ask(corpus, metadata_relpath=_meta(MEMO))
+    assert got.status_code == 404, got.text
+    assert "zebra" not in got.text
+    assert _ask(corpus, metadata_relpath=_meta(SEALED)).status_code == 200
 
 
 def test_a_written_search_hit_names_its_item_and_the_best_passage(

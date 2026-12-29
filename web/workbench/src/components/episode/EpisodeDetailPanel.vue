@@ -381,6 +381,7 @@ async function loadDetail(metaPath: string): Promise<void> {
   detail.value = null
   documentOpen.value = false
   documentReader.shownType = null
+  documentReader.keepOnly(metaPath)
   similarItems.value = []
   similarError.value = null
   similarQueryUsed.value = ''
