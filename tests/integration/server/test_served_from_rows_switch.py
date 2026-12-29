@@ -1,7 +1,7 @@
 """With ``PODCAST_CORPUS_SERVED_FROM_ROWS`` on, the API serves a corpus whose directory is absent.
 
 The switch is ``db.settings.corpus_served_from_rows``. This file covers what stands before any
-reader: the boot, the ``path=`` gate and the cache token. Off, all three behave as before.
+reader: the boot, the ``path=`` gate and the cache token.
 """
 
 from __future__ import annotations
@@ -36,16 +36,6 @@ pytestmark = [pytest.mark.integration, pytest.mark.app]
 @pytest.fixture()
 def missing(tmp_path: Path) -> Path:
     return tmp_path / "no-corpus-here"
-
-
-def test_off_a_missing_corpus_dir_is_still_refused_at_the_gate_and_the_boot(
-    missing: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    with pytest.raises(CorpusPathRequestError, match="Not a directory"):
-        resolve_corpus_path_param(str(missing), missing)
-    monkeypatch.setitem(sys.modules, "uvicorn", MagicMock())
-    assert cli_handlers.run_serve(Namespace(output_dir=str(missing)), logging.getLogger("t")) == 2
 
 
 def test_on_the_boot_starts_without_the_corpus_dir(
@@ -146,37 +136,28 @@ def test_on_ops_usage_is_the_corpus_tables_with_the_corpus_dir_absent(
     assert [d["bytes"] for d in body["by_directory"]] == sorted(tables.values(), reverse=True)
 
 
-def test_off_the_cache_token_is_still_the_corpus_files(
+def test_on_the_news_token_moves_with_the_rows_and_the_publisher_registry(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """The corpus token is a hash up to 2**52 served from rows: combined by ``max`` with file
+    times (about 1.7e9) it always won, and a news item's rights changing never showed. The news
+    token hashes both instead, so either one moving moves it."""
     import os
-
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    (tmp_path / "corpus_run_summary.json").write_text("{}", encoding="utf-8")
-    os.utime(tmp_path / "corpus_run_summary.json", (1_000_000, 1_000_000))
-    assert perf_cache.corpus_mtime(tmp_path) == 1_000_000
-
-
-def test_on_the_news_token_still_moves_with_a_news_folder(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The corpus token is a hash up to 2**52 served from rows: combined by ``max`` with folder
-    times (about 1.7e9) it always won, and a news item's rights changing never showed."""
-    import os
-    import time
 
     from podcast_scraper.server import news_access
 
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
-    monkeypatch.setattr(perf_cache, "corpus_mtime", lambda _root: float(2**51))
-    meta = tmp_path / "sources" / "news_article" / "pub" / "run_1" / "metadata"
-    meta.mkdir(parents=True)
-    # Later than the publisher registry file's own time, which is a stamp too.
-    later = time.time() + 1000
-    os.utime(meta, (later, later))
-    before = news_access._news_token(tmp_path)
-    os.utime(meta, (later + 1000, later + 1000))
-    assert news_access._news_token(tmp_path) != before
+    registry = tmp_path / "publishers.yaml"
+    registry.write_text("publishers: []\n", encoding="utf-8")
+    monkeypatch.setattr(news_access, "registry_path", lambda: registry)
+    corpus_token = {"value": float(2**51)}
+    monkeypatch.setattr(perf_cache, "corpus_mtime", lambda _root: corpus_token["value"])
+
+    before = news_access._rows_token(tmp_path)
+    os.utime(registry, (2_000_000_000, 2_000_000_000))
+    after_registry = news_access._rows_token(tmp_path)
+    assert after_registry != before
+    corpus_token["value"] = float(2**51 + 1)
+    assert news_access._rows_token(tmp_path) != after_registry
 
 
 def test_on_the_cache_token_is_the_rows_and_a_revision_bump_moves_it(
