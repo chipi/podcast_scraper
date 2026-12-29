@@ -24,7 +24,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 from dataclasses import dataclass, field
-from typing import Awaitable, Callable, Mapping
+from typing import Any, Awaitable, Callable, Mapping
 
 
 def _safe_topic_label(topic_id: str, labels: Mapping[str, str]) -> str:
@@ -57,16 +57,19 @@ class TopicEmbeddingProvider:
     # id). The topic_similarity persistent vector cache reuses a vector only when the
     # marker matches AND is non-empty — an unmarked provider fail-safes to re-embed.
     model_marker: str = ""
-    # #1818: optional batch encoder (texts -> vectors, one call). When set,
-    # ``topic_vectors`` embeds all missing topics in one backend call instead of
-    # one call per topic — the cold-baseline dominator at corpus scale.
-    embed_texts: Callable[[list[str]], list[list[float]]] | None = None
-    _cache: dict[str, list[float] | None] = field(default_factory=dict, init=False, repr=False)
+    # #1818: optional batch encoder (texts -> vectors, one call; a 2-D array or a list of
+    # rows). When set, ``topic_vectors`` embeds all missing topics in one backend call instead
+    # of one call per topic — the cold-baseline dominator at corpus scale.
+    embed_texts: Callable[[list[str]], Any] | None = None
+    # A list per topic from ``topic_vector``; a row of one array per batch from ``topic_vectors``.
+    _cache: dict[str, Any] = field(default_factory=dict, init=False, repr=False)
 
     async def topic_vector(self, topic_id: str) -> list[float] | None:
-        """EmbeddingProvider.topic_vector impl — sync embed_text via to_thread."""
+        """EmbeddingProvider.topic_vector impl — sync embed_text via to_thread. A list, as the
+        protocol says, also for a topic a batch cached as an array row."""
         if topic_id in self._cache:
-            return self._cache[topic_id]
+            cached = self._cache[topic_id]
+            return None if cached is None else [float(x) for x in cached]
         label = _safe_topic_label(topic_id, self.labels)
         if not label:
             self._cache[topic_id] = None
@@ -75,17 +78,24 @@ class TopicEmbeddingProvider:
         if not vector:
             self._cache[topic_id] = None
             return None
-        self._cache[topic_id] = list(vector)
-        return self._cache[topic_id]
+        listed = list(vector)
+        self._cache[topic_id] = listed
+        return listed
 
-    async def topic_vectors(self, topic_ids: list[str]) -> dict[str, list[float] | None]:
+    async def topic_vectors(self, topic_ids: list[str]) -> dict[str, Any]:
         """Batch variant (#1818): one ``embed_texts`` call for every uncached topic.
+
+        Each vector is a row of one array per call, float32 when its values are exactly float32
+        (sentence-transformers'), not a list of Python floats: a list costs about 8 times the
+        memory, and topic_similarity's cold run peaked at 3,364 MiB with them against a 2,560 MiB
+        limit (Eval, 2026-12-29). The rows hold the same values; callers read them with
+        ``len``, indexing and ``numpy``.
 
         Falls back to per-topic ``topic_vector`` calls when no batch encoder is
         wired, so failure-injection test providers and API backends keep their
         per-call semantics.
         """
-        out: dict[str, list[float] | None] = {}
+        out: dict[str, Any] = {}
         missing: list[str] = []
         for tid in topic_ids:
             if tid in self._cache:
@@ -106,10 +116,34 @@ class TopicEmbeddingProvider:
                 out[tid] = None
         if embeddable:
             vectors = await asyncio.to_thread(self.embed_texts, [lbl for _, lbl in embeddable])
-            for (tid, _), vec in zip(embeddable, vectors):
-                self._cache[tid] = list(vec) if vec else None
+            for (tid, _), row in zip(embeddable, _rows(vectors)):
+                self._cache[tid] = row if row is not None and len(row) else None
                 out[tid] = self._cache[tid]
         return out
+
+
+def _rows(vectors: Any) -> list[Any]:
+    """The batch encoder's vectors as rows of one array (float32 when that is exact), or one array
+    a row when they differ in length."""
+    import numpy as np
+
+    try:
+        mat = np.asarray(vectors)
+    except ValueError:
+        mat = None
+    if mat is None or mat.ndim != 2 or mat.dtype.kind != "f":
+        return [None if v is None else _exact32(np.asarray(v, dtype=np.float64)) for v in vectors]
+    mat = _exact32(mat)
+    return [mat[i] for i in range(mat.shape[0])]
+
+
+def _exact32(arr: Any) -> Any:
+    import numpy as np
+
+    if arr.dtype == np.float32:
+        return arr
+    as32 = arr.astype(np.float32)
+    return as32 if np.array_equal(as32, arr) else arr
 
 
 @dataclass

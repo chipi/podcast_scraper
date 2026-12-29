@@ -40,13 +40,15 @@ class _LazyEncoder:
         vec = self._model.encode(text)
         return [float(x) for x in vec]
 
-    def encode_batch(self, texts: list[str]) -> list[list[float]]:
+    def encode_batch(self, texts: list[str]) -> Any:
         """#1818: one batched ``encode`` call — the cold-baseline fix (5k+ single
-        calls took ~29 min on prod; one batched pass is minutes)."""
+        calls took ~29 min on prod; one batched pass is minutes). The model's rows (float32) as one
+        array, not lists of Python floats (``TopicEmbeddingProvider.topic_vectors``)."""
+        import numpy as np
+
         if self._model is None:
             self._model = self._load()
-        vecs = self._model.encode(texts, batch_size=64)
-        return [[float(x) for x in vec] for vec in vecs]
+        return np.asarray(self._model.encode(texts, batch_size=64))
 
     def _load(self) -> Any:
         try:
