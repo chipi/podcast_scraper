@@ -382,6 +382,53 @@ def run_pending(rc: int) -> int:
         return finish(handoff)
 
 
+def _chain_started(chain_id: str) -> Optional[datetime]:
+    try:
+        return datetime.strptime(chain_id.split("-", 1)[0], "%Y%m%dT%H%M%SZ").replace(
+            tzinfo=timezone.utc
+        )
+    except ValueError:
+        return None
+
+
+def chain_after_exit(corpus_parent: Path, *, since: Optional[str]) -> Optional[Dict[str, Any]]:
+    """For the API's job monitor after a non-zero exit: the newest chain of ``corpus_parent``
+    started at or after ``since`` (the job's ISO start), as its ``chain_id`` and its last step's
+    ``link``, ``status`` and ``rc``; None when the job started no chain. A link the kernel killed
+    leaves its step ``running``."""
+    if not since:
+        return None
+    try:
+        start = datetime.fromisoformat(str(since).replace("Z", "+00:00")).replace(microsecond=0)
+    except ValueError:
+        return None
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=timezone.utc)
+    root = chain_root(Path(corpus_parent))
+    if not root.is_dir():
+        return None
+    candidates = []
+    for directory in root.iterdir():
+        begun = _chain_started(directory.name)
+        if begun is not None and begun >= start and (directory / _HANDOFF).is_file():
+            candidates.append((begun, directory.name, directory))
+    for _, _, directory in sorted(candidates, reverse=True):
+        try:
+            data = read_handoff(directory / _HANDOFF)
+        except HandoffError:
+            continue
+        steps = data.get("steps") or []
+        last = steps[-1] if steps else {}
+        return {
+            "chain_id": data.get("chain_id", directory.name),
+            "corpus_parent": data.get("corpus_parent"),
+            "link": last.get("link"),
+            "status": last.get("status"),
+            "rc": last.get("rc"),
+        }
+    return None
+
+
 def _kept_alive_leases() -> List[str]:
     return [
         t.name[len(_LEASE_THREAD_PREFIX) :]

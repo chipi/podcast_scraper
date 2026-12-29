@@ -1640,6 +1640,40 @@ def _patch_error_reason_from_log(corpus_root: Path, job_id: str, log_relpath: st
     with_jobs_locked_mutate(corpus_root, fn)
 
 
+async def _log_chain_after_exit(corpus_root: Path, rec: dict[str, Any] | None, code: int) -> None:
+    """After a non-zero exit, name the nightly chain's link that ended it (RFC-145 §5).
+
+    A link the kernel killed logged nothing; its step is still ``running`` in the handoff. A killed
+    index link gets the "Corpus index subprocess exited" text the production alert matches
+    (Decision 4); one that failed in Python logged that line itself. Telemetry: never raises."""
+    try:
+        from podcast_scraper.workflow import chain
+
+        found = await asyncio.to_thread(
+            chain.chain_after_exit, corpus_root, since=(rec or {}).get("started_at")
+        )
+        if found is None:
+            return
+        if found["link"] == chain.LINK_INDEX and found["status"] == "running":
+            logger.error(
+                "Corpus index subprocess exited %s (nightly chain %s: the index link was killed); "
+                "corpus is rebuildable via `python -m podcast_scraper.search.reindex %s`",
+                code,
+                found["chain_id"],
+                found.get("corpus_parent") or corpus_root,
+            )
+            return
+        logger.error(
+            "nightly chain %s: the %s link ended %s; container exit %s",
+            found["chain_id"],
+            found["link"],
+            found["status"],
+            code,
+        )
+    except Exception:  # noqa: BLE001 - a diagnosis line must not break the monitor
+        logger.debug("chain diagnosis failed", exc_info=True)
+
+
 async def monitor_subprocess(
     app: Any,
     corpus_root: Path,
@@ -1674,6 +1708,8 @@ async def monitor_subprocess(
         finally:
             # Finalized (or failed trying): the row is no longer this monitor's to vouch for.
             _MONITORED_JOB_IDS.discard(job_id)
+        if code != 0 and not cancelled:
+            await _log_chain_after_exit(corpus_root, rec, code)
         await drain_queue_async(app, corpus_root)
     finally:
         _MONITORED_JOB_IDS.discard(job_id)
