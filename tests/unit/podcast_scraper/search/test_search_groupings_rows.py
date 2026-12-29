@@ -17,7 +17,7 @@ from podcast_scraper import perf_cache
 from podcast_scraper.db import engines
 from podcast_scraper.db.importers.corpus_items import import_corpus
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
-from podcast_scraper.search import corpus_search, groupings_rows
+from podcast_scraper.search import corpus_search, groupings, groupings_rows
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_import_corpus import _REGISTRY
 from tests.unit.podcast_scraper.db.test_db_import_enrich import (
@@ -62,7 +62,7 @@ def served(
         "top_storylines_by_member_count",
         "storyline_episode_ids",
     ):
-        monkeypatch.setattr(corpus_search, name, _refuse)
+        monkeypatch.setattr(groupings, name, _refuse)
     perf_cache.clear()
     yield tmp_path
     perf_cache.clear()

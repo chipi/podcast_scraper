@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Mapping, Sequence, Tuple
 
 from podcast_scraper import perf_cache
 from podcast_scraper.db.viewer import Viewer
-from podcast_scraper.search import groupings, groupings_rows
+from podcast_scraper.search import groupings_rows
 
 #: The extension's default floor on a storyline offered as a destination (its
 #: ``DEFAULT_MIN_STORYLINE_MEMBERS``), for a caller that passes no ``min_members``.

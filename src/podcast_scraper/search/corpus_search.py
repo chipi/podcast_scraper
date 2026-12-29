@@ -25,7 +25,7 @@ from typing import (
     Tuple,
 )
 
-from podcast_scraper import perf_cache, read_hooks
+from podcast_scraper import perf_cache
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search.cli_handlers import (
     _enrich_hit,

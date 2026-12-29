@@ -23,8 +23,6 @@ from pathlib import Path
 
 import pytest
 
-from podcast_scraper.db.viewer import Viewer
-from podcast_scraper.enrichment.paths import discover_episode_bundles
 from podcast_scraper.search.corpus_scope import (
     discover_all_metadata_files,
     discover_metadata_files,

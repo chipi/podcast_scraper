@@ -25,7 +25,7 @@ from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import relational_queries as rq, scoped_graph
 from podcast_scraper.search.corpus_graph import CorpusGraph
 from podcast_scraper.server import catalog_cache
-from tests._corpus_graph import graph_of
+from tests._corpus_graph import graph_of, served_episodes_kg
 from tests._corpus_rows import corpus_rows_settled
 from tests.integration.conftest import APP_VALIDATION_CORPUS
 from tests.unit.search.test_scoped_graph_hosts import _assert_as_whole
@@ -90,22 +90,11 @@ def _served_articles_kg() -> Iterator[Dict[str, Any]]:
             yield built[item_id]
 
 
-def _served_episodes_kg(root: Path) -> Iterator[Dict[str, Any]]:
-    from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
-    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
-    from podcast_scraper.server.catalog_cache import cached_catalog
-
-    ids = [r.item_id for r in cached_catalog(root, viewer=Viewer.PUBLIC) if r.item_id is not None]
-    with read_connection(corpus_ro_engine()) as conn:
-        built = kg_artifacts_from_rows(conn, ids)
-    yield from (built[i] for i in ids if i in built)
-
-
 def _whole(root: Path) -> CorpusGraph:
     """The whole graph the scoped one is compared with: the episodes' KG, then the articles' (an
     entity is one entity whatever source names it, batch 3 item 3: the scoped graph reads both)."""
     identity_map, people, spellings = scoped_graph._scope_inputs(root)
-    kg = itertools.chain(_served_episodes_kg(root), _served_articles_kg())
+    kg = itertools.chain(served_episodes_kg(root), _served_articles_kg())
     return graph_of(
         kg,
         root,

@@ -46,7 +46,8 @@ def lifted_everywhere(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
         return {i: {"insight": {"id": f"ins-{i}"}} for i in ids}
 
     monkeypatch.setattr(corpus_search, "_enrich_hit", enrich)
-    monkeypatch.setattr(corpus_search, "_from_rows", lambda: False)
+    monkeypatch.setattr(corpus_search, "_fill_from_catalog", lambda rows, *_a, **_k: rows)
+    monkeypatch.setattr(corpus_search, "_canonical_rows", lambda _ids, **_k: {})
     monkeypatch.setattr(corpus_search, "_lift_rows", lifts)
     monkeypatch.setattr(corpus_search, "_hydrate_transcript_hits", lambda rows, **_k: rows)
     monkeypatch.setattr(corpus_search, "_hydrate_quote_hits", lambda rows, **_k: rows)

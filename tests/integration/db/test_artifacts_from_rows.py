@@ -404,80 +404,6 @@ def test_every_props_reader_serves_the_same_after_corpus_0027_trims_the_props(
     assert differ == []
 
 
-def _graph_state(graph: Any) -> Dict[str, Any]:
-    return {
-        "nodes": {nid: (n.type, n.payload, sorted(n.layers)) for nid, n in graph._nodes.items()},
-        "typed": {nid: sorted(set(adj)) for nid, adj in graph._typed_adj.items()},
-    }
-
-
-def test_the_corpus_graph_from_rows_is_the_graph_from_the_files_with_the_corpus_dir_absent(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The KG layer, reconciled as the relational routes build it. The GI half is not compared:
-    with an insight stage installed it still comes from the GI files through
-    ``read_hooks.graph_artifacts``, which rows replace in row 13 (Common's GI from rows), so with
-    the corpus dir absent it is empty. Both graphs are built without it, so this compares the same
-    layer whether or not Common is installed.
-
-    The fixture's KG files predate the writer's shape (kg/v3.py): they have no Source node, so the
-    rows' graph has, beyond the files', each show's source node and its HAS_ITEM edges, and an
-    episode's ``published_at`` carries its UTC offset. Those are taken off; nothing else of the KG
-    layer may differ.
-
-    A topic its items spell differently (one CADR-003 id from two labels) is shown by its entities
-    row, which the files do not hold: the files' graph is given the same spellings."""
-    from sqlalchemy import create_engine
-
-    from podcast_scraper import read_hooks
-    from podcast_scraper.db.artifacts_from_rows import topic_spellings_from_rows
-    from podcast_scraper.db.settings import normalize_url
-    from podcast_scraper.search.corpus_graph import CorpusGraph
-    from tests._corpus_rows import corpus_rows_settled
-    from tests._database import worker_database_url
-
-    monkeypatch.setattr(read_hooks, "graph_artifacts", lambda *_a, **_k: ())
-    missing = tmp_path / "no-corpus-here"
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
-    url = worker_database_url()
-    assert url
-    engine = create_engine(normalize_url(url))
-    try:
-        with engine.connect() as conn:
-            spellings = topic_spellings_from_rows(conn)
-    finally:
-        engine.dispose()
-    assert spellings
-    files = _graph_state(
-        CorpusGraph.build(APP_VALIDATION_CORPUS, reconcile_hosts=True, topic_spellings=spellings)
-    )
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
-    with corpus_rows_settled():
-        rows = _graph_state(CorpusGraph.build(missing, reconcile_hosts=True))
-    assert not missing.exists()
-
-    sources = {nid for nid, n in rows["nodes"].items() if n[0] == "podcast"}
-    assert sources and not sources & set(files["nodes"])
-    for nid in sources:
-        rows["nodes"].pop(nid)
-        rows["typed"].pop(nid, None)
-    for nid, adj in rows["typed"].items():
-        rows["typed"][nid] = [(n, t) for n, t in adj if not (t == "HAS_ITEM" and n in sources)]
-    rows["typed"] = {k: v for k, v in rows["typed"].items() if v}
-    for state in (files, rows):
-        for nid, (ntype, payload, _layers) in state["nodes"].items():
-            if ntype == "episode":
-                payload.pop("published_at", None)
-    differ = [
-        (part, key, files[part].get(key), rows[part].get(key))
-        for part in ("nodes", "typed")
-        for key in sorted(set(files[part]) | set(rows[part]))
-        if files[part].get(key) != rows[part].get(key)
-    ]
-    assert differ[:3] == [] and not differ
-
-
 def test_a_merged_topic_in_the_corpus_graph_from_rows_is_its_entities_label(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -489,7 +415,7 @@ def test_a_merged_topic_in_the_corpus_graph_from_rows_is_its_entities_label(
 
     from podcast_scraper import read_hooks
     from podcast_scraper.db.settings import normalize_url
-    from podcast_scraper.search.corpus_graph import CorpusGraph
+    from tests._corpus_graph import build_rows_corpus_graph
     from tests._corpus_rows import corpus_rows_settled
     from tests._database import worker_database_url
 
@@ -506,7 +432,7 @@ def test_a_merged_topic_in_the_corpus_graph_from_rows_is_its_entities_label(
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
-        graph = CorpusGraph.build(tmp_path / "no-corpus-here", reconcile_hosts=True)
+        graph = build_rows_corpus_graph(tmp_path / "no-corpus-here", reconcile_hosts=True)
     url = worker_database_url()
     assert url
     engine = create_engine(normalize_url(url))

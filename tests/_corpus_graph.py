@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, Iterable, Mapping, Optional, Tuple
+from typing import Any, Dict, Iterable, Iterator, Mapping, Optional, Tuple
 
 from podcast_scraper import read_hooks
 from podcast_scraper.grounded_insights_view import gi_read_view
@@ -54,3 +54,25 @@ def build_corpus_graph(corpus_dir: Path | str, **kwargs: Any) -> CorpusGraph:
     if "gi" not in kwargs:
         kwargs["gi"] = [("gi", json.loads(p.read_text())) for p in sorted(root.rglob("*.gi.json"))]
     return graph_of((data for _p, data in iter_kg_artifacts(paths, validate=False)), root, **kwargs)
+
+
+def served_episodes_kg(root: Path | str) -> Iterator[Dict[str, Any]]:
+    """The public catalog's items' KG, rebuilt from rows, as the removed whole-corpus builder
+    read them."""
+    from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.viewer import Viewer
+    from podcast_scraper.server.catalog_cache import cached_catalog
+
+    ids = [r.item_id for r in cached_catalog(root, viewer=Viewer.PUBLIC) if r.item_id is not None]
+    with read_connection(corpus_ro_engine()) as conn:
+        built = kg_artifacts_from_rows(conn, ids)
+    yield from (built[i] for i in ids if i in built)
+
+
+def build_rows_corpus_graph(root: Path | str, **kwargs: Any) -> CorpusGraph:
+    """:func:`graph_of` the served episodes' KG and the rows' topic spellings."""
+    from podcast_scraper.search.corpus_graph import _topic_spellings_from_rows
+
+    kwargs.setdefault("topic_spellings", _topic_spellings_from_rows())
+    return graph_of(served_episodes_kg(root), root, **kwargs)

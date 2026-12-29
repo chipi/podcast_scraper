@@ -10,6 +10,7 @@ from podcast_scraper.search.backend import ScoredResult
 from podcast_scraper.search.corpus_graph import CorpusGraph
 from podcast_scraper.search.kg_proximity import KGProximitySearch
 from podcast_scraper.search.retrieval import RetrievalLayer
+from tests._corpus_graph import build_corpus_graph
 
 pytestmark = pytest.mark.unit
 
@@ -46,7 +47,7 @@ def _write_chain_corpus(tmp_path):
 
 
 def test_proximity_skips_non_result_node_types(tmp_path):
-    graph = CorpusGraph.build(_write_chain_corpus(tmp_path))
+    graph = build_corpus_graph(_write_chain_corpus(tmp_path))
     res = KGProximitySearch(graph).search("person:alice")
     returned = {r.doc_id for r in res}
     assert "quote:q1" not in returned and "topic:ai" not in returned
@@ -54,12 +55,12 @@ def test_proximity_skips_non_result_node_types(tmp_path):
 
 
 def test_proximity_unknown_entity_returns_empty(tmp_path):
-    graph = CorpusGraph.build(_write_chain_corpus(tmp_path))
+    graph = build_corpus_graph(_write_chain_corpus(tmp_path))
     assert KGProximitySearch(graph).search("person:nobody") == []
 
 
 def test_proximity_max_hops_bounds_reach(tmp_path):
-    graph = CorpusGraph.build(_write_chain_corpus(tmp_path))
+    graph = build_corpus_graph(_write_chain_corpus(tmp_path))
     # insight is 2 hops away; max_hops=1 cannot reach it.
     assert KGProximitySearch(graph, max_hops=1).search("person:alice") == []
 

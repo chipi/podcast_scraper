@@ -653,7 +653,7 @@ def test_a_search_judges_its_insight_hits_without_building_their_episodes_gi(
     conn.rollback()
 
 
-def _serve_from(conn: Connection, monkeypatch: pytest.MonkeyPatch) -> None:
+def _serve_from(conn: Connection, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     from podcast_scraper.db import engines
     from podcast_scraper.server import catalog_cache
 
