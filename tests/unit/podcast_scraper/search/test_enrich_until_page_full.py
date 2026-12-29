@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from podcast_scraper import read_hooks
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search import corpus_search
 
@@ -41,7 +42,7 @@ def patched(monkeypatch: pytest.MonkeyPatch) -> list[int]:
         return list(out.values())
 
     monkeypatch.setattr(corpus_search, "_enrich_hit", enrich)
-    monkeypatch.setattr(corpus_search.read_hooks, "lift_transcript_hits", lambda *a, **k: None)
+    monkeypatch.setattr(read_hooks, "lift_transcript_hits", lambda *a, **k: None)
     monkeypatch.setattr(corpus_search, "_attach_topic_cluster_metadata", lambda rows, root: None)
     monkeypatch.setattr(corpus_search, "_attach_storyline_metadata", drop_storylines)
     monkeypatch.setattr(corpus_search, "dedupe_kg_surface_rows", dedupe)

@@ -56,7 +56,6 @@ def _rows(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     monkeypatch.setattr(news_access, "_held", lambda root, read: _TOKENS["rows"])
     monkeypatch.setattr(news_access, "_holder", holder)
     monkeypatch.setattr(perf_cache, "corpus_mtime", lambda root: _TOKENS["corpus"])
-    monkeypatch.setattr(groupings_served, "_from_rows", lambda: True)
     monkeypatch.setattr(catalog_cache, "catalog_token", lambda: _TOKENS["catalog"])
     return holders
 

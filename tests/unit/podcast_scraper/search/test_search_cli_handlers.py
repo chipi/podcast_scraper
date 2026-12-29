@@ -66,10 +66,16 @@ def test_run_search_cli_without_the_corpus_url_says_which_variable(
 
     monkeypatch.delenv(ENV_CORPUS_RO_URL, raising=False)
     engines.reset_engines()
-    # The session patch imports the corpus into the test database first (tests._corpus_rows).
+    # The session patch imports the corpus into the test database first and opens its engines on
+    # any catalog read (tests._corpus_rows): this test reads with the real ones.
+    from podcast_scraper.server import catalog_cache
+    from tests._corpus_rows import _REAL
+
     real = getattr(corpus_search._enrich_lift_and_slice, "__wrapped__", None)
     if real is not None:
         monkeypatch.setattr(corpus_search, "_enrich_lift_and_slice", real)
+    for name, original in _REAL.items():
+        monkeypatch.setattr(catalog_cache, name, original)
     monkeypatch.setattr(
         corpus_search,
         "hybrid_candidates",

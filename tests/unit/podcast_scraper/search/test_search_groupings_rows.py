@@ -67,7 +67,7 @@ def served(
         "top_storylines_by_member_count",
         "storyline_episode_ids",
     ):
-        monkeypatch.setattr(corpus_search, name, _refuse)
+        monkeypatch.setattr(groupings, name, _refuse)
     perf_cache.clear()
     with use_extensions([_GROUPINGS]):
         yield tmp_path

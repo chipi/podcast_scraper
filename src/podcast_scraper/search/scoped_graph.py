@@ -1,7 +1,6 @@
 """Served from rows, the corpus graph over the items that name some entities (plan row 49, item 1).
 
-``get_corpus_graph`` builds every served item's KG and GI into one graph and holds it per process:
-on the prod snapshot 18 s after a 24 s GI read, 551,096 nodes and 3.2 GB. A question about one
+A graph of every served item's KG and GI is too large to hold per process. A question about one
 person, topic or show reads a few hundred of those items. :func:`scoped_corpus_graph` builds the
 graph of the served items naming the entities (``intents.scope_items``), newest first and at most
 ``max_items``, and builds it per call: nothing is held but the corpus-wide inputs below.
@@ -133,8 +132,8 @@ def host_facts_of(
 ) -> HostFacts:
     """:class:`HostFacts` of a corpus whose items' KG (read views, in catalog order) are ``kg``
     and whose GI speakers are ``speakers`` (id to name, ``intents.shown_quote_speakers``): the
-    people, episodes and shows of each KG, then each speaker's GI node, reconciled as
-    :meth:`CorpusGraph.build` reconciles the whole graph. ``kg`` is read once, as it comes."""
+    people, episodes and shows of each KG, then each speaker's GI node, reconciled over
+    the whole corpus. ``kg`` is read once, as it comes."""
     graph = _HostGraph(identity_map)
     for artifact in kg:
         graph._ingest(_host_view(artifact), "kg")
@@ -391,7 +390,7 @@ def host_facts(root: Path, *, viewer: Viewer = _VIEWER) -> HostFacts:
 
 def _scope_inputs(root: Path) -> Tuple[Dict[str, str], Any, Dict[str, Tuple[str, str]]]:
     """The corpus-wide inputs every graph build reads, per corpus token: the identity map, the
-    person display and the topic spellings (``get_corpus_graph`` reads the same three)."""
+    person display and the topic spellings."""
     from podcast_scraper import perf_cache
     from podcast_scraper.identity.display import person_display
     from podcast_scraper.search.corpus_graph import _topic_spellings_from_rows
@@ -470,9 +469,9 @@ def assemble(
     facts: Optional[HostFacts],
     visible_sources: Optional[FrozenSet[int]] = None,
 ) -> CorpusGraph:
-    """The graph of these items' KG then GI (read views), as :meth:`CorpusGraph.build` builds
-    it, with ``facts`` (the whole corpus's host reconciliation) in place of its own, a host's
-    demotion decided on ``visible_sources``, the shows its viewer may see."""
+    """The graph of these items' KG then GI (read views), with ``facts``
+    (the whole corpus's host reconciliation) in place of its own, a host's demotion decided on
+    ``visible_sources``, the shows its viewer may see."""
     graph = CorpusGraph(identity_map=identity_map, people=people)
     for artifact in kg:
         graph._ingest(artifact, "kg")
@@ -505,11 +504,10 @@ def scoped_corpus_graph(
     insights, sources and items named, and those its ``second_hop`` reaches), at most
     ``max_items`` of them, and whether more were left out. Served from rows only.
 
-    Built as :meth:`CorpusGraph.build` builds the whole graph, over those items of every
-    registered type (``entity_types``; the whole graph reads podcast KG only): each episode's KG in
+    Built over those items of every registered type (``entity_types``): each episode's KG in
     catalog order, then each other item's in scope order, then the GI (when a stage owns the GI
-    layer) in item id order, as Common's hook reads them, so a node is what the whole graph makes
-    of the same items.
+    layer) in item id order, as Common's hook reads them, so a node is what the
+    same items make of it.
     ``reconcile_hosts`` applies :func:`host_facts`, the whole corpus's reconciliation, in place of
     the graph's own. ``viewer`` decides which items are in scope (RFC-138) and which host facts
     apply: the public items' for a listener, every served item's for a viewer who sees review."""

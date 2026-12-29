@@ -7,6 +7,7 @@ visibility and supporting quotes read from it is tested over insight rows in
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -26,7 +27,11 @@ def test_the_gi_map_from_rows_is_every_served_item_with_gi(
 ) -> None:
     from tests._corpus_rows import corpus_rows_settled
 
-    files = corpus_search.cached_episode_gi_paths(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    # The episodes the fixture's GI files name, read here as the files' map once gave them.
+    files = {
+        json.loads(p.read_text(encoding="utf-8"))["episode_id"]
+        for p in APP_VALIDATION_CORPUS.rglob("*.gi.json")
+    }
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")

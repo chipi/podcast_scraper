@@ -25,15 +25,13 @@ from typing import (
     Tuple,
 )
 
-from podcast_scraper import perf_cache, read_hooks
+from podcast_scraper import perf_cache
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search.cli_handlers import (
     _enrich_hit,
     _hit_passes_cli_filters,
-    _metadata_relpath_by_scope_from_corpus,
     _parse_since,
     _quotes_for_insight,
-    merged_episode_gi_paths,
     with_supporting_quotes,
 )
 from podcast_scraper.search.episode_gi import (
@@ -48,10 +46,7 @@ from podcast_scraper.search.episode_gi import (
     topic_keys,
 )
 from podcast_scraper.search.groupings import (
-    load_theme_enrichment_map,
     STORYLINE_DOC_TYPE,
-    storyline_episode_ids,
-    top_storylines_by_member_count,
 )
 from podcast_scraper.search.hybrid_search import (
     _AUX_DOC_TYPES,
@@ -144,13 +139,9 @@ class CorpusSearchOutcome:
 
 
 def _attach_topic_cluster_metadata(rows: List[Dict[str, Any]], corpus_root: Path) -> None:
-    """Join ``topic_clusters.json`` into ``kg_topic`` metadata (query-time join); served from rows,
-    the published build's themes (:func:`_served_groupings`)."""
-    m = (
-        _served_groupings(corpus_root)[0]
-        if _from_rows()
-        else load_theme_enrichment_map(corpus_root)
-    )
+    """Join the published build's themes (:func:`_served_groupings`) into ``kg_topic`` metadata
+    (query-time join)."""
+    m = _served_groupings(corpus_root)[0]
     if not m:
         return
     for row in rows:
@@ -196,14 +187,7 @@ def _attach_storyline_metadata(
         return rows
     # The episodes a storyline draws on, so a listening-scoped caller can decide whether it is
     # "mine". A storyline has no single episode, so this union IS its only membership.
-    if _from_rows():
-        _, summaries, episodes_by_cluster = _served_groupings(corpus_root)
-    else:
-        summaries = {
-            str(s["id"]): s
-            for s in top_storylines_by_member_count(corpus_root, 10_000, min_members=1)
-        }
-        episodes_by_cluster = storyline_episode_ids(corpus_root)
+    _, summaries, episodes_by_cluster = _served_groupings(corpus_root)
     out: List[Dict[str, Any]] = []
     for row in rows:
         meta = row.get("metadata")
@@ -243,12 +227,6 @@ def _hide_review_members(rows: List[Dict[str, Any]], *, viewer: Viewer) -> List[
             meta["storyline_episode_ids"] = shown
         out.append(row)
     return out
-
-
-def _from_rows() -> bool:
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    return corpus_served_from_rows()
 
 
 #: ``(theme map by topic id, storyline summaries by id, storyline episode ids by id)``.
@@ -408,10 +386,6 @@ def _canonical_rows(natural_ids: List[str], *, viewer: Viewer) -> Dict[str, Dict
 
     with corpus_ro_engine().connect() as conn:
         return intents.canonical_of(conn, natural_ids, viewer=viewer)
-
-
-def _no_canonicals(_natural_ids: List[str]) -> Dict[str, Dict[str, Any]]:
-    return {}
 
 
 def _hit_insight_id(row: Dict[str, Any]) -> Optional[str]:
@@ -729,7 +703,7 @@ def _enrich_lift_and_slice(
     filtered: List[SearchResult],
     output_dir: Path,
     gi_cache: Mapping[str, Any],
-    rel_by_scope: Dict[str, str],
+    _unused_relpaths: Mapping[str, str],
     *,
     top_k: int,
     dedupe_kg_surfaces: bool,
@@ -740,10 +714,6 @@ def _enrich_lift_and_slice(
     from podcast_scraper.identity.display import person_display
 
     people = person_display(output_dir)
-    from_rows = _from_rows()
-    # Served from rows the catalog fills the hit's path and titles (:func:`_fill_from_catalog`);
-    # the metadata.json walk does not run.
-    title_cache: Optional[Dict[str, tuple[str, str]]] = None if from_rows else {}
     docs: Dict[str, Any] = {}
     canonicals_seen: Set[str] = set()
 
@@ -768,28 +738,19 @@ def _enrich_lift_and_slice(
             _enrich_hit(
                 h,
                 gi_cache if quotes else {},
-                metadata_relpath_by_scope=rel_by_scope,
-                corpus_root=None if from_rows else output_dir,
-                title_cache=title_cache,
                 people=people,
                 docs=docs if quotes else None,
             )
             for h in hits
         ]
-        if from_rows:
-            enriched = _fill_from_catalog(enriched, output_dir, viewer=viewer)
-        else:
-            enriched = _drop_in_review(enriched, viewer=viewer)
+        enriched = _fill_from_catalog(enriched, output_dir, viewer=viewer)
         # Before the lift, so a lifted hit is lifted from the text it serves.
         enriched = _hydrate_quote_hits(
             _hydrate_transcript_hits(enriched, viewer=viewer, query=query), viewer=viewer
         )
         if lift:
             _lift_transcript_hits(enriched, visible, viewer=viewer)
-        # Canonical insights are rows: served from files no insight has one.
-        enriched = _group_by_canonical(
-            enriched, canonicals_seen, None if from_rows else _no_canonicals, viewer=viewer
-        )
+        enriched = _group_by_canonical(enriched, canonicals_seen, viewer=viewer)
         if dedupe_kg_surfaces:
             enriched = dedupe_kg_surface_rows(enriched)
         _attach_topic_cluster_metadata(enriched, output_dir)
@@ -809,12 +770,7 @@ def _enrich_lift_and_slice(
         # The lift's visibility check builds each lifted hit's episode GI, and nothing before the
         # cut reads ``lifted``: lift the page, not the 47-67 hits behind it (#2759's review).
         _lift_transcript_hits(whole, visible, viewer=viewer)
-        _group_by_canonical(
-            [r for r in whole if "lifted" in r],
-            set(),
-            None if from_rows else _no_canonicals,
-            viewer=viewer,
-        )
+        _group_by_canonical([r for r in whole if "lifted" in r], set(), viewer=viewer)
         if rows_gi is not None:
             rows_gi.prefetch(insight_episodes(r["metadata"] for r in whole))
             for row in whole:
@@ -942,11 +898,7 @@ def _insight_scopes_from_gi(
 def _speaker_id_map(output_dir: Path) -> Dict[str, str]:
     """Each joined person's written id to its canonical's, for the speaker scopes: served from rows
     the rows' joins (``kg_index.served_entity_id_map``, cached on the catalog token, one map object
-    per token), else the identity hook's (``read_hooks.entity_id_map``)."""
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    if not corpus_served_from_rows():
-        return read_hooks.entity_id_map(output_dir)
+    per token)."""
     from podcast_scraper.server import catalog_cache, kg_index
 
     id_map: Dict[str, str] = perf_cache.get_or_compute(
@@ -1292,31 +1244,9 @@ def run_corpus_search(
 
 
 def cached_episode_gi_paths(output_dir: Path, *, viewer: Viewer) -> Mapping[str, Any]:
-    """:func:`merged_episode_gi_paths`, cached per corpus generation (``corpus_mtime``); served from
-    rows, :func:`~podcast_scraper.search.episode_gi.rows_episode_gi` (each episode's GI built from
-    rows, cached on the catalog token).
-
-    Every search read these two maps by walking the WHOLE corpus (``discover_metadata_files``
-    plus one JSON read per episode) -- twice per request, and most of a search's time: on prod
-    2026-10-06 a search took ~4 s with them and ~0.4 s once they were cached. Worse, a directory
-    walk hands the GIL back and forth on every filesystem call, so beside a CPU-bound thread (the
-    cache warmer's entity-id map after a restart) each handoff waits out the switch interval:
-    the same search took 186-195 s until the warmer finished, and the player post-deploy smoke
-    failed on 504s. Read-only maps; callers only ``.get`` from them.
-    """
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    if corpus_served_from_rows():
-        return rows_episode_gi(viewer=viewer)
-    root = Path(output_dir)
-    paths: Dict[str, Path] = perf_cache.get_or_compute(
-        "search_episode_gi_paths",
-        str(root.resolve()),
-        perf_cache.corpus_mtime(root),
-        lambda: merged_episode_gi_paths(output_dir),
-        stale_ok=True,
-    )
-    return paths
+    """:func:`~podcast_scraper.search.episode_gi.rows_episode_gi`: each episode's GI built from
+    rows, cached on the catalog token. Read-only; callers only ``.get`` from it."""
+    return rows_episode_gi(viewer=viewer)
 
 
 def _catalog_by_item(output_dir: Path, *, viewer: Viewer) -> Dict[int, Any]:
@@ -1420,42 +1350,6 @@ def _not_public_episodes() -> frozenset[str]:
     return found
 
 
-def _drop_in_review(rows: List[Dict[str, Any]], *, viewer: Viewer) -> List[Dict[str, Any]]:
-    """Served from files, the hits of a show in review, whatever their type, for a viewer who does
-    not see review, counted as ``in_review``: the index is built over every audience (RFC-138), and
-    :func:`_fill_from_catalog`, which drops them served from rows, does not run. Before this, only
-    transcript hits were dropped here (by their ``search_chunks`` row), so a review episode's title,
-    description, summary and KG hits reached a listener."""
-    if viewer.sees_review or not any(
-        isinstance(m := r.get("metadata"), dict) and m.get("episode_id") for r in rows
-    ):
-        return rows
-    hidden = _not_public_episodes()
-    kept = [
-        r
-        for r in rows
-        if not (
-            isinstance(m := r.get("metadata"), dict) and str(m.get("episode_id") or "") in hidden
-        )
-    ]
-    HYDRATION_DROPS["in_review"] += len(rows) - len(kept)
-    return kept
-
-
-def cached_metadata_relpath_by_scope(output_dir: Path) -> Dict[str, str]:
-    """:func:`_metadata_relpath_by_scope_from_corpus`, cached the same way, for the same reason
-    (see :func:`cached_episode_gi_paths`)."""
-    root = Path(output_dir)
-    relpaths: Dict[str, str] = perf_cache.get_or_compute(
-        "search_metadata_relpath_by_scope",
-        str(root.resolve()),
-        perf_cache.corpus_mtime(root),
-        lambda: _metadata_relpath_by_scope_from_corpus(output_dir),
-        stale_ok=True,
-    )
-    return relpaths
-
-
 def _filter_and_enrich(
     hits: Sequence[SearchResult],
     output_dir: Path,
@@ -1502,7 +1396,6 @@ def _filter_and_enrich(
                 for h in hits
                 if h.metadata.get("doc_type") == "insight"
             )
-    rel_by_scope = {} if _from_rows() else cached_metadata_relpath_by_scope(output_dir)
     id_map = _speaker_id_map(output_dir)
     filtered: List[SearchResult] = []
     for h in hits:
@@ -1539,7 +1432,7 @@ def _filter_and_enrich(
         filtered,
         output_dir,
         gi_cache,
-        rel_by_scope,
+        {},
         top_k=top_k,
         dedupe_kg_surfaces=dedupe_kg_surfaces,
         visible=visible,

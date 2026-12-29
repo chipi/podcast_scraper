@@ -24,12 +24,6 @@ DEFAULT_MIN_STORYLINE_MEMBERS = 4
 _Clusters = Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]
 
 
-def _from_rows() -> bool:
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    return corpus_served_from_rows()
-
-
 def _clusters() -> _Clusters:
     """The published build's themes and storylines (``intents.clusters_of_kind``), cached on the
     catalog token; none while no installed extension provides groupings, as from files."""
@@ -99,22 +93,16 @@ def _cached_by_topic(kind: int, id_key: str, label_key: str, size_key: str) -> D
 
 def theme_map_by_topic(corpus_root: Path) -> Dict[str, Dict[str, Any]]:
     """``topic_id -> {cluster_id, cluster_label, cluster_size}``."""
-    if not _from_rows():
-        return groupings.theme_map_by_topic(corpus_root)
     return _cached_by_topic(0, "cluster_id", "cluster_label", "cluster_size")
 
 
 def theme_siblings_by_topic(corpus_root: Path, topic_id: str) -> List[Dict[str, str]]:
     """The other topics in *topic_id*'s theme, ``{id, label}``."""
-    if not _from_rows():
-        return groupings.theme_siblings_by_topic(corpus_root, topic_id)
     return _siblings(_clusters()[0], topic_id)
 
 
 def top_themes_by_member_count(corpus_root: Path, top_n: int = 12) -> List[Dict[str, Any]]:
     """The largest themes, ``{id, label, size}``, size descending."""
-    if not _from_rows():
-        return groupings.top_themes_by_member_count(corpus_root, top_n)
     out = [
         {"id": c["natural_id"], "label": c["label"], "size": c["member_count"]}
         for c in _clusters()[0]
@@ -125,15 +113,11 @@ def top_themes_by_member_count(corpus_root: Path, top_n: int = 12) -> List[Dict[
 
 def storyline_map_by_topic(corpus_root: Path) -> Dict[str, Dict[str, Any]]:
     """``topic_id -> {storyline_id, storyline_label, storyline_size}``."""
-    if not _from_rows():
-        return groupings.storyline_map_by_topic(corpus_root)
     return _cached_by_topic(1, "storyline_id", "storyline_label", "storyline_size")
 
 
 def storyline_siblings_by_topic(corpus_root: Path, topic_id: str) -> List[Dict[str, str]]:
     """The other topics in *topic_id*'s storyline, ``{id, label}``."""
-    if not _from_rows():
-        return groupings.storyline_siblings_by_topic(corpus_root, topic_id)
     return _siblings(_clusters()[1], topic_id)
 
 
@@ -142,8 +126,6 @@ def top_storylines_by_member_count(
 ) -> List[Dict[str, Any]]:
     """The largest storylines, ``{id, label, size, anchor_topic_id}``: at least ``min_members``,
     quiet ones after the active ones, size descending."""
-    if not _from_rows():
-        return groupings.top_storylines_by_member_count(corpus_root, top_n, min_members=min_members)
     quiet = {c["natural_id"] for c in _clusters()[1] if c.get("state") == "quiet"}
     out = [s for c in _clusters()[1] if (s := groupings_rows.storyline_summary(c))]
     if min_members > 1:
@@ -154,8 +136,6 @@ def top_storylines_by_member_count(
 
 def storyline_member_lift(corpus_root: Path) -> Dict[str, Dict[str, float]]:
     """``storyline_id -> {topic_id: lift}``, for the members that have a lift."""
-    if not _from_rows():
-        return groupings.storyline_member_lift(corpus_root)
     out: Dict[str, Dict[str, float]] = {}
     for c in _clusters()[1]:
         per = {
@@ -170,8 +150,6 @@ def storyline_member_lift(corpus_root: Path) -> Dict[str, Dict[str, float]]:
 
 def storyline_lifecycle(corpus_root: Path) -> Dict[str, Dict[str, Any]]:
     """``storyline_id -> {aliases, state, last_active_at}``, the date as ``YYYY-MM-DD`` (UTC)."""
-    if not _from_rows():
-        return groupings.storyline_lifecycle(corpus_root)
     from datetime import timezone
 
     out: Dict[str, Dict[str, Any]] = {}
@@ -189,8 +167,6 @@ def storyline_lifecycle(corpus_root: Path) -> Dict[str, Dict[str, Any]]:
 
 def storyline_anchors(corpus_root: Path) -> Dict[str, str]:
     """``storyline_id -> anchor topic id`` (:func:`groupings_rows.storyline_anchor`)."""
-    if not _from_rows():
-        return groupings.storyline_anchors(corpus_root)
     return {
         c["natural_id"]: anchor
         for c in _clusters()[1]

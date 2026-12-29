@@ -20,7 +20,7 @@ from podcast_scraper.db.importers.corpus_items import import_corpus
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.publishers import load_registry
-from podcast_scraper.search import cli_handlers, corpus_search, news_index
+from podcast_scraper.search import cli_handlers, news_index
 from podcast_scraper.search.backends import lancedb_backend
 from podcast_scraper.server.routes import search as search_route
 from tests._corpus_rows import corpus_rows_settled
@@ -60,7 +60,7 @@ def test_a_news_hit_carries_its_item_from_rows_and_no_metadata_path(
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     monkeypatch.setattr(engines, "corpus_ro_engine", lambda: None)
     monkeypatch.setattr(engines, "read_connection", hold)
-    monkeypatch.setattr(corpus_search, "_metadata_relpath_by_scope_from_corpus", _refuse)
+    monkeypatch.setattr(cli_handlers, "_metadata_relpath_by_scope_from_corpus", _refuse)
     monkeypatch.setattr(cli_handlers, "_backfill_display_titles_from_corpus", _refuse)
     monkeypatch.setattr(lancedb_backend, "LanceDBBackend", _NoIndexMeta)
     from podcast_scraper.server import catalog_cache, news_access

@@ -1,4 +1,4 @@
-"""``_attach_storyline_metadata`` builds the storyline summaries only when a hit needs them."""
+"""``_attach_storyline_metadata`` reads the storyline groupings only when a hit needs them."""
 
 from pathlib import Path
 from typing import Any
@@ -20,16 +20,11 @@ EPISODES = {"thc:a": {"e2", "e1"}, "thc:b": {"e3"}}
 def calls(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     seen: list[str] = []
 
-    def summaries(root: Path, limit: int, min_members: int = 1) -> list[dict[str, Any]]:
-        seen.append("summaries")
-        return [dict(s) for s in SUMMARIES]
+    def groupings(root: Path) -> tuple[Any, Any, Any]:
+        seen.append("groupings")
+        return {}, {s["id"]: dict(s) for s in SUMMARIES}, EPISODES
 
-    def episodes(root: Path) -> dict[str, set[str]]:
-        seen.append("episodes")
-        return EPISODES
-
-    monkeypatch.setattr(corpus_search, "top_storylines_by_member_count", summaries)
-    monkeypatch.setattr(corpus_search, "storyline_episode_ids", episodes)
+    monkeypatch.setattr(corpus_search, "_served_groupings", groupings)
     return seen
 
 
@@ -63,7 +58,7 @@ def test_storyline_hits_are_joined_and_orphans_dropped(calls: list[str]) -> None
     }
     assert out[2]["metadata"]["storyline_episode_ids"] == ["e1", "e2"]
     assert out[2]["metadata"]["storyline_label"] == "Alpha"
-    assert calls == ["summaries", "episodes"]
+    assert calls == ["groupings"]
 
 
 def test_a_storyline_names_no_episode_in_review_to_the_public(

@@ -21,7 +21,7 @@ from podcast_scraper.db.settings import (
     ENV_SERVED_FROM_ROWS,
 )
 from podcast_scraper.search.corpus_search import CorpusSearchOutcome
-from podcast_scraper.search.query_log import append_query_event, query_log_path
+from podcast_scraper.search.query_log import append_query_event
 from podcast_scraper.server.app import create_app
 from tests._database import worker_database_url
 
@@ -65,7 +65,7 @@ def test_a_search_is_a_row_and_the_activity_counts_it(
     assert len(stored) == 1
     assert set(stored[0]) == {"query_id", "at", "query_type"}
     assert "secret" not in str(dict(stored[0]))
-    assert not missing.exists() and not query_log_path(missing).exists()
+    assert not missing.exists()
 
     body = TestClient(create_app(None, static_dir=False)).get(
         "/api/corpus/query-activity", params={"days": 1}

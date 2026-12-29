@@ -537,10 +537,6 @@ ALLOWED_BY_CATEGORY: Dict[str, Dict[Tuple[str, str], str]] = {
         ("search/interest_index.py", "write_interest_index"): (
             "writes `<search_dir>/<INTEREST_INDEX_FILE>` through a `.<name>.<pid>.tmp`."
         ),
-        ("search/query_log.py", "_rotate_if_oversized"): (
-            "renames the query log to `<name>.1` (_backup_path); the log is "
-            "`query_log_path(corpus_dir)`."
-        ),
         ("search/reindex.py", "run_index_in_subprocess"): (
             "json.dump into a `tempfile.NamedTemporaryFile` (`*.reindex-cfg.json`, "
             "`*.reindex-delta.json`); the paths are the OS's temp names."

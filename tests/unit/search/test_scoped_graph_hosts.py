@@ -22,6 +22,7 @@ from podcast_scraper.kg.as_v3 import kg_as_v3
 from podcast_scraper.search import relational_queries as rq
 from podcast_scraper.search.corpus_graph import CorpusGraph
 from podcast_scraper.search.scoped_graph import assemble, host_facts_of, HostFacts
+from tests._corpus_graph import build_corpus_graph
 from tests.integration.search.test_host_reconciliation_repro import _kg, _kg_with_noise_host
 
 pytestmark = pytest.mark.unit
@@ -48,7 +49,7 @@ def _files() -> Dict[str, Dict[str, Any]]:
 def _whole(tmp_path: Path) -> CorpusGraph:
     for name, doc in _files().items():
         (tmp_path / f"{name}.kg.json").write_text(json.dumps(doc))
-    return CorpusGraph.build(tmp_path, derive_speaker_links=True, reconcile_hosts=True)
+    return build_corpus_graph(tmp_path, derive_speaker_links=True, reconcile_hosts=True)
 
 
 def _facts() -> HostFacts:
@@ -155,7 +156,7 @@ def test_a_voice_the_show_cannot_name_carries_the_whole_shows_note_in_a_scope_of
     }
     for name, doc in docs.items():
         (tmp_path / f"{name}.kg.json").write_text(json.dumps(doc))
-    whole = CorpusGraph.build(tmp_path, derive_speaker_links=True, reconcile_hosts=True)
+    whole = build_corpus_graph(tmp_path, derive_speaker_links=True, reconcile_hosts=True)
     facts = host_facts_of([kg_as_v3(d) for d in docs.values()], {}, None)
     assert facts.notes and not facts.merges
 
