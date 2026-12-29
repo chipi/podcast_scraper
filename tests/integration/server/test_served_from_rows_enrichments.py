@@ -9,6 +9,7 @@ same instant).
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict
@@ -50,7 +51,7 @@ def _served(monkeypatch: pytest.MonkeyPatch, rows: bool, root: Path) -> Dict[str
     else:
         monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     client = TestClient(create_app(root, static_dir=False), raise_server_exceptions=False)
-    with corpus_rows_settled() if rows else _nothing():
+    with corpus_rows_settled():
         got: Dict[str, Any] = {
             e: client.get(f"/api/corpus/enrichments/{e}", params={"path": str(root)})
             for e in ENRICHERS
@@ -63,19 +64,46 @@ def _served(monkeypatch: pytest.MonkeyPatch, rows: bool, root: Path) -> Dict[str
     return got
 
 
-class _nothing:
-    def __enter__(self) -> None:
-        return None
+class _File:
+    """What a route answered, as the fixture's own file holds it (read straight from the json)."""
 
-    def __exit__(self, *_: Any) -> None:
-        return None
+    status_code = 200
+
+    def __init__(self, body: Any) -> None:
+        self._body = body
+
+    def json(self) -> Any:
+        return self._body
+
+
+def _files(root: Path) -> Dict[str, Any]:
+    """The oracle: the fixture's envelope files, never through a route or a reader of ours."""
+    from podcast_scraper.server.routes.corpus_enrichments import _enricher_ids_from_summary
+
+    def load(name: str) -> Any:
+        return json.loads((root / "enrichments" / f"{name}.json").read_text(encoding="utf-8"))
+
+    got: Dict[str, Any] = {e: _File(load(e)) for e in [*ENRICHERS, STORYLINES]}
+    latest = _enricher_ids_from_summary(load("run_summary"))
+    got["list"] = _File(
+        {
+            "enrichments": [
+                {"enricher_id": e, "produced_by_latest_run": e in latest}
+                for e in [*ENRICHERS, STORYLINES]
+            ]
+        }
+    )
+    got["signals"] = {
+        e: got[e].json()["data"] for e in ENRICHERS if got[e].json()["status"] == "ok"
+    }
+    return got
 
 
 def test_the_envelopes_served_from_rows_are_the_files_with_the_corpus_dir_absent(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     missing = tmp_path / "no-corpus-here"
-    files = _served(monkeypatch, False, APP_VALIDATION_CORPUS)
+    files = _files(APP_VALIDATION_CORPUS)
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     rows = _served(monkeypatch, True, missing)
     assert not missing.exists()
