@@ -1077,14 +1077,15 @@ def publish_groupings_payload(
     wait_s: float = 600.0,
     poll_s: float = 1.0,
     allow_empty_kinds: frozenset[str] = frozenset(),
-) -> Optional[int]:
+) -> GroupingsWritten:
     """Publish a clustering step's payload over rows, outside an enricher (Common's index stage
     with themes and insight clusters): ``corpus`` shared and ``build:groupings`` exclusive under
     ``holder``, one transaction, the kinds it does not hold carried over. A lease held elsewhere
     is waited for, every ``poll_s``, up to ``wait_s``, then :class:`leases.LeaseRefused` is
     raised. A document emptying a published kind raises :class:`EmptiedKind` (see
-    :func:`publish_groupings`), the published build kept. Returns the published build's id, or
-    ``None`` when the payload held no document."""
+    :func:`publish_groupings`), the published build kept. Returns what
+    :func:`publish_groupings` wrote: the published build's id (``None`` when the payload held no
+    document) and what it refused, which a caller counts (Common's db_sync, ``OUTCOMES``)."""
     import time
 
     from podcast_scraper.db import leases
@@ -1110,4 +1111,4 @@ def publish_groupings_payload(
             )
     finally:
         leases.release(engine, holder)
-    return written.build_id
+    return written

@@ -1092,7 +1092,7 @@ def test_the_groupings_entry_point_waits_for_a_held_lease_then_publishes_carryin
     stage.join(timeout=30)
     assert not stage.is_alive()
     after = _theme_labels(conn)[0]
-    assert got == [after] and after != before
+    assert [w.build_id for w in got] == [after] and after != before
     carried = ("storyline", "super_theme")
     assert _kinds(conn, after, carried) == _kinds(conn, before, carried)
     assert label in [g[3] for g in _kinds(conn, after, ("theme", "insight"))["groups"]]
@@ -1102,6 +1102,34 @@ def test_the_groupings_entry_point_waits_for_a_held_lease_then_publishes_carryin
         publish_groupings_payload(engine, groupings, "index-stage", wait_s=0.3, poll_s=0.1)
     leases.release(engine, "another-publish")
     engine.dispose()
+
+
+def test_the_groupings_entry_point_returns_what_it_refused_with_the_build(
+    pipeline_db: None,  # noqa: F811
+    url: str,  # noqa: F811
+    conn: Connection,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Common's db_sync counts ``OUTCOMES["refused"]`` from what the publish returns (Common's
+    test_groupings_db_sync, files-era port): the fixture's themes hold a member ``topic:nowhere``
+    the corpus has no row for, refused by name in each publish, and the build is still
+    published."""
+    from podcast_scraper.db.importers.corpus_groupings import publish_groupings_payload
+
+    _every_kind_published(url, tmp_path, monkeypatch)
+    groupings, _label = _payload(tmp_path, (_THEMES,))
+    engine = create_engine(normalize_url(url))
+    try:
+        first = publish_groupings_payload(engine, groupings, "index-stage")
+        second = publish_groupings_payload(engine, groupings, "index-stage")
+    finally:
+        engine.dispose()
+    assert second.build_id == _theme_labels(conn)[0] != first.build_id
+    for written in (first, second):
+        assert [r for r in written.refused if "topic:nowhere" in r[1]] == [
+            (_THEMES, "1 members name a topic the corpus has no row for, e.g. topic:nowhere")
+        ]
 
 
 @pytest.mark.parametrize("allowed", [False, True], ids=["refused", "allowed"])
@@ -1134,7 +1162,7 @@ def test_an_empty_theme_document_never_empties_the_published_themes_unless_allow
             return
         after = publish_groupings_payload(
             engine, empty, "index-stage", allow_empty_kinds=frozenset({"theme"})
-        )
+        ).build_id
         assert after != before[0] and _theme_labels(conn) == (after, [])
         carried = ("storyline", "super_theme", "insight")
         assert _kinds(conn, after, carried) == _kinds(conn, before[0], carried)
