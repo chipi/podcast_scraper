@@ -79,6 +79,7 @@ watch(
           <span class="block text-sm text-surface-foreground">{{ item.episode_title }}</span>
           <span class="block text-[11px] text-muted">
             {{ item.publish_date ?? 'No date' }}
+            <template v-if="item.feed_display_title"> · {{ item.feed_display_title }}</template>
             <template v-if="!item.has_kg"> · no KG</template>
           </span>
         </button>

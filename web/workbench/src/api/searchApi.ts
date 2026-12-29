@@ -45,7 +45,7 @@ export interface WrittenItem {
   source_id?: string | null
   published_at?: string | null
   language?: string | null
-  attributed_to?: { name?: string | null; [key: string]: unknown } | null
+  attributed_to?: { entity_id: string; label: string; type: string } | null
 }
 
 export interface SearchHit {

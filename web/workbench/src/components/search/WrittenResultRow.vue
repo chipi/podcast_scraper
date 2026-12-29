@@ -37,7 +37,7 @@ function open(): void {
     <p class="mt-0.5 text-[11px] text-muted" data-testid="search-written-meta">
       {{ itemKindLabel(item.content_type) }}
       <template v-if="item.published_at"> · {{ item.published_at.slice(0, 10) }}</template>
-      <template v-if="item.attributed_to?.name"> · {{ item.attributed_to.name }}</template>
+      <template v-if="item.attributed_to"> · {{ item.attributed_to.label }}</template>
     </p>
   </div>
 </template>

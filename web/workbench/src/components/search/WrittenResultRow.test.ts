@@ -28,6 +28,12 @@ describe('WrittenResultRow', () => {
     })
   })
 
+  it('names who the text is attributed to', () => {
+    const attributed_to = { entity_id: 'org:initech', label: 'Initech', type: 'org' }
+    const w = mount(WrittenResultRow, { props: { item: { ...item, attributed_to } } })
+    expect(w.get('[data-testid="search-written-meta"]').text()).toContain('Initech')
+  })
+
   it('has nothing to open for a type Studio does not list', () => {
     const w = mount(WrittenResultRow, { props: { item: { ...item, metadata_relative_path: null } } })
     expect(w.find('[data-testid="search-written-open"]').exists()).toBe(false)
