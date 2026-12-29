@@ -486,17 +486,14 @@ def corpus_rows_fixture() -> Iterator[None]:
 
     _LOADED.update(root=None, stamp=None, token=None)
 
-    # The token moves on every import (the corpus revision is never reset), so a former test's
-    # entry for the same root no longer reads as current; clearing still keeps its rows from being
-    # held by this test when the token is not read (a held or stale_ok read). The news tokens'
-    # holds are dropped too, so no block memo of a former test's token is reused.
-    for namespace in _NAMESPACES:
-        perf_cache.clear(namespace)
+    # Every cache namespace, not only the four an import clears: the news and groupings caches are
+    # keyed by the root, and a fixture corpus is one path for every test of a file, so a former
+    # test's entry would answer this test's request. The news tokens' holds go too.
+    perf_cache.clear()
     news_access._HOLDS.clear()
     yield
     _LOADED.update(root=None, stamp=None, token=None)
-    for namespace in _NAMESPACES:
-        perf_cache.clear(namespace)
+    perf_cache.clear()
     news_access._HOLDS.clear()
 
 
