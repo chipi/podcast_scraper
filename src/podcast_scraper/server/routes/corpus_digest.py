@@ -10,14 +10,12 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from podcast_scraper import perf_cache
-from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.graph_id_utils import topic_node_id
 from podcast_scraper.search.corpus_search import run_corpus_search
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.cil_digest_topics import (
     cil_digest_topics_for_rows,
-    load_topic_cluster_index,
 )
 from podcast_scraper.server.corpus_catalog import (
     CatalogEpisodeRow,
@@ -63,8 +61,8 @@ _MAX_HITS_PER_TOPIC = 8
 
 # Central perf_cache namespaces (see podcast_scraper.perf_cache):
 #  * digest_bands — the expensive topic-band searches (one hybrid LanceDB search
-#    per configured topic; changes on REINDEX, and served from rows on a catalog
-#    change too: :func:`_bands_token`).
+#    per configured topic; changes on REINDEX and on a catalog
+#    change: :func:`_bands_token`).
 #  * the catalog rows come from the shared last-run catalog cache
 #    (``catalog_cache.cached_catalog_last_run``, corpus-mtime token): one copy for
 #    every route, not a second one here.
@@ -73,12 +71,10 @@ _TOKEN_BITS = (1 << 52) - 1
 
 
 def _bands_token(lance_dir: Path) -> float:
-    """The bands' cache token: the index's mtime, and served from rows the catalog's token too.
+    """The bands' cache token: the index's mtime and the catalog's token.
     An unpublish moves the corpus revision, not the index (RFC-138): on the mtime alone the
     public's bands kept the unpublished show's hits until the next index build."""
     lance = perf_cache.lance_mtime(lance_dir)
-    if not corpus_served_from_rows():
-        return lance
     return float(hash((lance, catalog_cache.catalog_token())) & _TOKEN_BITS)
 
 
@@ -120,7 +116,7 @@ def _linkable_topic_id(
         return ""
     from podcast_scraper.server.routes.corpus_library import node_episodes
 
-    _canon, rows, _truncated, _total = node_episodes(root, anchor, graph_topic_id, 1, viewer=viewer)
+    _canon, rows, _truncated, _total = node_episodes(root, graph_topic_id, 1, viewer=viewer)
     return graph_topic_id if rows else ""
 
 
@@ -293,12 +289,7 @@ def corpus_digest(
     titles_by_feed = feed_display_title_by_feed_id(catalog)
     rss_by_feed = feed_rss_url_by_feed_id(catalog)
     desc_by_feed = feed_description_by_feed_id(catalog)
-    cluster_index = None if compact else load_topic_cluster_index(root)
-    pills_by_row = (
-        cil_digest_topics_for_rows(root, picked, cluster_index)
-        if cluster_index is not None
-        else [[] for _ in picked]
-    )
+    pills_by_row = [[] for _ in picked] if compact else cil_digest_topics_for_rows(picked)
     row_models: list[CorpusDigestRow] = []
     for r, pills in zip(picked, pills_by_row):
         cil_payload: list[dict[str, Any]] = [p.model_dump() for p in pills]

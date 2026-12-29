@@ -479,9 +479,6 @@ def _window_rollup(corpus: Path, window: str, enricher_id: str | None) -> dict[s
     """Per-enricher totals of the ``enricher.completed`` events newer than ``window``."""
     from datetime import datetime, timedelta, timezone
 
-    from podcast_scraper.db.settings import corpus_served_from_rows
-    from podcast_scraper.enrichment.events import EVENT_ENRICHER_COMPLETED
-
     cutoff = datetime.now(timezone.utc) - timedelta(seconds=_window_seconds(window))
     acc: dict[str, dict[str, Any]] = {}
 
@@ -499,40 +496,17 @@ def _window_rollup(corpus: Path, window: str, enricher_id: str | None) -> dict[s
         row["records_written"] += int(completed.get("records_written") or 0)
         row["retries"] += int(completed.get("retries") or 0)
 
-    if corpus_served_from_rows():
-        # Each run's per-enricher outcome, timed by the run's end rather than each enricher's.
-        from podcast_scraper.db.engines import corpus_ro_engine, read_connection
-        from podcast_scraper.db.intents import enrichment_runs_since
+    # Each run's per-enricher outcome, timed by the run's end rather than each enricher's.
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.intents import enrichment_runs_since
 
-        with read_connection(corpus_ro_engine()) as conn:
-            runs = enrichment_runs_since(conn, cutoff)
-        for run in runs:
-            per = (run["summary"] or {}).get("per_enricher")
-            for eid, completed in (per if isinstance(per, dict) else {}).items():
-                if isinstance(completed, Mapping):
-                    _add(eid, completed)
-    else:
-        path = corpus / "enrichments" / "run.jsonl"
-        try:
-            fh = path.open(encoding="utf-8")
-        except OSError:
-            return {}
-        with fh:
-            for line in fh:
-                try:
-                    ev = json.loads(line)
-                except ValueError:
-                    continue
-                if not isinstance(ev, dict) or ev.get("event_type") != EVENT_ENRICHER_COMPLETED:
-                    continue
-                try:
-                    ts = datetime.fromisoformat(str(ev.get("ts")).replace("Z", "+00:00"))
-                except ValueError:
-                    continue
-                if ts.tzinfo is None:
-                    ts = ts.replace(tzinfo=timezone.utc)
-                if ts >= cutoff:
-                    _add(ev.get("enricher_id"), ev)
+    with read_connection(corpus_ro_engine()) as conn:
+        runs = enrichment_runs_since(conn, cutoff)
+    for run in runs:
+        per = (run["summary"] or {}).get("per_enricher")
+        for eid, completed in (per if isinstance(per, dict) else {}).items():
+            if isinstance(completed, Mapping):
+                _add(eid, completed)
     out: dict[str, Any] = {}
     for eid, row in acc.items():
         durations = row.pop("duration_ms")

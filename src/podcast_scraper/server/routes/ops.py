@@ -12,7 +12,7 @@ from __future__ import annotations
 import os
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -218,28 +218,14 @@ def ops_gateway_auth() -> dict:
     }
 
 
-def _corpus_root(request: Request) -> Path:
-    root = getattr(request.app.state, "output_dir", None)
-    if root is None:
-        raise HTTPException(status_code=400, detail="No corpus configured on this server.")
-    return Path(str(root))
+# The corpus reads below replace inspect-prod-corpus.yml's measurements (#1688): reading prod
+# state must not cost an approval click, a browser, and ~40s of runner start. All are
+# side-effect-free GETs.
 
 
-# The three corpus reads below replace inspect-prod-corpus.yml's measurements (#1688): reading
-# prod state must not cost an approval click, a browser, and ~40s of runner start. All are
-# side-effect-free GETs — notably `preprocessing` returns the worklist AS JSON, where the
-# workflow's write_worklist=true wrote a file INTO the corpus during a "read-only" audit and
-# killed a backup mid-window ('tar: file changed as we read it', 2026-08-18). Sync `def`s:
-# blocking filesystem walks belong in Starlette's threadpool, not on the event loop.
-
-
-def _unavailable_from_rows(what: str) -> Optional[dict]:
-    """Served from rows, a files-only audit's answer: ``UNAVAILABLE`` with ``"source": "rows"``
-    (database, 2026-11-30), rather than a verdict from a directory that is not the corpus."""
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    if not corpus_served_from_rows():
-        return None
+def _unavailable_from_rows(what: str) -> dict:
+    """A files-only audit's answer: ``UNAVAILABLE`` with ``"source": "rows"`` (database,
+    2026-11-30), rather than a verdict from a directory that is not the corpus."""
     return {
         "verdict": "UNAVAILABLE",
         "source": "rows",
@@ -249,68 +235,16 @@ def _unavailable_from_rows(what: str) -> Optional[dict]:
 
 @router.get("/ops/corpus/integrity")
 def ops_corpus_integrity(request: Request) -> dict:
-    """GI integrity for every corpus-member episode — counts, defect lists, verdict. Served from
-    rows, ``UNAVAILABLE`` (:func:`_unavailable_from_rows`)."""
-    from podcast_scraper import read_hooks
-
-    unavailable = _unavailable_from_rows("GI integrity")
-    if unavailable is not None:
-        return unavailable
-    a = read_hooks.gi_integrity(_corpus_root(request))
-    if a is None:
-        raise HTTPException(status_code=404, detail="no GI stage is installed")
-    defects = (
-        len(a["legacy_placeholders"])
-        + len(a["episodes_without_gi_block"])
-        + len(a["missing_artifact"])
-        + len(a["unreadable_artifact"])
-        + len(a["empty_artifacts"])
-        + len(a["unreadable_metadata"])
-    )
-    return {
-        "metadata_scanned": a["metadata_scanned"],
-        "membership_rule_applied": a["membership_rule_applied"],
-        "healthy_gi": len(a["healthy"]),
-        "legacy_placeholders": len(a["legacy_placeholders"]),
-        "no_gi_block": len(a["episodes_without_gi_block"]),
-        "missing_artifact": a["missing_artifact"],
-        "unreadable_artifact": a["unreadable_artifact"],
-        "unreadable_metadata": a["unreadable_metadata"],
-        "empty_artifacts": a["empty_artifacts"],
-        "undeclared_artifact": len(a["undeclared_artifact"]),
-        "verdict": "PASS" if defects == 0 else "FAIL",
-    }
+    """GI integrity: ``UNAVAILABLE`` (:func:`_unavailable_from_rows`), the corpus has no files to
+    audit."""
+    return _unavailable_from_rows("GI integrity")
 
 
 @router.get("/ops/corpus/preprocessing")
 def ops_corpus_preprocessing(request: Request) -> dict:
-    """Preprocessing damage assessment; the repair worklist is returned AS JSON, never written.
-    Served from rows, ``UNAVAILABLE`` (:func:`_unavailable_from_rows`)."""
-    from podcast_scraper.preprocessing.audit import assess_preprocessing, damaged_episode_ids
-
-    unavailable = _unavailable_from_rows("The preprocessing assessment")
-    if unavailable is not None:
-        return unavailable
-    root = _corpus_root(request)
-    runs = assess_preprocessing(root)
-    damaged = [r for r in runs if r.damaged]
-    return {
-        "runs_with_metrics": len(runs),
-        "damaged_runs": [
-            {
-                "run_dir": r.run_dir,
-                "episodes_in_run": r.episodes_in_run,
-                "attempts": r.attempts,
-                "completed": r.completed,
-                "episode_ids": r.episode_ids,
-                "hit_legacy_wall": r.hit_legacy_wall,
-            }
-            for r in damaged
-        ],
-        "runs_no_attempt": sum(1 for r in runs if not r.attempts),
-        "unpreprocessed_episodes": damaged_episode_ids(root),
-        "verdict": "PASS" if not damaged else "FAIL",
-    }
+    """Preprocessing damage assessment: ``UNAVAILABLE`` (:func:`_unavailable_from_rows`), the
+    corpus has no files to audit."""
+    return _unavailable_from_rows("The preprocessing assessment")
 
 
 def _rows_usage() -> dict:
@@ -331,31 +265,6 @@ def _rows_usage() -> dict:
 
 @router.get("/ops/corpus/usage")
 def ops_corpus_usage(request: Request) -> dict:
-    """Corpus disk footprint by top-level directory (bytes actually on disk under the root).
-    Served from rows it is each corpus table's, with ``"source": "rows"`` (database, 2026-11-30):
-    the corpus directory may then be absent."""
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    if corpus_served_from_rows():
-        return _rows_usage()
-    root = _corpus_root(request)
-    by_directory: list[dict[str, Any]] = []
-    total = 0
-    entries = sorted(root.iterdir()) if root.is_dir() else []
-    for entry in entries:
-        if entry.is_file():
-            size = entry.stat().st_size
-        elif entry.is_dir():
-            size = 0
-            for dirpath, _dirnames, filenames in os.walk(entry):
-                for fname in filenames:
-                    try:
-                        size += os.path.getsize(os.path.join(dirpath, fname))
-                    except OSError:
-                        continue  # a file deleted mid-walk must not fail the read
-        else:
-            continue
-        total += size
-        by_directory.append({"path": entry.name, "bytes": size})
-    by_directory.sort(key=lambda d: -d["bytes"])
-    return {"total_bytes": total, "by_directory": by_directory}
+    """The corpus tables' footprint with ``"source": "rows"`` (database, 2026-11-30): the corpus
+    directory may be absent."""
+    return _rows_usage()

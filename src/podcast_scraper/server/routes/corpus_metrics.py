@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import json
-import logging
-import os
 import re
 from pathlib import Path
 from typing import Any, Callable
@@ -17,7 +14,6 @@ from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search.corpus_scope import normalize_feed_id
 from podcast_scraper.server.catalog_cache import cached_catalog
 from podcast_scraper.server.corpus_digest import load_digest_topics
-from podcast_scraper.server.pathutil import resolved_corpus_root_str
 from podcast_scraper.server.public_scope import public_scope
 from podcast_scraper.server.routes.corpus_library import _resolve_corpus_root
 from podcast_scraper.server.schemas import (
@@ -26,10 +22,6 @@ from podcast_scraper.server.schemas import (
     CorpusStatsResponse,
 )
 from podcast_scraper.server.viewer_access import operator_viewer
-from podcast_scraper.utils.corpus_walk import prune_corpus_dirs
-from podcast_scraper.utils.path_validation import safe_fixed_file_under_root
-
-logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["corpus"])
 
@@ -82,38 +74,8 @@ def _episode_outcomes(m: dict[str, Any]) -> dict[str, int]:
     return outcomes
 
 
-def _parse_run_json(path_str: str, root_safe: str) -> CorpusRunSummaryItem | None:
-    try:
-        # codeql[py/path-injection] -- path_str from normpath+startswith in os.walk guard.
-        with open(path_str, encoding="utf-8") as fh:
-            raw_any: Any = json.load(fh)
-    except (OSError, json.JSONDecodeError):
-        return None
-    if not isinstance(raw_any, dict):
-        return None
-    rel = os.path.relpath(path_str, root_safe).replace("\\", "/")
-    if rel.startswith(".."):
-        rel = os.path.basename(path_str)
-
-    # #1269 / UXS-006 §6.5: infer the stable feed directory (``feed_id``)
-    # from ``feeds/<stable_feed_dir>/run_*/run.json``. Falls back to
-    # ``None`` for legacy layouts that did not nest runs under ``feeds/``.
-    feed_id: str | None = None
-    parts = rel.split("/")
-    try:
-        idx = parts.index("feeds")
-    except ValueError:
-        idx = -1
-    if idx >= 0 and idx + 1 < len(parts):
-        candidate = parts[idx + 1].strip()
-        if candidate:
-            feed_id = candidate
-    return _run_item(raw_any, rel, feed_id)
-
-
 def _run_item(raw: dict[str, Any], rel: str, feed_id: str | None) -> CorpusRunSummaryItem:
-    """A run's compact row from its ``run.json`` body (a file's, or the ``ingestion_runs`` row's
-    ``summary``)."""
+    """A run's compact row from the ``ingestion_runs`` row's ``summary`` (a ``run.json`` body)."""
     metrics_any = raw.get("metrics")
     m: dict[str, Any] = metrics_any if isinstance(metrics_any, dict) else {}
     rid = raw.get("run_id")
@@ -219,39 +181,13 @@ def corpus_manifest_document(
     """Return ``corpus_manifest.json`` at corpus root, or ``null`` when the corpus has none.
 
     A corpus without a manifest (single-feed runs) is a normal state, so it is not a 404: the
-    Dashboard asks on every visit, and the browser logged each 404 as a console error. Served from
-    rows it is the ``corpus_manifest`` row.
+    Dashboard asks on every visit, and the browser logged each 404 as a console error. It is the
+    ``corpus_manifest`` row.
     """
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
     screen = _feeds_as_seen(request, path)
-    if corpus_served_from_rows():
-        return _meta_document(
-            "corpus_manifest", "corpus_manifest.json", missing_is_null=True, screen=screen
-        )
-    anchor = getattr(request.app.state, "output_dir", None)
-    root = _resolve_corpus_root(path, anchor)
-    root_safe = resolved_corpus_root_str(root, anchor)
-    fp = safe_fixed_file_under_root(Path(root_safe), "corpus_manifest.json")
-    # codeql[py/path-injection] -- fp from normpath+startswith in safe_fixed_file.
-    if not fp or not os.path.isfile(fp):
-        return JSONResponse(content=None)
-    try:
-        # codeql[py/path-injection] -- fp sanitized above.
-        with open(fp, encoding="utf-8") as fh:
-            data_any: Any = json.load(fh)
-    except json.JSONDecodeError as exc:
-        logger.warning("Invalid JSON at %s", fp)
-        raise HTTPException(
-            status_code=500,
-            detail="corpus_manifest.json is not valid JSON.",
-        ) from exc
-    if not isinstance(data_any, dict):
-        raise HTTPException(
-            status_code=500,
-            detail="corpus_manifest.json must be a JSON object.",
-        )
-    return JSONResponse(content=screen(data_any))
+    return _meta_document(
+        "corpus_manifest", "corpus_manifest.json", missing_is_null=True, screen=screen
+    )
 
 
 def _meta_document(
@@ -261,9 +197,9 @@ def _meta_document(
     missing_is_null: bool = False,
     screen: Callable[[dict], dict] = lambda doc: doc,
 ) -> JSONResponse:
-    """Served from rows, the corpus-wide document ``filename`` as the import keeps it: the
-    ``corpus_meta`` row ``key``, answered as the file route answers a missing (404, or ``null``
-    with ``missing_is_null``) or non-object file, and passed through ``screen``."""
+    """The corpus-wide document ``filename`` as the import keeps it: the ``corpus_meta`` row
+    ``key``, answered 404 (or ``null`` with ``missing_is_null``) when missing and 500 when not an
+    object, and passed through ``screen``."""
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
@@ -283,40 +219,13 @@ def corpus_run_summary_document(
     request: Request,
     path: str | None = Query(default=None, description="Corpus root."),
 ) -> JSONResponse:
-    """Return ``corpus_run_summary.json`` at corpus root if present; served from rows, its
-    ``corpus_run_summary`` row."""
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
+    """Return the corpus run summary, its ``corpus_run_summary`` row."""
     screen = _feeds_as_seen(request, path)
-    if corpus_served_from_rows():
-        return _meta_document("corpus_run_summary", "corpus_run_summary.json", screen=screen)
-    anchor = getattr(request.app.state, "output_dir", None)
-    root = _resolve_corpus_root(path, anchor)
-    root_safe = resolved_corpus_root_str(root, anchor)
-    fp = safe_fixed_file_under_root(Path(root_safe), "corpus_run_summary.json")
-    # codeql[py/path-injection] -- fp from normpath+startswith in safe_fixed_file.
-    if not fp or not os.path.isfile(fp):
-        raise HTTPException(status_code=404, detail="corpus_run_summary.json not found.")
-    try:
-        # codeql[py/path-injection] -- fp sanitized above.
-        with open(fp, encoding="utf-8") as fh:
-            data_any: Any = json.load(fh)
-    except json.JSONDecodeError as exc:
-        logger.warning("Invalid JSON at %s", fp)
-        raise HTTPException(
-            status_code=500,
-            detail="corpus_run_summary.json is not valid JSON.",
-        ) from exc
-    if not isinstance(data_any, dict):
-        raise HTTPException(
-            status_code=500,
-            detail="corpus_run_summary.json must be a JSON object.",
-        )
-    return JSONResponse(content=screen(data_any))
+    return _meta_document("corpus_run_summary", "corpus_run_summary.json", screen=screen)
 
 
 def _runs_from_rows(root: Path, *, viewer: Viewer) -> list[CorpusRunSummaryItem]:
-    """Served from rows, the newest runs' rows from ``ingestion_runs`` (database, 2026-11-30):
+    """The newest runs' rows from ``ingestion_runs`` (database, 2026-11-30):
     ``relative_path`` is the run's natural id (there is no file) and ``feed_id`` its source's feed
     id, the catalog's, so a run names a feed ``/corpus/feeds`` lists. As ``viewer`` sees them
     (``ingestion_run_summaries``). Cached on the corpus token, per viewer."""
@@ -345,48 +254,12 @@ def corpus_runs_summary(
     request: Request,
     path: str | None = Query(default=None, description="Corpus root."),
 ) -> CorpusRunsSummaryResponse:
-    """Discover ``run.json`` files (mtime order, capped) and return compact metrics.
+    """The newest runs' compact metrics, from ``ingestion_runs`` (capped).
 
-    Sync ``def`` (no awaits) so the corpus-tree walk runs in the threadpool. The walk + per-file
-    parse is cached by corpus mtime — a new run bumps ``corpus_run_summary.json`` (the token) and
-    adds a ``run.json``, so the cache turns over exactly when the set of runs changes.
+    Sync ``def`` (no awaits) so the read runs in the threadpool, cached on the corpus token.
     """
     anchor = getattr(request.app.state, "output_dir", None)
     root = _resolve_corpus_root(path, anchor)
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    if corpus_served_from_rows():
-        return CorpusRunsSummaryResponse(
-            path=str(root), runs=_runs_from_rows(root, viewer=operator_viewer(request))
-        )
-    root_safe = resolved_corpus_root_str(root, anchor)
-
-    def _compute() -> list[CorpusRunSummaryItem]:
-        discovered: list[str] = []
-        safe_prefix = root_safe + os.sep
-        for dirpath, dirnames, filenames in os.walk(root_safe):
-            prune_corpus_dirs(root_safe, dirpath, dirnames)
-            if "run.json" not in filenames:
-                continue
-            candidate = os.path.normpath(os.path.join(dirpath, "run.json"))
-            if candidate != root_safe and not candidate.startswith(safe_prefix):
-                continue
-            if os.path.isfile(candidate):
-                discovered.append(candidate)
-        discovered.sort(key=lambda p: os.path.getmtime(p), reverse=True)
-        discovered = discovered[:_MAX_RUN_JSON_FILES]
-        parsed: list[CorpusRunSummaryItem] = []
-        for p in discovered:
-            item = _parse_run_json(p, root_safe)
-            if item is not None:
-                parsed.append(item)
-        parsed.sort(key=lambda x: (x.created_at or "", x.relative_path), reverse=True)
-        return parsed
-
-    runs = perf_cache.get_or_compute(
-        "corpus_runs_summary",
-        root_safe,
-        perf_cache.corpus_mtime(root),
-        _compute,
+    return CorpusRunsSummaryResponse(
+        path=str(root), runs=_runs_from_rows(root, viewer=operator_viewer(request))
     )
-    return CorpusRunsSummaryResponse(path=str(root), runs=list(runs))

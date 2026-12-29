@@ -9,7 +9,6 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 
-from podcast_scraper.db.settings import corpus_served_from_rows
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.schemas import CanonicalInsightMember, CanonicalInsightResponse
 from podcast_scraper.server.viewer_access import operator_viewer
@@ -44,10 +43,7 @@ def _response(found: dict[str, Any], resolved_from: str | None) -> CanonicalInsi
 def canonical_insight(canonical_id: str, viewer: Viewer = Depends(operator_viewer)) -> Any:
     """The canonical insight and its members. A retired id resolves through the published
     build's id history: merged into one current canonical, that one with ``resolved_from``; split
-    into several, 409 with their ids. Two statements for a current id, three for a merged one.
-    With the corpus served from files there are none: 404."""
-    if not corpus_served_from_rows():
-        raise HTTPException(status_code=404, detail="Canonical insights are served from rows.")
+    into several, 409 with their ids. Two statements for a current id, three for a merged one."""
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
