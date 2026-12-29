@@ -117,6 +117,7 @@ from tests._database import (
     database_fixture as _database_fixture,
     drop_worker_database as _drop_worker_database,
     job_store_fixture as _job_store_fixture,
+    served_from_rows_fixture as _served_from_rows_fixture,
 )
 from tests._small_intent_cap import small_intent_cap_fixture as _small_intent_cap_fixture
 
@@ -1108,6 +1109,13 @@ def _app_database(monkeypatch):
     fails with the "start the test database" message (``make test-db-up``).
     """
     yield from _database_fixture(monkeypatch)
+
+
+@pytest.fixture(autouse=True)
+def _served_from_rows(_app_database, request, monkeypatch):
+    """The corpus is served from rows, over this process's test database; a test marked
+    ``off_rows`` is not (``tests._database.served_from_rows_fixture``)."""
+    yield from _served_from_rows_fixture(request, monkeypatch)
 
 
 @pytest.fixture(autouse=True, scope="session")

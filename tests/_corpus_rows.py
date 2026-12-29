@@ -390,11 +390,14 @@ def write_episode(
     title: str = "Episode",
     published: str = "2026-02-01T00:00:00",
     nodes: Optional[list[dict[str, Any]]] = None,
+    content: Optional[dict[str, Any]] = None,
+    edges: Optional[list[dict[str, Any]]] = None,
 ) -> str:
     """Write the smallest episode the importer accepts: ``<root>/<stem>.metadata.json`` (the feed
     named, the episode dated) and ``<stem>.kg.json`` (schema 3.0, its ContentItem node, then
-    ``nodes``). ``stem`` is ``feeds/<feed>/<run>/metadata/<name>``. Returns the metadata path
-    relative to ``root``. Anything thinner is refused by ``import_corpus`` and the catalog lists
+    ``nodes``; ``content`` is the metadata's ``content`` block; ``edges`` the KG's). ``stem`` is
+    ``feeds/<feed>/<run>/metadata/<name>``. Returns the metadata path relative to ``root``.
+    Anything thinner is refused by ``import_corpus`` and the catalog lists
     nothing (it names no source title; its KG is not schema 3.0)."""
     import json
 
@@ -409,6 +412,7 @@ def write_episode(
                     "title": title,
                     "published_date": f"{published}Z",
                 },
+                **({"content": content} if content else {}),
             }
         ),
         encoding="utf-8",
@@ -433,7 +437,7 @@ def write_episode(
             "variant": "raw",
         },
         "nodes": [item, *(nodes or [])],
-        "edges": [],
+        "edges": edges or [],
     }
     (Path(root) / f"{stem}.kg.json").write_text(json.dumps(kg), encoding="utf-8")
     return f"{stem}.metadata.json"

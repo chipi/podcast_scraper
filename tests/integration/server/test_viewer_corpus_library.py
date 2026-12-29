@@ -17,6 +17,7 @@ from podcast_scraper import perf_cache
 from podcast_scraper.kg.v3_file import to_v3_file
 from podcast_scraper.server.app import create_app
 from podcast_scraper.utils.corpus_walk import corpus_rglob
+from tests._corpus_rows import publish_corpus, serve_envelopes, write_episode
 
 pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
 
@@ -49,32 +50,56 @@ def _kg_node(node_id: str, node_type: str, label: str) -> dict:
 
 
 def _kg_person(node_id: str, name: str, kind: str = "person") -> dict:
-    """A person the way real KGs slug them: type Entity + properties.kind=person."""
+    """A person (or, with ``kind="org"``, an organisation) as the v3 KG types it."""
     return {
         "id": node_id,
-        "type": "Entity",
-        "properties": {"label": name, "name": name, "kind": kind},
+        "type": "Organization" if kind == "org" else "Person",
+        "properties": {"label": name, "name": name},
     }
 
 
-def _write_enrichment(root: Path, enricher_id: str, data: dict) -> None:
-    enr = root / "enrichments"
-    enr.mkdir(exist_ok=True)
-    (enr / f"{enricher_id}.json").write_text(
-        json.dumps({"enricher_id": enricher_id, "status": "ok", "data": data}), encoding="utf-8"
+_ENVELOPES: dict[str, dict] = {}
+
+
+@pytest.fixture(autouse=True)
+def _served_envelopes(monkeypatch: pytest.MonkeyPatch) -> None:
+    _ENVELOPES.clear()
+    serve_envelopes(monkeypatch, _ENVELOPES)
+
+
+def _write_storylines(root: Path, data: dict) -> None:
+    """The storylines are the groupings' own file: imported as the cluster build, not served as an
+    enrichment envelope."""
+    (root / "enrichments").mkdir(exist_ok=True)
+    (root / "enrichments" / "topic_theme_clusters.json").write_text(
+        json.dumps({"enricher_id": "topic_theme_clusters", "status": "ok", "data": data}),
+        encoding="utf-8",
     )
+
+
+def _write_enrichment(root: Path, enricher_id: str, data: dict) -> None:
+    _ENVELOPES[enricher_id] = {"enricher_id": enricher_id, "status": "ok", "data": data}
 
 
 def _write_ep_with_kg(
-    meta: Path, stem: str, *, feed_id: str, episode_id: str, nodes: list[dict]
+    meta: Path,
+    stem: str,
+    *,
+    feed_id: str,
+    episode_id: str,
+    nodes: list[dict],
+    edges: list[dict] | None = None,
 ) -> None:
-    """One episode row + its per-episode KG artifact (``{stem}.kg.json``)."""
-    (meta / f"{stem}.metadata.json").write_text(
-        json.dumps(_episode_doc(feed_id=feed_id, episode_id=episode_id, episode_title=stem)),
-        encoding="utf-8",
-    )
-    (meta / f"{stem}.kg.json").write_text(
-        json.dumps(to_v3_file({"nodes": nodes})), encoding="utf-8"
+    """One episode row + its per-episode KG artifact (``{stem}.kg.json``), as the importer reads
+    them (``tests._corpus_rows.write_episode``)."""
+    write_episode(
+        meta.parent,
+        f"{meta.name}/{stem}",
+        feed_id=feed_id,
+        episode_id=episode_id,
+        title=stem,
+        nodes=nodes,
+        edges=edges,
     )
 
 
@@ -316,16 +341,13 @@ def test_corpus_episodes_sort_oldest_first(tmp_path: Path) -> None:
 
 def test_corpus_episodes_with_cil_topics_opt_in(tmp_path: Path) -> None:
     """``with_cil_topics`` populates cil_digest_topics per row; default stays empty (items 3/4)."""
-    meta = tmp_path / "metadata"
-    meta.mkdir()
-    (meta / "e.metadata.json").write_text(
-        json.dumps(_episode_doc(episode_id="e1", episode_title="Ep")),
-        encoding="utf-8",
-    )
-    (meta / "e.gi.json").write_text("{}", encoding="utf-8")
-    (meta / "e.bridge.json").write_text(
-        json.dumps({"identities": [{"id": "topic:alpha", "display_name": "Alpha"}]}),
-        encoding="utf-8",
+    _write_ep_with_kg(
+        tmp_path / "metadata",
+        "e",
+        feed_id="myfeed",
+        episode_id="e1",
+        nodes=[_kg_node("topic:alpha", "Topic", "Alpha")],
+        edges=[{"type": "MENTIONS", "from": "topic:alpha", "to": "episode:e1"}],
     )
 
     app = create_app(tmp_path, static_dir=False)
@@ -384,9 +406,8 @@ def test_corpus_feed_signals_real_person_format_and_enrichment_aggregates(tmp_pa
         episode_id="x3",
         nodes=[_kg_node("topic:ai", "Topic", "AI"), _kg_node("topic:ethics", "Topic", "Ethics")],
     )
-    _write_enrichment(
+    _write_storylines(
         tmp_path,
-        "topic_theme_clusters",
         {
             "clusters": [
                 {
@@ -609,18 +630,15 @@ def test_corpus_episode_detail_prefixes_feed_run_root_on_nested_metadata_layout(
 ) -> None:
     """The canonical corpus layout puts metadata under
     ``feeds/<feed>/<run>/metadata/`` and the transcript alongside at
-    ``feeds/<feed>/<run>/transcripts/…``. ``content.transcript_file_path``
-    is stored feed-run-relative; the server prefixes with the feed-run
-    root so the client can pass the value straight into
-    ``GET /api/corpus/text-file`` without a second resolution pass."""
+    ``feeds/<feed>/<run>/transcripts/…``. The detail names the transcript by the path derived
+    from the metadata path, which the client passes straight into ``GET /api/corpus/text-file``
+    (rows keep no file path)."""
     feed_run = tmp_path / "feeds" / "myfeed" / "run_20260601"
-    meta = feed_run / "metadata"
-    meta.mkdir(parents=True)
+    write_episode(
+        tmp_path, "feeds/myfeed/run_20260601/metadata/one", feed_id="myfeed", episode_id="ep1"
+    )
     (feed_run / "transcripts").mkdir()
-    doc = _episode_doc()
-    doc["content"] = {"transcript_file_path": "transcripts/one.txt"}
-    (meta / "one.metadata.json").write_text(json.dumps(doc), encoding="utf-8")
-    (meta / "one.gi.json").write_text('{"grounded_insights": {}}', encoding="utf-8")
+    (feed_run / "transcripts" / "one.txt").write_text("a transcript", encoding="utf-8")
 
     app = create_app(tmp_path, static_dir=False)
     client = TestClient(app)
@@ -639,18 +657,20 @@ def test_corpus_episode_detail_names_the_episode_s_audio(tmp_path: Path) -> None
     feed's enclosure (batch 3): the detail carries both, the local one only while it exists
     (an offloaded episode's ``audio_relpath`` names a file eviction removed)."""
     feed_run = tmp_path / "feeds" / "myfeed" / "run_20260601"
-    meta = feed_run / "metadata"
-    meta.mkdir(parents=True)
+    write_episode(
+        tmp_path,
+        "feeds/myfeed/run_20260601/metadata/one",
+        feed_id="myfeed",
+        episode_id="ep1",
+        content={
+            "transcript_file_path": "transcripts/one.txt",
+            "media_url": "http://cdn.example/one.mp3",
+            "audio_relpath": "media/one.m4a",
+        },
+    )
     (feed_run / "media").mkdir()
     local = feed_run / "media" / "one.m4a"
     local.write_bytes(b"ftypM4A")
-    doc = _episode_doc()
-    doc["content"] = {
-        "transcript_file_path": "transcripts/one.txt",
-        "media_url": "http://cdn.example/one.mp3",
-        "audio_relpath": "media/one.m4a",
-    }
-    (meta / "one.metadata.json").write_text(json.dumps(doc), encoding="utf-8")
 
     client = TestClient(create_app(tmp_path, static_dir=False))
     rel = client.get("/api/corpus/episodes", params={"path": str(tmp_path)}).json()["items"][0][
@@ -1132,6 +1152,7 @@ def test_node_episodes_answers_from_the_kg_without_a_bridge_stage(
 
     root = tmp_path / "corpus"
     shutil.copytree(_V3, root)
+    publish_corpus(root)
     monkeypatch.setattr(read_hooks, "bridge_node_episodes_installed", lambda: False)
     topic = _shared_topic(root)
     want = _kg_files_naming(root, topic)
@@ -1169,6 +1190,7 @@ def test_node_episodes_carry_what_a_rail_shows(
 
     root = tmp_path / "corpus"
     shutil.copytree(_V3, root)
+    publish_corpus(root)
     monkeypatch.setattr(read_hooks, "bridge_node_episodes_installed", lambda: False)
     topic = _shared_topic(root)
     by_kg = {
@@ -1230,6 +1252,7 @@ def test_a_digest_band_links_its_topic_only_when_episodes_name_it(
 
     root = tmp_path / "corpus"
     shutil.copytree(_V3, root)
+    publish_corpus(root)
     monkeypatch.setattr(read_hooks, "bridge_node_episodes_installed", lambda: False)
     topic = _shared_topic(root)
 
