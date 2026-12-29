@@ -59,6 +59,7 @@ TABLES = {
     "identity_clusters",
     "identity_members",
     "identity_build_evidence",
+    "entity_identifier_claims",
     "search_chunks",
     "embeddings",
     "corpus_revision",
@@ -142,6 +143,8 @@ INDEXES = {
     "entities_label_trgm_idx",
     "identity_builds_one_published_idx",
     "identity_changes_build_idx",
+    "entity_identifier_claims_item_idx",
+    "entity_identifier_claims_identifier_idx",
     "identity_clusters_canonical_idx",
     "identity_members_member_idx",
     "search_chunks_document_idx",
@@ -933,6 +936,99 @@ def test_an_identifier_belongs_to_one_entity_and_one_value_per_scheme(conn: Conn
     with pytest.raises(sa_exc.IntegrityError, match="entity_identifiers_pkey"):
         _identifier(conn, first, "wikidata", "Q9")
     conn.rollback()
+
+
+def _claim(conn: Connection, entity_id: int, item_id: int, scheme: str, value: str) -> None:
+    conn.execute(
+        insert(corpus_metadata.tables["corpus.entity_identifier_claims"]).values(
+            entity_id=entity_id, item_id=item_id, scheme=scheme, value=value
+        )
+    )
+
+
+def _claims(conn: Connection) -> int:
+    count = "SELECT count(*) FROM corpus.entity_identifier_claims"
+    return int(conn.execute(text(count)).scalar_one())
+
+
+def test_two_entities_and_two_items_may_each_claim_one_identifier(conn: Connection) -> None:
+    source = _source(conn)
+    items = [_item(conn, source, n) for n in ("1", "2")]
+    first, second = _entity(conn), _entity(conn, "2")
+    for entity in (first, second):
+        for item in items:
+            _claim(conn, entity, item, "reg", "1")
+    _claim(conn, first, items[0], "reg", "2")
+    assert _claims(conn) == 5
+    with pytest.raises(sa_exc.IntegrityError, match="entity_identifier_claims_pkey"):
+        _claim(conn, first, items[0], "reg", "1")
+    conn.rollback()
+
+
+@pytest.mark.parametrize(("scheme", "value"), [("", "1"), ("reg", "")])
+def test_an_identifier_claim_states_a_scheme_and_a_value(
+    conn: Connection, scheme: str, value: str
+) -> None:
+    item = _item(conn, _source(conn))
+    with pytest.raises(sa_exc.IntegrityError, match="entity_identifier_claims_stated_check"):
+        _claim(conn, _entity(conn), item, scheme, value)
+    conn.rollback()
+
+
+@pytest.mark.parametrize("parent", ["entities", "content_items"])
+def test_an_identifier_claim_goes_with_its_entity_and_with_its_item(
+    conn: Connection, parent: str
+) -> None:
+    item = _item(conn, _source(conn))
+    _claim(conn, _entity(conn), item, "reg", "1")
+    conn.execute(text(f"DELETE FROM corpus.{parent}"))
+    assert _claims(conn) == 0
+    conn.rollback()
+
+
+def test_the_identifier_claims_revision_downgrades_and_upgrades_again(url: str) -> None:
+    engine = create_engine(normalize_url(url))
+    exists = text("SELECT to_regclass('corpus.entity_identifier_claims') IS NOT NULL")
+    try:
+        with engine.connect() as c:
+            try:
+                command.downgrade(migrate._config("corpus", c), "corpus_0045_identity_evidence")
+                c.commit()
+                assert not c.execute(exists).scalar_one()
+            finally:
+                c.rollback()
+                command.upgrade(migrate._config("corpus", c), "head")
+                c.commit()
+            assert c.execute(exists).scalar_one()
+    finally:
+        engine.dispose()
+
+
+def test_the_identifier_claims_revision_refuses_to_downgrade_while_a_claim_is_stored(
+    url: str,
+) -> None:
+    """A build may have joined by the claims and written rows from them, which the revision
+    before this one would read as somebody else's."""
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as c:
+            item = _item(c, _source(c))
+            _claim(c, _entity(c), item, "reg", "1")
+            c.commit()
+            try:
+                with pytest.raises(RuntimeError, match="corpus_0046 downgrade refused"):
+                    command.downgrade(migrate._config("corpus", c), "corpus_0045_identity_evidence")
+                c.rollback()
+                assert _claims(c) == 1
+            finally:
+                c.rollback()
+                command.upgrade(migrate._config("corpus", c), "head")
+                c.execute(text("DELETE FROM corpus.content_items"))
+                c.execute(text("DELETE FROM corpus.sources"))
+                c.execute(text("DELETE FROM corpus.entities"))
+                c.commit()
+    finally:
+        engine.dispose()
 
 
 def test_an_entitys_identifiers_go_with_it(conn: Connection) -> None:
@@ -2129,6 +2225,8 @@ def test_the_edge_tables_vacuum_and_analyse_at_crfc_005s_scale_factors(conn: Con
         "topic_relations",
         "item_nodes",
         "embeddings",
+        # corpus_0046: an item's re-import replaces its claims.
+        "entity_identifier_claims",
     ):
         assert sorted(options[name] or []) == expected, name
 
@@ -2158,7 +2256,7 @@ def test_the_decided_names_map_is_written_with_the_partial_index_predicate(
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0045_identity_evidence"]
+    assert scripts.get_heads() == ["corpus_0046_identifier_claims"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -2205,8 +2303,9 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0043_evidence_where",
         "corpus_0044_job_skipped",
         "corpus_0045_identity_evidence",
+        "corpus_0046_identifier_claims",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0045_identity_evidence"
+    assert migrate.head_revision("corpus") == "corpus_0046_identifier_claims"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2863,9 +2962,11 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0043_evidence_where",
             "corpus_0044_job_skipped",
             "corpus_0045_identity_evidence",
+            "corpus_0046_identifier_claims",
         ]
-        rows = migrate.history_rows(url, "corpus", limit=45)
+        rows = migrate.history_rows(url, "corpus", limit=46)
         assert [r["revision"] for r in rows] == [
+            "corpus_0046_identifier_claims",
             "corpus_0045_identity_evidence",
             "corpus_0044_job_skipped",
             "corpus_0043_evidence_where",
@@ -2973,7 +3074,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 45]
+        assert sorted(len(r) for r in results) == [0, 46]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()

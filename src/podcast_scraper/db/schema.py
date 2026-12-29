@@ -791,6 +791,37 @@ entity_identifiers = Table(
     UniqueConstraint("scheme", "value", name="entity_identifiers_scheme_value_key"),
 )
 
+# Every identifier an item states for an entity (RFC-142, I4): ``entity_identifiers`` holds one
+# entity per identifier, so two written ids stating one are kept here and joined by the identity
+# build. ``extension`` is NULL for the platform's own content types. An item's re-import replaces
+# its claims.
+entity_identifier_claims = Table(
+    "entity_identifier_claims",
+    corpus_metadata,
+    Column(
+        "entity_id",
+        BigInteger,
+        ForeignKey("entities.entity_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("scheme", Text, nullable=False),
+    Column("value", Text, nullable=False),
+    Column(
+        "item_id",
+        BigInteger,
+        ForeignKey("content_items.item_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("extension", Text, nullable=True),
+    PrimaryKeyConstraint(
+        "entity_id", "scheme", "value", "item_id", name="entity_identifier_claims_pkey"
+    ),
+    CheckConstraint("scheme <> '' AND value <> ''", name="entity_identifier_claims_stated_check"),
+    Index("entity_identifier_claims_item_idx", "item_id"),
+    Index("entity_identifier_claims_identifier_idx", "scheme", "value"),
+    postgresql_with=_EDGE_STORAGE,
+)
+
 identity_builds = Table(
     "identity_builds",
     corpus_metadata,
