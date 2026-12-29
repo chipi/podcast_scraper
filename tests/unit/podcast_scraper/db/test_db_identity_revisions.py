@@ -1,6 +1,7 @@
-"""corpus_0045 (the evidence a build used) and corpus_0046 (identifier claims, and the build that
-wrote an identifier), up and down on the test database. Each downgrade refuses while the revision
-holds something the code before it could not account for."""
+"""corpus_0045 (the evidence a build used), corpus_0046 (identifier claims, and the build that
+wrote an identifier) and corpus_0047 (an operator's decisions), up and down on the test database.
+Each downgrade refuses while the revision holds something the code before it could not account
+for."""
 
 from __future__ import annotations
 
@@ -20,6 +21,11 @@ pytestmark = pytest.mark.unit
 
 _BEFORE_0045 = "corpus_0044_job_skipped"
 _BEFORE_0046 = "corpus_0045_identity_evidence"
+_BEFORE_0047 = "corpus_0046_identifier_claims"
+_DECISION = (
+    "INSERT INTO corpus.identity_decisions (kind, ids, reviewer, reason) "
+    "VALUES ('{kind}', ARRAY[{ids}], 'r', 'why')"
+)
 _BUILD = (
     "INSERT INTO corpus.identity_builds (build_id, rule_version, state) "
     "OVERRIDING SYSTEM VALUE VALUES (7001, 'test', 'retired')"
@@ -39,6 +45,7 @@ _ITEM = (
     "'revision-test', 7001, 'x', 'podcast_episode', 't')"
 )
 _CLEAN = (
+    "DELETE FROM corpus.identity_decisions WHERE reviewer = 'r'",
     "DELETE FROM corpus.content_items WHERE item_id = 7001",
     "DELETE FROM corpus.sources WHERE source_id = 7001",
     "DELETE FROM corpus.entities WHERE entity_id = 7001",
@@ -176,3 +183,54 @@ def test_the_claims_downgrade_takes_a_database_made_before_the_column(db: Connec
     command.upgrade(migrate._config("corpus", db), "head")
     db.commit()
     assert "build_id" in _columns(db, "entity_identifiers")
+
+
+_PAIR = "'org:a', 'org:b'"
+
+
+def test_the_decisions_downgrade_refuses_a_withdrawn_decision_too(db: Connection) -> None:
+    _run(
+        db,
+        _DECISION.format(kind="accept", ids=_PAIR),
+        "UPDATE corpus.identity_decisions SET withdrawn_by = 'r', withdrawn_at = now(), "
+        "withdrawn_reason = 'x'",
+    )
+
+    _refused(db, _BEFORE_0047, "identity_decisions holds 1 row")
+
+    assert _count(db, "identity_decisions") == 1
+
+
+def test_the_decisions_downgrade_drops_an_empty_table(db: Connection) -> None:
+    _down(db, _BEFORE_0047)
+
+    assert "identity_decisions" not in _tables(db)
+
+
+@pytest.mark.parametrize(
+    ("statement", "constraint"),
+    [
+        (_DECISION.format(kind="release", ids=_PAIR), "identity_decisions_kind_check"),
+        (_DECISION.format(kind="accept", ids="'org:a'"), "identity_decisions_ids_check"),
+        (
+            _DECISION.format(kind="apart", ids="'org:a', 'org:b', 'org:c'"),
+            "identity_decisions_ids_check",
+        ),
+        (
+            "INSERT INTO corpus.identity_decisions (kind, ids, reviewer, reason) "
+            "VALUES ('accept', ARRAY['org:a', 'org:b'], 'r', '')",
+            "identity_decisions_stated_check",
+        ),
+        (
+            "INSERT INTO corpus.identity_decisions (kind, ids, reviewer, reason, withdrawn_by) "
+            "VALUES ('accept', ARRAY['org:a', 'org:b'], 'r', 'why', 'r')",
+            "identity_decisions_withdrawn_check",
+        ),
+    ],
+)
+def test_the_table_takes_no_decision_that_cannot_be_read(
+    db: Connection, statement: str, constraint: str
+) -> None:
+    with pytest.raises(IntegrityError, match=constraint):
+        db.execute(text(statement))
+    db.rollback()

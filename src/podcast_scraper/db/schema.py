@@ -942,6 +942,38 @@ identity_build_evidence = Table(
     PrimaryKeyConstraint("build_id", "extension", name="identity_build_evidence_pkey"),
 )
 
+# What an operator decided about written ids (RFC-146, I6): read by every rows build. A row is
+# withdrawn, never deleted.
+identity_decisions = Table(
+    "identity_decisions",
+    corpus_metadata,
+    Column(
+        "decision_id",
+        UUID(as_uuid=True),
+        primary_key=True,
+        server_default=text("gen_random_uuid()"),
+    ),
+    Column("kind", Text, nullable=False),
+    Column("ids", ARRAY(Text), nullable=False),
+    Column("reviewer", Text, nullable=False),
+    Column("reason", Text, nullable=False),
+    Column("decided_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("held_id", Text, nullable=True),
+    Column("withdrawn_by", Text, nullable=True),
+    Column("withdrawn_at", DateTime(timezone=True), nullable=True),
+    Column("withdrawn_reason", Text, nullable=True),
+    CheckConstraint("kind IN ('accept', 'apart')", name="identity_decisions_kind_check"),
+    CheckConstraint(
+        "cardinality(ids) >= 2 AND (kind <> 'apart' OR cardinality(ids) = 2)",
+        name="identity_decisions_ids_check",
+    ),
+    CheckConstraint("reviewer <> '' AND reason <> ''", name="identity_decisions_stated_check"),
+    CheckConstraint(
+        "num_nulls(withdrawn_by, withdrawn_at, withdrawn_reason) IN (0, 3)",
+        name="identity_decisions_withdrawn_check",
+    ),
+)
+
 identity_members = Table(
     "identity_members",
     corpus_metadata,
