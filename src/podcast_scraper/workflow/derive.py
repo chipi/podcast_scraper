@@ -41,7 +41,7 @@ def _themes_current(corpus: Path) -> bool:
     from podcast_scraper.workflow.orchestration import skip_topic_clusters_on_empty_delta
 
     resolved = corpus.resolve()
-    return bool(skip_topic_clusters_on_empty_delta(resolved / "search", lance_index_dir(resolved)))
+    return bool(skip_topic_clusters_on_empty_delta(lance_index_dir(resolved)))
 
 
 def _build_themes(corpus: Path, *, threshold: Optional[float]) -> None:

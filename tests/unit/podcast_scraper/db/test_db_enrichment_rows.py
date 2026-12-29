@@ -1,12 +1,12 @@
-"""An enricher's outputs onto the rows after its run (db.enrichment_rows): a build is read from
-every served item's metadata file (over rows: the run's outputs and the published build's), so an
-episode this run did not touch keeps its output, and the outcome follows the row writer's failure
-rule."""
+"""An enricher's outputs onto the rows after its run (db.enrichment_rows): a build is the run's
+outputs and the published build's, so an episode this run did not touch keeps its output, and the
+outcome follows the row writer's failure rule."""
 
 from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 from pathlib import Path
 from typing import Any
@@ -28,7 +28,13 @@ from podcast_scraper.enrichment.protocol import (
     EpisodeArtifactBundle,
     STATUS_SKIPPED,
 )
-from tests.unit.enrichment.test_executor import _build_executor, _bundle, _manifest, _OkEnricher
+from tests.unit.enrichment.test_executor import (  # noqa: F401
+    _build_executor,
+    _bundle,
+    _manifest,
+    _OkEnricher,
+    _stub_item_rows,
+)
 from tests.unit.podcast_scraper.db.test_corpus_rows import _episode
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
@@ -72,8 +78,7 @@ def test_a_publish_over_every_served_metadata_file_keeps_an_untouched_episode(
     _corpus(tmp_path)
     _episode_output(tmp_path, 1)
     import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
-    relpaths = enrichment_rows.served_metadata_relpaths(conn)
-    assert relpaths == [_META]
+    relpaths = [_META]
     # This run's episodes (none here) would drop the episode's output; every served one keeps it.
     _episode_output(tmp_path, 2)
     publish_enrichments(conn, read_enrichments(tmp_path, relpaths), "episode_note")
@@ -85,19 +90,18 @@ def test_publish_after_run_publishes_on_the_pipeline_engine_under_its_leases(
     pipeline_db: None, url: str, conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     _corpus(tmp_path)
-    _episode_output(tmp_path, 3)
+    run = _run((_OUT, _note(3)))
     engine = create_engine(normalize_url(url))
     with engine.begin() as db:
         import_corpus(db, tmp_path, registry=_REGISTRY, unlisted="review")
     other = enrichment_rows.enricher_resource("episode_note")
     leases.acquire(engine, [leases.LeaseRequest(other, leases.EXCLUSIVE)], "another:t")
-    assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "lease_refused"
+    assert enrichment_rows.publish_after_run(tmp_path, "episode_note", run=run) == "lease_refused"
     leases.release(engine, "another:t")
     engine.dispose()
-    assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "published"
+    assert enrichment_rows.publish_after_run(tmp_path, "episode_note", run=run) == "published"
     assert _published(conn) == [("episode_note", "3")]
     assert conn.execute(text("SELECT count(*) FROM corpus.job_leases")).scalar_one() == 0
-    assert enrichment_rows.pending(tmp_path) == set()
 
 
 def test_publish_after_run_counts_its_outcome_and_raises_only_when_strict(
@@ -105,7 +109,7 @@ def test_publish_after_run_counts_its_outcome_and_raises_only_when_strict(
 ) -> None:
     enrichment_rows.OUTCOMES.clear()
     monkeypatch.setattr(settings, "pipeline_is_configured", lambda: False)
-    assert enrichment_rows.publish_after_run(tmp_path, "x") == "not_configured"
+    assert enrichment_rows.publish_after_run(tmp_path, "x", run=_run()) == "not_configured"
     monkeypatch.setattr(settings, "pipeline_is_configured", lambda: True)
     after: list[str] = []
 
@@ -114,28 +118,31 @@ def test_publish_after_run_counts_its_outcome_and_raises_only_when_strict(
         return "published"
 
     monkeypatch.setattr(projections, "after_batch", built)
-    monkeypatch.setattr(enrichment_rows, "_publish", lambda root, enricher_id, touched: (1, set()))
-    assert enrichment_rows.publish_after_run(tmp_path, "x") == "published"
+    monkeypatch.setattr(enrichment_rows, "_publish", lambda enricher_id, run: 1)
+    assert enrichment_rows.publish_after_run(tmp_path, "x", run=_run()) == "published"
     assert after == []
-    assert enrichment_rows.publish_after_run(tmp_path, "topic_theme_clusters") == "published"
+    assert (
+        enrichment_rows.publish_after_run(tmp_path, "topic_theme_clusters", run=_run())
+        == "published"
+    )
     # The groupings' publish builds no projections: the run builds them once, at its end, after
     # the identity build too (batch 3 item 43; enrichment.cli.run_cli).
     assert after == []
 
-    def refused(root: Path, enricher_id: str, touched: set[str]) -> None:
+    def refused(enricher_id: str, run: Any) -> None:
         raise leases.LeaseRefused("held")
 
-    def broken(root: Path, enricher_id: str, touched: set[str]) -> None:
+    def broken(enricher_id: str, run: Any) -> None:
         raise RuntimeError("database down")
 
     monkeypatch.setattr(enrichment_rows, "_publish", refused)
-    assert enrichment_rows.publish_after_run(tmp_path, "x") == "lease_refused"
+    assert enrichment_rows.publish_after_run(tmp_path, "x", run=_run()) == "lease_refused"
     monkeypatch.setattr(enrichment_rows, "_publish", broken)
     monkeypatch.delenv(corpus_writer.ENV_STRICT, raising=False)
-    assert enrichment_rows.publish_after_run(tmp_path, "x") == "failed"
+    assert enrichment_rows.publish_after_run(tmp_path, "x", run=_run()) == "failed"
     monkeypatch.setenv(corpus_writer.ENV_STRICT, "1")
     with pytest.raises(corpus_writer.SyncFailed):
-        enrichment_rows.publish_after_run(tmp_path, "x")
+        enrichment_rows.publish_after_run(tmp_path, "x", run=_run())
     assert enrichment_rows.OUTCOMES == {
         "not_configured": 1,
         "published": 2,
@@ -144,15 +151,16 @@ def test_publish_after_run_counts_its_outcome_and_raises_only_when_strict(
     }
 
 
-def test_a_run_publishes_each_enricher_that_wrote_with_the_episodes_it_wrote(
+def test_a_run_publishes_each_enricher_that_wrote_with_the_envelopes_it_wrote(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # Through run(): _write_envelope records the enricher and its episodes, and the phase calls
-    # the publish after each enricher. An enricher that wrote nothing this run is not published.
+    # Through run(): _write_envelope holds the enricher's envelopes, and the phase calls the
+    # publish after each enricher. An enricher that wrote nothing this run is not published.
+    _stub_item_rows(monkeypatch)
     published: dict[str, set[str]] = {}
 
-    def publish(root: Path, enricher_id: str, *, touched: set[str]) -> str:
-        published[enricher_id] = set(touched)
+    def publish(root: Path, enricher_id: str, *, run: enrichment_rows.RunOutputs) -> str:
+        published[enricher_id] = set(run.envelopes)
         return "published"
 
     monkeypatch.setattr(enrichment_rows, "publish_after_run", publish)
@@ -160,189 +168,17 @@ def test_a_run_publishes_each_enricher_that_wrote_with_the_episodes_it_wrote(
     corpus = _OkEnricher(_manifest("corpus_x", scope=EnricherScope.CORPUS))
     idle = _SkipEnricher(_manifest("idle_x", scope=EnricherScope.CORPUS))
     executor = _build_executor(tmp_path, enrichers=[ep, corpus, idle])
-    # What a previous run on this executor wrote is not this run's.
-    executor._wrote = {"episode_x": {"metadata/old.metadata.json"}, "idle_x": set()}
+    # What a previous run on this executor held is not this run's.
+    executor._payloads = {"episode_x": {"metadata/old.ep.json": {}}, "idle_x": {"old": {}}}
     bundles = [_bundle(tmp_path, "0001 - ep"), _bundle(tmp_path, "0002 - ep")]
     asyncio.run(executor.run(episode_bundles=bundles))
     assert published == {
-        "episode_x": {"metadata/0001 - ep.metadata.json", "metadata/0002 - ep.metadata.json"},
-        "corpus_x": set(),
+        "episode_x": {
+            "metadata/enrichments/0001 - ep.ep.json",
+            "metadata/enrichments/0002 - ep.ep.json",
+        },
+        "corpus_x": {"enrichments/corpus_x.json"},
     }
-
-
-def test_a_publish_that_did_not_land_is_retried_by_a_run_that_writes_nothing(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    # The staleness gate skips an enricher whose inputs did not change: its next run writes no
-    # envelope, so without the pending set its files would stay newer than its build.
-    monkeypatch.setattr(settings, "pipeline_is_configured", lambda: True)
-    attempts: list[str] = []
-
-    def refused(root: Path, enricher_id: str, touched: set[str]) -> None:
-        attempts.append(enricher_id)
-        raise leases.LeaseRefused("held")
-
-    monkeypatch.setattr(enrichment_rows, "_publish", refused)
-    monkeypatch.delenv(corpus_writer.ENV_STRICT, raising=False)
-    first = EnrichmentExecutor(corpus_root=tmp_path, registry=MagicMock(), enricher_set=MagicMock())
-    first._wrote["note"] = set()
-    asyncio.run(first._publish_rows("note"))
-    assert enrichment_rows.pending(tmp_path) == {"note"}
-
-    monkeypatch.setattr(enrichment_rows, "_publish", lambda root, enricher_id, touched: (1, set()))
-    gated = EnrichmentExecutor(corpus_root=tmp_path, registry=MagicMock(), enricher_set=MagicMock())
-    asyncio.run(gated._publish_rows("note"))
-    asyncio.run(gated._publish_rows("other"))
-    assert attempts == ["note"]
-    assert enrichment_rows.pending(tmp_path) == set()
-
-
-@pytest.mark.parametrize("body", ["{not json", '{"note": 1}', "[1, 2]"])
-def test_an_unreadable_pending_file_is_set_aside_and_that_run_publishes_every_enricher(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: str
-) -> None:
-    # Database's review of #2616: a corrupt file raised inside _publish_rows and failed the run.
-    # Which enrichers it named is lost, so the run publishes each one it runs rather than
-    # rewriting the file from an empty set (audit of #2620).
-    path = enrichment_rows.pending_path(tmp_path)
-    path.parent.mkdir(parents=True)
-    path.write_text(body, encoding="utf-8")
-    assert enrichment_rows.pending(tmp_path) == set()
-    published: list[str] = []
-
-    def publish(root: Path, enricher_id: str, *, touched: set[str]) -> str:
-        published.append(enricher_id)
-        return "published"
-
-    monkeypatch.setattr(enrichment_rows, "publish_after_run", publish)
-    idle = _SkipEnricher(_manifest("idle_x", scope=EnricherScope.CORPUS))
-    executor = _build_executor(tmp_path, enrichers=[idle])
-    asyncio.run(executor.run())
-    assert published == ["idle_x"]
-    assert not path.exists()
-    assert path.with_name(path.name + ".unreadable").read_text(encoding="utf-8") == body
-    # The next run reads no pending file: nothing is published for an enricher that wrote none.
-    published.clear()
-    asyncio.run(_build_executor(tmp_path, enrichers=[idle]).run())
-    assert published == []
-    assert enrichment_rows.take_unreadable(tmp_path) is False
-
-
-def test_a_failed_publish_stays_pending_under_strict_too(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr(settings, "pipeline_is_configured", lambda: True)
-
-    def broken(root: Path, enricher_id: str, touched: set[str]) -> None:
-        raise RuntimeError("database down")
-
-    monkeypatch.setattr(enrichment_rows, "_publish", broken)
-    monkeypatch.setenv(corpus_writer.ENV_STRICT, "1")
-    with pytest.raises(corpus_writer.SyncFailed):
-        enrichment_rows.publish_after_run(tmp_path, "note")
-    assert enrichment_rows.pending(tmp_path) == {"note"}
-
-
-def test_a_left_out_episode_is_checked_again_by_a_retry_that_wrote_nothing(
-    pipeline_db: None,  # noqa: F811
-    url: str,  # noqa: F811
-    conn: Connection,  # noqa: F811
-    tmp_path: Path,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    # Audit of #2616, and database's review of #2632: the build reads served items only, so an
-    # episode whose row is not served yet is not in it. The retry run's staleness gate skips the
-    # episode, so it touches nothing; the pending entry must still remember the episode.
-    _corpus(tmp_path)
-    _episode_output(tmp_path, 4)
-    engine = create_engine(normalize_url(url))
-    with engine.begin() as db:
-        import_corpus(db, tmp_path, registry=_REGISTRY, unlisted="review")
-        db.execute(text("UPDATE corpus.content_items SET served = 0, unusable = true"))
-    with caplog.at_level("WARNING", logger=enrichment_rows.__name__):
-        got = enrichment_rows.publish_after_run(tmp_path, "episode_note", touched={_META})
-    assert got == "left_out"
-    assert enrichment_rows.left_out(tmp_path, "episode_note") == {_META}
-    assert _META in caplog.text and "pending since" in caplog.text
-    # The retry writes nothing: the episode is still checked, and still not served.
-    again = enrichment_rows.publish_after_run(tmp_path, "episode_note")
-    assert again == "left_out"
-    assert enrichment_rows.pending(tmp_path) == {"episode_note"}
-    with engine.begin() as db:
-        db.execute(text("UPDATE corpus.content_items SET served = 1, unusable = false"))
-    engine.dispose()
-    # Served now: the retry that wrote nothing publishes it and clears the entry.
-    assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "published"
-    assert _published(conn) == [("episode_note", "4")]
-    assert enrichment_rows.pending(tmp_path) == set()
-
-
-def test_a_refused_publish_keeps_the_left_out_files_and_the_first_pending_time(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr(settings, "pipeline_is_configured", lambda: True)
-    monkeypatch.setattr(
-        enrichment_rows, "_publish", lambda root, enricher_id, touched: (1, set(touched))
-    )
-    assert enrichment_rows.publish_after_run(tmp_path, "note", touched={"a.json"}) == "left_out"
-    path = enrichment_rows.pending_path(tmp_path)
-    first = json.loads(path.read_text(encoding="utf-8"))
-
-    def refused(root: Path, enricher_id: str, touched: set[str]) -> None:
-        raise leases.LeaseRefused("held")
-
-    monkeypatch.setattr(enrichment_rows, "_publish", refused)
-    assert enrichment_rows.publish_after_run(tmp_path, "note") == "lease_refused"
-    assert json.loads(path.read_text(encoding="utf-8")) == first
-    assert first["note"]["left_out"] == ["a.json"] and first["note"]["since"]
-
-
-def test_the_pending_file_of_2620_a_list_of_ids_still_reads(tmp_path: Path) -> None:
-    path = enrichment_rows.pending_path(tmp_path)
-    path.parent.mkdir(parents=True)
-    path.write_text('["a", "b"]', encoding="utf-8")
-    assert enrichment_rows.pending(tmp_path) == {"a", "b"}
-    assert enrichment_rows.left_out(tmp_path, "a") == set()
-    assert enrichment_rows.take_unreadable(tmp_path) is False
-
-
-def test_a_pending_file_corrupted_during_the_run_is_set_aside_by_the_next_mark(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr(settings, "pipeline_is_configured", lambda: True)
-
-    def refused(root: Path, enricher_id: str, touched: set[str]) -> None:
-        raise leases.LeaseRefused("held")
-
-    monkeypatch.setattr(enrichment_rows, "_publish", refused)
-    path = enrichment_rows.pending_path(tmp_path)
-    path.parent.mkdir(parents=True)
-    path.write_text("{torn", encoding="utf-8")
-    assert enrichment_rows.publish_after_run(tmp_path, "note") == "lease_refused"
-    assert path.with_name(path.name + ".unreadable").read_text(encoding="utf-8") == "{torn"
-    assert enrichment_rows.pending(tmp_path) == {"note"}
-
-
-def test_an_enricher_with_no_readable_output_publishes_nothing_and_is_no_longer_pending(
-    pipeline_db: None, url: str, conn: Connection, tmp_path: Path  # noqa: F811
-) -> None:
-    _corpus(tmp_path)
-    engine = create_engine(normalize_url(url))
-    with engine.begin() as db:
-        import_corpus(db, tmp_path, registry=_REGISTRY, unlisted="review")
-    engine.dispose()
-    # Pending from a refused publish, with nothing left out: nothing to publish clears it, so
-    # later runs stop reading every served envelope for nothing (database's review of #2632).
-    path = enrichment_rows.pending_path(tmp_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text('["episode_note"]', encoding="utf-8")
-    assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "nothing_to_publish"
-    assert _published(conn) == []
-    assert enrichment_rows.pending(tmp_path) == set()
-    # An episode it wrote that no build could hold has not landed.
-    unheld = enrichment_rows.publish_after_run(tmp_path, "episode_note", touched={_META})
-    assert unheld == "left_out"
-    assert enrichment_rows.pending(tmp_path) == {"episode_note"}
 
 
 _INPUTS = "enrichment_inputs:episode_note"
@@ -408,14 +244,14 @@ def test_a_failed_publish_leaves_the_inputs_map_with_the_build_it_was_written_fo
 ) -> None:
     _corpus(tmp_path)
     _imported(url, tmp_path)
-    _fingerprinted_output(tmp_path, 1, "fp-1")
-    assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "published"
+    first_run = _run((_OUT, _note(1, "fp-1")))
+    assert enrichment_rows.publish_after_run(tmp_path, "episode_note", run=first_run) == "published"
     first = _published_build(conn, "episode_note")
     # Keyed by the item's natural id: both the publish and the seed know it.
     assert _meta(conn, _INPUTS) == {"build_id": first, "fingerprints": {"ep-1": _ENTRY}}
 
     # The publish fails after the build and its map are both written: neither lands.
-    _fingerprinted_output(tmp_path, 2, "fp-2")
+    second_run = _run((_OUT, _note(2, "fp-2")))
     real = enrichment_rows._write_inputs
 
     def then_fail(*args: Any, **kwargs: Any) -> None:
@@ -424,7 +260,7 @@ def test_a_failed_publish_leaves_the_inputs_map_with_the_build_it_was_written_fo
 
     monkeypatch.setattr(enrichment_rows, "_write_inputs", then_fail)
     monkeypatch.delenv(corpus_writer.ENV_STRICT, raising=False)
-    assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "failed"
+    assert enrichment_rows.publish_after_run(tmp_path, "episode_note", run=second_run) == "failed"
     assert _published_build(conn, "episode_note") == first
     assert _meta(conn, _INPUTS) == {"build_id": first, "fingerprints": {"ep-1": _ENTRY}}
     assert _published(conn) == [("episode_note", "1")]
@@ -439,8 +275,21 @@ def over_rows(
     from podcast_scraper.db import engines
 
     monkeypatch.setenv(settings.ENV_CORPUS_RO_URL, url)
-    monkeypatch.setenv(settings.ENV_SERVED_FROM_ROWS, "1")
     engines.reset_engines()
+
+
+@pytest.fixture
+def over_served_rows(over_rows: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """``over_rows``, with the app fixture corpus served: a batch's finalize hooks measure the
+    served rows, and Common's naming coverage fails a batch over rows that name no episode."""
+    from podcast_scraper.server import catalog_cache
+    from tests.integration.conftest import APP_VALIDATION_CORPUS
+
+    pipeline_url = settings.ENV_PIPELINE_RW_URL
+    held = os.environ[pipeline_url]
+    monkeypatch.delenv(pipeline_url)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    monkeypatch.setenv(pipeline_url, held)
 
 
 def _decide(executor: EnrichmentExecutor, enricher: Any, bundle: Any) -> tuple[bool, str]:
@@ -530,7 +379,6 @@ def test_a_publish_over_rows_with_no_run_outputs_publishes_nothing(
     _fingerprinted_output(tmp_path, 1, "fp-1")
     assert enrichment_rows.publish_after_run(tmp_path, "episode_note") == "nothing_to_publish"
     assert _published(conn) == []
-    assert not enrichment_rows.pending_path(tmp_path).exists()
 
 
 def test_the_seed_records_the_inputs_of_each_published_build_from_the_rows(
@@ -613,7 +461,6 @@ def test_over_rows_a_delta_cursor_is_written_once_its_build_is_published(
 
     def run_and_publish() -> None:
         executor._write_incremental_cursor("note", "1.0.0", {"ep-1": "fp"})
-        assert not executor._incremental_cursor_path("note").exists()
         executor._payloads["note"] = {"enrichments/note.json": {}}
         asyncio.run(executor._publish_rows("note"))
 
@@ -662,13 +509,11 @@ def test_the_images_a_run_lists_are_registered_by_its_publish_or_it_fails(
     if stored:
         (assets / "person_images/ann.png").write_bytes(b"ann")
     monkeypatch.setenv(settings.ENV_ASSETS_ROOT, str(assets))
-    path = tmp_path / _OUT
-    path.parent.mkdir(parents=True, exist_ok=True)
     payload = _note(1)
     payload["assets"] = [_PHOTO]
-    path.write_text(json.dumps(payload), encoding="utf-8")
+    run = _run((_OUT, payload))
     monkeypatch.delenv(corpus_writer.ENV_STRICT, raising=False)
-    outcome = enrichment_rows.publish_after_run(tmp_path, "episode_note")
+    outcome = enrichment_rows.publish_after_run(tmp_path, "episode_note", run=run)
     if stored:
         assert outcome == "published"
         assert _assets(conn) == [
@@ -679,7 +524,7 @@ def test_the_images_a_run_lists_are_registered_by_its_publish_or_it_fails(
     assert (outcome, _assets(conn), _published(conn)) == ("failed", [], [])
     monkeypatch.setenv(corpus_writer.ENV_STRICT, "1")
     with pytest.raises(corpus_writer.SyncFailed, match="person_images/ann.png"):
-        enrichment_rows.publish_after_run(tmp_path, "episode_note")
+        enrichment_rows.publish_after_run(tmp_path, "episode_note", run=run)
 
 
 @pytest.mark.parametrize("registered", [True, False], ids=["registered", "never_registered"])
@@ -705,14 +550,13 @@ def test_an_image_a_refresh_turns_into_a_skip_is_deregistered_by_the_publish(
     (assets / "person_images/ann.png").write_bytes(b"ann")
     monkeypatch.setenv(settings.ENV_ASSETS_ROOT, str(assets))
     monkeypatch.setenv(corpus_writer.ENV_STRICT, "1")
-    path = tmp_path / _OUT
-    path.parent.mkdir(parents=True, exist_ok=True)
 
     def publish(asset: dict[str, Any]) -> str:
         payload = _note(1)
         payload["assets"] = [asset]
-        path.write_text(json.dumps(payload), encoding="utf-8")
-        return enrichment_rows.publish_after_run(tmp_path, "episode_note")
+        return enrichment_rows.publish_after_run(
+            tmp_path, "episode_note", run=_run((_OUT, payload))
+        )
 
     if registered:
         assert publish(_PHOTO) == "published"

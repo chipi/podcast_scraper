@@ -140,22 +140,6 @@ def test_on_rows_the_gate_reads_and_records_copies_on_the_table(
     assert not (tmp_path / gate.INDEX_RELPATH).exists()
 
 
-def test_off_rows_the_gate_keeps_the_file_and_writes_no_row(
-    pipeline_db: None,  # noqa: F811
-    conn: Connection,  # noqa: F811
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    rows._HELD.clear()
-    root = str(tmp_path)
-    gate.record(root, A, identity="guid-1", feed_id=FEED_URL, episode_title="One")
-    assert (tmp_path / gate.INDEX_RELPATH).exists()
-    assert rows._HELD == {}
-    _sync(tmp_path, "guid-1")
-    assert _fingerprints(conn) == []
-
-
 def test_a_row_failure_degrades_to_no_duplicate_found(
     on_rows: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

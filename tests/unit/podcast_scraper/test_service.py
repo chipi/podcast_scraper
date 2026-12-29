@@ -16,10 +16,21 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F401
+    over_rows,
+    over_served_rows,
+)
+
 service_module = importlib.import_module("podcast_scraper.service")
 ServiceResult = service_module.ServiceResult
 
-pytestmark = [pytest.mark.unit, pytest.mark.module_service]
+pytestmark = [
+    pytest.mark.unit,
+    pytest.mark.module_service,
+    pytest.mark.usefixtures("over_served_rows"),
+]
 
 
 class TestServiceResult(unittest.TestCase):

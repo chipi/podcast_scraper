@@ -29,6 +29,10 @@ from podcast_scraper.workflow import corpus_operations, orchestration
 from podcast_scraper.workflow.corpus_operations import MultiFeedFeedResult
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F401
+    over_rows,
+    over_served_rows,
+)
 from tests.unit.podcast_scraper.workflow.test_corpus_indexed_hook import _Cfg
 
 
@@ -68,7 +72,7 @@ def test_the_single_feed_finalize_builds_themes_from_the_placed_index(
 
 
 def test_the_multi_feed_batch_builds_themes_from_the_placed_index(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    over_served_rows: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
 ) -> None:
     placed = _placed(tmp_path, monkeypatch)
     corpus = tmp_path / "corpus"
@@ -121,7 +125,6 @@ def test_over_rows_an_empty_delta_skips_the_theme_build_while_the_model_is_the_s
     from podcast_scraper.db import engines
 
     monkeypatch.setenv(settings.ENV_CORPUS_RO_URL, url)
-    monkeypatch.setenv(settings.ENV_SERVED_FROM_ROWS, "1")
     engines.reset_engines()
     placed = _placed(tmp_path, monkeypatch, model=model)
     corpus = tmp_path / "corpus"

@@ -20,8 +20,15 @@ import pytest
 from podcast_scraper import cli, config, stage_hooks
 from podcast_scraper.workflow import chain, corpus_operations, orchestration
 from podcast_scraper.workflow.corpus_operations import MultiFeedFeedResult
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F401
+    over_rows,
+    over_served_rows,
+)
 
-pytestmark = [pytest.mark.unit]
+pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("over_served_rows")]
+
 
 _LOG = logging.getLogger(__name__)
 

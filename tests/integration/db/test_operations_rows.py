@@ -41,13 +41,16 @@ from podcast_scraper.workflow import (
     run_key as run_keys,
     show_events,
 )
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_corpus_writer import (
     _empty_corpus,
     _metadata,
     _write,
     BASE,
 )
-from tests.unit.podcast_scraper.db.test_db_corpus import _item, _source, url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import _item, _source  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: F401
 
 pytestmark = [pytest.mark.integration, pytest.mark.app]
 
@@ -342,6 +345,7 @@ def test_the_high_water_mark_is_zero_on_an_empty_table_and_none_without_a_databa
     assert rows.incident_high_water() is None
 
 
+@pytest.mark.usefixtures("over_rows")
 def test_finalize_rolls_the_batch_up_from_the_rows_after_its_mark(
     db: Engine, tmp_path: Path
 ) -> None:

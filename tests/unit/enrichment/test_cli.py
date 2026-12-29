@@ -18,6 +18,9 @@ from podcast_scraper.enrichment.cli import (
 )
 from podcast_scraper.enrichment.health import HealthRegistry
 from podcast_scraper.enrichment.paths import enrichment_health_path
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: F401
 
 # ---------------------------------------------------------------------------
 # parse_id_list
@@ -220,6 +223,7 @@ def test_resolve_config_path_none_when_no_stored_config(tmp_path: Path) -> None:
     assert _resolve_config_path(None, tmp_path) is None
 
 
+@pytest.mark.usefixtures("over_rows")
 def test_run_cli_reads_stored_config_without_explicit_flag(tmp_path: Path) -> None:
     """End-to-end: with no --config, run_cli picks up viewer_operator.yaml. The
     stored block enables a deterministic enricher; on an empty corpus the run is a
@@ -235,6 +239,7 @@ def test_run_cli_reads_stored_config_without_explicit_flag(tmp_path: Path) -> No
     assert asyncio.run(run_cli(args)) == 0
 
 
+@pytest.mark.usefixtures("over_rows")
 def test_run_cli_builds_the_projections_once_after_the_identity_build(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -265,6 +270,7 @@ def test_run_cli_builds_the_projections_once_after_the_identity_build(
     assert calls == ["identity after enrichment", "projections"]
 
 
+@pytest.mark.usefixtures("over_rows")
 def test_run_cli_exits_4_when_its_projections_build_fails_under_strict(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -381,6 +387,7 @@ def test_run_cli_with_re_enable_returns_zero(tmp_path: Path) -> None:
     assert exit_code == 0
 
 
+@pytest.mark.usefixtures("over_rows")
 def test_run_cli_empty_enricher_set_exits_nonzero(tmp_path: Path) -> None:
     """No config + empty registry → the CLI must FAIL, not exit 0 (#1648).
 

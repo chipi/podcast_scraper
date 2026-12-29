@@ -23,8 +23,14 @@ import pytest
 
 from podcast_scraper import cli
 from podcast_scraper.workflow.cost_monitoring import CostCapExceeded
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F401
+    over_rows,
+    over_served_rows,
+)
 
-pytestmark = [pytest.mark.integration]
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("over_served_rows")]
 
 
 def _feeds_file(tmp_path: Path, n: int) -> Path:

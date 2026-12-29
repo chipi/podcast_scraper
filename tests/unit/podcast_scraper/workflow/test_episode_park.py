@@ -24,8 +24,11 @@ from podcast_scraper.models import Episode
 from podcast_scraper.providers.resilience import ResilienceFuseOpenError
 from podcast_scraper.workflow import episode_park, episode_processor as ep
 from podcast_scraper.workflow.helpers import get_episode_id_from_episode
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: F401
 
-pytestmark = [pytest.mark.unit]
+pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("over_rows")]
 
 FEED = "https://example.com/feed.xml"
 

@@ -27,6 +27,12 @@ import pytest
 
 from podcast_scraper import cli
 from podcast_scraper.rss import downloader
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: F401
+
+pytestmark = pytest.mark.usefixtures("over_rows")
+
 
 _tests_dir = Path(__file__).parent.parent.parent
 if str(_tests_dir) not in sys.path:
@@ -85,7 +91,7 @@ class TestBatchRerunIngestsNothing(unittest.TestCase):
             ),
         }
 
-        def _side_effect(url, user_agent, timeout, stream=False):
+        def _side_effect(url, user_agent, timeout, stream=False):  # noqa: F811
             normalized = downloader.normalize_url(url)
             factory = responses.get(normalized)
             if factory is None:

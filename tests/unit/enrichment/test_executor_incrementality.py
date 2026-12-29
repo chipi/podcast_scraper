@@ -2,7 +2,9 @@
 
 ``test_staleness.py`` covers the decision function. This file covers the thing that actually
 matters: that the executor *acts* on it, and — more importantly — that an upstream repair is
-not silently skipped.
+not silently skipped. The runs over a real corpus's rows (a second run does no work, a changed
+episode alone re-runs, a delta cursor) are ``test_nightly_over_rows.py``'s; here the rows readers
+are stubbed, and a publish is held in memory.
 
 The failure being guarded against is subtle and expensive. Key staleness on
 ``enricher_version``/``schema_version`` alone (the fields already persisted, so the obvious
@@ -20,6 +22,7 @@ import json
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -27,7 +30,6 @@ from podcast_scraper.enrichment.executor import (
     EnrichmentExecutor,
     ExecutorOptions,
 )
-from podcast_scraper.enrichment.paths import episode_enrichment_path
 from podcast_scraper.enrichment.protocol import (
     EnricherManifest,
     EnricherResult,
@@ -97,6 +99,34 @@ def _executor(corpus_root: Path, enricher: _CountingEnricher) -> EnrichmentExecu
     )
 
 
+@pytest.fixture(autouse=True)
+def _held_publish_and_meta(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """A run's publish and its ``corpus_meta`` rows (the delta cursors) held in memory: what each
+    publish took is the returned ``{enricher_id: RunOutputs}``, and a published enricher's previous
+    output is what its last publish was given."""
+    from podcast_scraper.db import enrichment_rows
+    from podcast_scraper.enrichment import rows_inputs
+
+    meta: dict[str, Any] = {}
+    published: dict[str, enrichment_rows.RunOutputs] = {}
+
+    def publish(_root: Path, enricher_id: str, *, run: enrichment_rows.RunOutputs) -> str:
+        published[enricher_id] = run
+        return "published"
+
+    def previous(enricher_id: str) -> Any:
+        run = published.get(enricher_id)
+        if run is None:
+            return None
+        return next(iter(run.envelopes.values()), None)
+
+    monkeypatch.setattr(enrichment_rows, "publish_after_run", publish)
+    monkeypatch.setattr(rows_inputs, "meta_value", meta.get)
+    monkeypatch.setattr(rows_inputs, "put_meta", meta.__setitem__)
+    monkeypatch.setattr(rows_inputs, "corpus_previous", previous)
+    return published
+
+
 def _run(executor: EnrichmentExecutor, bundles, **opts):
     return asyncio.run(executor.run(episode_bundles=bundles, options=ExecutorOptions(**opts)))
 
@@ -106,78 +136,6 @@ def _full_docs_of_the_stubs(item_ids):
     from podcast_scraper.enrichment import rows_inputs
 
     return {i: (rows_inputs.gi_doc(i), rows_inputs.kg_doc(i)) for i in item_ids}
-
-
-class TestIncrementality:
-    def test_first_run_enriches_every_episode(self, tmp_path: Path) -> None:
-        bundles = [_make_episode(tmp_path, f"000{i} - ep") for i in range(3)]
-        enricher = _CountingEnricher()
-        _run(_executor(tmp_path, enricher), bundles)
-        assert len(enricher.calls) == 3
-
-    def test_second_run_with_no_changes_does_no_work(self, tmp_path: Path) -> None:
-        """The whole point: a 16-episode ingest must not trigger a 678-episode pass."""
-        bundles = [_make_episode(tmp_path, f"000{i} - ep") for i in range(3)]
-        first = _CountingEnricher()
-        _run(_executor(tmp_path, first), bundles)
-        assert len(first.calls) == 3
-
-        second = _CountingEnricher()
-        _run(_executor(tmp_path, second), bundles)
-        assert second.calls == [], "unchanged episodes were re-enriched"
-
-    def test_an_upstream_gi_change_re_enriches_only_that_episode(self, tmp_path: Path) -> None:
-        """THE test for #1649 — the corpus repair must not be silently skipped.
-
-        The enricher version is deliberately unchanged between runs, exactly as it will be
-        during the #1655 repair. Only the episode whose GI was rewritten may re-run.
-        """
-        bundles = [_make_episode(tmp_path, f"000{i} - ep") for i in range(3)]
-        _run(_executor(tmp_path, _CountingEnricher()), bundles)
-
-        # Upstream repair rewrites ONE episode's GI with named speakers.
-        repaired = bundles[1]
-        assert repaired.gi_path is not None
-        repaired.gi_path.write_text(
-            json.dumps({"nodes": [{"type": "Insight", "properties": {"speaker": "Simon Last"}}]}),
-            encoding="utf-8",
-        )
-
-        second = _CountingEnricher()
-        _run(_executor(tmp_path, second), bundles)
-        assert second.calls == [repaired.stem]
-
-    def test_force_re_enriches_everything(self, tmp_path: Path) -> None:
-        bundles = [_make_episode(tmp_path, f"000{i} - ep") for i in range(3)]
-        _run(_executor(tmp_path, _CountingEnricher()), bundles)
-
-        forced = _CountingEnricher()
-        _run(_executor(tmp_path, forced), bundles, force=True)
-        assert len(forced.calls) == 3
-
-    def test_rewriting_gi_with_identical_bytes_is_not_a_change(self, tmp_path: Path) -> None:
-        """The pipeline rewrites identical files routinely; that must not defeat the skip."""
-        bundles = [_make_episode(tmp_path, "0001 - ep")]
-        _run(_executor(tmp_path, _CountingEnricher()), bundles)
-
-        gi = bundles[0].gi_path
-        assert gi is not None
-        gi.write_text(gi.read_text(encoding="utf-8"), encoding="utf-8")
-
-        second = _CountingEnricher()
-        _run(_executor(tmp_path, second), bundles)
-        assert second.calls == []
-
-    def test_the_fingerprint_is_persisted_next_to_the_output(self, tmp_path: Path) -> None:
-        """Without this the next run has nothing to compare and incrementality never engages."""
-        bundles = [_make_episode(tmp_path, "0001 - ep")]
-        enricher = _CountingEnricher()
-        _run(_executor(tmp_path, enricher), bundles)
-
-        written = json.loads(
-            episode_enrichment_path(bundles[0], "counter.json").read_text(encoding="utf-8")
-        )
-        assert written.get("input_fingerprint")
 
 
 class _CorpusIncrementalEnricher:
@@ -222,104 +180,6 @@ def _corpus_executor(corpus_root: Path, enricher) -> EnrichmentExecutor:
     )
 
 
-class TestCorpusIncrementalDispatch:
-    """RFC-118: the executor dispatches full vs enrich_incremental off the per-enricher cursor."""
-
-    def test_first_run_is_full_and_establishes_the_cursor(self, tmp_path: Path) -> None:
-        bundles = [_make_episode(tmp_path, f"000{i} - ep") for i in range(3)]
-        enricher = _CorpusIncrementalEnricher()
-        _run(_corpus_executor(tmp_path, enricher), bundles)
-        assert enricher.full_calls == 1 and enricher.incremental_deltas == []
-        assert (tmp_path / "enrichments" / "corpus_inc.delta_cursor.json").is_file()
-
-    def test_second_run_gets_a_delta_scoped_to_the_change(self, tmp_path: Path) -> None:
-        bundles = [_make_episode(tmp_path, f"000{i} - ep") for i in range(3)]
-        enricher = _CorpusIncrementalEnricher()
-        _run(_corpus_executor(tmp_path, enricher), bundles)
-
-        changed = bundles[1]
-        assert changed.gi_path is not None
-        changed.gi_path.write_text(json.dumps({"nodes": [{"id": "rewritten"}]}), encoding="utf-8")
-
-        second = _CorpusIncrementalEnricher()
-        _run(_corpus_executor(tmp_path, second), bundles)
-        assert second.full_calls == 0
-        assert len(second.incremental_deltas) == 1
-        assert second.incremental_deltas[0].changed_ids == {changed.episode_id}
-
-    def test_force_runs_full_despite_a_cursor(self, tmp_path: Path) -> None:
-        bundles = [_make_episode(tmp_path, "0001 - ep")]
-        _run(_corpus_executor(tmp_path, _CorpusIncrementalEnricher()), bundles)
-
-        forced = _CorpusIncrementalEnricher()
-        _run(_corpus_executor(tmp_path, forced), bundles, force=True)
-        assert forced.full_calls == 1 and forced.incremental_deltas == []
-
-    def test_enricher_version_bump_invalidates_the_cursor(self, tmp_path: Path) -> None:
-        bundles = [_make_episode(tmp_path, "0001 - ep")]
-        _run(_corpus_executor(tmp_path, _CorpusIncrementalEnricher()), bundles)
-
-        bumped = _CorpusIncrementalEnricher()
-        bumped._manifest = EnricherManifest(
-            id="corpus_inc",
-            version="2.0.0",
-            scope=EnricherScope.CORPUS,
-            tier=EnricherTier.DETERMINISTIC,
-            reads=[".gi.json"],
-            writes="corpus_inc.json",
-            description="records full vs incremental dispatch",
-            supports_incremental=True,
-        )
-        _run(_corpus_executor(tmp_path, bumped), bundles)
-        assert bumped.full_calls == 1 and bumped.incremental_deltas == []
-
-    def test_failed_run_does_not_advance_the_cursor(self, tmp_path: Path) -> None:
-        bundles = [_make_episode(tmp_path, "0001 - ep")]
-        _run(_corpus_executor(tmp_path, _CorpusIncrementalEnricher()), bundles)
-        cursor = tmp_path / "enrichments" / "corpus_inc.delta_cursor.json"
-        before = cursor.read_text(encoding="utf-8")
-
-        assert bundles[0].gi_path is not None
-        bundles[0].gi_path.write_text(json.dumps({"nodes": [{"id": "v2"}]}), encoding="utf-8")
-
-        failing = _CorpusIncrementalEnricher()
-
-        async def _fail(**kwargs):
-            return EnricherResult(status="failed", error="boom")
-
-        failing.enrich_incremental = _fail  # type: ignore[method-assign]
-        _run(_corpus_executor(tmp_path, failing), bundles)
-        assert cursor.read_text(encoding="utf-8") == before, "cursor advanced on failure"
-
-        # The next run therefore still sees the change and re-derives it.
-        recovering = _CorpusIncrementalEnricher()
-        _run(_corpus_executor(tmp_path, recovering), bundles)
-        assert len(recovering.incremental_deltas) == 1
-        assert recovering.incremental_deltas[0].changed_ids == {bundles[0].episode_id}
-
-    def test_a_dry_run_counts_what_the_dispatch_would_redo_and_runs_nothing(
-        self, tmp_path: Path
-    ) -> None:
-        """``podcast enrich --dry-run`` (rehearsal step 8b): no cursor is a full pass over every
-        bundle; after a run, nothing; after a change, the changed episode only."""
-        bundles = [_make_episode(tmp_path, f"000{i} - ep") for i in range(3)]
-        idle = _CorpusIncrementalEnricher()
-
-        def counts() -> list[tuple[int | None, dict[str, int], list[str]]]:
-            return [
-                (c.stale, c.reasons, c.stale_items)
-                for c in _corpus_executor(tmp_path, idle).staleness(episode_bundles=bundles)
-            ]
-
-        assert counts() == [(3, {"full_pass": 3}, [])]
-        _run(_corpus_executor(tmp_path, _CorpusIncrementalEnricher()), bundles)
-        assert counts() == [(0, {}, [])]
-        assert bundles[1].gi_path is not None
-        bundles[1].gi_path.write_text(json.dumps({"nodes": [{"id": "v2"}]}), encoding="utf-8")
-        assert counts() == [(1, {"changed": 1}, [bundles[1].episode_id])]
-        assert idle.full_calls == 0 and idle.incremental_deltas == []
-
-
 class _LoopThreadRecorder(_CorpusIncrementalEnricher):
     """Records the event loop's thread from inside its own coroutine."""
 
@@ -361,24 +221,9 @@ class TestNoCorpusWalkOnTheLoop:
         monkeypatch.setattr(executor_module, "fingerprint_bundles", recording)
         return threads
 
-    def test_the_full_pass_cursor_and_the_delta_are_fingerprinted_off_the_loop(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        bundles = [_make_episode(tmp_path, f"000{i} - ep") for i in range(3)]
-        threads = self._fingerprint_threads(monkeypatch)
-        full = _LoopThreadRecorder()
-        _run(_corpus_executor(tmp_path, full), bundles)
-        delta = _LoopThreadRecorder()
-        _run(_corpus_executor(tmp_path, delta), bundles)
-        assert full.full_calls == 1 and len(delta.incremental_deltas) == 1
-        assert len(threads) == 2, "the full pass's cursor and the delta (its cursor reuses it)"
-        assert full.loop_thread not in threads and delta.loop_thread not in threads
-
     def test_an_entity_full_pass_over_rows_is_built_off_the_loop(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        import podcast_scraper.enrichment.executor as executor_module
-
         bundles = [_make_episode(tmp_path, "0001 - ep")]
         enricher = _LoopThreadRecorder()
         enricher._manifest = EnricherManifest(
@@ -399,7 +244,6 @@ class TestNoCorpusWalkOnTheLoop:
 
             return build_delta({}, {}, all_bundles), None
 
-        monkeypatch.setattr(executor_module, "corpus_served_from_rows", lambda: True)
         monkeypatch.setattr(EnrichmentExecutor, "_rows_entity_full_pass", full_pass)
         monkeypatch.setattr(EnrichmentExecutor, "_publish_rows", lambda *_a, **_k: _noop())
         monkeypatch.setattr(EnrichmentExecutor, "_incremental_delta_for", lambda *_a: None)
@@ -715,7 +559,10 @@ class TestOneDocumentBuildPerItemARun:
         )
 
     def test_a_re_run_item_is_stamped_with_the_fingerprint_its_decision_read(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        _held_publish_and_meta: dict[str, Any],
     ) -> None:
         """The stamp is ``item_input_fingerprint`` of the documents the staleness decision read,
         taken from the run's scan. The GI here changes after the first build, as a concurrent
@@ -741,9 +588,8 @@ class TestOneDocumentBuildPerItemARun:
         _run(_executor(tmp_path, enricher), [bundle])
         assert enricher.calls == [bundle.stem], "no previous output: the item re-runs"
 
-        stamped = json.loads(
-            episode_enrichment_path(bundle, "counter.json").read_text(encoding="utf-8")
-        )["input_fingerprint"]
+        [envelope] = _held_publish_and_meta["counter"].envelopes.values()
+        stamped = envelope["input_fingerprint"]
         decided = item_input_fingerprint_of({"nodes": [{"type": "Insight", "id": "v1"}]}, {})
         assert stamped == decided
         assert stamped != item_input_fingerprint_of(gi_doc(1), {})

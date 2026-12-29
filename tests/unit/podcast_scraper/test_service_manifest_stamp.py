@@ -9,6 +9,11 @@ from unittest.mock import patch
 import pytest
 
 from podcast_scraper import config, service
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: F401
+
+pytestmark = pytest.mark.usefixtures("over_rows")
 
 
 @pytest.mark.unit

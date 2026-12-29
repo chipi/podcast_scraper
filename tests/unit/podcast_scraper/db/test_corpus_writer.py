@@ -42,7 +42,7 @@ from podcast_scraper.db.schema import (
     segments,
     sources,
 )
-from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL, ENV_SERVED_FROM_ROWS, normalize_url
+from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL, normalize_url
 from tests.unit.podcast_scraper.db.test_db_corpus import _item, _source, conn, url  # noqa: F401
 
 BASE = "0001 - An episode_abc"
@@ -208,7 +208,7 @@ def test_a_retired_document_is_logged_counted_and_never_raised_through_the_episo
         ).scalar_one()
         _retire(db, item)
     engine.dispose()
-    _write(tmp_path, BASE + ".cleaned.txt", "Cleaned one.\n")
+    cleaned = _write(tmp_path, BASE + ".cleaned.txt", "Cleaned one.\n")
     monkeypatch.setenv(ENV_STRICT, "1")
     OUTCOMES.clear()
     stamp = "SELECT updated_at FROM corpus.content_items WHERE item_id = :i"
@@ -218,7 +218,7 @@ def test_a_retired_document_is_logged_counted_and_never_raised_through_the_episo
         conn.execute(text(revision)).one(),
     )
     with caplog.at_level("WARNING", logger=corpus_writer.__name__):
-        assert sync_episode(meta, transcript) == "unchanged"
+        assert sync_episode(meta, transcript, written=[cleaned]) == "unchanged"
     # The refusal itself writes nothing: no stamp, no revision bump (sync_documents stamps only
     # for a document it wrote, bump_revision looks for a write of this transaction).
     after = (
@@ -250,10 +250,10 @@ def test_a_retired_variant_does_not_pair_the_ad_map_with_another_document(
         ).scalar_one()
         _retire(db, item)
     engine.dispose()
-    _write(tmp_path, BASE + ".cleaned.txt", "Cleaned one.\n")
-    _write(tmp_path, BASE + ".adfree.txt", "Free one.\n")
+    cleaned = _write(tmp_path, BASE + ".cleaned.txt", "Cleaned one.\n")
+    adfree = _write(tmp_path, BASE + ".adfree.txt", "Free one.\n")
     (tmp_path / (BASE + ".adfree.admap.json")).write_text('{"cuts": [[0, 1]]}', encoding="utf-8")
-    assert sync_episode(meta, transcript) == "written"
+    assert sync_episode(meta, transcript, written=[cleaned, adfree]) == "written"
     adfree = conn.execute(
         text("SELECT document_id FROM corpus.documents WHERE item_id = :i AND variant = 'adfree'"),
         {"i": item},
@@ -726,7 +726,8 @@ def test_a_new_transcript_version_bumps_the_revision_and_stamps_the_item(
     sync_episode(meta, _write(tmp_path, BASE + ".txt", "Hello.\n"))
     before = _row(conn, "content_items", "item:t")["updated_at"]
     start = _revision(conn)
-    assert sync_episode(meta, _write(tmp_path, BASE + ".txt", "Hello again.\n")) == "replaced"
+    again = _write(tmp_path, BASE + ".txt", "Hello again.\n")
+    assert sync_episode(meta, again, written=[again]) == "replaced"
     assert _row(conn, "content_items", "item:t")["updated_at"] > before
     assert _revision(conn) == start + 1
 
@@ -888,7 +889,8 @@ def test_has_transcript_follows_the_items_transcript_documents(
     assert sync_episode(meta, None) == "no_files"
     assert _row(conn, "content_items", "item:t")["has_transcript"] is False
     conn.rollback()
-    assert sync_episode(meta, _write(tmp_path, BASE + ".txt", "Words.\n")) == "written"
+    words = _write(tmp_path, BASE + ".txt", "Words.\n")
+    assert sync_episode(meta, words, written=[words]) == "written"
     assert _row(conn, "content_items", "item:t")["has_transcript"] is True
 
 
@@ -1111,7 +1113,7 @@ def test_a_news_items_bridge_is_synced_as_its_bridge_sidecar_and_a_changed_one_r
     assert _row(conn, "content_items", "item:news_article:0001")["type_attrs"]["has_bridge"]
     conn.rollback()
     bridge.write_text('{"identities": [{"id": "org:x"}]}', encoding="utf-8")
-    sync_episode(meta, body)
+    sync_episode(meta, body, written=[bridge])
     assert _bridge_of(conn, "item:news_article:0001") == {"identities": [{"id": "org:x"}]}
 
 
@@ -1388,7 +1390,7 @@ def test_a_podcasts_changed_transcript_is_counted_replaced_with_one_document_row
     transcript = _write(tmp_path, BASE + ".txt", "First.\n")
     assert sync_episode(meta, transcript) == "written"
     _write(tmp_path, BASE + ".txt", "Second.\n")
-    assert sync_episode(meta, transcript) == "replaced"
+    assert sync_episode(meta, transcript, written=[transcript]) == "replaced"
     item = _row(conn, "content_items", "item:s1")["item_id"]
     assert _versions(conn, item) == [(2, "retranscribed", False)]
 
@@ -1745,10 +1747,10 @@ def test_a_translate_only_rerun_records_its_new_version_as_translated(
     assert metadata_generation._sync_corpus_rows(str(meta), str(tmp_path), BASE + ".txt") == (
         "written"
     )
-    _write(tmp_path, BASE + ".txt", "Second.\n")
+    second = _write(tmp_path, BASE + ".txt", "Second.\n")
     assert (
         metadata_generation._sync_corpus_rows(
-            str(meta), str(tmp_path), BASE + ".txt", "translate_only"
+            str(meta), str(tmp_path), BASE + ".txt", "translate_only", written=[second]
         )
         == "replaced"
     )
@@ -2301,11 +2303,6 @@ def _migrated_bridge(db: Connection, tmp_path: Path, episode_id: str = "item:b2"
     return meta
 
 
-@pytest.fixture
-def rows_served(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
-
-
 def test_under_rows_a_resync_that_wrote_no_bridge_keeps_the_stored_bridge_row_and_says_so(
     pipeline_db: None,
     conn: Connection,  # noqa: F811
@@ -2314,7 +2311,6 @@ def test_under_rows_a_resync_that_wrote_no_bridge_keeps_the_stored_bridge_row_an
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     meta = _migrated_bridge(conn, tmp_path)
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with caplog.at_level("INFO", logger=corpus_writer.logger.name):
         sync_episode(meta, None)
     assert _bridge_of(conn, "item:b2") == _BRIDGE_ROW
@@ -2329,26 +2325,17 @@ def test_under_rows_a_resync_that_wrote_the_bridge_replaces_the_stored_row(
     monkeypatch: pytest.MonkeyPatch,  # noqa: F811
 ) -> None:
     meta = _migrated_bridge(conn, tmp_path)
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     sync_episode(meta, None, written=[_bridge_path(meta)])
     assert _bridge_of(conn, "item:b2") == _BRIDGE_FILE
 
 
 def test_under_rows_a_new_items_bridge_is_written_whatever_its_run_wrote(
-    pipeline_db: None, rows_served: None, conn: Connection, tmp_path: Path  # noqa: F811
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     meta = _metadata(tmp_path, "item:b3")
     _bridge_path(meta).write_text(json.dumps(_BRIDGE_FILE), encoding="utf-8")
     sync_episode(meta, None)
     assert _bridge_of(conn, "item:b3") == _BRIDGE_FILE
-
-
-def test_outside_rows_a_resync_still_replaces_the_stored_bridge_row_from_its_file(
-    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
-) -> None:
-    meta = _migrated_bridge(conn, tmp_path)
-    sync_episode(meta, None)
-    assert _bridge_of(conn, "item:b2") == _BRIDGE_FILE
 
 
 def _kg_with_topic(meta: Path, topic: str) -> Path:
@@ -2398,7 +2385,6 @@ def test_under_rows_an_existing_items_kg_rows_are_replaced_only_by_a_kg_file_its
     assert _node_ids(conn, "item:k2") == ["topic:alpha"]
     conn.rollback()
     kg = _kg_with_topic(meta, "beta")
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     sync_episode(meta, None)
     assert _node_ids(conn, "item:k2") == ["topic:alpha"]
     conn.rollback()
@@ -2435,7 +2421,6 @@ def test_under_rows_an_existing_items_gi_file_goes_to_the_hooks_only_when_its_ru
         return ["unchanged"]
 
     monkeypatch.setattr(stage_hooks, "artifact_rows", hooks)
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     sync_episode(meta, None)
     sync_episode(meta, None, written=[gi])
     assert seen == [None, gi]
@@ -2459,7 +2444,6 @@ def test_under_rows_a_stored_key_the_metadata_does_not_state_survives_and_a_stat
         )
     )
     conn.commit()
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     sync_episode(meta, None)
     row = _row(conn, "content_items", "item:p2")
     assert row["type_attrs"]["podcast_ns"] == {"season": 1}
@@ -2468,22 +2452,6 @@ def test_under_rows_a_stored_key_the_metadata_does_not_state_survives_and_a_stat
     _metadata(tmp_path, "item:p2", _doc("item:p2", podcast_ns={"season": 2}))
     sync_episode(meta, None)
     assert _row(conn, "content_items", "item:p2")["type_attrs"]["podcast_ns"] == {"season": 2}
-
-
-def test_outside_rows_the_metadata_replaces_the_stored_type_attrs(
-    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
-) -> None:
-    meta = _metadata(tmp_path, "item:p3")
-    sync_episode(meta, None)
-    conn.execute(
-        text(
-            "UPDATE corpus.content_items SET type_attrs = type_attrs || "
-            "'{\"podcast_ns\": {\"season\": 1}}'::jsonb WHERE natural_id = 'item:p3'"
-        )
-    )
-    conn.commit()
-    sync_episode(meta, None)
-    assert "podcast_ns" not in _row(conn, "content_items", "item:p3")["type_attrs"]
 
 
 def test_under_rows_a_deferred_entry_kept_before_written_was_recorded_replaces_no_stored_row(
@@ -2500,13 +2468,12 @@ def test_under_rows_a_deferred_entry_kept_before_written_was_recorded_replaces_n
         + "\n",
         encoding="utf-8",
     )
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     corpus_writer.retry_deferred(str(tmp_path))
     assert _bridge_of(conn, "item:b2") == _BRIDGE_ROW
 
 
 def test_under_rows_a_deferred_item_with_no_row_yet_is_written_from_its_files(
-    pipeline_db: None, rows_served: None, conn: Connection, tmp_path: Path  # noqa: F811
+    pipeline_db: None, conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     meta = _metadata(tmp_path, "item:b4")
     _bridge_path(meta).write_text(json.dumps(_BRIDGE_FILE), encoding="utf-8")
@@ -2572,7 +2539,6 @@ def test_under_rows_replacing_a_transcript_while_gi_rows_are_kept_refuses_the_it
     meta, _gi = _item_with_evidence(conn, tmp_path)
     before = _evidence_state(conn)
     conn.rollback()
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     corpus_writer.OUTCOMES.clear()
     changed = _write(tmp_path, BASE + ".txt", "Hello, renamed.\n")
     with caplog.at_level("WARNING", logger=corpus_writer.logger.name):
@@ -2602,7 +2568,6 @@ def test_under_rows_replacing_a_transcript_with_a_gi_file_of_this_runs_replaces_
         return ["written"]
 
     monkeypatch.setattr(stage_hooks, "artifact_rows", hooks)
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     changed = _write(tmp_path, BASE + ".txt", "Hello, renamed.\n")
     assert sync_episode(meta, changed, written=[gi, changed]) == "replaced"
     assert seen == [gi]
@@ -2624,7 +2589,6 @@ def test_under_rows_a_deferred_entry_whose_run_wrote_gi_gives_the_hooks_its_file
         return ["written"]
 
     monkeypatch.setattr(stage_hooks, "artifact_rows", hooks)
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     run = tmp_path / "run_1"
     run.mkdir()
     (run / corpus_writer.DEFERRED_FILE).write_text(
@@ -2663,7 +2627,6 @@ def test_under_rows_a_transcript_file_this_run_did_not_write_never_replaces_the_
     before = _evidence_state(conn)
     conn.rollback()
     _gi_hooks(monkeypatch)
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     assert sync_episode(meta, stale, written=[gi]) != "replaced"
     assert _evidence_state(conn) == before
 
@@ -2679,7 +2642,6 @@ def test_under_rows_a_deferred_entry_that_wrote_no_transcript_never_replaces_the
     before = _evidence_state(conn)
     conn.rollback()
     _gi_hooks(monkeypatch)
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     run = tmp_path / "run_1"
     run.mkdir()
     (run / corpus_writer.DEFERRED_FILE).write_text(
@@ -2712,7 +2674,6 @@ def test_under_rows_a_news_items_mineable_false_clears_when_its_metadata_stops_s
     assert _row(conn, "content_items", "item:news_article:0001")["type_attrs"]["mineable"] is False
     conn.rollback()
     meta, body = _news_item(tmp_path)
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     sync_episode(meta, body)
     assert "mineable" not in _row(conn, "content_items", "item:news_article:0001")["type_attrs"]
 

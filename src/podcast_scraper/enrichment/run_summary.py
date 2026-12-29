@@ -139,23 +139,11 @@ def write_run_summary(corpus_root: Path, payload: dict[str, Any]) -> Path:
 
 
 def read_run_summary(corpus_root: Path) -> dict[str, Any] | None:
-    """Return the parsed run-summary, or ``None`` if absent / corrupt. Served from rows, the
-    newest ``enrichment_runs`` row's summary (``db.enrichment_runs``): every reader of the last
-    run reads it here."""
-    from podcast_scraper.db.settings import corpus_served_from_rows
+    """Return the newest ``enrichment_runs`` row's summary (``db.enrichment_runs``), or ``None``:
+    every reader of the last run reads it here."""
+    from podcast_scraper.db.enrichment_runs import newest_summary
 
-    if corpus_served_from_rows():
-        from podcast_scraper.db.enrichment_runs import newest_summary
-
-        return newest_summary()
-    path = enrichment_run_summary_path(corpus_root)
-    if not path.is_file():
-        return None
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError):
-        return None
-    return data if isinstance(data, dict) else None
+    return newest_summary()
 
 
 # ---------------------------------------------------------------------------

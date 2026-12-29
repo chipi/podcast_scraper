@@ -4489,8 +4489,8 @@ class Config(BaseModel):
         description=(
             "#1656: refuse to transcribe audio whose exact bytes the corpus already "
             "transcribed under a different GUID (republished episodes, feed migrations). "
-            "Fingerprint index lives at ``.podcast_scraper/audio-fingerprints.json``; "
-            "detection degrades to a no-op on any index/IO error. Kill switch only — "
+            "Fingerprints live in the ``audio_fingerprints`` table; "
+            "detection degrades to a no-op on any database error. Kill switch only — "
             "there is no per-feed override."
         ),
     )

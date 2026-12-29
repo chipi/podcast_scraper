@@ -68,7 +68,18 @@ def _read_jsonl(path: Path) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
-def test_single_enricher_succeeds_no_retries(tmp_path: Path) -> None:
+def test_single_enricher_succeeds_no_retries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from podcast_scraper.db import enrichment_rows
+
+    published: dict[str, enrichment_rows.RunOutputs] = {}
+
+    def publish(_root: Path, enricher_id: str, *, run: enrichment_rows.RunOutputs) -> str:
+        published[enricher_id] = run
+        return "published"
+
+    monkeypatch.setattr(enrichment_rows, "publish_after_run", publish)
     enr = ScriptedEnricher(
         manifest=manifest("ok_enricher", writes="ok_enricher.json"),
         script=Script(steps=[EnricherResult(status=STATUS_OK, data={"k": "v"})]),
@@ -78,9 +89,9 @@ def test_single_enricher_succeeds_no_retries(tmp_path: Path) -> None:
     m = result.per_enricher_metrics["ok_enricher"]
     assert m.runs_ok == 1
     assert m.retries_total == 0
-    envelope_path = tmp_path / "enrichments" / "ok_enricher.json"
-    assert envelope_path.is_file()
-    envelope = json.loads(envelope_path.read_text(encoding="utf-8"))
+    # The envelope goes to the publish; the corpus dir holds no output.
+    assert not (tmp_path / "enrichments" / "ok_enricher.json").exists()
+    envelope = published["ok_enricher"].envelopes["enrichments/ok_enricher.json"]
     assert envelope["data"] == {"k": "v"}
 
 

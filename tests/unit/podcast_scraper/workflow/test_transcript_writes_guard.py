@@ -507,10 +507,6 @@ ALLOWED_BY_CATEGORY: Dict[str, Dict[Tuple[str, str], str]] = {
             "copies the media file to `cache_path_for_guid(root, guid, ext)` through a "
             "`.tmp`; the extension is that of the media file or `.bin`."
         ),
-        ("utils/audio_fingerprint.py", "_write"): (
-            "writes the audio fingerprint index at `_index_path(root)` through a "
-            "`.fingerprints-*` temp; a fixed index file."
-        ),
         ("utils/corpus_artwork.py", "_write_derived"): (
             "writes a JPEG thumbnail or medium copy at `_derived_path(...)` through a " "`.tmp`."
         ),
@@ -562,20 +558,9 @@ ALLOWED_BY_CATEGORY: Dict[str, Dict[Tuple[str, str], str]] = {
         ),
     },
     "Enrichment outputs and sidecars": {
-        ("db/enrichment_rows.py", "_mark"): (
-            "hands `pending_path(corpus_root)`, the pending-enrichers file beside "
-            "enrichment_health.json, to write_json_atomic."
-        ),
         ("enrichment/eval/admission.py", "write_gate_metrics"): (
             "writes `<eval_root>/enrichment/<enricher id>/gate_metrics.json`; a constant "
             "file name."
-        ),
-        ("enrichment/executor.py", "EnrichmentExecutor._write_envelope"): (
-            "hands `episode_enrichment_path(bundle, manifest.writes)`, an enrichment output "
-            "envelope, to write_json_atomic."
-        ),
-        ("enrichment/executor.py", "EnrichmentExecutor._write_incremental_cursor"): (
-            "writes `<corpus>/enrichments/<enricher_id>.delta_cursor.json` and its `.tmp`."
         ),
         ("enrichment/health.py", "_atomic_write_json"): (
             "writes the path HealthTracker passes, `enrichment_health_path(corpus_root)`, "

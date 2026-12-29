@@ -1,10 +1,10 @@
 """A corpus enricher that reads another one's output runs after it.
 
-The executor runs a phase's enrichers together. ``news_connection`` measures the storyline file
-``topic_theme_clusters`` writes in the same run, and ran 0.3 s before it on 2026-11-20 (the
+The executor runs a phase's enrichers together. ``news_connection`` measures the storylines
+``topic_theme_clusters`` publishes in the same run, and ran 0.3 s before it on 2026-11-20 (the
 database session's run of prod's nightly in the release image): it measured the previous build,
 10 articles attached where the build attached 18. An enricher names another's output in its
-manifest's ``reads``; it now starts only after that enricher has finished.
+manifest's ``reads``; it now starts only after that enricher has finished and published.
 """
 
 from __future__ import annotations
@@ -13,6 +13,9 @@ import asyncio
 from pathlib import Path
 from typing import Any, List
 
+import pytest
+
+from podcast_scraper.db import enrichment_rows
 from podcast_scraper.enrichment.executor import EnrichmentExecutor
 from podcast_scraper.enrichment.protocol import (
     EnricherManifest,
@@ -39,8 +42,23 @@ def _manifest(eid: str, reads: List[str]) -> EnricherManifest:
     )
 
 
+#: The enrichers whose publish landed so far in the test's run.
+_PUBLISHED: List[str] = []
+
+
+@pytest.fixture(autouse=True)
+def _held_publishes(monkeypatch: pytest.MonkeyPatch) -> None:
+    _PUBLISHED.clear()
+
+    def publish(_root: Path, enricher_id: str, *, run: enrichment_rows.RunOutputs) -> str:
+        _PUBLISHED.append(enricher_id)
+        return "published"
+
+    monkeypatch.setattr(enrichment_rows, "publish_after_run", publish)
+
+
 class _Timed:
-    """Records when it started and whether another enricher's output existed then."""
+    """Records when it started and whether another enricher's output was published then."""
 
     def __init__(
         self,
@@ -69,7 +87,7 @@ class _Timed:
         config: dict,
         ctx: RunContext,
     ) -> EnricherResult:
-        seen = (corpus_root / "enrichments" / self._watch).is_file() if self._watch else None
+        seen = self._watch in _PUBLISHED if self._watch else None
         self._log.append(("start", self._manifest.id, seen))
         await asyncio.sleep(self._delay)
         self._log.append(("end", self._manifest.id, None))
@@ -90,7 +108,7 @@ def _run(tmp_path: Path, enrichers: list) -> None:
 def test_a_reader_starts_after_the_writer_it_reads(tmp_path: Path) -> None:
     log: List[Any] = []
     writer = _Timed("storylines", log, reads=[".kg.json"], delay=0.2)
-    reader = _Timed("measure", log, reads=[".kg.json", "storylines.json"], watch="storylines.json")
+    reader = _Timed("measure", log, reads=[".kg.json", "storylines.json"], watch="storylines")
     _run(tmp_path, [reader, writer])
     starts = {eid: i for i, (kind, eid, _seen) in enumerate(log) if kind == "start"}
     ends = {eid: i for i, (kind, eid, _seen) in enumerate(log) if kind == "end"}

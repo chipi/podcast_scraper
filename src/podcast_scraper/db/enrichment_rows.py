@@ -3,9 +3,8 @@
 Every enricher's envelope, Common's included, is written by ``enrichment.executor``; after one
 enricher's run there, :func:`publish_after_run` publishes that enricher's outputs as a new
 enrichment build (``importers.corpus_enrichments.publish_enrichments``). A build holds the whole
-enricher, so it is read from every served item's metadata file, not only the episodes this run
-touched: the staleness gate skips unchanged episodes, and a build of only the touched ones would
-drop the rest.
+enricher: the staleness gate skips unchanged episodes, so a build of only the episodes this run
+touched would drop the rest.
 
 After ``topic_theme_clusters`` (its envelope holds the storylines and super-themes) the groupings
 are published too (``importers.corpus_groupings.publish_groupings``: every grouping family as one
@@ -14,35 +13,24 @@ published. Leases: ``corpus`` shared, then ``build:enrichment:<id>`` exclusive, 
 ``build:groupings`` exclusive for the groupings (w-leases).
 
 A failure is logged and counted; it raises only with ``PODCAST_CORPUS_WRITE_STRICT`` set, as the
-row writer (``corpus_writer``) does. An enricher whose publish did not land stays in the pending
-file beside the health file until one does, and the executor publishes a pending enricher after
-its run even when it wrote nothing: the staleness gate skips an enricher whose inputs did not
-change, so waiting for its next envelope could leave its build behind its files for weeks. A
-publish that left out an episode the run wrote (its item row not synced yet, so not served) has
-not landed either: the pending entry keeps those metadata files, and every later publish checks
-them again, so a retry the staleness gate leaves with nothing to write still sees them. An
-unreadable pending file is set aside, not overwritten (:func:`take_unreadable`), and that run
-publishes every enricher it runs.
+row writer (``corpus_writer``) does.
 
-Over rows (``corpus_served_from_rows``, plan row 24, item 7) the corpus dir holds only operator
-files: no envelope is read or written there and there is no pending file. The executor hands the
-run's envelopes over as :class:`RunOutputs`, and the new build is those plus, for each served
-episode the run did not re-run, the published build's output. A publish that fails leaves the
-published build and its inputs map as they were, so the next run re-runs the same episodes.
+The corpus dir holds only operator files: no envelope is read or written there and there is no
+pending file. The executor hands the run's envelopes over as :class:`RunOutputs`, and the new build
+is those plus, for each served episode the run did not re-run, the published build's output. A
+publish that fails leaves the published build and its inputs map as they were, so the next run
+re-runs the same episodes.
 """
 
 from __future__ import annotations
 
 import collections
 import dataclasses
-import json
 import logging
-import threading
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Optional
+from typing import Any, Mapping, Optional
 
 from sqlalchemy import func, select
 from sqlalchemy.engine import Connection
@@ -61,143 +49,9 @@ GROUPINGS_RESOURCE = leases.build_resource("groupings")
 OUTCOMES: collections.Counter[str] = collections.Counter()
 
 
-_PENDING_LOCK = threading.Lock()
-
-
-def pending_path(corpus_root: Path) -> Path:
-    """The enrichers whose last publish did not land: beside ``enrichment_health.json``."""
-    from podcast_scraper.enrichment.paths import enrichment_health_path
-
-    return enrichment_health_path(Path(corpus_root)).with_name("enrichment_rows_pending.json")
-
-
-#: How many left-out metadata files a warning names.
-_NAMED = 5
-
-
-def _entry_ok(entry: Any) -> bool:
-    if not isinstance(entry, dict):
-        return False
-    left_out = entry.get("left_out", [])
-    since = entry.get("since")
-    return (
-        isinstance(left_out, list)
-        and all(isinstance(r, str) for r in left_out)
-        and (since is None or isinstance(since, str))
-    )
-
-
-def _read(path: Path) -> Optional[dict[str, dict[str, Any]]]:
-    """The pending entries by enricher id, each ``{"since": <UTC ISO>, "left_out": [relpath]}``
-    (a list of ids, #2620's form, reads as entries without either); ``None`` when the file is
-    there but is neither."""
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return {}
-    except (OSError, ValueError) as exc:
-        logger.warning("enrichment rows: %s is unreadable: %s", path, exc)
-        return None
-    if isinstance(raw, list) and all(isinstance(i, str) for i in raw):
-        return {i: {} for i in raw}
-    if isinstance(raw, dict) and all(_entry_ok(e) for e in raw.values()):
-        return {str(k): dict(v) for k, v in raw.items()}
-    logger.warning("enrichment rows: %s is not a map of pending enrichers", path)
-    return None
-
-
-def pending(corpus_root: Path) -> set[str]:
-    """The enrichers to publish after their run whether or not they wrote an envelope. An
-    unreadable file reads as empty, logged: it must not fail the run (the executor sets it aside
-    first, :func:`take_unreadable`)."""
-    return set(_read(pending_path(corpus_root)) or {})
-
-
-def left_out(corpus_root: Path, enricher_id: str) -> set[str]:
-    """The metadata files ``enricher_id``'s last publish left out (not served then)."""
-    entry = (_read(pending_path(corpus_root)) or {}).get(enricher_id, {})
-    return set(entry.get("left_out", []))
-
-
-def keep_pending(corpus_root: Path, enricher_id: str) -> None:
-    """Mark ``enricher_id`` pending before its run writes an output file, so a run stopped
-    before its publish leaves the next run to publish what landed; the publish clears it."""
-    _mark(corpus_root, enricher_id, landed=False)
-
-
-def take_unreadable(corpus_root: Path) -> bool:
-    """Set an unreadable pending file aside (``<name>.unreadable``, the last one kept) and return
-    ``True``: which enrichers it named is lost, so the caller publishes every enricher it runs.
-    ``False`` when the file is readable or absent."""
-    path = pending_path(corpus_root)
-    with _PENDING_LOCK:
-        if _read(path) is not None:
-            return False
-        _set_aside(path)
-        return True
-
-
-def _set_aside(path: Path) -> None:
-    aside = path.with_name(path.name + ".unreadable")
-    try:
-        path.replace(aside)
-    except OSError as exc:
-        logger.warning("enrichment rows: could not set %s aside: %s", path, exc)
-    else:
-        logger.warning("enrichment rows: set %s aside as %s", path, aside.name)
-
-
-def _mark(
-    corpus_root: Path,
-    enricher_id: str,
-    *,
-    landed: bool,
-    left: Optional[Iterable[str]] = None,
-) -> dict[str, Any]:
-    """Clear ``enricher_id``'s entry (``landed``) or keep it pending, with ``left`` as its
-    left-out files when given (``None`` keeps the ones it has); returns the entry, empty once
-    cleared. A file that became unreadable since the run started is set aside first."""
-    from podcast_scraper.utils.atomic_io import write_json_atomic
-
-    # Enrichers publish from worker threads at once (executor ``asyncio.to_thread``).
-    with _PENDING_LOCK:
-        path = pending_path(corpus_root)
-        entries = _read(path)
-        if entries is None:
-            _set_aside(path)
-            entries = {}
-        before = entries.get(enricher_id)
-        if landed:
-            if before is None:
-                return {}
-            del entries[enricher_id]
-            entry: dict[str, Any] = {}
-        else:
-            entry = dict(before or {})
-            entry.setdefault("since", datetime.now(timezone.utc).isoformat(timespec="seconds"))
-            if left is not None:
-                entry["left_out"] = sorted(set(left))
-            if entry == before:
-                return entry
-            entries[enricher_id] = entry
-        path.parent.mkdir(parents=True, exist_ok=True)
-        write_json_atomic(path, {k: entries[k] for k in sorted(entries)})
-        return entry
-
-
 def enricher_resource(enricher_id: str) -> str:
     """The lease resource of one enricher's build."""
     return leases.build_resource(f"enrichment:{enricher_id}")
-
-
-def served_metadata_relpaths(conn: Connection) -> list[str]:
-    """Every served item's metadata file, relative to the corpus root (``type_attrs``'
-    ``metadata_relative_path``, the field the catalog reads)."""
-    relpath = content_items.c.type_attrs["metadata_relative_path"].astext
-    rows = conn.execute(
-        select(relpath).where(content_items.c.served > 0, relpath.is_not(None)).order_by(relpath)
-    )
-    return [str(row[0]) for row in rows]
 
 
 @dataclass(frozen=True)
@@ -408,19 +262,12 @@ def _carried(conn: Connection, enricher_id: str, run: RunOutputs) -> dict[str, A
 _METADATA_SUFFIX = ".metadata.json"
 
 
-def _publish(
-    corpus_root: Path, enricher_id: str, touched: set[str], run: Optional[RunOutputs] = None
-) -> tuple[int, set[str]]:
-    """Publish in one transaction under the leases; the builds written and the episodes of
-    ``touched`` the build left out. With ``run`` (over rows) the build is the run's envelopes and
-    :func:`_carried`, and no file is read."""
+def _publish(enricher_id: str, run: RunOutputs) -> int:
+    """Publish in one transaction under the leases; the builds written. The build is the run's
+    envelopes and :func:`_carried`."""
     from podcast_scraper.db.engines import pipeline_rw_engine
-    from podcast_scraper.db.importers.corpus_enrichments import (
-        EnricherOutputs,
-        publish_enrichments,
-        read_enrichments,
-    )
-    from podcast_scraper.db.importers.corpus_groupings import publish_groupings, read_groupings
+    from podcast_scraper.db.importers.corpus_enrichments import EnricherOutputs, publish_enrichments
+    from podcast_scraper.db.importers.corpus_groupings import publish_groupings
 
     groupings = enricher_id == GROUPINGS_ENRICHER
     wanted = [
@@ -439,12 +286,8 @@ def _publish(
         try:
             with conn.begin():
                 leases.heartbeat(conn, holder, taken)
-                relpaths = served_metadata_relpaths(conn)
-                if run is None:
-                    outputs = read_enrichments(corpus_root, relpaths)
-                else:
-                    envelopes = {**_carried(conn, enricher_id, run), **run.envelopes}
-                    outputs = EnricherOutputs(envelopes=envelopes)
+                envelopes = {**_carried(conn, enricher_id, run), **run.envelopes}
+                outputs = EnricherOutputs(envelopes=envelopes)
                 # One bump, last (rule 7): the enrichments' own would hold the revision's row
                 # through the groupings' writes (prod 2026-12-10: a bump waited 34.3 s on it).
                 written = publish_enrichments(conn, outputs, enricher_id, bump=False)
@@ -459,13 +302,13 @@ def _publish(
                         removed,
                     )
                 logger.info("enrichment rows: %s published %s", enricher_id, written)
-                # Over rows the groupings are only ever the run's: the dir is never read, and a
-                # run that hands none leaves the published cluster build (every theme) as it is.
+                # The groupings are only ever the run's: a run that hands none leaves the published
+                # cluster build (every theme) as it is.
                 if groupings and written.builds:
-                    handed = read_groupings(corpus_root) if run is None else handed_groupings(run)
+                    handed = handed_groupings(run)
                     if handed is not None:
                         groupings_written = publish_groupings(
-                            conn, handed, carry_over=run is not None, bump=False
+                            conn, handed, carry_over=True, bump=False
                         )
                         logger.info("groupings rows: published %s", groupings_written)
                         published = published or groupings_written.build_id is not None
@@ -476,35 +319,21 @@ def _publish(
         finally:
             with conn.begin():
                 leases.release_on(conn, holder)
-    left_out = set(touched) if not written.builds else set(touched) - set(relpaths)
-    return written.builds, left_out
+    return written.builds
 
 
 def publish_after_run(
-    corpus_root: Path,
-    enricher_id: str,
-    *,
-    touched: Iterable[str] = (),
-    run: Optional[RunOutputs] = None,
+    corpus_root: Path, enricher_id: str, *, run: Optional[RunOutputs] = None
 ) -> str:
-    """Publish ``enricher_id``'s outputs under ``corpus_root`` as its new build (and, after the
-    groupings' enricher, the groupings); returns and counts the outcome. The projections are built
-    once, at the run's end (``enrichment.cli.run_cli``), after the identity build too.
-    ``touched`` is the metadata files (relative to the root) of the episodes the run wrote an
-    envelope for; the ones an earlier publish left out (:func:`left_out`) are checked
-    with them.
+    """Publish ``enricher_id``'s outputs from ``run`` as its new build (and, after the groupings'
+    enricher, the groupings); returns and counts the outcome. The projections are built once, at
+    the run's end (``enrichment.cli.run_cli``), after the identity build too.
 
-    - ``published`` clears :func:`pending`.
-    - ``left_out``: a build was published (or none could be) without one of those episodes,
-      whose item is not served yet. The enricher stays pending with them, so a later run
-      publishes again and checks them.
-    - ``nothing_to_publish``: no readable ``ok`` output and nothing to check; clears pending.
-    - ``lease_refused`` and ``failed`` leave it pending, its left-out files kept.
+    - ``published``: a build was written.
+    - ``nothing_to_publish``: no readable ``ok`` output, or no ``run``.
+    - ``lease_refused`` and ``failed``: nothing was published; the inputs map of the published
+      build already makes the next run re-run what did not land.
     - ``not_configured``: no pipeline database URL.
-
-    Over rows (``corpus_served_from_rows``) the build comes from ``run`` and no file is read or
-    written: without ``run`` it is ``nothing_to_publish``, and no pending entry is kept, as the
-    inputs map of the published build already makes the next run re-run what did not land.
     """
     from podcast_scraper.db import corpus_writer
     from podcast_scraper.db.settings import pipeline_is_configured
@@ -512,48 +341,21 @@ def publish_after_run(
     if not pipeline_is_configured():
         OUTCOMES["not_configured"] += 1
         return "not_configured"
-    from podcast_scraper.db.settings import corpus_served_from_rows
-
-    rows = corpus_served_from_rows()
-    if rows and run is None:
+    if run is None:
         OUTCOMES["nothing_to_publish"] += 1
         return "nothing_to_publish"
-
-    def mark(**kw: Any) -> dict[str, Any]:
-        return {} if rows else _mark(corpus_root, enricher_id, **kw)
-
-    check = set() if rows else set(touched) | left_out(Path(corpus_root), enricher_id)
     try:
-        if run is None:
-            builds, missing = _publish(Path(corpus_root), enricher_id, check)
-        else:
-            builds, missing = _publish(Path(corpus_root), enricher_id, check, run)
+        builds = _publish(enricher_id, run)
     except leases.LeaseRefused:
         OUTCOMES["lease_refused"] += 1
-        mark(landed=False)
         return "lease_refused"
     except Exception as exc:  # noqa: BLE001 - the next run publishes again
         logger.warning("enrichment rows: %s failed: %s", enricher_id, exc)
         OUTCOMES["failed"] += 1
-        mark(landed=False)
         if corpus_writer._strict():
             raise corpus_writer.SyncFailed(f"enrichment rows for {enricher_id}: {exc}") from exc
         return "failed"
-    if missing:
-        outcome = "left_out"
-        entry = mark(landed=False, left=missing)
-        named = sorted(missing)
-        logger.warning(
-            "enrichment rows: %s left out %d episode(s) not served yet, pending since %s: %s%s",
-            enricher_id,
-            len(named),
-            entry.get("since"),
-            ", ".join(named[:_NAMED]),
-            f" and {len(named) - _NAMED} more" if len(named) > _NAMED else "",
-        )
-    else:
-        outcome = "published" if builds else "nothing_to_publish"
-        mark(landed=True)
+    outcome = "published" if builds else "nothing_to_publish"
     OUTCOMES[outcome] += 1
     return outcome
 
@@ -562,13 +364,8 @@ __all__ = [
     "enricher_resource",
     "GROUPINGS_ENRICHER",
     "GROUPINGS_RESOURCE",
-    "left_out",
     "OUTCOMES",
-    "pending",
-    "pending_path",
     "publish_after_run",
-    "served_metadata_relpaths",
-    "take_unreadable",
 ]
 
 

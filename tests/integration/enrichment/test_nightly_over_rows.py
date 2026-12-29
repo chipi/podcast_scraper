@@ -1,21 +1,18 @@
-"""The nightly over rows (plan row 24, item 7e): on the app fixture, a run served from rows over a
-corpus dir holding only the operator's files publishes the outputs the run over the files writes,
-and leaves the dir as it was.
+"""The nightly over rows (plan row 24, item 7e): on the app fixture, a run over a corpus dir
+holding only the operator's files publishes its outputs onto the rows, and leaves the dir as it
+was.
 
 The enrichers are public's registered deterministic set (``topic_cooccurrence_corpus``; Common's
 eleven are not installed in this repo) and an episode-scope probe reading what public's loaders
 give from rows (the KG's topics and publish date, the bridge, the metadata's duration), so both
 scopes and every rows loader but GI run through the executor. GI is not read: public's import
-writes no insight rows (``test_loaders_over_rows`` says why). Compared per output: the enricher,
-the episode and ``data``. Not compared: ``input_fingerprint`` (files hash the files, rows the
-canonical JSON of the rows' documents, so the two never agree by design) and the run's own fields.
+writes no insight rows (``test_loaders_over_rows`` says why).
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
-import shutil
 from datetime import timedelta
 from pathlib import Path
 from typing import Any, Dict
@@ -23,7 +20,7 @@ from typing import Any, Dict
 import pytest
 from sqlalchemy import select, update
 
-from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL, ENV_SERVED_FROM_ROWS
+from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.enrichment.enrichers import _loaders as L, register_deterministic_enrichers
 from podcast_scraper.enrichment.executor import EnrichmentExecutor, ExecutorOptions
@@ -148,16 +145,6 @@ def _built(enricher_ids: list[str]) -> Dict[str, Any]:
     return out
 
 
-def _keyed(by_path: Dict[str, Any], registry_ids: list[str]) -> Dict[str, Any]:
-    """A files run's envelopes keyed as :func:`_built` keys them."""
-    out: Dict[str, Any] = {}
-    for relpath, data in by_path.items():
-        name = relpath.rsplit("/", 1)[-1]
-        eid = next(e for e in registry_ids if name.endswith(f".{e}.json") or name == f"{e}.json")
-        out[f"{eid}/{data['episode_id']}" if "/enrichments/" in relpath else eid] = data
-    return out
-
-
 def _served(tmp_path: Path) -> Path:
     served = tmp_path / "served"
     served.mkdir()
@@ -170,46 +157,132 @@ def _over_rows(monkeypatch: pytest.MonkeyPatch) -> None:
     from tests._database import worker_database_url
 
     monkeypatch.setenv(ENV_PIPELINE_RW_URL, str(worker_database_url()))
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
 
 
 def _files(served: Path) -> list[str]:
     return sorted(p.relative_to(served).as_posix() for p in served.rglob("*") if p.is_file())
 
 
-def test_the_nightly_over_rows_publishes_the_outputs_the_files_run_writes(
+def _expected_from_the_fixture() -> tuple[Dict[str, Any], Dict[str, Any]]:
+    """What the run must publish, computed from the fixture's own files and not through the
+    loaders or the enricher: the probe's data per episode (``episode_id`` the file's, topics the
+    KG's Topic ids minus the conversational filler, the publish instant, the bridge document,
+    the metadata's duration), and ``topic_cooccurrence_corpus``'s data (a pair of topics sharing
+    episodes, scored by lift, PMI and NPMI once both recur and neither only ever appears with
+    the other)."""
+    import math
+    from itertools import combinations
+
+    from podcast_scraper.kg.filters import is_filler_topic
+
+    probes: Dict[str, Any] = {}
+    topic_ids: list[list[str]] = []
+    labels: Dict[tuple[str, str], tuple[str, str]] = {}
+    filtered = 0
+    for meta_path in sorted(APP_VALIDATION_CORPUS.glob("feeds/**/*.metadata.json")):
+        read = lambda suffix: json.loads(  # noqa: E731
+            meta_path.with_name(meta_path.name.replace(".metadata.json", suffix)).read_text("utf-8")
+        )
+        meta, kg, bridge = read(".metadata.json"), read(".kg.json"), read(".bridge.json")
+        nodes = kg["nodes"]
+        kept = []
+        for n in nodes:
+            if n["type"] != "Topic":
+                continue
+            props = n.get("properties") or {}
+            if is_filler_topic(props.get("label") or n["id"], props.get("slug") or None):
+                filtered += 1
+                continue
+            kept.append(n)
+        published = next(
+            n["properties"]["published_at"] for n in nodes if n["type"] == "ContentItem"
+        )
+        episode = meta["episode"]
+        probes[episode["episode_id"]] = {
+            "episode_id": episode["episode_id"],
+            "topics": sorted(n["id"] for n in kept),
+            "published": _instant(published),
+            "bridge": bridge,
+            "duration": float(episode["duration_seconds"]),
+        }
+        ids = sorted({n["id"] for n in kept})
+        topic_ids.append(ids)
+        named = {n["id"]: n["properties"]["label"] for n in kept}
+        # A topic's label varies by episode; a pair carries the labels of the last episode (in
+        # path order) that holds both.
+        labels.update({(a, b): (named[a], named[b]) for a, b in combinations(ids, 2)})
+
+    n = len(topic_ids)
+    df: Dict[str, int] = {}
+    together: Dict[tuple[str, str], int] = {}
+    for ids in topic_ids:
+        for t in ids:
+            df[t] = df.get(t, 0) + 1
+        for pair in combinations(ids, 2):
+            together[pair] = together.get(pair, 0) + 1
+    pairs: list[Dict[str, Any]] = []
+    below_floor = saturated = 0
+    for (a, b), cnt in sorted(together.items(), key=lambda kv: (-kv[1], kv[0])):
+        if df[a] < 2 or df[b] < 2:
+            below_floor += 1
+        elif max(df[a], df[b]) <= cnt:
+            saturated += 1
+        else:
+            lift = cnt * n / (df[a] * df[b])
+            pmi = math.log2(lift)
+            pairs.append(
+                {
+                    "topic_a_id": a,
+                    "topic_b_id": b,
+                    "topic_a_label": labels[a, b][0],
+                    "topic_b_label": labels[a, b][1],
+                    "episode_count": cnt,
+                    "topic_a_episode_count": df[a],
+                    "topic_b_episode_count": df[b],
+                    "lift": round(lift, 4),
+                    "pmi": round(pmi, 4),
+                    "npmi": round(pmi / -math.log2(cnt / n), 4) if cnt < n and pmi else 0.0,
+                }
+            )
+    cooccurrence = {
+        "episode_count": n,
+        "pairs": pairs,
+        "min_topic_episode_count": 2,
+        "pairs_below_min_topic_df": below_floor,
+        "topics_filtered_as_filler": filtered,
+        "pairs_without_independent_recurrence": saturated,
+        "partial_reason": None,
+    }
+    return probes, cooccurrence
+
+
+def test_the_nightly_over_rows_publishes_both_scopes_and_leaves_the_dir_as_it_was(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from tests._corpus_rows import corpus_rows_settled
 
     monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    files = tmp_path / "files"
-    shutil.copytree(APP_VALIDATION_CORPUS, files)
-    episodes = len(discover_episode_bundles(files, viewer=Viewer.ADMIN))
-    by_path, ids = _run(files, force=True)
-    want = _keyed(by_path, ids)
-    # The rows start from what the files run started from: a fresh copy of the same corpus, not
-    # the files run's output. Imported after that run, its storyline registry would be the rows
-    # run's prior, a second run on top of the first (item 29).
-    pristine = tmp_path / "pristine"
-    shutil.copytree(APP_VALIDATION_CORPUS, pristine)
-    catalog_cache.cached_catalog(pristine, viewer=Viewer.ADMIN)
-
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     served = _served(tmp_path)
     _over_rows(monkeypatch)
+    episodes = len(discover_episode_bundles(served, viewer=Viewer.ADMIN))
     with corpus_rows_settled():
-        assert _run(served, force=False)[0] == {}
+        by_path, ids = _run(served, force=False)
         got = _built(ids)
 
+    assert by_path == {}
     assert _files(served) == sorted([*OPERATOR_FILES, *_run_state(ids)])
-    assert sorted(got) == sorted(want)
-    assert sorted(k for k in want if want[k] != got[k]) == []
-    # Not vacuous: both scopes published, and the probe read topics and a duration.
-    probes = [v for k, v in want.items() if k.startswith("rows_probe/")]
-    assert len(probes) == episodes > 0
-    assert any(p["topics"] for p in probes) and any(p["duration"] for p in probes)
-    assert "topic_cooccurrence_corpus" in want
+
+    want_probes, want_cooccurrence = _expected_from_the_fixture()
+    assert len(want_probes) == episodes > 0
+    # Not vacuous: the fixture holds topics, durations and pairs to publish.
+    assert any(p["topics"] for p in want_probes.values())
+    assert any(p["duration"] for p in want_probes.values())
+    assert want_cooccurrence["pairs"]
+    assert {k[len("rows_probe/") :] for k in got if k.startswith("rows_probe/")} == set(want_probes)
+    for episode_id, want in want_probes.items():
+        assert got[f"rows_probe/{episode_id}"] == want, episode_id
+    assert got["topic_cooccurrence_corpus"] == want_cooccurrence
 
 
 class _Counted:
@@ -239,7 +312,6 @@ def test_after_the_seed_the_first_nightly_over_rows_re_runs_only_a_changed_episo
     from tests._corpus_rows import corpus_rows_settled
 
     monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     served = _served(tmp_path)
     _over_rows(monkeypatch)
@@ -288,7 +360,7 @@ def test_after_the_seed_the_first_nightly_over_rows_re_runs_only_a_changed_episo
     }
 
 
-def _run_one(root: Path, enricher: Any) -> None:
+def _run_one(root: Path, enricher: Any, *, ok: bool = True, **options: Any) -> None:
     registry = EnricherRegistry()
     registry.register(enricher)
     executor = EnrichmentExecutor(
@@ -299,10 +371,196 @@ def _run_one(root: Path, enricher: Any) -> None:
     result = asyncio.run(
         executor.run(
             episode_bundles=discover_episode_bundles(root, viewer=Viewer.ADMIN),
-            options=ExecutorOptions(),
+            options=ExecutorOptions(**options),
         )
     )
-    assert_run_ok(result)
+    if ok:
+        assert_run_ok(result)
+    else:
+        assert result.status == "failed"
+
+
+def _a_counter(version: str = "1.0.0") -> _Counted:
+    return _Counted(
+        EnricherManifest(
+            id="counter",
+            version=version,
+            scope=EnricherScope.EPISODE,
+            tier=EnricherTier.DETERMINISTIC,
+            reads=["gi", "kg"],
+            writes="counter.json",
+            description="test",
+        )
+    )
+
+
+def _change_publish_date(episode_id: str) -> None:
+    from podcast_scraper.db import rw_engine
+    from podcast_scraper.db.schema import content_items
+
+    c = content_items.c
+    with rw_engine().begin() as conn:
+        conn.execute(
+            update(content_items)
+            .where(c.external_item_id == episode_id)
+            .values(published_at=c.published_at + timedelta(days=1))
+        )
+
+
+def test_a_second_nightly_over_rows_does_no_work_and_a_changed_episode_alone_re_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#1649 over rows: the first run has no published build and runs every episode; the second
+    finds each one current; an upstream change re-runs that episode alone, though the enricher's
+    version is unchanged (a repair must not be silently skipped); ``force`` re-runs them all."""
+    from tests._corpus_rows import corpus_rows_settled
+
+    monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    served = _served(tmp_path)
+    _over_rows(monkeypatch)
+    episodes = sorted(b.episode_id for b in discover_episode_bundles(served, viewer=Viewer.ADMIN))
+    assert len(episodes) > 1
+    with corpus_rows_settled():
+        first = _a_counter()
+        _run_one(served, first)
+        assert sorted(first.ran) == episodes
+
+        second = _a_counter()
+        _run_one(served, second)
+        assert second.ran == [], "unchanged episodes were re-enriched"
+
+        _change_publish_date(episodes[1])
+        third = _a_counter()
+        _run_one(served, third)
+        assert third.ran == [episodes[1]]
+
+        forced = _a_counter()
+        _run_one(served, forced, force=True)
+        assert sorted(forced.ran) == episodes
+        assert sorted(_built(["counter"])) == [f"counter/{e}" for e in episodes]
+    assert _files(served) == sorted([*OPERATOR_FILES, *RUN_STATE])
+
+
+class _CorpusIncremental:
+    """Corpus scope with a delta: records which path (full or incremental) ran, and the delta."""
+
+    def __init__(self, version: str = "1.0.0", enricher_id: str = "corpus_inc") -> None:
+        self.full_calls = 0
+        self.deltas: list[Any] = []
+        self.fail = False
+        self.manifest = EnricherManifest(
+            id=enricher_id,
+            version=version,
+            scope=EnricherScope.CORPUS,
+            tier=EnricherTier.DETERMINISTIC,
+            reads=["gi", "kg"],
+            writes=f"{enricher_id}.json",
+            description="records full vs incremental dispatch",
+            supports_incremental=True,
+        )
+
+    async def enrich(self, **_kw: Any) -> EnricherResult:
+        self.full_calls += 1
+        return EnricherResult(status="ok", data={"mode": "full"}, records_written=1)
+
+    async def enrich_incremental(self, *, delta: Any, **_kw: Any) -> EnricherResult:
+        self.deltas.append(delta)
+        if self.fail:
+            return EnricherResult(status="failed", error="boom")
+        return EnricherResult(status="ok", data={"mode": "incremental"}, records_written=1)
+
+
+def _cursor(enricher_id: str = "corpus_inc") -> Any:
+    from podcast_scraper.enrichment import rows_inputs
+
+    return rows_inputs.meta_value(f"enrichment_cursor:{enricher_id}")
+
+
+def test_a_corpus_enrichers_delta_runs_off_its_cursor_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RFC-118 over rows: the first run is full and writes the cursor as a ``corpus_meta`` row;
+    the second gets a delta scoped to the change; a version bump or ``force`` runs full again; a
+    run that fails does not advance the cursor, so the next still sees the change; a dry run counts
+    what the dispatch would redo and runs nothing."""
+    from tests._corpus_rows import corpus_rows_settled
+
+    monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    served = _served(tmp_path)
+    _over_rows(monkeypatch)
+    episodes = sorted(b.episode_id for b in discover_episode_bundles(served, viewer=Viewer.ADMIN))
+
+    def stale(enricher: _CorpusIncremental) -> tuple[Any, dict[str, int], list[str]]:
+        registry = EnricherRegistry()
+        registry.register(enricher)
+        executor = EnrichmentExecutor(
+            corpus_root=served,
+            registry=registry,
+            enricher_set=EnricherSet(enabled_enrichers=["corpus_inc"]),
+        )
+        (count,) = executor.staleness(
+            episode_bundles=discover_episode_bundles(served, viewer=Viewer.ADMIN)
+        )
+        return count.stale, count.reasons, count.stale_items
+
+    with corpus_rows_settled():
+        assert _cursor() is None
+        assert stale(_CorpusIncremental()) == (len(episodes), {"full_pass": len(episodes)}, [])
+        first = _CorpusIncremental()
+        _run_one(served, first)
+        assert first.full_calls == 1 and first.deltas == []
+        written = _cursor()
+        assert written is not None and sorted(written["fingerprints"]) == episodes
+        assert stale(_CorpusIncremental()) == (0, {}, [])
+
+        _change_publish_date(episodes[1])
+        assert stale(_CorpusIncremental()) == (1, {"changed": 1}, [episodes[1]])
+        failing = _CorpusIncremental()
+        failing.fail = True
+        _run_one(served, failing, ok=False)
+        assert _cursor() == written, "the cursor advanced on a failed run"
+        recovering = _CorpusIncremental()
+        _run_one(served, recovering)
+        assert recovering.full_calls == 0 and len(recovering.deltas) == 1
+        assert recovering.deltas[0].changed_ids == {episodes[1]}
+        assert _cursor() != written
+
+        bumped = _CorpusIncremental(version="2.0.0")
+        _run_one(served, bumped)
+        assert bumped.full_calls == 1 and bumped.deltas == []
+        forced = _CorpusIncremental(version="2.0.0")
+        _run_one(served, forced, force=True)
+        assert forced.full_calls == 1 and forced.deltas == []
+    assert _files(served) == sorted([*OPERATOR_FILES, *RUN_STATE])
+
+
+def test_an_enricher_whose_output_is_not_imported_still_runs_incrementally(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``topic_similarity``'s output is not published (``NOT_IMPORTED``: no surface reads it), so
+    its publish ends ``nothing_to_publish``. Its delta cursor is about the run's inputs, not
+    about rows having been published, so the second run is a delta pass all the same."""
+    from tests._corpus_rows import corpus_rows_settled
+
+    monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
+    catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    served = _served(tmp_path)
+    _over_rows(monkeypatch)
+    episodes = sorted(b.episode_id for b in discover_episode_bundles(served, viewer=Viewer.ADMIN))
+    with corpus_rows_settled():
+        first = _CorpusIncremental(enricher_id="topic_similarity")
+        _run_one(served, first)
+        assert first.full_calls == 1 and first.deltas == []
+        written = _cursor("topic_similarity")
+        assert written is not None and sorted(written["fingerprints"]) == episodes
+
+        _change_publish_date(episodes[1])
+        second = _CorpusIncremental(enricher_id="topic_similarity")
+        _run_one(served, second)
+        assert second.full_calls == 0 and len(second.deltas) == 1
+        assert second.deltas[0].changed_ids == {episodes[1]}
 
 
 class _EntityLike:
@@ -374,7 +632,6 @@ def test_an_entity_enrichers_full_pass_over_rows_keeps_its_published_rows(
     from tests._corpus_rows import corpus_rows_settled
 
     monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     served = _served(tmp_path)
     _over_rows(monkeypatch)
@@ -400,7 +657,6 @@ def test_after_the_seed_an_entity_enrichers_first_nightly_over_rows_is_a_delta(
     from tests._corpus_rows import corpus_rows_settled
 
     monkeypatch.delenv(ENV_PIPELINE_RW_URL, raising=False)
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     served = _served(tmp_path)
     _over_rows(monkeypatch)

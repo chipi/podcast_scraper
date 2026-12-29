@@ -32,9 +32,11 @@ ALLOWED: dict[tuple[str, str], str] = {
     ("db/schema.py", "<module>"): "the schema: the served CHECK and partial indexes",
     ("db/importers/corpus_items.py", "_flags_from_rows"): "a writer: the import's flag sync",
     ("db/corpus_writer.py", "merge_source"): "a writer: a source's attributes from its items",
-    ("db/enrichment_rows.py", "served_metadata_relpaths"): "the enrichment writer's inputs: every "
-    "served item is enriched; the aggregates filter by audience in bundles_from_rows (RFC-138 §4)",
-    ("db/enrichment_rows.py", "_carried"): "the enrichment writer's carried outputs, as above",
+    (
+        "db/enrichment_rows.py",
+        "_carried",
+    ): "the enrichment writer's carried outputs: every served item is enriched; the aggregates "
+    "filter by audience in bundles_from_rows (RFC-138 §4)",
     ("db/news_recheck.py", "enrol"): "a job: the publisher recheck enrols served articles",
     ("db/news_recheck.py", "due"): "a job: the recheck's due articles",
     ("db/news_recheck.py", "withdraw"): "a job: the recheck withdraws a served article",

@@ -101,11 +101,11 @@ class EpisodeArtifactBundle:
     bridge_path: Path | None  # e.g. metadata/0001 - ep.bridge.json
     episode_id: str  # raw GUID or sha256:... (no "episode:" prefix)
     stem: str  # shared filename stem, e.g. "0001 - ep"
-    # Set when the corpus is served from rows (enrichment.rows_inputs): the loaders read the
-    # item's documents by it, and the three input paths are None.
+    # Set by ``enrichment.rows_inputs``: the loaders read the item's documents by it, and the
+    # three input paths are None.
     item_id: int | None = None
     # The item's audience (RFC-138 §4): a ``review`` episode is enriched like any other but feeds
-    # no corpus-wide output. Files mode has no audience, so what it finds is ``public``.
+    # no corpus-wide output.
     audience: str = "public"
 
 

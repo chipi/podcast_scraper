@@ -8,7 +8,6 @@ has failed its last N runs", not "enrichment stopped happening".
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -20,8 +19,10 @@ pytestmark = pytest.mark.integration
 # silently-unverified one). The exporter genuinely needs the real client to prove the emitted
 # series and their labels, so the test belongs in this tier rather than being mocked hollow.
 prometheus_client = pytest.importorskip("prometheus_client")
-
 from podcast_scraper.server import enrichment_run_prometheus as erp  # noqa: E402
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: E402,F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: E402,F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: E402,F401
 
 _SUMMARY = {
     "duration_ms": 45032,
@@ -48,11 +49,16 @@ _SUMMARY = {
 }
 
 
+def _record(summary: dict) -> None:
+    """The run's ``enrichment_runs`` row, which the exporter reads the last run from."""
+    from podcast_scraper.db import enrichment_runs
+
+    assert enrichment_runs.record_run(summary) == "written"
+
+
 @pytest.fixture()
-def corpus(tmp_path: Path) -> Path:
-    enr = tmp_path / "enrichments"
-    enr.mkdir(parents=True)
-    (enr / "run_summary.json").write_text(json.dumps(_SUMMARY), encoding="utf-8")
+def corpus(tmp_path: Path, over_rows: None) -> Path:  # noqa: F811
+    _record(_SUMMARY)
     return tmp_path
 
 
@@ -183,7 +189,9 @@ def test_enrichment_span_stamps_correlation_attributes(monkeypatch) -> None:
     assert captured["attributes"]["tier"] == "web"
 
 
-def test_install_creates_the_enrichment_series_at_zero_in_a_fresh_process(tmp_path: Path) -> None:
+def test_install_creates_the_enrichment_series_at_zero_in_a_fresh_process(
+    tmp_path: Path, over_rows: None  # noqa: F811
+) -> None:
     """A restarted API exports the series at 0 before the first enrichment, not at its first value.
 
     A subprocess, because this process's registry already holds series other tests incremented.
@@ -191,9 +199,7 @@ def test_install_creates_the_enrichment_series_at_zero_in_a_fresh_process(tmp_pa
     import subprocess
     import sys
 
-    summary = tmp_path / "enrichments" / "run_summary.json"
-    summary.parent.mkdir(parents=True)
-    summary.write_text(json.dumps({"per_enricher": {"insight_density": {"runs_ok": 3}}}))
+    _record({"run_id": "r-2", "per_enricher": {"insight_density": {"runs_ok": 3}}})
     code = (
         "import sys\n"
         "from prometheus_client import generate_latest\n"
@@ -214,5 +220,7 @@ def test_install_creates_the_enrichment_series_at_zero_in_a_fresh_process(tmp_pa
         assert line in out, line
 
 
-def test_install_without_a_run_summary_still_creates_the_run_series(tmp_path: Path) -> None:
+def test_install_without_a_run_summary_still_creates_the_run_series(
+    tmp_path: Path, over_rows: None  # noqa: F811
+) -> None:
     assert erp.install_enrichment_metrics(tmp_path) is True

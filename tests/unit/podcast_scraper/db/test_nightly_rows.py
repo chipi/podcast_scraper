@@ -113,9 +113,8 @@ def test_a_second_nightly_sync_of_changed_files_replaces_the_module_rows(
     diagnostics = corpus / RUN / "transcripts" / "p10_e01.speakers.diagnostics.json"
     diagnostics.write_text('{"changed": true}', encoding="utf-8")
     meta.with_name("p10_e01.bridge.json").write_text('{"identities": []}', encoding="utf-8")
-    kg = meta.with_name("p10_e01.kg.json")
-    kg.unlink()
-    assert sync_episode(meta, transcript) == "unchanged"
+    written = [admap, diagnostics, meta.with_name("p10_e01.bridge.json")]
+    assert sync_episode(meta, transcript, written=written) == "unchanged"
     engine = create_engine(normalize_url(url))
     try:
         got = _snapshot(engine)
@@ -124,5 +123,5 @@ def test_a_second_nightly_sync_of_changed_files_replaces_the_module_rows(
     assert got["podcast_ad_maps"] == [("adfree", '{"cuts": []}')]
     assert ("speaker_diagnostics", '{"changed": true}') in got["item_sidecars"]
     assert ("bridge", '{"identities": []}') in got["item_sidecars"]
-    assert got["item_nodes"] == [] and got["person_roles"] == []
-    assert got["flags"] == [(False, True)]
+    # The KG file is the run's own to replace its rows with; this run wrote none, so they stay.
+    assert got["item_nodes"] and got["person_roles"]

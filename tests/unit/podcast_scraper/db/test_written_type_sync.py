@@ -107,7 +107,7 @@ def test_a_changed_body_of_a_versioned_written_type_is_a_later_version(
         meta, body = _filing_item(tmp_path)
         assert sync_episode(meta, body) == "written"
         body.write_text("A revised paragraph.\n", encoding="utf-8")
-        assert sync_episode(meta, body) == "superseded"
+        assert sync_episode(meta, body, written=[body]) == "superseded"
     assert _documents(conn, _item_id(conn)) == [
         ("primary", "raw", 1, "created", False),
         ("primary", "raw", 2, "updated", True),
