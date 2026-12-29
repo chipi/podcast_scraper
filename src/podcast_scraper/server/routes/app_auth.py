@@ -163,7 +163,11 @@ def _agent_user(request: Request, data_dir: Path) -> User:
     bearer = _bearer_token(request)
     verifier = agent_auth.verifier_of(request)
     grant = verifier(bearer) if bearer and verifier is not None else None
-    if grant is None or agent_auth.expired(grant):
+    if (
+        grant is None
+        or agent_auth.expired(grant)
+        or not agent_auth.audience_allowed(request, grant)
+    ):
         raise HTTPException(status_code=401, detail="Not authenticated.")
     user = get_user(data_dir, grant.user_id)
     if user is None or user.disabled or not user.mcp_access:

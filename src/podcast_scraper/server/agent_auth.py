@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
-from typing import Callable, FrozenSet, Literal, Optional
+from typing import Callable, Collection, FrozenSet, Literal, Optional
 
 from fastapi import HTTPException, Request
 
@@ -49,6 +49,8 @@ class AgentGrant:
 
 #: A raw bearer token to its grant, or ``None`` when it is no live agent token.
 AgentVerifier = Callable[[str], Optional[AgentGrant]]
+#: The resources an OAuth grant's audience may name (RFC 8707): the platform's MCP resources.
+AgentAudiences = Callable[[], Collection[str]]
 #: ``(method, route path template)`` to ``"allow"``, ``"deny"``, or ``None`` for a route it does
 #: not name.
 AgentWriteRule = Callable[[str, str], Optional[Literal["allow", "deny"]]]
@@ -68,6 +70,26 @@ def expired(grant: AgentGrant, now: Optional[float] = None) -> bool:
     """Whether the grant's expiry has passed. The verifier refuses an expired token already; this
     holds the line when a verifier does not."""
     return grant.expires_at is not None and grant.expires_at <= (now or time.time())
+
+
+def _resource(value: Optional[str]) -> str:
+    return (value or "").strip().rstrip("/")
+
+
+def audience_allowed(request: Request, grant: AgentGrant) -> bool:
+    """Whether the grant may sign in here: a PAT always (it has no audience); an OAuth grant only
+    when its audience is one of the resources the identity extension registered
+    (``app.state.agent_allowed_audiences``). An empty audience, a resource no longer registered,
+    or no registration at all refuses it."""
+    if grant.kind == "pat":
+        return True
+    allowed_of: Optional[AgentAudiences] = getattr(
+        request.app.state, "agent_allowed_audiences", None
+    )
+    audience = _resource(grant.audience)
+    if allowed_of is None or not audience:
+        return False
+    return audience in {_resource(a) for a in allowed_of()}
 
 
 def route_template(request: Request) -> str:
