@@ -126,6 +126,7 @@ class TestBasicCLIE2E:
             ).exists(), "run_manifest.json should exist"
 
     @pytest.mark.critical_path
+    @pytest.mark.usefixtures("corpus_rows_database")
     def test_cli_multi_feed_two_transcript_feeds_corpus_layout_440(self, e2e_server):
         """GitHub #440: two Path-1 feeds share a corpus parent; outputs under feeds/."""
         u1 = e2e_server.urls.feed("podcast1_with_transcript")

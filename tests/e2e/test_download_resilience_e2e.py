@@ -149,6 +149,7 @@ class TestPipelineTransientRecovery:
 class TestMultiFeedIsolation:
     """Multi-feed runs isolate per-feed failures."""
 
+    @pytest.mark.usefixtures("corpus_rows_database")
     def test_one_feed_down_others_continue(self, e2e_server):
         """When one RSS feed returns 500, other feeds still succeed."""
         E2EHTTPRequestHandler.set_error_behavior("/feeds/podcast2/feed.xml", status=500)

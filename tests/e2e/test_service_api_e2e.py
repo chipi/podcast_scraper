@@ -107,6 +107,7 @@ class TestServiceAPIConfigFile:
             output_files = list(Path(tmpdir).rglob("*.txt"))
             assert len(output_files) == 0, "Dry-run should not create files"
 
+    @pytest.mark.usefixtures("corpus_rows_database")
     def test_service_run_from_config_file_multi_feed_yaml_440(self, e2e_server):
         """YAML ``feeds:`` + corpus parent runs both feeds via service (GitHub #440)."""
         try:

@@ -8,6 +8,7 @@ coverage includes the HTTP layer.
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 from typing import Any, Dict
 
@@ -17,64 +18,38 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient
 
+from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.search.corpus_search import CorpusSearchOutcome
 from podcast_scraper.server.app import create_app
 
 pytestmark = [pytest.mark.e2e, pytest.mark.critical_path]
 
 
+#: One episode of the app-validation corpus, as the pipeline writes it: metadata, GI, KG, bridge
+#: and transcript under ``feeds/<feed>/<run>/``.
+_FIXTURE_RUN = (
+    Path(__file__).resolve().parents[1]
+    / "fixtures"
+    / "app-validation-corpus"
+    / "v3"
+    / "feeds"
+    / "p01"
+    / "run_20260101-000000"
+)
+_STEM = "p01_e01"
+_RUN = "feeds/p01/run_20260101-000000"
+
+
 @pytest.fixture()
 def corpus(tmp_path: Path) -> Path:
-    """Minimal corpus with GI + KG + bridge under ``metadata/``."""
-    meta = tmp_path / "metadata"
-    meta.mkdir()
-
-    gi_payload = {
-        "grounded_insights": {
-            "version": "1.0",
-            "episode_id": "ep1",
-            "insights": [
-                {
-                    "id": "n1",
-                    "text": "Climate change accelerates",
-                    "topic": "climate",
-                    "confidence": 0.9,
-                    "grounded": True,
-                    "supporting_quotes": ["q1"],
-                }
-            ],
-            "quotes": [
-                {
-                    "id": "q1",
-                    "text": "The planet is warming faster than expected.",
-                    "speaker": "Dr. Smith",
-                    "start_time": 10.0,
-                    "end_time": 15.0,
-                }
-            ],
-            "edges": [{"source": "n1", "target": "q1", "type": "supported_by"}],
-        }
-    }
-    (meta / "ep1.gi.json").write_text(json.dumps(gi_payload), encoding="utf-8")
-
-    kg_payload = {
-        "knowledge_graph": {
-            "version": "1.0",
-            "episode_id": "ep1",
-            "nodes": [{"id": "t1", "label": "climate", "type": "topic"}],
-            "edges": [],
-        }
-    }
-    (meta / "ep1.kg.json").write_text(json.dumps(kg_payload), encoding="utf-8")
-
-    bridge_payload = {
-        "schema_version": "3.0",
-        "episode_id": "ep1",
-        "emitted_at": "2026-04-13T00:00:00Z",
-        "identities": [],
-    }
-    (meta / "ep1.bridge.json").write_text(json.dumps(bridge_payload), encoding="utf-8")
-
+    """A copy of one episode (a test never writes into a fixture corpus, ``tests._corpus_rows``):
+    its ``.metadata.json`` is what the rows import keys on."""
+    for sub in ("metadata", "transcripts"):
+        dest = tmp_path / _RUN / sub
+        dest.mkdir(parents=True)
+        for src in sorted((_FIXTURE_RUN / sub).glob(f"{_STEM}.*")):
+            if src.is_file():
+                shutil.copy2(src, dest / src.name)
     return tmp_path
 
 
@@ -167,7 +142,7 @@ class TestServerViewerHealthArtifacts:
         """Public alone lists its own kind; gi and bridge are listed when the extension is in."""
         resp = client.get("/api/artifacts", params={"path": str(corpus)})
         assert resp.status_code == 200
-        assert sorted(a["name"] for a in resp.json()["artifacts"]) == ["ep1.kg.json"]
+        assert sorted(a["name"] for a in resp.json()["artifacts"]) == [f"{_STEM}.kg.json"]
 
     def test_index_stats_no_index(
         self, client: TestClient, corpus: Path, monkeypatch: pytest.MonkeyPatch
@@ -275,7 +250,12 @@ class TestServerViewerSearchPatched:
 
 
 class TestServerViewerCorpusTextFile:
-    """``GET /api/corpus/text-file`` — inline transcripts and JSON (viewer parity)."""
+    """``GET /api/corpus/text-file`` served from files — inline transcripts and JSON (viewer
+    parity). Pinned to files: from rows only a served transcript is found (the class below)."""
+
+    @pytest.fixture(autouse=True)
+    def _from_files(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
 
     def test_serves_txt_under_corpus_root(self, tmp_path: Path) -> None:
         notes = tmp_path / "notes"
@@ -338,3 +318,60 @@ class TestServerViewerCorpusTextFile:
             params={"path": str(tmp_path), "relpath": ""},
         )
         assert resp.status_code == 400
+
+
+class TestServerViewerCorpusTextFileFromRows:
+    """``GET /api/corpus/text-file`` served from rows: a served transcript's path gives its body;
+    any other path, a bad suffix included, is not found, and the answer names nothing of it."""
+
+    @pytest.fixture(autouse=True)
+    def _from_rows(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+
+    def _get(self, corpus: Path, relpath: str) -> Any:
+        http_client = TestClient(create_app(corpus, static_dir=False))
+        return http_client.get(
+            "/api/corpus/text-file", params={"path": str(corpus), "relpath": relpath}
+        )
+
+    def _transcript(self, corpus: Path) -> str:
+        http_client = TestClient(create_app(corpus, static_dir=False))
+        detail = http_client.get(
+            "/api/corpus/episodes/detail",
+            params={
+                "metadata_relpath": f"{_RUN}/metadata/{_STEM}.metadata.json",
+                "path": str(corpus),
+            },
+        )
+        assert detail.status_code == 200, detail.text[:300]
+        relpath = detail.json()["transcript_relative_path"]
+        assert relpath == f"{_RUN}/transcripts/{_STEM}.txt"
+        return str(relpath)
+
+    def test_a_served_transcript_path_gives_its_body(self, corpus: Path) -> None:
+        resp = self._get(corpus, self._transcript(corpus))
+        assert resp.status_code == 200
+        want = (corpus / _RUN / "transcripts" / f"{_STEM}.txt").read_text(encoding="utf-8")
+        assert resp.text == want
+        assert "text/plain" in (resp.headers.get("content-type") or "").lower()
+
+    def test_the_cleaned_variant_is_served_by_its_transcript_path(self, corpus: Path) -> None:
+        cleaned = corpus / _RUN / "transcripts" / f"{_STEM}.cleaned.txt"
+        cleaned.write_text("Maya: cleaned body.\n", encoding="utf-8")
+        relpath = self._transcript(corpus)[: -len(".txt")] + ".cleaned.txt"
+        resp = self._get(corpus, relpath)
+        assert resp.status_code == 200
+        assert resp.text == "Maya: cleaned body.\n"
+
+    @pytest.mark.parametrize("relpath", ["notes/hello.txt", "sidecar.json", "evil.bin"])
+    def test_a_path_that_is_no_served_transcript_is_not_found(
+        self, corpus: Path, relpath: str
+    ) -> None:
+        (corpus / "notes").mkdir()
+        (corpus / "notes" / "hello.txt").write_text("transcript body", encoding="utf-8")
+        (corpus / "sidecar.json").write_text('{"a": 1}', encoding="utf-8")
+        (corpus / "evil.bin").write_bytes(b"\x00secret")
+        self._transcript(corpus)
+        resp = self._get(corpus, relpath)
+        assert resp.status_code == 404
+        assert resp.json() == {"detail": "File not found."}

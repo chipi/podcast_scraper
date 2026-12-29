@@ -1074,3 +1074,12 @@ def _instant_retry_backoff_e2e():
         _e2e_patch.object(http_retry, "time", _noop),
     ):
         yield
+
+
+@pytest.fixture()
+def corpus_rows_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A pipeline run's corpus rows go to the test database, and come back from it when the
+    corpus is served from rows (``tests._corpus_rows.corpus_database_env``)."""
+    from tests._corpus_rows import corpus_database_env
+
+    corpus_database_env(monkeypatch)

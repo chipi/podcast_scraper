@@ -132,6 +132,7 @@ class TestCLISubprocessE2E:
         assert len(transcript_files) > 0, "Transcript files should be created"
 
     @pytest.mark.critical_path
+    @pytest.mark.usefixtures("corpus_rows_database")
     def test_cli_multi_feed_via_subprocess_440(self, e2e_server, tmp_path, project_root):
         """Subprocess entrypoint: two Path-1 feeds, corpus under ``feeds/`` (GitHub #440)."""
         u1 = e2e_server.urls.feed("podcast1_with_transcript")
