@@ -53,6 +53,23 @@ def _health(root: Path) -> Dict[str, Any]:
     return body
 
 
+def _files_health(root: Path) -> Dict[str, Any]:
+    """The oracle: what the fixture's own files say, read straight from them."""
+    import json
+
+    manifest = root / "corpus_manifest.json"
+    produced = (
+        json.loads(manifest.read_text(encoding="utf-8")).get("produced_by")
+        if manifest.is_file()
+        else None
+    )
+    news = any((root / "sources" / "news_article").glob("*/*/metadata/*.metadata.json"))
+    return {
+        "corpus_produced_by": produced,
+        "content_types": ["podcast_episode", *(["news_article"] if news else [])],
+    }
+
+
 def test_health_served_from_rows_reads_the_manifest_row_and_the_news_rows(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -62,7 +79,7 @@ def test_health_served_from_rows_reads_the_manifest_row_and_the_news_rows(
         "PODCAST_PUBLISHERS_FILE", str(APP_VALIDATION_CORPUS.parent / "publishers.fixture.yaml")
     )
     monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    files = _health(APP_VALIDATION_CORPUS)
+    files = _files_health(APP_VALIDATION_CORPUS)
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     missing = tmp_path / "no-corpus-here"
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
