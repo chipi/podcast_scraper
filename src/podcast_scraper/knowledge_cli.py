@@ -12,10 +12,9 @@ import logging
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Sequence
 
-#: A dataset's file is read whole into memory.
-MAX_BYTES = 256 * 1024 * 1024
+from podcast_scraper.knowledge_refresh import fetch, known, MAX_BYTES
 
 
 def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
@@ -29,6 +28,9 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
     load.add_argument("--file", type=Path, help="a file already fetched, instead of its address")
     load.add_argument("--allow-loss", action="store_true", help="a much smaller file is whole")
     load.add_argument("--allow-older", action="store_true", help="load an older release")
+    sub.add_parser(
+        "refresh", help="fetch every source that is kept up to date, and load what is new"
+    )
     held = sub.add_parser(
         "held",
         help="list what refuses a load: ids that other rows hold, with their items",
@@ -50,32 +52,6 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
     return args
 
 
-def known() -> dict[str, tuple[Any, Any]]:
-    """``name -> (reader, dataset)`` of every module that declares readers."""
-    from podcast_scraper.knowledge_types import modules
-
-    out: dict[str, tuple[Any, Any]] = {}
-    for module in modules():
-        for reader in module.dataset_readers.values():
-            for name, spec in reader.datasets.items():
-                if name in out:
-                    raise ValueError(f"dataset {name!r} is declared twice")
-                out[name] = (reader, spec)
-    return out
-
-
-def _fetch(url: str) -> bytes:
-    from podcast_scraper.knowledge_data import UnreadableDataset
-    from podcast_scraper.rss.downloader import fetch_url
-
-    answer = fetch_url(url, "podcast-scraper", 120)
-    if answer is None:
-        raise UnreadableDataset(f"{url} could not be fetched")
-    if len(answer.content) > MAX_BYTES:
-        raise UnreadableDataset(f"{url} is larger than {MAX_BYTES} bytes")
-    return bytes(answer.content)
-
-
 def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
     """Run one ``knowledge`` command and return its exit code."""
     from podcast_scraper.db import knowledge, knowledge_store as store
@@ -94,6 +70,12 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         with engine.connect() as conn:
             print(json.dumps(knowledge.dataset_list(conn), indent=2))
         return 0
+    if args.action == "refresh":
+        from podcast_scraper.knowledge_refresh import refresh
+
+        refreshed = refresh(engine)
+        print(json.dumps(refreshed.as_dict(), indent=2))
+        return 1 if refreshed.failed else 0
     # A dataset stays manageable when the module that reads it is gone: `show` and `undo` take the
     # id its row has.
     reader, spec = specs.get(args.name, (None, None))
@@ -129,7 +111,7 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
             else:
                 if args.file and args.file.stat().st_size > MAX_BYTES:
                     raise store.ReleaseRefused(f"{args.file} is larger than {MAX_BYTES} bytes")
-                raw = args.file.read_bytes() if args.file else _fetch(spec.url)
+                raw = args.file.read_bytes() if args.file else fetch(spec.url)
                 if args.action == "held":
                     print(json.dumps(store.held_by_others(conn, reader.read(raw)), indent=2))
                     return 0

@@ -657,6 +657,23 @@ def _pipeline_engine() -> Any:
     return engines.pipeline_rw_engine()
 
 
+def _built_in(schedule: Path) -> dict[str, DataJob]:
+    """This package's own data jobs that the schedule file names. One it does not name is not
+    there: it writes the corpus, and a worker without ``pipeline_rw`` must still start. A file that
+    cannot be read names none here; the worker reports it when it loads the schedule."""
+    import yaml
+
+    from podcast_scraper import knowledge_refresh
+
+    try:
+        entries = (yaml.safe_load(schedule.read_text(encoding="utf-8")) or {}).get(SCHEDULE_KEY)
+        kinds = {e.get("kind") for e in entries or () if isinstance(e, dict)}
+    except (OSError, ValueError, AttributeError, TypeError, yaml.YAMLError):
+        return {}
+    ours = {knowledge_refresh.KIND: knowledge_refresh.JOB}
+    return {kind: job for kind, job in ours.items() if kind in kinds}
+
+
 def _corpus_writers(jobs: Mapping[str, DataJob], log: logging.Logger) -> bool:
     """On ``jobs_rw``: open ``pipeline_rw`` when an installed job writes the corpus, else refuse
     it to the process. ``False`` when a writer is installed and ``pipeline_rw`` cannot open."""
@@ -702,7 +719,7 @@ def run_jobs_cli(
     try:
         from podcast_scraper.extensions import data_jobs
 
-        jobs = data_jobs()
+        jobs = {**_built_in(args.schedule), **data_jobs()}
     except Exception as exc:  # noqa: BLE001 - a broken entry point raises while loading
         log.error("jobs: the installed extensions did not load: %s: %s", type(exc).__name__, exc)
         return EXIT_REFUSED

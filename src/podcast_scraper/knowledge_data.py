@@ -73,6 +73,8 @@ class DatasetSpec:
     licence: str
     licence_url: str
     credit_text: str
+    #: Whether the ``knowledge`` data job keeps it up to date.
+    refresh: bool = False
 
 
 @dataclass(frozen=True)
@@ -81,3 +83,6 @@ class Reader:
 
     read: Callable[[bytes], Release]
     datasets: Mapping[str, DatasetSpec] = field(default_factory=dict)
+    #: The datasets a publisher has put out by now, for one that gives each report its own file. It
+    #: takes a function that fetches an address.
+    discover: Optional[Callable[[Callable[[str], bytes]], Mapping[str, DatasetSpec]]] = None

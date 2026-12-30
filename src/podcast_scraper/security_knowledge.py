@@ -7,11 +7,12 @@ because two of its catalogues use them.
 
 from __future__ import annotations
 
+import html
 import json
 import re
 from collections import Counter
 from datetime import datetime, timezone
-from typing import Any, Mapping, Optional, Sequence
+from typing import Any, Callable, Mapping, Optional, Sequence
 
 from podcast_scraper.knowledge_data import (
     DatasetSpec,
@@ -587,6 +588,7 @@ def _attack(dataset_id: str, title: str, path: str) -> DatasetSpec:
         licence="ATT&CK terms of use",
         licence_url="https://raw.githubusercontent.com/mitre/cti/master/LICENSE.txt",
         credit_text=_ATTACK_CREDIT,
+        refresh=True,
     )
 
 
@@ -600,6 +602,7 @@ def _advisory(number: str, title: str, path: str) -> DatasetSpec:
         licence="TLP:CLEAR",
         licence_url="https://www.cisa.gov/tlp",
         credit_text="Source: Cybersecurity and Infrastructure Security Agency (CISA).",
+        refresh=True,
     )
 
 
@@ -616,6 +619,39 @@ def _example(dataset_id: str, title: str, path: str) -> DatasetSpec:
     )
 
 
+#: CISA's own list of its advisories, the newest first.
+CISA_FEED = f"{_CISA}/cybersecurity-advisories/cybersecurity-advisories.xml"
+_ADVISORY = re.compile(r"<item>.*?</item>", re.DOTALL)
+_NUMBER = re.compile(r"/cybersecurity-advisories/(aa\d{2}-\d{3}[a-z])<", re.IGNORECASE)
+_TITLE = re.compile(r"<title>(.*?)</title>", re.DOTALL)
+#: Only a file on CISA's own site: the page is text from outside, and what it names is fetched.
+_STIX_FILE = re.compile(
+    r'href="(?:https://www\.cisa\.gov)?/sites/default/files/'
+    r'(\d{4}-\d{2}/[A-Za-z0-9._-]*stix[A-Za-z0-9._-]*\.json)"',
+    re.IGNORECASE,
+)
+
+
+def cisa_advisories(fetch: Callable[[str], bytes]) -> dict[str, DatasetSpec]:
+    """The advisories on CISA's list that come with a STIX file, by name. One that was corrected
+    has two files on its page, and the later month is the one that holds."""
+    out: dict[str, DatasetSpec] = {}
+    items = _ADVISORY.findall(fetch(CISA_FEED).decode("utf-8", errors="replace"))
+    if not items:
+        raise UnreadableDataset(f"{CISA_FEED} lists no advisory: has its form changed?")
+    for item in items:
+        number, title = _NUMBER.search(item), _TITLE.search(item)
+        if number is None:
+            continue
+        name = number.group(1).upper()
+        page = fetch(f"{_CISA}/news-events/cybersecurity-advisories/{name.lower()}")
+        files = sorted(set(_STIX_FILE.findall(page.decode("utf-8", errors="replace"))))
+        if files:
+            label = html.unescape(title.group(1)).strip() if title else ""
+            out[f"cisa-{name.lower()}"] = _advisory(name, label, files[-1])
+    return out
+
+
 dataset_readers: Mapping[str, Reader] = {
     "stix": Reader(
         read_stix,
@@ -628,6 +664,20 @@ dataset_readers: Mapping[str, Reader] = {
                 "MITRE ATT&CK for enterprise",
                 "enterprise-attack/enterprise-attack.json",
             ),
+            "attack-mobile": _attack(
+                "attack-mobile", "MITRE ATT&CK for mobile", "mobile-attack/mobile-attack.json"
+            ),
+            "capec": DatasetSpec(
+                provider="mitre",
+                dataset_id="capec",
+                title="MITRE CAPEC, ways to attack software",
+                url="https://raw.githubusercontent.com/mitre/cti/master/capec/2.1/stix-capec.json",
+                landing_url="https://capec.mitre.org/",
+                licence="CAPEC terms of use",
+                licence_url="https://raw.githubusercontent.com/mitre/cti/master/LICENSE.txt",
+                credit_text="CAPEC, The MITRE Corporation.",
+                refresh=True,
+            ),
             "atlas": DatasetSpec(
                 provider="mitre",
                 dataset_id="atlas",
@@ -638,6 +688,7 @@ dataset_readers: Mapping[str, Reader] = {
                 licence="Apache-2.0",
                 licence_url="https://github.com/mitre-atlas/atlas-data/blob/main/LICENSE",
                 credit_text="MITRE ATLAS, The MITRE Corporation.",
+                refresh=True,
             ),
             "cisa-aa23-353a": _advisory(
                 "AA23-353A",
@@ -658,6 +709,7 @@ dataset_readers: Mapping[str, Reader] = {
                 "example-sighting", "Example: a sighting", "sighting-of-observed-data.json"
             ),
         },
+        discover=cisa_advisories,
     ),
     "cisa-kev": Reader(
         read_kev,
@@ -671,6 +723,7 @@ dataset_readers: Mapping[str, Reader] = {
                 licence="CC0-1.0",
                 licence_url="https://www.cisa.gov/sites/default/files/licenses/kev/license.txt",
                 credit_text="Source: Cybersecurity and Infrastructure Security Agency (CISA).",
+                refresh=True,
             )
         },
     ),

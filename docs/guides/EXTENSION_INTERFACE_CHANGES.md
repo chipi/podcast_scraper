@@ -149,6 +149,9 @@ Dates are the commit dates on `main`.
   identity build applies it yet. Without the field nothing changes.
 - An installed extension whose entry point fails to load raises the same exception as before, now
   logged and annotated with the entry point's name.
+- `DatasetSpec(refresh=False)`: set it to `True` and the `knowledge` data job keeps the dataset up to date.
+  `Reader(discover=None)`: a function that returns the datasets a publisher has put out by now. See
+  [Public knowledge sources](PUBLIC_KNOWLEDGE_SOURCES.md).
 - `DataJob(writes_corpus=False)`: set it to `True` when your job writes corpus rows through
   `pipeline_rw`. A worker given `PODCAST_DATABASE_JOBS_RW_URL` opens `pipeline_rw` only for such
   a job; any other job that asks for it gets `DatabaseNotConfigured`. A worker without that URL
