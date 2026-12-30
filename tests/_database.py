@@ -218,6 +218,30 @@ def database_fixture(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         empty_kernel_tables()
 
 
+def served_from_rows_fixture(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Every test serves the corpus from rows, as prod and stage do: the flag is on and the
+    ``corpus_ro`` and ``pipeline_rw`` engines open on this process's test database.
+
+    Inert without ``PODCAST_TEST_DATABASE_URL``. Per test, over the monkeypatch, so a test's own
+    ``setenv`` or ``delenv`` wins and is undone: a test of the upgrade path over files, or one
+    that a missing URL must fail, unsets the variables itself.
+    """
+    from podcast_scraper.db.settings import (
+        ENV_CORPUS_RO_URL,
+        ENV_PIPELINE_RW_URL,
+        ENV_SERVED_FROM_ROWS,
+    )
+
+    url = worker_database_url()
+    if url is None:
+        yield
+        return
+    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
+    monkeypatch.setenv(ENV_CORPUS_RO_URL, url)
+    monkeypatch.setenv(ENV_PIPELINE_RW_URL, url)
+    yield
+
+
 def drop_worker_database() -> None:
     """Session end: dispose the engines and drop this process's database."""
     reset_engines()
