@@ -453,8 +453,10 @@ def test_storyline_opens_among_is_whether_the_storyline_card_opens(
     assert expected[news_only] is news
     # Measured, the same for both viewers since the clusters are the public view: the clusters
     # by id, then by member topic for the two asked ids that are no storyline's, the member
-    # topics' episodes (three) and the articles (one). None of it grows with the corpus.
-    assert len(_statements(seen)) == 16, seen
+    # topics' episodes (three) and the articles (one), and carried_by's JIT guard (three: read
+    # jit, set it off, put it back; a6c0bab64, the operator's choice over a guard on large asks
+    # only, 2026-12-30). None of it grows with the corpus.
+    assert len(_statements(seen)) == 19, seen
 
 
 @pytest.mark.parametrize("viewer", [Viewer.PUBLIC, Viewer.ADMIN])
