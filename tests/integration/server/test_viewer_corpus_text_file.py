@@ -100,42 +100,37 @@ def test_corpus_text_file_missing_404(tmp_path: Path) -> None:
     assert r.status_code == 404
 
 
-def test_corpus_text_file_serves_cleaned_when_raw_txt_missing(tmp_path: Path) -> None:
-    """GI/metadata often reference raw Whisper ``.txt`` while only ``.cleaned.txt`` exists on disk."""
+def _get(client: TestClient, root: Path, relpath: str):  # type: ignore[no-untyped-def]
+    return client.get("/api/corpus/text-file", params={"path": str(root), "relpath": relpath})
+
+
+def test_corpus_text_file_serves_a_cleaned_body_by_its_own_name_only(tmp_path: Path) -> None:
+    """The rows keep each variant as its own document: ``.cleaned.txt`` names the cleaned body, and
+    a ``.txt`` is the raw or English render, so an episode holding only a cleaned body does not
+    answer the raw name (``rows_transcript_files``: the variant is the file name's)."""
     run = "feeds/show/run_1"
     write_episode(tmp_path, f"{run}/metadata/ep", feed_id="show", episode_id="e1")
     sub = tmp_path / run / "transcripts"
     sub.mkdir(parents=True)
     (sub / "ep.cleaned.txt").write_text("cleaned only", encoding="utf-8")
 
-    app = create_app(tmp_path, static_dir=False)
-    client = TestClient(app)
-    r = client.get(
-        "/api/corpus/text-file",
-        params={"path": str(tmp_path), "relpath": f"{run}/transcripts/ep.txt"},
-    )
-    assert r.status_code == 200
-    assert r.text == "cleaned only"
+    client = TestClient(create_app(tmp_path, static_dir=False))
+    served = _get(client, tmp_path, f"{run}/transcripts/ep.cleaned.txt")
+    assert served.status_code == 200 and served.text == "cleaned only"
+    assert _get(client, tmp_path, f"{run}/transcripts/ep.txt").status_code == 404
 
 
-def test_corpus_text_file_serves_raw_when_cleaned_path_requested_but_missing(
-    tmp_path: Path,
-) -> None:
-    """Some pipelines store only ``*.txt`` while metadata references ``*.cleaned.txt``."""
+def test_corpus_text_file_does_not_answer_a_cleaned_name_with_the_raw_body(tmp_path: Path) -> None:
     run = "feeds/show/run_1"
     write_episode(tmp_path, f"{run}/metadata/ep", feed_id="show", episode_id="e1")
     sub = tmp_path / run / "transcripts"
     sub.mkdir(parents=True)
     (sub / "ep.txt").write_text("raw only", encoding="utf-8")
 
-    app = create_app(tmp_path, static_dir=False)
-    client = TestClient(app)
-    r = client.get(
-        "/api/corpus/text-file",
-        params={"path": str(tmp_path), "relpath": f"{run}/transcripts/ep.cleaned.txt"},
-    )
-    assert r.status_code == 200
-    assert r.text == "raw only"
+    client = TestClient(create_app(tmp_path, static_dir=False))
+    assert _get(client, tmp_path, f"{run}/transcripts/ep.cleaned.txt").status_code == 404
+    served = _get(client, tmp_path, f"{run}/transcripts/ep.txt")
+    assert served.status_code == 200 and served.text == "raw only"
 
 
 def test_corpus_text_file_serves_adfree_base_when_present(tmp_path: Path) -> None:
@@ -156,22 +151,18 @@ def test_corpus_text_file_serves_adfree_base_when_present(tmp_path: Path) -> Non
     assert r.text == "ad free base"
 
 
-def test_corpus_text_file_serves_raw_when_adfree_requested_but_missing(tmp_path: Path) -> None:
-    """#974: a `.adfree.txt` reference on a pre-#974 corpus degrades to the raw `.txt`."""
+def test_corpus_text_file_does_not_answer_an_adfree_name_with_the_raw_body(tmp_path: Path) -> None:
+    """#974: an episode with no ad-free document has no ``.adfree.txt``; the rows do not degrade
+    the name to the raw ``.txt`` as the files did."""
     run = "feeds/show/run_1"
     write_episode(tmp_path, f"{run}/metadata/ep", feed_id="show", episode_id="e1")
     sub = tmp_path / run / "transcripts"
     sub.mkdir(parents=True)
     (sub / "ep.txt").write_text("raw only", encoding="utf-8")
 
-    app = create_app(tmp_path, static_dir=False)
-    client = TestClient(app)
-    r = client.get(
-        "/api/corpus/text-file",
-        params={"path": str(tmp_path), "relpath": f"{run}/transcripts/ep.adfree.txt"},
-    )
-    assert r.status_code == 200
-    assert r.text == "raw only"
+    client = TestClient(create_app(tmp_path, static_dir=False))
+    assert _get(client, tmp_path, f"{run}/transcripts/ep.adfree.txt").status_code == 404
+    assert _get(client, tmp_path, f"{run}/transcripts/ep.txt").text == "raw only"
 
 
 def test_corpus_text_file_prefers_raw_txt_when_both_exist(tmp_path: Path) -> None:
