@@ -497,7 +497,7 @@ def _summary_blurb(row: Any) -> str | None:
 
 def _episode(root: Path, ident: str, with_art: bool = True) -> OgCardModel | None:
     from podcast_scraper.read_hooks import insights_from_gi
-    from podcast_scraper.server.corpus_access import load_json_artifact
+    from podcast_scraper.server.rows_artifacts import artifact
     from podcast_scraper.server.slugs import resolve_slug
 
     row = resolve_slug(root, ident, viewer=_VIEWER)
@@ -517,10 +517,10 @@ def _episode(root: Path, ident: str, with_art: bool = True) -> OgCardModel | Non
         byline = f"Hosted by {_people(hosts)}"
     else:
         byline = None
-    # Insight count for the bottom meta line (loaded only for the count).
+    # Insight count for the bottom meta line (built from the item's rows, for the count only).
     n_insights = 0
     if row.gi_relative_path:
-        gi = load_json_artifact(root, row.gi_relative_path)
+        gi = artifact(root, row.gi_relative_path, viewer=_VIEWER)
         if gi:
             n_insights = len(insights_from_gi(gi))
     mins = round(row.duration_seconds / 60) if row.duration_seconds else None
