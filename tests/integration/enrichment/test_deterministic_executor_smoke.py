@@ -20,7 +20,7 @@ from typing import Any
 import pytest
 
 from podcast_scraper.enrichment.enrichers import (
-    ALL_DETERMINISTIC_ENRICHER_IDS,
+    PUBLIC_DETERMINISTIC_ENRICHER_IDS,
     register_deterministic_enrichers,
 )
 from podcast_scraper.enrichment.protocol import (
@@ -122,7 +122,7 @@ def test_all_deterministic_register_in_correct_scope() -> None:
     register_deterministic_enrichers(registry)
     episode_ids = {
         eid
-        for eid in ALL_DETERMINISTIC_ENRICHER_IDS
+        for eid in PUBLIC_DETERMINISTIC_ENRICHER_IDS
         if registry.get(eid).manifest.scope is EnricherScope.EPISODE
     }
     # Public's one deterministic enricher is corpus-scope; the episode-scope ones are the
