@@ -196,6 +196,7 @@ def _corpus(conn: Connection) -> SimpleNamespace:
             served=1,
             has_gi=True,
             has_transcript=True,
+            has_kg=True,
             # Translated (#2776): its source title kept beside the English, embedded "#original".
             type_attrs={"title_original": "Primeiro"},
         )
@@ -265,6 +266,17 @@ def _corpus(conn: Connection) -> SimpleNamespace:
     )
     conn.execute(
         insert(insight_attribution).values(insight_id=insight, person_id=person, item_id=item)
+    )
+    # The topic's mentions edge has its node (kg_edges_have_nodes), as corpus_kg writes one.
+    from podcast_scraper.db.corpus_entities import stored_node_props
+
+    conn.execute(
+        insert(item_nodes).values(
+            item_id=item,
+            entity_id=topic,
+            position=0,
+            props=stored_node_props({"label": "Vibes"}, "topic:vibes"),
+        )
     )
     conn.execute(
         insert(item_entities),
@@ -591,6 +603,10 @@ BROKEN: list[tuple[str, list[str]]] = [
     (
         "item_entities_copies",
         [_update("item_entities", "content_type = 'news_article'", "role = 'mentions'")],
+    ),
+    (
+        "kg_edges_have_nodes",
+        [_ITEM_ENTITY + " VALUES (:item, :alias, 'mentions', :published, 'podcast_episode')"],
     ),
     (
         "item_entities_copies",
@@ -1099,7 +1115,7 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 38
+    assert len(set(NAMES)) == len(NAMES) == 39
     assert all(c.why for c in CHECKS)
     assert all(
         c.offenders is not None or ("corpus." in c.sql and " AS id" in c.sql) for c in CHECKS
@@ -1376,3 +1392,18 @@ def test_a_labelled_segment_of_a_shared_canonical_is_flagged_only_while_it_is_un
     assert run_check(conn, check).passed
     conn.execute(text("DELETE FROM corpus.evidence WHERE natural_id IN ('quote:3', 'quote:4')"))
     assert run_check(conn, check).passed
+
+
+def test_it_exits_1_on_a_kg_edge_with_no_node(
+    committed: Engine, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A KG edge the artifact from rows skips (row 62) cannot hide: check-corpus names it."""
+    with committed.begin() as connection:
+        corpus = _corpus(connection)
+        connection.execute(
+            text(_ITEM_ENTITY + " VALUES (:i, :e, 'mentions', :p, 'podcast_episode')"),
+            {"i": corpus.item, "e": corpus.alias, "p": PUBLISHED},
+        )
+    assert _run(["--only", "kg_edges_have_nodes"]) == 1
+    line, last = capsys.readouterr().out.splitlines()
+    assert line == "FAIL kg_edges_have_nodes: 1 e.g. ep-1 person:j-doe" and last.endswith("FAIL")

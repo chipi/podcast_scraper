@@ -652,6 +652,23 @@ CHECKS: tuple[Check, ...] = (
         """,
     ),
     Check(
+        "kg_edges_have_nodes",
+        "an item's KG edge (item_entities, role mentions or contributes_to) has its entity's node "
+        "in that item (item_nodes): the KG built from rows skips an edge without one, so this "
+        "is where a skipped edge shows (row 62)",
+        """
+        SELECT DISTINCT i.natural_id || ' ' || e.natural_id AS id
+        FROM corpus.item_entities ie
+        JOIN corpus.content_items i ON i.item_id = ie.item_id
+        JOIN corpus.entities e ON e.entity_id = ie.entity_id
+        WHERE ie.role IN ('mentions', 'contributes_to')
+          AND NOT EXISTS (
+            SELECT 1 FROM corpus.item_nodes n
+            WHERE n.item_id = ie.item_id AND n.entity_id = ie.entity_id
+          )
+        """,
+    ),
+    Check(
         "document_kinds_declared",
         "a document's kind is one its item's installed type declares (ContentType.document_kinds, "
         "ADR-190): the writers refuse any other, and the rows no longer do (corpus_0039), so a "

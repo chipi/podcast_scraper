@@ -44,6 +44,7 @@ and the insights the rows do not serve (not current, not visible, or routed ``dr
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -63,6 +64,8 @@ from podcast_scraper.db.schema import (
 )
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.news_items import NEWS_ARTICLE
+
+logger = logging.getLogger(__name__)
 
 #: ``entities.type`` as a KG 3.0 node type.
 _NODE_TYPE = {"person": "Person", "org": "Organization", "topic": "Topic", "object": "Object"}
@@ -209,10 +212,12 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
         )
     }
     nodes_of: Dict[int, List[Tuple[str, str, Dict[str, Any]]]] = {}
-    # Every edge's and byline's entity is one of the item's nodes (corpus_kg refuses an edge from
-    # no node and writes a node for each entity), so the edges and bylines are read alone and named
-    # from the nodes. Joined in SQL, a planner on stale statistics nested three loops over them:
-    # 15.9 s for 754 edges (auto_explain, 2026-11-30).
+    # An edge's and a byline's entity is meant to be one of the item's nodes (corpus_kg refuses an
+    # edge from no node and writes a node for each entity), so the edges and bylines are read alone
+    # and named from the nodes. A row written around that writer can break it: such an edge is
+    # skipped with a warning, and db check-corpus's kg_edges_have_nodes reports it (row 62).
+    # Joined in SQL, a planner on stale statistics nested three loops over them: 15.9 s for 754
+    # edges (auto_explain, 2026-11-30).
     node_of: Dict[Tuple[int, int], Tuple[int, str]] = {}
     for item_id, entity_id, position, written_id, kind, props, role in conn.execute(
         _node_rows(keys)
@@ -222,6 +227,7 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
         )
         node_of[(item_id, entity_id)] = (position, str(written_id))
     links: List[Tuple[int, int, str, str, List[Dict[str, Any]]]] = []
+    orphans: Dict[int, List[Tuple[int, int]]] = {}
     for item_id, entity_id, role, edge_props in conn.execute(
         select(
             item_entities.c.item_id,
@@ -235,8 +241,19 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
             )
         )
     ):
-        position, written_id = node_of[(item_id, entity_id)]
+        node = node_of.get((item_id, entity_id))
+        if node is None:
+            orphans.setdefault(item_id, []).append((item_id, entity_id))
+            continue
+        position, written_id = node
         links.append((item_id, position, str(role), written_id, list(edge_props or [])))
+    for item_id, pairs in sorted(orphans.items()):
+        logger.warning(
+            "kg from rows: item %d: %d edge(s) whose entity has no node in the item, skipped: %s",
+            item_id,
+            len(pairs),
+            ", ".join(f"({i}, {e})" for i, e in sorted(pairs)),
+        )
     links_of: Dict[int, List[Tuple[str, str, List[Dict[str, Any]]]]] = {}
     for item_id, _position, role, written_id, props_list in sorted(links, key=lambda x: x[:4]):
         links_of.setdefault(item_id, []).append((written_id, role, props_list))
