@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
-from typing import Any, Iterable, List, Optional
+from typing import Any, Iterable, Iterator, List, Optional
 
 import pytest
 
@@ -91,13 +91,17 @@ def _run_service(base: Path, corpus: Path) -> None:
     assert result.success, result.error
 
 
-@pytest.fixture(params=[_run_cli, _run_service], ids=["cli", "service"])
+@pytest.fixture(scope="module", params=[_run_cli, _run_service], ids=["cli", "service"])
 def corpora(
-    request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> tuple[Path, Path]:
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[tuple[Path, Path]]:
+    """The batch's rows are written and read back as corpus_ro on the worker's test database,
+    opened here: the function-scoped database fixture comes after a module-scoped one, so a first
+    test in a process found no database."""
     from podcast_scraper.perf_cache import corpus_content_mtime
+    from tests._database import database_fixture
 
-    base = tmp_path
+    base = tmp_path_factory.mktemp("mixed")
     podcast, mixed = base / "podcast", base / "mixed"
     shutil.copytree(_PODCAST, podcast)
     shutil.copytree(_PODCAST, mixed)
@@ -106,9 +110,11 @@ def corpora(
     # fall back to the root dir's own mtime, which creating sources/ moves even when the batch
     # stamps nothing at the root (the service path before 46a7a9a0).
     before = corpus_content_mtime(mixed)
-    corpus_database_env(monkeypatch)
-    with use_extensions([_ext(_transport([]))]):
-        request.param(base, mixed)
+    with pytest.MonkeyPatch.context() as env:
+        for _ in database_fixture(env):
+            corpus_database_env(env)
+            with use_extensions([_ext(_transport([]))]):
+                request.param(base, mixed)
     assert corpus_content_mtime(mixed) > before, "the batch must stamp the corpus root"
 
     from podcast_scraper.kg.schema import validate_artifact
@@ -119,7 +125,7 @@ def corpora(
     art["nodes"].extend([_GUEST, _AUTHOR, _TOPIC])
     validate_artifact(art, strict=True)
     text_kgs[0].write_text(json.dumps(art), encoding="utf-8")
-    return podcast, mixed
+    yield podcast, mixed
 
 
 def _rel(root: Path, paths: Iterable[Optional[Path]]) -> List[str]:
