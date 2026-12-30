@@ -42,23 +42,39 @@ Measured on the default sources, 2026-12-30, 36,079 things:
 
 **Not in here:** people, organisations and topics, which the identity build joins; joining by a model.
 
+## Two questions, kept apart
+
+- **Are these two records one thing?** This RFC answers it.
+- **Does this word in a text mean that thing?** It does not. ATT&CK has tools called Net, Ping and Tor, and a
+  company may be called Ford. That two records named Ping are one says nothing about "ping" in a report. A text
+  reaches a thing by its number, or by a name that a person or a measured rule accepted for texts.
+
 ## The rules
 
 In this order. A join is only ever between things of one kind; malware and tools count as one kind here,
 because sources differ on which is which.
 
-1. **Kept apart by a person:** never joined, whatever follows.
+1. **Kept apart:** by a person, or because a source says that one is a part of the other (Andariel and Lazarus
+   Group). It is between the two things, whatever they are called, and nothing below overrules it.
 2. **Joined by a person.**
 3. **One public number:** a CVE, an ATT&CK number, a web address of a report. This is an identifier and not a
-   name (RFC-146, section 2).
-4. **One main name, once in each source,** for groups, malware and tools only. The names are equal when case, spaces and punctuation are left out.
-   When a source has two things of that name, none is joined by it.
+   name (RFC-146, section 2). A number that its publisher replaced counts as the new one. A thing that claims two
+   live numbers of one scheme joins by neither: its source has put two things into one, and the numbers only propose.
+4. **One main name, once in each source,** for groups, malware and tools only. The names are equal when case, spaces
+   and punctuation are left out. When a source has two things of that name, none is joined by it. Malware that runs
+   only on phones is not joined with malware that runs on none.
 5. **Anything else only proposes:** another name the thing goes by, or an editor's word that two are similar.
 
-Two limits hold over rules 3 and 4:
+**Two limits hold over the whole joined set,** not only over each pair:
 
-- Two things with different numbers of one scheme are never joined.
-- A joined thing has at most one member of each source. A join that would bring in a second is left out and listed.
+- it holds no two things with numbers of one scheme and none in common;
+- it has at most one member of each dataset.
+
+A set that breaks a limit loses its joins by name first. If it still breaks one, none of it is joined and it is
+listed for a person. So the outcome does not depend on the order in which pairs are looked at.
+
+Without the limits on the set, the number rule and the name rule together make wrong things on the present data:
+one entry of the MISP galaxy bears the numbers of Lazarus Group and of APT38, another those of FIN7 and of Carbanak.
 
 ## Why the main name, and not the other names
 
@@ -72,27 +88,48 @@ judged set made by other people: 83 pairs of malware and tools, and 187 of group
 | **groups: one main name, once in each** | 126 | 56 | 2 | 68 |
 | groups: any name in common | 232 | 97 | 18 | 117 |
 
-- The 4 contradicted joins of the chosen rule have the same name on both sides (APT30, Charming Kitten,
-  POWERSOURCE, Agent.BTZ): the editors tied one of the two to another thing as well.
-- Of the malware joins that nobody judged, 32 were drawn at random from those that both sources describe, and read:
-  all 32 are one thing.
-- "Any name" joins DarkComet with PoisonIvy, and Lazarus Group with Moonstone Sleet. Followed from name to name, it
-  makes one group of nine that includes APT38, Andariel and Moonstone Sleet.
+The 4 contradicted joins of the chosen rule have the same name on both sides (APT30, Charming Kitten, POWERSOURCE,
+Agent.BTZ): the editors tied one of the two to another thing as well.
+
+**The joins that nobody had judged were read, both descriptions side by side:**
+
+| | Read | One thing | Two things | Cannot be told |
+| --- | --- | --- | --- | --- |
+| groups, all of them | 68 | 65 | 0 | 3 |
+| malware that both sources describe, all of it | 219 | 217 | 2 | 0 |
+
+- **LokiBot** is a banking trojan for Android in one source and a password stealer for Windows in the other. The
+  limit on phones in rule 4 comes from it; on all 419 joins it stops two, this one and BadPatch.
+- **Pandora** is a ransomware in one source and a rootkit in the other, both for Windows. No rule here finds that: it
+  is kept apart by hand.
+- **Of the groups,** Saint Bear is doubtful, because one source counts Ember Bear in with it. Two have no description
+  in one source.
+- **"Any name"** joins DarkComet with PoisonIvy, and Lazarus Group with Moonstone Sleet.
+
+**How sure that is:** 2 wrong in 219 allows for up to about 3% wrong (95%) among malware of this sort. The first 32
+that were read held no mistake, which was no proof: it allowed for 9%.
 
 **What the choice costs:** the rule alone finds 63% of the judged malware pairs and 30% of the judged groups. The
 rest stay apart until a number or a person joins them.
 
-**Not covered:** the judged set may itself lean on names. The joins of groups that nobody judged were not read, nor
-were malware joins where a source has no description.
+**Not covered:** some 200 malware joins where a source has no description were not read. One reader read the
+others, and that reader is a model. The judged set may itself lean on names.
 
 ## Design
 
 - **A step after each load** works the joins out afresh from what the sources state now, so a source that takes a
   number back also takes its join back. It is deterministic and uses no model.
+- **It says what changed:** the joins that are new, gone, or rest on another reason. One that is gone or changed is
+  shown to a person, because a source that renames an entry can break a join without a word.
+- **A person's decision is tied to the things' permanent keys.** When a source replaces a thing by another, it follows.
+  When a key is gone with nothing in its place, the decision stays and is listed as resting on nothing.
 - **It stores** which things are one, the rule, and the number or name it rests on. No id is rewritten, and no row of
   a source is changed.
 - **The thing shown** is the member of the first source in the operator's list, with the other members' names as
   other names.
+- **A part stays a thing of its own** with a link to its whole, and the page of the whole may show what belongs to the
+  part, marked as such.
+- **What is proposed comes with its words:** both descriptions, the names, and a suggested answer with its reason.
 - **Readers** (`db.knowledge`, `db.exposure`) go through one function from a thing to its members, so links of all
   members show on one. Members of a hidden source are left out before anything is read of them.
 - **In Studio** the details list what each source says, why they are one, and a button "not the same". The dashed line
@@ -113,11 +150,16 @@ were malware joins where a source has no description.
    (`identity_builds_one_published_idx`), and the build is not in this repository. Proposed: tables of the same shape
    for reference things, and one place for people's decisions, `identity_decisions`, if the build can pass over ids
    of kinds that it does not join.
-2. **For the operator:** whether rule 4 may join by itself. Decided 2026-12-30: yes, for groups, malware and tools.
+2. **Dates on names.** A group is renamed, or splits in two from a day on. The sources here give no dates for names, so
+   there is nothing to store yet; a split is two things from the start.
+
+**Decided:** rule 4 may join by itself, for groups, malware and tools (operator, 2026-12-30).
 
 ## Testing
 
 - Each rule and each limit, with a test that fails when it is taken out.
-- The judged pairs as a gate: no change to the rules may bring more contradicted joins than are written here.
+- The judged pairs as a gate, those read here included: a change to the rules may bring no more wrong joins **and lose
+  no more right ones** than are written here.
+- Three things joined by a number and a name, whose set breaks a limit, in every order.
 - A hidden source: none of its words, names or links is seen through a joined thing.
 - `knowledge refresh` twice: the second changes no join.
