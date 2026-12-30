@@ -69,9 +69,11 @@ def test_clusters_by_ids_are_the_whole_reads_clusters_of_those_ids(
         assert len(whole) >= 3, f"the fixture must hold several {kind}s, or this proves nothing"
         assert keyed[viewer] == [c for c in whole if c["natural_id"] in set(asked)]
     assert keyed[Viewer.PUBLIC] != keyed[Viewer.ADMIN], "the review show must change an answer"
-    # Its own statements, whatever the build holds: three for the admin, seven for a viewer who
-    # does not see review (the unseen clusters' naming and the not-public items, as for the whole).
-    assert statements == {Viewer.ADMIN: 3, Viewer.PUBLIC: 7}, statements
+    # Its own statements, whatever the build holds: three for the admin, ten for a viewer who
+    # does not see review (the unseen clusters' naming and the not-public items, as for the whole,
+    # and carried_by's JIT guard: read jit, set it off, put it back; a6c0bab64, the operator's
+    # choice over a guard on large asks only, 2026-12-30).
+    assert statements == {Viewer.ADMIN: 3, Viewer.PUBLIC: 10}, statements
     conn.rollback()
 
 
