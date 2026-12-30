@@ -75,7 +75,17 @@ def test_stats_goes_quiet_when_corpus_scope_current(
     # listing never shows it either). The theme clusters are the groupings' own file, served from
     # the cluster build.
     envelopes.pop("topic_similarity", None)
-    storylines = envelopes.pop("topic_theme_clusters")
+    # Only Common declares topic_theme_clusters' manifest: without it a stand-in envelope is
+    # served, which no manifest judges.
+    storylines = envelopes.pop("topic_theme_clusters", None) or {
+        "derived": True,
+        "computed_at": "2099-01-01T00:00:00Z",
+        "enricher_id": "topic_theme_clusters",
+        "enricher_version": "1",
+        "schema_version": "1.0",
+        "status": "ok",
+        "data": {},
+    }
     monkeypatch.setattr(corpus_access, "_storylines_from_rows", lambda _root: storylines)
     serve_envelopes(monkeypatch, envelopes)
     body = client.get("/api/enrichment/stats").json()
