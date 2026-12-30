@@ -198,19 +198,17 @@ The tests sent 20 episodes to these providers with the operator's yes. That yes 
 
 ## Cost
 
-List prices of 2026-12-30: Sonnet 5.6 at $2 a million tokens in and $10 out, half of both by the batch interface.
-For 10,000 words, about an hour:
+Measured on 2026-12-30, at list prices, on ten episodes of 6,500 words on average:
 
-| | Tokens, estimated | At once | By batch |
-| --- | --- | --- | --- |
-| Finder, in | 20,000 and the guide | $0.04 | $0.02 |
-| Finder, out | 4,000, from the two readers' own counts in the last run | $0.04 | $0.02 |
-| Checker, about 16 facts | 700 each | not priced | not priced |
-| **Finder together** | | **$0.08** | **$0.04** |
+| | One such episode | 1,000 |
+| --- | --- | --- |
+| `speech-2`: Haiku finds, Sonnet checks | $0.07 | $68 |
+| Haiku for both, below the mark | $0.03 | $26 |
+| Sonnet finds, Haiku checks | $0.11 | $110 |
 
-So about $80 for 1,000 such episodes, without the checker and retries. Each new method version pays again for
-what it reads again. No batch interface exists in the platform's providers, so this version calls at once. The
-first gate measures the true numbers.
+An hour of talk is about 10,000 words and costs half as much again. The provider's batch interface takes half of
+the price; the platform has no client for it, so this version calls at once. Each new method version pays again for
+what it reads again.
 
 ## Failures
 
@@ -253,8 +251,23 @@ for. Two checkers, both Claude Sonnet in a session, had to agree; they refused a
 | Claude Sonnet in a session, as in the earlier runs | | 12 | 9 |
 
 With 25 passages a request they found 4 and 8. So the earlier marks do not pass over to the interface by
-themselves. The cause is open: the version of the model, thinking, or checkers of the finder's own kind. One
-episode with few facts decides nothing between the first two.
+themselves. One episode with few facts decides nothing between the first two, so a second run followed.
+
+**The ten episodes of RFC-149's third run, through the interface, 2026-12-30.** Five passages a request. "Careful"
+is the highest effort but one and a note to go through every sentence. A fact that a panel had judged before kept
+that verdict; for the other 94 two blind readers had to agree. They refused all 15 false facts.
+
+| Finder | Facts | Right | Checker | Kept | Right of the kept | Price of 65,000 words |
+| --- | --- | --- | --- | --- | --- | --- |
+| Haiku 5.5, careful | 137 | 96 (70%) | Sonnet 5.5 | 99 | **88 (89%)** | $0.68 |
+| Haiku 5.5, careful | 137 | 96 (70%) | Haiku 5.5 | 112 | 86 (77%) | $0.26 |
+| Sonnet 5.5, careful | 82 | 73 (89%) | Haiku 5.5 | 69 | 65 (94%) | $1.10 |
+| Haiku 5.5 | 115 | 76 (66%) | Haiku 5.5 | 91 | 65 (71%) | $0.11 |
+
+**The proposal is the first row, as `speech-2`:** a cheap finder that misses less, and a stronger checker. It keeps
+more right facts than any pair before it, needs one provider, and passes the mark. Two weak points: the finder and
+the checker are of one family, and so were the two readers; and the episodes had been used before. Gate C decides,
+on fresh episodes and with judges of other families.
 
 **Gate C, ten fresh episodes,** none seen in any run, through the job:
 
