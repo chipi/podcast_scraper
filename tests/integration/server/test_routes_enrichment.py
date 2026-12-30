@@ -651,44 +651,29 @@ def test_a_malformed_window_is_a_400() -> None:
     with pytest.raises(HTTPException) as e:
         _window_seconds("yesterday")
     assert e.value.status_code == 400
-
-
 @pytest.mark.app
-def test_the_rollup_skips_lines_it_cannot_use(tmp_path) -> None:
+def test_the_rollup_skips_runs_it_cannot_use(
+    app: FastAPI, corpus: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from podcast_scraper.db import intents
     from podcast_scraper.server.routes.enrichment import _window_rollup
 
-    assert _window_rollup(tmp_path, "24h", None) == {}  # no event log at all
+    assert _window_rollup(corpus, "24h", None) == {}  # no run at all
     now = datetime.now(timezone.utc)
-    ok_ts = (now - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%S")  # naive: taken as UTC
-    lines = [
-        "not json",
-        json.dumps(["a", "list"]),
-        json.dumps({"event_type": "enrichment.enricher.completed", "ts": ok_ts, "enricher_id": 7}),
-        json.dumps(
-            {"event_type": "enrichment.enricher.completed", "ts": "garbage", "enricher_id": "a"}
-        ),
-        json.dumps(
-            {
-                "event_type": "enrichment.enricher.completed",
-                "ts": ok_ts,
-                "enricher_id": "b",
-                "status": "ok",
-                "duration_ms": 10,
-            }
-        ),
-        json.dumps(
-            {
-                "event_type": "enrichment.enricher.completed",
-                "ts": ok_ts,
-                "enricher_id": "a",
-                "status": "ok",
-                "duration_ms": 30,
-            }
-        ),
+
+    def run(name: str, summary: object) -> dict:
+        return {"natural_id": name, "finished_at": now - timedelta(minutes=5), "summary": summary}
+
+    done = {"status": "ok", "duration_ms": 10}
+    runs = [
+        run("no-summary", None),
+        run("not-a-dict", {"per_enricher": ["a", "list"]}),
+        run("not-a-mapping", {"per_enricher": {"a": "unusable", "b": done}}),
+        run("b-only", {"per_enricher": {"b": done}}),
+        run("a", {"per_enricher": {"a": {"status": "ok", "duration_ms": 30}}}),
     ]
-    (tmp_path / "enrichments").mkdir()
-    (tmp_path / "enrichments" / "run.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    roll = _window_rollup(tmp_path, "1h", "a")
+    monkeypatch.setattr(intents, "enrichment_runs_since", lambda _conn, cutoff: runs)
+    roll = _window_rollup(corpus, "1h", "a")
     assert set(roll) == {"a"}
     assert (roll["a"]["runs"], roll["a"]["mean_duration_ms"], roll["a"]["max_duration_ms"]) == (
         1,
