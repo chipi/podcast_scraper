@@ -180,7 +180,10 @@ def entries_in_windows(
                 f"(CAST(:n{k} AS int), CAST(:i{k} AS bigint), CAST(:d{k} AS bigint), "
                 f"CAST(:l{k} AS int), CAST(:h{k} AS int))"
             )
-        # Only constants and bind names are formatted into the SQL; every value is bound.
+        # Only constants and bind names are formatted into the SQL; every value is bound. OFFSET 0
+        # fences the window's rows: with no lookback beside them the planner pulls them into the
+        # join and filters every segment of the document against each window's bounds (146 s for
+        # 1,840 windows on a prod-sized copy, against 0.23 s read per window).
         statement = sql_text(
             f"""WITH w(n, item_id, document_id, lo, hi) AS (VALUES {", ".join(rows_sql)})
             SELECT w.n, r.* FROM w
@@ -192,7 +195,7 @@ def entries_in_windows(
             CROSS JOIN LATERAL (
                 (SELECT 0 AS part, s.seq, {cols} FROM {_SEGMENTS} s
                 WHERE s.item_id = w.item_id AND s.document_id = w.document_id
-                AND s.seq BETWEEN f.a AND l.b)
+                AND s.seq BETWEEN f.a AND l.b OFFSET 0)
                 {lookback}
             ) r
             ORDER BY w.n, r.part, r.seq"""  # nosec B608

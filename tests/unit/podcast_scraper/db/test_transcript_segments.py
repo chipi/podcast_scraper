@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db.importers.corpus_documents import (
@@ -210,4 +211,58 @@ def test_a_window_reads_the_segment_that_ends_inside_it_across_a_gap(
     assert [e["text"].strip() for e in read.before] == ["Long before."]
     (start_bound,) = entries_in_windows(conn, [window], by_start=True)
     assert texts(start_bound) == ["The quote.", "After."]
+    conn.rollback()
+
+
+def _plan_nodes(node: dict) -> list:
+    return [node] + [n for child in node.get("Plans", []) for n in _plan_nodes(child)]
+
+
+@pytest.mark.parametrize("before", [False, True])
+def test_each_window_is_read_on_its_own_not_filtered_against_every_segment(
+    conn: Connection, tmp_path: Path, before: bool  # noqa: F811
+) -> None:
+    """The ad-free twins' read (no lookback, batch 5 row 4c) once let the planner pull the window's
+    rows into the join: every segment of the document, filtered against each window's bounds
+    (146 s for 1,840 windows on a prod-sized copy, the reel warm timed out on every chunk). The
+    plan of both reads is driven by the windows, as one lookup each: the windows' VALUES is the
+    first row source, and no join filters a row against a window's first or last seq."""
+    from sqlalchemy import event, text
+
+    from podcast_scraper.db.transcript_segments import entries_in_windows, Window
+
+    entries = [
+        {"start": float(k), "end": k + 1.0, "text": f"Line {k}.", "speaker_label": "Maya"}
+        for k in range(200)
+    ]
+    item = _import(conn, tmp_path, "".join(f"Maya: Line {k}.\n" for k in range(200)), entries)
+    document = conn.execute(
+        text(
+            "SELECT document_id FROM corpus.documents"
+            " WHERE item_id = :i AND kind = 'transcript' AND variant = 'raw'"
+        ),
+        {"i": item},
+    ).scalar_one()
+    windows = [Window(item, document, k * 1000, k * 1000 + 5000) for k in range(0, 150, 7)]
+    seen: list = []
+
+    def statement(_c: object, _cur: object, sql: str, params: object, *_rest: object) -> None:
+        if sql.startswith("WITH w("):
+            seen.append((sql, params))
+
+    event.listen(conn, "before_cursor_execute", statement)
+    try:
+        reads = entries_in_windows(conn, windows, by_start=not before, before=before)
+    finally:
+        event.remove(conn, "before_cursor_execute", statement)
+    alone = [entries_in_windows(conn, [w], by_start=not before, before=before)[0] for w in windows]
+    assert reads == alone and all(r.entries for r in reads)
+    ((sql, params),) = seen
+    (plan,) = conn.exec_driver_sql("EXPLAIN (FORMAT JSON) " + sql, params).scalar_one()
+    nodes = _plan_nodes(plan["Plan"])
+    assert [n["Join Filter"] for n in nodes if "InitPlan" in n.get("Join Filter", "")] == []
+    first = plan["Plan"]
+    while first.get("Plans"):
+        first = first["Plans"][0]
+    assert first["Node Type"] == "Values Scan"
     conn.rollback()
