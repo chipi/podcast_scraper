@@ -343,7 +343,7 @@ def _left_out(left: list[tuple[str, dict[str, Any]]]) -> dict[str, Any]:
     """The ``document_full`` report: how many entries were left out, and the first of them, their
     number, ids and each id's length bounded."""
     first = [
-        {"entry": kind, "ids": [shown(i)[:_ID_NAMED] for i in entry["ids"][:_IDS_NAMED]]}
+        {"entry": kind, "ids": [shown(i[:_ID_NAMED]) for i in entry["ids"][:_IDS_NAMED]]}
         for kind, entry in left[:_ENTRIES_NAMED]
     ]
     return {**_dropped("document", "document_full"), "count": len(left), "first": first}

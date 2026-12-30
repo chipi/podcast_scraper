@@ -583,5 +583,20 @@ def test_a_full_document_names_the_first_entries_it_leaves_out(
     assert len(full["first"]) == 5
     assert full["first"][0]["entry"] == "group"
     shown = [i for entry in full["first"] for i in entry["ids"]]
-    assert all(i.isprintable() and len(i) <= 80 for i in shown)
+    assert all(i.isprintable() for i in shown)
+    # Eighty characters of each id, however long their escapes are.
+    assert all(len(i.encode().decode("unicode_escape")) <= 80 for i in shown)
     assert any("forged" in i for i in shown)
+
+
+def test_a_named_id_is_cut_before_it_is_escaped(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The id's 80th character is one that is written as an escape: the escape stays whole."""
+    monkeypatch.setattr(evidence_schema, "MAX_ENTRIES", 1)
+    long = "org:" + "y" * 75 + "\n" + "z" * 9
+    written = {**WRITTEN, long: "x"}
+
+    found = validate("acme", _doc(groups=[_group(ACME, CORP), _group(ACME, long)]), written)
+
+    (full,) = [d for d in found.dropped if d["reason"] == "document_full"]
+    (named,) = [i for i in full["first"][0]["ids"] if i != ACME]
+    assert named == "org:" + "y" * 75 + "\\n"
