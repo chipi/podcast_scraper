@@ -251,3 +251,31 @@ def test_a_host_who_speaks_only_in_a_show_in_review_is_in_the_admins_facts_alone
             conn.execute(
                 delete(corpus_meta).where(corpus_meta.c.key == scoped_graph.HOST_FACTS_ADMIN_KEY)
             )
+
+
+def test_who_speaks_is_read_as_the_viewer_the_facts_are_for(
+    rows: Path, writer: Engine, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """dba12c21a: the admin's stored facts read the speakers an admin is shown, the public's and
+    the fallback build (no stored row) the public's. With the graph layers on as an extension turns
+    them on, so this holds where no extension is installed; the test above sees it only with one."""
+    from podcast_scraper import read_hooks
+    from podcast_scraper.db import intents
+    from tests._corpus_rows import corpus_rows_settled
+
+    seen: List[Viewer] = []
+    real = intents.shown_quote_speakers
+
+    def recorded(conn: Any, *, viewer: Viewer) -> Any:
+        seen.append(viewer)
+        return real(conn, viewer=viewer)
+
+    monkeypatch.setattr(read_hooks, "has_graph_layers", lambda: True)
+    monkeypatch.setattr(intents, "shown_quote_speakers", recorded)
+    with corpus_rows_settled():
+        scoped_graph.store_host_facts(writer, rows)
+    assert seen == [Viewer.PUBLIC, Viewer.ADMIN]
+    seen.clear()
+    _forget(writer)
+    scoped_graph._build_host_facts(rows, Viewer.ADMIN)
+    assert seen == [Viewer.PUBLIC]
