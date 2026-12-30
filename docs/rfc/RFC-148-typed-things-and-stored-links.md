@@ -325,7 +325,8 @@ ids with different values of one scheme refuse the whole build (`identifier_clas
 
 Unique on (`from_id`, `type`, `to_id`), with an index on (`to_id`, `type`). A link to itself is refused.
 
-**`link_quotes`**: a statement of origin `extracted`.
+**`link_quotes`**: a statement of origin `extracted`. Not built. [RFC-150](RFC-150-facts-from-texts.md)
+proposes to store facts from texts with their item first, and links from them later.
 
 | Column | Meaning |
 | --- | --- |

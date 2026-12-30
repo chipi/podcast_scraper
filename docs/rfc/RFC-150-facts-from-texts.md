@@ -1,0 +1,274 @@
+# RFC-150: Facts from texts, first version
+
+- **Status**: Draft
+- **Date**: 2026-12-30
+- **Authors**: Marko Dragoljevic
+- **Stakeholders**: the operator (cost, which texts may leave the network, the page); database (three tables and
+  their migration); public (the job and the code)
+- **Related ADRs**:
+  - [ADR-104](../adr/ADR-104-enrichment-layer-boundary-vs-kg-direct.md),
+    [ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md),
+    [ADR-178](../adr/ADR-178-ontology-v3-in-two-halves.md),
+    [ADR-179](../adr/ADR-179-article-text-extracted-never-served.md)
+- **Related RFCs**:
+  - [RFC-148](RFC-148-typed-things-and-stored-links.md): stores links and what states them. This RFC takes the
+    place of one of its tables that is not built, `link_quotes`
+  - [RFC-149](RFC-149-knowledge-packs-and-answer-keys.md): the definition of `needs`, and the runs that chose
+    the method
+
+## Abstract
+
+- **What:** a job that reads a talk's transcript and stores its facts: who uses or needs what, with the
+  sentence. And one page where a person reads them and marks each right or wrong.
+- **Why:** RFC-149 found a method whose kept facts are right in 77 of 84 cases on speech. It exists as scripts.
+- **How:** one strong model finds, a model of another family checks each fact, code checks each quote. A fact
+  belongs to its item and keeps the names the speaker used.
+- **What it does not do yet:** put these facts in the graph. A sample says that the names do not meet the
+  corpus's things (below).
+
+## Problem statement
+
+1. **The method has no home.** Its steps, versions, cost and failures are nobody's job.
+2. **The finder costs money and sends the text to an outside provider.** Neither may happen by default.
+3. **A person cannot say "wrong"** anywhere but in a chat.
+4. **RFC-148 stores a statement only beside a link between two known things.** Speech rarely names two.
+
+**What was measured on point 4.** Twelve of the 84 kept facts were drawn at random and their 24 names looked up
+in the production corpus, on 2026-12-30:
+
+| | Of 24 names |
+| --- | --- |
+| The same name exists | 2: "nuclear submarines", a topic, and "Vikings", an organisation, which may be another thing |
+| Only a similar name is offered | 14, some right ("the UK": Britain), some wrong ("databases": the organisation DBS) |
+| Nothing | 8 |
+
+**No fact of the twelve had both names.** With exact names nearly no fact would become a link, and with similar
+names wrong ones would. It is a small sample, but far from the point where it would matter.
+
+**Use cases of this version:**
+
+1. The operator opens one page, reads new facts with their sentences, and marks them.
+2. An admin sees, on an episode, what was said to need what, each with its moment in the audio.
+
+## Goals
+
+| # | Goal | Accepted when |
+| --- | --- | --- |
+| G1 | The job does what the test did | the gates of "Testing" are met, through the providers' interfaces and not by hand |
+| G2 | Nothing runs, costs or leaves the network unless switched on | a corpus with the defaults makes no call and writes no row |
+| G3 | A fact is never shown without its words | every served fact's quote is in the served document, word for word, also after a transcript is cleaned again |
+| G4 | A person's word lasts | a fact marked wrong stays hidden when the item is read again and says the same |
+
+## Non-goals
+
+- **No links, no graph, no page of a thing.** Section 7 says what must be true first.
+- **No other link than `needs`,** no `impact` and no `replaceable`: no run on speech has measured them.
+- **Only talk, only English.** Filings, news and other languages come with their own methods.
+- **Not shown to listeners.** Studio, for an admin.
+- **No change to insights, topics or the KG** of an item.
+
+## Design
+
+### 1. The method
+
+A method is a guide, two models and their settings, named and versioned in code. A change makes a new version,
+which passes its gate before it writes to a served corpus.
+
+**`speech-1` is what was measured, unchanged:**
+
+1. **Cut** the served document into passages of about 170 words, at sentence ends, each with its place.
+2. **Find.** Claude Sonnet 5.6 gets the guide and the passages, and returns A, B and a quote of at most 45 words.
+3. **Check the quote** by code: word for word in its passage. If not, the fact is dropped and counted.
+4. **Check the fact.** DeepSeek 4.1 Flash gets the passage and the claim, and answers right or wrong.
+
+**One question is added: when.** The operator asked for it on reading the results: "needed" is not "needs".
+After the check, the checker is asked about each kept fact whether the sentence says it as so `now`, as so in the
+`past`, or as `ended`. Steps 1 to 4 do not change, so their measurement stands. The answer has its own mark, and
+until it is met the page shows "when not known".
+
+### 2. The job
+
+A data job (`DataJob`, with `writes_corpus`), on a schedule, like the others. A failure or a slow provider never
+holds an episode back.
+
+- **What it reads:** items of the listed sources that have no reading by this method version of the document's
+  present body, newest first, up to a number of items and an amount of money for each run.
+- **What it may repeat:** a slot runs again after a failure. An item already read is skipped, so nothing is paid
+  twice but the item in hand.
+- **Two at once:** a lease on the job's name (`job_leases`), so two runs never pay for one item.
+- **The write** is one transaction for each item. It locks the document's row and compares the hash of the body
+  with the one that was read. If it differs, the reading is given up and the item waits for the next run.
+- **What it reports,** by item and in sum: passages, facts found, dropped by the quote, refused by the checker,
+  kept, tokens and money.
+
+**The budget needs new work.** `RunBudget` counts for one process and the jobs worker does not set it up today.
+The job sets its own, checks it before each request, and stops clean when it is reached.
+
+### 3. Storage
+
+Two tables for facts. RFC-148's `link_quotes` is not built.
+
+**`item_readings`**: one row for a document read by a method. It makes "read, and nothing found" different from
+"not read".
+
+| Column | Meaning |
+| --- | --- |
+| `reading_id` | key |
+| `item_id`, `document_id` | what was read; gone with the document, by cascade |
+| `body_sha256` | the body that was read |
+| `method` | name and version |
+| `read_at`, `counts` | when, and the counts of section 2 |
+
+**`item_facts`**: one row for a fact.
+
+| Column | Meaning |
+| --- | --- |
+| `fact_id` | key |
+| `reading_id` | gone with its reading, by cascade |
+| `item_id`, `document_id`, the place | the evidence contract of ADR-178, with the same checks as `evidence` |
+| `quote` | the words, verbatim |
+| `type` | `needs`, by a check |
+| `from_text`, `to_text` | A and B as the finder named them |
+| `held` | `now`, `past`, `ended`, or null when not known |
+| `verdict` | `right` or `wrong`, by the checker. Wrong ones are kept for the counts and are not served |
+
+- **A transcript that is cleaned again** replaces the body in the same document row. So both tables join the list
+  of rows cut from a body (`_CUT_FROM_BODY` in `db/corpus_writer.py`), and the item's writer deletes them in
+  that transaction. The item is then read again.
+- **A new method version** writes its reading and deletes the older one in one transaction.
+- **The speaker** is read from the segments the quote stands in. When a quote crosses two speakers, both show.
+- **The day** is the item's date. "Now" means that day, and the page shows it.
+
+### 4. What a person decides
+
+**`fact_decisions`**, a third table, in the shape of RFC-148's `link_decisions`: `wrong` hides a fact, `right`
+shows it even if the checker refused it. A name is required, a reason may be given, and a decision is withdrawn,
+never deleted.
+
+It names the fact by its item, its type and the two names, normalised for case, spaces and a leading article.
+It does not use the quote: a second reading may choose other words of the same sentence. So a decision covers
+every sentence of that item that says the same of the same two names, and the page says so. When the finder
+names a thing differently the next time, the decision does not hold, and the fact shows as new. The report
+counts decisions that found no fact.
+
+### 5. What is served
+
+One reader, for an admin: the facts of an item, and all facts by date. A fact is served when its item is visible
+to the viewer, its document is the served one, and either a person's word is `right`, or the checker's is and no
+person's is `wrong`. Where the text of an item's content type may not be shown (ADR-179), its items are not read
+at all in this version.
+
+### 6. The page
+
+In Studio, "Facts": a list, newest first, with filters by show and by state (new, right, wrong, refused by the
+checker).
+
+- One line a fact: A, then "needs", "needed", "no longer needs" or "needs (when not known)", then B. Under it
+  the quote, the speaker, the item with its date, and a link to that moment.
+- **Right** and **wrong** on each, and undo.
+- On top, the last run: items read, facts kept, money spent.
+
+This is the first part of the facts page of RFC-148, section 9.
+
+### 7. What must be true before facts become links
+
+This version measures it, since the names are stored:
+
+1. **Enough names meet.** The report counts, for each run, the names that equal a thing of the corpus. Links are
+   worth an RFC when both names of at least 20 in 100 facts can be matched, by whatever method, with at most 5 in
+   100 of the matches wrong on an answer key.
+2. **The rules of RFC-148 hold:** no row of an item points at a thing that a dataset states; and only a fact that
+   may be served states a link, or a refused one would keep its link alive.
+
+## Which texts may leave the network
+
+**Off by default.** Three settings, all needed: the method, a budget for each run, and the list of sources. A
+source that is not listed is not read. **Before the first source is listed, the operator decides:**
+
+1. **The providers' terms:** how long each keeps what it is sent, and whether it trains on it. The finder and the
+   checker both receive the passages.
+2. **Where the checker runs.** DeepSeek was reached through a personal subscription at another cloud provider.
+   Whether its terms allow a scheduled job, and in which country it runs, is not checked.
+3. **Persons.** A transcript names people and holds what they said.
+4. **Our own logs.** The gateway and the tracing may keep each prompt, and with it the transcript.
+
+The tests sent 20 episodes to these providers with the operator's yes. That yes covered the tests.
+
+## Cost
+
+List prices of 2026-12-30: Sonnet 5.6 at $2 a million tokens in and $10 out, half of both by the batch interface.
+For 10,000 words, about an hour:
+
+| | Tokens, estimated | At once | By batch |
+| --- | --- | --- | --- |
+| Finder, in | 20,000 and the guide | $0.04 | $0.02 |
+| Finder, out | 4,000, from the two readers' own counts in the last run | $0.04 | $0.02 |
+| Checker, about 16 facts | 700 each | not priced | not priced |
+| **Finder together** | | **$0.08** | **$0.04** |
+
+So about $80 for 1,000 such episodes, without the checker and retries. Each new method version pays again for
+what it reads again. No batch interface exists in the platform's providers, so this version calls at once. The
+first gate measures the true numbers.
+
+## Failures
+
+| What | Then |
+| --- | --- |
+| The finder's answer cannot be read | asked once more, then the item waits for the next run and is counted |
+| The checker is down | nothing of the item is written: an unchecked fact is not a fact |
+| The body changed while it was read | the hash differs and the reading is given up |
+| The budget is reached | the item in hand is dropped, the rest waits |
+| The provider answers with another model | refused: the model is part of the method |
+
+## Alternatives considered
+
+1. **A step in the episode pipeline.** Rejected: it ties the nightly to one more provider.
+2. **An enricher.** Rejected: its outputs are files of scores (ADR-104), and a person's decisions need rows.
+3. **Links from the start,** as in this RFC's first draft. Put off: no fact of twelve would have made one.
+4. **A new thing for every unknown name.** Rejected: about 15 an episode, few of which would ever meet another.
+5. **The local model as finder.** With the same checker 47 of 77 were right, against 77 of 84. It costs nothing
+   and keeps the text at home, so it is tried again when a better one is there.
+6. **Three finders that agree.** On speech they kept 13 of about 177 right facts.
+7. **Claude Haiku 5.5 as finder,** at a twentieth of the price. Not tried. It is worth a test before a large run.
+
+## Testing
+
+**Gate A, the plumbing, without a paid call.** A replay of the last run's recorded answers through the job's code
+keeps exactly the 84 facts that the run kept of the first finder's 103.
+
+**Gate B, one episode by the interface.** In the tests the finder read about 200 passages in a session. One
+episode shows that one request does as well, and gives the true tokens and price.
+
+**Gate C, ten fresh episodes,** none seen in any run, through the job:
+
+- judged blind by three models of families that neither find nor check, with false facts mixed in; two of three
+  decide;
+- the mark is set now: 80 in 100 kept facts right, and at most 5 in 100 of the false ones accepted;
+- `held` right in 90 of 100, by the same judges;
+- a person reads ten.
+
+The passages of the earlier runs are spent (RFC-149): they test code, not the method.
+
+**In code:** a fake finder and checker for every row of "Failures"; a transcript cleaned again; a second method
+version; decisions that hold over a second reading; a corpus with the settings off; and what a viewer who is not
+an admin gets.
+
+## Rollout
+
+1. The job writing files only: gates A and B.
+2. The three tables, reviewed by Database, the writer and the page, on a development corpus.
+3. Gate C.
+4. One show on production, with the operator's go. Then more.
+
+**Going back:** switch the method off, and delete its readings by method: the facts go with them. No other table
+depends on them.
+
+## Open questions
+
+1. **Which sources, and are the providers' terms acceptable?** The operator's.
+2. **Where does the checker run in production,** if the subscription may not be used?
+
+## Not covered
+
+Links and the graph; names that differ in spelling; filings, news, other languages; conclusions from two facts;
+and how many facts the finder misses: RFC-149 knows only what two finders found.

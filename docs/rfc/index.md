@@ -37,6 +37,7 @@ RFCs translate PRD requirements into concrete technical solutions and serve as l
 | [RFC-146](RFC-146-identity-from-several-feeders.md) | Identity from several feeders, and extension content types in Studio and grouping | — | **Draft** (ADR-185 to ADR-187; ten open questions): one optional extension point gives the identity build a product's evidence (identifiers, reviewed joins, aliases), which the build validates, stores and applies without moving a served canonical id or rewriting extracted ids. It also lists what Studio, grouping and the job queue need for an extension's content types. All of it is scoped to batch 5; a probe exists for the identity core and does not yet follow the design. |
 | [RFC-148](RFC-148-typed-things-and-stored-links.md) | Typed things and stored links | — | **Draft** (extends RFC-141; amends ADR-101, ADR-183, ADR-185 and ADR-187; three open questions): modules declare kinds of things and links in a registry; a link between two things is stored once, with every statement of it in a table per origin (a quote, or a dataset release). A dataset's next release closes what it dropped and deletes nothing. The ground only: no extraction, STIX reader, matching or inference. |
 | [RFC-149](RFC-149-knowledge-packs-and-answer-keys.md) | Knowledge packs, their sources and their answer keys | — | **Draft** (builds on RFC-148; three open questions): a generic set of links that every area of knowledge shares; a manifest that names what a pack is made of; the order and the questions for choosing sources; and an answer key with pass marks, set before any link read from text is shown. |
+| [RFC-150](RFC-150-facts-from-texts.md) | Facts from texts, first version | — | **Draft** (builds on RFC-148 and RFC-149; two open questions): a job, off by default, in which one model finds what a talk says is needed by what and another checks it; facts stored with their item and their words; and a page in Studio where a person marks each right or wrong. |
 
 ## Completed RFCs
 
@@ -124,8 +125,8 @@ RFCs translate PRD requirements into concrete technical solutions and serve as l
 
 ## Gap analysis {:#gaps}
 
-**Counts (reconcile when moving RFCs):** **94** files under `docs/rfc/RFC-*.md`, IDs up to
-**RFC-149**: **15** open and **79** completed, rejected or superseded (the two tables above). Some
+**Counts (reconcile when moving RFCs):** **95** files under `docs/rfc/RFC-*.md`, IDs up to
+**RFC-150**: **16** open and **79** completed, rejected or superseded (the two tables above). Some
 IDs are unused or belong to other repositories (e.g. RFC-014; RFC-132, RFC-133, RFC-137 and
 RFC-138 live in a private repository).
 
