@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
 from podcast_scraper.db.viewer import Viewer
+from podcast_scraper.search import corpus_search
 from podcast_scraper.server import catalog_cache
 from podcast_scraper.server.app import create_app
 from tests.integration.conftest import APP_VALIDATION_CORPUS
@@ -102,17 +103,34 @@ def _files(root: Path) -> Dict[str, Any]:
 def test_the_envelopes_served_from_rows_are_the_files_with_the_corpus_dir_absent(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from tests._corpus_rows import corpus_rows_settled
+
     missing = tmp_path / "no-corpus-here"
     files = _files(APP_VALIDATION_CORPUS)
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     rows = _served(monkeypatch, True, missing)
     assert not missing.exists()
 
+    # The route serves a consensus pair only when the episode view shows both its insights (the
+    # enricher pairs every insight): the same rule is applied to the files' pairs, so the answer
+    # holds with and without Common's GI import (which writes the insight rows).
+    ids = [
+        p.get(k)
+        for p in files["topic_consensus"].json()["data"]["consensus"]
+        for k in ("insight_a_id", "insight_b_id")
+    ]
+    with corpus_rows_settled():
+        shown = corpus_search.shown_insight_ids_among(missing, ids, viewer=Viewer.ADMIN)
+    pairs = files["topic_consensus"].json()["data"]["consensus"]
+    shown_pairs = [p for p in pairs if {p["insight_a_id"], p["insight_b_id"]} <= shown]
+
     for e in ENRICHERS:
         assert rows[e].status_code == files[e].status_code == 200, (e, rows[e].text)
         r, f = rows[e].json(), files[e].json()
         if e == "person_web":
             f["data"]["persons"] = [p for p in f["data"]["persons"] if p["person_id"] not in VOICES]
+        if e == "topic_consensus":
+            f["data"] = {**f["data"], "consensus": shown_pairs}
         assert (r["enricher_id"], r["enricher_version"], r["status"]) == (
             f["enricher_id"],
             f["enricher_version"],
