@@ -353,6 +353,27 @@ def test_a_load_never_takes_a_thing_from_an_item(conn: Connection) -> None:
     with pytest.raises(store.ReleaseRefused, match="object:test:a; 1 items name them, .*episode:1"):
         _load(conn, FIRST)
     assert _count(conn, reference_things) == 0
+    assert store.held_by_others(conn, FIRST) == {A.natural_id: ["episode:1"]}
+
+
+def test_a_load_leaves_the_door_shut_behind_it(conn: Connection) -> None:
+    _load(conn, FIRST)
+    assert store.held_by_others(conn, FIRST) == {}
+    with pytest.raises(IntegrityError, match="only a dataset gives"):
+        conn.execute(insert(entities).values(**reference_entity_row("object:test:z", "Z")))
+
+
+def test_a_load_leaves_the_planner_the_size_of_what_it_wrote(conn: Connection) -> None:
+    _load(conn, FIRST)
+    size = "SELECT reltuples FROM pg_class WHERE oid = 'corpus.reference_things'::regclass"
+    assert conn.execute(text(size)).scalar_one() == len(FIRST.things)
+
+
+def test_a_change_of_show_leaves_the_callers_wait_as_it_was(conn: Connection) -> None:
+    _load(conn, FIRST)
+    conn.execute(text("SET LOCAL lock_timeout = '7s'"))
+    _show(conn)
+    assert conn.execute(text("SHOW lock_timeout")).scalar_one() == "7s"
 
 
 def test_undo_gives_a_thing_an_item_names_the_items_label(conn: Connection) -> None:
@@ -584,6 +605,12 @@ def test_the_downgrade_refuses_while_a_dataset_is_stored(url: str) -> None:  # n
             command.downgrade(config, "corpus_0047_identity_decisions")
             c.commit()
             assert c.execute(text("SELECT to_regclass('corpus.links')")).scalar() is None
+            left = "SELECT count(*) FROM pg_proc WHERE proname = ANY(:n)"
+            names = ["dataset_show_changes_refuse", "datasets_log_show"]
+            names += ["entities_reference_id", "entities_reference_alone"]
+            assert c.execute(text(left), {"n": names}).scalar() == 0
+            left = "SELECT count(*) FROM pg_trigger WHERE tgname LIKE 'entities_reference%'"
+            assert c.execute(text(left)).scalar() == 0
         finally:
             c.rollback()
             command.upgrade(config, "head")

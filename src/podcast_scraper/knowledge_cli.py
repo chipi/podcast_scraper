@@ -28,6 +28,9 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
     load.add_argument("--file", type=Path, help="a file already fetched, instead of its address")
     load.add_argument("--allow-loss", action="store_true", help="a much smaller file is whole")
     load.add_argument("--allow-older", action="store_true", help="load an older release")
+    held = sub.add_parser("held", help="list what refuses a load: ids that other rows hold")
+    held.add_argument("name", help="a name from `knowledge known`")
+    held.add_argument("--file", type=Path, help="a file already fetched, instead of its address")
     show = sub.add_parser("show", help="set what a read may show of a dataset")
     show.add_argument("name", help="a known name, or provider/dataset as `list` prints it")
     show.add_argument("value", choices=("yes", "conditional", "no", "to_verify"))
@@ -88,7 +91,7 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
     provider, _, dataset_id = args.name.partition("/")
     if spec is not None:
         provider, dataset_id = spec.provider, spec.dataset_id
-    elif args.action == "load" or not dataset_id:
+    elif args.action in ("load", "held") or not dataset_id:
         print(f"unknown dataset {args.name!r}: see `knowledge known`", file=sys.stderr)
         return 2
     try:
@@ -118,6 +121,9 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
                 if args.file and args.file.stat().st_size > MAX_BYTES:
                     raise store.ReleaseRefused(f"{args.file} is larger than {MAX_BYTES} bytes")
                 raw = args.file.read_bytes() if args.file else _fetch(spec.url)
+                if args.action == "held":
+                    print(json.dumps(store.held_by_others(conn, reader.read(raw)), indent=2))
+                    return 0
                 report = store.load_release(
                     conn,
                     spec,

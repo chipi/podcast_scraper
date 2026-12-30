@@ -19,7 +19,18 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any, Iterable, Iterator, Mapping, Optional, Sequence, TypeVar
 
-from sqlalchemy import and_, bindparam, delete, exists, func, insert, select, Text, update
+from sqlalchemy import (
+    and_,
+    bindparam,
+    delete,
+    exists,
+    func,
+    insert,
+    select,
+    Text,
+    text,
+    update,
+)
 from sqlalchemy.dialects.postgresql import ARRAY, insert as pg_insert
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DBAPIError
@@ -221,6 +232,13 @@ def _guard(what: str, now: int, gone: int, allow_loss: bool) -> None:
         )
 
 
+def held_by_others(conn: Connection, release: Release) -> dict[str, list[str]]:
+    """What refuses a load of ``release``: each of its ids that a row no dataset stated holds, with
+    the items that name it. Such a row is moved by a data migration, from what is stored."""
+    taken = _of_items(conn, _entity_ids(conn, (t.natural_id for t in release.things)).values())
+    return {name: _items_naming(conn, [i]) for i, name in sorted(taken.items(), key=lambda t: t[1])}
+
+
 def load_release(
     conn: Connection,
     spec: DatasetSpec,
@@ -308,6 +326,7 @@ def load_release(
             f"{len(taken)} of these ids are held by rows no dataset stated, such as "
             f"{', '.join(sorted(taken.values())[:3])}; {len(named)} items name them"
             + (f", such as {', '.join(named[:3])}" if named else "")
+            + ". `knowledge held` lists them all; a data migration moves the rows"
         )
     rows = [reference_entity_row(t.natural_id, t.label) for t in release.things]
     # The table's trigger lets a dataset's ids in only while this is set.
@@ -416,6 +435,10 @@ def load_release(
         .where(dataset_releases.c.dataset_pk == pk, dataset_releases.c.ordinal == ordinal)
         .values(counts={"things": report.things, "links": report.links, "skipped": report.skipped})
     )
+    # Every reader of an entity asks these tables. Planned on what they held before the load, some
+    # are sixty times slower until autovacuum comes by.
+    for table in (rt, ri, links, lr):
+        conn.execute(text(f"ANALYZE {table.fullname}"))
     bump_corpus_revision(conn)
     return report
 
@@ -685,6 +708,7 @@ def set_show(
     unknown = sorted(set(display) - {"licence", "licence_url", "credit_text"})
     if unknown:
         raise ReleaseRefused(f"{unknown} is not a display field")
+    waits = conn.execute(select(func.current_setting("lock_timeout"))).scalar_one()
     conn.execute(select(func.set_config("lock_timeout", SHOW_WAIT, True)))
     try:
         pk = _known(conn, provider, dataset_id)
@@ -694,6 +718,7 @@ def set_show(
         raise ReleaseRefused(
             f"{provider}/{dataset_id} is being loaded or undone: try again when that ends"
         ) from exc
+    conn.execute(select(func.set_config("lock_timeout", waits, True)))
     columns = [datasets.c[c] for c in _DISPLAY]
     before = dict(conn.execute(select(*columns).where(datasets.c.dataset_pk == pk)).one()._mapping)
     after = {**before, **display, "show": show}

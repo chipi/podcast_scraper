@@ -354,7 +354,8 @@ def upgrade() -> None:
     )
     # Nor may a join make one thing of a dataset's and another: every reader that follows
     # ``canonical_id`` would carry the label across. It fires after ``entities_canonical_default``,
-    # by name, which fills the column.
+    # by name, which fills the column. A canonical inserted later in the same transaction is not
+    # seen (its foreign key is deferred): no writer does that with a dataset's id.
     op.execute(
         # Only names fixed in this file go into the text.
         f"CREATE FUNCTION {schema}.entities_reference_alone() RETURNS trigger "  # nosec B608

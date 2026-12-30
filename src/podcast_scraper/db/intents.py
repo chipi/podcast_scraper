@@ -2746,7 +2746,7 @@ def entity_enrichments(
         statement = (
             base.add_columns(canon.c.natural_id.label("natural_id"))
             .join(member, member.c.entity_id == o.c.entity_id)
-            .join(canon, canon.c.entity_id == member.c.canonical_id)
+            .join(canon, served_canonical(member, canon))
             .ext(distinct_on(canon.c.natural_id.collate("C")))
             .order_by(
                 canon.c.natural_id.collate("C"),
@@ -2762,7 +2762,12 @@ def entity_enrichments(
         base.add_columns(asked.c.natural_id.label("natural_id"))
         .join(member, member.c.entity_id == o.c.entity_id)
         .join(asked, asked.c.canonical_id == member.c.canonical_id)
-        .where(asked.c.natural_id.in_(keys))
+        .where(
+            asked.c.natural_id.in_(keys),
+            of_no_dataset(asked.c.entity_id),
+            of_no_dataset(asked.c.canonical_id),
+            of_no_dataset(member.c.entity_id),
+        )
         .ext(distinct_on(asked.c.natural_id.collate("C")))
         .order_by(
             asked.c.natural_id.collate("C"),
@@ -2801,8 +2806,8 @@ def written_pairs(
             )
             .join(a, a.c.entity_id == entity_pairs.c.a)
             .join(b, b.c.entity_id == entity_pairs.c.b)
-            .join(ca, ca.c.entity_id == a.c.canonical_id)
-            .join(cb, cb.c.entity_id == b.c.canonical_id)
+            .join(ca, served_canonical(a, ca))
+            .join(cb, served_canonical(b, cb))
         )
         .where(
             enrichment_builds.c.state == "published",
@@ -4905,6 +4910,9 @@ def entity_assets(
             assets.c.owner_kind == "entity",
             assets.c.role == role,
             asked.c.natural_id.in_(wanted),
+            of_no_dataset(asked.c.entity_id),
+            of_no_dataset(asked.c.canonical_id),
+            of_no_dataset(member.c.entity_id),
         )
         .order_by(
             asked.c.natural_id,

@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy import and_, select
 from sqlalchemy.engine import Connection
 
+from podcast_scraper.db.graph import of_no_dataset
 from podcast_scraper.db.importers.corpus_enrichments import PAIRS, PER_ENTITY
 from podcast_scraper.db.intents import written_pairs
 from podcast_scraper.db.schema import enrichment_builds, enrichment_outputs, entities
@@ -28,7 +29,12 @@ def _per_entity(conn: Connection, build_id: int, key: str) -> List[Dict[str, Any
     rows = conn.execute(
         select(entities.c.natural_id, o.c.output)
         .select_from(o.join(entities, entities.c.entity_id == o.c.entity_id))
-        .where(o.c.build_id == build_id, o.c.scope == "entity")
+        .where(
+            o.c.build_id == build_id,
+            o.c.scope == "entity",
+            of_no_dataset(entities.c.entity_id),
+            of_no_dataset(entities.c.canonical_id),
+        )
         .order_by(o.c.position.asc().nulls_last(), o.c.entity_id)
     )
     return [{key: natural_id, **dict(output or {})} for natural_id, output in rows]

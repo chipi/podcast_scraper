@@ -584,27 +584,34 @@ Loading a dataset on a production corpus changes what is served, so it follows t
 **Precondition for a served corpus: a dataset's thing stands alone.** An item could name a thing by the id a
 dataset gives it, and its row would then make some reader give that thing out, whatever `show` says. About
 seventy places follow an entity from an item or an alias, some in private modules, so a rule in each reader
-alone would miss one. The state itself is made impossible instead: nothing but the reference tables points at
-a thing a dataset states.
+alone would miss one. The state itself is prevented instead: for what the platform's importers write,
+nothing but the reference tables points at a thing a dataset states. A writer that only looks ids up can still
+link to one: those are found by a check, and what reads their rows leaves the thing out.
 
 | Way in | What stops it |
 | --- | --- |
 | An item writes such an id | `corpus_entities.entity_row`, which every item writer uses, refuses `object:{scheme}:{key}`. An id made from a text is `object:{slug}`, with no second colon. The loader has its own `reference_entity_row`. The item is refused whole, as for any id that is not valid |
-| A statement that goes past the writers | a trigger on `entities` refuses such an id unless the transaction says that it loads a dataset |
+| A statement that goes past the writers | a trigger on `entities` refuses such an id unless the transaction says that it loads a dataset. Any session can say so: it is a fence against code that does not know the rule, not a wall |
 | Identity, or an operator's decision, joins it to another thing | a second trigger refuses a canonical on either side. A reviewed join between an item's thing and a dataset's is a later design, and is not made through `canonical_id` |
-| A row held the id before the first load | the load is refused, and names the things and the items. There is no flag to go on |
-| A writer that looks an id up and links to it (groupings, assets, enrichments, private code) | not stopped, but found: the corpus check `dataset_things_stand_alone` follows every foreign key to `entities`, and the speakers of the search chunks |
+| A row held the id before the first load | the load is refused, and names the things and the items. There is no flag to go on. `knowledge held` lists every such id with its items, and a data migration moves the rows, from what is stored and with a dry run |
+| A writer that looks an id up and links to it (groupings, assets, enrichments, quotes and speakers, private code) | not stopped, but found: the corpus check `dataset_things_stand_alone` follows every foreign key to `entities`, and the columns that hold entities without one: a chunk's speakers, a ranking's topics, an asset's owner, a decision's ids, a cluster's aliases. It does not look inside JSON, such as an enrichment's output |
 
 **The readers that print a name leave such a thing and its aliases out as well,** in case a link got in: the
 graph; labels by id, by type and for an attribution; the maps of joined ids; an item's entities, mentions and
-speakers; the search index and its chunks; and the trending list. A test reads each before and after a dataset
+speakers; the search index and its chunks; photos and logos; the enrichments by entity and by pair; and the
+trending list. A test reads each before and after a dataset
 states the thing.
 
 - **When the graph reads datasets** (section 6), it serves such a thing if a dataset that may be shown states
   it, and only then.
-- **Before this ships,** the rows of a production clone are counted: entities with such an id and no dataset.
-- **Before the first load on a served corpus,** `dataset_things_stand_alone` passes there, it runs with the
-  nightly's checks, and the cost of the readers' conditions is measured on a clone with no dataset.
+- **Before this ships,** the entities with such an id are counted in production, read only. On three clones
+  there were none (2026-12-30).
+- **Still without a condition:** the speaker's id that a private index build stores with a quote. It is that
+  module's to add.
+- **Before the first load on a served corpus,** `db check-corpus` passes there, `dataset_things_stand_alone`
+  included, and again after it, as a step of the [corpus change method](../guides/CORPUS_CHANGE_METHOD.md).
+  No scheduled job runs these checks today. The cost of the readers' conditions is measured on a clone, with
+  no dataset and with one of the size to be loaded.
 
 ## Alternatives considered
 

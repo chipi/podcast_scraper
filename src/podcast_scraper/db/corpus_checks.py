@@ -66,8 +66,9 @@ class CheckResult:
 
 
 def _points_at_a_datasets_thing() -> str:
-    """Each row outside the reference tables whose foreign key, or whose list of speakers, holds an
-    entity a dataset states: ``<entity> <table>.<column>``."""
+    """Each row outside the reference tables that holds an entity a dataset states, by a foreign key
+    or by one of the columns that hold entities without one: ``<entity> <table>.<column>``. It does
+    not look inside JSON (an enrichment's output, a cluster's detail)."""
     own = {"reference_things", "reference_identifiers", "links"}
     held = sorted(
         (table.name, fk.parent.name)
@@ -81,10 +82,18 @@ def _points_at_a_datasets_thing() -> str:
         + (" AND r.entity_id <> e.entity_id" if table == "entities" else "")
         for table, column in held
     ]
-    parts.append(
-        "SELECT e.natural_id || ' search_chunks.speakers' "
-        "FROM stated e JOIN corpus.search_chunks r ON r.speakers @> ARRAY[e.entity_id]"
+    loose = (
+        ("search_chunks", "speakers", "r.speakers @> ARRAY[e.entity_id]"),
+        ("person_rankings", "top_topic_ids", "e.entity_id = ANY(r.top_topic_ids)"),
+        ("assets", "owner_id", "r.owner_kind = 'entity' AND r.owner_id = e.entity_id"),
+        ("identity_decisions", "ids", "e.natural_id = ANY(r.ids)"),
+        ("clusters", "aliases", "e.natural_id = ANY(r.aliases)"),
     )
+    parts += [
+        f"SELECT e.natural_id || ' {table}.{column}' "  # nosec B608 - as above
+        f"FROM stated e JOIN corpus.{table} r ON {holds}"
+        for table, column, holds in loose
+    ]
     return (  # Only names of the schema go into the text.
         "WITH stated AS MATERIALIZED (SELECT DISTINCT e.entity_id, e.natural_id "  # nosec B608
         "FROM corpus.reference_things t JOIN corpus.entities e ON e.entity_id = t.entity_id) "

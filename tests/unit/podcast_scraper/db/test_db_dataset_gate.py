@@ -12,16 +12,21 @@ from sqlalchemy import insert, select, text, update
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
 
-from podcast_scraper.db import graph, intents
+from podcast_scraper.db import enrichment_envelopes, graph, intents
 from podcast_scraper.db.corpus_checks import CHECKS, run_check
 from podcast_scraper.db.corpus_entities import entity_row, NotAnEntity, reference_entity_row
 from podcast_scraper.db.schema import (
+    assets,
     content_items,
     dataset_releases,
     datasets,
+    enrichment_builds,
+    enrichment_outputs,
     entities,
+    entity_pairs,
     evidence,
     identity_clusters,
+    identity_decisions,
     insight_attribution,
     insight_mentions,
     item_entities,
@@ -147,6 +152,45 @@ class Linked:
                 **span,
             )
         )
+        conn.execute(
+            insert(assets).values(
+                owner_kind="entity",
+                owner_id=self.alias,
+                role="photo",
+                path="people/hidden.jpg",
+                content_type="image/jpeg",
+            )
+        )
+        friend = _typed(conn, "person:zoe", "person", "Zoe")
+        for enricher, table, values in (
+            (
+                "person_web",
+                enrichment_outputs,
+                {"scope": "entity", "entity_id": self.alias, "output": {"name": "Hidden"}},
+            ),
+            (
+                "guest_coappearance",
+                entity_pairs,
+                {
+                    "a": min(self.alias, friend),
+                    "b": max(self.alias, friend),
+                    "score": 1,
+                    "position": 0,
+                },
+            ),
+        ):
+            made = conn.execute(
+                insert(enrichment_builds)
+                .values(
+                    enricher_id=enricher,
+                    enricher_version="1",
+                    state="published",
+                    computed_at=T0,
+                    published_at=T0,
+                )
+                .returning(enrichment_builds.c.build_id)
+            ).scalar_one()
+            conn.execute(insert(table).values(build_id=made, enricher_id=enricher, **values))
 
 
 OTHER = ["person:other"]
@@ -161,6 +205,12 @@ READERS: dict[str, Callable[[Connection, Linked], Any]] = {
     ),
     "transcript_lifts": lambda c, x: intents.transcript_lifts(c, ["chunk:1"], viewer=ADMIN),
     "search index": lambda c, x: rows_source._kg_rows(c, x.item, "t", "e", None, None),
+    "entity_assets": lambda c, x: intents.entity_assets(c, "photo", OTHER),
+    "entity_enrichments": lambda c, x: intents.entity_enrichments(c, "person_web", OTHER),
+    "entity_enrichments, all": lambda c, x: intents.entity_enrichments(c, "person_web", None),
+    "written_pairs": lambda c, x: intents.written_pairs(c, "guest_coappearance"),
+    "entity_pairs_of": lambda c, x: intents.entity_pairs_of(c, "guest_coappearance", OTHER),
+    "enrichment envelope": lambda c, x: enrichment_envelopes.corpus_envelope(c, "person_web"),
     "shown_quote_speakers": lambda c, x: intents.shown_quote_speakers(c, viewer=ADMIN),
     "speaker_sources": lambda c, x: sorted(intents.speaker_sources(c)),
     "shown_label": lambda c, x: intents.shown_label(c, [x.alias, x.canonical]),
@@ -299,6 +349,17 @@ def test_a_statement_past_the_writers_cannot_either(
         conn.execute(text(statement))
 
 
+def test_no_row_is_inserted_as_an_alias_of_a_datasets_thing(conn: Connection) -> None:  # noqa: F811
+    conn.execute(text("SELECT set_config('podcast.reference_load', 'on', true)"))
+    thing = conn.execute(
+        insert(entities)
+        .values(**reference_entity_row("object:stix:1", "Hidden"))
+        .returning(entities.c.entity_id)
+    ).scalar_one()
+    with pytest.raises(IntegrityError, match="cannot be one with another thing"):
+        _typed(conn, "object:y", "object", "Y", canonical_id=thing)
+
+
 @pytest.mark.parametrize("alias, canonical", [("object:x", "ref"), ("ref", "object:x")])
 def test_a_datasets_thing_is_one_with_no_other(
     conn: Connection, alias: str, canonical: str  # noqa: F811
@@ -326,10 +387,19 @@ def test_the_check_names_every_row_that_points_at_a_datasets_thing(
     linked = Linked(conn)
     _state(conn, linked.alias)
     (check,) = (c for c in CHECKS if c.name == "dataset_things_stand_alone")
-    assert run_check(conn, check).count == 7
+    conn.execute(
+        insert(identity_decisions).values(
+            kind="apart", ids=["person:other", "person:zoe"], reviewer="r", reason="r"
+        )
+    )
+    assert run_check(conn, check).count == 11
     found = conn.execute(text(check.sql)).scalars()
     assert {e.removeprefix("person:other ") for e in found} == {
+        "assets.owner_id",
+        "enrichment_outputs.entity_id",
+        "entity_pairs.a",
         "evidence.speaker_id",
+        "identity_decisions.ids",
         "insight_mentions.entity_id",
         "item_entities.entity_id",
         "item_nodes.entity_id",
