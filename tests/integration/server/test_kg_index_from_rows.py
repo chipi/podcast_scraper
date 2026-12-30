@@ -203,3 +203,73 @@ def test_the_entity_ids_are_the_kg_index_s_without_building_it(
     assert expected.topics and expected.persons
     assert got == expected
     assert not perf_cache._STORE.get(kg_index._INDEX_NS)
+
+
+_JOINED = {"topic:reliability": "topic:system-thinking"}
+
+
+@pytest.mark.parametrize("viewer", [Viewer.PUBLIC, Viewer.ADMIN])
+def test_the_episode_links_are_the_kg_index_s_without_building_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, viewer: Viewer
+) -> None:
+    """``kg_episode_links``: the index's episodes in its order, each topic's episodes under its
+    canonical, the written-to-canonical topic ids and each episode's people with their roles,
+    without the index (the trend: the public index was 10.3 of a 20.1 s cold
+    ``/api/corpus/trending`` on the prod-shaped copy, 2026-12-30)."""
+    from tests._corpus_rows import corpus_rows_settled
+
+    monkeypatch.setattr(kg_index, "person_display", lambda root: plain_display(Path(root)))
+    # Two of the fixture's topics joined, so both builders fold one into the other.
+    monkeypatch.setattr(kg_index, "_canonical_topic_org_ids", lambda: dict(_JOINED))
+    assert catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    perf_cache.clear(kg_index._INDEX_NS)
+    perf_cache.clear(kg_index._EPISODE_LINKS_NS)
+    real_catalog = kg_index.cached_catalog
+
+    def catalog(root: Path, *, viewer: Viewer) -> Any:
+        # The public misses an episode the admin sees, as an item in review would be.
+        rows = real_catalog(root, viewer=viewer)
+        hidden = next(r for r in rows if r.has_kg and r.item_id is not None)
+        return [r for r in rows if r is not hidden] if viewer is Viewer.PUBLIC else rows
+
+    monkeypatch.setattr(kg_index, "cached_catalog", catalog)
+    root = tmp_path / "no-corpus-here"
+    with corpus_rows_settled():
+        admin_rows = len(kg_index.build_kg_index(root, viewer=Viewer.ADMIN).episodes)
+        public_rows = len(kg_index.build_kg_index(root, viewer=Viewer.PUBLIC).episodes)
+        assert public_rows == admin_rows - 1
+        # Two of the fixture's people joined as well: the first two the index holds.
+        first, second = sorted(kg_index.build_kg_index(root, viewer=viewer).person_to_eps)[:2]
+        monkeypatch.setattr(kg_index, "_canonical_person_ids", lambda root: {second: first})
+        index = kg_index.build_kg_index(root, viewer=viewer)
+        got = kg_index.kg_episode_links(root, viewer=viewer)
+    assert second not in index.person_to_eps and first in index.person_to_eps
+    assert "topic:reliability" not in index.topic_to_eps
+    assert index.topic_to_eps["topic:system-thinking"]
+    assert any(p.role for e in index.episodes for p in e.persons)
+    assert got.rows == [e.row for e in index.episodes]
+    assert got.topic_to_eps == index.topic_to_eps
+    assert got.canonical_of == index.canonical_of
+    assert got.persons == [tuple((p.id, p.role) for p in e.persons) for e in index.episodes]
+    assert not perf_cache._STORE.get(kg_index._INDEX_NS)
+
+
+def test_the_episode_links_read_no_org_spelling_or_other_item(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The cold path's work, pinned: no index build, no other content type's items, no spellings
+    or refs (the 2.6 s of other items and the spellings were most of the index's 10.3 s)."""
+    from tests._corpus_rows import corpus_rows_settled
+
+    def refuse(*_a: object, **_k: object) -> Any:
+        raise AssertionError("the episode links built more than their topics and people")
+
+    monkeypatch.setattr(kg_index, "person_display", lambda root: plain_display(Path(root)))
+    monkeypatch.setattr(kg_index, "build_kg_index", refuse)
+    monkeypatch.setattr(kg_index, "_other_items", refuse)
+    monkeypatch.setattr(kg_index, "_spell", refuse)
+    assert catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    perf_cache.clear(kg_index._EPISODE_LINKS_NS)
+    with corpus_rows_settled():
+        got = kg_index.kg_episode_links(tmp_path / "no-corpus-here", viewer=Viewer.PUBLIC)
+    assert got.topic_to_eps and any(got.persons)

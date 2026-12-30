@@ -46,6 +46,7 @@ from podcast_scraper.utils.path_validation import resolved_root
 
 _INDEX_NS = "app_kg_entity_index"
 _IDS_NS = "app_kg_entity_ids"
+_EPISODE_LINKS_NS = "app_kg_episode_links"
 _Kind = Literal["person", "topic", "organization"]
 
 
@@ -630,6 +631,66 @@ def kg_entity_ids(root: Path, *, viewer: Viewer) -> KgEntityIds:
         stale_ok=True,
     )
     return ids
+
+
+class KgEpisodeLinks(NamedTuple):
+    """The KG episodes' topics and people as :class:`KgEntityIndex` holds them, and nothing else
+    of it."""
+
+    # The KG episodes' catalog rows, in the index's order: ``topic_to_eps`` indexes into these.
+    rows: list[CatalogEpisodeRow]
+    # Canonical topic id to the indices of its episodes, as ``KgEntityIndex.topic_to_eps``.
+    topic_to_eps: dict[str, list[int]]
+    # Written topic id to canonical id, as ``KgEntityIndex.canonical_of``.
+    canonical_of: dict[str, str]
+    # Each episode's people, as ``(id, role)`` of its ``EpisodeEntities.persons``, in order.
+    persons: list[tuple[tuple[str, str | None], ...]]
+
+
+def _build_episode_links(root: Path, *, viewer: Viewer) -> KgEpisodeLinks:
+    """:func:`build_kg_index`'s episodes, their topics and their people, each item through the same
+    reads and :func:`_canonical_entities`, with no organization, spelling, ref or item of another
+    type kept or read."""
+    canonical = _canonical_person_ids(root)
+    others = _canonical_topic_org_ids()
+    shown_of = _shown_topic_org_labels()
+    people = person_display(root)
+    rows: list[CatalogEpisodeRow] = []
+    persons_of: list[tuple[tuple[str, str | None], ...]] = []
+    topic_to_eps: dict[str, list[int]] = defaultdict(list)
+    for row, persons, _orgs, topics in iter_kg_entities(root, cached_catalog(root, viewer=viewer)):
+        i = len(rows)
+        persons, _no_orgs, topics = _canonical_entities(
+            persons,
+            [],
+            topics,
+            canonical=canonical,
+            others=others,
+            shown_of=shown_of,
+            people=people,
+        )
+        rows.append(row)
+        persons_of.append(tuple((p.id, p.role) for p in persons))
+        for t in topics:
+            topic_to_eps[t.id].append(i)
+    return KgEpisodeLinks(
+        rows=rows, topic_to_eps=dict(topic_to_eps), canonical_of=others, persons=persons_of
+    )
+
+
+def kg_episode_links(root: Path, *, viewer: Viewer) -> KgEpisodeLinks:
+    """The KG episodes' topics and people of what ``viewer`` may see, as :func:`get_kg_index` would
+    hold them, cached on the index's own key and token, without building or keeping the index:
+    the trend reads only these (its topic events and people's roles), and the public index was
+    10.3 of a 20.1 s cold ``/api/corpus/trending`` on the prod-shaped copy (2026-12-30)."""
+    found: KgEpisodeLinks = perf_cache.get_or_compute(
+        _EPISODE_LINKS_NS,
+        f"{resolved_root(root)}|{viewer.value}",
+        perf_cache.corpus_mtime(root),
+        lambda: _build_episode_links(root, viewer=viewer),
+        stale_ok=True,
+    )
+    return found
 
 
 def _person_map_owned() -> bool:
