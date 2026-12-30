@@ -41,7 +41,7 @@ is taken.
 
 ## Problem statement
 
-1. **Two layers were mixed.** The first definitions of `depends_on` left out a company's staff, customers
+1. **Two layers were mixed.** The first definition of depending on a thing left out a company's staff, customers
    and brand, because one product had no use for them. Another product would.
 2. **The definitions were not clear enough to label.** Thirty passages from annual reports, four AI readers.
    Three of them, of one model family, differed from each other on 1 to 5 passages, and from the fourth on 8
@@ -91,18 +91,28 @@ Decided by the operator, 2026-12-30.
 
 The test is about two things, A and B, of any kind.
 
-| Link | The source says | It is not | Example | Counter-example |
-| --- | --- | --- | --- | --- |
-| `depends_on` | A relies on B, or trouble with B would harm A | use alone; a higher price alone; B relying on A | "If our flour mill stopped delivering, we could not bake" | "Many cafés rely on our bread" |
-| `uses` | A uses B, with no word on what its loss would do | a plan to use it; being joined to it | "We plan our shifts with a scheduling app" | "We may use air freight" |
-| `connected_to` | A and B are joined, physically or technically, with no word on use | use or reliance; an agreement on paper | "The terminal has a connection to the pipeline" | "We ship through the pipeline" |
+| Link | On screen | The source says | It is not | Example | Counter-example |
+| --- | --- | --- | --- | --- | --- |
+| `needs` | "uses or needs" | A uses B, relies on it, or would be harmed by trouble with it | a plan or a mere possibility; a higher price alone; B needing A | "We bake with flour" | "Many cafés rely on our bread" |
+| `connected_to` | "connected to" | A and B are joined, physically or technically, with no word on use | use or need; an agreement on paper | "The road leads to the port" | "We ship through the port" |
+
+- **What A owns counts.** A company needs its own plant as much as someone else's.
+- **B is a particular thing, or a particular kind of thing.** "Many factors" is not.
+
+**Using and depending are one link** (operator, 2026-12-30). They were two at first, told apart by whether the
+source says that losing B would do harm. A person who labelled ten passages could not tell them apart, since
+what one uses is missed when it is gone. What the source says about that is kept as an attribute, so no reader
+has to guess:
+
+- `impact`: what the source says happens without B, in its own words. Empty when it says nothing;
+- `replaceable`: `no`, `hard`, `with_effort` or `easily`, only when the source says so.
+
+A use case that looks for serious need asks for links with an `impact`. An empty one means that the source was
+silent, not that the need is small, and the screen says so.
 
 The examples are made up, to teach the difference. The registry asks for real ones with their source, and
-the first run provides them. No reader chose `connected_to` in the first thirty passages, so it stays only if
-a real source needs it.
-
-`depends_on` has two optional attributes, filled only when the source says so: `replaceable` (`no`, `hard`,
-`with_effort`, `easily`) and `impact`, the source's own words on what happens if B stops.
+the first run provides them. `connected_to` is rare in what was read so far and stays only if a real source
+needs it.
 
 **Where the wording comes from.** The EU's Digital Operational Resilience Act (Regulation 2022/2554, Article
 3(22)) calls a function critical when its disruption "would materially impair" the entity. The register its
@@ -112,7 +122,7 @@ rules for annual reports (Regulation S-K, Item 101) list raw materials, customer
 separate subjects. In the base that is a difference of kind, not of link.
 
 **A publisher's word is not a base link.** `security.uses` is what a catalogue says about an attacker and a
-technique. The base `uses` is read from a text. A view names the one it means.
+technique. The base `needs` is read from a text. A view names the one it means.
 
 **A B without a kind.** A text can name something no pack has a kind for: "our reputation". The link is
 stored with an empty kind. It joins nothing until someone declares the kind, so:
@@ -186,9 +196,9 @@ An answer key measures one finder on one kind of text. A definition is tested fi
 
 **The label guide** asks plain questions about one passage, and the label follows from the answers:
 
-1. Does the text name a particular thing, B, that A relies on or uses?
-2. Does it say that A relies on B, or that trouble with B would hurt A?
-3. If not, does it say that A uses B now?
+1. Does the text say that A uses, relies on or needs a particular thing, B?
+2. If so, does it say what happens to A without B? Copy the words.
+3. If not, does it say that A and B are joined?
 
 **Who labels:**
 
@@ -241,6 +251,7 @@ A finder cannot be more certain than its readers: where they agree on 80%, a sco
 ## Alternatives considered
 
 - **A level per fact (published, stated, confirmed).** Rejected: section 3.
+- **Two links, `depends_on` and `uses`.** Rejected: section 2.
 - **Narrow definitions per product.** Rejected by the operator: each product would need its own reading of
   the same text.
 - **Using existing labelled data.** REFinD (annual reports) has no such link and forbids commercial use. The
