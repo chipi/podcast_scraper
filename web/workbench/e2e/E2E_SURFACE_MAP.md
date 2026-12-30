@@ -510,6 +510,7 @@ Shown only when a dataset may be shown (`GET /api/knowledge/datasets`), over the
 | What is open: name, things, links | `knowledge-summary` |
 | Draw the corpus graph too | `knowledge-with-corpus` |
 | Back to the corpus graph | `knowledge-close` |
+| The rail's facts, each with its words and document | `knowledge-facts` |
 | The rail's section, its sources, what was not drawn | `knowledge-section`, `knowledge-sources`, `knowledge-held-back` |
 
 A double-click on a drawn thing adds its links to what is open.

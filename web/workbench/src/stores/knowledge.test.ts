@@ -124,4 +124,38 @@ describe('useKnowledgeStore', () => {
     expect(graphTypeAvatarLetter('security.tactic')).toBe('T')
     expect(graphTypeIcon('Topic')).toBeNull()
   })
+
+  it('gives a kind it has no look for its own colour and word', async () => {
+    api.fetchKnowledgeTypes.mockResolvedValue({
+      kinds: [
+        { name: 'shop.gadget', label: 'Gadget', plural: 'Gadgets', definition: '', is_not: '' },
+        { name: 'shop.maker', label: 'Maker', plural: 'Makers', definition: '', is_not: '' },
+      ],
+      links: [],
+    })
+    await useKnowledgeStore().hydrate()
+    const [gadget, maker] = ['shop.gadget', 'shop.maker'].map((k) => graphNodeFill(k))
+    expect(gadget).not.toBe(GRAPH_NODE_UNKNOWN_FILL)
+    expect(maker).not.toBe(gadget)
+    expect(graphTypeTraits.list().find((t) => t.id === 'knowledge')?.chrome?.['shop.maker']).toMatchObject({
+      legendLabel: 'Maker',
+    })
+  })
+
+  it('lists the facts of a thing with their words, from either end, and none without words', async () => {
+    const got = around('a', ['b', 'c'])
+    got.edges[0]!.props = {
+      checked: 'Agreed by 3 readers',
+      proof: [{ quote: 'We rely on b.', document: 'Report', date: '2021-02-05', url: 'https://x.test' }, { quote: '' }, 7],
+    }
+    api.fetchKnowledgeThing.mockResolvedValue(got)
+    const store = useKnowledgeStore()
+    await store.hydrate()
+    await store.open('a')
+    expect(store.facts('a')).toMatchObject([
+      { link: 'uses', other: { id: 'b' }, checked: 'Agreed by 3 readers', proof: [{ quote: 'We rely on b.' }] },
+    ])
+    expect(store.facts('b')).toMatchObject([{ link: 'used by', other: { id: 'a' } }])
+    expect(store.facts('c')).toEqual([])
+  })
 })

@@ -100,8 +100,31 @@ REPLACED_BY = LinkType(
     origins=frozenset({REFERENCE}),
 )
 
+NEEDS = LinkType(
+    name="needs",
+    label="uses or needs",
+    inverse_label="used or needed by",
+    edge_class="structural",
+    definition="The source says that the first uses the second, relies on it, or would be "
+    "harmed by trouble with it.",
+    is_not="A plan, an advice, a mere possibility, a higher price alone, or the second needing the "
+    "first.",
+    origins=frozenset({EXTRACTED, REFERENCE}),
+)
+
+CONNECTED_TO = LinkType(
+    name="connected_to",
+    label="connected to",
+    inverse_label="connected to",
+    edge_class="structural",
+    definition="The source says that the two are joined, physically or technically, with no "
+    "word on use.",
+    is_not="Use, need, an agreement on paper, or being near.",
+    origins=frozenset({EXTRACTED, REFERENCE}),
+)
+
 BUILT_IN_THINGS: Tuple[ThingType, ...] = (PRODUCT,)
-BUILT_IN_LINKS: Tuple[LinkType, ...] = (REPLACED_BY,)
+BUILT_IN_LINKS: Tuple[LinkType, ...] = (REPLACED_BY, NEEDS, CONNECTED_TO)
 
 
 def _check_name(name: str, prefix: str | None) -> None:

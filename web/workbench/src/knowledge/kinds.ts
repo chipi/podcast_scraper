@@ -52,6 +52,43 @@ export const KIND_LOOKS: Readonly<Record<string, KindLook>> = Object.freeze({
   'security.observation': look('Observation', '#77698c', '#4b4159', observedData),
 })
 
+/** A colour each for the kinds above does not name: what a new module declares is told apart too. */
+const SPARE: readonly (readonly [string, string])[] = [
+  ['#3f6f9f', '#264463'],
+  ['#8a5a2b', '#573818'],
+  ['#5c7a34', '#394c20'],
+  ['#8b4a6b', '#582e43'],
+  ['#4b6a6a', '#2d4141'],
+  ['#75559a', '#493561'],
+]
+
+/** The look of every kind that can be drawn: the ones above, and those the server has declared. */
+export const LOOKS: Record<string, KindLook> = { ...KIND_LOOKS }
+
+/** What the rest of the viewer reads of them (`graphTypeTraits.chrome`). */
+export const CHROME: Record<
+  string,
+  { background: string; border: string; labelColor: string; legendLabel: string; icon?: string }
+> = {}
+
+function publish(kind: string): void {
+  const { background, border, labelColor, label, icon } = LOOKS[kind]!
+  CHROME[kind] = { background, border, labelColor, legendLabel: label, icon }
+}
+Object.keys(LOOKS).forEach(publish)
+
+/** Gives each declared kind that has no look its own colour, the same one while the list is. */
+export function learnKinds(declared: readonly { name: string; label: string }[]): void {
+  const unknown = declared.filter((k) => !(k.name in KIND_LOOKS))
+  unknown
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .forEach((k, i) => {
+      const [background, border] = SPARE[i % SPARE.length]!
+      LOOKS[k.name] = look(k.label, background, border)
+      publish(k.name)
+    })
+}
+
 /**
  * The layout of each link type, by its canvas name: long enough for its word between two icons.
  * Filled when the server's link types arrive, before anything of theirs is drawn.

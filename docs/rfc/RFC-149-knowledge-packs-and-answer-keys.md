@@ -23,7 +23,9 @@
 - **How:** a generic set of links that every pack shares; a manifest that names what a pack is made of; an
   order of sources; and an answer key per way of finding links, with pass marks set before the run.
 
-**Built so far:** nothing of this RFC. The security vocabulary and its ten datasets (RFC-148) have the shape
+**Built so far:** the two base links are declared (`knowledge_types.py`), and Studio's panel shows a fact with
+the words it rests on, their document and date, and who checked it. A kind that a pack declares gets a colour
+of its own. Nothing else of this RFC is built: no manifest, no finder in the pipeline. The security vocabulary and its ten datasets (RFC-148) have the shape
 of a pack without a manifest or an answer key.
 
 ## Terms

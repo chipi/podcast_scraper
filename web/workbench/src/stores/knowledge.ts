@@ -11,10 +11,39 @@ import {
   type KnowledgeLinkType,
   type KnowledgeNode,
 } from '../api/knowledgeApi'
-import { KIND_LOOKS, LINK_LAYOUT } from '../knowledge/kinds'
+import { learnKinds, LINK_LAYOUT, LOOKS } from '../knowledge/kinds'
 import type { ParsedArtifact } from '../types/artifact'
 import { canonicalArtifactEdgeType, unionParsedArtifacts } from '../utils/parsing'
 import { StaleGeneration } from '../utils/staleGeneration'
+
+/** The words a link rests on, and where they stand. */
+export interface KnowledgeProof {
+  quote: string
+  document: string
+  date: string
+  url: string
+}
+
+export interface KnowledgeFact {
+  link: string
+  other: KnowledgeNode
+  proof: KnowledgeProof[]
+  checked: string
+}
+
+function proofOf(props: Record<string, unknown>): KnowledgeProof[] {
+  if (!Array.isArray(props.proof)) return []
+  const word = (v: unknown) => (typeof v === 'string' ? v : '')
+  return props.proof
+    .filter((p): p is Record<string, unknown> => !!p && typeof p === 'object')
+    .map((p) => ({
+      quote: word(p.quote),
+      document: word(p.document),
+      date: word(p.date),
+      url: word(p.url),
+    }))
+    .filter((p) => p.quote)
+}
 
 /**
  * Things datasets state, opened on the graph one neighbourhood at a time. They belong to no item, so
@@ -50,6 +79,7 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
       for (const l of types.links) {
         LINK_LAYOUT[canonicalArtifactEdgeType(l.name)] = { length: 170, elasticity: 60 }
       }
+      learnKinds(types.kinds)
       datasets.value = held.datasets
     } catch {
       datasets.value = []
@@ -57,7 +87,7 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
   }
 
   function kindLabel(kind: string): string {
-    return kinds.value[kind]?.label ?? KIND_LOOKS[kind]?.label ?? kind
+    return kinds.value[kind]?.label ?? LOOKS[kind]?.label ?? kind
   }
 
   function kindPlural(kind: string): string {
@@ -67,6 +97,20 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
   function linkLabel(type: string, inverse = false): string {
     const t = linkTypes.value[type]
     return (inverse ? t?.inverse_label : t?.label) ?? type
+  }
+
+  /** The links of an open thing whose source gives the words they rest on, each with its proof. */
+  function facts(id: string): KnowledgeFact[] {
+    const out: KnowledgeFact[] = []
+    for (const e of edges.value.values()) {
+      if (e.from !== id && e.to !== id) continue
+      const proof = proofOf(e.props)
+      const other = nodes.value.get(e.from === id ? e.to : e.from)
+      if (!proof.length || !other) continue
+      const checked = typeof e.props.checked === 'string' ? e.props.checked : ''
+      out.push({ link: linkLabel(e.type, e.to === id), other, proof, checked })
+    }
+    return out.sort((a, b) => a.other.label.localeCompare(b.other.label))
   }
 
   function has(id: string): boolean {
@@ -163,6 +207,7 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     kindLabel,
     kindPlural,
     linkLabel,
+    facts,
     has,
     open,
     close,

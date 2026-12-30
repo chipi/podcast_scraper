@@ -43,6 +43,8 @@ const facts = computed(() =>
   ).filter(([, value]) => value),
 )
 
+const stated = computed(() => store.facts(props.ctx.nodeId))
+
 const heldBack = computed(() =>
   (store.left.get(props.ctx.nodeId) ?? []).map(
     (g) => `${g.count} more ${store.kindPlural(g.kind)} (${store.linkLabel(g.type, g.way === 'in')})`,
@@ -77,6 +79,32 @@ const heldBack = computed(() =>
         <dd class="break-words text-surface-foreground">{{ value }}</dd>
       </template>
     </dl>
+    <div v-if="stated.length" data-testid="knowledge-facts">
+      <h4 class="font-semibold text-surface-foreground">Facts, and the words they rest on</h4>
+      <ul class="mt-1 divide-y divide-border">
+        <li v-for="f in stated" :key="f.link + f.other.id" class="space-y-1 py-2">
+          <p class="text-surface-foreground">
+            {{ f.link }} <span class="font-semibold">{{ f.other.label }}</span>
+          </p>
+          <figure v-for="p in f.proof" :key="p.document + p.quote" class="space-y-0.5">
+            <blockquote class="leading-relaxed text-surface-foreground">“{{ p.quote }}”</blockquote>
+            <figcaption class="text-muted">
+              <a
+                v-if="web(p.url)"
+                :href="web(p.url)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-primary underline"
+                >{{ p.document }}</a
+              >
+              <template v-else>{{ p.document }}</template
+              ><template v-if="p.date">, {{ p.date }}</template>
+            </figcaption>
+          </figure>
+          <p v-if="f.checked" class="text-muted">{{ f.checked }}</p>
+        </li>
+      </ul>
+    </div>
     <p v-if="heldBack.length" class="text-muted" data-testid="knowledge-held-back">
       Not drawn: {{ heldBack.join('; ') }}.
     </p>

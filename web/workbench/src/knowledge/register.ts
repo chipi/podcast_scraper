@@ -10,7 +10,7 @@ import {
 import { useKnowledgeStore } from '../stores/knowledge'
 import type { GraphNeighborRow } from '../utils/graphNeighbors'
 import { canonicalArtifactEdgeType } from '../utils/parsing'
-import { KIND_LOOKS, LINK_LAYOUT } from './kinds'
+import { CHROME, LINK_LAYOUT, LOOKS } from './kinds'
 import KnowledgePanel from './KnowledgePanel.vue'
 import KnowledgeSection from './KnowledgeSection.vue'
 
@@ -20,18 +20,7 @@ const DERIVED = 'same_number'
 graphTypeTraits.register({
   id: 'knowledge',
   edgeLayout: LINK_LAYOUT,
-  chrome: Object.fromEntries(
-    Object.entries(KIND_LOOKS).map(([kind, k]) => [
-      kind,
-      {
-        background: k.background,
-        border: k.border,
-        labelColor: k.labelColor,
-        legendLabel: k.label,
-        icon: k.icon,
-      },
-    ]),
-  ),
+  chrome: CHROME,
 })
 
 graphStylesheet.register({
@@ -40,7 +29,7 @@ graphStylesheet.register({
   rules({ compact }) {
     const store = useKnowledgeStore()
     const size = compact ? 18 : 30
-    const nodes = Object.entries(KIND_LOOKS).map(([kind, k]) => ({
+    const nodes = Object.entries(LOOKS).map(([kind, k]) => ({
       selector: `node[type = "${kind}"]`,
       style: {
         width: size,
