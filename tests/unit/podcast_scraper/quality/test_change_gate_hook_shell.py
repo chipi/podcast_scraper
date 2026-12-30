@@ -117,3 +117,35 @@ def test_an_unresolvable_variable_in_a_read_is_left_alone(tmp_path: Path):
         [sys.executable, str(HOOK)], input=json.dumps(call), capture_output=True, text=True
     )
     assert out.returncode == 0 and out.stdout == ""
+
+
+MIG2 = "src/podcast_scraper/upgrade/migrations/m0100_y.py"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git -C {root} mv {mig} {mig2}",
+        "git -C {parent} -C checkout mv {mig} {mig2}",
+        "git --work-tree={root} --git-dir={root}/.git mv {mig} {mig2}",
+        "git --git-dir {root}/.git mv {mig} {mig2}",
+        "git -c core.quotepath=off -C {root} mv {mig} {mig2}",
+    ],
+)
+def test_a_relative_path_in_a_git_command_is_judged_in_the_tree_git_is_pointed_at(
+    tmp_path: Path, command: str
+):
+    """Batch 5, 2026-12-30: ``git -C <dir>`` (and ``--work-tree``, ``--git-dir``) runs in that
+    tree, so its relative paths are that tree's, as after a ``cd``. The hook resolved them against
+    the session's directory: a write was judged by another checkout's records, or by none."""
+    root = _repo(tmp_path)
+    elsewhere = tmp_path / "session"
+    elsewhere.mkdir()
+    line = command.format(root=root, parent=tmp_path, mig=MIG, mig2=MIG2)
+    assert set(_targets(line, elsewhere)) == {(root.resolve(), MIG), (root.resolve(), MIG2)}
+
+
+def test_a_git_read_pointed_at_a_tree_is_still_no_target(tmp_path: Path):
+    root = _repo(tmp_path)
+    assert _targets(f"git -C {root} show HEAD:{MIG}", tmp_path) == []
+    assert _targets(f"git -C {root} diff -- {MIG}", tmp_path) == []

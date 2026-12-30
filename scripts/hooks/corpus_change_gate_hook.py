@@ -79,6 +79,13 @@ _REDIRECT_TO_VAR = re.compile(r"(?<![0-9&])>>?\s*\$")
 _ASSIGN = re.compile(r"(?:^|[\s;&|(])(?:export\s+)?([A-Za-z_]\w*)=(\"[^\"]*\"|'[^']*'|[^\s;&|)]*)")
 _VAR = re.compile(r"\$\{(\w+)\}|\$(\w+)")
 _CD = re.compile(r"(?:^|[\s;&|(])cd\s+(\"[^\"]*\"|'[^']*'|[^\s;&|)]+)")
+#: ``git`` and its global options, up to the subcommand: ``-C`` and ``--work-tree`` / ``--git-dir``
+#: say which tree the command runs in, so its relative paths are that tree's.
+_GIT = re.compile(
+    r"(?:^|[\s;&|(])git((?:\s+(?:-C\s+\S+|-c\s+\S+|--work-tree(?:=|\s+)\S+|"
+    r"--git-dir(?:=|\s+)\S+|--no-pager|--bare|--no-replace-objects|--literal-pathspecs))+)"
+)
+_GIT_OPTION = re.compile(r"(-C|--work-tree|--git-dir)(?:=|\s+)(\S+)")
 #: A variable the command does not set, in front of a package path: the hook cannot tell where it
 #: points, so a write through it is refused rather than let through unjudged.
 _UNRESOLVED = re.compile(r"\$\{?(\w+)\}?[\w./-]*/(src/\w+/[\w./*-]+\.\w+)")
@@ -98,6 +105,30 @@ def _expand(cmd: str) -> str:
             break
         cmd = expanded
     return cmd.replace('"', "").replace("'", "")
+
+
+def _git_trees(cmd: str, cwd: str) -> list:
+    """The trees the command's ``git`` calls run in, from their ``-C`` (each relative to the one
+    before, as git takes them), ``--work-tree`` and ``--git-dir`` (a ``.git`` directory's parent),
+    in the order git applies them; a later ``--work-tree`` decides over ``--git-dir``."""
+    trees = []
+    for call in _GIT.finditer(cmd):
+        at = Path(cwd or REPO)
+        tree: Optional[Path] = None
+        work: Optional[Path] = None
+        for flag, value in _GIT_OPTION.findall(call.group(1)):
+            if flag == "-C":
+                at = at / value
+                tree = at
+            elif flag == "--work-tree":
+                work = at / value
+            elif Path(value).name == ".git":
+                tree = tree if work else (at / value).parent
+        for found in (work, tree):
+            if found is not None:
+                trees.append(str(found))
+                break
+    return trees
 
 
 def _writes(cmd: str) -> bool:
@@ -158,9 +189,10 @@ def _targets(call: dict) -> list:
         paths = [m.group(1) for m in _REDIRECT.finditer(cmd)]
         if _IN_PLACE.search(cmd):
             paths += re.findall(_SRC_PATH, cmd)
-        # A relative path after `cd <checkout> &&` is that checkout's: judge it against every
-        # directory the command enters as well as the session's.
+        # A relative path after `cd <checkout> &&`, or in `git -C <checkout> ...`, is that
+        # checkout's: judge it against every directory the command enters as well as the session's.
         dirs = [cwd] + [str(Path(cwd or REPO) / d) for d in _CD.findall(_expand(raw))]
+        dirs += _git_trees(cmd, cwd)
         out = []
         for x in paths:
             for d in [cwd] if Path(x).is_absolute() else dirs:
