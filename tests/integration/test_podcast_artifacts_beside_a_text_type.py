@@ -168,6 +168,8 @@ def _differences(a: Dict[str, Any], b: Dict[str, Any]) -> Set[str]:
 
 @pytest.fixture(scope="module")
 def runs(tmp_path_factory: pytest.TempPathFactory) -> Tuple[Dict[str, Any], ...]:
+    from tests._corpus_rows import corpus_database_env
+
     base = tmp_path_factory.mktemp("gate2")
     out = []
     for name, with_text in (("alone", False), ("again", False), ("beside", True)):
@@ -175,7 +177,11 @@ def runs(tmp_path_factory: pytest.TempPathFactory) -> Tuple[Dict[str, Any], ...]
         # stamps, and the noise run would then miss them.
         time.sleep(1.1)
         corpus = base / name
-        _run(corpus, with_text)
+        # A batch writes its rows and reads them back as corpus_ro: each run on the worker's test
+        # database with its corpus tables empty, as a corpus of its own.
+        with pytest.MonkeyPatch.context() as mp:
+            corpus_database_env(mp)
+            _run(corpus, with_text)
         out.append(_podcast_files(corpus))
     beside = base / "beside"
     assert sorted((beside / "sources").rglob("*.metadata.json")), "the text source did not run"
