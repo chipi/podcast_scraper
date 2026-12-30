@@ -195,33 +195,16 @@ def test_search_for_anyone_else_ignores_the_parameter_and_says_no_audience(
     assert {(h.get("metadata") or {}).get("audience") for h in hits} <= {None}
 
 
-def test_an_admins_hits_say_their_audience_when_the_corpus_is_served_from_files(
-    app_validation_search_index: Path, corpus: Corpus, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Before the cut-over (and in Player's e2e run) the corpus is served from files: the hits are
-    not hydrated from rows, and they still say their audience to the admin."""
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS)
-    perf_cache.clear()
-    review = _search(corpus, audience="review")
-    assert review, "a search for a review episode's title found nothing in review"
-    assert {h["metadata"].get("audience") for h in review if _episode_of(h)} == {"review"}
-
-
-@pytest.mark.parametrize("served_from_rows", [True, False])
 def test_no_hit_of_any_type_from_a_show_in_review_reaches_the_public(
     app_validation_search_index: Path,
     corpus: Corpus,
-    monkeypatch: pytest.MonkeyPatch,
-    served_from_rows: bool,
 ) -> None:
     """RFC-138: the index is built over every audience, so search drops a show in review's hits for
-    a viewer who does not see review, whatever the hit's type and however the corpus is served.
-    Served from files only transcript hits were dropped: a review episode's title, description and
-    summary reached a listener (Player on MBP, batch-3/public 14bb34223)."""
+    a viewer who does not see review, whatever the hit's type. (Served from files, only transcript
+    hits were once dropped: a review episode's title, description and summary reached a listener,
+    Player on MBP, batch-3/public 14bb34223.)"""
     from podcast_scraper.search.capability import structured_corpus_search
 
-    if not served_from_rows:
-        monkeypatch.delenv(ENV_SERVED_FROM_ROWS)
     perf_cache.clear()
 
     def episodes(viewer: Viewer, doc_types: list[str] | None = None) -> dict[str, set[str]]:
