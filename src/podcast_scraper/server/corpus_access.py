@@ -1,31 +1,25 @@
 """Shared corpus-access helpers for the consumer ``/api/app/*`` routes.
 
 The consumer surface serves the single shared corpus at ``app.state.output_dir`` — there
-is no ``?path`` override (that is an operator concern). These two helpers are the only
-ways the consumer routes reach the filesystem: resolve the corpus root, and path-safely
-load a JSON artifact under it.
+is no ``?path`` override (that is an operator concern). Two helpers: resolve the corpus root, and
+load a corpus envelope, which is reassembled from its rows.
 """
 
 from __future__ import annotations
 
-import json
-import logging
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from podcast_scraper import perf_cache
-from podcast_scraper.grounded_insights_view import gi_read_view
-from podcast_scraper.kg.as_v3 import kg_as_v3
-from podcast_scraper.utils.path_validation import (
+
+# Player's app_capture imports this name from here; it reads no file in this module.
+from podcast_scraper.utils.path_validation import (  # noqa: F401
     safe_relpath_under_corpus_root,
-    safe_resolve_directory,
 )
 
 if TYPE_CHECKING:
     from fastapi import Request
-
-logger = logging.getLogger(__name__)
 
 _ARTIFACT_NS = "app_corpus_artifact"
 
@@ -233,76 +227,18 @@ def groupings_from_rows(root: Path, kind: str) -> dict:
 
 
 def load_json_artifact(root: Path, relpath: str) -> dict | None:
-    """Path-safe JSON load of a corpus artifact (GI/KG); ``None`` when missing/unreadable.
-    Served from rows, a corpus enrichment envelope is reassembled from its rows."""
+    """A corpus envelope reassembled from its rows (:func:`_served_envelope`); ``None`` for any
+    other relpath, a file the corpus dir may hold included: nothing is read from disk."""
     if not relpath:
         return None
     from_rows, envelope = _served_envelope(root, relpath)
-    if from_rows:
-        return envelope
-    safe = safe_relpath_under_corpus_root(root, relpath)
-    if not safe:
-        return None
-    path = root / safe
-    if not path.is_file():
-        return None
-    try:
-        loaded = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        logger.warning("Unreadable artifact %s: %s", path, exc)
-        return None
-    if isinstance(loaded, dict) and relpath.endswith(".kg.json"):
-        loaded = kg_as_v3(loaded)
-    if isinstance(loaded, dict) and relpath.endswith(".gi.json"):
-        loaded = gi_read_view(loaded)
-    return loaded if isinstance(loaded, dict) else None
+    return envelope if from_rows else None
 
 
 def cached_json_artifact(root: Path, relpath: str) -> dict | None:
-    """:func:`load_json_artifact`, cached by corpus mtime (bumps on ingest).
-
-    For hot corpus-scope artifacts (``temporal_velocity``, cluster maps, ``grounding_rate``) that
-    are read by several routes and often multiple times within one request — the momentum layer
-    alone loaded ``temporal_velocity.json`` two-to-three times per ``/trending`` call. The returned
-    dict is **shared**: treat it read-only (callers derive new structures from it; none mutate it),
-    the same convention as the shared catalog cache. Served from rows, a corpus enrichment
-    envelope is reassembled from its rows, cached on the catalog token.
-    """
-    from_rows, envelope = _served_envelope(root, relpath)
-    if from_rows:
-        return envelope
-    # Sanitize + read INLINE (not via load_json_artifact) with a same-function normpath + prefix
-    # guard: CodeQL does not propagate the cross-function safe_relpath_under_corpus_root sanitizer
-    # (docs/ci/CODEQL_DISMISSALS.md → py/path-injection), so the target must be guarded next to the
-    # sink to close the query — the corpus_binary.py pattern.
-    resolved = safe_resolve_directory(root)
-    if resolved is None:
-        return None
-    safe_prefix = os.path.normpath(str(resolved)) + os.sep
-    target = os.path.normpath(os.path.join(str(resolved), relpath))
-    if not target.startswith(safe_prefix):  # traversal → refuse before any filesystem touch
-        return None
-
-    def _load() -> dict | None:
-        # codeql[py/path-injection] -- target normpath'd + prefix-checked above.
-        if not os.path.isfile(target):
-            return None
-        try:
-            # codeql[py/path-injection] -- same: target sanitized above.
-            loaded = json.loads(Path(target).read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            logger.warning("Unreadable artifact %s: %s", target, exc)
-            return None
-        if isinstance(loaded, dict) and relpath.endswith(".kg.json"):
-            loaded = kg_as_v3(loaded)
-        if isinstance(loaded, dict) and relpath.endswith(".gi.json"):
-            loaded = gi_read_view(loaded)
-        return loaded if isinstance(loaded, dict) else None
-
-    cached: dict | None = perf_cache.get_or_compute(
-        _ARTIFACT_NS,
-        f"{safe_prefix}::{relpath}",
-        perf_cache.corpus_mtime(root),
-        _load,
-    )
-    return cached
+    """:func:`load_json_artifact`, for hot corpus-scope envelopes (``temporal_velocity``, cluster
+    maps, ``grounding_rate``) that several routes read, often more than once within one request:
+    the rows' envelope is cached on the catalog token (:func:`_envelope_from_rows`). The returned
+    dict is **shared**: treat it read-only (callers derive new structures from it; none mutate
+    it), the same convention as the shared catalog cache."""
+    return load_json_artifact(root, relpath)

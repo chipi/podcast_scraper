@@ -8,6 +8,7 @@ does not exist, and every answer is compared with the one the files give.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -42,6 +43,18 @@ def _transcript_in_file(root: Path, row: CatalogEpisodeRow) -> bool:
     return isinstance(content, dict) and transcript_relpath(content) is not None
 
 
+def _has_moments_in_the_file(row: Any) -> bool:
+    """What the import computed the flag from: the moments rule over the episode's GI file."""
+    import json
+
+    from podcast_scraper.grounded_insights_view import gi_read_view
+
+    if not row.has_gi or not row.gi_relative_path:
+        return False
+    gi = json.loads((APP_VALIDATION_CORPUS / row.gi_relative_path).read_text(encoding="utf-8"))
+    return bool(app_moments.has_moments(gi_read_view(gi)))
+
+
 def test_every_card_has_the_same_transcript_and_moments_flags_from_rows_as_from_files(
     missing: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -52,7 +65,7 @@ def test_every_card_has_the_same_transcript_and_moments_flags_from_rows_as_from_
     from_files = [
         (
             _transcript_in_file(APP_VALIDATION_CORPUS, row),
-            app_moments.episode_has_moments(APP_VALIDATION_CORPUS, row),
+            _has_moments_in_the_file(row),
         )
         for row in rows
     ]
@@ -81,7 +94,6 @@ def test_served_from_rows_the_cards_flags_are_the_rows_with_no_file_read(
     def _no_file(*_a: object, **_k: object) -> bool:
         raise AssertionError("served from rows, the card read a file")
 
-    monkeypatch.setattr(app_moments, "episode_has_moments", _no_file)
     monkeypatch.setattr(corpus_catalog, "_load_metadata_doc", _no_file)
     on = row_to_summary(missing, dataclasses.replace(row, has_transcript=True, has_moments=True))
     off = row_to_summary(missing, dataclasses.replace(row, has_transcript=False, has_moments=False))

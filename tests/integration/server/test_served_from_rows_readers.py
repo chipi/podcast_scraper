@@ -29,19 +29,25 @@ def _no_file(*_args: Any, **_kwargs: Any) -> Any:
     raise AssertionError("a file was read with the corpus served from rows")
 
 
+def _has_moments_in_the_file(row: Any) -> bool:
+    """What the import computed the flag from: the moments rule over the episode's GI file."""
+    import json
+
+    from podcast_scraper.grounded_insights_view import gi_read_view
+
+    if not row.has_gi or not row.gi_relative_path:
+        return False
+    gi = json.loads((APP_VALIDATION_CORPUS / row.gi_relative_path).read_text(encoding="utf-8"))
+    return bool(app_moments.has_moments(gi_read_view(gi)))
+
+
 def test_every_episodes_moments_flag_from_rows_is_the_files(
     missing: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from tests._corpus_rows import corpus_rows_settled
 
     rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    files = {
-        r.metadata_relative_path: app_moments.episode_has_moments(APP_VALIDATION_CORPUS, r)
-        for r in rows
-    }
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
-    monkeypatch.setattr(app_moments, "load_json_artifact", _no_file)
+    files = {r.metadata_relative_path: _has_moments_in_the_file(r) for r in rows}
     with corpus_rows_settled():
         from_rows = {
             r.metadata_relative_path: app_moments.episode_has_moments(missing, r)
@@ -51,9 +57,7 @@ def test_every_episodes_moments_flag_from_rows_is_the_files(
     assert not missing.exists()
 
 
-def test_the_moments_flag_from_rows_is_the_rows_flag_and_reads_no_file(
-    missing: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_moments_flag_is_the_rows_flag_both_ways(missing: Path) -> None:
     """The fixture has no episode with a timed quote (all 55 answer False), so the parity above
     cannot tell a flag read from the row from a constant: the answer follows the row's flag both
     ways."""
@@ -62,14 +66,13 @@ def test_the_moments_flag_from_rows_is_the_rows_flag_and_reads_no_file(
     from tests._corpus_rows import corpus_rows_settled
 
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
-    monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
-    monkeypatch.setattr(app_moments, "load_json_artifact", _no_file)
     with corpus_rows_settled():
         row = next(
             r for r in catalog_cache.cached_catalog(missing, viewer=Viewer.ADMIN) if r.has_gi
         )
     assert app_moments.episode_has_moments(missing, replace(row, has_moments=True)) is True
     assert app_moments.episode_has_moments(missing, replace(row, has_moments=False)) is False
+    assert not missing.exists()
 
 
 def _detail(client: Any, row: Any, root: Path) -> Any:

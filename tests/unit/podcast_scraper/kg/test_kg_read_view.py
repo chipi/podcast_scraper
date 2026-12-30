@@ -24,7 +24,6 @@ from podcast_scraper.kg.quality_metrics import compute_kg_quality_metrics
 from podcast_scraper.kg.read_view import is_kg_v3, kg_read_view
 from podcast_scraper.search import relational_queries
 from podcast_scraper.search.corpus_graph import CorpusGraph
-from podcast_scraper.server.corpus_access import load_json_artifact
 
 pytestmark = pytest.mark.unit
 
@@ -138,20 +137,6 @@ def test_the_enricher_loader_matches(
         return load_kg(bundle)
 
     assert loaded(v3, "b")["episode_id"] == loaded(v2, "a")["episode_id"]
-
-
-def test_the_server_loader_views_kg_files(
-    tmp_path: Path, v2: Dict[str, Any], v3: Dict[str, Any]
-) -> None:
-    # Both forms are served as KG 3.0, the form the rows serve (batch 4 item 70).
-    _write(tmp_path / "a", v2)
-    _write(tmp_path / "b", v3)
-    a = load_json_artifact(tmp_path / "a", "metadata/p14_e03.kg.json")
-    b = load_json_artifact(tmp_path / "b", "metadata/p14_e03.kg.json")
-    assert a is not None and b is not None
-    assert a["item_id"] == b["item_id"] == v2["episode_id"]
-    assert sorted(n["type"] for n in a["nodes"]) == sorted(n["type"] for n in b["nodes"])
-    assert sorted(e["type"] for e in a["edges"]) == sorted(e["type"] for e in b["edges"])
 
 
 def test_show_episodes_match(v2: Dict[str, Any], v3: Dict[str, Any]) -> None:

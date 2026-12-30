@@ -9,6 +9,7 @@ compared is this module's own source of nodes.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -31,7 +32,7 @@ def test_the_kg_index_and_umbrella_topics_from_rows_equal_the_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from podcast_scraper.enrichment.enrichers._loaders import nodes_of_type
-    from podcast_scraper.server.corpus_access import load_json_artifact
+    from podcast_scraper.kg.as_v3 import kg_as_v3
     from podcast_scraper.server.kg_view import entities_from_kg
     from tests._corpus_rows import corpus_rows_settled
 
@@ -50,8 +51,7 @@ def test_the_kg_index_and_umbrella_topics_from_rows_equal_the_files(
     episodes_in_files = []
     topics_in_files = []
     for metadata, kg in in_files:
-        artifact = load_json_artifact(APP_VALIDATION_CORPUS, kg)
-        assert artifact is not None
+        artifact = kg_as_v3(json.loads((APP_VALIDATION_CORPUS / kg).read_text(encoding="utf-8")))
         persons, orgs, topics = entities_from_kg(artifact, people=people)
         episodes_in_files.append((metadata, persons, topics, orgs))
         topics_in_files.append(

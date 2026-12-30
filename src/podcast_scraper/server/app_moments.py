@@ -31,15 +31,11 @@ from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import AbstractSet, Any, Sequence, TYPE_CHECKING
 
-from podcast_scraper import perf_cache
 from podcast_scraper.read_hooks import insights_from_gi
-from podcast_scraper.server.corpus_access import load_json_artifact
-from podcast_scraper.utils.path_validation import safe_relpath_under_corpus_root
+from podcast_scraper.server.schemas import AppInsight, AppQuote
 
 if TYPE_CHECKING:
     from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
-
-from podcast_scraper.server.schemas import AppInsight, AppQuote
 
 _DEFAULT_WEIGHTS = {"depth": 0.30, "centrality": 0.25, "kind": 0.20, "speaker": 0.10, "clip": 0.15}
 _DEFAULT_KIND_SCORES = {"claim": 1.0, "recommendation": 1.0, "question": 0.6, "observation": 0.4}
@@ -407,34 +403,10 @@ def has_moments(artifact: Any) -> bool:
     return any(_timed(ins.quotes) for ins in insights_from_gi(artifact, unattributed_fallback=True))
 
 
-_HAS_MOMENTS_NS = "app_has_moments"
-
-
 def episode_has_moments(root: Path, row: "CatalogEpisodeRow") -> bool:
-    """:func:`has_moments` for a catalog row, cached until its GI file changes (~1 ms cold).
-
-    Every "Moments" door in a list reads this instead of ``has_gi``: an insights file existing is
-    not the same as the episode having a moment to play (operator 2026-10-10).
-
-    It is the row's ``has_moments``, which the import set from this function over the files
-    (``db.corpus_cards``). A row that carries none is read from its GI file, as the import
-    itself does."""
-    if row.has_moments is not None:
-        return bool(row.has_moments)
-    if not row.has_gi or not row.gi_relative_path:
-        return False
-    safe = safe_relpath_under_corpus_root(root, row.gi_relative_path)
-    if not safe:
-        return False
-    try:
-        mtime = (Path(root) / safe).stat().st_mtime
-    except OSError:
-        return False
-    return bool(
-        perf_cache.get_or_compute(
-            _HAS_MOMENTS_NS,
-            safe,
-            mtime,
-            lambda: has_moments(load_json_artifact(root, row.gi_relative_path)),
-        )
-    )
+    """Whether the episode has a moment to play: the row's ``has_moments``, which the import set
+    from :func:`has_moments` over the episode's GI file (``db.corpus_flags``). Every "Moments"
+    door in a list reads this instead of ``has_gi``: an insights file existing is not the same as
+    the episode having a moment to play (operator 2026-10-10). ``root`` is unused: the row is the
+    answer, and no file is read."""
+    return bool(row.has_moments)

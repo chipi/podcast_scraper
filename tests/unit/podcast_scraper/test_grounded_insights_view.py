@@ -23,7 +23,6 @@ from podcast_scraper.search import relational_queries
 from podcast_scraper.search.cli_handlers import _quotes_for_insight
 from podcast_scraper.search.corpus_graph import CorpusGraph
 from podcast_scraper.search.corpus_search import _insight_scopes_from_gi
-from podcast_scraper.server.corpus_access import load_json_artifact
 
 pytestmark = pytest.mark.unit
 
@@ -180,20 +179,6 @@ def test_enricher_publish_date_matches(
         return publish_date(load_gi(bundle))
 
     assert date(v4) == date(v3) == "2025-07-03T00:00:00"
-
-
-def test_server_loader_views_gi_files_only(
-    tmp_path: Path, v3: Dict[str, Any], v4: Dict[str, Any]
-) -> None:
-    _write(tmp_path, v4)
-    loaded = load_json_artifact(tmp_path, "metadata/p05_e04.gi.json")
-    assert loaded is not None and loaded["episode_id"] == v3["episode_id"]
-    kg = tmp_path / "metadata" / "p05_e04.kg.json"
-    quote = {"id": "q", "type": "Quote", "properties": {"item_id": "x"}}
-    kg.write_text(json.dumps({"nodes": [quote], "edges": []}), encoding="utf-8")
-    # A KG file gets the KG view, never the GI one: a quote's GI field stays as written.
-    got = load_json_artifact(tmp_path, "metadata/p05_e04.kg.json") or {}
-    assert got["nodes"][0]["properties"] == {"item_id": "x"}
 
 
 def test_graph_feed_views_the_gi_layer(monkeypatch: pytest.MonkeyPatch, v4: Dict[str, Any]) -> None:
