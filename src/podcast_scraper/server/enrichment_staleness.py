@@ -144,7 +144,7 @@ def compute_enrichment_staleness(corpus_root: Path) -> EnrichmentStalenessFields
     executor's own input-fingerprint gate, which needs no operator surface.
     """
     from podcast_scraper.enrichment.eval.admission import known_enricher_manifests
-    from podcast_scraper.server.corpus_access import load_json_artifact
+    from podcast_scraper.server.corpus_access import load_json_artifact, serves_envelope
 
     corpus_root = Path(corpus_root)
     disabled_ids = _operator_disabled_enricher_ids(corpus_root)
@@ -180,6 +180,10 @@ def compute_enrichment_staleness(corpus_root: Path) -> EnrichmentStalenessFields
             )
             continue
 
+        if scope == "corpus" and not serves_envelope(f"enrichments/{manifest.writes}"):
+            # The import keeps no rows of this output (``topic_similarity``), so no envelope is
+            # there to judge, and the listing never shows it: it is not a row here either.
+            continue
         if scope == "corpus":
             # Served from rows, the envelope reassembled from its published build.
             envelope = load_json_artifact(corpus_root, f"enrichments/{manifest.writes}")

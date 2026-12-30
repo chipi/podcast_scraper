@@ -10,9 +10,15 @@ from fastapi.testclient import TestClient
 
 from podcast_scraper.server.app import create_app
 from podcast_scraper.server.pipeline_job_registry import read_jobs
-from tests._corpus_rows import serve_envelopes
+from tests._corpus_rows import corpus_database_env, serve_envelopes
 
 pytestmark = pytest.mark.integration
+
+
+@pytest.fixture(autouse=True)
+def _rows_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The corpus rows are read and written on the worker's test database, as each role."""
+    corpus_database_env(monkeypatch)
 
 
 class _FakeProc:
@@ -65,18 +71,17 @@ def test_stats_goes_quiet_when_corpus_scope_current(
         for m in known_enricher_manifests().values()
         if m.scope.value == "corpus"
     }
-    # topic_similarity's output is not imported, so it stays a file; the theme clusters are the
-    # groupings' own file, served from the cluster build.
-    (tmp_path / "enrichments").mkdir(exist_ok=True)
-    (tmp_path / "enrichments" / "topic_similarity.json").write_text(
-        json.dumps(envelopes.pop("topic_similarity")), encoding="utf-8"
-    )
+    # topic_similarity's output is not imported: no rows hold it, so nothing is judged of it (the
+    # listing never shows it either). The theme clusters are the groupings' own file, served from
+    # the cluster build.
+    envelopes.pop("topic_similarity", None)
     storylines = envelopes.pop("topic_theme_clusters")
     monkeypatch.setattr(corpus_access, "_storylines_from_rows", lambda _root: storylines)
     serve_envelopes(monkeypatch, envelopes)
     body = client.get("/api/enrichment/stats").json()
     assert body["reenrich_recommended"] is False
     assert body["reenrich_reasons"] == []
+    assert "topic_similarity" not in {r["enricher_id"] for r in body["enrichers"]}
 
 
 def test_force_flag_reaches_the_job_argv(client: TestClient, tmp_path: Path) -> None:

@@ -78,6 +78,14 @@ STORYLINES_RELPATH = "enrichments/topic_theme_clusters.json"
 THEMES_RELPATH = "search/topic_clusters.json"
 
 
+def serves_envelope(relpath: str) -> bool:
+    """Whether ``relpath`` names a corpus envelope the rows hold (what :func:`_served_envelope`
+    answers for), without reading it: an output the import keeps, the storyline file or the theme
+    file. The bookkeeping files and an output the import skips are not."""
+    normal = relpath.replace(os.sep, "/")
+    return normal in (STORYLINES_RELPATH, THEMES_RELPATH) or rows_envelope_id(relpath) is not None
+
+
 def _served_envelope(root: Path, relpath: str) -> tuple[bool, dict | None]:
     """``(True, envelope)`` when ``relpath`` is a corpus envelope served from rows: an enrichment
     output's (:func:`_envelope_from_rows`), the storyline file's (:func:`_storylines_from_rows`)

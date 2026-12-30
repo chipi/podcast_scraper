@@ -5,7 +5,8 @@ enricher from its published build, as it judges the files' envelopes (operator r
 Named, not hidden: the "artifacts newer" clock is the newest item's processing time under rows and
 the newest GI/KG file's mtime from files (a checkout's time), so ``artifacts_newer`` is compared
 only through the clock's own test (test_corpus_writer); ``topic_similarity`` is not imported
-(``corpus_enrichments.NOT_IMPORTED``), so under rows it has no envelope.
+(``corpus_enrichments.NOT_IMPORTED``), so under rows it has no envelope and is no row of the
+judgement.
 """
 
 from __future__ import annotations
@@ -92,7 +93,7 @@ def test_enrichment_stats_served_from_rows_judge_each_corpus_enricher_by_its_bui
 
     ran = {e for e, r in files.items() if r["last_status"] == "ok"} - {"topic_similarity"}
     assert ran, files
-    assert set(rows) == set(files)
+    assert set(rows) == set(files) - {"topic_similarity"}
     for enricher_id in sorted(ran):
         r, f = rows[enricher_id], files[enricher_id]
         assert r["last_status"] == "ok" and r["output_version"] == f["output_version"], enricher_id
