@@ -11,6 +11,13 @@ import pytest
 
 from podcast_scraper import cli, config
 from tests._corpus_rows import corpus_database_env
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F401
+    over_rows,
+    over_served_rows,
+)
+
 
 pytestmark = [pytest.mark.unit]
 
@@ -59,6 +66,7 @@ def _single(tmp_path: Path, fake_run: Any, *extra: str) -> tuple[int, MagicMock]
     return code, emit
 
 
+@pytest.mark.usefixtures("over_served_rows")
 def test_multi_feed_success_emits_started_then_completed(tmp_path: Path) -> None:
     code, emit = _multi(
         tmp_path, lambda cfg: (3, "ok"), "--run-id", "job-1", "--trigger", "nightly"
