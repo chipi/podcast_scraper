@@ -190,7 +190,7 @@ def host_facts_of(
     )
 
 
-def _shown_speakers(engine: Any) -> Dict[str, str]:
+def _shown_speakers(engine: Any, viewer: Viewer = _VIEWER) -> Dict[str, str]:
     """``intents.shown_quote_speakers`` with parallel hash joins off, in a transaction of its own
     so the setting ends with it (plan item 50 (f)). Over the whole corpus its plan has 26 Parallel
     Hash nodes, whose shared memory outgrew a 64 MB /dev/shm ("could not resize shared memory
@@ -202,7 +202,7 @@ def _shown_speakers(engine: Any) -> Dict[str, str]:
 
     with engine.connect() as conn, conn.begin():
         conn.execute(select(func.set_config("enable_parallel_hash", "off", True)))
-        return intents.shown_quote_speakers(conn, viewer=_VIEWER)
+        return intents.shown_quote_speakers(conn, viewer=viewer)
 
 
 def _speaker_sources(engine: Any) -> Dict[str, FrozenSet[int]]:
@@ -217,14 +217,19 @@ def _speaker_sources(engine: Any) -> Dict[str, FrozenSet[int]]:
 
 
 def _host_facts_over(
-    conn: Any, engine: Any, ids: Sequence[int], identity_map: Dict[str, str]
+    conn: Any,
+    engine: Any,
+    ids: Sequence[int],
+    identity_map: Dict[str, str],
+    viewer: Viewer = _VIEWER,
 ) -> HostFacts:
-    """The facts of the items ``ids``: who speaks read on ``engine``, their KG on ``conn``."""
+    """The facts of the items ``ids`` as ``viewer`` is shown them: who speaks read on ``engine``,
+    their KG on ``conn``."""
     from podcast_scraper.db.artifacts_from_rows import kg_artifacts_from_rows
     from podcast_scraper.utils.memory import release_freed_memory
 
     layers = read_hooks.has_graph_layers()
-    speakers = _shown_speakers(engine) if layers else {}
+    speakers = _shown_speakers(engine, viewer) if layers else {}
     speaker_sources = _speaker_sources(engine) if layers else {}
 
     def kg() -> Iterator[Dict[str, Any]]:
@@ -319,7 +324,7 @@ def store_host_facts(engine: Any, root: Path) -> bool:
         for key, viewer in ((HOST_FACTS_KEY, Viewer.PUBLIC), (HOST_FACTS_ADMIN_KEY, Viewer.ADMIN)):
             catalog = catalog_from_rows(conn, viewer=viewer)
             ids = [r.item_id for r in catalog if r.item_id is not None]
-            built[key] = host_facts_value(_host_facts_over(conn, engine, ids, identity_map))
+            built[key] = host_facts_value(_host_facts_over(conn, engine, ids, identity_map, viewer))
         facts = built[HOST_FACTS_KEY]
         conn.rollback()
     changed = False
