@@ -26,9 +26,6 @@ from typing import (
     Union,
 )
 
-#: ``(canonical_id, rows, truncated, total_matched)``.
-NodeEpisodes = Tuple[str, List[Dict[str, Any]], bool, Optional[int]]
-
 
 @dataclass(frozen=True)
 class ReadHooks:
@@ -68,9 +65,6 @@ class ReadHooks:
     quote_speaker_name: Optional[Callable[..., Optional[str]]] = None
     #: ``(root) -> {entity_id: canonical_id}``: the identity map the server applies.
     served_id_map: Optional[Callable[[Path], Dict[str, str]]] = None
-    #: ``(root, anchor, node_id, *, max_episodes) -> (canonical_id, rows, truncated, total)``: the
-    #: episodes whose cross-layer bridge lists a node.
-    bridge_node_episodes: Optional[Callable[..., NodeEpisodes]] = None
     #: ``(rows, corpus_root, gi_paths, *, visible_for, people[, gi_for]) -> None``: set ``lifted``
     #: on the transcript hits a GI quote covers (in place). ``gi_for(episode_id) -> gi or None`` is
     #: the episode's GI view when the caller holds it (rows) rather than a file under ``gi_paths``;
@@ -255,18 +249,6 @@ def served_id_map(root: Path) -> Dict[str, str]:
     return fn(root) if fn is not None else {}
 
 
-def bridge_node_episodes(
-    root: str, anchor: str, node_id: str, *, max_episodes: Optional[int] = None
-) -> NodeEpisodes:
-    """Episodes whose bridge lists *node_id*; without the cross-layer stage, the id as given and
-    none."""
-    fn = _owner("bridge_node_episodes")
-    if fn is None:
-        return node_id, [], False, None
-    out: NodeEpisodes = fn(root, anchor, node_id, max_episodes=max_episodes)
-    return out
-
-
 def lift_transcript_hits(
     rows: List[Dict[str, Any]],
     corpus_root: Path,
@@ -324,9 +306,7 @@ def builtin_routers() -> Sequence[Any]:
 
 __all__ = [
     "ReadHooks",
-    "NodeEpisodes",
     "ad_reads",
-    "bridge_node_episodes",
     "builtin_routers",
     "entity_id_map",
     "gi_integrity",

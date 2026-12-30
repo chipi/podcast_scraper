@@ -32,12 +32,6 @@ def test_without_any_stage_each_hook_answers_its_plain_default() -> None:
         ) == {"perspective_count": 0, "perspectives": []}
         assert read_hooks.group_borrows(Path("/c"), []) == ({}, {})
         assert read_hooks.served_id_map(Path("/c")) == {}
-        assert read_hooks.bridge_node_episodes("/c", "/c", "g:topic:ai") == (
-            "g:topic:ai",
-            [],
-            False,
-            None,
-        )
 
 
 def test_without_the_built_in_an_extension_owns_the_hook() -> None:

@@ -39,6 +39,11 @@ Dates are the commit dates on `main`.
 
 ### 2026-12-30
 
+- **Removed from `podcast_scraper.read_hooks`:** the `ReadHooks.bridge_node_episodes` field, the
+  `bridge_node_episodes` function and the `NodeEpisodes` type. Nothing on the platform called
+  them: `POST /api/corpus/node-episodes` reads a node's episodes from the corpus rows. An
+  extension that still passes `bridge_node_episodes=` to `ReadHooks` fails with a
+  `TypeError` where it builds its `ReadHooks`: remove the argument.
 - A job attempt row can now have the status `missed`: a slot the schedule should have run and no
   worker did, with its reason in `end_reason` and `trigger: missed`. It needs corpus revision
   `corpus_0049_job_missed`. Your job is never called for a missed slot. If you read job rows
