@@ -338,9 +338,13 @@ def test_a_restart_marks_the_row_left_running_and_not_a_pipeline_run(
         assert worker.wait_catch_up(10.0)
     finally:
         worker.stop()
-    # The interrupted slot runs once more as its next attempt (#2844).
+    # The interrupted slot runs once more as its next attempt (#2844). The slots from it to the
+    # real clock came while no worker ran: each has its missed row.
     rerun = job_runs.attempt_natural_id("daily-fetch", SLOT, 2)
-    assert _status(db) == {left: "stale", rerun: "succeeded", "job-7:podcast:abc": "running"}
+    status = _status(db)
+    ran = {nid: s for nid, s in status.items() if s != job_runs.MISSED}
+    assert ran == {left: "stale", rerun: "succeeded", "job-7:podcast:abc": "running"}
+    assert all(nid > rerun for nid, s in status.items() if s == job_runs.MISSED)
 
 
 def test_the_worker_runs_its_entry_on_schedule(tmp_path: Path, db: Engine) -> None:

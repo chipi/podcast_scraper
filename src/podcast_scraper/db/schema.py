@@ -379,8 +379,9 @@ ingestion_runs = Table(
     UniqueConstraint("natural_id", name="ingestion_runs_natural_id_key"),
     # corpus_0022: ``stale`` is a run whose process died before it closed the row. corpus_0044:
     # ``skipped`` is a data job attempt that had nothing to do, and only one with a reason.
+    # corpus_0049: ``missed`` is a data job slot no worker ran, also only one with a reason.
     CheckConstraint(
-        "status IN ('running', 'succeeded', 'failed', 'stale', 'skipped')",
+        "status IN ('running', 'succeeded', 'failed', 'stale', 'skipped', 'missed')",
         name="ingestion_runs_status_check",
     ),
     CheckConstraint(
@@ -390,6 +391,10 @@ ingestion_runs = Table(
     CheckConstraint(
         "status <> 'skipped' OR (job_kind IS NOT NULL AND end_reason IS NOT NULL)",
         name="ingestion_runs_skipped_is_a_job",
+    ),
+    CheckConstraint(
+        "status <> 'missed' OR (job_kind IS NOT NULL AND end_reason IS NOT NULL)",
+        name="ingestion_runs_missed_is_a_job",
     ),
     Index("ingestion_runs_created_idx", text("created_at DESC")),
     Index("ingestion_runs_source_idx", "source_id"),

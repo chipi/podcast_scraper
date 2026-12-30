@@ -16,7 +16,20 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Mapping, Sequence
 
-from sqlalchemy import and_, bindparam, func, or_, select, text, update
+from sqlalchemy import (
+    and_,
+    ARRAY,
+    bindparam,
+    cast,
+    func,
+    Integer,
+    literal,
+    or_,
+    select,
+    Text,
+    text,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert, JSONB
 from sqlalchemy.engine import Engine
 
@@ -27,6 +40,9 @@ PREFIX = "job:"
 #: A data job attempt that had nothing to do (corpus_0044); only a job row with a reason.
 SKIPPED = "skipped"
 ENDED = frozenset({SUCCEEDED, FAILED, STALE, SKIPPED})
+#: A slot the schedule should have run and no worker did (corpus_0049); only a job row with a
+#: reason, written closed, never claimed.
+MISSED = "missed"
 
 
 def slot_iso(slot: datetime) -> str:
@@ -334,3 +350,116 @@ def mark_entries_stale(
         stmt = stmt.where(ingestion_runs.c.natural_id.not_in(list(keep)))
     with engine.begin() as conn:
         return int(conn.execute(stmt).rowcount)
+
+
+def record_missed(
+    engine: Engine,
+    entry: str,
+    kind: str,
+    attempts: Sequence[tuple[datetime, int]],
+    reason: str,
+    *,
+    trigger: str = "missed",
+    worker: str | None = None,
+) -> list[tuple[str, datetime]]:
+    """Write a closed ``missed`` row with ``reason`` for each ``(slot, attempt)`` of ``entry``, in
+    one statement however many there are; an id already taken is left as it is. Returns the
+    ``(natural_id, slot)`` of each row written."""
+    if not attempts:
+        return []
+    by_id = {attempt_natural_id(entry, slot, n): (slot, n) for slot, n in attempts}
+    ids = list(by_id)
+    values = select(
+        func.unnest(cast(bindparam("ids", ids), ARRAY(Text))).label("nid"),
+        func.unnest(
+            cast(bindparam("slots", [slot_iso(by_id[i][0]) for i in ids]), ARRAY(Text))
+        ).label("slot"),
+        func.unnest(cast(bindparam("attempts", [by_id[i][1] for i in ids]), ARRAY(Integer))).label(
+            "attempt"
+        ),
+        func.unnest(
+            cast(
+                bindparam("firsts", [attempt_natural_id(entry, by_id[i][0], 1) for i in ids]),
+                ARRAY(Text),
+            )
+        ).label("first"),
+    ).subquery()
+    summary = func.jsonb_build_object(
+        "job_kind", literal(kind, Text),
+        "entry", literal(entry, Text),
+        "slot", values.c.slot,
+        "attempt", values.c.attempt,
+        "first_attempt", values.c.first,
+        "trigger", literal(trigger, Text),
+        "end_reason", literal(reason, Text),
+        WORKER_KEY, literal(worker, Text),
+    )  # fmt: skip
+    stmt = (
+        insert(ingestion_runs)
+        .from_select(
+            ["natural_id", "status", "job_kind", "end_reason", "finished_at", "summary"],
+            select(
+                values.c.nid,
+                literal(MISSED, Text),
+                literal(kind, Text),
+                literal(reason, Text),
+                func.now(),
+                summary,
+            ),
+        )
+        .on_conflict_do_nothing(index_elements=[ingestion_runs.c.natural_id])
+        .returning(ingestion_runs.c.natural_id)
+    )
+    with engine.begin() as conn:
+        written = list(conn.execute(stmt).scalars())
+    return sorted((nid, by_id[nid][0]) for nid in written)
+
+
+def slots_ending(
+    engine: Engine, entry: str, status: str
+) -> dict[datetime, tuple[int, str, float | None]]:
+    """For each slot of ``entry`` that has a row of ``status``: the slot's newest attempt, its
+    status and the seconds since it ended by the database's clock (``None`` while running). Two
+    statements; a slot's attempts are compared as numbers, not as text."""
+    prefix = f"{PREFIX}{entry}:"
+    cols = ingestion_runs.c
+    of_entry = and_(cols.job_kind.is_not(None), cols.natural_id.startswith(prefix, autoescape=True))
+    with engine.connect() as conn:
+        ids = list(conn.execute(select(cols.natural_id).where(of_entry, cols.status == status)))
+        stems = sorted({nid.rsplit(":", 1)[0] + ":" for (nid,) in ids})
+        if not stems:
+            return {}
+        age = func.extract("epoch", func.now() - cols.finished_at)
+        rows = conn.execute(
+            select(cols.natural_id, cols.status, age).where(
+                of_entry, or_(*[cols.natural_id.startswith(st, autoescape=True) for st in stems])
+            )
+        ).all()
+    newest: dict[datetime, tuple[int, str, float | None]] = {}
+    for nid, row_status, seconds in rows:
+        stem, _, tail = nid.rpartition(":")
+        if not tail.isdigit():
+            continue
+        slot = datetime.strptime(stem[len(prefix) :], "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=timezone.utc
+        )
+        attempt = int(tail)
+        if slot not in newest or attempt > newest[slot][0]:
+            newest[slot] = (attempt, row_status, None if seconds is None else float(seconds))
+    return newest
+
+
+def slots_with_rows(engine: Engine, entry: str, slots: Sequence[datetime]) -> set[datetime]:
+    """Which of ``slots`` have any row of ``entry``, any attempt or status. One statement."""
+    if not slots:
+        return set()
+    stems = {f"{PREFIX}{entry}:{slot_iso(slot)}:": slot for slot in slots}
+    cols = ingestion_runs.c
+    pattern = func.substr(
+        cols.natural_id,
+        1,
+        func.length(cols.natural_id) - func.strpos(func.reverse(cols.natural_id), ":") + 1,
+    )
+    stmt = select(pattern).where(cols.job_kind.is_not(None), pattern.in_(list(stems))).distinct()
+    with engine.connect() as conn:
+        return {stems[stem] for stem in conn.execute(stmt).scalars()}
