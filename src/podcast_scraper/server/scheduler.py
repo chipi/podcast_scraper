@@ -272,6 +272,8 @@ _SLOT_SCAN_LIMIT = 20000
 _SKIP_NOT_RUNNING = "scheduler_not_running_at_slot"
 _SKIP_MISFIRE = "misfire"
 _SKIP_STILL_RUNNING = "previous run still running"
+#: The jobs worker's own record in its state file: each entry's cron and enabled state.
+_WORKER_ENTRIES = "@worker_entries"
 
 
 def _iso_utc(dt: datetime) -> str:
@@ -536,6 +538,31 @@ class SchedulerService:
                 raise
         except OSError as exc:
             logger.warning("scheduler: could not write %s (%s)", path, exc.__class__.__name__)
+
+    def track_entry(self, name: str, cron: str, enabled: bool, now: datetime) -> Optional[datetime]:
+        """The jobs worker's record of an entry: when it was last enabled with this ``cron``, and
+        what it is now. A changed cron, or an entry enabled again after this file saw it
+        disabled, starts at ``now``; an entry this file has no record of returns ``None`` (its
+        history is unknown). Kept in its own key, which the per-job state never touches, so a
+        disabled entry's record outlives the start report dropping its job entry."""
+        with self._state_lock:
+            state = self._load_state()
+            book: dict[str, Any] = state.setdefault(_WORKER_ENTRIES, {})  # type: ignore[assignment]
+            rec = book.get(name)
+            since: Optional[datetime]
+            if not isinstance(rec, dict):
+                since = None
+            elif rec.get("cron") != cron or (enabled and not rec.get("enabled")):
+                since = now
+            else:
+                since = _parse_iso(rec.get("since"))
+            book[name] = {
+                "cron": cron,
+                "enabled": enabled,
+                "since": _iso_utc(since) if since is not None else None,
+            }
+            self._save_state(state)
+            return since
 
     def first_seen(self, name: str) -> Optional[datetime]:
         """When this state file first saw job ``name`` enabled; ``None`` before that."""

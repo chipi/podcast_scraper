@@ -603,17 +603,30 @@ data_jobs:
 
   | `end_reason` | When |
   | --- | --- |
-  | `missed while down` | at start, each slot after the entry's newest row and up to now, for an entry without `catch_up` |
+  | `missed while down` | at start, each slot after the entry's newest row and before now, for an entry without `catch_up` |
   | `beyond_catch_up` | at start, each such slot older than the newest `catch_up` ones, which run |
   | `interrupted, and a newer slot followed` | an attempt closed `stale` on a slot older than its chain's newest, which only the newest slot runs again; written as its next attempt |
   | `after <entry>'s retry was lost: the process ended` | for each entry after one whose slot ended `failed` with attempts left and no attempt since, longer ago than its `backoff_s` plus 150 seconds |
   | `previous run still running` | a scheduled fire the scheduler refused because the entry's chain was still running (`max_instances` 1) |
-  | `coalesced: the scheduler ran a later slot` | slots between the entry's newest row and a scheduled fire: the scheduler woke late, ran only the newest slot, and reported the older ones to nobody |
+  | `coalesced: the scheduler named only a later slot` | slots between the entry's newest row and a scheduled fire or a misfire: the scheduler woke late, named only the newest slot, and reported the older ones to nobody |
   | `misfire: past the scheduler's grace` | a fire more than an hour late, which the scheduler does not run |
 
   The scheduler reports a refused fire (`EVENT_JOB_MAX_INSTANCES`) and a misfire
   (`EVENT_JOB_MISSED`) with the slot each one names; a coalesced slot it reports to no listener, so
-  the worker finds it as a gap before each fire. When the last attempt failed with no attempts
+  the worker finds it as a gap before each fire and before it records a misfire. After a stall
+  longer than the grace, the misfire names only the newest slot, and the gap check writes a row
+  for each older one.
+
+  A missed row is written only for a slot with no row at all, as its first attempt: a slot
+  another worker ran, or is retrying, keeps its own rows. A slot younger than `stale_after_s`
+  is never written missed, at start or when the scheduler reports it, because another worker
+  may still be claiming it; the worker records it at a later beat or fire, if it still has no
+  row. Slots after now are never counted.
+
+  The worker's state file keeps each entry's cron and whether it is enabled. An entry enabled
+  again after a disabled period, or one whose cron changed, counts missed slots only from that
+  start: the disabled period and the old cron's gap get no rows. An entry the state file has
+  no record of counts from its newest row. When the last attempt failed with no attempts
   left and the worker died before it recorded the dependents, they get the `skipped` rows the
   hand-on writes (`after <entry> ended failed`). Every missed slot gets its row, however many:
   10,000 missed slots of two entries took 0.65 s at start on the test database. Write a data job

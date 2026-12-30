@@ -632,7 +632,11 @@ owner's review. None needs a schema change.
   beyond `catch_up`), an interrupted slot behind a newer one, the dependents of a retry lost
   with its process, a fire the scheduler refused while the chain ran or coalesced into a later
   one, and a misfire. Each entry's rows are one statement, and there is no cap: 10,000 slots of
-  two entries took 0.65 s at start.
+  two entries took 0.63 s at start. A missed row goes only to a slot with no row, as its first
+  attempt, and only once the slot is older than `stale_after_s`, so it never takes a slot
+  another worker runs, retries or is still claiming. An entry enabled again, or one whose cron
+  changed, counts from that start (the worker's state file keeps each entry's cron and enabled
+  state), so a disabled period gets no rows.
 
 **Non-goals of phase 1a++:** a lease that hands a live worker's attempt to another, or that
 stops a job whose attempt another worker closed; running again a retry lost with its process; a

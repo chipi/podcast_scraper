@@ -167,7 +167,7 @@ def test_ten_thousand_missed_slots_are_written_at_start(
         "    after: days\n"
         "    kind: series\n"
     )
-    now = SLOT.replace(second=30)
+    now = SLOT + timedelta(minutes=3)  # the newest 10,000th slot is older than the stale-after
     for entry in ("days", "series"):
         _row(db, entry, SLOT - timedelta(minutes=10_000), 1, job_runs.SUCCEEDED)
     started = time.monotonic()
@@ -377,7 +377,7 @@ def test_slots_coalesced_into_a_fire_get_missed_rows(
         worker.stop()
     assert order[0] == "days@2026-12-25T04:00:00Z#1"
     missed = _missed(db)
-    reason = "coalesced: the scheduler ran a later slot"
+    reason = "coalesced: the scheduler named only a later slot"
     assert missed[_nid("days", SLOT - 2 * DAY)] == (reason, "missed")
     assert missed[_nid("days", SLOT - DAY)] == (reason, "missed")
     assert missed[_nid("series", SLOT - DAY)] == ("after days missed", "missed")
@@ -434,3 +434,201 @@ def test_a_slot_s_newest_attempt_is_the_highest_number_not_the_last_by_text(
         "interrupted, and a newer slot followed",
         "missed",
     )
+
+
+# --- the independent review of d86bb190f ------------------------------------
+
+
+def _worker_at(
+    tmp_path: Path, db: Engine, clock: dict, schedule: str = CHAIN, **kw: Any  # noqa: F811
+) -> Any:
+    order: list[str] = []
+    worker = _started(
+        tmp_path, db, _order_jobs(order, **kw), text=schedule, clock=lambda: clock["now"]
+    )
+    worker.order = order
+    return worker
+
+
+def test_a_scheduler_miss_never_writes_into_a_slot_that_has_a_row(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    """Another worker ran the slot (its first attempt failed, a retry is due): a refusal heard
+    here writes nothing, and the retry still runs as attempt 2."""
+    from apscheduler.events import EVENT_JOB_MAX_INSTANCES, JobSubmissionEvent
+
+    _row(db, "days", SLOT, 1, job_runs.FAILED)
+    worker = _worker_at(tmp_path, db, {"now": NOW}, max_attempts=3)
+    try:
+        worker._service._on_job_refused(
+            JobSubmissionEvent(EVENT_JOB_MAX_INSTANCES, "days", "default", [SLOT])
+        )
+        assert _missed(db) == {}
+        assert worker.run_attempt("days", "days", SLOT, 2) == "succeeded"
+    finally:
+        worker.stop()
+
+
+def test_a_slot_due_after_the_clock_is_not_missed_at_start(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    for entry in ("days", "series", "heatwaves"):
+        _row(db, entry, SLOT - DAY, 1, job_runs.SUCCEEDED)
+    worker = _worker_at(tmp_path, db, {"now": SLOT - timedelta(milliseconds=500)})
+    worker.stop()
+    assert _missed(db) == {}
+
+
+def test_a_slot_younger_than_the_stale_after_is_left_at_start_and_recorded_later(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    """Another worker may be claiming a slot fired a minute ago: it is not missed yet. The next
+    fire's gap check records it once it is old enough and still has no row."""
+    for entry in ("days", "series", "heatwaves"):
+        _row(db, entry, SLOT - DAY, 1, job_runs.SUCCEEDED)
+    clock = {"now": SLOT + timedelta(seconds=60)}
+    worker = _worker_at(tmp_path, db, clock)
+    try:
+        assert _missed(db) == {}
+        clock["now"] = SLOT + DAY + timedelta(minutes=1)
+        worker._fire("days", tmp_path, tmp_path, "days")
+    finally:
+        worker.stop()
+    assert _missed(db)[_nid("days", SLOT)] == (
+        "coalesced: the scheduler named only a later slot",
+        "missed",
+    )
+    assert worker.order[0] == "days@2026-12-26T04:00:00Z#1"
+
+
+@pytest.mark.parametrize("claimed", [True, False], ids=["another-worker-ran-it", "nobody-did"])
+def test_a_refused_fire_is_recorded_only_once_old_enough_and_still_without_a_row(
+    tmp_path: Path, db: Engine, claimed: bool  # noqa: F811
+) -> None:
+    from apscheduler.events import EVENT_JOB_MAX_INSTANCES, JobSubmissionEvent
+
+    for entry in ("days", "series", "heatwaves"):
+        _row(db, entry, SLOT - DAY, 1, job_runs.SUCCEEDED)
+    clock = {"now": SLOT + timedelta(seconds=5)}
+    worker = _worker_at(tmp_path, db, clock)
+    try:
+        worker._service._on_job_refused(
+            JobSubmissionEvent(EVENT_JOB_MAX_INSTANCES, "days", "default", [SLOT])
+        )
+        assert _missed(db) == {}
+        if claimed:
+            _row(db, "days", SLOT, 1, job_runs.SUCCEEDED)
+        clock["now"] = SLOT + timedelta(seconds=200)
+        worker._tick()
+    finally:
+        worker.stop()
+    expected = (
+        {}
+        if claimed
+        else {
+            _nid("days", SLOT): ("previous run still running", "missed"),
+            _nid("series", SLOT): ("after days missed", "missed"),
+            _nid("heatwaves", SLOT): ("after series missed", "missed"),
+        }
+    )
+    assert _missed(db) == expected
+
+
+def test_a_misfire_after_a_stall_records_the_slots_coalesced_before_it(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    """Past the grace, the scheduler names only the newest coalesced slot to the listener."""
+    from apscheduler.events import EVENT_JOB_MISSED, JobExecutionEvent
+
+    for entry in ("days", "series", "heatwaves"):
+        _row(db, entry, SLOT - 3 * DAY, 1, job_runs.SUCCEEDED)
+    clock = {"now": SLOT - 3 * DAY + timedelta(hours=1)}
+    worker = _worker_at(tmp_path, db, clock)
+    try:
+        clock["now"] = SLOT + timedelta(hours=2)
+        worker._service._on_job_missed(JobExecutionEvent(EVENT_JOB_MISSED, "days", "default", SLOT))
+    finally:
+        worker.stop()
+    missed = _missed(db)
+    coalesced = "coalesced: the scheduler named only a later slot"
+    assert missed[_nid("days", SLOT - 2 * DAY)] == (coalesced, "missed")
+    assert missed[_nid("days", SLOT - DAY)] == (coalesced, "missed")
+    assert missed[_nid("days", SLOT)] == ("misfire: past the scheduler's grace", "missed")
+
+
+def test_a_disabled_period_is_not_missed_when_the_entry_is_enabled_again(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    other = '  - name: other\n    cron: "0 6 * * *"\n    kind: days\n'
+    disabled = CHAIN.replace("    kind: days\n", "    kind: days\n    enabled: false\n", 1) + other
+    for entry in ("days", "series", "heatwaves", "other"):
+        _row(db, entry, SLOT - 5 * DAY, 1, job_runs.SUCCEEDED)
+    _start(tmp_path, db, disabled, clock=lambda: SLOT - 5 * DAY + timedelta(hours=3))
+    _start(tmp_path, db, CHAIN + other, clock=lambda: NOW)
+    assert [nid for nid in _missed(db) if not nid.startswith("job:other:")] == []
+
+
+def test_a_changed_cron_starts_counting_at_the_change(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    weekly = CHAIN.replace('cron: "0 4 * * *"', 'cron: "0 4 * * 5"', 1)
+    every_five = CHAIN.replace('cron: "0 4 * * *"', 'cron: "*/5 * * * *"', 1)
+    for entry in ("days", "series", "heatwaves"):
+        _row(db, entry, SLOT - 7 * DAY, 1, job_runs.SUCCEEDED)
+    _start(tmp_path, db, weekly, clock=lambda: SLOT - 7 * DAY + timedelta(hours=1))
+    _start(tmp_path, db, every_five, clock=lambda: NOW)
+    assert _missed(db) == {}
+
+
+def test_a_failure_younger_than_its_back_off_and_the_stale_after_is_left(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    """With no back-off, a failure 100 s old is still inside the 150 s a slow retry claim may
+    take."""
+    _row(db, "days", SLOT, 1, job_runs.FAILED)
+    _ended_ago(db, _nid("days", SLOT), 100)
+    assert _start(tmp_path, db, CHAIN, max_attempts=3) == []
+    assert _missed(db) == {}
+
+
+def test_a_missed_row_never_writes_into_a_taken_id(db: Engine) -> None:  # noqa: F811
+    nid = _nid("days", SLOT)
+    job_runs.claim_attempt(db, nid, "days", {"entry": "days"})
+    assert job_runs.record_missed(db, "days", "days", [(SLOT, 1)], "missed while down") == []
+    with db.connect() as conn:
+        assert (
+            conn.execute(
+                text("SELECT status FROM corpus.ingestion_runs WHERE natural_id = :n"), {"n": nid}
+            ).scalar_one()
+            == "running"
+        )
+
+
+def test_a_slot_due_after_the_clock_is_not_caught_up_at_start(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    """The scheduler fires it; a catch-up run of it would take the slot from that fire."""
+    schedule = CHAIN.replace("    kind: days\n", "    kind: days\n    catch_up: 1\n", 1)
+    for entry in ("days", "series", "heatwaves"):
+        _row(db, entry, SLOT - DAY, 1, job_runs.SUCCEEDED)
+    assert _start(tmp_path, db, schedule, clock=lambda: SLOT - timedelta(milliseconds=500)) == []
+    assert _missed(db) == {}
+
+
+def test_a_gap_slot_younger_than_the_stale_after_is_left_to_its_claimer(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    """Every minute: the fire at +2 min finds +1 min without a row, but a slow worker may still
+    be claiming it, so the gap check leaves it."""
+    minutely = CHAIN.replace('cron: "0 4 * * *"', 'cron: "* * * * *"', 1)
+    for entry in ("days", "series", "heatwaves"):
+        _row(db, entry, SLOT, 1, job_runs.SUCCEEDED)
+    clock = {"now": SLOT + timedelta(seconds=30)}
+    worker = _worker_at(tmp_path, db, clock, schedule=minutely)
+    try:
+        clock["now"] = SLOT + timedelta(minutes=2, seconds=1)
+        worker._fire("days", tmp_path, tmp_path, "days")
+    finally:
+        worker.stop()
+    assert _nid("days", SLOT + timedelta(minutes=1)) not in _missed(db)
+    assert worker.order[0] == "days@2026-12-25T04:02:00Z#1"
