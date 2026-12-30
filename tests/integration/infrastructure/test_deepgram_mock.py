@@ -26,6 +26,7 @@ if PACKAGE_ROOT not in sys.path:
 deepgram = pytest.importorskip("deepgram", reason="deepgram-sdk not installed ([llm] extra)")
 
 from podcast_scraper import config  # noqa: E402
+from podcast_scraper.extensions import use_extensions  # noqa: E402
 from podcast_scraper.transcription.factory import create_transcription_provider  # noqa: E402
 
 pytestmark = [pytest.mark.integration, pytest.mark.llm]
@@ -69,4 +70,6 @@ class TestDeepgramE2EServerIntegration:
 
         # The screenplay is the speaker stage's; without one installed the plain transcript is
         # written (operator decision 8.1). The extension's copy of this test checks the rendering.
-        assert provider.format_screenplay_from_segments(segments, None, ["Maya", "Liam"]) is None
+        with use_extensions([]):
+            screenplay = provider.format_screenplay_from_segments(segments, None, ["Maya", "Liam"])
+        assert screenplay is None

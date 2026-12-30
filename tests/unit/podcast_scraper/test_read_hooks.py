@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 from unittest.mock import patch
 
 import pytest
@@ -17,6 +17,13 @@ from podcast_scraper.read_hooks import ReadHooks
 pytestmark = pytest.mark.unit
 
 _NONE = ReadHooks(name="builtin")
+
+
+@pytest.fixture(autouse=True)
+def _no_extensions() -> Iterator[None]:
+    """The hooks each test patches in are the only owners; an installed extension answers first."""
+    with use_extensions([]):
+        yield
 
 
 def test_without_any_stage_each_hook_answers_its_plain_default() -> None:

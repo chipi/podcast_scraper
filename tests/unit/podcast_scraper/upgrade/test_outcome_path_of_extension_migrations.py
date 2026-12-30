@@ -48,8 +48,10 @@ def test_an_extensions_migration_finds_its_outcome_beside_its_own_package(
 def test_public_migrations_keep_their_outcomes_in_public() -> None:
     import importlib.resources
 
+    from podcast_scraper.extensions import use_extensions
     from podcast_scraper.upgrade.registry import get_migrations
 
     public = Path(str(importlib.resources.files("podcast_scraper.upgrade"))) / "outcomes"
-    for m in get_migrations():
-        assert oh.outcome_path(m.id).resolve() == (public / f"{m.id}.json").resolve(), m.id
+    with use_extensions([]):
+        for m in get_migrations():
+            assert oh.outcome_path(m.id).resolve() == (public / f"{m.id}.json").resolve(), m.id

@@ -18,6 +18,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from podcast_scraper import config
+from podcast_scraper.extensions import use_extensions
 from podcast_scraper.providers.deepgram.deepgram_provider import DeepgramTranscriptionProvider
 
 pytestmark = [pytest.mark.integration, pytest.mark.llm]
@@ -130,10 +131,11 @@ class TestDeepgramRealShapeParse:
         The extension's copy of this file checks the named screenplay."""
         provider = _provider()
         result, _ = _transcribe(provider, _REAL_SHAPE_RESPONSE)
-        assert (
-            provider.format_screenplay_from_segments(result["segments"], None, ["Maya", "Liam"])
-            is None
-        )
+        with use_extensions([]):
+            screenplay = provider.format_screenplay_from_segments(
+                result["segments"], None, ["Maya", "Liam"]
+            )
+        assert screenplay is None
 
     def test_words_fallback_when_utterances_absent(self) -> None:
         """With no utterances, the words-level alternative drives multi-speaker segments."""

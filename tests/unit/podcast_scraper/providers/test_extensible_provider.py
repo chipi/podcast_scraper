@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
-from typing import Any
+from typing import Any, Iterator
 
 import pytest
 
@@ -22,6 +22,13 @@ from podcast_scraper.stage_hooks import PipelineHooks
 from tests.conftest import create_test_config
 
 pytestmark = pytest.mark.unit
+
+
+@pytest.fixture(autouse=True)
+def _no_extensions() -> Iterator[None]:
+    """The methods each test registers are the only ones: an installed extension adds its own."""
+    with use_extensions([]):
+        yield
 
 
 @pytest.fixture

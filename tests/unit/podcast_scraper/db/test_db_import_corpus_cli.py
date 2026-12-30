@@ -13,6 +13,7 @@ from sqlalchemy import create_engine, func, select, text
 
 from podcast_scraper.db.cli_handlers import parse_db_argv, run_db_cli
 from podcast_scraper.db.schema import content_items, search_chunks
+from podcast_scraper.extensions import use_extensions
 from tests._corpus_rows import _empty_corpus_tables
 from tests._database import captured_statements, worker_database_url
 
@@ -386,11 +387,12 @@ def test_it_analyzes_every_table_it_wrote_after_the_commit(
     tmp_path: Path, _database_url: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Rows a transaction commits have no statistics until ``ANALYZE`` (autovacuum comes later):
-    a served KG read planned at 15.9 s on rows=1 estimates after a bulk re-import."""
+    a served KG read planned at 15.9 s on rows=1 estimates after a bulk re-import. Public's own
+    import: an installed extension's import steps run statements of their own."""
     args = parse_db_argv(
         ["import-corpus", "--root", str(_corpus(tmp_path)), "--unlisted", "review"]
     )
-    with captured_statements() as seen:
+    with captured_statements() as seen, use_extensions([]):
         assert run_db_cli(args, LOG) == 0
     statements = [sql for sql, _ in seen]
     analyzed = [i for i, sql in enumerate(statements) if sql.startswith("ANALYZE ")]
@@ -414,7 +416,7 @@ def test_a_dry_run_analyzes_nothing(tmp_path: Path, capsys: pytest.CaptureFixtur
     args = parse_db_argv(
         ["import-corpus", "--root", str(_corpus(tmp_path)), "--dry-run", "--unlisted", "review"]
     )
-    with captured_statements() as seen:
+    with captured_statements() as seen, use_extensions([]):
         assert run_db_cli(args, LOG) == 0
     assert not [sql for sql, _ in seen if sql.startswith("ANALYZE ")]
     assert "analyzed:" not in capsys.readouterr().out

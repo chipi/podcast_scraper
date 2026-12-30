@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+from typing import Iterator
 
 import pytest
 
@@ -17,12 +18,20 @@ pytestmark = pytest.mark.integration
 
 pytest.importorskip("lancedb")
 
+from podcast_scraper.extensions import use_extensions  # noqa: E402
 from podcast_scraper.upgrade.cli_handlers import parse_upgrade_argv, run_upgrade_cli  # noqa: E402
 from podcast_scraper.upgrade.runner import UpgradeRunner  # noqa: E402
 from podcast_scraper.upgrade.state import FilesystemStateStore  # noqa: E402
 from tests.integration.conftest import requires
 
 log = logging.getLogger("test")
+
+
+@pytest.fixture(autouse=True)
+def _public_migrations_only() -> Iterator[None]:
+    """Public's chain: an installed extension's migrations would be pending in this corpus too."""
+    with use_extensions([]):
+        yield
 
 
 def _tiny_corpus(root):

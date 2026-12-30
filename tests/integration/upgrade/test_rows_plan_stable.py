@@ -43,6 +43,7 @@ from podcast_scraper.db.schema import (
     migration_runs,
 )
 from podcast_scraper.db.settings import normalize_url
+from podcast_scraper.extensions import use_extensions
 from podcast_scraper.upgrade import rows as rows_mod
 from podcast_scraper.upgrade.migrations import m0063_podcasting_tags as m0063
 from podcast_scraper.upgrade.rows import (
@@ -239,9 +240,11 @@ def test_rows_named_by_their_content_give_equal_plans_on_two_imports(
 ) -> None:
     """A content-named row's name hashes its references by their targets' names and leaves out
     the random uuid and the import's stamp (`RANDOM`, `IMPORT_STAMPED`): otherwise the two
-    databases' decision ids and publish times would name the build and the decision apart."""
+    databases' decision ids and publish times would name the build and the decision apart.
+    The build is this test's alone: an installed identity extension's import publishes one too."""
     load = _with_identity_build(_load_0063(monkeypatch))
-    a, b = _plans_of_two_imports(two_databases, tmp_path, load, ReadEveryRow())
+    with use_extensions([]):
+        a, b = _plans_of_two_imports(two_databases, tmp_path, load, ReadEveryRow())
     names = {name for row in a for name in row["inputs"]}
     content_named = {m.group(1) for n in names if (m := _CONTENT_NAMED.match(n))}
     assert content_named == {"identity_builds", "identity_changes"}

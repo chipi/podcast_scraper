@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Iterator
 
 import pytest
 
@@ -19,6 +19,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
 from podcast_scraper.db.settings import ENV_SERVED_FROM_ROWS
+from podcast_scraper.extensions import use_extensions
 from podcast_scraper.search.corpus_search import CorpusSearchOutcome
 from podcast_scraper.server.app import create_app
 
@@ -56,6 +57,13 @@ def corpus(tmp_path: Path) -> Path:
 @pytest.fixture()
 def client(corpus: Path) -> TestClient:
     return TestClient(create_app(corpus, static_dir=False))
+
+
+@pytest.fixture()
+def public_client(corpus: Path) -> Iterator[TestClient]:
+    """Public alone, whatever is installed: the app built and asked with no extension."""
+    with use_extensions([]):
+        yield TestClient(create_app(corpus, static_dir=False))
 
 
 def _cil_bundle(directory: Path, stem: str, *, episode_id: str, person: str, topic: str) -> None:
@@ -130,17 +138,17 @@ def cil_client(cil_corpus: Path) -> TestClient:
 
 
 class TestServerViewerHealthArtifacts:
-    def test_health_ok_without_the_insight_stage(self, client: TestClient) -> None:
+    def test_health_ok_without_the_insight_stage(self, public_client: TestClient) -> None:
         """Public alone: healthy, and the CIL query routes (the extension's) are not advertised."""
-        resp = client.get("/api/health")
+        resp = public_client.get("/api/health")
         assert resp.status_code == 200
         body = resp.json()
         assert body["status"] == "ok"
         assert body.get("cil_queries_api") is False
 
-    def test_artifacts_lists_the_kg_files(self, client: TestClient, corpus: Path) -> None:
+    def test_artifacts_lists_the_kg_files(self, public_client: TestClient, corpus: Path) -> None:
         """Public alone lists its own kind; gi and bridge are listed when the extension is in."""
-        resp = client.get("/api/artifacts", params={"path": str(corpus)})
+        resp = public_client.get("/api/artifacts", params={"path": str(corpus)})
         assert resp.status_code == 200
         assert sorted(a["name"] for a in resp.json()["artifacts"]) == [f"{_STEM}.kg.json"]
 

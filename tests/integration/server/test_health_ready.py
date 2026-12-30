@@ -16,6 +16,7 @@ from podcast_scraper import health_contract as hc
 from podcast_scraper.db import engines, health_probe, migrate
 from podcast_scraper.db.schema import job_leases
 from podcast_scraper.db.settings import CorpusSettings, ENV_CORPUS_RO_URL
+from podcast_scraper.extensions import use_extensions
 from podcast_scraper.server.app import create_app
 from tests._database import worker_database_url
 
@@ -113,8 +114,8 @@ def test_a_corpus_exclusive_lease_names_its_holder() -> None:
 
 
 def test_the_route_serves_the_contract_once_the_probe_has_read(tmp_path: Path) -> None:
-    app = create_app(tmp_path, static_dir=False)
-    with TestClient(app) as client:
+    """Public's components: an installed extension registers its own, each up after its own probe."""
+    with use_extensions([]), TestClient(create_app(tmp_path, static_dir=False)) as client:
         probe = hc.component("database")
         assert probe is not None
         probe.probe_once()

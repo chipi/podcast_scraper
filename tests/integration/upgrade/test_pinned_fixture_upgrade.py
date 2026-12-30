@@ -31,9 +31,11 @@ import json
 import logging
 import shutil
 from pathlib import Path
+from typing import Iterator
 
 import pytest
 
+from podcast_scraper.extensions import use_extensions
 from podcast_scraper.search import two_tier_indexer
 from podcast_scraper.upgrade.cli_handlers import parse_upgrade_argv, run_upgrade_cli
 from podcast_scraper.upgrade.registry import get_migrations
@@ -44,6 +46,14 @@ pytestmark = pytest.mark.integration
 REPO_ROOT = Path(__file__).resolve().parents[3]
 FIXTURE = REPO_ROOT / "tests" / "fixtures" / "upgrade" / "corpus_at_last_prod_release"
 PROD_MARKER = REPO_ROOT / "config" / "last_deployed_prod_version.json"
+
+
+@pytest.fixture(autouse=True)
+def _public_migrations_only() -> Iterator[None]:
+    """Public's gap: the marker and the fixture are Public's, and an installed extension's
+    migrations have their own."""
+    with use_extensions([]):
+        yield
 
 
 def _copy_fixture(dst: Path) -> Path:

@@ -38,6 +38,7 @@ from podcast_scraper.db.schema import (  # noqa: E402
     search_chunks,
 )
 from podcast_scraper.db.settings import normalize_url  # noqa: E402
+from podcast_scraper.extensions import use_extensions  # noqa: E402
 from podcast_scraper.publishers import load_registry  # noqa: E402
 from podcast_scraper.search import two_tier_rows  # noqa: E402
 from podcast_scraper.search.backends.lancedb_backend import LanceDBBackend  # noqa: E402
@@ -154,7 +155,9 @@ def _built(engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> d
 def test_the_index_of_podcasts_and_news_equals_its_golden(
     engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    built = _built(engine, tmp_path, monkeypatch)
+    """Public's build: an installed extension's index doc types add tables and rows of their own."""
+    with use_extensions([]):
+        built = _built(engine, tmp_path, monkeypatch)
     if os.environ.get(WRITE):
         GOLDEN.parent.mkdir(parents=True, exist_ok=True)
         GOLDEN.write_text(json.dumps(built, indent=1, sort_keys=True) + "\n", encoding="utf-8")

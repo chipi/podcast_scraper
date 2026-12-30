@@ -8,11 +8,12 @@ does not exist, and every answer is compared with the one the files give.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import pytest
 
 from podcast_scraper.db.viewer import Viewer
+from podcast_scraper.extensions import use_extensions
 
 pytest.importorskip("fastapi")
 
@@ -34,6 +35,13 @@ pytestmark = [pytest.mark.integration, pytest.mark.app]
 @pytest.fixture()
 def missing(tmp_path: Path) -> Path:
     return tmp_path / "no-corpus-here"
+
+
+@pytest.fixture()
+def no_groupings() -> Iterator[None]:
+    """No groupings extension: an installed one clusters the pills (test_served_from_rows_digest_topics)."""
+    with use_extensions([]):
+        yield
 
 
 def _transcript_in_file(root: Path, row: CatalogEpisodeRow) -> bool:
@@ -102,7 +110,7 @@ def test_served_from_rows_the_cards_flags_are_the_rows_with_no_file_read(
 
 
 def test_the_episode_detail_is_served_with_the_corpus_dir_absent(
-    missing: Path, monkeypatch: pytest.MonkeyPatch
+    missing: Path, monkeypatch: pytest.MonkeyPatch, no_groupings: None
 ) -> None:
     from tests._corpus_rows import corpus_rows_settled
 

@@ -47,13 +47,15 @@ def test_without_a_read_side_owner_every_name_is_the_episodes_own(
     import dataclasses
 
     from podcast_scraper import builtin_read_hooks
+    from podcast_scraper.extensions import use_extensions
 
     monkeypatch.setattr(
         builtin_read_hooks,
         "BUILTIN",
         dataclasses.replace(builtin_read_hooks.BUILTIN, person_display_builder=None),
     )
-    assert D._current_builder() is D.plain_display
+    with use_extensions([]):
+        assert D._current_builder() is D.plain_display
 
 
 def test_an_extensions_read_side_owner_answers(
