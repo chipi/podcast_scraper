@@ -16,7 +16,7 @@ import hashlib
 import json
 from collections import Counter
 from dataclasses import asdict, dataclass, field, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Iterable, Iterator, Mapping, Optional, Sequence, TypeVar
 
 from sqlalchemy import (
@@ -221,6 +221,27 @@ def _joined(
     return replace(release, links=tuple(kept)), left
 
 
+def _out_of_time(
+    held: Mapping[str, tuple[Any, ...]],
+    dropped: Iterable[str],
+    spec: DatasetSpec,
+    now: datetime,
+    registry: Registry,
+) -> set[str]:
+    """Of the events that dropped out of a file of the latest, those older than the source keeps.
+    What an event struck, a country or a product, is no event and stays."""
+    if spec.keep_days is None:
+        return set()
+    oldest = (now - timedelta(days=spec.keep_days)).date().isoformat()
+    out = set()
+    for key in dropped:
+        kind, _label, _retired, props = held[key]
+        last = str(props.get("seen_until") or props.get("known_on") or "")
+        if kind in registry.things and registry.things[kind].event and last and last < oldest:
+            out.add(key)
+    return out
+
+
 def _check_props(key: str, props: Mapping[str, Any]) -> None:
     size = len(json.dumps(dict(props), ensure_ascii=False).encode())
     if size > MAX_PROPS_BYTES:
@@ -384,10 +405,15 @@ def load_release(
     new_things = {t.key: t for t in release.things}
     new_links = {k.key: k for k in release.links}
     # A file that holds only the latest says nothing of what is no longer in it.
-    gone_things = set() if spec.keeps else held_things.keys() - new_things.keys()
-    gone_links = set() if spec.keeps else held_links.keys() - new_links.keys()
-    _guard("things", len(held_things), len(gone_things), allow_loss)
-    _guard("links", len(held_links), len(gone_links), allow_loss)
+    gone_things = held_things.keys() - new_things.keys()
+    gone_links = held_links.keys() - new_links.keys()
+    if spec.keeps:
+        gone_things = _out_of_time(held_things, gone_things, spec, fetched.retrieved_at, registry)
+        dropped = _entity_ids_of(conn, pk, gone_things)
+        gone_links = {k for k in gone_links if held_links[k][1] in dropped}
+    if not spec.keeps:
+        _guard("things", len(held_things), len(gone_things), allow_loss)
+        _guard("links", len(held_links), len(gone_links), allow_loss)
 
     taken = _of_items(conn, _entity_ids(conn, (t.natural_id for t in release.things)).values())
     if taken:
@@ -435,7 +461,11 @@ def load_release(
     # Asked of what the file says and not of its bytes: a better reader makes other things of the
     # same file, and a feed of the latest gives other bytes for the same things.
     touched = gone_things | changed_things | added_things | gone_links | changed_links | added_links
-    if current is not None and (same or spec.keeps) and not touched:
+    given = _claims(release, id_of)[0]
+    if spec.keeps:
+        held_numbers = {n: who for n, who in held_numbers.items() if n in given}
+    renumbered = given != held_numbers
+    if current is not None and (same or spec.keeps) and not (touched or renumbered):
         return LoadReport(name, current.ordinal, current.version, unchanged=True)
 
     conn.execute(
@@ -477,9 +507,6 @@ def load_release(
     )
     closed = _entity_ids_of(conn, pk, gone_things)
     _set_kinds(conn, sorted({*id_of.values(), *closed}))
-    if spec.keeps:
-        given = {n for t in release.things for n in t.identifiers}
-        held_numbers = {n: who for n, who in held_numbers.items() if n in given}
     _numbers(conn, pk, ordinal, release, id_of, held_numbers, skipped)
 
     link_ids = _upsert_links(
@@ -592,6 +619,17 @@ def _entity_ids_of(conn: Connection, pk: int, keys: set[str]) -> set[int]:
     return out
 
 
+def _claims(release: Release, id_of: Mapping[str, int]) -> tuple[dict[tuple[str, str], int], int]:
+    """Which thing goes by each public number of the release, and how many numbers two of its things
+    claim: such a one is given to neither."""
+    claims: dict[tuple[str, str], set[int]] = {}
+    for thing in release.things:
+        for number in thing.identifiers:
+            claims.setdefault(number, set()).add(id_of[thing.key])
+    clear = {number: next(iter(who)) for number, who in claims.items() if len(who) == 1}
+    return clear, len(claims) - len(clear)
+
+
 def _numbers(
     conn: Connection,
     pk: int,
@@ -601,14 +639,10 @@ def _numbers(
     held: Mapping[tuple[str, str], int],
     skipped: Counter,
 ) -> None:
-    """The public numbers of the release. One that two of its things claim is given to neither."""
-    claims: dict[tuple[str, str], set[int]] = {}
-    for thing in release.things:
-        for number in thing.identifiers:
-            claims.setdefault(number, set()).add(id_of[thing.key])
-    wanted = {number: next(iter(who)) for number, who in claims.items() if len(who) == 1}
-    if len(claims) > len(wanted):
-        skipped["public number two things claim"] += len(claims) - len(wanted)
+    """The public numbers of the release, in place of those held."""
+    wanted, disputed = _claims(release, id_of)
+    if disputed:
+        skipped["public number two things claim"] += disputed
     ri = reference_identifiers
     for scheme, value in sorted(n for n, who in held.items() if wanted.get(n) != who):
         conn.execute(

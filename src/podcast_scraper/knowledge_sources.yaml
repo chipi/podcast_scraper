@@ -144,6 +144,59 @@ sources:
       commercial: "unclear"
       train: "unclear"
     about: An older advisory that CISA's list, which holds the newest only, no longer names.
+  - name: cisa-ics
+    reader: cisa-ics
+    provider: cisa
+    dataset_id: ics-advisories
+    title: CISA advisories on industrial and medical equipment
+    url: https://api.github.com/repos/cisagov/CSAF/git/trees/develop?recursive=1
+    landing_url: https://www.cisa.gov/news-events/ics-advisories
+    licence: TLP:CLEAR
+    licence_url: https://www.cisa.gov/tlp
+    credit: "Source: Cybersecurity and Infrastructure Security Agency (CISA). Likelihood of attack: EPSS, FIRST.org."
+    terms:
+      url: https://www.cisa.gov/news-events/news/traffic-light-protocol-tlp-definitions-and-usage
+      says: "Recipients may share this information without restriction. Information is subject to standard copyright rules."
+      checked_on: 2026-12-30
+      show: "yes"
+      commercial: "unclear"
+    keeps: true
+    matters_days: 365
+    about: Weaknesses in the equipment of plants, grids and hospitals, with how likely each is to be attacked (EPSS).
+  - name: misp-actors
+    reader: misp-actors
+    provider: misp
+    dataset_id: threat-actors
+    title: Threat actors of the MISP galaxy
+    url: https://raw.githubusercontent.com/MISP/misp-galaxy/main/clusters/threat-actor.json
+    landing_url: https://github.com/MISP/misp-galaxy
+    licence: CC0-1.0
+    licence_url: https://github.com/MISP/misp-galaxy/blob/main/LICENSE.md
+    credit: MISP galaxy, by its contributors.
+    terms:
+      url: https://github.com/MISP/misp-galaxy/blob/main/LICENSE.md
+      says: "The MISP galaxy (JSON files) are dual-licensed under:"
+      checked_on: 2026-12-30
+      show: "yes"
+      commercial: "yes"
+    about: Many more groups than ATT&CK has, and the many names each goes by.
+  - name: attack-flow
+    reader: attack-flow
+    provider: ctid
+    dataset_id: attack-flows
+    title: Attacks taken apart step by step
+    url: https://api.github.com/repos/center-for-threat-informed-defense/attack-flow/git/trees/main?recursive=1
+    landing_url: https://center-for-threat-informed-defense.github.io/attack-flow/
+    licence: Apache-2.0
+    licence_url: https://github.com/center-for-threat-informed-defense/attack-flow/blob/main/LICENSE
+    credit: Center for Threat-Informed Defense, MITRE. This project makes use of MITRE ATT&CK®.
+    terms:
+      url: https://github.com/center-for-threat-informed-defense/attack-flow
+      says: "Licensed under the Apache License, Version 2.0"
+      checked_on: 2026-12-30
+      show: "yes"
+      commercial: "yes"
+    about: Some 40 known attacks, each with the techniques it used, in the words of analysts.
   - name: fda-shortages
     reader: fda-shortages
     provider: fda
@@ -162,3 +215,78 @@ sources:
       commercial: "yes"
       train: "yes"
     about: Medicines that are short now, who makes them and why they are short.
+  - name: us-export-rules
+    reader: us-export-rules
+    provider: us-bis
+    dataset_id: export-rules
+    title: Rules on exports from the United States
+    url: https://www.federalregister.gov/api/v1/documents.json?conditions[agencies][]=industry-and-security-bureau&conditions[type][]=RULE&per_page=100&order=newest&fields[]=document_number&fields[]=title&fields[]=abstract&fields[]=publication_date&fields[]=effective_on&fields[]=html_url&fields[]=action
+    landing_url: https://www.federalregister.gov/agencies/industry-and-security-bureau
+    licence: Not stated where it was read
+    credit: "Federal Register, rules of the Bureau of Industry and Security (BIS)."
+    terms:
+      url: https://www.federalregister.gov/reader-aids/policy/legal-status
+      checked_on: 2026-12-30
+      show: "unclear"
+      commercial: "unclear"
+    keeps: true
+    about: Who may be sold what, such as chips. The newest 100 rules; older ones stay once loaded.
+  - name: usgs-earthquakes
+    reader: usgs-earthquakes
+    provider: usgs
+    dataset_id: earthquakes
+    title: Strong and harmful earthquakes
+    url: https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_month.geojson
+    landing_url: https://earthquake.usgs.gov/earthquakes/
+    licence: U.S. Public Domain
+    licence_url: https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits
+    credit: "Credit: U.S. Geological Survey"
+    terms:
+      url: https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits
+      says: "USGS-authored or produced data and information are considered to be in the U.S. Public Domain."
+      checked_on: 2026-12-30
+      show: "yes"
+      commercial: "unclear"
+    keeps: true
+    keep_days: 1095
+    matters_days: 90
+    about: Magnitude 6 and more, or with damage expected, of the last 30 days. A handful a month.
+  - name: gdacs
+    reader: gdacs
+    provider: gdacs
+    dataset_id: disasters
+    title: Disasters worldwide, rated orange or red
+    url: https://www.gdacs.org/xml/rss.xml
+    landing_url: https://www.gdacs.org/
+    licence: Not stated for its data
+    licence_url: https://www.gdacs.org/About/termofuse.aspx
+    credit: Global Disaster Alert and Coordination System (GDACS), United Nations and European Commission.
+    terms:
+      url: https://www.gdacs.org/About/termofuse.aspx
+      checked_on: 2026-12-30
+      show: "unclear"
+      commercial: "unclear"
+    keeps: true
+    keep_days: 1095
+    matters_days: 90
+    about: Floods, droughts, storms, fires, eruptions and earthquakes that can do harm, with their countries.
+  - name: nhc-storms
+    reader: nhc-storms
+    provider: noaa
+    dataset_id: tropical-storms
+    title: Active tropical storms near the Americas
+    url: https://www.nhc.noaa.gov/CurrentStorms.json
+    landing_url: https://www.nhc.noaa.gov/
+    licence: Public domain
+    licence_url: https://www.weather.gov/disclaimer
+    credit: NOAA, National Hurricane Center.
+    terms:
+      url: https://www.weather.gov/disclaimer
+      says: "are in the public domain, unless specifically noted otherwise, and may be used without charge for any lawful purpose"
+      checked_on: 2026-12-30
+      show: "yes"
+      commercial: "unclear"
+    keeps: true
+    keep_days: 1095
+    matters_days: 30
+    about: Hurricanes and storms as they are now. Empty out of season, from December to May.

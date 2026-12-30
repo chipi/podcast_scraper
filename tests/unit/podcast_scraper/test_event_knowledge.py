@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from podcast_scraper import event_knowledge as ek
+from podcast_scraper.countries import named_in
 from podcast_scraper.knowledge_data import DatasetSpec, UnreadableDataset
 
 pytestmark = pytest.mark.unit
@@ -84,3 +85,125 @@ def test_all_pages_are_read_and_the_time_of_the_answer_is_left_out() -> None:
 def test_what_is_not_the_whole_list_is_refused(raw: bytes) -> None:
     with pytest.raises(UnreadableDataset):
         ek.read_fda(raw)
+
+
+def _links(release: Any) -> dict[str, list[str]]:
+    names = {t.key: t.label for t in release.things}
+    out: dict[str, list[str]] = {t.key: [] for t in release.things if t.kind.startswith("event.")}
+    for link in release.links:
+        out[link.from_key].append(names[link.to_key])
+    return out
+
+
+def _quake(key: str, mag: float, place: str, alert: str | None = None, **over: Any) -> Any:
+    properties = {
+        "mag": mag,
+        "place": place,
+        "alert": alert,
+        "type": "earthquake",
+        "time": 1_798_000_000_000,
+        "url": "https://q.test",
+        "tsunami": 0,
+        "felt": 3,
+        **over,
+    }
+    return {"id": key, "properties": properties, "geometry": {"coordinates": [1.0, 2.0, 3.0]}}
+
+
+def test_an_earthquake_counts_by_its_size_or_by_the_harm_it_does() -> None:
+    rows = [
+        _quake("big", 6.0, "southern East Pacific Rise"),
+        _quake("harm", 5.4, "75 km ENE of Dingxi, China", "yellow"),
+        _quake("small", 5.9, "Fiji region", "green"),
+        _quake("blast", 6.5, "Nevada", type="nuclear explosion"),
+        _quake("us", 7.0, "10 km S of Homer, Alaska"),
+    ]
+
+    def answer(generated: int, felt: int) -> bytes:
+        rows[0]["properties"]["felt"] = felt
+        doc = {"metadata": {"generated": generated}, "features": rows}
+        return ek.gather_usgs(lambda _url: json.dumps(doc).encode(), SPEC)
+
+    raw = answer(1, 1)
+    assert raw == answer(2, 9)
+    got = ek.read_usgs(raw)
+    assert _links(got) == {"big": [], "harm": ["China"], "us": ["United States"]}
+    harm = next(t for t in got.things if t.key == "harm")
+    assert harm.label == "M 5.4 earthquake, 75 km ENE of Dingxi, China"
+    assert harm.props["known_on"] == "2026-12-23" and "yellow" in harm.props["description"]
+
+
+def _gdacs(level: str, kind: str, country: str, iso3: str, current: str = "true") -> str:
+    day = "Mon, 28 Dec 2026 00:00:00 GMT"
+    fields = {
+        "alertlevel": level,
+        "eventtype": kind,
+        "eventid": "7",
+        "eventname": "",
+        "country": country,
+        "iso3": iso3,
+        "iscurrent": current,
+        "fromdate": "Thu, 21 May 2026 00:00:00 GMT",
+        "todate": day,
+        "severity": "Medium impact",
+    }
+    inside = "".join(f"<gdacs:{k}>{v}</gdacs:{k}>" for k, v in fields.items())
+    return f"<item>{inside}</item>"
+
+
+def test_a_disaster_has_all_its_countries_and_the_days_it_lasts() -> None:
+    raw = _gdacs("Orange", "DR", "Papua New Guinea, , Trinidad &amp; Tobago", "PNG", "false")
+    got = ek.read_gdacs((raw + _gdacs("Green", "WF", "Chad", "TCD")).encode())
+    assert _links(got) == {"DR7": ["Papua New Guinea", "Trinidad and Tobago"]}
+    event = got.things[0]
+    assert event.label == "Drought, Papua New Guinea, Trinidad and Tobago"
+    assert (event.props["known_on"], event.props["ended_on"]) == ("2026-05-21", "2026-12-28")
+    assert dict(got.skipped) == {"event rated green": 1}
+
+
+def test_a_season_without_storms_is_an_answer_and_a_broken_page_is_not() -> None:
+    assert ek.read_nhc(b'{"activeStorms": []}').things == ()
+    storm = {"id": "al012027", "name": "Ana", "lastUpdate": "2027-06-03T09:00:00Z", "intensity": 60}
+    (event,) = ek.read_nhc(json.dumps({"activeStorms": [storm]}).encode()).things
+    assert event.label == "Tropical storm Ana, 2027" and event.props["known_on"] == "2027-06-03"
+    for reader in (ek.read_nhc, ek.read_gdacs, ek.read_bis):
+        with pytest.raises(UnreadableDataset):
+            reader(b"<html>moved</html>")
+
+
+def _rule(number: str, title: str, abstract: str = "", action: str = "Final rule.") -> Any:
+    return {
+        "document_number": number,
+        "title": title,
+        "abstract": abstract,
+        "action": action,
+        "publication_date": "2026-12-15",
+        "effective_on": None,
+        "html_url": "https://f.test",
+    }
+
+
+def test_a_rule_strikes_the_goods_of_its_title_and_the_countries_it_names() -> None:
+    rows = [
+        _rule("1", "Controls on Quantum and Semiconductor Technologies", "Drones are not meant."),
+        _rule("2", "Revisions to the Entity List", "Under China, Taiwan and the United States."),
+        _rule("3", "Controls on Semiconductors; Correction"),
+        _rule("4", "Controls", action="Final rule; stay."),
+    ]
+    got = ek.read_bis(json.dumps({"results": rows}).encode())
+    assert _links(got) == {"1": ["Semiconductors", "Quantum technology"], "2": ["China", "Taiwan"]}
+    assert dict(got.skipped) == {"a correction, a stay or a notice": 2}
+
+
+@pytest.mark.parametrize(
+    "text, codes",
+    [
+        ("Papua New Guinea and Guinea", ["PNG", "GIN"]),
+        ("South Sudan", ["SSD"]),
+        ("the Nigerian market", []),
+        ("Republic of Korea; PRC", ["KOR", "CHN"]),
+        ("C\u00f4te d\u2019Ivoire", ["CIV"]),
+    ],
+)
+def test_a_country_is_named_by_its_whole_name(text: str, codes: list[str]) -> None:
+    assert named_in(text) == codes

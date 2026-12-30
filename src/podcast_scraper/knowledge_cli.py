@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Optional, Sequence
 
 from podcast_scraper.knowledge_data import DatasetSpec, Reader
-from podcast_scraper.knowledge_refresh import fetched, known, MAX_BYTES
+from podcast_scraper.knowledge_refresh import dated, fetched, known, MAX_BYTES
 
 
 def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
@@ -134,7 +134,7 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
                 report = store.load_release(
                     conn,
                     spec,
-                    reader.read(raw),
+                    dated(reader.read(raw), spec),
                     store.Fetched(raw, spec.url, datetime.now(timezone.utc)),
                     registry(),
                     allow_loss=args.allow_loss,

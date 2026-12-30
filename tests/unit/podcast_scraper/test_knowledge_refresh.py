@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -140,6 +141,20 @@ def test_agreed_sources_are_shown_as_they_come_in_and_a_no_stands(
     with engine.connect() as conn:
         shown = conn.execute(select(datasets.c.dataset_id, datasets.c.show)).all()
         assert {tuple(r) for r in shown} == {("a", "no"), ("b", "yes")}
+
+
+def test_an_event_matters_for_as_long_as_its_source_says() -> None:
+    spec = replace(_spec("a"), matters_days=10)
+    seen = {"known_on": "2026-01-01", "seen_until": "2026-01-05"}
+    event, month, land = (
+        Thing("e", "t", "event.disaster", "E", seen),
+        Thing("m", "t", "event.disaster", "M", {"known_on": "2026-01"}),
+        Thing("l", "t", "country", "L", {"known_on": "2026-01-01"}),
+    )
+    release = Release("v", None, (event, month, land), ())
+    got = kr.dated(release, spec).things
+    assert got[0].props["matters_until"] == "2026-01-15" and got[1:] == (month, land)
+    assert kr.dated(release, _spec("a")) is release
 
 
 def test_a_publishers_page_that_fails_does_not_stop_the_rest(

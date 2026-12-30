@@ -35,6 +35,11 @@ const look = (label: string, background: string, border: string, icon?: string):
 
 export const KIND_LOOKS: Readonly<Record<string, KindLook>> = Object.freeze({
   product: look('Product', '#2f7d8c', '#1b4e58'),
+  company: look('Company', '#5b6f2a', '#3a471a'),
+  country: look('Country', '#3f6fa8', '#26456a'),
+  'event.disaster': look('Disaster', '#a8452a', '#6c2a18'),
+  'event.shortage': look('Shortage', '#94591c', '#5e3810'),
+  'event.rule': look('Trade rule', '#73539c', '#483364'),
   'security.technique': look('Technique', '#a8601f', '#6e3c0f', attackPattern),
   'security.tactic': look('Tactic', '#7a4b1e', '#4d2d0f'),
   'security.malware': look('Malware', '#a83a3a', '#6e2020', malware),

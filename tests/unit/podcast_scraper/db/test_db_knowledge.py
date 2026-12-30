@@ -141,12 +141,53 @@ def test_a_better_reader_makes_a_new_release_of_the_same_file(conn: Connection) 
     assert (report.unchanged, report.ordinal) == (False, 2)
     assert (report.things["changed"], report.links["added"]) == (1, 1)
     assert _load(conn, better, raw="the file").unchanged
+    numbered = replace(better, things=(replace(better.things[0], identifiers=(("cve", "C"),)), B))
+    assert not _load(conn, numbered, raw="the file").unchanged
+    assert _load(conn, numbered, raw="the file").unchanged
+
+
+def test_a_feed_keeps_an_event_for_as_long_as_it_is_told(conn: Connection) -> None:
+    feed = replace(SPEC, keeps=True, keep_days=30)
+    old, new = (
+        _thing(k, kind="event.disaster", props={"known_on": day})
+        for k, day in (("old", "2025-12-01"), ("new", "2026-01-20"))
+    )
+    land = _thing("land", kind="country")
+    hit = [Link(key=e, type="event.hit", from_key=e, to_key="land") for e in ("old", "new")]
+    _load(conn, _release([old, new, land], hit), spec=feed)
+    report = _load(conn, _release([B], day=2), spec=feed)
+    assert (report.things["gone"], report.links["gone"]) == (1, 1)
+    now = select(reference_things.c.external_key).where(reference_things.c.until_ordinal.is_(None))
+    assert set(conn.execute(now).scalars()) == {"new", "land", "b"} and _links_now(conn) == {"new"}
+
+
+def test_a_number_that_two_claim_is_no_change_the_next_day(conn: Connection) -> None:
+    both = [_thing(k, identifiers=(("cve", "CVE-1"),)) for k in ("a", "b")]
+    assert _load(conn, _release(both)).skipped == {"public number two things claim": 1}
+    assert _load(conn, _release(both)).unchanged
 
 
 def test_other_bytes_with_the_same_things_write_nothing_for_a_feed(conn: Connection) -> None:
     feed = replace(SPEC, keeps=True)
     _load(conn, _release([A, B]), raw="at nine", spec=feed)
     assert _load(conn, _release([B]), raw="at ten", spec=feed).unchanged
+
+
+def test_things_of_two_datasets_with_one_name_are_joined_as_a_hint(conn: Connection) -> None:
+    rule = _thing("semi", "Semiconductors", "product", props={"aliases": ["Computer chips"]})
+    _load(conn, _release([rule, _thing("twin", "computer chips", "product")]))
+    _load(conn, _release([_thing("chips", "Computer Chips", "product"), D]), spec=OTHER)
+    _show(conn)
+
+    def joined(key: str) -> set[tuple[str, str]]:
+        got = knowledge.neighbourhood(conn, f"object:test:{key}")
+        assert got is not None
+        return {(e["type"], e["to"]) for e in got["edges"]}
+
+    assert joined("semi") == set()
+    _show(conn, spec=OTHER)
+    assert joined("semi") == {("same_name", "object:test:chips")}
+    assert joined("chips") == {("same_name", f"object:test:{k}") for k in ("semi", "twin")}
 
 
 def test_a_link_reaches_a_thing_of_another_dataset_once_that_is_stored(conn: Connection) -> None:

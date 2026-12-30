@@ -32,6 +32,10 @@ const facts = computed(() =>
         'Seen',
         [text('first_seen').slice(0, 10), text('last_seen').slice(0, 10)].filter(Boolean).join(' to '),
       ],
+      ['Known since', text('known_on')],
+      ['Lasted until', text('ended_on')],
+      ['In force since', text('in_force_on')],
+      ['Updated', text('updated_on')],
       ['Vendor', text('vendor')],
       ['Listed on', text('listed_on')],
       ['Used by ransomware', text('used_by_ransomware')],
@@ -39,6 +43,11 @@ const facts = computed(() =>
       ['Pattern', text('pattern')],
       ['Platforms', list('platforms')],
       ['Also called', list('aliases')],
+      ['Said to be from', text('said_to_be_from')],
+      ['Targets', list('targets')],
+      ['Used in', list('used_in')],
+      ['Advisory', text('advisory')],
+      ['Likely to be attacked', text('likely_to_be_attacked')],
     ] as [string, string][]
   ).filter(([, value]) => value),
 )

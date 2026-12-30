@@ -153,6 +153,17 @@ def test_a_persons_word_settles_an_unclear_name_and_can_be_taken_back(world: Con
     assert sorted(tuple(r) for r in rows) == [("different", "bob"), ("same", "ann")]
 
 
+def test_an_event_that_is_over_is_listed_only_when_asked_for(world: Connection) -> None:
+    past = _thing("w3", "Fault w3", "security.weakness", props={"matters_until": "2020-01-01"})
+    orion = _product("orion", "Sun", "Orion")
+    more = replace(SPEC, dataset_id="more")
+    _load(world, _release([past, orion], [_link("w3", "security.weakness_in", "orion")]), spec=more)
+    _show(world, spec=more)
+    assert "Fault w3" not in {a["label"] for a in exposure.attacks(world, **ADMIN)["attacks"]}
+    every = exposure.attacks(world, over=True, **ADMIN)["attacks"]
+    assert "Fault w3" in {a["label"] for a in every}
+
+
 def test_what_a_decision_refuses(world: Connection) -> None:
     for name, target, kind in (("a", "maker:b", "x"), ("a", "b", "same"), (" ", "maker:b", "same")):
         with pytest.raises(ValueError):
@@ -197,6 +208,14 @@ def test_what_a_name_in_a_text_leads_to(named: str, product: str, level: Any) ->
     struck = exposure.Struck(1, product, "microsoft", frozenset({f"microsoft {product}".lower()}))
     got = [(found, sure) for _need, found, sure, _target in index.at_risk(struck)]
     assert got == ([] if level is None else [level])
+
+
+def test_a_country_is_not_the_company_named_after_it() -> None:
+    index = exposure.Index()
+    for name in ("Taiwan", "Taiwan Semiconductor"):
+        index.add(exposure.Need(name, None, name, None, ()))
+    land = exposure.Struck(1, "Taiwan", "", frozenset({"taiwan"}), whole=True)
+    assert [n.who for n, _l, _s, _t in index.at_risk(land)] == ["Taiwan"]
 
 
 @pytest.mark.parametrize(

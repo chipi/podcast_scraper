@@ -1,0 +1,125 @@
+"""The readers of published security data that are not STIX: MISP's actors, CISA's industrial
+advisories and the attack flows, each from a few rows in the publisher's form."""
+
+from __future__ import annotations
+
+import gzip
+import json
+from typing import Any
+
+import pytest
+
+from podcast_scraper import security_knowledge as sk
+from podcast_scraper.knowledge_data import DatasetSpec, UnreadableDataset
+
+pytestmark = pytest.mark.unit
+
+SPEC = DatasetSpec("x", "d", "D", "https://x.test/tree", "", "L", "", "C")
+
+
+def test_an_actor_has_its_other_names_and_its_likeness_to_a_group_of_attack() -> None:
+    related = [{"dest-uuid": "u-2", "type": "similar"}, {"dest-uuid": "u-3", "type": "uses"}]
+    meta = {
+        "synonyms": ["Two", "One", "G0006"],
+        "refs": ["not a link", "https://a.test"],
+        "country": "CN",
+    }
+    rows = [
+        {"uuid": "u-1", "value": "One", "description": "d", "meta": meta, "related": related},
+        {"uuid": "u-9", "value": " "},
+    ]
+    got = sk.read_misp_actors(json.dumps({"version": 7, "values": rows}).encode())
+    (actor,) = got.things
+    assert actor.identifiers == (("mitre-attack", "G0006"),)
+    assert actor.props["aliases"] == ["G0006", "Two"] and actor.props["url"] == "https://a.test"
+    (link,) = got.links
+    assert (link.type, link.to_key) == (
+        "security.related_to",
+        "id:object:stix:intrusion-set--u-2",
+    )
+    assert dict(got.skipped) == {"actor without a name": 1} and got.version == "7"
+
+
+def _advisory(number: str, cve: str, day: str = "2026-12-17") -> dict[str, Any]:
+    version = {"category": "product_version", "name": "<3", "product": {"product_id": "P1"}}
+    product = {"category": "product_name", "name": "PLC One", "branches": [version]}
+    return {
+        "document": {
+            "title": "Acme PLC One",
+            "tracking": {
+                "id": number,
+                "initial_release_date": f"{day}T00:00:00Z",
+                "current_release_date": f"{day}T00:00:00Z",
+            },
+        },
+        "product_tree": {
+            "branches": [{"category": "vendor", "name": "Acme", "branches": [product]}]
+        },
+        "vulnerabilities": [
+            {
+                "cve": cve,
+                "cwe": {"name": "Missing Authentication"},
+                "notes": [{"text": "It is open."}],
+                "product_status": {"known_affected": ["P1", "P9"]},
+                "remediations": [{"details": "Update it."}],
+            },
+            {"cve": None, "product_status": {"known_affected": ["P1"]}},
+        ],
+    }
+
+
+def test_the_newest_advisories_are_read_with_how_likely_an_attack_is() -> None:
+    where = "csaf_files/OT/white/20"
+    files = {
+        f"{where}18/icsma-18-001-01.json": _advisory("ICSMA-18-001-01", "CVE-2018-0001"),
+        f"{where}26/icsa-26-351-09.json": _advisory("ICSA-26-351-09", "CVE-2026-1000"),
+    }
+    paths = [*files, "csaf_files/IT/white/2026/va-26-1.json", f"{where}26/icsa-26-351-09.json.asc"]
+    scores = "#v\ncve,epss,percentile\nCVE-2026-1000,0.12,0.9\nCVE-1-1,0.9,0.9\n"
+
+    def fetch(url: str) -> bytes:
+        if url == SPEC.url:
+            return json.dumps({"tree": [{"path": p} for p in paths], "truncated": False}).encode()
+        if url == sk._EPSS:
+            return gzip.compress(scores.encode())
+        return json.dumps(files[url.removeprefix(sk._ICS_RAW)]).encode()
+
+    got = sk.read_ics(sk.gather_ics(fetch, SPEC))
+    fault = next(t for t in got.things if t.key == "CVE-2026-1000")
+    assert fault.label == "Acme PLC One: Missing Authentication (CVE-2026-1000)"
+    assert fault.props["likely_to_be_attacked"] == "raised"
+    assert fault.props["action"] == "Update it." and fault.identifiers == (("cve", fault.key),)
+    product = next(t for t in got.things if t.kind == "product")
+    assert (product.label, product.props["vendor"]) == ("Acme PLC One", "Acme")
+    assert len(got.links) == 2 and dict(got.skipped) == {"weakness with no number or product": 2}
+
+
+def test_a_list_that_is_cut_off_is_refused() -> None:
+    cut = json.dumps({"tree": [], "truncated": True}).encode()
+    with pytest.raises(UnreadableDataset, match="not whole"):
+        sk.gather_ics(lambda _url: cut, SPEC)
+
+
+@pytest.mark.parametrize("made", ["2026-01-02T03:04:05Z", {"time": "2026-01-02T03:04:05Z"}])
+def test_a_flow_is_an_attack_with_its_steps_and_techniques(made: Any) -> None:
+    about = [["name", "Big Heist"], ["created", made], ["external_references", []]]
+    step = [["name", "Send mail"], ["ttp", [["tactic", "TA0001"], ["technique", "T1566.001"]]]]
+    flow = [
+        {"id": "flow", "properties": about},
+        {"id": "action", "properties": step},
+        {"id": "action", "properties": step},
+    ]
+    tree = [{"id": "flow", "properties": [["name", "How to"], ["scope", "attack-tree"]]}]
+    raw = json.dumps({"corpus/Big Heist.afb": flow, "corpus/Tree.afb": tree}).encode()
+    got = sk.read_flows(raw)
+    (attack,) = got.things
+    assert attack.label == "Big Heist (flow)" and attack.props["steps"] == ["Send mail"] * 2
+    assert [k.to_key for k in got.links] == ["number:mitre-attack:T1566.001"]
+    assert got.version == "2026-01-02" and sum(got.skipped.values()) == 1
+
+
+@pytest.mark.parametrize("reader", [sk.read_misp_actors, sk.read_ics, sk.read_flows])
+def test_what_is_something_else_is_refused(reader: Any) -> None:
+    for raw in (b"<html>", b"[]", b"{}"):
+        with pytest.raises(UnreadableDataset):
+            reader(raw)

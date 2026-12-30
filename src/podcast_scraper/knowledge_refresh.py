@@ -21,14 +21,14 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Mapping, Optional
 
 from sqlalchemy import select
 from sqlalchemy.engine import Connection, Engine
 
 from podcast_scraper.extensions import DataJob, JobRun
-from podcast_scraper.knowledge_data import DatasetSpec, Reader, UnreadableDataset
+from podcast_scraper.knowledge_data import DatasetSpec, Reader, Release, UnreadableDataset
 
 logger = logging.getLogger(__name__)
 
@@ -123,6 +123,24 @@ def _wanted(fetching: Fetch, report: RefreshReport) -> dict[str, tuple[Reader, D
     return out
 
 
+def dated(release: Release, spec: DatasetSpec) -> Release:
+    """The release with the day until which each of its events is one to look at, for a source that
+    says for how long its events matter."""
+    if spec.matters_days is None:
+        return release
+    from podcast_scraper.knowledge_types import registry
+
+    kinds = {name for name, kind in registry().things.items() if kind.event}
+    things = []
+    for thing in release.things:
+        last = str(thing.props.get("seen_until") or thing.props.get("known_on") or "")
+        if thing.kind in kinds and len(last) == 10:
+            until = date.fromisoformat(last) + timedelta(days=spec.matters_days)
+            thing = replace(thing, props={**thing.props, "matters_until": until.isoformat()})
+        things.append(thing)
+    return replace(release, things=tuple(things))
+
+
 def _show_agreed(conn: Connection, spec: DatasetSpec, basis: str) -> bool:
     """Show a dataset that nobody has decided on yet. Whether it did."""
     from podcast_scraper.db import knowledge_store as store
@@ -160,7 +178,7 @@ def refresh(
     for name, (reader, spec) in _wanted(fetching, report).items():
         try:
             raw = fetched(reader, spec, fetching)
-            release = reader.read(raw)
+            release = dated(reader.read(raw), spec)
             file = store.Fetched(raw, spec.url, datetime.now(timezone.utc))
             with engine.begin() as conn:
                 done = store.load_release(conn, spec, release, file, types)

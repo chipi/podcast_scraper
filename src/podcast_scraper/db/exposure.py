@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Any, Iterable, Optional
 
 from sqlalchemy import and_, func, insert, select, update
@@ -100,6 +101,8 @@ class Struck:
     names: frozenset[str]
     makers: frozenset[int] = frozenset()
     kinds: frozenset[int] = frozenset()
+    #: A country: a name that only holds it ("Taiwan Semiconductor") is something else.
+    whole: bool = False
 
 
 @dataclass(frozen=True)
@@ -163,7 +166,8 @@ class Index:
             take(need, "product", True, thing)
         for name in struck.names:
             for need in self.by_words.get(name, ()):
-                take(need, "product", need.key == name, thing)
+                if need.key == name or not struck.whole:
+                    take(need, "product", need.key == name, thing)
         for made in struck.makers:
             for need in self.by_thing.get(made, ()):
                 take(need, "maker", True, maker)
@@ -263,7 +267,13 @@ def _struck(conn: Connection, ids: Iterable[int]) -> dict[int, Struck]:
         # A one-word name that is the maker's too ("Drupal", by Drupal) says no more than the maker.
         names.discard(maker)
         out[pk] = Struck(
-            pk, row.label, maker, frozenset(names), frozenset(makers[pk]), frozenset(kinds[pk])
+            pk,
+            row.label,
+            maker,
+            frozenset(names),
+            frozenset(makers[pk]),
+            frozenset(kinds[pk]),
+            whole=row.kind == "country",
         )
     return out
 
@@ -285,12 +295,14 @@ def attacks(
     viewer: Viewer,
     q: str = "",
     touching: bool = True,
+    over: bool = False,
     limit: int = 50,
     offset: int = 0,
 ) -> dict[str, Any]:
     """Attacks and exploited weaknesses, the latest first, with how many named what it struck
     (``at_risk``), only its maker or kind (``maybe``), or something that may be it (``unclear``).
-    With ``touching``, only those that somebody's own words lead to."""
+    With ``touching``, only those that somebody's own words lead to; those that no longer matter, by
+    what their source says, only with ``over``."""
     hits: dict[int, list[Any]] = defaultdict(list)
     events = _events()
     for r in _current(conn, _strikes()):
@@ -300,10 +312,14 @@ def attacks(
     index = _index(conn, viewer)
     risk = {pk: index.at_risk(s) for pk, s in struck.items()}
     wanted = " ".join(q.lower().split())
+    today = datetime.now(timezone.utc).date().isoformat()
     out = []
     for pk, rows in hits.items():
         attack = known.get(pk)
         if attack is None or attack.kind not in events:
+            continue
+        until = str(attack.props.get("matters_until") or "")
+        if until and until < today and not over:
             continue
         on = [struck[int(r.to_id)] for r in rows if int(r.to_id) in struck]
         # Each once, by the surest of what they said: 0 the thing, 1 its maker or kind, 2 unclear.

@@ -8,7 +8,7 @@ there, for any viewer. Only the current release is read.
 from __future__ import annotations
 
 import re
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from sqlalchemy import and_, case, func, literal, or_, select, union_all
 from sqlalchemy.engine import Connection
@@ -35,6 +35,9 @@ MAX_SAME = 25
 MAX_FOUND = 50
 #: The derived link between two things that go by one public number. Never stored.
 SAME_NUMBER = "same_number"
+#: The derived link between two things of different datasets that go by one name: a hint, and no
+#: word on whether they are one. Never stored.
+SAME_NAME = "same_name"
 
 
 def _shown(d: Any) -> ColumnElement[bool]:
@@ -111,9 +114,12 @@ def find(
         .join(of, of.c.dataset_pk == n.c.dataset_pk)
         .where(_shown(of), n.c.until_ordinal.is_(None), func.lower(n.c.value) == text.lower())
     )
-    alias = t.c.props["aliases"].op("@>")(func.jsonb_build_array(text))
+    called = _called(lambda name: name == text.lower())
     rank = case(
-        (t.c.entity_id.in_(numbered), 0), (func.lower(t.c.label) == text.lower(), 1), else_=2
+        (t.c.entity_id.in_(numbered), 0),
+        (func.lower(t.c.label) == text.lower(), 1),
+        (called, 2),
+        else_=3,
     )
     statement = (
         select(e.c.natural_id, t.c.kind, t.c.label, t.c.retired, t.c.props, d.c.title)
@@ -123,7 +129,7 @@ def find(
         .where(
             _shown(d),
             t.c.until_ordinal.is_(None),
-            or_(t.c.entity_id.in_(numbered), func.lower(t.c.label).like(_like(text)), alias),
+            or_(t.c.entity_id.in_(numbered), func.lower(t.c.label).like(_like(text)), called),
         )
         .order_by(t.c.retired, rank, func.length(t.c.label), t.c.label, d.c.dataset_pk)
     )
@@ -343,7 +349,8 @@ def neighbourhood(
         if hit.total > per_group:
             left[(hit.type, hit.way, hit.kind)] = int(hit.total) - per_group
     same = _same_number(conn, int(seed))
-    nodes = _statements(conn, [int(seed), *(int(h.other) for h in hits), *same])
+    alike = _same_name(conn, int(seed)) - same.keys() - {int(h.other) for h in hits}
+    nodes = _statements(conn, [int(seed), *(int(h.other) for h in hits), *same, *sorted(alike)])
     said = _link_statements(conn, [int(h.link_id) for h in hits])
     edges = []
     for hit in hits:
@@ -369,6 +376,16 @@ def neighbourhood(
                     "sources": [],
                 }
             )
+    for twin in sorted(alike & nodes.keys()):
+        edges.append(
+            {
+                "type": SAME_NAME,
+                "from": nodes[int(seed)]["id"],
+                "to": nodes[twin]["id"],
+                "props": {},
+                "sources": [],
+            }
+        )
     return {
         "id": natural_id,
         "nodes": list(nodes.values()),
@@ -378,6 +395,47 @@ def neighbourhood(
             for (type_, way, kind), n in sorted(left.items())
         ],
     }
+
+
+def _same_name(conn: Connection, seed: int) -> set[int]:
+    """The things of other shown datasets whose name, or another name they go by, is one of this
+    thing's names."""
+    t, d = reference_things, datasets
+    rows = conn.execute(
+        select(t.c.dataset_pk, t.c.label, t.c.props["aliases"].label("aliases"))
+        .join(d, d.c.dataset_pk == t.c.dataset_pk)
+        .where(t.c.entity_id == seed, t.c.until_ordinal.is_(None), _shown(d))
+    ).all()
+    names = {str(r.label).casefold() for r in rows}
+    names |= {str(a).casefold() for r in rows if isinstance(r.aliases, list) for a in r.aliases}
+    names = {n for n in names if len(n) > 2}
+    if not names:
+        return set()
+    wanted = sorted(names)
+    found = conn.execute(
+        select(t.c.entity_id)
+        .distinct()
+        .join(d, d.c.dataset_pk == t.c.dataset_pk)
+        .where(
+            _shown(d),
+            t.c.until_ordinal.is_(None),
+            t.c.entity_id != seed,
+            t.c.dataset_pk.not_in([r.dataset_pk for r in rows]),
+            or_(func.lower(t.c.label).in_(wanted), _called(lambda name: name.in_(wanted))),
+        )
+        .order_by(t.c.entity_id)
+        .limit(MAX_SAME)
+    )
+    return {int(i) for i in found.scalars()}
+
+
+def _called(is_named: Callable[[Any], ColumnElement[bool]]) -> ColumnElement[bool]:
+    """Whether another name of the thing, in lower case, is one that is asked for."""
+    aliases = reference_things.c.props["aliases"]
+    other = func.jsonb_array_elements_text(
+        case((func.jsonb_typeof(aliases) == "array", aliases), else_=func.jsonb_build_array())
+    ).table_valued("name")
+    return select(literal(1)).select_from(other).where(is_named(func.lower(other.c.name))).exists()
 
 
 def _same_number(conn: Connection, seed: int) -> dict[int, str]:

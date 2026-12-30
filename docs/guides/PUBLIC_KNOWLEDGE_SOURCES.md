@@ -27,7 +27,14 @@ words, and when somebody last read them.
 | `cisa-kev` | weaknesses in use, each with its product | weaknesses |
 | `cisa-advisories` | every advisory on CISA's list that has a STIX file | |
 | `cisa-aa23-353a` | one older advisory | |
+| `cisa-ics` | weaknesses in the equipment of plants, grids and hospitals, with how likely each is to be attacked (EPSS) | weaknesses |
+| `misp-actors` | 1,145 threat groups, with the many names each goes by | |
+| `attack-flow` | 40 known attacks, taken apart step by step | attacks |
 | `fda-shortages` | medicines that are short, with their makers and reasons | shortages |
+| `us-export-rules` | rules of the United States on what may be sold to whom, such as chips | trade rules |
+| `usgs-earthquakes` | earthquakes of magnitude 6 and more, or with damage expected | disasters |
+| `gdacs` | floods, droughts, storms, fires and eruptions rated orange or red | disasters |
+| `nhc-storms` | active tropical storms near the Americas; empty out of season | disasters |
 
 ## Keep them up to date
 
@@ -45,7 +52,7 @@ A worker whose schedule does not name the job does not have it. What a run does:
 
 - What says the same writes nothing. A changed file, or a better reader, makes a new release.
 - What is gone from a file is closed, not deleted. A source with `keeps: true` holds only the latest, and what drops out
-  of it stays.
+  of it stays, for `keep_days` when given. After `matters_days` an event is no longer shown first.
 - A file that is older or much smaller than the one held is refused, and the one held stays.
 - One source that fails does not stop the others. The run then ends as failed and names it.
 - A new source is hidden until somebody agrees: for all of them by `PODCAST_KNOWLEDGE_SHOW`, for your own by
@@ -107,12 +114,28 @@ Keys are named as `${VARIABLE}` and read from the environment. A file that holds
 
 **By reading:** the numbers do not say whether it is true or useful.
 
-1. Read ten things and their links against the publisher's own page.
+1. Read ten things and their links against the publisher's own page. This is where a reader that takes the wrong rows
+   shows: numbers of a list of old medical devices looked as good as those of the newest plant equipment.
 2. **Read every event that somebody's words lead to.** This is where false alarms show: "sterile water" was short, and a
    podcast had said "water".
 3. Ask what a person would do with it, and what is missing for that.
 
-**The first one, FDA's shortages, 2026-12-30:** 1,112 packages made 70 shortages, 70 medicines and 88 makers with 350
+**In Studio:** every kind of thing it brings, in the search, the details and the graph (the skill
+`add-knowledge-source` has a script for it).
+
+### What the default sources showed, 2026-12-30
+
+| Source | In numbers | By reading |
+| --- | --- | --- |
+| `us-export-rules` | 86 rules, 45 countries, 6 goods, 204 links; 14 corrections and notices left out | 21 rules name no country or goods, such as those on tariffs. The rules on chips lead to Ford, General Motors, NETGEAR and Visteon by their own words |
+| `usgs-earthquakes` | 6 of 462 | One in the open sea has no country, rightly. A country is too coarse: nobody is near "Japan" |
+| `gdacs` | 5 of 129, 39 countries | Four are droughts over whole regions |
+| `nhc-storms` | none | Out of season; it was not seen with a storm yet |
+| `cisa-ics` | 1,209 weaknesses, 717 products, from the newest 150 advisories | No company report we have names such equipment. 11 weaknesses are on CISA's exploited list too |
+| `misp-actors` | 1,145 groups; 75 meet ATT&CK by number and 94 links by its editors' word | 1,070 have no link: they are there to be found by name |
+| `attack-flow` | 40 attacks, 602 links to techniques; 55 more name a number that is not among the current ones | It names what was done and not what was struck, so it leads to nobody |
+
+**FDA's shortages, the first one:** 1,112 packages made 70 shortages, 70 medicines and 88 makers with 350
 links; nothing was left out. One maker, Fresenius Kabi, is in 31 of the 70. The two events that somebody's words led to
 were both false, by the word "water", and are gone. None of 59 company reports names a medicine that is short, so it
 stands alone until reports of hospitals or drug makers are read.
@@ -125,5 +148,8 @@ stands alone until reports of hospitals or drug makers are read.
 | A feed that holds only the latest | disasters | done: `keeps` |
 | A better reader on the same file | shortages | done |
 | Terms, as for podcast feeds | all | done: `terms` |
-| How long an event matters, and how long it is kept | disasters | open |
+| How long an event matters, and how long it is kept | disasters | done: `matters_days`, `keep_days` |
+| Two names of one thing ("computer chips", "semiconductors") | trade rules | done, as a hint: "has the same name as" |
 | A place, to say who is near | disasters | open: only countries |
+| What an attack struck, from its text | attack flows, campaigns | open |
+| One event told by two sources (an earthquake of USGS and of GDACS) | disasters | open: it is there twice |

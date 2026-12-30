@@ -7,10 +7,12 @@ because two of its catalogues use them.
 
 from __future__ import annotations
 
+import gzip
 import html
 import json
 import re
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Optional, Sequence
 from urllib.parse import quote
@@ -647,6 +649,225 @@ def cisa_advisories(fetch: Callable[..., bytes], spec: DatasetSpec) -> dict[str,
     return out
 
 
+def read_misp_actors(raw: bytes) -> Release:
+    """The threat actors of the MISP galaxy, with the other names each goes by. One that its editors
+    call similar to a group of ATT&CK is related to it: they do not say that the two are one."""
+    try:
+        doc = json.loads(raw)
+        rows, version = doc["values"], str(doc["version"])
+        things, links = [], []
+        skipped: Counter[str] = Counter()
+        for row in rows:
+            key, label, meta = str(row["uuid"]), _text(row["value"]), row.get("meta") or {}
+            if not label:
+                skipped["actor without a name"] += 1
+                continue
+            refs = [r for r in meta.get("refs") or () if str(r).startswith("http")]
+            props = {
+                "description": _text(row.get("description")),
+                "aliases": sorted({_text(n) for n in meta.get("synonyms") or ()} - {"", label})[
+                    :40
+                ],
+                "url": refs[0] if refs else "",
+                "said_to_be_from": _text(meta.get("country")),
+                "targets": [_text(v) for v in (meta.get("cfr-suspected-victims") or ())][:30],
+            }
+            kept = {k: v for k, v in props.items() if v}
+            # Its number in ATT&CK stands among its other names, and is what joins the two.
+            numbers = tuple(
+                ("mitre-attack", n) for n in kept.get("aliases", ()) if re.fullmatch(r"G\d{4}", n)
+            )
+            things.append(Thing(key, "misp", "security.group", label, kept, numbers))
+            for other in {
+                r["dest-uuid"] for r in row.get("related") or () if r["type"] == "similar"
+            }:
+                links.append(
+                    Link(
+                        key=f"{key}|like|{other}",
+                        type="security.related_to",
+                        from_key=key,
+                        to_key=f"id:object:stix:intrusion-set--{other}",
+                    )
+                )
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise UnreadableDataset(f"not the galaxy's list of threat actors: {exc!r}") from exc
+    if not things:
+        raise UnreadableDataset("the list holds no actor")
+    return Release(version, None, tuple(things), tuple(links), skipped)
+
+
+#: CISA's industrial advisories are thousands of small files; the newest are read, and the source
+#: keeps those that were read before.
+_ICS_NEWEST = 150
+_ICS_FILE = re.compile(r"csaf_files/OT/white/\d{4}/(icsm?a)-(\d{2}-\d{3}-\d{2})\.json")
+_ICS_RAW = "https://raw.githubusercontent.com/cisagov/CSAF/develop/"
+_EPSS = "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"
+
+
+def gather_ics(fetch: Callable[..., bytes], spec: DatasetSpec) -> bytes:
+    """The newest advisories in one document, each weakness with FIRST's estimate of how likely it
+    is to be attacked, in three steps: the number itself moves every day and says no more."""
+    try:
+        tree = json.loads(fetch(spec.url))
+        found = [(m[2], x["path"]) for x in tree["tree"] if (m := _ICS_FILE.fullmatch(x["path"]))]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise UnreadableDataset(f"not CISA's list of advisories: {exc!r}") from exc
+    if tree.get("truncated") or not found:
+        raise UnreadableDataset("CISA's list of advisories is not whole")
+    paths = [path for _number, path in sorted(found)[-_ICS_NEWEST:]]
+    with ThreadPoolExecutor(8) as pool:
+        advisories = [json.loads(raw) for raw in pool.map(lambda p: fetch(_ICS_RAW + p), paths)]
+    wanted = {v.get("cve") for a in advisories for v in a.get("vulnerabilities") or ()}
+    likely = {}
+    for line in gzip.decompress(fetch(_EPSS)).decode("utf-8").splitlines():
+        cve, _, rest = line.partition(",")
+        if cve in wanted:
+            likely[cve] = _likely(float(rest.partition(",")[0]))
+    return json.dumps({"advisories": advisories, "likely": likely}, sort_keys=True).encode()
+
+
+def _likely(chance: float) -> str:
+    """The chance of an attack within 30 days, in words that do not change every day."""
+    return "high" if chance >= 0.5 else "raised" if chance >= 0.1 else "low"
+
+
+def read_ics(raw: bytes) -> Release:
+    """Weaknesses in industrial and medical equipment, each in the products its advisory names."""
+    things: dict[str, Thing] = {}
+    links: dict[str, Link] = {}
+    skipped: Counter[str] = Counter()
+    latest = ""
+    try:
+        doc = json.loads(raw)
+        for advisory in doc["advisories"]:
+            about = advisory["document"]
+            number, day = about["tracking"]["id"], about["tracking"]["initial_release_date"][:10]
+            latest = max(latest, about["tracking"]["current_release_date"][:10])
+            title = _text(about["title"])
+            products = _ics_products(advisory["product_tree"].get("branches") or ())
+            url = f"{_CISA}/news-events/ics-advisories/{number.lower()}"
+            for fault in advisory.get("vulnerabilities") or ():
+                cve = str(fault.get("cve") or "")
+                hit = {
+                    products[p]
+                    for p in (fault.get("product_status") or {}).get("known_affected") or ()
+                    if p in products
+                }
+                if not _CVE.fullmatch(cve) or not hit:
+                    skipped["weakness with no number or product"] += 1
+                    continue
+                kind = _text((fault.get("cwe") or {}).get("name"))
+                fixes = [_text(f.get("details")) for f in fault.get("remediations") or ()]
+                said = [_text(n["text"]) for n in fault.get("notes") or () if n.get("text")]
+                props = {
+                    "description": said[0] if said else "",
+                    "number": cve,
+                    "url": url,
+                    "listed_on": day,
+                    "advisory": f"{number} {title}",
+                    "action": fixes[0] if fixes else "",
+                    "likely_to_be_attacked": doc["likely"].get(cve, ""),
+                }
+                label = f"{title}: {kind or 'weakness'} ({cve})"
+                held = {k: v for k, v in props.items() if v}
+                things.setdefault(
+                    cve, Thing(cve, "cve", "security.weakness", label, held, (("cve", cve),))
+                )
+                for vendor, product in sorted(hit):
+                    key = f"{vendor}|{product}".lower()
+                    name = product if vendor.lower() in product.lower() else f"{vendor} {product}"
+                    names = {"vendor": vendor, "product": product}
+                    things.setdefault(key, Thing(key, "cisa-ics", "product", name, names))
+                    link = f"{cve}|in|{key}"
+                    links[link] = Link(link, "security.weakness_in", cve, key)
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise UnreadableDataset(f"not CISA's industrial advisories: {exc!r}") from exc
+    if not things:
+        raise UnreadableDataset("the advisories hold no weakness")
+    return Release(latest, _time(latest), tuple(things.values()), tuple(links.values()), skipped)
+
+
+def _ics_products(branches: Any, vendor: str = "", product: str = "") -> dict[str, tuple[str, str]]:
+    """``product id -> (vendor, product)``: the tree goes from the vendor over the product to its
+    versions."""
+    out: dict[str, tuple[str, str]] = {}
+    for branch in branches:
+        kind, name = branch.get("category"), _text(branch.get("name"))
+        v = name if kind == "vendor" else vendor
+        p = name if kind == "product_name" else product
+        if "product" in branch and v and p:
+            out[branch["product"]["product_id"]] = (v, p)
+        out |= _ics_products(branch.get("branches") or (), v, p)
+    return out
+
+
+_FLOW_RAW = "https://raw.githubusercontent.com/center-for-threat-informed-defense/attack-flow/main/"
+
+
+def gather_flows(fetch: Callable[..., bytes], spec: DatasetSpec) -> bytes:
+    """The corpus of attack flows in one document, by file name. Where nothing stands on the canvas
+    is left out."""
+    try:
+        paths = [x["path"] for x in json.loads(fetch(spec.url))["tree"]]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise UnreadableDataset(f"not the list of attack flows: {exc!r}") from exc
+    paths = sorted(p for p in paths if p.startswith("corpus/") and p.endswith(".afb"))
+    with ThreadPoolExecutor(8) as pool:
+        raws = list(pool.map(lambda p: fetch(_FLOW_RAW + quote(p)), paths))
+    flows = {p: json.loads(raw).get("objects") for p, raw in zip(paths, raws)}
+    return json.dumps(flows, sort_keys=True).encode()
+
+
+def _fields(item: Mapping[str, Any]) -> dict[str, Any]:
+    return {p[0]: p[1] for p in item.get("properties") or () if isinstance(p, list) and len(p) == 2}
+
+
+def _technique(fields: Mapping[str, Any]) -> str:
+    """The technique's number, which the editor writes by itself or within a pair."""
+    found = re.search(r"\bT\d{4}(?:\.\d{3})?\b", json.dumps(fields.get("ttp") or fields))
+    return found[0] if found else ""
+
+
+def read_flows(raw: bytes) -> Release:
+    """Attacks that analysts took apart step by step, each with the techniques of ATT&CK it used."""
+    things: list[Thing] = []
+    links: dict[str, Link] = {}
+    skipped: Counter[str] = Counter()
+    latest = ""
+    try:
+        for path, objects in json.loads(raw).items():
+            flow = next((o for o in objects or () if o.get("id") == "flow"), None)
+            about = _fields(flow) if flow else {}
+            label = _text(about.get("name")) or path.rpartition("/")[2].removesuffix(".afb")
+            steps = [_fields(o) for o in objects or () if o.get("id") == "action"]
+            if flow is None or not steps or about.get("scope") == "attack-tree":
+                skipped["file that is not the flow of an attack"] += 1
+                continue
+            # The editor writes a date as a text, and since its third version as an object.
+            day = re.search(r"\d{4}-\d{2}-\d{2}", json.dumps(about.get("created")))
+            made = day[0] if day else ""
+            latest = max(latest, made)
+            sources = [
+                _fields({"properties": r[1]}) for r in about.get("external_references") or ()
+            ]
+            key = path.rpartition("/")[2].removesuffix(".afb").casefold()
+            props = {
+                "description": _text(about.get("description")),
+                "url": next((str(r["url"]) for r in sources if r.get("url")), ""),
+                "steps": [_text(s.get("name")) for s in steps if s.get("name")][:60],
+            }
+            kept = {k: v for k, v in props.items() if v}
+            things.append(Thing(key, "attack-flow", "security.campaign", f"{label} (flow)", kept))
+            for number in {_technique(s) for s in steps} - {""}:
+                link = f"{key}|uses|{number}"
+                links[link] = Link(link, "security.uses", key, f"number:mitre-attack:{number}")
+    except (ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
+        raise UnreadableDataset(f"not the corpus of attack flows: {exc!r}") from exc
+    if not things:
+        raise UnreadableDataset("the corpus holds no flow")
+    return Release(latest or "undated", None, tuple(things), tuple(links.values()), skipped)
+
+
 #: How many answers of a TAXII collection are asked for at once, and how many pages at most.
 _TAXII_PAGE, _TAXII_PAGES = 1000, 200
 
@@ -699,4 +920,7 @@ dataset_readers: Mapping[str, Reader] = {
     "taxii": Reader(read_stix, gather=gather_taxii),
     "cisa-kev": Reader(read_kev),
     "cisa-advisories": Reader(read_stix, discover=cisa_advisories),
+    "cisa-ics": Reader(read_ics, gather=gather_ics),
+    "misp-actors": Reader(read_misp_actors),
+    "attack-flow": Reader(read_flows, gather=gather_flows),
 }

@@ -42,6 +42,7 @@ def _read(fn: Any) -> dict[str, Any]:
 def list_attacks(
     q: str = Query(default="", max_length=200),
     touching: bool = True,
+    over: bool = False,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0, le=100_000),
     viewer: Viewer = Depends(operator_viewer),
@@ -51,7 +52,7 @@ def list_attacks(
 
     return _read(
         lambda conn: exposure.attacks(
-            conn, viewer=viewer, q=q, touching=touching, limit=limit, offset=offset
+            conn, viewer=viewer, q=q, touching=touching, over=over, limit=limit, offset=offset
         )
     )
 

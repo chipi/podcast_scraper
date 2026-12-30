@@ -58,7 +58,12 @@ const detail = (id: string, over: Partial<Attack> = {}): Attack => ({
   id,
   label: `Attack ${id}`,
   kind: 'security.campaign',
-  props: { description: 'It happened.', action: 'Update it.' },
+  props: {
+    description: 'It happened.',
+    action: 'Update it.',
+    steps: ['First this', 'Then that'],
+    likely_to_be_attacked: 'raised',
+  },
   sources: [],
   known_on: '2020-12',
   struck: [{ label: 'Sun Orion', proof: [] }],
@@ -117,7 +122,7 @@ describe('AttacksView (RFC-151)', () => {
 
   it('says what to do and how it was done', async () => {
     const text = (await open()).get('[data-testid="attack-detail"]').text()
-    for (const part of ['Update it.', 'Train people', 'helps against 3', 'Worm', 'and 2 more'])
+    for (const part of ['First this', 'a month: raised', 'Update it.', 'Train people', 'helps against 3', 'Worm', 'and 2 more'])
       expect(text).toContain(part)
   })
 

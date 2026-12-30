@@ -145,21 +145,25 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
   }
 
   /**
-   * Opens `id`, and then what its proven links lead to, one after the other: from a company to the
-   * maker it names, its product, and the attack on it. Not through `needs` beyond the first thing,
-   * which would bring every other company that needs the same.
+   * Opens `id`, and then what it leads to, one after the other: from a company to the maker it names,
+   * its product, and the attack on it; from an event to what it strikes, and to those who need that
+   * by another name. Along links that carry their proof, that strike, or that join two names. Not
+   * through `needs` beyond the first thing, which would bring every other company that needs the same.
    */
   async function follow(id: string, most = 6): Promise<boolean> {
     if (!(await open(id))) return false
     const seen = new Set([id])
     const next = facts(id).map((f) => f.other.id)
+    const strikes = (e: KnowledgeEdge) => linkTypes.value[e.type]?.strikes === true
+    for (const e of edges.value.values()) if (e.from === id && strikes(e)) next.push(e.to)
     while (next.length && seen.size < most) {
       const at = next.shift() as string
       if (seen.has(at)) continue
       seen.add(at)
       if (!(await open(at, { add: true }))) return false
       for (const e of edges.value.values()) {
-        if (e.type === 'needs' || !proofOf(e.props).length) continue
+        const proven = e.type !== 'needs' && proofOf(e.props).length > 0
+        if (!proven && e.type !== 'same_name') continue
         if (e.from === at) next.push(e.to)
         else if (e.to === at) next.push(e.from)
       }

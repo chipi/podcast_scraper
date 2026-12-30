@@ -66,6 +66,8 @@ export interface KnowledgeKind {
 
 export interface KnowledgeLinkType {
   name: string
+  /** It leads from an event to what the event strikes. */
+  strikes?: boolean
   label: string
   inverse_label: string
   definition: string

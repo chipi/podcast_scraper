@@ -76,6 +76,7 @@ def test_a_key_is_read_from_the_environment_and_told_to_nobody(
     [
         (MINE.replace("${OUR_TOKEN}", "abc"), "a key stands in the file"),
         (MINE.replace("reader: stix", "reader: magic"), "no reader 'magic'"),
+        (MINE.replace("reader: stix", "reader: stix\n    keep_days: 9"), "keeps: true"),
         (MINE.replace("https://", "file:///"), "url"),
         (MINE.replace("name: ours", "name: capec"), "named twice"),
         ("without: [nothing]\n", "no default source is named nothing"),

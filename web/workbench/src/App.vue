@@ -458,7 +458,7 @@ watch(
   },
 )
 
-/** Risks opened a chain in the reference graph: show all of it. Asking the canvas to focus its first
+/** Risks or Search opened something in the reference graph: show all of it. Asking the canvas to focus its first
  * thing would zoom in on that one and leave the rest out of sight. */
 function onRisksGoGraph(id: string): void {
   mainTab.value = 'graph'
@@ -1196,6 +1196,7 @@ watch(
               @go-graph="activateGraphTab(undefined, undefined, 'search')"
               @open-library-episode="onSearchOpenLibraryEpisode"
               @focus-set="onSearchFocusSet"
+              @open-known="onRisksGoGraph"
             />
           </keep-alive>
           <div

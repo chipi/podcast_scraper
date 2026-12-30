@@ -32,7 +32,7 @@ def _read(fn: Any) -> Any:
 @router.get("/knowledge/types")
 def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any]:
     """The registry: what each kind and link type is, and what it is not."""
-    from podcast_scraper.db.knowledge import SAME_NUMBER
+    from podcast_scraper.db.knowledge import SAME_NAME, SAME_NUMBER
     from podcast_scraper.knowledge_types import registry
 
     found = registry()
@@ -54,6 +54,7 @@ def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any
                 "inverse_label": t.inverse_label,
                 "definition": t.definition,
                 "is_not": t.is_not,
+                "strikes": t.strikes,
             }
             for t in found.links.values()
         ]
@@ -64,7 +65,16 @@ def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any
                 "inverse_label": "same number as",
                 "definition": "Two datasets give both the same public number.",
                 "is_not": "A statement of either dataset.",
-            }
+                "strikes": False,
+            },
+            {
+                "name": SAME_NAME,
+                "label": "has the same name as",
+                "inverse_label": "has the same name as",
+                "definition": "Two datasets use one name for both, or give it as another name.",
+                "is_not": "A word that the two are one: look before you take them for it.",
+                "strikes": False,
+            },
         ],
     }
 

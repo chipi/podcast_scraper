@@ -9,6 +9,7 @@
  * SearchPanel is the query-surface source of truth; this component is
  * intentionally a thin wrapper.
  */
+import KnownThings from './KnownThings.vue'
 import SearchPanel from './SearchPanel.vue'
 
 const emit = defineEmits<{
@@ -19,6 +20,8 @@ const emit = defineEmits<{
    * SearchPanel. App.vue is the graph handoff site.
    */
   'focus-set': [ids: string[]]
+  /** A thing of the reference sources is open: show it on the graph. */
+  'open-known': [id: string]
 }>()
 </script>
 
@@ -28,6 +31,7 @@ const emit = defineEmits<{
     data-testid="search-workspace"
     aria-label="Query workspace"
   >
+    <KnownThings @open-known="emit('open-known', $event)" />
     <SearchPanel
       class="min-h-0 min-w-0 flex-1"
       @go-graph="emit('go-graph')"

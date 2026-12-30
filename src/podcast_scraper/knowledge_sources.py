@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, Literal, Optional
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from podcast_scraper.knowledge_data import DatasetSpec, Reader
 
@@ -77,7 +77,11 @@ class Source(BaseModel):
     dataset_id: str = ""
     terms: Optional[Terms] = None
     refresh: bool = True
+    #: ``keeps``: the file holds only the latest, and what drops out of it stays, for ``keep_days``
+    #: when given. ``matters_days``: how long after its last sign an event is still shown first.
     keeps: bool = False
+    keep_days: Optional[int] = Field(default=None, ge=1)
+    matters_days: Optional[int] = Field(default=None, ge=1)
     show: bool = False
     headers: dict[str, str] = Field(default_factory=dict)
     #: Why it is here and what it is good for, for whoever reads the list.
@@ -89,6 +93,12 @@ class Source(BaseModel):
         if any(_SECRET.search(v) for v in value.values()):
             raise ValueError("a key stands in the file: name it as ${VARIABLE} instead")
         return value
+
+    @model_validator(mode="after")
+    def _kept_for(self) -> "Source":
+        if self.keep_days is not None and not self.keeps:
+            raise ValueError("keep_days is for a source with keeps: true")
+        return self
 
     def spec(self) -> DatasetSpec:
         """The dataset this row stands for, with its keys read from the environment."""
@@ -103,6 +113,8 @@ class Source(BaseModel):
             credit_text=self.credit,
             refresh=self.refresh,
             keeps=self.keeps,
+            keep_days=self.keep_days,
+            matters_days=self.matters_days,
             headers={k: _filled(self.name, v) for k, v in self.headers.items()},
             show=self.show,
         )

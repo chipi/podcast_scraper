@@ -148,6 +148,11 @@ function text(key: string): string {
   return typeof v === 'string' ? v : ''
 }
 
+const steps = computed(() => {
+  const v = attack.value?.props.steps
+  return Array.isArray(v) ? v.map(String).slice(0, 25) : []
+})
+
 /** Only an http(s) address is offered as a link: the text comes from a file. */
 function web(url: string): string {
   return /^https?:\/\//i.test(url) ? url : ''
@@ -347,12 +352,22 @@ onMounted(() => {
 
         <section v-if="text('action') || attack.measures.length" aria-labelledby="risk-do">
           <h3 id="risk-do" class="font-semibold text-surface-foreground">What to do</h3>
+          <p v-if="text('likely_to_be_attacked')" class="text-muted">
+            Likely to be attacked within a month: {{ text('likely_to_be_attacked') }}.
+          </p>
           <p v-if="text('action')">{{ text('action') }}</p>
           <ul v-if="attack.measures.length" class="ml-4 list-disc">
             <li v-for="m in attack.measures" :key="m.label">
               {{ m.label }} <span class="text-xs text-muted">(helps against {{ m.against }} of its methods)</span>
             </li>
           </ul>
+        </section>
+
+        <section v-if="steps.length" aria-labelledby="risk-steps" data-testid="attack-steps">
+          <h3 id="risk-steps" class="font-semibold text-surface-foreground">Step by step</h3>
+          <ol class="ml-5 list-decimal">
+            <li v-for="(s, i) in steps" :key="i">{{ s }}</li>
+          </ol>
         </section>
 
         <section v-if="attack.tools.length || attack.ways.length" aria-labelledby="risk-how">

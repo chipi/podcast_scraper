@@ -211,6 +211,31 @@ describe('FactsView (RFC-150 §6)', () => {
 })
 
 describe('following proven links', () => {
+  it('goes from an event to what it strikes and to those who need it by another name', async () => {
+    setActivePinia(createPinia())
+    const link = (from: string, type: string, to: string) => ({ type, from, to, props: {}, sources: [] })
+    const all = [
+      link('rule', 'limits', 'semiconductors'),
+      link('old rule', 'limits', 'semiconductors'),
+      link('semiconductors', 'same_name', 'chips'),
+      link('ford', 'needs', 'chips'),
+    ]
+    const node = (id: string) => ({ id, kind: 'k', label: id, retired: false, props: {}, sources: [] })
+    const read = vi.mocked(fetchKnowledgeThing).mockImplementation(async (id) => {
+      const edges = all.filter((e) => e.from === id || e.to === id)
+      const ids = new Set([id, ...edges.flatMap((e) => [e.from, e.to])])
+      return { id, nodes: [...ids].map(node), edges, left: [] }
+    })
+    const store = useKnowledgeStore()
+    const limits = { name: 'limits', label: '', inverse_label: '', definition: '', is_not: '' }
+    store.linkTypes = { limits: { ...limits, strikes: true } }
+    expect(await store.follow('rule')).toBe(true)
+    expect(read.mock.calls.map(([id]) => id)).toEqual(['rule', 'semiconductors', 'chips'])
+    expect(store.has('ford')).toBe(true)
+  })
+
+  beforeEach(() => vi.mocked(fetchKnowledgeThing).mockReset())
+
   it('goes from a company to the attack, and not to others that need the same', async () => {
     setActivePinia(createPinia())
     const link = (a: string, type: string, b: string, proven = true) => ({

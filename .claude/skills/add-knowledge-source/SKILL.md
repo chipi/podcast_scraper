@@ -22,12 +22,15 @@ One source at a time, to the end. The mistakes show only when it is loaded besid
    is left out.
 5. **Write** the reader, the kinds and links, the row with `terms` and `about`, and tests from a few made-up rows: one
    thing out of several rows, what is left out and counted, a file that is not whole.
-6. **Load** on a development database: `podcast_scraper knowledge load <name>`, twice. The second says `unchanged`.
+6. **Load** on a development database: `podcast_scraper knowledge load <name>`, twice. The second says `unchanged`. With
+   several new sources, also `knowledge refresh` twice on an empty database: the order of the list matters there.
 7. **Assess in numbers:** `podcast_scraper knowledge assess <name>`.
 8. **Assess by reading.** Ten things against the publisher's page. Every event under `events`, with the words that led to
    it: `such_as` names some, the Risks page all.
-9. **Studio:** `node .claude/skills/add-knowledge-source/scripts/look.mjs "<event>" "<thing>" <dir>` prints what the list,
-   the details and the panel say, and saves two pictures. Look at the pictures.
+9. **Studio:** restart its API first, then
+   `node .claude/skills/add-knowledge-source/scripts/look.mjs "<event>" "<thing>" <dir>` prints what the list, the details,
+   the chain, the search and the panel say, and saves four pictures. Look at `chain.png`: can a person read the story from
+   the event to who needs what it struck? Then `look.mjs kinds`: one thing of every kind, its details and links.
 10. **Fit.** Which facts, companies or other sources does it meet? None is a finding: write what is missing.
 11. **Write it down:** the source's row and its assessment in the guide, and a new need of the platform in its last table.
 
@@ -36,6 +39,10 @@ One source at a time, to the end. The mistakes show only when it is loaded besid
 - **An everyday word as another name.** "Water" is a substance of a medicine that is short, and a podcast said "water".
   Check the shortest names first.
 - **A list of the newest only.** What drops out of it is not gone: `keeps: true`.
+- **A pattern that takes the wrong files.** `icsma?` matched medical advisories only, and all numbers looked fine. Print
+  the dates and names of what was read.
+- **The same title many times.** 30 rules were called "Additions to the Entity List": put the day into the name.
+- **A public number among the other names** (`G0006`). As a number it joins two sources, as a name it does nothing.
 - **YAML words.** `off`, `on`, `yes` and `no` are read as true or false: quote them, and do not use them as keys.
 - **A kind needs two real examples** and a counter-example, or the registry refuses to start.
 

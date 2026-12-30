@@ -1,16 +1,19 @@
-"""Events other than attacks that can hurt those who depend on what they strike: a shortage, and
-what is to come: a disaster, a new rule (RFC-151). In the shape of a vocabulary, as
+"""Events other than attacks that can hurt those who depend on what they strike: a shortage, a
+disaster, a new rule on trade (RFC-151). In the shape of a vocabulary, as
 ``security_knowledge`` is.
 """
 
 from __future__ import annotations
 
+import html
 import json
 import re
 from collections import Counter
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any, Callable, Mapping, Sequence
 
+from podcast_scraper.countries import named_in, NAMES
 from podcast_scraper.knowledge_data import (
     DatasetSpec,
     Link,
@@ -40,6 +43,38 @@ _THINGS = (
         counter_examples=("A recall of one batch",),
         event=True,
     ),
+    ThingType(
+        name="event.disaster",
+        label="Disaster",
+        plural="Disasters",
+        definition="An earthquake, flood, drought, storm, fire or eruption that its publisher "
+        "rates as able to do harm.",
+        is_not="Bad weather, or an event far from people that nobody rates.",
+        same_when="The publisher's number for the event is the same.",
+        origins=_REFERENCE,
+        examples=(
+            "M 7.1 earthquake, East of Hokkaido, Japan (USGS, December 2026)",
+            "Drought, South-East Asia-2026 (GDACS)",
+        ),
+        counter_examples=("Shortage of lidocaine",),
+        event=True,
+    ),
+    ThingType(
+        name="event.rule",
+        label="Trade rule",
+        plural="Trade rules",
+        definition="A rule of a government that limits or frees what may be sold to whom.",
+        is_not="A proposal, a speech, or the correction of a misprint.",
+        same_when="The publisher's document number is the same.",
+        origins=_REFERENCE,
+        examples=(
+            "Implementation of Certain Controls on Critical Quantum and Semiconductor Technologies "
+            "(BIS, 2026-12-15)",
+            "Additions and Revisions to the Entity List (BIS, 2026-12-22)",
+        ),
+        counter_examples=("A company's own ban on a customer",),
+        event=True,
+    ),
 )
 
 _LINKS = (
@@ -53,6 +88,30 @@ _LINKS = (
         origins=_REFERENCE,
         from_kinds=frozenset({"event.shortage"}),
         to_kinds=frozenset({"product"}),
+        strikes=True,
+    ),
+    LinkType(
+        name="event.hit",
+        label="hit",
+        inverse_label="hit by",
+        edge_class="structural",
+        definition="The publisher names the country that the disaster struck.",
+        is_not="That all of the country was struck.",
+        origins=_REFERENCE,
+        from_kinds=frozenset({"event.disaster"}),
+        to_kinds=frozenset({"country"}),
+        strikes=True,
+    ),
+    LinkType(
+        name="event.limits",
+        label="is a rule on",
+        inverse_label="under the rule",
+        edge_class="structural",
+        definition="The rule's title names the goods, or its title or summary the country.",
+        is_not="That all trade in it is forbidden: a rule may also free it.",
+        origins=_REFERENCE,
+        from_kinds=frozenset({"event.rule"}),
+        to_kinds=frozenset({"product", "country"}),
         strikes=True,
     ),
 )
@@ -213,6 +272,229 @@ def _kept(props: Mapping[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in props.items() if v}
 
 
+def _country(code: str) -> Thing:
+    return Thing(key=code, scheme="iso3166", kind="country", label=NAMES[code])
+
+
+def _struck(event: str, link: str, things: Sequence[Thing]) -> list[Link]:
+    return [
+        Link(key=f"{event}|{link}|{t.key}", type=link, from_key=event, to_key=t.key) for t in things
+    ]
+
+
+def _release(
+    day: str, events: Sequence[tuple[Thing, str, Sequence[Thing]]], skipped: Any
+) -> Release:
+    """A release of events, each with the kind of link to what it struck."""
+    things: dict[str, Thing] = {}
+    links: list[Link] = []
+    for event, link, struck in events:
+        things[event.key] = event
+        things |= {t.key: t for t in struck}
+        links += _struck(event.key, link, struck)
+    when = datetime.fromisoformat(day).replace(tzinfo=timezone.utc) if day else None
+    return Release(day or "none", when, tuple(things.values()), tuple(links), skipped)
+
+
+#: From here on an earthquake counts by its size alone, and below it by the damage expected.
+STRONG = 6.0
+_DAMAGE = ("yellow", "orange", "red")
+_US_STATES = ("Alaska", "California", "Hawaii", "Idaho", "Montana", "Nevada", "Oregon", "Utah")
+
+
+def gather_usgs(fetch: Callable[..., bytes], spec: DatasetSpec) -> bytes:
+    """The earthquakes that count, without the time of the answer and the numbers that are worked
+    out again every few minutes."""
+    try:
+        rows = json.loads(fetch(spec.url))["features"]
+        kept = []
+        for row in rows:
+            p, where = row["properties"], row["geometry"]["coordinates"]
+            strong = p["type"] == "earthquake" and float(p["mag"] or 0) >= STRONG
+            if strong or p.get("alert") in _DAMAGE:
+                known = {k: p.get(k) for k in ("mag", "place", "time", "url", "alert", "tsunami")}
+                kept.append({"id": row["id"], **known, "where": where[:2]})
+    except (ValueError, KeyError, TypeError) as exc:
+        raise UnreadableDataset(f"not USGS's list of earthquakes: {exc!r}") from exc
+    return json.dumps(sorted(kept, key=lambda k: k["id"]), sort_keys=True).encode()
+
+
+def read_usgs(raw: bytes) -> Release:
+    """Strong or harmful earthquakes, each with the country its place names. One in the open sea
+    names none."""
+    events, latest = [], ""
+    for row in json.loads(raw):
+        day = datetime.fromtimestamp(row["time"] / 1000, timezone.utc).date().isoformat()
+        latest = max(latest, day)
+        place = _text(row["place"])
+        codes = named_in(place) or (["USA"] if place.endswith(_US_STATES) else [])
+        props = {
+            "description": f"Magnitude {row['mag']}. "
+            + (f"Expected damage: {row['alert']}. " if row["alert"] else "")
+            + ("A tsunami was possible." if row["tsunami"] else ""),
+            "known_on": day,
+            "url": row["url"],
+            "where": row["where"],
+        }
+        label = f"M {row['mag']} earthquake, {place or 'place unknown'}"
+        event = Thing(row["id"], "usgs", "event.disaster", label, _kept(props))
+        events.append((event, "event.hit", [_country(c) for c in codes]))
+    return _release(latest, events, Counter())
+
+
+_GDACS = {
+    "EQ": "Earthquake",
+    "TC": "Tropical storm",
+    "FL": "Flood",
+    "VO": "Eruption",
+    "DR": "Drought",
+    "WF": "Wildfire",
+}
+
+
+def read_gdacs(raw: bytes) -> Release:
+    """What GDACS rates orange or red, each with the countries it names."""
+    text = raw.decode("utf-8", errors="replace")
+    items = re.findall(r"<item>.*?</item>", text, re.DOTALL)
+    if "gdacs" not in text or not items:
+        raise UnreadableDataset("not GDACS's list of disasters")
+    skipped: Counter[str] = Counter()
+    events, latest = [], ""
+
+    def field(item: str, tag: str) -> str:
+        found = re.search(rf"<gdacs:{tag}\b[^>]*>(.*?)</gdacs:{tag}>", item, re.DOTALL)
+        return _text(html.unescape(found[1])) if found else ""
+
+    for item in items:
+        level, number = field(item, "alertlevel"), field(item, "eventid")
+        if level not in ("Orange", "Red"):
+            skipped["event rated green"] += 1
+            continue
+        what = _GDACS.get(field(item, "eventtype"))
+        if what is None or not number:
+            skipped["event of an unknown type"] += 1
+            continue
+        start, end = _rfc_day(field(item, "fromdate")), _rfc_day(field(item, "todate"))
+        latest = max(latest, end or start)
+        countries = field(item, "country")
+        codes = named_in(countries)
+        code = field(item, "iso3")
+        if code in NAMES and code not in codes:
+            codes.append(code)
+        name = field(item, "eventname") or ", ".join(NAMES[c] for c in codes[:3]) or countries
+        props = {
+            "description": f"{field(item, 'severity')}. Rated {level.lower()}."
+            + (
+                f" People near it: {field(item, 'population')}."
+                if field(item, "population")
+                else ""
+            ),
+            "known_on": start,
+            "ended_on": end if field(item, "iscurrent") == "false" else "",
+            "seen_until": end,
+            "number": field(item, "glide"),
+            "url": f"https://www.gdacs.org/report.aspx?eventid={number}"
+            f"&eventtype={field(item, 'eventtype')}",
+        }
+        key = f"{field(item, 'eventtype')}{number}"
+        event = Thing(key, "gdacs", "event.disaster", f"{what}, {name}", _kept(props))
+        events.append((event, "event.hit", [_country(c) for c in codes]))
+    return _release(latest, events, skipped)
+
+
+def _rfc_day(text: str) -> str:
+    try:
+        return parsedate_to_datetime(text).date().isoformat()
+    except (TypeError, ValueError):
+        return ""
+
+
+def read_nhc(raw: bytes) -> Release:
+    """The tropical storms that are active near the Americas. Out of season there is none, and that
+    is an answer. A storm names no country: it is at sea until a warning says otherwise."""
+    try:
+        storms = json.loads(raw)["activeStorms"]
+        events: list[tuple[Thing, str, Sequence[Thing]]] = []
+        latest = ""
+        for row in storms:
+            day = str(row["lastUpdate"])[:10]
+            latest = max(latest, day)
+            props = {
+                "description": f"{_text(row.get('classification'))} with winds of "
+                f"{_text(row.get('intensity'))} knots, last seen at {_text(row.get('latitude'))} "
+                f"{_text(row.get('longitude'))}.",
+                "known_on": day,
+                "url": _text((row.get("publicAdvisory") or {}).get("url")),
+            }
+            label = f"Tropical storm {_text(row['name'])}, {day[:4]}"
+            event = Thing(str(row["id"]), "nhc", "event.disaster", label, _kept(props))
+            events.append((event, "event.hit", []))
+    except (ValueError, KeyError, TypeError) as exc:
+        raise UnreadableDataset(f"not the hurricane center's list: {exc!r}") from exc
+    return _release(latest, events, Counter())
+
+
+#: Goods that rules name in their titles, with the words for them there and in other texts. A
+#: rule's summary names many goods in passing, so only its title counts.
+_GOODS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
+    (
+        "semiconductors",
+        "Semiconductors",
+        r"semiconductor|integrated circuit|advanced computing",
+        ("Computer chips", "Semiconductor chips", "Integrated circuits", "Microchips", "Chips"),
+    ),
+    ("critical-minerals", "Critical minerals", r"critical mineral|rare earth", ("Rare earths",)),
+    ("polysilicon", "Polysilicon", r"polysilicon", ()),
+    ("quantum", "Quantum technology", r"quantum", ("Quantum computers",)),
+    ("drones", "Drones", r"\bdrones?\b|unmanned aircraft", ("Unmanned aircraft",)),
+    ("firearms", "Firearms", r"firearm", ()),
+)
+_NO_RULE = re.compile(r"correct|notification|stay", re.IGNORECASE)
+
+
+def read_bis(raw: bytes) -> Release:
+    """The rules on what may be exported from the United States, each with the goods its title
+    names and the countries its title or summary names."""
+    try:
+        rows = json.loads(raw)["results"]
+        skipped: Counter[str] = Counter()
+        events, latest = [], ""
+        for row in rows:
+            title, summary = _text(row["title"]), _text(row.get("abstract"))
+            if _NO_RULE.search(f"{row.get('action') or ''} {title.rpartition(';')[2]}"):
+                skipped["a correction, a stay or a notice"] += 1
+                continue
+            day = str(row["publication_date"])
+            latest = max(latest, day)
+            struck = [
+                Thing(key, "goods", "product", label, _kept({"aliases": list(others)}))
+                for key, label, words, others in _GOODS
+                if re.search(words, title, re.IGNORECASE)
+            ]
+            struck += [_country(c) for c in named_in(f"{title}. {summary}") if c != "USA"]
+            props = {
+                "description": summary,
+                "known_on": day,
+                "in_force_on": str(row.get("effective_on") or ""),
+                "number": row["document_number"],
+                "url": row["html_url"],
+            }
+            # Many rules have the same title: the day tells them apart.
+            event = Thing(
+                row["document_number"], "us-fr", "event.rule", f"{title} ({day})", _kept(props)
+            )
+            events.append((event, "event.limits", struck))
+    except (ValueError, KeyError, TypeError) as exc:
+        raise UnreadableDataset(f"not the Federal Register's list: {exc!r}") from exc
+    if not events:
+        raise UnreadableDataset("the list holds no rule")
+    return _release(latest, events, skipped)
+
+
 dataset_readers: Mapping[str, Reader] = {
     "fda-shortages": Reader(read=read_fda, gather=gather_fda),
+    "usgs-earthquakes": Reader(read=read_usgs, gather=gather_usgs),
+    "gdacs": Reader(read=read_gdacs),
+    "nhc-storms": Reader(read=read_nhc),
+    "us-export-rules": Reader(read=read_bis),
 }

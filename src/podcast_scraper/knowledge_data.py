@@ -80,6 +80,10 @@ class DatasetSpec:
     refresh: bool = False
     #: The file holds only the latest: what is no longer in it is kept, not taken as gone.
     keeps: bool = False
+    #: For how many days after its last sign an event is still one to look at; None: always.
+    matters_days: Optional[int] = None
+    #: For how many days an event that dropped out of such a file is kept; None: for good.
+    keep_days: Optional[int] = None
     #: What a request to a private source carries, such as a key. Never stored, never logged.
     headers: Mapping[str, str] = field(default_factory=dict, repr=False, compare=False)
     #: Whoever wrote the source down agreed that it is shown.

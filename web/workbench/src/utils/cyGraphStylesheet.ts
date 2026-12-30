@@ -319,8 +319,13 @@ function nodeLabelOffsetStyle(
   }
 }
 
+/** What the reference sources state: a module's kind has a dot in its name (`security.group`), and
+ * three belong to no module. They are few on the canvas, and without its name each is a coloured box. */
+const REFERENCE_TYPES = ['[type *= "."]', '[type = "product"]', '[type = "company"]', '[type = "country"]']
+
 function labelShortTierSelector(): string {
-  return LABEL_SHORT_TIER_TYPES.map((t) => `node.graph-label-tier-short[type = "${t}"]`).join(', ')
+  const types = [...LABEL_SHORT_TIER_TYPES.map((t) => `[type = "${t}"]`), ...REFERENCE_TYPES]
+  return types.map((t) => `node.graph-label-tier-short${t}`).join(', ')
 }
 
 /**
