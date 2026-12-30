@@ -107,7 +107,11 @@ what one uses is missed when it is gone. What the source says about that is kept
 has to guess:
 
 - `impact`: what the source says happens without B, in its own words. Empty when it says nothing;
-- `replaceable`: `no`, `hard`, `with_effort` or `easily`, only when the source says so.
+- `replaceable`: `no`, `hard`, `with_effort` or `easily`, only when the source says so;
+- `when`: `now`, `past` or `ended`, as the source puts it (operator, 2026-12-30). `past` is a thing of its time,
+  such as Viking colonies; `ended` says that it was so and is no longer. On screen: "needs", "needed", "no
+  longer needs". A date that the source gives goes to the statement's dates (RFC-148), beside it. "Now" is the
+  day of the source, not the day of reading, so the screen shows that day.
 
 A use case that looks for serious need asks for links with an `impact`. An empty one means that the source was
 silent, not that the need is small, and the screen says so.
@@ -377,6 +381,28 @@ every fact, with 95 false ones hidden among them, of which it let two through.
   took two facts that one or both judges refused.
 - **Not comparable with the first run:** other texts, no list, another way to agree. The local model read
   eight passages at a time and the rule on wanting came after it had read.
+
+**Third run, on speech, 2026-12-30: passed by one pair.** Ten other episodes, 65,000 words. Two readers found
+facts, the local one a passage at a time, and DeepSeek 4.1 Flash answered yes or no on each. Three models that
+took no part judged, blind to the finder, and two of three decided. Of 110 false facts hidden among them one
+got through. All of it was fixed before the run.
+
+| Finder, then the check | Found | Right | Kept | Right of the kept |
+| --- | --- | --- | --- | --- |
+| Claude Sonnet | 103 | 87 (84%) | 84 | **77 (91%)** |
+| Qwen3 30B, hosted locally | 346 | 58 (16%) | 77 | 47 (61%) |
+
+- **The first pair passes the mark of 80 in 100,** and keeps 77 of about 123 different right facts that either
+  found. What neither found is not known.
+- **The check pays for both:** it takes 10 or 11 right facts away and most of the wrong ones.
+- **The person took all ten** facts shown, five of each finder, chosen from the kept ones.
+- **What the person added: when.** "College football money used to pay for the other sports" is a need that has
+  ended. A fact says whether the source states it as so today, as so in the past, or as ended.
+- **Limits:** two of the shows and most of the words are long talks; the local model gave no readable answer on
+  10 of 406 passages; the judge of one family with the checker sat among the three.
+
+**For speech, the method is therefore:** one strong finder, one checker of another family, quotes checked by
+code. For filings, where three readers pick the same sentences, agreement of three stays.
 
 **Signs that the approach fails:** after two rounds the readers still disagree on more than one passage in
 five; over a third of links end in a thing without a kind; more than a third of quotes are refused; or a plain
