@@ -15,7 +15,8 @@ Four sizes, all from the local original (we downscale, never upscale):
   phone decodes to ~36 MB, and Android's WebView stopped drawing under that load (2026-10-08).
 
 Downscales live under ``corpus-art/derived/<kind>/`` (content-addressed → immutable). The writer
-makes them; the API mounts the corpus read-only, so a missing one falls back to the original.
+makes them; the API mounts the corpus read-only, so a missing one falls back to the original
+(a missing ``small``, to the thumb).
 
 URLs are content-addressed (sha256 store), so responses carry ``immutable`` cache headers
 and the browser + PWA service worker keep them on-device after the first fetch.
@@ -30,9 +31,11 @@ from urllib.parse import quote
 
 from podcast_scraper.utils.corpus_artwork import (
     art_file,
+    derived_art_path,
     medium_path,
     thumbnail_path,
     write_medium,
+    write_small,
     write_thumbnail,
 )
 
@@ -75,6 +78,15 @@ def ensure_thumbnail(corpus_root: Path, original_abs: str) -> tuple[str, str]:
     if os.path.isfile(dst) or write_thumbnail(corpus_root, original_abs):
         return dst, "image/jpeg"
     return _original(original_abs)
+
+
+def ensure_small(corpus_root: Path, original_abs: str) -> tuple[str, str]:
+    """Return ``(path, media_type)`` for the queue-row copy (≤168px). Without one (a read-only
+    corpus before its backfill) it is the thumbnail, the next size up, not the original."""
+    dst = os.path.normpath(str(derived_art_path(corpus_root, original_abs, "small")))
+    if os.path.isfile(dst) or write_small(corpus_root, original_abs):
+        return dst, "image/jpeg"
+    return ensure_thumbnail(corpus_root, original_abs)
 
 
 def ensure_medium(corpus_root: Path, original_abs: str) -> tuple[str, str]:
