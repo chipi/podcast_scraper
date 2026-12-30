@@ -144,9 +144,9 @@ class ThingType:
 
 @dataclass(frozen=True)
 class LinkType:
-    name: str                     # "depends_on"
-    label: str                    # "depends on", read from -> to
-    inverse_label: str            # "is depended on by"
+    name: str                     # "needs"
+    label: str                    # "uses or needs", read from -> to
+    inverse_label: str            # "is used or needed by"
     from_kinds: frozenset[str]    # kinds, or a base type for any thing under it
     to_kinds: frozenset[str]
     edge_class: str               # the ontology's class: structural, descriptive, attribution, discovery
@@ -581,41 +581,30 @@ backfills nothing. Grants come from the deployment's grant step.
 Loading a dataset on a production corpus changes what is served, so it follows the
 [corpus change method](../guides/CORPUS_CHANGE_METHOD.md).
 
-**Precondition for a served corpus: an item does not get past a dataset's rule.** An item could name a thing by
-the id a dataset gives it, and its row would then make the graph serve that thing, whatever `show` says. Two
-guards stand against it.
+**Precondition for a served corpus: a dataset's thing stands alone.** An item could name a thing by the id a
+dataset gives it, and its row would then make some reader give that thing out, whatever `show` says. About
+seventy places follow an entity from an item or an alias, some in private modules, so a rule in each reader
+alone would miss one. The state itself is made impossible instead: nothing but the reference tables points at
+a thing a dataset states.
 
-**First, no item can write such an id.** An id a dataset gives is `object:{scheme}:{key}`. One made from a text
-is `object:{slug}`, without a second colon.
+| Way in | What stops it |
+| --- | --- |
+| An item writes such an id | `corpus_entities.entity_row`, which every item writer uses, refuses `object:{scheme}:{key}`. An id made from a text is `object:{slug}`, with no second colon. The loader has its own `reference_entity_row`. The item is refused whole, as for any id that is not valid |
+| A statement that goes past the writers | a trigger on `entities` refuses such an id unless the transaction says that it loads a dataset |
+| Identity, or an operator's decision, joins it to another thing | a second trigger refuses a canonical on either side. A reviewed join between an item's thing and a dataset's is a later design, and is not made through `canonical_id` |
+| A row held the id before the first load | the load is refused, and names the things and the items. There is no flag to go on |
+| A writer that looks an id up and links to it (groupings, assets, enrichments, private code) | not stopped, but found: the corpus check `dataset_things_stand_alone` follows every foreign key to `entities`, and the speakers of the search chunks |
 
-- `corpus_entities.entity_row`, which every item writer uses, refuses a dataset's id. The loader has its own,
-  `reference_entity_row`.
-- A trigger on `entities` refuses such an id unless the loader's transaction says that it is loading. It holds
-  for raw SQL and for private writers.
-- An item with such an id is refused whole, as for any id that is not valid. Dropping the id and keeping the
-  item would hide a writer that is wrong.
+**The readers that print a name leave such a thing and its aliases out as well,** in case a link got in: the
+graph; labels by id, by type and for an attribution; the maps of joined ids; an item's entities, mentions and
+speakers; the search index and its chunks; and the trending list. A test reads each before and after a dataset
+states the thing.
+
+- **When the graph reads datasets** (section 6), it serves such a thing if a dataset that may be shown states
+  it, and only then.
 - **Before this ships,** the rows of a production clone are counted: entities with such an id and no dataset.
-
-**Second, the readers leave a dataset's thing out,** whatever links to it, for the links that came before the
-first guard and for an alias that identity joined to such a thing:
-
-- the graph: `_carried`, a walk's seed, its last step and the node rows, for every viewer;
-- the labels, by id, by type and for an attribution; the canonical of an alias; the map of joined ids;
-- an item's entities, mentions, quote speakers and transcript speakers; a search chunk's speakers; the hosts'
-  sources; and the trending list.
-
-Both the thing and its alias are left out. A test reads each of them before and after a dataset states the
-thing.
-
-- **A load that meets an item's thing is refused,** unless told to take it (`--allow-takeover`). The item is
-  then served without it, until the graph reads datasets (section 6). What was made of the item before still
-  names the thing: its search chunks, its projections and its `about` rows. The load's report names the items
-  to rebuild.
-- **When the graph reads datasets,** it serves such a thing if a dataset that may be shown states it, and
-  only then.
-- **Still open before the first load on a served corpus:** the other readers that join entities to items,
-  each gated and tested, private modules' included; and the cost of the checks, measured on a served clone
-  with no dataset, before and after.
+- **Before the first load on a served corpus,** `dataset_things_stand_alone` passes there, it runs with the
+  nightly's checks, and the cost of the readers' conditions is measured on a clone with no dataset.
 
 ## Alternatives considered
 

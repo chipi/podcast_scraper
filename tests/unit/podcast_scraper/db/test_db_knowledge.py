@@ -348,20 +348,11 @@ def test_an_item_does_not_serve_a_datasets_thing(conn: Connection) -> None:
     assert _served_as(conn, corpus, own) == everywhere
 
 
-def test_a_load_takes_a_thing_from_an_item_only_when_told_and_says_what_to_rebuild(
-    conn: Connection,
-) -> None:
-    corpus = _named_by_an_item(conn, A, "As the item says")
-    with pytest.raises(store.ReleaseRefused, match="allow_takeover"):
+def test_a_load_never_takes_a_thing_from_an_item(conn: Connection) -> None:
+    _named_by_an_item(conn, A, "As the item says")
+    with pytest.raises(store.ReleaseRefused, match="object:test:a; 1 items name them, .*episode:1"):
         _load(conn, FIRST)
-    report = _load(conn, FIRST, allow_takeover=True)
-    assert (report.taken_from_items, report.items_to_rebuild) == (1, ["episode:1"])
-    assert _served_as(conn, corpus, A) == set()
-
-
-def test_a_first_load_takes_nothing(conn: Connection) -> None:
-    report = _load(conn, FIRST)
-    assert (report.taken_from_items, report.items_to_rebuild) == (0, [])
+    assert _count(conn, reference_things) == 0
 
 
 def test_undo_gives_a_thing_an_item_names_the_items_label(conn: Connection) -> None:

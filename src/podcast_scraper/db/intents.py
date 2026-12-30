@@ -522,9 +522,9 @@ def quotes_by_natural_ids(
             content_items.c.natural_id.label("item_natural_id"),
         )
         .select_from(
-            ev.join(content_items, content_items.c.item_id == ev.c.item_id)
-            .outerjoin(spk, spk.c.entity_id == ev.c.speaker_id)
-            .outerjoin(canon, canon.c.entity_id == spk.c.canonical_id)
+            ev.join(content_items, content_items.c.item_id == ev.c.item_id).outerjoin(
+                spk.join(canon, served_canonical(spk, canon)), spk.c.entity_id == ev.c.speaker_id
+            )
         )
         .where(ev.c.natural_id.in_(keys), quote_shown(ev, viewer=viewer))
         .order_by(ev.c.natural_id.collate("C"))
@@ -651,8 +651,10 @@ def transcript_lifts(
             )
             .join(s, s.c.evidence_id == ev.c.evidence_id)
             .join(i, i.c.insight_id == s.c.insight_id)
-            .outerjoin(sp, and_(sp.c.entity_id == ev.c.speaker_id, sp.c.type == "person"))
-            .outerjoin(k, k.c.entity_id == sp.c.canonical_id)
+            .outerjoin(
+                sp.join(k, served_canonical(sp, k)),
+                and_(sp.c.entity_id == ev.c.speaker_id, sp.c.type == "person"),
+            )
             .outerjoin(topic, true())
         )
         .where(
@@ -869,7 +871,7 @@ def document_page(
     statement = (
         select(s.c.seq, s.c.text, s.c.start_ms, _shown_label_of(k).label("speaker"))
         .select_from(
-            s.outerjoin(e, e.c.entity_id == s.c.speaker_id).outerjoin(k, served_canonical(e, k))
+            s.outerjoin(e.join(k, served_canonical(e, k)), e.c.entity_id == s.c.speaker_id)
         )
         .where(s.c.item_id == item_id, s.c.document_id == document_id, s.c.seq >= offset)
         .order_by(s.c.seq)
@@ -1321,15 +1323,17 @@ _ENTITY = [entities.c[name] for name in ENTITY_COLUMNS]
 
 def entities_by_natural_ids(conn: Connection, natural_ids: Sequence[str]) -> list[dict[str, Any]]:
     """The entity rows of these written ids (``topic:...``, ``person:...``); unknown ids are left
-    out, and so are the things a dataset states, which ``db.knowledge`` reads. Each carries its own
-    label, so a caller never builds one from the id."""
+    out, and so are the things a dataset states, which ``db.knowledge`` reads, and their aliases.
+    Each carries its own label, so a caller never builds one from the id."""
     keys = _keys(natural_ids, "natural ids")
     if not keys:
         return []
     return _rows(
         conn,
         select(*_ENTITY).where(
-            entities.c.natural_id.in_(keys), of_no_dataset(entities.c.entity_id)
+            entities.c.natural_id.in_(keys),
+            of_no_dataset(entities.c.entity_id),
+            of_no_dataset(entities.c.canonical_id),
         ),
     )
 
@@ -1668,9 +1672,9 @@ def _quotes_of(
             )
         )
         .select_from(
-            sup.join(ev, ev.c.evidence_id == sup.c.evidence_id)
-            .outerjoin(spk, spk.c.entity_id == ev.c.speaker_id)
-            .outerjoin(canon, served_canonical(spk, canon))
+            sup.join(ev, ev.c.evidence_id == sup.c.evidence_id).outerjoin(
+                spk.join(canon, served_canonical(spk, canon)), spk.c.entity_id == ev.c.speaker_id
+            )
         )
         .where(sup.c.insight_id == i.c.insight_id, rule(ev, viewer=viewer))
         .scalar_subquery()
@@ -1878,9 +1882,9 @@ def item_clip_insights(
             func.jsonb_agg(aggregate_order_by(quote, sup.c.ord, ev.c.evidence_id)).label("quotes"),
         )
         .select_from(
-            sup.join(ev, ev.c.evidence_id == sup.c.evidence_id)
-            .outerjoin(spk, spk.c.entity_id == ev.c.speaker_id)
-            .outerjoin(canon, canon.c.entity_id == spk.c.canonical_id)
+            sup.join(ev, ev.c.evidence_id == sup.c.evidence_id).outerjoin(
+                spk.join(canon, served_canonical(spk, canon)), spk.c.entity_id == ev.c.speaker_id
+            )
         )
         # quote_shown is quote_current and "supports a shown insight", which the quote's own
         # support row of a found (shown) insight already is: its corpus-wide semi-join cost ~0.3 s.
@@ -1900,7 +1904,12 @@ def item_clip_insights(
             ),
         )
         .select_from(m.join(w, w.c.entity_id == m.c.entity_id))
-        .where(m.c.insight_id.in_(ids), m.c.kind == "ABOUT")
+        .where(
+            m.c.insight_id.in_(ids),
+            m.c.kind == "ABOUT",
+            of_no_dataset(w.c.entity_id),
+            of_no_dataset(w.c.canonical_id),
+        )
         .group_by(m.c.insight_id)
         .subquery("by_about")
     )
@@ -2451,9 +2460,9 @@ def item_segments(
             s.c.source_segment_id,
         )
         .select_from(
-            d.join(s, and_(s.c.item_id == d.c.item_id, s.c.document_id == d.c.document_id))
-            .outerjoin(e, e.c.entity_id == s.c.speaker_id)
-            .outerjoin(k, k.c.entity_id == e.c.canonical_id)
+            d.join(
+                s, and_(s.c.item_id == d.c.item_id, s.c.document_id == d.c.document_id)
+            ).outerjoin(e.join(k, served_canonical(e, k)), e.c.entity_id == s.c.speaker_id)
         )
         .where(s.c.item_id.in_(keys), *which)
         .order_by(s.c.item_id, s.c.seq)
@@ -4043,7 +4052,7 @@ def person_brief(conn: Connection, person_id: str, *, viewer: Viewer) -> dict[st
         )
         .select_from(
             ev.join(spk, spk.c.entity_id == ev.c.speaker_id)
-            .join(canon, canon.c.entity_id == spk.c.canonical_id)
+            .join(canon, served_canonical(spk, canon))
             .join(content_items, content_items.c.item_id == ev.c.item_id)
         )
         .where(spk.c.canonical_id == _canonical_of(person_id), quote_shown(ev, viewer=viewer))

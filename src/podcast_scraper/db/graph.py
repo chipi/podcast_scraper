@@ -208,7 +208,9 @@ def of_no_dataset(entity_id: Any) -> ColumnElement[bool]:
 
 def served_canonical(written: Any, canonical: Any) -> ColumnElement[bool]:
     """The join of a ``written`` entity to its ``canonical`` where neither is a dataset's thing
-    (:func:`of_no_dataset`): an alias would else carry the dataset's label out."""
+    (:func:`of_no_dataset`): an alias would else carry the dataset's label out. For an inner join:
+    where the entity is optional, outer-join the pair, ``x.outerjoin(w.join(c, ...))``. As the
+    condition of an outer join itself it is a lookup per row, not one join."""
     return and_(
         canonical.c.entity_id == written.c.canonical_id,
         of_no_dataset(written.c.entity_id),
@@ -509,7 +511,7 @@ def _named_quotes(
         .select_from(
             s.join(ev, ev.c.evidence_id == s.c.evidence_id)
             .join(sp, and_(sp.c.entity_id == ev.c.speaker_id, sp.c.type == "person"))
-            .join(k, k.c.entity_id == sp.c.canonical_id)
+            .join(k, served_canonical(sp, k))
         )
         .where(*leading, not_superseded(ev), shown.is_not(None), ~raw_speaker_label(shown))
     )

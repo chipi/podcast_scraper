@@ -42,6 +42,7 @@ from podcast_scraper.db.graph import (
     insight_shown,
     quote_current,
     raw_speaker_label,
+    served_canonical,
 )
 from podcast_scraper.db.intents import _keys
 from podcast_scraper.db.schema import (
@@ -125,7 +126,7 @@ def _spoken_by(
     any_ev = evidence.alias("xae")
     speakers = (
         select(spk.c.entity_id)
-        .join(k, k.c.entity_id == spk.c.canonical_id)
+        .select_from(spk.join(k, served_canonical(spk, k)))
         .where(spk.c.entity_id.in_(select(any_ev.c.speaker_id)), *matching)
     )
     sup, ev = insight_support.alias("xs"), evidence.alias("xe")

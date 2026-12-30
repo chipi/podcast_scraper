@@ -901,12 +901,14 @@ def test_the_canonical_trigger_exists_on_entities_only_for_inserts(conn: Connect
     assert [(r[0], r[1]) for r in rows] == [
         ("entities_canonical_default", "entities_canonical_default"),
         ("entities_canonical_is_canonical", "entities_canonical_is_canonical"),
+        ("entities_reference_alone", "entities_reference_alone"),
         ("entities_reference_id", "entities_reference_id"),
     ]
     assert "BEFORE INSERT" in rows[0][2]
     assert "AFTER INSERT OR UPDATE OF canonical_id" in rows[1][2]
     assert "DEFERRABLE INITIALLY DEFERRED" in rows[1][2]
-    assert "BEFORE INSERT OR UPDATE OF natural_id" in rows[2][2]
+    assert "BEFORE INSERT OR UPDATE OF canonical_id" in rows[2][2]
+    assert "BEFORE INSERT OR UPDATE OF natural_id" in rows[3][2]
 
 
 def test_a_member_keeps_the_canonical_it_names(conn: Connection) -> None:

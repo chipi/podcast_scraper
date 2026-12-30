@@ -937,6 +937,15 @@ BROKEN: list[tuple[str, list[str]]] = [
     # A kind no installed module declares, as a raw INSERT can write.
     ("declared_types", _stated("shop.gadget")),
     ("kinds_disagree", _stated("product", "security.tool")),
+    # A link that goes past the writers.
+    (
+        "dataset_things_stand_alone",
+        [
+            *_stated("product"),
+            "UPDATE corpus.sources SET publisher_id = (SELECT entity_id FROM corpus.entities"
+            " WHERE natural_id = 'object:x:1')",
+        ],
+    ),
 ]
 
 
@@ -1125,7 +1134,7 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 40
+    assert len(set(NAMES)) == len(NAMES) == 41
     assert all(c.why for c in CHECKS)
     assert all(
         c.offenders is not None or ("corpus." in c.sql and " AS id" in c.sql) for c in CHECKS

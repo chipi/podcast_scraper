@@ -88,11 +88,6 @@ class LoadReport:
     ordinal: int
     version: str
     unchanged: bool = False
-    #: Things an item had named under the same id. No item serves them from now on.
-    taken_from_items: int = 0
-    #: The items that named them. Their search chunks, projections and ``about`` rows were made
-    #: before the load and still name the things: rebuild them.
-    items_to_rebuild: list[str] = field(default_factory=list)
     things: dict[str, int] = field(default_factory=dict)
     links: dict[str, int] = field(default_factory=dict)
     skipped: dict[str, int] = field(default_factory=dict)
@@ -235,10 +230,10 @@ def load_release(
     *,
     allow_loss: bool = False,
     allow_older: bool = False,
-    allow_takeover: bool = False,
 ) -> LoadReport:
     """Store ``release`` as the dataset's current state; :class:`ReleaseRefused` when it may not
-    be. A thing an item already names is taken from the item only with ``allow_takeover``."""
+    be. A row under one of its ids that no dataset ever stated is someone else's: the
+    load is refused until that row is moved."""
     from podcast_scraper.upgrade.rows import bump_corpus_revision
 
     _validate(release, registry)
@@ -307,11 +302,12 @@ def load_release(
     _guard("links", len(held_links), len(gone_links), allow_loss)
 
     taken = _of_items(conn, _entity_ids(conn, (t.natural_id for t in release.things)).values())
-    if taken and not allow_takeover:
+    if taken:
+        named = _items_naming(conn, taken)
         raise ReleaseRefused(
-            f"items already name {len(taken)} of these things, such as "
-            f"{', '.join(sorted(taken.values())[:3])}: load it with allow_takeover to take them, "
-            "and rebuild what was made of those items"
+            f"{len(taken)} of these ids are held by rows no dataset stated, such as "
+            f"{', '.join(sorted(taken.values())[:3])}; {len(named)} items name them"
+            + (f", such as {', '.join(named[:3])}" if named else "")
         )
     rows = [reference_entity_row(t.natural_id, t.label) for t in release.things]
     # The table's trigger lets a dataset's ids in only while this is set.
@@ -411,8 +407,6 @@ def load_release(
         name,
         ordinal,
         release.version,
-        taken_from_items=len(taken),
-        items_to_rebuild=_items_naming(conn, taken),
         things=_tally(new_things, added_things, changed_things, gone_things),
         links=_tally(new_links, added_links, changed_links, gone_links),
         skipped=dict(skipped),

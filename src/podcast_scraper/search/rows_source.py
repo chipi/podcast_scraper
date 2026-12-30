@@ -37,7 +37,7 @@ from sqlalchemy.engine import Connection
 
 from podcast_scraper import stage_hooks
 from podcast_scraper.db.artifacts_from_rows import kg_node_properties, with_node_role
-from podcast_scraper.db.graph import not_superseded
+from podcast_scraper.db.graph import not_superseded, served_canonical
 from podcast_scraper.db.importers.corpus_documents import (
     ANALYSIS,
     joined_body,
@@ -94,7 +94,7 @@ def _kg_rows(
         .select_from(
             with_node_role(
                 item_nodes.join(entities, entities.c.entity_id == item_nodes.c.entity_id).join(
-                    canon, canon.c.entity_id == entities.c.canonical_id
+                    canon, served_canonical(entities, canon)
                 )
             )
         )

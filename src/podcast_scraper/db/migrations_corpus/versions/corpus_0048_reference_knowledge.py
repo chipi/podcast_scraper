@@ -352,6 +352,25 @@ def upgrade() -> None:
         f"ON {schema}.entities FOR EACH ROW WHEN (NEW.natural_id LIKE 'object:%:%') "
         f"EXECUTE FUNCTION {schema}.entities_reference_id()"
     )
+    # Nor may a join make one thing of a dataset's and another: every reader that follows
+    # ``canonical_id`` would carry the label across. It fires after ``entities_canonical_default``,
+    # by name, which fills the column.
+    op.execute(
+        # Only names fixed in this file go into the text.
+        f"CREATE FUNCTION {schema}.entities_reference_alone() RETURNS trigger "  # nosec B608
+        "LANGUAGE plpgsql AS $$ BEGIN "
+        "IF NEW.natural_id LIKE 'object:%:%' OR EXISTS (SELECT 1 "
+        f"FROM {schema}.entities c WHERE c.entity_id = NEW.canonical_id "
+        "AND c.natural_id LIKE 'object:%:%') THEN "
+        "RAISE EXCEPTION '% cannot be one with another thing: a dataset states one of them', "
+        "NEW.natural_id USING ERRCODE = 'check_violation'; END IF; "
+        "RETURN NEW; END $$"
+    )
+    op.execute(
+        "CREATE TRIGGER entities_reference_alone BEFORE INSERT OR UPDATE OF canonical_id "
+        f"ON {schema}.entities FOR EACH ROW WHEN (NEW.canonical_id <> NEW.entity_id) "
+        f"EXECUTE FUNCTION {schema}.entities_reference_alone()"
+    )
 
 
 def downgrade() -> None:
@@ -382,5 +401,7 @@ def downgrade() -> None:
             op.drop_table(table, schema=schema)
     op.execute(f"DROP TRIGGER IF EXISTS entities_reference_id ON {schema}.entities")
     op.execute(f"DROP FUNCTION IF EXISTS {schema}.entities_reference_id()")
+    op.execute(f"DROP TRIGGER IF EXISTS entities_reference_alone ON {schema}.entities")
+    op.execute(f"DROP FUNCTION IF EXISTS {schema}.entities_reference_alone()")
     op.execute(f"DROP FUNCTION IF EXISTS {schema}.dataset_show_changes_refuse()")
     op.execute(f"DROP FUNCTION IF EXISTS {schema}.datasets_log_show()")

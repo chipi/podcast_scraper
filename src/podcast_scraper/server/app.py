@@ -247,6 +247,8 @@ _OPERATOR_READ_ROUTES = (
 #   - ``index_rebuild`` (rebuilds the index — compute/write)
 #   - ``ops`` (operational controls)
 #   - ``resilience_routes`` (carries POST ``/api/ops/resilience/reset`` — a reset)
+#   - ``knowledge`` (reads only, but a dataset's licence is judged for one deployment: it joins
+#     the public set by a decision, not by default)
 # Those stay on the tailnet-only operator serve. Everything kept here is read-only (the
 # remaining POST routes are POST-for-query: search/compare, corpus resolve, topics/timeline
 # — they compute + return, they do not mutate). Mounted with a router-level ≥creator gate.

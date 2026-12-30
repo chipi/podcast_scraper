@@ -22,6 +22,8 @@ from typing import Any, Callable, Iterable, Mapping, Optional, Sequence
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from podcast_scraper.db.schema import corpus_metadata, entities
+
 #: Examples printed per failing check.
 EXAMPLES = 5
 
@@ -62,6 +64,35 @@ class CheckResult:
         """Whether the check found no violation."""
         return self.count == 0
 
+
+def _points_at_a_datasets_thing() -> str:
+    """Each row outside the reference tables whose foreign key, or whose list of speakers, holds an
+    entity a dataset states: ``<entity> <table>.<column>``."""
+    own = {"reference_things", "reference_identifiers", "links"}
+    held = sorted(
+        (table.name, fk.parent.name)
+        for table in corpus_metadata.sorted_tables
+        for fk in table.foreign_keys
+        if fk.column.table is entities and table.name not in own
+    )
+    parts = [
+        f"SELECT e.natural_id || ' {table}.{column}' AS id "  # nosec B608 - names of the schema
+        f"FROM stated e JOIN corpus.{table} r ON r.{column} = e.entity_id"
+        + (" AND r.entity_id <> e.entity_id" if table == "entities" else "")
+        for table, column in held
+    ]
+    parts.append(
+        "SELECT e.natural_id || ' search_chunks.speakers' "
+        "FROM stated e JOIN corpus.search_chunks r ON r.speakers @> ARRAY[e.entity_id]"
+    )
+    return (  # Only names of the schema go into the text.
+        "WITH stated AS MATERIALIZED (SELECT DISTINCT e.entity_id, e.natural_id "  # nosec B608
+        "FROM corpus.reference_things t JOIN corpus.entities e ON e.entity_id = t.entity_id) "
+        + " UNION ".join(parts)
+    )
+
+
+_POINTS_AT_A_DATASETS_THING = _points_at_a_datasets_thing()
 
 CHECKS: tuple[Check, ...] = (
     Check(
@@ -694,6 +725,12 @@ CHECKS: tuple[Check, ...] = (
         GROUP BY e.natural_id
         HAVING count(DISTINCT t.kind) > 1
         """,
+    ),
+    Check(
+        "dataset_things_stand_alone",
+        "nothing but the reference tables points at a thing a dataset states: an item, an asset, a "
+        "group or an alias that did would let a reader give it out past the dataset's rule",
+        _POINTS_AT_A_DATASETS_THING,
     ),
 )
 

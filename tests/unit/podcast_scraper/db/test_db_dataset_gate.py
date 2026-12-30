@@ -13,6 +13,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
 
 from podcast_scraper.db import graph, intents
+from podcast_scraper.db.corpus_checks import CHECKS, run_check
 from podcast_scraper.db.corpus_entities import entity_row, NotAnEntity, reference_entity_row
 from podcast_scraper.db.schema import (
     content_items,
@@ -32,6 +33,7 @@ from podcast_scraper.db.schema import (
     sources,
 )
 from podcast_scraper.db.viewer import Viewer
+from podcast_scraper.search import rows_source
 from tests.unit.podcast_scraper.db.test_db_corpus import (  # noqa: F401
     _document,
     _item,
@@ -153,6 +155,12 @@ READERS: dict[str, Callable[[Connection, Linked], Any]] = {
     "item_insights": lambda c, x: intents.item_insights(c, [x.item], viewer=ADMIN),
     "chunks": lambda c, x: intents.chunks_by_natural_ids(c, ["chunk:1"]),
     "document_page": lambda c, x: intents.document_page(c, x.item, x.doc, offset=0, limit=5),
+    "item_clip_insights": lambda c, x: intents.item_clip_insights(c, [x.item], viewer=ADMIN),
+    "quotes_by_natural_ids": lambda c, x: intents.quotes_by_natural_ids(
+        c, ["quote:q"], viewer=ADMIN
+    ),
+    "transcript_lifts": lambda c, x: intents.transcript_lifts(c, ["chunk:1"], viewer=ADMIN),
+    "search index": lambda c, x: rows_source._kg_rows(c, x.item, "t", "e", None, None),
     "shown_quote_speakers": lambda c, x: intents.shown_quote_speakers(c, viewer=ADMIN),
     "speaker_sources": lambda c, x: sorted(intents.speaker_sources(c)),
     "shown_label": lambda c, x: intents.shown_label(c, [x.alias, x.canonical]),
@@ -289,3 +297,43 @@ def test_a_statement_past_the_writers_cannot_either(
     _typed(conn, "object:x", "object", "X")
     with pytest.raises(IntegrityError, match="only a dataset gives"):
         conn.execute(text(statement))
+
+
+@pytest.mark.parametrize("alias, canonical", [("object:x", "ref"), ("ref", "object:x")])
+def test_a_datasets_thing_is_one_with_no_other(
+    conn: Connection, alias: str, canonical: str  # noqa: F811
+) -> None:
+    conn.execute(text("SELECT set_config('podcast.reference_load', 'on', true)"))
+    ids = {
+        "ref": conn.execute(
+            insert(entities)
+            .values(**reference_entity_row("object:stix:1", "Hidden"))
+            .returning(entities.c.entity_id)
+        ).scalar_one(),
+        "object:x": _typed(conn, "object:x", "object", "X"),
+    }
+    with pytest.raises(IntegrityError, match="cannot be one with another thing"):
+        conn.execute(
+            update(entities)
+            .where(entities.c.entity_id == ids[alias])
+            .values(canonical_id=ids[canonical])
+        )
+
+
+def test_the_check_names_every_row_that_points_at_a_datasets_thing(
+    conn: Connection,  # noqa: F811
+) -> None:
+    linked = Linked(conn)
+    _state(conn, linked.alias)
+    (check,) = (c for c in CHECKS if c.name == "dataset_things_stand_alone")
+    assert run_check(conn, check).count == 7
+    found = conn.execute(text(check.sql)).scalars()
+    assert {e.removeprefix("person:other ") for e in found} == {
+        "evidence.speaker_id",
+        "insight_mentions.entity_id",
+        "item_entities.entity_id",
+        "item_nodes.entity_id",
+        "person_roles.person_id",
+        "search_chunks.speakers",
+        "segments.speaker_id",
+    }
