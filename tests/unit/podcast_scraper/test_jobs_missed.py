@@ -148,6 +148,9 @@ def test_a_second_start_writes_no_row_again_and_runs_nothing(
     _start(tmp_path, db, CHAIN)
     first = _missed(db)
     caplog.set_level(logging.INFO, logger="podcast_scraper.events")
+    # Only the second start's events: the first start's are captured too when INFO already is
+    # (an earlier test in the same process, or --log-level=INFO).
+    caplog.clear()
     assert _start(tmp_path, db, CHAIN) == []
     assert _missed(db) == first
     assert _events(caplog) == []
