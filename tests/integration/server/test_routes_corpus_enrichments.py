@@ -10,9 +10,20 @@ import pytest
 from fastapi.testclient import TestClient
 
 from podcast_scraper.server.app import create_app
-from tests._corpus_rows import serve_envelopes, serve_episode_envelopes, write_episode
+from tests._corpus_rows import (
+    corpus_database_env,
+    serve_envelopes,
+    serve_episode_envelopes,
+    write_episode,
+)
 
 pytestmark = pytest.mark.integration
+
+
+@pytest.fixture(autouse=True)
+def _rows_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The corpus rows are read and written on the worker's test database, as each role."""
+    corpus_database_env(monkeypatch)
 
 
 def _envelope(enricher_id: str, data: dict[str, Any]) -> dict[str, Any]:

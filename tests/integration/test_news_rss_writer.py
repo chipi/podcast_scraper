@@ -26,6 +26,15 @@ from tests._database import empty_kernel_tables
 
 pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
 
+
+@pytest.fixture(autouse=True)
+def _rows_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every run here writes its rows and reads them back on the worker's test database."""
+    from tests._corpus_rows import corpus_database_env
+
+    corpus_database_env(monkeypatch)
+
+
 _SPEC = importlib.util.spec_from_file_location(
     "build_news_fixtures",
     Path(__file__).resolve().parents[1] / "fixtures" / "news" / "build_news_fixtures.py",
@@ -504,12 +513,10 @@ def corpus_rows(monkeypatch: pytest.MonkeyPatch) -> Any:
 
     from podcast_scraper.db import engines
     from podcast_scraper.db.schema import corpus_metadata, corpus_revision
-    from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL, normalize_url
-    from tests._database import worker_database_url
+    from podcast_scraper.db.settings import normalize_url
+    from tests._corpus_rows import corpus_database_env
 
-    url = worker_database_url()
-    assert url, "set PODCAST_TEST_DATABASE_URL (make test-db-up)"
-    monkeypatch.setenv(ENV_PIPELINE_RW_URL, url)
+    url = corpus_database_env(monkeypatch)
     engines.reset_engines()
     engine = create_engine(normalize_url(url))
     yield engine

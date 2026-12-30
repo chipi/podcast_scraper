@@ -31,6 +31,7 @@ from podcast_scraper import cli
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.extensions import use_extensions
 from podcast_scraper.utils.corpus_walk import corpus_rglob
+from tests._corpus_rows import corpus_database_env
 from tests.integration.test_text_in_fixture_type import _ext, _transport
 
 pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
@@ -90,13 +91,13 @@ def _run_service(base: Path, corpus: Path) -> None:
     assert result.success, result.error
 
 
-@pytest.fixture(scope="module", params=[_run_cli, _run_service], ids=["cli", "service"])
+@pytest.fixture(params=[_run_cli, _run_service], ids=["cli", "service"])
 def corpora(
-    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
+    request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[Path, Path]:
     from podcast_scraper.perf_cache import corpus_content_mtime
 
-    base = tmp_path_factory.mktemp("mixed")
+    base = tmp_path
     podcast, mixed = base / "podcast", base / "mixed"
     shutil.copytree(_PODCAST, podcast)
     shutil.copytree(_PODCAST, mixed)
@@ -105,6 +106,7 @@ def corpora(
     # fall back to the root dir's own mtime, which creating sources/ moves even when the batch
     # stamps nothing at the root (the service path before 46a7a9a0).
     before = corpus_content_mtime(mixed)
+    corpus_database_env(monkeypatch)
     with use_extensions([_ext(_transport([]))]):
         request.param(base, mixed)
     assert corpus_content_mtime(mixed) > before, "the batch must stamp the corpus root"

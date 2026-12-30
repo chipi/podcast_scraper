@@ -10,8 +10,16 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from podcast_scraper import cli, config
+from tests._corpus_rows import corpus_database_env
 
 pytestmark = [pytest.mark.unit]
+
+
+@pytest.fixture(autouse=True)
+def _rows_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The corpus rows are read and written on the worker's test database, as each role."""
+    corpus_database_env(monkeypatch)
+
 
 _EMIT = "podcast_scraper.obs.events.emit_event"
 _A = "https://a.example/feed.xml"
