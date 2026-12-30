@@ -346,6 +346,38 @@ the same passage, each with words that are in it. The guide, the list and the ma
 - **Limits:** the judge is a model too, and saw one passage a link. The person read shortened passages. All
   texts are company filings in English. No figure says how much was missed beyond the expected answers.
 
+**Second run, on speech, 2026-12-30.** Ten podcast episodes of five shows, 51,000 words, five models. They named
+the two things themselves, with no list, and were compared by the sentence they quoted. A sixth model judged
+every fact, with 95 false ones hidden among them, of which it let two through.
+
+| Reader | Facts, quote in the text | Judged right |
+| --- | --- | --- |
+| Claude Sonnet | 97 | 94 (96%) |
+| Qwen 3.8 Max | 74 | 51 (68%) |
+| DeepSeek 4 Pro | 35 | 23 (65%) |
+| DeepSeek 4.1 Flash | 23 | 20 (86%) |
+| Qwen3 30B, hosted locally | 199, and 48 more with a quote that is not in the text | 67 (33%) |
+
+- **Three that agree is too strict here.** What three or more of the five said was right in 22 of 24 cases, but
+  the best three together kept 13 of 177 right facts. In speech each reader picks other sentences.
+- **The judge was too kind.** A person took 8 of 10 facts that it had called right, doubted one and refused
+  one: "wanting is not needing". With that rule added, and two judges, of the local model's 199 facts 22 were
+  right for both and 46 for at least one.
+- **One finds, another checks.** The local model found and others answered yes or no on each fact:
+
+| Checker | Keeps of 199 | Right for both judges, for at least one | Hidden false ones let through |
+| --- | --- | --- | --- |
+| DeepSeek 4.1 Flash | 47 | 20, 36 | 0 of 40 |
+| Qwen 3.8 Max | 42 | 14, 28 | 0 of 40 |
+| the local model itself | 125 | 21, 43 | 9 of 40 |
+
+- **No pair reaches the mark of 80 in 100 yet.** A checker removes most of what is wrong and loses little: the
+  first kept 20 of the 22 sure ones. A model does not check itself well enough.
+- **The judges differ** on 24 of the 46, so on speech the words of the guide are still too loose. The person
+  took two facts that one or both judges refused.
+- **Not comparable with the first run:** other texts, no list, another way to agree. The local model read
+  eight passages at a time and the rule on wanting came after it had read.
+
 **Signs that the approach fails:** after two rounds the readers still disagree on more than one passage in
 five; over a third of links end in a thing without a kind; more than a third of quotes are refused; or a plain
 word search answers the pack's question as well.
