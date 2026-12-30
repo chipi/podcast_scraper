@@ -69,4 +69,6 @@ def test_replace_overwrites_with_the_latest_runs_file_and_leaves_no_temporary(
     receipts = corpus / ".podcast_scraper" / "audio-archive-replacements.jsonl"
     (row,) = [json.loads(x) for x in receipts.read_text().splitlines()]
     assert row["old_size"] == len(OLD) and row["old_modtime"]
+    assert row["old_sha256"] == hashlib.sha256(OLD).hexdigest()
+    assert row["swap_key"].endswith(".backup") and "backup_key" not in row
     assert row["new_size"] == len(NEW) and row["new_sha256"] == hashlib.sha256(NEW).hexdigest()

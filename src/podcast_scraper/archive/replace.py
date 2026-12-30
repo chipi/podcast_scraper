@@ -225,9 +225,24 @@ def plan_replace(corpus_dir: str, backend: Any) -> List[Entry]:
 
 def apply_replace(corpus_dir: str, backend: Any, entries: List[Entry]) -> List[Entry]:
     """Replace each ``would_replace`` entry and receipt it. A failed or refused one leaves its
-    cold object as it was and says why in ``reason``. Statuses are updated in place."""
+    cold object as it was and says why in ``reason``. Statuses are updated in place.
+
+    The receipt holds the old object's sha256, read before the swap: the replace deletes the
+    old bytes when it succeeds, so the receipt is the record of what was overwritten, not an
+    undo. A replace whose old sha256 cannot be read is refused."""
+    scratch = os.path.join(corpus_dir, ".podcast_scraper", "tmp")
     for entry in entries:
         if entry.status != WOULD_REPLACE or entry.local_path is None:
+            continue
+        # The slow read (a hash, maybe a download) comes first, and the quick stat checks after
+        # it, so nothing slow sits between them and the swap.
+        try:
+            old_sha = backend.sha256_of(entry.rel_key, scratch)
+        except (StorageBackendError, OSError) as exc:
+            entry.status, entry.reason = (
+                REFUSED,
+                f"the cold object's sha256 could not be read: {exc}",
+            )
             continue
         before = backend.stat(entry.rel_key)
         if before is None:
@@ -238,6 +253,9 @@ def apply_replace(corpus_dir: str, backend: Any, entries: List[Entry]) -> List[E
             continue
         if _size(entry.local_path) != entry.local_size:
             entry.status, entry.reason = REFUSED, "the local file changed since the listing"
+            continue
+        if not old_sha:
+            entry.status, entry.reason = REFUSED, "the cold object's sha256 cannot be read"
             continue
         try:
             done = backend.replace(entry.local_path, entry.rel_key)
@@ -259,9 +277,11 @@ def apply_replace(corpus_dir: str, backend: Any, entries: List[Entry]) -> List[E
             "source_path": entry.local_path,
             "old_size": before.size,
             "old_modtime": before.modtime,
+            "old_sha256": old_sha,
             "new_size": after.size,
             "new_sha256": done.sha256,
-            "backup_key": done.backup_key,
+            # The key that held the old object during the swap; deleted when it succeeds.
+            "swap_key": done.swap_key,
             "replaced_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             "origin": "archive_replace_latest_run",
         }

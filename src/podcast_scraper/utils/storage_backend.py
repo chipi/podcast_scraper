@@ -101,12 +101,12 @@ class ColdStat:
 
 @dataclass(frozen=True)
 class Replaced:
-    """What a replace wrote: the sha256 of the bytes now at the key, and the name of the backup
-    key that held the old object while it ran ("" when the key held nothing). The backup is
-    deleted when the replace succeeds."""
+    """What a replace wrote: the sha256 of the bytes now at the key, and the swap key that held
+    the old object while it ran ("" when the key held nothing). The swap key is deleted when the
+    replace succeeds, so it names no copy to restore from."""
 
     sha256: str
-    backup_key: str
+    swap_key: str
 
 
 def file_sha256(path: str) -> str:

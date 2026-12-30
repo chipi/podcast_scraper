@@ -61,6 +61,14 @@ class _FakeBackend:
         blob = self.store.get(rel_key)
         return ColdStat(len(blob), "2026-08-25T03:00:00Z") if blob else None
 
+    def sha256_of(self, rel_key: str, scratch_dir: Optional[str] = None) -> Optional[str]:
+        if self.opts.get("hash_raises"):
+            raise StorageBackendError("the remote did not answer")
+        blob = self.store.get(rel_key)
+        if blob is None or self.opts.get("no_hash"):
+            return None
+        return hashlib.sha256(blob).hexdigest()
+
     def replace(self, src_path: str, rel_key: str) -> Optional[Replaced]:
         self.replace_calls.append(rel_key)
         if self.opts.get("on_replace"):
@@ -139,7 +147,23 @@ class TestGroupA:
         assert row["new_size"] == len(NEW)
         assert row["new_sha256"] == hashlib.sha256(NEW).hexdigest()
         assert row["source_path"] == str(newest)
-        assert row["backup_key"] == "k.1234abcd.backup"
+        # The old bytes are gone once the replace succeeds: the receipt says what they were
+        # (row 46, option 1), and names the swap key as what it was, not as an undo.
+        assert row["old_sha256"] == hashlib.sha256(OLD).hexdigest()
+        assert row["swap_key"] == "k.1234abcd.backup"
+        assert "backup_key" not in row
+
+    @pytest.mark.parametrize("opt", ["no_hash", "hash_raises"])
+    def test_a_replace_whose_old_sha256_cannot_be_read_is_refused(
+        self, tmp_path: Path, opt: str
+    ) -> None:
+        _run(tmp_path, "run_20260301-000000_bb", NEW)
+        backend = _FakeBackend({_key(): OLD}, **{opt: True})
+        entries = rp.apply_replace(str(tmp_path), backend, rp.plan_replace(str(tmp_path), backend))
+        (entry,) = [e for e in entries if e.group == "A"]
+        assert entry.status == rp.REFUSED and "sha256" in entry.reason
+        assert backend.replace_calls == [] and backend.store == {_key(): OLD}
+        assert not (tmp_path / ".podcast_scraper" / rp.RECEIPTS_FILE).exists()
 
     def test_a_replace_appends_a_provenance_row_a_failed_one_does_not(self, tmp_path: Path) -> None:
         _run(tmp_path, "run_20260301-000000_bb", NEW)

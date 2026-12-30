@@ -105,11 +105,15 @@ class TestPlan:
         assert _b(entries).status == rp.REFUSED
         assert any(e.group == rp.GROUP_A for e in entries)
 
-    def test_group_a_rows_are_not_hashed(self, tmp_path) -> None:
+    def test_a_group_a_row_is_hashed_once_its_old_object_before_the_swap(self, tmp_path) -> None:
+        """Planning hashes no group A row; the apply reads one hash per replaced row, the old
+        object's, for the receipt (row 46, option 1)."""
         corpus, backend, _stale, _latest = _setup(tmp_path, cold=b"older-download", latest=LATEST)
         entries = rp.plan_replace(str(corpus), backend)
-        rp.apply_replace(str(corpus), backend, entries)
         assert backend.sha_calls == []
+        (a,) = [e for e in entries if e.group == rp.GROUP_A]
+        rp.apply_replace(str(corpus), backend, entries)
+        assert backend.sha_calls == [a.rel_key]
 
 
 class TestRemoveStale:
