@@ -364,6 +364,8 @@ is the source of truth:
 - `0096_about_edges_ranked` — keep each insight's best 2 ABOUT edges at a cosine of 0.25 or more,
   with the cosine as confidence, scored from the stored vectors; an insight with no current
   vector keeps its edges.
+- `0097_job_ended_runs_closed` — close as `stale`, at its job's end, each pipeline run left
+  `running` whose one job ended before 2026-12-28; a run another job also claims is left.
 
 The GI v3 typed-mentions migration (`0003`) and the speaker, naming and ad-cut repairs are not
 registered here: they ship with the installed extension that owns those artifacts.

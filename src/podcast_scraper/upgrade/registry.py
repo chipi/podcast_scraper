@@ -62,6 +62,7 @@ from .migrations.m0095_grounding_confidence_from_support import (
     GroundingConfidenceFromSupportMigration,
 )
 from .migrations.m0096_about_edges_ranked import AboutEdgesRankedMigration
+from .migrations.m0097_job_ended_runs_closed import JobEndedRunsClosedMigration
 
 # Source of truth, declared in intended apply order. 0001 migrates from FAISS when
 # present; 0002 builds natively only when 0001 left no index — together they
@@ -194,6 +195,9 @@ _MIGRATIONS: List[Migration] = [
     # 0096 keeps each insight's best 2 ABOUT edges at cosine 0.25, scored, from stored vectors
     # (docs/changes/0096_about_edges_ranked.md), at 2.8.46.
     AboutEdgesRankedMigration(),
+    # 0097 closes each pipeline run left running after its job ended, stale at the job's end
+    # (docs/changes/0097_job_ended_runs_closed.md), at 2.8.47.
+    JobEndedRunsClosedMigration(),
 ]
 
 
