@@ -44,16 +44,23 @@ def test_corpus_text_file_rejects_bad_suffix(tmp_path: Path) -> None:
 
 
 def test_corpus_text_file_returns_json(tmp_path: Path) -> None:
-    p = tmp_path / "transcript.json"
-    p.write_text('{"segments":[]}', encoding="utf-8")
+    """An episode's segments are served as JSON, from the rows the import cut them into."""
+    run = "feeds/show/run_1"
+    write_episode(tmp_path, f"{run}/metadata/ep", feed_id="show", episode_id="e1")
+    sub = tmp_path / run / "transcripts"
+    sub.mkdir(parents=True)
+    (sub / "ep.txt").write_text("hello world", encoding="utf-8")
+    (sub / "ep.segments.json").write_text(
+        '[{"start": 0.0, "end": 1.5, "text": "hello world"}]', encoding="utf-8"
+    )
     app = create_app(tmp_path, static_dir=False)
     client = TestClient(app)
     r = client.get(
         "/api/corpus/text-file",
-        params={"path": str(tmp_path), "relpath": "transcript.json"},
+        params={"path": str(tmp_path), "relpath": f"{run}/transcripts/ep.segments.json"},
     )
     assert r.status_code == 200
-    assert r.text == '{"segments":[]}'
+    assert [(s["start"], s["end"], s["text"]) for s in r.json()] == [(0.0, 1.5, "hello world")]
     assert "application/json" in r.headers.get("content-type", "")
 
 
@@ -95,7 +102,9 @@ def test_corpus_text_file_missing_404(tmp_path: Path) -> None:
 
 def test_corpus_text_file_serves_cleaned_when_raw_txt_missing(tmp_path: Path) -> None:
     """GI/metadata often reference raw Whisper ``.txt`` while only ``.cleaned.txt`` exists on disk."""
-    sub = tmp_path / "transcripts"
+    run = "feeds/show/run_1"
+    write_episode(tmp_path, f"{run}/metadata/ep", feed_id="show", episode_id="e1")
+    sub = tmp_path / run / "transcripts"
     sub.mkdir(parents=True)
     (sub / "ep.cleaned.txt").write_text("cleaned only", encoding="utf-8")
 
@@ -103,7 +112,7 @@ def test_corpus_text_file_serves_cleaned_when_raw_txt_missing(tmp_path: Path) ->
     client = TestClient(app)
     r = client.get(
         "/api/corpus/text-file",
-        params={"path": str(tmp_path), "relpath": "transcripts/ep.txt"},
+        params={"path": str(tmp_path), "relpath": f"{run}/transcripts/ep.txt"},
     )
     assert r.status_code == 200
     assert r.text == "cleaned only"
@@ -113,7 +122,9 @@ def test_corpus_text_file_serves_raw_when_cleaned_path_requested_but_missing(
     tmp_path: Path,
 ) -> None:
     """Some pipelines store only ``*.txt`` while metadata references ``*.cleaned.txt``."""
-    sub = tmp_path / "transcripts"
+    run = "feeds/show/run_1"
+    write_episode(tmp_path, f"{run}/metadata/ep", feed_id="show", episode_id="e1")
+    sub = tmp_path / run / "transcripts"
     sub.mkdir(parents=True)
     (sub / "ep.txt").write_text("raw only", encoding="utf-8")
 
@@ -121,7 +132,7 @@ def test_corpus_text_file_serves_raw_when_cleaned_path_requested_but_missing(
     client = TestClient(app)
     r = client.get(
         "/api/corpus/text-file",
-        params={"path": str(tmp_path), "relpath": "transcripts/ep.cleaned.txt"},
+        params={"path": str(tmp_path), "relpath": f"{run}/transcripts/ep.cleaned.txt"},
     )
     assert r.status_code == 200
     assert r.text == "raw only"
@@ -147,7 +158,9 @@ def test_corpus_text_file_serves_adfree_base_when_present(tmp_path: Path) -> Non
 
 def test_corpus_text_file_serves_raw_when_adfree_requested_but_missing(tmp_path: Path) -> None:
     """#974: a `.adfree.txt` reference on a pre-#974 corpus degrades to the raw `.txt`."""
-    sub = tmp_path / "transcripts"
+    run = "feeds/show/run_1"
+    write_episode(tmp_path, f"{run}/metadata/ep", feed_id="show", episode_id="e1")
+    sub = tmp_path / run / "transcripts"
     sub.mkdir(parents=True)
     (sub / "ep.txt").write_text("raw only", encoding="utf-8")
 
@@ -155,7 +168,7 @@ def test_corpus_text_file_serves_raw_when_adfree_requested_but_missing(tmp_path:
     client = TestClient(app)
     r = client.get(
         "/api/corpus/text-file",
-        params={"path": str(tmp_path), "relpath": "transcripts/ep.adfree.txt"},
+        params={"path": str(tmp_path), "relpath": f"{run}/transcripts/ep.adfree.txt"},
     )
     assert r.status_code == 200
     assert r.text == "raw only"
