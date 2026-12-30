@@ -28,13 +28,14 @@ from sqlalchemy import (
     insert,
     select,
     Text,
-    text,
     update,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, insert as pg_insert
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DBAPIError
 
+from podcast_scraper.db.analyze import analyze, require_maintain
+from podcast_scraper.db.corpus_checks import CHECKS, run_check
 from podcast_scraper.db.corpus_entities import reference_entity_row
 from podcast_scraper.db.fk_free import fk_free
 from podcast_scraper.db.graph import of_no_dataset
@@ -70,6 +71,9 @@ WRITE_LOCK = (0x6B6E6F77, 1)  # "know"
 #: How long :func:`set_show` waits for a load or an undo of the same dataset.
 SHOW_WAIT = "30s"
 _LOCK_NOT_AVAILABLE = "55P03"
+#: What a load and an undo change much of. Every reader of an entity asks these tables: planned on
+#: what they held before, some are sixty times slower until autovacuum comes by.
+_ANALYZED = ("entities", "reference_things", "reference_identifiers", "links", "link_releases")
 
 T = TypeVar("T")
 
@@ -255,6 +259,7 @@ def load_release(
     from podcast_scraper.upgrade.rows import bump_corpus_revision
 
     _validate(release, registry)
+    require_maintain(conn, _ANALYZED)
     _lock(conn)
     pk = _dataset(conn, spec)
     current = conn.execute(
@@ -435,12 +440,22 @@ def load_release(
         .where(dataset_releases.c.dataset_pk == pk, dataset_releases.c.ordinal == ordinal)
         .values(counts={"things": report.things, "links": report.links, "skipped": report.skipped})
     )
-    # Every reader of an entity asks these tables. Planned on what they held before the load, some
-    # are sixty times slower until autovacuum comes by.
-    for table in (rt, ri, links, lr):
-        conn.execute(text(f"ANALYZE {table.fullname}"))
+    analyze(conn, _ANALYZED)
+    _stand_alone(conn)
     bump_corpus_revision(conn)
     return report
+
+
+def _stand_alone(conn: Connection) -> None:
+    """Refuse the load when a row outside the reference tables points at a thing a dataset states:
+    the corpus check ``dataset_things_stand_alone``, run here so that no load goes without it."""
+    (check,) = (c for c in CHECKS if c.name == "dataset_things_stand_alone")
+    found = run_check(conn, check)
+    if not found.passed:
+        raise ReleaseRefused(
+            f"{found.count} rows outside the reference tables point at a dataset's thing, such as "
+            f"{', '.join(found.examples)}"
+        )
 
 
 def _tally(now: Any, added: Any, changed: Any, gone: Any) -> dict[str, int]:
@@ -575,6 +590,7 @@ def undo_release(conn: Connection, provider: str, dataset_id: str) -> int:
     back. The first release cannot be undone."""
     from podcast_scraper.upgrade.rows import bump_corpus_revision
 
+    require_maintain(conn, _ANALYZED)
     _lock(conn)
     pk = _known(conn, provider, dataset_id)
     ordinal = conn.execute(
@@ -622,6 +638,7 @@ def undo_release(conn: Connection, provider: str, dataset_id: str) -> int:
         _delete_unreferenced(conn, entities, entities.c.entity_id, part)
         _give_back(conn, part)
     _set_kinds(conn, touched)
+    analyze(conn, _ANALYZED)
     bump_corpus_revision(conn)
     return int(ordinal) - 1
 

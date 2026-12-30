@@ -28,7 +28,13 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
     load.add_argument("--file", type=Path, help="a file already fetched, instead of its address")
     load.add_argument("--allow-loss", action="store_true", help="a much smaller file is whole")
     load.add_argument("--allow-older", action="store_true", help="load an older release")
-    held = sub.add_parser("held", help="list what refuses a load: ids that other rows hold")
+    held = sub.add_parser(
+        "held",
+        help="list what refuses a load: ids that other rows hold, with their items",
+        description="Each id of the dataset that a row no dataset stated holds, with the items "
+        "that name it as a node, an entity or an insight's mention. An id held only through an "
+        "asset, a quote or a search chunk shows no item: `db check-corpus` finds those.",
+    )
     held.add_argument("name", help="a name from `knowledge known`")
     held.add_argument("--file", type=Path, help="a file already fetched, instead of its address")
     show = sub.add_parser("show", help="set what a read may show of a dataset")
@@ -71,6 +77,7 @@ def _fetch(url: str) -> bytes:
 
 def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
     from podcast_scraper.db import knowledge, knowledge_store as store
+    from podcast_scraper.db.analyze import AnalyzeRefused
     from podcast_scraper.db.engines import pipeline_rw_engine
     from podcast_scraper.knowledge_data import UnreadableDataset
     from podcast_scraper.knowledge_types import registry
@@ -134,7 +141,7 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
                     allow_older=args.allow_older,
                 )
                 print(json.dumps(report.as_dict()))
-    except (store.ReleaseRefused, UnreadableDataset) as exc:
+    except (store.ReleaseRefused, AnalyzeRefused, UnreadableDataset) as exc:
         print(f"refused, nothing was written: {exc}", file=sys.stderr)
         return 1
     return 0

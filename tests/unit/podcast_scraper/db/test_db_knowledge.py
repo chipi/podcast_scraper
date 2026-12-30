@@ -9,6 +9,8 @@ import logging
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Optional
 
 import pytest
@@ -19,6 +21,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from podcast_scraper.db import graph, intents, knowledge, knowledge_store as store, migrate
+from podcast_scraper.db.analyze import AnalyzeRefused
 from podcast_scraper.db.corpus_entities import entity_row, reference_entity_row
 from podcast_scraper.db.schema import (
     corpus_revision,
@@ -350,7 +353,11 @@ def test_an_item_does_not_serve_a_datasets_thing(conn: Connection) -> None:
 
 def test_a_load_never_takes_a_thing_from_an_item(conn: Connection) -> None:
     _named_by_an_item(conn, A, "As the item says")
-    with pytest.raises(store.ReleaseRefused, match="object:test:a; 1 items name them, .*episode:1"):
+    with pytest.raises(
+        store.ReleaseRefused,
+        match="object:test:a; 1 items name them, such as episode:1. `knowledge held` lists "
+        "them all; a data migration moves the rows",
+    ):
         _load(conn, FIRST)
     assert _count(conn, reference_things) == 0
     assert store.held_by_others(conn, FIRST) == {A.natural_id: ["episode:1"]}
@@ -363,10 +370,78 @@ def test_a_load_leaves_the_door_shut_behind_it(conn: Connection) -> None:
         conn.execute(insert(entities).values(**reference_entity_row("object:test:z", "Z")))
 
 
-def test_a_load_leaves_the_planner_the_size_of_what_it_wrote(conn: Connection) -> None:
+def _planned(conn: Connection, table: str) -> int:
+    size = "SELECT reltuples FROM pg_class WHERE oid = CAST(:t AS regclass)"
+    return int(conn.execute(text(size), {"t": f"corpus.{table}"}).scalar_one())
+
+
+def test_a_load_and_an_undo_leave_the_planner_the_size_of_the_tables(conn: Connection) -> None:
+    for things, change in (
+        (4, lambda: _load(conn, FIRST)),
+        (5, lambda: _load(conn, _release([*FIRST.things, _thing("e")], FIRST.links, day=2))),
+        (4, lambda: store.undo_release(conn, SPEC.provider, SPEC.dataset_id)),
+    ):
+        change()
+        assert (_planned(conn, "reference_things"), _planned(conn, "entities")) == (things, things)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda c: _load(c, _release(FIRST.things, FIRST.links, day=2)),
+        lambda c: store.undo_release(c, SPEC.provider, SPEC.dataset_id),
+    ],
+)
+def test_a_role_that_cannot_analyze_is_refused_before_it_writes(
+    conn: Connection, change: Any
+) -> None:
     _load(conn, FIRST)
-    size = "SELECT reltuples FROM pg_class WHERE oid = 'corpus.reference_things'::regclass"
-    assert conn.execute(text(size)).scalar_one() == len(FIRST.things)
+    conn.execute(text("CREATE ROLE knowledge_nomaintain NOLOGIN"))
+    conn.execute(text("GRANT USAGE ON SCHEMA corpus TO knowledge_nomaintain"))
+    grant = "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA corpus"
+    conn.execute(text(f"{grant} TO knowledge_nomaintain"))
+    conn.execute(text("SET LOCAL ROLE knowledge_nomaintain"))
+    with pytest.raises(AnalyzeRefused, match="corpus.entities"):
+        change(conn)
+
+
+def test_a_load_is_refused_while_an_item_points_at_a_datasets_thing(conn: Connection) -> None:
+    _load(conn, FIRST)
+    corpus = Corpus(conn)
+    corpus.e[A.natural_id] = conn.execute(
+        select(entities.c.entity_id).where(entities.c.natural_id == A.natural_id)
+    ).scalar_one()
+    corpus.mention(corpus.items["1"][0], A.natural_id)
+    with pytest.raises(store.ReleaseRefused, match="object:test:a item_entities.entity_id"):
+        _load(conn, _release(FIRST.things, FIRST.links, day=2))
+
+
+def test_the_command_lists_what_holds_an_id(
+    url: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    engine = create_engine(normalize_url(url))
+    monkeypatch.setattr("podcast_scraper.db.engines.pipeline_rw_engine", lambda: engine)
+    reader = SimpleNamespace(read=lambda raw: FIRST)
+    monkeypatch.setattr("podcast_scraper.knowledge_cli.known", lambda: {"c": (reader, SPEC)})
+    file = tmp_path / "c.json"
+    file.write_text("{}")
+    args = parse_knowledge_argv(["held", "c", "--file", str(file)])
+    log = logging.getLogger("test")
+    try:
+        assert run_knowledge_cli(args, log) == 0
+        assert json.loads(capsys.readouterr().out) == {}
+        with engine.begin() as c:
+            c.execute(text("SELECT set_config('podcast.reference_load', 'on', true)"))
+            c.execute(insert(entities).values(**reference_entity_row(B.natural_id, "B")))
+        assert run_knowledge_cli(args, log) == 0
+        assert json.loads(capsys.readouterr().out) == {B.natural_id: []}
+    finally:
+        with engine.begin() as c:
+            c.execute(text("DELETE FROM corpus.entities WHERE natural_id LIKE 'object:test:%'"))
+        engine.dispose()
 
 
 def test_a_change_of_show_leaves_the_callers_wait_as_it_was(conn: Connection) -> None:
@@ -481,7 +556,7 @@ def test_a_thing_no_dataset_states_is_read_as_before_whatever_its_kind(conn: Con
     for natural_id, kind in (("object:own-1", None), ("object:own-2", "product")):
         conn.execute(insert(entities).values(**entity_row(natural_id, "Own"), kind=kind))
     ids = ["object:own-1", "object:own-2"]
-    assert [e["natural_id"] for e in intents.entities_by_natural_ids(conn, ids)] == ids
+    assert {e["natural_id"] for e in intents.entities_by_natural_ids(conn, ids)} == set(ids)
     assert set(ids) <= set(intents.shown_labels_by_type(conn, ["object"]))
     assert set(intents.shown_labels_of(conn, ids, viewer=Viewer.ADMIN)) == set(ids)
 

@@ -608,9 +608,10 @@ states the thing.
   there were none (2026-12-30).
 - **Still without a condition:** the speaker's id that a private index build stores with a quote. It is that
   module's to add.
-- **Before the first load on a served corpus,** `db check-corpus` passes there, `dataset_things_stand_alone`
-  included, and again after it, as a step of the [corpus change method](../guides/CORPUS_CHANGE_METHOD.md).
-  No scheduled job runs these checks today. The cost of the readers' conditions is measured on a clone, with
+- **Every load runs `dataset_things_stand_alone`** and is refused when it finds a row, so nobody has to
+  remember it. It is one of the checks of `db check-corpus` too, which finds a link made after the load. No
+  scheduled job runs those checks today.
+- **Before the first load on a served corpus,** the cost of the readers' conditions is measured on a clone, with
   no dataset and with one of the size to be loaded.
 
 ## Alternatives considered

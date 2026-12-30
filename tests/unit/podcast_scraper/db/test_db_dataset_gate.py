@@ -17,6 +17,9 @@ from podcast_scraper.db.corpus_checks import CHECKS, run_check
 from podcast_scraper.db.corpus_entities import entity_row, NotAnEntity, reference_entity_row
 from podcast_scraper.db.schema import (
     assets,
+    cluster_builds,
+    cluster_ids,
+    clusters,
     content_items,
     dataset_releases,
     datasets,
@@ -31,7 +34,9 @@ from podcast_scraper.db.schema import (
     insight_mentions,
     item_entities,
     item_nodes,
+    person_rankings,
     person_roles,
+    projection_builds,
     reference_things,
     search_chunks,
     segments,
@@ -110,6 +115,8 @@ class Linked:
             select(content_items.c.natural_id).where(content_items.c.item_id == self.item)
         ).scalar_one()
         self.doc = _document(conn, self.item)
+        # Made first, so that a pair with it holds the hidden person as its second.
+        early = _typed(conn, "person:amy", "person", "Amy")
         self.canonical = _typed(conn, "person:hidden", "person", "Hidden")
         self.alias = _typed(conn, "person:other", "person", "Other", canonical_id=self.canonical)
         build = _build(conn, "published")
@@ -162,21 +169,19 @@ class Linked:
             )
         )
         friend = _typed(conn, "person:zoe", "person", "Zoe")
-        for enricher, table, values in (
+        for enricher, table, rows in (
             (
                 "person_web",
                 enrichment_outputs,
-                {"scope": "entity", "entity_id": self.alias, "output": {"name": "Hidden"}},
+                [{"scope": "entity", "entity_id": self.alias, "output": {"name": "Hidden"}}],
             ),
             (
                 "guest_coappearance",
                 entity_pairs,
-                {
-                    "a": min(self.alias, friend),
-                    "b": max(self.alias, friend),
-                    "score": 1,
-                    "position": 0,
-                },
+                [
+                    {"a": self.alias, "b": friend, "score": 1, "position": 0},
+                    {"a": early, "b": self.alias, "score": 1, "position": 1},
+                ],
             ),
         ):
             made = conn.execute(
@@ -190,7 +195,43 @@ class Linked:
                 )
                 .returning(enrichment_builds.c.build_id)
             ).scalar_one()
-            conn.execute(insert(table).values(build_id=made, enricher_id=enricher, **values))
+            for values in rows:
+                conn.execute(insert(table).values(build_id=made, enricher_id=enricher, **values))
+        ranked = conn.execute(
+            insert(projection_builds)
+            .values(state="published", published_at=T0)
+            .returning(projection_builds.c.build_id)
+        ).scalar_one()
+        conn.execute(
+            insert(person_rankings).values(
+                build_id=ranked,
+                entity_id=friend,
+                items=1,
+                insights=1,
+                rank=1,
+                top_topic_ids=[self.alias],
+            )
+        )
+        grouped = conn.execute(
+            insert(cluster_builds)
+            .values(rule_version="t", state="published", published_at=T0)
+            .returning(cluster_builds.c.build_id)
+        ).scalar_one()
+        theme = conn.execute(
+            insert(cluster_ids)
+            .values(kind="theme", natural_id="thc:t")
+            .returning(cluster_ids.c.cluster_id)
+        ).scalar_one()
+        conn.execute(
+            insert(clusters).values(
+                position=0,
+                build_id=grouped,
+                cluster_id=theme,
+                kind="theme",
+                label="T",
+                aliases=["person:other"],
+            )
+        )
 
 
 OTHER = ["person:other"]
@@ -392,17 +433,20 @@ def test_the_check_names_every_row_that_points_at_a_datasets_thing(
             kind="apart", ids=["person:other", "person:zoe"], reviewer="r", reason="r"
         )
     )
-    assert run_check(conn, check).count == 11
+    assert run_check(conn, check).count == 14
     found = conn.execute(text(check.sql)).scalars()
     assert {e.removeprefix("person:other ") for e in found} == {
         "assets.owner_id",
+        "clusters.aliases",
         "enrichment_outputs.entity_id",
         "entity_pairs.a",
+        "entity_pairs.b",
         "evidence.speaker_id",
         "identity_decisions.ids",
         "insight_mentions.entity_id",
         "item_entities.entity_id",
         "item_nodes.entity_id",
+        "person_rankings.top_topic_ids",
         "person_roles.person_id",
         "search_chunks.speakers",
         "segments.speaker_id",
