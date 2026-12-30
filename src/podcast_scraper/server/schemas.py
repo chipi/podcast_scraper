@@ -5815,6 +5815,7 @@ class ItemDocumentResponse(BaseModel):
     content_type: str
     title: str
     publish_date: Optional[str] = None
+    link: Optional[str] = Field(default=None, description="Where the item was published.")
     text_shown: bool = Field(description="False: the text is not shown (``text_reason``).")
     text_reason: Optional[Literal["type_does_not_show_text", "no_document"]] = None
     kind: Optional[str] = Field(default=None, description="The document kind of ``segments``.")

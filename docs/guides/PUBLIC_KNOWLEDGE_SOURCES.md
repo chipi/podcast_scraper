@@ -60,6 +60,22 @@ A worker whose schedule does not name the job does not have it. What a run does:
 - A new source is hidden until somebody agrees: for all of them by `PODCAST_KNOWLEDGE_SHOW`, for your own by
   `show: true`, or for one by `podcast_scraper knowledge show <name> yes --by <who>`. One set to `no` stays hidden.
 
+## Read the reports themselves
+
+The source `orkl` above knows a report by its title. The content type `threat_report` takes in the report with its
+text, as a podcast episode or an article comes in, and Studio lists it in the Library and the Digest. Add the library
+to your `feeds.spec.yaml`:
+
+```yaml
+feeds:
+  - url: https://orkl.eu/api/v1/library/entries
+    audience: review
+    content_type: threat_report
+```
+
+A run takes up to 50 reports that are at most a year old: at first the newest, then what came in since. The text is
+kept to be read and searched, and Studio never shows it: a report belongs to its publisher, and the reader leads there.
+
 ## Fingerprints: addresses, domains and hashes
 
 A source may bring the traces an attack leaves (STIX calls them indicators). Here they are **proof behind a report or

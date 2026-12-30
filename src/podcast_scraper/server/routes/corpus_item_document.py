@@ -140,6 +140,7 @@ def _response(
         content_type=row.content_type,
         title=row.episode_title,
         publish_date=row.publish_date,
+        link=intents.item_link(conn, row_id),
         text_shown=ctype.shows_text and document_id is not None,
         text_reason=(
             "type_does_not_show_text"

@@ -849,6 +849,14 @@ def natural_id_of(conn: Connection, item_id: int) -> Optional[str]:
     return None if found is None else str(found)
 
 
+def item_link(conn: Connection, item_id: int) -> Optional[str]:
+    """The web address the item was published at, or None when it states none."""
+    link = conn.execute(
+        select(content_items.c.type_attrs["link"].astext).where(content_items.c.item_id == item_id)
+    ).scalar_one_or_none()
+    return str(link) if link and str(link).startswith(("http://", "https://")) else None
+
+
 def reading_document(conn: Connection, item_id: int, kind: str) -> Optional[int]:
     """The id of the item's served document of ``kind`` a reader takes (:data:`READING`), or
     None when it has none."""

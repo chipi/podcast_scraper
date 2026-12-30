@@ -192,6 +192,15 @@ watch(
                 ? 'No text is stored for this item.'
                 : 'Studio does not show the text of this content type.'
             }}
+            <a
+              v-if="doc.link"
+              :href="doc.link"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="ml-1 text-primary hover:underline"
+              data-testid="document-link"
+              >Read it where it was published</a
+            >
           </p>
           <template v-else>
             <p class="mb-2 text-[11px] text-muted" data-testid="document-range">

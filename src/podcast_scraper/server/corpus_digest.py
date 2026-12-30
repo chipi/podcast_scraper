@@ -200,6 +200,10 @@ def diversify_digest_rows(
     return out
 
 
+#: The rows a type gets in the digest even when it has a single feed.
+TYPE_ROWS = 10
+
+
 def diversify_types_rows(
     rows_newest_first: list[CatalogEpisodeRow],
     *,
@@ -207,9 +211,11 @@ def diversify_types_rows(
     per_feed_cap: int,
 ) -> list[CatalogEpisodeRow]:
     """:func:`diversify_digest_rows` for another content type, whose items may have no feed: the
-    per-feed cap counts fed items only, since items with no feed are not one show."""
+    per-feed cap counts fed items only, since items with no feed are not one show. Nor is a library
+    that carries many publishers: a type with few feeds shares :data:`TYPE_ROWS` among them."""
     fed = [r for r in rows_newest_first if r.feed_id]
-    picked = diversify_digest_rows(fed, max_rows=max_rows, per_feed_cap=per_feed_cap)
+    share = min(max_rows, TYPE_ROWS) // max(1, len({r.feed_id for r in fed}))
+    picked = diversify_digest_rows(fed, max_rows=max_rows, per_feed_cap=max(per_feed_cap, share))
     picked += [r for r in rows_newest_first if not r.feed_id][:max_rows]
     picked.sort(key=lambda r: r.sort_key())
     return picked[:max_rows]

@@ -33,6 +33,8 @@ export interface ItemDocumentResponse {
   content_type: string
   title: string
   publish_date?: string | null
+  /** Where it was published. */
+  link?: string | null
   text_shown: boolean
   text_reason?: 'type_does_not_show_text' | 'no_document' | null
   kind?: string | null

@@ -123,10 +123,18 @@ describe('DocumentReader', () => {
     expect(w.get('[data-seq="250"]').attributes('data-target')).toBe('true')
   })
 
+  it('leads to where an item was published when its text is not shown', async () => {
+    const link = 'https://lab.test/report'
+    answering({ text_shown: false, text_reason: 'type_does_not_show_text', segments: [], total_segments: 0, link })
+    const w = await reader()
+    expect(w.get('[data-testid="document-link"]').attributes('href')).toBe(link)
+  })
+
   it('says the text is not shown for a type that does not show it', async () => {
     answering({ text_shown: false, text_reason: 'type_does_not_show_text', segments: [], total_segments: 0 })
     const w = await reader()
     expect(w.get('[data-testid="document-no-text"]').text()).toContain('does not show')
+    expect(w.find('[data-testid="document-link"]').exists()).toBe(false)
     expect(w.text()).toContain('The issuer')
     expect(w.find('[data-testid="document-more"]').exists()).toBe(false)
     expect(w.get('[data-testid="document-quote"]').attributes('disabled')).toBeDefined()

@@ -214,8 +214,8 @@ def _rows_have_news() -> bool:
         return False
 
 
-#: The content types this repository registers: a corpus is asked what else it holds only when an
-#: extension registers one.
+#: The content types Studio knows by itself: a corpus is asked what else it holds only when another
+#: is registered.
 _BUILT_IN_TYPES = frozenset({"podcast_episode", "news_article"})
 
 

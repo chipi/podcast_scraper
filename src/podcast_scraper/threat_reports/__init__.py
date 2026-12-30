@@ -1,0 +1,63 @@
+"""Threat reports as a content type: what a publisher wrote about an attack, a group or a malware,
+beside podcasts and news. Studio lists them; their texts are read and searched and never shown."""
+
+from __future__ import annotations
+
+from typing import Any, Dict, Tuple
+
+from ..content_types import (
+    ContentType,
+    IndexSpec,
+    ItemContext,
+    KG,
+    SourceItem,
+    StageProfile,
+    SUMMARY,
+    Transport,
+    url_identity,
+    WRITTEN,
+    written_index_part,
+)
+from . import orkl
+
+NAME = "threat_report"
+#: The one kind of document an item holds: the report's text.
+REPORT = "report"
+#: What a library is called on screen, by its transport.
+LIBRARIES = {orkl.NAME: "ORKL"}
+
+
+def _identity(item: SourceItem) -> str:
+    """One page is one report, whichever library lists it."""
+    return url_identity(item.url) if item.url else item.item_id
+
+
+def _shape(doc: Dict[str, Any], item: ItemContext) -> Dict[str, Any]:
+    """The shared document, with the library's own name in place of its address."""
+    feed = {**(doc.get("feed") or {}), "title": LIBRARIES.get(str(item.transport), "Reports")}
+    return {"content_type": NAME, **doc, "feed": feed}
+
+
+REPORTS = ContentType(
+    name=NAME,
+    id_scheme="item",
+    stage_profile=StageProfile(name=NAME, stages=frozenset({SUMMARY, KG})),
+    default_transport=orkl.NAME,
+    card_kind="report",
+    label="Threat reports",
+    identity=_identity,
+    source_kind="report",
+    shape_metadata=_shape,
+    # As much as an article, until it is measured: a report is written, not said.
+    group_weight=0.5,
+    text_shape=WRITTEN,
+    document_kinds=(REPORT,),
+    keeps_versions=False,
+    index_spec=IndexSpec(document_kinds=(REPORT,), searchable=True, part=written_index_part),
+    catalogued=True,
+    # The text is its publisher's: read here, and read there by a person (ADR-179).
+    shows_text=False,
+)
+
+TYPES: Tuple[ContentType, ...] = (REPORTS,)
+TRANSPORTS: Tuple[Transport, ...] = (orkl.TRANSPORT,)

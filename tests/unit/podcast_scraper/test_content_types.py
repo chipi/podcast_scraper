@@ -29,12 +29,12 @@ def _ext(types: Tuple[Any, ...] = (), transports: Tuple[Any, ...] = ()) -> Exten
     )
 
 
-def test_podcast_then_news_are_the_built_in_types() -> None:
-    """Podcast over RSS enclosures first; news is public's second built-in (ADR-177 decision 5)."""
+def test_podcast_news_and_reports_are_the_built_in_types() -> None:
+    """Podcast over RSS enclosures first, then news (ADR-177 decision 5), then threat reports."""
     with use_extensions([]):
         types, transports = ct.registry()
-    assert list(types) == [ct.PODCAST_EPISODE, "news_article"]
-    assert list(transports) == [ct.RSS_ENCLOSURE, "rss", "hn", "guardian"]
+    assert list(types) == [ct.PODCAST_EPISODE, "news_article", "threat_report"]
+    assert list(transports) == [ct.RSS_ENCLOSURE, "rss", "hn", "guardian", "orkl"]
     assert ct.PODCAST.stage_profile.runs("diarization")  # the full pipeline runs every stage
 
 

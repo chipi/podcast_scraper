@@ -11,7 +11,7 @@ import pytest
 
 from podcast_scraper import content_types as ct
 from podcast_scraper.extensions import Extension, use_extensions
-from podcast_scraper.search import news_index, two_tier_rows
+from podcast_scraper.search import news_index, two_tier_rows, written_index
 
 pytestmark = pytest.mark.unit
 
@@ -59,23 +59,22 @@ def _run(**over: Any) -> two_tier_rows.IndexRun:
     return two_tier_rows.IndexRun(**fields)
 
 
-def test_podcast_then_news_are_the_indexed_types() -> None:
+BUILT_IN = ["podcast_episode", "news_article", "threat_report"]
+
+
+def test_podcast_news_and_reports_are_the_indexed_types() -> None:
     with use_extensions([]):
-        assert [t.name for t in ct.indexed_types()] == ["podcast_episode", "news_article"]
+        assert [t.name for t in ct.indexed_types()] == BUILT_IN
 
 
 def test_a_type_with_no_part_is_not_indexed_and_one_with_a_part_comes_after_the_builtins() -> None:
     with _installed(_filing(ct.IndexSpec(document_kinds=("primary",), searchable=True))):
-        assert [t.name for t in ct.indexed_types()] == ["podcast_episode", "news_article"]
+        assert [t.name for t in ct.indexed_types()] == BUILT_IN
     with _installed(_filing(None)):
-        assert [t.name for t in ct.indexed_types()] == ["podcast_episode", "news_article"]
+        assert [t.name for t in ct.indexed_types()] == BUILT_IN
     spec = ct.IndexSpec(document_kinds=("primary",), searchable=True, part=lambda run: None)
     with _installed(_filing(spec)):
-        assert [t.name for t in ct.indexed_types()] == [
-            "podcast_episode",
-            "news_article",
-            FILINGS,
-        ]
+        assert [t.name for t in ct.indexed_types()] == [*BUILT_IN, FILINGS]
 
 
 def test_each_part_runs_once_in_order_on_one_run_then_the_live_set_is_swept(
@@ -99,6 +98,9 @@ def test_each_part_runs_once_in_order_on_one_run_then_the_live_set_is_swept(
         assert run.live is not None
         run.live.add(("filing", "f"))
 
+    def written(run: two_tier_rows.IndexRun) -> None:
+        calls.append(("written", run.content_type, run.backend))
+
     swept: List[Any] = []
 
     def sweep(engine: Any, model_id: str, live: Any, at: Any) -> int:
@@ -107,6 +109,7 @@ def test_each_part_runs_once_in_order_on_one_run_then_the_live_set_is_swept(
 
     monkeypatch.setattr(two_tier_rows, "index_podcast_items", podcast)
     monkeypatch.setattr(news_index, "index_news_items", news)
+    monkeypatch.setattr(written_index, "index_written_items", written)
     monkeypatch.setattr(two_tier_rows, "_sweep_vectors", sweep)
     spec = ct.IndexSpec(document_kinds=("primary",), searchable=True, part=filing)
     with _installed(_filing(spec)):
@@ -116,6 +119,7 @@ def test_each_part_runs_once_in_order_on_one_run_then_the_live_set_is_swept(
     assert calls == [
         ("podcast", "podcast_episode", None),
         ("news", "news_article", "backend"),
+        ("written", "threat_report", "backend"),
         ("filing", FILINGS, "backend"),
     ]
     assert swept == [("m", {("transcript", "a"), ("news", "n"), ("filing", "f")}, started)]
@@ -133,6 +137,7 @@ def test_a_limited_walk_leaves_no_live_set_and_nothing_is_swept(
 
     monkeypatch.setattr(two_tier_rows, "index_podcast_items", podcast)
     monkeypatch.setattr(news_index, "index_news_items", lambda run: seen.append(run.live))
+    monkeypatch.setattr(written_index, "index_written_items", lambda run: seen.append(run.live))
     monkeypatch.setattr(
         two_tier_rows, "_sweep_vectors", lambda *a: pytest.fail("a limited walk swept")
     )
@@ -140,7 +145,7 @@ def test_a_limited_walk_leaves_no_live_set_and_nothing_is_swept(
         two_tier_rows.build_two_tier_index_from_rows(
             Path("."), Path("lance"), engine=object(), limit_episodes=1  # type: ignore[arg-type]
         )
-    assert seen == [1, None]
+    assert seen == [1, None, None]
 
 
 def test_the_podcast_walk_runs_once_a_build() -> None:

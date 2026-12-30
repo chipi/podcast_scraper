@@ -100,6 +100,9 @@ def _values(root: Path) -> Dict[str, List[Any]]:
         "canonical_id": ["019ad2c4-7f1e-7c3a-9b2e-5d4f6a8b0c11"],
         "episode": [_ITEM, _WITHHELD_ITEM, _UNUSABLE_ITEM, "ep-db8f44d2e07a22bd"],
         "podcast": [_SOURCE, "p01"],
+        # No fact is stored on this fixture: the route answers and is still checked.
+        "fact_id": ["1"],
+        "target": ["thing:x"],
         "feed_id": [_SOURCE, "p01"],
         "kind": ["topic", "person", "organization", "theme", "storyline", "episode"],
         "id": nodes,
@@ -230,10 +233,11 @@ def _schema_value(spec: Dict[str, Any], name: str, values: Dict[str, List[str]],
         if option.get("type") != "null":
             spec = option
             break
-    if name in values:
-        return values[name][0]
-    if "enum" in spec:
+    known = values.get(name)
+    if "enum" in spec and (known is None or known[0] not in spec["enum"]):
         return spec["enum"][0]
+    if known is not None:
+        return known[0]
     kind = spec.get("type")
     if kind == "object" or "properties" in spec:
         return _fill(spec, values, doc)
