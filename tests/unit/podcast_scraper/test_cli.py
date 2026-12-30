@@ -909,7 +909,31 @@ class TestCorpusStatus506(unittest.TestCase):
             self.assertEqual(code, 0)
             payload = json.loads(buf.getvalue())
             self.assertIn("corpus_parent", payload)
+            self.assertIn("sources", payload)
+            self.assertNotIn("feeds_subdirs", payload)
+
+    @patch.object(cli, "_validate_ffmpeg")
+    @patch.object(cli, "_validate_python_version")
+    def test_main_corpus_status_json_without_a_database_counts_feeds_subdirs(
+        self, _mock_py: object, _mock_ff: object
+    ) -> None:
+        import json
+        from io import StringIO
+
+        from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL
+
+        with tempfile.TemporaryDirectory() as corpus:
+            os.makedirs(os.path.join(corpus, "feeds", "f1", "metadata"))
+            with patch.dict(os.environ):
+                os.environ.pop(ENV_PIPELINE_RW_URL, None)
+                with patch("sys.stdout", new=StringIO()) as buf:
+                    code = cli.main(
+                        ["corpus-status", "--output-dir", corpus, "--format", "json"],
+                    )
+            self.assertEqual(code, 0)
+            payload = json.loads(buf.getvalue())
             self.assertIn("feeds_subdirs", payload)
+            self.assertNotIn("sources", payload)
 
     @patch("podcast_scraper.upgrade.cli_handlers.run_upgrade_cli", return_value=0)
     @patch.object(cli, "_validate_python_version")
