@@ -983,7 +983,7 @@ def test_an_identifier_claim_goes_with_its_entity_and_with_its_item(
 ) -> None:
     item = _item(conn, _source(conn))
     _claim(conn, _entity(conn), item, "reg", "1")
-    conn.execute(text(f"DELETE FROM corpus.{parent}"))
+    conn.execute(text(f"DELETE FROM corpus.{parent}"))  # nosec B608
     assert _claims(conn) == 0
     conn.rollback()
 

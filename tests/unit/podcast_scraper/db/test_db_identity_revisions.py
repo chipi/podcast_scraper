@@ -101,7 +101,7 @@ def _columns(c: Connection, table: str) -> set[str]:
 
 
 def _count(c: Connection, table: str) -> int:
-    return int(c.execute(text(f"SELECT count(*) FROM corpus.{table}")).scalar_one())
+    return int(c.execute(text(f"SELECT count(*) FROM corpus.{table}")).scalar_one())  # nosec B608
 
 
 def test_the_evidence_downgrade_refuses_stored_evidence(db: Connection) -> None:
