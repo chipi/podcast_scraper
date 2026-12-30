@@ -105,8 +105,9 @@ def _expected_from_the_fixture(clusters: List[str]) -> Dict[str, Any]:
         }
 
     def holder(rel: str) -> Dict[str, Any]:
-        doc = json.loads((APP_VALIDATION_CORPUS / rel).read_text(encoding="utf-8"))
-        return doc["data"] if isinstance(doc.get("data"), dict) else doc
+        doc: Dict[str, Any] = json.loads((APP_VALIDATION_CORPUS / rel).read_text(encoding="utf-8"))
+        data = doc.get("data")
+        return data if isinstance(data, dict) else doc
 
     members: Dict[str, List[str]] = {}
     for c in holder("search/topic_clusters.json")["clusters"]:
