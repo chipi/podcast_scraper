@@ -44,11 +44,11 @@ def rows(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
 
 def test_append_then_read_buckets_by_day(rows: Any) -> None:
     d = datetime(2026, 6, 3, 12, 0, tzinfo=timezone.utc)
-    append_query_event(None, "semantic", now=d)
-    append_query_event(None, "entity_lookup", now=d)
-    append_query_event(None, "semantic", now=datetime(2026, 6, 5, 9, 0, tzinfo=timezone.utc))
+    append_query_event("semantic", now=d)
+    append_query_event("entity_lookup", now=d)
+    append_query_event("semantic", now=datetime(2026, 6, 5, 9, 0, tzinfo=timezone.utc))
 
-    out = read_query_activity(None, days=5, today=date(2026, 6, 5))
+    out = read_query_activity(days=5, today=date(2026, 6, 5))
     assert out["total"] == 3
     by_date = {b["date"]: b["count"] for b in out["buckets"]}
     assert by_date["2026-06-03"] == 2
@@ -57,19 +57,19 @@ def test_append_then_read_buckets_by_day(rows: Any) -> None:
 
 
 def test_read_zero_fills_window_oldest_to_newest(rows: Any) -> None:
-    out = read_query_activity(None, days=3, today=date(2026, 6, 5))
+    out = read_query_activity(days=3, today=date(2026, 6, 5))
     assert [b["date"] for b in out["buckets"]] == ["2026-06-03", "2026-06-04", "2026-06-05"]
     assert out["total"] == 0
 
 
 def test_events_outside_window_excluded(rows: Any) -> None:
-    append_query_event(None, "semantic", now=datetime(2026, 5, 1, tzinfo=timezone.utc))
-    out = read_query_activity(None, days=3, today=date(2026, 6, 5))
+    append_query_event("semantic", now=datetime(2026, 5, 1, tzinfo=timezone.utc))
+    out = read_query_activity(days=3, today=date(2026, 6, 5))
     assert out["total"] == 0
 
 
 def test_a_row_keeps_the_intent_and_no_query_text(rows: Any) -> None:
-    append_query_event(None, "semantic", now=datetime(2026, 6, 1, tzinfo=timezone.utc))
+    append_query_event("semantic", now=datetime(2026, 6, 1, tzinfo=timezone.utc))
     with rows.connect() as conn:
         stored = conn.execute(select(search_queries)).mappings().all()
     assert len(stored) == 1

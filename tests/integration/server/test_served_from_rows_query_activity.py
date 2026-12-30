@@ -120,11 +120,11 @@ def test_the_activity_is_bucketed_by_utc_day_within_the_window(
         (plus_five, "semantic"),
         (now - timedelta(days=3), "semantic"),
     ):
-        append_query_event(None, kind, now=at)
+        append_query_event(kind, now=at)
 
     from podcast_scraper.search.query_log import read_query_activity
 
-    got = read_query_activity(None, days=2, today=today)
+    got = read_query_activity(days=2, today=today)
     assert got["buckets"] == [
         {"date": (today - timedelta(days=1)).isoformat(), "count": 1},
         {"date": today.isoformat(), "count": 2},

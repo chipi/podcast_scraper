@@ -13,14 +13,12 @@ from __future__ import annotations
 
 import logging
 from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
 
 def append_query_event(
-    corpus_dir: Optional[Path | str],
     query_type: str,
     *,
     now: Optional[datetime] = None,
@@ -36,7 +34,6 @@ def append_query_event(
 
 
 def read_query_activity(
-    corpus_dir: Optional[Path | str],
     *,
     days: int = 30,
     today: Optional[date] = None,

@@ -508,7 +508,7 @@ async def search_corpus(
     # FR6.2 — record search activity (timestamp + intent only). Best-effort. Off the event loop:
     # served from rows it is a database insert. After the last read: a read that waits on a build
     # runs the request again (build_wait), and one logged before it was logged once per wait.
-    await run_in_threadpool(append_query_event, root, query_type)
+    await run_in_threadpool(append_query_event, query_type)
     return CorpusSearchApiResponse(
         query=q,
         results=hits,
