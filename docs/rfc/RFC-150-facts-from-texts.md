@@ -238,10 +238,23 @@ first gate measures the true numbers.
 ## Testing
 
 **Gate A, the plumbing, without a paid call.** A replay of the last run's recorded answers through the job's code
-keeps exactly the 84 facts that the run kept of the first finder's 103.
+keeps exactly the 84 facts that the run kept of the first finder's 103. **Met on 2026-12-30.**
 
 **Gate B, one episode by the interface.** In the tests the finder read about 200 passages in a session. One
 episode shows that one request does as well, and gives the true tokens and price.
+
+**Run on 2026-12-30, and not met.** One new episode of 11,656 words, five passages a request, no thinking asked
+for. Two checkers, both Claude Sonnet in a session, had to agree; they refused all five false facts.
+
+| Finder | Price | Facts | Right by both |
+| --- | --- | --- | --- |
+| Claude Haiku 5.5 | $0.009 | 11 | 5 |
+| Claude Sonnet 5.5 | $0.097 | 11 | 5 |
+| Claude Sonnet in a session, as in the earlier runs | | 12 | 9 |
+
+With 25 passages a request they found 4 and 8. So the earlier marks do not pass over to the interface by
+themselves. The cause is open: the version of the model, thinking, or checkers of the finder's own kind. One
+episode with few facts decides nothing between the first two.
 
 **Gate C, ten fresh episodes,** none seen in any run, through the job:
 
