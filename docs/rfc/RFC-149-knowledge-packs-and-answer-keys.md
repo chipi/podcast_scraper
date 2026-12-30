@@ -314,6 +314,31 @@ measure is then the one that matters, the share of stored links that are right, 
 things, by the marks of section 6. It is taken over several cases of different kinds at once, and shown for
 each, so that one good case does not carry the rest.
 
+**First run of the method, 2026-12-30, over five cases.** 211,000 words of company filings: chips, a hacked
+network product, a pipeline, a canal, and two service providers. Three readers of three model families picked
+from a list of 29 things, fixed before the run. A link was kept when all three named the same link and thing in
+the same passage, each with words that are in it. The guide, the list and the marks were frozen with a hash.
+
+| Measure | Result | Mark |
+| --- | --- | --- |
+| Kept links | 151, from 356 passages' worth of agreement; two readers alone agreed on 396 | |
+| Right, by a judge of a fourth family | 99 of 100, drawn at random | 80 |
+| Joined to the wrong thing | 0 of 100 | 2 |
+| False links hidden among them that the judge refused | 25 of 25 | |
+| Right, by the person | 9 of 10; one in doubt over the name of the thing | |
+| Quotes that are not in the text | 2 to 3 in 100 finds, dropped by code | reported |
+| Expected links that were found | 11 of 12 where answers were written before the run | first number |
+
+- **What it is good at:** few false links. The same three companies gave a link to chips in 2021 and none in
+  2020, as they should. The pipeline and the company that runs it were never mixed up.
+- **What it misses:** one company that names the hacked product in so many words. The list held both the
+  product and its maker, the readers chose differently, and the link was lost. The case failed.
+- **The list of things decides more than the readers.** Two things that a text does not tell apart belong
+  under one entry, and the finer name is settled when the thing is matched. Two things that a person tells
+  apart, such as storing goods and carrying them, do not.
+- **Limits:** the judge is a model too, and saw one passage a link. The person read shortened passages. All
+  texts are company filings in English. No figure says how much was missed beyond the expected answers.
+
 **Signs that the approach fails:** after two rounds the readers still disagree on more than one passage in
 five; over a third of links end in a thing without a kind; more than a third of quotes are refused; or a plain
 word search answers the pack's question as well.
