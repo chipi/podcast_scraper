@@ -3,6 +3,7 @@
 - ``GET /api/knowledge/types``: every declared kind and link type, with its meaning.
 - ``GET /api/knowledge/datasets``: the datasets loaded, with release, licence and what is shown.
 - ``GET /api/knowledge/things?q=&kind=``: things by name, alias or public number.
+- ``GET /api/knowledge/facts?q=``: the links that carry the words they rest on.
 - ``GET /api/knowledge/thing?id=``: one thing, its neighbours and the links between them, each with
   the datasets that state it. 404 when no dataset that may be shown states it.
 
@@ -87,6 +88,20 @@ def knowledge_things(
     from podcast_scraper.db import knowledge
 
     return {"things": _read(lambda conn: knowledge.find(conn, q, kind=kind, limit=limit))}
+
+
+@router.get("/knowledge/facts")
+def knowledge_facts(
+    q: str = Query(default="", max_length=200),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0, le=100_000),
+    _viewer: Viewer = Depends(operator_viewer),
+) -> dict[str, Any]:
+    """The links that carry the words they rest on."""
+    from podcast_scraper.db import knowledge
+
+    out: dict[str, Any] = _read(lambda c: knowledge.facts(c, q=q, limit=limit, offset=offset))
+    return out
 
 
 @router.get("/knowledge/thing")

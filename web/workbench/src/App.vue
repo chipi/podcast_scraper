@@ -458,6 +458,13 @@ watch(
   },
 )
 
+/** Facts opened a chain in the reference graph: show all of it. Asking the canvas to focus its first
+ * thing would zoom in on that one and leave the rest out of sight. */
+function onFactsGoGraph(id: string): void {
+  mainTab.value = 'graph'
+  subject.focusGraphNode(id)
+}
+
 function onSwitchMainTab(tab: 'digest' | 'library' | 'search' | 'graph' | 'dashboard'): void {
   if (tab === 'graph') {
     // P4.1 race fix: when a handoff is already pending (e.g. Digest pill
@@ -1205,7 +1212,7 @@ watch(
             v-if="mainTab === 'facts' && (!auth.enabled || auth.isAdmin)"
             class="h-full min-h-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto p-3"
           >
-            <FactsView />
+            <FactsView @go-graph="onFactsGoGraph" />
           </div>
           <div
             v-if="mainTab === 'ops' && (!auth.enabled || auth.isAdmin)"

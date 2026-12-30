@@ -117,6 +117,22 @@ def test_the_same_file_twice_writes_nothing(conn: Connection) -> None:
     assert conn.execute(select(corpus_revision.c.revision)).scalar_one() == revision
 
 
+def test_links_with_their_words_are_listed_once_shown(conn: Connection) -> None:
+    proof = [{"quote": "a uses b", "document": "d", "date": "", "url": ""}]
+    said = _uses("a", "b", props={"proof": proof, "checked": "yes"})
+    _load(conn, _release([A, B, C, D], [said, _uses("a", "c")]))
+    assert knowledge.facts(conn) == {"total": 0, "facts": []}
+    _show(conn)
+    got = knowledge.facts(conn, q="B")
+    assert got["total"] == 1 and knowledge.facts(conn, q="c")["total"] == 0
+    (fact,) = got["facts"]
+    assert (fact["from"]["id"], fact["to"]["label"]) == ("object:test:a", "b")
+    assert (fact["proof"], fact["checked"], fact["dataset"]) == (proof, "yes", "Catalogue")
+    assert knowledge.facts(conn, offset=1)["facts"] == []
+    _load(conn, _release([A, B, C, D], [_uses("a", "c")], day=2), allow_loss=True)
+    assert knowledge.facts(conn)["total"] == 0
+
+
 def test_a_gone_link_is_closed_not_deleted(conn: Connection) -> None:
     _load(conn, FIRST)
     report = _load(conn, _release([A, B, C, D], [*FIRST.links[:3], _uses("d", "b")], day=2))

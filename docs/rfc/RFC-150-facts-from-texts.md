@@ -160,13 +160,13 @@ at all in this version.
 
 ### 6. The page
 
-In Studio, "Facts": a list, newest first, with filters by show and by state (new, right, wrong, refused by the
-checker).
+In Studio, "Facts": a catalogue (operator, 2026-12-30). One short line a fact, from talk and from datasets whose links
+carry their words; filters by origin and by what a person said. Judging is an extra inside an opened fact, not the
+purpose of the page. A dataset's fact opens its connections on the graph, along links that carry a proof.
 
-- One line a fact: A, then "needs", "needed", "no longer needs" or "needs (when not known)", then B. Under it
-  the quote, the speaker, the item with its date, and a link to that moment.
-- **Right** and **wrong** on each, and undo.
-- On top, the last run: items read, facts kept, money spent.
+- Opened, a fact shows its quote within the text around it, the speaker, the item with its date and the moment.
+- **Right** and **wrong** inside it, with undo.
+- Not built: a link that plays that moment, and the last run's report on top.
 
 This is the first part of the facts page of RFC-148, section 9.
 
@@ -226,12 +226,15 @@ what it reads again.
 2. **An enricher.** Rejected: its outputs are files of scores (ADR-104), and a person's decisions need rows.
 3. **Links from the start,** as in this RFC's first draft. Put off: no fact of twelve would have made one.
 4. **A new thing for every unknown name.** Rejected: about 15 an episode, few of which would ever meet another.
-5. **The local model as finder.** With the same checker 47 of 77 were right, against 77 of 84. It costs nothing
+5. **The local model as finder, with its own check and then Haiku's.** On a sample, 37 of 42 kept facts were right;
+   weighted for the wrong facts that the sample left out, about 79 in 100. It is the candidate for a cheap start, at
+   about $9 for 1,000 podcasts, and needs a method with two checkers. Not built.
+6. **The local model as finder, checked by DeepSeek only.** With the same checker 47 of 77 were right, against 77 of 84. It costs nothing
    and keeps the text at home, so it is tried again when a better one is there.
-6. **Three finders that agree.** On speech they kept 13 of about 177 right facts.
-7. **Qwen 4 Max as finder.** It passed with 88 right of 105 kept, against 77 of 84, and finds more. It is the
+7. **Three finders that agree.** On speech they kept 13 of about 177 right facts.
+8. **Qwen 4 Max as finder.** It passed with 88 right of 105 kept, against 77 of 84, and finds more. It is the
    second choice, through an account whose terms allow a job.
-8. **Claude Haiku 5.5 as finder,** at a twentieth of the price. Not tried. It is worth a test before a large run.
+9. **Claude Haiku 5.5 as finder,** at a twentieth of the price. Not tried. It is worth a test before a large run.
 
 ## Testing
 

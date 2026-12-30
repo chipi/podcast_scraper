@@ -81,6 +81,17 @@ export interface KnowledgeDataset {
   release: { version: string; released_at: string | null }
 }
 
+/** A link of a dataset with the words it rests on. */
+export interface StatedFact {
+  key: string
+  type: string
+  from: { id: string; label: string; kind: string }
+  to: { id: string; label: string; kind: string }
+  proof: unknown
+  checked: string | null
+  dataset: string
+}
+
 async function get<T>(path: string): Promise<T> {
   const res = await fetchWithTimeout(path)
   if (!res.ok) {
@@ -106,4 +117,9 @@ export function findKnowledge(q: string, limit = 12) {
 export function fetchKnowledgeThing(id: string) {
   const params = new URLSearchParams({ id })
   return get<KnowledgeNeighbourhood>(`/api/knowledge/thing?${params.toString()}`)
+}
+
+export function fetchStatedFacts(q: string, limit: number, offset: number) {
+  const params = new URLSearchParams({ q, limit: String(limit), offset: String(offset) })
+  return get<{ total: number; facts: StatedFact[] }>(`/api/knowledge/facts?${params.toString()}`)
 }

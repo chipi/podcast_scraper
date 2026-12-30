@@ -31,7 +31,7 @@ export interface KnowledgeFact {
   checked: string
 }
 
-function proofOf(props: Record<string, unknown>): KnowledgeProof[] {
+export function proofOf(props: Record<string, unknown>): KnowledgeProof[] {
   if (!Array.isArray(props.proof)) return []
   const word = (v: unknown) => (typeof v === 'string' ? v : '')
   return props.proof
@@ -144,6 +144,30 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     }
   }
 
+  /**
+   * Opens `id`, and then what its proven links lead to, one after the other: from a company to the
+   * maker it names, its product, and the attack on it. Not through `needs` beyond the first thing,
+   * which would bring every other company that needs the same.
+   */
+  async function follow(id: string, most = 6): Promise<boolean> {
+    if (!(await open(id))) return false
+    const seen = new Set([id])
+    const next = facts(id).map((f) => f.other.id)
+    while (next.length && seen.size < most) {
+      const at = next.shift() as string
+      if (seen.has(at)) continue
+      seen.add(at)
+      if (!(await open(at, { add: true }))) return false
+      for (const e of edges.value.values()) {
+        if (e.type === 'needs' || !proofOf(e.props).length) continue
+        if (e.from === at) next.push(e.to)
+        else if (e.to === at) next.push(e.from)
+      }
+    }
+    focusId.value = id
+    return true
+  }
+
   function close(): void {
     gate.bump()
     loading.value = false
@@ -210,6 +234,7 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     facts,
     has,
     open,
+    follow,
     close,
     drawn,
   }

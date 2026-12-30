@@ -1,15 +1,21 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+/** A catalogue of facts: one line each, with the words behind it and an admin's say when opened. */
+import { computed, onMounted, ref } from 'vue'
 
 import { decideFact, fetchFacts, type Fact, type FactState, type FactWord } from '../../api/factsApi'
+import { fetchStatedFacts, type StatedFact } from '../../api/knowledgeApi'
+import { proofOf, useKnowledgeStore } from '../../stores/knowledge'
+
+const emit = defineEmits<{ 'go-graph': [id: string] }>()
 
 const PAGE = 50
-const STATES: { id: FactState; label: string; hint: string }[] = [
-  { id: 'new', label: 'To check', hint: 'Nobody has judged these yet.' },
-  { id: 'right', label: 'Right', hint: 'A person said these are right.' },
-  { id: 'wrong', label: 'Wrong', hint: 'A person said these are wrong. They are hidden everywhere else.' },
-  { id: 'refused', label: 'Refused', hint: 'The checking model refused these. Mark one right to keep it.' },
-  { id: 'shown', label: 'All shown', hint: 'Everything that is shown elsewhere.' },
+type From = 'all' | 'talk' | 'reports'
+const CHECKED: { id: FactState; label: string }[] = [
+  { id: 'shown', label: 'All' },
+  { id: 'new', label: 'Not checked by a person' },
+  { id: 'right', label: 'Marked right' },
+  { id: 'wrong', label: 'Marked wrong' },
+  { id: 'refused', label: 'Refused by the model' },
 ]
 /** One kind of fact covers using and needing: a speaker seldom says which. */
 const VERB = {
@@ -18,67 +24,102 @@ const VERB = {
   ended: 'no longer uses or needs',
 } as const
 
-const state = ref<FactState>('new')
+const knowledge = useKnowledgeStore()
+const from = ref<From>('all')
+const checked = ref<FactState>('shown')
 const q = ref('')
-const facts = ref<Fact[]>([])
-const total = ref(0)
+const talk = ref<Fact[]>([])
+const talkTotal = ref(0)
+const reports = ref<StatedFact[]>([])
+const reportsTotal = ref(0)
 const loading = ref(false)
 const error = ref<string | null>(null)
-const saving = ref<Set<number>>(new Set())
+const opened = ref<string | null>(null)
+const busy = ref<string | null>(null)
 /** The latest request: an older answer that comes in after it is dropped. */
 let asked = 0
 
-async function load(more = false): Promise<void> {
+/** A person's word is kept for facts from talk only, so asking for one leaves the reports out. */
+const showReports = computed(() => from.value !== 'talk' && checked.value === 'shown')
+const showTalk = computed(() => from.value !== 'reports')
+
+async function load(more?: 'talk' | 'reports'): Promise<void> {
   const mine = ++asked
   loading.value = true
   error.value = null
+  if (!more) opened.value = null
+  const readTalk = showTalk.value && more !== 'reports'
+  const readReports = showReports.value && more !== 'talk'
   // Facts judged on this screen have left the list behind it, so they do not count as read past.
-  const offset = more ? facts.value.filter(inState).length : 0
+  const talkFrom = more ? talk.value.filter(inState).length : 0
   try {
-    const got = await fetchFacts({ state: state.value, q: q.value, limit: PAGE, offset })
+    const [t, r] = await Promise.all([
+      readTalk
+        ? fetchFacts({ state: checked.value, q: q.value, limit: PAGE, offset: talkFrom })
+        : null,
+      readReports ? fetchStatedFacts(q.value.trim(), PAGE, more ? reports.value.length : 0) : null,
+    ])
     if (mine !== asked) return
-    const have = new Set(more ? facts.value.map((f) => f.id) : [])
-    facts.value = [...(more ? facts.value : []), ...got.facts.filter((f) => !have.has(f.id))]
-    total.value = got.total
+    if (t) {
+      const have = new Set(more ? talk.value.map((f) => f.id) : [])
+      talk.value = [...(more ? talk.value : []), ...t.facts.filter((f) => !have.has(f.id))]
+      talkTotal.value = t.total
+    }
+    if (r) {
+      reports.value = [...(more ? reports.value : []), ...r.facts]
+      reportsTotal.value = r.total
+    }
   } catch (e) {
-    if (mine === asked) error.value = e instanceof Error ? e.message : String(e)
+    if (mine === asked) error.value = message(e)
   } finally {
     if (mine === asked) loading.value = false
   }
 }
 
-function inState(f: Fact): boolean {
-  const word = f.decided
-  if (state.value === 'new') return !word && f.checker === 'right'
-  if (state.value === 'refused') return !word && f.checker === 'wrong'
-  if (state.value === 'shown') return (word ?? f.checker) === 'right'
-  return word === state.value
+function message(e: unknown): string {
+  return e instanceof Error ? e.message : String(e)
 }
 
-function pick(next: FactState): void {
-  state.value = next
-  facts.value = []
-  total.value = 0
-  void load()
+function inState(f: Fact): boolean {
+  const word = f.decided
+  if (checked.value === 'new') return !word && f.checker === 'right'
+  if (checked.value === 'refused') return !word && f.checker === 'wrong'
+  if (checked.value === 'shown') return (word ?? f.checker) === 'right'
+  return word === checked.value
 }
 
 async function decide(fact: Fact, word: FactWord | null): Promise<void> {
-  if (saving.value.has(fact.id)) return
-  saving.value = new Set(saving.value).add(fact.id)
+  if (busy.value) return
+  busy.value = `talk-${fact.id}`
   error.value = null
   try {
     const said = await decideFact(fact.id, word)
     const was = inState(fact)
     fact.decided = said.decided
     fact.reviewer = said.reviewer
-    total.value += Number(inState(fact)) - Number(was)
+    talkTotal.value += Number(inState(fact)) - Number(was)
   } catch (e) {
-    error.value = `Not saved: ${e instanceof Error ? e.message : String(e)}`
+    error.value = `Not saved: ${message(e)}`
   } finally {
-    const left = new Set(saving.value)
-    left.delete(fact.id)
-    saving.value = left
+    busy.value = null
   }
+}
+
+async function connections(fact: StatedFact): Promise<void> {
+  if (busy.value) return
+  busy.value = `reports-${fact.key}`
+  error.value = null
+  try {
+    if (!knowledge.available) await knowledge.hydrate()
+    if (await knowledge.follow(fact.from.id)) emit('go-graph', fact.from.id)
+    else error.value = knowledge.error ?? 'The connections could not be read.'
+  } finally {
+    busy.value = null
+  }
+}
+
+function toggle(id: string): void {
+  opened.value = opened.value === id ? null : id
 }
 
 function moment(ms: number | null): string {
@@ -90,48 +131,59 @@ function moment(ms: number | null): string {
   return h ? `${h}:${rest}` : rest
 }
 
-function where(f: Fact): string {
+function said(f: Fact): string {
   const day = f.item.published_at?.slice(0, 10)
-  return [f.source.title, f.item.title, day, moment(f.start_ms)].filter(Boolean).join(' · ')
+  return [f.speakers.join(', '), f.item.title, day, moment(f.start_ms)].filter(Boolean).join(' · ')
 }
 
-onMounted(() => void load())
+/** Only an http(s) address is offered as a link: the text comes from a file. */
+function web(url: string): string {
+  return /^https?:\/\//i.test(url) ? url : ''
+}
+
+onMounted(async () => {
+  void load()
+  if (!knowledge.available) await knowledge.hydrate()
+})
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-3xl flex-col gap-3" data-testid="facts-view">
-    <div>
-      <h2 class="text-base font-semibold text-surface-foreground">Facts</h2>
-      <p class="text-xs text-muted">
-        One thing uses or needs another, as a speaker said it. Read the bright words: do they say so?
-      </p>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2 text-xs">
-      <div class="flex gap-1 rounded border border-border bg-elevated p-0.5" role="group" aria-label="Which facts">
-        <button
-          v-for="s in STATES"
-          :key="s.id"
-          type="button"
-          class="rounded px-3 py-1 font-medium"
-          :class="
-            state === s.id
-              ? 'bg-primary text-primary-foreground'
-              : 'text-elevated-foreground hover:bg-overlay'
-          "
-          :aria-pressed="state === s.id"
-          :data-testid="`facts-state-${s.id}`"
-          @click="pick(s.id)"
-        >
-          {{ s.label }}
-        </button>
+  <div class="mx-auto flex max-w-4xl flex-col gap-4" data-testid="facts-view">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 class="text-base font-semibold text-surface-foreground">Facts</h2>
+        <p class="text-xs text-muted">What uses or needs what, with the words that say so.</p>
       </div>
-      <form class="flex min-w-0 flex-1 gap-1" role="search" @submit.prevent="load()">
+      <form class="flex flex-wrap items-end gap-2 text-xs" role="search" @submit.prevent="load()">
+        <label class="flex flex-col gap-0.5 text-muted">
+          From
+          <select
+            v-model="from"
+            class="rounded border border-border bg-surface px-2 py-1 text-surface-foreground"
+            data-testid="facts-from"
+            @change="load()"
+          >
+            <option value="all">Everywhere</option>
+            <option value="reports">Reports and catalogues</option>
+            <option value="talk">Podcasts</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-0.5 text-muted">
+          Checked
+          <select
+            v-model="checked"
+            class="rounded border border-border bg-surface px-2 py-1 text-surface-foreground"
+            data-testid="facts-checked"
+            @change="load()"
+          >
+            <option v-for="c in CHECKED" :key="c.id" :value="c.id">{{ c.label }}</option>
+          </select>
+        </label>
         <input
           v-model="q"
           type="search"
-          class="min-w-0 flex-1 rounded border border-border bg-surface px-2 py-1 text-surface-foreground"
-          placeholder="Find a name"
+          class="w-48 rounded border border-border bg-surface px-2 py-1 text-surface-foreground"
+          placeholder="Find a company or thing"
           aria-label="Find facts by a name in them"
           data-testid="facts-search"
         >
@@ -139,88 +191,154 @@ onMounted(() => void load())
       </form>
     </div>
 
-    <p class="text-xs text-muted" data-testid="facts-count" aria-live="polite">
-      {{ STATES.find((s) => s.id === state)?.hint }}
-      <template v-if="!loading && !error">{{ total }} {{ total === 1 ? 'fact' : 'facts' }}.</template>
-    </p>
-
     <p v-if="error" class="rounded border border-danger p-2 text-xs text-danger" role="alert" data-testid="facts-error">
       {{ error }}
     </p>
 
-    <ul class="flex flex-col gap-2">
-      <li
-        v-for="f in facts"
-        :key="f.id"
-        class="rounded border border-border bg-surface p-3"
-        :data-testid="`fact-${f.id}`"
+    <section v-if="showReports && reports.length" aria-labelledby="facts-reports" data-testid="facts-reports">
+      <h3 id="facts-reports" class="mb-1 text-xs font-semibold text-muted">
+        From reports and catalogues ({{ reportsTotal }})
+      </h3>
+      <ul class="divide-y divide-border rounded border border-border bg-surface">
+        <li v-for="f in reports" :key="f.key" :data-testid="`stated-${f.key}`">
+          <button
+            type="button"
+            class="flex w-full flex-wrap items-baseline gap-x-2 px-3 py-2 text-left text-sm hover:bg-overlay"
+            :aria-expanded="opened === `reports-${f.key}`"
+            @click="toggle(`reports-${f.key}`)"
+          >
+            <strong class="text-surface-foreground">{{ f.from.label }}</strong>
+            <span class="text-muted">{{ knowledge.linkLabel(f.type) }}</span>
+            <strong class="text-surface-foreground">{{ f.to.label }}</strong>
+            <span class="ml-auto text-xs text-muted">{{ proofOf({ proof: f.proof })[0]?.date }}</span>
+          </button>
+          <div v-if="opened === `reports-${f.key}`" class="flex flex-col gap-2 px-3 pb-3 text-sm">
+            <blockquote
+              v-for="(p, i) in proofOf({ proof: f.proof })"
+              :key="i"
+              class="border-l-2 border-border pl-3 text-surface-foreground"
+            >
+              “{{ p.quote }}”
+              <footer class="text-xs text-muted">
+                <a
+                  v-if="web(p.url)"
+                  :href="web(p.url)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-primary underline"
+                  >{{ p.document }}</a
+                >
+                <template v-else>{{ p.document }}</template>
+                <template v-if="p.date"> · {{ p.date }}</template>
+              </footer>
+            </blockquote>
+            <p v-if="f.checked" class="text-xs text-muted">{{ f.checked }}</p>
+            <button
+              type="button"
+              class="self-start rounded border border-border px-3 py-1 text-xs hover:bg-overlay"
+              :disabled="busy !== null"
+              :data-testid="`stated-connections-${f.key}`"
+              @click="connections(f)"
+            >
+              See connections
+            </button>
+          </div>
+        </li>
+      </ul>
+      <button
+        v-if="reports.length < reportsTotal"
+        type="button"
+        class="mt-2 rounded border border-border px-3 py-1 text-xs hover:bg-overlay"
+        :disabled="loading"
+        data-testid="facts-more-reports"
+        @click="load('reports')"
       >
-        <p class="text-sm text-surface-foreground">
-          <strong>{{ f.from }}</strong>
-          <span class="mx-1 text-muted">{{ VERB[f.held ?? 'now'] }}</span>
-          <strong>{{ f.to }}</strong>
-        </p>
-        <blockquote class="mt-2 border-l-2 border-border pl-3 text-sm text-muted">
-          <template v-if="f.before">… {{ f.before }}</template>
-          <mark class="bg-transparent font-medium text-surface-foreground" :data-testid="`fact-quote-${f.id}`">{{ f.quote }}</mark>
-          <template v-if="f.after">{{ f.after }} …</template>
-          <footer v-if="f.speakers.length" class="text-xs text-muted">{{ f.speakers.join(', ') }}</footer>
-        </blockquote>
-        <p class="mt-2 text-xs text-muted">{{ where(f) }}</p>
+        Show more
+      </button>
+    </section>
 
-        <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
-          <template v-if="f.decided">
-            <span :class="f.decided === 'right' ? 'text-success' : 'text-danger'" :data-testid="`fact-said-${f.id}`">
-              {{ f.decided === 'right' ? 'Marked right' : 'Marked wrong' }}
-            </span>
-            <button
-              type="button"
-              class="rounded border border-border px-3 py-1 hover:bg-overlay"
-              :disabled="saving.has(f.id)"
-              :data-testid="`fact-undo-${f.id}`"
-              @click="decide(f, null)"
-            >
-              Undo
-            </button>
-          </template>
-          <template v-else>
-            <button
-              type="button"
-              class="rounded border border-success px-4 py-1 font-medium text-success hover:bg-overlay"
-              :disabled="saving.has(f.id)"
-              :data-testid="`fact-right-${f.id}`"
-              :aria-label="`Right: ${f.from} ${VERB[f.held ?? 'now']} ${f.to}`"
-              @click="decide(f, 'right')"
-            >
-              Right
-            </button>
-            <button
-              type="button"
-              class="rounded border border-danger px-4 py-1 font-medium text-danger hover:bg-overlay"
-              :disabled="saving.has(f.id)"
-              :data-testid="`fact-wrong-${f.id}`"
-              :aria-label="`Wrong: ${f.from} ${VERB[f.held ?? 'now']} ${f.to}`"
-              @click="decide(f, 'wrong')"
-            >
-              Wrong
-            </button>
-          </template>
-        </div>
-      </li>
-    </ul>
+    <section v-if="showTalk && talk.length" aria-labelledby="facts-talk" data-testid="facts-talk">
+      <h3 id="facts-talk" class="mb-1 text-xs font-semibold text-muted">From podcasts ({{ talkTotal }})</h3>
+      <ul class="divide-y divide-border rounded border border-border bg-surface">
+        <li v-for="f in talk" :key="f.id" :data-testid="`fact-${f.id}`">
+          <button
+            type="button"
+            class="flex w-full flex-wrap items-baseline gap-x-2 px-3 py-2 text-left text-sm hover:bg-overlay"
+            :aria-expanded="opened === `talk-${f.id}`"
+            :data-testid="`fact-open-${f.id}`"
+            @click="toggle(`talk-${f.id}`)"
+          >
+            <strong class="text-surface-foreground">{{ f.from }}</strong>
+            <span class="text-muted">{{ VERB[f.held ?? 'now'] }}</span>
+            <strong class="text-surface-foreground">{{ f.to }}</strong>
+            <span class="ml-auto text-xs text-muted">{{ f.source.title }}</span>
+          </button>
+          <div v-if="opened === `talk-${f.id}`" class="flex flex-col gap-2 px-3 pb-3 text-sm">
+            <blockquote class="border-l-2 border-border pl-3 text-muted">
+              <template v-if="f.before">… {{ f.before }}</template>
+              <mark class="bg-transparent font-medium text-surface-foreground" :data-testid="`fact-quote-${f.id}`">{{ f.quote }}</mark>
+              <template v-if="f.after">{{ f.after }} …</template>
+              <footer class="mt-1 text-xs">{{ said(f) }}</footer>
+            </blockquote>
+            <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
+              <template v-if="f.decided">
+                <span :data-testid="`fact-said-${f.id}`">
+                  {{ f.decided === 'right' ? 'Marked right' : 'Marked wrong' }}
+                </span>
+                <button
+                  type="button"
+                  class="rounded border border-border px-2 py-0.5 hover:bg-overlay"
+                  :disabled="busy !== null"
+                  :data-testid="`fact-undo-${f.id}`"
+                  @click="decide(f, null)"
+                >
+                  Undo
+                </button>
+              </template>
+              <template v-else>
+                <span>Do the bright words say so?</span>
+                <button
+                  type="button"
+                  class="rounded border border-border px-2 py-0.5 hover:bg-overlay"
+                  :disabled="busy !== null"
+                  :data-testid="`fact-right-${f.id}`"
+                  @click="decide(f, 'right')"
+                >
+                  Right
+                </button>
+                <button
+                  type="button"
+                  class="rounded border border-border px-2 py-0.5 hover:bg-overlay"
+                  :disabled="busy !== null"
+                  :data-testid="`fact-wrong-${f.id}`"
+                  @click="decide(f, 'wrong')"
+                >
+                  Wrong
+                </button>
+              </template>
+            </div>
+          </div>
+        </li>
+      </ul>
+      <button
+        v-if="talk.filter(inState).length < talkTotal"
+        type="button"
+        class="mt-2 rounded border border-border px-3 py-1 text-xs hover:bg-overlay"
+        :disabled="loading"
+        data-testid="facts-more"
+        @click="load('talk')"
+      >
+        Show more
+      </button>
+    </section>
 
     <p v-if="loading" class="text-xs text-muted">Loading…</p>
-    <p v-else-if="!facts.length && !error" class="text-sm text-muted" data-testid="facts-empty">
-      Nothing here.
-    </p>
-    <button
-      v-if="!loading && facts.filter(inState).length < total"
-      type="button"
-      class="self-center rounded border border-border px-4 py-1 text-sm hover:bg-overlay"
-      data-testid="facts-more"
-      @click="load(true)"
+    <p
+      v-else-if="!error && !(showTalk && talk.length) && !(showReports && reports.length)"
+      class="text-sm text-muted"
+      data-testid="facts-empty"
     >
-      Show more
-    </button>
+      Nothing found.
+    </p>
   </div>
 </template>

@@ -208,6 +208,78 @@ def _source(row: Any) -> dict[str, Any]:
     return source
 
 
+def facts(conn: Connection, *, q: str = "", limit: int = 50, offset: int = 0) -> dict[str, Any]:
+    """The links of shown datasets that carry the words they rest on (``proof`` in their
+    attributes), by the name of their first thing, and the number there are."""
+    k, s, d = links, link_releases, datasets
+    a, b = reference_things.alias("a"), reference_things.alias("b")
+
+    def named(t: Any, end: Any) -> ColumnElement[bool]:
+        return and_(
+            t.c.entity_id == end, t.c.dataset_pk == s.c.dataset_pk, t.c.until_ordinal.is_(None)
+        )
+
+    joined = (
+        s.join(d, d.c.dataset_pk == s.c.dataset_pk)
+        .join(k, k.c.link_id == s.c.link_id)
+        .join(a, named(a, k.c.from_id))
+        .join(b, named(b, k.c.to_id))
+    )
+    where = [
+        _shown(d),
+        s.c.until_ordinal.is_(None),
+        func.jsonb_typeof(s.c.props["proof"]) == "array",
+    ]
+    if q.strip():
+        where.append(or_(*(func.lower(t.c.label).like(_like(q)) for t in (a, b))))
+    total = conn.execute(select(func.count()).select_from(joined).where(*where)).scalar_one()
+    rows = conn.execute(
+        select(
+            k.c.link_id,
+            k.c.type,
+            s.c.props,
+            d.c.title,
+            *(
+                column.label(f"{end}_{name}")
+                for end, t in (("a", a), ("b", b))
+                for name, column in (
+                    ("label", t.c.label),
+                    ("kind", t.c.kind),
+                    ("pk", t.c.entity_id),
+                )
+            ),
+        )
+        .select_from(joined)
+        .where(*where)
+        .order_by(a.c.label, b.c.label, k.c.link_id, s.c.dataset_pk)
+        .limit(min(max(limit, 1), MAX_PER_GROUP))
+        .offset(max(offset, 0))
+    ).all()
+    ids = {
+        int(pk): natural_id
+        for pk, natural_id in conn.execute(
+            select(entities.c.entity_id, entities.c.natural_id).where(
+                entities.c.entity_id.in_({p for r in rows for p in (r.a_pk, r.b_pk)})
+            )
+        )
+    }
+    return {
+        "total": int(total),
+        "facts": [
+            {
+                "key": f"{r.link_id}",
+                "type": r.type,
+                "from": {"id": ids[r.a_pk], "label": r.a_label, "kind": r.a_kind},
+                "to": {"id": ids[r.b_pk], "label": r.b_label, "kind": r.b_kind},
+                "proof": r.props["proof"],
+                "checked": r.props.get("checked"),
+                "dataset": r.title,
+            }
+            for r in rows
+        ],
+    }
+
+
 def neighbourhood(
     conn: Connection, natural_id: str, *, per_group: int = PER_GROUP
 ) -> Optional[dict[str, Any]]:
