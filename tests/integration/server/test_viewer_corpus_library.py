@@ -626,7 +626,11 @@ def test_corpus_episode_detail_names_the_derived_transcript_whatever_the_metadat
         params={"path": str(tmp_path), "metadata_relpath": rel},
     )
     assert dr.status_code == 200
-    assert dr.json()["transcript_relative_path"] == "feeds/myfeed/run_20260601/transcripts/one.txt"
+    named = dr.json()["transcript_relative_path"]
+    assert named == "feeds/myfeed/run_20260601/transcripts/one.txt"
+    # The derived name answers the document the metadata named, not a file by that name.
+    body = client.get("/api/corpus/text-file", params={"path": str(tmp_path), "relpath": named})
+    assert body.status_code == 200 and body.text == "a transcript"
 
 
 def test_corpus_episode_detail_prefixes_feed_run_root_on_nested_metadata_layout(

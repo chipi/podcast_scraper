@@ -162,7 +162,8 @@ def test_corpus_text_file_does_not_answer_an_adfree_name_with_the_raw_body(tmp_p
 
     client = TestClient(create_app(tmp_path, static_dir=False))
     assert _get(client, tmp_path, f"{run}/transcripts/ep.adfree.txt").status_code == 404
-    assert _get(client, tmp_path, f"{run}/transcripts/ep.txt").text == "raw only"
+    served = _get(client, tmp_path, f"{run}/transcripts/ep.txt")
+    assert served.status_code == 200 and served.text == "raw only"
 
 
 def test_corpus_text_file_prefers_raw_txt_when_both_exist(tmp_path: Path) -> None:
