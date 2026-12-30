@@ -27,6 +27,9 @@ def test_the_tables_are_emptied_only_after_a_queued_rebuild_finished() -> None:
         done.set()
         return 2
 
+    # A stale value is served only from a token whose hidden items are known; the catalog notes its
+    # own tokens, and this namespace's token is not one of them.
+    perf_cache.note_hidden(1.0, frozenset())
     perf_cache.get_or_compute(_NS, "k", 1.0, lambda: 1)
     assert perf_cache.get_or_compute(_NS, "k", 2.0, slow, stale_ok=True) == 1
     empty_kernel_tables()
