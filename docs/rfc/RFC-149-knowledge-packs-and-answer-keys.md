@@ -308,10 +308,11 @@ Counted as "uses or needs, yes or no":
 - No person read this round.
 
 This is the first of the signs below: after two rounds the readers still differ on more than one passage in
-five. A third round of the same kind is not planned. **Proposed instead, for the operator to decide:** a link
+five. A third round of the same kind is not planned. **Decided instead by the operator, 2026-12-30:** a link
 is stored only when three separate readings agree on it. What they disagree on is counted and not stored. The
 measure is then the one that matters, the share of stored links that are right, on real documents and known
-things, by the marks of section 6.
+things, by the marks of section 6. It is taken over several cases of different kinds at once, and shown for
+each, so that one good case does not carry the rest.
 
 **Signs that the approach fails:** after two rounds the readers still disagree on more than one passage in
 five; over a third of links end in a thing without a kind; more than a third of quotes are refused; or a plain
