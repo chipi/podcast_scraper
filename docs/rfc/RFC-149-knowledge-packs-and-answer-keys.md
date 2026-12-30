@@ -333,9 +333,14 @@ the same passage, each with words that are in it. The guide, the list and the ma
   2020, as they should. The pipeline and the company that runs it were never mixed up.
 - **What it misses:** one company that names the hacked product in so many words. The list held both the
   product and its maker, the readers chose differently, and the link was lost. The case failed.
+- **What one case does not show:** of the 42 filers that name a payment service, none was expected to need it
+  without doubt. Keeping nothing there shows that a mere name makes no link. It says nothing about misses.
 - **The list of things decides more than the readers.** Two things that a text does not tell apart belong
   under one entry, and the finer name is settled when the thing is matched. Two things that a person tells
   apart, such as storing goods and carrying them, do not.
+- **To be tried:** when readers name two things that a stored link joins, as "made by" or "belongs to", they
+  agree at the level the two share, and each reading keeps its own. The hard case is a company with many
+  products. A fresh product and maker must judge it, not the one that failed here.
 - **Limits:** the judge is a model too, and saw one passage a link. The person read shortened passages. All
   texts are company filings in English. No figure says how much was missed beyond the expected answers.
 
