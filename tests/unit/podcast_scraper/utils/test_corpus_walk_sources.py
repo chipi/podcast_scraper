@@ -17,7 +17,6 @@ import pytest
 from podcast_scraper.search.corpus_scope import discover_all_metadata_files, discover_metadata_files
 from podcast_scraper.server.pipeline_run_prometheus import discover_run_json_paths_in_mtime_window
 from podcast_scraper.utils.corpus_walk import (
-    corpus_files_with_suffixes,
     corpus_relpath_is_other_type,
     corpus_rglob,
     prune_corpus_dirs,
@@ -60,16 +59,6 @@ def test_rglob_skips_sources_unless_asked(corpus: Path) -> None:
         "ep2.kg.json",
         "t1.kg.json",
     }
-
-
-def test_suffix_walk_skips_sources_unless_asked(corpus: Path) -> None:
-    assert _names(corpus_files_with_suffixes(corpus, [".kg.json"])) == {
-        "ep.kg.json",
-        "ep2.kg.json",
-    }
-    assert "t1.kg.json" in _names(
-        corpus_files_with_suffixes(corpus, [".kg.json"], include_sources=True)
-    )
 
 
 def test_prune_drops_sources_only_at_the_root(tmp_path: Path) -> None:

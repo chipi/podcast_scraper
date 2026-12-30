@@ -1148,12 +1148,9 @@ def test_node_episodes_answers_from_the_kg_without_a_bridge_stage(
     """
     import shutil
 
-    from podcast_scraper import read_hooks
-
     root = tmp_path / "corpus"
     shutil.copytree(_V3, root)
     publish_corpus(root)
-    monkeypatch.setattr(read_hooks, "bridge_node_episodes_installed", lambda: False)
     topic = _shared_topic(root)
     want = _kg_files_naming(root, topic)
     assert len(want) >= 2
@@ -1185,13 +1182,11 @@ def test_node_episodes_carry_what_a_rail_shows(
     sweep: the server owns the join)."""
     import shutil
 
-    from podcast_scraper import read_hooks
     from podcast_scraper.server.catalog_cache import cached_catalog
 
     root = tmp_path / "corpus"
     shutil.copytree(_V3, root)
     publish_corpus(root)
-    monkeypatch.setattr(read_hooks, "bridge_node_episodes_installed", lambda: False)
     topic = _shared_topic(root)
     by_kg = {
         r.kg_relative_path: r
@@ -1224,7 +1219,6 @@ def test_node_episodes_keeps_the_bridge_answer_when_a_stage_reads_bridges(
         "bridge_relative_path": "m/e.bridge.json",
         "episode_id": "e",
     }
-    monkeypatch.setattr(read_hooks, "bridge_node_episodes_installed", lambda: True)
     monkeypatch.setattr(
         read_hooks,
         "bridge_node_episodes",
@@ -1253,7 +1247,6 @@ def test_a_digest_band_links_its_topic_only_when_episodes_name_it(
     root = tmp_path / "corpus"
     shutil.copytree(_V3, root)
     publish_corpus(root)
-    monkeypatch.setattr(read_hooks, "bridge_node_episodes_installed", lambda: False)
     topic = _shared_topic(root)
 
     assert _linkable_topic_id(root, root, topic, viewer=Viewer.ADMIN) == topic
@@ -1261,7 +1254,6 @@ def test_a_digest_band_links_its_topic_only_when_episodes_name_it(
     assert _linkable_topic_id(root, root, "", viewer=Viewer.ADMIN) == ""
 
     # A build with the bridge stage answers from it, and a topic it knows stays linked.
-    monkeypatch.setattr(read_hooks, "bridge_node_episodes_installed", lambda: True)
     monkeypatch.setattr(
         read_hooks,
         "bridge_node_episodes",

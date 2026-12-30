@@ -16,7 +16,6 @@ from podcast_scraper.search.corpus_scope import (
     discover_metadata_files,
     gi_map_lookup_key_from_vector_meta,
     index_fingerprint_scope_key,
-    normalize_feed_id,
 )
 from podcast_scraper.search.episode_gi import (
     episode_gi,
@@ -222,45 +221,6 @@ def merged_episode_gi_paths(output_dir: Path) -> Dict[str, Path]:
     out = _episode_to_gi_path_from_discovered(output_dir)
     for eid, pth in _episode_to_gi_path(output_dir).items():
         out[eid] = pth
-    return out
-
-
-def _metadata_relpath_by_scope_from_corpus(output_dir: Path) -> Dict[str, str]:
-    """Map fingerprint scope key -> corpus-relative ``*.metadata.json`` path (POSIX).
-
-    Backfills ``source_metadata_relative_path`` on search hits when index rows predate
-    that field (incremental index without re-embed, or older indexer builds).
-    """
-    root = safe_resolve_directory(output_dir)
-    if root is None:
-        return {}
-    root_s = os.path.normpath(str(root))
-    safe_prefix = root_s + os.sep
-    out: Dict[str, str] = {}
-    for meta_path in discover_metadata_files(root):
-        mp_s = os.path.normpath(str(meta_path))
-        # codeql[py/path-injection] -- normpath+startswith guard.
-        if not mp_s.startswith(safe_prefix) and mp_s != root_s:
-            continue
-        try:
-            with open(mp_s, encoding="utf-8") as _fh:
-                doc = json.loads(_fh.read())
-        except (OSError, json.JSONDecodeError):
-            continue
-        ep = doc.get("episode") or {}
-        eid = ep.get("episode_id")
-        if not isinstance(eid, str) or not eid:
-            continue
-        feed = doc.get("feed") or {}
-        fid = feed.get("feed_id")
-        key = index_fingerprint_scope_key(normalize_feed_id(fid), eid)
-        rel = os.path.relpath(mp_s, root_s).replace("\\", "/")
-        if rel.startswith(".."):
-            continue
-        out[key] = rel
-        ep_only = index_fingerprint_scope_key(None, eid)
-        if ep_only not in out:
-            out[ep_only] = rel
     return out
 
 

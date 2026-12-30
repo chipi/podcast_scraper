@@ -50,10 +50,6 @@ CONTRACT: dict[str, tuple[str, str]] = {
         "ttl",
         "5 s (CACHE_SECONDS) for another process's write; dropped by save_released_version here",
     ),
-    "search/index_source_mtime.py::_cache": (
-        "ttl",
-        "10 s; also dropped by invalidate_newest_index_source_mtime_cache",
-    ),
 }
 
 

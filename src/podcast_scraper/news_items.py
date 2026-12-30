@@ -14,7 +14,6 @@ absent) shows the title, link, publisher and times; ``summary`` adds the platfor
 from __future__ import annotations
 
 import json
-import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Tuple
@@ -24,22 +23,9 @@ from podcast_scraper.languages import UNUSABLE_FIELD
 from podcast_scraper.news_classify import is_kept
 from podcast_scraper.publishers import load_registry, Registry
 from podcast_scraper.search.corpus_scope import discover_metadata_files
-from podcast_scraper.utils.corpus_walk import SOURCES_DIR
 from podcast_scraper.utils.utc import utc_iso, utc_sort_key
 
 NEWS_ARTICLE = "news_article"
-
-
-def is_news_item_file(file_path: os.PathLike[str] | str, root: os.PathLike[str] | str) -> bool:
-    """Whether *file_path* is one of a news item's files (``sources/news_article/…``), by its path
-    and by where it really is, so a symlink elsewhere in the corpus does not hide one. File routes
-    refuse these (RFC-134 §10): the body is never served, and a withheld item's metadata and KG name
-    what no surface shows; the news routes serve what may be shown."""
-    rels = (
-        os.path.relpath(file_path, root),
-        os.path.relpath(os.path.realpath(file_path), os.path.realpath(root)),
-    )
-    return any(Path(rel).parts[:2] == (SOURCES_DIR, NEWS_ARTICLE) for rel in rels)
 
 
 # --- the contract's field names (news-item-1.0.md) ------------------------------------------
@@ -109,21 +95,6 @@ def is_shown(doc: Any) -> bool:
         and doc.get(UNUSABLE_FIELD) is not True
         and _text_kept(doc)
     )
-
-
-def news_kg_item_id(kg_path: os.PathLike[str] | str) -> Optional[str]:
-    """The ``item_id`` of the news item whose KG *kg_path* is (from the metadata beside it), or
-    ``None`` when it is not one. Whether to serve it is the item's current state, not this copy's
-    (:func:`current_copies`): an older run's KG of an item withheld since must not be served."""
-    real = Path(os.path.realpath(kg_path))
-    if not real.name.endswith(".kg.json"):
-        return None
-    meta = real.with_name(real.name[: -len(".kg.json")] + ".metadata.json")
-    try:
-        doc = json.loads(meta.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    return _str(doc.get(F_ITEM_ID)) if is_news(doc) else None
 
 
 def _own(doc: Mapping[str, Any]) -> Mapping[str, Any]:

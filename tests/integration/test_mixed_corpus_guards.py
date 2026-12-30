@@ -177,13 +177,3 @@ def test_enrichers_and_migrations_select_the_same_episodes(corpora: tuple[Path, 
         served_p, superseded_p = select_served_artifacts(podcast, suffix)
         assert _rel(mixed, served_m) == _rel(podcast, served_p), suffix
         assert _rel(mixed, superseded_m) == _rel(podcast, superseded_p), suffix
-
-
-def test_index_staleness_ignores_the_text_items(corpora: tuple[Path, Path]) -> None:
-    from podcast_scraper.search.index_source_mtime import newest_index_source_mtime_epoch
-
-    podcast, mixed = corpora
-    # copytree keeps mtimes, so the text items (written now) would be the newest if counted.
-    assert newest_index_source_mtime_epoch(mixed, use_cache=False) == (
-        newest_index_source_mtime_epoch(podcast, use_cache=False)
-    )

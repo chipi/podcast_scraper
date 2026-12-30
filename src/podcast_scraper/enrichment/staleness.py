@@ -27,7 +27,6 @@ an override — never the mechanism correctness depends on.
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 from dataclasses import dataclass
 from pathlib import Path
@@ -84,15 +83,6 @@ def input_fingerprint(paths: Iterable[Optional[Path]]) -> Optional[str]:
         if _hash_file(path, hasher):
             read_any = True
     return hasher.hexdigest() if read_any else None
-
-
-def bundle_input_fingerprint(bundle: Any) -> Optional[str]:
-    """:func:`input_fingerprint` of a bundle's GI and KG; for a bundle from rows (plan row 24,
-    item 7), :func:`item_input_fingerprint`. The two never compare: a build imported from files
-    gets its rows fingerprints from ``db seed-enrichment-inputs``."""
-    if getattr(bundle, "item_id", None) is None:
-        return input_fingerprint([bundle.gi_path, bundle.kg_path])
-    return item_input_fingerprint(bundle.item_id)
 
 
 def item_input_fingerprint(item_id: int, conn: Any = None) -> str:
@@ -152,15 +142,6 @@ def envelope_is_current(
         return StalenessDecision(True, "inputs_changed", fingerprint)
 
     return StalenessDecision(False, "inputs_unchanged", fingerprint)
-
-
-def load_envelope(path: Path) -> Optional[dict[str, Any]]:
-    """Read a previously written envelope; None when absent or unparsable."""
-    try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    return payload if isinstance(payload, dict) else None
 
 
 @dataclass

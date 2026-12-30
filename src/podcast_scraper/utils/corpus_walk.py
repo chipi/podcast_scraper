@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Iterator, List, Sequence
+from typing import Iterator, List
 
 
 def corpus_relpath_is_excluded(rel_posix: str) -> bool:
@@ -98,29 +98,8 @@ def prune_corpus_dirs(
         dirnames[:] = [d for d in dirnames if d != SOURCES_DIR]
 
 
-def corpus_files_with_suffixes(
-    root: Path, suffixes: Sequence[str], *, include_sources: bool = False
-) -> Iterator[Path]:
-    """Every corpus file whose name ends with one of *suffixes*, in ONE walk that never enters a
-    dot-directory -- the same set as ``corpus_rglob(root, "*<suffix>")`` per suffix, for one pass.
-
-    ``corpus_rglob`` walks INTO ``.podcast_scraper`` / ``.trash`` / ``.viewer`` and filters their
-    files out afterwards, and three suffixes meant three walks: ``/api/artifacts`` spent 5.3 s of
-    its 8.5 s there on prod (9,531 files, 2026-10-15), past the post-deploy smoke's 10 s limit
-    under start-up load. Order is the filesystem's -- sort where order matters.
-    """
-    root = Path(root)
-    ends = tuple(suffixes)
-    for dirpath, dirnames, filenames in os.walk(root):
-        prune_corpus_dirs(root, dirpath, dirnames, include_sources=include_sources)
-        for name in filenames:
-            if name.endswith(ends) and not name.startswith("."):
-                yield Path(dirpath) / name
-
-
 __all__ = [
     "SOURCES_DIR",
-    "corpus_files_with_suffixes",
     "corpus_relpath_is_excluded",
     "corpus_relpath_is_other_type",
     "corpus_rglob",

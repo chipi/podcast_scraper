@@ -7,7 +7,7 @@ import json
 import os
 import re
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Collection, Iterable, Mapping, Optional
 
@@ -30,7 +30,6 @@ from podcast_scraper.search.corpus_scope import (
 from podcast_scraper.summarization.summary_prose import prose_summary
 from podcast_scraper.utils.corpus_artwork import art_file
 from podcast_scraper.utils.path_validation import (
-    normpath_if_under_root,
     safe_relpath_under_corpus_root,
     safe_resolve_directory,
 )
@@ -1235,33 +1234,6 @@ def metadata_candidate_relpaths_from_artifact(relative_path_posix: str) -> list[
         f"{stem}.metadata.yaml",
         f"{stem}.metadata.yml",
     ]
-
-
-def publish_calendar_date_for_artifact_listing(
-    corpus_root: Path,
-    relative_path_posix: str,
-    mtime_ts: float,
-) -> str:
-    """Calendar ``YYYY-MM-DD`` for artifact rows (metadata date, else UTC day from mtime)."""
-    root = corpus_root.resolve()
-    root_s = os.path.normpath(str(root))
-    for mp in metadata_candidate_relpaths_from_artifact(relative_path_posix):
-        safe = safe_relpath_under_corpus_root(root, mp)
-        if not safe:
-            continue
-        meta_abs = normpath_if_under_root(os.path.normpath(safe), root_s)
-        if not meta_abs or not os.path.isfile(meta_abs):
-            continue
-        doc = _load_metadata_doc(meta_abs)
-        if not doc:
-            continue
-        ep = doc.get("episode")
-        if isinstance(ep, dict):
-            parsed = _parse_publish_date_str(ep.get("published_date"))
-            if parsed:
-                return parsed
-    dt = datetime.fromtimestamp(mtime_ts, tz=timezone.utc)
-    return dt.date().isoformat()
 
 
 #: Hard ceiling for one catalog page. Matches the ``le=1000`` the route declares, so a

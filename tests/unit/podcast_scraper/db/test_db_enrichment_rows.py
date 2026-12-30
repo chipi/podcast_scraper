@@ -303,7 +303,7 @@ def test_a_published_build_and_its_map_mark_a_re_run_episode_current(
     over_rows: None, url: str, conn: Connection, tmp_path: Path  # noqa: F811
 ) -> None:
     from podcast_scraper.enrichment.paths import discover_episode_bundles
-    from podcast_scraper.enrichment.staleness import bundle_input_fingerprint
+    from podcast_scraper.enrichment.staleness import item_input_fingerprint
 
     _corpus(tmp_path)
     _imported(url, tmp_path)
@@ -313,7 +313,7 @@ def test_a_published_build_and_its_map_mark_a_re_run_episode_current(
     assert bundle.item_id is not None
     assert _decide(executor, note, bundle) == (True, "no_previous_output")
 
-    fingerprint = bundle_input_fingerprint(bundle)
+    fingerprint = item_input_fingerprint(bundle.item_id)
     assert fingerprint
     published = enrichment_rows.publish_after_run(
         tmp_path, "episode_note", run=_run((_OUT, _note(1, fingerprint)))

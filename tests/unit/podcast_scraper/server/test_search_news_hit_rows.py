@@ -60,7 +60,6 @@ def test_a_news_hit_carries_its_item_from_rows_and_no_metadata_path(
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     monkeypatch.setattr(engines, "corpus_ro_engine", lambda: None)
     monkeypatch.setattr(engines, "read_connection", hold)
-    monkeypatch.setattr(cli_handlers, "_metadata_relpath_by_scope_from_corpus", _refuse)
     monkeypatch.setattr(cli_handlers, "_backfill_display_titles_from_corpus", _refuse)
     monkeypatch.setattr(lancedb_backend, "LanceDBBackend", _NoIndexMeta)
     from podcast_scraper.server import catalog_cache, news_access

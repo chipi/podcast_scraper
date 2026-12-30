@@ -94,24 +94,14 @@ def test_backups_are_not_listed_kg_only(tmp_path: Path) -> None:
 def test_only_the_latest_run_is_listed_kg_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The latest-run filter runs before the per-file publish-date work."""
+    """Of an episode's three runs only the latest is listed."""
     for run in ("run_1", "run_2", "run_3"):
         write_episode(tmp_path, f"feeds/f/{run}/metadata/ep", episode_id="ep")
-    dated: list[str] = []
-
-    def spy(base, rel, mtime):
-        dated.append(rel)
-        return "2026-10-15"
-
-    monkeypatch.setattr(
-        "podcast_scraper.server.routes.artifacts.publish_calendar_date_for_artifact_listing", spy
-    )
     client = TestClient(create_app(tmp_path, static_dir=False))
     resp = client.get("/api/artifacts", params={"path": str(tmp_path)})
     assert resp.status_code == 200
     latest = ["feeds/f/run_3/metadata/ep.kg.json"]
     assert [a["relative_path"] for a in resp.json()["artifacts"]] == latest
-    assert dated == latest
 
 
 def test_every_member_episode_is_listed_newest_copy_only_kg(tmp_path: Path) -> None:

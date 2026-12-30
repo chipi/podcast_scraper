@@ -31,7 +31,6 @@ import pytest
 from podcast_scraper.enrichment.staleness import (
     envelope_is_current,
     input_fingerprint,
-    load_envelope,
 )
 from podcast_scraper.rss.window_sizing import plan_window
 from podcast_scraper.workflow.budget_headroom import (
@@ -126,7 +125,7 @@ def test_staleness_skips_only_unchanged_inputs_and_always_says_why(tmp_path: Pat
         json.dumps({"enricher_version": "v2", "schema_version": "1.0", "input_fingerprint": fp}),
         encoding="utf-8",
     )
-    envelope = load_envelope(envelope_path)
+    envelope = json.loads(envelope_path.read_text(encoding="utf-8"))
     assert envelope is not None
 
     # Unchanged input, same versions -> the ONLY case that may skip.
@@ -175,9 +174,6 @@ def test_staleness_skips_only_unchanged_inputs_and_always_says_why(tmp_path: Pat
     )
     assert legacy_decision.should_run is True
     assert legacy_decision.reason == "no_recorded_fingerprint"
-
-    # An unreadable envelope path is None, not a crash.
-    assert load_envelope(tmp_path / "missing.json") is None
 
 
 # --------------------------------------------------------------------------------------------

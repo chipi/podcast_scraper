@@ -21,7 +21,6 @@ from podcast_scraper.enrichment.staleness import (
     EnrichmentRunStats,
     envelope_is_current,
     input_fingerprint,
-    load_envelope,
     StalenessDecision,
 )
 
@@ -184,19 +183,6 @@ class TestEnvelopeIsCurrent:
             schema_version=SCHEMA,
         )
         assert decision.should_run is True
-
-
-class TestLoadEnvelope:
-    def test_reads_a_dict(self, tmp_path: Path) -> None:
-        path = tmp_path / "e.json"
-        path.write_text(json.dumps({"enricher_version": "1"}), encoding="utf-8")
-        assert load_envelope(path) == {"enricher_version": "1"}
-
-    def test_missing_or_malformed_is_none(self, tmp_path: Path) -> None:
-        assert load_envelope(tmp_path / "nope.json") is None
-        bad = tmp_path / "bad.json"
-        bad.write_text("{not json", encoding="utf-8")
-        assert load_envelope(bad) is None
 
 
 class TestEnrichmentRunStats:
