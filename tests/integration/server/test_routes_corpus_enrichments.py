@@ -63,21 +63,21 @@ def test_list_enrichments_returns_each_envelope_compactly(
 # ---------------------------------------------------------------------------
 
 
-def test_get_corpus_enrichment_returns_envelope(tmp_path: Path) -> None:
-    out = tmp_path / "enrichments"
-    out.mkdir()
-    payload = _envelope("topic_similarity", {"topic_count": 3, "topics": []})
-    (out / "topic_similarity.json").write_text(json.dumps(payload), encoding="utf-8")
+def test_get_corpus_enrichment_returns_envelope(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payload = _envelope("grounding_rate", {"topic_count": 3, "topics": []})
+    serve_envelopes(monkeypatch, {"grounding_rate": payload})
 
     app = create_app(tmp_path, static_dir=False)
     client = TestClient(app)
     r = client.get(
-        "/api/corpus/enrichments/topic_similarity",
+        "/api/corpus/enrichments/grounding_rate",
         params={"path": str(tmp_path)},
     )
     assert r.status_code == 200
     body = r.json()
-    assert body["enricher_id"] == "topic_similarity"
+    assert body["enricher_id"] == "grounding_rate"
     assert body["data"]["topic_count"] == 3
 
 
@@ -85,10 +85,27 @@ def test_get_corpus_enrichment_returns_404_when_missing(tmp_path: Path) -> None:
     app = create_app(tmp_path, static_dir=False)
     client = TestClient(app)
     r = client.get(
-        "/api/corpus/enrichments/topic_similarity",
+        "/api/corpus/enrichments/grounding_rate",
         params={"path": str(tmp_path)},
     )
     assert r.status_code == 404
+
+
+@pytest.mark.parametrize("enricher_id", ["topic_similarity", "run_summary", "storyline_registry"])
+def test_an_id_the_rows_do_not_serve_is_a_404_whatever_file_lies_in_the_corpus_dir(
+    tmp_path: Path, enricher_id: str
+) -> None:
+    """The import keeps no rows of the bookkeeping files or of an output no surface reads
+    (``topic_similarity``), and the listing never shows them: asked for by id they are a 404 like any
+    unserved id, not the file a corpus directory may still hold."""
+    out = tmp_path / "enrichments"
+    out.mkdir()
+    (out / f"{enricher_id}.json").write_text(
+        json.dumps(_envelope(enricher_id, {"topic_count": 3})), encoding="utf-8"
+    )
+    client = TestClient(create_app(tmp_path, static_dir=False))
+    r = client.get(f"/api/corpus/enrichments/{enricher_id}", params={"path": str(tmp_path)})
+    assert r.status_code == 404, r.text
 
 
 def test_get_corpus_enrichment_rejects_bad_enricher_id(tmp_path: Path) -> None:
@@ -166,16 +183,15 @@ def test_get_episode_enrichment_rejects_non_metadata_relpath(tmp_path: Path) -> 
 # ---------------------------------------------------------------------------
 
 
-def test_routes_use_server_anchor_when_path_omitted(tmp_path: Path) -> None:
-    out = tmp_path / "enrichments"
-    out.mkdir()
-    (out / "topic_similarity.json").write_text(
-        json.dumps(_envelope("topic_similarity", {"topic_count": 1})),
-        encoding="utf-8",
+def test_routes_use_server_anchor_when_path_omitted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    serve_envelopes(
+        monkeypatch, {"grounding_rate": _envelope("grounding_rate", {"topic_count": 1})}
     )
     app = create_app(tmp_path, static_dir=False)
     client = TestClient(app)
-    r = client.get("/api/corpus/enrichments/topic_similarity")
+    r = client.get("/api/corpus/enrichments/grounding_rate")
     assert r.status_code == 200
 
 

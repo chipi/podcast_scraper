@@ -189,14 +189,14 @@ def test_a_listeners_card_for_an_entity_only_the_review_show_carries_reads_as_an
 
 
 # topic_consensus and topic_theme_clusters are screened the same way, but this corpus's review show
-# carries none of their names, so they have no case here.
+# carries none of their names, so they have no case here. topic_similarity is not served at all (the
+# import keeps no rows of it), so it has nothing to screen.
 @pytest.mark.parametrize(
     "enricher_id",
     [
         "guest_coappearance",
         "topic_cooccurrence_corpus",
         "temporal_velocity",
-        "topic_similarity",
         "person_web",
     ],
 )

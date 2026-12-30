@@ -24,7 +24,6 @@ server's anchor.
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any
 
@@ -40,10 +39,7 @@ from podcast_scraper.identity.display import (
 from podcast_scraper.server.corpus_signals import filtered_entity_signals, screened_for
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
 from podcast_scraper.server.viewer_access import operator_viewer
-from podcast_scraper.utils.path_validation import (
-    safe_fixed_file_under_root,
-    safe_relpath_under_corpus_root,
-)
+from podcast_scraper.utils.path_validation import safe_fixed_file_under_root
 
 router = APIRouter(tags=["corpus_enrichments"])
 
@@ -64,24 +60,6 @@ def _resolve_corpus(request: Request, path: str | None) -> Path:
     # already resolved at create_app() time, but expanduser/resolve is
     # cheap + idempotent and survives a state mutation by middleware.
     return Path(fallback).expanduser().resolve()
-
-
-def _read_envelope(envelope_path: Path) -> dict[str, Any]:
-    if not envelope_path.is_file():
-        raise HTTPException(
-            status_code=404, detail=f"enrichment envelope not found at {envelope_path.name}"
-        )
-    try:
-        text = envelope_path.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise HTTPException(status_code=500, detail=f"envelope read failed: {exc}") from exc
-    try:
-        parsed = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise HTTPException(status_code=500, detail=f"envelope is not valid JSON: {exc}") from exc
-    if not isinstance(parsed, dict):
-        raise HTTPException(status_code=500, detail="envelope is not a JSON object")
-    return parsed
 
 
 @router.get("/corpus/enrichments")
@@ -192,40 +170,13 @@ def get_corpus_enrichment(
     root = _resolve_corpus(request, path)
     from podcast_scraper.server.corpus_access import _served_envelope
 
-    # An enrichment output's envelope or the storyline file's (kept with the cluster build);
-    # anything the import keeps as a file (bookkeeping, topic_similarity) is read as a file below.
+    # An enrichment output's envelope or the storyline file's (kept with the cluster build). What
+    # the import keeps no rows of (the bookkeeping files, ``topic_similarity``) is not served, as
+    # the listing shows: a 404 like any unserved id, with no file read.
     served, from_rows = _served_envelope(root, f"enrichments/{enricher_id}.json")
-    if served:
-        if from_rows is None:
-            raise HTTPException(status_code=404, detail=f"no published build of {enricher_id}")
-        return _served_corpus(root, enricher_id, from_rows, viewer)
-    # codeql[py/path-injection] — enricher_id passes the strict
-    # ^[a-zA-Z0-9_]+$ regex above; safe_relpath_under_corpus_root then
-    # normalises and rejects anything that would escape the corpus root.
-    safe = safe_relpath_under_corpus_root(root, f"enrichments/{enricher_id}.json")
-    if safe is None:
-        raise HTTPException(status_code=400, detail="invalid enricher_id")
-    envelope_path = Path(safe)
-    # Corpus-scope envelopes (topic_cooccurrence_corpus is ~1.5 MB, and grows with the corpus) only
-    # change when the enricher reruns, yet the viewer re-reads + re-parses the whole file on every
-    # drill-down. Cache the parse, keyed by the envelope's OWN mtime — NOT corpus_mtime: enrichers
-    # rewrite these files without bumping corpus_run_summary.json, so a corpus-mtime token would
-    # serve a stale envelope until the next ingest. _read_envelope still raises (404 missing / 500
-    # corrupt) inside compute(); get_or_compute runs compute outside its lock and never stores on
-    # exception, so the error contract is preserved.
-    try:
-        # envelope_path from safe_relpath_under_corpus_root; enricher_id matches ^[a-zA-Z0-9_]+$.
-        # codeql[py/path-injection] -- envelope_path via safe_relpath_under_corpus_root (Type 1).
-        token = os.path.getmtime(envelope_path)
-    except OSError:
-        return _read_envelope(envelope_path)  # missing/unreadable → 404/500, uncached
-    envelope: dict[str, Any] = perf_cache.get_or_compute(
-        "corpus_enrichment_envelope",
-        f"{root}::{enricher_id}",
-        token,
-        lambda: _read_envelope(envelope_path),
-    )
-    return _served_corpus(root, enricher_id, envelope, viewer)
+    if not served or from_rows is None:
+        raise HTTPException(status_code=404, detail=f"no published build of {enricher_id}")
+    return _served_corpus(root, enricher_id, from_rows, viewer)
 
 
 def _served_corpus(
