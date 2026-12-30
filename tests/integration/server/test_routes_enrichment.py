@@ -651,6 +651,8 @@ def test_a_malformed_window_is_a_400() -> None:
     with pytest.raises(HTTPException) as e:
         _window_seconds("yesterday")
     assert e.value.status_code == 400
+
+
 @pytest.mark.app
 def test_the_rollup_skips_runs_it_cannot_use(
     app: FastAPI, corpus: Path, monkeypatch: pytest.MonkeyPatch

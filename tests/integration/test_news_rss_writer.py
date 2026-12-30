@@ -32,6 +32,10 @@ from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F40
 
 pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
 
+# The fixtures over_served_rows needs, imported to be found by name; ``url`` is also a parameter name
+# below, so the import is read here and flake8 does not call those parameters redefinitions.
+_FIXTURES = (pipeline_db, url, over_rows)
+
 
 @pytest.fixture(autouse=True)
 def _rows_database(monkeypatch: pytest.MonkeyPatch) -> None:
