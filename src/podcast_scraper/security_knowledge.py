@@ -13,6 +13,7 @@ import re
 from collections import Counter
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Optional, Sequence
+from urllib.parse import quote
 
 from podcast_scraper.knowledge_data import (
     DatasetSpec,
@@ -30,7 +31,14 @@ _REFERENCE = frozenset({REFERENCE})
 
 
 def _kind(
-    short: str, label: str, plural: str, definition: str, is_not: str, *examples: str, but: str
+    short: str,
+    label: str,
+    plural: str,
+    definition: str,
+    is_not: str,
+    *examples: str,
+    but: str,
+    event: bool = False,
 ) -> ThingType:
     return ThingType(
         name=f"security.{short}",
@@ -42,6 +50,7 @@ def _kind(
         origins=_REFERENCE,
         examples=examples,
         counter_examples=(but,),
+        event=event,
     )
 
 
@@ -105,6 +114,7 @@ _THINGS = (
         "SolarWinds Compromise",
         "3CX Supply Chain Attack",
         but="APT29, a group",
+        event=True,
     ),
     _kind(
         "mitigation",
@@ -125,6 +135,7 @@ _THINGS = (
         "CVE-2023-34362",
         "CVE-2020-10148",
         but="T1190, a technique",
+        event=True,
     ),
     _kind(
         "asset",
@@ -199,7 +210,9 @@ _THINGS = (
 )
 
 
-def _link(short: str, label: str, inverse: str, definition: str, is_not: str) -> LinkType:
+def _link(
+    short: str, label: str, inverse: str, definition: str, is_not: str, strikes: bool = False
+) -> LinkType:
     return LinkType(
         name=f"security.{short}",
         label=label,
@@ -208,6 +221,7 @@ def _link(short: str, label: str, inverse: str, definition: str, is_not: str) ->
         definition=definition,
         is_not=is_not,
         origins=_REFERENCE,
+        strikes=strikes,
     )
 
 
@@ -248,6 +262,7 @@ _LINKS = (
         "used in the attack",
         "The source says that the attack was carried by the second, or struck it.",
         "A weakness that nobody is said to have used.",
+        strikes=True,
     ),
     LinkType(
         name="security.weakness_in",
@@ -259,6 +274,7 @@ _LINKS = (
         origins=_REFERENCE,
         from_kinds=frozenset({"security.weakness"}),
         to_kinds=frozenset({"product"}),
+        strikes=True,
     ),
 )
 
@@ -569,27 +585,8 @@ def read_kev(raw: bytes) -> Release:
     return Release(version, released, tuple(things.values()), tuple(links.values()), skipped)
 
 
-_ATTACK = "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master"
-_ATTACK_CREDIT = (
-    "© The MITRE Corporation. This work is reproduced and distributed with the permission of "
-    "The MITRE Corporation."
-)
 _CISA = "https://www.cisa.gov"
 _OASIS = "https://raw.githubusercontent.com/oasis-open/cti-documentation/main/examples/example_json"
-
-
-def _attack(dataset_id: str, title: str, path: str) -> DatasetSpec:
-    return DatasetSpec(
-        provider="mitre",
-        dataset_id=dataset_id,
-        title=title,
-        url=f"{_ATTACK}/{path}",
-        landing_url="https://attack.mitre.org/",
-        licence="ATT&CK terms of use",
-        licence_url="https://raw.githubusercontent.com/mitre/cti/master/LICENSE.txt",
-        credit_text=_ATTACK_CREDIT,
-        refresh=True,
-    )
 
 
 def _advisory(number: str, title: str, path: str) -> DatasetSpec:
@@ -619,8 +616,6 @@ def _example(dataset_id: str, title: str, path: str) -> DatasetSpec:
     )
 
 
-#: CISA's own list of its advisories, the newest first.
-CISA_FEED = f"{_CISA}/cybersecurity-advisories/cybersecurity-advisories.xml"
 _ADVISORY = re.compile(r"<item>.*?</item>", re.DOTALL)
 _NUMBER = re.compile(r"/cybersecurity-advisories/(aa\d{2}-\d{3}[a-z])<", re.IGNORECASE)
 _TITLE = re.compile(r"<title>(.*?)</title>", re.DOTALL)
@@ -632,13 +627,13 @@ _STIX_FILE = re.compile(
 )
 
 
-def cisa_advisories(fetch: Callable[[str], bytes]) -> dict[str, DatasetSpec]:
+def cisa_advisories(fetch: Callable[..., bytes], spec: DatasetSpec) -> dict[str, DatasetSpec]:
     """The advisories on CISA's list that come with a STIX file, by name. One that was corrected
     has two files on its page, and the later month is the one that holds."""
     out: dict[str, DatasetSpec] = {}
-    items = _ADVISORY.findall(fetch(CISA_FEED).decode("utf-8", errors="replace"))
+    items = _ADVISORY.findall(fetch(spec.url).decode("utf-8", errors="replace"))
     if not items:
-        raise UnreadableDataset(f"{CISA_FEED} lists no advisory: has its form changed?")
+        raise UnreadableDataset(f"{spec.url} lists no advisory: has its form changed?")
     for item in items:
         number, title = _NUMBER.search(item), _TITLE.search(item)
         if number is None:
@@ -652,55 +647,46 @@ def cisa_advisories(fetch: Callable[[str], bytes]) -> dict[str, DatasetSpec]:
     return out
 
 
+#: How many answers of a TAXII collection are asked for at once, and how many pages at most.
+_TAXII_PAGE, _TAXII_PAGES = 1000, 200
+
+
+def gather_taxii(fetch: Callable[..., bytes], spec: DatasetSpec) -> bytes:
+    """All objects of a TAXII 2.1 collection as one STIX bundle. The address is the collection's:
+    ``https://host/api-root/collections/<id>/``. Of an object that came in several versions, the
+    latest is kept."""
+    base = spec.url.rstrip("/").removesuffix("/objects") + "/objects/"
+    latest: dict[str, Any] = {}
+    after = ""
+    for _ in range(_TAXII_PAGES):
+        address = f"{base}?limit={_TAXII_PAGE}" + (
+            f"&next={quote(after, safe='')}" if after else ""
+        )
+        raw = fetch(address, {"Accept": "application/taxii+json;version=2.1"})
+        try:
+            page = json.loads(raw)
+            objects = page.get("objects") or []
+            for item in objects:
+                held = latest.get(item["id"])
+                if held is None or _version_of(held) <= _version_of(item):
+                    latest[item["id"]] = item
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise UnreadableDataset(f"{spec.url} is not a TAXII 2.1 collection: {exc!r}") from exc
+        after = str(page.get("next") or "")
+        if not page.get("more") or not after:
+            bundle = {"type": "bundle", "objects": [latest[i] for i in sorted(latest)]}
+            return json.dumps(bundle, sort_keys=True).encode()
+    raise UnreadableDataset(f"{spec.url} holds more than {_TAXII_PAGE * _TAXII_PAGES} objects")
+
+
+def _version_of(item: Mapping[str, Any]) -> str:
+    return str(item.get("modified") or item.get("created") or "")
+
+
 dataset_readers: Mapping[str, Reader] = {
     "stix": Reader(
         read_stix,
         {
-            "attack-ics": _attack(
-                "attack-ics", "MITRE ATT&CK for industrial systems", "ics-attack/ics-attack.json"
-            ),
-            "attack-enterprise": _attack(
-                "attack-enterprise",
-                "MITRE ATT&CK for enterprise",
-                "enterprise-attack/enterprise-attack.json",
-            ),
-            "attack-mobile": _attack(
-                "attack-mobile", "MITRE ATT&CK for mobile", "mobile-attack/mobile-attack.json"
-            ),
-            "capec": DatasetSpec(
-                provider="mitre",
-                dataset_id="capec",
-                title="MITRE CAPEC, ways to attack software",
-                url="https://raw.githubusercontent.com/mitre/cti/master/capec/2.1/stix-capec.json",
-                landing_url="https://capec.mitre.org/",
-                licence="CAPEC terms of use",
-                licence_url="https://raw.githubusercontent.com/mitre/cti/master/LICENSE.txt",
-                credit_text="CAPEC, The MITRE Corporation.",
-                refresh=True,
-            ),
-            "atlas": DatasetSpec(
-                provider="mitre",
-                dataset_id="atlas",
-                title="MITRE ATLAS, threats to AI systems",
-                url="https://github.com/mitre-atlas/atlas-data/releases/latest/download/"
-                "stix-atlas.json",
-                landing_url="https://atlas.mitre.org/",
-                licence="Apache-2.0",
-                licence_url="https://github.com/mitre-atlas/atlas-data/blob/main/LICENSE",
-                credit_text="MITRE ATLAS, The MITRE Corporation.",
-                refresh=True,
-            ),
-            "cisa-aa23-353a": _advisory(
-                "AA23-353A",
-                "ALPHV Blackcat",
-                "2024-02/AA23-353A-StopRansomware-ALPHV-Blackcat.stix_.json",
-            ),
-            "cisa-aa26-281a": _advisory(
-                "AA26-281A", "advisory of October 2026", "2026-10/AA26-281A-stix.json"
-            ),
-            "cisa-aa26-293a": _advisory(
-                "AA26-293A", "advisory of October 2026", "2026-10/AA26-293A-stix.json"
-            ),
             "example-apt1": _example("example-apt1", "Example report: APT1", "apt1.json"),
             "example-poison-ivy": _example(
                 "example-poison-ivy", "Example report: Poison Ivy", "poisonivy.json"
@@ -709,22 +695,8 @@ dataset_readers: Mapping[str, Reader] = {
                 "example-sighting", "Example: a sighting", "sighting-of-observed-data.json"
             ),
         },
-        discover=cisa_advisories,
     ),
-    "cisa-kev": Reader(
-        read_kev,
-        {
-            "cisa-kev": DatasetSpec(
-                provider="cisa",
-                dataset_id="kev",
-                title="CISA known exploited vulnerabilities",
-                url=f"{_CISA}/sites/default/files/feeds/known_exploited_vulnerabilities.json",
-                landing_url=f"{_CISA}/known-exploited-vulnerabilities-catalog",
-                licence="CC0-1.0",
-                licence_url="https://www.cisa.gov/sites/default/files/licenses/kev/license.txt",
-                credit_text="Source: Cybersecurity and Infrastructure Security Agency (CISA).",
-                refresh=True,
-            )
-        },
-    ),
+    "taxii": Reader(read_stix, gather=gather_taxii),
+    "cisa-kev": Reader(read_kev),
+    "cisa-advisories": Reader(read_stix, discover=cisa_advisories),
 }

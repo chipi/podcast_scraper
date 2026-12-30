@@ -37,7 +37,10 @@ class Thing:
 
 @dataclass(frozen=True)
 class Link:
-    """One link between two things of the same release, by their keys."""
+    """One link between two things, by their keys in the release. An end may also be a thing that
+    another dataset states, by its id (``id:object:stix:...``) or by a public number it goes by
+    (``number:mitre-attack:T1195``). A link whose other end is not stored yet is left out and
+    counted, and is looked for again at the next load."""
 
     key: str
     type: str
@@ -75,6 +78,12 @@ class DatasetSpec:
     credit_text: str
     #: Whether the ``knowledge`` data job keeps it up to date.
     refresh: bool = False
+    #: The file holds only the latest: what is no longer in it is kept, not taken as gone.
+    keeps: bool = False
+    #: What a request to a private source carries, such as a key. Never stored, never logged.
+    headers: Mapping[str, str] = field(default_factory=dict, repr=False, compare=False)
+    #: Whoever wrote the source down agreed that it is shown.
+    show: bool = False
 
 
 @dataclass(frozen=True)
@@ -83,6 +92,10 @@ class Reader:
 
     read: Callable[[bytes], Release]
     datasets: Mapping[str, DatasetSpec] = field(default_factory=dict)
-    #: The datasets a publisher has put out by now, for one that gives each report its own file. It
-    #: takes a function that fetches an address.
-    discover: Optional[Callable[[Callable[[str], bytes]], Mapping[str, DatasetSpec]]] = None
+    #: For a source that is not one file: fetches its parts and returns them as one.
+    gather: Optional[Callable[[Callable[..., bytes], DatasetSpec], bytes]] = None
+    #: The datasets a publisher has put out by now, for one that gives each report its own file.
+    #: The dataset it is asked for is the publisher's list, and is not loaded itself.
+    discover: Optional[Callable[[Callable[..., bytes], DatasetSpec], Mapping[str, DatasetSpec]]] = (
+        None
+    )

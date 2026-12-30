@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** An attack comes in: who is at risk by it, in their own words, and what could it do to them. */
+/** Something happens, an attack or a shortage: who is at risk by it, in their own words, and what could it do to them. */
 import { computed, onMounted, ref } from 'vue'
 
 import {
@@ -133,7 +133,7 @@ const GROUPS: { id: string; title: string; hint: string; has: (r: AtRisk) => boo
   {
     id: 'unclear',
     title: 'Not clear: is it the same?',
-    hint: 'The name is close. Your answer counts for every attack.',
+    hint: 'The name is close. Your answer counts for every event.',
     has: (r) => !r.sure,
   },
 ]
@@ -161,10 +161,10 @@ function age(written: string): string {
   if (Number.isNaN(from) || Number.isNaN(to)) return ''
   const months = Math.round(Math.abs(to - from) / 2_629_800_000)
   const side = to >= from ? 'before' : 'after'
-  if (months < 1) return `written days ${side} the attack was known`
+  if (months < 1) return `written days ${side} it became known`
   const many = months < 24 ? months : Math.round(months / 12)
   const unit = months < 24 ? 'month' : 'year'
-  return `written ${many} ${unit}${many === 1 ? '' : 's'} ${side} the attack was known`
+  return `written ${many} ${unit}${many === 1 ? '' : 's'} ${side} it became known`
 }
 
 function count(r: AttackRow): string {
@@ -182,7 +182,11 @@ function brief(list: string[], most = 8): string {
   return list.slice(0, most).join(', ') + (rest > 0 ? ` and ${rest} more` : '')
 }
 
-onMounted(() => void load())
+onMounted(() => {
+  void load()
+  // The names of the kinds come with the declared types.
+  if (!Object.keys(knowledge.kinds).length) void knowledge.hydrate()
+})
 </script>
 
 <template>
@@ -193,8 +197,8 @@ onMounted(() => void load())
           v-model="q"
           type="search"
           class="min-w-0 flex-1 rounded border border-border bg-surface px-2 py-1 text-surface-foreground"
-          placeholder="Attack, product or CVE number"
-          aria-label="Find an attack"
+          placeholder="Attack, shortage, product, number"
+          aria-label="Find an event"
           data-testid="attacks-search"
         >
         <button type="submit" class="rounded border border-border px-2 py-1 hover:bg-overlay">Find</button>
@@ -204,7 +208,7 @@ onMounted(() => void load())
         Only where someone may be at risk
       </label>
       <p class="text-xs text-muted" aria-live="polite" data-testid="attacks-count">
-        {{ loading ? 'Loading…' : `${total} attacks and weaknesses, latest first` }}
+        {{ loading ? 'Loading…' : `${total} events, latest first` }}
       </p>
       <ul class="flex flex-col gap-1">
         <li v-for="r in rows" :key="r.id">
@@ -217,7 +221,7 @@ onMounted(() => void load())
             @click="open(r.id)"
           >
             <span class="block text-sm font-medium text-surface-foreground">{{ r.label }}</span>
-            <span class="block text-xs text-muted">{{ [r.known_on, r.number].filter(Boolean).join(' · ') }}</span>
+            <span class="block text-xs text-muted">{{ [knowledge.kindLabel(r.kind), r.known_on, r.number].filter(Boolean).join(' · ') }}</span>
             <span class="block text-xs" :class="r.at_risk ? 'text-danger' : 'text-muted'">{{ count(r) }}</span>
           </button>
         </li>
@@ -240,7 +244,7 @@ onMounted(() => void load())
         <header>
           <h2 class="text-lg font-semibold text-surface-foreground">{{ attack.label }}</h2>
           <p class="text-xs text-muted">
-            <template v-if="attack.known_on">Known since {{ attack.known_on }}</template>
+            {{ knowledge.kindLabel(attack.kind) }}<template v-if="attack.known_on"> · known since {{ attack.known_on }}</template>
             <template v-if="attack.by.length"> · done by {{ attack.by.join(', ') }}</template>
             <template v-if="attack.struck.length"> · hit {{ attack.struck.map((s) => s.label).join(', ') }}</template>
           </p>
@@ -337,7 +341,7 @@ onMounted(() => void load())
             </ul>
           </div>
           <p v-if="groups.length" class="mt-2 text-xs text-muted">
-            This shows who depends on it. It does not say that anyone here was attacked.
+            This shows who depends on it. It does not say that anyone here was hit.
           </p>
         </section>
 
@@ -357,7 +361,7 @@ onMounted(() => void load())
           <p v-if="attack.ways.length"><span class="text-muted">Methods:</span> {{ brief(attack.ways) }}</p>
         </section>
       </article>
-      <p v-else-if="!opening && !error" class="text-sm text-muted">Choose an attack.</p>
+      <p v-else-if="!opening && !error" class="text-sm text-muted">Choose an event.</p>
     </div>
   </div>
 </template>

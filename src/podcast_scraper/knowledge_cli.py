@@ -12,9 +12,10 @@ import logging
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Sequence
+from typing import Optional, Sequence
 
-from podcast_scraper.knowledge_refresh import fetch, known, MAX_BYTES
+from podcast_scraper.knowledge_data import DatasetSpec, Reader
+from podcast_scraper.knowledge_refresh import fetched, known, MAX_BYTES
 
 
 def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
@@ -45,6 +46,8 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
     show.add_argument("value", choices=("yes", "conditional", "no", "to_verify"))
     show.add_argument("--by", required=True, help="who decides this")
     show.add_argument("--basis", help="what it rests on; for conditional, the condition")
+    assess = sub.add_parser("assess", help="what a loaded dataset is worth, in numbers")
+    assess.add_argument("name", help="a known name, or provider/dataset as `list` prints it")
     undo = sub.add_parser("undo", help="take back a dataset's newest release")
     undo.add_argument("name", help="a known name, or provider/dataset as `list` prints it")
     args = parser.parse_args(list(argv))
@@ -62,8 +65,8 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
 
     specs = known()
     if args.action == "known":
-        for name, (_, spec) in sorted(specs.items()):
-            print(f"{name:22} {spec.title}")
+        for name, (_, one) in specs.items():
+            print(f"{name:22} {one.title}  [{one.licence}]")
         return 0
     engine = pipeline_rw_engine()
     if args.action == "list":
@@ -78,13 +81,25 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         return 1 if refreshed.failed else 0
     # A dataset stays manageable when the module that reads it is gone: `show` and `undo` take the
     # id its row has.
+    reader: Optional[Reader]
+    spec: Optional[DatasetSpec]
     reader, spec = specs.get(args.name, (None, None))
     provider, _, dataset_id = args.name.partition("/")
     if spec is not None:
         provider, dataset_id = spec.provider, spec.dataset_id
-    elif args.action in ("load", "held") or not dataset_id:
+    if (reader is None or spec is None) and (args.action in ("load", "held") or not dataset_id):
         print(f"unknown dataset {args.name!r}: see `knowledge known`", file=sys.stderr)
         return 2
+    if args.action == "assess":
+        from podcast_scraper.db import knowledge_assess
+
+        try:
+            with engine.connect() as conn:
+                print(json.dumps(knowledge_assess.assess(conn, provider, dataset_id), indent=2))
+        except knowledge_assess.NotLoaded as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        return 0
     try:
         with engine.begin() as conn:
             if args.action == "show":
@@ -109,9 +124,10 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
                 ordinal = store.undo_release(conn, provider, dataset_id)
                 print(json.dumps({"current": ordinal}))
             else:
+                assert reader is not None and spec is not None  # refused above
                 if args.file and args.file.stat().st_size > MAX_BYTES:
                     raise store.ReleaseRefused(f"{args.file} is larger than {MAX_BYTES} bytes")
-                raw = args.file.read_bytes() if args.file else fetch(spec.url)
+                raw = args.file.read_bytes() if args.file else fetched(reader, spec)
                 if args.action == "held":
                     print(json.dumps(store.held_by_others(conn, reader.read(raw)), indent=2))
                     return 0

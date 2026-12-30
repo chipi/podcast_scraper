@@ -13,12 +13,18 @@ import {
   type AtRisk,
   type AttackRow,
 } from '../../api/attacksApi'
+import { fetchKnowledgeDatasets, fetchKnowledgeTypes } from '../../api/knowledgeApi'
 import { useKnowledgeStore } from '../../stores/knowledge'
 
 vi.mock('../../api/attacksApi', () => ({
   fetchAttacks: vi.fn(),
   fetchAttack: vi.fn(),
   decideName: vi.fn(),
+}))
+vi.mock('../../api/knowledgeApi', () => ({
+  fetchKnowledgeDatasets: vi.fn(),
+  fetchKnowledgeThing: vi.fn(),
+  fetchKnowledgeTypes: vi.fn(),
 }))
 vi.mock('../facts/FactsView.vue', () => ({ default: { template: '<p data-testid="facts" />' } }))
 
@@ -83,6 +89,8 @@ describe('AttacksView (RFC-151)', () => {
     vi.resetAllMocks()
     setActivePinia(createPinia())
     list.mockResolvedValue({ total: 2, attacks: [row('a'), row('b')] })
+    vi.mocked(fetchKnowledgeTypes).mockResolvedValue({ kinds: [], links: [] })
+    vi.mocked(fetchKnowledgeDatasets).mockResolvedValue({ datasets: [] })
     one.mockImplementation(async (id) => detail(id))
     vi.mocked(decideName).mockResolvedValue({ decided: 'same' })
   })
@@ -100,11 +108,11 @@ describe('AttacksView (RFC-151)', () => {
     const by = (id: string) => view.get(`[data-testid="risk-${id}"]`).text()
     expect(by('product')).toContain('Ann')
     expect(by('product')).toContain('“we would stop”')
-    expect(by('product')).toContain('written 2 months before the attack was known')
+    expect(by('product')).toContain('written 2 months before it became known')
     expect(by('maker')).toContain('Bob')
     expect(by('kind')).toContain('Dan')
     expect(by('unclear')).toContain('Is “Sun devices” the same as Sun Orion')
-    expect(view.text()).toContain('does not say that anyone here was attacked')
+    expect(view.text()).toContain('does not say that anyone here was hit')
   })
 
   it('says what to do and how it was done', async () => {

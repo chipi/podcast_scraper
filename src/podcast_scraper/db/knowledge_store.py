@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from typing import Any, Iterable, Iterator, Mapping, Optional, Sequence, TypeVar
 
@@ -150,14 +150,75 @@ def _validate(release: Release, registry: Registry) -> None:
         if link.key in seen:
             raise ReleaseRefused(f"the link key {link.key!r} is in the release twice")
         seen.add(link.key)
-        if link.from_key not in kinds or link.to_key not in kinds:
+        ends = [e for e in (link.from_key, link.to_key) if not _elsewhere(e)]
+        if not ends:
+            raise ReleaseRefused(f"link {link.key!r} is between two things of other datasets")
+        if any(e not in kinds for e in ends):
             raise ReleaseRefused(f"link {link.key!r} names a thing the release does not hold")
-        if not registry.accepts(link.type, kinds[link.from_key], kinds[link.to_key]):
+        if len(ends) == 2 and not registry.accepts(
+            link.type, kinds[link.from_key], kinds[link.to_key]
+        ):
             raise ReleaseRefused(
                 f"link {link.key!r}: {link.type} does not run from {kinds[link.from_key]} to "
                 f"{kinds[link.to_key]}"
             )
         _check_props(link.key, link.props)
+
+
+#: Why a link is left out when its other end is not stored yet (:class:`~knowledge_data.Link`).
+NOT_YET = "link to a thing that is not stored"
+
+
+def _elsewhere(end: str) -> bool:
+    return end.startswith(("id:", "number:"))
+
+
+def _other_ends(conn: Connection, release: Release) -> dict[str, tuple[int, str]]:
+    """The entity and kind of each thing of another dataset that a link of the release names. Of
+    several that go by one number, the one of the dataset loaded first."""
+    wanted = {e for k in release.links for e in (k.from_key, k.to_key) if _elsewhere(e)}
+    if not wanted:
+        return {}
+    rt, ri = reference_things, reference_identifiers
+    kinds = {
+        int(r.entity_id): str(r.kind)
+        for r in conn.execute(
+            select(rt.c.entity_id, rt.c.kind).where(rt.c.until_ordinal.is_(None)).distinct()
+        )
+    }
+    out: dict[str, tuple[int, str]] = {}
+    ids = _entity_ids(conn, (e.removeprefix("id:") for e in wanted if e.startswith("id:")))
+    for natural_id, entity_id in ids.items():
+        if entity_id in kinds:
+            out[f"id:{natural_id}"] = (entity_id, kinds[entity_id])
+    if any(e.startswith("number:") for e in wanted):
+        for r in conn.execute(
+            select(ri.c.scheme, ri.c.value, ri.c.entity_id)
+            .where(ri.c.until_ordinal.is_(None))
+            .order_by(ri.c.dataset_pk, ri.c.entity_id)
+        ):
+            end = f"number:{r.scheme}:{r.value}"
+            if end in wanted and int(r.entity_id) in kinds:
+                out.setdefault(end, (int(r.entity_id), kinds[int(r.entity_id)]))
+    return out
+
+
+def _joined(
+    release: Release, registry: Registry, others: Mapping[str, tuple[int, str]]
+) -> tuple[Release, Counter[str]]:
+    """The release with only the links whose ends are there and of a kind the link may run
+    between, and why the others were left out."""
+    kinds = {t.key: t.kind for t in release.things} | {e: kind for e, (_i, kind) in others.items()}
+    kept, left = [], Counter[str]()
+    for link in release.links:
+        a, b = kinds.get(link.from_key), kinds.get(link.to_key)
+        if a is None or b is None:
+            left[NOT_YET] += 1
+        elif not registry.accepts(link.type, a, b):
+            left[f"{link.type} from {a} to {b}"] += 1
+        else:
+            kept.append(link)
+    return replace(release, links=tuple(kept)), left
 
 
 def _check_props(key: str, props: Mapping[str, Any]) -> None:
@@ -270,8 +331,7 @@ def load_release(
     ).one_or_none()
     name = f"{spec.provider}/{spec.dataset_id}"
     skipped = Counter(release.skipped)
-    if current is not None and current.sha256 == fetched.sha256:
-        return LoadReport(name, current.ordinal, current.version, unchanged=True)
+    same = current is not None and current.sha256 == fetched.sha256
     if (
         current is not None
         and current.released_at
@@ -284,6 +344,9 @@ def load_release(
             f"{current.released_at.date()}"
         )
     ordinal = current.ordinal + 1 if current is not None else 1
+    others = _other_ends(conn, release)
+    release, left_out = _joined(release, registry, others)
+    skipped += left_out
 
     rt, lr, ri = reference_things, link_releases, reference_identifiers
     held_things = {
@@ -320,8 +383,9 @@ def load_release(
     }
     new_things = {t.key: t for t in release.things}
     new_links = {k.key: k for k in release.links}
-    gone_things = held_things.keys() - new_things.keys()
-    gone_links = held_links.keys() - new_links.keys()
+    # A file that holds only the latest says nothing of what is no longer in it.
+    gone_things = set() if spec.keeps else held_things.keys() - new_things.keys()
+    gone_links = set() if spec.keeps else held_links.keys() - new_links.keys()
     _guard("things", len(held_things), len(gone_things), allow_loss)
     _guard("links", len(held_links), len(gone_links), allow_loss)
 
@@ -346,6 +410,33 @@ def load_release(
     conn.execute(select(func.set_config("podcast.reference_load", "", True)))
     ids = _entity_ids(conn, (t.natural_id for t in release.things))
     id_of = {t.key: ids[t.natural_id] for t in release.things}
+    id_of |= {end: entity_id for end, (entity_id, _kind) in others.items()}
+
+    changed_things = {
+        k
+        for k in held_things.keys() & new_things.keys()
+        if held_things[k]
+        != (
+            new_things[k].kind,
+            new_things[k].label,
+            new_things[k].retired,
+            dict(new_things[k].props),
+        )
+    }
+    added_things = new_things.keys() - held_things.keys()
+
+    def state(key: str) -> tuple[Any, ...]:
+        k = new_links[key]
+        ends = (k.type, id_of[k.from_key], id_of[k.to_key])
+        return (*ends, k.valid_from, k.valid_until, dict(k.props))
+
+    changed_links = {k for k in held_links.keys() & new_links.keys() if held_links[k] != state(k)}
+    added_links = new_links.keys() - held_links.keys()
+    # Asked of what the file says and not of its bytes: a better reader makes other things of the
+    # same file, and a feed of the latest gives other bytes for the same things.
+    touched = gone_things | changed_things | added_things | gone_links | changed_links | added_links
+    if current is not None and (same or spec.keeps) and not touched:
+        return LoadReport(name, current.ordinal, current.version, unchanged=True)
 
     conn.execute(
         update(dataset_releases)
@@ -366,19 +457,7 @@ def load_release(
         )
     )
 
-    changed_things = {
-        k
-        for k in held_things.keys() & new_things.keys()
-        if held_things[k]
-        != (
-            new_things[k].kind,
-            new_things[k].label,
-            new_things[k].retired,
-            dict(new_things[k].props),
-        )
-    }
     _close(conn, rt, pk, ordinal, gone_things | changed_things)
-    added_things = new_things.keys() - held_things.keys()
     _insert(
         conn,
         rt,
@@ -398,20 +477,16 @@ def load_release(
     )
     closed = _entity_ids_of(conn, pk, gone_things)
     _set_kinds(conn, sorted({*id_of.values(), *closed}))
+    if spec.keeps:
+        given = {n for t in release.things for n in t.identifiers}
+        held_numbers = {n: who for n, who in held_numbers.items() if n in given}
     _numbers(conn, pk, ordinal, release, id_of, held_numbers, skipped)
 
     link_ids = _upsert_links(
         conn, sorted({(id_of[k.from_key], k.type, id_of[k.to_key]) for k in release.links})
     )
 
-    def state(key: str) -> tuple[Any, ...]:
-        k = new_links[key]
-        ends = (k.type, id_of[k.from_key], id_of[k.to_key])
-        return (*ends, k.valid_from, k.valid_until, dict(k.props))
-
-    changed_links = {k for k in held_links.keys() & new_links.keys() if held_links[k] != state(k)}
     _close(conn, lr, pk, ordinal, gone_links | changed_links)
-    added_links = new_links.keys() - held_links.keys()
     statements = []
     for key in sorted(added_links | changed_links):
         k = new_links[key]

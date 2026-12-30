@@ -12,7 +12,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
 
-from podcast_scraper.db import exposure
+from podcast_scraper.db import exposure, knowledge_assess
 from podcast_scraper.db.schema import name_decisions
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.db.viewer import Viewer
@@ -222,3 +222,16 @@ def test_a_name_that_is_the_makers_too_is_not_the_product() -> None:
     index.add(exposure.Need("Ann", None, "Drupal", None, ()))
     struck = exposure.Struck(1, "Drupal Drupal", "drupal", frozenset({"drupal drupal"}))
     assert [(level, sure) for _n, level, sure, _t in index.at_risk(struck)] == [("maker", True)]
+
+
+def test_what_a_dataset_is_worth_in_numbers(world: Connection) -> None:
+    got = knowledge_assess.assess(world, SPEC.provider, SPEC.dataset_id)
+    assert got["things"]["security.weakness"] == 2 and got["links"]["security.weakness_in"] == 2
+    assert got["whole"]["without_any_link"] == {"count": 0, "such_as": []}
+    assert got["shared"]["same_thing"] == 1
+    events = got["events"]
+    assert (events["count"], events["named_by_somebody"]) == (3, 2)
+    reports = knowledge_assess.assess(world, REPORTS.provider, REPORTS.dataset_id)
+    assert reports["events"] == {"count": 0} and reports["shown"] == "yes"
+    with pytest.raises(knowledge_assess.NotLoaded):
+        knowledge_assess.assess(world, "no", "such")

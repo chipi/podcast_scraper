@@ -105,7 +105,7 @@ def find(
     if not text:
         return []
     t, d, e, n = reference_things, datasets, entities, reference_identifiers
-    of = fk_free(datasets).alias("nd")
+    of = fk_free(datasets).alias("holder")
     numbered = (
         select(n.c.entity_id)
         .join(of, of.c.dataset_pk == n.c.dataset_pk)

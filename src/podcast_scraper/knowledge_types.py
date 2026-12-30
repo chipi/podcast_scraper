@@ -43,6 +43,8 @@ class ThingType:
     origins: frozenset[str]
     examples: Tuple[str, ...]
     counter_examples: Tuple[str, ...]
+    #: It happens, and can hurt those who depend on what it strikes (RFC-151).
+    event: bool = False
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,8 @@ class LinkType:
     origins: frozenset[str]
     from_kinds: frozenset[str] = frozenset()
     to_kinds: frozenset[str] = frozenset()
+    #: It leads from an event to what the event strikes (RFC-151).
+    strikes: bool = False
 
 
 @dataclass(frozen=True)
@@ -88,6 +92,33 @@ PRODUCT = ThingType(
         "MOVEit Transfer, by Progress (the same list, CVE-2023-34362)",
     ),
     counter_examples=("SolarWinds, the company",),
+)
+
+COMPANY = ThingType(
+    name="company",
+    label="Company",
+    plural="Companies",
+    definition="A company as a dataset names it, such as the maker of a product.",
+    is_not="The same as an organisation of the corpus: a reviewed join says that, never the name.",
+    same_when="One dataset gives both the same key.",
+    origins=frozenset({REFERENCE}),
+    examples=(
+        "Fresenius Kabi USA, LLC (FDA's list of shortages)",
+        "Hikma Pharmaceuticals USA, Inc. (the same list)",
+    ),
+    counter_examples=("Orion, a product",),
+)
+
+COUNTRY = ThingType(
+    name="country",
+    label="Country",
+    plural="Countries",
+    definition="A country or territory with a code of its own in ISO 3166.",
+    is_not="Its government, or a region of it.",
+    same_when="The three-letter code is the same.",
+    origins=frozenset({REFERENCE}),
+    examples=("Taiwan (TWN)", "Japan (JPN)"),
+    counter_examples=("Taiwan Semiconductor, the company",),
 )
 
 REPLACED_BY = LinkType(
@@ -143,7 +174,7 @@ KIND_OF = LinkType(
     origins=frozenset({REFERENCE}),
 )
 
-BUILT_IN_THINGS: Tuple[ThingType, ...] = (PRODUCT,)
+BUILT_IN_THINGS: Tuple[ThingType, ...] = (PRODUCT, COMPANY, COUNTRY)
 BUILT_IN_LINKS: Tuple[LinkType, ...] = (
     REPLACED_BY,
     NEEDS,
@@ -211,7 +242,10 @@ def build(extensions: Iterable[Any]) -> Registry:
 
 #: The vocabularies this package ships beside its own types: modules with ``name``,
 #: ``thing_types()``, ``link_types()`` and ``dataset_readers``, as an extension has.
-VOCABULARIES: Tuple[str, ...] = ("podcast_scraper.security_knowledge",)
+VOCABULARIES: Tuple[str, ...] = (
+    "podcast_scraper.security_knowledge",
+    "podcast_scraper.event_knowledge",
+)
 
 
 def modules() -> list[Any]:

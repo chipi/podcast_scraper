@@ -1,8 +1,8 @@
-"""Who may be hurt by an attack: from what was struck to those who say they need it.
+"""Who may be hurt by an event: from what was struck to those who say they need it.
 
-An attack (a weakness that is exploited, or a campaign) names what it struck. Those at risk are the
-ones whose own words say that they use or need that thing. How sure that is depends on what they
-named, and every answer says it:
+An event (an attack, an exploited weakness, a shortage: every kind that a module declares with
+``event``) names what it struck. Those at risk are the ones whose own words say that they use or
+need that thing. How sure that is depends on what they named, and every answer says it:
 
 - ``product``: the struck thing itself;
 - ``maker``: only who makes it, so it may be another product of theirs;
@@ -35,10 +35,9 @@ from podcast_scraper.db.schema import (
     reference_things,
 )
 from podcast_scraper.db.viewer import Viewer
+from podcast_scraper.knowledge_types import registry
 
 LEVELS = ("product", "maker", "kind")
-ATTACKS = ("security.weakness", "security.campaign")
-STRUCK = ("security.weakness_in", "security.went_through")
 #: Links by which somebody depends on a thing.
 DEPENDS = ("needs", "connected_to")
 #: Words that make a company's name formal and say nothing of what it makes.
@@ -74,6 +73,16 @@ def _bare(name: str) -> list[str]:
 def _besides(name: str, maker: str) -> set[str]:
     """The words of a name that holds the maker's, without the maker's."""
     return set(f" {' '.join(_bare(name))} ".replace(f" {maker} ", " ", 1).split())
+
+
+def _events() -> frozenset[str]:
+    """The kinds of things that happen and can hurt, by what the modules declare."""
+    return frozenset(n for n, t in registry().things.items() if t.event)
+
+
+def _strikes() -> tuple[str, ...]:
+    """The links from an event to what it strikes."""
+    return tuple(sorted(n for n, t in registry().links.items() if t.strikes))
 
 
 class NoSuchAttack(Exception):
@@ -249,6 +258,7 @@ def _struck(conn: Connection, ids: Iterable[int]) -> dict[int, Struck]:
         names = {name_key(row.label)}
         if vendor and product:
             names.add(name_key(f"{vendor} {product}"))
+        names |= {name_key(a) for a in row.props.get("aliases") or () if isinstance(a, str)}
         maker = name_key(vendor) if vendor else ""
         # A one-word name that is the maker's too ("Drupal", by Drupal) says no more than the maker.
         names.discard(maker)
@@ -260,7 +270,13 @@ def _struck(conn: Connection, ids: Iterable[int]) -> dict[int, Struck]:
 
 def _day(props: dict[str, Any], link: dict[str, Any]) -> str:
     """When the attack became known, as its source gives it: a day, or only a month."""
-    return str(link.get("known_on") or props.get("listed_on") or props.get("last_seen") or "")[:10]
+    return str(
+        link.get("known_on")
+        or props.get("known_on")
+        or props.get("listed_on")
+        or props.get("last_seen")
+        or ""
+    )[:10]
 
 
 def attacks(
@@ -276,7 +292,8 @@ def attacks(
     (``at_risk``), only its maker or kind (``maybe``), or something that may be it (``unclear``).
     With ``touching``, only those that somebody's own words lead to."""
     hits: dict[int, list[Any]] = defaultdict(list)
-    for r in _current(conn, STRUCK):
+    events = _events()
+    for r in _current(conn, _strikes()):
         hits[int(r.from_id)].append(r)
     known = _labels(conn, hits)
     struck = _struck(conn, {int(r.to_id) for rs in hits.values() for r in rs})
@@ -286,7 +303,7 @@ def attacks(
     out = []
     for pk, rows in hits.items():
         attack = known.get(pk)
-        if attack is None or attack.kind not in ATTACKS:
+        if attack is None or attack.kind not in events:
             continue
         on = [struck[int(r.to_id)] for r in rows if int(r.to_id) in struck]
         # Each once, by the surest of what they said: 0 the thing, 1 its maker or kind, 2 unclear.
@@ -326,10 +343,10 @@ def attack(conn: Connection, natural_id: str, *, viewer: Viewer) -> dict[str, An
         select(entities.c.entity_id).where(entities.c.natural_id == natural_id)
     ).scalar_one_or_none()
     known = _statements(conn, [int(pk)]) if pk is not None else {}
-    if pk is None or pk not in known or known[pk]["kind"] not in ATTACKS:
+    if pk is None or pk not in known or known[pk]["kind"] not in _events():
         raise NoSuchAttack(natural_id)
     me = known[pk]
-    rows = [r for r in _current(conn, STRUCK) if int(r.from_id) == pk]
+    rows = [r for r in _current(conn, _strikes()) if int(r.from_id) == pk]
     struck = _struck(conn, {int(r.to_id) for r in rows})
     index = _index(conn, viewer)
     best: dict[tuple[str, str], dict[str, Any]] = {}

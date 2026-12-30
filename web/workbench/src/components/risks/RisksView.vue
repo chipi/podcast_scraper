@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** The way in is an attack; the facts it rests on are the second view, not the first. */
+/** The way in is an event, such as an attack or a shortage; the facts it rests on are the second view, not the first. */
 import { ref } from 'vue'
 
 import FactsView from '../facts/FactsView.vue'
@@ -8,7 +8,7 @@ import AttacksView from './AttacksView.vue'
 const emit = defineEmits<{ 'go-graph': [id: string] }>()
 const view = ref<'attacks' | 'facts'>('attacks')
 const VIEWS = [
-  { id: 'attacks', label: 'Attacks' },
+  { id: 'attacks', label: 'Events' },
   { id: 'facts', label: 'All facts' },
 ] as const
 </script>

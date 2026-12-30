@@ -1,0 +1,164 @@
+# The default sources: what `podcast_scraper knowledge refresh` fills an empty platform with, and
+# what the `knowledge` data job keeps up to date. docs/guides/PUBLIC_KNOWLEDGE_SOURCES.md describes
+# each. To add your own, or do without one of these, write a file of your own and name it in
+# PODCAST_KNOWLEDGE_SOURCES: do not edit this one.
+#
+# In order: a source whose links lead to another's things comes after it.
+sources:
+  - name: attack-enterprise
+    reader: stix
+    provider: mitre
+    title: MITRE ATT&CK for enterprise
+    url: https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json
+    landing_url: https://attack.mitre.org/
+    licence: ATT&CK terms of use
+    licence_url: https://raw.githubusercontent.com/mitre/cti/master/LICENSE.txt
+    credit: &mitre "© 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation."
+    terms:
+      url: https://raw.githubusercontent.com/mitre/cti/master/LICENSE.txt
+      says: "MITRE hereby grants you a non-exclusive, royalty-free license to use ATT&CK® for research, development, and commercial purposes. Any copy you make for such purposes is authorized provided that you reproduce MITRE's copyright designation and this license in any such copy."
+      checked_on: 2026-12-30
+      show: "yes"
+      commercial: "yes"
+      train: "unclear"
+    about: Groups, campaigns, malware, techniques and measures, for attacks on companies.
+  - name: attack-ics
+    reader: stix
+    provider: mitre
+    title: MITRE ATT&CK for industrial systems
+    url: https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/ics-attack/ics-attack.json
+    landing_url: https://attack.mitre.org/
+    licence: ATT&CK terms of use
+    licence_url: https://raw.githubusercontent.com/mitre/cti/master/LICENSE.txt
+    credit: *mitre
+    terms:
+      url: https://raw.githubusercontent.com/mitre/cti/master/LICENSE.txt
+      says: "MITRE hereby grants you a non-exclusive, royalty-free license to use ATT&CK® for research, development, and commercial purposes. Any copy you make for such purposes is authorized provided that you reproduce MITRE's copyright designation and this license in any such copy."
+      checked_on: 2026-12-30
+      show: "yes"
+      commercial: "yes"
+      train: "unclear"
+    about: The same for plants and power grids.
+  - name: attack-mobile
+    reader: stix
+    provider: mitre
+    title: MITRE ATT&CK for mobile
+    url: https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/mobile-attack/mobile-attack.json
+    landing_url: https://attack.mitre.org/
+    licence: ATT&CK terms of use
+    licence_url: https://raw.githubusercontent.com/mitre/cti/master/LICENSE.txt
+    credit: *mitre
+    terms:
+      url: https://raw.githubusercontent.com/mitre/cti/master/LICENSE.txt
+      says: "MITRE hereby grants you a non-exclusive, royalty-free license to use ATT&CK® for research, development, and commercial purposes. Any copy you make for such purposes is authorized provided that you reproduce MITRE's copyright designation and this license in any such copy."
+      checked_on: 2026-12-30
+      show: "yes"
+      commercial: "yes"
+      train: "unclear"
+    about: The same for phones.
+  - name: atlas
+    reader: stix
+    provider: mitre
+    title: MITRE ATLAS, threats to AI systems
+    url: https://github.com/mitre-atlas/atlas-data/releases/latest/download/stix-atlas.json
+    landing_url: https://atlas.mitre.org/
+    licence: Apache-2.0
+    licence_url: https://github.com/mitre-atlas/atlas-data/blob/main/LICENSE
+    credit: MITRE ATLAS, The MITRE Corporation.
+    terms:
+      url: https://github.com/mitre-atlas/atlas-data/blob/main/LICENSE
+      says: "Copyright 2021-2026 MITRE. Licensed under the Apache License, Version 2.0"
+      checked_on: 2026-12-30
+      show: "yes"
+      commercial: "yes"
+      train: "unclear"
+    about: Attacks on AI systems.
+  - name: capec
+    reader: stix
+    provider: mitre
+    title: MITRE CAPEC, ways to attack software
+    url: https://raw.githubusercontent.com/mitre/cti/master/capec/2.1/stix-capec.json
+    landing_url: https://capec.mitre.org/
+    licence: CAPEC terms of use
+    licence_url: https://raw.githubusercontent.com/mitre/cti/master/LICENSE.txt
+    credit: CAPEC, The MITRE Corporation.
+    terms:
+      url: https://raw.githubusercontent.com/mitre/cti/master/LICENSE.txt
+      says: "MITRE hereby grants you a non-exclusive, royalty-free license to use Common Attack Pattern Enumeration and Classification (CAPEC™) for research, development, and commercial purposes."
+      checked_on: 2026-12-30
+      show: "yes"
+      commercial: "yes"
+      train: "unclear"
+    about: Patterns of attack on software. Last released in January 2023.
+  - name: cisa-kev
+    reader: cisa-kev
+    provider: cisa
+    dataset_id: kev
+    title: CISA known exploited vulnerabilities
+    url: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+    landing_url: https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+    licence: CC0-1.0
+    licence_url: https://www.cisa.gov/sites/default/files/licenses/kev/license.txt
+    credit: &cisa "Source: Cybersecurity and Infrastructure Security Agency (CISA)."
+    terms:
+      url: https://www.cisa.gov/sites/default/files/licenses/kev/license.txt
+      says: "The KEV database is distributed under the Creative Commons 0 1.0 License. You may use this data in any legal manner"
+      checked_on: 2026-12-30
+      show: "yes"
+      commercial: "yes"
+      train: "yes"
+    about: Weaknesses that are being used in attacks, each with its product. The way in to who is at risk.
+  - name: cisa-advisories
+    reader: cisa-advisories
+    provider: cisa
+    dataset_id: advisories
+    title: CISA cybersecurity advisories
+    url: https://www.cisa.gov/cybersecurity-advisories/cybersecurity-advisories.xml
+    landing_url: https://www.cisa.gov/news-events/cybersecurity-advisories
+    licence: TLP:CLEAR
+    licence_url: https://www.cisa.gov/tlp
+    credit: *cisa
+    terms:
+      url: https://www.cisa.gov/news-events/news/traffic-light-protocol-tlp-definitions-and-usage
+      says: "Recipients may share this information without restriction. Information is subject to standard copyright rules."
+      checked_on: 2026-12-30
+      show: "yes"
+      commercial: "unclear"
+      train: "unclear"
+    about: Reports on single attacks. Each advisory with a STIX file becomes a dataset of its own.
+  - name: cisa-aa23-353a
+    reader: stix
+    provider: cisa
+    dataset_id: aa23-353a
+    title: AA23-353A ALPHV Blackcat
+    url: https://www.cisa.gov/sites/default/files/2024-02/AA23-353A-StopRansomware-ALPHV-Blackcat.stix_.json
+    landing_url: https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-353a
+    licence: TLP:CLEAR
+    licence_url: https://www.cisa.gov/tlp
+    credit: *cisa
+    terms:
+      url: https://www.cisa.gov/news-events/news/traffic-light-protocol-tlp-definitions-and-usage
+      says: "Recipients may share this information without restriction. Information is subject to standard copyright rules."
+      checked_on: 2026-12-30
+      show: "yes"
+      commercial: "unclear"
+      train: "unclear"
+    about: An older advisory that CISA's list, which holds the newest only, no longer names.
+  - name: fda-shortages
+    reader: fda-shortages
+    provider: fda
+    dataset_id: drug-shortages
+    title: Drug shortages in the United States
+    url: https://api.fda.gov/drug/shortages.json?search=status:%22Current%22&limit=1000
+    landing_url: https://www.accessdata.fda.gov/scripts/drugshortages/
+    licence: CC0-1.0
+    licence_url: https://open.fda.gov/license/
+    credit: Data provided by the U.S. Food and Drug Administration (openFDA).
+    terms:
+      url: https://open.fda.gov/terms/
+      says: "You can copy, modify, distribute, and perform the work, even for commercial purposes, all without asking permission."
+      checked_on: 2026-12-30
+      show: "yes"
+      commercial: "yes"
+      train: "yes"
+    about: Medicines that are short now, who makes them and why they are short.

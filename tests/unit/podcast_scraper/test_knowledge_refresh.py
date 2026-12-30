@@ -22,6 +22,7 @@ from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 
 pytestmark = pytest.mark.unit
 
+LIST = DatasetSpec("cisa", "advisories", "A", "https://www.cisa.gov/list.xml", "", "L", "", "C")
 PAGE = "https://www.cisa.gov/news-events/cybersecurity-advisories/"
 
 
@@ -31,7 +32,7 @@ def _item(number: str, title: str = "T") -> str:
 
 def _site(pages: dict[str, str], feed: str) -> Any:
     def fetch(address: str) -> bytes:
-        if address == sk.CISA_FEED:
+        if address == LIST.url:
             return feed.encode()
         return pages[address.removeprefix(PAGE)].encode()
 
@@ -43,7 +44,7 @@ def test_advisories_with_a_stix_file_are_found_and_the_corrected_one_holds() -> 
     old, new = (
         '<a href="/sites/default/files/2026-%s/AA26-001A.stix_.json">' % m for m in ("04", "07")
     )
-    found = sk.cisa_advisories(_site({"aa26-001a": new + old, "aa26-002a": "no file"}, feed))
+    found = sk.cisa_advisories(_site({"aa26-001a": new + old, "aa26-002a": "no file"}, feed), LIST)
     assert list(found) == ["cisa-aa26-001a"]
     spec = found["cisa-aa26-001a"]
     assert spec.url == "https://www.cisa.gov/sites/default/files/2026-07/AA26-001A.stix_.json"
@@ -53,12 +54,12 @@ def test_advisories_with_a_stix_file_are_found_and_the_corrected_one_holds() -> 
 
 def test_only_a_file_on_cisas_own_site_is_taken() -> None:
     bad = '<a href="https://evil.test/sites/default/files/2026-07/x.stix.json">'
-    assert sk.cisa_advisories(_site({"aa26-001a": bad}, _item("aa26-001a"))) == {}
+    assert sk.cisa_advisories(_site({"aa26-001a": bad}, _item("aa26-001a")), LIST) == {}
 
 
 def test_a_list_that_changed_its_form_is_an_error_and_not_an_empty_list() -> None:
     with pytest.raises(UnreadableDataset, match="lists no advisory"):
-        sk.cisa_advisories(_site({}, "<html>moved</html>"))
+        sk.cisa_advisories(_site({}, "<html>moved</html>"), LIST)
 
 
 def test_what_is_kept_up_to_date_and_what_is_not() -> None:
@@ -90,15 +91,17 @@ def _read(raw: bytes) -> Release:
 
 
 def _known(monkeypatch: pytest.MonkeyPatch, discover: Any = None) -> None:
-    specs = {"a": _spec("a"), "b": _spec("b"), "still": _spec("still", refresh=False)}
-    reader = Reader(_read, specs, discover)
-    monkeypatch.setattr(kr, "known", lambda: {n: (reader, s) for n, s in specs.items()})
+    reader, specs = Reader(_read), [_spec("a"), _spec("b"), _spec("still", refresh=False)]
+    out = {s.dataset_id: (reader, s) for s in specs}
+    if discover is not None:
+        out["list"] = (Reader(_read, discover=discover), _spec("list"))
+    monkeypatch.setattr(kr, "known", lambda: out)
 
 
 def test_one_that_fails_leaves_the_others_loaded(
     engine: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _known(monkeypatch, lambda _fetch: {"new": _spec("new")})
+    _known(monkeypatch, lambda _fetch, _list: {"new": _spec("new")})
     files = {"a": b'["x"]', "b": b"broken", "new": b'["y"]'}
     said: list[tuple[Any, ...]] = []
 
@@ -142,12 +145,12 @@ def test_agreed_sources_are_shown_as_they_come_in_and_a_no_stands(
 def test_a_publishers_page_that_fails_does_not_stop_the_rest(
     engine: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def discover(_fetch: Any) -> Any:
+    def discover(_fetch: Any, _list: Any) -> Any:
         raise UnreadableDataset("page moved")
 
     _known(monkeypatch, discover)
     report = kr.refresh(engine, fetching=lambda _address: b"[]")
-    assert report.failed == {"looking for new datasets": "page moved"}
+    assert report.failed == {"test/list": "page moved"}
     assert report.datasets == {"test/a": "loaded", "test/b": "loaded"}
 
 

@@ -32,6 +32,7 @@ from podcast_scraper.db.schema import (
     item_nodes,
     link_releases,
     links,
+    reference_identifiers,
     reference_things,
 )
 from podcast_scraper.db.settings import normalize_url
@@ -131,6 +132,58 @@ def test_links_with_their_words_are_listed_once_shown(conn: Connection) -> None:
     assert knowledge.facts(conn, offset=1)["facts"] == []
     _load(conn, _release([A, B, C, D], [_uses("a", "c")], day=2), allow_loss=True)
     assert knowledge.facts(conn)["total"] == 0
+
+
+def test_a_better_reader_makes_a_new_release_of_the_same_file(conn: Connection) -> None:
+    _load(conn, _release([A, B]), raw="the file")
+    better = _release([replace(A, props={"more": "said"}), B], [_uses("a", "b")])
+    report = _load(conn, better, raw="the file")
+    assert (report.unchanged, report.ordinal) == (False, 2)
+    assert (report.things["changed"], report.links["added"]) == (1, 1)
+    assert _load(conn, better, raw="the file").unchanged
+
+
+def test_other_bytes_with_the_same_things_write_nothing_for_a_feed(conn: Connection) -> None:
+    feed = replace(SPEC, keeps=True)
+    _load(conn, _release([A, B]), raw="at nine", spec=feed)
+    assert _load(conn, _release([B]), raw="at ten", spec=feed).unchanged
+
+
+def test_a_link_reaches_a_thing_of_another_dataset_once_that_is_stored(conn: Connection) -> None:
+    by_id = Link(key="k1", type="security.uses", from_key="a", to_key="id:object:test:far")
+    by_number = Link(key="k2", type="security.uses", from_key="a", to_key="number:cve:CVE-1")
+    mine = _release([A], [by_id, by_number])
+    first = _load(conn, mine)
+    assert first.skipped == {store.NOT_YET: 2} and _links_now(conn) == set()
+    far = _thing("far", identifiers=(("cve", "CVE-1"),))
+    _load(conn, _release([far]), spec=OTHER)
+    again = _load(conn, mine)
+    assert not again.unchanged and _links_now(conn) == {"k1", "k2"}
+    assert _load(conn, mine).unchanged
+
+
+def test_a_link_to_a_thing_of_the_wrong_kind_is_left_out_and_counted(conn: Connection) -> None:
+    _load(conn, _release([_thing("far")]), spec=OTHER)
+    link = Link(key="k", type="security.weakness_in", from_key="w", to_key="id:object:test:far")
+    report = _load(conn, _release([_thing("w", kind="security.weakness")], [link]))
+    assert report.skipped == {
+        "security.weakness_in from security.weakness to security.technique": 1
+    }
+
+
+def test_a_feed_of_the_latest_keeps_what_is_no_longer_in_it(conn: Connection) -> None:
+    feed = replace(SPEC, keeps=True)
+    one = _thing("a", identifiers=(("cve", "CVE-1"),))
+    _load(conn, _release([one, B], [_uses("a", "b")]), spec=feed)
+    report = _load(conn, _release([B, C], [_uses("b", "c")], day=2), spec=feed)
+    assert (report.things["gone"], report.links["gone"]) == (0, 0)
+    assert _links_now(conn) == {"a>b", "b>c"}
+    now = select(reference_things.c.external_key).where(reference_things.c.until_ordinal.is_(None))
+    assert set(conn.execute(now).scalars()) == {"a", "b", "c"}
+    kept = select(reference_identifiers.c.value).where(
+        reference_identifiers.c.until_ordinal.is_(None)
+    )
+    assert conn.execute(kept).scalars().all() == ["CVE-1"]
 
 
 def test_a_gone_link_is_closed_not_deleted(conn: Connection) -> None:
