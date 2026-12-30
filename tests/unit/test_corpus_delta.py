@@ -23,6 +23,13 @@ from podcast_scraper.corpus_delta import (
     write_fingerprint_manifest,
 )
 from podcast_scraper.enrichment.protocol import EpisodeArtifactBundle
+from tests._corpus_rows import corpus_database_env
+
+
+@pytest.fixture(autouse=True)
+def _rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fingerprint manifest is a ``corpus_meta`` row: corpus_ro reads it, pipeline_rw writes."""
+    corpus_database_env(monkeypatch)
 
 
 def _bundle(tmp_path: Path, eid: str, *, gi: str | None = "{}", kg: str | None = "{}"):

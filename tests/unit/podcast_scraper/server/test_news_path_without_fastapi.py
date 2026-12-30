@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._corpus_rows import corpus_database_env
+
 pytestmark = pytest.mark.unit
 
 _SRC = Path(__file__).resolve().parents[4] / "src"
@@ -39,7 +41,10 @@ print("NEWS-PATH-OK")
 """
 
 
-def test_cluster_news_path_imports_no_fastapi(tmp_path: Path) -> None:
+def test_cluster_news_path_imports_no_fastapi(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    corpus_database_env(monkeypatch)
     child = subprocess.run(
         [sys.executable, "-c", _CHILD, str(tmp_path)],
         capture_output=True,

@@ -17,8 +17,15 @@ from podcast_scraper.server import app_graph_telemetry, app_sessions
 from podcast_scraper.server.app import create_app
 from podcast_scraper.server.app_access import AccessPolicy
 from podcast_scraper.server.app_user_store import get_or_create_user, set_role, User
+from tests._corpus_rows import corpus_database_env
 
 pytestmark = [pytest.mark.integration]
+
+
+@pytest.fixture(autouse=True)
+def _rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The replay route reads ``entities`` rows as the corpus_ro role."""
+    corpus_database_env(monkeypatch)
 
 
 def _client(root: Path) -> tuple[TestClient, User]:
@@ -173,11 +180,6 @@ def test_a_session_stored_with_an_old_topic_id_replays_under_its_canonical(
         },
     )
 
-    monkeypatch.delenv("PODCAST_CORPUS_SERVED_FROM_ROWS", raising=False)
-    before = client.get("/api/app/graph-events/session/s9").json()["events"]
-    assert before[0]["target_id"] == "topic:ai-in-education" and asked == []
-
-    monkeypatch.setenv("PODCAST_CORPUS_SERVED_FROM_ROWS", "1")
     after = client.get("/api/app/graph-events/session/s9").json()["events"]
     assert [after[0]["target_id"], after[1]["to_id"]] == ["topic:ai-education", "person:b"]
     assert asked == [["person:b", "topic:ai-in-education"]]

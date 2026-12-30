@@ -23,6 +23,7 @@ import pytest
 from podcast_scraper import config, content_types as ct
 from podcast_scraper.extensions import Extension, use_extensions
 from podcast_scraper.rss.feeds_spec import merge_feed_entry_into_config, RssFeedEntry
+from tests._corpus_rows import corpus_database_env
 
 pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
 
@@ -154,11 +155,13 @@ def _manifest_row_written() -> bool:
 
 
 def test_a_batch_of_a_text_source_stamps_the_run_and_resumes_from_its_cursor(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Through the multi-feed loop, as a feeds spec names it: the batch stamps the corpus run
     summary, and a second batch lists only what is new."""
     from podcast_scraper import cli
+
+    corpus_database_env(monkeypatch)
 
     corpus = tmp_path / "corpus"
     spec = tmp_path / "feeds.spec.yaml"
@@ -263,10 +266,14 @@ def test_a_text_sources_workspace_resolves_to_its_corpus_root(tmp_path: Path) ->
     assert run_index.corpus_root_from_cfg(cfg) == root
 
 
-def test_a_service_run_text_source_stamps_the_corpus_manifest(tmp_path: Path) -> None:
+def test_a_service_run_text_source_stamps_the_corpus_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A text source given through a service config stamps the corpus manifest at the corpus
     root (its file and its row), as for a podcast feed."""
     from podcast_scraper import service
+
+    corpus_database_env(monkeypatch)
 
     corpus = tmp_path / "corpus"
     corpus.mkdir()
