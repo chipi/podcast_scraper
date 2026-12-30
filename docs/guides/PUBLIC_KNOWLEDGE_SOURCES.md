@@ -40,6 +40,9 @@ To run it once by hand: `podcast_scraper knowledge refresh`.
 - One source that fails does not stop the others. The run then ends as failed and names it.
 - **A new source is stored and not shown.** An operator looks at its licence and says so:
   `podcast_scraper knowledge show cisa-kev yes --by <name>`.
+- **Or an operator agrees to all of these sources once.** Set `PODCAST_KNOWLEDGE_SHOW` for the worker to who agreed
+  and when, such as `agreed by the operator, 2026-12-30`. Then each is shown as it comes in, new advisories too. One
+  that somebody set to `no` stays hidden.
 
 ## Add a source
 

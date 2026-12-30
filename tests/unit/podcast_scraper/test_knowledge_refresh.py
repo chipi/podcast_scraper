@@ -12,6 +12,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.engine import Engine
 
 from podcast_scraper import jobs_worker, knowledge_refresh as kr, security_knowledge as sk
+from podcast_scraper.db import knowledge_store as store
 from podcast_scraper.db.schema import dataset_releases, datasets
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.extensions import use_extensions
@@ -120,6 +121,22 @@ def test_one_that_fails_leaves_the_others_loaded(
         shown = conn.execute(select(datasets.c.dataset_id, datasets.c.show)).all()
         assert {tuple(r) for r in shown} == {(n, "to_verify") for n in ("a", "b", "new")}
         assert len(conn.execute(select(dataset_releases.c.ordinal)).all()) == 3
+
+
+def test_agreed_sources_are_shown_as_they_come_in_and_a_no_stands(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _known(monkeypatch)
+    monkeypatch.setenv(kr.ENV_SHOW, "agreed by the operator, 2026-12-30")
+    assert kr.refresh(engine, fetching=lambda _address: b"[]").shown == ["test/a", "test/b"]
+    with engine.begin() as conn:
+        rows = conn.execute(select(datasets.c.show, datasets.c.show_basis, datasets.c.licence))
+        assert {tuple(r) for r in rows} == {("yes", "agreed by the operator, 2026-12-30", "L")}
+        store.set_show(conn, "test", "a", by="ann", show="no")
+    assert kr.refresh(engine, fetching=lambda _address: b'["x"]').shown == []
+    with engine.connect() as conn:
+        shown = conn.execute(select(datasets.c.dataset_id, datasets.c.show)).all()
+        assert {tuple(r) for r in shown} == {("a", "no"), ("b", "yes")}
 
 
 def test_a_publishers_page_that_fails_does_not_stop_the_rest(

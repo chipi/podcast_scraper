@@ -3,7 +3,9 @@
 It fetches each source that asks for it (``DatasetSpec.refresh``) and those a publisher has newly
 put out (``Reader.discover``), and loads what changed. The same bytes write nothing. A file that is
 refused, older or much smaller than the one held, is reported and leaves the one held in place.
-What is loaded is shown only when an operator says so (``knowledge show``).
+What is loaded is shown only when an operator says so: for one dataset (``knowledge show``), or once
+for all the sources that are kept up to date, by setting ``PODCAST_KNOWLEDGE_SHOW`` to who agreed to
+them and when. What somebody decided on a dataset stands: one set to ``no`` stays hidden.
 
 The jobs worker has the job only when its schedule names it::
 
@@ -17,11 +19,13 @@ The jobs worker has the job only when its schedule names it::
 from __future__ import annotations
 
 import logging
+import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
-from sqlalchemy.engine import Engine
+from sqlalchemy import select
+from sqlalchemy.engine import Connection, Engine
 
 from podcast_scraper.extensions import DataJob, JobRun
 from podcast_scraper.knowledge_data import DatasetSpec, Reader, UnreadableDataset
@@ -29,6 +33,8 @@ from podcast_scraper.knowledge_data import DatasetSpec, Reader, UnreadableDatase
 logger = logging.getLogger(__name__)
 
 KIND = "knowledge"
+#: Set where an operator agreed to these sources beforehand; its value is kept as the reason.
+ENV_SHOW = "PODCAST_KNOWLEDGE_SHOW"
 #: A dataset's file is read whole into memory.
 MAX_BYTES = 256 * 1024 * 1024
 
@@ -67,10 +73,12 @@ class RefreshReport:
 
     datasets: dict[str, str] = field(default_factory=dict)
     failed: dict[str, str] = field(default_factory=dict)
+    #: Those that this run showed for the first time.
+    shown: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         """The report as plain values."""
-        return {"datasets": self.datasets, "failed": self.failed}
+        return {"datasets": self.datasets, "failed": self.failed, "shown": self.shown}
 
 
 def _wanted(fetching: Fetch, report: RefreshReport) -> dict[str, tuple[Reader, DatasetSpec]]:
@@ -97,6 +105,27 @@ def _wanted(fetching: Fetch, report: RefreshReport) -> dict[str, tuple[Reader, D
     return out
 
 
+def _show_agreed(conn: Connection, spec: DatasetSpec, basis: str) -> bool:
+    """Show a dataset that nobody has decided on yet. Whether it did."""
+    from podcast_scraper.db import knowledge_store as store
+    from podcast_scraper.db.schema import datasets as d
+
+    here = (d.c.provider == spec.provider, d.c.dataset_id == spec.dataset_id)
+    if conn.execute(select(d.c.show).where(*here)).scalar_one_or_none() != "to_verify":
+        return False
+    stated = {"licence": spec.licence, "licence_url": spec.licence_url}
+    store.set_show(
+        conn,
+        spec.provider,
+        spec.dataset_id,
+        by="knowledge job",
+        show="yes",
+        basis=basis,
+        **{name: value for name, value in stated.items() if value},
+    )
+    return True
+
+
 def refresh(
     engine: Engine,
     *,
@@ -109,6 +138,7 @@ def refresh(
     from podcast_scraper.knowledge_types import registry
 
     report, types = RefreshReport(), registry()
+    agreed = os.environ.get(ENV_SHOW, "").strip()
     for name, (reader, spec) in sorted(_wanted(fetching, report).items()):
         try:
             raw = fetching(spec.url)
@@ -116,6 +146,8 @@ def refresh(
             fetched = store.Fetched(raw, spec.url, datetime.now(timezone.utc))
             with engine.begin() as conn:
                 done = store.load_release(conn, spec, release, fetched, types)
+                if agreed and _show_agreed(conn, spec, agreed):
+                    report.shown.append(name)
         except Exception as exc:  # noqa: BLE001 - reported by dataset; the run then fails as one
             logger.warning("knowledge: %s: %s", name, exc)
             report.failed[name] = str(exc) or type(exc).__name__
