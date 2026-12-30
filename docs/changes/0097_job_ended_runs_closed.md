@@ -104,6 +104,10 @@ the record was first written light. The counts below are from §2's read-only qu
 the module's code. They were read again at the date above, after the candidate query was changed to
 count claimants of any status (§6).
 
+Operator accepted: 2026-12-30 this MISSED line (the prediction dated after the module, its counts
+from §2's read-only query, not the module's code), asked in Public's session with that description
+and answered "Accept".
+
 The snapshot is g95: 10,415 `ingestion_runs` rows, max `run_id` 11207. It is the clone 0096's gate
 named as snapshot `prod-pg-20261218T203156Z-2661f7e219c6` (0096's §7). rhx_clone_rebuild4 holds
 the same 10,415 runs (max 11207) and 22 jobs; its dump date is not in this record.
