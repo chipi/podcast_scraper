@@ -7,13 +7,10 @@ import os
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
-pytest.importorskip("PIL")
-
-from PIL import Image  # noqa: E402
-
-from podcast_scraper.server import artwork  # noqa: E402
-from podcast_scraper.utils.corpus_artwork import CORPUS_ART_REL_PREFIX  # noqa: E402
+from podcast_scraper.server import artwork
+from podcast_scraper.utils.corpus_artwork import CORPUS_ART_REL_PREFIX
 
 pytestmark = [pytest.mark.unit]
 
