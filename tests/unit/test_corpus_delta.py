@@ -218,7 +218,11 @@ class TestComputeCorpusDeltaOnMultiFeedFixture:
             f"changed={sorted(second.changed_ids)[:5]} removed={sorted(second.removed_ids)[:5]}"
         )
 
-    def test_single_episode_gi_edit_scopes_to_one(self, corpus):
+    def test_single_episode_kg_edit_scopes_to_one(self, corpus):
+        """One item's KG document changes (its ContentItem node's title is the item's own title):
+        only that item is changed. Public's harness imports no insight rows (the GI import is
+        Common's ``artifact_rows`` hook), so the GI half of the fingerprint is Common's to
+        scope."""
         from sqlalchemy import text
 
         from podcast_scraper.db import rw_engine
@@ -228,7 +232,10 @@ class TestComputeCorpusDeltaOnMultiFeedFixture:
         target = next(b for b in first.all_bundles if b.item_id is not None)
         with rw_engine().begin() as conn:
             edited = conn.execute(
-                text("UPDATE corpus.insights SET text = text || ' (edited)' WHERE item_id = :i"),
+                text(
+                    "UPDATE corpus.content_items SET title = title || ' (edited)' "
+                    "WHERE item_id = :i"
+                ),
                 {"i": target.item_id},
             ).rowcount
         assert edited

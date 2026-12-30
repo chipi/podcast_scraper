@@ -13,6 +13,7 @@ this repo's tests; the GI half runs where that import does.
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Tuple
@@ -151,14 +152,40 @@ def _read(bundles: List[EpisodeArtifactBundle]) -> Dict[str, Dict[str, Any]]:
     return out
 
 
+def _bundles_from_the_fixtures_files(root: Path) -> List[EpisodeArtifactBundle]:
+    """The fixture's bundles as its files give them: each served metadata document
+    (``corpus_scope.discover_metadata_files``), its sibling KG, GI and bridge files where they
+    exist, and the episode id its metadata names (``episode.guid``, ``episode.episode_id``, then
+    the file's stem)."""
+    from podcast_scraper.search.corpus_scope import discover_metadata_files
+
+    bundles: List[EpisodeArtifactBundle] = []
+    for meta_path in discover_metadata_files(root):
+        stem = meta_path.name[: -len(".metadata.json")]
+        siblings = {
+            kind: meta_path.parent / f"{stem}.{kind}.json" for kind in ("gi", "kg", "bridge")
+        }
+        episode = json.loads(meta_path.read_text(encoding="utf-8")).get("episode") or {}
+        bundles.append(
+            EpisodeArtifactBundle(
+                metadata_path=meta_path,
+                gi_path=siblings["gi"] if siblings["gi"].is_file() else None,
+                kg_path=siblings["kg"] if siblings["kg"].is_file() else None,
+                bridge_path=siblings["bridge"] if siblings["bridge"].is_file() else None,
+                episode_id=str(episode.get("guid") or episode.get("episode_id") or stem),
+                stem=stem,
+            )
+        )
+    return bundles
+
+
 @pytest.fixture
 def both(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
     """The fixture's bundles from its files, then from its rows with a corpus dir holding none of
     its files."""
     from tests._corpus_rows import corpus_rows_settled
 
-    monkeypatch.delenv(ENV_SERVED_FROM_ROWS, raising=False)
-    files = discover_episode_bundles(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
+    files = _bundles_from_the_fixtures_files(APP_VALIDATION_CORPUS)
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     empty = tmp_path / "corpus"
@@ -185,7 +212,7 @@ def test_the_bundles_from_rows_are_the_served_items_and_carry_ids_not_inputs(bot
 COMPARED = ("kg", "bridge", "metadata")
 
 
-def test_each_loader_gives_from_rows_what_each_enricher_reads_from_the_files(both) -> None:  # type: ignore[no-untyped-def]
+def test_each_loader_gives_from_rows_what_each_enricher_reads_from_the_fixtures_files(both) -> None:  # type: ignore[no-untyped-def]
     files, rows, _empty = both
     want, got = _read(files), _read(rows)
     assert set(want) == set(got)
