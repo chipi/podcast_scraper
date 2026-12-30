@@ -40,7 +40,7 @@ same purpose under `/run/secrets` (`db/settings.py`).
 | `PODCAST_DATABASE_PIPELINE_RW_URL` | none | The pipeline's corpus writes and the search index build, as `pipeline_rw`. |
 | `PODCAST_DB_PIPELINE_POOL_SIZE`, `PODCAST_DB_PIPELINE_MAX_OVERFLOW` | 1, 1 | The `pipeline_rw` pool per job. |
 | `PODCAST_DATABASE_MIGRATOR_URL` | none | Corpus content migrations, as `migrator`. |
-| `PODCAST_CORPUS_SERVED_FROM_ROWS` | off | `1` serves the corpus from rows; a database URL alone does not. |
+| `PODCAST_CORPUS_SERVED_FROM_ROWS` | off | Set to `1` on every deployment since the cut-over. Every served read is rows whatever it says; the writers and the upgrade path read it (a file-mode reprocess is refused while it is on). A database URL alone does not turn it on. |
 | `PODCAST_ASSETS_ROOT` | none | Where `db import-assets` copies the corpus's binaries. |
 
 ## Commands

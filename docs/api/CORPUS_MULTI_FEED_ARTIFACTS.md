@@ -87,7 +87,7 @@ produced a transcript.”
 
 ## On a corpus served from the database
 
-With `PODCAST_CORPUS_SERVED_FROM_ROWS` set, both documents are also written to the corpus
+Both documents are also written to the corpus
 database's `corpus_meta` rows `corpus_manifest` and `corpus_run_summary`, the row before the file,
 so a failed row write leaves the file unchanged. The dashboard reads the rows.
 

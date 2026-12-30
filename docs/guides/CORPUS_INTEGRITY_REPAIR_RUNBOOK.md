@@ -174,8 +174,7 @@ make enrich CORPUS=<corpus>
   <corpus>/feeds.spec.yaml`. The spec gives each show its audience; a show it does not name
   refuses the import, and nothing is written, unless `--unlisted public|review` names one.
 - Skipping these passes leaves the agent tools and the viewer serving stale or empty relational
-  and search results, which `make corpus-completeness-check` catches. On a corpus held as files
-  the check looks for missing edges and enrichments; on a corpus served from rows it runs the SQL
+  and search results, which `make corpus-completeness-check` catches. The check runs the SQL
   invariants of `db check-corpus` and checks the search index for staleness.
 
 ### 8. Re-run the gates: they must be green

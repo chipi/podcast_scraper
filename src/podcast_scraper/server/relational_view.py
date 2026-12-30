@@ -232,7 +232,7 @@ def _person_episodes(
 
 def _canonical_entity_id(root: Path, entity_id: str, *, viewer: Viewer) -> str:
     """A topic's or org's canonical id (the id the KG index holds its episodes under), or the id
-    itself from files or where it is its own canonical."""
+    itself where it is its own canonical."""
     return get_kg_index(root, viewer=viewer).canonical_of.get(entity_id, entity_id)
 
 

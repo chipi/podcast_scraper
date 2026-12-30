@@ -181,10 +181,9 @@ from files:
   operator-plane read counts as the admin and sees every show, public or in review. On the two
   listener postures (**app-only**, **operator-public**), a read is for the signed-in user's
   class, so a non-admin sees public shows only (`server/viewer_access.py`).
-- **Files are refused to listeners.** Files carry no show audience, so on **app-only** and
-  **operator-public** a non-admin request for corpus content answers **503**, naming the setting,
-  unless `PODCAST_CORPUS_SERVED_FROM_ROWS` is on (`server/files_listener_guard.py`). Admins, and
-  the sign-in, health, version and account routes, are not refused.
+- **Rows carry the audience.** Every corpus read is served from rows, which carry each show's
+  audience, so the listener postures need no guard against corpus files: a non-admin reads public
+  shows only (`server/viewer_access.py`).
 
 #### Extension routes
 
@@ -346,7 +345,7 @@ documented with that extension.
 | `PODCAST_SERVE_GZIP` | Set to `1` to gzip responses in the server, for a deployment with no proxy in front ([Static file mounting](#static-file-mounting)). Off by default. |
 | `PODCAST_SERVE_WORKERS` | Default for `--workers`. |
 | `PODCAST_SCHEDULER_TZ` | Timezone for the in-process feed-sweep scheduler (#708). Defaults to `TZ` env, then `UTC`. |
-| `PODCAST_CORPUS_SERVED_FROM_ROWS` | `1` once the corpus is served from its rows (the cut-over). `serve` then starts without the `--output-dir` directory, a `path=` naming the root passes the gate with it absent, and the caches keyed on `perf_cache.corpus_mtime` key on the catalog's row token. With it on, the corpus readers that have a file path read rows instead. Off, the server reads files, and the listener postures refuse corpus content to non-admins ([Serve postures](#serve-postures)). |
+| `PODCAST_CORPUS_SERVED_FROM_ROWS` | `1` on every deployment since the cut-over. The server serves every corpus read from rows whatever it says: `serve` starts without the `--output-dir` directory, a `path=` naming the root passes the gate with it absent, and the caches keyed on `perf_cache.corpus_mtime` key on the catalog's row token. The setting is read by the writers and the upgrade path: a file-mode reprocess is refused while it is on, and an upgrade undo does not restore a transcript file. |
 | `PODCAST_SEARCH_INDEX_DIR` | Absolute path of the LanceDB search index, for an index kept outside the corpus dir. Unset, the index is `<corpus>/search/lance_index`. Every reader and writer of the index (search, index stats, the indexer, corpus status, language withdrawal) takes it from `hybrid_search.lance_index_dir`. A relative path is refused. The rest of `<corpus>/search` (the write lock, `metadata.json`, topic clusters) stays in the corpus dir. |
 | `PODCAST_ASSETS_ROOT` | Absolute path the corpus's binaries live under once they leave the corpus dir: `corpus-art/` (feed and episode artwork and their downscales), `person_images/` and `org_logos/`. `podcast_scraper db import-assets --from <corpus>` (as `pipeline_rw`: `PODCAST_DATABASE_PIPELINE_RW_URL`) copies them there and registers them as `corpus.assets` rows (a person image's or org logo's licence and artist in `attrs`); the pipeline writes new art there and registers it when it syncs the item. Artwork URLs keep their `ref` (`.podcast_scraper/corpus-art/...`); the catalog takes an item's and its feed's art from `artwork_asset_id`, and `/api/corpus/binary` and the artwork helpers resolve the ref in the store `utils.corpus_artwork.art_store_dir` names. Unset, the store is the corpus's `.podcast_scraper/corpus-art`. A relative path is refused. |
 

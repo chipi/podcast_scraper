@@ -48,7 +48,7 @@ _STATS: Dict[str, list] = {}
 _INLINE_BUILDS, _BACKGROUND_BUILDS, _FAILED_BUILDS = 4, 5, 6
 _BUILDER_NAME = "perf-cache-rebuild"
 # namespace -> { key -> the items not public when its value was built, as the caller that started
-# the build read them before it (no extra read) }; None when unknown or served from files.
+# the build read them before it (no extra read) }; None when unknown.
 _BUILT_HIDDEN: Dict[str, Dict[Hashable, Optional[frozenset]]] = {}
 # Stale rebuilds queued: flight key -> what was hidden when the caller queued it.
 _QUEUED_HIDDEN: Dict[Tuple[str, Hashable, float], Any] = {}

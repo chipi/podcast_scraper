@@ -11,10 +11,11 @@
 > one each hook answers its plain default. Sections below that describe those stages say so. App
 > state and the corpus live in Postgres
 > ([ADR-169](../adr/ADR-169-the-database-is-the-source-of-truth.md),
-> [Database architecture](DATABASE.md)). Every run serves the corpus from the `corpus` schema:
-> prod, stage, `make serve-api` and the stack compose set `PODCAST_CORPUS_SERVED_FROM_ROWS=1`. The
-> file-read code is still in the tree until it is retired; where this page describes a file read,
-> the rows mode reads the same data from rows.
+> [Database architecture](DATABASE.md)). Every served read comes from the `corpus` schema; the
+> API reads no corpus file. `PODCAST_CORPUS_SERVED_FROM_ROWS=1` stays set on prod, stage,
+> `make serve-api` and the stack compose for the writers and the upgrade path. Where this page
+> describes a file read, it is the pipeline's or an import's; the served read is the same data from
+> rows.
 
 ## Navigation
 

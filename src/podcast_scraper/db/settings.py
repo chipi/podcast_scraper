@@ -120,9 +120,10 @@ def require_pipeline_for_index() -> None:
 
 
 def corpus_served_from_rows() -> bool:
-    """Whether the corpus is served from its rows: the cut-over has happened (s-runbook sets
-    :data:`ENV_SERVED_FROM_ROWS`). Every reader with a file path today reads rows instead once it
-    is on. A database URL alone does not mean this: a rehearsal sets URLs before the cut-over."""
+    """Whether :data:`ENV_SERVED_FROM_ROWS` is on. Every served read is rows whatever it says; it
+    is read by the writers and the upgrade path only: a file-mode reprocess is refused while it is
+    on (``reprocess_reads_rows``), and an upgrade undo does not restore a transcript file. A
+    database URL alone does not turn it on."""
     return os.environ.get(ENV_SERVED_FROM_ROWS, "").strip().lower() in ("1", "true", "yes")
 
 

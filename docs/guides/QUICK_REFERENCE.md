@@ -268,7 +268,7 @@ python -c "import yaml; yaml.safe_load(open('config.yaml'))"
 Grounded insights are key takeaways linked to verbatim quotes (evidence). The GI stage comes from an installed extension: without one, `generate_gi: true` writes nothing. When the extension is installed and GI is enabled:
 
 - **Config**: `generate_gi: true`; optional evidence stack: `embedding_model`, `extractive_qa_model`, `nli_model` (and `*_device`).
-- **Output**: One `gi.json` per episode (co-located with transcript/summary) on a file corpus; a corpus served from rows holds the insights as rows instead.
+- **Output**: The pipeline writes one `gi.json` per episode (co-located with transcript/summary); the served corpus holds the insights as rows.
 - **CLI**: with an [installed extension](INSTALLATION_GUIDE.md#extensions-and-a-public-only-install), `gi inspect`, `gi show-insight`, `gi explore` (see Grounded Insights Guide). A public-only install answers "no command named 'gi'".
 - **Browser viewer (v2):** `python -m podcast_scraper.cli serve --output-dir …` with built `web/workbench/dist/` — or `make serve` for dev ([Development Guide](DEVELOPMENT_GUIDE.md#gi-kg-browser-viewer-local-prototype)).
 

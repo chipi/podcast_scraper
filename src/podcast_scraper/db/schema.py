@@ -1147,7 +1147,7 @@ source_events = Table(
     Index("source_events_run_idx", "run_id"),
 )
 
-# One search, its time and type only (``search/query_log.jsonl``).
+# One search, its time and type only.
 search_queries = Table(
     "search_queries",
     corpus_metadata,

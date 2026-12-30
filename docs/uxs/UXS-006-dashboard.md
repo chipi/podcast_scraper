@@ -575,8 +575,8 @@ semantic search per topic, so each card surfaces:
 **Available once at least one search has been logged.**
 
 A Tufte-simple single-series bar chart of **daily search volume** over the last 30 days
-(`query-activity-chart`). The data is the append-only search-activity log
-(`<corpus>/search/query_log.jsonl`) that `/api/search` writes — **timestamp + detected
+(`query-activity-chart`). The data is the search-activity rows
+(`corpus.search_queries`) that `/api/search` writes — **timestamp + detected
 intent only, never the raw query text** (privacy-light), read via
 `GET /api/corpus/query-activity`.
 

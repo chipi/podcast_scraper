@@ -59,8 +59,8 @@ flowchart LR
   exporter. The plane roles may read but not write the migration bookkeeping (`alembic_version*`,
   `schema_history`).
 - **Serving from rows**: every run (prod, stage, `make serve-api`, the stack compose) sets
-  `PODCAST_CORPUS_SERVED_FROM_ROWS=1` (`db/settings.py`), and every reader that has a file path
-  reads rows instead. That switch is the **cut-over**. A database URL alone does not make it, so a
+  `PODCAST_CORPUS_SERVED_FROM_ROWS=1` (`db/settings.py`); every served read is rows whatever it says, and the writers and the upgrade
+  path read it. That switch is the **cut-over**. A database URL alone does not make it, so a
   copy can be prepared before it serves. `make serve-api` imports `SERVE_OUTPUT_DIR` into its dev
   database once per data dir (`db import-corpus`, `scripts/tools/dev_db.py`); the pipeline writes
   rows when its URL is set. The test suite does not set it by default yet.

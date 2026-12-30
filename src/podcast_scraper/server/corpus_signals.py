@@ -49,11 +49,10 @@ _ENRICHER_SIGNALS_NS = "app_corpus_signals"
 def read_corpus_signals(root: Path, wanted: set[str]) -> dict[str, Any]:
     """``{enricher_id: envelope data}`` for the *wanted* corpus enrichers that ran OK.
 
-    Filename-first: the enrichment filename **is** the enricher id for every current enricher, so we
-    skip the glob's non-wanted files *before* parsing them. That is the fix for the old behaviour of
-    JSON-parsing the multi-MB ``topic_cooccurrence_corpus.json`` on a trending-topics request
-    just to discard it — now only the wanted files are read. The envelope's ``enricher_id`` keys
-    the result, so discovery semantics match the app's ``/corpus/enrichment``.
+    Only the wanted envelopes are reassembled from their rows: the multi-MB
+    ``topic_cooccurrence_corpus`` is not built on a trending-topics request just to be discarded.
+    The envelope's ``enricher_id`` keys the result, so discovery semantics match the app's
+    ``/corpus/enrichment``.
     """
     enrich_dir = root / "enrichments"
     out: dict[str, Any] = {}
@@ -62,7 +61,7 @@ def read_corpus_signals(root: Path, wanted: set[str]) -> dict[str, Any]:
     for path in paths:
         if path.name in _SUMMARY_FILES:
             continue
-        if path.stem not in wanted:  # filename-first — do not parse files we would only discard
+        if path.stem not in wanted:
             continue
         # Through the per-file artifact cache, so an envelope another reader holds (momentum reads
         # temporal_velocity.json the same way) is one parsed copy, not two (40 MB each on a

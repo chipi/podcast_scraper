@@ -1,11 +1,11 @@
-"""The groupings seam's readers as a caller outside search reads them: served from rows, from the
-published cluster build (:mod:`podcast_scraper.search.groupings_rows`), with no corpus file
-opened; otherwise the installed extension's (:mod:`podcast_scraper.search.groupings`). The names
-and shapes are the seam's, so a caller swaps its import and nothing else.
+"""The groupings seam's readers as a caller outside search reads them: from the published cluster
+build (:mod:`podcast_scraper.search.groupings_rows`), with no corpus file opened. The names and
+shapes are the seam's (:mod:`podcast_scraper.search.groupings`), so a caller swaps its import and
+nothing else.
 
-Served from rows the clusters are read once per catalog token (a groupings publish bumps it), for
-both kinds in one connection. The differences from the files are ``groupings_rows``'s: a member's
-label is its ``shown_label``, and a cluster's size is its member rows.
+The clusters are read once per catalog token (a groupings publish bumps it), for both kinds in one
+connection. A member's label is its ``shown_label`` (``groupings_rows``'s rule), and a cluster's
+size is its member rows.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ _Clusters = Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]
 
 def _clusters() -> _Clusters:
     """The published build's themes and storylines (``intents.clusters_of_kind``), cached on the
-    catalog token; none while no installed extension provides groupings, as from files."""
+    catalog token; none while no installed extension provides groupings."""
     if not groupings.available():
         return [], []
     from podcast_scraper.db import intents

@@ -3,19 +3,19 @@
 Separate from ``routes/enrichment.py`` (which serves the operator-facing
 status / health / metrics / events / re-enable surface gated on
 ``enable_jobs_api``). This module is always mounted and serves the
-on-disk envelopes the executor produces — the same shape the viewer
+envelopes the executor publishes, reassembled from their rows — the same shape the viewer
 Topic Entity / Person Profile rails consume.
 
 Routes:
 
 * ``GET /api/corpus/enrichments/{enricher_id}`` — corpus-scope envelope
-  read. Returns the parsed envelope (``schema_version``,
+  read. Returns the envelope (``schema_version``,
   ``enricher_id``, ``enricher_version``, ``data``, ...) or 404 when the
-  enricher hasn't run yet.
+  enricher has no published build.
 * ``GET /api/corpus/episode/enrichments/{enricher_id}`` — episode-scope
   envelope read (caller supplies ``metadata_relpath``).
-* ``GET /api/corpus/enrichments`` — list all enricher envelopes present
-  under the corpus root (cheap availability probe for the viewer).
+* ``GET /api/corpus/enrichments`` — list every enricher with a published
+  corpus build (cheap availability probe for the viewer).
 
 All routes resolve the corpus root from ``?path=`` or fall back to the
 server's anchor.
@@ -68,15 +68,15 @@ def list_corpus_enrichments(
     path: str | None = Query(default=None, description="Corpus output dir."),
     viewer: Viewer = Depends(operator_viewer),
 ) -> dict[str, Any]:
-    """List every corpus-scope envelope present under ``enrichments/``.
+    """List every corpus-scope envelope with a published build.
 
     Compact catalog — returns ``{enricher_id, file, size_bytes, schema_version,
     enricher_version, computed_at, produced_by_latest_run}`` per envelope. The viewer uses
     this to render availability badges before a drill-down click.
 
-    ``produced_by_latest_run`` exists because presence on disk is not freshness (#1650). A
-    DISABLED enricher's output stays in the directory forever and was indistinguishable from
-    one produced seconds ago: ``topic_cooccurrence_corpus.json`` was listed here for days
+    ``produced_by_latest_run`` exists because a published build is not freshness (#1650). A
+    DISABLED enricher's build stays published forever and was indistinguishable from
+    one produced seconds ago: ``topic_cooccurrence_corpus`` was listed here for days
     after that enricher stopped running, still 1.5 MB, still looking live. Silent staleness is
     the same failure mode that let a 3 ms enrichment no-op pass for a working pass.
 
@@ -139,9 +139,8 @@ def _list_from_rows(root: Path, viewer: Viewer) -> dict[str, Any]:
 def _enricher_ids_from_summary(summary: dict[str, Any]) -> set[str] | None:
     """Enricher ids recorded in an already-parsed run summary; None when it says nothing.
 
-    Takes the PARSED payload, not a path. The caller reads it from the directory glob it is
-    already walking, so no path is constructed from the user-supplied ``path`` parameter — the
-    traversal sink is absent rather than sanitised.
+    Takes the PARSED payload, not a path: no path is constructed from the user-supplied ``path``
+    parameter, so the traversal sink is absent rather than sanitised.
 
     None is deliberately distinct from an empty set: "we do not know what the last run did"
     must not render as "the last run produced nothing", or every artifact on a corpus that
@@ -161,8 +160,9 @@ def get_corpus_enrichment(
     path: str | None = Query(default=None, description="Corpus output dir."),
     viewer: Viewer = Depends(operator_viewer),
 ) -> dict[str, Any]:
-    """Read a single corpus-scope enrichment envelope (404 if absent), less every row naming only a
-    show in review for a viewer who does not see review (:func:`screened_for`)."""
+    """Read a single corpus-scope enrichment envelope (404 if it has no published build), less
+    every row naming only a show in review for a viewer who does not see review
+    (:func:`screened_for`)."""
     import re
 
     if not re.match(_ENRICHER_ID_PATTERN, enricher_id):

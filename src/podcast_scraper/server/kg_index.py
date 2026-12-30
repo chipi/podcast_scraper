@@ -150,10 +150,10 @@ class KgEntityIndex:
     person_ref_by_norm: dict[str, AppEntityRef]
     topic_ref_by_norm: dict[str, AppEntityRef]
     org_ref_by_norm: dict[str, AppEntityRef]
-    # Written id to canonical id for topics and orgs (empty from files): a lookup by a written
+    # Written id to canonical id for topics and orgs: a lookup by a written
     # id finds its canonical's episodes, the id the episodes are indexed under.
     canonical_of: dict[str, str] = field(default_factory=dict)
-    # Written id to the entity's shown label (empty from files).
+    # Written id to the entity's shown label.
     shown_of: dict[str, str] = field(default_factory=dict)
     # Written id to canonical id for people (the identity build's ``entity_id_map``): the index
     # holds a joined person's episodes under the canonical only.

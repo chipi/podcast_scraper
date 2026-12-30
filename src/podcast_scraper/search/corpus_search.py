@@ -682,7 +682,7 @@ def _stamp_audience(
     rows: List[Dict[str, Any]], output_dir: Path, viewer: Viewer
 ) -> List[Dict[str, Any]]:
     """Each hit with an episode says its audience to an admin (RFC-138 §6.1 (b)), from the
-    catalog the admin reads, served from rows or from files alike. Anyone else's hits say none."""
+    catalog the admin reads. Anyone else's hits say none."""
     if not viewer.sees_review:
         return rows
     from podcast_scraper.server import catalog_cache
@@ -982,9 +982,9 @@ class _VisibleInsights:
         self._answered: Dict[Tuple[str, str], bool] = {}
 
     def answer(self, pairs: Iterable[Tuple[Any, Any]]) -> None:
-        """Served from rows, judge these ``(episode_id, insight_id)`` pairs in one read of their
-        insights (:meth:`RowsEpisodeGi.shown_pairs`), for later membership tests; an episode
-        already read keeps its own answer. Served from files it does nothing."""
+        """Judge these ``(episode_id, insight_id)`` pairs in one read of their insights
+        (:meth:`RowsEpisodeGi.shown_pairs`), for later membership tests; an episode already read
+        keeps its own answer. A paths map that is not the rows' leaves it nothing to do."""
         if not isinstance(self._paths, RowsEpisodeGi):
             return
         asked = [

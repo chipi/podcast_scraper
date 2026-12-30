@@ -8,8 +8,8 @@ know what each check cannot see.
 > **Scope.** This is how you iterate on a change, not how you ship one. Shipping goes through the
 > [Corpus change method](CORPUS_CHANGE_METHOD.md): a dated prediction, a gate report measured on
 > the rows, and the migration outcome hook. The tiers below sit inside its measure step (step 7).
-> The loop reads stored artifacts as files, so it applies to a file snapshot or clone; on a corpus
-> served from rows, the same decision functions read the stored rows instead.
+> The loop reads stored artifacts as files, so it applies to a file snapshot or clone; the served
+> corpus is rows, and the same decision functions read the stored rows there.
 
 ## The problem this guide exists for
 

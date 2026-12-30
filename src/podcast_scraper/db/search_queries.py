@@ -1,7 +1,6 @@
 """A search's activity row, ``corpus.search_queries`` (corpus_0020): when it ran and its detected
-intent (``query_type``), never the query text (PRD-033 FR6.2). The rows form of
-``search/query_log.jsonl``: served from rows, the search route writes this row in its place and the
-dashboard's search activity counts these rows (``search.query_log``; database, 2026-11-30).
+intent (``query_type``), never the query text (PRD-033 FR6.2). The search route writes this row,
+and the dashboard's search activity counts these rows (``search.query_log``; database, 2026-11-30).
 
 The conventions of ``ingestion_runs.record_run`` but one: ``not_configured`` with neither a
 pipeline database URL nor open plane engines, and a failure (a refused grant included) is logged
