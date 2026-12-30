@@ -374,7 +374,7 @@ def test_an_upgrade_from_empty_writes_a_history_row_per_revision_and_a_second_wr
     try:
         applied = migrate.upgrade(url, "operator")
         assert applied == ["0001_users", "0002_schema_history", "0003_kernel_stores", "0004_plans"]
-        rows = _kernel_rows(migrate.history_rows(url, "operator"))
+        rows = _kernel_rows(migrate.history_rows(url, "operator", limit=100))
         assert [r["revision"] for r in rows] == [
             "0004_plans",
             "0003_kernel_stores",
@@ -387,7 +387,7 @@ def test_an_upgrade_from_empty_writes_a_history_row_per_revision_and_a_second_wr
         assert all(r["applied_at"] is not None for r in rows)
 
         assert migrate.upgrade(url, "operator") == []
-        assert len(_kernel_rows(migrate.history_rows(url, "operator"))) == 4
+        assert len(_kernel_rows(migrate.history_rows(url, "operator", limit=100))) == 4
     finally:
         migrate.upgrade(url, "operator")
 
@@ -457,8 +457,10 @@ def test_status_prints_the_last_history_rows(url: str) -> None:
         assert _cli("upgrade", "--plane", "operator", url=url).returncode == 0
         out = _cli("status", "--plane", "operator", url=url)
         assert out.returncode == 0, out.stderr
-        assert "0002_schema_history" in out.stdout and "0001_users" in out.stdout
-        assert " ms" in out.stdout
+        plane_part = out.stdout.split("schema shared:")[0]
+        last = [str(r["revision"]) for r in migrate.history_rows(url, "operator")]
+        assert last and all(revision in plane_part for revision in last)
+        assert " ms" in plane_part
     finally:
         migrate.upgrade(url, "operator")
 
