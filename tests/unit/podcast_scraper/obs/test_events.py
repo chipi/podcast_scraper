@@ -64,8 +64,8 @@ def test_file_sink_appends_jsonl(tmp_path: Path) -> None:
 
 @pytest.mark.unit
 def test_file_sink_via_corpus_dir(tmp_path: Path) -> None:
-    emit_event("search_query", sink="file", corpus_dir=tmp_path, query_type="semantic")
-    out = tmp_path / "search" / "query_log.jsonl"
+    emit_event("demo", sink="file", corpus_dir=tmp_path, query_type="semantic")
+    out = tmp_path / "events" / "demo.jsonl"
     assert out.is_file()
     assert json.loads(out.read_text(encoding="utf-8").strip())["query_type"] == "semantic"
 

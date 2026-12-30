@@ -32,7 +32,7 @@ def _empty_caches() -> Iterator[None]:
 def _parsed_one_by_one(wanted: set[str]) -> dict:
     out = {}
     for path in sorted((CORPUS / "enrichments").glob("*.json")):
-        if path.stem not in wanted or path.name in cs._SUMMARY_FILES:
+        if path.stem not in wanted:
             continue
         parsed = json.loads(path.read_text(encoding="utf-8"))
         if parsed.get("status") in (None, "ok") and parsed.get("data") is not None:

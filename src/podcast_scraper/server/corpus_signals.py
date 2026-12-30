@@ -18,7 +18,6 @@ from podcast_scraper.identity.display import person_display, spell_enrichment_pe
 from podcast_scraper.server.corpus_access import cached_json_artifact
 
 #: Files in ``enrichments/`` that are run bookkeeping, not an enricher's envelope.
-_SUMMARY_FILES = {"run_summary.json"}
 
 
 def parse_envelope(path: Path) -> dict[str, Any] | None:
@@ -54,24 +53,17 @@ def read_corpus_signals(root: Path, wanted: set[str]) -> dict[str, Any]:
     The envelope's ``enricher_id`` keys the result, so discovery semantics match the app's
     ``/corpus/enrichment``.
     """
-    enrich_dir = root / "enrichments"
     out: dict[str, Any] = {}
-    # No directory to list: each wanted envelope is reassembled from its rows.
-    paths = [enrich_dir / f"{w}.json" for w in sorted(wanted)]
-    for path in paths:
-        if path.name in _SUMMARY_FILES:
-            continue
-        if path.stem not in wanted:
-            continue
+    for wanted_id in sorted(wanted):
         # Through the per-file artifact cache, so an envelope another reader holds (momentum reads
         # temporal_velocity.json the same way) is one parsed copy, not two (40 MB each on a
         # 3,128-episode corpus, 2026-11-08). Shared: read-only, like every cached envelope.
-        parsed = cached_json_artifact(root, f"enrichments/{path.name}")
+        parsed = cached_json_artifact(root, f"enrichments/{wanted_id}.json")
         if parsed is None or parsed.get("status") not in (None, "ok"):
             continue
         if parsed.get("data") is None:
             continue
-        enricher_id = str(parsed.get("enricher_id") or path.stem)
+        enricher_id = str(parsed.get("enricher_id") or wanted_id)
         if enricher_id in wanted:
             out[enricher_id] = parsed["data"]
     return out

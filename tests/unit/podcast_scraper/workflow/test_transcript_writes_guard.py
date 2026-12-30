@@ -331,7 +331,7 @@ ALLOWED_BY_CATEGORY: Dict[str, Dict[Tuple[str, str], str]] = {
         ),
         ("obs/events.py", "emit_event"): (
             "appends one JSONL event line to `path=` (a per-user listen or log file) or to "
-            "`<corpus_dir>/<_FILE_FOR name>` (search/query_log.jsonl, events/<type>.jsonl); "
+            "`<corpus_dir>/<_FILE_FOR name>` (events/<type>.jsonl); "
             "event logs."
         ),
         ("preprocessing/audit.py", "write_work_list"): (

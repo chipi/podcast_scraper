@@ -18,7 +18,7 @@ Two sinks (``sink=``):
   ``run_timing``). A collection agent captures the container stdout.
 - ``"file"`` — append the line to a per-corpus JSONL file. Use for serve-side
   events tied to a corpus that must persist for volume roll-ups even with no agent
-  attached (``search_query``, ``listen``, ``job``).
+  attached (``listen``, ``job``).
 
 Telemetry MUST NEVER break the caller: every path is wrapped and swallows errors.
 """
@@ -62,7 +62,6 @@ _fallback_logger = logging.getLogger(__name__)
 # ``tests/unit/podcast_scraper/obs/test_event_sink_paths.py`` enforces this as a CLASS, not as a
 # fact about one entry.
 _FILE_FOR: dict[str, str] = {
-    "search_query": "search/query_log.jsonl",
     "listen": "listen.jsonl",  # usually combined with a per-user subdir via path=
     # #2266: both are written with an explicit per-user `path=`, like `listen`. The entries exist so
     # the mapping stays a complete inventory of file-sink event types rather than only the ones that

@@ -39,7 +39,6 @@ from podcast_scraper.identity.display import (
 from podcast_scraper.server.corpus_signals import filtered_entity_signals, screened_for
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
 from podcast_scraper.server.viewer_access import operator_viewer
-from podcast_scraper.utils.path_validation import safe_fixed_file_under_root
 
 router = APIRouter(tags=["corpus_enrichments"])
 
@@ -288,9 +287,6 @@ def get_corpus_entity_signals(
     """
     root = _resolve_corpus(request, path)
     return {"signals": filtered_entity_signals(root, kind, id, viewer=viewer)}
-
-
-_ = safe_fixed_file_under_root  # exported for future use
 
 
 __all__ = ["router"]
