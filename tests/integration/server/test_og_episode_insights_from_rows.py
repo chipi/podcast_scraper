@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine, insert, select
+from sqlalchemy import create_engine, func, insert, select
 
 from podcast_scraper.db.schema import documents, evidence, insight_support, insights
 from podcast_scraper.db.settings import normalize_url
@@ -17,13 +17,29 @@ from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.extensions import Extension, use_extensions
 from podcast_scraper.read_hooks import ReadHooks
 from podcast_scraper.server import catalog_cache
-from podcast_scraper.stage_hooks import PipelineHooks
 from podcast_scraper.server.og.build import build_og_model
 from podcast_scraper.server.slugs import slug_for_row
+from podcast_scraper.stage_hooks import PipelineHooks
 from tests._database import worker_database_url
 from tests.integration.conftest import APP_VALIDATION_CORPUS
 
 pytestmark = [pytest.mark.integration, pytest.mark.app]
+
+
+def _insights_held(item_id: int) -> int:
+    """The item's insight rows: an installed insight stage's import writes some of its own."""
+    url = worker_database_url()
+    assert url, "set PODCAST_TEST_DATABASE_URL (make test-db-up)"
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as conn:
+            return int(
+                conn.execute(
+                    select(func.count()).select_from(insights).where(insights.c.item_id == item_id)
+                ).scalar_one()
+            )
+    finally:
+        engine.dispose()
 
 
 def _insights_written(item_id: int, count: int) -> None:
@@ -86,6 +102,7 @@ def test_an_episode_card_counts_the_insights_its_rows_hold(
     rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     row = next(r for r in rows if r.gi_relative_path and r.item_id is not None)
     assert row.item_id is not None
+    held = _insights_held(row.item_id)
     _insights_written(row.item_id, 3)
     missing = tmp_path / "no-corpus-here"
     # The insight stage is an installed owner's: a stand-in that adds the gi artifact kind and
@@ -99,5 +116,5 @@ def test_an_episode_card_counts_the_insights_its_rows_hold(
         with corpus_rows_settled():
             model = build_og_model(missing, "episode", slug_for_row(row), with_art=False)
     assert model is not None
-    assert "3 insights" in (model.stats or ""), model.stats
+    assert f"{held + 3} insights" in (model.stats or ""), model.stats
     assert not missing.exists()
