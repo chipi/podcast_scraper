@@ -104,7 +104,7 @@ were malware joins where a source has no description.
 
 | Decision | Change |
 | --- | --- |
-| **ADR-187**, spelling variants join only through reviewed lists | add: "Things that datasets state join by rule 4 of RFC-152, whose precision is measured there." The operator decides this |
+| **ADR-187**, spelling variants join only through reviewed lists | add: "Things that datasets state join by rule 4 of RFC-152, whose precision is measured there." **Decided by the operator, 2026-12-30: yes** |
 | **RFC-148**, section 3, "never by looking alike" | the same exception, for two things of datasets; a text that states only a name still needs a review |
 
 ## Open questions
@@ -113,7 +113,7 @@ were malware joins where a source has no description.
    (`identity_builds_one_published_idx`), and the build is not in this repository. Proposed: tables of the same shape
    for reference things, and one place for people's decisions, `identity_decisions`, if the build can pass over ids
    of kinds that it does not join.
-2. **For the operator:** whether rule 4 may join by itself.
+2. **For the operator:** whether rule 4 may join by itself. Decided 2026-12-30: yes, for groups, malware and tools.
 
 ## Testing
 
