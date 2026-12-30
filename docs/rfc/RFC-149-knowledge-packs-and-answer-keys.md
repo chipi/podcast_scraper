@@ -288,6 +288,31 @@ for the rule of the draw. Counted as "uses or needs, yes or no", since that link
 in two orders, and is left out if it differs from itself on more than one in ten; and the person reads the
 passages whole, one question at a time, with no example answer.
 
+**Round 2 of the words, 2026-12-30: better, and not passed.** 34 new passages. The words now left out plans,
+instructions, possibilities and pointers. Three readers of two model families, each twice, in two orders.
+Counted as "uses or needs, yes or no":
+
+| Measure | Round 1 | Round 2 | Mark |
+| --- | --- | --- | --- |
+| Not all three readers agree, first order | 12 of 35 | 9 of 34 | at most one in five |
+| Two readers of one family differ | 6 of 35 | 6 of 34 | |
+| A reader differs from itself | 8 of 35, the one that was tried | 3, 3 and 4 of 34 | at most one in ten |
+
+- The reader that differed from itself on 4 was the only one of the second family. Without it the two that are
+  left are of one family, and their agreement proves little. By all three labels no reader keeps the mark: 4,
+  4 and 5 of 34.
+- **All six readings agree on 21 of 34:** 5 with the link, 16 without. The five are plain cases, such as a
+  landing system that relies on a ground station, or turbines that burn fuel oil.
+- What is still open: a part that a thing has (a telescope "has a camera"), an ability ("can also use"), an
+  abstract B ("our ability to source products"), and a website that something is published on.
+- No person read this round.
+
+This is the first of the signs below: after two rounds the readers still differ on more than one passage in
+five. A third round of the same kind is not planned. **Proposed instead, for the operator to decide:** a link
+is stored only when three separate readings agree on it. What they disagree on is counted and not stored. The
+measure is then the one that matters, the share of stored links that are right, on real documents and known
+things, by the marks of section 6.
+
 **Signs that the approach fails:** after two rounds the readers still disagree on more than one passage in
 five; over a third of links end in a thing without a kind; more than a third of quotes are refused; or a plain
 word search answers the pack's question as well.
