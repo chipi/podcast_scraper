@@ -118,22 +118,33 @@ def test_the_batch_timelines_are_each_episodes_timeline_in_two_statements(
 ) -> None:
     """``episode_timelines`` (R2 of database's review): every served episode's timeline equals
     ``episode_timeline``'s, translated and ad-free-only ones included, read in two statements, the
-    served variants and the segments, not five an episode."""
+    served variants and the segments, not five an episode. Segments with a speaker id (an installed
+    speaker stage writes them) add the speakers' shown names: one statement for the batch, per
+    ``intents.MAX_KEYS`` speakers."""
     from sqlalchemy import event
     from sqlalchemy.engine import Engine
 
+    from podcast_scraper.db import transcript_segments
     from tests._corpus_rows import corpus_rows_settled
 
     catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     statements: list[str] = []
+    lookups: list[int] = []
+    shown_speakers = transcript_segments.shown_speakers
 
     def count(_conn: Any, _cursor: Any, statement: str, *_args: Any) -> None:
         statements.append(statement)
 
+    def counted(conn: Any, ids: Sequence[int]) -> dict[int, str]:
+        lookups.append(len(ids))
+        return shown_speakers(conn, ids)
+
+    monkeypatch.setattr(transcript_segments, "shown_speakers", counted)
     with corpus_rows_settled():
         served = catalog_cache.cached_catalog(missing, viewer=Viewer.ADMIN)
         one_by_one = [search.episode_timeline(missing, r) for r in served]
+        lookups.clear()
         event.listen(Engine, "before_cursor_execute", count)
         try:
             batch = search.episode_timelines(missing, served)
@@ -141,5 +152,6 @@ def test_the_batch_timelines_are_each_episodes_timeline_in_two_statements(
             event.remove(Engine, "before_cursor_execute", count)
     assert sum(t[0] is not None for t in one_by_one) == 55
     assert batch == one_by_one
-    assert len(statements) == 2
+    assert len(lookups) <= 1
+    assert len(statements) == 2 + len(lookups)
     assert search.episode_timelines(missing, []) == []
