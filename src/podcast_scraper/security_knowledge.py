@@ -398,6 +398,10 @@ _MD_LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 MAX_TEXT = 6_000
 
 
+#: A value in a STIX pattern: ``ipv4-addr:value = '198.51.100.7'``.
+_PATTERN_VALUE = re.compile(r"=\s*'((?:[^'\\]|\\.)+)'")
+
+
 def _text(value: Any) -> str:
     if not isinstance(value, str):
         return ""
@@ -433,8 +437,15 @@ def _numbers(obj: Mapping[str, Any]) -> list[tuple[str, str, str]]:
     return [(scheme, value, url) for (scheme, value), url in out.items()]
 
 
+def _traces(obj: Mapping[str, Any]) -> list[str]:
+    """The values an indicator's pattern looks for: addresses, domains, hashes."""
+    if obj["type"] != "indicator":
+        return []
+    return list(dict.fromkeys(_PATTERN_VALUE.findall(str(obj.get("pattern") or ""))))
+
+
 def _label(obj: Mapping[str, Any]) -> str:
-    named = _text(obj.get("name"))
+    named = _text(obj.get("name")) or next(iter(_traces(obj)), "")
     if named:
         return named[:300]
     for field in ("value", "key", "country", "region", "administrative_area"):
@@ -455,6 +466,8 @@ def _thing(obj: Mapping[str, Any]) -> Thing:
         for a in obj.get(field) or []
         if _text(a) and a != obj.get("name")
     ]
+    # Whoever looks up any one of its values finds it.
+    aliases += [v for v in _traces(obj) if v != _label(obj)]
     if aliases:
         props["aliases"] = list(dict.fromkeys(aliases))[:50]
     if numbers:
@@ -466,6 +479,8 @@ def _thing(obj: Mapping[str, Any]) -> Thing:
         ("first_seen", "first_seen"),
         ("last_seen", "last_seen"),
         ("pattern", "pattern"),
+        ("valid_from", "valid_from"),
+        ("valid_until", "valid_until"),
         ("published", "published"),
     ):
         value = obj.get(field)

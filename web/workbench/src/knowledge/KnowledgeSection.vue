@@ -44,6 +44,8 @@ const facts = computed(() =>
       ['Used by ransomware', text('used_by_ransomware')],
       ['Action asked', text('action')],
       ['Pattern', text('pattern')],
+      ['Valid from', text('valid_from').slice(0, 10)],
+      ['Valid until', text('valid_until').slice(0, 10)],
       ['Platforms', list('platforms')],
       ['Also called', list('aliases')],
       ['Said to be from', text('said_to_be_from')],

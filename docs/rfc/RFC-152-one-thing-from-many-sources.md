@@ -1,0 +1,123 @@
+# RFC-152: One thing from many sources
+
+- **Status**: Draft, no code
+- **Date**: 2026-12-30
+- **Authors**: Marko Dragoljevic
+- **Stakeholders**: the database owner (ledger, tables, migration); the operator (the automatic name rule)
+- **Related ADRs**:
+  [ADR-185](../adr/ADR-185-an-entity-is-source-agnostic.md),
+  [ADR-186](../adr/ADR-186-cross-corpus-identity-is-one-build.md),
+  [ADR-187](../adr/ADR-187-joins-across-scopes-are-reviewed.md)
+- **Related RFCs**:
+  [RFC-146](RFC-146-identity-from-several-feeders.md) (identity from several feeders),
+  [RFC-148](RFC-148-typed-things-and-stored-links.md) (typed things), which leaves this open,
+  [RFC-151](RFC-151-from-an-attack-to-who-is-at-risk.md) (risks)
+
+## Abstract
+
+The same threat group, malware or report now comes from several public sources, and each keeps its own
+copy. This RFC joins them into one thing by the rules the identity ledger already has: a public number
+joins, a person decides, every join names its reason and can be undone, and nothing stored is rewritten.
+It adds one automatic rule on names, with the measurement that ADR-187 asks for first.
+
+## Problem
+
+A person who opens APT28 sees the group of ATT&CK, with a dashed line to the group of MISP, whose reports
+hang on that second one. A search shows both. Counts count both.
+
+Measured on the default sources, 2026-12-30, 36,079 things:
+
+| | Pairs in two sources |
+| --- | --- |
+| joined by a public number or web address | 860, of which 560 reports, 184 techniques and tactics, 83 groups, 27 weaknesses |
+| groups with one main name | 132, of which 52 also have one number |
+| malware with one main name | 541, of which 1 also has one number |
+
+## Goals
+
+1. One group, malware, weakness, technique or report is one thing in search, details, graph, counts and risks.
+2. Each source's words stay apart, with its credit and licence, and hiding a source takes its words away.
+3. Every join says what it rests on, and a person can undo it for good.
+4. A wrong join is worse than a missing one.
+
+**Not in here:** people, organisations and topics, which the identity build joins; joining by a model.
+
+## The rules
+
+In this order. A join is only ever between things of one kind; malware and tools count as one kind here,
+because sources differ on which is which.
+
+1. **Kept apart by a person:** never joined, whatever follows.
+2. **Joined by a person.**
+3. **One public number:** a CVE, an ATT&CK number, a web address of a report. This is an identifier and not a
+   name (RFC-146, section 2).
+4. **One main name, once in each source,** for groups, malware and tools only. The names are equal when case, spaces and punctuation are left out.
+   When a source has two things of that name, none is joined by it.
+5. **Anything else only proposes:** another name the thing goes by, or an editor's word that two are similar.
+
+Two limits hold over rules 3 and 4:
+
+- Two things with different numbers of one scheme are never joined.
+- A joined thing has at most one member of each source. A join that would bring in a second is left out and listed.
+
+## Why the main name, and not the other names
+
+The editors of the MISP galaxy have marked pairs as the same by hand. With the pairs that share a number, that is a
+judged set made by other people: 83 pairs of malware and tools, and 187 of groups.
+
+| Rule | Joins | Confirmed | Contradicted | Not judged |
+| --- | --- | --- | --- | --- |
+| **malware: one main name, once in each** | 471 | 52 | 2 | 417 |
+| malware: any name in common | 699 | 76 | 18 | 605 |
+| **groups: one main name, once in each** | 126 | 56 | 2 | 68 |
+| groups: any name in common | 232 | 97 | 18 | 117 |
+
+- The 4 contradicted joins of the chosen rule have the same name on both sides (APT30, Charming Kitten,
+  POWERSOURCE, Agent.BTZ): the editors tied one of the two to another thing as well.
+- Of the malware joins that nobody judged, 32 were drawn at random from those that both sources describe, and read:
+  all 32 are one thing.
+- "Any name" joins DarkComet with PoisonIvy, and Lazarus Group with Moonstone Sleet. Followed from name to name, it
+  makes one group of nine that includes APT38, Andariel and Moonstone Sleet.
+
+**What the choice costs:** the rule alone finds 63% of the judged malware pairs and 30% of the judged groups. The
+rest stay apart until a number or a person joins them.
+
+**Not covered:** the judged set may itself lean on names. The joins of groups that nobody judged were not read, nor
+were malware joins where a source has no description.
+
+## Design
+
+- **A step after each load** works the joins out afresh from what the sources state now, so a source that takes a
+  number back also takes its join back. It is deterministic and uses no model.
+- **It stores** which things are one, the rule, and the number or name it rests on. No id is rewritten, and no row of
+  a source is changed.
+- **The thing shown** is the member of the first source in the operator's list, with the other members' names as
+  other names.
+- **Readers** (`db.knowledge`, `db.exposure`) go through one function from a thing to its members, so links of all
+  members show on one. Members of a hidden source are left out before anything is read of them.
+- **In Studio** the details list what each source says, why they are one, and a button "not the same". The dashed line
+  stays for what is only proposed.
+- **It ships in this repository.** The identity build is not part of it, and whoever installs the platform alone needs
+  this too.
+
+## Changes to accepted decisions
+
+| Decision | Change |
+| --- | --- |
+| **ADR-187**, spelling variants join only through reviewed lists | add: "Things that datasets state join by rule 4 of RFC-152, whose precision is measured there." The operator decides this |
+| **RFC-148**, section 3, "never by looking alike" | the same exception, for two things of datasets; a text that states only a name still needs a review |
+
+## Open questions
+
+1. **For the database owner:** where the joins are stored. The ledger allows one published build
+   (`identity_builds_one_published_idx`), and the build is not in this repository. Proposed: tables of the same shape
+   for reference things, and one place for people's decisions, `identity_decisions`, if the build can pass over ids
+   of kinds that it does not join.
+2. **For the operator:** whether rule 4 may join by itself.
+
+## Testing
+
+- Each rule and each limit, with a test that fails when it is taken out.
+- The judged pairs as a gate: no change to the rules may bring more contradicted joins than are written here.
+- A hidden source: none of its words, names or links is seen through a joined thing.
+- `knowledge refresh` twice: the second changes no join.

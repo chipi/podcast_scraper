@@ -123,3 +123,20 @@ def test_what_is_something_else_is_refused(reader: Any) -> None:
     for raw in (b"<html>", b"[]", b"{}"):
         with pytest.raises(UnreadableDataset):
             reader(raw)
+
+
+def test_a_fingerprint_is_known_by_its_values_and_keeps_its_dates() -> None:
+    pattern = "[file:hashes.MD5 = 'AB' OR file:hashes.'SHA-1' = 'CD' OR file:name = 'it\\'s']"
+    row = {
+        "type": "indicator",
+        "id": "indicator--00000000-0000-4000-8000-000000000001",
+        "pattern": pattern,
+        "valid_from": "2026-01-02T00:00:00Z",
+    }
+    raw = json.dumps({"type": "bundle", "objects": [row]}).encode()
+    (one,) = sk.read_stix(raw).things
+    assert (one.label, one.props["aliases"]) == ("AB", ["CD", "it\\'s"])
+    assert one.props["valid_from"].startswith("2026-01-02") and "valid_until" not in one.props
+    named = json.dumps({"type": "bundle", "objects": [{**row, "name": "Loader"}]}).encode()
+    (one,) = sk.read_stix(named).things
+    assert (one.label, one.props["aliases"]) == ("Loader", ["AB", "CD", "it\\'s"])

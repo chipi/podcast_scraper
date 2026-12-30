@@ -60,6 +60,17 @@ A worker whose schedule does not name the job does not have it. What a run does:
 - A new source is hidden until somebody agrees: for all of them by `PODCAST_KNOWLEDGE_SHOW`, for your own by
   `show: true`, or for one by `podcast_scraper knowledge show <name> yes --by <who>`. One set to `no` stays hidden.
 
+## Fingerprints: addresses, domains and hashes
+
+A source may bring the traces an attack leaves (STIX calls them indicators). Here they are **proof behind a report or
+a group**: they stand in the graph with their value as their name, the day they are valid from, and what they are a
+sign of. Whoever looks up an address or a hash finds who it belongs to and which report says so.
+
+The platform is no tool of a security operations centre. It takes in no feed of fingerprints for its own sake, blocks
+nothing, writes no detection rules and watches no network. What to do about an attack is told by the measures of
+ATT&CK and the action CISA asks for, in words for people. An old address may belong to somebody else by now: read its
+date.
+
 ## Bring your own source
 
 Write a file and name it in `PODCAST_KNOWLEDGE_SOURCES`:
