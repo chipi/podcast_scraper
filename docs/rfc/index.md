@@ -38,6 +38,7 @@ RFCs translate PRD requirements into concrete technical solutions and serve as l
 | [RFC-148](RFC-148-typed-things-and-stored-links.md) | Typed things and stored links | — | **Draft** (extends RFC-141; amends ADR-101, ADR-183, ADR-185 and ADR-187; three open questions): modules declare kinds of things and links in a registry; a link between two things is stored once, with every statement of it in a table per origin (a quote, or a dataset release). A dataset's next release closes what it dropped and deletes nothing. The ground only: no extraction, STIX reader, matching or inference. |
 | [RFC-149](RFC-149-knowledge-packs-and-answer-keys.md) | Knowledge packs, their sources and their answer keys | — | **Draft** (builds on RFC-148; three open questions): a generic set of links that every area of knowledge shares; a manifest that names what a pack is made of; the order and the questions for choosing sources; and an answer key with pass marks, set before any link read from text is shown. |
 | [RFC-150](RFC-150-facts-from-texts.md) | Facts from texts, first version | — | **Draft** (builds on RFC-148 and RFC-149; two open questions): a job, off by default, in which one model finds what a talk says is needed by what and another checks it; facts stored with their item and their words; and a page in Studio where a person marks each right or wrong. |
+| [RFC-151](RFC-151-from-an-attack-to-who-is-at-risk.md) | From an attack to who is at risk | — | **Draft; built on a development corpus** (three open questions): a page that starts from an attack and says who depends on what it struck, in their own words, how sure that is, and what to do. |
 
 ## Completed RFCs
 
@@ -125,8 +126,8 @@ RFCs translate PRD requirements into concrete technical solutions and serve as l
 
 ## Gap analysis {:#gaps}
 
-**Counts (reconcile when moving RFCs):** **95** files under `docs/rfc/RFC-*.md`, IDs up to
-**RFC-150**: **16** open and **79** completed, rejected or superseded (the two tables above). Some
+**Counts (reconcile when moving RFCs):** **96** files under `docs/rfc/RFC-*.md`, IDs up to
+**RFC-151**: **17** open and **79** completed, rejected or superseded (the two tables above). Some
 IDs are unused or belong to other repositories (e.g. RFC-014; RFC-132, RFC-133, RFC-137 and
 RFC-138 live in a private repository).
 

@@ -405,6 +405,7 @@ nav:
       - RFC-148 Typed Things and Stored Links: rfc/RFC-148-typed-things-and-stored-links.md
       - RFC-149 Knowledge Packs and Answer Keys: rfc/RFC-149-knowledge-packs-and-answer-keys.md
       - RFC-150 Facts from Texts: rfc/RFC-150-facts-from-texts.md
+      - RFC-151 From an Attack to Who Is at Risk: rfc/RFC-151-from-an-attack-to-who-is-at-risk.md
       - RFC Template: rfc/RFC_TEMPLATE.md
   - API:
       - API Overview: api/index.md

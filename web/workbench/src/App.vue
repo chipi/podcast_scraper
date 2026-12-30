@@ -14,7 +14,7 @@ import DigestView from './components/digest/DigestView.vue'
 import GraphTabPanel from './components/graph/GraphTabPanel.vue'
 import LibraryTab from './components/library/LibraryTab.vue'
 import SearchTab from './components/search/SearchTab.vue'
-import FactsView from './components/facts/FactsView.vue'
+import RisksView from './components/risks/RisksView.vue'
 import OpsView from './components/ops/OpsView.vue'
 import UsersAdminView from './components/admin/UsersAdminView.vue'
 import ReleaseAdminView from './components/admin/ReleaseAdminView.vue'
@@ -116,7 +116,7 @@ const graphHandoff = useGraphHandoffStore()
 const graphNav = useGraphNavigationStore()
 
 const mainTab = ref<
-  'digest' | 'library' | 'search' | 'graph' | 'facts' | 'dashboard' | 'ops' | 'admin'
+  'digest' | 'library' | 'search' | 'graph' | 'risks' | 'dashboard' | 'ops' | 'admin'
 >(
   'digest',
 )
@@ -458,9 +458,9 @@ watch(
   },
 )
 
-/** Facts opened a chain in the reference graph: show all of it. Asking the canvas to focus its first
+/** Risks opened a chain in the reference graph: show all of it. Asking the canvas to focus its first
  * thing would zoom in on that one and leave the rest out of sight. */
-function onFactsGoGraph(id: string): void {
+function onRisksGoGraph(id: string): void {
   mainTab.value = 'graph'
   subject.focusGraphNode(id)
 }
@@ -1002,14 +1002,14 @@ watch(
               type="button"
               class="rounded px-3 py-1"
               :class="
-                mainTab === 'facts'
+                mainTab === 'risks'
                   ? 'bg-primary text-primary-foreground'
                   : 'text-elevated-foreground hover:bg-overlay'
               "
-              data-testid="main-tab-facts"
-              @click="mainTab = 'facts'"
+              data-testid="main-tab-risks"
+              @click="mainTab = 'risks'"
             >
-              Facts
+              Risks
             </button>
             <button
               type="button"
@@ -1209,10 +1209,10 @@ watch(
             />
           </div>
           <div
-            v-if="mainTab === 'facts' && (!auth.enabled || auth.isAdmin)"
-            class="h-full min-h-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto p-3"
+            v-if="mainTab === 'risks' && (!auth.enabled || auth.isAdmin)"
+            class="h-full min-h-0 max-w-full flex-1 overflow-hidden p-3"
           >
-            <FactsView @go-graph="onFactsGoGraph" />
+            <RisksView @go-graph="onRisksGoGraph" />
           </div>
           <div
             v-if="mainTab === 'ops' && (!auth.enabled || auth.isAdmin)"

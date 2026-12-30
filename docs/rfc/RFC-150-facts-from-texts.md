@@ -168,7 +168,8 @@ purpose of the page. A dataset's fact opens its connections on the graph, along 
 - **Right** and **wrong** inside it, with undo.
 - Not built: a link that plays that moment, and the last run's report on top.
 
-This is the first part of the facts page of RFC-148, section 9.
+It is the second view of the page of [RFC-151](RFC-151-from-an-attack-to-who-is-at-risk.md), and the first part of
+the facts page of RFC-148, section 9.
 
 ### 7. What must be true before facts become links
 

@@ -241,6 +241,13 @@ _LINKS = (
     _link(
         "related_to", "related to", "related to", "The publisher relates them, no more.", "A cause."
     ),
+    _link(
+        "went_through",
+        "went through",
+        "used in the attack",
+        "The source says that the attack was carried by the second, or struck it.",
+        "A weakness that nobody is said to have used.",
+    ),
     LinkType(
         name="security.weakness_in",
         label="is in",

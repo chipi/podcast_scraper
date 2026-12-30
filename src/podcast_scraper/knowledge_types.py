@@ -123,8 +123,34 @@ CONNECTED_TO = LinkType(
     origins=frozenset({EXTRACTED, REFERENCE}),
 )
 
+MAKES = LinkType(
+    name="makes",
+    label="makes",
+    inverse_label="made by",
+    edge_class="structural",
+    definition="The source names the first as the maker or supplier of the second.",
+    is_not="Selling, using or owning what another makes.",
+    origins=frozenset({REFERENCE}),
+)
+
+KIND_OF = LinkType(
+    name="kind_of",
+    label="is a kind of",
+    inverse_label="has the kind",
+    edge_class="structural",
+    definition="The second names, in general, what the first is.",
+    is_not="Being a part of it, or the same thing under another name.",
+    origins=frozenset({REFERENCE}),
+)
+
 BUILT_IN_THINGS: Tuple[ThingType, ...] = (PRODUCT,)
-BUILT_IN_LINKS: Tuple[LinkType, ...] = (REPLACED_BY, NEEDS, CONNECTED_TO)
+BUILT_IN_LINKS: Tuple[LinkType, ...] = (
+    REPLACED_BY,
+    NEEDS,
+    CONNECTED_TO,
+    MAKES,
+    KIND_OF,
+)
 
 
 def _check_name(name: str, prefix: str | None) -> None:

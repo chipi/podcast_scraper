@@ -2621,3 +2621,32 @@ fact_decisions = Table(
     ),
     Index("fact_decisions_item_idx", "item_id"),
 )
+
+# A person's word on whether a name in a text means a known thing or maker (corpus_0050): the
+# ``target`` is a thing's written id, or ``maker:`` and the maker's name as ``name_key`` gives it.
+name_decisions = Table(
+    "name_decisions",
+    corpus_metadata,
+    _surrogate("decision_id"),
+    Column("name_key", Text, nullable=False),
+    Column("target", Text, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("reviewer", Text, nullable=False),
+    Column("decided_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("withdrawn_by", Text, nullable=True),
+    Column("withdrawn_at", DateTime(timezone=True), nullable=True),
+    CheckConstraint("kind IN ('same', 'different')", name="name_decisions_kind_check"),
+    CheckConstraint(
+        "name_key <> '' AND target <> '' AND reviewer <> ''", name="name_decisions_said_check"
+    ),
+    CheckConstraint(
+        "(withdrawn_by IS NULL) = (withdrawn_at IS NULL)", name="name_decisions_withdrawn_check"
+    ),
+    Index(
+        "name_decisions_standing_idx",
+        "name_key",
+        "target",
+        unique=True,
+        postgresql_where=text("withdrawn_at IS NULL"),
+    ),
+)
