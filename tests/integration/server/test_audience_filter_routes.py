@@ -259,16 +259,23 @@ def test_a_show_in_review_leading_past_the_over_fetch_does_not_shorten_a_listene
     ranking; a show leading by more than 5/6 of the window still shortened a listener's answer.
     Here the window is top_k (no over-fetch), so the review show's five leading hits fill it: the
     short answer is asked again with the index ranking only what the listener may see (database,
-    2026-12-13)."""
+    2026-12-13). Asked of the episode, topic and summary kinds: an installed insight stage serves
+    the insight and transcript hits a public install drops, and they would fill the window before
+    the re-ask."""
     from podcast_scraper.search.capability import structured_corpus_search
 
     calls = _record_filters(monkeypatch, fetch_multiplier=1)
-    admin = structured_corpus_search(corpus.root, corpus.query, viewer=Viewer.ADMIN, top_k=5)
+    kinds = ["episode_title", "episode_description", "kg_topic", "summary"]
+    admin = structured_corpus_search(
+        corpus.root, corpus.query, viewer=Viewer.ADMIN, top_k=5, doc_types=kinds
+    )
     assert all(
         _episode_of(h) in corpus.review_episodes for h in admin["results"]
     ), "the review show must fill the admin's first 5, or the window is not crossed"
     calls.clear()
-    listener = structured_corpus_search(corpus.root, corpus.query, viewer=Viewer.PUBLIC, top_k=5)
+    listener = structured_corpus_search(
+        corpus.root, corpus.query, viewer=Viewer.PUBLIC, top_k=5, doc_types=kinds
+    )
     assert len(listener["results"]) == 5
     assert not {_episode_of(h) for h in listener["results"]} & corpus.review_episodes
     assert ["episode_id__notin" in (f or {}) for f in calls] == [False, True]
