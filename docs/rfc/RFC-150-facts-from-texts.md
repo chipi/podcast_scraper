@@ -187,8 +187,10 @@ source that is not listed is not read. **Before the first source is listed, the 
 
 1. **The providers' terms:** how long each keeps what it is sent, and whether it trains on it. The finder and the
    checker both receive the passages.
-2. **Where the checker runs.** DeepSeek was reached through a personal subscription at another cloud provider.
-   Whether its terms allow a scheduled job, and in which country it runs, is not checked.
+2. **By which account.** The tests reached DeepSeek, Qwen and GLM through a subscription at a cloud provider whose
+   [usage policy](https://www.alibabacloud.com/help/en/model-studio/token-plan-permissions-and-usage), read on
+   2026-12-30, allows interactive use in tools only: no scripts, no application backends, no batch calls. So the
+   job may not use it. It needs an account paid by use, or an endpoint of our own.
 3. **Persons.** A transcript names people and holds what they said.
 4. **Our own logs.** The gateway and the tracing may keep each prompt, and with it the transcript.
 
@@ -229,7 +231,9 @@ first gate measures the true numbers.
 5. **The local model as finder.** With the same checker 47 of 77 were right, against 77 of 84. It costs nothing
    and keeps the text at home, so it is tried again when a better one is there.
 6. **Three finders that agree.** On speech they kept 13 of about 177 right facts.
-7. **Claude Haiku 5.5 as finder,** at a twentieth of the price. Not tried. It is worth a test before a large run.
+7. **Qwen 4 Max as finder.** It passed with 88 right of 105 kept, against 77 of 84, and finds more. It is the
+   second choice, through an account whose terms allow a job.
+8. **Claude Haiku 5.5 as finder,** at a twentieth of the price. Not tried. It is worth a test before a large run.
 
 ## Testing
 
@@ -266,7 +270,7 @@ depends on them.
 ## Open questions
 
 1. **Which sources, and are the providers' terms acceptable?** The operator's.
-2. **Where does the checker run in production,** if the subscription may not be used?
+2. **Through which account do the finder and the checker run?** The subscription of the tests may not be used.
 
 ## Not covered
 

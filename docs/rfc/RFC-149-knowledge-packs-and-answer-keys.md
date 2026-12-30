@@ -401,6 +401,20 @@ got through. All of it was fixed before the run.
 - **Limits:** two of the shows and most of the words are long talks; the local model gave no readable answer on
   10 of 406 passages; the judge of one family with the checker sat among the three.
 
+**Fourth run, other finders, 2026-12-30.** The same ten episodes, guide and checker, with three more finders.
+Two of three judges decide, and no judge is of the finder's family: a Claude model took the empty place. None of
+53 hidden false facts got through.
+
+| Finder, then the check | Found | Kept | Right of the kept |
+| --- | --- | --- | --- |
+| Qwen 4 Max | 119 | 105 | **88 (84%)** |
+| GLM 5.4 | 102 | 93 | **78 (84%)** |
+| Qwen 3.8 Max | 105 | 76 | 57 (75%) |
+
+The first two pass the mark. The panels differ from the third run's, so 84 and 91 are not one scale. By the two
+judges that Qwen 4 Max and Claude Sonnet share, both said right to 62 of 105 (59%) and to 53 of 84 (63%). The
+episodes had been used before, so this chooses a candidate and proves nothing fresh.
+
 **For speech, the method is therefore:** one strong finder, one checker of another family, quotes checked by
 code. For filings, where three readers pick the same sentences, agreement of three stays.
 
