@@ -596,20 +596,26 @@ def test_corpus_feeds_and_episodes_flat_layout(tmp_path: Path) -> None:
     assert detail.get("transcript_relative_path") is None
 
 
-def test_corpus_episode_detail_surfaces_transcript_relative_path_when_metadata_has_it(
+def test_corpus_episode_detail_names_the_derived_transcript_whatever_the_metadata_names(
     tmp_path: Path,
 ) -> None:
-    """When the episode metadata JSON carries ``content.transcript_file_path``
-    the detail endpoint echoes it as a corpus-root-relative path (flat
-    corpus layout leaves the raw value unchanged). The rail's
-    "View transcript" button on EpisodeDetailPanel renders under
+    """The rows keep no file path, so a path the metadata names (an absolute or ``feeds/``-prefixed
+    one, or the legacy ``transcript_file`` field) is not echoed: the detail names the transcript by
+    the path derived from the metadata path (``rows_transcript_files``), whatever the metadata
+    says. The rail's "View transcript" button renders under
     ``v-if="detail.transcript_relative_path"``."""
-    meta = tmp_path / "metadata"
-    meta.mkdir()
-    doc = _episode_doc()
-    doc["content"] = {"transcript_file_path": "transcripts/one.txt"}
-    (meta / "one.metadata.json").write_text(json.dumps(doc), encoding="utf-8")
-    (meta / "one.gi.json").write_text('{"grounded_insights": {}}', encoding="utf-8")
+    feed_run = tmp_path / "feeds" / "myfeed" / "run_20260601"
+    write_episode(
+        tmp_path,
+        "feeds/myfeed/run_20260601/metadata/one",
+        feed_id="myfeed",
+        episode_id="ep1",
+        content={
+            "transcript_file_path": "transcripts/another.txt",
+        },
+    )
+    (feed_run / "transcripts").mkdir()
+    (feed_run / "transcripts" / "another.txt").write_text("a transcript", encoding="utf-8")
 
     app = create_app(tmp_path, static_dir=False)
     client = TestClient(app)
@@ -620,9 +626,7 @@ def test_corpus_episode_detail_surfaces_transcript_relative_path_when_metadata_h
         params={"path": str(tmp_path), "metadata_relpath": rel},
     )
     assert dr.status_code == 200
-    # Flat metadata layout has no ``/metadata/`` marker in the relpath, so
-    # the server passes the value through unchanged.
-    assert dr.json()["transcript_relative_path"] == "transcripts/one.txt"
+    assert dr.json()["transcript_relative_path"] == "feeds/myfeed/run_20260601/transcripts/one.txt"
 
 
 def test_corpus_episode_detail_prefixes_feed_run_root_on_nested_metadata_layout(
@@ -698,54 +702,6 @@ def test_corpus_episode_detail_names_the_episode_s_audio(tmp_path: Path) -> None
     evicted = detail()
     assert evicted["audio_url"] == "http://cdn.example/one.mp3"
     assert evicted["audio_relative_path"] is None
-
-
-def test_corpus_episode_detail_passes_through_absolute_feeds_prefixed_paths(
-    tmp_path: Path,
-) -> None:
-    """Some ingesters store transcripts as already-corpus-root-relative
-    ``feeds/…``. Those are trusted as-is."""
-    meta = tmp_path / "metadata"
-    meta.mkdir()
-    doc = _episode_doc()
-    doc["content"] = {"transcript_file_path": "feeds/other/run/transcripts/one.txt"}
-    (meta / "one.metadata.json").write_text(json.dumps(doc), encoding="utf-8")
-    (meta / "one.gi.json").write_text('{"grounded_insights": {}}', encoding="utf-8")
-
-    app = create_app(tmp_path, static_dir=False)
-    client = TestClient(app)
-    er = client.get("/api/corpus/episodes", params={"path": str(tmp_path)})
-    rel = er.json()["items"][0]["metadata_relative_path"]
-    dr = client.get(
-        "/api/corpus/episodes/detail",
-        params={"path": str(tmp_path), "metadata_relpath": rel},
-    )
-    assert dr.status_code == 200
-    assert dr.json()["transcript_relative_path"] == "feeds/other/run/transcripts/one.txt"
-
-
-def test_corpus_episode_detail_falls_back_to_legacy_transcript_file_field(
-    tmp_path: Path,
-) -> None:
-    """Legacy metadata used ``content.transcript_file`` (no ``_path``
-    suffix). Server accepts both to avoid regressions on older corpora."""
-    meta = tmp_path / "metadata"
-    meta.mkdir()
-    doc = _episode_doc()
-    doc["content"] = {"transcript_file": "transcripts/legacy.txt"}
-    (meta / "one.metadata.json").write_text(json.dumps(doc), encoding="utf-8")
-    (meta / "one.gi.json").write_text('{"grounded_insights": {}}', encoding="utf-8")
-
-    app = create_app(tmp_path, static_dir=False)
-    client = TestClient(app)
-    er = client.get("/api/corpus/episodes", params={"path": str(tmp_path)})
-    rel = er.json()["items"][0]["metadata_relative_path"]
-    dr = client.get(
-        "/api/corpus/episodes/detail",
-        params={"path": str(tmp_path), "metadata_relpath": rel},
-    )
-    assert dr.status_code == 200
-    assert dr.json()["transcript_relative_path"] == "transcripts/legacy.txt"
 
 
 def test_corpus_feeds_and_episodes_include_rss_and_description(tmp_path: Path) -> None:
@@ -1138,15 +1094,18 @@ def _shared_topic(root: Path) -> str:
     return max(sorted(counts), key=lambda k: counts[k])
 
 
-def test_node_episodes_answers_from_the_kg_without_a_bridge_stage(
+def test_node_episodes_answers_from_the_rows_whose_kg_names_the_node(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A build without GI has no bridge reader, so the KG index answers (E04 move).
+    """The rows answer, whatever stages are installed (E04 move): every episode whose KG names the
+    topic, each with the relpaths of the kinds the catalog says it has.
 
     Without it every answer was empty, and the graph could never bring in a topic outside its
     first slice on a public-only install.
     """
     import shutil
+
+    from podcast_scraper.server.catalog_cache import cached_catalog
 
     root = tmp_path / "corpus"
     shutil.copytree(_V3, root)
@@ -1154,6 +1113,11 @@ def test_node_episodes_answers_from_the_kg_without_a_bridge_stage(
     topic = _shared_topic(root)
     want = _kg_files_naming(root, topic)
     assert len(want) >= 2
+    by_kg = {
+        r.kg_relative_path: r
+        for r in cached_catalog(root, viewer=Viewer.ADMIN)
+        if r.kg_relative_path
+    }
 
     client = TestClient(create_app(root, static_dir=False))
     body = client.post(
@@ -1161,9 +1125,10 @@ def test_node_episodes_answers_from_the_kg_without_a_bridge_stage(
     ).json()
     assert body["node_id"] == topic
     assert {e["kg_relative_path"] for e in body["episodes"]} == want
-    assert all(
-        e["gi_relative_path"] == "" and e["bridge_relative_path"] == "" for e in body["episodes"]
-    )
+    for e in body["episodes"]:
+        row = by_kg[e["kg_relative_path"]]
+        assert e["gi_relative_path"] == (row.gi_relative_path if row.has_gi else None)
+        assert e["bridge_relative_path"] == (row.bridge_relative_path if row.has_bridge else None)
     assert body["truncated"] is False and body["total_matched"] == len(want)
 
     capped = client.post(
@@ -1208,30 +1173,6 @@ def test_node_episodes_carry_what_a_rail_shows(
         assert e["metadata_relative_path"] == row.metadata_relative_path
 
 
-def test_node_episodes_keeps_the_bridge_answer_when_a_stage_reads_bridges(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from podcast_scraper import read_hooks
-
-    row = {
-        "gi_relative_path": "m/e.gi.json",
-        "kg_relative_path": "m/e.kg.json",
-        "bridge_relative_path": "m/e.bridge.json",
-        "episode_id": "e",
-    }
-    monkeypatch.setattr(
-        read_hooks,
-        "bridge_node_episodes",
-        lambda root, anchor, node_id, max_episodes=None: ("topic:x", [row], False, None),
-    )
-    client = TestClient(create_app(tmp_path, static_dir=False))
-    body = client.post(
-        "/api/corpus/node-episodes", json={"path": str(tmp_path), "node_id": "topic:x"}
-    ).json()
-    # The bridge answer is kept as given (the display fields come from the catalog, None here).
-    assert [{k: e[k] for k in row} for e in body["episodes"]] == [row]
-
-
 def test_a_digest_band_links_its_topic_only_when_episodes_name_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1241,7 +1182,6 @@ def test_a_digest_band_links_its_topic_only_when_episodes_name_it(
     episode for it."""
     import shutil
 
-    from podcast_scraper import read_hooks
     from podcast_scraper.server.routes.corpus_digest import _linkable_topic_id
 
     root = tmp_path / "corpus"
@@ -1252,16 +1192,6 @@ def test_a_digest_band_links_its_topic_only_when_episodes_name_it(
     assert _linkable_topic_id(root, root, topic, viewer=Viewer.ADMIN) == topic
     assert _linkable_topic_id(root, root, "topic:no-episode-names-this", viewer=Viewer.ADMIN) == ""
     assert _linkable_topic_id(root, root, "", viewer=Viewer.ADMIN) == ""
-
-    # A build with the bridge stage answers from it, and a topic it knows stays linked.
-    monkeypatch.setattr(
-        read_hooks,
-        "bridge_node_episodes",
-        lambda r, a, node_id, max_episodes=None: (node_id, [{"kg_relative_path": "x"}], False, 1),
-    )
-    assert _linkable_topic_id(root, root, "topic:only-the-bridge-knows", viewer=Viewer.ADMIN) == (
-        "topic:only-the-bridge-knows"
-    )
 
 
 def test_episode_and_feed_rows_carry_the_kg_source_id(tmp_path: Path) -> None:
