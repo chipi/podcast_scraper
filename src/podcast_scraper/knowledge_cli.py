@@ -19,6 +19,7 @@ MAX_BYTES = 256 * 1024 * 1024
 
 
 def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
+    """The arguments of ``knowledge``, as a namespace."""
     parser = argparse.ArgumentParser(prog="podcast_scraper knowledge", description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("known", help="the datasets this build knows how to read")
@@ -76,6 +77,7 @@ def _fetch(url: str) -> bytes:
 
 
 def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
+    """Run one ``knowledge`` command and return its exit code."""
     from podcast_scraper.db import knowledge, knowledge_store as store
     from podcast_scraper.db.analyze import AnalyzeRefused
     from podcast_scraper.db.engines import pipeline_rw_engine

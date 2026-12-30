@@ -256,10 +256,12 @@ _LINKS = (
 
 
 def thing_types() -> Sequence[ThingType]:
+    """The kinds of things that the security datasets state."""
     return _THINGS
 
 
 def link_types() -> Sequence[LinkType]:
+    """The links that the security datasets state."""
     return _LINKS
 
 

@@ -108,6 +108,7 @@ class LoadReport:
     skipped: dict[str, int] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
+        """The report as plain values, for printing as JSON."""
         return asdict(self)
 
 
