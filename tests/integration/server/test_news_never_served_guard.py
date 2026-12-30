@@ -84,7 +84,7 @@ def _values(root: Path) -> Dict[str, List[Any]]:
         # News files (each must be refused) and one podcast file of each kind (so the route is
         # shown to read the corpus at all).
         "relpath": files + [_POD_TRANSCRIPT, _POD_ARTWORK],
-        "artifact_path": files,
+        "artifact_path": files + [_POD_KG],
         "metadata_relpath": metas + [_POD_META],
         "episode_ids": [[_ITEM, _WITHHELD_ITEM, _UNUSABLE_ITEM, "ep-db8f44d2e07a22bd"]],
         # The shown labels of ids (GET /api/graph/labels): a label, never an item's text.
@@ -218,6 +218,7 @@ _NO_FIXTURE_DATA = {
 }
 _POD_META = "feeds/p01/run_20260101-000000/metadata/p01_e01.metadata.json"
 _POD_TRANSCRIPT = "feeds/p01/run_20260101-000000/transcripts/p01_e01.txt"
+_POD_KG = "feeds/p01/run_20260101-000000/metadata/p01_e01.kg.json"
 _POD_ARTWORK = ".podcast_scraper/corpus-art/p01.webp"
 
 
