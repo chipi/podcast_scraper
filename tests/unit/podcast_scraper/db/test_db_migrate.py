@@ -97,11 +97,18 @@ def test_migrations_only_create_objects_in_the_plane(versions: Path) -> None:
         assert not re.search(r"\bschema=(?!schema\b)", source), name
 
 
+def _child_path() -> str:
+    """``PYTHONPATH`` of a CLI subprocess: this checkout's ``src`` ahead of the caller's path, so
+    that it loads the installed extensions this process loads; otherwise their migration histories
+    differ."""
+    return os.pathsep.join(filter(None, [str(REPO / "src"), os.environ.get("PYTHONPATH")]))
+
+
 def _cli(*args: str, url: str) -> subprocess.CompletedProcess[str]:
     env = {
         **os.environ,
         "PODCAST_DATABASE_URL": url,
-        "PYTHONPATH": str(REPO / "src"),
+        "PYTHONPATH": _child_path(),
     }
     return subprocess.run(
         [sys.executable, "-m", "podcast_scraper.cli", "db", *args],
@@ -154,7 +161,7 @@ def test_status_is_behind_when_only_the_shared_schema_is_behind(url: str) -> Non
 
 def test_the_cli_fails_loudly_with_no_database_url() -> None:
     env = {k: v for k, v in os.environ.items() if k != "PODCAST_DATABASE_URL"}
-    env["PYTHONPATH"] = str(REPO / "src")
+    env["PYTHONPATH"] = _child_path()
     done = subprocess.run(
         [sys.executable, "-m", "podcast_scraper.cli", "db", "status", "--plane", "player"],
         capture_output=True,
@@ -171,7 +178,7 @@ def test_the_cli_fails_loudly_with_no_database_url() -> None:
 
 def _sql(*args: str, url: str | None) -> subprocess.CompletedProcess[str]:
     env = {k: v for k, v in os.environ.items() if k != "PODCAST_DATABASE_URL"}
-    env["PYTHONPATH"] = str(REPO / "src")
+    env["PYTHONPATH"] = _child_path()
     if url:
         env["PODCAST_DATABASE_URL"] = url
     return subprocess.run(
