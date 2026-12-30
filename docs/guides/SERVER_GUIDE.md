@@ -493,7 +493,11 @@ data_jobs:
 - **Start.** The worker exits with code 2 when the scheduling library is missing, no installed
   extension declares a data job, an extension does not load, an entry names a kind that is not a
   data job, no entry is enabled, or the pipeline database (`PODCAST_DATABASE_PIPELINE_RW_URL`) is
+  not configured, not reachable or not at head. It also exits 2 when the plane database
+  (`PODCAST_DATABASE_URL`, plane `PODCAST_DB_PLANE`), which holds an extension's own tables, is
   not configured, not reachable or not at head.
+- **Logging.** Every `jobs` command takes `--log-level` (default `INFO`), `--log-file` and
+  `--json-logs`, as the pipeline's commands do.
 - **Rows.** Each attempt is an `ingestion_runs` row with `job_kind` set and the natural id
   `job:{entry}:{slot, UTC}:{attempt}`. The worker claims the row before the job runs; a worker
   that finds the id taken does not run the attempt. The run summaries and the corpus status
@@ -511,9 +515,12 @@ data_jobs:
 
   The `summary` holds `job_kind`, `entry`, `slot` (UTC), `attempt`, `max_attempts` and
   `first_attempt` (the slot's attempt 1 id) from the claim. It gains `counts` (what the job
-  passed to `JobRun.record`) as the job runs, `error` (`type`, and `message` cut to 500
-  characters) when the job raised, `end_reason` when it was skipped, `ended_by: "signal"` when
-  a signal closed it, and `trigger: "hand"` for a `jobs once` attempt.
+  passed to `JobRun.record`) as the job runs, `error` (`type`, and `message` redacted and cut to
+  500 characters: each URL's credentials and query values, and bearer tokens, API keys,
+  `password=` and `secret=` values, are replaced) when the job raised, `end_reason` when it was skipped, `ended_by: "signal"` when
+  a signal closed it, and `trigger: "hand"` for a `jobs once` attempt. `worker` names the worker
+  that claimed the attempt (`host:pid:random`, also in the heartbeat file), and `beat_at` is
+  that worker's last beat while it ran the attempt.
 - **Skip.** A job that ran its check and has nothing to do, or found a precondition unmet,
   raises `JobSkipped("reason")` (from `podcast_scraper.extensions`). The attempt ends
   `skipped` with that reason, cut to 500 characters. It is not retried and logs no
@@ -534,7 +541,7 @@ data_jobs:
   python -m podcast_scraper.cli jobs list [--entry daily-fetch] [--status failed] [--limit 50] [--json]
   ```
 
-  The table's columns are `ENTRY`, `SLOT`, `ATTEMPT`, `TRIGGER` (`schedule` or `hand`),
+  The table's columns are `ENTRY`, `SLOT`, `ATTEMPT`, `TRIGGER` (`schedule`, `hand`, `catch_up`, `after` or `rerun`),
   `STATUS`, `STARTED` and `ERROR` (the error's type, or a skip's reason). `--json` prints each
   row as one JSON
   object with every column above. The command exits 0, also when no row matches, and 2 when the
@@ -543,23 +550,30 @@ data_jobs:
   later, on a timer of its own, so the schedule's next slot is not held.
 - **Failure event.** Every attempt that ends `failed` logs one `data_job.failed` event (the
   `podcast_scraper.events` logger, as the other events) with `entry`, `kind`, `slot_at`,
-  `attempt`, `max_attempts`, `trigger` (`schedule` or `hand`), `run_id` (the row's
+  `attempt`, `max_attempts`, `trigger` (as `jobs list` shows it), `run_id` (the row's
   `natural_id`), `error_type` and `final`. `final` is true when no retry follows, so alert on
   `final: true`. The error's message is not in the event, only in the row (`jobs list`): it is
   the job's own text and may carry its data.
 - **Time zone.** Cron expressions are read in `PODCAST_SCHEDULER_TZ`, else `TZ`, else UTC, as
   for the server's schedules. Slots in row ids, summaries and events are always UTC.
-- **One worker per schedule per database.** Run exactly one worker for a schedule against a
-  database. The start sweep matches rows by entry name only, so a second worker started with the
-  same schedule marks the first worker's live attempts `stale`; the first worker's job keeps
-  running, and its end is not recorded. Two workers share nothing beyond the claim on each
-  attempt's id.
-- **Restart and stop.** At start the worker marks `stale` the rows its own entries left
-  `running`. On SIGTERM or SIGINT it marks its in-flight rows `stale` before it stops, and exits
-  with 143 after SIGTERM.
-- **What a restart loses.** A restart does not run again the attempt it interrupted, and a retry
-  that was waiting on its timer is lost with the process. The slot gets no further attempt; the
-  next attempt is the next cron slot's. A slot that came while the worker was down is reported
+- **Two workers on one database.** A worker marks `stale` only a `running` attempt under its
+  schedule's entries that it claimed itself and no longer runs, or whose worker has not beaten
+  for 150 seconds (five heartbeats; the claim time counts for a row with no beat). A second worker
+  started with the same schedule leaves the first worker's live attempts alone. The claim on each
+  attempt's id keeps two workers from running one attempt; they can still both run the schedule,
+  so run one worker per schedule unless the jobs are safe to run twice.
+- **Restart and stop.** At start, and again at every heartbeat, the worker marks `stale` the
+  attempts a dead worker left `running` under its entries (the rule above). An attempt left by
+  the worker it replaced is closed within 150 seconds of that worker's last beat. On SIGTERM or
+  SIGINT it marks its in-flight rows `stale` before it stops, and exits with 143 after SIGTERM.
+- **An interrupted slot runs once more.** After it marks rows `stale`, the worker runs each
+  enabled entry whose newest slot's newest attempt is `stale` once more, as that slot's next
+  attempt, with `trigger: rerun`. Only the newest slot runs again. A dependent runs after its
+  upstream as usual: one whose newest attempt is `stale`, or was recorded `skipped` because the
+  upstream ended `failed` or `stale`, runs as its next attempt; one that succeeded, or that the
+  job itself skipped, does not.
+- **What a restart loses.** A retry that was waiting on its timer is lost with the process,
+  and an interrupted slot older than the entry's newest is not run again. A slot that came while the worker was down is reported
   by a `pipeline_run.skipped` event and gets no row; it is not run. Write a data job so that its next slot makes up a lost one (load what is
   missing since the last success, not only the slot's own window), and so that running it twice
   does no harm.

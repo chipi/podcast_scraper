@@ -4573,9 +4573,14 @@ def _main(  # noqa: C901 - main function handles multiple command paths
         )
 
     if hasattr(args, "command") and args.command == "jobs":
-        from .jobs_worker import run_jobs_cli
+        from . import jobs_worker
 
-        return run_jobs_cli(args, log)
+        try:
+            apply_log_level_fn(args.log_level, args.log_file, args.json_logs)
+        except (ValueError, OSError) as exc:
+            log.error("jobs: the logging options were refused: %s", exc)
+            return jobs_worker.EXIT_REFUSED
+        return jobs_worker.run_jobs_cli(args, log)
 
     if isinstance(getattr(args, "command", None), str):
         from .extensions import cli_command

@@ -485,9 +485,10 @@ errors and the attempt number. Each item's result is a `run_item_outcomes` row (
   already has for a process that died before it closed the row (`schema.py:359`). The next
   attempt is a fresh attempt with the next number. It repeats work the dead attempt may have done, so
   a data job must be idempotent. The natural keys of §6 give that for ingest: a second ingest of the
-  same record finds the same item. *Phase 1a as built* starts no attempt for the interrupted slot,
-  and a retry waiting on its timer is lost with the process: the next attempt is the next cron
-  slot's (see the amendment below and the server guide's worker section).
+  same record finds the same item. *Phase 1a as built* started no attempt for the interrupted
+  slot; since the 2026-12-30 amendment below, the start runs the newest interrupted slot once more.
+  A retry waiting on its timer is still lost with the process (see the server guide's worker
+  section).
 
 **Not changed:** raw `text()` SQL is still not placed by the engine (`db/engines.py:167`). A data
 job reads and writes through Core like any extension.
@@ -513,7 +514,8 @@ owner's rulings changed this section as follows.
   (`operations_rows.source_run_status`), the prefix lookup in `resolve_run_id`, the job reconcile's
   `mark_job_runs_stale`, and `record_run`'s upsert, which no longer updates a job row.
 - **The sweep** at start marks stale only rows with `job_kind` set, `running`, under an entry in
-  that worker's schedule.
+  that worker's schedule. Since the 2026-12-30 amendment, only those whose worker stopped beating
+  (below).
 - **The command** is `python -m podcast_scraper.cli jobs run --schedule FILE --corpus-root DIR`, matched before
   extension commands. It exits 2 rather than run nothing (see the server guide).
 - **Also in 1a:** a signal marks the in-flight rows stale before exit; a retry waits on a timer
@@ -575,6 +577,34 @@ a job can also end `skipped` with a reason (`JobSkipped`, corpus_0044); the seco
   a `BEFORE UPDATE` trigger that refuses `jobs_rw` on a row with `job_kind IS NULL`, which holds it
   in the database with no policy per reader role.
 - A schema change. corpus_0044 is the last one this work needs.
+
+**Amendment, phase 1a++ (2026-12-30, built).** Five changes to the worker, from an extension
+owner's review. None needs a schema change.
+
+- **Two workers on one database.** Each worker has an id (`host:pid:random`), written into each
+  attempt's `summary.worker` at the claim and into the heartbeat file. Every heartbeat (30 s) stamps
+  the database's time on each attempt the worker is running, as `summary.beat_at`. The sweep closes
+  a `running` attempt only when this worker claimed it and no longer runs it, or when its last beat
+  (else its claim) is older than five beats (150 s). A second worker started on the same schedule
+  leaves the first one's live attempts alone. The sweep runs at start and again at every beat, so an
+  attempt left by a worker that died just before this one started is closed within five beats.
+- **An interrupted slot runs once more.** After a sweep, an enabled entry whose newest slot's
+  newest attempt ended `stale` runs that slot as its next attempt, with `summary.trigger =
+  "rerun"`. Only the newest slot; an older one is not run again. A dependent goes through its
+  upstream: when the upstream reruns, it hands on, and a dependent whose newest attempt is `stale`
+  or the `skipped` record of an upstream that ended `failed` or `stale` runs as its next attempt.
+  A dependent that succeeded for the slot, or that the job itself skipped, is not run again.
+- **The plane engines open at start.** The worker opens and checks the plane engines
+  (`init_engines`, as described in "Engines the worker opens" above) before the sweep, and exits 2
+  when the plane is not configured, not reachable or not at head, as for `pipeline_rw`.
+- **A failed job's stored error is redacted.** Before it is stored, the message has each URL's
+  credentials and query values replaced (scheme, host, path and query keys are kept), and the
+  token patterns of `redact_for_log` (bearer and basic tokens, API keys, `password=`, `secret=`).
+- **Logging options.** Every `jobs` command takes `--log-level`, `--log-file` and `--json-logs`,
+  applied before it runs.
+
+**Non-goals of phase 1a++:** a lease that hands a live worker's attempt to another; running again
+a retry lost with its process; a slot older than an entry's newest.
 
 ### 8. Places and events are items and entities (R8)
 

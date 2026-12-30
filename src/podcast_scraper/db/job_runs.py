@@ -68,6 +68,23 @@ def newest_slot(engine: Engine, entry: str) -> datetime | None:
     return datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
 
 
+def slot_attempts(engine: Engine, entry: str, slot: datetime) -> list[tuple[int, str, str | None]]:
+    """``(attempt, status, end_reason)`` of every row of ``entry``'s ``slot``, by attempt."""
+    prefix = f"{PREFIX}{entry}:{slot_iso(slot)}:"
+    cols = ingestion_runs.c
+    stmt = select(cols.natural_id, cols.status, cols.end_reason).where(
+        cols.job_kind.is_not(None), cols.natural_id.startswith(prefix, autoescape=True)
+    )
+    with engine.connect() as conn:
+        rows = conn.execute(stmt).all()
+    out = [
+        (int(nid[len(prefix) :]), status, reason)
+        for nid, status, reason in rows
+        if nid[len(prefix) :].isdigit()
+    ]
+    return sorted(out)
+
+
 def list_attempts(
     engine: Engine,
     *,
@@ -248,10 +265,53 @@ def end_attempt(
         return bool(conn.execute(stmt).rowcount)
 
 
-def mark_entries_stale(engine: Engine, entries: Sequence[str]) -> int:
-    """At a worker's start: close as ``stale`` the running job rows of the given schedule
-    entries, which a worker that died left open. Pipeline runs and other schedules' rows are
-    left alone. Returns the number closed."""
+#: The summary key of the worker that claimed an attempt, and of its last beat (#2843).
+WORKER_KEY = "worker"
+BEAT_KEY = "beat_at"
+
+#: An attempt's last sign of life: its worker's last beat, else its claim.
+_LAST_BEAT = text(
+    "coalesce((ingestion_runs.summary->>'beat_at')::timestamptz, ingestion_runs.created_at)"
+    " < now() - make_interval(secs => :stale_after_s)"
+)
+
+
+def beat_attempts(engine: Engine, natural_ids: Sequence[str]) -> int:
+    """Stamp the database's time on each running attempt in ``natural_ids`` as its worker's last
+    beat. Returns the number stamped."""
+    ids = [n for n in natural_ids if n]
+    if not ids:
+        return 0
+    stmt = (
+        update(ingestion_runs)
+        .where(
+            ingestion_runs.c.natural_id.in_(ids),
+            ingestion_runs.c.job_kind.is_not(None),
+            ingestion_runs.c.status == RUNNING,
+        )
+        .values(
+            summary=func.coalesce(ingestion_runs.c.summary, _jsonb({})).op("||")(
+                func.jsonb_build_object(BEAT_KEY, func.now())
+            )
+        )
+    )
+    with engine.begin() as conn:
+        return int(conn.execute(stmt).rowcount)
+
+
+def mark_entries_stale(
+    engine: Engine,
+    entries: Sequence[str],
+    *,
+    worker: str | None = None,
+    stale_after_s: float | None = None,
+    keep: Sequence[str] = (),
+) -> int:
+    """Close as ``stale`` the running job rows of the given schedule entries that a worker which
+    died left open. With ``stale_after_s``, only rows ``worker`` claimed or whose last beat
+    (else claim) is older than that, so another live worker's attempt is left (#2843); rows in
+    ``keep`` (this worker's own in-flight attempts) never. Pipeline runs and other schedules'
+    rows are left alone. Returns the number closed."""
     names = [e for e in entries if e]
     if not names:
         return 0
@@ -269,5 +329,11 @@ def mark_entries_stale(engine: Engine, entries: Sequence[str]) -> int:
         )
         .values(status=STALE, finished_at=func.now())
     )
+    if stale_after_s is not None:
+        dead = _LAST_BEAT.bindparams(stale_after_s=float(stale_after_s))
+        mine = ingestion_runs.c.summary[WORKER_KEY].astext == (worker or "")
+        stmt = stmt.where(or_(mine, dead) if worker else dead)
+    if keep:
+        stmt = stmt.where(ingestion_runs.c.natural_id.not_in(list(keep)))
     with engine.begin() as conn:
         return int(conn.execute(stmt).rowcount)

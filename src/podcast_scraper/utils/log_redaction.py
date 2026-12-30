@@ -51,6 +51,30 @@ def redact_for_log(text: Optional[str], *, max_len: int = _DEFAULT_MAX_LEN) -> s
     return s
 
 
+_URL = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*://[^\s\"'<>()]+")
+
+
+def _redacted_url(url: str) -> str:
+    base, hash_mark, fragment = url.partition("#")
+    base, question, query = base.partition("?")
+    scheme, _sep, rest = base.partition("://")
+    netloc, slash, path = rest.partition("/")
+    if "@" in netloc:
+        netloc = "[REDACTED]@" + netloc.rsplit("@", 1)[1]
+    parts = []
+    for part in query.split("&") if query else []:
+        key, eq, value = part.partition("=")
+        parts.append(f"{key}={'[REDACTED]' if value else ''}" if eq else "[REDACTED]")
+    return f"{scheme}://{netloc}{slash}{path}{question}{'&'.join(parts)}{hash_mark}{fragment}"
+
+
+def redact_urls(text: str) -> str:
+    """*text* with each URL's credentials and every query value replaced, its scheme, host, path,
+    query keys and fragment kept: an HTTP client's error names the request URL, and a key is
+    often a query value (``?api_key=``) no token pattern knows."""
+    return _URL.sub(lambda m: _redacted_url(m.group(0)), text)
+
+
 def format_exception_for_log(exc: BaseException, *, max_len: int = _DEFAULT_MAX_LEN) -> str:
     """String form of *exc* after redaction (for ``logger...(..., %s, exc)`` replacements)."""
     return redact_for_log(str(exc), max_len=max_len)

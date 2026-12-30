@@ -16,7 +16,7 @@ from sqlalchemy.engine import Engine
 from podcast_scraper import cli, extensions, jobs_worker
 from podcast_scraper.db import engines, ingestion_runs, intents, job_runs, operations_rows
 from podcast_scraper.db.schema import ingestion_runs as runs_table, sources
-from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL, normalize_url
+from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL, ENV_URL, normalize_url
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.extensions import CliCommand, DataJob, Extension, JobRun, use_extensions
 from tests.unit.podcast_scraper.db.test_corpus_writer import _empty_corpus
@@ -40,6 +40,8 @@ data_jobs:
 @pytest.fixture
 def db(url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:  # noqa: F811
     monkeypatch.setenv(ENV_PIPELINE_RW_URL, url)
+    # The worker opens the plane engines at start (RFC-141 §7, #2845): the plane's URL too.
+    monkeypatch.setenv(ENV_URL, url)
     engines.reset_engines()
     engine = create_engine(normalize_url(url))
     yield engine
@@ -88,6 +90,20 @@ def _started(tmp_path: Path, db: Engine, jobs: dict[str, DataJob], **kw: Any) ->
     worker = _worker(tmp_path, db, jobs, **kw)
     worker.start()
     return worker
+
+
+def age_claim(db: Engine, natural_id: str, seconds: float = 3600.0) -> None:
+    """A row claimed ``seconds`` ago whose worker never beat since: one a dead worker left."""
+    from sqlalchemy import text
+
+    with db.begin() as conn:
+        conn.execute(
+            text(
+                "update corpus.ingestion_runs set created_at = now() - make_interval(secs => :s)"
+                " where natural_id = :nid"
+            ),
+            {"s": seconds, "nid": natural_id},
+        )
 
 
 def _pipeline_run(db: Engine, natural_id: str, **values: Any) -> None:
@@ -234,6 +250,8 @@ def test_one_row_per_attempt_and_a_retry_after_a_failure(tmp_path: Path, db: Eng
         "max_attempts": 3,
         "first_attempt": first,
         "counts": {"fetched": 2},
+        # The worker that claimed it (#2843).
+        "worker": worker.worker_id,
     }
     assert all(r.job_kind == "fetch" and r.finished_at is not None for r in rows.values())
     assert [(r.slot, r.run_id, r.first_run_id) for r in seen] == [
@@ -312,13 +330,17 @@ def test_a_restart_marks_the_row_left_running_and_not_a_pipeline_run(
 ) -> None:
     left = job_runs.attempt_natural_id("daily-fetch", SLOT, 1)
     job_runs.claim_attempt(db, left, "fetch", {})  # a worker that died mid-attempt
+    age_claim(db, left)  # an hour ago, with no beat since (#2843)
     _pipeline_run(db, "job-7:podcast:abc")
     worker = _worker(tmp_path, db, {"fetch": DataJob(lambda run: None)})
     try:
         assert worker.start() == 1
+        assert worker.wait_catch_up(10.0)
     finally:
         worker.stop()
-    assert _status(db) == {left: "stale", "job-7:podcast:abc": "running"}
+    # The interrupted slot runs once more as its next attempt (#2844).
+    rerun = job_runs.attempt_natural_id("daily-fetch", SLOT, 2)
+    assert _status(db) == {left: "stale", rerun: "succeeded", "job-7:podcast:abc": "running"}
 
 
 def test_the_worker_runs_its_entry_on_schedule(tmp_path: Path, db: Engine) -> None:

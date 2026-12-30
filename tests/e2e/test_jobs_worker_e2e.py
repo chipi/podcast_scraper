@@ -27,9 +27,10 @@ from sqlalchemy.engine import Engine
 from podcast_scraper import jobs_worker
 from podcast_scraper.db import engines, job_runs
 from podcast_scraper.db.schema import ingestion_runs as runs_table
-from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL, normalize_url
+from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL, ENV_URL, normalize_url
 from podcast_scraper.extensions import DataJob, Extension, JobRun, use_extensions
 from tests._database import worker_database_url
+from tests.unit.podcast_scraper.test_jobs_worker import age_claim
 
 pytestmark = [pytest.mark.e2e]
 
@@ -52,6 +53,8 @@ def db(monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:
     if url is None:
         pytest.fail("set PODCAST_TEST_DATABASE_URL (make test-db-up)")
     monkeypatch.setenv(ENV_PIPELINE_RW_URL, url)
+    # The worker opens the plane engines at start (RFC-141 §7, #2845): the plane's URL too.
+    monkeypatch.setenv(ENV_URL, url)
     engines.reset_engines()
     engine = create_engine(normalize_url(url))
     _clear(engine)
@@ -284,12 +287,16 @@ def test_a_restart_marks_its_own_rows_left_running_stale(tmp_path: Path, db: Eng
     assert job_runs.claim_attempt(db, left, "fetch", {})  # a worker that died mid-attempt
     other = job_runs.attempt_natural_id("someone-else", SLOT, 1)
     assert job_runs.claim_attempt(db, other, "fetch", {})
+    for nid in (left, other):  # both claimed an hour ago, with no beat since (#2843)
+        age_claim(db, nid)
     worker = _worker(tmp_path, db, {"fetch": DataJob(lambda run: None)})
     try:
         assert worker.start() == 1
+        assert worker.wait_catch_up(10.0)
     finally:
         worker.stop()
-    assert _status(db) == {left: "stale", other: "running"}
+    # The interrupted slot runs once more as its next attempt (#2844); another schedule's is left.
+    assert _status(db) == {left: "stale", _nid(2): "succeeded", other: "running"}
 
 
 def test_the_scheduler_fires_the_entry_with_the_slot_it_stands_for(

@@ -101,3 +101,27 @@ def test_a_succeeded_attempt_emits_nothing(
     worker = _worker(tmp_path, db, {"fetch": DataJob(run=_ok)}, clock=lambda: SLOT)
     assert worker.run_once("daily-fetch") == "succeeded"
     assert _events(caplog) == []
+
+
+def test_the_stored_error_is_redacted(tmp_path: Path, db: Engine) -> None:  # noqa: F811
+    """A job's error text is the job's, and an HTTP client puts the request URL in it: the row
+    keeps the message with every query value, a URL's credentials and a known token pattern
+    replaced (#2842)."""
+
+    def leaky(run: JobRun) -> None:
+        raise RuntimeError(
+            "GET https://reader:pppppppp@api.example.com/v1/days?api_key=kkkkkkkkkkkkkkkk&page=2"
+            " failed: 401, Authorization: Bearer tttttttttttttttt"
+        )
+
+    worker = _worker(tmp_path, db, {"fetch": DataJob(run=leaky)}, clock=lambda: SLOT)
+    assert worker.run_once("daily-fetch") == "failed"
+    [row] = _rows(db)
+    message = row.summary["error"]["message"]
+    for secret in ("pppppppp", "reader:", "kkkkkkkkkkkkkkkk", "tttttttttttttttt"):
+        assert secret not in message, message
+    assert "https://[REDACTED]@api.example.com/v1/days?api_key=[REDACTED]&page=[REDACTED]" in (
+        message
+    )
+    assert message.endswith("failed: 401, Authorization: Bearer [REDACTED]")
+    assert row.summary["error"]["type"] == "RuntimeError"

@@ -20,14 +20,18 @@ import functools
 import json
 import logging
 import os
+import re
 import signal
+import socket
 import threading
+import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence
 
 from podcast_scraper.extensions import DataJob, JobRun, JobSkipped
 from podcast_scraper.utils.atomic_io import write_json_atomic
+from podcast_scraper.utils.log_redaction import redact_for_log, redact_urls
 from podcast_scraper.utils.reason_text import cap_reason
 
 logger = logging.getLogger(__name__)
@@ -40,9 +44,16 @@ STATE_RELPATH = ".viewer/jobs_worker_state.json"
 CATCH_UP_TRIGGER = "catch_up"
 #: The summary ``trigger`` of a dependent's attempt, run or recorded after its upstream.
 AFTER_TRIGGER = "after"
+#: The summary ``trigger`` of the attempt that runs an interrupted slot once more at start (#2844).
+RERUN_TRIGGER = "rerun"
+#: The end reason ``_record_skipped`` writes: a dependent not run because its upstream ended so.
+_AFTER_UPSTREAM_SKIP = re.compile(r"^after \S+ ended (failed|stale)$")
 _SKIP_BEYOND_CATCH_UP = "beyond_catch_up"
 HEARTBEAT_RELPATH = ".viewer/jobs_worker_heartbeat.json"
 HEARTBEAT_EVERY_S = 30.0
+#: How long an attempt may go without its worker's beat before another worker's sweep closes it
+#: (#2843): five beats, so one slow beat never ends a live worker's attempt.
+STALE_AFTER_S = 5 * HEARTBEAT_EVERY_S
 #: The scheduler's misfire grace (``SchedulerService._add_apscheduler_job``): a fire is at most
 #: this late, so its slot is the latest one inside it.
 _SLOT_GRACE = timedelta(seconds=3600)
@@ -97,6 +108,15 @@ def _emit_failed(
     )
 
 
+def _open_planes() -> None:
+    """The plane engines (RFC-141 §7, \"Engines the worker opens\"): an extension's own tables
+    are plane tables, so the worker opens the plane named in the environment and checks every
+    module history on it is at head (``init_engines``); it raises when it cannot."""
+    from podcast_scraper.db import engines
+
+    engines.init_engines()
+
+
 class JobsWorker:
     """One worker over one schedule file. ``start`` refuses (``WorkerRefused``) rather than run
     nothing; ``stop(signalled=True)`` marks the in-flight attempts before the scheduler stops."""
@@ -111,6 +131,8 @@ class JobsWorker:
         heartbeat: Optional[Path] = None,
         heartbeat_every_s: float = HEARTBEAT_EVERY_S,
         clock: Callable[[], datetime] = _utc_now,
+        planes: Callable[[], None] = _open_planes,
+        stale_after_s: float = STALE_AFTER_S,
     ) -> None:
         self._schedule = schedule
         self._corpus_root = corpus_root
@@ -120,6 +142,11 @@ class JobsWorker:
         self._heartbeat = heartbeat or corpus_root / HEARTBEAT_RELPATH
         self._heartbeat_every_s = heartbeat_every_s
         self._clock = clock
+        self._planes = planes
+        self._stale_after_s = stale_after_s
+        #: Written to each attempt this worker claims, so another worker's sweep can tell it from
+        #: a dead worker's (#2843).
+        self.worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
         self._entries: dict[str, Any] = {}
         #: Each entry's enabled ``after`` dependents, in file order.
         self._dependents: dict[str, list[str]] = {}
@@ -193,6 +220,10 @@ class JobsWorker:
             self._engine = self._engine_factory()
         except Exception as exc:  # noqa: BLE001 - not configured, unreachable or not at head
             raise WorkerRefused(f"no pipeline engine: {type(exc).__name__}: {exc}") from exc
+        try:
+            self._planes()
+        except Exception as exc:  # noqa: BLE001 - not configured, unreachable or not at head
+            raise WorkerRefused(f"no plane engines: {type(exc).__name__}: {exc}") from exc
 
     def start(self) -> int:
         """Check, sweep, then schedule. Returns the number of rows the sweep marked stale."""
@@ -201,10 +232,9 @@ class JobsWorker:
             raise WorkerRefused(f"no enabled entry under {SCHEDULE_KEY}: in {self._schedule}")
         self._open_engine()
 
-        from podcast_scraper.db.job_runs import mark_entries_stale
         from podcast_scraper.server.scheduler import SchedulerService
 
-        swept = mark_entries_stale(self._engine, list(self._entries))
+        swept = self._sweep()
         if swept:
             logger.warning("jobs worker: marked %d attempt(s) left running as stale", swept)
         self._service = SchedulerService(
@@ -214,13 +244,14 @@ class JobsWorker:
             load_jobs=lambda _path: [e for e in entries if e.cron],
             state_relpath=STATE_RELPATH,
         )
+        reruns = self._plan_reruns(entries)
         plan = self._plan_catch_up(entries)
         self._service.start()
         if not self._service.running:
             raise WorkerRefused("the scheduler did not start (see the log above)")
-        if plan:
+        if reruns or plan:
             self._catching_up = threading.Thread(
-                target=self._catch_up, args=(plan,), name="jobs-catch-up", daemon=True
+                target=self._catch_up, args=(plan, reruns), name="jobs-catch-up", daemon=True
             )
             self._catching_up.start()
         self._write_heartbeat()
@@ -319,7 +350,46 @@ class JobsWorker:
             plan.append((cfg.name, cfg.kind, run))
         return plan
 
-    def _catch_up(self, plan: Sequence[tuple[str, str, list[datetime]]]) -> None:
+    def _plan_reruns(self, entries: Sequence[Any]) -> list[tuple[str, str, datetime, int]]:
+        """After the sweep: each enabled entry whose newest slot's newest attempt ended ``stale``
+        (a signal, or this start's sweep), to run once more as that slot's next attempt (#2844).
+        Only the newest slot: an older one is not run again. A dependent is left out when an
+        entry it runs after is planned for the same slot, which hands on to it."""
+        from podcast_scraper.db import job_runs
+
+        planned: dict[str, tuple[str, str, datetime, int]] = {}
+        for cfg in entries:
+            if not cfg.enabled:
+                continue
+            slot = job_runs.newest_slot(self._engine, cfg.name)
+            if slot is None:
+                continue
+            attempts = job_runs.slot_attempts(self._engine, cfg.name, slot)
+            if attempts and attempts[-1][1] == job_runs.STALE:
+                planned[cfg.name] = (cfg.name, cfg.kind, slot, attempts[-1][0] + 1)
+
+        def upstream_planned(name: str, slot: datetime) -> bool:
+            up = self._entries[name].after
+            while up is not None:
+                if up in planned and planned[up][2] == slot:
+                    return True
+                up = self._entries[up].after
+            return False
+
+        return [p for name, p in planned.items() if not upstream_planned(name, p[2])]
+
+    def _catch_up(
+        self,
+        plan: Sequence[tuple[str, str, list[datetime]]],
+        reruns: Sequence[tuple[str, str, datetime, int]] = (),
+    ) -> None:
+        for name, kind, slot, attempt in reruns:
+            if self._stopped.is_set():
+                return
+            try:
+                self.run_attempt(name, kind, slot, attempt, trigger=RERUN_TRIGGER)
+            except Exception:  # noqa: BLE001 - one slot's record error never stops the rest
+                logger.exception("jobs worker: re-run of %s at %s failed", name, slot)
         for name, kind, slots in plan:
             for slot in slots:
                 if self._stopped.is_set():
@@ -427,6 +497,7 @@ class JobsWorker:
             summary["trigger"] = trigger
         if after is not None:
             summary["after"] = after
+        summary[job_runs.WORKER_KEY] = self.worker_id
         if not job_runs.claim_attempt(self._engine, run_id, kind, summary):
             logger.info("jobs worker: %s is already claimed; not run", run_id)
             return "taken"
@@ -466,7 +537,9 @@ class JobsWorker:
                 self.last_skip_reason = skip.reason
         except Exception as exc:  # noqa: BLE001 - a job's failure is its row's, never the worker's
             logger.warning("jobs worker: %s failed: %s", run_id, type(exc).__name__)
-            error = {"type": type(exc).__name__, "message": cap_reason(str(exc), 500)}
+            # The job's text may carry a request URL with its key, or a token (#2842).
+            message = cap_reason(redact_for_log(redact_urls(str(exc))), 500)
+            error = {"type": type(exc).__name__, "message": message}
             closed = job_runs.end_attempt(
                 self._engine, run_id, job_runs.FAILED, {"error": error, "counts": counts}
             )
@@ -498,9 +571,31 @@ class JobsWorker:
                 return
             kind = self._entries[dep].kind
             if outcome in (job_runs.SUCCEEDED, job_runs.SKIPPED):
-                self.run_attempt(dep, kind, slot, 1, trigger=AFTER_TRIGGER, after=run_id)
+                attempt = self._dependent_attempt(dep, slot)
+                if attempt is not None:
+                    self.run_attempt(dep, kind, slot, attempt, trigger=AFTER_TRIGGER, after=run_id)
             elif outcome in (job_runs.FAILED, job_runs.STALE):
                 self._record_skipped(dep, kind, slot, f"after {name} ended {outcome}", run_id)
+
+    def _dependent_attempt(self, dep: str, slot: datetime) -> Optional[int]:
+        """The attempt to run ``dep`` as for ``slot`` once its upstream has: 1 with no row; the
+        next when its newest row ended ``stale`` (it was interrupted, and the rerun at start left
+        it to this hand-on so that it runs after its upstream) or is the ``skipped`` record of an
+        upstream that ended failed or stale (#2844); else ``None``: it succeeded, the job itself
+        skipped the slot, or its own attempts stand."""
+        from podcast_scraper.db import job_runs
+
+        attempts = job_runs.slot_attempts(self._engine, dep, slot)
+        if not attempts:
+            return 1
+        if any(status == job_runs.SUCCEEDED for _, status, _ in attempts):
+            return None
+        attempt, status, reason = attempts[-1]
+        if status == job_runs.STALE:
+            return attempt + 1
+        if status == job_runs.SKIPPED and _AFTER_UPSTREAM_SKIP.match(reason or ""):
+            return attempt + 1
+        return None
 
     def _record_skipped(
         self, name: str, kind: str, slot: datetime, reason: str, upstream: str
@@ -518,6 +613,7 @@ class JobsWorker:
             "first_attempt": run_id,
             "trigger": AFTER_TRIGGER,
             "after": upstream,
+            job_runs.WORKER_KEY: self.worker_id,
         }
         if not job_runs.claim_attempt(self._engine, run_id, kind, summary):
             return
@@ -549,15 +645,51 @@ class JobsWorker:
 
     # --- heartbeat ------------------------------------------------------
 
+    def _sweep(self) -> int:
+        """Close what a dead worker left running under this schedule's entries: this worker's own
+        claims, or attempts whose worker's beat stopped; never this worker's in-flight ones."""
+        from podcast_scraper.db.job_runs import mark_entries_stale
+
+        return mark_entries_stale(
+            self._engine,
+            list(self._entries),
+            worker=self.worker_id,
+            stale_after_s=self._stale_after_s,
+            keep=self.in_flight,
+        )
+
+    def _tick(self) -> None:
+        """One beat: the heartbeat file, the in-flight attempts' beat, and the sweep again, so an
+        attempt whose worker died after this one started is closed and its slot run once more."""
+        from podcast_scraper.db.job_runs import beat_attempts
+
+        self._write_heartbeat()
+        try:
+            beat_attempts(self._engine, self.in_flight)
+            swept = self._sweep()
+        except Exception:  # noqa: BLE001 - a lost beat is retried at the next one
+            logger.exception("jobs worker: the beat's database write failed")
+            return
+        if not swept:
+            return
+        logger.warning("jobs worker: marked %d attempt(s) whose worker stopped as stale", swept)
+        reruns = self._plan_reruns(list(self._entries.values()))
+        if reruns and not self._stopped.is_set():
+            self._catching_up = threading.Thread(
+                target=self._catch_up, args=((), reruns), name="jobs-rerun", daemon=True
+            )
+            self._catching_up.start()
+
     def _beat_loop(self) -> None:
         while not self._stopped.wait(self._heartbeat_every_s):
-            self._write_heartbeat()
+            self._tick()
 
     def _write_heartbeat(self) -> None:
         """``{"at", "pid", "entries", "in_flight"}``; a health check reads ``at``."""
         body = {
             "at": self._clock().astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "pid": os.getpid(),
+            "worker": self.worker_id,
             "entries": sorted(n for n, e in self._entries.items() if e.enabled),
             "in_flight": self.in_flight,
         }
@@ -593,6 +725,24 @@ def _schedule_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--corpus-root", required=True, type=Path, help="The corpus directory.")
 
 
+def _logging_parent() -> argparse.ArgumentParser:
+    """``--log-level``, ``--log-file`` and ``--json-logs``, named as the pipeline names them."""
+    from podcast_scraper import config
+
+    logs = argparse.ArgumentParser(add_help=False)
+    logs.add_argument(
+        "--log-level",
+        default=config.DEFAULT_LOG_LEVEL,
+        type=str.upper,
+        help="Logging level (e.g., DEBUG, INFO).",
+    )
+    logs.add_argument("--log-file", default=None, help="Also write the log to this file.")
+    logs.add_argument(
+        "--json-logs", action="store_true", dest="json_logs", help="Structured JSON logs."
+    )
+    return logs
+
+
 def parse_jobs_argv(argv: Sequence[str]) -> argparse.Namespace:
     """``jobs run --schedule FILE --corpus-root DIR [--heartbeat FILE]`` and ``jobs once
     --schedule FILE --corpus-root DIR --entry NAME [--slot TIME]``. ``--config`` is the
@@ -601,9 +751,12 @@ def parse_jobs_argv(argv: Sequence[str]) -> argparse.Namespace:
         prog="podcast_scraper jobs",
         description="Run installed extensions' data jobs on a schedule (no port).",
     )
+    # The CLI's logging options, on every command, applied before it runs (#2846).
+    logs = _logging_parent()
     sub = parser.add_subparsers(dest="jobs_command", required=True)
     once = sub.add_parser(
         "once",
+        parents=[logs],
         help="Run one attempt of a schedule entry now, in the foreground, with no retry.",
     )
     _schedule_args(once)
@@ -616,7 +769,7 @@ def parse_jobs_argv(argv: Sequence[str]) -> argparse.Namespace:
         "(default: the entry's latest slot at or before now).",
     )
     listing = sub.add_parser(
-        "list", help="Print the data job attempts' rows, newest first (read-only)."
+        "list", parents=[logs], help="Print the data job attempts' rows, newest first (read-only)."
     )
     listing.add_argument("--entry", default=None, help="Only this schedule entry's attempts.")
     listing.add_argument(
@@ -627,13 +780,17 @@ def parse_jobs_argv(argv: Sequence[str]) -> argparse.Namespace:
         "--json", action="store_true", help="One JSON object per row instead of a table."
     )
     outcomes = sub.add_parser(
-        "outcomes", help="Print one attempt's per-unit outcomes, in the order written (read-only)."
+        "outcomes",
+        parents=[logs],
+        help="Print one attempt's per-unit outcomes, in the order written (read-only).",
     )
     outcomes.add_argument("--run-id", required=True, help="The attempt's natural id (jobs list).")
     outcomes.add_argument(
         "--json", action="store_true", help="One JSON object per row instead of a table."
     )
-    run = sub.add_parser("run", help="Start the jobs worker; it runs until SIGTERM or SIGINT.")
+    run = sub.add_parser(
+        "run", parents=[logs], help="Start the jobs worker; it runs until SIGTERM or SIGINT."
+    )
     _schedule_args(run)
     run.add_argument(
         "--heartbeat",
