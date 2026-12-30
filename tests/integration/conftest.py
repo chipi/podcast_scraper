@@ -261,6 +261,11 @@ def _app_validation_inputs_digest() -> str:
     # The build mode is an input too: an index built with the ANN (IVF) index is not the
     # exact-search index the fixture now builds, so it must rebuild.
     parts.append("vectors:exact")
+    # The build runs in-process, so an installed extension's stages and index rows are in it: an
+    # index built with extensions is not the one a run without them would build, or the reverse.
+    from podcast_scraper.extensions import load_extensions
+
+    parts.append("extensions:" + ",".join(sorted(e.name for e in load_extensions())))
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()
 
 
@@ -402,8 +407,11 @@ def app_validation_search_index() -> Path:
                             lance,
                             poisoned_dim,
                         )
-                        shutil.rmtree(lance, ignore_errors=True)
-                        sidecar.unlink(missing_ok=True)
+                # A stale index is dropped too, not rebuilt over: a build over another extension
+                # set's index left a table with no full-text index, and every hybrid search on it
+                # answered no_index (2026-12-30).
+                shutil.rmtree(lance, ignore_errors=True)
+                sidecar.unlink(missing_ok=True)
 
                 # The index is built from the corpus rows (#2681): the CLI refuses with no
                 # pipeline URL, so the build is given the test database, which corpus_rows_patch
