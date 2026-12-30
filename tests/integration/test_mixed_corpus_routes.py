@@ -66,6 +66,11 @@ _PARAMS: Dict[str, str] = {
     "path": "{CORPUS}",
 }
 
+# /api/health's corpus_revision counts the imports into the database, and both copies import into
+# the one worker database (each read of the other copy re-imports): it says how often the harness
+# imported, not what a corpus holds, and the health route holds a value read earlier (``null``
+# before the first import). Not comparable between the copies.
+_CORPUS_REVISION = re.compile(r'"corpus_revision":(?:null|\d+)')
 _ISO_TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?")
 
 
@@ -223,7 +228,9 @@ def _masked(resp: Any, roots: Tuple[Path, ...]) -> Tuple[int, str]:
     body = resp.text
     for root in roots:
         body = body.replace(str(root.resolve()), "<ROOT>").replace(str(root), "<ROOT>")
-    return resp.status_code, _ISO_TIME.sub("<TIME>", body)
+    return resp.status_code, _ISO_TIME.sub(
+        "<TIME>", _CORPUS_REVISION.sub('"corpus_revision":<N>', body)
+    )
 
 
 def test_every_get_route_answers_the_same(
