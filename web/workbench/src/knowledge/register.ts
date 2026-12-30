@@ -9,13 +9,11 @@ import {
 } from '../extensions'
 import { useKnowledgeStore } from '../stores/knowledge'
 import type { GraphNeighborRow } from '../utils/graphNeighbors'
+import { cytoscapeNodeLabelColorFromTheme } from '../utils/cyGraphStylesheet'
 import { canonicalArtifactEdgeType } from '../utils/parsing'
-import { CHROME, LINK_LAYOUT, LOOKS } from './kinds'
+import { CHROME, DERIVED, LINK_LAYOUT, LOOKS } from './kinds'
 import KnowledgePanel from './KnowledgePanel.vue'
 import KnowledgeSection from './KnowledgeSection.vue'
-
-/** Made by the server from two datasets' equal numbers and stated by neither: drawn dashed. */
-const DERIVED = 'same_number'
 
 graphTypeTraits.register({
   id: 'knowledge',
@@ -28,32 +26,43 @@ graphStylesheet.register({
   layer: 'end',
   rules({ compact }) {
     const store = useKnowledgeStore()
-    const size = compact ? 18 : 30
+    const scale = compact ? 0.6 : 1
     const nodes = Object.entries(LOOKS).map(([kind, k]) => ({
       selector: `node[type = "${kind}"]`,
       style: {
-        width: size,
-        height: size,
-        shape: k.icon ? 'ellipse' : 'round-rectangle',
+        width: Math.round(k.size * scale),
+        height: Math.round(k.size * scale),
+        shape: k.shape,
         'background-color': k.background,
-        ...(k.icon
+        ...(k.glyph
           ? {
-              // The icon is a disc of its own: no second colour shows round it.
-              'background-image': k.icon,
-              'background-fit': 'cover',
-              'background-clip': 'node',
-              'background-opacity': 0,
+              'background-image': k.glyph,
+              'background-fit': 'none',
+              'background-width': '58%',
+              'background-height': '58%',
             }
-          : {}),
+          : k.icon
+            ? {
+                // The icon is a disc of its own: no second colour shows round it.
+                'background-image': k.icon,
+                'background-fit': 'cover',
+                'background-clip': 'node',
+                'background-opacity': 0,
+              }
+            : {}),
       },
     }))
     const edges = Object.keys(store.linkTypes).map((type) => ({
       selector: `edge[edgeType = "${canonicalArtifactEdgeType(type)}"]`,
       style: {
         label: store.linkLabel(type),
-        'min-zoomed-font-size': 7,
+        // A link says what it is wherever a thing says its name.
+        'font-size': compact ? 6 : 9,
+        'min-zoomed-font-size': compact ? 5 : 6,
+        color: cytoscapeNodeLabelColorFromTheme(),
+        opacity: 0.85,
         'text-rotation': 'autorotate',
-        ...(type === DERIVED ? { 'line-style': 'dashed', 'target-arrow-shape': 'none' } : {}),
+        ...(DERIVED.has(type) ? { 'line-style': 'dashed', 'target-arrow-shape': 'none' } : {}),
       },
     }))
     return [...nodes, ...edges]

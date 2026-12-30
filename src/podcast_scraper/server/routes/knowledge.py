@@ -44,6 +44,7 @@ def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any
                 "plural": t.plural,
                 "definition": t.definition,
                 "is_not": t.is_not,
+                "event": t.event,
             }
             for t in found.things.values()
         ],
@@ -61,8 +62,8 @@ def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any
         + [
             {
                 "name": SAME_NUMBER,
-                "label": "same number as",
-                "inverse_label": "same number as",
+                "label": "has the same number as",
+                "inverse_label": "has the same number as",
                 "definition": "Two datasets give both the same public number.",
                 "is_not": "A statement of either dataset.",
                 "strikes": False,

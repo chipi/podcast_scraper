@@ -7,7 +7,7 @@ import { useGraphNavigationStore } from '../stores/graphNavigation'
 import { useKnowledgeStore } from '../stores/knowledge'
 import { useSubjectStore } from '../stores/subject'
 import { StaleGeneration } from '../utils/staleGeneration'
-import { KIND_LOOKS } from './kinds'
+import { LOOKS } from './kinds'
 
 const store = useKnowledgeStore()
 const artifacts = useArtifactsStore()
@@ -115,15 +115,15 @@ function move(step: number): void {
           @click="pick(t)"
         >
           <img
-            v-if="KIND_LOOKS[t.kind]?.icon"
-            :src="KIND_LOOKS[t.kind]?.icon"
+            v-if="LOOKS[t.kind]?.icon"
+            :src="LOOKS[t.kind]?.icon"
             alt=""
             class="size-6 shrink-0"
           />
           <span
             v-else
             class="flex size-6 shrink-0 items-center justify-center rounded text-[10px] font-bold text-white"
-            :style="{ backgroundColor: KIND_LOOKS[t.kind]?.background ?? '#495057' }"
+            :style="{ backgroundColor: LOOKS[t.kind]?.background ?? '#495057' }"
             aria-hidden="true"
             >{{ store.kindLabel(t.kind).slice(0, 1) }}</span
           >

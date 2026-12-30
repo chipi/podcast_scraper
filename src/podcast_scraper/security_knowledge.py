@@ -228,48 +228,86 @@ def _link(
 
 
 _LINKS = (
-    _link("uses", "uses", "used by", "The publisher says the first uses the second.", "Owns it."),
     _link(
-        "mitigates", "mitigates", "mitigated by", "The first works against the second.", "Finds it."
+        "uses", "uses", "is used by", "The publisher says the first uses the second.", "Owns it."
     ),
-    _link("detects", "detects", "detected by", "The first notices the second.", "Stops it."),
-    _link("targets", "targets", "targeted by", "The first is aimed at the second.", "Uses it."),
+    _link(
+        "mitigates",
+        "protects against",
+        "is countered by",
+        "The first works against the second.",
+        "Finds it.",
+    ),
+    _link("detects", "detects", "is detected by", "The first notices the second.", "Stops it."),
+    _link("targets", "targets", "is targeted by", "The first is aimed at the second.", "Uses it."),
     _link(
         "indicates",
-        "indicates",
-        "indicated by",
+        "is a sign of",
+        "is recognised by",
         "The first is a trace of the second.",
         "Proves it.",
     ),
     _link(
-        "attributed_to", "attributed to", "behind", "The publisher names who did it.", "A proof."
+        "attributed_to",
+        "is attributed to",
+        "is said to be behind",
+        "The publisher names who did it.",
+        "A proof.",
     ),
     _link(
         "part_of",
         "is part of",
-        "has part",
-        "The first is a more exact form of the second.",
+        "has the part",
+        "The first is a part, or a more exact form, of the second.",
         "Uses it.",
     ),
-    _link("serves", "serves", "served by", "The technique serves this goal.", "Is used by it."),
-    _link("located_at", "located at", "location of", "The first is in the second.", "Targets it."),
-    _link("covers", "covers", "covered in", "The report lists this thing.", "Says it is to blame."),
-    _link("based_on", "based on", "basis of", "The first rests on the second.", "Is made by it."),
     _link(
-        "related_to", "related to", "related to", "The publisher relates them, no more.", "A cause."
+        "serves",
+        "is a way to",
+        "is done through",
+        "The technique serves this goal.",
+        "Is used by it.",
+    ),
+    _link(
+        "located_at",
+        "is located in",
+        "is the location of",
+        "The first is in the second.",
+        "Targets it.",
+    ),
+    _link(
+        "covers",
+        "reports on",
+        "is reported in",
+        "The report lists this thing.",
+        "Says it is to blame.",
+    ),
+    _link(
+        "based_on",
+        "is based on",
+        "is the basis of",
+        "The first rests on the second.",
+        "Is made by it.",
+    ),
+    _link(
+        "related_to",
+        "is related to",
+        "is related to",
+        "The publisher relates them, no more.",
+        "A cause.",
     ),
     _link(
         "went_through",
         "went through",
-        "used in the attack",
+        "was used in the attack",
         "The source says that the attack was carried by the second, or struck it.",
         "A weakness that nobody is said to have used.",
         strikes=True,
     ),
     LinkType(
         name="security.weakness_in",
-        label="is in",
-        inverse_label="has weakness",
+        label="is a weakness in",
+        inverse_label="has the weakness",
         edge_class="structural",
         definition="The fault is in this product.",
         is_not="That a user of the product was attacked.",

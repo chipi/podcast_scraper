@@ -62,6 +62,8 @@ export interface KnowledgeKind {
   plural: string
   definition: string
   is_not: string
+  /** It happens, and can hurt somebody. */
+  event?: boolean
 }
 
 export interface KnowledgeLinkType {

@@ -96,6 +96,8 @@ If you are unsure whether a specific use is allowed, seek legal advice or reques
   ([stix2-graphics](https://github.com/freetaxii/stix2-graphics)), under the
   [Creative Commons Attribution-ShareAlike 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/),
   scaled to 128 pixels. They are not under this repository's licence.
+- **Tabler icons** in `web/workbench/src/assets/tabler/` are by Paweł Kuna
+  ([tabler-icons](https://github.com/tabler/tabler-icons)), under the MIT licence.
 - **Reference datasets** (`podcast_scraper knowledge known`) are not in this repository. Each is loaded
   from its publisher, keeps its publisher's licence, and is shown with its credit line. Whoever runs a
   deployment decides whether it may be shown there.

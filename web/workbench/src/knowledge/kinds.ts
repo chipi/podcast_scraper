@@ -1,6 +1,7 @@
 /**
- * How the kinds of things datasets state look: a colour each, and an icon where the STIX set has one
- * (`assets/stix/LICENSE.md`). A kind with no icon shows its letter, as any other node type does.
+ * How the kinds of things datasets state look: a colour, a shape and a size each, and an icon of the
+ * STIX set (`assets/stix/LICENSE.md`) or else of Tabler's (`assets/tabler/LICENSE.md`). A kind a
+ * module declares and this file does not name shows its letter, as any other node type does.
  */
 import attackPattern from '../assets/stix/attack-pattern.png'
 import campaign from '../assets/stix/campaign.png'
@@ -15,6 +16,23 @@ import observedData from '../assets/stix/observed-data.png'
 import report from '../assets/stix/report.png'
 import tool from '../assets/stix/tool.png'
 import vulnerability from '../assets/stix/vulnerability.png'
+import alertIcon from '../assets/tabler/alert-triangle.svg?raw'
+import building from '../assets/tabler/building-skyscraper.svg?raw'
+import gavel from '../assets/tabler/gavel.svg?raw'
+import packageIcon from '../assets/tabler/package.svg?raw'
+import packageOff from '../assets/tabler/package-off.svg?raw'
+import radar from '../assets/tabler/radar.svg?raw'
+import targetArrow from '../assets/tabler/target-arrow.svg?raw'
+import world from '../assets/tabler/world.svg?raw'
+
+/** What tells the families apart without their colours: what happened, who, what and where. */
+export type KindShape =
+  | 'ellipse'
+  | 'round-rectangle'
+  | 'round-hexagon'
+  | 'round-octagon'
+  | 'round-pentagon'
+  | 'round-diamond'
 
 export interface KindLook {
   /** The kind's name until the server's registry has answered. */
@@ -22,39 +40,72 @@ export interface KindLook {
   background: string
   border: string
   labelColor: string
+  shape: KindShape
+  /** Its height on the graph: what a story starts from is large, a detail of it small. */
+  size: number
+  /** For lists and panels: complete in itself, on any background. */
   icon?: string
+  /** For the graph, which draws the shape and colour itself: the white lines alone. */
+  glyph?: string
 }
 
-const look = (label: string, background: string, border: string, icon?: string): KindLook => ({
-  label,
-  background,
-  border,
-  labelColor: '#ffffff',
+const uri = (svg: string): string => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
+
+/** The lines of a Tabler icon in white: alone, and on a tile of the kind's colour. */
+function drawn(svg: string, background: string): { icon: string; glyph: string } {
+  const lines = svg.slice(svg.indexOf('>', svg.indexOf('<svg')) + 1, svg.lastIndexOf('</svg>'))
+  const open = (box: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="${box}" fill="none" ` +
+    'stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+  const tile = `<rect x="-6" y="-6" width="36" height="36" rx="8" stroke="none" fill="${background}"/>`
+  return {
+    icon: uri(`${open('-6 -6 36 36')}${tile}${lines}</svg>`),
+    glyph: uri(`${open('0 0 24 24')}${lines}</svg>`),
+  }
+}
+
+function look(
+  label: string,
+  background: string,
+  border: string,
+  size: number,
+  shape: KindShape,
+  svg?: string,
+): KindLook {
+  const icons = svg ? drawn(svg, background) : {}
+  return { label, background, border, labelColor: '#ffffff', shape, size, ...icons }
+}
+
+/** A kind with a STIX icon: a disc of its own, so only its size is chosen here. */
+const stix = (label: string, background: string, border: string, size: number, icon: string) => ({
+  ...look(label, background, border, size, 'ellipse'),
   icon,
 })
 
+const EVENT_SIZE = 44
+
 export const KIND_LOOKS: Readonly<Record<string, KindLook>> = Object.freeze({
-  product: look('Product', '#2f7d8c', '#1b4e58'),
-  company: look('Company', '#5b6f2a', '#3a471a'),
-  country: look('Country', '#3f6fa8', '#26456a'),
-  'event.disaster': look('Disaster', '#a8452a', '#6c2a18'),
-  'event.shortage': look('Shortage', '#94591c', '#5e3810'),
-  'event.rule': look('Trade rule', '#73539c', '#483364'),
-  'security.technique': look('Technique', '#a8601f', '#6e3c0f', attackPattern),
-  'security.tactic': look('Tactic', '#7a4b1e', '#4d2d0f'),
-  'security.malware': look('Malware', '#a83a3a', '#6e2020', malware),
-  'security.tool': look('Tool', '#6a6f2f', '#43471a', tool),
-  'security.group': look('Threat group', '#8c2f5b', '#591a38', intrusionSet),
-  'security.campaign': look('Campaign', '#a0457f', '#672a51', campaign),
-  'security.mitigation': look('Mitigation', '#3d7f4e', '#24502f', coa),
-  'security.weakness': look('Weakness', '#b5552f', '#76331a', vulnerability),
-  'security.asset': look('Asset', '#4c6272', '#2d3c47', infrastructure),
-  'security.detection': look('Detection', '#4a6aa5', '#2c4169'),
-  'security.indicator': look('Indicator', '#7d6e24', '#574c16', indicator),
-  'security.report': look('Report', '#55608f', '#343c5c', report),
-  'security.identity': look('Party', '#4f7078', '#3a5156', identity),
-  'security.location': look('Location', '#3f7563', '#2e564a', location),
-  'security.observation': look('Observation', '#77698c', '#4b4159', observedData),
+  product: look('Product', '#2f7d8c', '#1b4e58', 34, 'round-hexagon', packageIcon),
+  company: look('Company', '#5b6f2a', '#3a471a', 36, 'round-rectangle', building),
+  country: look('Country', '#3f6fa8', '#26456a', 32, 'ellipse', world),
+  'event.disaster': look('Disaster', '#a8452a', '#6c2a18', EVENT_SIZE, 'round-octagon', alertIcon),
+  'event.shortage': look('Shortage', '#94591c', '#5e3810', EVENT_SIZE, 'round-octagon', packageOff),
+  'event.rule': look('Trade rule', '#73539c', '#483364', EVENT_SIZE, 'round-octagon', gavel),
+  'security.campaign': stix('Campaign', '#a0457f', '#672a51', EVENT_SIZE, campaign),
+  'security.group': stix('Threat group', '#8c2f5b', '#591a38', 38, intrusionSet),
+  'security.weakness': stix('Weakness', '#b5552f', '#76331a', 36, vulnerability),
+  'security.malware': stix('Malware', '#a83a3a', '#6e2020', 34, malware),
+  'security.report': stix('Report', '#55608f', '#343c5c', 34, report),
+  'security.tool': stix('Tool', '#6a6f2f', '#43471a', 30, tool),
+  'security.identity': stix('Party', '#4f7078', '#3a5156', 30, identity),
+  'security.asset': stix('Asset', '#4c6272', '#2d3c47', 30, infrastructure),
+  'security.location': stix('Location', '#3f7563', '#2e564a', 28, location),
+  'security.tactic': look('Tactic', '#7a4b1e', '#4d2d0f', 32, 'round-pentagon', targetArrow),
+  'security.technique': stix('Technique', '#a8601f', '#6e3c0f', 26, attackPattern),
+  'security.mitigation': stix('Mitigation', '#3d7f4e', '#24502f', 24, coa),
+  'security.detection': look('Detection', '#4a6aa5', '#2c4169', 28, 'round-diamond', radar),
+  'security.indicator': stix('Indicator', '#7d6e24', '#574c16', 22, indicator),
+  'security.observation': stix('Observation', '#77698c', '#4b4159', 22, observedData),
 })
 
 /** A colour each for the kinds above does not name: what a new module declares is told apart too. */
@@ -83,13 +134,17 @@ function publish(kind: string): void {
 Object.keys(LOOKS).forEach(publish)
 
 /** Gives each declared kind that has no look its own colour, the same one while the list is. */
-export function learnKinds(declared: readonly { name: string; label: string }[]): void {
+export function learnKinds(
+  declared: readonly { name: string; label: string; event?: boolean }[],
+): void {
   const unknown = declared.filter((k) => !(k.name in KIND_LOOKS))
   unknown
     .sort((a, b) => a.name.localeCompare(b.name))
     .forEach((k, i) => {
       const [background, border] = SPARE[i % SPARE.length]!
-      LOOKS[k.name] = look(k.label, background, border)
+      LOOKS[k.name] = k.event
+        ? look(k.label, background, border, EVENT_SIZE, 'round-octagon')
+        : look(k.label, background, border, 30, 'round-rectangle')
       publish(k.name)
     })
 }
@@ -99,3 +154,7 @@ export function learnKinds(declared: readonly { name: string; label: string }[])
  * Filled when the server's link types arrive, before anything of theirs is drawn.
  */
 export const LINK_LAYOUT: Record<string, { length: number; elasticity: number }> = {}
+
+/** Links the server makes from two datasets' equal numbers or names. Neither states them, and they
+ * have no direction. */
+export const DERIVED: ReadonlySet<string> = new Set(['same_number', 'same_name'])

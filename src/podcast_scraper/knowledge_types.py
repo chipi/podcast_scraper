@@ -123,7 +123,7 @@ COUNTRY = ThingType(
 
 REPLACED_BY = LinkType(
     name="replaced_by",
-    label="replaced by",
+    label="was replaced by",
     inverse_label="replaces",
     edge_class="structural",
     definition="The publisher of a dataset says that one of its things took the place of another.",
@@ -134,7 +134,7 @@ REPLACED_BY = LinkType(
 NEEDS = LinkType(
     name="needs",
     label="uses or needs",
-    inverse_label="used or needed by",
+    inverse_label="is used or needed by",
     edge_class="structural",
     definition="The source says that the first uses the second, relies on it, or would be "
     "harmed by trouble with it.",
@@ -145,8 +145,8 @@ NEEDS = LinkType(
 
 CONNECTED_TO = LinkType(
     name="connected_to",
-    label="connected to",
-    inverse_label="connected to",
+    label="is connected to",
+    inverse_label="is connected to",
     edge_class="structural",
     definition="The source says that the two are joined, physically or technically, with no "
     "word on use.",
@@ -157,7 +157,7 @@ CONNECTED_TO = LinkType(
 MAKES = LinkType(
     name="makes",
     label="makes",
-    inverse_label="made by",
+    inverse_label="is made by",
     edge_class="structural",
     definition="The source names the first as the maker or supplier of the second.",
     is_not="Selling, using or owning what another makes.",
@@ -167,7 +167,7 @@ MAKES = LinkType(
 KIND_OF = LinkType(
     name="kind_of",
     label="is a kind of",
-    inverse_label="has the kind",
+    inverse_label="is the kind of",
     edge_class="structural",
     definition="The second names, in general, what the first is.",
     is_not="Being a part of it, or the same thing under another name.",

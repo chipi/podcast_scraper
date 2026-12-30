@@ -125,6 +125,37 @@ describe('useKnowledgeStore', () => {
     expect(graphTypeIcon('Topic')).toBeNull()
   })
 
+  it('tells events, goods, companies and places apart by shape, and events by size', () => {
+    const rules = graphStylesheet.list().flatMap((s) => s.rules({ compact: false }))
+    const style = (kind: string) =>
+      rules.find((r) => r.selector === `node[type = "${kind}"]`)?.style as Record<string, unknown>
+    const kinds = ['event.rule', 'product', 'company', 'country']
+    expect(new Set(kinds.map((k) => style(k).shape)).size).toBe(kinds.length)
+    for (const other of ['product', 'company', 'country', 'security.technique']) {
+      expect(style('event.rule').width, other).toBeGreaterThan(style(other).width as number)
+    }
+    for (const [kind, k] of Object.entries(KIND_LOOKS)) {
+      expect(k.icon, kind).toMatch(/^data:image|\.png/)
+      expect(style(kind)['background-image'], kind).toBe(k.glyph ?? k.icon)
+    }
+    const svg = decodeURIComponent(KIND_LOOKS.product!.glyph!)
+    expect(svg).toMatch(/<svg [^>]*stroke="#ffffff"[^>]*>\s*<path/)
+    expect(svg).not.toContain('currentColor')
+  })
+
+  it('draws a link of two equal names once, whichever end was opened first', async () => {
+    const store = useKnowledgeStore()
+    const twin = (from: string, to: string) => ({
+      ...around(from, [to]),
+      edges: [{ type: 'same_name', from, to, props: {}, sources: [] }],
+    })
+    api.fetchKnowledgeThing.mockResolvedValueOnce(twin('a', 'b'))
+    await store.open('a')
+    api.fetchKnowledgeThing.mockResolvedValueOnce(twin('b', 'a'))
+    await store.open('b', { add: true })
+    expect(store.edges.size).toBe(1)
+  })
+
   it('gives a kind it has no look for its own colour and word', async () => {
     api.fetchKnowledgeTypes.mockResolvedValue({
       kinds: [

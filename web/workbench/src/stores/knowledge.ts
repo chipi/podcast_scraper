@@ -11,7 +11,7 @@ import {
   type KnowledgeLinkType,
   type KnowledgeNode,
 } from '../api/knowledgeApi'
-import { learnKinds, LINK_LAYOUT, LOOKS } from '../knowledge/kinds'
+import { DERIVED, learnKinds, LINK_LAYOUT, LOOKS } from '../knowledge/kinds'
 import type { ParsedArtifact } from '../types/artifact'
 import { canonicalArtifactEdgeType, unionParsedArtifacts } from '../utils/parsing'
 import { StaleGeneration } from '../utils/staleGeneration'
@@ -129,7 +129,11 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
       const nextEdges = new Map(opts.add ? edges.value : [])
       const nextLeft = new Map(opts.add ? left.value : [])
       for (const n of got.nodes) nextNodes.set(n.id, n)
-      for (const e of got.edges) nextEdges.set(`${e.from}\0${e.type}\0${e.to}`, e)
+      for (const e of got.edges) {
+        // Made anew from either end: one link, whichever of the two was opened first.
+        const [a, b] = DERIVED.has(e.type) ? [e.from, e.to].sort() : [e.from, e.to]
+        nextEdges.set(`${a}\0${e.type}\0${b}`, e)
+      }
       nextLeft.set(got.id, got.left)
       edges.value = nextEdges
       left.value = nextLeft

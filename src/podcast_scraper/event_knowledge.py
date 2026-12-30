@@ -81,7 +81,7 @@ _LINKS = (
     LinkType(
         name="event.short_of",
         label="is a shortage of",
-        inverse_label="is short",
+        inverse_label="is affected by the shortage",
         edge_class="structural",
         definition="The publisher names the product that is short.",
         is_not="That any one user has run out.",
@@ -92,8 +92,8 @@ _LINKS = (
     ),
     LinkType(
         name="event.hit",
-        label="hit",
-        inverse_label="hit by",
+        label="struck",
+        inverse_label="was struck by",
         edge_class="structural",
         definition="The publisher names the country that the disaster struck.",
         is_not="That all of the country was struck.",
@@ -104,8 +104,8 @@ _LINKS = (
     ),
     LinkType(
         name="event.limits",
-        label="is a rule on",
-        inverse_label="under the rule",
+        label="sets rules for",
+        inverse_label="is under the rule",
         edge_class="structural",
         definition="The rule's title names the goods, or its title or summary the country.",
         is_not="That all trade in it is forbidden: a rule may also free it.",
