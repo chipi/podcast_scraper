@@ -30,7 +30,6 @@ from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F40
     over_served_rows,
 )
 
-
 pytestmark = pytest.mark.unit
 
 
