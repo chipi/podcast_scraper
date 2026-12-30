@@ -199,6 +199,24 @@ def test_what_a_name_in_a_text_leads_to(named: str, product: str, level: Any) ->
     assert got == ([] if level is None else [level])
 
 
+@pytest.mark.parametrize(
+    "maker, named, sure",
+    [
+        ("palo alto networks", "Palo Alto", True),
+        ("palo alto networks", "Palo Alto firewall devices", None),
+        ("palo alto networks", "Palo Alto security systems", False),
+        ("rocket software", "Rocket", None),
+        ("rocket software", "Rocket Software, Inc.", True),
+    ],
+)
+def test_a_maker_called_by_its_short_name(maker: str, named: str, sure: Any) -> None:
+    index = exposure.Index()
+    index.add(exposure.Need("Ann", None, named, None, ()))
+    struck = exposure.Struck(1, "PAN-OS", maker, frozenset({f"{maker} pan-os"}))
+    got = [found for _need, _level, found, _target in index.at_risk(struck)]
+    assert got == ([] if sure is None else [sure])
+
+
 def test_a_name_that_is_the_makers_too_is_not_the_product() -> None:
     index = exposure.Index()
     index.add(exposure.Need("Ann", None, "Drupal", None, ()))

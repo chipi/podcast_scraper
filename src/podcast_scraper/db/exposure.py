@@ -53,9 +53,27 @@ _GENERAL = _FORMAL | frozenset(
 MAX_LISTED = 200
 
 
+#: Last words that a maker's name is often written without ("Palo Alto", for Palo Alto Networks).
+_LEFT_OFF = _FORMAL | frozenset("networks systems software technologies technology labs".split())
+
+
+def _short(maker: str) -> str:
+    """The maker's name as people shorten it, when two words or more are left: one word ("Rocket",
+    of Rocket Software) would be found in names that have nothing to do with it."""
+    words = maker.split()
+    while len(words) > 2 and words[-1].strip(".,") in _LEFT_OFF:
+        words.pop()
+    return " ".join(words)
+
+
+def _bare(name: str) -> list[str]:
+    """The words of a name without the marks around them: "Rocket Software, Inc." is three."""
+    return [w for w in (word.strip(".,;:()'\"") for word in name.split()) if w]
+
+
 def _besides(name: str, maker: str) -> set[str]:
     """The words of a name that holds the maker's, without the maker's."""
-    return {w.strip(".,;:()'\"") for w in f" {name} ".replace(f" {maker} ", " ", 1).split()} - {""}
+    return set(f" {' '.join(_bare(name))} ".replace(f" {maker} ", " ", 1).split())
 
 
 class NoSuchAttack(Exception):
@@ -107,7 +125,7 @@ class Index:
         self.needs.append(need)
         if need.thing is not None:
             self.by_thing[need.thing].append(need)
-        parts = need.key.split()
+        parts = _bare(need.key)
         runs = {
             " ".join(parts[i:j])
             for i in range(len(parts))
@@ -142,11 +160,12 @@ class Index:
                 take(need, "maker", True, maker)
         if struck.maker:
             own = {w for name in struck.names for w in _besides(name, struck.maker)} - _GENERAL
-            for need in self.by_words.get(struck.maker, ()):
-                more = _besides(need.key, struck.maker)
-                product = more - _GENERAL
-                if not product or product & own:
-                    take(need, "maker", not more - _FORMAL, maker)
+            for called in {struck.maker, _short(struck.maker)}:
+                for need in self.by_words.get(called, ()):
+                    more = _besides(need.key, called)
+                    product = more - _GENERAL
+                    if not product or product & own:
+                        take(need, "maker", not more - _LEFT_OFF, maker)
         for kind in struck.kinds:
             for need in self.by_thing.get(kind, ()):
                 take(need, "kind", True, thing)

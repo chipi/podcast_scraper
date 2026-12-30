@@ -88,5 +88,5 @@ This shows that the chain holds. It does not show how often it finds those it sh
 
 ## Not covered
 
-Names that differ in spelling ("Palo Alto" and "Palo Alto Networks" do not meet today); a second step (who needs those
+Names that differ in spelling, but for a maker's last word left off ("Palo Alto"); a second step (who needs those
 who are at risk); measured recall; and any use outside Studio.

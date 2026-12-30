@@ -57,6 +57,7 @@ names wrong ones would. It is a small sample, but far from the point where it wo
 | G1 | The job does what the test did | the gates of "Testing" are met, through the providers' interfaces and not by hand |
 | G2 | Nothing runs, costs or leaves the network unless switched on | a corpus with the defaults makes no call and writes no row |
 | G3 | A fact is never shown without its words | every served fact's quote is in the served document, word for word, also after a transcript is cleaned again |
+| G0 | It works without paid models (operator, 2026-12-30) | the method that a corpus runs by default uses only models on the operator's own machines, and meets the marks with them. A paid model may measure it on a small sample, and is never what makes it work |
 | G4 | A person's word lasts | a fact marked wrong stays hidden when the item is read again and says the same |
 
 ## Non-goals
@@ -268,7 +269,10 @@ that verdict; for the other 94 two blind readers had to agree. They refused all 
 | Sonnet 5.5, careful | 82 | 73 (89%) | Haiku 5.5 | 69 | 65 (94%) | $1.10 |
 | Haiku 5.5 | 115 | 76 (66%) | Haiku 5.5 | 91 | 65 (71%) | $0.11 |
 
-**The proposal is the first row, as `speech-2`:** a cheap finder that misses less, and a stronger checker. It keeps
+**None of these rows is the method to run at scale:** each needs a paid model (G0). They show what a good answer looks
+like, and are the yardstick for a local method, which is not found yet.
+
+**The best of them is the first row, `speech-2`:** a cheap finder that misses less, and a stronger checker. It keeps
 more right facts than any pair before it, needs one provider, and passes the mark. Two weak points: the finder and
 the checker are of one family, and so were the two readers; and the episodes had been used before. Gate C decides,
 on fresh episodes and with judges of other families.
