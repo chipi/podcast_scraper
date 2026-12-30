@@ -89,9 +89,6 @@ def test_operator_public_gates_read_routes_unauthed_401(tmp_path, monkeypatch) -
 
     monkeypatch.delenv("PODCAST_SERVE_APP_ONLY", raising=False)
     monkeypatch.setenv("PODCAST_SERVE_OPERATOR_PUBLIC", "1")
-    # Rows, so the listener posture's files guard (files_listener_guard) stays out of a test of
-    # what the posture mounts and gates.
-    monkeypatch.setenv("PODCAST_CORPUS_SERVED_FROM_ROWS", "1")
     client = TestClient(create_app(output_dir=Path(str(tmp_path))))
 
     for path in ("/api/search", "/api/artifacts"):
@@ -158,3 +155,20 @@ def test_full_tailnet_mode_leaves_operator_routes_ungated(tmp_path, monkeypatch)
     client = TestClient(create_app(output_dir=Path(str(tmp_path))))
     code = client.get("/api/search").status_code
     assert code not in (401, 404), f"tailnet operator /api/search must be ungated, got {code}"
+
+
+@pytest.mark.parametrize("posture_env", ["PODCAST_SERVE_APP_ONLY", "PODCAST_SERVE_OPERATOR_PUBLIC"])
+def test_a_listener_posture_refuses_no_corpus_request_for_where_the_corpus_is_served_from(
+    tmp_path, monkeypatch, posture_env: str
+) -> None:
+    """Every corpus read is rows: no setting selects files, so no posture answers a listener's
+    corpus request with a 503 that names one (the files guard it replaces refused it)."""
+    from fastapi.testclient import TestClient
+
+    for env in ("PODCAST_SERVE_APP_ONLY", "PODCAST_SERVE_OPERATOR_PUBLIC"):
+        monkeypatch.delenv(env, raising=False)
+    monkeypatch.delenv("PODCAST_CORPUS_SERVED_FROM_ROWS", raising=False)
+    monkeypatch.setenv(posture_env, "1")
+    client = TestClient(create_app(output_dir=Path(str(tmp_path))))
+    for path in ("/api/search", "/api/artifacts", "/og/topic/any.png", "/api/app/corpus/feeds"):
+        assert client.get(path).status_code != 503, path
