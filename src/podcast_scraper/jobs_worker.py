@@ -55,7 +55,7 @@ _SKIP_BEYOND_CATCH_UP = "beyond_catch_up"
 MISSED_TRIGGER = "missed"
 _MISSED_DOWN = "missed while down"
 _MISSED_INTERRUPTED = "interrupted, and a newer slot followed"
-_MISSED_COALESCED = "coalesced: the scheduler ran a later slot"
+_MISSED_COALESCED = "coalesced: the scheduler named only a later slot"
 #: The scheduler's reason words, as a missed row says them.
 _MISSED_FROM_SCHEDULER = {"misfire": "misfire: past the scheduler's grace"}
 HEARTBEAT_RELPATH = ".viewer/jobs_worker_heartbeat.json"
@@ -173,6 +173,13 @@ class JobsWorker:
         #: Per entry, the newest slot the start accounted for (run by the catch-up, or recorded
         #: missed), so a fire before the catch-up has run does not count its slots as a gap.
         self._accounted: dict[str, datetime] = {}
+        #: Per entry, when it was last enabled with its cron (the state file's record), so a
+        #: disabled period or another cron's slots are never counted missed.
+        self._since: dict[str, datetime] = {}
+        #: The scheduler's missed slots still too young to record (another worker may be about to
+        #: claim them): ``(entry, slot, reason)``, recorded at a beat once older than the
+        #: stale-after if they still have no row.
+        self._pending_missed: list[tuple[str, datetime, str]] = []
         #: The reason of the last attempt this worker ended ``skipped``, for ``jobs once``.
         self.last_skip_reason: Optional[str] = None
 
@@ -350,15 +357,17 @@ class JobsWorker:
     # --- missed slots ---------------------------------------------------
 
     def _missed_slots(self, cfg: Any) -> list[datetime]:
-        """``cfg``'s slots after its newest row (with none, after this state file first saw it)
-        and up to now, oldest first, every one: each gets a row."""
+        """``cfg``'s slots after its newest row, or after it was last enabled with this cron when
+        that is later (with neither, after this state file first saw it), and strictly before
+        now, oldest first, every one: each is run or gets a row."""
         from podcast_scraper.db.job_runs import newest_slot
 
-        anchor = newest_slot(self._engine, cfg.name) or self._service.first_seen(cfg.name)
+        known = [t for t in (newest_slot(self._engine, cfg.name), self._since.get(cfg.name)) if t]
+        anchor = max(known) if known else self._service.first_seen(cfg.name)
         if anchor is None:
             return []
         trigger = self._trigger(cfg.name)
-        end = self._clock() + timedelta(seconds=1)
+        end = self._clock()
         out: list[datetime] = []
         slot = trigger.get_next_fire_time(None, anchor + timedelta(microseconds=1))
         while slot is not None and slot < end:
@@ -372,19 +381,29 @@ class JobsWorker:
         while down`` for an entry without ``catch_up``), as does each entry after it for those
         slots, and all of them are marked so the start's own report skips them."""
         plan = []
+        now = self._clock().astimezone(timezone.utc)
         for cfg in entries:
-            if not cfg.enabled or not cfg.cron:
+            if not cfg.cron:
+                continue
+            since = self._service.track_entry(cfg.name, cfg.cron, bool(cfg.enabled), now)
+            if since is not None:
+                self._since[cfg.name] = since
+            if not cfg.enabled:
                 continue
             missed = self._missed_slots(cfg)
             if not missed:
                 continue
             run = missed[len(missed) - cfg.catch_up :] if cfg.catch_up else []
-            lost = missed[: len(missed) - len(run)]
+            # A slot younger than the stale-after may still be claimed by another worker: it is
+            # left to the gap check of a later fire, which records it if it still has no row.
+            cut = now - timedelta(seconds=self._stale_after_s)
+            lost = [slot for slot in missed[: len(missed) - len(run)] if slot <= cut]
             if lost:
                 reason = _SKIP_BEYOND_CATCH_UP if cfg.catch_up else _MISSED_DOWN
                 self._record_missed(cfg.name, [(slot, 1) for slot in lost], reason)
             self._service.mark_reported(cfg.name, missed[-1])
-            self._accounted[cfg.name] = missed[-1]
+            if run or lost:
+                self._accounted[cfg.name] = max(run + lost)
             if run:
                 plan.append((cfg.name, cfg.kind, run))
         return plan
@@ -421,13 +440,34 @@ class JobsWorker:
     def _on_missed(self, name: str, slot: datetime, reason: str) -> None:
         """The scheduler's call for a slot it did not run: past its grace, or refused while the
         entry's previous run still ran."""
-        from podcast_scraper.db import job_runs
-
         if name not in self._entries:
             return
         slot = slot.astimezone(timezone.utc)
-        attempt = job_runs.next_attempt(self._engine, name, slot)
-        self._record_missed(name, [(slot, attempt)], _MISSED_FROM_SCHEDULER.get(reason, reason))
+        reason = _MISSED_FROM_SCHEDULER.get(reason, reason)
+        if slot > self._clock() - timedelta(seconds=self._stale_after_s):
+            with self._lock:
+                self._pending_missed.append((name, slot, reason))
+            return
+        self._record_scheduler_missed(name, slot, reason)
+
+    def _record_scheduler_missed(self, name: str, slot: datetime, reason: str) -> None:
+        """A slot the scheduler did not run, old enough that no worker is still claiming it: the
+        slots it coalesced before it first (the listener names only the newest), then the slot
+        itself, as attempt 1, only when it has no row at all."""
+        from podcast_scraper.db import job_runs
+
+        self._record_gap(name, slot)
+        if not job_runs.slots_with_rows(self._engine, name, [slot]):
+            self._record_missed(name, [(slot, 1)], reason)
+
+    def _flush_pending_missed(self) -> None:
+        """At a beat: record each pending scheduler slot now older than the stale-after."""
+        cut = self._clock() - timedelta(seconds=self._stale_after_s)
+        with self._lock:
+            due = [p for p in self._pending_missed if p[1] <= cut]
+            self._pending_missed = [p for p in self._pending_missed if p[1] > cut]
+        for name, slot, reason in due:
+            self._record_scheduler_missed(name, slot, reason)
 
     def _record_gap(self, name: str, slot: datetime) -> int:
         """Before a scheduled fire of ``slot``: each slot of ``name`` after its newest row (or
@@ -435,15 +475,22 @@ class JobsWorker:
         this fire, which it reports to no listener."""
         from podcast_scraper.db import job_runs
 
-        floors = [job_runs.newest_slot(self._engine, name), self._accounted.get(name)]
+        floors = [
+            job_runs.newest_slot(self._engine, name),
+            self._accounted.get(name),
+            self._since.get(name),
+        ]
         known = [f for f in floors if f is not None]
         if not known or max(known) >= slot:
             return 0
         trigger = self._trigger(name)
+        # A slot younger than the stale-after may still be claimed by another worker.
+        cut = self._clock() - timedelta(seconds=self._stale_after_s)
         gap: list[datetime] = []
         at = trigger.get_next_fire_time(None, max(known) + timedelta(microseconds=1))
         while at is not None and at.astimezone(timezone.utc) < slot:
-            gap.append(at.astimezone(timezone.utc))
+            if at.astimezone(timezone.utc) <= cut:
+                gap.append(at.astimezone(timezone.utc))
             at = trigger.get_next_fire_time(at, at + timedelta(microseconds=1))
         if not gap:
             return 0
@@ -902,6 +949,7 @@ class JobsWorker:
             swept = self._sweep()
             entries = list(self._entries.values())
             self._record_lost_hand_ons(entries)
+            self._flush_pending_missed()
             if not swept:
                 return
             logger.warning("jobs worker: marked %d attempt(s) whose worker stopped as stale", swept)
