@@ -296,7 +296,11 @@ def test_a_restart_marks_its_own_rows_left_running_stale(tmp_path: Path, db: Eng
     finally:
         worker.stop()
     # The interrupted slot runs once more as its next attempt (#2844); another schedule's is left.
-    assert _status(db) == {left: "stale", _nid(2): "succeeded", other: "running"}
+    # The slots from it to the real clock came while no worker ran: each has its missed row.
+    status = _status(db)
+    ran = {nid: s for nid, s in status.items() if s != job_runs.MISSED}
+    assert ran == {left: "stale", _nid(2): "succeeded", other: "running"}
+    assert all(nid > _nid(2) for nid, s in status.items() if s == job_runs.MISSED)
 
 
 def test_the_scheduler_fires_the_entry_with_the_slot_it_stands_for(

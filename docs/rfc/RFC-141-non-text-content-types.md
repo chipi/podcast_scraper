@@ -624,9 +624,19 @@ owner's review. None needs a schema change.
 - **Logging options.** Every `jobs` command takes `--log-level`, `--log-file` and `--json-logs`,
   applied before it runs.
 
+- **Every slot ends with a row.** A slot the schedule should have run and no worker did is
+  recorded `missed` (corpus_0049, a status only a job row with an `end_reason` can have), for
+  every entry in its chain, with one `pipeline_run.skipped` event per row naming it. It is its
+  own status, not a reason on `skipped`, because a job's skip hands on to its dependents and a
+  missed slot must not. The worker writes it for slots that came while it was down (or lie
+  beyond `catch_up`), an interrupted slot behind a newer one, the dependents of a retry lost
+  with its process, a fire the scheduler refused while the chain ran or coalesced into a later
+  one, and a misfire. Each entry's rows are one statement, and there is no cap: 10,000 slots of
+  two entries took 0.65 s at start.
+
 **Non-goals of phase 1a++:** a lease that hands a live worker's attempt to another, or that
 stops a job whose attempt another worker closed; running again a retry lost with its process; a
-slot older than an entry's newest.
+slot older than an entry's newest. The last two are recorded `missed`, not run.
 
 ### 8. Places and events are items and entities (R8)
 

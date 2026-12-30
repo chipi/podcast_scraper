@@ -506,7 +506,7 @@ data_jobs:
   | Column | Holds |
   | --- | --- |
   | `natural_id` | `job:{entry}:{slot}:{attempt}`, for example `job:daily-fetch:2026-12-25T04:00:00Z:2` |
-  | `status` | `running`, then `succeeded`, `failed`, `stale` or `skipped` |
+  | `status` | `running`, then `succeeded`, `failed`, `stale` or `skipped`; `missed` for a slot no worker ran |
   | `job_kind` | the data job kind; a pipeline run's row has none |
   | `created_at` | when the attempt was claimed, which is when it started |
   | `finished_at` | when it ended; empty while `running` |
@@ -594,11 +594,31 @@ data_jobs:
   too, also with `trigger: rerun`, and hands on down its chain as usual. A beat that closes some
   other entry's row plans the same way, so with two workers, a dependent that a live worker has
   not reached yet in its hand-on may start on either worker; the claim runs it once.
-- **What a restart loses.** A retry that was waiting on its timer is lost with the process,
-  and an interrupted slot older than the entry's newest is not run again. A slot that came while the worker was down is reported
-  by a `pipeline_run.skipped` event and gets no row; it is not run. Write a data job so that its next slot makes up a lost one (load what is
-  missing since the last success, not only the slot's own window), and so that running it twice
-  does no harm.
+- **Every slot ends with a row.** A slot the schedule should have run and no worker did gets a
+  `missed` row (`trigger: missed`, no job run, closed at once) whose `end_reason` says why, and
+  so does each entry after it in its chain for that slot (`after <entry> missed`). Each missed
+  row emits one `pipeline_run.skipped` event with that reason and the row's `run_id`. A missed
+  slot does not hand on, and it is not run; `jobs once --slot` runs it as the slot's next
+  attempt, and its dependents follow. The reasons:
+
+  | `end_reason` | When |
+  | --- | --- |
+  | `missed while down` | at start, each slot after the entry's newest row and up to now, for an entry without `catch_up` |
+  | `beyond_catch_up` | at start, each such slot older than the newest `catch_up` ones, which run |
+  | `interrupted, and a newer slot followed` | an attempt closed `stale` on a slot older than its chain's newest, which only the newest slot runs again; written as its next attempt |
+  | `after <entry>'s retry was lost: the process ended` | for each entry after one whose slot ended `failed` with attempts left and no attempt since, longer ago than its `backoff_s` plus 150 seconds |
+  | `previous run still running` | a scheduled fire the scheduler refused because the entry's chain was still running (`max_instances` 1) |
+  | `coalesced: the scheduler ran a later slot` | slots between the entry's newest row and a scheduled fire: the scheduler woke late, ran only the newest slot, and reported the older ones to nobody |
+  | `misfire: past the scheduler's grace` | a fire more than an hour late, which the scheduler does not run |
+
+  The scheduler reports a refused fire (`EVENT_JOB_MAX_INSTANCES`) and a misfire
+  (`EVENT_JOB_MISSED`) with the slot each one names; a coalesced slot it reports to no listener, so
+  the worker finds it as a gap before each fire. When the last attempt failed with no attempts
+  left and the worker died before it recorded the dependents, they get the `skipped` rows the
+  hand-on writes (`after <entry> ended failed`). Every missed slot gets its row, however many:
+  10,000 missed slots of two entries took 0.65 s at start on the test database. Write a data job
+  so that its next slot makes up a lost one (load what is missing since the last success, not
+  only the slot's own window), and so that running it twice does no harm.
 - **A signal does not stop a running job.** After SIGTERM the row says `stale`, but a job
   function already running is not interrupted: it keeps writing until it returns, and `jobs run`
   exits only after it has, or when the process is killed (for example by `docker stop`'s SIGKILL
@@ -621,8 +641,8 @@ data_jobs:
   start checks above, or an entry the schedule does not name), and 143 after SIGTERM. Unlike in
   `jobs run`, a signal does stop the job: it runs in the command's own thread, and its row is
   closed `stale`.
-- **Missed slots.** By default a slot missed while the worker was down is only reported
-  (`pipeline_run.skipped`). Set `catch_up: N` (0 to 31) on an entry to run the newest `N` of
+- **Missed slots.** By default a slot missed while the worker was down gets a `missed` row and
+  is not run (above). Set `catch_up: N` (0 to 31) on an entry to run the newest `N` of
   them at start, oldest first, each as attempt 1 of its own slot with `trigger: catch_up`:
 
   ```yaml
@@ -635,8 +655,8 @@ data_jobs:
 
   A missed slot is one after the entry's newest row (any attempt, any status) and up to now.
   With no row yet, it counts from when the worker's state file first saw the entry, so a new
-  entry catches up nothing. Older missed slots are reported with reason `beyond_catch_up`,
-  the newest 31 of them. `catch_up` is refused under the server's `scheduled_jobs:`.
+  entry catches up nothing. Each older missed slot gets a `missed` row with reason
+  `beyond_catch_up`. `catch_up` is refused under the server's `scheduled_jobs:`.
 - **One job after another.** An entry with `after: <entry>` in place of `cron` runs for the same
   slot when that entry's slot ends `succeeded` or `skipped`, as attempt 1 with `trigger: after`
   and `after` set to the upstream attempt's natural id. A skipped upstream does not stop the

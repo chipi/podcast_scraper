@@ -271,6 +271,7 @@ SCHEDULER_STATE_RELPATH = ".viewer/scheduler_state.json"
 _SLOT_SCAN_LIMIT = 20000
 _SKIP_NOT_RUNNING = "scheduler_not_running_at_slot"
 _SKIP_MISFIRE = "misfire"
+_SKIP_STILL_RUNNING = "previous run still running"
 
 
 def _iso_utc(dt: datetime) -> str:
@@ -299,18 +300,24 @@ def _last_slot_between(trigger: Any, start: datetime, now: datetime) -> Optional
     return last
 
 
-def _emit_skipped(job: str, kind: str, slot: datetime, reason: str) -> None:
+def _emit_skipped(
+    job: str, kind: str, slot: datetime, reason: str, *, run_id: Optional[str] = None
+) -> None:
+    """One ``pipeline_run.skipped`` event; the jobs worker adds the ``run_id`` of the slot's
+    ``missed`` row."""
     try:
         from podcast_scraper.obs.events import emit_event
 
-        emit_event(
-            "pipeline_run.skipped",
-            job=job,
-            kind=kind,
-            slot_at=_iso_utc(slot),
-            reason=reason,
-            detected_at=_iso_utc(datetime.now(timezone.utc)),
-        )
+        fields: dict[str, Any] = {
+            "job": job,
+            "kind": kind,
+            "slot_at": _iso_utc(slot),
+            "reason": reason,
+            "detected_at": _iso_utc(datetime.now(timezone.utc)),
+        }
+        if run_id is not None:
+            fields["run_id"] = run_id
+        emit_event("pipeline_run.skipped", **fields)
     except Exception:  # noqa: BLE001 - telemetry must never break the scheduler
         logger.debug("scheduler: pipeline_run.skipped emit failed", exc_info=True)
 
@@ -336,6 +343,7 @@ class SchedulerService:
         *,
         load_jobs: Callable[[Path], list[ScheduledJobConfig]] = load_scheduled_jobs,
         state_relpath: str = SCHEDULER_STATE_RELPATH,
+        on_missed: Optional[Callable[[str, datetime, str], None]] = None,
     ) -> None:
         """``spawn`` is called as ``spawn(name, corpus_root, operator_yaml, kind)``.
 
@@ -345,13 +353,17 @@ class SchedulerService:
         Raising lets the scheduler increment the failure counter.
 
         The jobs worker passes its own schedule's loader and state file, so it never reads the
-        server's schedule or reports the server's missed slots.
+        server's schedule or reports the server's missed slots. It also passes ``on_missed``,
+        called as ``on_missed(name, slot, reason)`` for a slot the scheduler did not run: past
+        its grace (in place of this service's event), or refused while the job's previous run
+        still ran, which only the worker hears of.
         """
         self._corpus_root = corpus_root
         self._operator_yaml = operator_yaml
         self._spawn = spawn
         self._load_jobs = load_jobs
         self._state_relpath = state_relpath
+        self._on_missed = on_missed
         self._scheduler: Any | None = None
         self._jobs: list[ScheduledJobConfig] = []
         self._state_lock = threading.Lock()
@@ -426,9 +438,11 @@ class SchedulerService:
         except Exception:  # noqa: BLE001 - missed-slot telemetry never blocks the nightly
             logger.debug("scheduler: missed-slot report failed", exc_info=True)
         try:
-            from apscheduler.events import EVENT_JOB_MISSED
+            from apscheduler.events import EVENT_JOB_MAX_INSTANCES, EVENT_JOB_MISSED
 
             sch.add_listener(self._on_job_missed, EVENT_JOB_MISSED)
+            if self._on_missed is not None:
+                sch.add_listener(self._on_job_refused, EVENT_JOB_MAX_INSTANCES)
         except ImportError:  # pragma: no cover - apscheduler imported above
             pass
         sch.start()
@@ -609,9 +623,24 @@ class SchedulerService:
                 entry["last_reported_slot"] = _iso_utc(slot)
                 self._reported[name] = entry["last_reported_slot"]
                 self._save_state(state)
-            _emit_skipped(name, self._kind_for(name), slot, _SKIP_MISFIRE)
+            if self._on_missed is not None:
+                self._on_missed(name, slot, _SKIP_MISFIRE)
+            else:
+                _emit_skipped(name, self._kind_for(name), slot, _SKIP_MISFIRE)
         except Exception:  # noqa: BLE001 - listener must not raise into APScheduler
             logger.debug("scheduler: misfire listener failed", exc_info=True)
+
+    def _on_job_refused(self, event: Any) -> None:
+        """APScheduler ``EVENT_JOB_MAX_INSTANCES`` listener: a fire refused because the job's
+        previous run still runs (``max_instances=1``). The event names the run times left after
+        coalescing, so each refused slot reaches ``on_missed``."""
+        if self._on_missed is None:
+            return
+        for slot in getattr(event, "scheduled_run_times", None) or ():
+            try:
+                self._on_missed(str(event.job_id), slot, _SKIP_STILL_RUNNING)
+            except Exception:  # noqa: BLE001 - listener must not raise into APScheduler
+                logger.exception("scheduler: refused-fire listener failed for %s", event.job_id)
 
     def _kind_for(self, name: str) -> str:
         """The configured job kind (``pipeline`` | ``enrichment``) for a schedule."""

@@ -124,6 +124,8 @@ def _kg_nodes_from_rows(root: Path, item_ids: List[str]) -> Dict[str, List[Dict[
     wanted = {ids[i]: i for i in item_ids if i in ids}
     with read_connection(corpus_ro_engine()) as conn:
         nodes = kg_nodes_from_rows(conn, sorted(wanted), _KG_KINDS)
+        # A byline names an entity that exists, so it is listed even when the item's KG has no
+        # node for it; kg_bylines_have_nodes reports that row (row 62).
         authors = kg_authors_from_rows(conn, sorted(wanted))
     return {
         item_id: kg_nodes(_listed(nodes.get(row_id, []), authors.get(row_id, [])))

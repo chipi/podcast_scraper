@@ -37,6 +37,16 @@ Not covered by this page: changes to modules an extension imports beyond the two
 
 Dates are the commit dates on `main`.
 
+### 2026-12-30
+
+- A job attempt row can now have the status `missed`: a slot the schedule should have run and no
+  worker did, with its reason in `end_reason` and `trigger: missed`. It needs corpus revision
+  `corpus_0049_job_missed`. Your job is never called for a missed slot. If you read job rows
+  (`jobs list --json`, or `ingestion_runs` where `job_kind` is set), expect the new status. An
+  entry without `catch_up` now gets one row per slot missed while the worker was down, where it
+  got one event before. See
+  [the data jobs worker](SERVER_GUIDE.md#data-jobs-worker-rfc-141-7).
+
 ### 2026-12-29
 
 - **A catalogued item's text can be read in Studio.** One new field on `ContentType`:
