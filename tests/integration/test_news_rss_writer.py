@@ -23,6 +23,12 @@ from podcast_scraper.news import document, fetch
 from podcast_scraper.publishers import Publisher, Registry
 from podcast_scraper.rss import downloader
 from tests._database import empty_kernel_tables
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F401
+    over_rows,
+    over_served_rows,
+)
 
 pytestmark = [pytest.mark.integration, pytest.mark.critical_path]
 
@@ -292,6 +298,7 @@ def test_a_second_run_lists_nothing_new(
     assert len(_docs(corpus)) == len(fixtures.ITEMS)
 
 
+@pytest.mark.usefixtures("over_served_rows")
 def test_an_article_two_feeds_carry_or_one_feed_lists_twice_is_written_once(
     tmp_path: Path, net: FakeNet, no_podcast_stages: None, registry: Registry
 ) -> None:
@@ -332,6 +339,7 @@ def test_an_article_two_feeds_carry_or_one_feed_lists_twice_is_written_once(
     } == {first_source}
 
 
+@pytest.mark.usefixtures("over_served_rows")
 def test_an_article_a_second_transport_lists_gains_that_transports_id(
     tmp_path: Path, net: FakeNet, no_podcast_stages: None, registry: Registry
 ) -> None:
