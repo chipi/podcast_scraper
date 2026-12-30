@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Tuple
+from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Set, Tuple
 from urllib.parse import urlsplit
 
 from podcast_scraper.languages import UNUSABLE_FIELD
@@ -224,15 +224,29 @@ def current_copies(corpus_root: Path) -> Dict[str, NewsItemFile]:
     runs is one item (the contract). The newest copy by ``fetched_at`` decides, then the run path
     (run directories sort by time); on a tie a copy that may not be shown wins. So a newer run that
     withholds an item withdraws every older copy, and one that restores it brings it back."""
+    return _copies(corpus_root)[0]
+
+
+def superseded_copies(corpus_root: Path) -> Set[str]:
+    """The corpus-relative paths of the copies another copy of the same item decides
+    (:func:`current_copies`). A copy the rule never compares (no ``item_id``, not ``.json``) is
+    not among them."""
+    deciding, compared = _copies(corpus_root)
+    return compared - {f.relative_path for f in deciding.values()}
+
+
+def _copies(corpus_root: Path) -> Tuple[Dict[str, NewsItemFile], Set[str]]:
     best: Dict[str, Any] = {}
+    compared: Set[str] = set()
     for f in iter_news_metadata(corpus_root):
         item_id = _str(f.doc.get(F_ITEM_ID))
         if not item_id:
             continue
+        compared.add(f.relative_path)
         key = (_str(f.doc.get(F_FETCHED_AT)) or "", not is_shown(f.doc), f.relative_path)
         if item_id not in best or key > best[item_id][0]:
             best[item_id] = (key, f)
-    return {item_id: f for item_id, (_key, f) in best.items()}
+    return {item_id: f for item_id, (_key, f) in best.items()}, compared
 
 
 def _newest_first(

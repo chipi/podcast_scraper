@@ -13,7 +13,7 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.db.importers.corpus_items import import_corpus
 from podcast_scraper.db.schema import content_items, documents, sources
 from podcast_scraper.publishers import Registry
-from tests.unit.podcast_scraper.db.test_corpus_rows import _episode
+from tests.unit.podcast_scraper.db.test_corpus_rows import _episode, _news
 from tests.unit.podcast_scraper.db.test_db_corpus import conn, url  # noqa: F401
 
 _REGISTRY = Registry(publishers=())
@@ -805,4 +805,60 @@ def test_an_import_sets_each_sources_publisher_after_its_kg(
     conn.rollback()
     import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
     assert conn.execute(text("SELECT publisher_id FROM corpus.sources")).scalars().all() == [None]
+    conn.rollback()
+
+
+def _write_news(root: Path, run: str, doc: dict[str, Any], suffix: str = ".json") -> str:
+    meta = root / "sources" / "news_article" / "source_0001" / run / "metadata"
+    meta.mkdir(parents=True, exist_ok=True)
+    path = meta / f"0001.metadata{suffix}"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    return path.relative_to(root).as_posix()
+
+
+def test_a_news_items_superseded_copy_is_skipped_and_its_deciding_copy_imported(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    _write_news(tmp_path, "run_20261101-000000", _news(title="Old", fetched_at="2026-11-01"))
+    _write_news(tmp_path, "run_20261102-000000", _news(title="New", fetched_at="2026-11-02"))
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
+    assert (report.items, report.refused) == (1, [])
+    assert conn.execute(select(content_items.c.title)).scalar_one() == "New"
+    conn.rollback()
+
+
+@pytest.mark.parametrize(
+    ("changed", "reason"),
+    [
+        ({"item_id": None}, "the metadata names no item id"),
+        ({"item_id": "  "}, "the metadata names no item id"),
+        ({"item_id": None, "source_id": None}, "no source key"),
+    ],
+)
+def test_a_news_copy_with_no_item_id_is_refused_not_skipped(
+    conn: Connection, tmp_path: Path, changed: dict[str, Any], reason: str  # noqa: F811
+) -> None:
+    """No copy decides an item with no ``item_id`` (``news_items.current_copies``), so none
+    supersedes it: the importer refuses it as it refuses any metadata it cannot key."""
+    doc = _news()
+    for field, value in changed.items():
+        if value is None:
+            del doc[field]
+        else:
+            doc[field] = value
+    relpath = _write_news(tmp_path, "run_20261101-000000", doc)
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
+    assert report.items == 0
+    assert [(path, reason in why) for path, why in report.refused] == [(relpath, True)]
+    conn.rollback()
+
+
+def test_a_news_copy_no_deciding_rule_reads_is_imported_as_any_other(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """``current_copies`` reads ``.json`` copies only, so it never decides against a YAML one:
+    a news item written only as YAML is imported, not skipped."""
+    _write_news(tmp_path, "run_20261101-000000", _news(), suffix=".yaml")
+    report = import_corpus(conn, tmp_path, registry=_REGISTRY, unlisted="review")
+    assert (report.items, report.refused) == (1, [])
     conn.rollback()

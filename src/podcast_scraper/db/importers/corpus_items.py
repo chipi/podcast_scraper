@@ -88,7 +88,7 @@ from podcast_scraper.db.importers.podcast_modules import (
 )
 from podcast_scraper.db.schema import content_items, sources
 from podcast_scraper.languages import episode_language
-from podcast_scraper.news_items import current_copies
+from podcast_scraper.news_items import superseded_copies
 from podcast_scraper.publishers import load_registry, Registry
 from podcast_scraper.search.corpus_scope import discover_metadata_files
 from podcast_scraper.translation.english import show_translation
@@ -214,8 +214,9 @@ def _members(root: Path) -> tuple[list[_Member], list[tuple[str, str]]]:
     refused: list[tuple[str, str]] = []
     # A news item's copy that decides it (the newest fetch, which may withhold it), not the first
     # by path: a superseded copy is not a row (corpus_rows), and written second it would be refused
-    # as the same item with other columns.
-    deciding = {copy.relative_path for copy in current_copies(root).values()}
+    # as the same item with other columns. Only a copy another copy decides is skipped: one with
+    # no item_id is refused, as any metadata that cannot be keyed is.
+    superseded = superseded_copies(root)
     for path in discover_metadata_files(root, include_sources=True, include_unserved=True):
         relpath = path.relative_to(root).as_posix()
         try:
@@ -226,7 +227,7 @@ def _members(root: Path) -> tuple[list[_Member], list[tuple[str, str]]]:
         if not isinstance(doc, dict):
             refused.append((relpath, "metadata is not an object"))
             continue
-        if is_news(doc) and relpath not in deciding:
+        if relpath in superseded:
             continue
         members.append(_Member(relpath, path, doc))
     members.sort(key=lambda m: m.relpath)
