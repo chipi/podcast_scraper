@@ -218,7 +218,7 @@ An answer key measures one finder on one kind of text. A definition is tested fi
 | Missed | links in the passages that the finder did not find |
 | False alarm | links found where the passage has none |
 
-**Pass marks, proposed.** They are fixed before a run and not moved after it.
+**Pass marks** (operator, 2026-12-30). They are fixed before a run and not moved after it.
 
 | Mark | Words | Finder |
 | --- | --- | --- |
@@ -262,10 +262,9 @@ word search answers the pack's question as well.
 
 ## Open questions
 
-1. **The pass marks** in section 6 are proposals for the operator.
-2. **Is one supported sentence enough** to show a link, or do some links need two? Shared with RFC-148.
-3. **Which second model family** labels, where it runs and what it costs.
-4. **Specialists:** who checks a pack in health or energy?
+1. **Is one supported sentence enough** to show a link, or do some links need two? Shared with RFC-148.
+2. **Which second model family** labels, where it runs and what it costs.
+3. **Specialists:** who checks a pack in health or energy?
 
 ## Not covered
 
