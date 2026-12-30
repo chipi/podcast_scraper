@@ -197,6 +197,40 @@ sources:
       show: "yes"
       commercial: "yes"
     about: Some 40 known attacks, each with the techniques it used, in the words of analysts.
+  - name: malpedia
+    reader: malpedia
+    provider: malpedia
+    dataset_id: library
+    title: Malpedia, malware and the reports on it
+    url: https://malpedia.caad.fkie.fraunhofer.de/api/get
+    landing_url: https://malpedia.caad.fkie.fraunhofer.de/library
+    licence: CC BY-NC-SA 3.0
+    licence_url: https://creativecommons.org/licenses/by-nc-sa/3.0/
+    credit: Malpedia, by Fraunhofer FKIE and its contributors.
+    terms:
+      url: https://malpedia.caad.fkie.fraunhofer.de/usage/tos
+      says: "The whole content of the website is released under Creative Common's CC BY-NC-SA 3.0 license."
+      checked_on: 2026-12-30
+      show: "yes"
+      commercial: "no"
+    about: Malware families, the groups that use them, and the reports on both. Not for commercial use.
+  - name: orkl
+    reader: orkl
+    provider: orkl
+    dataset_id: reports
+    title: ORKL, a library of threat reports
+    url: https://orkl.eu/api/v1/library/entries
+    landing_url: https://orkl.eu/
+    licence: Not stated where it was read
+    credit: ORKL, community cyber threat intelligence library.
+    terms:
+      url: https://orkl.eu/llms.txt
+      says: "Please do not crawl this frontend — use the API instead."
+      checked_on: 2026-12-30
+      show: "unclear"
+      commercial: "unclear"
+    keeps: true
+    about: The threat reports of the last year, by title, publisher and address. Never their files or texts.
   - name: fda-shortages
     reader: fda-shortages
     provider: fda

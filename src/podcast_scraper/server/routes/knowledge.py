@@ -62,9 +62,9 @@ def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any
         + [
             {
                 "name": SAME_NUMBER,
-                "label": "has the same number as",
-                "inverse_label": "has the same number as",
-                "definition": "Two datasets give both the same public number.",
+                "label": "has the same number or address as",
+                "inverse_label": "has the same number or address as",
+                "definition": "Two datasets give both one public number, or one web address.",
                 "is_not": "A statement of either dataset.",
                 "strikes": False,
             },

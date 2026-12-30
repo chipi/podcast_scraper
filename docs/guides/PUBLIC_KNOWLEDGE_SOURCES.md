@@ -30,6 +30,8 @@ words, and when somebody last read them.
 | `cisa-ics` | weaknesses in the equipment of plants, grids and hospitals, with how likely each is to be attacked (EPSS) | weaknesses |
 | `misp-actors` | 1,145 threat groups, with the many names each goes by | |
 | `attack-flow` | 40 known attacks, taken apart step by step | attacks |
+| `malpedia` | malware families, the groups that use them and the reports on both; **not for commercial use** | |
+| `orkl` | threat reports of the last year: title, publisher, day and address | |
 | `fda-shortages` | medicines that are short, with their makers and reasons | shortages |
 | `us-export-rules` | rules of the United States on what may be sold to whom, such as chips | trade rules |
 | `usgs-earthquakes` | earthquakes of magnitude 6 and more, or with damage expected | disasters |
@@ -135,6 +137,11 @@ Keys are named as `${VARIABLE}` and read from the environment. A file that holds
 | `misp-actors` | 1,145 groups; 75 meet ATT&CK by number and 94 links by its editors' word | 1,070 have no link: they are there to be found by name |
 | `attack-flow` | 40 attacks, 602 links to techniques; 55 more name a number that is not among the current ones | It names what was done and not what was struck, so it leads to nobody |
 
+| `malpedia` | 3,873 families, 15,740 reports, 26,774 links. All 1,145 of its groups have the id that `misp-actors` gives them, so they are one thing | 24 random links of 2026: one or two are tutorials that only name a malware. 554 families have the name of an ATT&CK malware or tool. 3,361 reports it ties to nothing are left out |
+| `orkl` | 1,019 reports of the last year, 193 links to groups; 14 without a title left out | Its own tags find a name anywhere in the text: "Earth Lusca" is on 303 of 1,027 reports, "Cron" on 48. So a report is on a group only when its title names it. In about 190 such links one is clearly wrong. The other reports are found by title and lead nowhere yet |
+
+560 reports are in both catalogues and are joined by their address.
+
 **FDA's shortages, the first one:** 1,112 packages made 70 shortages, 70 medicines and 88 makers with 350
 links; nothing was left out. One maker, Fresenius Kabi, is in 31 of the 70. The two events that somebody's words led to
 were both false, by the word "water", and are gone. None of 59 company reports names a medicine that is short, so it
@@ -151,5 +158,7 @@ stands alone until reports of hospitals or drug makers are read.
 | How long an event matters, and how long it is kept | disasters | done: `matters_days`, `keep_days` |
 | Two names of one thing ("computer chips", "semiconductors") | trade rules | done, as a hint: "has the same name as" |
 | A place, to say who is near | disasters | open: only countries |
+| One report in two catalogues | reports | done: a web address is a public number too |
+| What a report says, from its text | reports | open: only its title and address are read |
 | What an attack struck, from its text | attack flows, campaigns | open |
 | One event told by two sources (an earthquake of USGS and of GDACS) | disasters | open: it is there twice |
