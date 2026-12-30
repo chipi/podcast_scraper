@@ -3298,6 +3298,11 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
 
         return parse_jobs_argv(list(argv[1:]))
 
+    if argv and argv[0] == "facts":
+        from .facts_cli import parse_facts_argv
+
+        return parse_facts_argv(list(argv[1:]))
+
     if argv and argv[0] == "knowledge":
         from .knowledge_cli import parse_knowledge_argv
 
@@ -4442,6 +4447,7 @@ def _main(  # noqa: C901 - main function handles multiple command paths
             "db",
             "enrich",
             "enrich-edges",
+            "facts",
             "identity-ledger",
             "index-two-tier",
             "gi",
@@ -4576,6 +4582,11 @@ def _main(  # noqa: C901 - main function handles multiple command paths
         from .jobs_worker import run_jobs_cli
 
         return run_jobs_cli(args, log)
+
+    if hasattr(args, "command") and args.command == "facts":
+        from .facts_cli import run_facts_cli
+
+        return run_facts_cli(args, log)
 
     if hasattr(args, "command") and args.command == "knowledge":
         from .knowledge_cli import run_knowledge_cli

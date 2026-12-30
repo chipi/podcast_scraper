@@ -1,4 +1,4 @@
-"""The words of the method ``speech-1`` (RFC-149, RFC-150 §1), as they were measured.
+"""The words that a method asks with (RFC-149, RFC-150 §1), as they were measured.
 
 A change here is a new method version, which has to pass its gate again. The checker's rules are
 the finder's own, so the two never judge by different ones.
@@ -6,8 +6,6 @@ the finder's own, so the two never judge by different ones.
 
 # flake8: noqa: E501
 from __future__ import annotations
-
-METHOD = "speech-1"
 
 _BEFORE_RULES = """\
 You read passages cut from podcast transcripts: people talking, sometimes with errors of transcription. Find every place
@@ -64,4 +62,9 @@ Claim: "%s" uses, relies on or needs "%s" (or trouble with the second hurts the 
 The words it rests on: "%s"
 Passage (%s):
 %s
+"""
+
+#: Goes before the answer's form for a finder that is told to take its time.
+CAREFUL = """
+Go through every sentence of every passage before you answer. Ask of each: does it say that one thing uses, relies on or needs another, or was hurt by trouble with it? Then hold each find against the rules above and drop the weak ones.
 """

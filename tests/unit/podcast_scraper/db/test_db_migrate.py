@@ -621,6 +621,7 @@ def test_a_held_table_lock_times_the_upgrade_out_and_it_retries_until_released(
             "corpus_0046_identifier_claims",
             "corpus_0047_identity_decisions",
             "corpus_0048_reference_knowledge",
+            "corpus_0049_item_facts",
         ]
         assert any("lock_timeout" in r.getMessage() for r in caplog.records), caplog.text
     finally:

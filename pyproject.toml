@@ -386,6 +386,7 @@ podcast_scraper = [
     # reached the provider and spent money instead of being rejected before the request. The
     # per-file list is what let that happen quietly, so it is a glob now.
     "data/*.yaml",
+    "facts/*.yaml",
     "enrichment/_schema/*.json",
     # Shipped gate metrics — admission read-path; deploy-independent (always in site-packages).
     # write_gate_metrics() still writes fresh runs to data/eval (the recording path is separate).

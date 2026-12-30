@@ -197,6 +197,7 @@ These differ from one another; do not assume a single rule.
 | --- | ------ | ---------------- |
 | Dashboard | `main-tab-dashboard` | `!auth.enabled \|\| auth.isAdmin` — **:925** (so it also renders in open mode) |
 | Ops | `main-tab-ops` | `!auth.enabled \|\| auth.isAdmin` — **:932** |
+| Facts | `main-tab-facts` | `!auth.enabled \|\| auth.isAdmin`, as Ops |
 | Admin | `main-tab-admin` | `auth.isAdmin` **only** — **:946**. Hidden even when auth is disabled. |
 | User menu | — | `auth.enabled` — :1020 |
 
@@ -762,6 +763,7 @@ Rows that sat in **Coverage gaps** below until the UXS audit pass covered them:
 | **Scheduled jobs — invalid cron badge** (`scheduled-jobs-invalid-cron`, next-run cell, cron title preview) | `scheduled-jobs-mocks.spec.ts` |
 | **Graph node rail details** (`node-detail-topic-aliases`, `node-detail-topic-explore-filter`, `node-detail-person-entity-role`, `node-detail-rail-tab-neighbourhood`, `node-detail-rail-neighbourhood-unavailable`) | `graph-expansion-mocks.spec.ts` — "Graph node rail rows" (fixture-driven). `node-detail-kind-row` renders only un-embedded and every mount is the rail: asserted absent. |
 | **Search FR1.5 — lifted topic link** (`search-result-lifted-topic-link`) | a downstream build's (E04 step 8b); `search-fr1.spec.ts` asserts it is absent |
+| **Facts tab** (`facts-view`, `facts-state-*`, `facts-search`, `facts-count`, `facts-more`, `facts-empty`, `facts-error`, `fact-{id}`, `fact-quote-*`, `fact-right-*`, `fact-wrong-*`, `fact-undo-*`, `fact-said-*`) | no e2e yet: `FactsView.test.ts` (mocked API) and `tests/integration/server/test_facts_routes.py` (rows to routes) |
 | **Ops tab** (`ops-view`, `ops-source-*`, `ops-status-*`, `llm-gateway-*`, `llm-key-*`, `resilience-*`, `usage-*`) | `ops-and-admin.spec.ts` (mocked: the e2e API's Ops data is live production telemetry) — source order and buckets, summary lines, gateway spend and the 90% burn, not-configured, breakers + Reset, usage group-by, "unknown, not zero". Spec: [UXS-018](../../../docs/uxs/UXS-018-operator-ops-and-admin.md) |
 | **Admin — user management** (`users-admin`, `new-user-email`, `create-user-button`, `user-row-*`, `role-select-*`, `active-toggle-*`, `delete-user-*`, `users-admin-error`) | `ops-and-admin.spec.ts` (live API) — self-lockout, create, role change, deactivate/reactivate, failed change, delete with confirm (dismiss and accept); each read back off the server |
 | **Admin — discovery ranking** (`ranking-config-*`, `ranking-signal-*`, `ranking-enabled-*`, `ranking-weight-*`, `ranking-param-*`) | `ops-and-admin.spec.ts` (live API, restored after) — toggle, weight and numeric param saved; Saved cleared by an edit |

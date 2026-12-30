@@ -118,6 +118,7 @@ from podcast_scraper.db.schema import (
     insights,
     item_entities,
     item_nodes,
+    item_readings,
     item_sidecars,
     person_roles,
     podcast_ad_maps,
@@ -801,8 +802,15 @@ def artifact_paths(metadata_path: Path) -> tuple[Optional[Path], Optional[Path]]
 
 
 #: Every table holding rows cut from a document's body or read from the files beside it (its
-#: word timings and ad map), by ``(item_id, document_id)``.
-_CUT_FROM_BODY = (search_chunks, evidence, segments, podcast_word_timings, podcast_ad_maps)
+#: word timings and ad map), by ``(item_id, document_id)``. A reading's facts go with it.
+_CUT_FROM_BODY = (
+    search_chunks,
+    evidence,
+    item_readings,
+    segments,
+    podcast_word_timings,
+    podcast_ad_maps,
+)
 
 
 def keeps_versions(conn: Connection, item_id: int) -> bool:

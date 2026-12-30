@@ -14,6 +14,7 @@ import DigestView from './components/digest/DigestView.vue'
 import GraphTabPanel from './components/graph/GraphTabPanel.vue'
 import LibraryTab from './components/library/LibraryTab.vue'
 import SearchTab from './components/search/SearchTab.vue'
+import FactsView from './components/facts/FactsView.vue'
 import OpsView from './components/ops/OpsView.vue'
 import UsersAdminView from './components/admin/UsersAdminView.vue'
 import ReleaseAdminView from './components/admin/ReleaseAdminView.vue'
@@ -114,7 +115,9 @@ const graphExpansion = useGraphExpansionStore()
 const graphHandoff = useGraphHandoffStore()
 const graphNav = useGraphNavigationStore()
 
-const mainTab = ref<'digest' | 'library' | 'search' | 'graph' | 'dashboard' | 'ops' | 'admin'>(
+const mainTab = ref<
+  'digest' | 'library' | 'search' | 'graph' | 'facts' | 'dashboard' | 'ops' | 'admin'
+>(
   'digest',
 )
 const commandPaletteRef = ref<{ open: () => void; close: () => void } | null>(null)
@@ -988,6 +991,20 @@ watch(
               Graph
             </button>
             <button
+              v-if="!auth.enabled || auth.isAdmin"
+              type="button"
+              class="rounded px-3 py-1"
+              :class="
+                mainTab === 'facts'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-elevated-foreground hover:bg-overlay'
+              "
+              data-testid="main-tab-facts"
+              @click="mainTab = 'facts'"
+            >
+              Facts
+            </button>
+            <button
               type="button"
               class="rounded px-3 py-1"
               :class="
@@ -1183,6 +1200,12 @@ watch(
               @open-library="mainTab = 'library'"
               @open-digest="mainTab = 'digest'"
             />
+          </div>
+          <div
+            v-if="mainTab === 'facts' && (!auth.enabled || auth.isAdmin)"
+            class="h-full min-h-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto p-3"
+          >
+            <FactsView />
           </div>
           <div
             v-if="mainTab === 'ops' && (!auth.enabled || auth.isAdmin)"

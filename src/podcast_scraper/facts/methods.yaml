@@ -1,0 +1,24 @@
+# The methods that read facts from texts (RFC-150). To try another model, copy a row under a new
+# name: a method's name is stored with every fact it finds, so a changed method needs a new one.
+# Prices are dollars a million tokens. Endpoints: PODCAST_FACTS_<NAME>_URL and _KEY.
+methods:
+  speech-2:
+    careful: true
+    finder:
+      endpoint: claude
+      model: claude-eval-haiku
+      outside: true
+      usd_in: 0.1
+      usd_out: 0.5
+      workers: 8
+      options: {reasoning_effort: xhigh}
+    checker:
+      endpoint: claude
+      model: claude-eval-sonnet
+      outside: true
+      usd_in: 2.0
+      usd_out: 10.0
+      max_tokens: 4000
+      workers: 8
+      options: {reasoning_effort: high}
+    measured: "88 of 99 kept facts right, on ten episodes used before (2026-12-30)"

@@ -68,6 +68,9 @@ TABLES = {
     "reference_identifiers",
     "links",
     "link_releases",
+    "item_readings",
+    "item_facts",
+    "fact_decisions",
     "search_chunks",
     "embeddings",
     "corpus_revision",
@@ -118,6 +121,9 @@ TABLES = {
 }
 
 INDEXES = {
+    "fact_decisions_item_idx",
+    "fact_decisions_standing_idx",
+    "item_facts_document_idx",
     "dataset_releases_current_idx",
     "dataset_show_changes_dataset_idx",
     "entities_kind_idx",
@@ -2285,7 +2291,7 @@ def test_the_decided_names_map_is_written_with_the_partial_index_predicate(
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0048_reference_knowledge"]
+    assert scripts.get_heads() == ["corpus_0049_item_facts"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -2335,8 +2341,9 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0046_identifier_claims",
         "corpus_0047_identity_decisions",
         "corpus_0048_reference_knowledge",
+        "corpus_0049_item_facts",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0048_reference_knowledge"
+    assert migrate.head_revision("corpus") == "corpus_0049_item_facts"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2996,9 +3003,11 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0046_identifier_claims",
             "corpus_0047_identity_decisions",
             "corpus_0048_reference_knowledge",
+            "corpus_0049_item_facts",
         ]
-        rows = migrate.history_rows(url, "corpus", limit=48)
+        rows = migrate.history_rows(url, "corpus", limit=49)
         assert [r["revision"] for r in rows] == [
+            "corpus_0049_item_facts",
             "corpus_0048_reference_knowledge",
             "corpus_0047_identity_decisions",
             "corpus_0046_identifier_claims",
@@ -3109,7 +3118,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 48]
+        assert sorted(len(r) for r in results) == [0, 49]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()

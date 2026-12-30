@@ -59,6 +59,8 @@ _OPERATOR_BASES = (
     # The discovery ranking config (batch 3): Studio's Admin panel writes it on the control
     # plane, the only plane that mounts it (with the feeds API).
     "/api/ranking-config",
+    # Facts read from texts and a person's word on them (RFC-150): an admin's, reads included.
+    "/api/facts",
 )
 
 

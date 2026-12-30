@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Iterator, Optional, Sequence
 
@@ -137,10 +139,11 @@ def _json(text: str, opening: str, closing: str) -> Any:
     return json.loads(text[text.index(opening) : text.rindex(closing) + 1])
 
 
-def find_prompt(passages: Sequence[Passage], show: str) -> str:
+def find_prompt(passages: Sequence[Passage], show: str, *, careful: bool = False) -> str:
     """The finder's request for some passages."""
     body = "\n\n".join(f"[{p.id}] ({show})\n{p.text}" for p in passages)
-    return f"{prompts.GUIDE}\nPassages:\n\n{body}\n{prompts.ANSWER}"
+    note = prompts.CAREFUL if careful else ""
+    return f"{prompts.GUIDE}\nPassages:\n\n{body}\n{note}{prompts.ANSWER}"
 
 
 def check_prompt(fact: Fact, passage: Passage, show: str) -> str:
@@ -148,8 +151,10 @@ def check_prompt(fact: Fact, passage: Passage, show: str) -> str:
     return prompts.CHECK + prompts.CLAIM % (fact.a, fact.b, fact.quote, show, passage.text)
 
 
-def _found(ask: Ask, passages: Sequence[Passage], show: str) -> dict[str, list[Any]]:
-    prompt = find_prompt(passages, show)
+def _found(
+    ask: Ask, passages: Sequence[Passage], show: str, careful: bool = False
+) -> dict[str, list[Any]]:
+    prompt = find_prompt(passages, show, careful=careful)
     why = ""
     for _ in range(2):
         try:
@@ -165,14 +170,23 @@ def _found(ask: Ask, passages: Sequence[Passage], show: str) -> dict[str, list[A
     raise UnreadableAnswer(why)
 
 
-def find(body: str, show: str, ask: Ask, *, per_request: int = 25) -> Reading:
+def find(
+    body: str,
+    show: str,
+    ask: Ask,
+    *,
+    per_request: int = 5,
+    careful: bool = False,
+    workers: int = 1,
+) -> Reading:
     """The facts a finder names whose quote stands in its passage, none checked yet."""
     reading = Reading()
     passages = cut(body)
     reading.counts["passages"] = len(passages)
-    for i in range(0, len(passages), per_request):
-        batch = passages[i : i + per_request]
-        got = _found(ask, batch, show)
+    batches = [passages[i : i + per_request] for i in range(0, len(passages), per_request)]
+    with ThreadPoolExecutor(max(workers, 1)) as pool:
+        answers = list(pool.map(lambda b: _found(ask, b, show, careful), batches))
+    for batch, got in zip(batches, answers):
         for p in batch:
             for raw in got[p.id]:
                 reading.counts["found"] += 1
@@ -191,32 +205,38 @@ def find(body: str, show: str, ask: Ask, *, per_request: int = 25) -> Reading:
     return reading
 
 
-def check(reading: Reading, body: str, show: str, ask: Ask) -> Reading:
+def _checked(fact: Fact, passage: Passage, show: str, ask: Ask) -> Fact:
+    prompt = check_prompt(fact, passage, show)
+    for _ in range(2):
+        try:
+            answer = _json(ask(prompt).text, "{", "}")
+            verdict = answer["verdict"]
+        except (ValueError, KeyError, TypeError):
+            continue
+        if verdict in ("right", "wrong"):
+            return replace(fact, verdict=verdict, why=str(answer.get("why", "")))
+    raise UnreadableAnswer(f"no verdict on a fact of {fact.passage}")
+
+
+def check(reading: Reading, body: str, show: str, ask: Ask, *, workers: int = 1) -> Reading:
     """The same reading with the checker's verdict on every fact. One without an answer ends the
     whole reading: an unchecked fact is not a fact."""
     passages = {p.id: p for p in cut(body)}
     done = Reading(counts=Counter(reading.counts))
-    for fact in reading.facts:
-        prompt = check_prompt(fact, passages[fact.passage], show)
-        for _ in range(2):
-            try:
-                answer = _json(ask(prompt).text, "{", "}")
-                verdict = answer["verdict"]
-            except (ValueError, KeyError, TypeError):
-                continue
-            if verdict in ("right", "wrong"):
-                break
-        else:
-            raise UnreadableAnswer(f"no verdict on a fact of {fact.passage}")
-        done.facts.append(replace(fact, verdict=verdict, why=str(answer.get("why", ""))))
-        done.counts[f"checked: {verdict}"] += 1
+    with ThreadPoolExecutor(max(workers, 1)) as pool:
+        done.facts = list(
+            pool.map(lambda f: _checked(f, passages[f.passage], show, ask), reading.facts)
+        )
+    for fact in done.facts:
+        done.counts[f"checked: {fact.verdict}"] += 1
     return done
 
 
 @dataclass
 class Meter:
     """Wraps a model with a price and a limit. A request is refused before it is sent when its
-    longest possible answer could pass the limit; the money counted is the provider's tokens."""
+    longest possible answer, with those still under way, could pass the limit; the money counted
+    is the provider's tokens. A request that fails without an answer is counted at its worst."""
 
     ask: Callable[[str, int], Reply]
     model: str
@@ -227,15 +247,26 @@ class Meter:
     spent_usd: float = 0.0
     tokens_in: int = 0
     tokens_out: int = 0
+    held_usd: float = 0.0
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     def __call__(self, prompt: str) -> Reply:
         worst = (len(prompt) / 2 * self.usd_in + self.max_tokens * self.usd_out) / 1e6
-        if self.spent_usd + worst > self.limit_usd:
-            raise BudgetReached(f"${self.spent_usd:.4f} of ${self.limit_usd:.2f} spent")
-        reply = self.ask(prompt, self.max_tokens)
-        self.tokens_in += reply.tokens_in
-        self.tokens_out += reply.tokens_out
-        self.spent_usd += (reply.tokens_in * self.usd_in + reply.tokens_out * self.usd_out) / 1e6
+        with self._lock:
+            if self.spent_usd + self.held_usd + worst > self.limit_usd:
+                raise BudgetReached(f"${self.spent_usd:.4f} of ${self.limit_usd:.2f} spent")
+            self.held_usd += worst
+        cost = worst
+        try:
+            reply = self.ask(prompt, self.max_tokens)
+            cost = (reply.tokens_in * self.usd_in + reply.tokens_out * self.usd_out) / 1e6
+        finally:
+            with self._lock:
+                self.held_usd -= worst
+                self.spent_usd += cost
+        with self._lock:
+            self.tokens_in += reply.tokens_in
+            self.tokens_out += reply.tokens_out
         if self.model not in reply.model:
             raise UnreadableAnswer(f"asked {self.model}, answered by {reply.model or 'no name'}")
         return reply
