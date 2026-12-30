@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any, Callable, Optional
 
-from sqlalchemy import and_, case, func, literal, or_, select, union_all
+from sqlalchemy import and_, case, func, literal, or_, Select, select, union_all
 from sqlalchemy.engine import Connection
 from sqlalchemy.sql import ColumnElement
 
@@ -98,58 +98,137 @@ def _like(q: str) -> str:
     return "%" + re.sub(r"([%_\\])", r"\\\1", " ".join(q.lower().split())) + "%"
 
 
+#: What a report is: a page about things. The things themselves come before it in a search.
+_REPORT = "security.report"
+#: How alike a name must be to a word that finds nothing, for a slip of the keys (``pg_trgm``).
+_ALIKE = 0.4
+
+
 def find(
     conn: Connection, q: str, *, kind: Optional[str] = None, limit: int = 20
 ) -> list[dict[str, Any]]:
-    """Things a shown dataset states whose name holds ``q``, whose alias is ``q`` or that go by the
-    number ``q``: numbers first, then exact names, then things that are not retired. It reads every
-    current name: no index serves a word inside one, and a dataset holds 100,000 things at most."""
-    text = " ".join(q.split())
+    """The things of shown datasets that ``q`` may mean, the surest first: by number, by name, by
+    another name, by a name that holds each of its words. With room left, things whose description,
+    publisher or other names hold the words; and with nothing found at all, names spelled much like
+    it. It reads every current name: no index serves a word inside one, and a dataset holds 100,000
+    things at most."""
+    text = " ".join(q.split()).lower()
     if not text:
         return []
-    t, d, e, n = reference_things, datasets, entities, reference_identifiers
-    of = fk_free(datasets).alias("holder")
-    numbered = (
-        select(n.c.entity_id)
-        .join(of, of.c.dataset_pk == n.c.dataset_pk)
-        .where(_shown(of), n.c.until_ordinal.is_(None), func.lower(n.c.value) == text.lower())
-    )
-    called = _called(lambda name: name == text.lower())
-    rank = case(
-        (t.c.entity_id.in_(numbered), 0),
-        (func.lower(t.c.label) == text.lower(), 1),
-        (called, 2),
-        else_=3,
-    )
+    most = min(limit, MAX_FOUND)
+    out: dict[str, dict[str, Any]] = {}
+    for look in (_by_name, _by_words, _by_likeness):
+        if look is _by_likeness and out:
+            break
+        matches, rank = look(text)
+        for row in conn.execute(_found(matches, rank, kind).limit(most * 3)):
+            found = out.setdefault(
+                row.natural_id,
+                {
+                    "id": row.natural_id,
+                    "kind": row.kind,
+                    "label": row.label,
+                    "number": (row.props or {}).get("number"),
+                    "retired": row.retired,
+                    "datasets": [],
+                    # Nothing holds the words: this is only spelled like them.
+                    "guess": look is _by_likeness,
+                },
+            )
+            if row.title not in found["datasets"]:
+                found["datasets"].append(row.title)
+        if len(out) >= most:
+            break
+    return list(out.values())[:most]
+
+
+def _found(matches: ColumnElement[bool], rank: Any, kind: Optional[str]) -> Select[Any]:
+    t, d, e = reference_things, datasets, entities
     statement = (
         select(e.c.natural_id, t.c.kind, t.c.label, t.c.retired, t.c.props, d.c.title)
         .select_from(
             t.join(d, d.c.dataset_pk == t.c.dataset_pk).join(e, e.c.entity_id == t.c.entity_id)
         )
-        .where(
-            _shown(d),
-            t.c.until_ordinal.is_(None),
-            or_(t.c.entity_id.in_(numbered), func.lower(t.c.label).like(_like(text)), called),
+        .where(_shown(d), t.c.until_ordinal.is_(None), matches)
+        # Of two reports the newer one, of two names the shorter.
+        .order_by(
+            t.c.retired,
+            rank,
+            case((t.c.kind == _REPORT, t.c.props["published"].astext), else_=None)
+            .desc()
+            .nulls_last(),
+            func.length(t.c.label),
+            t.c.label,
+            d.c.dataset_pk,
         )
-        .order_by(t.c.retired, rank, func.length(t.c.label), t.c.label, d.c.dataset_pk)
     )
-    if kind:
-        statement = statement.where(t.c.kind == kind)
-    out: dict[str, dict[str, Any]] = {}
-    for row in conn.execute(statement.limit(min(limit, MAX_FOUND) * 3)):
-        found = out.setdefault(
-            row.natural_id,
-            {
-                "id": row.natural_id,
-                "kind": row.kind,
-                "label": row.label,
-                "number": (row.props or {}).get("number"),
-                "retired": row.retired,
-                "datasets": [],
-            },
+    return statement.where(t.c.kind == kind) if kind else statement
+
+
+def _squeezed(name: Any) -> Any:
+    """A name in lower case without what people leave out or put in: "lock bit", "Lock-Bit"."""
+    return func.regexp_replace(func.lower(name), "[^[:alnum:]]", "", "g")
+
+
+def _names_in(text: str) -> list[str]:
+    """Each run of its words that is long enough to be a name of its own."""
+    words = text.split()[:12]
+    runs = {" ".join(words[a:b]) for a in range(len(words)) for b in range(a + 1, len(words) + 1)}
+    return sorted(r for r in runs if len(r) > 3)
+
+
+def _by_name(text: str) -> tuple[ColumnElement[bool], Any]:
+    t, n = reference_things, reference_identifiers
+    of = fk_free(datasets).alias("holder")
+    numbered = t.c.entity_id.in_(
+        select(n.c.entity_id)
+        .join(of, of.c.dataset_pk == n.c.dataset_pk)
+        .where(_shown(of), n.c.until_ordinal.is_(None), func.lower(n.c.value) == text)
+    )
+    label = func.lower(t.c.label)
+    bare = "".join(c for c in text if c.isalnum())
+    called = _called(
+        lambda name: or_(name == text, _squeezed(name) == bare) if bare else name == text
+    )
+    same = or_(label == text, _squeezed(t.c.label) == bare) if bare else label == text
+    words = and_(*(label.like(_like(w)) for w in text.split()))
+    a_report = t.c.kind == _REPORT
+    # "akira ransomware" is on Akira: a whole name that stands in what is asked.
+    within = and_(label.in_(_names_in(text)), ~a_report)
+    rank = case(
+        (numbered, 0),
+        (and_(label == text, ~a_report), 1),
+        (and_(or_(same, called), ~a_report), 2),
+        (and_(label.like(_like(text)), ~a_report), 3),
+        (within, 4),
+        (same, 5),
+        (label.like(_like(text)), 6),
+        else_=7,
+    )
+    return or_(numbered, same, called, words, within), rank
+
+
+def _by_words(text: str) -> tuple[ColumnElement[bool], Any]:
+    """Each word somewhere in what is said of the thing."""
+    t = reference_things
+    said = func.lower(
+        func.concat_ws(
+            " ",
+            t.c.label,
+            t.c.props["aliases"].astext,
+            t.c.props["publisher"].astext,
+            t.c.props["description"].astext,
         )
-        found["datasets"].append(row.title)
-    return list(out.values())[: min(limit, MAX_FOUND)]
+    )
+    in_name = [case((func.lower(t.c.label).like(_like(w)), 1), else_=0) for w in text.split()]
+    # The more of the words its name has, the more it is on them.
+    missing = literal(len(in_name)) - sum(in_name[1:], in_name[0])
+    return and_(*(said.like(_like(w)) for w in text.split())), missing
+
+
+def _by_likeness(text: str) -> tuple[ColumnElement[bool], Any]:
+    likeness = func.similarity(func.lower(reference_things.c.label), text)
+    return likeness >= _ALIKE, -likeness
 
 
 def _statements(conn: Connection, entity_ids: list[int]) -> dict[int, dict[str, Any]]:

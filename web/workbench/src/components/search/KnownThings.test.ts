@@ -63,6 +63,13 @@ describe('KnownThings', () => {
     expect(view.emitted('open-known')).toEqual([['object:t:Japan']])
   })
 
+  it('says so when it only guesses', async () => {
+    find.mockResolvedValueOnce({ things: [{ ...thing('Kimsuky'), guess: true }] })
+    const view = mount(KnownThings)
+    await type('kimsuki')
+    expect(view.get('h3').text()).toMatch(/Did you mean/)
+  })
+
   it('does not ask for a sentence or for two letters', async () => {
     mount(KnownThings)
     await type('ja')

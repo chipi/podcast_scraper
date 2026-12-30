@@ -48,6 +48,8 @@ export interface KnowledgeLeft {
 }
 
 export interface KnowledgeFound {
+  /** Nothing was found, and this is only spelled much like it. */
+  guess?: boolean
   id: string
   kind: string
   label: string

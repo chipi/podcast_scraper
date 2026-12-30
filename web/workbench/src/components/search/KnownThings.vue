@@ -31,7 +31,7 @@ watch(
     failed.value = ''
     const text = value.trim()
     // A sentence is a question to the corpus, not a name.
-    if (text.length < 3 || text.split(/\s+/).length > 6) {
+    if (text.length < 3 || text.split(/\s+/).length > 8) {
       found.value = []
       return
     }
@@ -62,7 +62,9 @@ async function open(id: string): Promise<void> {
     aria-label="Known things with this name"
     data-testid="known-things"
   >
-    <h3 class="mb-1 font-medium text-surface-foreground">Known things</h3>
+    <h3 class="mb-1 font-medium text-surface-foreground">
+      {{ found[0]?.guess ? 'Nothing known by that name. Did you mean' : 'Known things' }}
+    </h3>
     <ul class="flex flex-wrap gap-1.5">
       <li v-for="t in found" :key="t.id">
         <button

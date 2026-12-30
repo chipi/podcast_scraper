@@ -190,6 +190,46 @@ def test_things_of_two_datasets_with_one_name_are_joined_as_a_hint(conn: Connect
     assert joined("chips") == {("same_name", f"object:test:{k}") for k in ("semi", "twin")}
 
 
+def test_a_search_finds_what_a_person_types(conn: Connection) -> None:
+    def report(key: str, label: str, day: str) -> Any:
+        return _thing(key, label, "security.report", props={"published": day, "publisher": "Lab"})
+
+    akira = {"description": "Hits hospitals in Japan. 50% off_ers."}
+    _load(
+        conn,
+        _release(
+            [
+                _thing("akira", "Akira", "security.malware", props=akira),
+                _thing("bear", "APT28", "security.group", props={"aliases": ["Fancy Bear"]}),
+                _thing("lock", "LockBit", "security.malware"),
+                report("old", "Akira ransomware", "2024-01-01"),
+                report("new", "Inside Akira ransomware", "2026-01-01"),
+                report("newer", "Akira ransomware again", "2026-02-01"),
+                report("fancy", "Fancy Bear", "2020-01-01"),
+            ]
+        ),
+    )
+    assert knowledge.find(conn, "akira") == []
+    _show(conn)
+
+    def keys(q: str, **more: Any) -> list[str]:
+        return [f["id"].rsplit(":", 1)[1] for f in knowledge.find(conn, q, **more)]
+
+    # The thing before what is written about it, and of that the exact title, then the newest.
+    assert keys("akira ransomware") == ["akira", "old", "newer", "new"]
+    assert keys("fancy bear") == ["bear", "fancy"]
+    # Words in any order, and in what is said of a thing.
+    assert keys("ransomware inside") == ["new"]
+    assert keys("hospitals akira") == ["akira"]
+    assert keys("lab fancy") == ["fancy"]
+    # Spaces and marks left out or put in, and a slip of the keys.
+    assert keys("lock bit") == keys("Lock-Bit") == keys("lockbti") == ["lock"]
+    assert [knowledge.find(conn, q)[0]["guess"] for q in ("lock bit", "lockbti")] == [False, True]
+    # What a pattern would read as a sign is only itself.
+    assert keys("50% off_ers") == ["akira"] and keys("5_% off") == []
+    assert keys("--") == [] and keys("akira", kind="security.report", limit=1) == ["newer"]
+
+
 def test_a_link_reaches_a_thing_of_another_dataset_once_that_is_stored(conn: Connection) -> None:
     by_id = Link(key="k1", type="security.uses", from_key="a", to_key="id:object:test:far")
     by_number = Link(key="k2", type="security.uses", from_key="a", to_key="number:cve:CVE-1")
