@@ -443,6 +443,18 @@ def corpus_rows_settled() -> Iterator[None]:
         _SETTLED[0] -= 1
 
 
+def import_corpus(root: Path) -> None:
+    """Import ``root`` into the corpus rows as the harness does, and remember it as the root the
+    rows hold (``_LOADED``: its path, the stamp of its files and the token the import left). For a
+    harness that must put a corpus into the database itself: a read that names no root checks the
+    root remembered, so a corpus imported with the importer directly is imported over again by the
+    next such read, from the root an earlier test served. Empties the corpus tables first, like
+    every import of the harness; the jobs, leases and search queries stay."""
+    if not _IMPORT:
+        raise RuntimeError("import_corpus needs corpus_rows_patch active")
+    _IMPORT[0](Path(root))
+
+
 def publish_corpus(root: Path) -> None:
     """Put ``root``'s files into the corpus rows now: items, KG and GI, transcripts, enrichment
     envelopes (``enrichments/``, and an episode's beside its metadata), the groupings and the
@@ -451,11 +463,9 @@ def publish_corpus(root: Path) -> None:
     see them. The harness imports a root on any catalog read too; this is the read that names it,
     for a test whose request reads no catalog first (a corpus-scope envelope, the corpus documents,
     the artifact listing)."""
-    if not _IMPORT:
-        raise RuntimeError("publish_corpus needs corpus_rows_patch active")
     from podcast_scraper.server import catalog_cache
 
-    _IMPORT[0](Path(root))
+    import_corpus(root)
     # As the API's first read after a publish: it notes what the new token hides, which a stale_ok
     # cache needs to serve its earlier value while it rebuilds (``perf_cache.note_hidden``).
     catalog_cache.hidden_items()
