@@ -106,6 +106,19 @@ def test_a_report_is_listed_in_studio_and_its_text_is_not_shown() -> None:
     assert doc == {"content_type": "threat_report", "feed": {"title": "ORKL", "feed_id": "f"}}
 
 
+@pytest.mark.parametrize("link", ["https://lab.test/a", None])
+def test_a_stored_report_is_read_again_as_the_same_item(link: Optional[str]) -> None:
+    kind = ct.content_type(reports.NAME)
+    first = ct.SourceItem(item_id="h1", url=link, metadata={"title": "A report"})
+    written = ct.item_id(kind, first)
+    episode = {"title": "A report", "published_date": "2026-12-01T00:00:00Z", "guid": written}
+    assert kind.restore_item is not None
+    again = kind.restore_item({"episode": {**episode, "link": link}}, "the text")
+    assert ct.item_id(kind, again) == written
+    assert again.metadata == {"title": "A report", "published_at": "2026-12-01T00:00:00Z"}
+    assert (again.text, again.url) == ("the text", link)
+
+
 def test_one_library_fills_more_of_the_digest_than_one_show() -> None:
     def rows(feeds: int, each: int) -> Any:
         return [

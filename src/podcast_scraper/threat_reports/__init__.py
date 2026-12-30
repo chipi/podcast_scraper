@@ -38,6 +38,24 @@ def _shape(doc: Dict[str, Any], item: ItemContext) -> Dict[str, Any]:
     return {"content_type": NAME, **doc, "feed": feed}
 
 
+def _restore(doc: Dict[str, Any], body: str) -> SourceItem:
+    """A stored report as its library listed it, so that ``rederive_only`` reads it again under
+    the same id, with its title, day and address. Without this it comes back as its id alone."""
+    episode = doc.get("episode") or {}
+    written = str(episode.get("guid") or doc.get("item_id") or "")
+    fields = {
+        "title": episode.get("title"),
+        "published_at": episode.get("published_date"),
+        "language": episode.get("language"),
+    }
+    return SourceItem(
+        item_id=written.removeprefix(f"item:{NAME}:"),
+        metadata={k: v for k, v in fields.items() if v},
+        text=body,
+        url=episode.get("link") or None,
+    )
+
+
 REPORTS = ContentType(
     name=NAME,
     id_scheme="item",
@@ -48,6 +66,7 @@ REPORTS = ContentType(
     identity=_identity,
     source_kind="report",
     shape_metadata=_shape,
+    restore_item=_restore,
     # As much as an article, until it is measured: a report is written, not said.
     group_weight=0.5,
     text_shape=WRITTEN,
