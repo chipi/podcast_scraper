@@ -24,6 +24,7 @@ import re
 import signal
 import socket
 import threading
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -156,7 +157,9 @@ class JobsWorker:
         self._timers: set[threading.Timer] = set()
         self._stopped = threading.Event()
         self._beat: Optional[threading.Thread] = None
-        self._catching_up: Optional[threading.Thread] = None
+        #: The catch-up thread of the start and each beat's rerun thread, every one joined by
+        #: ``wait_catch_up``.
+        self._catching_up: list[threading.Thread] = []
         #: The reason of the last attempt this worker ended ``skipped``, for ``jobs once``.
         self.last_skip_reason: Optional[str] = None
 
@@ -250,10 +253,7 @@ class JobsWorker:
         if not self._service.running:
             raise WorkerRefused("the scheduler did not start (see the log above)")
         if reruns or plan:
-            self._catching_up = threading.Thread(
-                target=self._catch_up, args=(plan, reruns), name="jobs-catch-up", daemon=True
-            )
-            self._catching_up.start()
+            self._spawn_catch_up(plan, reruns, "jobs-catch-up")
         self._write_heartbeat()
         self._beat = threading.Thread(target=self._beat_loop, name="jobs-heartbeat", daemon=True)
         self._beat.start()
@@ -287,12 +287,20 @@ class JobsWorker:
         return marked
 
     def wait_catch_up(self, timeout: Optional[float] = None) -> bool:
-        """Block until the start's catch-up has run; ``True`` when it has (or there was none)."""
-        thread = self._catching_up
-        if thread is None:
-            return True
-        thread.join(timeout)
-        return not thread.is_alive()
+        """Block until the start's catch-up and every rerun a beat started have run; ``True``
+        when they have (or there were none). ``timeout`` bounds the whole wait."""
+        deadline = None if timeout is None else time.monotonic() + timeout
+        for thread in list(self._catching_up):
+            left = None if deadline is None else max(0.0, deadline - time.monotonic())
+            thread.join(left)
+        return not any(t.is_alive() for t in self._catching_up)
+
+    def _spawn_catch_up(self, plan: Sequence[Any], reruns: Sequence[Any], name: str) -> None:
+        thread = threading.Thread(
+            target=self._catch_up, args=(plan, reruns), name=name, daemon=True
+        )
+        self._catching_up.append(thread)
+        thread.start()
 
     def wait(self, timeout: Optional[float] = None) -> bool:
         """Block until ``stop`` is called or *timeout* passes; ``True`` when it was called."""
@@ -456,12 +464,35 @@ class JobsWorker:
             raise WorkerRefused(f"no entry {name!r} under {SCHEDULE_KEY}: in {self._schedule}")
         when = self._latest_slot(name) if slot is None else self._check_slot(name, slot)
         self._open_engine()
-        for _ in range(_HAND_CLAIM_TRIES):
-            attempt = job_runs.next_attempt(self._engine, name, when)
-            outcome = self.run_attempt(name, entry.kind, when, attempt, trigger="hand", retry=False)
-            if outcome != "taken":
-                return outcome
-        return "taken"
+        # A hand run beats its attempt as a worker does, so a worker running the same schedule
+        # leaves it (#2843).
+        done = threading.Event()
+        beat = threading.Thread(
+            target=self._attempts_beat, args=(done,), name="jobs-once-beat", daemon=True
+        )
+        beat.start()
+        try:
+            for _ in range(_HAND_CLAIM_TRIES):
+                attempt = job_runs.next_attempt(self._engine, name, when)
+                outcome = self.run_attempt(
+                    name, entry.kind, when, attempt, trigger="hand", retry=False
+                )
+                if outcome != "taken":
+                    return outcome
+            return "taken"
+        finally:
+            done.set()
+            beat.join(10.0)
+
+    def _attempts_beat(self, done: threading.Event) -> None:
+        """Stamp the in-flight attempts every beat until ``done``; a lost stamp is retried."""
+        from podcast_scraper.db.job_runs import beat_attempts
+
+        while not done.wait(self._heartbeat_every_s):
+            try:
+                beat_attempts(self._engine, self.in_flight)
+            except Exception:  # noqa: BLE001 - a lost beat is retried at the next one
+                logger.exception("jobs worker: the hand run's beat failed")
 
     def run_attempt(
         self,
@@ -646,14 +677,15 @@ class JobsWorker:
     # --- heartbeat ------------------------------------------------------
 
     def _sweep(self) -> int:
-        """Close what a dead worker left running under this schedule's entries: this worker's own
-        claims, or attempts whose worker's beat stopped; never this worker's in-flight ones."""
+        """Close what a dead worker left running under this schedule's entries: attempts whose
+        worker's beat (else claim) is older than the stale-after; never this worker's in-flight
+        ones. Age alone decides: a fresh row of this worker's that is not in flight yet is one
+        being claimed."""
         from podcast_scraper.db.job_runs import mark_entries_stale
 
         return mark_entries_stale(
             self._engine,
             list(self._entries),
-            worker=self.worker_id,
             stale_after_s=self._stale_after_s,
             keep=self.in_flight,
         )
@@ -663,22 +695,20 @@ class JobsWorker:
         attempt whose worker died after this one started is closed and its slot run once more."""
         from podcast_scraper.db.job_runs import beat_attempts
 
-        self._write_heartbeat()
+        # The whole beat is guarded: a beat thread that died would leave this worker's attempts
+        # unstamped, and every other worker would close them.
         try:
+            self._write_heartbeat()
             beat_attempts(self._engine, self.in_flight)
             swept = self._sweep()
+            if not swept:
+                return
+            logger.warning("jobs worker: marked %d attempt(s) whose worker stopped as stale", swept)
+            reruns = self._plan_reruns(list(self._entries.values()))
+            if reruns and not self._stopped.is_set():
+                self._spawn_catch_up((), reruns, "jobs-rerun")
         except Exception:  # noqa: BLE001 - a lost beat is retried at the next one
-            logger.exception("jobs worker: the beat's database write failed")
-            return
-        if not swept:
-            return
-        logger.warning("jobs worker: marked %d attempt(s) whose worker stopped as stale", swept)
-        reruns = self._plan_reruns(list(self._entries.values()))
-        if reruns and not self._stopped.is_set():
-            self._catching_up = threading.Thread(
-                target=self._catch_up, args=((), reruns), name="jobs-rerun", daemon=True
-            )
-            self._catching_up.start()
+            logger.exception("jobs worker: the beat failed; the next one tries again")
 
     def _beat_loop(self) -> None:
         while not self._stopped.wait(self._heartbeat_every_s):

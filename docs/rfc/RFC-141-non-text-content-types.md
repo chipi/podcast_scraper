@@ -583,28 +583,40 @@ owner's review. None needs a schema change.
 
 - **Two workers on one database.** Each worker has an id (`host:pid:random`), written into each
   attempt's `summary.worker` at the claim and into the heartbeat file. Every heartbeat (30 s) stamps
-  the database's time on each attempt the worker is running, as `summary.beat_at`. The sweep closes
-  a `running` attempt only when this worker claimed it and no longer runs it, or when its last beat
-  (else its claim) is older than five beats (150 s). A second worker started on the same schedule
-  leaves the first one's live attempts alone. The sweep runs at start and again at every beat, so an
-  attempt left by a worker that died just before this one started is closed within five beats.
+  the database's time on each attempt the worker is running, as `summary.beat_at`; a `jobs once`
+  stamps its attempt the same way. The sweep closes a `running` attempt only when its last beat
+  (else its claim) is older than five beats (150 s), by the database's clock, and never one this
+  worker is running. A second worker started on the same schedule leaves the first one's live
+  attempts alone. The sweep runs at start and again at every beat, and the whole beat is guarded,
+  so a failed beat is tried again at the next. An attempt left by a worker that died less than
+  150 s before this one started is closed, and its slot run again, at the first beat past that,
+  not at start.
+- **A stalled beat under a live job.** A worker whose beats stop for more than 150 s while its
+  job runs (a long pause, a hung write) has that attempt closed `stale` by another worker, which
+  runs the slot again. The first job's `end_attempt` then returns false: its result is dropped,
+  its dependents are recorded `skipped`, and the job may still be running beside the rerun. A data
+  job must stay idempotent.
 - **An interrupted slot runs once more.** After a sweep, an enabled entry whose newest slot's
   newest attempt ended `stale` runs that slot as its next attempt, with `summary.trigger =
   "rerun"`. Only the newest slot; an older one is not run again. A dependent goes through its
   upstream: when the upstream reruns, it hands on, and a dependent whose newest attempt is `stale`
   or the `skipped` record of an upstream that ended `failed` or `stale` runs as its next attempt.
-  A dependent that succeeded for the slot, or that the job itself skipped, is not run again.
+  A dependent that succeeded for the slot, or that the job itself skipped, is not run again. A
+  rerun does not check the job's `max_attempts`.
 - **The plane engines open at start.** The worker opens and checks the plane engines
   (`init_engines`, as described in "Engines the worker opens" above) before the sweep, and exits 2
   when the plane is not configured, not reachable or not at head, as for `pipeline_rw`.
 - **A failed job's stored error is redacted.** Before it is stored, the message has each URL's
   credentials and query values replaced (scheme, host, path and query keys are kept), and the
   token patterns of `redact_for_log` (bearer and basic tokens, API keys, `password=`, `secret=`).
+  Not redacted: a secret in a URL's path, a `token=` outside a URL, and a cloud access key id
+  such as `AKIA…`.
 - **Logging options.** Every `jobs` command takes `--log-level`, `--log-file` and `--json-logs`,
   applied before it runs.
 
-**Non-goals of phase 1a++:** a lease that hands a live worker's attempt to another; running again
-a retry lost with its process; a slot older than an entry's newest.
+**Non-goals of phase 1a++:** a lease that hands a live worker's attempt to another, or that
+stops a job whose attempt another worker closed; running again a retry lost with its process; a
+slot older than an entry's newest.
 
 ### 8. Places and events are items and entities (R8)
 

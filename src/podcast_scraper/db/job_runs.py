@@ -303,13 +303,12 @@ def mark_entries_stale(
     engine: Engine,
     entries: Sequence[str],
     *,
-    worker: str | None = None,
     stale_after_s: float | None = None,
     keep: Sequence[str] = (),
 ) -> int:
     """Close as ``stale`` the running job rows of the given schedule entries that a worker which
-    died left open. With ``stale_after_s``, only rows ``worker`` claimed or whose last beat
-    (else claim) is older than that, so another live worker's attempt is left (#2843); rows in
+    died left open. With ``stale_after_s``, only rows whose last beat (else claim) is older than
+    that, so another live worker's attempt is left (#2843); rows in
     ``keep`` (this worker's own in-flight attempts) never. Pipeline runs and other schedules'
     rows are left alone. Returns the number closed."""
     names = [e for e in entries if e]
@@ -330,9 +329,7 @@ def mark_entries_stale(
         .values(status=STALE, finished_at=func.now())
     )
     if stale_after_s is not None:
-        dead = _LAST_BEAT.bindparams(stale_after_s=float(stale_after_s))
-        mine = ingestion_runs.c.summary[WORKER_KEY].astext == (worker or "")
-        stmt = stmt.where(or_(mine, dead) if worker else dead)
+        stmt = stmt.where(_LAST_BEAT.bindparams(stale_after_s=float(stale_after_s)))
     if keep:
         stmt = stmt.where(ingestion_runs.c.natural_id.not_in(list(keep)))
     with engine.begin() as conn:

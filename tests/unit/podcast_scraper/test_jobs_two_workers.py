@@ -7,6 +7,7 @@ the attempts its predecessor left, once their beat has stopped, and runs the slo
 from __future__ import annotations
 
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -194,11 +195,12 @@ def test_two_workers_have_different_ids(tmp_path: Path, db: Engine) -> None:  # 
     assert _worker(tmp_path, db, jobs).worker_id != _worker(tmp_path, db, jobs).worker_id
 
 
-def test_a_beat_closes_this_workers_own_row_it_no_longer_runs(
+def test_a_fresh_claim_of_this_worker_outside_in_flight_is_left(
     tmp_path: Path, db: Engine  # noqa: F811
 ) -> None:
-    """A row this worker claimed and no longer runs (its end's write was lost) is closed at the
-    next beat, fresh as it is: no other worker is running it."""
+    """The window between a claim and its entry in the in-flight set (or between the sweep's
+    snapshot of that set and its update): this worker's own fresh row is not closed, since only a
+    stopped beat closes a row."""
     worker = _worker(tmp_path, db, {"fetch": DataJob(run=lambda _r: None)}, clock=lambda: SLOT)
     try:
         assert worker.start() == 0
@@ -207,7 +209,146 @@ def test_a_beat_closes_this_workers_own_row_it_no_longer_runs(
         assert worker.wait_catch_up(10.0)
     finally:
         worker.stop()
-    assert _status(db) == {
-        NID: "stale",
-        job_runs.attempt_natural_id("daily-fetch", SLOT, 2): "succeeded",
-    }
+    assert _status(db) == {NID: "running"}
+
+
+def test_the_default_stale_after_is_five_beats(tmp_path: Path, db: Engine) -> None:  # noqa: F811
+    """No override: 140 s since the last beat is a live attempt, 160 s a dead one."""
+    assert jobs_worker.STALE_AFTER_S == 5 * jobs_worker.HEARTBEAT_EVERY_S == 150.0
+    live = job_runs.attempt_natural_id("daily-fetch", SLOT, 1)
+    dead = job_runs.attempt_natural_id("weekly-fetch", SLOT, 1)
+    text_ = (
+        "data_jobs:\n"
+        '  - name: daily-fetch\n    cron: "0 4 * * *"\n    kind: fetch\n'
+        '  - name: weekly-fetch\n    cron: "0 4 * * 5"\n    kind: fetch\n'
+    )
+    job_runs.claim_attempt(db, live, "fetch", {"entry": "daily-fetch", "worker": "h:1:a"})
+    job_runs.claim_attempt(db, dead, "fetch", {"entry": "weekly-fetch", "worker": "h:1:a"})
+    _age(db, live, beat_s=140.0, created_s=7200.0)
+    _age(db, dead, beat_s=160.0, created_s=7200.0)
+    worker = jobs_worker.JobsWorker(
+        tmp_path / "jobs.yaml",
+        tmp_path,
+        engine=lambda: db,
+        jobs={"fetch": DataJob(run=lambda _r: None)},
+        heartbeat_every_s=3600.0,
+        clock=lambda: SLOT,
+    )
+    (tmp_path / "jobs.yaml").write_text(text_, encoding="utf-8")
+    try:
+        assert worker.start() == 1
+    finally:
+        worker.stop()
+    status = _status(db)
+    assert (status[live], status[dead]) == ("running", "stale")
+
+
+def test_a_tick_whose_rerun_planning_fails_keeps_beating(
+    tmp_path: Path, db: Engine, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """A database error after the sweep (planning the reruns) is logged, and the beat thread goes
+    on: a dead beat would have every other worker close this one's attempts."""
+    ticks: list[int] = []
+    worker = _worker(
+        tmp_path,
+        db,
+        {"fetch": DataJob(run=lambda _r: None)},
+        clock=lambda: SLOT,
+        heartbeat_every_s=0.05,
+    )
+
+    def broken(_entries: Any) -> Any:
+        ticks.append(1)
+        raise RuntimeError("connection lost")
+
+    monkeypatch.setattr(worker, "_sweep", lambda: 1)
+    monkeypatch.setattr(worker, "_plan_reruns", broken)
+    worker._prepare()
+    worker._open_engine()
+    beat = threading.Thread(target=worker._beat_loop, daemon=True)
+    beat.start()
+    deadline = time.monotonic() + 10
+    while len(ticks) < 3 and time.monotonic() < deadline:
+        time.sleep(0.02)
+    worker.stop()
+    beat.join(10)
+    assert len(ticks) >= 3
+
+
+def test_a_hand_run_beats_its_attempt_so_a_live_worker_leaves_it(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    """``jobs once`` beside a running worker: its attempt is stamped while it runs, so the other
+    worker's sweep, past the stale-after, does not close it and run the slot again."""
+    entered, release = threading.Event(), threading.Event()
+
+    def slow(_run: JobRun) -> None:
+        entered.set()
+        release.wait(10)
+
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    hand = _worker(
+        tmp_path / "a",
+        db,
+        {"fetch": DataJob(run=slow)},
+        clock=lambda: SLOT,
+        heartbeat_every_s=0.05,
+        stale_after_s=0.5,
+    )
+    outcome: list[str] = []
+    thread = threading.Thread(target=lambda: outcome.append(hand.run_once("daily-fetch")))
+    thread.start()
+    other = _worker(
+        tmp_path / "b", db, {"fetch": DataJob(run=slow)}, clock=lambda: SLOT, stale_after_s=0.5
+    )
+    try:
+        assert entered.wait(10)
+        time.sleep(1.0)  # past the other worker's stale-after, with the hand run's beat going
+        assert other.start() == 0
+        assert _status(db) == {NID: "running"}
+    finally:
+        release.set()
+        thread.join(10)
+        other.stop()
+    assert outcome == ["succeeded"]
+
+
+def test_wait_catch_up_waits_for_every_rerun_thread(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    worker = _worker(tmp_path, db, {"fetch": DataJob(run=lambda _r: None)}, clock=lambda: SLOT)
+    done = threading.Event()
+    slow = threading.Thread(target=lambda: done.wait(0.5), daemon=True)
+    fast = threading.Thread(target=lambda: None, daemon=True)
+    slow.start()
+    fast.start()
+    worker._catching_up = [slow, fast]
+    assert worker.wait_catch_up(5.0)
+    assert not slow.is_alive()
+
+
+def test_the_sweep_never_closes_this_workers_in_flight_attempt(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    """When this worker's own stamp failed to write (the database was briefly away), its sweep still
+    leaves the attempt it is running."""
+    entered, release = threading.Event(), threading.Event()
+
+    def slow(_run: JobRun) -> None:
+        entered.set()
+        release.wait(10)
+
+    worker = _worker(tmp_path, db, {"fetch": DataJob(run=slow)}, clock=lambda: SLOT)
+    worker.start()
+    thread = threading.Thread(target=lambda: worker.run_attempt("daily-fetch", "fetch", SLOT, 1))
+    thread.start()
+    try:
+        assert entered.wait(10)
+        _age(db, NID, beat_s=3600.0, created_s=7200.0)
+        assert worker._sweep() == 0
+        assert _status(db) == {NID: "running"}
+    finally:
+        release.set()
+        thread.join(10)
+        worker.stop()

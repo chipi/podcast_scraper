@@ -517,7 +517,8 @@ data_jobs:
   `first_attempt` (the slot's attempt 1 id) from the claim. It gains `counts` (what the job
   passed to `JobRun.record`) as the job runs, `error` (`type`, and `message` redacted and cut to
   500 characters: each URL's credentials and query values, and bearer tokens, API keys,
-  `password=` and `secret=` values, are replaced) when the job raised, `end_reason` when it was skipped, `ended_by: "signal"` when
+  `password=` and `secret=` values, are replaced; a secret in a URL's path, a `token=` outside a
+  URL and a cloud access key id such as `AKIA…` are not) when the job raised, `end_reason` when it was skipped, `ended_by: "signal"` when
   a signal closed it, and `trigger: "hand"` for a `jobs once` attempt. `worker` names the worker
   that claimed the attempt (`host:pid:random`, also in the heartbeat file), and `beat_at` is
   that worker's last beat while it ran the attempt.
@@ -556,19 +557,28 @@ data_jobs:
   the job's own text and may carry its data.
 - **Time zone.** Cron expressions are read in `PODCAST_SCHEDULER_TZ`, else `TZ`, else UTC, as
   for the server's schedules. Slots in row ids, summaries and events are always UTC.
-- **Two workers on one database.** A worker marks `stale` only a `running` attempt under its
-  schedule's entries that it claimed itself and no longer runs, or whose worker has not beaten
-  for 150 seconds (five heartbeats; the claim time counts for a row with no beat). A second worker
-  started with the same schedule leaves the first worker's live attempts alone. The claim on each
+- **Two workers on one database.** Each worker, and each `jobs once`, stamps the attempts it is
+  running every heartbeat (30 s). A worker marks `stale` only a `running` attempt under its
+  schedule's entries whose last stamp is more than 150 seconds old (five heartbeats; the claim
+  time counts for a row with no stamp), and never one it is running itself. A second worker, or a
+  `jobs once`, on the same schedule leaves the other's live attempts alone. The claim on each
   attempt's id keeps two workers from running one attempt; they can still both run the schedule,
   so run one worker per schedule unless the jobs are safe to run twice.
+- **A stalled stamp.** When a worker's stamps stop for more than 150 seconds while its job still
+  runs (a long garbage-collection pause, a database write that hangs), another worker closes the
+  attempt `stale` and runs the slot again while the first job may still be running. The first
+  job's end is then not recorded (the row is no longer `running`), its result is dropped, and its
+  dependents are recorded `skipped`. Write a data job so that running it twice does no harm.
 - **Restart and stop.** At start, and again at every heartbeat, the worker marks `stale` the
-  attempts a dead worker left `running` under its entries (the rule above). An attempt left by
-  the worker it replaced is closed within 150 seconds of that worker's last beat. On SIGTERM or
-  SIGINT it marks its in-flight rows `stale` before it stops, and exits with 143 after SIGTERM.
-- **An interrupted slot runs once more.** After it marks rows `stale`, the worker runs each
-  enabled entry whose newest slot's newest attempt is `stale` once more, as that slot's next
-  attempt, with `trigger: rerun`. Only the newest slot runs again. A dependent runs after its
+  attempts a dead worker left `running` under its entries (the rule above). A restart within 150
+  seconds of a kill finds the killed worker's attempt still fresh: it is closed, and its slot run
+  again, at the first heartbeat past 150 seconds from its last stamp, not at start. On SIGTERM or
+  SIGINT the worker marks its in-flight rows `stale` before it stops, and exits with 143 after
+  SIGTERM.
+- **An interrupted slot runs once more.** After it marks rows `stale`, at start or at a
+  heartbeat, the worker runs each enabled entry whose newest slot's newest attempt is `stale` once
+  more, as that slot's next attempt, with `trigger: rerun`. Only the newest slot runs again. The
+  rerun does not count against the job's `max_attempts`: an attempt beyond it can run. A dependent runs after its
   upstream as usual: one whose newest attempt is `stale`, or was recorded `skipped` because the
   upstream ended `failed` or `stale`, runs as its next attempt; one that succeeded, or that the
   job itself skipped, does not.
