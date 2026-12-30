@@ -88,6 +88,22 @@ def test_the_newest_run_and_the_runs_since_a_time_read_back(db: Engine) -> None:
     assert [r["natural_id"] for r in since] == ["enrichment_run:new"]
 
 
+def test_a_run_with_a_naive_or_unreadable_end_is_timed_as_utc_or_at_its_write(db: Engine) -> None:
+    """The rollup's window is ``enrichment_runs_since``'s cutoff on ``finished_at`` (in SQL), so
+    a summary's bad timestamp is decided when the row is written: a naive end is UTC, one that does
+    not parse (or none) is the write's time. Both runs are in a window that started before."""
+    before = datetime.now(timezone.utc)
+    enrichment_runs.record_run(_summary("naive", finished_at="2026-11-29T04:00:00"))
+    enrichment_runs.record_run(_summary("garbage", finished_at="garbage"))
+    enrichment_runs.record_run(_summary("none", finished_at=None))
+    ends = {natural_id: finished_at for natural_id, _, finished_at, _ in _rows(db)}
+    assert ends["enrichment_run:naive"] == datetime(2026, 11, 29, 4, tzinfo=timezone.utc)
+    assert ends["enrichment_run:garbage"] >= before and ends["enrichment_run:none"] >= before
+    with db.connect() as conn:
+        since = intents.enrichment_runs_since(conn, before)
+    assert [r["natural_id"] for r in since] == ["enrichment_run:garbage", "enrichment_run:none"]
+
+
 def test_no_pipeline_url_writes_nothing_and_a_failure_raises_only_when_strict(
     db: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
