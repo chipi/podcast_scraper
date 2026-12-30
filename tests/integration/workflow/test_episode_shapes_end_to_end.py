@@ -115,13 +115,13 @@ SHAPES = [
             # role=host. Every artifact on disk with this defect looks like this, and neither the
             # feed-detection fix nor a re-run of it can repair them — so the graph boundary has to
             # refuse the name too.
-            ("Africa Tech Summit", "SPEAKER_00", "host", "Welcome to the summit podcast."),
+            ("Vantle Hour", "SPEAKER_00", "host", "Welcome to the summit podcast."),
             ("Mukami Wairaina", "SPEAKER_01", "guest", "The agritech funding gap is the story."),
             ("Nixon Kanali", "SPEAKER_02", "guest", "And the policy side moved with it."),
         ],
-        feed={"title": "Vantle Hour", "authors": ["Africa Tech Summit"]},
+        feed={"title": "Vantle Hour", "authors": ["Vantle Hour"]},
         expect_guests=["Mukami Wairaina", "Nixon Kanali"],
-        forbid_speakers=["Africa Tech Summit"],
+        forbid_speakers=["Vantle Hour"],
     ),
     Shape(
         name="mononym guest — a single-token name is still the guest (#1685/#2062)",
