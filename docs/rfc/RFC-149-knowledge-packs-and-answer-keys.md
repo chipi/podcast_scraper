@@ -267,6 +267,27 @@ A finder cannot be more certain than its readers: where they agree on 80%, a sco
 3. Add the manifest, and write the security pack's as the first.
 4. The second pack brings the first finder and its answer key.
 
+**Round 1 of the words, 2026-12-30: not passed.** 35 passages from six areas; the energy texts had one too few
+for the rule of the draw. Counted as "uses or needs, yes or no", since that link was merged during the round:
+
+| Measure | Result | Mark |
+| --- | --- | --- |
+| Not all three readers agree | 12 of 35 passages | at most one in five |
+| Two readers of one family differ | 6 of 35 | |
+| Either of them and the reader of the other family differ | 9 of 35 | |
+| The reader of the other family differs from itself when the order is turned round | 8 of 35 | |
+| The person differs from the majority | 3 of 10 | at most 2 |
+
+- The third reader, a model of 30 billion parameters, was not steady enough to judge the words with, and
+  turned some links round. So the first line measures the reader as well as the words.
+- The person read shortened passages, after an example reply that could have led them. That line is weak.
+- What the words leave open: a stated plan ("will use"), an instruction ("use a data logger"), a possible
+  need ("may be the only means"), and pointing to a document or a duty.
+
+**For round 2,** on new passages: the words answer those four; a reader first labels the same passages twice,
+in two orders, and is left out if it differs from itself on more than one in ten; and the person reads the
+passages whole, one question at a time, with no example answer.
+
 **Signs that the approach fails:** after two rounds the readers still disagree on more than one passage in
 five; over a third of links end in a thing without a kind; more than a third of quotes are refused; or a plain
 word search answers the pack's question as well.
