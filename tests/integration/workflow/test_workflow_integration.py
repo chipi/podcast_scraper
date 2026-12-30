@@ -46,7 +46,10 @@ import importlib.util
 from tests.integration.conftest import requires
 from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
-from tests.unit.podcast_scraper.db.test_db_enrichment_rows import over_rows  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F401
+    over_rows,
+    over_served_rows,
+)
 
 parent_conftest_path = tests_dir / "conftest.py"
 spec = importlib.util.spec_from_file_location("parent_conftest", parent_conftest_path)
@@ -288,6 +291,7 @@ class TestIntegrationMain(unittest.TestCase):
                 )
 
     @pytest.mark.critical_path
+    @pytest.mark.usefixtures("over_served_rows")
     def test_integration_service_multi_feed_partial_failure_writes_artifacts_506(self):
         """``service.run`` multi-feed: one failing feed still finalizes corpus JSON (#506)."""
         from podcast_scraper import service
