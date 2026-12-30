@@ -150,9 +150,13 @@ describe('useKnowledgeStore', () => {
     expect(iconOf(id('intrusion-set'), 'security.group')).toMatch(/intrusion-set/)
     expect(iconOf(id('grouping'), 'security.report')).toMatch(/grouping/)
     expect(iconOf('object:misp:x', 'security.group')).toMatch(/intrusion-set/)
-    const custom = iconOf(id('x-mitre-tactic'), 'security.tactic')
+    // MITRE's own types have an icon each; what neither knows has the one for custom objects.
+    const mitre = ['tactic', 'asset', 'analytic', 'data-source', 'data-component'].map((t) =>
+      iconOf(id(`x-mitre-${t}`), 'security.detection'),
+    )
+    const custom = iconOf(id('x-somebody-thing'), 'security.asset')
     expect(custom).toMatch(/^data:image\/svg/)
-    expect(iconOf(id('x-mitre-asset'), 'security.asset')).toBe(custom)
+    expect(new Set([...mitre, custom]).size).toBe(mitre.length + 1)
     expect(graphTypeIcon('security.group', id('threat-actor'))).toMatch(/threat-actor/)
     // The canvas: the last rule that fits a node wins.
     const drawn = (type: string) =>
@@ -162,7 +166,7 @@ describe('useKnowledgeStore', () => {
         .filter((r) => id(type).startsWith(/id \^= "([^"]+)"/.exec(r.selector)?.[1] ?? '\0'))
         .map((r) => (r.style as Record<string, unknown>)['background-image'])
         .at(-1)
-    for (const type of ['threat-actor', 'grouping', 'file', 'x-mitre-analytic']) {
+    for (const type of ['threat-actor', 'grouping', 'file', 'x-mitre-analytic', 'x-else']) {
       expect(drawn(type), type).toBe(iconOf(id(type)))
     }
   })

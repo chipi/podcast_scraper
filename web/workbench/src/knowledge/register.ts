@@ -60,9 +60,9 @@ graphStylesheet.register({
             : {}),
       },
     }))
-    const stix = STIX_NODES.map(({ selector, icon }) => ({
+    const stix = STIX_NODES.map(({ selector, icon, shape }) => ({
       selector,
-      style: { ...DISC, 'background-image': icon },
+      style: { ...DISC, ...(shape ? { shape } : {}), 'background-image': icon },
     }))
     const edges = Object.keys(store.linkTypes).map((type) => ({
       selector: `edge[edgeType = "${canonicalArtifactEdgeType(type)}"]`,

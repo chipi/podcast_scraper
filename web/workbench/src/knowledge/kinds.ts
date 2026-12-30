@@ -1,10 +1,17 @@
 /**
  * How the kinds of things datasets state look: a colour, a shape and a size each, and an icon.
  * What comes from STIX has the icon OASIS shows for its STIX type and no other
- * (`assets/stix/LICENSE.md`). Only a kind STIX does not know has one of Tabler's
+ * (`assets/stix/LICENSE.md`); a type MITRE adds has MITRE's own, or else one made for that type
+ * (`assets/mitre/LICENSE.md`). Only a kind STIX does not know has one of Tabler's
  * (`assets/tabler/LICENSE.md`). A kind a module declares and this file does not name shows its
  * letter, as any other node type does.
  */
+import analytic from '../assets/mitre/x-mitre-analytic.svg?raw'
+import asset from '../assets/mitre/x-mitre-asset.svg?raw'
+import dataComponent from '../assets/mitre/x-mitre-data-component.svg?raw'
+import dataSource from '../assets/mitre/x-mitre-data-source.svg?raw'
+import detectionStrategy from '../assets/mitre/x-mitre-detection-strategy.svg?raw'
+import tactic from '../assets/mitre/x-mitre-tactic.png'
 import attackPattern from '../assets/stix/attack-pattern.png'
 import campaign from '../assets/stix/campaign.png'
 import coa from '../assets/stix/coa.png'
@@ -89,12 +96,17 @@ const stix = (label: string, background: string, border: string, size: number, i
   icon,
 })
 
-/** Black lines on nothing: on a white disc they show on any background. */
-const custom = uri(
-  customObject.replace('<path', '<circle cx="90" cy="90" r="88" fill="#ffffff"/><path'),
-)
+/** An icon with holes or bare lines, on a white disc: it shows on any background. */
+const onDisc = (svg: string, middle: number) =>
+  uri(
+    svg.replace(
+      '<path',
+      `<circle cx="${middle}" cy="${middle}" r="${middle * 0.97}" fill="#ffffff"/><path`,
+    ),
+  )
+const custom = onDisc(customObject, 90)
 
-/** The icon of each STIX type. A type that is not here is outside the standard: `custom`. */
+/** The icon of each STIX type, and of those MITRE adds. Any other is outside both: `custom`. */
 const STIX_ICONS: Readonly<Record<string, string>> = Object.freeze({
   'attack-pattern': attackPattern,
   campaign,
@@ -117,6 +129,12 @@ const STIX_ICONS: Readonly<Record<string, string>> = Object.freeze({
   url,
   vulnerability,
   'windows-registry-key': windowsRegistryKey,
+  'x-mitre-analytic': onDisc(analytic, 42.5),
+  'x-mitre-asset': onDisc(asset, 42.5),
+  'x-mitre-data-component': onDisc(dataComponent, 42.5),
+  'x-mitre-data-source': onDisc(dataSource, 42.5),
+  'x-mitre-detection-strategy': onDisc(detectionStrategy, 42.5),
+  'x-mitre-tactic': tactic,
 })
 
 /** A thing of a STIX file is known by its STIX id, which begins with its type. */
@@ -130,11 +148,13 @@ export function iconOf(id: string, kind?: string): string | null {
 }
 
 /** What draws each STIX type on the graph: a selector for its ids, and its icon. */
-export const STIX_NODES: readonly { selector: string; icon: string }[] = [
+export const STIX_NODES: readonly { selector: string; icon: string; shape?: KindShape }[] = [
   { selector: 'node[id ^= "object:stix:"]', icon: custom },
   ...Object.entries(STIX_ICONS).map(([type, icon]) => ({
     selector: `node[id ^= "object:stix:${type}--"]`,
     icon,
+    // MITRE draws it as a square.
+    ...(type === 'x-mitre-tactic' ? { shape: 'round-rectangle' as const } : {}),
   })),
 ]
 
@@ -156,10 +176,10 @@ export const KIND_LOOKS: Readonly<Record<string, KindLook>> = Object.freeze({
   'security.identity': stix('Party', '#4f7078', '#3a5156', 30, identity),
   'security.asset': stix('Asset', '#4c6272', '#2d3c47', 30, infrastructure),
   'security.location': stix('Location', '#3f7563', '#2e564a', 28, location),
-  'security.tactic': stix('Tactic', '#7a4b1e', '#4d2d0f', 32, custom),
+  'security.tactic': stix('Tactic', '#7a4b1e', '#4d2d0f', 32, tactic),
   'security.technique': stix('Technique', '#a8601f', '#6e3c0f', 26, attackPattern),
   'security.mitigation': stix('Mitigation', '#3d7f4e', '#24502f', 24, coa),
-  'security.detection': stix('Detection', '#4a6aa5', '#2c4169', 24, custom),
+  'security.detection': stix('Detection', '#4a6aa5', '#2c4169', 24, STIX_ICONS['x-mitre-detection-strategy']!),
   'security.indicator': stix('Indicator', '#7d6e24', '#574c16', 22, indicator),
   'security.observation': stix('Observation', '#77698c', '#4b4159', 22, observedData),
 })
