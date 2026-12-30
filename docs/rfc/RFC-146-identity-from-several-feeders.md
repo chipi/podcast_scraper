@@ -486,7 +486,9 @@ build follows the evidence again, persons, republishing a retired build, the vie
 - **Ids of a decision the corpus no longer writes** are left out of it and reported; a decision left
   with fewer than two ids is ignored.
 - **Withdrawing** is checked as an apply is, so an `apart` on a pair that a source still states as
-  one, and that would join again by itself, cannot be withdrawn until the source stops. A join that another source still states is not held after an `accept` is withdrawn: it is
+  one, and that would join again by itself, cannot be withdrawn until the source stops. An operator
+  who wants the pair joined lists it as one in a committed list group, which withdraws the `apart` in
+  the next build. A join that another source still states is not held after an `accept` is withdrawn: it is
   that source's join by then. The command says in words, on a dry run too, what stays joined, who
   states it and what would separate it: undo is then two steps.
 - `identity-held` also lists the standing decisions, with the id that withdrawing takes, those the
