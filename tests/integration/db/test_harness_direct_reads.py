@@ -84,3 +84,31 @@ def test_the_index_writers_temp_file_is_a_runtime_output(tmp_path: Path) -> None
     (tmp_path / "search" / "metadata.json").write_text("{}", encoding="utf-8")
     (tmp_path / "notes.txt").write_text("kept", encoding="utf-8")
     assert sorted(_files(tmp_path)) == ["notes.txt"]
+
+
+def test_the_tables_are_emptied_only_after_a_started_apps_search_warmup_finished(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An app's lifespan starts ``search-warmup`` on a daemon thread that nothing joins, and its
+    search reads rows (importing the corpus it serves through the harness): still writing when the
+    teardown's TRUNCATE ran, it deadlocked with it on the worker database (full run, 2026-12-30)."""
+    import threading
+    import time
+
+    from podcast_scraper.search import hybrid_search
+    from tests._database import empty_kernel_tables
+
+    finished = threading.Event()
+
+    def slow_search(*_args: object, **_kwargs: object) -> list:
+        time.sleep(0.5)
+        finished.set()
+        return []
+
+    monkeypatch.setattr(hybrid_search, "hybrid_candidates", slow_search)
+    monkeypatch.delenv("PODCAST_SERVE_WARM_SEARCH", raising=False)
+    with TestClient(create_app(output_dir=tmp_path)):
+        pass
+    assert not finished.is_set()
+    empty_kernel_tables()
+    assert finished.is_set()

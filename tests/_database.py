@@ -133,6 +133,16 @@ def empty_kernel_tables() -> None:
         raise AssertionError(
             "a perf-cache rebuild still runs after 30 s: the tables stay as they are"
         )
+    # An app's lifespan starts the search warm-up on a daemon thread nothing joins; its search
+    # reads rows and imports the corpus it serves, so it can still be writing when the TRUNCATE
+    # below takes its locks (a deadlock on the worker database, 2026-12-30).
+    import threading
+
+    for thread in threading.enumerate():
+        if thread.name == "search-warmup":
+            thread.join(30)
+            if thread.is_alive():
+                raise AssertionError("the search warm-up still runs after 30 s: the tables stay")
     modules = [ext.database for ext in load_extensions() if ext.database is not None]
     # One TRUNCATE, not a DELETE per table: a DELETE leaves the table files at their peak size
     # (the worker databases set vacuum_truncate off), and Player CI's 2 GB tmpfs ran out (run
