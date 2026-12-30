@@ -5,6 +5,7 @@
 - **Authors**: Marko Dragoljevic
 - **Stakeholders**: the database owner (ledger, tables, migration); the operator (the automatic name rule)
 - **Related ADRs**:
+  [ADR-086](../adr/ADR-086-canonical-identity-layer-and-bridge-json-cross-layer-join.md) (the canonical identity layer),
   [ADR-185](../adr/ADR-185-an-entity-is-source-agnostic.md),
   [ADR-186](../adr/ADR-186-cross-corpus-identity-is-one-build.md),
   [ADR-187](../adr/ADR-187-joins-across-scopes-are-reviewed.md)
@@ -41,6 +42,26 @@ Measured on the default sources, 2026-12-30, 36,079 things:
 4. A wrong join is worse than a missing one.
 
 **Not in here:** people, organisations and topics, which the identity build joins; joining by a model.
+
+## What the canonical identity layer gives, and what is new
+
+The canonical identity layer (CIL, ADR-086) gives a thing one id that every layer uses. For a person, an
+organisation or a topic the id **is** the name, brought into one form: `person:sam-altman`. So two texts with one
+spelling meet by themselves, and the identity build joins the other spellings, with a ledger that says why.
+
+A thing a dataset states is the other way round. Its id is the dataset's own key, `object:stix:intrusion-set--…`, and
+never its name (RFC-148, section 3). So nothing meets by itself, not even one name in two sources, and every join
+must be made on purpose.
+
+| | CIL today | Things of datasets |
+| --- | --- | --- |
+| The id | the name in one form | the dataset's permanent key |
+| Equal names | are one by their id | are two, until a rule joins them |
+| What must be prevented | two people of one name | the same, and one name for two malwares |
+| Several numbers in one group | the build refuses | the joined set falls apart, and is listed |
+
+**Kept from the CIL and its ledger:** one ledger and one published build for the corpus; no ledger, no joins; a guard is
+asked about every member and not only the nearest; a person's decision before any rule; an id is never rewritten.
 
 ## Two questions, kept apart
 
@@ -123,8 +144,11 @@ others, and that reader is a model. The judged set may itself lean on names.
   shown to a person, because a source that renames an entry can break a join without a word.
 - **A person's decision is tied to the things' permanent keys.** When a source replaces a thing by another, it follows.
   When a key is gone with nothing in its place, the decision stays and is listed as resting on nothing.
-- **It stores** which things are one, the rule, and the number or name it rests on. No id is rewritten, and no row of
-  a source is changed.
+- **It states them as evidence to the identity build** (RFC-146), which writes the one ledger. This repository works the
+  joins out and says why; the build decides, stores and publishes. An identifier, a person's review and a measured rule
+  on names are three of the sources that evidence has, and its `alias_rule` carries the sample, precision and recall
+  that ADR-187 asks for. Today the evidence takes ids of organisations only (`not_an_organisation`), so it must be
+  widened to things that datasets state.
 - **The thing shown** is the member of the first source in the operator's list, with the other members' names as
   other names.
 - **A part stays a thing of its own** with a link to its whole, and the page of the whole may show what belongs to the
@@ -134,23 +158,28 @@ others, and that reader is a model. The judged set may itself lean on names.
   members show on one. Members of a hidden source are left out before anything is read of them.
 - **In Studio** the details list what each source says, why they are one, and a button "not the same". The dashed line
   stays for what is only proposed.
-- **It ships in this repository.** The identity build is not part of it, and whoever installs the platform alone needs
-  this too.
+- **An installation without the identity build** has no ledger and so no joins, as the ledger's own rule says. The sources
+  still show, each thing once for each of them, with the dashed line between. Whether the platform alone should be able
+  to publish joins of such things is an open question.
+
+An earlier draft proposed tables of its own beside the ledger. ADR-186 rejected that for news, since two builds give two
+answers for one thing, and the reason holds here.
 
 ## Changes to accepted decisions
 
 | Decision | Change |
 | --- | --- |
 | **ADR-187**, spelling variants join only through reviewed lists | add: "Things that datasets state join by rule 4 of RFC-152, whose precision is measured there." **Decided by the operator, 2026-12-30: yes** |
+| **RFC-146**, section 4, "Evidence covers organisation ids only" | add: ids of things that datasets state, one kind for each group. The database owner decides this |
 | **RFC-148**, section 3, "never by looking alike" | the same exception, for two things of datasets; a text that states only a name still needs a review |
 
 ## Open questions
 
-1. **For the database owner:** where the joins are stored. The ledger allows one published build
-   (`identity_builds_one_published_idx`), and the build is not in this repository. Proposed: tables of the same shape
-   for reference things, and one place for people's decisions, `identity_decisions`, if the build can pass over ids
-   of kinds that it does not join.
-2. **Dates on names.** A group is renamed, or splits in two from a day on. The sources here give no dates for names, so
+1. **For the database owner:** whether the evidence may carry ids of things that datasets state, and what a build does with
+   a set that breaks a limit: leave it apart and list it, as here, or refuse the build, as for two numbers today.
+2. **When the build runs** after the sources are loaded, and what it costs with some 36,000 more ids and 1,500 joins.
+3. **An installation without the build:** no joins, or a small build of this repository for these things only.
+4. **Dates on names.** A group is renamed, or splits in two from a day on. The sources here give no dates for names, so
    there is nothing to store yet; a split is two things from the start.
 
 **Decided:** rule 4 may join by itself, for groups, malware and tools (operator, 2026-12-30).
