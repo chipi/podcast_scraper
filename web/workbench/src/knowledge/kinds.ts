@@ -1,28 +1,37 @@
 /**
- * How the kinds of things datasets state look: a colour, a shape and a size each, and an icon of the
- * STIX set (`assets/stix/LICENSE.md`) or else of Tabler's (`assets/tabler/LICENSE.md`). A kind a
- * module declares and this file does not name shows its letter, as any other node type does.
+ * How the kinds of things datasets state look: a colour, a shape and a size each, and an icon.
+ * What comes from STIX has the icon OASIS shows for its STIX type and no other
+ * (`assets/stix/LICENSE.md`). Only a kind STIX does not know has one of Tabler's
+ * (`assets/tabler/LICENSE.md`). A kind a module declares and this file does not name shows its
+ * letter, as any other node type does.
  */
 import attackPattern from '../assets/stix/attack-pattern.png'
 import campaign from '../assets/stix/campaign.png'
 import coa from '../assets/stix/coa.png'
+import customObject from '../assets/stix/custom-object.svg?raw'
+import domainName from '../assets/stix/domain-name.png'
+import file from '../assets/stix/file.png'
+import grouping from '../assets/stix/grouping.png'
 import identity from '../assets/stix/identity.png'
 import indicator from '../assets/stix/indicator.png'
 import infrastructure from '../assets/stix/infrastructure.png'
 import intrusionSet from '../assets/stix/intrusion-set.png'
+import ipv4Addr from '../assets/stix/ipv4-addr.png'
 import location from '../assets/stix/location.png'
 import malware from '../assets/stix/malware.png'
 import observedData from '../assets/stix/observed-data.png'
 import report from '../assets/stix/report.png'
+import sighting from '../assets/stix/sighting.png'
+import threatActor from '../assets/stix/threat-actor.png'
 import tool from '../assets/stix/tool.png'
+import url from '../assets/stix/url.png'
 import vulnerability from '../assets/stix/vulnerability.png'
+import windowsRegistryKey from '../assets/stix/windows-registry-key.png'
 import alertIcon from '../assets/tabler/alert-triangle.svg?raw'
 import building from '../assets/tabler/building-skyscraper.svg?raw'
 import gavel from '../assets/tabler/gavel.svg?raw'
 import packageIcon from '../assets/tabler/package.svg?raw'
 import packageOff from '../assets/tabler/package-off.svg?raw'
-import radar from '../assets/tabler/radar.svg?raw'
-import targetArrow from '../assets/tabler/target-arrow.svg?raw'
 import world from '../assets/tabler/world.svg?raw'
 
 /** What tells the families apart without their colours: what happened, who, what and where. */
@@ -31,8 +40,6 @@ export type KindShape =
   | 'round-rectangle'
   | 'round-hexagon'
   | 'round-octagon'
-  | 'round-pentagon'
-  | 'round-diamond'
 
 export interface KindLook {
   /** The kind's name until the server's registry has answered. */
@@ -82,6 +89,55 @@ const stix = (label: string, background: string, border: string, size: number, i
   icon,
 })
 
+/** Black lines on nothing: on a white disc they show on any background. */
+const custom = uri(
+  customObject.replace('<path', '<circle cx="90" cy="90" r="88" fill="#ffffff"/><path'),
+)
+
+/** The icon of each STIX type. A type that is not here is outside the standard: `custom`. */
+const STIX_ICONS: Readonly<Record<string, string>> = Object.freeze({
+  'attack-pattern': attackPattern,
+  campaign,
+  'course-of-action': coa,
+  'domain-name': domainName,
+  file,
+  grouping,
+  identity,
+  indicator,
+  infrastructure,
+  'intrusion-set': intrusionSet,
+  'ipv4-addr': ipv4Addr,
+  location,
+  malware,
+  'observed-data': observedData,
+  report,
+  sighting,
+  'threat-actor': threatActor,
+  tool,
+  url,
+  vulnerability,
+  'windows-registry-key': windowsRegistryKey,
+})
+
+/** A thing of a STIX file is known by its STIX id, which begins with its type. */
+const STIX_ID = /^object:stix:([a-z0-9-]+)--/
+
+/** The icon of a thing: of its STIX type when it comes from STIX, else of its kind. */
+export function iconOf(id: string, kind?: string): string | null {
+  const type = STIX_ID.exec(id)?.[1]
+  if (type) return STIX_ICONS[type] ?? custom
+  return (kind && LOOKS[kind]?.icon) || null
+}
+
+/** What draws each STIX type on the graph: a selector for its ids, and its icon. */
+export const STIX_NODES: readonly { selector: string; icon: string }[] = [
+  { selector: 'node[id ^= "object:stix:"]', icon: custom },
+  ...Object.entries(STIX_ICONS).map(([type, icon]) => ({
+    selector: `node[id ^= "object:stix:${type}--"]`,
+    icon,
+  })),
+]
+
 const EVENT_SIZE = 44
 
 export const KIND_LOOKS: Readonly<Record<string, KindLook>> = Object.freeze({
@@ -100,10 +156,10 @@ export const KIND_LOOKS: Readonly<Record<string, KindLook>> = Object.freeze({
   'security.identity': stix('Party', '#4f7078', '#3a5156', 30, identity),
   'security.asset': stix('Asset', '#4c6272', '#2d3c47', 30, infrastructure),
   'security.location': stix('Location', '#3f7563', '#2e564a', 28, location),
-  'security.tactic': look('Tactic', '#7a4b1e', '#4d2d0f', 32, 'round-pentagon', targetArrow),
+  'security.tactic': stix('Tactic', '#7a4b1e', '#4d2d0f', 32, custom),
   'security.technique': stix('Technique', '#a8601f', '#6e3c0f', 26, attackPattern),
   'security.mitigation': stix('Mitigation', '#3d7f4e', '#24502f', 24, coa),
-  'security.detection': look('Detection', '#4a6aa5', '#2c4169', 28, 'round-diamond', radar),
+  'security.detection': stix('Detection', '#4a6aa5', '#2c4169', 24, custom),
   'security.indicator': stix('Indicator', '#7d6e24', '#574c16', 22, indicator),
   'security.observation': stix('Observation', '#77698c', '#4b4159', 22, observedData),
 })

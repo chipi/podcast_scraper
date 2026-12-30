@@ -7,7 +7,7 @@ import { useGraphNavigationStore } from '../stores/graphNavigation'
 import { useKnowledgeStore } from '../stores/knowledge'
 import { useSubjectStore } from '../stores/subject'
 import { StaleGeneration } from '../utils/staleGeneration'
-import { LOOKS } from './kinds'
+import { iconOf, LOOKS } from './kinds'
 
 const store = useKnowledgeStore()
 const artifacts = useArtifactsStore()
@@ -115,8 +115,8 @@ function move(step: number): void {
           @click="pick(t)"
         >
           <img
-            v-if="LOOKS[t.kind]?.icon"
-            :src="LOOKS[t.kind]?.icon"
+            v-if="iconOf(t.id, t.kind)"
+            :src="iconOf(t.id, t.kind) ?? undefined"
             alt=""
             class="size-6 shrink-0"
           />

@@ -203,6 +203,8 @@ def test_a_rule_strikes_the_goods_of_its_title_and_the_countries_it_names() -> N
         ("the Nigerian market", []),
         ("Republic of Korea; PRC", ["KOR", "CHN"]),
         ("C\u00f4te d\u2019Ivoire", ["CIV"]),
+        ("The US and New Jersey", []),
+        ("The UK and Tuvalu", ["GBR", "TUV"]),
     ],
 )
 def test_a_country_is_named_by_its_whole_name(text: str, codes: list[str]) -> None:

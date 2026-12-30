@@ -1,9 +1,10 @@
 import { graphTypeTraits } from '../extensions'
 
-/** The image a build declares for a type (`graphTypeTraits.chrome`), shown in place of its letter. */
-export function graphTypeIcon(visualType: string): string | null {
+/** The image a build declares for a node (`graphTypeTraits.iconOf`) or for its type (`chrome`), shown
+ *  in place of its letter. */
+export function graphTypeIcon(visualType: string, nodeId?: string | null): string | null {
   for (const t of graphTypeTraits.list()) {
-    const icon = t.chrome?.[visualType]?.icon
+    const icon = (nodeId && t.iconOf?.(nodeId)) || t.chrome?.[visualType]?.icon
     if (icon) return icon
   }
   return null

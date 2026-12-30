@@ -4,6 +4,7 @@
 import { onMounted, ref, watch } from 'vue'
 
 import { findKnowledge, type KnowledgeFound } from '../../api/knowledgeApi'
+import { iconOf } from '../../knowledge/kinds'
 import { useKnowledgeStore } from '../../stores/knowledge'
 import { useSearchStore } from '../../stores/search'
 import { StaleGeneration } from '../../utils/staleGeneration'
@@ -71,6 +72,12 @@ async function open(id: string): Promise<void> {
           :data-testid="`known-${t.id}`"
           @click="open(t.id)"
         >
+          <img
+            v-if="iconOf(t.id, t.kind)"
+            :src="iconOf(t.id, t.kind) ?? undefined"
+            alt=""
+            class="mr-1 inline size-4 align-text-bottom"
+          />
           <span class="text-muted">{{ knowledge.kindLabel(t.kind) }}</span>
           <span class="ml-1 text-surface-foreground">{{ t.label }}</span>
         </button>

@@ -11,14 +11,25 @@ import { useKnowledgeStore } from '../stores/knowledge'
 import type { GraphNeighborRow } from '../utils/graphNeighbors'
 import { cytoscapeNodeLabelColorFromTheme } from '../utils/cyGraphStylesheet'
 import { canonicalArtifactEdgeType } from '../utils/parsing'
-import { CHROME, DERIVED, LINK_LAYOUT, LOOKS } from './kinds'
+import { CHROME, DERIVED, iconOf, LINK_LAYOUT, LOOKS, STIX_NODES } from './kinds'
 import KnowledgePanel from './KnowledgePanel.vue'
 import KnowledgeSection from './KnowledgeSection.vue'
+
+/** A STIX icon is a disc of its own: no second colour shows round it. */
+const DISC = {
+  shape: 'ellipse',
+  'background-fit': 'cover',
+  'background-width': 'auto',
+  'background-height': 'auto',
+  'background-clip': 'node',
+  'background-opacity': 0,
+}
 
 graphTypeTraits.register({
   id: 'knowledge',
   edgeLayout: LINK_LAYOUT,
   chrome: CHROME,
+  iconOf: (id) => iconOf(id),
 })
 
 graphStylesheet.register({
@@ -43,14 +54,15 @@ graphStylesheet.register({
             }
           : k.icon
             ? {
-                // The icon is a disc of its own: no second colour shows round it.
+                ...DISC,
                 'background-image': k.icon,
-                'background-fit': 'cover',
-                'background-clip': 'node',
-                'background-opacity': 0,
               }
             : {}),
       },
+    }))
+    const stix = STIX_NODES.map(({ selector, icon }) => ({
+      selector,
+      style: { ...DISC, 'background-image': icon },
     }))
     const edges = Object.keys(store.linkTypes).map((type) => ({
       selector: `edge[edgeType = "${canonicalArtifactEdgeType(type)}"]`,
@@ -65,7 +77,7 @@ graphStylesheet.register({
         ...(DERIVED.has(type) ? { 'line-style': 'dashed', 'target-arrow-shape': 'none' } : {}),
       },
     }))
-    return [...nodes, ...edges]
+    return [...nodes, ...stix, ...edges]
   },
 })
 

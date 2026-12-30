@@ -543,7 +543,7 @@ const nodeTypeAvatarStyle = computed((): Record<string, string> => {
 })
 
 const avatarLetter = computed(() => graphTypeAvatarLetter(avatarVisualGroup.value))
-const avatarIcon = computed(() => graphTypeIcon(avatarVisualGroup.value))
+const avatarIcon = computed(() => graphTypeIcon(avatarVisualGroup.value, props.nodeId))
 
 const graphNodeIdTooltip = computed((): string => {
   const id = props.nodeId

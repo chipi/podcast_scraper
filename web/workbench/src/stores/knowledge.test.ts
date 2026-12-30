@@ -13,7 +13,7 @@ vi.mock('../api/knowledgeApi', () => api)
 
 import { artifactTransforms, graphStylesheet, graphTypeTraits } from '../extensions'
 import '../knowledge/register'
-import { KIND_LOOKS } from '../knowledge/kinds'
+import { iconOf, KIND_LOOKS } from '../knowledge/kinds'
 import { graphNodeFill, GRAPH_NODE_UNKNOWN_FILL } from '../utils/colors'
 import { graphTypeAvatarLetter, graphTypeIcon } from '../utils/graphTypeAvatar'
 import { toCytoElements } from '../utils/parsing'
@@ -141,6 +141,30 @@ describe('useKnowledgeStore', () => {
     const svg = decodeURIComponent(KIND_LOOKS.product!.glyph!)
     expect(svg).toMatch(/<svg [^>]*stroke="#ffffff"[^>]*>\s*<path/)
     expect(svg).not.toContain('currentColor')
+  })
+
+  it('gives what comes from STIX the icon of its STIX type, and of no other', () => {
+    const id = (type: string) => `object:stix:${type}--1`
+    // Two types of one kind: the kind alone would give them one icon.
+    expect(iconOf(id('threat-actor'), 'security.group')).toMatch(/threat-actor/)
+    expect(iconOf(id('intrusion-set'), 'security.group')).toMatch(/intrusion-set/)
+    expect(iconOf(id('grouping'), 'security.report')).toMatch(/grouping/)
+    expect(iconOf('object:misp:x', 'security.group')).toMatch(/intrusion-set/)
+    const custom = iconOf(id('x-mitre-tactic'), 'security.tactic')
+    expect(custom).toMatch(/^data:image\/svg/)
+    expect(iconOf(id('x-mitre-asset'), 'security.asset')).toBe(custom)
+    expect(graphTypeIcon('security.group', id('threat-actor'))).toMatch(/threat-actor/)
+    // The canvas: the last rule that fits a node wins.
+    const drawn = (type: string) =>
+      graphStylesheet
+        .list()
+        .flatMap((s) => s.rules({ compact: false }))
+        .filter((r) => id(type).startsWith(/id \^= "([^"]+)"/.exec(r.selector)?.[1] ?? '\0'))
+        .map((r) => (r.style as Record<string, unknown>)['background-image'])
+        .at(-1)
+    for (const type of ['threat-actor', 'grouping', 'file', 'x-mitre-analytic']) {
+      expect(drawn(type), type).toBe(iconOf(id(type)))
+    }
   })
 
   it('draws a link of two equal names once, whichever end was opened first', async () => {

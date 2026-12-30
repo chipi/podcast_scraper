@@ -434,6 +434,8 @@ export const graphCanvasPlugins = extensionPoint<GraphCanvasPlugin>('graphCanvas
  *   high-count type does not drown the first canvas.
  * - `chrome`: a type's colours (Types chip swatch, panel avatars), its legend label, and the address
  *   of an image shown in place of its letter in the panel avatars.
+ * - `iconOf`: the image of one node by its id, when things of one type have different ones; it goes
+ *   before the type's `icon`. Null leaves it to the type.
  */
 export interface GraphTypeTraits extends Entry {
   edgeLayout?: Record<string, { length: number; elasticity: number }>
@@ -444,6 +446,7 @@ export interface GraphTypeTraits extends Entry {
     string,
     { background: string; border: string; labelColor: string; legendLabel?: string; icon?: string }
   >
+  iconOf?: (nodeId: string) => string | null
 }
 
 export const graphTypeTraits = extensionPoint<GraphTypeTraits>('graphTypeTraits')

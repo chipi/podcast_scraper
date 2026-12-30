@@ -47,7 +47,8 @@ Dates are the commit dates on `main`.
   The corpus schema gains seven tables and `entities.kind` (`db upgrade`). A dataset shows nothing
   until an operator sets it: `podcast_scraper knowledge show <name> yes --by <who>`.
 - Studio's `graphTypeTraits.chrome` takes an optional `icon`, the address of an image shown in the
-  panels in place of the type's letter.
+  panels in place of the type's letter. Its optional `iconOf(nodeId)` gives one node its own, before
+  the type's.
 
 - **A catalogued item's text can be read in Studio.** One new field on `ContentType`:
   `shows_text: bool = False`. A stored document is not permission to serve it

@@ -1,6 +1,7 @@
 [codespell]
 skip = *.pyc,*.patch,*.json,*.jsonl,*.tsv,*.out,*.xml,*.lock,*.mp3,*.whl,./.venv,./.build,./.git
-ignore-words-list = Ned,rouge,fo,Exting,AKS,UE,patter,Speaches,speaches,retuned,sting,summar,pres,isnt,arent,wasnt,werent,dont,doesnt,didnt,hasnt,havent,cant,couldnt,wouldnt,wont,shouldnt,canonicalizations,covert,disjointness,mot,Carin,Hart,Empress,ist,sie,te,coo,Wege,Technik,Shepard,Didi,ue,notin,anull,som,Thi,dezember,ANC
+ignore-words-list = Ned,rouge,fo,Exting,AKS,UE,patter,Speaches,speaches,retuned,sting,summar,pres,isnt,arent,wasnt,werent,dont,doesnt,didnt,hasnt,havent,cant,couldnt,wouldnt,wont,shouldnt,canonicalizations,covert,disjointness,mot,Carin,Hart,Empress,ist,sie,te,coo,Wege,Technik,Shepard,Didi,ue,notin,anull,som,Thi,dezember,ANC,OT
+# OT: a folder name in CISA's advisories (operational technology)
 # *.jsonl / *.tsv / *.out are SKIPPED: measurement data and run output (change records' pairs,
 # verdict tables, probe output), whose text is ASR transcript cut at word boundaries the data sets
 # ("tha", "kno") and people's names; not prose. Same reason *.json is skipped.

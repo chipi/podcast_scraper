@@ -95,9 +95,12 @@ If you are unsure whether a specific use is allowed, seek legal advice or reques
 - **STIX icons** in `web/workbench/src/assets/stix/` are by Bret Jordan
   ([stix2-graphics](https://github.com/freetaxii/stix2-graphics)), under the
   [Creative Commons Attribution-ShareAlike 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/),
-  scaled to 128 pixels. They are not under this repository's licence.
+  scaled to 128 pixels, and four from the
+  [OASIS visualization tool](https://github.com/oasis-open/cti-stix-visualization). They are not under this repository's licence.
 - **Tabler icons** in `web/workbench/src/assets/tabler/` are by Paweł Kuna
   ([tabler-icons](https://github.com/tabler/tabler-icons)), under the MIT licence.
+- **Country names** in `src/podcast_scraper/data/countries.json` are from the Unicode CLDR, under the
+  [Unicode licence](https://www.unicode.org/license.txt), with our own additions beside them.
 - **Reference datasets** (`podcast_scraper knowledge known`) are not in this repository. Each is loaded
   from its publisher, keeps its publisher's licence, and is shown with its credit line. Whoever runs a
   deployment decides whether it may be shown there.

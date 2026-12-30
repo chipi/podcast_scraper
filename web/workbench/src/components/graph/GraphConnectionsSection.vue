@@ -114,8 +114,8 @@ const libraryButtonTooltip =
 const semanticPrefillButtonTooltip =
   "Prefill semantic search with this node's primary text (truncated); switch to Search and run Search to query the index."
 
-function neighborAvatarStyle(vt: string): Record<string, string> {
-  if (graphTypeIcon(vt)) return {}
+function neighborAvatarStyle(vt: string, id: string): Record<string, string> {
+  if (graphTypeIcon(vt, id)) return {}
   const c = graphNodeTypeChrome(vt)
   return {
     backgroundColor: c.background,
@@ -247,12 +247,12 @@ function neighborViaLine(nb: GraphNeighborRow): string {
       >
         <div
           class="flex size-7 shrink-0 items-center justify-center rounded-xl text-[11px] font-extrabold shadow-sm ring-1 ring-black/10 dark:ring-white/10"
-          :style="neighborAvatarStyle(nb.visualType)"
+          :style="neighborAvatarStyle(nb.visualType, nb.id)"
           aria-hidden="true"
         >
           <img
-            v-if="graphTypeIcon(nb.visualType)"
-            :src="graphTypeIcon(nb.visualType) ?? undefined"
+            v-if="graphTypeIcon(nb.visualType, nb.id)"
+            :src="graphTypeIcon(nb.visualType, nb.id) ?? undefined"
             alt=""
             class="size-full object-contain"
           />
