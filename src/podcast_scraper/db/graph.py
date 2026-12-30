@@ -206,6 +206,16 @@ def of_no_dataset(entity_id: Any) -> ColumnElement[bool]:
     return ~exists().where(rt.c.entity_id == entity_id)
 
 
+def served_canonical(written: Any, canonical: Any) -> ColumnElement[bool]:
+    """The join of a ``written`` entity to its ``canonical`` where neither is a dataset's thing
+    (:func:`of_no_dataset`): an alias would else carry the dataset's label out."""
+    return and_(
+        canonical.c.entity_id == written.c.canonical_id,
+        of_no_dataset(written.c.entity_id),
+        of_no_dataset(canonical.c.entity_id),
+    )
+
+
 def _carried(canonical_id: Any, viewer: Viewer) -> ColumnElement[bool]:
     """An item visible to ``viewer`` carries the entity ``canonical_id`` (or a member of it): it
     names it (``item_entities``, ``insight_mentions``), has it as host, guest, author or speaker
@@ -266,6 +276,7 @@ def carried_by(conn: Connection, natural_ids: Collection[str], *, viewer: Viewer
     for start in range(0, len(wanted), _CARRIED_CHUNK):
         statement = select(e.c.natural_id).where(
             e.c.natural_id.in_(wanted[start : start + _CARRIED_CHUNK]),
+            of_no_dataset(e.c.entity_id),
             _carried(e.c.canonical_id, viewer),
         )
         out.update(str(n) for n in conn.execute(statement).scalars())

@@ -19,7 +19,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from podcast_scraper.db import graph, intents, knowledge, knowledge_store as store, migrate
-from podcast_scraper.db.corpus_entities import entity_row
+from podcast_scraper.db.corpus_entities import entity_row, reference_entity_row
 from podcast_scraper.db.schema import (
     corpus_revision,
     dataset_releases,
@@ -298,8 +298,11 @@ def _named_by_an_item(conn: Connection, thing: Thing, label: str) -> Corpus:
     """A corpus whose first item, served, names ``thing`` by the id a dataset gives it."""
     corpus = Corpus(conn)
     item = corpus.items["1"][0]
-    row = {**entity_row(thing.natural_id, label), "kind": None}
+    # As a row from before the guard on these ids.
+    conn.execute(text("SELECT set_config('podcast.reference_load', 'on', true)"))
+    row = {**reference_entity_row(thing.natural_id, label), "kind": None}
     conn.execute(pg_insert(entities).values(row).on_conflict_do_nothing())
+    conn.execute(text("SELECT set_config('podcast.reference_load', '', true)"))
     entity = conn.execute(
         select(entities.c.entity_id).where(entities.c.natural_id == thing.natural_id)
     ).scalar_one()
@@ -345,25 +348,20 @@ def test_an_item_does_not_serve_a_datasets_thing(conn: Connection) -> None:
     assert _served_as(conn, corpus, own) == everywhere
 
 
-def test_a_load_takes_over_a_thing_an_item_named_and_says_so(conn: Connection) -> None:
+def test_a_load_takes_a_thing_from_an_item_only_when_told_and_says_what_to_rebuild(
+    conn: Connection,
+) -> None:
     corpus = _named_by_an_item(conn, A, "As the item says")
-    report = _load(conn, FIRST)
-    assert report.taken_from_items == 1
+    with pytest.raises(store.ReleaseRefused, match="allow_takeover"):
+        _load(conn, FIRST)
+    report = _load(conn, FIRST, allow_takeover=True)
+    assert (report.taken_from_items, report.items_to_rebuild) == (1, ["episode:1"])
     assert _served_as(conn, corpus, A) == set()
 
 
-def test_an_alias_of_a_datasets_thing_is_not_served(conn: Connection) -> None:
-    own = _thing("own")
-    corpus = _named_by_an_item(conn, own, "Own")
-    _load(conn, FIRST)
-    canonical = select(entities.c.entity_id).where(entities.c.natural_id == A.natural_id)
-    conn.execute(
-        update(entities)
-        .where(entities.c.natural_id == own.natural_id)
-        .values(canonical_id=canonical.scalar_subquery())
-    )
-    assert intents.canonical_ids_of(conn, [own.natural_id]) == {}
-    assert _served_as(conn, corpus, own) <= {"row", "labels"}
+def test_a_first_load_takes_nothing(conn: Connection) -> None:
+    report = _load(conn, FIRST)
+    assert (report.taken_from_items, report.items_to_rebuild) == (0, [])
 
 
 def test_undo_gives_a_thing_an_item_names_the_items_label(conn: Connection) -> None:
@@ -378,30 +376,77 @@ def test_undo_gives_a_thing_an_item_names_the_items_label(conn: Connection) -> N
     assert _kind(conn, new) is None
 
 
+def test_undo_leaves_the_written_id_where_no_item_wrote_a_label(conn: Connection) -> None:
+    _load(conn, FIRST)
+    new = _thing("new", label="The dataset's words")
+    _load(conn, _release([*FIRST.things, new], FIRST.links, day=2))
+    corpus = _named_by_an_item(conn, new, "x")
+    conn.execute(update(item_nodes).values(props={}))
+    store.undo_release(conn, SPEC.provider, SPEC.dataset_id)
+    entity = corpus.e[new.natural_id]
+    assert intents.shown_label(conn, [entity]) == {entity: new.natural_id}
+
+
 def test_a_release_without_a_version_is_refused(conn: Connection) -> None:
     with pytest.raises(store.ReleaseRefused, match="version"):
         _load(conn, replace(FIRST, version=" "))
 
 
-def test_two_knowledge_writes_wait_for_each_other(conn: Connection, url: str) -> None:  # noqa: F811
-    _load(conn, FIRST)
+@pytest.fixture
+def two(url: str) -> Iterator[tuple[Connection, Connection]]:  # noqa: F811
+    """Two sessions over two stored datasets, taken away after."""
     engine = create_engine(normalize_url(url))
     try:
-        with engine.connect() as other:
-            for write in (
-                lambda: _load(other, FIRST, spec=OTHER),
-                lambda: _show(other, spec=OTHER),
-                lambda: store.undo_release(other, OTHER.provider, OTHER.dataset_id),
-            ):
-                other.execute(text("SET LOCAL lock_timeout = '100ms'"))
-                with pytest.raises(DBAPIError, match="lock timeout"):
-                    write()
-                other.rollback()
-            conn.rollback()
-            assert _load(other, FIRST, spec=OTHER).ordinal == 1
+        with engine.begin() as c:
+            _load(c, FIRST)
+            _load(c, FIRST, spec=OTHER)
+            _load(c, _release(FIRST.things, day=2), spec=OTHER, allow_loss=True)
+        with engine.connect() as one, engine.connect() as other:
+            yield one, other
+            one.rollback()
             other.rollback()
     finally:
+        with engine.begin() as c:
+            for table in (
+                "link_releases",
+                "links",
+                "reference_identifiers",
+                "reference_things",
+                "dataset_releases",
+                "datasets",
+            ):
+                c.execute(text(f"DELETE FROM corpus.{table}"))  # nosec B608
+            c.execute(text("DELETE FROM corpus.entities WHERE natural_id LIKE 'object:test:%'"))
         engine.dispose()
+
+
+def test_a_load_and_an_undo_wait_for_each_other(two: tuple[Connection, Connection]) -> None:
+    one, other = two
+    _load(one, _release(FIRST.things, day=3), allow_loss=True)
+    for write in (
+        lambda: _load(other, _release(FIRST.things, day=4), spec=OTHER),
+        lambda: store.undo_release(other, OTHER.provider, OTHER.dataset_id),
+    ):
+        other.execute(text("SET LOCAL lock_timeout = '100ms'"))
+        with pytest.raises(DBAPIError, match="lock timeout"):
+            write()
+        other.rollback()
+    one.rollback()
+    assert store.undo_release(other, OTHER.provider, OTHER.dataset_id) == 1
+
+
+def test_a_dataset_is_hidden_at_once_while_another_loads(
+    two: tuple[Connection, Connection], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    one, other = two
+    monkeypatch.setattr(store, "SHOW_WAIT", "100ms")
+    # What a long load holds while it runs: its lock and its dataset's row.
+    store._lock(one)
+    store._known(one, SPEC.provider, SPEC.dataset_id)
+    _show(other, "no", spec=OTHER)
+    other.rollback()
+    with pytest.raises(store.ReleaseRefused, match="being loaded or undone"):
+        _show(other, "no")
 
 
 def _kind(conn: Connection, thing: Thing) -> Optional[str]:
@@ -540,6 +585,10 @@ def test_the_downgrade_refuses_while_a_dataset_is_stored(url: str) -> None:  # n
                 command.downgrade(config, "corpus_0047_identity_decisions")
             c.rollback()
             c.execute(text("DELETE FROM corpus.datasets WHERE provider = 't'"))
+            c.commit()
+            # One that stopped half way can be run again.
+            c.execute(text("DROP TABLE corpus.link_releases"))
+            c.execute(text("ALTER TABLE corpus.entities DROP COLUMN kind"))
             c.commit()
             command.downgrade(config, "corpus_0047_identity_decisions")
             c.commit()

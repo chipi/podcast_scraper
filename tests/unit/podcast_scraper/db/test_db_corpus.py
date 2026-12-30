@@ -895,16 +895,18 @@ def test_the_canonical_trigger_exists_on_entities_only_for_inserts(conn: Connect
         text(
             "SELECT t.tgname, p.proname, pg_get_triggerdef(t.oid) FROM pg_trigger t "
             "JOIN pg_proc p ON p.oid = t.tgfoid "
-            "WHERE t.tgrelid = 'corpus.entities'::regclass AND NOT t.tgisinternal"
+            "WHERE t.tgrelid = 'corpus.entities'::regclass AND NOT t.tgisinternal ORDER BY 1"
         )
     ).all()
     assert [(r[0], r[1]) for r in rows] == [
         ("entities_canonical_default", "entities_canonical_default"),
         ("entities_canonical_is_canonical", "entities_canonical_is_canonical"),
+        ("entities_reference_id", "entities_reference_id"),
     ]
     assert "BEFORE INSERT" in rows[0][2]
     assert "AFTER INSERT OR UPDATE OF canonical_id" in rows[1][2]
     assert "DEFERRABLE INITIALLY DEFERRED" in rows[1][2]
+    assert "BEFORE INSERT OR UPDATE OF natural_id" in rows[2][2]
 
 
 def test_a_member_keeps_the_canonical_it_names(conn: Connection) -> None:

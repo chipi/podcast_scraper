@@ -92,6 +92,7 @@ from podcast_scraper.db.graph import (  # noqa: F401 - Common imports the two ru
     quote_current,
     quote_shown,
     raw_speaker_label,
+    served_canonical,
 )
 from podcast_scraper.db.importers.corpus_documents import (  # noqa: F401 - readers import these
     ANALYSIS,
@@ -300,7 +301,11 @@ def _chunks_statement(keys: list[str]) -> Any:
     speaker = entities.alias("ss")
     display = (
         select(_display_name(speaker.c.canonical_id))
-        .where(speaker.c.entity_id == s.c.speaker_id)
+        .where(
+            speaker.c.entity_id == s.c.speaker_id,
+            of_no_dataset(speaker.c.entity_id),
+            of_no_dataset(speaker.c.canonical_id),
+        )
         .scalar_subquery()
     )
     seg = (
@@ -326,7 +331,7 @@ def _chunks_statement(keys: list[str]) -> Any:
             ),
             func.jsonb_object_agg(k.c.natural_id, _shown_label_of(k)).label("speaker_names"),
         )
-        .select_from(e.join(k, k.c.entity_id == e.c.canonical_id))
+        .select_from(e.join(k, served_canonical(e, k)))
         .where(e.c.entity_id == any_(sc.c.speakers))
         .lateral("spk")
     )
@@ -441,7 +446,11 @@ def english_passages(
     speaker = entities.alias("ss")
     display = (
         select(_display_name(speaker.c.canonical_id))
-        .where(speaker.c.entity_id == segments.c.speaker_id)
+        .where(
+            speaker.c.entity_id == segments.c.speaker_id,
+            of_no_dataset(speaker.c.entity_id),
+            of_no_dataset(speaker.c.canonical_id),
+        )
         .scalar_subquery()
     )
     statement = (
@@ -860,9 +869,7 @@ def document_page(
     statement = (
         select(s.c.seq, s.c.text, s.c.start_ms, _shown_label_of(k).label("speaker"))
         .select_from(
-            s.outerjoin(e, e.c.entity_id == s.c.speaker_id).outerjoin(
-                k, k.c.entity_id == e.c.canonical_id
-            )
+            s.outerjoin(e, e.c.entity_id == s.c.speaker_id).outerjoin(k, served_canonical(e, k))
         )
         .where(s.c.item_id == item_id, s.c.document_id == document_id, s.c.seq >= offset)
         .order_by(s.c.seq)
@@ -1074,7 +1081,7 @@ def entity_id_map(conn: Connection, types: Collection[str]) -> dict[str, str]:
     canonical = fk_free(entities).alias("canonical")
     statement = (
         select(entities.c.natural_id, canonical.c.natural_id.label("canonical_natural_id"))
-        .join(canonical, canonical.c.entity_id == entities.c.canonical_id)
+        .select_from(entities.join(canonical, served_canonical(entities, canonical)))
         .where(entities.c.canonical_id != entities.c.entity_id, entities.c.type.in_(wanted))
     )
     from podcast_scraper.db.engines import bulk_rows
@@ -1094,7 +1101,7 @@ def entity_id_map_of(
     canonical = fk_free(entities).alias("canonical")
     statement = (
         select(entities.c.natural_id, canonical.c.natural_id.label("canonical_natural_id"))
-        .join(canonical, canonical.c.entity_id == entities.c.canonical_id)
+        .select_from(entities.join(canonical, served_canonical(entities, canonical)))
         .where(
             entities.c.canonical_id != entities.c.entity_id,
             entities.c.type.in_(wanted),
@@ -1387,10 +1394,10 @@ def shown_labels_by_type(conn: Connection, types: Collection[str]) -> dict[str, 
     canon = fk_free(entities).alias("canon")
     statement = (
         select(entities.c.natural_id, _shown_label_of(canon)).select_from(
-            entities.join(canon, canon.c.entity_id == entities.c.canonical_id)
+            entities.join(canon, served_canonical(entities, canon))
         )
         # A thing a dataset states is read through db.knowledge, which asks the dataset's rule.
-        .where(entities.c.type.in_(wanted), of_no_dataset(entities.c.entity_id))
+        .where(entities.c.type.in_(wanted))
     )
     from podcast_scraper.db.engines import bulk_rows
 
@@ -1402,7 +1409,8 @@ def shown_labels_of(
 ) -> dict[str, str]:
     """These written ids to :func:`shown_label`'s label of their canonical: for a caller that
     holds an entity only by id (the viewer's out-of-slice node), since an id is no spelling of
-    its label (CADR-003). Unknown ids are left out. For a viewer who does not see review, so is
+    its label (CADR-003). Unknown ids are left out, and so are a thing a dataset states and an
+    alias of one. For a viewer who does not see review, so is
     an id whose canonical no item the viewer sees carries (``item_entities``) or names a person
     of (``person_roles``): an entity only a show in review has is that show's (RFC-138 §3). One
     statement, none for no ids."""
@@ -1412,8 +1420,8 @@ def shown_labels_of(
     canon = fk_free(entities).alias("canon")
     statement = (
         select(entities.c.natural_id, _shown_label_of(canon))
-        .select_from(entities.join(canon, canon.c.entity_id == entities.c.canonical_id))
-        .where(entities.c.natural_id.in_(keys), of_no_dataset(entities.c.entity_id))
+        .select_from(entities.join(canon, served_canonical(entities, canon)))
+        .where(entities.c.natural_id.in_(keys))
     )
     if not viewer.sees_review:
         member, ie, pr = (
@@ -1451,7 +1459,7 @@ def attributions_of(
     canon = fk_free(entities).alias("canon")
     statement = (
         select(entities.c.natural_id, canon.c.natural_id, canon.c.type)
-        .select_from(entities.join(canon, canon.c.entity_id == entities.c.canonical_id))
+        .select_from(entities.join(canon, served_canonical(entities, canon)))
         .where(entities.c.natural_id.in_(_keys(sorted(labels), "natural ids")))
     )
     return {
@@ -1662,7 +1670,7 @@ def _quotes_of(
         .select_from(
             sup.join(ev, ev.c.evidence_id == sup.c.evidence_id)
             .outerjoin(spk, spk.c.entity_id == ev.c.speaker_id)
-            .outerjoin(canon, canon.c.entity_id == spk.c.canonical_id)
+            .outerjoin(canon, served_canonical(spk, canon))
         )
         .where(sup.c.insight_id == i.c.insight_id, rule(ev, viewer=viewer))
         .scalar_subquery()
@@ -1703,9 +1711,7 @@ def _mentions_of(i: Any) -> Any:
                 literal("[]").cast(JSONB),
             )
         )
-        .select_from(
-            m.join(w, w.c.entity_id == m.c.entity_id).join(k, k.c.entity_id == w.c.canonical_id)
-        )
+        .select_from(m.join(w, w.c.entity_id == m.c.entity_id).join(k, served_canonical(w, k)))
         .where(m.c.insight_id == i.c.insight_id)
         .scalar_subquery()
     )
@@ -5132,7 +5138,7 @@ def shown_quote_speakers(conn: Connection, *, viewer: Viewer) -> dict[str, str]:
             .join(sup, sup.c.insight_id == i.c.insight_id)
             .join(ev, ev.c.evidence_id == sup.c.evidence_id)
             .join(spk, spk.c.entity_id == ev.c.speaker_id)
-            .join(canon, canon.c.entity_id == spk.c.canonical_id)
+            .join(canon, served_canonical(spk, canon))
         )
         .where(
             insight_shown(i, viewer=viewer),
@@ -5166,7 +5172,7 @@ def speaker_sources(conn: Connection) -> dict[str, frozenset[int]]:
             .join(sup, sup.c.insight_id == i.c.insight_id)
             .join(ev, ev.c.evidence_id == sup.c.evidence_id)
             .join(spk, spk.c.entity_id == ev.c.speaker_id)
-            .join(canon, canon.c.entity_id == spk.c.canonical_id)
+            .join(canon, served_canonical(spk, canon))
         )
         .where(
             insight_shown(i, viewer=Viewer.ADMIN),

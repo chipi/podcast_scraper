@@ -338,6 +338,20 @@ def upgrade() -> None:
         schema=schema,
         postgresql_where=sa.text("kind IS NOT NULL"),
     )
+    # An item that wrote a dataset's id would serve the dataset's thing. The writers refuse it
+    # (``corpus_entities.entity_row``); this holds for a statement that goes past them.
+    op.execute(
+        f"CREATE FUNCTION {schema}.entities_reference_id() RETURNS trigger "
+        "LANGUAGE plpgsql AS $$ BEGIN "
+        "IF current_setting('podcast.reference_load', true) = 'on' THEN RETURN NEW; END IF; "
+        "RAISE EXCEPTION '% is an id only a dataset gives', NEW.natural_id "
+        "USING ERRCODE = 'check_violation'; END $$"
+    )
+    op.execute(
+        "CREATE TRIGGER entities_reference_id BEFORE INSERT OR UPDATE OF natural_id "
+        f"ON {schema}.entities FOR EACH ROW WHEN (NEW.natural_id LIKE 'object:%:%') "
+        f"EXECUTE FUNCTION {schema}.entities_reference_id()"
+    )
 
 
 def downgrade() -> None:
@@ -366,5 +380,7 @@ def downgrade() -> None:
     for table in _TABLES:
         if table in present:
             op.drop_table(table, schema=schema)
+    op.execute(f"DROP TRIGGER IF EXISTS entities_reference_id ON {schema}.entities")
+    op.execute(f"DROP FUNCTION IF EXISTS {schema}.entities_reference_id()")
     op.execute(f"DROP FUNCTION IF EXISTS {schema}.dataset_show_changes_refuse()")
     op.execute(f"DROP FUNCTION IF EXISTS {schema}.datasets_log_show()")

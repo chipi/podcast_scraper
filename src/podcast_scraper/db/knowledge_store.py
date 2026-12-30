@@ -4,9 +4,10 @@ A release is compared with the current one by the dataset's own keys and by cont
 opened at this release's ordinal, what is gone or changed is closed at it, and nothing is deleted,
 so an earlier state can still be read. The same bytes twice write nothing.
 
-One transaction, the caller's, and one lock for every write of this module, taken first: two
-datasets may state one thing or one link, and locks taken row by row in two orders would deadlock.
-A person runs these writes, a few a day, so they lose nothing by waiting for each other.
+One transaction, the caller's. A load and an undo take one lock first, whatever the dataset: two may
+state one thing or one link, and locks taken row by row in two orders would deadlock. A person runs
+them, a few a day, so they lose nothing by waiting for each other. :func:`set_show` writes one row
+and does not take it: a dataset must be hidden at once, even while another one loads.
 """
 
 from __future__ import annotations
@@ -21,15 +22,19 @@ from typing import Any, Iterable, Iterator, Mapping, Optional, Sequence, TypeVar
 from sqlalchemy import and_, bindparam, delete, exists, func, insert, select, Text, update
 from sqlalchemy.dialects.postgresql import ARRAY, insert as pg_insert
 from sqlalchemy.engine import Connection
+from sqlalchemy.exc import DBAPIError
 
-from podcast_scraper.db.corpus_entities import entity_row
+from podcast_scraper.db.corpus_entities import reference_entity_row
 from podcast_scraper.db.fk_free import fk_free
 from podcast_scraper.db.graph import of_no_dataset
 from podcast_scraper.db.schema import (
+    content_items,
     corpus_metadata,
     dataset_releases,
     datasets,
     entities,
+    insight_mentions,
+    item_entities,
     item_nodes,
     link_releases,
     links,
@@ -48,8 +53,12 @@ _CHUNK = 2_000
 _DISPLAY = ("show", "show_basis", "licence", "licence_url", "credit_text")
 SHOW_VALUES = ("yes", "conditional", "no", "to_verify")
 
-#: The advisory lock of every write here.
-WRITE_LOCK_KEY = 0x6B6E6F77  # "know"
+#: The advisory lock of a load and an undo. Two integers: no key of one integer, a hash or a
+#: constant, can meet it.
+WRITE_LOCK = (0x6B6E6F77, 1)  # "know"
+#: How long :func:`set_show` waits for a load or an undo of the same dataset.
+SHOW_WAIT = "30s"
+_LOCK_NOT_AVAILABLE = "55P03"
 
 T = TypeVar("T")
 
@@ -81,6 +90,9 @@ class LoadReport:
     unchanged: bool = False
     #: Things an item had named under the same id. No item serves them from now on.
     taken_from_items: int = 0
+    #: The items that named them. Their search chunks, projections and ``about`` rows were made
+    #: before the load and still name the things: rebuild them.
+    items_to_rebuild: list[str] = field(default_factory=list)
     things: dict[str, int] = field(default_factory=dict)
     links: dict[str, int] = field(default_factory=dict)
     skipped: dict[str, int] = field(default_factory=dict)
@@ -95,7 +107,7 @@ def _chunks(rows: Sequence[T], size: int = _CHUNK) -> Iterator[Sequence[T]]:
 
 
 def _lock(conn: Connection) -> None:
-    conn.execute(select(func.pg_advisory_xact_lock(WRITE_LOCK_KEY)))
+    conn.execute(select(func.pg_advisory_xact_lock(*WRITE_LOCK)))
 
 
 def _validate(release: Release, registry: Registry) -> None:
@@ -179,16 +191,31 @@ def _entity_ids(conn: Connection, natural_ids: Iterable[str]) -> dict[str, int]:
     return out
 
 
-def _of_items(conn: Connection, entity_ids: Iterable[int]) -> int:
-    """How many of these rows no dataset states, or ever stated."""
-    total = 0
+def _of_items(conn: Connection, entity_ids: Iterable[int]) -> dict[int, str]:
+    """Those of these rows no dataset states, or ever stated, with their written ids."""
+    out: dict[int, str] = {}
     for part in _chunks(sorted(entity_ids)):
-        total += conn.execute(
-            select(func.count())
-            .select_from(entities)
-            .where(entities.c.entity_id.in_(part), of_no_dataset(entities.c.entity_id))
-        ).scalar_one()
-    return total
+        rows = conn.execute(
+            select(entities.c.entity_id, entities.c.natural_id).where(
+                entities.c.entity_id.in_(part), of_no_dataset(entities.c.entity_id)
+            )
+        )
+        out.update({int(i): str(n) for i, n in rows})
+    return out
+
+
+def _items_naming(conn: Connection, entity_ids: Iterable[int]) -> list[str]:
+    """The written ids of the items that name one of these entities."""
+    found: set[str] = set()
+    for part in _chunks(sorted(entity_ids)):
+        for table in (item_nodes, item_entities, insight_mentions):
+            rows = conn.execute(
+                select(content_items.c.natural_id)
+                .join(table, table.c.item_id == content_items.c.item_id)
+                .where(table.c.entity_id.in_(part))
+            )
+            found.update(str(n) for n in rows.scalars())
+    return sorted(found)
 
 
 def _guard(what: str, now: int, gone: int, allow_loss: bool) -> None:
@@ -208,9 +235,10 @@ def load_release(
     *,
     allow_loss: bool = False,
     allow_older: bool = False,
+    allow_takeover: bool = False,
 ) -> LoadReport:
     """Store ``release`` as the dataset's current state; :class:`ReleaseRefused` when it may not
-    be."""
+    be. A thing an item already names is taken from the item only with ``allow_takeover``."""
     from podcast_scraper.upgrade.rows import bump_corpus_revision
 
     _validate(release, registry)
@@ -279,13 +307,22 @@ def load_release(
     _guard("links", len(held_links), len(gone_links), allow_loss)
 
     taken = _of_items(conn, _entity_ids(conn, (t.natural_id for t in release.things)).values())
-    rows = [entity_row(t.natural_id, t.label) for t in release.things]
+    if taken and not allow_takeover:
+        raise ReleaseRefused(
+            f"items already name {len(taken)} of these things, such as "
+            f"{', '.join(sorted(taken.values())[:3])}: load it with allow_takeover to take them, "
+            "and rebuild what was made of those items"
+        )
+    rows = [reference_entity_row(t.natural_id, t.label) for t in release.things]
+    # The table's trigger lets a dataset's ids in only while this is set.
+    conn.execute(select(func.set_config("podcast.reference_load", "on", True)))
     for part in _chunks(rows):
         conn.execute(
             pg_insert(entities)
             .values(list(part))
             .on_conflict_do_nothing(index_elements=["natural_id"])
         )
+    conn.execute(select(func.set_config("podcast.reference_load", "", True)))
     ids = _entity_ids(conn, (t.natural_id for t in release.things))
     id_of = {t.key: ids[t.natural_id] for t in release.things}
 
@@ -374,7 +411,8 @@ def load_release(
         name,
         ordinal,
         release.version,
-        taken_from_items=taken,
+        taken_from_items=len(taken),
+        items_to_rebuild=_items_naming(conn, taken),
         things=_tally(new_things, added_things, changed_things, gone_things),
         links=_tally(new_links, added_links, changed_links, gone_links),
         skipped=dict(skipped),
@@ -588,7 +626,7 @@ def _give_back(conn: Connection, entity_ids: Sequence[int]) -> None:
         )
     ).all()
     for entity_id, natural_id, label in left:
-        row = entity_row(natural_id, (label or "").strip() or natural_id)
+        row = reference_entity_row(natural_id, (label or "").strip() or natural_id)
         conn.execute(
             update(entities)
             .where(entities.c.entity_id == entity_id)
@@ -653,8 +691,15 @@ def set_show(
     unknown = sorted(set(display) - {"licence", "licence_url", "credit_text"})
     if unknown:
         raise ReleaseRefused(f"{unknown} is not a display field")
-    _lock(conn)
-    pk = _known(conn, provider, dataset_id)
+    conn.execute(select(func.set_config("lock_timeout", SHOW_WAIT, True)))
+    try:
+        pk = _known(conn, provider, dataset_id)
+    except DBAPIError as exc:
+        if getattr(exc.orig, "sqlstate", None) != _LOCK_NOT_AVAILABLE:
+            raise
+        raise ReleaseRefused(
+            f"{provider}/{dataset_id} is being loaded or undone: try again when that ends"
+        ) from exc
     columns = [datasets.c[c] for c in _DISPLAY]
     before = dict(conn.execute(select(*columns).where(datasets.c.dataset_pk == pk)).one()._mapping)
     after = {**before, **display, "show": show}

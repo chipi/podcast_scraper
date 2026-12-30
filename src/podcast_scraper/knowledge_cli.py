@@ -28,6 +28,9 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
     load.add_argument("--file", type=Path, help="a file already fetched, instead of its address")
     load.add_argument("--allow-loss", action="store_true", help="a much smaller file is whole")
     load.add_argument("--allow-older", action="store_true", help="load an older release")
+    load.add_argument(
+        "--allow-takeover", action="store_true", help="take things that items already name"
+    )
     show = sub.add_parser("show", help="set what a read may show of a dataset")
     show.add_argument("name", help="a known name, or provider/dataset as `list` prints it")
     show.add_argument("value", choices=("yes", "conditional", "no", "to_verify"))
@@ -126,6 +129,7 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
                     registry(),
                     allow_loss=args.allow_loss,
                     allow_older=args.allow_older,
+                    allow_takeover=args.allow_takeover,
                 )
                 print(json.dumps(report.as_dict()))
     except (store.ReleaseRefused, UnreadableDataset) as exc:

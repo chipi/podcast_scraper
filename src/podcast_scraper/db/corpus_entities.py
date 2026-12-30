@@ -49,6 +49,13 @@ def entity_type(written_id: str) -> str:
     return prefix
 
 
+def is_reference_id(written_id: str) -> bool:
+    """A dataset's id for a thing, ``object:{scheme}:{key}``. The ids made from a text are
+    ``object:{slug}``, and a slug holds no colon."""
+    prefix, _, rest = str(written_id).partition(":")
+    return prefix == "object" and ":" in rest
+
+
 def normalized_label(label: str) -> str:
     """Lowercase, whitespace collapsed: the key an exact name lookup matches on."""
     return " ".join(str(label).lower().split())
@@ -57,7 +64,23 @@ def normalized_label(label: str) -> str:
 def entity_row(written_id: str, label: str, slug: str | None = None) -> dict[str, Any]:
     """The ``entities`` row of a written id named ``label``. ``slug`` is a KG topic node's plain
     slug: since CADR-003 the id is word-sorted, and only the plain slug shows a cut label, so
-    ``filler`` is decided on it (``kg.filters.topic_evidence_slug``)."""
+    ``filler`` is decided on it (``kg.filters.topic_evidence_slug``). For what an item states: a
+    dataset's id (:func:`is_reference_id`) is refused, since an item that wrote one would serve the
+    dataset's thing past the dataset's rule. :func:`reference_entity_row` is the loader's."""
+    if is_reference_id(written_id):
+        raise NotAnEntity(f"{written_id!r} is an id only a dataset gives")
+    return _row(written_id, label, slug)
+
+
+def reference_entity_row(written_id: str, label: str) -> dict[str, Any]:
+    """The ``entities`` row of a thing a dataset states. Only ``db.knowledge_store`` writes it, and
+    a trigger on the table refuses it from anyone else."""
+    if not is_reference_id(written_id):
+        raise NotAnEntity(f"{written_id!r} is not a dataset's id")
+    return _row(written_id, label, None)
+
+
+def _row(written_id: str, label: str, slug: str | None) -> dict[str, Any]:
     kind = entity_type(written_id)
     if not str(label or "").strip():
         raise NotAnEntity(f"{written_id!r} has no label")

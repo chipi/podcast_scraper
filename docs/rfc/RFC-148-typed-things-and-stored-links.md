@@ -574,32 +574,48 @@ backfills nothing. Grants come from the deployment's grant step.
   the load opened, clears the `until_ordinal` it set and removes the release. Only the newest release can
   be undone. A thing that only that release stated and that an item also names stays, with the label the
   item gave it, or its written id when no item recorded one: the dataset's words go with its rule.
-- **One write at a time:** load, undo and show take one advisory lock first, so two datasets that state the
-  same things cannot deadlock.
+- **One load or undo at a time:** both take one advisory lock first, so two datasets that state the same
+  things cannot deadlock. A change of `show` does not take it, so a dataset can be hidden at once while
+  another one loads. It waits 30 seconds at most for a load or an undo of its own dataset, and says so.
 
 Loading a dataset on a production corpus changes what is served, so it follows the
 [corpus change method](../guides/CORPUS_CHANGE_METHOD.md).
 
-**Precondition for a served corpus: an item does not get past a dataset's rule.** An item can name a thing by
-the id a dataset gives it, and its row would then make the graph serve that thing, whatever `show` says. So a
-thing that a dataset states or ever stated is left out, whatever links to it, by:
+**Precondition for a served corpus: an item does not get past a dataset's rule.** An item could name a thing by
+the id a dataset gives it, and its row would then make the graph serve that thing, whatever `show` says. Two
+guards stand against it.
+
+**First, no item can write such an id.** An id a dataset gives is `object:{scheme}:{key}`. One made from a text
+is `object:{slug}`, without a second colon.
+
+- `corpus_entities.entity_row`, which every item writer uses, refuses a dataset's id. The loader has its own,
+  `reference_entity_row`.
+- A trigger on `entities` refuses such an id unless the loader's transaction says that it is loading. It holds
+  for raw SQL and for private writers.
+- An item with such an id is refused whole, as for any id that is not valid. Dropping the id and keeping the
+  item would hide a writer that is wrong.
+- **Before this ships,** the rows of a production clone are counted: entities with such an id and no dataset.
+
+**Second, the readers leave a dataset's thing out,** whatever links to it, for the links that came before the
+first guard and for an alias that identity joined to such a thing:
 
 - the graph: `_carried`, a walk's seed, its last step and the node rows, for every viewer;
-- the readers that take an id: labels, speakers, an alias's canonical, and the row of a written id;
-- the lists: an item's entities, the labels of a type, and the trending list.
+- the labels, by id, by type and for an attribution; the canonical of an alias; the map of joined ids;
+- an item's entities, mentions, quote speakers and transcript speakers; a search chunk's speakers; the hosts'
+  sources; and the trending list.
 
-An alias of such a thing is left out of the graph and of the readers by number too. The rule sits in the
-readers and not in the writers, because private modules write items too.
+Both the thing and its alias are left out. A test reads each of them before and after a dataset states the
+thing.
 
-- **The other way round:** a load may state a thing an item had already named under the same id. From then on
-  that thing is the dataset's: the item is served without it, until the graph reads datasets (section 6). The
-  load's report counts them (`taken_from_items`). The ids made from an item's text are `object:{slug}` and
-  never `object:{scheme}:{key}`, so this needs a writer that emits a catalogue's own id.
+- **A load that meets an item's thing is refused,** unless told to take it (`--allow-takeover`). The item is
+  then served without it, until the graph reads datasets (section 6). What was made of the item before still
+  names the thing: its search chunks, its projections and its `about` rows. The load's report names the items
+  to rebuild.
 - **When the graph reads datasets,** it serves such a thing if a dataset that may be shown states it, and
   only then.
-- **Not checked one by one:** the other readers that join entities to items. Most select people, topics or
-  organisations, and a dataset's thing is an `object`. They are to be listed and tested before the first load
-  on a served corpus.
+- **Still open before the first load on a served corpus:** the other readers that join entities to items,
+  each gated and tested, private modules' included; and the cost of the checks, measured on a served clone
+  with no dataset, before and after.
 
 ## Alternatives considered
 

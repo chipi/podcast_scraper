@@ -528,8 +528,9 @@ _SHOWN = [
 def _stated(*kinds: str) -> list[str]:
     """One thing that a dataset per kind states."""
     out = [
+        "SELECT set_config('podcast.reference_load', 'on', true)",
         "INSERT INTO corpus.entities (natural_id, type, label, normalized_label)"
-        " VALUES ('object:x:1', 'object', 'X', 'x')"
+        " VALUES ('object:x:1', 'object', 'X', 'x')",
     ]
     for kind in kinds:
         out += [
@@ -1401,3 +1402,11 @@ def test_a_labelled_segment_of_a_shared_canonical_is_flagged_only_while_it_is_un
     assert run_check(conn, check).passed
     conn.execute(text("DELETE FROM corpus.evidence WHERE natural_id IN ('quote:3', 'quote:4')"))
     assert run_check(conn, check).passed
+
+
+def test_the_kinds_check_says_who_states_each(conn: Connection) -> None:
+    for statement in _stated("product", "security.tool"):
+        conn.execute(text(statement))
+    (check,) = (c for c in CHECKS if c.name == "kinds_disagree")
+    (offender,) = run_check(conn, check).examples
+    assert offender == "object:x:1 product (p/product), security.tool (p/security.tool)"
