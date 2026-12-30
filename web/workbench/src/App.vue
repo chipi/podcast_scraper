@@ -564,6 +564,7 @@ async function runCorpusGraphSyncBody(): Promise<void> {
     relative_path: a.relative_path,
     kind: a.kind,
     publish_date: a.publish_date ?? '',
+    content_type: a.content_type,
   }))
   // Auto-widen the time lens if the default window has no content. The
   // graph default is "last 7d" (snappy for daily-ingest operators); for

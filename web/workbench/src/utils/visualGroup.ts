@@ -1,12 +1,32 @@
 import type { RawGraphNode } from "../types/artifact"
+import { isExtensionType, itemKindLabel } from "./contentTypes"
 
 /** What the viewer calls KG 3.0's item and source node types (its legend groups, rails and chips). */
 const NODE_KIND_LABEL: Record<string, string> = { ContentItem: "Episode", Source: "Podcast" }
 
-/** The kind a raw node type is shown as: ``ContentItem`` as Episode, ``Source`` as Podcast, any other as is. */
-export function nodeKindLabel(rawType: string): string {
+/** The kind a raw node type is shown as: ``ContentItem`` as Episode, ``Source`` as Podcast, any other as is.
+ *  ``contentType`` is the node's own: an extension's item takes its type's card kind. */
+export function nodeKindLabel(rawType: string, contentType?: unknown): string {
+  if (rawType.startsWith("ContentItem:")) return "Item"
+  if (rawType === "ContentItem" && isExtensionType(contentType)) return itemKindLabel(contentType)
   return NODE_KIND_LABEL[rawType] ?? rawType
 }
+
+/** A node's key in the Types filter: its raw type, and an extension type's items each by their
+ *  own type (``ContentItem:<type>``), so they are counted, named and hidden apart from episodes. */
+export function nodeTypeKey(n: RawGraphNode): string {
+  const raw = n.type || "?"
+  const own = n.properties?.content_type
+  return raw === "ContentItem" && isExtensionType(own) ? `${raw}:${own}` : raw
+}
+
+/** The two groups an item node is drawn as: an episode, or an extension type's item. */
+export function isItemGroup(group: string): boolean {
+  return group === "Episode" || group === "Item"
+}
+
+/** Cytoscape selector of every drawn item node. */
+export const ITEM_NODES_SELECTOR = 'node[type = "Episode"], node[type = "Item"]'
 
 /**
  * vis-network group / Cytoscape data.type for styling. Entity split by kind / entity_kind.
@@ -18,7 +38,11 @@ export function visualGroupForNode(n: RawGraphNode | null | undefined): string {
   // KG 3.0: a ContentItem is drawn as an Episode and a Source as a Podcast (the legend's groups).
   // UXS-019: a news item and its source keep their content type and source kind, so they are
   // drawn as news, not as podcasts.
-  if (t === "ContentItem") return n.properties?.content_type === "news_article" ? "Article" : "Episode"
+  if (t === "ContentItem") {
+    if (n.properties?.content_type === "news_article") return "Article"
+    // Another type's item is its own group, never an Episode.
+    return isExtensionType(n.properties?.content_type) ? "Item" : "Episode"
+  }
   if (t === "Source") return n.properties?.source_kind === "news" ? "NewsSource" : "Podcast"
   // RFC-097 v3.0: Person + Organization are first-class typed nodes; both
   // map to their existing visual groups so legend / metrics / stylesheet

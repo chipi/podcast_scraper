@@ -200,6 +200,21 @@ def diversify_digest_rows(
     return out
 
 
+def diversify_types_rows(
+    rows_newest_first: list[CatalogEpisodeRow],
+    *,
+    max_rows: int,
+    per_feed_cap: int,
+) -> list[CatalogEpisodeRow]:
+    """:func:`diversify_digest_rows` for another content type, whose items may have no feed: the
+    per-feed cap counts fed items only, since items with no feed are not one show."""
+    fed = [r for r in rows_newest_first if r.feed_id]
+    picked = diversify_digest_rows(fed, max_rows=max_rows, per_feed_cap=per_feed_cap)
+    picked += [r for r in rows_newest_first if not r.feed_id][:max_rows]
+    picked.sort(key=lambda r: r.sort_key())
+    return picked[:max_rows]
+
+
 def digest_row_dict(
     row: CatalogEpisodeRow,
     *,

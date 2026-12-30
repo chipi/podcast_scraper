@@ -10,6 +10,7 @@
  */
 import { graphTypeTraits } from "../extensions"
 import { nodeKindLabel } from "./visualGroup"
+import { contentTypeLabel, itemGroupLabel } from "./contentTypes"
 
 export const GRAPH_NODE_UNKNOWN_FILL = "#868e96"
 
@@ -76,6 +77,12 @@ export const graphNodeTypeStyles = Object.freeze({
     border: "#3d5a7a",
     labelColor: "#111418",
   },
+  /** #2849: an item of a content type an extension registers; sage, apart from episode and news. */
+  Item: {
+    background: "#a9b89a",
+    border: "#5c6e4a",
+    labelColor: "#111418",
+  },
   /** UXS-019: a news source (a feed or an API query), the ``news`` token, darker. */
   NewsSource: {
     background: "#3d5a7a",
@@ -93,12 +100,14 @@ export const graphNodeTypesOrdered = Object.freeze([
   "Podcast",
   "Article",
   "NewsSource",
+  "Item",
 ] as const)
 
 export type GraphVisualType = (typeof graphNodeTypesOrdered)[number] | "?" | "Entity"
 
 /** The Types chip lists raw node types, so KG 3.0's ContentItem and Source read as their legend groups. */
 export function graphNodeLegendLabel(rawKey: string): string {
+  if (rawKey.startsWith("ContentItem:")) return contentTypeLabel(rawKey.slice("ContentItem:".length))
   const key = nodeKindLabel(rawKey)
   const trait = traitChrome(key)?.legendLabel
   if (trait && !(key in graphNodeTypeStyles)) return trait
@@ -106,6 +115,7 @@ export function graphNodeLegendLabel(rawKey: string): string {
   if (key === "Entity_organization") return "Entity (organization)"
   if (key === "TopicCluster") return "Topic cluster"
   if (key === "NewsSource") return "News source"
+  if (key === "Item") return itemGroupLabel()
   return key
 }
 

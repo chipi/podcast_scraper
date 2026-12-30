@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { itemKindLabel, itemNoun } from '../../utils/contentTypes'
 import DigestNewsBand from './DigestNewsBand.vue'
 import { computed, onActivated, onBeforeUnmount, ref, watch } from 'vue'
 import { digestSections, topicBadges, topicGrouping } from '../../extensions'
@@ -666,7 +667,7 @@ onBeforeUnmount(() => {
           formatDateTimeForDisplay(digest.window_end_utc)
         }}</time>
         · {{ recentCountLabel }}
-        {{ digest.rows.length === 1 && recentCountLabel === '1' ? 'episode' : 'episodes' }}
+        {{ itemNoun(digest.rows.length === 1 && recentCountLabel === '1' ? 1 : 2) }}
       </p>
     </div>
 
@@ -890,8 +891,8 @@ onBeforeUnmount(() => {
         role="region"
         :aria-label="
           digest.rows.length === 1
-            ? 'Recent episodes, 1 item'
-            : `Recent episodes, ${digest.rows.length} items`
+            ? `Recent ${itemNoun(2)}, 1 item`
+            : `Recent ${itemNoun(2)}, ${digest.rows.length} items`
         "
       >
         <div class="border-b border-border p-2">
@@ -944,7 +945,7 @@ onBeforeUnmount(() => {
             v-if="digest.rows.length === 0"
             class="px-1 text-xs text-muted"
           >
-            No episodes in this window.
+            No {{ itemNoun(2) }} in this window.
           </p>
           <ul
             v-else
@@ -969,6 +970,7 @@ onBeforeUnmount(() => {
                 @keydown.space.prevent="openRowInLibrary(row)"
               >
                 <PodcastCover
+                    v-if="!row.content_type"
                   :corpus-path="shell.corpusPath"
                   :episode-image-local-relpath="row.episode_image_local_relpath"
                   :feed-image-local-relpath="row.feed_image_local_relpath"
@@ -1019,6 +1021,9 @@ onBeforeUnmount(() => {
                         class="inline-flex shrink-0 flex-wrap items-baseline gap-x-1.5 tabular-nums leading-tight text-muted"
                       >
                         <span v-if="row.publish_date">{{ formatPublishDayForDisplay(row.published_at, row.publish_date) }}</span>
+                        <span v-if="row.content_type" data-testid="digest-row-type">{{
+                          itemKindLabel(row.content_type)
+                        }}</span>
                         <span v-if="row.episode_number != null">E{{ row.episode_number }}</span>
                         <span v-if="formatDurationSeconds(row.duration_seconds)">{{
                           formatDurationSeconds(row.duration_seconds)

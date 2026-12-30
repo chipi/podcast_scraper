@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useDocumentReaderStore } from '../../stores/documentReader'
+import { itemKindLabel } from '../../utils/contentTypes'
 import { computed, ref, watch } from 'vue'
 import EpisodeDetailPanel from '../episode/EpisodeDetailPanel.vue'
 import ShowRailPanel from '../episode/ShowRailPanel.vue'
@@ -14,6 +16,11 @@ const props = defineProps<{
 }>()
 
 const subject = useSubjectStore()
+const documentReader = useDocumentReaderStore()
+/** What the rail holds: an episode, or an item of an extension's type by its own kind. */
+const episodeRailTitle = computed(() =>
+  documentReader.shownType ? itemKindLabel(documentReader.shownType) : 'Episode',
+)
 const graphFilters = useGraphFilterStore()
 const graphNav = useGraphNavigationStore()
 
@@ -123,7 +130,7 @@ const emptyHint =
                 ←
               </button>
               <h2 class="min-w-0 truncate text-xs font-semibold text-surface-foreground">
-                Episode
+                {{ episodeRailTitle }}
               </h2>
             </div>
             <button

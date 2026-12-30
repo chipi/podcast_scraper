@@ -34,6 +34,20 @@ export interface NewsItem {
   metadata_relative_path?: string
 }
 
+export interface WrittenItem {
+  content_type: string
+  item_id: string
+  title: string
+  /** Set when Studio lists the type: what opens the item. */
+  metadata_relative_path?: string | null
+  /** The best-matching paragraph, ``<document kind>.p<n>``. */
+  passage?: string | null
+  source_id?: string | null
+  published_at?: string | null
+  language?: string | null
+  attributed_to?: { entity_id: string; label: string; type: string } | null
+}
+
 export interface SearchHit {
   doc_id: string
   score: number
@@ -41,6 +55,8 @@ export interface SearchHit {
   content_type?: string
   /** Set on a news hit: what its row shows. A news hit's ``text`` is always empty. */
   news_item?: NewsItem | null
+  /** Set on a hit of an extension's written type (#2835); its ``text`` is empty. */
+  written_item?: WrittenItem | null
   metadata: Record<string, unknown>
   text: string
   /**

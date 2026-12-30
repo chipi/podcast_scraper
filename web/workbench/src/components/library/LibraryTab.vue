@@ -2,8 +2,8 @@
 /**
  * LibraryTab (UXS-015 / RFC-104; UXS-019) — the Library tab: a source, then a view of it.
  *
- * The top row picks the source, **Podcasts** or **News** (``shell.libraryMode``); it shows only
- * when the corpus holds news. The row below picks the source's view: Podcasts has **Shows**
+ * The top row picks the source, **Podcasts**, **News** or an extension's catalogued type
+ * (``shell.libraryMode``); it shows only when the corpus holds more than podcasts. The row below picks the source's view: Podcasts has **Shows**
  * (``ShowsBrowse``) and **Episodes** (``LibraryView``, UXS-003); News has **Publishers**
  * (``NewsPublishersView``) and **Articles** (``LibraryNewsList``).
  *
@@ -15,6 +15,7 @@ import { computed, watch } from 'vue'
 import ShowsBrowse from './ShowsBrowse.vue'
 import LibraryView from './LibraryView.vue'
 import LibraryNewsList from './LibraryNewsList.vue'
+import LibraryTypeList from './LibraryTypeList.vue'
 import NewsPublishersView from './NewsPublishersView.vue'
 import { useLibraryViewModeStore } from '../../stores/libraryViewMode'
 import { useShellStore } from '../../stores/shell'
@@ -33,19 +34,23 @@ const mode = computed({
   set: (v) => libraryViewMode.setMode(v),
 })
 
-/** News only while the corpus holds it: a corpus without news is back on Podcasts. */
-const source = computed(() => (shell.hasNews ? shell.libraryMode : 'podcasts'))
+const sources = computed(() => [
+  { key: 'podcasts', label: 'Podcasts' },
+  ...(shell.hasNews ? [{ key: 'news', label: 'News' }] : []),
+  ...shell.extensionTypes
+    .filter((t) => t.catalogued)
+    .map((t) => ({ key: t.name, label: t.label })),
+])
+/** A source only while the corpus holds it: a corpus without it is back on Podcasts. */
+const source = computed(() =>
+  sources.value.some((s) => s.key === shell.libraryMode) ? shell.libraryMode : 'podcasts',
+)
 watch(
-  () => shell.hasNews,
-  (has) => {
-    if (!has) shell.libraryMode = 'podcasts'
+  () => sources.value.map((s) => s.key).join(),
+  () => {
+    shell.libraryMode = source.value
   },
 )
-
-const SOURCES = [
-  { key: 'podcasts', label: 'Podcasts' },
-  { key: 'news', label: 'News' },
-] as const
 const PODCAST_VIEWS = [
   { key: 'shows', label: 'Shows' },
   { key: 'episodes', label: 'Episodes' },
@@ -63,14 +68,14 @@ const viewButton =
   <div class="flex h-full min-h-0 flex-col">
     <div class="flex shrink-0 flex-col gap-1 border-b border-default px-3 py-1.5">
       <div
-        v-if="shell.hasNews"
-        class="flex items-center gap-1"
+        v-if="sources.length > 1"
+        class="flex flex-wrap items-center gap-1"
         role="tablist"
         aria-label="Library source"
         data-testid="library-mode"
       >
         <button
-          v-for="s in SOURCES"
+          v-for="s in sources"
           :key="s.key"
           type="button"
           role="tab"
@@ -102,7 +107,7 @@ const viewButton =
         </button>
       </div>
       <div
-        v-else
+        v-else-if="source === 'news'"
         class="inline-flex self-start rounded bg-overlay p-0.5 text-xs font-semibold"
         role="group"
         aria-label="News view"
@@ -129,8 +134,9 @@ const viewButton =
           @switch-main-tab="emit('switch-main-tab', $event)"
           @focus-search="emit('focus-search', $event)"
         />
-        <NewsPublishersView v-else-if="shell.libraryNewsView === 'publishers'" />
-        <LibraryNewsList v-else class="p-3" />
+        <NewsPublishersView v-else-if="source === 'news' && shell.libraryNewsView === 'publishers'" />
+        <LibraryNewsList v-else-if="source === 'news'" class="p-3" />
+        <LibraryTypeList v-else :key="source" :content-type="source" class="p-3" />
       </keep-alive>
     </div>
   </div>

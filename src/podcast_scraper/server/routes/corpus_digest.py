@@ -10,6 +10,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from podcast_scraper import perf_cache
+from podcast_scraper.content_types import catalogued_types, PODCAST_EPISODE
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.graph_id_utils import topic_node_id
 from podcast_scraper.search.corpus_search import run_corpus_search
@@ -32,6 +33,7 @@ from podcast_scraper.server.corpus_digest import (
     digest_row_dict,
     DIGEST_TOPIC_SEARCH_TOP_K,
     diversify_digest_rows,
+    diversify_types_rows,
     episode_in_utc_window,
     filter_rows_in_window,
     load_digest_topics,
@@ -217,6 +219,19 @@ def _topic_band_for_query(
 # A plain ``def``: FastAPI runs it in its worker threadpool. As ``async def`` with no await, the
 # cold build (113.5 s on the first request after the 2026-10-03 deploy) ran ON the event loop and
 # froze every other request — the post-deploy smoke's /api/app/me timed out behind it.
+def _other_types_rows(
+    root: Path, start: datetime, end: datetime, *, viewer: Viewer
+) -> dict[str, list[CatalogEpisodeRow]]:
+    """The window's items of each catalogued type but podcasts, newest first, by type."""
+    if not catalogued_types():
+        return {}
+    out: dict[str, list[CatalogEpisodeRow]] = {}
+    for r in filter_rows_in_window(catalog_cache.studio_catalog(root, viewer=viewer), start, end):
+        if r.content_type != PODCAST_EPISODE:
+            out.setdefault(r.content_type, []).append(r)
+    return out
+
+
 @router.get("/corpus/digest", response_model=CorpusDigestResponse)
 def corpus_digest(
     request: Request,
@@ -286,6 +301,14 @@ def corpus_digest(
         max_rows=row_cap,
         per_feed_cap=per_feed,
     )
+    # The other catalogued types, each under the same caps of its own, merged newest first. The
+    # topic bands stay the podcasts'.
+    others = _other_types_rows(root, start, end, viewer=viewer)
+    if others:
+        for rows_of_type in others.values():
+            picked += diversify_types_rows(rows_of_type, max_rows=row_cap, per_feed_cap=per_feed)
+            in_window += rows_of_type
+        picked.sort(key=lambda r: r.sort_key())
     titles_by_feed = feed_display_title_by_feed_id(catalog)
     rss_by_feed = feed_rss_url_by_feed_id(catalog)
     desc_by_feed = feed_description_by_feed_id(catalog)
@@ -295,13 +318,14 @@ def corpus_digest(
         cil_payload: list[dict[str, Any]] = [p.model_dump() for p in pills]
         row_models.append(
             CorpusDigestRow(
+                content_type=None if r.content_type == PODCAST_EPISODE else r.content_type,
                 **digest_row_dict(
                     r,
                     feed_titles_by_feed_id=titles_by_feed,
                     feed_rss_urls_by_feed_id=rss_by_feed,
                     feed_descriptions_by_feed_id=desc_by_feed,
                     cil_digest_topics=cil_payload,
-                )
+                ),
             )
         )
 

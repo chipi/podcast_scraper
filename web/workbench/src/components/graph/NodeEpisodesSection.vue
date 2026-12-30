@@ -5,6 +5,7 @@
  * Without grounded insights the topic and person rails had nothing to show beyond buttons; this
  * is what a KG-only corpus knows about them. Renders nothing when the node is in no episode.
  */
+import { itemKindLabel, itemNoun } from '../../utils/contentTypes'
 import { computed, ref, watch } from 'vue'
 import { fetchNodeEpisodes, type CorpusNodeEpisodeItem } from '../../api/corpusLibraryApi'
 import { useShellStore } from '../../stores/shell'
@@ -61,7 +62,7 @@ function open(e: CorpusNodeEpisodeItem): void {
 <template>
   <section v-if="rows.length" class="mb-3" data-testid="node-episodes">
     <h4 class="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
-      Episodes
+      {{ itemNoun(2) === 'items' ? 'Items' : 'Episodes' }}
       <span v-if="total > rows.length" class="font-normal normal-case" data-testid="node-episodes-count"
         >({{ rows.length }} newest of {{ total }})</span
       >
@@ -86,7 +87,11 @@ function open(e: CorpusNodeEpisodeItem): void {
               fmtDate(e)
             }}</span>
           </div>
-          <p v-if="e.feed_title" class="truncate text-[11px] text-muted">{{ e.feed_title }}</p>
+          <p v-if="e.content_type || e.feed_title" class="truncate text-[11px] text-muted">
+            <span v-if="e.content_type" data-testid="node-episodes-type"
+              >{{ itemKindLabel(e.content_type) }}{{ e.feed_title ? ' · ' : '' }}</span
+            >{{ e.feed_title }}
+          </p>
         </div>
       </li>
     </ul>

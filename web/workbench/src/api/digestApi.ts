@@ -21,6 +21,8 @@ export type CilDigestTopicPill = {
 }
 
 export type CorpusDigestRow = {
+  /** Omitted for a podcast episode. */
+  content_type?: string
   metadata_relative_path: string
   feed_id: string
   feed_display_title?: string | null

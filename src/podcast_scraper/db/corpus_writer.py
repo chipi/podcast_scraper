@@ -673,13 +673,14 @@ def write_kg(conn: Connection, metadata_path: Path, item_id: int, item: Mapping[
     the item writes none. Returns whether they changed. A file the importer refuses refuses the
     item (plan row 22: the nightly wrote no KG rows, so every episode synced after the cut-over
     failed ``item_flags`` and its card showed no people or topics)."""
-    from podcast_scraper.db.importers.corpus_kg import import_kg, read_kg
+    from podcast_scraper.db.importers.corpus_kg import delete_claims, import_kg, read_kg
 
     before = _kg_rows(conn, item_id)
     kg_path = artifact_paths(metadata_path)[1]
     if kg_path is None:
         for table in (item_nodes, person_roles):
             conn.execute(delete(table).where(table.c.item_id == item_id))
+        delete_claims(conn, item_id)
         conn.execute(
             delete(item_entities).where(
                 item_entities.c.item_id == item_id,

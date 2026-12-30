@@ -587,7 +587,7 @@ function autoSelectFirstEpisode(append = false): void {
 watch(
   () => shell.libraryMode,
   (mode) => {
-    if (mode === 'news') {
+    if (mode !== 'podcasts') {
       // Close the episode the Library opened by itself; one the operator opened stays.
       const path = subject.episodeMetadataPath
       if (path && path === autoSelectedPath.value) subject.clearSubject()

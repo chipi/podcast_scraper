@@ -13,6 +13,7 @@ import type { NewsItem, SearchHit } from '../../api/searchApi'
 import { episodeFallbackForSearchHit, graphNodeIdFromSearchHit } from '../../utils/searchFocus'
 import { sourceMetadataRelativePathFromSearchHit } from '../../utils/searchHitLibrary'
 import ResultCard from './ResultCard.vue'
+import WrittenResultRow from './WrittenResultRow.vue'
 import NewsResultRow from './NewsResultRow.vue'
 import TranscriptClusterCard from './TranscriptClusterCard.vue'
 import TranscriptViewerDialog from '../shared/TranscriptViewerDialog.vue'
@@ -649,6 +650,7 @@ const advancedFeedCombinedTitle = computed(() =>
             :audience="typeof row.metadata?.audience === 'string' ? row.metadata.audience : null"
             @open="onOpenNewsItem"
           />
+          <WrittenResultRow v-else-if="row.written_item" :item="row.written_item" />
           <ResultCard
             v-else
             :hit="row"

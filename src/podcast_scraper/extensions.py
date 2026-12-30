@@ -17,14 +17,19 @@ package wins (ADR-168 decision 6).
 
 from __future__ import annotations
 
+import contextvars
 import importlib
 import logging
+import threading
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from importlib import metadata
 from pathlib import Path
 from typing import Any, Callable, Iterator, Literal, Mapping, Sequence, Tuple, TYPE_CHECKING
+
+from podcast_scraper.identity import evidence as identity_evidence_schema
+from podcast_scraper.utils.reason_text import cap_reason
 
 if TYPE_CHECKING:
     from fastapi import APIRouter
@@ -38,6 +43,11 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 ENTRY_POINT_GROUP = "podcast_scraper.extensions"
+
+#: Seconds an ``identity_evidence`` hook may take before it is warned about, and before the
+#: identity build that called it fails.
+IDENTITY_EVIDENCE_WARN_SECONDS = 60.0
+IDENTITY_EVIDENCE_DEADLINE_SECONDS = 300.0
 
 #: Where a router mounts. ``operator`` is the operator read plane (``/api``, full posture only;
 #: also the curated public operator plane when ``operator_public`` is set), ``app`` the consumer
@@ -266,6 +276,12 @@ class CliCommand:
     run: Callable[[Any, logging.Logger], int]
 
 
+#: ``(written id -> label) -> document``: what an extension knows about who is who among the
+#: organisation ids an identity build writes; ``{}`` when it knows nothing. The document's schema,
+#: and what of it is used, are in :mod:`podcast_scraper.identity.evidence` (RFC-146).
+IdentityEvidenceHook = Callable[[Mapping[str, str]], Mapping[str, Any]]
+
+
 @dataclass(frozen=True)
 class PlanFeature:
     """A feature the free plan can be given or refused (RFC-142). ``requires`` names the features
@@ -341,6 +357,8 @@ class Extension:
     config_model: type | None = None
     #: The features of the extension that the free plan is set by. ``() -> [PlanFeature, ...]``.
     plan_features: Callable[[], Sequence[PlanFeature]] = _none
+    #: Who is who among the ids an identity build writes (:data:`IdentityEvidenceHook`).
+    identity_evidence: IdentityEvidenceHook | None = None
 
 
 def extension_config_models() -> list[tuple[str, type]]:
@@ -385,9 +403,16 @@ def _discover() -> list[Extension]:
     # loads once, so no route registers twice.
     found: dict[str, Extension] = {}
     for ep in metadata.entry_points(group=ENTRY_POINT_GROUP):
-        ext = ep.load()
-        if callable(ext) and not isinstance(ext, Extension):
-            ext = ext()
+        try:
+            ext = ep.load()
+            if callable(ext) and not isinstance(ext, Extension):
+                ext = ext()
+        except Exception as exc:
+            # The same exception, named: whoever catches it now still does.
+            failed = f"extension entry point {ep.name} ({ep.value}) failed to load"
+            logger.error("%s: %s: %s", failed, type(exc).__name__, exc)
+            exc.add_note(failed)
+            raise
         if not isinstance(ext, Extension):
             raise TypeError(f"entry point {ep.name} ({ep.value}) is not an Extension")
         if ext.name in found:
@@ -460,6 +485,91 @@ def data_jobs() -> dict[str, DataJob]:
                 raise ValueError(f"data job kind {kind!r} is also a scheduled job kind")
             found[kind] = job
     return found
+
+
+def has_identity_evidence() -> bool:
+    """Whether an installed extension has an ``identity_evidence`` hook."""
+    return any(ext.identity_evidence is not None for ext in load_extensions())
+
+
+class IdentityEvidenceFailed(RuntimeError):
+    """An extension's ``identity_evidence`` hook raised, or did not answer in time. A build stops
+    on it: one made without that evidence would undo what an earlier build joined."""
+
+
+def _answer(name: str, hook: IdentityEvidenceHook, written: Mapping[str, str]) -> Any:
+    """``hook``'s document, from a thread of its own, within
+    :data:`IDENTITY_EVIDENCE_DEADLINE_SECONDS`: the build holds its leases while it waits.
+
+    A thread cannot be stopped. Past the deadline the build fails and the hook runs on until it
+    returns or the process ends: it keeps the connections it holds, anything it writes is still
+    written, its result is discarded, and the next build of a long-lived process calls the hook
+    again beside it. The thread is a daemon, so it does not keep a finished process alive."""
+    said: list[tuple[bool, Any]] = []
+
+    def call() -> None:
+        try:
+            said.append((True, hook(dict(written))))
+        except BaseException as exc:  # noqa: BLE001 - raised again by the caller
+            said.append((False, exc))
+
+    context = contextvars.copy_context()
+    thread = threading.Thread(
+        target=context.run, args=(call,), name=f"identity-evidence-{name}", daemon=True
+    )
+    warn, deadline = IDENTITY_EVIDENCE_WARN_SECONDS, IDENTITY_EVIDENCE_DEADLINE_SECONDS
+    thread.start()
+    thread.join(min(warn, deadline))
+    if thread.is_alive():
+        logger.warning(
+            "extension %s: identity_evidence has not answered in %g s; the build fails at %g s",
+            name,
+            warn,
+            deadline,
+        )
+        thread.join(max(deadline - warn, 0))
+    if thread.is_alive():
+        raise IdentityEvidenceFailed(
+            f"extension {name}: identity_evidence did not answer in {deadline:g} s"
+        )
+    answered, value = said[0]
+    if not answered:
+        raise value
+    return value
+
+
+def collect_identity_evidence(
+    written: Mapping[str, str],
+) -> list[identity_evidence_schema.IdentityEvidence]:
+    """Each extension's validated evidence over ``written``, by extension name. An extension
+    that has no hook, or whose hook says nothing, is not listed; one whose document was refused
+    or lost entries is, with what was dropped."""
+    out: list[identity_evidence_schema.IdentityEvidence] = []
+    for ext in sorted(load_extensions(), key=lambda e: e.name):
+        if ext.identity_evidence is None:
+            continue
+        try:
+            raw = _answer(ext.name, ext.identity_evidence, written)
+        except IdentityEvidenceFailed:
+            raise
+        except Exception as exc:
+            said = cap_reason(identity_evidence_schema.shown(str(exc)), 500)
+            raise IdentityEvidenceFailed(
+                f"extension {ext.name}: identity_evidence failed: {type(exc).__name__}: {said}"
+            ) from exc
+        found = identity_evidence_schema.validate(ext.name, raw, written)
+        if found.dropped:
+            keys = sorted(d["key"] for d in found.dropped if "key" in d)
+            logger.warning(
+                "extension %s: %d identity evidence entries dropped: %s%s",
+                ext.name,
+                len(found.dropped),
+                ", ".join(sorted({str(d["reason"]) for d in found.dropped})),
+                f" (unknown keys: {', '.join(keys)})" if keys else "",
+            )
+        if found.supplies or found.dropped:
+            out.append(found)
+    return out
 
 
 def extension_cache_stats() -> dict[str, Any]:
@@ -554,15 +664,19 @@ __all__ = [
     "EnrichmentContribution",
     "Extension",
     "HostedImage",
+    "IdentityEvidenceFailed",
+    "IdentityEvidenceHook",
     "PlanFeature",
     "Plane",
     "RouterMount",
     "ShareCardContribution",
     "cli_command",
+    "collect_identity_evidence",
     "data_jobs",
     "engagement_series",
     "enrichment_contributions",
     "extension_versions",
+    "has_identity_evidence",
     "job_runner",
     "load_extensions",
     "plan_feature_catalogue",

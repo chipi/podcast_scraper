@@ -15,6 +15,7 @@ import ArtifactActivityChart from './ArtifactActivityChart.vue'
 import DashboardNewsCounts from './DashboardNewsCounts.vue'
 import BriefingCard from './BriefingCard.vue'
 import CoverageByMonthChart from './CoverageByMonthChart.vue'
+import TypeCoverageTable from './TypeCoverageTable.vue'
 import FeedCoverageTable from './FeedCoverageTable.vue'
 import IndexStatusCard from './IndexStatusCard.vue'
 import CostRollupCard from './CostRollupCard.vue'
@@ -360,6 +361,7 @@ function openLibraryFailures(): void {
       class="space-y-4"
       role="tabpanel"
     >
+      <TypeCoverageTable v-if="coverage?.by_type" :rows="coverage.by_type" />
       <CoverageByMonthChart
         v-if="coverage"
         :rows="coverage.by_month"

@@ -192,6 +192,21 @@ const actionItems = computed(() => {
       onPrimary: () => openLibrary({ kind: 'library' }),
     })
   }
+  // #2852: the other types, so the all-clear covers only what was counted and complete. Podcasts
+  // are reported above.
+  for (const row of props.coverage?.by_type ?? []) {
+    if (row.content_type === 'podcast_episode') continue
+    const gaps: string[] = []
+    if (!row.counted) gaps.push(`${row.total} not counted`)
+    if (row.missing_kg > 0) gaps.push(`${row.missing_kg} of ${row.total} have no KG`)
+    if (row.missing_gi > 0) gaps.push(`${row.missing_gi} of ${row.total} have no insights`)
+    if (gaps.length === 0) continue
+    out.push({
+      text: `${row.label}: ${gaps.join(', ')}`,
+      primary: 'View coverage',
+      onPrimary: () => emit('select-tab', 'coverage'),
+    })
+  }
   const c = props.coverage
   if (c) {
     for (const e of briefingCoverage.list()) {

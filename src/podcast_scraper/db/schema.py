@@ -801,8 +801,58 @@ entity_identifiers = Table(
     ),
     Column("scheme", Text, nullable=False),
     Column("value", Text, nullable=False),
+    # The identity build that wrote the row, or last kept it (RFC-146, I4); NULL for a row no build
+    # wrote. A build a row names cannot be removed: the row would go, or pass for somebody else's.
+    Column(
+        "build_id",
+        BigInteger,
+        ForeignKey("identity_builds.build_id", ondelete="RESTRICT"),
+        nullable=True,
+    ),
     PrimaryKeyConstraint("entity_id", "scheme", name="entity_identifiers_pkey"),
     UniqueConstraint("scheme", "value", name="entity_identifiers_scheme_value_key"),
+    Index("entity_identifiers_build_idx", "build_id"),
+)
+
+#: UTF-8 bytes an identifier claim's scheme and value may hold: the claim's key is a B-tree entry,
+#: which Postgres refuses past about 2,700 bytes. The import drops a longer one and the table
+#: refuses it (corpus_0046).
+SCHEME_BYTES = 128
+VALUE_BYTES = 1024
+
+# Every identifier an item states for an entity (RFC-146, I4): ``entity_identifiers`` holds one
+# entity per identifier, so two written ids stating one are kept here and joined by the identity
+# build. ``extension`` is NULL for the platform's own content types. An item's re-import replaces
+# its claims.
+entity_identifier_claims = Table(
+    "entity_identifier_claims",
+    corpus_metadata,
+    Column(
+        "entity_id",
+        BigInteger,
+        ForeignKey("entities.entity_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("scheme", Text, nullable=False),
+    Column("value", Text, nullable=False),
+    Column(
+        "item_id",
+        BigInteger,
+        ForeignKey("content_items.item_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("extension", Text, nullable=True),
+    PrimaryKeyConstraint(
+        "entity_id", "scheme", "value", "item_id", name="entity_identifier_claims_pkey"
+    ),
+    CheckConstraint("scheme <> '' AND value <> ''", name="entity_identifier_claims_stated_check"),
+    CheckConstraint(
+        f"octet_length(scheme) <= {SCHEME_BYTES} AND octet_length(value) <= {VALUE_BYTES}",
+        name="entity_identifier_claims_bytes_check",
+    ),
+    Index("entity_identifier_claims_item_idx", "item_id"),
+    Index("entity_identifier_claims_identifier_idx", "scheme", "value"),
+    postgresql_with=_EDGE_STORAGE,
 )
 
 identity_builds = Table(
@@ -891,6 +941,54 @@ identity_clusters = Table(
     CheckConstraint("cluster_id = canonical_id", name="identity_clusters_cluster_id_check"),
     Index("identity_clusters_canonical_idx", "canonical_id"),
     Index("identity_clusters_decided_idx", "build_id", postgresql_where=text(DECIDED_DISPLAY)),
+)
+
+# The evidence each extension stated to an identity build, as the build used it (RFC-146 §7).
+identity_build_evidence = Table(
+    "identity_build_evidence",
+    corpus_metadata,
+    Column(
+        "build_id",
+        BigInteger,
+        ForeignKey("identity_builds.build_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("extension", Text, nullable=False),
+    Column("document", JSONB, nullable=False),
+    Column("sha256", Text, nullable=False),
+    PrimaryKeyConstraint("build_id", "extension", name="identity_build_evidence_pkey"),
+)
+
+# What an operator decided about written ids (RFC-146, I6): read by every rows build. A row is
+# withdrawn, never deleted.
+identity_decisions = Table(
+    "identity_decisions",
+    corpus_metadata,
+    Column(
+        "decision_id",
+        UUID(as_uuid=True),
+        primary_key=True,
+        server_default=text("gen_random_uuid()"),
+    ),
+    Column("kind", Text, nullable=False),
+    Column("ids", ARRAY(Text), nullable=False),
+    Column("reviewer", Text, nullable=False),
+    Column("reason", Text, nullable=False),
+    Column("decided_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("held_id", Text, nullable=True),
+    Column("withdrawn_by", Text, nullable=True),
+    Column("withdrawn_at", DateTime(timezone=True), nullable=True),
+    Column("withdrawn_reason", Text, nullable=True),
+    CheckConstraint("kind IN ('accept', 'apart')", name="identity_decisions_kind_check"),
+    CheckConstraint(
+        "cardinality(ids) >= 2 AND (kind <> 'apart' OR cardinality(ids) = 2)",
+        name="identity_decisions_ids_check",
+    ),
+    CheckConstraint("reviewer <> '' AND reason <> ''", name="identity_decisions_stated_check"),
+    CheckConstraint(
+        "num_nulls(withdrawn_by, withdrawn_at, withdrawn_reason) IN (0, 3)",
+        name="identity_decisions_withdrawn_check",
+    ),
 )
 
 identity_members = Table(

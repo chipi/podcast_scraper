@@ -13,7 +13,8 @@ import { graphElementDecorators, graphNodeFilters, graphTypeTraits } from '../ex
 import { humanizeSlug, publishDateDay, shortPhrase, truncate } from './formatting'
 import { logicalEpisodeIdFromGraphNodeId } from './graphEpisodeMetadata'
 import { artifactItemId, isItemNode, itemPublishedAt } from './itemNode'
-import { visualGroupForNode } from './visualGroup'
+import { nodeTypeKey, visualGroupForNode } from './visualGroup'
+import { isExtensionType } from './contentTypes'
 
 export { visualGroupForNode, visualNodeTypeCounts } from './visualGroup'
 
@@ -32,6 +33,20 @@ export function findEpisodeGraphNodeIdForEpisodeKey(
     if (logical === want) return String(n.id)
   }
   return null
+}
+
+/**
+ * An extension type's item node with its metadata path, taken from the artifact's own path: its
+ * node id is its own natural id and states none, and every place that opens an item reads it.
+ */
+function withItemPaths(nodes: RawGraphNode[], rel: string | null): RawGraphNode[] {
+  if (!rel || !/\.(?:kg|gi)\.json$/.test(rel)) return nodes
+  const path = rel.replace(/\.(?:kg|gi)\.json$/, '.metadata.json')
+  return nodes.map((n) =>
+    n && isItemNode(n) && isExtensionType(n.properties?.content_type)
+      ? { ...n, properties: { ...n.properties, metadata_relative_path: path } }
+      : n,
+  )
 }
 
 export function parseArtifact(
@@ -61,11 +76,12 @@ export function parseArtifact(
     nodeTypes[t] = (nodeTypes[t] || 0) + 1
   }
 
-  const dataOut = { ...data }
-
   const rel = sourceCorpusRelPath != null && String(sourceCorpusRelPath).trim()
     ? String(sourceCorpusRelPath).trim().replace(/\\/g, '/').replace(/^\/+/, '')
     : null
+  const dataOut = Array.isArray(data.nodes)
+    ? { ...data, nodes: withItemPaths(nodes, rel) }
+    : { ...data }
 
   const sourceCorpusRelPathByEpisodeId =
     rel && episodeId
@@ -646,7 +662,7 @@ export function defaultFilterState(art: ParsedArtifact | null): GraphFilterState
   const seen = new Set<string>()
   for (const n of rawNodes) {
     if (!n || typeof n !== 'object') continue
-    const t = n.type || '?'
+    const t = nodeTypeKey(n)
     if (!seen.has(t)) {
       seen.add(t)
       allowedTypes[t] = !typeHiddenByDefault(t)
@@ -666,7 +682,7 @@ export function nodeTypeCounts(nodes: RawGraphNode[] | null | undefined): Record
   const counts: Record<string, number> = {}
   for (const n of Array.isArray(nodes) ? nodes : []) {
     if (!n || typeof n !== 'object') continue
-    const t = n.type || '?'
+    const t = nodeTypeKey(n)
     counts[t] = (counts[t] || 0) + 1
   }
   return counts
@@ -792,8 +808,7 @@ export function applyGraphFilters(
   const { allowedTypes } = state
   nodes = nodes.filter((n) => {
     if (!n || typeof n !== 'object') return false
-    const t = n.type || '?'
-    return allowedTypes[t] !== false
+    return allowedTypes[nodeTypeKey(n)] !== false
   })
   // Feed filter (#658): prune Episode nodes that don't match the
   // selected ``properties.feed_id``, then prune any non-Episode node

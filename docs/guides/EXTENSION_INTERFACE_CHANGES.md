@@ -37,8 +37,108 @@ Not covered by this page: changes to modules an extension imports beyond the two
 
 Dates are the commit dates on `main`.
 
+### 2026-12-29
+
+- **A catalogued item's text can be read in Studio.** One new field on `ContentType`:
+  `shows_text: bool = False`. A stored document is not permission to serve it
+  ([ADR-179](../adr/ADR-179-article-text-extracted-never-served.md)): only a type that sets it has
+  its text shown, in pages, by `GET /api/corpus/items/document`, with the transcript route's viewer
+  rule (an item in review is an admin's alone). News is never read there. Without it the item still
+  opens, with its entities and, for a type with `serves_gi`, its insights without their quotes.
+
+  A hit of a written type now carries `metadata_relative_path` (for a catalogued type) and
+  `passage`, the best-matching paragraph, so it opens there. The index holds the first 400
+  paragraphs of each document kind, so a longer document is found, and opened at a passage, by
+  those alone.
+
+- **A content type can be shown in Studio**
+  ([RFC-146](../rfc/RFC-146-identity-from-several-feeders.md), W1, W2 and W4). Two new fields on
+  `ContentType`, both with defaults, so nothing changes for a type that sets neither:
+  - `catalogued: bool = False`. `True` lists the type's items in Studio: the artifact listing and
+    graph, "load more" on a node, the Library (one source per type) and the digest. It does not
+    add them to the Player's catalog, and a type outside that catalog still needs `entity_items`
+    to be read by the entity readers.
+  - `label: str = ""`. The type's plural name on screen (`Memos`); derived from `name` when empty.
+
+  ```python
+  ContentType(
+      name="memo",
+      # ... the fields a written type already declares ...
+      card_kind="memo",  # what one item is called in the graph
+      catalogued=True,
+      label="Memos",
+  )
+  ```
+
+  What Studio needs of a catalogued type's items:
+  - A metadata path (`type_attrs.metadata_relative_path`): an item without one is listed nowhere,
+    and coverage counts it as not listed.
+  - Audio, a transcript, a feed and artwork are not needed. Another type's artwork is not shown.
+  - To be offered in the search Type filter, an `index_spec` with `searchable=True` and a `part`,
+    whether or not the type is catalogued.
+
+  Coverage counts every type the corpus holds, catalogued or not, and expects KG and insights only
+  of a type whose `stage_profile` runs them.
+
+  The artifact listing names at most the newest 2,000 items of each such type and says so in
+  `hints`; an older item is still read by its path.
+
+  An item of another type imported by `db import-corpus` now has `has_gi` and `has_kg` set from its
+  rows. **Items imported before this change keep both `false` until imported again.**
+
+- **The identifiers an organisation node states are now stored and join**
+  ([RFC-146](../rfc/RFC-146-identity-from-several-feeders.md), I4). No signature changes. For a
+  content type's identifiers to count:
+  - State them in `kg_extend`, on an `Organization` node with an `org:` id, as
+    `properties.identifiers`: a list of `{"scheme": "...", "value": "..."}` with no other key,
+    both non-empty strings, a scheme of at most 128 bytes and a value of at most 1,024. A node the
+    extraction already made can be given them. Persons' identifiers are not read.
+  - State an identifier only of the organisation the node names, never a parent's on a unit.
+  - Write each value the same way everywhere: nothing is normalised, so `0001` and `1`, or `CIK`
+    and `cik`, are different identifiers.
+  - Two written ids with one `(scheme, value)` are joined by the next identity build, unless a
+    keep-apart, a list, a served canonical or a second value of a scheme stands against it.
+  - An entry holding a NUL is dropped, from the node's properties too.
+  - An item imported before this change states nothing until it is imported again.
+  - The corpus schema gains `entity_identifier_claims` and `entity_identifiers.build_id`
+    (`db upgrade`).
+
+- The identity build now applies what `Extension.identity_evidence` states
+  ([RFC-146](../rfc/RFC-146-identity-from-several-feeders.md)). No signature changes. What a
+  producer should expect:
+  - An `identifier` or `reviewed` group joins. An `alias` group is reported as a proposal and joins
+    nothing, with or without `alias_rule`.
+  - A join or a keep-apart that would move or split a served cluster is held and reported.
+  - A group, pair or `alias_rule` holding a NUL or a lone surrogate is dropped (`unstorable_text`).
+  - A keep-apart two ids still meet past, or one against the platform's lists or ledger, is dropped
+    and reported. So is a group that contradicts one of those, and both entries when two extensions
+    contradict each other.
+  - Once a build took evidence from your extension, a build where it states nothing is refused
+    (`evidence_lost`), an uninstalled package included, until an operator withdraws it.
+- The hook is now called by every identity build from rows, outside any database transaction and
+  with the build's leases held, so keep it short. A hook that raises fails the build.
+- The identity evidence document (version 1, `podcast_scraper.identity.evidence`) changed before any
+  build applied it:
+  - A keep-apart pair's `source` is `reviewed` or `declared`, a new value. `identifier` and `alias`
+    are no longer pair sources; a pair that names one is dropped (`unknown_source`).
+  - A `reviewed` pair requires `reviewer` and `reviewed_at`; without them it is dropped. Send
+    `declared` for a pair no named person decided.
+  - A `declared` pair loses to a `reviewed` group holding both ids and is dropped
+    (`contradicts_reviewed`); a `reviewed` pair drops any group holding both.
+  - An unknown top-level key no longer refuses the document: it is dropped and reported with its
+    `key`.
+  - `SOURCES` is replaced by `GROUP_SOURCES` and `APART_SOURCES`.
+
 ### 2026-12-28
 
+- `Extension.identity_evidence`, with the type `IdentityEvidenceHook`, the functions
+  `has_identity_evidence()` and `collect_identity_evidence()` and the error
+  `IdentityEvidenceFailed`: an extension states which organisation ids are one, and which are not
+  ([RFC-146](../rfc/RFC-146-identity-from-several-feeders.md)). The document's schema, version 1,
+  is in `podcast_scraper.identity.evidence`. So far the platform collects and validates it; no
+  identity build applies it yet. Without the field nothing changes.
+- An installed extension whose entry point fails to load raises the same exception as before, now
+  logged and annotated with the entry point's name.
 - `DataJob(writes_corpus=False)`: set it to `True` when your job writes corpus rows through
   `pipeline_rw`. A worker given `PODCAST_DATABASE_JOBS_RW_URL` opens `pipeline_rw` only for such
   a job; any other job that asks for it gets `DatabaseNotConfigured`. A worker without that URL

@@ -428,3 +428,54 @@ describe('BriefingCard', () => {
     })
   })
 })
+
+describe('BriefingCard with other content types (#2852)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  const row = {
+    content_type: 'memo',
+    label: 'Memos',
+    registered: true,
+    counted: true,
+    total: 3,
+    expects_kg: true,
+    expects_gi: false,
+    with_kg: 3,
+    with_gi: 0,
+    missing_kg: 0,
+    missing_gi: 0,
+    unlisted: 0,
+  }
+
+  function card(rows: (typeof row)[]) {
+    return mount(BriefingCard, {
+      props: {
+        runs: [],
+        coverage: coverage({ by_type: rows }),
+        indexEnv: indexEnv(),
+        catalogFeedCount: 1,
+        corpusPath: '/c',
+        apiReady: true,
+      },
+    })
+  }
+
+  it('gives no all-clear while a type has a gap', () => {
+    const w = card([{ ...row, with_kg: 2, missing_kg: 1 }])
+    expect(w.find('[data-testid="briefing-all-clear"]').exists()).toBe(false)
+    expect(w.text()).toContain('Memos: 1 of 3 have no KG')
+  })
+
+  it('gives no all-clear for a type it did not count, and says so', () => {
+    const w = card([{ ...row, registered: false, counted: false }])
+    expect(w.find('[data-testid="briefing-all-clear"]').exists()).toBe(false)
+    expect(w.text()).toContain('Memos: 3 not counted')
+  })
+
+  it('is all clear when every type is counted and complete', () => {
+    const w = card([row])
+    expect(w.find('[data-testid="briefing-all-clear"]').exists()).toBe(true)
+  })
+})

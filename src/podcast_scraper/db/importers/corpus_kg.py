@@ -23,11 +23,16 @@ the caller's transaction:
   properties in this item that no other row holds (``description``, ``respelled_from``: which the
   search index embeds, corpus_0019); its ``label`` or ``name``, ``slug`` and ``role`` are the
   entity's, the written id's and ``person_roles``' (corpus_0027), read back by
-  ``artifacts_from_rows.kg_node_properties``.
+  ``artifacts_from_rows.kg_node_properties``;
+- ``entity_identifier_claims``: each ``(scheme, value)`` an Organization node's ``identifiers``
+  states, for the identity build to join by (RFC-146, I4). The values are stored as written; an
+  entry kg.v3.schema.json would not take, or one too long to index, is dropped with a warning and
+  the item is imported without it. An entry holding a NUL character, which no column takes, is
+  dropped the same way from the node's properties too.
 
-An item imported again is replaced, not added to: its ``item_nodes``, ``person_roles`` and the
-``item_entities`` rows this importer writes go first. The bridge's ``about`` rows are another
-writer's (Common's GI sync) and stay.
+An item imported again is replaced, not added to: its ``item_nodes``, ``person_roles``,
+``entity_identifier_claims`` and the ``item_entities`` rows this importer writes go first. The
+bridge's ``about`` rows are another writer's (Common's GI sync) and stay.
 
 A node whose id is no entity id, or that has no label, is refused with the whole item: nothing of
 it is guessed. An edge naming a node the file does not hold is refused too, and so is a file that
@@ -39,6 +44,7 @@ refused as well: no older shape is adapted (database and ingestion's census, 202
 from __future__ import annotations
 
 import json
+import logging
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -55,13 +61,19 @@ from podcast_scraper.db.importers.corpus_documents import DocumentRefused
 from podcast_scraper.db.schema import (
     content_items,
     entities,
+    entity_identifier_claims,
     item_entities,
     item_nodes,
     person_roles,
+    SCHEME_BYTES,
     sources,
+    VALUE_BYTES,
 )
+from podcast_scraper.extensions import load_extensions
 from podcast_scraper.kg.filters import topic_evidence_slug
 from podcast_scraper.news_items import NEWS_ARTICLE
+
+logger = logging.getLogger(__name__)
 
 #: The one KG version imported (kg.v3.schema.json).
 KG_VERSION = "3.0"
@@ -102,6 +114,109 @@ def _label(node: Mapping[str, Any]) -> str:
         if isinstance(value, str) and value.strip():
             return value
     return ""
+
+
+def _stated(written_id: str, node: Mapping[str, Any]) -> set[tuple[str, str]]:
+    """The ``(scheme, value)`` pairs of the node's ``identifiers`` as kg.v3.schema.json has them
+    (a list of objects holding a non-empty ``scheme`` and ``value`` and nothing else), as written;
+    anything else is dropped with a warning."""
+    stated = _props(node).get("identifiers")
+    if stated is None:
+        return set()
+    if not isinstance(stated, list):
+        logger.warning("identifiers of %s are not a list: none is taken", written_id)
+        return set()
+    pairs: set[tuple[str, str]] = set()
+    for entry in stated:
+        scheme = value = None
+        if isinstance(entry, Mapping) and set(entry) == {"scheme", "value"}:
+            scheme, value = entry["scheme"], entry["value"]
+        if not (_claimable(scheme, SCHEME_BYTES) and _claimable(value, VALUE_BYTES)):
+            logger.warning("malformed identifier of %s dropped: %.200r", written_id, entry)
+            continue
+        pairs.add((str(scheme), str(value)))
+    return pairs
+
+
+def _claimable(text: Any, size: int) -> bool:
+    return isinstance(text, str) and bool(text) and len(text.encode("utf-8", "replace")) <= size
+
+
+def _holds_nul(value: Any) -> bool:
+    """Whether any string in ``value``, a key included, holds a NUL: neither JSONB nor text
+    takes one."""
+    if isinstance(value, str):
+        return "\x00" in value
+    if isinstance(value, Mapping):
+        return any(_holds_nul(k) or _holds_nul(v) for k, v in value.items())
+    return isinstance(value, list) and any(_holds_nul(v) for v in value)
+
+
+def _without_nul_identifiers(written_id: str, node: Mapping[str, Any]) -> Mapping[str, Any]:
+    """The Organization ``node`` without the entries of its ``identifiers`` that hold a NUL, each
+    dropped with :func:`_stated`'s warning; ``identifiers`` that are no list and hold one go whole.
+    A NUL anywhere else in the node stays and refuses the item."""
+    props = _props(node)
+    stated = props.get("identifiers")
+    if node.get("type") != "Organization" or not _holds_nul(stated):
+        return node
+    entries = stated if isinstance(stated, list) else [stated]
+    for entry in entries:
+        if _holds_nul(entry):
+            logger.warning("malformed identifier of %s dropped: %.200r", written_id, entry)
+    if isinstance(stated, list):
+        props["identifiers"] = [entry for entry in stated if not _holds_nul(entry)]
+    else:
+        del props["identifiers"]
+    return {**node, "properties": props}
+
+
+def _extension_of(content_type: str) -> Optional[str]:
+    """The installed extension that registers ``content_type``; None for the platform's own."""
+    for extension in load_extensions():
+        if any(t.name == content_type for t in extension.content_types()):
+            return extension.name
+    return None
+
+
+def delete_claims(conn: Connection, item_id: int) -> None:
+    """Every identifier claim the item made."""
+    conn.execute(
+        delete(entity_identifier_claims).where(entity_identifier_claims.c.item_id == item_id)
+    )
+
+
+def _write_claims(
+    conn: Connection,
+    item_id: int,
+    content_type: str,
+    ids: Mapping[str, int],
+    rows: Mapping[str, Mapping[str, Any]],
+    nodes: Mapping[str, Mapping[str, Any]],
+) -> None:
+    claims = [
+        (written_id, scheme, value)
+        for written_id in sorted(rows)
+        if rows[written_id]["type"] == "org" and nodes[written_id].get("type") == "Organization"
+        for scheme, value in sorted(_stated(written_id, nodes[written_id]))
+    ]
+    if not claims:
+        return
+    extension = _extension_of(content_type)
+    conn.execute(
+        insert(entity_identifier_claims).values(
+            [
+                {
+                    "entity_id": ids[written_id],
+                    "scheme": scheme,
+                    "value": value,
+                    "item_id": item_id,
+                    "extension": extension,
+                }
+                for written_id, scheme, value in claims
+            ]
+        )
+    )
 
 
 def read_kg(path: Path) -> dict[str, Any]:
@@ -190,7 +305,7 @@ def import_kg(
             continue
         if node["id"] in nodes:
             raise DocumentRefused(f"KG node {node['id']} is in the file twice")
-        nodes[node["id"]] = node
+        nodes[node["id"]] = _without_nul_identifiers(str(node["id"]), node)
         position[node["id"]] = index
     rows: dict[str, dict[str, Any]] = {}
     for written_id, node in nodes.items():
@@ -248,6 +363,7 @@ def import_kg(
         _write_feed_attrs(conn, item_id, feed)
     conn.execute(delete(item_nodes).where(item_nodes.c.item_id == item_id))
     conn.execute(delete(person_roles).where(person_roles.c.item_id == item_id))
+    delete_claims(conn, item_id)
     conn.execute(
         delete(item_entities).where(
             item_entities.c.item_id == item_id,
@@ -282,6 +398,7 @@ def import_kg(
             ]
         )
     )
+    _write_claims(conn, item_id, content_type, ids, rows, nodes)
     if edges:
         conn.execute(
             insert(item_entities)

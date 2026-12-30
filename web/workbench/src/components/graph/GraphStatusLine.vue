@@ -12,6 +12,7 @@ import {
 } from '../../utils/graphLensLabels'
 import { GRAPH_DEFAULT_EPISODE_CAP } from '../../utils/graphEpisodeSelection'
 import { isItemNode } from '../../utils/itemNode'
+import { itemNoun } from '../../utils/contentTypes'
 import { weaklyConnectedComponentCount } from '../../utils/graphWeakComponents'
 
 /** ``summary`` — counts text only (top of graph card). ``controls`` — lens presets + Reset (bottom bar). */
@@ -160,7 +161,7 @@ const summaryRootClass = computed(() =>
       <span class="text-border"> · </span>
       <span>
         <span data-testid="graph-status-episode-count">{{ episodeCount }}</span>
-        episodes<span v-if="episodeSplit" data-testid="graph-status-episode-split">
+        {{ itemNoun(episodeCount) === 'episode' ? 'episodes' : itemNoun(episodeCount) }}<span v-if="episodeSplit" data-testid="graph-status-episode-split">
           ({{ episodeSplit.loaded }} loaded + {{ episodeSplit.related }} related)</span
         ><span v-else-if="showCapped" data-testid="graph-status-capped"> (capped)</span>
       </span>
@@ -242,7 +243,7 @@ const summaryRootClass = computed(() =>
             : 'rounded border border-border bg-surface px-2 py-0.5 text-[10px] font-medium text-surface-foreground hover:bg-overlay/40 disabled:cursor-not-allowed disabled:opacity-40'
         "
         data-testid="graph-status-reset"
-        :title="`Clear cross-episode expansions, restore the default time slice (${GRAPH_DEFAULT_EPISODE_CAP} episodes max), and fit the graph`"
+        :title="`Clear cross-episode expansions, restore the default time slice (${GRAPH_DEFAULT_EPISODE_CAP} ${itemNoun(2)} max), and fit the graph`"
         @click="onRequestGraphFullReset"
       >
         Reset

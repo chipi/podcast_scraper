@@ -12,7 +12,12 @@ from pathlib import Path
 from typing import Any, Collection, Iterable, Mapping, Optional
 
 from podcast_scraper.builders.bridge_artifact_paths import bridge_json_path_adjacent_to_metadata
-from podcast_scraper.content_types import asks_other_types, is_wanted, PODCAST_ONLY
+from podcast_scraper.content_types import (
+    asks_other_types,
+    is_wanted,
+    PODCAST_EPISODE,
+    PODCAST_ONLY,
+)
 from podcast_scraper.languages import (
     episode_is_unusable,
     episode_language as _episode_language,
@@ -474,6 +479,8 @@ class CatalogEpisodeRow:
     #: (``catalog_cache.cached_catalog``'s ``viewer``). A row built from files is ``public``: files
     #: have no audience.
     audience: str = "public"
+    #: The item's registered content type; only Studio's catalog holds another than a podcast.
+    content_type: str = PODCAST_EPISODE
 
     @property
     def has_video(self) -> bool:

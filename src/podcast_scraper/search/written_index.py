@@ -336,12 +336,16 @@ def search_written(
     *,
     top_k: int = 10,
     since: Optional[str] = None,
+    passages: Optional[Dict[str, str]] = None,
 ) -> List[Tuple[str, float]]:
     """``(item natural id, score)`` for the best-matching items of ``content_type``, one per item,
     best first: the news search's reciprocal-rank fusion of a keyword and a vector leg
     (``news_index.search_news``), over ``written`` rows of this type only, so its scores merge
     with the podcast and news hits'. No table: no hits. A hit is not yet a result: the caller
-    builds it from the item's served row (WP6c, ADR-179)."""
+    builds it from the item's served row (WP6c, ADR-179).
+
+    ``passages``, when given, is filled with each returned item's best-ranked paragraph as
+    ``<document kind>.p<n>`` (a title match names none): a place to open, never its text."""
     import lancedb
 
     from podcast_scraper.search.news_index import _DAY, _POOL, _RRF_K
@@ -356,6 +360,18 @@ def search_written(
     quoted = content_type.replace("'", "''")
     where = f"content_type = '{quoted}'" + (f" AND published_at >= '{since}'" if since else "")
     legs: List[List[str]] = []
+    best: Dict[str, Tuple[Tuple[int, int], str]] = {}
+
+    def _note(found: List[Dict[str, Any]], leg: int) -> None:
+        """Each item's best paragraph: the keyword leg's (``leg`` 0), which holds the asked
+        words, else the vector leg's."""
+        for rank, r in enumerate(found):
+            item_id, _, suffix = str(r.get("id") or "").rpartition("#")
+            if not item_id or suffix == "title":
+                continue
+            if item_id not in best or (leg, rank) < best[item_id][0]:
+                best[item_id] = ((leg, rank), suffix)
+
     vector = _embed(query, model_id, allow_download=False)
     rows = (
         table.search(vector, vector_column_name="embedding")
@@ -364,6 +380,7 @@ def search_written(
         .to_list()
     )
     legs.append([str(r.get("item_id") or "") for r in rows])
+    _note(rows, 1)
     try:
         rows = (
             table.search(query, query_type="fts")
@@ -372,6 +389,7 @@ def search_written(
             .to_list()
         )
         legs.append([str(r.get("item_id") or "") for r in rows])
+        _note(rows, 0)
     except Exception as exc:  # noqa: BLE001 - no FTS index: vector only
         logger.warning("written keyword search failed, vector results only: %s", exc)
     scores: Dict[str, float] = {}
@@ -385,4 +403,6 @@ def search_written(
             rank += 1
             scores[item_id] = scores.get(item_id, 0.0) + 1.0 / (_RRF_K + rank)
     ordered = sorted(scores, key=lambda i: (-scores[i], i))
+    if passages is not None:
+        passages.update({i: best[i][1] for i in ordered[:top_k] if i in best})
     return [(i, scores[i]) for i in ordered[:top_k]]

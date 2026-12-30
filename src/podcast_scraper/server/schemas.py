@@ -3417,6 +3417,11 @@ class ArtifactItem(BaseModel):
         description="Episode calendar date (YYYY-MM-DD) from metadata when present; "
         "otherwise UTC calendar date derived from this file's mtime (ingested surrogate).",
     )
+    content_type: Optional[str] = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="The item's content type; omitted for a podcast episode.",
+    )
 
 
 class ArtifactListResponse(BaseModel):
@@ -3436,6 +3441,16 @@ class CorpusProducedBy(BaseModel):
     code_version: str = Field(description="Semver of podcast_scraper that produced the corpus.")
     git_sha: str = Field(description="Short git commit SHA from the producing pipeline run.")
     produced_at: str = Field(description="UTC ISO-8601 timestamp when the stamp was written.")
+
+
+class ContentTypeInfo(BaseModel):
+    """One registered content type the corpus holds, for Studio's labels and filters."""
+
+    name: str
+    label: str
+    card_kind: str = ""
+    catalogued: bool = Field(description="Studio lists its items.")
+    searchable: bool = Field(description="Its items are search hits.")
 
 
 class HealthResponse(BaseModel):
@@ -3581,6 +3596,12 @@ class HealthResponse(BaseModel):
             "``news_article`` when it holds a news item some surface may show (RFC-134 §10). "
             "Absent on older servers: podcasts only."
         ),
+    )
+    content_type_info: Optional[List[ContentTypeInfo]] = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="The registered types the corpus holds, when it holds one an extension "
+        "registers; omitted otherwise.",
     )
     artifact_kinds: Optional[List[str]] = Field(
         default=None,
@@ -4711,6 +4732,11 @@ class CilDigestTopicPill(BaseModel):
 class CorpusEpisodeListItem(BaseModel):
     """Summary row for GET /api/corpus/episodes."""
 
+    content_type: Optional[str] = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="The item's content type; omitted for a podcast episode.",
+    )
     metadata_relative_path: str
     audience: Optional[Literal["public", "review"]] = Field(
         default=None, description=AUDIENCE_FIELD_DESCRIPTION
@@ -4864,6 +4890,17 @@ class CorpusEpisodeDetailResponse(BaseModel):
     """Response for GET /api/corpus/episodes/detail."""
 
     path: str
+    feed_display_title: Optional[str] = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="The source's title, for an item that is not a podcast episode (a podcast's "
+        "is in GET /api/corpus/feeds).",
+    )
+    content_type: Optional[str] = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="The item's content type; omitted for a podcast episode.",
+    )
     metadata_relative_path: str
     feed_id: str
     feed_rss_url: str | None = Field(
@@ -5083,6 +5120,11 @@ class CorpusSimilarEpisodesResponse(BaseModel):
 class CorpusDigestRow(BaseModel):
     """One ranked digest row."""
 
+    content_type: Optional[str] = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="The item's content type; omitted for a podcast episode.",
+    )
     metadata_relative_path: str
     feed_id: str
     feed_display_title: str | None = Field(
@@ -5274,6 +5316,28 @@ class CoverageFeedItem(BaseModel):
     with_kg: int = Field(ge=0)
 
 
+class CoverageTypeItem(BaseModel):
+    """One content type the corpus holds, with what coverage counted of it."""
+
+    content_type: str
+    label: str
+    registered: bool = Field(description="False: no installed code registers the type.")
+    counted: bool = Field(description="False: its stages are unknown, so no gap is claimed.")
+    total: int = Field(ge=0, description="Served items.")
+    expects_kg: bool = False
+    expects_gi: bool = False
+    with_kg: int = Field(default=0, ge=0)
+    with_gi: int = Field(default=0, ge=0)
+    missing_kg: int = Field(default=0, ge=0, description="0 when the type expects no KG.")
+    missing_gi: int = Field(default=0, ge=0, description="0 when the type expects no GI.")
+    unlisted: int = Field(
+        default=0,
+        ge=0,
+        description="Items Studio lists nowhere: their type is not catalogued, or they have no "
+        "metadata path.",
+    )
+
+
 class CorpusCoverageResponse(BaseModel):
     """Response for GET /api/corpus/coverage."""
 
@@ -5285,6 +5349,12 @@ class CorpusCoverageResponse(BaseModel):
     with_neither: int = Field(ge=0)
     by_month: list[CoverageByMonthItem] = Field(default_factory=list)
     by_feed: list[CoverageFeedItem] = Field(default_factory=list)
+    by_type: Optional[list[CoverageTypeItem]] = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="Every type the corpus holds; omitted when it holds only podcasts and news. "
+        "The figures above count podcast episodes alone.",
+    )
 
 
 class TopPersonItem(BaseModel):
@@ -5431,6 +5501,11 @@ class CorpusNodeEpisodeItem(BaseModel):
         description="Null when the corpus is served from rows: there is no file."
     )
     episode_id: str | None = None
+    content_type: Optional[str] = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="The item's content type; omitted for a podcast episode.",
+    )
     # From the catalog row, so a rail lists the episode without reading its files.
     episode_title: str | None = None
     feed_id: str | None = None
@@ -5706,10 +5781,80 @@ class WrittenAttribution(BaseModel):
     type: str
 
 
+class DocumentSegment(BaseModel):
+    """One segment of a document: a written text's paragraph, or a timed text's segment."""
+
+    seq: int
+    text: str
+    start_ms: Optional[int] = None
+    speaker: Optional[str] = None
+
+
+class DocumentQuote(BaseModel):
+    """A quote and where it is: from ``start_offset`` in segment ``start_seq`` to
+    ``end_offset`` (exclusive) in ``end_seq``, in characters."""
+
+    text: str
+    start_seq: int
+    start_offset: int
+    end_seq: int
+    end_offset: int
+    speaker: Optional[str] = None
+    section: Optional[str] = None
+    page: Optional[int] = None
+    in_text: bool = Field(description="False: its range is in another document than the shown.")
+
+
+class DocumentInsight(BaseModel):
+    """One shown insight of the item with its quotes."""
+
+    id: str
+    text: str
+    insight_type: str
+    quotes: list[DocumentQuote] = Field(default_factory=list)
+
+
+class DocumentEntity(BaseModel):
+    """One entity the item names."""
+
+    id: str
+    type: str
+    label: str
+
+
+class ItemDocumentResponse(BaseModel):
+    """Response for GET /api/corpus/items/document."""
+
+    path: str
+    metadata_relative_path: str
+    item_id: str
+    content_type: str
+    title: str
+    publish_date: Optional[str] = None
+    text_shown: bool = Field(description="False: the text is not shown (``text_reason``).")
+    text_reason: Optional[Literal["type_does_not_show_text", "no_document"]] = None
+    kind: Optional[str] = Field(default=None, description="The document kind of ``segments``.")
+    kinds: list[str] = Field(default_factory=list, description="The kinds the item holds.")
+    total_segments: int = 0
+    offset: int = 0
+    segments: list[DocumentSegment] = Field(default_factory=list)
+    target_seq: Optional[int] = Field(default=None, description="The segment ``passage`` names.")
+    insights: list[DocumentInsight] = Field(default_factory=list)
+    entities: list[DocumentEntity] = Field(default_factory=list)
+
+
 class WrittenItem(BaseModel):
     """An item of a registered written type as a search hit shows it (#2835 WP6c). Metadata only:
     no field carries its documents' text (ADR-179)."""
 
+    metadata_relative_path: Optional[str] = Field(
+        default=None,
+        description="Set when Studio lists the type: what opens the item.",
+    )
+    passage: Optional[str] = Field(
+        default=None,
+        description="The best-matching paragraph, ``<document kind>.p<n>``; no text of it.",
+    )
     content_type: str
     item_id: str
     title: str

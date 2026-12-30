@@ -18,6 +18,10 @@ import HelpTip from '../shared/HelpTip.vue'
 import OriginalText from '../shared/OriginalText.vue'
 import PodcastCover from '../shared/PodcastCover.vue'
 import TranscriptViewerDialog from '../shared/TranscriptViewerDialog.vue'
+import AppDialog from '../shared/AppDialog.vue'
+import DocumentReader from '../document/DocumentReader.vue'
+import { useDocumentReaderStore } from '../../stores/documentReader'
+import { itemKindLabel } from '../../utils/contentTypes'
 import { useArtifactsStore } from '../../stores/artifacts'
 import { useGraphExplorerStore } from '../../stores/graphExplorer'
 import { useGraphFilterStore } from '../../stores/graphFilters'
@@ -114,6 +118,28 @@ const similarQueryUsed = ref('')
 const similarRanOk = ref(false)
 
 const detailLoadGate = new StaleGeneration()
+
+/** A catalogued item that is not a podcast is read as a document: it opens as it loads. */
+const documentReader = useDocumentReaderStore()
+const isDocument = computed(() => !!detail.value?.content_type)
+const documentOpen = ref(false)
+const documentPassage = ref<string | null>(null)
+
+function openDocument(passage: string | null = null): void {
+  documentPassage.value = passage
+  documentOpen.value = true
+}
+
+/** A request made for the item already shown: its detail does not load again. */
+watch(
+  () => documentReader.request,
+  () => {
+    const d = detail.value
+    if (!d?.content_type) return
+    const asked = documentReader.take(d.metadata_relative_path)
+    if (asked) openDocument(asked.passage)
+  },
+)
 const episodeOpenGraphGate = new StaleGeneration()
 
 
@@ -288,6 +314,9 @@ const episodeTitleCopyTitleTooltip = computed((): string => episodeTitleCopyAria
 
 function detailFeedLine(): string {
   const d = detail.value
+  if (d?.content_type) {
+    return [itemKindLabel(d.content_type), d.feed_display_title].filter(Boolean).join(' · ')
+  }
   if (!d?.feed_id?.trim()) {
     return '(no feed id)'
   }
@@ -350,6 +379,9 @@ async function loadDetail(metaPath: string): Promise<void> {
   const seq = detailLoadGate.bump()
   detailError.value = null
   detail.value = null
+  documentOpen.value = false
+  documentReader.shownType = null
+  documentReader.keepOnly(metaPath)
   similarItems.value = []
   similarError.value = null
   similarQueryUsed.value = ''
@@ -374,7 +406,10 @@ async function loadDetail(metaPath: string): Promise<void> {
       return
     }
     detail.value = d
-    void loadSimilarEpisodes(seq, metaPath)
+    documentReader.shownType = d.content_type ?? null
+    if (d.content_type) openDocument(documentReader.take(metaPath)?.passage ?? null)
+    // Similar peers are podcast episodes; another type's item (``content_type``) has none.
+    if (!d.content_type) void loadSimilarEpisodes(seq, metaPath)
   } catch (e) {
     if (detailLoadGate.isStale(seq)) {
       return
@@ -685,6 +720,7 @@ watch(
       >
         <div class="flex min-w-0 items-start gap-3">
           <PodcastCover
+            v-if="!isDocument"
             class="shrink-0"
             :corpus-path="shell.corpusPath"
             :episode-image-local-relpath="detail.episode_image_local_relpath"
@@ -873,6 +909,16 @@ watch(
           Prefill semantic search
         </button>
         <button
+          v-if="isDocument"
+          type="button"
+          class="min-w-0 flex-1 rounded border border-primary px-2 py-1.5 text-center text-xs font-medium leading-snug text-primary hover:bg-primary/10"
+          data-testid="episode-detail-read-document"
+          @click="openDocument()"
+        >
+          Read {{ itemKindLabel(detail.content_type ?? '').toLowerCase() }}
+        </button>
+        <button
+          v-if="!isDocument"
           type="button"
           class="min-w-0 flex-1 rounded border border-primary px-2 py-1.5 text-center text-xs font-medium leading-snug text-primary hover:bg-primary/10 disabled:opacity-40"
           data-testid="episode-detail-search-in-episode"
@@ -900,6 +946,7 @@ watch(
         </HelpTip>
       </div>
       <div
+        v-if="!isDocument"
         class="mt-4 border-t border-border pt-2"
         role="region"
         aria-label="Similar episodes"
@@ -1031,5 +1078,22 @@ watch(
       </div>
     </template>
     <TranscriptViewerDialog ref="transcriptViewerRef" />
+    <AppDialog
+      v-model:open="documentOpen"
+      :title="detail?.episode_title ?? ''"
+      :subtitle="detail?.publish_date ?? null"
+      testid="document-dialog"
+      close-testid="document-dialog-close"
+      width-class="w-[min(100%,72rem)]"
+      max-height-class="h-[92vh] max-h-[92vh]"
+      body-class="flex min-h-0 flex-1 flex-col"
+    >
+      <DocumentReader
+        v-if="documentOpen && detail?.content_type"
+        :metadata-path="detail.metadata_relative_path"
+        :passage="documentPassage"
+        @open-entity="documentOpen = false"
+      />
+    </AppDialog>
   </div>
 </template>

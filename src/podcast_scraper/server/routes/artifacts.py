@@ -68,8 +68,9 @@ def list_artifacts(
 def _list_artifacts(base: Path, *, viewer: Viewer) -> ArtifactListResponse:
     from podcast_scraper.server.rows_artifacts import listing
 
-    listed = sorted(listing(base, viewer=viewer), key=lambda x: (x.relative_path, x.kind))
-    return ArtifactListResponse(path=str(base), artifacts=listed, hints=[])
+    items_listed, hints = listing(base, viewer=viewer)
+    listed = sorted(items_listed, key=lambda x: (x.relative_path, x.kind))
+    return ArtifactListResponse(path=str(base), artifacts=listed, hints=hints)
 
 
 @router.get("/artifacts/{artifact_path:path}")

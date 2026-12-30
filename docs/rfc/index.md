@@ -35,6 +35,7 @@ RFCs translate PRD requirements into concrete technical solutions and serve as l
 | [RFC-140](RFC-140-mcp-server-in-the-platform.md) | The MCP server in the platform | — | **Draft** (ADR-168, ADR-170): the MCP server and every tool that reads only the platform move into `podcast_scraper`, with two new extension seams: a verifier (who may call; default deny over HTTP) and a tools hook (what can be called). The private extension keeps sign-in, entitlements and the tools that need its own code, and plugs them in through the same seams. Three single-repo releases hand the `mcp` command over with no flag day; a parity test per moved tool and a test per threat-model line. |
 | [RFC-141](RFC-141-non-text-content-types.md) | Non-text content types | — | **Accepted; not built** (2026-12-23; amends ADR-177 and ADR-178; five open questions): items whose content is data, files or places, with no text body. A data entry point beside text-in, evidence that points into a dataset, a table of stored files, supersession by natural key, scheduled data jobs with run records, and places and events that are both items and entities. Phase 1 builds ten requirements, including a licence, a credit line and a `show` field per dataset; every query-speed figure is a target, not a measurement. |
 | [RFC-145](RFC-145-the-nightly-as-a-chain-of-processes.md) | The nightly as a chain of processes | — | **Accepted; not built** (2026-12-29): the nightly pipeline, its index and its derivations run as three processes in the same container and memory limit, each replacing itself with the next (`os.execv`), so only one is charged at a time. A handoff file carries the delta, the index configuration and each link's step; the index write lock passes to the derive link; one exit code and one event per link. Every path that indexes takes the chain. The derive link as built peaks at 5,148 MiB on a copy of production; three measured changes bring it under the 2,560 MiB limit. |
+| [RFC-146](RFC-146-identity-from-several-feeders.md) | Identity from several feeders, and extension content types in Studio and grouping | — | **Draft** (ADR-185 to ADR-187; ten open questions): one optional extension point gives the identity build a product's evidence (identifiers, reviewed joins, aliases), which the build validates, stores and applies without moving a served canonical id or rewriting extracted ids. It also lists what Studio, grouping and the job queue need for an extension's content types. All of it is scoped to batch 5; a probe exists for the identity core and does not yet follow the design. |
 
 ## Completed RFCs
 
@@ -123,7 +124,7 @@ RFCs translate PRD requirements into concrete technical solutions and serve as l
 ## Gap analysis {:#gaps}
 
 **Counts (reconcile when moving RFCs):** **92** files under `docs/rfc/RFC-*.md`, IDs up to
-**RFC-145**: **13** open and **79** completed, rejected or superseded (the two tables above). Some
+**RFC-146**: **14** open and **79** completed, rejected or superseded (the two tables above). Some
 IDs are unused or belong to other repositories (e.g. RFC-014; RFC-132, RFC-133, RFC-137,
 RFC-138, RFC-143 and RFC-144 live in a private repository).
 

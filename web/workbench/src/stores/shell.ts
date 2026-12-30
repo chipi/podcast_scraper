@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { track } from '../lib/analytics'
 import { fetchWithTimeout } from '../api/httpClient'
 import { StaleGeneration } from '../utils/staleGeneration'
+import { contentTypeInfo, isExtensionType, parseContentTypeInfo } from '../utils/contentTypes'
 
 const CORPUS_PATH_STORAGE_KEY = 'ps_corpus_path'
 
@@ -153,9 +154,14 @@ export const useShellStore = defineStore('shell', () => {
    */
   const contentTypes = ref<string[]>(['podcast_episode'])
   const hasNews = computed(() => contentTypes.value.includes('news_article'))
+  /** The extensions' types the corpus holds; empty on a corpus of podcasts and news. */
+  const extensionTypes = computed(() =>
+    contentTypeInfo.value.filter((t) => isExtensionType(t.name)),
+  )
   /** The Library's source, its top row (UXS-019): Podcasts (Shows, Episodes) or News (Publishers,
    *  Articles). The Digest's news band, an article and a news search row set News. */
-  const libraryMode = ref<'podcasts' | 'news'>('podcasts')
+  /** ``podcasts``, ``news``, or the name of an extension's catalogued type. */
+  const libraryMode = ref<string>('podcasts')
   /** The News source's view: the publishers grid, or the article list (newest first). */
   const libraryNewsView = ref<'publishers' | 'articles'>('articles')
   /** The Library's News mode publisher filter (UXS-019's publisher page); '' = all. Set it with
@@ -193,6 +199,7 @@ export const useShellStore = defineStore('shell', () => {
       size_bytes: number
       mtime_utc: string
       publish_date: string
+      content_type?: string
     }[]
   >([])
   /** Server-resolved absolute corpus path (returned by /api/artifacts). */
@@ -256,6 +263,7 @@ export const useShellStore = defineStore('shell', () => {
         corpus_persons_api?: boolean
         artifact_kinds?: string[] | null
         content_types?: string[] | null
+        content_type_info?: unknown
         feeds_api?: boolean
         operator_config_api?: boolean
         jobs_api?: boolean
@@ -295,6 +303,7 @@ export const useShellStore = defineStore('shell', () => {
       contentTypes.value = Array.isArray(body.content_types)
         ? body.content_types.filter((k: unknown): k is string => typeof k === 'string')
         : ['podcast_episode']
+      contentTypeInfo.value = parseContentTypeInfo(body.content_type_info)
       artifactKinds.value = Array.isArray(body.artifact_kinds)
         ? body.artifact_kinds.filter((k: unknown): k is string => typeof k === 'string')
         : null
@@ -367,6 +376,7 @@ export const useShellStore = defineStore('shell', () => {
           size_bytes: number
           mtime_utc: string
           publish_date: string
+          content_type?: string
         }[]
       }
       if (artifactListFetchGate.isStale(seq)) {
@@ -417,6 +427,7 @@ export const useShellStore = defineStore('shell', () => {
     artifactKinds,
     contentTypes,
     hasNews,
+    extensionTypes,
     libraryMode,
     libraryNewsView,
     libraryNewsPublisherId,
