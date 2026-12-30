@@ -7,6 +7,8 @@
     "src/podcast_scraper/upgrade/*.py",
     "src/podcast_scraper/translation/artifacts.py"
   ],
+  "registry": "src/podcast_scraper/upgrade/registry.py",
+  "_registry_doc": "The migration registry. A measured record that lists it lets another record's edit through only as an append: every line kept, new list entries after the existing ones, new imports (operator, 2026-12-30).",
   "content_files": [
     "*.gi.json",
     "*.kg.json",

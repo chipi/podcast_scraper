@@ -27,6 +27,8 @@ decides what a miss costs, not the builder. Stdlib only: the Claude hook runs on
 
 from __future__ import annotations
 
+import ast
+import difflib
 import fnmatch
 import hashlib
 import json
@@ -34,7 +36,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 
 def as_utc(value: datetime) -> datetime:
@@ -375,8 +377,64 @@ def unrecorded(
     ]
 
 
-def check_edit(repo_root: Path, rel_paths: Iterable[str]) -> List[str]:
-    """Refusal reasons for writing ``rel_paths`` now; empty when every write is allowed."""
+def _migration_list(tree: ast.Module) -> Optional[ast.List]:
+    """The registry's ``_MIGRATIONS = [...]`` list, annotated or not."""
+    for node in tree.body:
+        targets = node.targets if isinstance(node, ast.Assign) else [getattr(node, "target", None)]
+        value = getattr(node, "value", None)
+        if isinstance(value, ast.List) and any(
+            isinstance(t, ast.Name) and t.id == "_MIGRATIONS" for t in targets
+        ):
+            return value
+    return None
+
+
+def registry_append_problem(old: str, new: str) -> Optional[str]:
+    """Why ``new`` is not only an append to the registry text ``old``; ``None`` when it is: every
+    line of ``old`` is kept in order, the migration list keeps its entries in place and gains new
+    ones after them, and the rest of the module gains imports and nothing else. Comment lines may
+    be added; none may be changed."""
+    lines = difflib.SequenceMatcher(None, old.splitlines(), new.splitlines(), autojunk=False)
+    if any(tag not in ("equal", "insert") for tag, *_ in lines.get_opcodes()):
+        return "a line of the registry is changed or removed"
+    try:
+        before, after = ast.parse(old), ast.parse(new)
+    except SyntaxError as exc:
+        return f"the registry does not parse ({exc.msg})"
+    old_list, new_list = _migration_list(before), _migration_list(after)
+    if old_list is None or new_list is None:
+        return "no _MIGRATIONS list"
+    kept = [ast.dump(e) for e in old_list.elts]
+    if [ast.dump(e) for e in new_list.elts][: len(kept)] != kept:
+        return "an existing entry of the migration list moved or changed; new ones go after them"
+    new_list.elts = new_list.elts[: len(kept)]
+    olds = [ast.dump(s) for s in before.body]
+    news = [ast.dump(s) for s in after.body]
+    for tag, _i1, _i2, j1, j2 in difflib.SequenceMatcher(
+        None, olds, news, autojunk=False
+    ).get_opcodes():
+        if tag == "equal":
+            continue
+        if tag != "insert" or not all(
+            isinstance(s, (ast.Import, ast.ImportFrom)) for s in after.body[j1:j2]
+        ):
+            return "the module gains or changes code other than imports and list entries"
+    return None
+
+
+def check_edit(
+    repo_root: Path,
+    rel_paths: Iterable[str],
+    *,
+    proposed: Optional[Mapping[str, Tuple[str, str]]] = None,
+) -> List[str]:
+    """Refusal reasons for writing ``rel_paths`` now; empty when every write is allowed.
+
+    ``proposed`` maps a path to its text before and after the write, where the caller knows them
+    (an Edit or Write, a staged commit). The registry (config ``registry``) needs them: a measured
+    record that lists it lets another record's edit through only when it is an append
+    (``registry_append_problem``; operator, 2026-12-30). Without them, as for a shell write, the
+    registry refuses as any guarded path does."""
     config = load_config(repo_root)
     recs = [r for r in records(repo_root, config) if r.is_open]
     problems: List[str] = []
@@ -393,6 +451,20 @@ def check_edit(repo_root: Path, rel_paths: Iterable[str]) -> List[str]:
         # 0031's file was editable under the hook's record, skipping 0031's own revision rule).
         measured = [r for r in mine if _measured_at(r) is not None]
         blocking = [r for r in measured if check_build_ready(r)]
+        # A registration only appends to the registry: the measured records' entries keep their
+        # place, so their measured order of application holds (0097's registration behind 0095's
+        # and 0096's, 2026-12-30). The editing record must still be ready.
+        pair = (proposed or {}).get(rel)
+        if blocking and rel == config.get("registry") and pair is not None:
+            why = registry_append_problem(*pair)
+            if why is None:
+                blocking = []
+            else:
+                problems.append(
+                    f"{rel}: a registry edit under a measured record is allowed only as an "
+                    f"append: {why}"
+                )
+                continue
         if not ready or blocking:
             for r in blocking or mine:
                 for why in check_build_ready(r):

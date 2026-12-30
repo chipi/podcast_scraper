@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import fnmatch
 import importlib.util
+import inspect
 import json
 import re
 import subprocess
@@ -175,6 +176,73 @@ def _guarded(root: Path, rel: str) -> bool:
     module that fails to load still knows which files it would have guarded."""
     patterns = json.loads((root / "config" / "corpus_change_gate.json").read_text())["content_code"]
     return any(fnmatch.fnmatch(rel, pat) for pat in patterns)
+
+
+def _after_edit(text: str, old: str, new: str, every: bool) -> Optional[str]:
+    """``text`` with an Edit applied as the tool applies it, or ``None`` when the tool would refuse
+    it (no match, or more than one without ``replace_all``)."""
+    count = text.count(old) if old else 0
+    if not count or (count > 1 and not every):
+        return None
+    return text.replace(old, new) if every else text.replace(old, new, 1)
+
+
+def _proposed(call: dict, root: Path, rels: list) -> dict:
+    """``{rel: (text now, text after)}`` for each target an Edit, MultiEdit or Write call names and
+    the hook can compute; the gate judges a registry write by it. A shell command names no text."""
+    tool = str(call.get("tool_name") or "")
+    args = call.get("tool_input") or {}
+    if tool not in ("Edit", "Write", "MultiEdit") or not args.get("file_path"):
+        return {}
+    target, rel = _root_and_rel(str(args["file_path"]), str(call.get("cwd") or ""))
+    if target != root or rel not in rels:
+        return {}
+    path = root / rel
+    now = path.read_text(encoding="utf-8") if path.is_file() else ""
+    if tool == "Write":
+        after: Optional[str] = str(args.get("content") or "")
+    elif tool == "Edit":
+        after = _after_edit(
+            now,
+            str(args.get("old_string") or ""),
+            str(args.get("new_string") or ""),
+            bool(args.get("replace_all")),
+        )
+    else:
+        after = now
+        for edit in args.get("edits") or []:
+            if after is None:
+                break
+            after = _after_edit(
+                after,
+                str(edit.get("old_string") or ""),
+                str(edit.get("new_string") or ""),
+                bool(edit.get("replace_all")),
+            )
+    return {} if after is None else {rel: (now, after)}
+
+
+def _staged_pairs(root: Path, rels: list) -> dict:
+    """``{rel: (HEAD's text, the staged text)}`` for each staged path HEAD already has."""
+    out = {}
+    for rel in rels:
+        head = subprocess.run(
+            ["git", "show", f"HEAD:{rel}"], cwd=root, capture_output=True, text=True
+        )
+        staged = subprocess.run(
+            ["git", "show", f":{rel}"], cwd=root, capture_output=True, text=True
+        )
+        if head.returncode == 0 and staged.returncode == 0:
+            out[rel] = (head.stdout, staged.stdout)
+    return out
+
+
+def _check_edit(gate, root: Path, rels: list, proposed: dict) -> list:
+    """``gate.check_edit``, passing the proposed texts to a gate that reads them (a checkout's own
+    gate module may predate them)."""
+    if proposed and "proposed" in inspect.signature(gate.check_edit).parameters:
+        return list(gate.check_edit(root, rels, proposed=proposed))
+    return list(gate.check_edit(root, rels))
 
 
 def _deny(reason: str) -> None:
@@ -354,7 +422,7 @@ def main() -> int:
             check=True,
         ).stdout.split()
         gate = _gate(root)
-        problems = gate.check_edit(root, out)
+        problems = _check_edit(gate, root, out, _staged_pairs(root, out))
         problems += _stamp_problems(root, gate, ["--cached"], datetime.now(timezone.utc))
         for p in problems:
             print(f"corpus change gate: {p}", file=sys.stderr)
@@ -381,7 +449,11 @@ def main() -> int:
     for root, rel in targets:
         by_root.setdefault(root, []).append(rel)
     try:
-        problems = [p for root, rels in by_root.items() for p in _gate(root).check_edit(root, rels)]
+        problems = [
+            p
+            for root, rels in by_root.items()
+            for p in _check_edit(_gate(root), root, rels, _proposed(call, root, rels))
+        ]
     except Exception as exc:  # noqa: BLE001 - a broken gate fails CLOSED on the files it guards
         _deny(
             f"the gate itself failed ({type(exc).__name__}: {exc}); fix it before writing {targets}"

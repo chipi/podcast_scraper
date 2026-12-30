@@ -166,7 +166,16 @@ artefact in a **change record**, `docs/changes/<id>.md` ([how records work](CORP
 
 - **Before code:** a Claude Code hook refuses an edit to content code (`content_code` in
   `config/corpus_change_gate.json`: here, the migrations) until an open record lists the path and
-  has steps 1 to 5 done, the prediction dated and in integers. An installed extension that holds
+  has steps 1 to 5 done, the prediction dated and in integers. A record already measured (it has
+  a gate report) guards every path it lists against an edit made under another record: the edit
+  waits until the measured record has a new prediction and acceptance, dated after the
+  measurement. One path is judged by what the edit does: the migration registry (`registry` in
+  the config). There, another record's edit passes a measured record only as an append. Every
+  line of the registry is kept, the migration list gains entries after the existing ones, and
+  the module gains only their imports (operator, 2026-12-30), so a measured migration keeps its
+  entry and its place. Any other registry edit refuses, and so does a shell write, whose text the
+  hook cannot see. A migration's version lives in its own module, which stays guarded as above.
+  An installed extension that holds
   content code (naming, GI voice flags, the ad cut) keeps the same config and records in its own
   checkout; the hook finds the config above the edited file and judges it with this repo's gate.
 - **Before a commit:** the git pre-commit hook runs the same check on the staged files; an
