@@ -11,9 +11,9 @@ The status is the one the registry writes for every terminal job status
 (``pipeline_job_registry._apply`` through ``mark_job_runs_stale``): ``stale``. ``finished_at`` is
 the job's stored ``finished_at``, the one time the evidence holds; the summary stays NULL, as no
 stored evidence gives one. A run counts when it is a pipeline run (``job_kind`` NULL) at
-``running``, exactly one job matches it as ``mark_job_runs_stale`` matches (the run's natural id
-is the job's id, or begins ``<job id>:``), that job is terminal and it ended before
-:data:`CUT_OFF`. Writes ``ingestion_runs`` only.
+``running``, exactly one job of any status matches it as ``mark_job_runs_stale`` matches (the
+run's natural id is the job's id, or begins ``<job id>:``), that job is terminal and it ended
+before :data:`CUT_OFF`. Writes ``ingestion_runs`` only.
 
 Verify, in the apply's transaction: no run still counts. Undo restores the receipts.
 """
@@ -40,15 +40,20 @@ CUT_OFF = dt.datetime(2026, 12, 28, tzinfo=dt.timezone.utc)
 
 _COUNTS = ("runs_closable", "runs_closed", "runs_of_several_jobs")
 
-#: Each running pipeline run, with every terminal job ended before the cut-off that it belongs to.
+#: A job that ended, terminal, before the cut-off.
+_OLD_TERMINAL = (
+    "(j.status = any(:terminal) and j.finished_at is not null and j.finished_at < :cut_off)"
+)
+
+#: Each running pipeline run that an old terminal job claims, with the number of jobs of any status
+#: that claim it: a second claimant that is live, or ended after the cut-off, may still close it.
 _CANDIDATES = (
     "select r.run_id, count(*) as jobs, min(j.finished_at) as ended"
     " from corpus.ingestion_runs r join corpus.jobs j"
     " on r.natural_id = j.natural_id"
     " or left(r.natural_id, length(j.natural_id) + 1) = j.natural_id || ':'"
     " where r.status = :running and r.job_kind is null"
-    " and j.status = any(:terminal) and j.finished_at is not null and j.finished_at < :cut_off"
-    " group by r.run_id order by r.run_id"
+    f" group by r.run_id having bool_or{_OLD_TERMINAL} order by r.run_id"
 )
 
 
@@ -62,8 +67,9 @@ def _candidates(conn: Connection) -> List[Any]:
 
 
 def closable_runs(conn: Connection) -> List[Tuple[int, dt.datetime]]:
-    """``(run_id, the job's end)`` of each run 0097 closes. A run more than one job claims is
-    not one: which end is its own is not stored."""
+    """``(run_id, the job's end)`` of each run 0097 closes: its one claimant is an old terminal job.
+    A run more than one job claims is not one: which end is its own is not stored, and a live
+    claimant may still close it."""
     return [(int(r.run_id), r.ended) for r in _candidates(conn) if r.jobs == 1]
 
 

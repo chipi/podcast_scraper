@@ -16,7 +16,12 @@ from podcast_scraper.db.ingestion_runs import mark_job_runs_stale
 from podcast_scraper.db.schema import corpus_metadata, corpus_revision, ingestion_runs, jobs
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.upgrade.migrations import m0097_job_ended_runs_closed as m
-from podcast_scraper.upgrade.rows import migrator_engine, run_migration, undo_migration
+from podcast_scraper.upgrade.rows import (
+    migrator_engine,
+    run_migration,
+    undo_migration,
+    UndoRefused,
+)
 from tests._database import worker_database_url
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 
@@ -93,6 +98,8 @@ def runs(engine: Engine) -> Dict[str, int]:
         _job(c, "job-noend", "stale", None)
         _job(c, "job-closed", "succeeded", ENDED)
         _job(c, "job-data", "succeeded", ENDED)
+        # Not terminal, whatever its end says: the registry has not ended it.
+        _job(c, "job-endedlive", "running", ENDED)
         return {
             "cancelled": _run(c, "job-cancelled:pod"),
             "live": _run(c, "job-live:pod"),
@@ -102,6 +109,7 @@ def runs(engine: Engine) -> Dict[str, int]:
             "closed": _run(c, "job-closed:pod", status="succeeded"),
             "data": _run(c, "job-data:enrich:1", job_kind="enrich"),
             "orphan": _run(c, "no-such-job:pod"),
+            "endedlive": _run(c, "job-endedlive:pod"),
             # A natural id that only starts like a job's id is not that job's run.
             "lookalike": _run(c, "job-cancelledX:pod"),
         }
@@ -134,7 +142,8 @@ def test_each_terminal_job_s_run_is_closed_as_the_registry_closes_it(
 
 
 @pytest.mark.parametrize(
-    "shape", ["live", "queued", "recent", "noend", "closed", "data", "orphan", "lookalike"]
+    "shape",
+    ["live", "queued", "recent", "noend", "closed", "data", "orphan", "lookalike", "endedlive"],
 )
 def test_every_other_run_is_left_as_it_is(
     engine: Engine, migrator: Engine, runs: Dict[str, int], shape: str
@@ -155,6 +164,28 @@ def test_a_run_two_jobs_claim_is_counted_and_left(engine: Engine, migrator: Engi
     assert out.result["counts"]["runs_of_several_jobs"] == 1
     assert out.result["counts"]["runs_closed"] == 0
     assert _state(engine, claimed) == before
+
+
+@pytest.mark.parametrize(
+    "live", [("running", None), ("queued", None), ("failed", AFTER_CUT_OFF), ("stale", None)]
+)
+def test_a_run_an_old_job_and_a_live_job_both_claim_is_left(
+    engine: Engine, migrator: Engine, live: Any
+) -> None:
+    """A second job that claims the run and is not an old terminal one (running, queued, ended
+    after the cut-off, or with no end) may still close it: 0097 leaves it, counted."""
+    status, ended = live
+    with engine.begin() as c:
+        _job(c, "job-y", "cancelled", ENDED)
+        _job(c, "job-y:pod", status, ended)
+        claimed = _run(c, "job-y:pod:1")
+    before = _state(engine, claimed)
+    out = _apply(migrator)
+    assert out.result["counts"]["runs_of_several_jobs"] == 1
+    assert out.result["counts"]["runs_closed"] == 0
+    assert _state(engine, claimed) == before
+    with engine.connect() as c:
+        assert m.closable_runs(c) == []
 
 
 def test_a_dry_run_counts_the_run_and_writes_nothing(
@@ -193,3 +224,21 @@ def test_verify_fails_while_a_closable_run_is_left(engine: Engine, runs: Dict[st
 def test_the_cut_off_is_a_fixed_time() -> None:
     """The dry run, the clone and prod judge the same rows: the cut-off is not the clock's."""
     assert m.CUT_OFF == dt.datetime(2026, 12, 28, tzinfo=dt.timezone.utc)
+
+
+def test_undo_is_refused_and_restores_nothing_when_a_closed_run_changed(
+    engine: Engine, migrator: Engine, runs: Dict[str, int]
+) -> None:
+    """All or nothing: a run changed after the apply (here, given a summary) refuses the undo, and
+    every row stays as it is."""
+    _apply(migrator)
+    with engine.begin() as c:
+        c.execute(
+            ingestion_runs.update()
+            .where(ingestion_runs.c.run_id == runs["cancelled"])
+            .values(summary={"note": "written after 0097"})
+        )
+    after = _all(engine)
+    with pytest.raises(UndoRefused):
+        undo_migration(migrator, m.MIGRATION_ID)
+    assert _all(engine) == after
