@@ -13,11 +13,6 @@ from typing import TYPE_CHECKING
 
 from podcast_scraper import perf_cache
 
-# Player's app_capture imports this name from here; it reads no file in this module.
-from podcast_scraper.utils.path_validation import (  # noqa: F401
-    safe_relpath_under_corpus_root,
-)
-
 if TYPE_CHECKING:
     from fastapi import Request
 
