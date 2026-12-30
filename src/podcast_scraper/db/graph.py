@@ -52,12 +52,13 @@ are natural ids; an entity's is its canonical row's.
 
 from __future__ import annotations
 
+import contextlib
 import re
 import threading
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Collection, Iterable, Optional, Sequence, TypeVar
+from typing import Any, Callable, Collection, Iterable, Iterator, Optional, Sequence, TypeVar
 
 from sqlalchemy import (
     and_,
@@ -240,17 +241,43 @@ _CARRIED_CHUNK = 20_000
 def carried_by(conn: Connection, natural_ids: Collection[str], *, viewer: Viewer) -> set[str]:
     """Of the entities ``natural_ids``, those an item ``viewer`` sees carries (:func:`_carried`):
     what a reader that serves an entity by its id (its photo, its logo) may show. One
-    statement per :data:`_CARRIED_CHUNK` ids."""
+    statement per :data:`_CARRIED_CHUNK` ids, without JIT (:func:`_without_jit`)."""
     wanted = sorted(set(natural_ids))
+    if not wanted:
+        return set()
     e = fk_free(entities).alias()
     out: set[str] = set()
-    for start in range(0, len(wanted), _CARRIED_CHUNK):
-        statement = select(e.c.natural_id).where(
-            e.c.natural_id.in_(wanted[start : start + _CARRIED_CHUNK]),
-            _carried(e.c.canonical_id, viewer),
-        )
-        out.update(str(n) for n in conn.execute(statement).scalars())
+    with _without_jit(conn):
+        for start in range(0, len(wanted), _CARRIED_CHUNK):
+            statement = select(e.c.natural_id).where(
+                e.c.natural_id.in_(wanted[start : start + _CARRIED_CHUNK]),
+                _carried(e.c.canonical_id, viewer),
+            )
+            out.update(str(n) for n in conn.execute(statement).scalars())
     return out
+
+
+@contextlib.contextmanager
+def _without_jit(conn: Connection) -> Iterator[None]:
+    """``jit`` off for the statements run inside, and as it was after them.
+
+    A full chunk of :func:`carried_by` is estimated past ``jit_optimize_above_cost`` (534,032 for
+    20,000 ids), and its JIT, inlined and optimised, was 468 of a 704 ms statement that ran in
+    245 ms without it: four statements for the trend's 71,339 ids (the prod-shaped copy,
+    2026-12-30). The setting is transaction-local (``set_config(..., true)``), in a transaction
+    of its own on an autocommit read (``engines.read_connection``) as :func:`engines.bulk_rows`
+    opens one, so it never outlives the call nor reaches another client through a pooler in
+    transaction mode (ADR-173); inside a caller's transaction it is put back."""
+    if conn.dialect.driver != "psycopg":
+        yield
+        return
+    driver = conn.connection.driver_connection
+    assert driver is not None
+    with driver.transaction():
+        before = conn.execute(select(func.current_setting("jit"))).scalar_one()
+        conn.execute(select(func.set_config("jit", "off", True)))
+        yield
+        conn.execute(select(func.set_config("jit", before, True)))
 
 
 _SLUG_RUN = re.compile(r"[^a-z0-9]+")

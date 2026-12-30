@@ -1280,6 +1280,64 @@ def test_the_types_of_the_reached_entities_are_read_for_more_ids_than_one_statem
     assert graph._entity_types(conn, asked) == {ai: "Topic"}
 
 
+@contextlib.contextmanager
+def _jit_at_carried(connection: Connection) -> Iterator[list[str]]:
+    """The session's ``jit`` as each of ``carried_by``'s own statements starts, asked on the
+    driver's connection from inside the statement hook."""
+    seen: list[str] = []
+
+    def hook(_conn: Any, cursor: Any, statement: str, *_a: Any) -> None:
+        if "natural_id IN" in statement and "set_config" not in statement:
+            seen.append(cursor.connection.execute("SELECT current_setting('jit')").fetchone()[0])
+
+    event.listen(connection, "before_cursor_execute", hook)
+    try:
+        yield seen
+    finally:
+        event.remove(connection, "before_cursor_execute", hook)
+
+
+def test_carried_by_runs_without_jit_and_leaves_the_session_s_jit_as_it_was(
+    conn: Connection,
+) -> None:
+    """The trend's 71,339 ids made four statements of an estimated cost of 534,032, past
+    ``jit_optimize_above_cost``: JIT was 468 of each one's 704 ms, which ran in 245 ms without
+    it (the prod-shaped copy, 2026-12-30). Inside a caller's transaction the setting is the
+    caller's again after the call."""
+    c = Corpus(conn)
+    _review_only_topic(c)
+    before = conn.execute(text("SELECT current_setting('jit')")).scalar_one()
+    asked = [f"topic:none-{i}" for i in range(25_000)] + ["topic:other", "topic:ai"]
+    with _jit_at_carried(conn) as seen:
+        assert graph.carried_by(conn, asked, viewer=Viewer.PUBLIC) == {"topic:ai"}
+    assert seen == ["off", "off"]
+    assert conn.execute(text("SELECT current_setting('jit')")).scalar_one() == before
+
+
+def test_carried_by_on_an_autocommit_read_leaves_no_transaction_and_no_setting() -> None:
+    """A read connection is autocommit (``engines.read_connection``): the setting lives in a
+    transaction of its own, which is closed when the call returns."""
+    from psycopg.pq import TransactionStatus
+
+    from podcast_scraper.db.engines import read_connection
+
+    url = worker_database_url()
+    assert url, "set PODCAST_TEST_DATABASE_URL (make test-db-up)"
+    engine = create_engine(normalize_url(url))
+    try:
+        with read_connection(engine) as read:
+            before = read.execute(text("SELECT current_setting('jit')")).scalar_one()
+            with _jit_at_carried(read) as seen:
+                assert graph.carried_by(read, ["topic:absent"], viewer=Viewer.PUBLIC) == set()
+            assert seen == ["off"]
+            driver = read.connection.driver_connection
+            assert driver is not None
+            assert driver.info.transaction_status == TransactionStatus.IDLE
+            assert read.execute(text("SELECT current_setting('jit')")).scalar_one() == before
+    finally:
+        engine.dispose()
+
+
 def test_carried_by_knows_a_person_who_only_speaks_in_a_quote(conn: Connection) -> None:
     """A quote's speaker is carried by the quote's item (Public's review: it failed closed)."""
     c = Corpus(conn)
