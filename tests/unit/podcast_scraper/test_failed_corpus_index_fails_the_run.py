@@ -23,6 +23,13 @@ from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL
 from podcast_scraper.search import reindex
 from podcast_scraper.workflow import corpus_operations
 from podcast_scraper.workflow.corpus_operations import MultiFeedFeedResult
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F401
+    over_rows,
+    over_served_rows,
+)
+
 
 pytestmark = pytest.mark.unit
 
@@ -153,6 +160,7 @@ def _finalize_batch(corpus: Path, *, index_ok: bool) -> Any:
         return corpus_operations.finalize_multi_feed_batch(str(corpus), cfg, [result])
 
 
+@pytest.mark.usefixtures("over_served_rows")
 def test_batch_finalize_reports_a_failed_index_and_logs_error(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -164,6 +172,7 @@ def test_batch_finalize_reports_a_failed_index_and_logs_error(
     assert "non-fatal" not in failed[0]
 
 
+@pytest.mark.usefixtures("over_served_rows")
 def test_batch_finalize_marks_nothing_when_the_index_built(tmp_path: Path) -> None:
     assert "corpus_index" not in _finalize_batch(tmp_path, index_ok=True)
 

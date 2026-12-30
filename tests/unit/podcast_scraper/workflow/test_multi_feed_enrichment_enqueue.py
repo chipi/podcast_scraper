@@ -25,6 +25,15 @@ from podcast_scraper.server.jobs import COMMAND_ENRICHMENT, STATUS_QUEUED
 from podcast_scraper.server.pipeline_job_registry import read_jobs
 from podcast_scraper.workflow import corpus_operations
 from podcast_scraper.workflow.corpus_operations import MultiFeedFeedResult
+from tests.unit.podcast_scraper.db.test_corpus_writer import pipeline_db  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F401
+    over_rows,
+    over_served_rows,
+)
+
+
+pytestmark = pytest.mark.usefixtures("over_served_rows")
 
 
 def _feed_result() -> MultiFeedFeedResult:
