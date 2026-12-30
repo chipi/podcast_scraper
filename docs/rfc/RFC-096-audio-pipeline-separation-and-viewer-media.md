@@ -1,6 +1,8 @@
 # RFC-096: Audio Pipeline Separation and Corpus Media for Viewer Playback
 
 - **Status**: Completed
+- **Status note (2026-12-30)**: Viewer playback from local media (`GET /api/corpus/media`) was
+  removed because the rows serve no local audio path. The pipeline's `media/` copy stays.
 - **Authors**: Architecture Review
 - **Stakeholders**: Core Pipeline, Server API, GI/KG Viewer
 - **Related PRDs**:

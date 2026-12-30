@@ -134,7 +134,6 @@ routes/
   corpus_enrichments.py # operator read — /corpus/enrichments, entity-signals
   corpus_text_file.py # operator read — GET /corpus/text-file (transcript / caption files under corpus root)
   corpus_binary.py   # operator read — GET /corpus/binary (artwork; non-admins get only public art)
-  corpus_media.py    # operator read — GET, HEAD /corpus/media (persisted audio)
   corpus_news.py     # operator read — /corpus/news/items, item, summary, publishers
   canonical_insights.py # operator read — GET /canonical-insights/{id} (rows only)
   graph.py           # operator read — /graph/catalogue, presets/{name}, labels (ADR-183)

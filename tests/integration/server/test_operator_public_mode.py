@@ -53,7 +53,6 @@ def test_operator_public_mounts_curated_read_subset(tmp_path, monkeypatch) -> No
 
     # Curated read routes + consumer plane + health ARE present.
     assert any(p.startswith("/api/search") for p in paths), "search must mount"
-    assert any("/api/corpus/media" in p for p in paths), "corpus media must mount"
     assert any(p.startswith("/api/app") for p in paths), "consumer plane must mount"
     assert any(p.startswith("/api/health") for p in paths), "health must mount"
 

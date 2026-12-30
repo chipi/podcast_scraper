@@ -621,7 +621,6 @@ The requirements, kept for the record:
 | Corpus content that **answers the default digest topic queries** (or a corpus-local `digest_topics` config) | `digest.spec.ts` topic bands, `dashboard.spec.ts` FR6.1 | `DEFAULT_DIGEST_TOPICS` is configured, but every band resolves to `None` — and reports `topics_unavailable_reason: null`, which reads as "nothing configured" |
 | A topic **discussed on more than one show**, and topics with real **adjacency** | `topic-entity-view.spec.ts` FR4.2 cross-show + #1055 related topics | `/api/relational/cross-show` → 0 shows and `/api/relational/related-topics` → 0 topics, for every topic probed (`who-said` and `topic-entities` DO return 9–10 each) |
 | **Topic timeline** episodes | `search-to-graph-mocks.spec.ts` inline timeline | `/api/topics/{id}/timeline` answers 200 with `episodes: []` for every corpus topic |
-| **Audio inside the corpus tree** | `transcript-viewer-dialog.spec.ts` player half | no `*.mp3` anywhere under `app-validation-corpus/v3`; `/api/corpus/media` → 400. Real MP3s exist at `tests/fixtures/audio/v3/`, but outside the corpus root the endpoint resolves against |
 | A **recently-published** episode | `digest.spec.ts` recency dot | needs `publish_date == today`; committed dates cannot be |
 | A topic cluster whose members span **an episode outside the loaded artifact** | `sibling-merge-cluster-mocks.spec.ts` | the merge under test needs a sibling that is genuinely off-slice before and on-slice after |
 

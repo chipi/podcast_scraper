@@ -2,8 +2,6 @@
 import { nextTick, ref, watch } from 'vue'
 import { fetchWithTimeout } from '../../api/httpClient'
 import {
-  audioRelpathFromTranscriptRelpath,
-  corpusMediaFileViewUrl,
   corpusTextFileViewUrl,
 } from '../../utils/transcriptSourceDisplay'
 import {
@@ -43,12 +41,7 @@ export type TranscriptViewerOpenPayload = {
   subtitle?: string | null
   /** Optional GI quote start time (ms) to seek local audio on open. */
   audioSeekStartMs?: unknown
-  /**
-   * The run's persisted audio file, corpus-relative, while it is on disk (the episode detail's
-   * ``audio_relative_path``); played through ``/api/corpus/media``.
-   */
-  audioRelativePath?: string | null
-  /** The episode's enclosure (the detail's ``audio_url``), played when the run keeps no file. */
+  /** The episode's enclosure (the detail's ``audio_url``). */
   audioUrl?: string | null
   /**
    * A translated episode's transcript in its own language (the detail's
@@ -79,8 +72,7 @@ const openMaxBytes = ref(DEFAULT_TRANSCRIPT_VIEWER_MAX_BYTES)
 const openPayload = ref<TranscriptViewerOpenPayload | null>(null)
 const showingOriginal = ref(false)
 
-const transcriptOpenGate = new StaleGeneration()
-// The body's own: switching language must not make the open's audio probe stale.
+// Switching language supersedes the body load in flight.
 const bodyGate = new StaleGeneration()
 
 function resetState(): void {
@@ -204,26 +196,8 @@ function seekToMs(ms: number): void {
   el.currentTime = ms / 1000
 }
 
-async function probeAndSetAudio(url: string, seq: number): Promise<void> {
-  // Most pre-Wave-3 episodes have no persisted media. Probe existence first so we
-  // only render the <audio> player when there is something to play, instead of a
-  // broken control on every legacy episode.
-  try {
-    const res = await fetchWithTimeout(url, { method: 'HEAD', credentials: 'same-origin' })
-    if (transcriptOpenGate.isStale(seq)) {
-      return
-    }
-    if (res.ok) {
-      audioUrl.value = url
-    }
-  } catch {
-    // Network/timeout — leave the player hidden.
-  }
-}
-
 async function open(payload: TranscriptViewerOpenPayload): Promise<void> {
   resetState()
-  const seq = transcriptOpenGate.bump()
   const maxBytes = payload.maxBytes ?? DEFAULT_TRANSCRIPT_VIEWER_MAX_BYTES
   openMaxBytes.value = maxBytes
   rawTabUrl.value = payload.rawTabUrl
@@ -233,15 +207,8 @@ async function open(payload: TranscriptViewerOpenPayload): Promise<void> {
   const seekRaw = payload.audioSeekStartMs
   const seekNum = seekRaw == null ? NaN : Number(seekRaw)
   pendingSeekMs.value = Number.isFinite(seekNum) && seekNum >= 0 ? seekNum : null
-  if (payload.audioRelativePath) {
-    audioUrl.value = corpusMediaFileViewUrl(payload.corpusRoot, payload.audioRelativePath)
-  } else if (payload.audioUrl) {
+  if (payload.audioUrl) {
     audioUrl.value = payload.audioUrl
-  } else if (payload.audioRelativePath === undefined && payload.audioUrl === undefined) {
-    // A caller that read no episode detail (a graph node's quote): the run's media/ guessed
-    // beside the transcript, shown only if it answers.
-    const mediaRel = audioRelpathFromTranscriptRelpath(payload.transcriptRelpath)
-    void probeAndSetAudio(corpusMediaFileViewUrl(payload.corpusRoot, mediaRel), seq)
   }
   openPayload.value = payload
   dialogOpen.value = true

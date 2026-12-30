@@ -660,7 +660,7 @@ def corpus_episode_detail(
         if r.item_id is not None and r.has_transcript
         else None
     )
-    audio_url, audio_relative_path = episode_audio(root, r)
+    audio_url = episode_audio_url(root, r)
     transcript_original_relative_path = source_transcript_relpath(root, r, transcript_relative_path)
     return CorpusEpisodeDetailResponse(
         content_type=_other_type(r),
@@ -697,7 +697,6 @@ def corpus_episode_detail(
         cil_digest_topics=detail_pills,
         transcript_relative_path=transcript_relative_path,
         audio_url=audio_url,
-        audio_relative_path=audio_relative_path,
         bridge_partition=bridge_partition,
         transcript_original_relative_path=transcript_original_relative_path,
     )
@@ -728,25 +727,13 @@ def source_transcript_relpath(
     return f"{stem}.{lang}.txt"
 
 
-def episode_audio(root: Path, row: CatalogEpisodeRow) -> tuple[str | None, str | None]:
-    """The episode's ``(audio_url, audio_relative_path)`` for the detail: its enclosure, unchanged
-    (the browser plays it; no network here, as Player's ``https_audio_url`` would make), and the
-    run's persisted file under the corpus root while it exists. ``content.audio_relpath`` is
-    relative to the run, as ``transcript_file_path`` is (``archive/offload._safe_media_path``)."""
+def episode_audio_url(root: Path, row: CatalogEpisodeRow) -> str | None:
+    """The episode's ``audio_url`` for the detail: its enclosure, unchanged (the browser plays
+    it; no network here, as Player's ``https_audio_url`` would make)."""
     from podcast_scraper.server.content_source import episode_content_block
 
-    content = episode_content_block(root, row)
-    url = content.get("media_url")
-    audio_url = url.strip() if isinstance(url, str) and url.strip() else None
-    relpath = content.get("audio_relpath")
-    if not isinstance(relpath, str) or not relpath.strip():
-        return audio_url, None
-    rel = relpath.strip().replace("\\", "/").lstrip("/")
-    meta = row.metadata_relative_path.replace("\\", "/")
-    at = meta.rfind("/metadata/")
-    corpus_rel = f"{meta[:at]}/{rel}" if at != -1 and not rel.startswith("feeds/") else rel
-    safe = safe_relpath_under_corpus_root(root, corpus_rel)
-    return audio_url, corpus_rel if safe and os.path.isfile(safe) else None
+    url = episode_content_block(root, row).get("media_url")
+    return url.strip() if isinstance(url, str) and url.strip() else None
 
 
 def _row_bridge_partition(item_id: int | None, *, viewer: Viewer) -> BridgePartitionSummary | None:

@@ -2,9 +2,8 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// TranscriptViewerDialog fetches the transcript text, an optional audio HEAD
-// probe, and an optional segments sidecar — all through fetchWithTimeout. We
-// mock that single entry point and route by URL + method.
+// TranscriptViewerDialog fetches the transcript text and an optional segments
+// sidecar through fetchWithTimeout. We mock that single entry point and route by URL.
 const fetchWithTimeout = vi.fn()
 vi.mock('../../api/httpClient', () => ({
   fetchWithTimeout: (...args: unknown[]) => fetchWithTimeout(...args),
@@ -48,20 +47,15 @@ function mockResponse(opts: {
 
 /**
  * Default router: transcript GET returns `transcriptBody`, segments sidecar GET
- * returns 404 (none), audio HEAD probe returns 404 (hidden player). Tests can
+ * returns 404 (none). Tests can
  * override via `routeOverride`.
  */
 function installFetchRouter(opts: {
   transcript?: Response | (() => Response | Promise<Response>)
   segments?: Response
-  audioHead?: Response
 } = {}) {
   fetchWithTimeout.mockImplementation(
-    async (url: string, init?: { method?: string }) => {
-      const method = init?.method ?? 'GET'
-      if (method === 'HEAD' || url.includes('/api/corpus/media')) {
-        return opts.audioHead ?? mockResponse({ ok: false, status: 404 })
-      }
+    async (url: string) => {
       if (url.includes('.segments.json')) {
         return opts.segments ?? mockResponse({ ok: false, status: 404 })
       }
@@ -334,57 +328,14 @@ describe('TranscriptViewerDialog', () => {
     expect(w.find('[data-testid="transcript-viewer-timeline"]').exists()).toBe(false)
   })
 
-  it('renders the audio player when the HEAD probe succeeds', async () => {
-    installFetchRouter({
-      transcript: mockResponse({ ok: true, body: 'body' }),
-      audioHead: mockResponse({ ok: true, status: 200 }),
-    })
-    const w = mountDialog()
-    await exposed(w).open(basePayload())
-    await settle(w)
-    expect(w.find('[data-testid="transcript-viewer-audio"]').exists()).toBe(true)
-  })
+  // The episode detail names the audio (the enclosure ``audio_url``); the dialog plays it with no
+  // probe.
+  const heads = () => fetchWithTimeout.mock.calls.filter(([, init]) => init?.method === 'HEAD')
 
-  it('hides the audio player when the HEAD probe 404s', async () => {
-    installFetchRouter({
-      transcript: mockResponse({ ok: true, body: 'body' }),
-      audioHead: mockResponse({ ok: false, status: 404 }),
-    })
-    const w = mountDialog()
-    await exposed(w).open(basePayload())
-    await settle(w)
-    expect(w.find('[data-testid="transcript-viewer-audio"]').exists()).toBe(false)
-  })
-
-  // Batch 3: the episode detail names the audio (``audio_relative_path`` while the run's file is
-  // on disk, else the enclosure ``audio_url``); the dialog plays it with no probe.
-  const heads = () =>
-    fetchWithTimeout.mock.calls.filter(
-      ([url, init]) => init?.method === 'HEAD' || String(url).includes('/api/corpus/media'),
-    )
-
-  it('plays the run’s file the detail names, without a probe', async () => {
+  it('plays the enclosure the detail names, without a probe', async () => {
     installFetchRouter({ transcript: mockResponse({ ok: true, body: 'body' }) })
     const w = mountDialog()
-    await exposed(w).open(
-      basePayload({
-        audioRelativePath: 'feeds/f/run_1/media/ep1.m4a',
-        audioUrl: 'https://cdn.example/ep1.mp3',
-      }),
-    )
-    await settle(w)
-    const src = w.find('[data-testid="transcript-viewer-audio"]').attributes('src') ?? ''
-    expect(src).toContain('/api/corpus/media')
-    expect(decodeURIComponent(src)).toContain('feeds/f/run_1/media/ep1.m4a')
-    expect(heads()).toEqual([])
-  })
-
-  it('plays the enclosure when the run keeps no file, without a probe', async () => {
-    installFetchRouter({ transcript: mockResponse({ ok: true, body: 'body' }) })
-    const w = mountDialog()
-    await exposed(w).open(
-      basePayload({ audioRelativePath: null, audioUrl: 'https://cdn.example/ep1.mp3' }),
-    )
+    await exposed(w).open(basePayload({ audioUrl: 'https://cdn.example/ep1.mp3' }))
     await settle(w)
     expect(w.find('[data-testid="transcript-viewer-audio"]').attributes('src')).toBe(
       'https://cdn.example/ep1.mp3',
@@ -395,7 +346,7 @@ describe('TranscriptViewerDialog', () => {
   it('shows no player when the detail names no audio', async () => {
     installFetchRouter({ transcript: mockResponse({ ok: true, body: 'body' }) })
     const w = mountDialog()
-    await exposed(w).open(basePayload({ audioRelativePath: null, audioUrl: null }))
+    await exposed(w).open(basePayload({ audioUrl: null }))
     await settle(w)
     expect(w.find('[data-testid="transcript-viewer-audio"]').exists()).toBe(false)
     expect(heads()).toEqual([])
@@ -416,7 +367,6 @@ describe('TranscriptViewerDialog', () => {
   it('I5: timeline rows become seek buttons that seek the player when audio is present', async () => {
     installFetchRouter({
       transcript: mockResponse({ ok: true, body: 'body text' }),
-      audioHead: mockResponse({ ok: true, status: 200 }),
       segments: mockResponse({
         ok: true,
         body: JSON.stringify([
@@ -426,7 +376,7 @@ describe('TranscriptViewerDialog', () => {
       }),
     })
     const w = mountDialog()
-    await exposed(w).open(basePayload())
+    await exposed(w).open(basePayload({ audioUrl: 'https://cdn.example/ep1.mp3' }))
     await settle(w)
     const seekBtn = w.find('[data-testid="transcript-viewer-timeline-seek-1"]')
     expect(seekBtn.exists()).toBe(true)
@@ -447,7 +397,6 @@ describe('TranscriptViewerDialog', () => {
   it('I5: timeline rows are non-interactive text when no audio is available', async () => {
     installFetchRouter({
       transcript: mockResponse({ ok: true, body: 'body text' }),
-      audioHead: mockResponse({ ok: false, status: 404 }),
       segments: mockResponse({
         ok: true,
         body: JSON.stringify([{ start: 0, end: 1.5, text: 'first' }]),
@@ -652,7 +601,7 @@ describe('TranscriptViewerDialog', () => {
     const w = mountDialog()
     await exposed(w).open(basePayload())
     await settle(w)
-    // No audio player rendered (HEAD 404 by default) → seek is queued, no throw.
+    // No audio player rendered  → seek is queued, no throw.
     expect(() => exposed(w).seekToMs(2000)).not.toThrow()
     expect(() => exposed(w).seekToMs(-5)).not.toThrow()
   })

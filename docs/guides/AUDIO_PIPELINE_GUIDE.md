@@ -120,8 +120,7 @@ setting exists for audio whose timestamps you do not use.
 ## Persisted episode audio
 
 With `persist_episode_media` (default on) the episode audio is kept under the corpus `media/`
-directory, and `GET /api/corpus/media` serves it from a local `serve` process
-(`server/routes/corpus_media.py`).
+directory for the archive. The viewer plays the episode's enclosure URL, not this copy.
 
 ---
 

@@ -2,7 +2,7 @@
 
 The public consumer player proxies to a backend that must expose ONLY the authed
 ``/api/app/*`` plane (+ health) — never the operator/read ``/api/*`` routes, and never
-the always-on operator-grade ones (``index_rebuild``, ``corpus_media``, ``ops``). This
+the always-on operator-grade ones (``index_rebuild``, ``ops``). This
 locks that contract so a future always-on ``/api/*`` route cannot silently leak onto a
 public deployment.
 """
@@ -47,7 +47,6 @@ def test_full_mode_mounts_operator_read_api(tmp_path: Path, monkeypatch) -> None
     paths = _api_paths(Path(str(tmp_path)))
     # Sanity: the default (non-app-only) build DOES mount the operator/read plane.
     assert any(p.startswith("/api/search") for p in paths)
-    assert any("/api/corpus/media" in p for p in paths)
     assert any(p.startswith("/api/app") for p in paths)
 
 
@@ -61,7 +60,7 @@ def test_app_only_mounts_only_consumer_plane(tmp_path, monkeypatch) -> None:
 
     # NONE of the operator/read /api/* routes — including the always-on operator-grade
     # ones — may be present on a public app-only deployment.
-    forbidden = ("/api/search", "/api/relational", "/api/explore", "/api/corpus/media")
+    forbidden = ("/api/search", "/api/relational", "/api/explore")
     for sub in forbidden:
         assert not any(sub in p for p in paths), f"{sub} must NOT mount in app-only mode"
     assert not any("rebuild" in p for p in paths), "index_rebuild must NOT mount in app-only mode"
@@ -82,7 +81,6 @@ def test_app_only_serves_app_but_404s_operator_routes(tmp_path, monkeypatch) -> 
         "/api/jobs",
         "/api/search",
         "/api/relational",
-        "/api/corpus/media",
         "/api/ops/summary",
     ):
         assert client.get(path).status_code == 404, f"{path} must 404 in app-only mode"

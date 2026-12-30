@@ -54,12 +54,12 @@ def test_the_content_block_from_rows_is_the_files_with_the_corpus_absent(
     assert not missing.exists()
 
 
-def test_the_detail_s_audio_from_rows_is_the_enclosure_and_no_local_file(
+def test_the_detail_s_audio_from_rows_is_the_enclosure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Studio's transcript dialog plays what the detail names (batch 3): from rows the item's
-    enclosure, as the files name it, and no local file (rows keep no media path)."""
-    from podcast_scraper.server.routes.corpus_library import episode_audio
+    enclosure, as the files name it."""
+    from podcast_scraper.server.routes.corpus_library import episode_audio_url
     from tests._corpus_rows import corpus_rows_settled
 
     rows = catalog_cache.cached_catalog(APP_VALIDATION_CORPUS, viewer=Viewer.ADMIN)
@@ -75,4 +75,4 @@ def test_the_detail_s_audio_from_rows_is_the_enclosure_and_no_local_file(
     monkeypatch.setenv(ENV_SERVED_FROM_ROWS, "1")
     with corpus_rows_settled():
         for r in catalog_cache.cached_catalog(missing, viewer=Viewer.ADMIN):
-            assert episode_audio(missing, r) == (enclosures[r.metadata_relative_path], None)
+            assert episode_audio_url(missing, r) == enclosures[r.metadata_relative_path]

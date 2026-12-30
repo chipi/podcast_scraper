@@ -167,8 +167,6 @@ export type CorpusEpisodeDetailResponse = {
   transcript_original_relative_path?: string | null
   /** The episode's enclosure, as the feed gives it (``content.media_url`` / rows ``type_attrs``). */
   audio_url?: string | null
-  /** The run's persisted audio, corpus-relative, only while the file is on disk. */
-  audio_relative_path?: string | null
   bridge_partition?: BridgePartitionSummary | null
 }
 

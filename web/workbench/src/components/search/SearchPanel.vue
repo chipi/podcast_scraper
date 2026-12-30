@@ -140,7 +140,6 @@ function rowKey(row: CollapsedSearchRow, i: number): string {
 const transcriptViewerRef = ref<InstanceType<typeof TranscriptViewerDialog> | null>(null)
 type TranscriptSource = {
   rel: string | null
-  audioRelativePath: string | null
   audioUrl: string | null
 }
 const transcriptSourceByMetadataPath = new Map<string, TranscriptSource>()
@@ -159,11 +158,10 @@ async function openTranscriptAtChunk(payload: {
       const detail = await fetchCorpusEpisodeDetail(root, payload.metadataRelativePath)
       source = {
         rel: detail.transcript_relative_path?.trim() || null,
-        audioRelativePath: detail.audio_relative_path ?? null,
         audioUrl: detail.audio_url ?? null,
       }
     } catch {
-      source = { rel: null, audioRelativePath: null, audioUrl: null }
+      source = { rel: null, audioUrl: null }
     }
     transcriptSourceByMetadataPath.set(payload.metadataRelativePath, source)
   }
@@ -175,7 +173,6 @@ async function openTranscriptAtChunk(payload: {
     rawTabUrl: corpusTextFileViewUrl(root, rel, { shown: true }),
     subtitle: payload.episodeTitle,
     audioSeekStartMs: payload.audioSeekStartMs ?? undefined,
-    audioRelativePath: source.audioRelativePath,
     audioUrl: source.audioUrl,
   })
 }

@@ -211,7 +211,6 @@ def _get_calls(client: TestClient, values: Dict[str, List[str]]) -> Iterator[Tup
 _CORPUS_ROUTES = ("/api/corpus/", "/api/search", "/api/artifacts")
 #: Corpus routes that cannot answer 200 on this fixture, and why (still called, still checked).
 _NO_FIXTURE_DATA = {
-    "/api/corpus/media": "the fixture holds no audio (its README: media is not in the tree)",
     "/api/corpus/documents/run-summary": "returns corpus_run_summary.json, which the fixture lacks",
     "/api/corpus/items/document": "reads a catalogued extension type's items only, and the fixture "
     "registers none; also called below with every news item's path and id, each refused",
