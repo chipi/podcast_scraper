@@ -578,7 +578,7 @@ a job can also end `skipped` with a reason (`JobSkipped`, corpus_0044); the seco
   in the database with no policy per reader role.
 - A schema change. corpus_0044 is the last one this work needs.
 
-**Amendment, phase 1a++ (2026-12-30, built).** Five changes to the worker, from an extension
+**Amendment, phase 1a++ (2026-12-30, built).** Changes to the worker, from an extension
 owner's review. None needs a schema change.
 
 - **Two workers on one database.** Each worker has an id (`host:pid:random`), written into each
@@ -602,15 +602,25 @@ owner's review. None needs a schema change.
   upstream: when the upstream reruns, it hands on, and a dependent whose newest attempt is `stale`
   or the `skipped` record of an upstream that ended `failed` or `stale` runs as its next attempt.
   A dependent that succeeded for the slot, or that the job itself skipped, is not run again. A
-  rerun does not check the job's `max_attempts`.
+  rerun does not check the job's `max_attempts`. A dependent the dead worker never reached (its
+  upstream ended `succeeded`, or the job skipped it, and the dependent has no row, a `stale` one
+  or the `skipped` record of an upstream's end) runs too, for its root's newest slot, unless an
+  entry it runs after is planned for the same slot.
 - **The plane engines open at start.** The worker opens and checks the plane engines
   (`init_engines`, as described in "Engines the worker opens" above) before the sweep, and exits 2
   when the plane is not configured, not reachable or not at head, as for `pipeline_rw`.
 - **A failed job's stored error is redacted.** Before it is stored, the message has each URL's
-  credentials and query values replaced (scheme, host, path and query keys are kept), and the
-  token patterns of `redact_for_log` (bearer and basic tokens, API keys, `password=`, `secret=`).
-  Not redacted: a secret in a URL's path, a `token=` outside a URL, and a cloud access key id
-  such as `AKIA…`.
+  credentials (up to the last `@` before the host), query values and fragment parameter values
+  replaced (scheme, host, path, query keys and an anchor fragment are kept), and the token
+  patterns of `redact_for_log` (bearer and basic tokens, API keys, `password=`, `secret=`). A URL
+  runs to whitespace, `"`, `<` or `>`, so a parenthesis or quote inside a password or a value is
+  redacted with it. Not redacted: a secret in a URL's path, a password holding an unencoded
+  space, `"`, `<`, `>`, `/`, `?` or `#`, a `token=` outside a URL, and a cloud access key id such
+  as `AKIA…`.
+- **One stop rule.** On SIGTERM or SIGINT, `jobs run` returns only after every attempt in flight
+  has ended, whatever started it: the scheduler, the start's catch-up, a rerun, a retry's timer
+  or a hand-on. Before, the catch-up and retry threads were daemons and were cut off at exit
+  while a scheduled job ran to its end.
 - **Logging options.** Every `jobs` command takes `--log-level`, `--log-file` and `--json-logs`,
   applied before it runs.
 

@@ -210,3 +210,98 @@ def test_a_dependent_listed_first_still_runs_after_its_upstream(
         "series@2026-12-25T04:00:00Z#2",
         "heatwaves@2026-12-25T04:00:00Z#1",
     ]
+
+
+SIBLINGS = """
+data_jobs:
+  - name: days
+    cron: "0 4 * * *"
+    kind: days
+  - name: series
+    after: days
+    kind: series
+  - name: heatwaves
+    after: days
+    kind: heatwaves
+"""
+
+# days hands on to series, whose own dependent is heatwaves, and then to other.
+BRANCHED = CHAIN + "  - name: other\n    after: days\n    kind: days\n"
+
+
+def test_a_killed_first_sibling_runs_again_and_the_second_sibling_runs(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    """The upstream succeeded and was handing on to its first dependent when the worker died: the
+    second dependent has no row, and runs after the start as well as the interrupted one."""
+    _row(db, "days", SLOT, 1, job_runs.SUCCEEDED)
+    _row(db, "series", SLOT, 1, "running")
+    order = _start(tmp_path, db, SIBLINGS)
+    assert order == ["series@2026-12-25T04:00:00Z#2", "heatwaves@2026-12-25T04:00:00Z#1"]
+    rows = {r.natural_id: r for r in _rows(db)}
+    sibling = rows[job_runs.attempt_natural_id("heatwaves", SLOT, 1)]
+    assert (sibling.status, sibling.summary["trigger"]) == ("succeeded", "rerun")
+
+
+def test_dependents_of_an_upstream_that_ended_before_any_claim_run(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    """The worker died after the upstream's end and before its first dependent's claim."""
+    _row(db, "days", SLOT, 1, job_runs.SUCCEEDED)
+    order = _start(tmp_path, db, SIBLINGS)
+    assert order == ["series@2026-12-25T04:00:00Z#1", "heatwaves@2026-12-25T04:00:00Z#1"]
+
+
+def test_a_killed_grandchild_runs_again_and_the_root_s_other_dependent_runs(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    _row(db, "days", SLOT, 1, job_runs.SUCCEEDED)
+    _row(db, "series", SLOT, 1, job_runs.SUCCEEDED)
+    _row(db, "heatwaves", SLOT, 1, "running")
+    order = _start(tmp_path, db, BRANCHED)
+    assert order == ["heatwaves@2026-12-25T04:00:00Z#2", "other@2026-12-25T04:00:00Z#1"]
+
+
+def test_a_dependent_with_no_row_after_a_job_skipped_upstream_runs(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    """A job's own skip hands on (``_hand_on``), so it counts as the upstream having ended."""
+    _row(db, "days", SLOT, 1, job_runs.SKIPPED, reason="no new days")
+    order = _start(tmp_path, db, SIBLINGS)
+    assert order == ["series@2026-12-25T04:00:00Z#1", "heatwaves@2026-12-25T04:00:00Z#1"]
+
+
+def test_a_dependent_with_no_row_after_a_failed_upstream_is_not_run(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    _row(db, "days", SLOT, 1, job_runs.FAILED)
+    assert _start(tmp_path, db, SIBLINGS) == []
+
+
+def test_a_dependent_whose_upstream_another_worker_is_running_is_left(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    """A fresh running row is a live worker's: its end hands on to the dependents."""
+    nid = job_runs.attempt_natural_id("days", SLOT, 1)
+    job_runs.claim_attempt(db, nid, "days", {"entry": "days", "slot": job_runs.slot_iso(SLOT)})
+    assert _start(tmp_path, db, SIBLINGS) == []
+    assert _statuses(db) == {nid: "running"}
+
+
+def test_a_dependent_missing_only_at_an_older_slot_is_not_run(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    _row(db, "days", SLOT - DAY, 1, job_runs.SUCCEEDED)
+    for entry in ("days", "series", "heatwaves"):
+        _row(db, entry, SLOT, 1, job_runs.SUCCEEDED)
+    assert _start(tmp_path, db, SIBLINGS) == []
+
+
+def test_a_chain_recorded_skipped_after_a_failed_head_is_not_run(
+    tmp_path: Path, db: Engine  # noqa: F811
+) -> None:
+    """A ``skipped`` record of an upstream's end is not a hand-on: the dependent after it stays."""
+    _row(db, "days", SLOT, 1, job_runs.FAILED)
+    for entry in ("series", "heatwaves"):
+        _row(db, entry, SLOT, 1, job_runs.SKIPPED, reason="after days ended failed")
+    assert _start(tmp_path, db) == []

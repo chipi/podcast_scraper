@@ -51,28 +51,74 @@ def redact_for_log(text: Optional[str], *, max_len: int = _DEFAULT_MAX_LEN) -> s
     return s
 
 
-_URL = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*://[^\s\"'<>()]+")
+# A URL runs to whitespace or a character no client sends unencoded and free text uses around it.
+# Parentheses and quotes stay in: a password or a value may hold them, and cutting there leaves
+# the rest of it in the text.
+_URL = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*://[^\s\"<>]+")
+_CLOSER = {"(": ")", "'": "'", "[": "]"}
+
+
+def _redacted_params(params: str) -> str:
+    parts = []
+    for part in params.split("&") if params else []:
+        key, eq, value = part.partition("=")
+        parts.append(f"{key}={'[REDACTED]' if value else ''}" if eq else "[REDACTED]")
+    return "&".join(parts)
+
+
+def _redacted_fragment(fragment: str) -> str:
+    """A fragment that carries parameters (an OAuth reply's ``#access_token=``, a hash route's
+    ``#/cb?code=``) has their values replaced; an anchor (``#section-2``) is kept."""
+    route, question, query = fragment.partition("?")
+    if question:
+        return f"{route}?{_redacted_params(query)}"
+    if "=" in fragment:
+        return _redacted_params(fragment)
+    return fragment
 
 
 def _redacted_url(url: str) -> str:
-    base, hash_mark, fragment = url.partition("#")
-    base, question, query = base.partition("?")
-    scheme, _sep, rest = base.partition("://")
-    netloc, slash, path = rest.partition("/")
-    if "@" in netloc:
-        netloc = "[REDACTED]@" + netloc.rsplit("@", 1)[1]
-    parts = []
-    for part in query.split("&") if query else []:
-        key, eq, value = part.partition("=")
-        parts.append(f"{key}={'[REDACTED]' if value else ''}" if eq else "[REDACTED]")
-    return f"{scheme}://{netloc}{slash}{path}{question}{'&'.join(parts)}{hash_mark}{fragment}"
+    scheme, _sep, rest = url.partition("://")
+    # The authority ends at the first "/", "?" or "#" after its last "@": a password may hold an
+    # "@", and an "@" further on, in the path, is not userinfo.
+    head = len(rest)
+    for mark in "/?#":
+        at = rest.find(mark)
+        if at != -1:
+            head = min(head, at)
+    at = rest.rfind("@", 0, head)
+    if at != -1:
+        tail = rest[at + 1 :]
+        stops = [i for i in (tail.find(m) for m in "/?#") if i != -1]
+        host_end = at + 1 + (min(stops) if stops else len(tail))
+        netloc, rest = "[REDACTED]@" + rest[at + 1 : host_end], rest[host_end:]
+    else:
+        netloc, rest = rest[:head], rest[head:]
+    base, hash_mark, fragment = rest.partition("#")
+    path, question, query = base.partition("?")
+    query = _redacted_params(query) if question else ""
+    fragment = _redacted_fragment(fragment) if hash_mark else ""
+    return f"{scheme}://{netloc}{path}{question}{query}{hash_mark}{fragment}"
+
+
+def _redacted_match(match: "re.Match[str]") -> str:
+    url, trail = match.group(0), ""
+    before = match.string[match.start() - 1] if match.start() else ""
+    closer = _CLOSER.get(before)
+    if closer and url.endswith(closer):
+        url, trail = url[:-1], closer
+    elif url.endswith(")") and url.count("(") < url.count(")"):
+        url, trail = url[:-1], ")"
+    return _redacted_url(url) + trail
 
 
 def redact_urls(text: str) -> str:
     """*text* with each URL's credentials and every query value replaced, its scheme, host, path,
     query keys and fragment kept: an HTTP client's error names the request URL, and a key is
-    often a query value (``?api_key=``) no token pattern knows."""
-    return _URL.sub(lambda m: _redacted_url(m.group(0)), text)
+    often a query value (``?api_key=``) no token pattern knows. A fragment's parameters are query
+    values too. A URL opened by a quote or a bracket, or inside parentheses it does not
+    balance, ends before the closing one."""
+    return _URL.sub(_redacted_match, text)
 
 
 def format_exception_for_log(exc: BaseException, *, max_len: int = _DEFAULT_MAX_LEN) -> str:

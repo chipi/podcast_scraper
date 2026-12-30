@@ -155,6 +155,8 @@ class JobsWorker:
         self._lock = threading.Lock()
         self._in_flight: set[str] = set()
         self._timers: set[threading.Timer] = set()
+        #: Retry timers that fired and are running their attempt, joined by ``wait_ended``.
+        self._retrying: set[threading.Timer] = set()
         self._stopped = threading.Event()
         self._beat: Optional[threading.Thread] = None
         #: The catch-up thread of the start and each beat's rerun thread, every one joined by
@@ -295,6 +297,26 @@ class JobsWorker:
             thread.join(left)
         return not any(t.is_alive() for t in self._catching_up)
 
+    def wait_ended(self, timeout: Optional[float] = None) -> bool:
+        """After ``stop``: block until every attempt this worker started has ended, whatever
+        started it (the scheduler, the start's catch-up, a beat's rerun, a retry's timer, or a
+        hand-on to a dependent); ``True`` when they have. ``timeout`` bounds the whole wait."""
+        deadline = None if timeout is None else time.monotonic() + timeout
+
+        def left() -> Optional[float]:
+            return None if deadline is None else max(0.0, deadline - time.monotonic())
+
+        self.wait_catch_up(left())
+        with self._lock:
+            retrying = list(self._retrying)
+        for timer in retrying:
+            timer.join(left())
+        while self.in_flight:
+            if deadline is not None and time.monotonic() >= deadline:
+                return False
+            time.sleep(0.05)
+        return self.wait_catch_up(0) and not any(t.is_alive() for t in retrying)
+
     def _spawn_catch_up(self, plan: Sequence[Any], reruns: Sequence[Any], name: str) -> None:
         thread = threading.Thread(
             target=self._catch_up, args=(plan, reruns), name=name, daemon=True
@@ -361,8 +383,12 @@ class JobsWorker:
     def _plan_reruns(self, entries: Sequence[Any]) -> list[tuple[str, str, datetime, int]]:
         """After the sweep: each enabled entry whose newest slot's newest attempt ended ``stale``
         (a signal, or this start's sweep), to run once more as that slot's next attempt (#2844).
-        Only the newest slot: an older one is not run again. A dependent is left out when an
-        entry it runs after is planned for the same slot, which hands on to it."""
+        Only the newest slot: an older one is not run again. A dependent also runs for its
+        root's newest slot when its upstream handed on for that slot (succeeded, or the job
+        skipped it) and its hand-on never ran it: no row, a stale one, or the record of an
+        earlier upstream's failure. A worker that dies while handing on to one dependent leaves
+        the next with no row. A dependent is left out when an entry it runs after is planned for
+        the same slot, which hands on to it."""
         from podcast_scraper.db import job_runs
 
         planned: dict[str, tuple[str, str, datetime, int]] = {}
@@ -375,6 +401,15 @@ class JobsWorker:
             attempts = job_runs.slot_attempts(self._engine, cfg.name, slot)
             if attempts and attempts[-1][1] == job_runs.STALE:
                 planned[cfg.name] = (cfg.name, cfg.kind, slot, attempts[-1][0] + 1)
+        for cfg in entries:
+            if not cfg.enabled or cfg.after is None or cfg.name in planned:
+                continue
+            slot = job_runs.newest_slot(self._engine, self._root(cfg.name).name)
+            if slot is None or not self._handed_on(cfg.after, slot):
+                continue
+            attempt = self._dependent_attempt(cfg.name, slot)
+            if attempt is not None:
+                planned[cfg.name] = (cfg.name, cfg.kind, slot, attempt)
 
         def upstream_planned(name: str, slot: datetime) -> bool:
             up = self._entries[name].after
@@ -628,6 +663,19 @@ class JobsWorker:
             return attempt + 1
         return None
 
+    def _handed_on(self, name: str, slot: datetime) -> bool:
+        """Whether ``name``'s slot ended so that ``_hand_on`` runs its dependents: an attempt
+        succeeded, or the newest is the job's own skip (not the record of an upstream's end)."""
+        from podcast_scraper.db import job_runs
+
+        attempts = job_runs.slot_attempts(self._engine, name, slot)
+        if any(status == job_runs.SUCCEEDED for _, status, _ in attempts):
+            return True
+        if not attempts:
+            return False
+        _, status, reason = attempts[-1]
+        return status == job_runs.SKIPPED and not _AFTER_UPSTREAM_SKIP.match(reason or "")
+
     def _record_skipped(
         self, name: str, kind: str, slot: datetime, reason: str, upstream: str
     ) -> None:
@@ -660,10 +708,14 @@ class JobsWorker:
         def _run() -> None:
             with self._lock:
                 self._timers.discard(timer)
+                self._retrying.add(timer)
             try:
                 self.run_attempt(name, kind, slot, attempt)
             except Exception:  # noqa: BLE001 - a timer thread has nobody to raise to
                 logger.exception("jobs worker: retry %d of %s failed to run", attempt, name)
+            finally:
+                with self._lock:
+                    self._retrying.discard(timer)
 
         timer = threading.Timer(delay, _run)
         timer.daemon = True
@@ -925,6 +977,11 @@ def run_jobs_cli(
         worker.stop(signalled=True)
     while not worker.wait(1.0):
         pass
+    # One stop rule for every trigger: the attempts in flight run to their end (their rows are
+    # already closed stale), and the command returns after them.
+    if worker.in_flight:
+        log.info("jobs: waiting for %d attempt(s) in flight to end", len(worker.in_flight))
+    worker.wait_ended()
     if received and received[0] == signal.SIGTERM:
         return EXIT_SIGNAL
     return EXIT_OK

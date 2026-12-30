@@ -516,16 +516,20 @@ data_jobs:
   The `summary` holds `job_kind`, `entry`, `slot` (UTC), `attempt`, `max_attempts` and
   `first_attempt` (the slot's attempt 1 id) from the claim. It gains `counts` (what the job
   passed to `JobRun.record`) as the job runs, `error` (`type`, and `message` redacted and cut to
-  500 characters: each URL's credentials and query values, and bearer tokens, API keys,
-  `password=` and `secret=` values, are replaced; a secret in a URL's path, a `token=` outside a
-  URL and a cloud access key id such as `AKIA…` are not) when the job raised, `end_reason` when it was skipped, `ended_by: "signal"` when
+  500 characters: each URL's credentials (everything before the last `@` ahead of the host),
+  its query values and its fragment's parameter values (`#access_token=…`, `#/cb?code=…`), and
+  bearer tokens, API keys, `password=` and `secret=` values, are replaced; a secret in a URL's
+  path, a password holding an unencoded space, `"`, `<`, `>`, `/`, `?` or `#` (it is cut there,
+  and the rest kept), a `token=` outside a URL and a cloud access key id such as `AKIA…` are
+  not) when the job raised, `end_reason` when it was skipped, `ended_by: "signal"` when
   a signal closed it, and `trigger: "hand"` for a `jobs once` attempt. `worker` names the worker
   that claimed the attempt (`host:pid:random`, also in the heartbeat file), and `beat_at` is
   that worker's last beat while it ran the attempt.
 - **Skip.** A job that ran its check and has nothing to do, or found a precondition unmet,
   raises `JobSkipped("reason")` (from `podcast_scraper.extensions`). The attempt ends
   `skipped` with that reason, cut to 500 characters. It is not retried and logs no
-  `data_job.failed` event. `JobSkipped` with an empty reason raises `ValueError`.
+  `data_job.failed` event, and its dependents (`after:`, below) still run for the slot.
+  `JobSkipped` with an empty reason raises `ValueError`.
 - **Per-unit outcomes.** A job records what happened to each unit it handled with
   `run.outcome(key, outcome, detail=None, item_id=None)`: one `run_item_outcomes` row on the
   attempt, for example `run.outcome("2026-12-24", "loaded", {"rows": 3})`. `key` names the
@@ -573,24 +577,31 @@ data_jobs:
   attempts a dead worker left `running` under its entries (the rule above). A restart within 150
   seconds of a kill finds the killed worker's attempt still fresh: it is closed, and its slot run
   again, at the first heartbeat past 150 seconds from its last stamp, not at start. On SIGTERM or
-  SIGINT the worker marks its in-flight rows `stale` before it stops, and exits with 143 after
-  SIGTERM.
+  SIGINT the worker marks its in-flight rows `stale`, cancels the retries waiting on a timer and
+  starts nothing more. It then waits for every attempt in flight to end, the same for every
+  trigger (a scheduled slot, a catch-up, a rerun, a retry or a dependent), and exits, with 143
+  after SIGTERM.
 - **An interrupted slot runs once more.** After it marks rows `stale`, at start or at a
   heartbeat, the worker runs each enabled entry whose newest slot's newest attempt is `stale` once
   more, as that slot's next attempt, with `trigger: rerun`. Only the newest slot runs again. The
   rerun does not count against the job's `max_attempts`: an attempt beyond it can run. A dependent runs after its
   upstream as usual: one whose newest attempt is `stale`, or was recorded `skipped` because the
   upstream ended `failed` or `stale`, runs as its next attempt; one that succeeded, or that the
-  job itself skipped, does not.
+  job itself skipped, does not. A worker that died while it handed on from an upstream to its
+  dependents leaves the dependents it had not reached with no row. So, for its chain's newest
+  slot, every enabled dependent whose upstream succeeded (or the upstream's job skipped the slot)
+  and which has no row, a `stale` newest row or the `skipped` record of an upstream's end runs
+  too, also with `trigger: rerun`, and hands on down its chain as usual.
 - **What a restart loses.** A retry that was waiting on its timer is lost with the process,
   and an interrupted slot older than the entry's newest is not run again. A slot that came while the worker was down is reported
   by a `pipeline_run.skipped` event and gets no row; it is not run. Write a data job so that its next slot makes up a lost one (load what is
   missing since the last success, not only the slot's own window), and so that running it twice
   does no harm.
 - **A signal does not stop a running job.** After SIGTERM the row says `stale`, but a job
-  function already running is not interrupted: it can keep writing until it returns or the
-  process is killed (for example by `docker stop`'s SIGKILL after its timeout). Its end is not
-  recorded on the closed row.
+  function already running is not interrupted: it keeps writing until it returns, and `jobs run`
+  exits only after it has, or when the process is killed (for example by `docker stop`'s SIGKILL
+  after its timeout). Its end is not recorded on the closed row. Set the stop timeout above
+  your longest job's run time if a job must not be cut off.
 - **Run one attempt by hand.** `jobs once` runs one attempt of an entry now, in the foreground,
   and sets no retry timer. Use it when a slot's attempts all failed and the cause is fixed, or to
   try a job:
@@ -627,7 +638,9 @@ data_jobs:
 - **One job after another.** An entry with `after: <entry>` in place of `cron` runs for the same
   slot when that entry's slot ends `succeeded` or `skipped`, as attempt 1 with `trigger: after`
   and `after` set to the upstream attempt's natural id. A skipped upstream does not stop the
-  chain; the dependent decides. When the upstream's slot ends `failed` with no retry left, or
+  chain; the dependent decides. `JobRun` does not tell the dependent whether its upstream
+  succeeded or skipped: the dependent's row names the upstream attempt (`after`), and the
+  upstream's row holds its status and reason (`jobs list --entry <upstream>`). When the upstream's slot ends `failed` with no retry left, or
   `stale`, each dependent down the chain gets a `skipped` row with reason
   `after <entry> ended <status>` and is not run; only the upstream raised `data_job.failed`.
 

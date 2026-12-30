@@ -550,3 +550,81 @@ def test_the_command_as_a_subprocess_refuses_without_a_data_job(tmp_path: Path) 
         cwd=str(tmp_path),
     )
     assert proc.returncode == jobs_worker.EXIT_REFUSED, proc.stderr
+
+
+def _held_job(order: list[str], running: threading.Event, *, fail_first: bool = False) -> DataJob:
+    """A job that, on the attempt it holds, says it runs and then keeps running for a second:
+    long enough for a SIGTERM to arrive and the command to have returned if it does not wait."""
+
+    def run(job: JobRun) -> None:
+        if fail_first and job.attempt == 2:
+            order.append(f"failed#{job.attempt}")
+            raise RuntimeError("first try fails")
+        order.append(f"started#{job.attempt}")
+        running.set()
+        time.sleep(1.0)
+        order.append(f"ended#{job.attempt}")
+
+    return DataJob(run=run, max_attempts=3 if fail_first else 1, backoff_s=0.05)
+
+
+def _sigterm_while(running: threading.Event) -> threading.Thread:
+    def send() -> None:
+        if running.wait(30):
+            os.kill(os.getpid(), signal.SIGTERM)
+
+    thread = threading.Thread(target=send, daemon=True)
+    thread.start()
+    return thread
+
+
+@pytest.mark.parametrize("fail_first", [False, True], ids=["rerun", "retry-of-a-rerun"])
+def test_a_sigterm_waits_for_a_rerun_or_its_retry_as_for_a_scheduled_job(
+    tmp_path: Path, db: Engine, fail_first: bool
+) -> None:
+    """The stop rule is one for every trigger: the command returns after the attempt in flight
+    ended, whether the scheduler, the start's rerun or a retry's timer ran it."""
+    job_runs.claim_attempt(db, _nid(1), "fetch", {"entry": "daily-fetch"})
+    age_claim(db, _nid(1))  # a dead worker's, so the start reruns the slot
+    order: list[str] = []
+    running = threading.Event()
+    args = _cli_args(tmp_path, heartbeat=tmp_path / "heartbeat.json")
+    saved = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGINT)}
+    try:
+        job = _held_job(order, running, fail_first=fail_first)
+        with use_extensions([Extension(name="x", data_jobs={"fetch": job})]):
+            sender = _sigterm_while(running)
+            code = jobs_worker.run_jobs_cli(args, logging.getLogger("t"), engine=lambda: db)
+            sender.join(15)
+    finally:
+        for s, handler in saved.items():
+            signal.signal(s, handler)
+    held = 3 if fail_first else 2
+    assert code == jobs_worker.EXIT_SIGNAL
+    assert order[-2:] == [f"started#{held}", f"ended#{held}"]
+    row = _rows(db)[_nid(held)]
+    assert (row.status, row.summary.get("ended_by")) == ("stale", "signal")
+
+
+def test_after_a_stop_the_wait_holds_for_a_scheduled_attempt_in_flight(
+    tmp_path: Path, db: Engine
+) -> None:
+    """A scheduled attempt runs on the scheduler's thread, which the worker does not join: the
+    wait at stop holds for its row to leave the in-flight set."""
+    release, running = threading.Event(), threading.Event()
+
+    def run(_job: JobRun) -> None:
+        running.set()
+        release.wait(15)
+
+    worker = _worker(tmp_path, db, {"fetch": DataJob(run=run)})
+    worker.start()
+    fire = threading.Thread(target=worker.run_attempt, args=("daily-fetch", "fetch", SLOT, 1))
+    fire.start()
+    assert running.wait(15)
+    worker.stop(signalled=True)
+    assert worker.wait_ended(0.3) is False
+    release.set()
+    assert worker.wait_ended(15) is True
+    fire.join(15)
+    assert _status(db) == {_nid(1): "stale"}
