@@ -3251,6 +3251,13 @@ def clusters_of_kind(conn: Connection, kind: str, *, viewer: Viewer) -> list[dic
     return _clusters(conn, kind, None, viewer=viewer)
 
 
+def clusters_as_built(conn: Connection, kind: str) -> list[dict[str, Any]]:
+    """Every cluster of ``kind`` in the published build as it was built, shaped as
+    :func:`clusters_of_kind`'s: none of the listener's read rules, so none is left out. For a build
+    that reads its own previous build; never for a surface."""
+    return _clusters(conn, kind, None, shown=False, viewer=Viewer.ADMIN)
+
+
 def clusters_of_topics(
     conn: Connection, kind: str, topic_ids: Sequence[str], *, viewer: Viewer
 ) -> list[dict[str, Any]]:

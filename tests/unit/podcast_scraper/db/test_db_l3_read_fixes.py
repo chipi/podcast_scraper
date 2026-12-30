@@ -136,6 +136,20 @@ def test_m4_a_theme_that_collapses_to_one_canonical_topic_is_hidden(
     conn.rollback()
 
 
+def test_the_build_as_built_holds_what_the_listener_read_leaves_out(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """What a build reads its own previous build with: none of the listener's read rules."""
+    _corpus(conn)
+    collapse = _theme("tc:collapse", "ai", "topic:ai", "topic:ai", "topic:a-i", "topic:um")
+    _publish(conn, KEEP, collapse)
+    assert _theme_ids(conn) == ["tc:keep"]
+    built = intents.clusters_as_built(conn, "theme")
+    assert [c["natural_id"] for c in built] == ["tc:keep", "tc:collapse"]
+    assert [m["topic_id"] for m in built[1]["members"]] == ["topic:ai", "topic:a-i", "topic:um"]
+    conn.rollback()
+
+
 def test_m1_a_raw_topic_id_label_is_the_anchors_shown_label(conn: Connection) -> None:  # noqa: F811
     _corpus(conn)
     raw = _theme("tc:raw", "topic:ai", "topic:ai", "topic:ai", "topic:ml")
