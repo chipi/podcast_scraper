@@ -225,8 +225,8 @@ def test_each_window_is_read_on_its_own_not_filtered_against_every_segment(
     """The ad-free twins' read (no lookback, batch 5 row 4c) once let the planner pull the window's
     rows into the join: every segment of the document, filtered against each window's bounds
     (146 s for 1,840 windows on a prod-sized copy, the reel warm timed out on every chunk). The
-    plan of both reads is driven by the windows, as one lookup each: the windows' VALUES is the
-    first row source, and no join filters a row against a window's first or last seq."""
+    plan of both reads is driven by the windows, as one lookup each: the windows' ``unnest`` is
+    the first row source, and no join filters a row against a window's first or last seq."""
     from sqlalchemy import event, text
 
     from podcast_scraper.db.transcript_segments import entries_in_windows, Window
@@ -264,5 +264,62 @@ def test_each_window_is_read_on_its_own_not_filtered_against_every_segment(
     first = plan["Plan"]
     while first.get("Plans"):
         first = first["Plans"][0]
-    assert first["Node Type"] == "Values Scan"
+    assert (first["Node Type"], first.get("Alias")) == ("Function Scan", "unnest")
+    conn.rollback()
+
+
+def test_any_number_of_windows_is_one_statement_compiled_once(
+    conn: Connection, tmp_path: Path  # noqa: F811
+) -> None:
+    """Batch 5 row 4c: the windows were written into the SQL as five binds each, so every window
+    count was its own statement and its own compiled-cache entry (65 after one reel_topics call on
+    a prod-sized copy, holding 425,788 objects). The windows are now bound as arrays: one text for
+    any count, compiled once, read as before."""
+    from sqlalchemy import event, text
+
+    from podcast_scraper.db.transcript_segments import (
+        documents_with_entries,
+        entries_in_windows,
+        Window,
+    )
+
+    entries = [
+        {"start": float(k), "end": k + 1.0, "text": f"Line {k}.", "speaker_label": "Maya"}
+        for k in range(40)
+    ]
+    item = _import(conn, tmp_path, "".join(f"Maya: Line {k}.\n" for k in range(40)), entries)
+    document = conn.execute(
+        text(
+            "SELECT document_id FROM corpus.documents"
+            " WHERE item_id = :i AND kind = 'transcript' AND variant = 'raw'"
+        ),
+        {"i": item},
+    ).scalar_one()
+    windows = [Window(item, document, k * 1000, k * 1000 + 3000) for k in range(0, 30, 3)]
+    sent: list = []
+
+    def statement(_c: object, _cur: object, sql: str, *_rest: object) -> None:
+        if sql.lstrip().startswith("WITH"):
+            sent.append(sql)
+
+    cache = conn.engine._compiled_cache
+    assert cache is not None
+    event.listen(conn, "before_cursor_execute", statement)
+    try:
+        for before in (False, True):
+            sent.clear()
+            one = entries_in_windows(conn, windows[:1], by_start=not before, before=before)
+            size = len(cache)
+            many = entries_in_windows(conn, windows, by_start=not before, before=before)
+            assert len(cache) == size
+            assert len(set(sent)) == 1 and len(sent) == 2
+            assert one == many[:1] and all(r.entries for r in many)
+        sent.clear()
+        assert documents_with_entries(conn, {document: item}) == {document}
+        size = len(cache)
+        assert documents_with_entries(conn, {document: item, document + 10_000: item}) == {document}
+        assert len(cache) == size
+        assert len(set(sent)) == 1 and len(sent) == 2
+    finally:
+        event.remove(conn, "before_cursor_execute", statement)
     conn.rollback()

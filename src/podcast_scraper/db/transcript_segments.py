@@ -105,7 +105,7 @@ def raw_segments_of_documents(
 #: Rows read before a window's first, newest first, for the last voiced entry before it.
 WINDOW_LOOKBACK = 8
 
-#: Windows per statement of :func:`entries_in_windows`: five binds each, under Postgres' 65,535.
+#: Windows per statement of :func:`entries_in_windows`, bound as arrays: it bounds one result.
 _WINDOWS_CHUNK = 10_000
 
 
@@ -127,6 +127,14 @@ class WindowEntries(NamedTuple):
     seqs: List[int]
 
 
+# The documents bound as two arrays, so any count is one statement, compiled once.
+_DOCUMENTS_WITH_ENTRIES = sql_text(f"""WITH d(item_id, document_id) AS (SELECT * FROM unnest(
+        CAST(:i AS bigint[]), CAST(:d AS bigint[])))
+    SELECT d.document_id FROM d WHERE EXISTS (SELECT 1 FROM {_SEGMENTS} s
+        WHERE s.item_id = d.item_id AND s.document_id = d.document_id
+        AND s.source_segment_id IS NOT NULL)""")  # nosec B608
+
+
 def documents_with_entries(conn: Connection, documents: Mapping[int, int]) -> set[int]:
     """Of ``documents`` (``document_id`` to its ``item_id``), those :func:`raw_segments` gives
     entries for (a cut that came from an entry), one row looked up each."""
@@ -134,17 +142,8 @@ def documents_with_entries(conn: Connection, documents: Mapping[int, int]) -> se
     ids = sorted(documents)
     for at in range(0, len(ids), _WINDOWS_CHUNK):
         chunk = ids[at : at + _WINDOWS_CHUNK]
-        binds: Dict[str, int] = {}
-        rows_sql = []
-        for k, doc in enumerate(chunk):
-            binds.update({f"i{k}": documents[doc], f"d{k}": doc})
-            rows_sql.append(f"(CAST(:i{k} AS bigint), CAST(:d{k} AS bigint))")
-        # Only constants and bind names are formatted into the SQL; every value is bound.
-        statement = sql_text(f"""WITH d(item_id, document_id) AS (VALUES {", ".join(rows_sql)})
-            SELECT d.document_id FROM d WHERE EXISTS (SELECT 1 FROM {_SEGMENTS} s
-                WHERE s.item_id = d.item_id AND s.document_id = d.document_id
-                AND s.source_segment_id IS NOT NULL)""")  # nosec B608
-        found.update(int(row[0]) for row in conn.execute(statement, binds))
+        binds = {"i": [documents[doc] for doc in chunk], "d": chunk}
+        found.update(int(row[0]) for row in conn.execute(_DOCUMENTS_WITH_ENTRIES, binds))
     return found
 
 
@@ -170,22 +169,21 @@ def entries_in_windows(
     grouped: Dict[int, Tuple[List[Any], List[Any]]] = {}
     for at in range(0, len(windows), _WINDOWS_CHUNK):
         chunk = windows[at : at + _WINDOWS_CHUNK]
-        binds: Dict[str, int] = {}
-        rows_sql = []
-        for k, w in enumerate(chunk):
-            n = at + k
-            binds.update({f"n{k}": n, f"i{k}": w.item_id, f"d{k}": w.document_id})
-            binds.update({f"l{k}": w.lo, f"h{k}": w.hi})
-            rows_sql.append(
-                f"(CAST(:n{k} AS int), CAST(:i{k} AS bigint), CAST(:d{k} AS bigint), "
-                f"CAST(:l{k} AS int), CAST(:h{k} AS int))"
-            )
-        # Only constants and bind names are formatted into the SQL; every value is bound. OFFSET 0
-        # fences the window's rows: with no lookback beside them the planner pulls them into the
-        # join and filters every segment of the document against each window's bounds (146 s for
-        # 1,840 windows on a prod-sized copy, against 0.23 s read per window).
-        statement = sql_text(
-            f"""WITH w(n, item_id, document_id, lo, hi) AS (VALUES {", ".join(rows_sql)})
+        binds = {
+            "n": list(range(at, at + len(chunk))),
+            "i": [w.item_id for w in chunk],
+            "d": [w.document_id for w in chunk],
+            "l": [w.lo for w in chunk],
+            "h": [w.hi for w in chunk],
+        }
+        # Only constants are formatted into the SQL; the windows are bound as arrays, so any count
+        # is one statement, compiled once (a bind per value made each count its own cache entry).
+        # OFFSET 0 fences the window's rows: with no lookback beside them the planner pulls them
+        # into the join and filters every segment of the document against each window's bounds
+        # (146 s for 1,840 windows on a prod-sized copy, against 0.23 s read per window).
+        statement = sql_text(f"""WITH w(n, item_id, document_id, lo, hi) AS (SELECT * FROM unnest(
+                CAST(:n AS int[]), CAST(:i AS bigint[]), CAST(:d AS bigint[]),
+                CAST(:l AS int[]), CAST(:h AS int[])))
             SELECT w.n, r.* FROM w
             CROSS JOIN LATERAL (SELECT min(s.seq) AS a FROM {_SEGMENTS} s
                 WHERE s.item_id = w.item_id AND s.document_id = w.document_id AND {first}) f
@@ -198,8 +196,7 @@ def entries_in_windows(
                 AND s.seq BETWEEN f.a AND l.b OFFSET 0)
                 {lookback}
             ) r
-            ORDER BY w.n, r.part, r.seq"""  # nosec B608
-        )
+            ORDER BY w.n, r.part, r.seq""")  # nosec B608
         for row in conn.execute(statement, binds):
             inside, ahead = grouped.setdefault(int(row[0]), ([], []))
             (inside if row[1] == 0 else ahead).append(tuple(row[2:]))
