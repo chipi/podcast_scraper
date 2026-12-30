@@ -72,3 +72,44 @@ def test_one_warning_per_item_counts_its_skipped_edges(
         kg_artifacts_from_rows(conn, [corpus.item])
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
     assert len(warnings) == 1 and "2 edge" in warnings[0]
+
+
+_BYLINE = "INSERT INTO corpus.person_roles (item_id, person_id, role) VALUES (:i, :e, 'author')"
+
+
+def test_a_byline_with_no_node_is_skipped_and_every_item_is_served(
+    conn: Connection, corpus: SimpleNamespace, caplog: pytest.LogCaptureFixture  # noqa: F811
+) -> None:
+    ep2 = _second_with_a_node(conn, corpus)
+    before = kg_artifacts_from_rows(conn, [corpus.item, ep2])
+    conn.execute(text(_BYLINE), {"i": corpus.item, "e": corpus.alias})
+    with caplog.at_level(logging.WARNING, logger="podcast_scraper.db.artifacts_from_rows"):
+        after = kg_artifacts_from_rows(conn, [corpus.item, ep2])
+    assert after == before
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert f"item {corpus.item}" in warnings[0] and "1 byline" in warnings[0]
+    assert f"({corpus.item}, {corpus.alias})" in warnings[0]
+
+
+def test_a_byline_on_an_item_with_no_kg_is_not_warned(
+    conn: Connection, corpus: SimpleNamespace, caplog: pytest.LogCaptureFixture  # noqa: F811
+) -> None:
+    """An item with no node has no KG to serve: its byline is not a skipped edge."""
+    ep2 = conn.execute(
+        select(content_items.c.item_id).where(content_items.c.natural_id == "ep-2")
+    ).scalar_one()
+    conn.execute(text(_BYLINE), {"i": ep2, "e": corpus.person})
+    with caplog.at_level(logging.WARNING, logger="podcast_scraper.db.artifacts_from_rows"):
+        assert ep2 not in kg_artifacts_from_rows(conn, [corpus.item, ep2])
+    assert not [r for r in caplog.records if r.levelno == logging.WARNING]
+
+
+def test_a_byline_with_a_node_is_still_served(
+    conn: Connection, corpus: SimpleNamespace  # noqa: F811
+) -> None:
+    ep2 = _second_with_a_node(conn, corpus)
+    conn.execute(text(_BYLINE), {"i": ep2, "e": corpus.person})
+    kg = kg_artifacts_from_rows(conn, [ep2])[ep2]
+    authored = [e for e in kg["edges"] if e.get("properties", {}).get("role") == "author"]
+    assert [e["from"] for e in authored] == ["person:jane-doe"]

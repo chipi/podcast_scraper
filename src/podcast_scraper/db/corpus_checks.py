@@ -669,6 +669,24 @@ CHECKS: tuple[Check, ...] = (
         """,
     ),
     Check(
+        "kg_bylines_have_nodes",
+        "an item's byline author (person_roles, role author) has a node in that item (item_nodes) "
+        "when the item has a KG: the KG built from rows skips a byline without one, so this is "
+        "where a skipped byline shows (row 62)",
+        """
+        SELECT DISTINCT i.natural_id || ' ' || e.natural_id AS id
+        FROM corpus.person_roles pr
+        JOIN corpus.content_items i ON i.item_id = pr.item_id
+        JOIN corpus.entities e ON e.entity_id = pr.person_id
+        WHERE pr.role = 'author'
+          AND EXISTS (SELECT 1 FROM corpus.item_nodes n WHERE n.item_id = pr.item_id)
+          AND NOT EXISTS (
+            SELECT 1 FROM corpus.item_nodes n
+            WHERE n.item_id = pr.item_id AND n.entity_id = pr.person_id
+          )
+        """,
+    ),
+    Check(
         "document_kinds_declared",
         "a document's kind is one its item's installed type declares (ContentType.document_kinds, "
         "ADR-190): the writers refuse any other, and the rows no longer do (corpus_0039), so a "

@@ -214,8 +214,9 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
     nodes_of: Dict[int, List[Tuple[str, str, Dict[str, Any]]]] = {}
     # An edge's and a byline's entity is meant to be one of the item's nodes (corpus_kg refuses an
     # edge from no node and writes a node for each entity), so the edges and bylines are read alone
-    # and named from the nodes. A row written around that writer can break it: such an edge is
-    # skipped with a warning, and db check-corpus's kg_edges_have_nodes reports it (row 62).
+    # and named from the nodes. A row written around that writer can break it: such an edge or
+    # byline is skipped with a warning, and db check-corpus's kg_edges_have_nodes and
+    # kg_bylines_have_nodes report it (row 62).
     # Joined in SQL, a planner on stale statistics nested three loops over them: 15.9 s for 754
     # edges (auto_explain, 2026-11-30).
     node_of: Dict[Tuple[int, int], Tuple[int, str]] = {}
@@ -258,8 +259,21 @@ def kg_artifacts_from_rows(conn: Connection, item_ids: Sequence[int]) -> Dict[in
     for item_id, _position, role, written_id, props_list in sorted(links, key=lambda x: x[:4]):
         links_of.setdefault(item_id, []).append((written_id, role, props_list))
     authors_of: Dict[int, List[str]] = {}
+    unnamed: Dict[int, List[Tuple[int, int]]] = {}
     for item_id, person_id in conn.execute(_author_rows(keys)):
-        authors_of.setdefault(item_id, []).append(node_of[(item_id, person_id)][1])
+        node = node_of.get((item_id, person_id))
+        if node is not None:
+            authors_of.setdefault(item_id, []).append(node[1])
+        elif item_id in nodes_of:
+            # An item with no node serves no KG, so its byline skips nothing.
+            unnamed.setdefault(item_id, []).append((item_id, person_id))
+    for item_id, pairs in sorted(unnamed.items()):
+        logger.warning(
+            "kg from rows: item %d: %d byline(s) whose author has no node in the item, skipped: %s",
+            item_id,
+            len(pairs),
+            ", ".join(f"({i}, {e})" for i, e in sorted(pairs)),
+        )
     for names in authors_of.values():
         names.sort()
     out: Dict[int, Dict[str, Any]] = {}

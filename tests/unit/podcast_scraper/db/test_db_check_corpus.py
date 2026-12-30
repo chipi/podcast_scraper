@@ -609,6 +609,13 @@ BROKEN: list[tuple[str, list[str]]] = [
         [_ITEM_ENTITY + " VALUES (:item, :alias, 'mentions', :published, 'podcast_episode')"],
     ),
     (
+        "kg_bylines_have_nodes",
+        [
+            "INSERT INTO corpus.person_roles (item_id, person_id, role)"
+            " VALUES (:item, :alias, 'author')"
+        ],
+    ),
+    (
         "item_entities_copies",
         [_update("item_entities", "published_at = NULL", "role = 'mentions'")],
     ),
@@ -1115,7 +1122,7 @@ def test_the_checks_run_in_a_read_only_transaction(engine: Engine) -> None:
 
 
 def test_a_check_is_a_name_a_reason_and_one_id_column() -> None:
-    assert len(set(NAMES)) == len(NAMES) == 39
+    assert len(set(NAMES)) == len(NAMES) == 40
     assert all(c.why for c in CHECKS)
     assert all(
         c.offenders is not None or ("corpus." in c.sql and " AS id" in c.sql) for c in CHECKS
@@ -1407,3 +1414,53 @@ def test_it_exits_1_on_a_kg_edge_with_no_node(
     assert _run(["--only", "kg_edges_have_nodes"]) == 1
     line, last = capsys.readouterr().out.splitlines()
     assert line == "FAIL kg_edges_have_nodes: 1 e.g. ep-1 person:j-doe" and last.endswith("FAIL")
+
+
+def test_it_exits_1_on_a_kg_byline_with_no_node(
+    committed: Engine, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A byline the artifact from rows skips cannot hide either: check-corpus names it."""
+    with committed.begin() as connection:
+        corpus = _corpus(connection)
+        connection.execute(
+            text(
+                "INSERT INTO corpus.person_roles (item_id, person_id, role)"
+                " VALUES (:i, :e, 'author')"
+            ),
+            {"i": corpus.item, "e": corpus.alias},
+        )
+    assert _run(["--only", "kg_bylines_have_nodes"]) == 1
+    line, last = capsys.readouterr().out.splitlines()
+    assert line == "FAIL kg_bylines_have_nodes: 1 e.g. ep-1 person:j-doe" and last.endswith("FAIL")
+
+
+def test_a_byline_on_an_item_with_no_kg_is_not_reported(
+    committed: Engine, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An item with no node has no KG, so a byline there skips nothing."""
+    with committed.begin() as connection:
+        corpus = _corpus(connection)
+        connection.execute(
+            text(
+                "INSERT INTO corpus.person_roles (item_id, person_id, role)"
+                " SELECT item_id, :e, 'author' FROM corpus.content_items WHERE natural_id = 'ep-2'"
+            ),
+            {"e": corpus.person},
+        )
+    assert _run(["--only", "kg_bylines_have_nodes"]) == 0
+
+
+def test_a_host_with_no_node_is_not_a_byline(
+    committed: Engine, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Only an author is a byline; a host or guest role is read from its node, so none is lost."""
+    with committed.begin() as connection:
+        corpus = _corpus(connection)
+        connection.execute(
+            text(
+                "INSERT INTO corpus.person_roles (item_id, person_id, role)"
+                " VALUES (:i, :e, 'host')"
+            ),
+            {"i": corpus.item, "e": corpus.alias},
+        )
+    assert _run(["--only", "kg_bylines_have_nodes"]) == 0

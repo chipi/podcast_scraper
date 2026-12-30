@@ -591,7 +591,9 @@ data_jobs:
   dependents leaves the dependents it had not reached with no row. So, for its chain's newest
   slot, every enabled dependent whose upstream succeeded (or the upstream's job skipped the slot)
   and which has no row, a `stale` newest row or the `skipped` record of an upstream's end runs
-  too, also with `trigger: rerun`, and hands on down its chain as usual.
+  too, also with `trigger: rerun`, and hands on down its chain as usual. A beat that closes some
+  other entry's row plans the same way, so with two workers, a dependent that a live worker has
+  not reached yet in its hand-on may start on either worker; the claim runs it once.
 - **What a restart loses.** A retry that was waiting on its timer is lost with the process,
   and an interrupted slot older than the entry's newest is not run again. A slot that came while the worker was down is reported
   by a `pipeline_run.skipped` event and gets no row; it is not run. Write a data job so that its next slot makes up a lost one (load what is
