@@ -36,7 +36,7 @@ async function draw(name, id) {
 async function everyKind() {
   await page.getByTestId('main-tab-graph').click()
   await page.getByText('Got it').click({ timeout: 2500 }).catch(() => {})
-  const { kinds } = await json('types')
+  const { entity_types: kinds } = await json('types')
   for (const kind of kinds) {
     let one
     for (const letter of ['an', 'er', 'in', 'on', 're', 'al', '20', 'ta', 'us', 'ch']) {
@@ -47,7 +47,7 @@ async function everyKind() {
       console.log('NONE   ', kind.name)
       continue
     }
-    const near = await json(`thing?id=${encodeURIComponent(one.id)}`)
+    const near = await json(`entity?id=${encodeURIComponent(one.id)}`)
     const links = [...new Set(near.edges.map((e) => e.type))].join(', ') || 'no links'
     try {
       await draw(one.label, one.id)
@@ -94,7 +94,7 @@ try {
 } catch (e) {
   failed = true
   console.log('FAILED ', line(e.message))
-  await page.screenshot({ path: path.join(dir, 'failed.png') })
+  if (dir) await page.screenshot({ path: path.join(dir, 'failed.png') })
 }
 console.log('ERRORS ', errors.size ? [...errors].slice(0, 5) : 'none')
 await browser.close()
