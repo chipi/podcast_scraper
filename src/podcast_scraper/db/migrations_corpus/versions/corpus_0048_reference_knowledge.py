@@ -410,7 +410,10 @@ def _same(schema: str) -> None:
         sa.Column("withdrawn_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("withdrawn_by", sa.Text(), nullable=True),
         sa.CheckConstraint("kind IN ('same', 'apart')", name="entity_same_decisions_kind_check"),
-        sa.CheckConstraint("a < b AND reviewer <> ''", name="entity_same_decisions_said_check"),
+        sa.CheckConstraint(
+            'a COLLATE "C" < b COLLATE "C" AND reviewer <> \'\'',
+            name="entity_same_decisions_said_check",
+        ),
         schema=schema,
     )
     op.create_index(

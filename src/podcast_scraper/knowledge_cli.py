@@ -108,7 +108,7 @@ def _describe(args: argparse.Namespace) -> int:
             return 0
         kept = json.loads(args.inventory.read_text(encoding="utf-8")) if args.inventory else None
         print(knowledge_describe.describe(args.module, kept), end="")
-    except (knowledge_describe.NoSuchVertical, OSError, ValueError) as exc:
+    except (knowledge_describe.NoSuchVertical, OSError, ValueError, KeyError, TypeError) as exc:
         print(f"cannot describe: {exc}", file=sys.stderr)
         return 2
     return 0
@@ -254,6 +254,11 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
                     allow_older=args.allow_older,
                 )
                 print(json.dumps(report.as_dict()))
+            # Which entities are one depends on what is loaded and shown: worked out again.
+            from podcast_scraper.db import knowledge_same
+
+            order = [f"{s.provider}/{s.dataset_id}" for _reader, s in specs.values()]
+            knowledge_same.rebuild(conn, order)
     except (store.ReleaseRefused, AnalyzeRefused, UnreadableDataset) as exc:
         print(f"refused, nothing was written: {exc}", file=sys.stderr)
         return 1

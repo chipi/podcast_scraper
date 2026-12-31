@@ -3,7 +3,7 @@
  * For an entity found in a text: the catalogued entities it may be, by its exact name and a type
  * that fits. A suggestion for the reader: nothing joins the two.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { fetchKnowledgePossibly, type KnowledgeFound } from '../api/knowledgeApi'
 import type { NodeDetailContext } from '../extensions'
 import { useKnowledgeStore } from '../stores/knowledge'
@@ -23,11 +23,16 @@ const asked = computed(() => {
 
 const found = ref<Omit<KnowledgeFound, 'number' | 'retired'>[]>([])
 
+// The panel can open before anything else read which datasets are loaded: read it here too.
+onMounted(() => {
+  if (!store.available) void store.hydrate()
+})
+
 watch(
-  asked,
-  async (now) => {
+  [asked, () => store.available],
+  async ([now, loaded]) => {
     found.value = []
-    if (!now || !store.datasets.length) return
+    if (!now || !loaded) return
     try {
       const got = await fetchKnowledgePossibly(now)
       if (asked.value === now) found.value = got.entities

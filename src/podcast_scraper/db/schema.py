@@ -2547,7 +2547,10 @@ entity_same_decisions = Table(
     Column("withdrawn_at", DateTime(timezone=True), nullable=True),
     Column("withdrawn_by", Text, nullable=True),
     CheckConstraint("kind IN ('same', 'apart')", name="entity_same_decisions_kind_check"),
-    CheckConstraint("a < b AND reviewer <> ''", name="entity_same_decisions_said_check"),
+    CheckConstraint(
+        'a COLLATE "C" < b COLLATE "C" AND reviewer <> \'\'',
+        name="entity_same_decisions_said_check",
+    ),
     Index(
         "entity_same_decisions_standing_idx",
         "a",

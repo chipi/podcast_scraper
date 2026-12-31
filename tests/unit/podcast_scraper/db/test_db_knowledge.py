@@ -1102,3 +1102,28 @@ def test_the_same_key_under_another_scheme_is_another_entity(conn: Connection) -
     now = select(entities.c.natural_id).join(rt, rt.c.entity_id == entities.c.entity_id)
     now = now.where(rt.c.external_key == "a", rt.c.until_ordinal.is_(None))
     assert list(conn.execute(now).scalars()) == ["object:other:a"]
+
+
+def test_what_a_source_may_no_longer_assert_is_closed_whatever_its_file_keeps(
+    conn: Connection,
+) -> None:
+    """The right to assert is the source's declaration, not its file's: narrowing it closes what
+    is stored, for a source that keeps what its file leaves out and for one that does not, and the
+    loss is not taken for a damaged file."""
+    replaced = Relationship(key="a>c", type="replaced_by", from_key="a", to_key="c")
+    stated = _release([A, B, C], [_uses("a", "b"), replaced])
+    for keeps in (True, False):
+        spec = replace(SPEC, dataset_id=f"keeps-{keeps}", keeps=keeps)
+        assert _load(conn, stated, spec=spec).relationships["held"] == 2
+        narrow = replace(spec, asserts=frozenset({"replaced_by"}))
+        done = _load(conn, stated, spec=narrow)
+        assert not done.unchanged and done.relationships == {
+            "held": 1,
+            "added": 0,
+            "changed": 0,
+            "gone": 1,
+        }
+        none = replace(spec, authority="")
+        done = _load(conn, stated, spec=none)
+        assert done.relationships["held"] == 0 and done.relationships["gone"] == 1
+        assert done.entities["held"] == 3

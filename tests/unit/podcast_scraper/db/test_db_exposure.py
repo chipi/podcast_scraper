@@ -383,3 +383,33 @@ def test_an_event_names_the_served_items_whose_text_names_what_is_on_its_page(
     ]
     # Ruby is on the other weakness's page, and nothing names it.
     assert exposure.attack(world, "object:test:w2", **ADMIN)["mentioned"]["count"] == 0
+
+
+def test_what_one_dataset_adds_to_a_relationship_another_states_is_kept(conn: Connection) -> None:
+    """Two datasets state that Ann needs Orion, the first without words and the second with a
+    quote; and two that the campaign went through it, only the second with the day. The evidence
+    and the day are read whichever dataset was loaded first."""
+    first = replace(SPEC, dataset_id="first", title="First")
+    second = replace(SPEC, dataset_id="second", title="Second")
+    things = [
+        _product("orion", "Sun", "Orion"),
+        _thing("ann", "Ann", "product"),
+        _thing("camp", "Big One", "security.campaign"),
+    ]
+    bare = [_link("ann", "needs", "orion"), _link("camp", "security.went_through", "orion")]
+    _load(conn, _release(things, bare), spec=first)
+    full = [
+        _needs("ann", "orion", impact="we would stop"),
+        _link("camp", "security.went_through", "orion", known_on="2020-12"),
+    ]
+    _load(conn, _release(things, full), spec=second)
+    _show(conn, spec=first)
+    _show(conn, spec=second)
+    got = exposure.attack(conn, "object:test:camp", **ADMIN)
+    (ann,) = got["at_risk"]
+    assert (ann["who"], ann["level"], ann["impact"]) == ("Ann", "dependent", "we would stop")
+    assert ann["words"][0]["quote"] == "ann runs on orion"
+    assert [s["dataset"] for s in ann["path"][0]["sources"]] == ["First", "Second"]
+    assert [s["dataset"] for s in got["struck"][0]["sources"]] == ["First", "Second"]
+    assert (got["known_on"], got["known_as"]) == ("2020-12", "known since")
+    assert exposure.attacks(conn, **ADMIN)["attacks"][0]["at_risk"] == 1

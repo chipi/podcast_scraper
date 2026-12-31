@@ -172,13 +172,19 @@ def find(
     picked = dict(list(out.items())[:most])
     joined = _nodes(conn, [head for head in picked if head in wholes])
     for head, node in joined.items():
+        every = list(dict.fromkeys(source["dataset"] for source in node["sources"]))
+        if entity_type and node["entity_type"] != entity_type:
+            # Asked for one type, and the entity shown first is of another (a tool that one
+            # catalogue calls malware): the one that was found is shown, under the set's id.
+            picked[head].update(id=node["id"], datasets=every)
+            continue
         picked[head].update(
             id=node["id"],
             entity_type=node["entity_type"],
             label=node["label"],
             number=node["props"].get("number"),
             retired=node["retired"],
-            datasets=list(dict.fromkeys(source["dataset"] for source in node["sources"])),
+            datasets=every,
         )
     return list(picked.values())
 

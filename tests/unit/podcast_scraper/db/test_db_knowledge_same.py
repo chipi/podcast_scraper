@@ -4,6 +4,7 @@ test rolls its transaction back."""
 from __future__ import annotations
 
 from collections.abc import Iterator
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -190,7 +191,8 @@ def test_a_rebuild_replaces_what_was_stored(conn: Connection) -> None:
     ]
     _load(conn, _release(kept, [_uses("b", "e")], day=2), raw="again", spec=OTHER, allow_loss=True)
     stored = same.rebuild(conn, ORDER)
-    assert (stored["sets"], stored["no_longer_joined"], stored["newly_joined"]) == (1, 2, 0)
+    # The load itself dropped the set of the entity it took away: the rebuild finds one set.
+    assert (stored["sets"], stored["no_longer_joined"], stored["newly_joined"]) == (1, 0, 0)
     rows = conn.execute(select(entity_same.c.natural_id, entity_same.c.shown)).all()
     assert sorted(tuple(r) for r in rows) == [(A, A), (B, A)]
 
@@ -224,3 +226,60 @@ def test_a_texts_entity_is_offered_the_catalogue_entity_of_its_name(conn: Connec
     _show(conn, "no")
     _show(conn, "no", spec=OTHER)
     assert knowledge.possibly(conn, "org:turla") == []
+
+
+def test_a_decision_is_taken_on_ids_in_any_letter_case(conn: Connection) -> None:
+    """The pair is kept in one order, the same in the code and in the table's own check."""
+    _load(conn, _release([_thing("CVE-1", "Fault", GROUP), _thing("apache", "Apache", GROUP)]))
+    _show(conn)
+    upper, lower = "object:test:CVE-1", "object:test:apache"
+    said = same.decide(conn, lower, upper, kind=same.SAME, reviewer="ann")
+    assert (said["a"], said["b"]) == (upper, lower)
+    assert same.rebuild(conn, ORDER)["sets"] == 1
+    assert same.withdraw(conn, upper, lower, by="ann") is True
+
+
+def test_a_join_that_rests_on_a_hidden_dataset_is_dropped_with_it(conn: Connection) -> None:
+    """Turla and Waterbug share nothing but a third catalogue's entry, which has a number of each.
+    Hide that catalogue and they are two again, at once; show it again and rebuild, and one."""
+    third = replace(OTHER, dataset_id="third", title="Third")
+    _load(conn, _release([_thing("a", "Turla", GROUP, identifiers=(("m", "G1"),))]))
+    _load(conn, _release([_thing("b", "Waterbug", GROUP, identifiers=(("k", "G2"),))]), spec=OTHER)
+    both = _thing("c", "Snake", GROUP, identifiers=(("m", "G1"), ("k", "G2")))
+    _load(conn, _release([both]), spec=third)
+    for spec in (None, OTHER, third):
+        _show(conn, **({"spec": spec} if spec else {}))
+    assert same.rebuild(conn, ORDER)["entities_in_them"] == 3
+    assert [t["id"] for t in knowledge.find(conn, "waterbug")] == [A]
+    _show(conn, "no", spec=third)
+    # Not rebuilt yet: the set that held the hidden entity is gone, and nothing of it is told.
+    assert [t["id"] for t in knowledge.find(conn, "waterbug")] == [B]
+    whole = knowledge.neighbourhood(conn, A)
+    assert whole is not None and "same" not in whole["nodes"][0]
+    assert same.rebuild(conn, ORDER)["sets"] == 0
+    _show(conn, spec=third)
+    assert same.rebuild(conn, ORDER)["entities_in_them"] == 3
+
+
+def test_a_set_that_held_an_entity_a_load_took_away_is_dropped(conn: Connection) -> None:
+    _two_catalogues(conn)
+    same.rebuild(conn, ORDER)
+    kept = [_thing("e", "Kazuar", MALWARE)]
+    _load(conn, _release(kept, day=2), raw="again", spec=OTHER, allow_loss=True)
+    rows = conn.execute(select(entity_same.c.natural_id)).scalars().all()
+    assert rows == []
+    assert [t["id"] for t in knowledge.find(conn, "turla")] == [A]
+
+
+def test_a_search_for_one_type_shows_the_entity_of_that_type(conn: Connection) -> None:
+    """A tool and a malware of one name are one entity; asked for tools, the tool is shown."""
+    _load(conn, _release([_thing("m", "Mimikatz", MALWARE)]))
+    _load(conn, _release([_thing("t", "Mimikatz", "security.tool")]), spec=OTHER)
+    _show(conn)
+    _show(conn, spec=OTHER)
+    assert same.rebuild(conn, ORDER)["sets"] == 1
+    (any_type,) = knowledge.find(conn, "mimikatz")
+    assert (any_type["id"], any_type["entity_type"]) == ("object:test:m", MALWARE)
+    (tool,) = knowledge.find(conn, "mimikatz", entity_type="security.tool")
+    assert (tool["id"], tool["entity_type"]) == ("object:test:m", "security.tool")
+    assert tool["datasets"] == ["Catalogue", "Other"]

@@ -14,9 +14,10 @@ from typing import Any, Sequence
 
 from sqlalchemy import delete, func, insert, select, text, update
 from sqlalchemy.engine import Connection
+from sqlalchemy.exc import IntegrityError
 
 from podcast_scraper import knowledge_joins as kj
-from podcast_scraper.db import knowledge_members
+from podcast_scraper.db import knowledge_members, knowledge_store
 from podcast_scraper.db.schema import entities, entity_same, entity_same_decisions
 
 SAME, APART = "same", "apart"
@@ -52,11 +53,20 @@ def decide(
     if missing:
         raise DecisionRefused(f"no such entity: {', '.join(missing)}")
     withdraw(conn, first, second, by=reviewer)
-    conn.execute(
-        insert(entity_same_decisions).values(
-            a=first, b=second, kind=kind, reviewer=reviewer.strip(), reason=reason.strip() or None
-        )
-    )
+    try:
+        with conn.begin_nested():
+            conn.execute(
+                insert(entity_same_decisions).values(
+                    a=first,
+                    b=second,
+                    kind=kind,
+                    reviewer=reviewer.strip(),
+                    reason=reason.strip() or None,
+                )
+            )
+    except IntegrityError as exc:
+        # Somebody decided on the same pair in this moment: theirs stands, this one is not kept.
+        raise DecisionRefused("another decision on this pair was recorded just now") from exc
     return {"a": first, "b": second, "kind": kind, "reviewer": reviewer.strip()}
 
 
@@ -98,7 +108,9 @@ def rebuild(conn: Connection, order: Sequence[str] = ()) -> dict[str, Any]:
     """Compute the joins over the shown datasets and the standing decisions, and store them in
     place of what was stored. ``order`` names the datasets, the one whose entity is shown first.
     Returns what is stored now and what changed."""
-    # One rebuild at a time: the second waits and replaces the first's outcome with its own.
+    # Not beside a load, whose entities it would read half-way; and one rebuild at a time: the
+    # second waits and replaces the first's outcome with its own.
+    knowledge_store.lock_writes(conn)
     conn.execute(text("LOCK TABLE corpus.entity_same IN SHARE ROW EXCLUSIVE MODE"))
     _things, made = knowledge_members.found(conn, order)
     before = {

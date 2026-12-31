@@ -33,7 +33,11 @@ def rows(path: Optional[Path] = None) -> list[dict[str, Any]]:
         if path is not None
         else resources.files("podcast_scraper").joinpath(SHIPPED).read_text(encoding="utf-8")
     )
-    found = (yaml.safe_load(text) or {}).get("expected")
+    try:
+        read = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        raise BadExpectation(f"the file is not YAML: {exc}") from exc
+    found = read.get("expected") if isinstance(read, dict) else None
     if not isinstance(found, list) or not all(isinstance(r, dict) for r in found):
         raise BadExpectation("the file has no list `expected` of rows")
     return found
@@ -43,8 +47,10 @@ def _event(conn: Connection, row: dict[str, Any]) -> Optional[dict[str, Any]]:
     """The event or condition a row names, by its number or its exact name."""
     asked = str(row.get("number") or row.get("name") or "")
     for found in knowledge.find(conn, asked, limit=10):
-        named = asked.lower() in (str(found["number"] or "").lower(), found["label"].lower())
-        if named or row.get("number"):
+        # By its own number or its whole name: one that only holds the words is another event.
+        own = (str(found["number"] or ""), found["id"].rsplit(":", 1)[-1])
+        named = asked.lower() in ([n.lower() for n in own] if row.get("number") else ())
+        if named or (not row.get("number") and asked.lower() == found["label"].lower()):
             try:
                 return exposure.attack(conn, found["id"], viewer=Viewer.ADMIN)
             except exposure.NoSuchAttack:
@@ -107,5 +113,7 @@ def check(conn: Connection, expected: list[dict[str, Any]]) -> dict[str, Any]:
             holds, found = ask(conn, row)
         except KeyError as exc:
             raise BadExpectation(f"a row that asks {row['ask']!r} has no {exc}") from exc
+        except (TypeError, ValueError) as exc:
+            raise BadExpectation(f"a row that asks {row['ask']!r} cannot be read: {exc}") from exc
         out.append({**row, "holds": holds, "found": found})
     return {"asked": len(out), "hold": sum(r["holds"] for r in out), "rows": out}

@@ -52,6 +52,7 @@ from podcast_scraper.db.schema import (
     claims,
     dataset_identifiers,
     dataset_entities,
+    entity_same,
 )
 from podcast_scraper.knowledge_data import DatasetSpec, Release
 from podcast_scraper.knowledge_types import REFERENCE, Registry
@@ -121,6 +122,12 @@ def _chunks(rows: Sequence[T], size: int = _CHUNK) -> Iterator[Sequence[T]]:
 
 def _lock(conn: Connection) -> None:
     conn.execute(select(func.pg_advisory_xact_lock(*WRITE_LOCK)))
+
+
+def lock_writes(conn: Connection) -> None:
+    """Wait for whoever writes reference knowledge and hold the others off until this transaction
+    ends: for a writer outside this module that reads what the loads write."""
+    _lock(conn)
 
 
 def _validate(release: Release, registry: Registry) -> None:
@@ -213,16 +220,34 @@ def _authorised(release: Release, spec: DatasetSpec) -> tuple[Release, Counter[s
     "Authority"), and how many were left out. Entities need no authority: that something exists is
     no assertion about the world."""
     left = Counter[str]()
-    if not spec.authority:
-        if release.relationships:
-            left[NO_AUTHORITY] = len(release.relationships)
-        return replace(release, relationships=()), left
-    if spec.asserts is None:
-        return release, left
-    kept = [k for k in release.relationships if k.type in spec.asserts]
+    kept = [k for k in release.relationships if _may_assert(spec, k.type)]
     if len(kept) != len(release.relationships):
-        left[NOT_ITS_TO_ASSERT] = len(release.relationships) - len(kept)
+        why = NOT_ITS_TO_ASSERT if spec.authority else NO_AUTHORITY
+        left[why] = len(release.relationships) - len(kept)
     return replace(release, relationships=tuple(kept)), left
+
+
+def _may_assert(spec: DatasetSpec, relationship_type: str) -> bool:
+    """Whether the source may assert a relationship of this type: it has a ground of authority,
+    and names the type or names none."""
+    return bool(spec.authority) and (spec.asserts is None or relationship_type in spec.asserts)
+
+
+def _unjoin(conn: Connection, entity_ids: Iterable[int]) -> None:
+    """Forget every stored set of entities that are one (``entity_same``) which holds one of
+    these: a join may rest on an entity that is no longer stated or shown, and what it rested on
+    must not be told. The next rebuild (``knowledge_same.rebuild``) joins again what still holds."""
+    ids = sorted(set(entity_ids))
+    if not ids:
+        return
+    held = select(entity_same.c.shown).join(
+        entities, entities.c.natural_id == entity_same.c.natural_id
+    )
+    conn.execute(
+        delete(entity_same).where(
+            entity_same.c.shown.in_(held.where(entities.c.entity_id.in_(ids)))
+        )
+    )
 
 
 def _joined(
@@ -484,6 +509,9 @@ def load_release(
     # A file that holds only the latest says nothing of what is no longer in it.
     gone_things = held_things.keys() - new_things.keys()
     gone_links = held_links.keys() - new_links.keys()
+    # What the source may no longer assert goes, whatever its file holds or keeps: the right to
+    # assert is the source's declaration, and losing it is no sign of a damaged file.
+    barred = {k for k, held in held_links.items() if not _may_assert(spec, held[0])}
     if spec.keeps:
         gone_things = _out_of_time(held_things, gone_things, spec, fetched.retrieved_at, registry)
         dropped = _entity_ids_of(conn, pk, gone_things)
@@ -497,7 +525,8 @@ def load_release(
         }
     if not spec.keeps:
         _guard("entities", len(held_things), len(gone_things), allow_loss)
-        _guard("relationships", len(held_links), len(gone_links), allow_loss)
+        _guard("relationships", len(held_links) - len(barred), len(gone_links - barred), allow_loss)
+    gone_links |= barred
 
     taken = _of_items(conn, _entity_ids(conn, (t.natural_id for t in release.entities)).values())
     named = _items_naming(conn, taken) if taken else []
@@ -602,6 +631,7 @@ def load_release(
         ],
     )
     closed = _entity_ids_of(conn, pk, gone_things)
+    _unjoin(conn, closed)
     _set_kinds(conn, sorted({*id_of.values(), *closed}))
     _numbers(conn, pk, ordinal, release, id_of, held_numbers, skipped)
 
@@ -806,6 +836,8 @@ def undo_release(conn: Connection, provider: str, dataset_id: str) -> int:
     require_maintain(conn, _ANALYZED)
     _lock(conn)
     pk = _known(conn, provider, dataset_id)
+    # What was joined on the release that is taken back is worked out again by the next rebuild.
+    _unjoin(conn, _stated_now(conn, pk))
     ordinal = conn.execute(
         select(dataset_releases.c.ordinal).where(
             dataset_releases.c.dataset_pk == pk, dataset_releases.c.state == "current"
@@ -958,5 +990,15 @@ def set_show(
         raise ReleaseRefused("a dataset that is shown needs a credit line")
     conn.execute(select(func.set_config("podcast.changed_by", by.strip(), True)))
     conn.execute(update(datasets).where(datasets.c.dataset_pk == pk).values(**after))
+    if show not in ("yes", "conditional"):
+        # No join may rest on what is no longer shown.
+        _unjoin(conn, _stated_now(conn, pk))
     bump_corpus_revision(conn)
     return after
+
+
+def _stated_now(conn: Connection, pk: int) -> list[int]:
+    """The entities the dataset states in its current release."""
+    t = dataset_entities
+    rows = select(t.c.entity_id).where(t.c.dataset_pk == pk, t.c.until_ordinal.is_(None))
+    return [int(i) for i in conn.execute(rows).scalars()]

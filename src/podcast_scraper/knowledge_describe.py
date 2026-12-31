@@ -36,14 +36,13 @@ def _table(head: list[str], rows: list[list[Any]]) -> list[str]:
 def inventory(conn: Connection, module: str) -> dict[str, Any]:
     """What shown datasets hold now of the module's types: entities by type, relationships by
     type, and how many entities are one with another's."""
-    from podcast_scraper.db.knowledge import _shown
+    from podcast_scraper.db.knowledge import _shown, joined as joined_now
     from podcast_scraper.db.schema import (
         assertions,
         claims,
         dataset_entities,
         datasets,
         entities,
-        entity_same,
     )
 
     types = registry()
@@ -68,15 +67,20 @@ def inventory(conn: Connection, module: str) -> dict[str, Any]:
             .group_by(k.c.type)
         ).all()
     )
-    joined = conn.execute(
-        select(func.count(), func.count(func.distinct(entity_same.c.shown)))
-        .select_from(entity_same.join(entities, entities.c.natural_id == entity_same.c.natural_id))
-        .where(entities.c.entity_type.in_(mine))
-    ).one()
+    # Only what a shown dataset states now counts, as the readers apply the joins.
+    one = joined_now(conn)
+    of_mine = set(
+        conn.execute(
+            select(entities.c.entity_id).where(
+                entities.c.entity_id.in_(sorted(one)), entities.c.entity_type.in_(mine)
+            )
+        ).scalars()
+    )
+    sets = {one[i][0] for i in of_mine}
     return {
         "entities": {n: int(by_type.get(n, 0)) for n in mine},
         "relationships": {n: int(by_relationship.get(n, 0)) for n in stated},
-        "joined": {"entities": int(joined[0]), "sets": int(joined[1])},
+        "joined": {"entities": len(of_mine), "sets": len(sets)},
     }
 
 

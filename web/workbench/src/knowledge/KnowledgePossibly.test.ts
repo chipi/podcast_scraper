@@ -12,7 +12,6 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../api/knowledgeApi', () => api)
 
-import { useKnowledgeStore } from '../stores/knowledge'
 import KnowledgePossibly from './KnowledgePossibly.vue'
 
 function ctx(nodeId: string, label: string): NodeDetailContext {
@@ -25,7 +24,7 @@ function ctx(nodeId: string, label: string): NodeDetailContext {
 }
 
 describe('KnowledgePossibly', () => {
-  beforeEach(async () => {
+  beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
     api.fetchKnowledgeTypes.mockResolvedValue({
@@ -33,7 +32,6 @@ describe('KnowledgePossibly', () => {
       relationship_types: [],
     })
     api.fetchKnowledgeDatasets.mockResolvedValue({ datasets: [{ show: 'yes' }] })
-    await useKnowledgeStore().hydrate()
   })
 
   it('offers the catalogued entity of the same name, as a suggestion', async () => {
@@ -86,6 +84,21 @@ describe('KnowledgePossibly', () => {
     await flushPromises()
     expect(api.fetchKnowledgePossibly).not.toHaveBeenCalled()
     expect(w.find('[data-testid="knowledge-possibly"]').exists()).toBe(false)
+  })
+
+  it('reads which datasets are loaded by itself, and asks nothing when none may be shown', async () => {
+    api.fetchKnowledgePossibly.mockResolvedValue({ entities: [] })
+    mount(KnowledgePossibly, { props: { ctx: ctx('org:acme', 'Acme') } })
+    await flushPromises()
+    // Nothing else had read the datasets: the section did, and then asked.
+    expect(api.fetchKnowledgeDatasets).toHaveBeenCalledTimes(1)
+    expect(api.fetchKnowledgePossibly).toHaveBeenCalledWith('org:acme')
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    api.fetchKnowledgeDatasets.mockResolvedValue({ datasets: [{ show: 'no' }] })
+    mount(KnowledgePossibly, { props: { ctx: ctx('org:acme', 'Acme') } })
+    await flushPromises()
+    expect(api.fetchKnowledgePossibly).not.toHaveBeenCalled()
   })
 
   it('says nothing when no catalogue holds the name', async () => {

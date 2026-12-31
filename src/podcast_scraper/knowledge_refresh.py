@@ -154,7 +154,14 @@ def _wanted(fetching: Fetch, report: RefreshReport) -> dict[str, tuple[Reader, D
             report.failed[name] = str(exc) or type(exc).__name__
             continue
         for each in found.values():
-            mine = replace(each, show=spec.show, terms_note=spec.terms_note)
+            # The list is where the source is declared: its authority is the one that counts.
+            mine = replace(
+                each,
+                show=spec.show,
+                terms_note=spec.terms_note,
+                authority=spec.authority,
+                asserts=spec.asserts,
+            )
             out[f"{each.provider}/{each.dataset_id}"] = (reader, mine, listed)
     return out
 

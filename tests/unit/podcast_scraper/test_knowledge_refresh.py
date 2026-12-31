@@ -14,10 +14,17 @@ from sqlalchemy.engine import Engine
 
 from podcast_scraper import jobs_worker, knowledge_refresh as kr, security_knowledge as sk
 from podcast_scraper.db import knowledge, knowledge_store as store
-from podcast_scraper.db.schema import dataset_releases, datasets
+from podcast_scraper.db.schema import assertions, dataset_releases, datasets
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.extensions import use_extensions
-from podcast_scraper.knowledge_data import DatasetSpec, Reader, Release, Entity, UnreadableDataset
+from podcast_scraper.knowledge_data import (
+    DatasetSpec,
+    Entity,
+    Reader,
+    Relationship,
+    Release,
+    UnreadableDataset,
+)
 from tests.unit.podcast_scraper.db.test_corpus_writer import _empty_corpus
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 
@@ -308,3 +315,30 @@ def test_the_job_fails_as_one_and_says_what_was_not_loaded(monkeypatch: pytest.M
         kr.JOB.run(run)
     assert counts == [{"loaded": 1, "unchanged": 1, "failed": 1}]
     assert kr.JOB.writes_corpus
+
+
+def test_a_dataset_found_on_a_publishers_list_asserts_what_the_listed_source_may(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The list is where a source's authority is declared: what is found on it has no other."""
+
+    def read(raw: bytes) -> Release:
+        things = tuple(Entity(key=k, scheme="t", entity_type="product", label=k) for k in "xy")
+        return Release("v", None, things, (Relationship("x>y", "replaced_by", "x", "y"),))
+
+    def found(_fetch: Any, _list: Any) -> dict[str, DatasetSpec]:
+        return {"new": replace(_spec("new"), authority="curator")}
+
+    def stored() -> int:
+        with engine.connect() as conn:
+            now = select(assertions.c.claim_id).where(assertions.c.until_ordinal.is_(None))
+            return len(conn.execute(now).all())
+
+    for listed, held in (
+        (replace(_spec("list"), authority="curator"), 1),
+        (replace(_spec("list"), authority="curator", asserts=frozenset({"kind_of"})), 0),
+        (_spec("list"), 0),
+    ):
+        monkeypatch.setattr(kr, "known", lambda: {"list": (Reader(read, discover=found), listed)})
+        assert kr.refresh(engine, fetching=lambda _address: b"[]").failed == {}
+        assert stored() == held, listed

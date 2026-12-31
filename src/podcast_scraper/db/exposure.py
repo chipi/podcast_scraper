@@ -20,7 +20,7 @@ that are one (``entity_same``) are read as one. Nothing here says that anybody w
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping, Optional
 
@@ -125,6 +125,26 @@ class Index:
         return list(found.values())
 
 
+def _add(props: dict[str, Any], more: Mapping[str, Any]) -> None:
+    """Take what another dataset says of the same relationship into ``props``: a list, such as
+    the words it rests on, grows by what is new; of anything else the first that says it stands."""
+    for key, value in more.items():
+        held = props.get(key)
+        if isinstance(value, list) and isinstance(held, list):
+            held += [v for v in value if v not in held]
+        elif held in (None, "", []):
+            props[key] = list(value) if isinstance(value, list) else value
+
+
+def _both(held: Optional[Stated], said: Stated) -> Stated:
+    """``said`` with the sources of ``held``, which is another relationship between the same two
+    entities that is read to the same end, such as two ways of saying who provides it."""
+    if held is None:
+        return said
+    sources = [*held.sources, *(s for s in said.sources if s not in held.sources)]
+    return replace(held, sources=tuple(sources))
+
+
 class _Read:
     """What shown datasets state now, with joined entities read as one."""
 
@@ -169,7 +189,7 @@ class _Read:
             .where(*where)
             .order_by(k.c.claim_id, s.c.dataset_pk)
         )
-        found: dict[tuple[int, str, int], tuple[Mapping[str, Any], list[dict[str, Any]]]] = {}
+        found: dict[tuple[int, str, int], tuple[dict[str, Any], list[dict[str, Any]]]] = {}
         for row in rows:
             key = (self.head(int(row.from_id)), str(row.type), self.head(int(row.to_id)))
             if key[0] == key[2]:
@@ -179,7 +199,8 @@ class _Read:
                 "version": row.version,
                 "released_at": row.released_at.date().isoformat() if row.released_at else None,
             }
-            props, sources = found.setdefault(key, (dict(row.props or {}), []))
+            props, sources = found.setdefault(key, ({}, []))
+            _add(props, row.props or {})
             if source not in sources:
                 sources.append(source)
         return [Stated(a, t, b, props, tuple(src)) for (a, t, b), (props, src) in found.items()]
@@ -234,9 +255,9 @@ def _struck(read: _Read, ids: Iterable[int]) -> dict[int, Struck]:
     makers: dict[int, dict[int, Stated]] = defaultdict(dict)
     kinds: dict[int, dict[int, Stated]] = defaultdict(dict)
     for r in read.current(types.of_core("provides"), to_ids=known):
-        makers[r.to_id][r.from_id] = r
+        makers[r.to_id][r.from_id] = _both(makers[r.to_id].get(r.from_id), r)
     for r in read.current(types.of_core("kind_of"), from_ids=known):
-        kinds[r.from_id][r.to_id] = r
+        kinds[r.from_id][r.to_id] = _both(kinds[r.from_id].get(r.to_id), r)
     return {pk: Struck(pk, row.label, makers[pk], kinds[pk]) for pk, row in known.items()}
 
 
@@ -359,7 +380,9 @@ def attack(conn: Connection, natural_id: str, *, viewer: Viewer) -> dict[str, An
     on = read.labels(struck)
     through = read.labels(i for s in struck.values() for i in (*s.makers, *s.kinds))
     names = {head: me["label"], **{i: row.label for i, row in {**on, **through}.items()}}
-    hit = {r.to_id: r for r in rows}
+    hit: dict[int, Stated] = {}
+    for r in rows:
+        hit[r.to_id] = _both(hit.get(r.to_id), r)
     best: dict[tuple[str, int], dict[str, Any]] = {}
     for s in struck.values():
         for need, level, via in index.at_risk(s):
@@ -450,12 +473,16 @@ def _how(read: _Read, pk: int) -> tuple[dict[str, Any], dict[int, str]]:
     against most of that; and the documents that are about it, the newest first. With them,
     those said to be behind it by id, for what else the page reads of them."""
     types = registry()
-    by = {r.to_id: r for r in read.current(types.of_core("attributed_to"), from_ids=[pk])}
+    by: dict[int, Stated] = {}
+    for r in read.current(types.of_core("attributed_to"), from_ids=[pk]):
+        by[r.to_id] = _both(by.get(r.to_id), r)
     ways = {r.to_id for r in read.current(types.of_core("uses"), from_ids=[pk])}
     against: dict[int, list[Stated]] = defaultdict(list)
     for r in read.current(types.of_core("counters"), to_ids=ways):
         against[r.from_id].append(r)
-    about = {r.from_id: r for r in read.current(types.of_core("about"), to_ids=[pk])}
+    about: dict[int, Stated] = {}
+    for r in read.current(types.of_core("about"), to_ids=[pk]):
+        about[r.from_id] = _both(about.get(r.from_id), r)
     known = read.labels([*by, *ways, *against, *about])
     used: dict[str, set[str]] = defaultdict(set)
     for i in ways:
