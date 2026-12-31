@@ -983,9 +983,42 @@ def test_the_commands_that_only_read_ask_as_a_reader_does(
         assert run_knowledge_cli(parse_knowledge_argv(["joins", "--evidence"]), log) == 0
         (entry,) = json.loads(capsys.readouterr().out)["groups"]
         assert entry["source"] == "alias" and entry["entity_type"] == "security.group"
+        # Storing them and a person's word write, with the pipeline's rights.
+        monkeypatch.setattr("podcast_scraper.db.engines.pipeline_rw_engine", lambda: engine)
+        monkeypatch.setattr(
+            "podcast_scraper.knowledge_cli.known", lambda: {"c": (None, SPEC), "o": (None, OTHER)}
+        )
+
+        def said(*argv: str) -> tuple[int, Any]:
+            code = run_knowledge_cli(parse_knowledge_argv(["same", *argv]), log)
+            got = capsys.readouterr()
+            return code, json.loads(got.out) if got.out else got.err
+
+        g, h = "object:test:g", "object:test:h"
+        code, stored = said("rebuild")
+        assert code == 0 and (stored["sets"], stored["entities_in_them"]) == (1, 2)
+        with engine.connect() as c:
+            assert [t["id"] for t in knowledge.find(c, "turla")] == [g]
+        code, apart = said("apart", g, h, "--by", "ann", "--reason", "two groups")
+        assert code == 0 and apart["decision"]["kind"] == "apart" and apart["stored"]["sets"] == 0
+        code, standing = said("decisions")
+        assert code == 0 and [(d["kind"], d["reason"]) for d in standing] == [
+            ("apart", "two groups")
+        ]
+        code, back = said("withdraw", g, h, "--by", "ann")
+        assert code == 0 and back["decision"] == {"withdrawn": True} and back["stored"]["sets"] == 1
+        assert said("join", g, "--by", "ann")[0] == 2 and said("join", g, h)[0] == 2
+        code, why = said("join", g, "object:test:nobody", "--by", "ann")
+        assert code == 1 and "no such entity" in why
     finally:
         with engine.begin() as c:
-            for table in ("dataset_entities", "dataset_releases", "datasets"):
+            for table in (
+                "dataset_entities",
+                "dataset_releases",
+                "datasets",
+                "entity_same",
+                "entity_same_decisions",
+            ):
                 c.execute(text(f"DELETE FROM corpus.{table}"))  # nosec B608
             c.execute(text("DELETE FROM corpus.entities WHERE natural_id LIKE 'object:test:%'"))
         engine.dispose()

@@ -15,6 +15,16 @@ export interface KnowledgeSource {
   valid_until?: string
 }
 
+/** Another dataset's entity that is this one, and why they are joined. */
+export interface KnowledgeSame {
+  id: string
+  label: string
+  entity_type: string
+  props: Record<string, unknown>
+  datasets: string[]
+  why: { with: string; rule: 'number' | 'name' | 'person' | string; basis: string }[]
+}
+
 export interface KnowledgeNode {
   id: string
   entity_type: string
@@ -22,6 +32,8 @@ export interface KnowledgeNode {
   retired: boolean
   props: Record<string, unknown>
   sources: KnowledgeSource[]
+  /** The entities of other datasets it is one with; their sources are among `sources`. */
+  same?: KnowledgeSame[]
 }
 
 export interface KnowledgeEdge {
@@ -33,7 +45,9 @@ export interface KnowledgeEdge {
 }
 
 export interface KnowledgeNeighbourhood {
+  /** The entity as it is shown: another id than was asked for when that one is joined to it. */
   id: string
+  asked?: string
   nodes: KnowledgeNode[]
   edges: KnowledgeEdge[]
   /** Neighbours not sent, counted by link type, direction and kind. */
@@ -118,6 +132,14 @@ export function fetchKnowledgeDatasets() {
 export function findKnowledge(q: string, limit = 12) {
   const params = new URLSearchParams({ q, limit: String(limit) })
   return get<{ entities: KnowledgeFound[] }>(`/api/knowledge/entities?${params.toString()}`)
+}
+
+/** The catalogued entities that an entity found in a text may be: a suggestion, not a join. */
+export function fetchKnowledgePossibly(id: string) {
+  const params = new URLSearchParams({ id })
+  return get<{ entities: Omit<KnowledgeFound, 'number' | 'retired'>[] }>(
+    `/api/knowledge/possibly?${params.toString()}`,
+  )
 }
 
 export function fetchKnowledgeThing(id: string) {

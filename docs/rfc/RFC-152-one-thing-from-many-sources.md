@@ -1,6 +1,6 @@
 # RFC-152: One thing from many sources
 
-- **Status**: Draft; the rules are built and read only, nothing is stored yet
+- **Status**: Draft; the rules are built, and their outcome and people's decisions are stored and read
 - **Date**: 2026-12-30
 - **Authors**: Marko Dragoljevic
 - **Stakeholders**: the database owner (ledger, tables, migration); the operator (the automatic name rule)
@@ -151,9 +151,13 @@ others, and that reader is a model. The judged set may itself lean on names.
 - `podcast_scraper knowledge joins` reads the loaded datasets as a reader does and prints what the rules find.
   `--evidence` prints the entries. It writes nothing.
 
-**Not built:** a person's decisions are not read. They are the identity build's to keep, and until it takes the scope
-`object` there is none: `accept` and `apart` are fed by the tests only. Nothing reads the evidence either: this
-repository's own check of evidence takes organisations only. So no join is stored or shown.
+- **Stored and applied** (`podcast_scraper.db.knowledge_same`): the outcome of the rules in `entity_same`, replaced as
+  a whole at the end of every refresh, each row with the reasons for its join; a person's word in
+  `entity_same_decisions`, which the rules read and which can be withdrawn. Search, the graph and the lookup by number
+  read a joined set as one entity, and leave out a member whose dataset is not shown.
+
+**Not built:** nothing reads the evidence entries: this repository's own check of evidence takes organisations only.
+The joins are stored here and not by the one identity build (ADR-186); who keeps them in the end is open.
 
 On the default sources, 2026-12-31: 35,774 things; 1,376 joined sets holding 2,781 things (767 by a number alone, 564
 by a name alone, 45 by both); none held; 293 proposed. It runs in about a second.
@@ -228,6 +232,7 @@ answers for one thing, and the reason holds here.
 | --- | --- |
 | **ADR-187**, spelling variants join only through reviewed lists | add: "Things that datasets state join by rule 4 of RFC-152, whose precision is measured there." **Decided by the operator, 2026-12-30: yes** |
 | **RFC-146**, section 4, "Evidence covers organisation ids only" | add: ids of things that datasets state, one kind for each group. The database owner decides this |
+| **ADR-186**, the one identity build stores every join | the joins of catalogued entities are stored by this part, in tables of its own, until the build takes the scope `object`. **Not decided** |
 | **RFC-148**, section 3, "never by looking alike" | the same exception, for two things of datasets; a text that states only a name still needs a review |
 
 ## Open questions

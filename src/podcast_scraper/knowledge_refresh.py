@@ -121,6 +121,8 @@ class RefreshReport:
     shown: list[str] = field(default_factory=list)
     #: What the list notes of the terms of those that this run showed: to read, not a refusal.
     terms_notes: dict[str, str] = field(default_factory=dict)
+    #: The entities of different datasets that are one, as stored after this run.
+    same: dict[str, Any] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         """The report as plain values."""
@@ -129,6 +131,7 @@ class RefreshReport:
             "failed": self.failed,
             "shown": self.shown,
             "terms_notes": self.terms_notes,
+            "same": self.same,
         }
 
 
@@ -208,12 +211,13 @@ def refresh(
 ) -> RefreshReport:
     """Fetch and load every source that is kept up to date, each in its own transaction, so that
     one that fails leaves the others loaded. No connection is held while a file is fetched."""
-    from podcast_scraper.db import knowledge_store as store
+    from podcast_scraper.db import knowledge_same, knowledge_store as store
     from podcast_scraper.knowledge_types import registry
 
     report, types = RefreshReport(), registry()
     agreed = os.environ.get(ENV_SHOW, "").strip()
-    for name, (reader, spec, _listed) in _wanted(fetching, report).items():
+    wanted = _wanted(fetching, report)
+    for name, (reader, spec, _listed) in wanted.items():
         try:
             raw = fetched(reader, spec, fetching)
             release = dated(reader.read(raw), spec)
@@ -233,6 +237,13 @@ def refresh(
         if outcome is not None:
             why = report.failed.get(name)
             outcome(name, "failed" if why else report.datasets[name], why)
+    try:
+        # What is one entity depends on every dataset: worked out once, over what is loaded now.
+        with engine.begin() as conn:
+            report.same = knowledge_same.rebuild(conn, list(wanted))
+    except Exception as exc:  # noqa: BLE001 - reported as the datasets are
+        logger.warning("knowledge: joins: %s", exc)
+        report.failed["joins"] = str(exc) or type(exc).__name__
     return report
 
 

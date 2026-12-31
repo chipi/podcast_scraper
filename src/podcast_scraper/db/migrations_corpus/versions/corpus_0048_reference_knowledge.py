@@ -16,6 +16,8 @@ depends_on = None
 _NAME = "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$"
 _SHOW = "'yes', 'conditional', 'no', 'to_verify'"
 _TABLES = (
+    "entity_same_decisions",
+    "entity_same",
     "assertions",
     "claims",
     "dataset_identifiers",
@@ -329,6 +331,7 @@ def upgrade() -> None:
             )
     for table in ("dataset_entities", "dataset_identifiers", "claims", "assertions"):
         op.execute(f"ALTER TABLE {schema}.{table} SET {_STORAGE}")
+    _same(schema)
     op.add_column("entities", sa.Column("entity_type", sa.Text(), nullable=True), schema=schema)
     op.create_check_constraint(
         "entities_entity_type_check", "entities", f"entity_type ~ '{_NAME}'", schema=schema
@@ -376,6 +379,50 @@ def upgrade() -> None:
     )
 
 
+def _same(schema: str) -> None:
+    """Which entities of different datasets are one (RFC-152): the outcome of the joining rules,
+    replaced as a whole each time they run, and a person's decisions that the rules read. Both
+    hold written ids and no foreign key: an entity that is undone and loaded again keeps its id,
+    and a decision on it stands."""
+    op.create_table(
+        "entity_same",
+        sa.Column("natural_id", sa.Text(), primary_key=True),
+        sa.Column("shown", sa.Text(), nullable=False),
+        sa.Column("reasons", JSONB(), nullable=False, server_default=sa.text("'[]'::jsonb")),
+        sa.Column("rules", sa.Text(), nullable=False),
+        sa.Column(
+            "computed_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
+        schema=schema,
+    )
+    op.create_index("entity_same_shown_idx", "entity_same", ["shown"], schema=schema)
+    op.create_table(
+        "entity_same_decisions",
+        sa.Column("decision_id", sa.BigInteger(), sa.Identity(always=True), primary_key=True),
+        sa.Column("a", sa.Text(), nullable=False),
+        sa.Column("b", sa.Text(), nullable=False),
+        sa.Column("kind", sa.Text(), nullable=False),
+        sa.Column("reviewer", sa.Text(), nullable=False),
+        sa.Column("reason", sa.Text(), nullable=True),
+        sa.Column(
+            "decided_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
+        sa.Column("withdrawn_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("withdrawn_by", sa.Text(), nullable=True),
+        sa.CheckConstraint("kind IN ('same', 'apart')", name="entity_same_decisions_kind_check"),
+        sa.CheckConstraint("a < b AND reviewer <> ''", name="entity_same_decisions_said_check"),
+        schema=schema,
+    )
+    op.create_index(
+        "entity_same_decisions_standing_idx",
+        "entity_same_decisions",
+        ["a", "b"],
+        unique=True,
+        schema=schema,
+        postgresql_where=sa.text("withdrawn_at IS NULL"),
+    )
+
+
 def downgrade() -> None:
     """Refuse while any dataset is stored: its releases are the only record of what was known when.
     With none, the foreign keys leave the other tables empty but the log, which goes with them, and
@@ -385,7 +432,7 @@ def downgrade() -> None:
     bind = op.get_bind()
     inspector = sa.inspect(bind)
     present = set(inspector.get_table_names(schema=schema))
-    for name in sorted({"datasets", "claims"} & present):
+    for name in sorted({"datasets", "claims", "entity_same_decisions"} & present):
         stored = sa.table(name, schema=schema)
         rows = bind.execute(sa.select(sa.func.count()).select_from(stored)).scalar_one()
         if rows:

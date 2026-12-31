@@ -8,9 +8,9 @@ there, for any viewer. Only the current release is read.
 from __future__ import annotations
 
 import re
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Iterable, Optional, Sequence
 
-from sqlalchemy import and_, case, func, literal, or_, Select, select, union_all
+from sqlalchemy import and_, case, distinct, exists, func, literal, or_, Select, select, union_all
 from sqlalchemy.engine import Connection
 from sqlalchemy.sql import ColumnElement
 
@@ -23,6 +23,7 @@ from podcast_scraper.db.schema import (
     claims,
     dataset_identifiers,
     dataset_entities,
+    entity_same,
 )
 from podcast_scraper.knowledge_types import registry
 
@@ -34,6 +35,14 @@ MAX_PER_GROUP = 200
 #: The most things of other datasets with the same number.
 MAX_SAME = 25
 MAX_FOUND = 50
+#: The core types an entity found in a text may be, by the type the text gives it. A topic is what
+#: a text is about, and is no entity.
+TEXT_MAY_BE = {
+    "person": ("agent",),
+    "org": ("agent",),
+    "object": ("offering", "material", "site", "condition", "event", "procedure"),
+}
+MAX_POSSIBLY = 5
 #: The derived link between two things that go by one public number. Never stored.
 SAME_NUMBER = "same_number"
 #: The derived link between two things of different datasets that go by one name: a hint, and no
@@ -132,14 +141,19 @@ def find(
     if not text:
         return []
     most = min(limit, MAX_FOUND)
-    out: dict[str, dict[str, Any]] = {}
+    out: dict[int, dict[str, Any]] = {}
+    wholes: dict[int, tuple[int, ...]] = {}
     for look in (_by_name, _by_words, _by_likeness):
         if look is _by_likeness and out:
             break
         matches, rank = look(text)
-        for row in conn.execute(_found(matches, rank, entity_type).limit(most * 3)):
+        rows = conn.execute(_found(matches, rank, entity_type).limit(most * 3)).all()
+        wholes |= _wholes(conn, [int(row.entity_id) for row in rows])
+        for row in rows:
+            # What several datasets state of one entity is one result, under the entity shown.
+            head = wholes.get(int(row.entity_id), (int(row.entity_id),))[0]
             found = out.setdefault(
-                row.natural_id,
+                head,
                 {
                     "id": row.natural_id,
                     "entity_type": row.entity_type,
@@ -155,7 +169,64 @@ def find(
                 found["datasets"].append(row.title)
         if len(out) >= most:
             break
-    return list(out.values())[:most]
+    picked = dict(list(out.items())[:most])
+    joined = _nodes(conn, [head for head in picked if head in wholes])
+    for head, node in joined.items():
+        picked[head].update(
+            id=node["id"],
+            entity_type=node["entity_type"],
+            label=node["label"],
+            number=node["props"].get("number"),
+            retired=node["retired"],
+            datasets=list(dict.fromkeys(source["dataset"] for source in node["sources"])),
+        )
+    return list(picked.values())
+
+
+def possibly(conn: Connection, natural_id: str) -> list[dict[str, Any]]:
+    """The entities of shown datasets that the entity ``natural_id``, found in a text, may be: one
+    that goes by exactly its name, or by it as another name, and whose type the text's type
+    allows. A suggestion for a person to judge: nothing stores it, and no reader takes the two
+    for one. Nothing for an entity that a dataset states, or that is not there."""
+    stated = fk_free(dataset_entities).alias("stated")
+    written = conn.execute(
+        select(entities.c.label, entities.c.type).where(
+            entities.c.natural_id == natural_id,
+            ~exists().where(stated.c.entity_id == entities.c.entity_id),
+        )
+    ).first()
+    if written is None:
+        return []
+    name, text_type = str(written.label), str(written.type)
+    cores = TEXT_MAY_BE.get(text_type, ())
+    types = sorted(t.name for t in registry().entity_types.values() if t.core in cores)
+    text = " ".join(name.split()).lower()
+    if not types or len(text) < 3:
+        return []
+    t, d, e = dataset_entities, datasets, entities
+    named = or_(func.lower(t.c.label) == text, _called(lambda other: other == text))
+    rows = conn.execute(
+        select(e.c.entity_id)
+        .select_from(
+            t.join(d, d.c.dataset_pk == t.c.dataset_pk).join(e, e.c.entity_id == t.c.entity_id)
+        )
+        .where(_shown(d), t.c.until_ordinal.is_(None), ~t.c.retired, named)
+        .where(t.c.entity_type.in_(types))
+        .order_by(d.c.dataset_pk, t.c.label, e.c.entity_id)
+        .limit(MAX_POSSIBLY * 4)
+    ).scalars()
+    found = [int(i) for i in rows]
+    wholes = _wholes(conn, found)
+    heads = list(dict.fromkeys(wholes.get(i, (i,))[0] for i in found))[:MAX_POSSIBLY]
+    return [
+        {
+            "id": node["id"],
+            "entity_type": node["entity_type"],
+            "label": node["label"],
+            "datasets": list(dict.fromkeys(source["dataset"] for source in node["sources"])),
+        }
+        for node in _nodes(conn, heads).values()
+    ]
 
 
 def numbered(conn: Connection, scheme: str, value: str) -> Optional[dict[str, Any]]:
@@ -163,7 +234,15 @@ def numbered(conn: Connection, scheme: str, value: str) -> Optional[dict[str, An
     title, licence and credit line; None when there is none."""
     t, d, e, n = dataset_entities, datasets, entities, dataset_identifiers
     row = conn.execute(
-        select(e.c.natural_id, t.c.label, d.c.title, d.c.licence, d.c.licence_url, d.c.credit_text)
+        select(
+            e.c.natural_id,
+            e.c.entity_id,
+            t.c.label,
+            d.c.title,
+            d.c.licence,
+            d.c.licence_url,
+            d.c.credit_text,
+        )
         .select_from(
             n.join(d, d.c.dataset_pk == n.c.dataset_pk)
             .join(
@@ -182,8 +261,10 @@ def numbered(conn: Connection, scheme: str, value: str) -> Optional[dict[str, An
     ).first()
     if row is None:
         return None
+    head = _wholes(conn, [int(row.entity_id)]).get(int(row.entity_id), (int(row.entity_id),))[0]
+    shown = conn.execute(select(e.c.natural_id).where(e.c.entity_id == head)).scalar_one()
     return {
-        "id": row.natural_id,
+        "id": shown,
         "label": row.label,
         "dataset": row.title,
         "licence": row.licence,
@@ -195,7 +276,15 @@ def numbered(conn: Connection, scheme: str, value: str) -> Optional[dict[str, An
 def _found(matches: ColumnElement[bool], rank: Any, entity_type: Optional[str]) -> Select[Any]:
     t, d, e = dataset_entities, datasets, entities
     statement = (
-        select(e.c.natural_id, t.c.entity_type, t.c.label, t.c.retired, t.c.props, d.c.title)
+        select(
+            e.c.natural_id,
+            e.c.entity_id,
+            t.c.entity_type,
+            t.c.label,
+            t.c.retired,
+            t.c.props,
+            d.c.title,
+        )
         .select_from(
             t.join(d, d.c.dataset_pk == t.c.dataset_pk).join(e, e.c.entity_id == t.c.entity_id)
         )
@@ -279,6 +368,93 @@ def _by_words(text: str) -> tuple[ColumnElement[bool], Any]:
 def _by_likeness(text: str) -> tuple[ColumnElement[bool], Any]:
     likeness = func.similarity(func.lower(dataset_entities.c.label), text)
     return likeness >= _ALIKE, -likeness
+
+
+def _rep() -> Any:
+    """Each entity that is one with others (``entity_same``) and that a shown dataset states now,
+    with the member the set is read as: the stored one when it is among them, else the first by
+    id. A member no shown dataset states is not there, so nothing of it is carried out."""
+    same, e = entity_same, entities
+    t, d = fk_free(dataset_entities).alias("st"), fk_free(datasets).alias("sd")
+    stated = exists().where(
+        t.c.entity_id == e.c.entity_id,
+        t.c.until_ordinal.is_(None),
+        d.c.dataset_pk == t.c.dataset_pk,
+        _shown(d),
+    )
+    first = func.first_value(e.c.entity_id).over(
+        partition_by=same.c.shown,
+        order_by=((same.c.natural_id == same.c.shown).desc(), same.c.natural_id),
+    )
+    return (
+        select(e.c.entity_id.label("member"), first.label("rep"))
+        .select_from(same.join(e, e.c.natural_id == same.c.natural_id))
+        .where(stated)
+        .cte("rep")
+    )
+
+
+def _wholes(conn: Connection, entity_ids: Iterable[int]) -> dict[int, tuple[int, ...]]:
+    """Of each of the entities that is one with others: every member of its set, the one it is
+    read as first. An entity that stands alone is not in the answer."""
+    ids = sorted(set(entity_ids))
+    if not ids:
+        return {}
+    rep = _rep()
+    mine = rep.alias("mine")
+    rows = conn.execute(
+        select(rep.c.member, rep.c.rep)
+        .where(rep.c.rep.in_(select(mine.c.rep).where(mine.c.member.in_(ids))))
+        .order_by(rep.c.rep, rep.c.member)
+    ).all()
+    sets: dict[int, list[int]] = {}
+    for member, head in rows:
+        sets.setdefault(int(head), [int(head)])
+        if member != head:
+            sets[int(head)].append(int(member))
+    return {m: tuple(whole) for whole in sets.values() if len(whole) > 1 for m in whole}
+
+
+def _nodes(conn: Connection, heads: Sequence[int]) -> dict[int, dict[str, Any]]:
+    """Each of ``heads`` as one graph node: what every shown dataset says of it and of the
+    entities it is one with, which ``same`` lists with why each is joined."""
+    wholes = _wholes(conn, heads)
+    members = sorted({i for head in heads for i in wholes.get(head, (head,))})
+    stated = _statements(conn, members)
+    twins = [stated[i]["id"] for head in heads for i in wholes.get(head, ())[1:] if i in stated]
+    why = {}
+    if twins:
+        why = dict(
+            conn.execute(
+                select(entity_same.c.natural_id, entity_same.c.reasons).where(
+                    entity_same.c.natural_id.in_(twins)
+                )
+            ).all()
+        )
+    out: dict[int, dict[str, Any]] = {}
+    for head in heads:
+        node = stated.get(head)
+        if node is None:
+            continue
+        others = [stated[i] for i in wholes.get(head, ())[1:] if i in stated]
+        if others:
+            node = {
+                **node,
+                "sources": [*node["sources"], *(s for other in others for s in other["sources"])],
+                "same": [
+                    {
+                        "id": other["id"],
+                        "label": other["label"],
+                        "entity_type": other["entity_type"],
+                        "props": other["props"],
+                        "datasets": [s["dataset"] for s in other["sources"]],
+                        "why": why.get(other["id"]) or [],
+                    }
+                    for other in others
+                ],
+            }
+        out[head] = node
+    return out
 
 
 def _statements(conn: Connection, entity_ids: list[int]) -> dict[int, dict[str, Any]]:
@@ -418,29 +594,46 @@ def facts(conn: Connection, *, q: str = "", limit: int = 50, offset: int = 0) ->
 def neighbourhood(
     conn: Connection, natural_id: str, *, per_group: int = PER_GROUP
 ) -> Optional[dict[str, Any]]:
-    """The thing ``natural_id``, the things its links reach and those links, each with the datasets
-    that state it; None when no shown dataset states the thing. At most ``per_group`` neighbours of
-    one link type, direction and kind, those that are not retired first; ``left`` counts the others
-    of each such group."""
+    """The entity ``natural_id``, the entities its relationships reach and those relationships,
+    each with the datasets that state it; None when no shown dataset states the entity.
+
+    Entities that are one (``entity_same``) are read as one: the answer's ``id`` is the one the
+    set is shown as, its node carries what every member's dataset says, and the relationships of
+    every member are its own. At most ``per_group`` neighbours of one relationship type, direction
+    and entity type, those that are not retired first; ``left`` counts the others of each group.
+    """
     per_group = max(1, min(per_group, MAX_PER_GROUP))
     seed = conn.execute(
         select(entities.c.entity_id).where(entities.c.natural_id == natural_id)
     ).scalar_one_or_none()
     if seed is None or seed not in _statements(conn, [int(seed)]):
         return None
+    members = _wholes(conn, [int(seed)]).get(int(seed), (int(seed),))
+    head = members[0]
     k, s, d, t = claims, assertions, datasets, dataset_entities
+    rep = _rep()
     ends = union_all(
         select(k.c.claim_id, k.c.type, literal("out").label("way"), k.c.to_id.label("other")).where(
-            k.c.from_id == seed
+            k.c.from_id.in_(members)
         ),
-        select(k.c.claim_id, k.c.type, literal("in"), k.c.from_id).where(k.c.to_id == seed),
+        select(k.c.claim_id, k.c.type, literal("in"), k.c.from_id).where(k.c.to_id.in_(members)),
     ).subquery("ends")
+    # The other end as the entity it is read as: two members of one set are one neighbour.
+    reached = func.coalesce(rep.c.rep, ends.c.other)
     stated = (
-        select(ends.c.claim_id, ends.c.type, ends.c.way, ends.c.other)
-        .join(s, s.c.claim_id == ends.c.claim_id)
-        .join(d, d.c.dataset_pk == s.c.dataset_pk)
-        .where(s.c.until_ordinal.is_(None), _shown(d))
-        .distinct()
+        select(
+            ends.c.type,
+            ends.c.way,
+            reached.label("other"),
+            func.array_agg(distinct(ends.c.claim_id)).label("claims"),
+        )
+        .select_from(
+            ends.join(s, s.c.claim_id == ends.c.claim_id)
+            .join(d, d.c.dataset_pk == s.c.dataset_pk)
+            .outerjoin(rep, rep.c.member == ends.c.other)
+        )
+        .where(s.c.until_ordinal.is_(None), _shown(d), reached.not_in(members))
+        .group_by(ends.c.type, ends.c.way, reached)
         .subquery("stated")
     )
     other = (
@@ -477,21 +670,28 @@ def neighbourhood(
     for hit in hits:
         if hit.total > per_group:
             left[(hit.type, hit.way, hit.entity_type)] = int(hit.total) - per_group
-    same = _same_number(conn, int(seed))
-    alike = _same_name(conn, int(seed)) - same.keys() - {int(h.other) for h in hits}
-    nodes = _statements(conn, [int(seed), *(int(h.other) for h in hits), *same, *sorted(alike)])
-    said = _link_statements(conn, [int(h.claim_id) for h in hits])
+    # What the stored joins do not hold and may still be the same entity: for a person to judge.
+    numbered_as = _same_number(conn, members)
+    named_as = _same_name(conn, members) - numbered_as.keys()
+    folded = _wholes(conn, [*numbered_as, *named_as])
+    same = {folded.get(i, (i,))[0]: number for i, number in numbered_as.items()}
+    alike = {folded.get(i, (i,))[0] for i in named_as} - same.keys() - {int(h.other) for h in hits}
+    nodes = _nodes(conn, [head, *(int(h.other) for h in hits), *same, *sorted(alike)])
+    said = _link_statements(conn, [int(c) for h in hits for c in h.claims])
     edges = []
     for hit in hits:
-        a, b = (int(seed), int(hit.other)) if hit.way == "out" else (int(hit.other), int(seed))
-        about = said[int(hit.claim_id)]
+        a, b = (head, int(hit.other)) if hit.way == "out" else (int(hit.other), head)
+        about = [said[int(c)] for c in sorted(hit.claims) if int(c) in said]
+        sources: list[dict[str, Any]] = []
+        for one in about:
+            sources += [source for source in one["sources"] if source not in sources]
         edges.append(
             {
                 "type": hit.type,
                 "from": nodes[a]["id"],
                 "to": nodes[b]["id"],
-                "props": about["props"],
-                "sources": about["sources"],
+                "props": about[0]["props"] if about else {},
+                "sources": sources,
             }
         )
     for twin, number in same.items():
@@ -499,7 +699,7 @@ def neighbourhood(
             edges.append(
                 {
                     "type": SAME_NUMBER,
-                    "from": nodes[int(seed)]["id"],
+                    "from": nodes[head]["id"],
                     "to": nodes[twin]["id"],
                     "props": {"number": number},
                     "sources": [],
@@ -509,14 +709,15 @@ def neighbourhood(
         edges.append(
             {
                 "type": SAME_NAME,
-                "from": nodes[int(seed)]["id"],
+                "from": nodes[head]["id"],
                 "to": nodes[twin]["id"],
                 "props": {},
                 "sources": [],
             }
         )
     return {
-        "id": natural_id,
+        "id": nodes[head]["id"],
+        "asked": natural_id,
         "nodes": list(nodes.values()),
         "edges": edges,
         "left": [
@@ -526,14 +727,14 @@ def neighbourhood(
     }
 
 
-def _same_name(conn: Connection, seed: int) -> set[int]:
-    """The things of other shown datasets whose name, or another name they go by, is one of this
-    thing's names."""
+def _same_name(conn: Connection, seeds: Sequence[int]) -> set[int]:
+    """The entities of other shown datasets whose name, or another name they go by, is one of
+    the names of ``seeds``, which are one entity."""
     t, d = dataset_entities, datasets
     rows = conn.execute(
         select(t.c.dataset_pk, t.c.label, t.c.props["aliases"].label("aliases"))
         .join(d, d.c.dataset_pk == t.c.dataset_pk)
-        .where(t.c.entity_id == seed, t.c.until_ordinal.is_(None), _shown(d))
+        .where(t.c.entity_id.in_(seeds), t.c.until_ordinal.is_(None), _shown(d))
     ).all()
     names = {str(r.label).casefold() for r in rows}
     names |= {str(a).casefold() for r in rows if isinstance(r.aliases, list) for a in r.aliases}
@@ -548,7 +749,7 @@ def _same_name(conn: Connection, seed: int) -> set[int]:
         .where(
             _shown(d),
             t.c.until_ordinal.is_(None),
-            t.c.entity_id != seed,
+            t.c.entity_id.not_in(seeds),
             t.c.dataset_pk.not_in([r.dataset_pk for r in rows]),
             or_(func.lower(t.c.label).in_(wanted), _called(lambda name: name.in_(wanted))),
         )
@@ -567,8 +768,9 @@ def _called(is_named: Callable[[Any], ColumnElement[bool]]) -> ColumnElement[boo
     return select(literal(1)).select_from(other).where(is_named(func.lower(other.c.name))).exists()
 
 
-def _same_number(conn: Connection, seed: int) -> dict[int, str]:
-    """The things that go by one of this thing's public numbers, as shown datasets give them."""
+def _same_number(conn: Connection, seeds: Sequence[int]) -> dict[int, str]:
+    """The entities that go by a public number of ``seeds``, which are one entity, as shown
+    datasets give them."""
     d1, d2 = fk_free(datasets).alias("d1"), fk_free(datasets).alias("d2")
     mine, theirs = fk_free(dataset_identifiers).alias("m"), fk_free(dataset_identifiers).alias("o")
     rows = conn.execute(
@@ -583,8 +785,8 @@ def _same_number(conn: Connection, seed: int) -> dict[int, str]:
         .where(
             _shown(d1),
             _shown(d2),
-            mine.c.entity_id == seed,
-            theirs.c.entity_id != seed,
+            mine.c.entity_id.in_(seeds),
+            theirs.c.entity_id.not_in(seeds),
             mine.c.until_ordinal.is_(None),
             theirs.c.until_ordinal.is_(None),
         )

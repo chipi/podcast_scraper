@@ -67,15 +67,17 @@ def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any
                 "name": SAME_NUMBER,
                 "label": "has the same number or address as",
                 "inverse_label": "has the same number or address as",
-                "definition": "Two datasets give both one public number, or one web address.",
-                "is_not": "A statement of either dataset.",
+                "definition": "Two datasets give both one public number, or one web address, "
+                "and the stored joins do not take them for one.",
+                "is_not": "A statement of either dataset, or a word that the two are one.",
                 "strikes": False,
             },
             {
                 "name": SAME_NAME,
                 "label": "has the same name as",
                 "inverse_label": "has the same name as",
-                "definition": "Two datasets use one name for both, or give it as another name.",
+                "definition": "Two datasets use one name for both, or give it as another name, "
+                "and the stored joins do not take them for one.",
                 "is_not": "A word that the two are one: look before you take them for it.",
                 "strikes": False,
             },
@@ -106,6 +108,18 @@ def knowledge_entities(
             lambda conn: knowledge.find(conn, q, entity_type=entity_type, limit=limit)
         )
     }
+
+
+@router.get("/knowledge/possibly")
+def knowledge_possibly(
+    id: str = Query(min_length=1, max_length=1200),
+    _viewer: Viewer = Depends(operator_viewer),
+) -> dict[str, Any]:
+    """The catalogued entities that the entity ``id``, found in a text, may be, by its own name
+    and type: a suggestion, not a join."""
+    from podcast_scraper.db import knowledge
+
+    return {"entities": _read(lambda conn: knowledge.possibly(conn, id))}
 
 
 @router.get("/knowledge/facts")

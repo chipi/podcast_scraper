@@ -13,6 +13,7 @@ import { cytoscapeNodeLabelColorFromTheme } from '../utils/cyGraphStylesheet'
 import { canonicalArtifactEdgeType } from '../utils/parsing'
 import { CHROME, DERIVED, iconOf, LINK_LAYOUT, LOOKS, STIX_NODES } from './kinds'
 import KnowledgePanel from './KnowledgePanel.vue'
+import KnowledgePossibly from './KnowledgePossibly.vue'
 import KnowledgeSection from './KnowledgeSection.vue'
 
 /** A STIX icon is a disc of its own: no second colour shows round it. */
@@ -104,7 +105,10 @@ nodeDetailExtensions.register({
   knowsNode: (id) => useKnowledgeStore().has(id),
   kindOf: (id) => useKnowledgeStore().nodes.get(id)?.entity_type ?? null,
   hiddenProperties: ({ nodeId }) => (useKnowledgeStore().has(nodeId) ? ['name', 'label'] : []),
-  sections: [{ region: 'details', component: KnowledgeSection }],
+  sections: [
+    { region: 'details', component: KnowledgeSection },
+    { region: 'details', component: KnowledgePossibly },
+  ],
   connections({ nodeId }) {
     const store = useKnowledgeStore()
     if (!store.has(nodeId)) return null

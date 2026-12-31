@@ -1,5 +1,6 @@
-"""The things of the loaded datasets as the joining rules read them (``knowledge_joins``), and what
-those rules find on them. Read-only: nothing here is stored."""
+"""The entities of the loaded datasets as the joining rules read them (``knowledge_joins``), and
+what those rules find on them with the standing decisions of people. Read-only:
+``db.knowledge_same`` stores the outcome."""
 
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from podcast_scraper.db.schema import (
     claims,
     dataset_identifiers,
     dataset_entities,
+    entity_same_decisions,
 )
 from podcast_scraper.knowledge_types import registry
 
@@ -110,11 +112,19 @@ def parts(conn: Connection) -> list[tuple[str, str]]:
 
 
 def found(conn: Connection, order: Sequence[str] = ()) -> tuple[list[kj.Member], kj.Plan]:
-    """The things and what the rules make of them. A person's decisions are the identity
-    build's to keep (RFC-152) and are not read here yet."""
+    """The entities and what the rules make of them, with the standing decisions of people."""
     things = members(conn)
     kinds = kj.Kinds.of(registry().entity_types.values())
-    return things, kj.plan(things, parts=parts(conn), order=order, kinds=kinds)
+    d = entity_same_decisions
+    said = conn.execute(select(d.c.a, d.c.b, d.c.kind).where(d.c.withdrawn_at.is_(None))).all()
+    return things, kj.plan(
+        things,
+        accept=[(r.a, r.b) for r in said if r.kind == "same"],
+        apart=[(r.a, r.b) for r in said if r.kind == "apart"],
+        parts=parts(conn),
+        order=order,
+        kinds=kinds,
+    )
 
 
 def evidence(conn: Connection, order: Sequence[str] = ()) -> dict[str, Any]:

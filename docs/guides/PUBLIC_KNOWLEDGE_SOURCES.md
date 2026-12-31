@@ -94,9 +94,22 @@ kept to be read and searched, and Studio never shows it: a report belongs to its
 
 ## See which things are one
 
-Several sources state the same group or malware, each under its own id. `podcast_scraper knowledge joins` prints which
-of them the rules of [RFC-152](../rfc/RFC-152-one-thing-from-many-sources.md) take for one, which they hold back and
-which they only propose, with examples. It reads and writes nothing: the joins are not stored or shown yet.
+Several sources state the same group or malware, each under its own id. The rules of
+[RFC-152](../rfc/RFC-152-one-thing-from-many-sources.md) say which of them are one entity, and `knowledge refresh`
+stores that at the end of every run: search then gives one result with every catalogue behind it, and the graph one
+node with the relationships of them all.
+
+| Command | What it does |
+| --- | --- |
+| `podcast_scraper knowledge joins` | prints what the rules join, hold back and only propose, with examples. Reads only |
+| `podcast_scraper knowledge same rebuild` | works the joins out and stores them, as a refresh does |
+| `podcast_scraper knowledge same join <id> <id> --by <who>` | records your word that two entities are one |
+| `podcast_scraper knowledge same apart <id> <id> --by <who>` | records your word that two entities are not one, against any rule |
+| `podcast_scraper knowledge same withdraw <id> <id> --by <who>` | takes your word back; the record of it stays |
+| `podcast_scraper knowledge same decisions` | lists the words that stand |
+
+Your word takes effect at once. It does not join two entities of one catalogue behind that catalogue's back: such a
+set is held and reported.
 
 ## Fingerprints: addresses, domains and hashes
 

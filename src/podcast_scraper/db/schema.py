@@ -2518,3 +2518,41 @@ assertions = Table(
     Index("assertions_claim_idx", "claim_id"),
     postgresql_with=_EDGE_STORAGE,
 )
+
+# Which entities of different datasets are one (RFC-152): the joining rules' outcome, replaced as a
+# whole each time they run. Written ids and no foreign key: an entity undone and loaded again
+# keeps its id.
+entity_same = Table(
+    "entity_same",
+    corpus_metadata,
+    Column("natural_id", Text, primary_key=True),
+    Column("shown", Text, nullable=False),
+    Column("reasons", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("rules", Text, nullable=False),
+    Column("computed_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Index("entity_same_shown_idx", "shown"),
+)
+
+# A person's word that two entities are the same or are to be kept apart, which the rules read.
+entity_same_decisions = Table(
+    "entity_same_decisions",
+    corpus_metadata,
+    Column("decision_id", BigInteger, Identity(always=True), primary_key=True),
+    Column("a", Text, nullable=False),
+    Column("b", Text, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("reviewer", Text, nullable=False),
+    Column("reason", Text, nullable=True),
+    Column("decided_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("withdrawn_at", DateTime(timezone=True), nullable=True),
+    Column("withdrawn_by", Text, nullable=True),
+    CheckConstraint("kind IN ('same', 'apart')", name="entity_same_decisions_kind_check"),
+    CheckConstraint("a < b AND reviewer <> ''", name="entity_same_decisions_said_check"),
+    Index(
+        "entity_same_decisions_standing_idx",
+        "a",
+        "b",
+        unique=True,
+        postgresql_where=text("withdrawn_at IS NULL"),
+    ),
+)

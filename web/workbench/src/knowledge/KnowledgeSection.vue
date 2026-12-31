@@ -55,6 +55,26 @@ const facts = computed(() =>
 
 const stated = computed(() => store.facts(props.ctx.nodeId))
 
+/** The entities of other datasets this one is joined with, each with the reason in words. */
+const same = computed(() =>
+  (thing.value?.same ?? []).map((one) => ({
+    id: one.id,
+    label: one.label,
+    datasets: one.datasets.join(', '),
+    why: [
+      ...new Set(
+        one.why.map((w) =>
+          w.rule === 'number'
+            ? `the same number, ${w.basis}`
+            : w.rule === 'name'
+              ? 'the same name'
+              : 'a person joined them',
+        ),
+      ),
+    ].join('; '),
+  })),
+)
+
 const heldBack = computed(() =>
   (store.left.get(props.ctx.nodeId) ?? []).map(
     (g) => `${g.count} more ${store.kindPlural(g.entity_type)} (${store.linkLabel(g.type, g.way === 'in')})`,
@@ -148,6 +168,15 @@ const heldBack = computed(() =>
           </span>
           <span class="block">{{ s.credit }}</span>
           <span v-if="s.condition" class="block font-semibold">{{ s.condition }}</span>
+        </li>
+      </ul>
+    </div>
+    <div v-if="same.length" data-testid="knowledge-same">
+      <h4 class="font-semibold text-surface-foreground">One entity in several catalogues</h4>
+      <ul class="mt-1 space-y-1">
+        <li v-for="one in same" :key="one.id" class="text-muted">
+          <span class="text-surface-foreground">{{ one.label }}</span> in {{ one.datasets }}
+          <span class="block">Joined by {{ one.why }}.</span>
         </li>
       </ul>
     </div>

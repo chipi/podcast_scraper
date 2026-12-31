@@ -12,7 +12,7 @@ import logging
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional, Sequence
+from typing import Any, Optional, Sequence
 
 from podcast_scraper.knowledge_data import DatasetSpec, Reader
 from podcast_scraper.knowledge_refresh import dated, fetched, known, MAX_BYTES
@@ -38,6 +38,17 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
         action="store_true",
         help="the joins as identity evidence entries, in the shape RFC-152 proposes",
     )
+    same = sub.add_parser(
+        "same",
+        help="store which entities are one, and a person's word on two of them",
+        description="`rebuild` works the joins out and stores them, as `refresh` does at its end. "
+        "`join` and `apart` record a person's word on two entities, `withdraw` takes it back, and "
+        "each takes effect at once. `decisions` lists the words that stand.",
+    )
+    same.add_argument("what", choices=("rebuild", "join", "apart", "withdraw", "decisions"))
+    same.add_argument("ids", nargs="*", help="the two entities, by id, for join, apart, withdraw")
+    same.add_argument("--by", help="who decides this")
+    same.add_argument("--reason", default="", help="why")
     sub.add_parser(
         "refresh", help="fetch every source that is kept up to date, and load what is new"
     )
@@ -62,6 +73,36 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
     args = parser.parse_args(list(argv))
     args.command = "knowledge"
     return args
+
+
+def _same(args: argparse.Namespace, engine: Any, order: Sequence[str]) -> int:
+    """Store the joins, or a person's word on two entities and the joins that follow from it."""
+    from podcast_scraper.db import knowledge_same
+
+    if args.what == "decisions":
+        with engine.connect() as conn:
+            print(json.dumps(knowledge_same.decisions(conn), indent=2))
+        return 0
+    said: Any = None
+    if args.what != "rebuild":
+        if len(args.ids) != 2 or not (args.by or "").strip():
+            print(f"`same {args.what}` takes two ids and --by", file=sys.stderr)
+            return 2
+    try:
+        with engine.begin() as conn:
+            if args.what == "withdraw":
+                said = {"withdrawn": knowledge_same.withdraw(conn, *args.ids, by=args.by)}
+            elif args.what != "rebuild":
+                kind = knowledge_same.SAME if args.what == "join" else knowledge_same.APART
+                said = knowledge_same.decide(
+                    conn, *args.ids, kind=kind, reviewer=args.by, reason=args.reason
+                )
+            stored = knowledge_same.rebuild(conn, order)
+    except knowledge_same.DecisionRefused as exc:
+        print(f"refused, nothing was written: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps({"decision": said, "stored": stored} if said else stored, indent=2))
+    return 0
 
 
 def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
@@ -91,6 +132,10 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
             print(json.dumps(made(conn, order), indent=2))
         return 0
     engine = pipeline_rw_engine()
+    if args.action == "same":
+        return _same(
+            args, engine, [f"{s.provider}/{s.dataset_id}" for _reader, s in specs.values()]
+        )
     if args.action == "refresh":
         from podcast_scraper.knowledge_refresh import refresh
 

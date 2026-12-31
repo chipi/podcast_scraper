@@ -255,11 +255,16 @@ Consequences:
 | Port, country | UN/LOCODE; ISO 3166 |
 
 - **Same, close, related are three things.** Only *same* joins; a close match is shown as a suggestion.
-- **Who stores it.** Joins are stored by the one identity build
-  ([ADR-186](../../adr/ADR-186-cross-corpus-identity-is-one-build.md)), which this repository feeds with evidence
-  ([RFC-152](../../rfc/RFC-152-one-thing-from-many-sources.md)). A mention points at the corpus's entity, and the
-  build says that it and a catalogue's entity are one. Until the build takes these, joins by a shared identifier
-  are made at read time and nothing is stored.
+- **Who stores it.** Two catalogues' records of one entity are joined by the rules of
+  [RFC-152](../../rfc/RFC-152-one-thing-from-many-sources.md): a shared identifier, the main name for the types
+  that declare it, or a person's word. The outcome is stored (`entity_same`), with the reason for each join, and
+  replaced as a whole whenever the catalogues are refreshed; a person's word (`entity_same_decisions`) is kept
+  with who gave it and can be taken back. Every reader applies it: one search result, one node, the
+  relationships of every member. The one identity build
+  ([ADR-186](../../adr/ADR-186-cross-corpus-identity-is-one-build.md)) joins the corpus's own entities; whether it
+  also takes these over is not settled.
+- **An entity that a text names** is not joined to a catalogue's by a rule. It is offered the catalogue's
+  entity of the same name and a fitting type, as a suggestion that nothing stores.
 - **A join can be undone.** Assertions stay on the source's own id; the joined view is recomputed.
 
 ## How an assertion comes to exist
@@ -417,7 +422,7 @@ the knowledge base holds none.
 | Entity | Stated by | Same because |
 | --- | --- | --- |
 | APT29 | ATT&CK (`G0016`) and MISP (synonym `G0016`) | the shared number. ATT&CK's entry is an intrusion set, a cluster of activity; the agent behind it is a separate notion that this mapping does not yet keep apart |
-| Cobalt Strike | ATT&CK (`S0154`) and Malpedia (`win.cobalt_strike`) | proposed only: one main name in each catalogue (RFC-152, rule 4). Not a stored join |
+| Cobalt Strike | ATT&CK (`S0154`) and Malpedia (`win.cobalt_strike`) | one main name in each catalogue (RFC-152, rule 4): a stored join, by name |
 | SolarWinds Orion | CISA's list, under a key made of its vendor and product words | no publisher identifier yet |
 
 **A mention.** A threat report names Cobalt Strike. The platform annotates that the report refers to it. Nothing
@@ -523,8 +528,8 @@ step that rests on an identity join or a disputed assertion says so.
 | core entity types; Condition; individuals and kinds | built as declarations (`CORE_TYPES`): a vulnerability and a shortage are conditions, malware and tools are offerings, a sub-technique is a kind of its technique. Roles are not derived yet, and an export rule is still read as affecting goods and countries separately |
 | claims and assertions with releases and supersession | built for datasets. No polarity, rank or reason for ending; an undo deletes rows |
 | assertions from documents, in the same store | not built. The separate table of statements a model found in talk, and its page, were removed |
-| declared mapping version, authority, scope and subject | not built |
-| one entity across sources | not stored: one entity for each catalogue, joined at read time by a shared number; the joining rules report and store nothing |
+| declared mapping version, authority, scope and subject | built for datasets: a source states its ground of authority and the relationship types it may assert, what it covers and leaves out, and each release records the mapping's and the ontology's version. A relationship that a reader works out says so. The subject of a document is not built |
+| one entity across sources | built for catalogues: the rules' outcome and people's decisions are stored, and search and the graph read a joined set as one entity. A text's entity is offered a catalogue's by name, as a suggestion. Not built: the rule over events still reads each catalogue's record by itself |
 | a mention that refers to a catalogue's entity | not possible today: a check refuses an item's row that points at one |
 | the exposure rule with levels, time and limits | one step over stored relationships, with provider and kind levels. No time, no chains |
 | the installation's own records | not built |
@@ -538,8 +543,7 @@ step that rests on an identity join or a disputed assertion says so.
 - The fixture and the bar for each competency question.
 - How a parent's report speaks for a subsidiary, and how two disagreeing curators are ranked.
 - Whether derived statements are stored per event or only snapshotted when shown.
-- What an installation without the identity build gets beyond joins by a shared identifier.
-- Whether tables are renamed now, while their migrations are unmerged, or only the words above them.
+- Whether the one identity build (ADR-186) takes over the joins of catalogued entities, which are stored here.
 - One installation is one tenant: assertions from own records have no owner or audience of their own.
 
 ## Sources

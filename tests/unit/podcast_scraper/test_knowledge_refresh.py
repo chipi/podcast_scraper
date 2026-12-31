@@ -13,7 +13,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.engine import Engine
 
 from podcast_scraper import jobs_worker, knowledge_refresh as kr, security_knowledge as sk
-from podcast_scraper.db import knowledge_store as store
+from podcast_scraper.db import knowledge, knowledge_store as store
 from podcast_scraper.db.schema import dataset_releases, datasets
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.extensions import use_extensions
@@ -74,7 +74,13 @@ def engine(url: str) -> Iterator[Engine]:  # noqa: F811
     made = create_engine(normalize_url(url))
     yield made
     with made.begin() as conn:
-        for table in ("dataset_entities", "dataset_releases", "datasets", "dataset_show_changes"):
+        for table in (
+            "dataset_entities",
+            "dataset_releases",
+            "datasets",
+            "dataset_show_changes",
+            "entity_same",
+        ):
             conn.exec_driver_sql(f"TRUNCATE corpus.{table} CASCADE")
     made.dispose()
     _empty_corpus(url)
@@ -141,6 +147,33 @@ def test_agreed_sources_are_shown_as_they_come_in_and_a_no_stands(
     with engine.connect() as conn:
         shown = conn.execute(select(datasets.c.dataset_id, datasets.c.show)).all()
         assert {tuple(r) for r in shown} == {("a", "no"), ("b", "yes")}
+
+
+def test_a_run_ends_by_storing_which_entities_are_one(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def groups(scheme: str) -> Reader:
+        def read(raw: bytes) -> Release:
+            names = json.loads(raw)
+            made = (
+                Entity(key=n, scheme=scheme, entity_type="security.group", label=n) for n in names
+            )
+            return Release("v", None, tuple(made), ())
+
+        return Reader(read)
+
+    out = {"a": (groups("one"), _spec("a")), "b": (groups("two"), _spec("b"))}
+    monkeypatch.setattr(kr, "known", lambda: out)
+    monkeypatch.setenv(kr.ENV_SHOW, "agreed by ann")
+    first = kr.refresh(engine, fetching=lambda _address: b'["Turla", "Sandworm"]')
+    assert first.failed == {} and first.as_dict()["same"] == first.same
+    assert (first.same["sets"], first.same["entities_in_them"]) == (2, 4)
+    with engine.connect() as conn:
+        (found,) = knowledge.find(conn, "turla")
+        # The first source in the list is the one whose entity is shown.
+        assert (found["id"], found["datasets"]) == ("object:one:Turla", ["a", "b"])
+    again = kr.refresh(engine, fetching=lambda _address: b'["Turla", "Sandworm"]')
+    assert (again.same["newly_joined"], again.same["no_longer_joined"]) == (0, 0)
 
 
 def test_agreeing_to_all_shows_every_source_and_reports_what_its_terms_note(
