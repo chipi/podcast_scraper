@@ -99,6 +99,7 @@ nav:
       - Viewer async stability: architecture/VIEWER_ASYNC_STABILITY.md
       - Corpus Ontology (v2, unified): architecture/corpus/ontology.md
       - Corpus ontology v3: architecture/corpus/ontology-v3.md
+      - "Ontology design: domain, ground truth, inference": architecture/corpus/ontology-design.md
       - The news item (News 1.0): architecture/corpus/news-item-1.0.md
       - Visualizations: architecture/diagrams/README.md
   - Engineering Process: guides/ENGINEERING_PROCESS.md
