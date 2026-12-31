@@ -242,6 +242,20 @@ def _name_request_root(root: Path) -> None:
         request["root"] = Path(root)
 
 
+def _may_import() -> bool:
+    """Whether this thread may import a corpus: the test's own thread, a request (not an app's
+    lifespan) or the perf cache's rebuild thread. Any other thread is an app's background reader
+    (Player's cache warmer), which can run on into a later test and read the catalog of its own
+    test's corpus: it reads the rows as they are, as the token's check already has it."""
+    from podcast_scraper import perf_cache
+
+    thread = threading.current_thread()
+    if thread is threading.main_thread() or thread.name == perf_cache._BUILDER_NAME:
+        return True
+    request = _REQUEST_ROOT.get()
+    return bool(request is not None and request.get("live"))
+
+
 def _request_root_to_import(loaded: dict[str, Optional[object]]) -> Optional[Path]:
     """The root of the request this thread serves when the rows hold another one, else None: not in
     a settled block, and not while this thread is importing."""
@@ -339,12 +353,12 @@ def corpus_rows_patch() -> Iterator[None]:
     def key(root: Path) -> str:
         # ``cached_catalog`` evaluates its key before its token: importing here, the token it
         # stores the rows under is the one after the import, so the next read is a hit.
-        if not _SETTLED[0]:
+        if not _SETTLED[0] and _may_import():
             ensure(root)
         return key_of(root)
 
     def rows(root: Path) -> list:
-        if not _SETTLED[0]:
+        if not _SETTLED[0] and _may_import():
             ensure(root)
         return read(root)
 
@@ -354,7 +368,7 @@ def corpus_rows_patch() -> Iterator[None]:
         # A search hydrates its transcript hits from search_chunks: the corpus it searches is
         # imported first, as a catalog read imports it. Not in a settled block, which promises no
         # import: a test that wrote a row there would be re-imported mid-test.
-        if not _SETTLED[0]:
+        if not _SETTLED[0] and _may_import():
             ensure(Path(output_dir))
         return hydrate(filtered, output_dir, *args, **kwargs)
 
@@ -368,7 +382,7 @@ def corpus_rows_patch() -> Iterator[None]:
     def index_rows(corpus_dir: Any, lance_path: Any, **kwargs: Any) -> Any:
         # The index is built from rows: the corpus a test indexes is imported first, as a catalog
         # read imports it, and built on the test database. Not in a settled block (search_rows).
-        if not _SETTLED[0]:
+        if not _SETTLED[0] and _may_import():
             ensure(Path(corpus_dir))
         return build_from_rows(corpus_dir, lance_path, engine=writer[0], **kwargs)
 

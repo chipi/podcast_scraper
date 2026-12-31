@@ -284,11 +284,16 @@ def test_two_threads_reading_two_corpora_import_one_at_a_time(tmp_path: Path, mo
     failed: list[BaseException] = []
 
     def _read(root: Path) -> None:
+        # As a route's worker thread: inside a request, the only threads but the test's own and
+        # the rebuild thread that import (an app's background reader reads the rows as they are).
+        held = _corpus_rows._REQUEST_ROOT.set({"root": root, "live": True})
         start.wait()
         try:
             catalog_cache.cached_catalog(root, viewer=Viewer.ADMIN)
         except BaseException as exc:  # noqa: BLE001 - reported below
             failed.append(exc)
+        finally:
+            _corpus_rows._REQUEST_ROOT.reset(held)
 
     threads = [threading.Thread(target=_read, args=(root,)) for root in roots]
     for thread in threads:
