@@ -1,0 +1,13 @@
+name,version,cpe,note
+Apache ActiveMQ,5.15.3,cpe:2.3:a:apache:activemq,message broker in the warehouse
+Apache Log4j,2.14.1,cpe:2.3:a:apache:log4j,logging library on the old server
+Apache Log4j,2.17.1,cpe:2.3:a:apache:log4j,logging library on the new server
+WinRAR,6.22,cpe:2.3:a:rarlab:winrar,archive tool on the office laptops
+Roundcube Webmail,,cpe:2.3:a:roundcube:webmail,webmail; nobody wrote the version down
+nginx,1.24.0,cpe:2.3:a:f5:nginx,web server
+SolarWinds Orion Platform,2020.2.1,cpe:2.3:a:solarwinds:orion_platform,network monitoring
+Citrix ADC,13.0-47.24,cpe:2.3:o:citrix:application_delivery_controller_firmware,load balancer
+PostgreSQL,15.4,cpe:2.3:a:postgresql:postgresql,database
+Ledger (written in-house),3.2,,accounting
+7-Zip,24.09,cpe:2.3:a:7-zip:7-zip,zip tool
+WinRAR,5.50,,archive tool on the print server; the list gave no identifier

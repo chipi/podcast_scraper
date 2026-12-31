@@ -251,6 +251,13 @@ resolve against [`server/schemas.py`][schemas-py].
 | GET | `/api/knowledge/facts` | JSON: `total`, `facts` | operator | `q`, `limit`, `offset` | Stated relationships that carry the words they rest on. |
 | GET | `/api/attacks` | JSON: `total`, `attacks` | admin | `q`, `touching`, `over`, `limit`, `offset`, `as_of` | Events and conditions, latest first, with how many are stated to depend on what each bears on. `as_of` (a day) reads the releases of that day; a day that has not come is 422. |
 | GET | `/api/attacks/one` | JSON: the event, `struck`, `at_risk` with `path`, `behind`, `used`, `measures`, `documented`, `mentioned`, `sources`, `same` | admin | `id`, `as_of` | One event: what it bears on, who is potentially affected and by which path, who is said to be behind it, what counters it, where it is documented, and which served items name its entities. 404 when it is no event. |
+| GET | `/api/assets` | `InventoryOut` | admin | — | The asset inventory as it is stored: each asset with its picked match and its answers. |
+| POST | `/api/assets` | `{id}` | admin | JSON body: `AssetIn` (`name`, `version`, `cpe`, `note`) | Add one asset. 422 when it has no name or its identifier is not a CPE of a product. |
+| DELETE | `/api/assets/{id}` | 204 | admin | path: `id` | Take an asset out, with its answers. 404 when it is not there. |
+| POST | `/api/assets/import` | `FileOut` | admin | JSON body: `FileIn` (`text`, `apply`) | What a file would add (a table with a `name` column, or a CycloneDX document); with `apply`, add it. |
+| PUT | `/api/assets/{id}/match` | `{matched}` | admin | path: `id`; JSON body: `EntryChoice` (`entity_id` or null) | Say which catalogue entry an asset means, or withdraw it. 422 when no shown catalogue states the entry. |
+| GET | `/api/assets/findings` | `FindingsOut` | admin | — | The inventory held against the catalogues: each asset with the entry it means or why it is not watched, and the findings with level, fixed versions, path and sources. Worked out when asked. |
+| PUT | `/api/assets/findings/status` | `{status}` | admin | JSON body: `StatusIn` (`asset_id`, `subject_id`, `status` or null, `justification`) | A person's answer to a finding, in the words of VEX; null takes it back. "Not affected" needs a reason. |
 | GET | `/api/operator-config/profiles` | `OperatorProfilesResponse` | open | — | List packaged `config/profiles/*.yaml` presets available for the `profile:` key in `viewer_operator.yaml`. |
 | GET | `/api/ops/summary` | ops summary JSON | open | — | Ops dashboard summary — costs, model spend, provider health. |
 | POST | `/api/ops/resilience/reset` | 200 OK | open | `scope` (query) | Force-reset a resilience breaker before its cooldown (ADR-113). |

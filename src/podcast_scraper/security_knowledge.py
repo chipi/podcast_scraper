@@ -728,6 +728,175 @@ def read_stix(raw: bytes) -> Release:
 # --- CISA's list of exploited weaknesses ------------------------------------------------------
 
 
+#: What the NVD calls the three parts of a product identifier.
+_CPE_PARTS = {"a": "application", "o": "operating system", "h": "hardware"}
+#: The most version ranges kept for one product of one vulnerability; the rest is counted.
+MAX_RANGES = 400
+#: The most names kept of what a product is affected only together with.
+MAX_ONLY_WITH = 12
+
+
+def gather_nvd(ask: Callable[..., bytes], spec: DatasetSpec) -> bytes:
+    """Every page of the NVD's answer as one document: it gives 2,000 records at a time."""
+    try:
+        doc = json.loads(ask(spec.url))
+        rows = list(doc["vulnerabilities"])
+        while len(rows) < int(doc["totalResults"]):
+            more = json.loads(ask(f"{spec.url}&startIndex={len(rows)}"))["vulnerabilities"]
+            if not more:
+                break
+            rows += more
+    except (ValueError, KeyError, TypeError) as exc:
+        raise UnreadableDataset(f"not the NVD's answer: {exc!r}") from exc
+    return json.dumps({**doc, "vulnerabilities": rows}).encode()
+
+
+def _cpe_words(vendor: str, product: str) -> str:
+    """A name from the words of a product identifier, which carries no title."""
+
+    def words(text: str) -> str:
+        return " ".join(w.capitalize() for w in text.replace("\\", "").replace("_", " ").split())
+
+    name, maker = words(product), words(vendor)
+    return name if maker.lower() in name.lower() else f"{maker} {name}"
+
+
+def _nvd_range(match: Mapping[str, Any], version: str) -> dict[str, str]:
+    """One affected range as the record states it: bounds, each included or excluded, or one
+    exact version. Empty when the record states no range: every version ("*"), or none ("-")."""
+    names = {
+        "versionStartIncluding": "from",
+        "versionStartExcluding": "from_excluding",
+        "versionEndIncluding": "to",
+        "versionEndExcluding": "to_excluding",
+    }
+    found = {
+        ours: str(match[theirs]).replace("\\", "")
+        for theirs, ours in names.items()
+        if match.get(theirs)
+    }
+    if not found and version not in ("*", "-", ""):
+        found = {"exact": version.replace("\\", "")}
+    return found
+
+
+def read_nvd(raw: bytes) -> Release:
+    """The NVD's records of the vulnerabilities CISA lists as exploited: each vulnerability, the
+    products it is in by their identifier (CPE vendor and product), and the versions the record
+    states as affected. A range whose end is excluded names the first fixed version.
+
+    Two things a record says are kept as said. A version written "-" states no version, which is
+    not "every version" ("*"). And a product that the record names only together with others
+    (its "AND": a package on certain systems, firmware on certain hardware) carries their names
+    as ``only_with``, unless the record also names it without them."""
+    try:
+        doc = json.loads(raw)
+        rows = doc["vulnerabilities"]
+        stamp = str(doc["timestamp"])
+    except (ValueError, KeyError, TypeError) as exc:
+        raise UnreadableDataset(f"not the NVD's answer: {exc!r}") from exc
+    things: dict[str, Entity] = {}
+    stated: dict[str, dict[str, Any]] = {}
+    skipped: Counter[str] = Counter()
+    rows_read = Rows(skipped)
+    for row in rows:
+        with rows_read.one():
+            record = row["cve"]
+            cve = str(record["id"]).strip()
+            if not _CVE.fullmatch(cve):
+                skipped["record with no CVE number"] += 1
+                continue
+            texts = [d["value"] for d in record.get("descriptions") or [] if d.get("lang") == "en"]
+            props = {
+                "description": _text(texts[0]) if texts else "",
+                "number": cve,
+                "url": f"https://nvd.nist.gov/vuln/detail/{cve}",
+                "listed_on": str(record.get("cisaExploitAdd") or ""),
+                "action": _text(record.get("cisaRequiredAction")),
+            }
+            things[cve] = Entity(
+                key=cve,
+                scheme="cve",
+                entity_type="security.weakness",
+                label=str(record.get("cisaVulnerabilityName") or cve).strip(),
+                props={k: v for k, v in props.items() if v},
+                identifiers=(("cve", cve),),
+            )
+            matches = []
+            for conf in record.get("configurations") or []:
+                held = [m for node in conf.get("nodes") or [] for m in node.get("cpeMatch") or []]
+                beside: set[str] = set()
+                if str(conf.get("operator") or "").upper() == "AND":
+                    for other in held:
+                        if not other.get("vulnerable"):
+                            maker, made = str(other["criteria"]).split(":")[3:5]
+                            beside.add(_cpe_words(maker, made))
+                matches += [(m, beside) for m in held if m.get("vulnerable")]
+            if not matches:
+                skipped["record that names no product"] += 1
+            for match, beside in matches:
+                part, vendor, product, version = str(match["criteria"]).split(":")[2:6]
+                key = f"{part}:{vendor}:{product}"
+                if key not in things:
+                    things[key] = Entity(
+                        key=key,
+                        scheme="cpe",
+                        entity_type="product",
+                        label=_cpe_words(vendor, product),
+                        props={
+                            "vendor": vendor,
+                            "product": product,
+                            "part": _CPE_PARTS.get(part, part),
+                        },
+                        identifiers=(("cpe", f"cpe:2.3:{part}:{vendor}:{product}"),),
+                    )
+                found = stated.setdefault(
+                    f"{cve}|in|{key}",
+                    {
+                        "cve": cve,
+                        "product": key,
+                        "versions": [],
+                        "every": False,
+                        "with": set(),
+                        "alone": False,
+                    },
+                )
+                found["with"] |= beside
+                found["alone"] = found["alone"] or not beside
+                one = _nvd_range(match, version)
+                if one:
+                    if one not in found["versions"]:
+                        found["versions"].append(one)
+                elif version == "*":
+                    found["every"] = True
+    rows_read.check()
+    if not things:
+        raise UnreadableDataset("the answer holds no vulnerability")
+    links = []
+    for key, found in stated.items():
+        ranges = found["versions"]
+        if len(ranges) > MAX_RANGES:
+            skipped[f"version ranges beyond {MAX_RANGES} for one product"] += (
+                len(ranges) - MAX_RANGES
+            )
+            ranges = ranges[:MAX_RANGES]
+        said: dict[str, Any] = {"versions": ranges}
+        if found["every"]:
+            said["every_version"] = True
+        if found["with"] and not found["alone"]:
+            said["only_with"] = sorted(found["with"])[:MAX_ONLY_WITH]
+        links.append(
+            Relationship(
+                key=key,
+                type="security.weakness_in",
+                from_key=found["cve"],
+                to_key=found["product"],
+                props=said,
+            )
+        )
+    return Release(stamp[:10], _time(stamp), tuple(things.values()), tuple(links), skipped)
+
+
 def read_kev(raw: bytes) -> Release:
     """CISA's catalogue of known exploited vulnerabilities: each weakness, its product, and the
     link between them. A product's key is the publisher's vendor and product words."""
@@ -1144,6 +1313,7 @@ dataset_readers: Mapping[str, Reader] = {
     ),
     "taxii": Reader(read_stix, gather=gather_taxii),
     "cisa-kev": Reader(read_kev),
+    "nvd": Reader(read_nvd, gather=gather_nvd),
     "cisa-advisories": Reader(read_stix, discover=cisa_advisories),
     "cisa-ics": Reader(read_ics, gather=gather_ics),
     "misp-actors": Reader(read_misp_actors),

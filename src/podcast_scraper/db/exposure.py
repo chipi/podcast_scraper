@@ -476,6 +476,53 @@ def attacks(
     return {"total": len(out), "attacks": out[start : start + size]}
 
 
+def bearing_on(conn: Connection, natural_ids: Iterable[str]) -> dict[str, list[dict[str, Any]]]:
+    """For each of the entities ``natural_ids``: every event and condition that a shown dataset
+    states now as bearing on it, with what the relationship says (affected versions among it), the
+    event's own day and what its sources say to do, and the datasets and releases that state it.
+    Entities that are one are read as one. For whoever holds entities of its own interest and asks
+    what concerns them: nothing here says that anybody was affected."""
+    read = _Read(conn)
+    asked = sorted(set(natural_ids))
+    if not asked:
+        return {}
+    rows = conn.execute(
+        select(entities.c.natural_id, entities.c.entity_id).where(entities.c.natural_id.in_(asked))
+    ).all()
+    head_of = {str(r.natural_id): read.head(int(r.entity_id)) for r in rows}
+    stated = read.current(_strikes(), to_ids=sorted(set(head_of.values())))
+    known = read.labels({*(s.from_id for s in stated), *head_of.values()})
+    events, types = _events(), registry()
+    found: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    for said in stated:
+        what, on = known.get(said.from_id), known.get(said.to_id)
+        if what is None or on is None or what.entity_type not in events:
+            continue
+        day, day_of = _when(what.props, [said.props])
+        kind = types.relationship_types.get(said.type)
+        found[said.to_id].append(
+            {
+                "id": what.natural_id,
+                "label": what.label,
+                "entity_type": what.entity_type,
+                "number": what.props.get("number"),
+                "known_on": day,
+                "known_as": day_of,
+                "action": what.props.get("action") or "",
+                "url": what.props.get("url"),
+                "on": on.label,
+                "relationship": kind.label if kind else said.type,
+                "versions": list(said.props.get("versions") or []),
+                "every_version": bool(said.props.get("every_version")),
+                "only_with": list(said.props.get("only_with") or []),
+                "sources": list(said.sources),
+            }
+        )
+    for hits in found.values():
+        hits.sort(key=lambda h: (h["known_on"], h["label"]), reverse=True)
+    return {natural_id: found.get(head, []) for natural_id, head in head_of.items()}
+
+
 def _step(said: Stated, names: Mapping[int, str]) -> dict[str, Any]:
     """One step of a path: a relationship in its type's words, with who states it."""
     kind = registry().relationship_types.get(said.type)

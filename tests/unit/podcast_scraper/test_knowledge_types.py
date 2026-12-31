@@ -311,8 +311,11 @@ def test_the_shipped_vocabularies_are_extensions_of_this_tree() -> None:
     from podcast_scraper import extensions
 
     shipped = {e.name: e for e in extensions.load_extensions()}
-    assert {"security", "event", "report"} <= set(shipped)
-    assert all(f"podcast_scraper.{n}_knowledge" in extensions._IN_TREE for n in shipped)
+    vocabularies = ("security", "event", "report")
+    assert set(vocabularies) <= set(shipped)
+    assert all(f"podcast_scraper.{n}_knowledge" in extensions._IN_TREE for n in vocabularies)
+    # The asset inventory is one too, and declares no types of its own.
+    assert not shipped["assets"].entity_types() and shipped["assets"].database is not None
     assert shipped["security"].vocabulary_version == "1"
     assert len(shipped["security"].competency_questions) == 6
     assert "cisa-kev" in shipped["security"].dataset_readers

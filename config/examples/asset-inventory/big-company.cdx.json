@@ -1,0 +1,875 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.6",
+ "version": 1,
+ "metadata": {
+  "component": {
+   "type": "application",
+   "name": "Tidewater Freight (an imaginary company): what it runs"
+  }
+ },
+ "components": [
+  {
+   "type": "application",
+   "name": "Apache ActiveMQ",
+   "version": "5.18.2",
+   "group": "integration",
+   "cpe": "cpe:2.3:a:apache:activemq:5.18.2:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "application",
+   "name": "Apache ActiveMQ",
+   "version": "6.2.3",
+   "group": "integration",
+   "cpe": "cpe:2.3:a:apache:activemq:6.2.3:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "application",
+   "name": "Apache Log4j",
+   "version": "2.12.1",
+   "group": "billing",
+   "cpe": "cpe:2.3:a:apache:log4j:2.12.1:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "application",
+   "name": "Apache Log4j",
+   "version": "2.20.0",
+   "group": "portal",
+   "cpe": "cpe:2.3:a:apache:log4j:2.20.0:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "application",
+   "name": "WinRAR",
+   "version": "7.13",
+   "group": "desktops",
+   "cpe": "cpe:2.3:a:rarlab:winrar:7.13:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "application",
+   "name": "Roundcube Webmail",
+   "version": "1.6.3",
+   "group": "mail",
+   "cpe": "cpe:2.3:a:roundcube:webmail:1.6.3:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "application",
+   "name": "nginx",
+   "version": "1.26.1",
+   "group": "edge",
+   "cpe": "cpe:2.3:a:f5:nginx:1.26.1:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "application",
+   "name": "SolarWinds Orion Platform",
+   "version": "2023.4",
+   "group": "operations",
+   "cpe": "cpe:2.3:a:solarwinds:orion_platform:2023.4:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "application",
+   "name": "Citrix ADC",
+   "version": "12.1",
+   "group": "edge",
+   "cpe": "cpe:2.3:o:citrix:application_delivery_controller_firmware:12.1:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "application",
+   "name": "7-Zip",
+   "version": "23.01",
+   "group": "desktops",
+   "cpe": "cpe:2.3:a:7-zip:7-zip:23.01:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "application",
+   "name": "PostgreSQL",
+   "version": "16.2",
+   "group": "data",
+   "cpe": "cpe:2.3:a:postgresql:postgresql:16.2:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "application",
+   "name": "Redis",
+   "version": "7.2.4",
+   "group": "data",
+   "cpe": "cpe:2.3:a:redis:redis:7.2.4:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "application",
+   "name": "HAProxy",
+   "version": "2.9.6",
+   "group": "edge",
+   "cpe": "cpe:2.3:a:haproxy:haproxy:2.9.6:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "application",
+   "name": "Grafana",
+   "version": "10.4.1",
+   "group": "operations",
+   "cpe": "cpe:2.3:a:grafana:grafana:10.4.1:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "application",
+   "name": "Prometheus",
+   "version": "2.51.0",
+   "group": "operations",
+   "cpe": "cpe:2.3:a:prometheus:prometheus:2.51.0:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "application",
+   "name": "Keycloak",
+   "version": "24.0.2",
+   "group": "identity",
+   "cpe": "cpe:2.3:a:redhat:keycloak:24.0.2:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "library",
+   "name": "requests",
+   "version": "2.31.0"
+  },
+  {
+   "type": "library",
+   "name": "urllib3",
+   "version": "2.2.1"
+  },
+  {
+   "type": "library",
+   "name": "certifi",
+   "version": "2024.2.2"
+  },
+  {
+   "type": "library",
+   "name": "idna",
+   "version": "3.6"
+  },
+  {
+   "type": "library",
+   "name": "charset-normalizer",
+   "version": "3.3.2"
+  },
+  {
+   "type": "library",
+   "name": "numpy",
+   "version": "1.26.4"
+  },
+  {
+   "type": "library",
+   "name": "pandas",
+   "version": "2.2.1"
+  },
+  {
+   "type": "library",
+   "name": "scipy",
+   "version": "1.12.0"
+  },
+  {
+   "type": "library",
+   "name": "pydantic",
+   "version": "2.6.4"
+  },
+  {
+   "type": "library",
+   "name": "fastapi",
+   "version": "0.110.0"
+  },
+  {
+   "type": "library",
+   "name": "starlette",
+   "version": "0.36.3"
+  },
+  {
+   "type": "library",
+   "name": "uvicorn",
+   "version": "0.29.0"
+  },
+  {
+   "type": "library",
+   "name": "sqlalchemy",
+   "version": "2.0.29"
+  },
+  {
+   "type": "library",
+   "name": "alembic",
+   "version": "1.13.1"
+  },
+  {
+   "type": "library",
+   "name": "psycopg",
+   "version": "3.1.18"
+  },
+  {
+   "type": "library",
+   "name": "jinja2",
+   "version": "3.1.3"
+  },
+  {
+   "type": "library",
+   "name": "markupsafe",
+   "version": "2.1.5"
+  },
+  {
+   "type": "library",
+   "name": "click",
+   "version": "8.1.7"
+  },
+  {
+   "type": "library",
+   "name": "pyyaml",
+   "version": "6.0.1"
+  },
+  {
+   "type": "library",
+   "name": "httpx",
+   "version": "0.27.0"
+  },
+  {
+   "type": "library",
+   "name": "anyio",
+   "version": "4.3.0"
+  },
+  {
+   "type": "library",
+   "name": "sniffio",
+   "version": "1.3.1"
+  },
+  {
+   "type": "library",
+   "name": "h11",
+   "version": "0.14.0"
+  },
+  {
+   "type": "library",
+   "name": "packaging",
+   "version": "24.0"
+  },
+  {
+   "type": "library",
+   "name": "setuptools",
+   "version": "69.2.0"
+  },
+  {
+   "type": "library",
+   "name": "wheel",
+   "version": "0.43.0"
+  },
+  {
+   "type": "library",
+   "name": "pip",
+   "version": "24.0"
+  },
+  {
+   "type": "library",
+   "name": "pytest",
+   "version": "8.1.1"
+  },
+  {
+   "type": "library",
+   "name": "coverage",
+   "version": "7.4.4"
+  },
+  {
+   "type": "library",
+   "name": "black",
+   "version": "24.3.0"
+  },
+  {
+   "type": "library",
+   "name": "mypy",
+   "version": "1.9.0"
+  },
+  {
+   "type": "library",
+   "name": "flake8",
+   "version": "7.0.0"
+  },
+  {
+   "type": "library",
+   "name": "isort",
+   "version": "5.13.2"
+  },
+  {
+   "type": "library",
+   "name": "celery",
+   "version": "5.3.6"
+  },
+  {
+   "type": "library",
+   "name": "kombu",
+   "version": "5.3.5"
+  },
+  {
+   "type": "library",
+   "name": "redis-py",
+   "version": "5.0.3"
+  },
+  {
+   "type": "library",
+   "name": "boto3",
+   "version": "1.34.69"
+  },
+  {
+   "type": "library",
+   "name": "botocore",
+   "version": "1.34.69"
+  },
+  {
+   "type": "library",
+   "name": "s3transfer",
+   "version": "0.10.1"
+  },
+  {
+   "type": "library",
+   "name": "python-dateutil",
+   "version": "2.9.0"
+  },
+  {
+   "type": "library",
+   "name": "six",
+   "version": "1.16.0"
+  },
+  {
+   "type": "library",
+   "name": "pytz",
+   "version": "2024.1"
+  },
+  {
+   "type": "library",
+   "name": "tzdata",
+   "version": "2024.1"
+  },
+  {
+   "type": "library",
+   "name": "cryptography",
+   "version": "42.0.5"
+  },
+  {
+   "type": "library",
+   "name": "cffi",
+   "version": "1.16.0"
+  },
+  {
+   "type": "library",
+   "name": "pycparser",
+   "version": "2.21"
+  },
+  {
+   "type": "library",
+   "name": "pyjwt",
+   "version": "2.8.0"
+  },
+  {
+   "type": "library",
+   "name": "bcrypt",
+   "version": "4.1.2"
+  },
+  {
+   "type": "library",
+   "name": "passlib",
+   "version": "1.7.4"
+  },
+  {
+   "type": "library",
+   "name": "gunicorn",
+   "version": "21.2.0"
+  },
+  {
+   "type": "library",
+   "name": "gevent",
+   "version": "24.2.1"
+  },
+  {
+   "type": "library",
+   "name": "greenlet",
+   "version": "3.0.3"
+  },
+  {
+   "type": "library",
+   "name": "lxml",
+   "version": "5.1.0"
+  },
+  {
+   "type": "library",
+   "name": "beautifulsoup4",
+   "version": "4.12.3"
+  },
+  {
+   "type": "library",
+   "name": "soupsieve",
+   "version": "2.5"
+  },
+  {
+   "type": "library",
+   "name": "pillow",
+   "version": "10.2.0"
+  },
+  {
+   "type": "library",
+   "name": "openpyxl",
+   "version": "3.1.2"
+  },
+  {
+   "type": "library",
+   "name": "react",
+   "version": "18.2.0"
+  },
+  {
+   "type": "library",
+   "name": "react-dom",
+   "version": "18.2.0"
+  },
+  {
+   "type": "library",
+   "name": "vue",
+   "version": "3.4.21"
+  },
+  {
+   "type": "library",
+   "name": "pinia",
+   "version": "2.1.7"
+  },
+  {
+   "type": "library",
+   "name": "vite",
+   "version": "5.2.6"
+  },
+  {
+   "type": "library",
+   "name": "typescript",
+   "version": "5.4.3"
+  },
+  {
+   "type": "library",
+   "name": "eslint",
+   "version": "8.57.0"
+  },
+  {
+   "type": "library",
+   "name": "prettier",
+   "version": "3.2.5"
+  },
+  {
+   "type": "library",
+   "name": "axios",
+   "version": "1.6.8"
+  },
+  {
+   "type": "library",
+   "name": "lodash",
+   "version": "4.17.21"
+  },
+  {
+   "type": "library",
+   "name": "moment",
+   "version": "2.30.1"
+  },
+  {
+   "type": "library",
+   "name": "dayjs",
+   "version": "1.11.10"
+  },
+  {
+   "type": "library",
+   "name": "express",
+   "version": "4.19.2"
+  },
+  {
+   "type": "library",
+   "name": "body-parser",
+   "version": "1.20.2"
+  },
+  {
+   "type": "library",
+   "name": "cors",
+   "version": "2.8.5"
+  },
+  {
+   "type": "library",
+   "name": "helmet",
+   "version": "7.1.0"
+  },
+  {
+   "type": "library",
+   "name": "jsonwebtoken",
+   "version": "9.0.2"
+  },
+  {
+   "type": "library",
+   "name": "bcryptjs",
+   "version": "2.4.3"
+  },
+  {
+   "type": "library",
+   "name": "mongoose",
+   "version": "8.2.3"
+  },
+  {
+   "type": "library",
+   "name": "sequelize",
+   "version": "6.37.1"
+  },
+  {
+   "type": "library",
+   "name": "pg",
+   "version": "8.11.3"
+  },
+  {
+   "type": "library",
+   "name": "mysql2",
+   "version": "3.9.2"
+  },
+  {
+   "type": "library",
+   "name": "socket.io",
+   "version": "4.7.5"
+  },
+  {
+   "type": "library",
+   "name": "ws",
+   "version": "8.16.0"
+  },
+  {
+   "type": "library",
+   "name": "webpack",
+   "version": "5.91.0"
+  },
+  {
+   "type": "library",
+   "name": "babel-core",
+   "version": "7.24.3"
+  },
+  {
+   "type": "library",
+   "name": "rollup",
+   "version": "4.13.0"
+  },
+  {
+   "type": "library",
+   "name": "esbuild",
+   "version": "0.20.2"
+  },
+  {
+   "type": "library",
+   "name": "tailwindcss",
+   "version": "3.4.1"
+  },
+  {
+   "type": "library",
+   "name": "postcss",
+   "version": "8.4.38"
+  },
+  {
+   "type": "library",
+   "name": "autoprefixer",
+   "version": "10.4.19"
+  },
+  {
+   "type": "library",
+   "name": "jest",
+   "version": "29.7.0"
+  },
+  {
+   "type": "library",
+   "name": "vitest",
+   "version": "1.4.0"
+  },
+  {
+   "type": "library",
+   "name": "playwright",
+   "version": "1.42.1"
+  },
+  {
+   "type": "library",
+   "name": "cypress",
+   "version": "13.7.1"
+  },
+  {
+   "type": "library",
+   "name": "chalk",
+   "version": "5.3.0"
+  },
+  {
+   "type": "library",
+   "name": "commander",
+   "version": "12.0.0"
+  },
+  {
+   "type": "library",
+   "name": "yargs",
+   "version": "17.7.2"
+  },
+  {
+   "type": "library",
+   "name": "dotenv",
+   "version": "16.4.5"
+  },
+  {
+   "type": "library",
+   "name": "spring-core",
+   "version": "6.1.5"
+  },
+  {
+   "type": "library",
+   "name": "spring-boot",
+   "version": "3.2.4"
+  },
+  {
+   "type": "library",
+   "name": "spring-security",
+   "version": "6.2.3"
+  },
+  {
+   "type": "library",
+   "name": "hibernate-core",
+   "version": "6.4.4"
+  },
+  {
+   "type": "library",
+   "name": "jackson-databind",
+   "version": "2.17.0"
+  },
+  {
+   "type": "library",
+   "name": "guava",
+   "version": "33.1.0"
+  },
+  {
+   "type": "library",
+   "name": "commons-lang3",
+   "version": "3.14.0"
+  },
+  {
+   "type": "library",
+   "name": "commons-io",
+   "version": "2.15.1"
+  },
+  {
+   "type": "library",
+   "name": "slf4j-api",
+   "version": "2.0.12"
+  },
+  {
+   "type": "library",
+   "name": "logback-classic",
+   "version": "1.5.3"
+  },
+  {
+   "type": "library",
+   "name": "junit-jupiter",
+   "version": "5.10.2"
+  },
+  {
+   "type": "library",
+   "name": "mockito-core",
+   "version": "5.11.0"
+  },
+  {
+   "type": "library",
+   "name": "netty-all",
+   "version": "4.1.108"
+  },
+  {
+   "type": "library",
+   "name": "okhttp",
+   "version": "4.12.0"
+  },
+  {
+   "type": "library",
+   "name": "gson",
+   "version": "2.10.1"
+  },
+  {
+   "type": "library",
+   "name": "protobuf-java",
+   "version": "3.25.3"
+  },
+  {
+   "type": "library",
+   "name": "grpc-java",
+   "version": "1.62.2"
+  },
+  {
+   "type": "library",
+   "name": "kafka-clients",
+   "version": "3.7.0"
+  },
+  {
+   "type": "library",
+   "name": "zookeeper",
+   "version": "3.9.2"
+  },
+  {
+   "type": "library",
+   "name": "snakeyaml",
+   "version": "2.2"
+  },
+  {
+   "type": "library",
+   "name": "httpclient5",
+   "version": "5.3.1"
+  },
+  {
+   "type": "library",
+   "name": "tomcat-embed-core",
+   "version": "10.1.20"
+  },
+  {
+   "type": "library",
+   "name": "jetty-server",
+   "version": "12.0.7"
+  },
+  {
+   "type": "library",
+   "name": "micrometer-core",
+   "version": "1.12.4"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/net",
+   "version": "0.22.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/crypto",
+   "version": "0.21.0"
+  },
+  {
+   "type": "library",
+   "name": "gin",
+   "version": "1.9.1"
+  },
+  {
+   "type": "library",
+   "name": "cobra",
+   "version": "1.8.0"
+  },
+  {
+   "type": "library",
+   "name": "viper",
+   "version": "1.18.2"
+  },
+  {
+   "type": "library",
+   "name": "zap",
+   "version": "1.27.0"
+  },
+  {
+   "type": "library",
+   "name": "grpc-go",
+   "version": "1.62.1"
+  },
+  {
+   "type": "library",
+   "name": "serde",
+   "version": "1.0.197"
+  },
+  {
+   "type": "library",
+   "name": "tokio",
+   "version": "1.36.0"
+  },
+  {
+   "type": "library",
+   "name": "hyper",
+   "version": "1.2.0"
+  },
+  {
+   "type": "library",
+   "name": "reqwest",
+   "version": "0.12.2"
+  },
+  {
+   "type": "library",
+   "name": "clap",
+   "version": "4.5.4"
+  },
+  {
+   "type": "library",
+   "name": "rand",
+   "version": "0.8.5"
+  },
+  {
+   "type": "library",
+   "name": "regex",
+   "version": "1.10.4"
+  },
+  {
+   "type": "library",
+   "name": "openssl-sys",
+   "version": "0.9.101"
+  },
+  {
+   "type": "library",
+   "name": "curl",
+   "version": "8.6.0"
+  },
+  {
+   "type": "library",
+   "name": "openssl",
+   "version": "3.2.1"
+  },
+  {
+   "type": "library",
+   "name": "zlib",
+   "version": "1.3.1"
+  },
+  {
+   "type": "library",
+   "name": "libxml2",
+   "version": "2.12.6"
+  },
+  {
+   "type": "library",
+   "name": "sqlite",
+   "version": "3.45.2"
+  },
+  {
+   "type": "library",
+   "name": "bash",
+   "version": "5.2.26"
+  },
+  {
+   "type": "library",
+   "name": "coreutils",
+   "version": "9.4"
+  },
+  {
+   "type": "library",
+   "name": "git",
+   "version": "2.44.0"
+  },
+  {
+   "type": "library",
+   "name": "docker-ce",
+   "version": "26.0.0"
+  },
+  {
+   "type": "library",
+   "name": "containerd",
+   "version": "1.7.14"
+  },
+  {
+   "type": "library",
+   "name": "runc",
+   "version": "1.1.12"
+  },
+  {
+   "type": "library",
+   "name": "kubernetes",
+   "version": "1.29.3"
+  },
+  {
+   "type": "library",
+   "name": "helm",
+   "version": "3.14.3"
+  },
+  {
+   "type": "library",
+   "name": "terraform",
+   "version": "1.7.5"
+  },
+  {
+   "type": "library",
+   "name": "ansible-core",
+   "version": "2.16.5"
+  }
+ ]
+}

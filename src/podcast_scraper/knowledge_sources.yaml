@@ -132,6 +132,28 @@ sources:
       commercial: "yes"
       train: "yes"
     about: Weaknesses that are being used in attacks, each with its product. The way in to who is at risk.
+  - name: nvd-exploited
+    authority: curator
+    asserts: [security.weakness_in]
+    covers: "The vulnerabilities CISA lists as exploited, each with the products it is in by their identifier (CPE) and the versions stated as affected."
+    lacks: "Vulnerabilities that are not listed as exploited; product titles; package names (PURL)."
+    reader: nvd
+    provider: nist
+    dataset_id: nvd-exploited
+    title: NVD records of known exploited vulnerabilities
+    url: https://services.nvd.nist.gov/rest/json/cves/2.0?hasKev&resultsPerPage=2000
+    landing_url: https://nvd.nist.gov/
+    licence: NVD terms of use
+    licence_url: https://nvd.nist.gov/developers/terms-of-use
+    credit: "This product uses the NVD API but is not endorsed or certified by the NVD."
+    terms:
+      url: https://nvd.nist.gov/developers/terms-of-use
+      says: "Services which utilize or access the NVD API are asked to display the following notice prominently within the application: \"This product uses the NVD API but is not endorsed or certified by the NVD.\""
+      checked_on: 2026-12-31
+      show: "yes"
+      commercial: "yes"
+      train: "unclear"
+    about: Which versions of which product a known exploited vulnerability is in.
   - name: cisa-advisories
     authority: curator
     asserts: [kind_of, replaced_by, security.attributed_to, security.based_on, security.covers, security.detects, security.indicates, security.located_at, security.mitigates, security.part_of, security.related_to, security.serves, security.targets, security.uses]

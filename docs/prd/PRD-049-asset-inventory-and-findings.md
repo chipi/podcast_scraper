@@ -1,6 +1,7 @@
 # PRD-049: Asset inventory and findings: what concerns me
 
-- **Status**: Draft (for the operator's review; nothing of it is built)
+- **Status**: Draft. An MVP of the software line is built to prove it end to end (RFC-153, "The MVP"); the full
+  feature of this PRD is not
 - **Date**: 2026-12-31
 - **Technical design**: [RFC-153](../rfc/RFC-153-asset-inventory-and-findings.md)
 - **Related**: [Ontology design](../architecture/corpus/ontology-design.md) ("From knowledge to action"),

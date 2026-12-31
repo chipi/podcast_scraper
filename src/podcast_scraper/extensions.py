@@ -158,6 +158,7 @@ _IN_TREE: tuple[str, ...] = (
     "podcast_scraper.security_knowledge",
     "podcast_scraper.event_knowledge",
     "podcast_scraper.report_knowledge",
+    "podcast_scraper.assets",
 )
 
 

@@ -308,6 +308,79 @@ def named_in_texts(
     return out
 
 
+def named(conn: Connection, natural_ids: Iterable[str]) -> dict[str, dict[str, Any]]:
+    """Of the entities ``natural_ids``, each that a shown dataset states now, as it is read (the
+    one a joined set is shown as): its id, name and type. One that no shown dataset states is not
+    in the answer."""
+    asked = sorted(set(natural_ids))
+    if not asked:
+        return {}
+    rows = conn.execute(
+        select(entities.c.natural_id, entities.c.entity_id).where(entities.c.natural_id.in_(asked))
+    ).all()
+    ids = {str(r.natural_id): int(r.entity_id) for r in rows}
+    stated = _statements(conn, sorted(ids.values()))
+    wholes = _wholes(conn, [i for i in ids.values() if i in stated])
+    shown = _nodes(conn, sorted({wholes.get(i, (i,))[0] for i in ids.values() if i in stated}))
+    out: dict[str, dict[str, Any]] = {}
+    for natural_id, entity_id in ids.items():
+        node = shown.get(wholes.get(entity_id, (entity_id,))[0]) if entity_id in stated else None
+        if node is not None:
+            out[natural_id] = {
+                "id": node["id"],
+                "label": node["label"],
+                "entity_type": node["entity_type"],
+            }
+    return out
+
+
+def by_identifier(
+    conn: Connection, scheme: str, values: Iterable[str]
+) -> dict[str, dict[str, Any]]:
+    """Of the public numbers ``values`` of one scheme, each that a shown dataset states now, with
+    the entity it names as that entity is read (the one a joined set is shown as): for whoever
+    holds a list of identifiers of its own and asks which of them the catalogues know."""
+    wanted = sorted({v for v in values if v})
+    if not wanted:
+        return {}
+    t, d, e, n = dataset_entities, datasets, entities, dataset_identifiers
+    rows = conn.execute(
+        select(n.c.value, e.c.entity_id, e.c.natural_id, t.c.label, t.c.entity_type)
+        .select_from(
+            n.join(d, d.c.dataset_pk == n.c.dataset_pk)
+            .join(
+                t,
+                and_(
+                    t.c.dataset_pk == n.c.dataset_pk,
+                    t.c.entity_id == n.c.entity_id,
+                    t.c.until_ordinal.is_(None),
+                ),
+            )
+            .join(e, e.c.entity_id == n.c.entity_id)
+        )
+        .where(_shown(d), n.c.until_ordinal.is_(None), n.c.scheme == scheme, n.c.value.in_(wanted))
+        .order_by(n.c.value, d.c.dataset_pk)
+    ).all()
+    first: dict[str, Any] = {}
+    for row in rows:
+        first.setdefault(str(row.value), row)
+    wholes = _wholes(conn, [int(r.entity_id) for r in first.values()])
+    heads = {
+        int(r.entity_id): wholes.get(int(r.entity_id), (int(r.entity_id),))[0]
+        for r in first.values()
+    }
+    shown = _nodes(conn, sorted(set(heads.values())))
+    out: dict[str, dict[str, Any]] = {}
+    for value, row in first.items():
+        node = shown.get(heads[int(row.entity_id)])
+        out[value] = {
+            "id": node["id"] if node else row.natural_id,
+            "label": node["label"] if node else row.label,
+            "entity_type": node["entity_type"] if node else row.entity_type,
+        }
+    return out
+
+
 def numbered(conn: Connection, scheme: str, value: str) -> Optional[dict[str, Any]]:
     """The thing that a shown dataset states now under this public number, with the dataset's
     title, licence and credit line; None when there is none."""

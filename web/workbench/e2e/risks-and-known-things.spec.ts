@@ -255,6 +255,74 @@ test.describe('Risks, known things and reference data (mocked API)', () => {
     await expect(page.getByTestId('knowledge-key')).toContainText('Dashed line: possibly the same entity')
   })
 
+  test('my assets: a finding with its path, and an answer that is sent as given', async ({ page }) => {
+    const finding = {
+      id: '1|object:cve:CVE-2023-46604',
+      asset: { id: 1, name: 'Broker', version: '5.15.3' },
+      matched: { id: 'object:cpe:a:apache:activemq', label: 'Apache Activemq', how: 'identifier' },
+      subject: {
+        id: 'object:cve:CVE-2023-46604',
+        label: 'Deserialization flaw',
+        entity_type: 'security.weakness',
+        number: 'CVE-2023-46604',
+        known_on: '2023-11-02',
+        known_as: 'listed on',
+        action: 'Apply the update.',
+        url: null,
+      },
+      level: 'affected_by_version',
+      fixed_in: ['5.15.16'],
+      stated_versions: [{ to_excluding: '5.15.16' }],
+      more_versions: 0,
+      every_version: false,
+      only_with: [],
+      path: [
+        { from: 'Broker 5.15.3', relationship: 'is matched to', to: 'Apache Activemq', sources: [{ dataset: 'Your inventory', version: 'by its identifier', released_at: null }] },
+        { from: 'Deserialization flaw', relationship: 'is a weakness in', to: 'Apache Activemq', sources: CATALOGUE },
+      ],
+      status: null as null | { status: string; justification: string; by: string; at: string },
+    }
+    const sent: unknown[] = []
+    await page.route('**/api/assets/findings', (route) =>
+      json(route, {
+        assets: [
+          { id: 1, name: 'Broker', version: '5.15.3', cpe: 'cpe:2.3:a:apache:activemq', note: '', matched: finding.matched, not_watched: null },
+          { id: 2, name: 'Ledger', version: '3.2', cpe: '', note: '', matched: null, not_watched: 'it has no identifier, and no catalogue entry was picked for it' },
+        ],
+        findings: [finding],
+        open: finding.status ? 0 : 1,
+        not_affected_by_version: 4,
+      }),
+    )
+    await page.route('**/api/assets/findings/status', (route) => {
+      const said = route.request().postDataJSON()
+      sent.push(said)
+      finding.status = { status: said.status, justification: said.justification, by: 'ada', at: 'now' }
+      return json(route, { status: said.status })
+    })
+
+    await page.getByTestId('main-tab-risks').click()
+    await page.getByTestId('risks-assets').click()
+    await expect(page.getByTestId('assets-count')).toHaveText('2 assets, 1 not watched')
+    await expect(page.getByTestId('asset-2')).toContainText('Not watched: it has no identifier')
+    await expect(page.getByTestId('findings-count')).toContainText('1 findings, 1 open.')
+    const one = page.getByTestId('findings-affected_by_version')
+    await expect(one).toContainText('stated as affected: before 5.15.16')
+    await expect(one.getByTestId('finding-fixed-in')).toContainText('5.15.16')
+    await expect(one.getByTestId('finding-path')).toContainText('1. Broker 5.15.3 is matched to Apache Activemq')
+    await expect(one.getByTestId('finding-path')).toContainText('2. Deserialization flaw is a weakness in Apache Activemq')
+
+    // "Not affected" asks why, and is sent with the reason.
+    await one.getByTestId('finding-not_affected').click()
+    await one.getByTestId('finding-reason').getByRole('textbox').fill('the broker is not reachable')
+    await one.getByTestId('finding-reason').getByRole('button', { name: 'Save' }).click()
+    await expect(one.getByTestId('finding-status')).toContainText('Not affected: the broker is not reachable (ada)')
+    expect(sent).toEqual([
+      { asset_id: 1, subject_id: 'object:cve:CVE-2023-46604', status: 'not_affected', justification: 'the broker is not reachable' },
+    ])
+    await expect(page.getByTestId('findings-count')).toContainText('1 findings, 0 open.')
+  })
+
   test('reference data is found by entity type over the graph', async ({ page }) => {
     await page.getByTestId('main-tab-graph').click()
     const type = page.getByTestId('knowledge-type')

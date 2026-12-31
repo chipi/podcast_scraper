@@ -15,7 +15,7 @@
     "security.tactic": 58,
     "security.technique": 2164,
     "security.tool": 141,
-    "security.weakness": 3102
+    "security.weakness": 3105
   },
   "relationships": {
     "security.attributed_to": 94,
@@ -30,7 +30,7 @@
     "security.serves": 1732,
     "security.targets": 942,
     "security.uses": 23575,
-    "security.weakness_in": 8733,
+    "security.weakness_in": 20676,
     "security.went_through": 0
   },
   "joined": {

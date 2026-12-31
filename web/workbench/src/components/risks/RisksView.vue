@@ -3,12 +3,14 @@
 import { ref } from 'vue'
 
 import FactsView from '../facts/FactsView.vue'
+import AssetsView from './AssetsView.vue'
 import AttacksView from './AttacksView.vue'
 
 const emit = defineEmits<{ 'go-graph': [id: string] }>()
-const view = ref<'attacks' | 'facts'>('attacks')
+const view = ref<'attacks' | 'assets' | 'facts'>('attacks')
 const VIEWS = [
   { id: 'attacks', label: 'Events' },
+  { id: 'assets', label: 'My assets' },
   { id: 'facts', label: 'All facts' },
 ] as const
 </script>
@@ -32,6 +34,7 @@ const VIEWS = [
     <keep-alive>
       <AttacksView v-if="view === 'attacks'" @go-graph="emit('go-graph', $event)" />
     </keep-alive>
+    <AssetsView v-if="view === 'assets'" />
     <div v-if="view === 'facts'" class="min-h-0 flex-1 overflow-y-auto">
       <FactsView @go-graph="emit('go-graph', $event)" />
     </div>

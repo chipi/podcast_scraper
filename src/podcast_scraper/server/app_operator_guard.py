@@ -61,6 +61,8 @@ _OPERATOR_BASES = (
     "/api/ranking-config",
     # Who may be affected by an event: an admin's, reads included.
     "/api/attacks",
+    # What an installation records as its own, and what concerns it: an admin's, reads included.
+    "/api/assets",
 )
 
 

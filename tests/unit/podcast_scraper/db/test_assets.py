@@ -1,0 +1,394 @@
+"""The asset inventory held against catalogues: two example inventories with the findings that
+follow from the publisher's own records, written down before the first run. On the test
+database; the catalogue is a cut of the NVD's real records. Every test rolls back."""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Iterator
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+from sqlalchemy import create_engine, select
+from sqlalchemy.engine import Connection
+
+from podcast_scraper import security_knowledge as sk
+from podcast_scraper.assets import findings as af, store
+from podcast_scraper.assets.tables import statuses
+from podcast_scraper.db import rw_engine
+from podcast_scraper.db.settings import normalize_url
+from tests._database import worker_database_url
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_knowledge import _load, _show, SPEC
+
+pytestmark = pytest.mark.unit
+
+ROOT = Path(__file__).resolve().parents[4]
+CUT = ROOT / "tests" / "fixtures" / "knowledge" / "nvd_exploited_cut.json"
+SMALL = ROOT / "config" / "examples" / "asset-inventory" / "small-company.csv"
+BIG = ROOT / "config" / "examples" / "asset-inventory" / "big-company.cdx.json"
+NVD = replace(SPEC, provider="nist", dataset_id="nvd-exploited", title="NVD")
+WINRAR = "object:cpe:a:rarlab:winrar"
+
+
+@pytest.fixture(autouse=True)
+def _database_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    found = worker_database_url()
+    assert found, "set PODCAST_TEST_DATABASE_URL (make test-db-up)"
+    monkeypatch.setenv("PODCAST_DATABASE_URL", found)
+
+
+@pytest.fixture
+def corpus(url: str) -> Iterator[Connection]:  # noqa: F811
+    """The cut of the NVD's records, loaded and shown."""
+    engine = create_engine(normalize_url(url))
+    with engine.connect() as conn:
+        _load(conn, sk.read_nvd(CUT.read_bytes()), spec=NVD)
+        _show(conn, spec=NVD)
+        yield conn
+        conn.rollback()
+    engine.dispose()
+
+
+@pytest.fixture
+def app() -> Iterator[Connection]:
+    with rw_engine().connect() as conn:
+        yield conn
+        conn.rollback()
+
+
+def _held(found: dict[str, Any], name: str, version: str = "") -> dict[str, list[str]]:
+    """The findings of one asset: what each is about, with the fixed versions it names."""
+    return {
+        f["subject"]["number"]: f["fixed_in"]
+        for f in found["findings"]
+        if (f["asset"]["name"], f["asset"]["version"]) == (name, version)
+    }
+
+
+def test_the_small_company_gets_the_findings_its_versions_call_for(
+    app: Connection, corpus: Connection
+) -> None:
+    rows = store.read_file(SMALL.read_text(encoding="utf-8"))
+    assert store.add_all(app, rows, by="ann") == {"read": 12, "added": 12, "there_already": 0}
+    assert store.add_all(app, rows, by="ann") == {"read": 12, "added": 0, "there_already": 12}
+    found = af.findings(app, corpus)
+    assert Counter(f["level"] for f in found["findings"]) == {
+        "affected_by_version": 9,
+        "version_unknown": 11,
+        "check_by_hand": 5,
+    }
+    assert (found["open"], found["not_affected_by_version"]) == (25, 5)
+    # Inside a stated range, with the first version that is not.
+    assert _held(found, "Apache ActiveMQ", "5.15.3") == {
+        "CVE-2026-34197": ["5.19.4"],
+        "CVE-2023-46604": ["5.15.16"],
+    }
+    assert _held(found, "Apache Log4j", "2.14.1") == {
+        "CVE-2021-44228": ["2.15.0"],
+        "CVE-2021-45046": ["2.16.0"],
+    }
+    assert _held(found, "WinRAR", "6.22") == {
+        "CVE-2025-6218": ["7.12"],
+        "CVE-2025-8088": ["7.13"],
+        "CVE-2023-38831": ["6.23"],
+    }
+    # The same product in a fixed version, and the fixed version itself: nothing.
+    assert _held(found, "Apache Log4j", "2.17.1") == {} and _held(found, "7-Zip", "24.09") == {}
+    # A range that ends with an included version names no fixed one; so does an exact version.
+    assert _held(found, "nginx", "1.24.0") == {"CVE-2023-44487": []}
+    assert _held(found, "SolarWinds Orion Platform", "2020.2.1") == {"CVE-2020-10148": []}
+    # No version written down: every vulnerability of the product, marked as such.
+    unknown = [f for f in found["findings"] if f["asset"]["name"] == "Roundcube Webmail"]
+    assert len(unknown) == 11 and {f["level"] for f in unknown} == {"version_unknown"}
+    # A version in a form of its own is not ordered by a guess.
+    by_hand = [f for f in found["findings"] if f["asset"]["name"] == "Citrix ADC"]
+    assert len(by_hand) == 5 and {f["level"] for f in by_hand} == {"check_by_hand"}
+    assert {a["name"]: a["not_watched"] for a in found["assets"] if a["not_watched"]} == {
+        "PostgreSQL": af._NOT_LISTED,
+        "Ledger (written in-house)": af._NO_IDENTIFIER,
+        "WinRAR": af._NO_IDENTIFIER,
+    }
+
+
+def test_a_finding_says_what_it_rests_on_step_by_step(app: Connection, corpus: Connection) -> None:
+    store.add(
+        app, {"name": "Broker", "version": "5.15.3", "cpe": "cpe:2.3:a:apache:activemq"}, by="ann"
+    )
+    found = af.findings(app, corpus)
+    (one,) = [f for f in found["findings"] if f["subject"]["number"] == "CVE-2023-46604"]
+    assert one["matched"] == {
+        "id": "object:cpe:a:apache:activemq",
+        "label": "Apache Activemq",
+        "how": "identifier",
+    }
+    assert (one["subject"]["known_on"], one["subject"]["known_as"]) == ("2023-11-02", "listed on")
+    assert one["subject"]["action"] and one["level"] == "affected_by_version"
+    mine, stated = one["path"]
+    assert (mine["from"], mine["relationship"], mine["to"]) == (
+        "Broker 5.15.3",
+        "is matched to",
+        "Apache Activemq",
+    )
+    assert mine["sources"] == [
+        {
+            "dataset": "Your inventory",
+            "version": "by its identifier, cpe:2.3:a:apache:activemq",
+            "released_at": None,
+        }
+    ]
+    assert (stated["relationship"], stated["to"]) == ("is a weakness in", "Apache Activemq")
+    assert [(s["dataset"], s["version"]) for s in stated["sources"]] == [("NVD", "2026-12-31")]
+    assert one["stated_versions"][0] == {"to_excluding": "5.15.16"} and one["more_versions"] == 0
+
+
+def test_a_person_picks_the_entry_for_an_asset_that_carries_no_identifier(
+    app: Connection, corpus: Connection
+) -> None:
+    asset = store.add(app, {"name": "WinRAR", "version": "5.50"}, by="ann")
+    assert af.findings(app, corpus)["findings"] == []
+    assert store.match(app, asset, WINRAR, by="bob") is True
+    found = af.findings(app, corpus)
+    assert _held(found, "WinRAR", "5.50") == {
+        "CVE-2025-6218": ["7.12"],
+        "CVE-2025-8088": ["7.13"],
+        "CVE-2023-38831": ["6.23"],
+        # Its range ends with an included version: inside, and no fixed version is named.
+        "CVE-2018-20250": [],
+    }
+    first = found["findings"][0]
+    assert first["matched"]["how"] == "picked"
+    assert first["path"][0]["sources"][0]["version"] == "picked by bob"
+    # Withdrawn, it is not watched again; an asset that is not there cannot be matched.
+    assert store.match(app, asset, None, by="bob") is True
+    assert af.findings(app, corpus)["assets"][0]["not_watched"] == af._NO_IDENTIFIER
+    assert store.match(app, asset + 999, WINRAR, by="bob") is False
+
+
+def test_a_persons_answer_stays_with_the_finding_until_it_is_taken_back(
+    app: Connection, corpus: Connection
+) -> None:
+    asset = store.add(
+        app, {"name": "nginx", "version": "1.24.0", "cpe": "cpe:2.3:a:f5:nginx"}, by="ann"
+    )
+    (one,) = af.findings(app, corpus)["findings"]
+    subject = one["subject"]["id"]
+    assert one["status"] is None and af.findings(app, corpus)["open"] == 1
+    with pytest.raises(store.Refused, match="says why"):
+        store.answer(app, asset, subject, "not_affected", by="ann")
+    with pytest.raises(store.Refused, match="a status is one of"):
+        store.answer(app, asset, subject, "ignored", by="ann")
+    why = "vulnerable_code_not_in_execute_path: HTTP/2 is switched off"
+    assert store.answer(app, asset, subject, "not_affected", justification=why, by="ann") is True
+    found = af.findings(app, corpus)
+    said = found["findings"][0]["status"]
+    assert (said["status"], said["justification"], said["by"]) == ("not_affected", why, "ann")
+    assert found["open"] == 0
+    # Another answer takes its place; "under investigation" leaves it open.
+    store.answer(app, asset, subject, "under_investigation", by="bob")
+    assert af.findings(app, corpus)["open"] == 1
+    store.answer(app, asset, subject, None, by="bob")
+    assert af.findings(app, corpus)["findings"][0]["status"] is None
+    # An asset that is taken out takes its answers with it.
+    store.answer(app, asset, subject, "fixed", by="ann")
+    assert store.remove(app, asset) is True and store.remove(app, asset) is False
+    assert app.execute(select(statuses.c.subject_id)).all() == []
+    assert store.answer(app, asset, subject, "fixed", by="ann") is False
+
+
+def test_a_finding_claims_no_more_than_its_source_states(
+    app: Connection, corpus: Connection
+) -> None:
+    """The NVD's record for CVE-2022-0543 states no version of Redis, and states the fault only
+    together with two systems. The finding says both, and does not say "affected by version"."""
+    import json
+
+    redis = {"vulnerable": True, "criteria": "cpe:2.3:a:redis:redis:-:*:*:*:*:*:*:*"}
+    systems = [
+        {"vulnerable": False, "criteria": f"cpe:2.3:o:{name}:20.04:*:*:*:*:*:*:*"}
+        for name in ("canonical:ubuntu_linux", "debian:debian_linux")
+    ]
+    nodes = [{"operator": "OR", "cpeMatch": [redis]}, {"operator": "OR", "cpeMatch": systems}]
+    record = {"id": "CVE-2022-0543", "configurations": [{"operator": "AND", "nodes": nodes}]}
+    doc = {"timestamp": "2027-01-01T10:00:00.000", "vulnerabilities": [{"cve": record}]}
+    alone = replace(NVD, dataset_id="nvd-one", title="NVD, one record")
+    _load(corpus, sk.read_nvd(json.dumps(doc).encode()), spec=alone)
+    _show(corpus, spec=alone)
+    store.add(app, {"name": "Redis", "version": "7.2.4", "cpe": "cpe:2.3:a:redis:redis"}, by="ann")
+    (one,) = af.findings(app, corpus)["findings"]
+    assert (one["level"], one["every_version"], one["stated_versions"]) == (
+        "versions_not_stated",
+        False,
+        [],
+    )
+    assert one["only_with"] == ["Canonical Ubuntu Linux", "Debian Linux"]
+    assert one["fixed_in"] == []
+
+
+def test_a_catalogue_that_is_not_shown_says_nothing(app: Connection, corpus: Connection) -> None:
+    listed = store.add(
+        app, {"name": "nginx", "version": "1.24.0", "cpe": "cpe:2.3:a:f5:nginx"}, by="ann"
+    )
+    picked = store.add(app, {"name": "WinRAR", "version": "5.50"}, by="ann")
+    store.match(app, picked, WINRAR, by="ann")
+    assert len(af.findings(app, corpus)["findings"]) == 5
+    _show(corpus, "no", spec=NVD)
+    found = af.findings(app, corpus)
+    assert found["findings"] == [] and found["not_affected_by_version"] == 0
+    assert {a["id"]: a["not_watched"] for a in found["assets"]} == {
+        listed: af._NOT_LISTED,
+        picked: af._GONE,
+    }
+
+
+def test_the_big_company_comes_from_one_file_and_most_of_it_is_not_watched(
+    app: Connection, corpus: Connection
+) -> None:
+    rows = store.read_file(BIG.read_text(encoding="utf-8"))
+    assert len(rows) == 166
+    assert store.add_all(app, rows, by="ann")["added"] == 166
+    found = af.findings(app, corpus)
+    assert Counter(f["level"] for f in found["findings"]) == {
+        "affected_by_version": 11,
+        "check_by_hand": 4,
+    }
+    assert found["not_affected_by_version"] == 18
+    assert Counter(a["not_watched"] for a in found["assets"]) == {
+        None: 10,
+        af._NOT_LISTED: 6,
+        af._NO_IDENTIFIER: 150,
+    }
+    # The version came with the identifier: the file gave it in both places.
+    assert _held(found, "Apache ActiveMQ", "5.18.2") == {
+        "CVE-2026-34197": ["5.19.4"],
+        "CVE-2023-46604": ["5.18.3"],
+    }
+    assert _held(found, "Apache ActiveMQ", "6.2.3") == {}
+    assert _held(found, "Apache Log4j", "2.12.1") == {
+        "CVE-2021-44228": ["2.12.2"],
+        "CVE-2021-45046": ["2.12.2"],
+    }
+    assert sorted(_held(found, "Roundcube Webmail", "1.6.3")) == [
+        "CVE-2023-5631",
+        "CVE-2024-37383",
+        "CVE-2024-42009",
+        "CVE-2025-49113",
+        "CVE-2025-68461",
+    ]
+    assert _held(found, "7-Zip", "23.01") == {"CVE-2025-0411": ["24.09"]}
+    citrix = Counter(f["level"] for f in found["findings"] if f["asset"]["name"] == "Citrix ADC")
+    assert citrix == {"affected_by_version": 1, "check_by_hand": 4}
+
+
+@pytest.mark.parametrize(
+    "text, why",
+    [
+        ("", "the file is empty"),
+        ("{not json", "not JSON"),
+        ('{"bomFormat": "SPDX", "components": []}', "not a CycloneDX document"),
+        ("version,cpe\n1.0,x", "one of them is 'name'"),
+    ],
+)
+def test_a_file_that_is_not_an_inventory_is_refused_in_words(text: str, why: str) -> None:
+    with pytest.raises(store.Refused, match=why):
+        store.read_file(text)
+
+
+def test_an_asset_is_stored_as_given_or_refused(app: Connection) -> None:
+    with pytest.raises(store.Refused, match="has a name"):
+        store.add(app, {"name": "  "}, by="ann")
+    with pytest.raises(store.Refused, match="not a product identifier"):
+        store.add(app, {"name": "Gate", "cpe": "cpe:2.3:a:*:gate"}, by="ann")
+    with pytest.raises(store.Refused, match="not a product identifier"):
+        store.add(app, {"name": "Gate", "cpe": "Acme Gate 3"}, by="ann")
+    store.add(
+        app, {"name": " Acme   Gate ", "cpe": "cpe:2.3:a:acme:gate:3.1:*:*:*:*:*:*:*"}, by="ann"
+    )
+    (held,) = store.listed(app)
+    # The version is taken from the identifier when the asset gives none.
+    assert (held["name"], held["version"], held["created_by"]) == ("Acme Gate", "3.1", "ann")
+    assert store.product_identifier(held["cpe"]) == "cpe:2.3:a:acme:gate"
+    table = "name;version\nX;1"
+    assert store.read_file("name,version,note\n Acme Gate ,3.1,front door\n,,\n") == [
+        {"name": "Acme Gate", "version": "3.1", "cpe": "", "note": "front door"}
+    ]
+    with pytest.raises(store.Refused):
+        store.read_file(table)
+
+
+def test_the_routes_take_an_inventory_from_a_file_to_an_answered_finding(
+    url: str, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """Over HTTP, with typed answers: add from a file, see findings, pick an entry, answer, take
+    an asset out. The catalogue is committed for the route's own connection, and removed after."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from sqlalchemy import text
+
+    from podcast_scraper.assets import routes
+    from podcast_scraper.assets.tables import assets as assets_table
+
+    monkeypatch.setenv("PODCAST_DATABASE_CORPUS_RO_URL", url)
+    engine = create_engine(normalize_url(url))
+    web = FastAPI()
+    web.include_router(routes.router, prefix="/api")
+    client = TestClient(web)
+    try:
+        with engine.begin() as conn:
+            _load(conn, sk.read_nvd(CUT.read_bytes()), spec=NVD)
+            _show(conn, spec=NVD)
+        small = SMALL.read_text(encoding="utf-8")
+        seen = client.post("/api/assets/import", json={"text": small}).json()
+        assert seen == {"read": 12, "added": 12, "there_already": 0, "applied": False}
+        assert client.get("/api/assets").json() == {"assets": []}
+        done = client.post("/api/assets/import", json={"text": small, "apply": True}).json()
+        assert (done["added"], done["applied"]) == (12, True)
+        held = client.get("/api/assets").json()["assets"]
+        assert len(held) == 12 and {a["created_by"] for a in held} == {"operator"}
+        found = client.get("/api/assets/findings").json()
+        assert (len(found["findings"]), found["open"], found["not_affected_by_version"]) == (
+            25,
+            25,
+            5,
+        )
+        # A person picks the entry for the one asset that gave no identifier.
+        (unnamed,) = [
+            a for a in found["assets"] if a["name"] == "WinRAR" and a["version"] == "5.50"
+        ]
+        match = f"/api/assets/{unnamed['id']}/match"
+        assert client.put(match, json={"entity_id": "object:cpe:a:none:such"}).status_code == 400
+        assert client.put("/api/assets/not-a-number/match", json={}).status_code == 404
+        assert client.put(match, json={"entity_id": WINRAR}).json() == {"matched": True}
+        found = client.get("/api/assets/findings").json()
+        assert len(found["findings"]) == 29
+        # An answer, a refused one, and one for an asset that is not there.
+        one = found["findings"][0]
+        said = {"asset_id": one["asset"]["id"], "subject_id": one["subject"]["id"]}
+        status = "/api/assets/findings/status"
+        # Read, and not acceptable as given: 400. Not readable at all: 422.
+        assert client.put(status, json={**said, "status": "not_affected"}).status_code == 400
+        assert client.put(status, json={**said, "status": "whatever"}).status_code == 422
+        assert client.put(status, json={**said, "status": "fixed"}).json() == {"status": "fixed"}
+        assert (
+            client.put(status, json={**said, "asset_id": 0, "status": "fixed"}).status_code == 404
+        )
+        after = client.get("/api/assets/findings").json()
+        assert after["open"] == 28 and after["findings"][0]["status"]["status"] == "fixed"
+        added = client.post("/api/assets", json={"name": "Gate", "version": "1"}).json()["id"]
+        assert (
+            client.post("/api/assets", json={"name": "Gate", "cpe": "nonsense"}).status_code == 400
+        )
+        assert client.delete(f"/api/assets/{added}").status_code == 204
+        assert client.delete(f"/api/assets/{added}").status_code == 404
+        assert client.post("/api/assets/import", json={"text": "{broken"}).status_code == 400
+    finally:
+        with rw_engine().begin() as conn:
+            conn.execute(assets_table.delete())
+        with engine.begin() as conn:
+            for table in ("dataset_entities", "dataset_releases", "datasets", "entity_same"):
+                conn.execute(text(f"TRUNCATE corpus.{table} CASCADE"))  # nosec B608
+            conn.execute(text("DELETE FROM corpus.claims"))
+            conn.execute(text("DELETE FROM corpus.entities WHERE natural_id LIKE 'object:c%'"))
+        engine.dispose()

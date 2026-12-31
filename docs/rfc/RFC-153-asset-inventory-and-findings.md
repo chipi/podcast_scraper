@@ -1,6 +1,6 @@
 # RFC-153: The asset inventory and its findings
 
-- **Status**: Draft (for the operator's review; nothing of it is built)
+- **Status**: Draft. An MVP of phase A (software) is built, to prove the line end to end: see "The MVP" below
 - **Date**: 2026-12-31
 - **Authors**: Marko Dragoljevic
 - **Product**: [PRD-049](../prd/PRD-049-asset-inventory-and-findings.md)
@@ -13,6 +13,51 @@
 - **Design**: [Ontology design](../architecture/corpus/ontology-design.md), "From knowledge to action"
 
 The number is the next free one on this branch. It is confirmed, or changed, when the branch is rebased.
+
+## The MVP: what is built, and what it decided (2026-12-31)
+
+On the operator's word: not the real feature, a simplified version that proves everything end to end. It runs on
+real data in Studio: a file of twelve assets gives 25 findings, each with its path and sources; a person picks
+the entry for the asset that carries no identifier; answers are stored with who gave them.
+
+| This RFC | In the MVP |
+| --- | --- |
+| the NVD source, with identifiers and version ranges | built (`nvd-exploited`; 1,883 vulnerabilities, 3,807 products, 11,942 statements), and it keeps two things this RFC did not name: "no version stated" and "only together with" |
+| version comparison: plain dotted numbers, else "check by hand" | built as written |
+| five tables with history, imports, restore | **two tables**: assets (with the picked match on the row) and statuses. No history, no restore: an asset that is removed is gone, an answer that is replaced is gone |
+| a match by identifier is stored | **not stored**: it is worked out at every read, so it follows the catalogues. Only a person's pick is stored |
+| import with a preview | built: a table with a `name` column, or CycloneDX |
+| ten routes | **seven**: list, add, remove, import, match, findings, status. No edit, no VEX export, no history |
+| three screens | **one**: "My assets" in the Risks tab, inventory on the left, findings on the right |
+| planes: operator | the tables are in both planes, because the local Studio server runs as the player plane; the routes mount on the operator's serve only |
+
+**The six open questions, as the MVP answered them:**
+
+| # | Question | Decision | Why |
+| --- | --- | --- | --- |
+| 1 | Tenants | One inventory per installation, admins only | Nothing in the MVP needs more, and the design's question of tenants is still open |
+| 2 | Product names | Plain names made from the identifier's words ("Apache Activemq") | They are readable enough to pick from, and titles would cost thousands of requests |
+| 3 | PURL | Not used. A component without a CPE is "not watched: it has no identifier" | No catalogue we load is keyed by PURL. In the big example 150 of 166 components are not watched for this reason, which is the honest picture of an SBOM of packages |
+| 4 | Two records of one product | Left apart | Measured: of CISA's 785 products named by words, 236 (30%) have an NVD product of the same name that shares a vulnerability, and one name meets two NVD products. A rule would cover under a third, and an automatic join needs a labelled check first (ADR-187). Cost seen in the MVP: the picker and an event's page show both records; picking CISA's gives findings marked "versions not stated" |
+| 5 | Where in Studio | A part of the Risks tab | It sits beside the events it is held against |
+| 6 | ADR-191's four questions | Not answered here | They do not touch this feature. They are to be answered before the work goes to main |
+
+**What the MVP showed that the RFC did not say:**
+
+- An inventory of software packages (an SBOM) is almost wholly unwatched without a catalogue keyed by package
+  name. Question 3 is therefore the next source to look at, before places and accounts.
+- "Check by hand" is real: Citrix firmware versions (`13.0-47.24`) meet ranges written the same way. Five of the
+  small example's 25 findings are of this kind.
+- The first run in a browser on the real data caught a fault in the reader that no test on the cut had: a
+  Redis vulnerability shown as "affected by version" that is a fault of one system's package. The NVD writes a
+  version as `-` when it states none, which is not "every version" (`*`), and it names some products only
+  together with others (a package on certain systems, firmware on certain hardware). The reader had taken
+  4,947 of the 11,942 statements (41%) for "every version"; the NVD says that of 110. It states no version for
+  4,541, and 4,723 hold only together with something else. Both are now kept as said: a finding with no stated
+  version is "versions not stated", and a finding says "the source states this only together with: …".
+  Of the 1,883 vulnerabilities, 1,540 (82%) give a range or an exact version for every product they name.
+- The fixed version is named only where a range ends with an excluded version. A range that ends with an
+  included one, and an exact version, name none: the page then shows the range and the source's required action.
 
 ## Abstract
 
