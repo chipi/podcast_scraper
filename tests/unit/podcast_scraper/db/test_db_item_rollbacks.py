@@ -214,3 +214,87 @@ def test_the_sql_served_rules_equal_served_from_on_every_flag_combination(
         given = dict(zip(_FLAGS, bits))
         assert clause is (served_from(**given) == SERVED), given
         assert unrolled is (served_from(**{**given, "rolled_back": False}) == SERVED), given
+
+
+def _combinations() -> list[dict[str, bool]]:
+    return [dict(zip(_FLAGS, bits)) for bits in product((False, True), repeat=len(_FLAGS))]
+
+
+def test_the_stored_check_and_the_corpus_check_are_the_rule_served_from_states(
+    url: str,  # noqa: F811
+) -> None:
+    """The served rule is written in four places: ``SERVED_WHEN`` (``served_from`` and
+    ``served_clause`` read it), corpus_0050's CHECK, and ``check-corpus``'s ``served_vs_flags``.
+    On every flag combination, with ``served`` both 0 and 1, the CHECK as installed holds and
+    the check finds no offender exactly when ``served`` is what ``served_from`` gives."""
+    from podcast_scraper.db.corpus_checks import CHECKS
+
+    served_vs_flags = next(c for c in CHECKS if c.name == "served_vs_flags")
+    rows = [
+        {**flags, "served": served, "id": f"rb-rule-{n}-{served}"}
+        for n, flags in enumerate(_combinations())
+        for served in (0, 1)
+    ]
+    want = {r["id"] for r in rows if r["served"] != served_from(**_without(r))}
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as c:
+            try:
+                check = _served_check(c)
+                assert check.startswith("CHECK (") and check.endswith(")")
+                held = c.execute(
+                    text(
+                        f"SELECT v.id FROM (VALUES {_values(rows)}) "
+                        f"AS v(id, unusable, withheld, text_kept, rolled_back, served) "
+                        f"WHERE NOT {check[len('CHECK '):]}"  # nosec B608: the installed CHECK
+                    )
+                ).scalars()
+                assert set(held) == want
+                # The check reads the stored rows, which the CHECK keeps from disagreeing: dropped
+                # in this transaction, rolled back after.
+                c.execute(
+                    text(
+                        "ALTER TABLE corpus.content_items "
+                        "DROP CONSTRAINT content_items_served_check"
+                    )
+                )
+                c.execute(
+                    text(
+                        "INSERT INTO corpus.sources (natural_id, content_type, title) "
+                        "VALUES (:s, 'podcast_episode', 'S')"
+                    ),
+                    {"s": _SOURCE},
+                )
+                for r in rows:
+                    c.execute(
+                        text(
+                            "INSERT INTO corpus.content_items (natural_id, slug, source_id, "
+                            "external_item_id, content_type, title, unusable, withheld, "
+                            "text_kept, rolled_back, served) "
+                            "SELECT :id, :id, source_id, :id, 'podcast_episode', 'T', :unusable, "
+                            ":withheld, :text_kept, :rolled_back, :served "
+                            "FROM corpus.sources WHERE natural_id = :s"
+                        ),
+                        {**r, "s": _SOURCE},
+                    )
+                found = c.execute(text(served_vs_flags.sql)).scalars()
+                assert {i for i in found if str(i).startswith("rb-rule-")} == want
+            finally:
+                c.rollback()
+    finally:
+        engine.dispose()
+
+
+def _without(row: dict) -> dict[str, bool]:
+    return {f: row[f] for f in _FLAGS}
+
+
+def _values(rows: list[dict]) -> str:
+    def b(v: bool) -> str:
+        return "true" if v else "false"
+
+    return ", ".join(
+        f"('{r['id']}', {b(r['unusable'])}, {b(r['withheld'])}, {b(r['text_kept'])}, "
+        f"{b(r['rolled_back'])}, {r['served']})"
+        for r in rows
+    )
