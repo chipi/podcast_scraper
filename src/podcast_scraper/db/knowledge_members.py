@@ -15,10 +15,10 @@ from podcast_scraper.db.schema import (
     dataset_releases,
     datasets,
     entities,
-    link_releases,
-    links,
-    reference_identifiers,
-    reference_things,
+    assertions,
+    claims,
+    dataset_identifiers,
+    dataset_entities,
 )
 from podcast_scraper.knowledge_types import registry
 
@@ -29,7 +29,7 @@ SOME = 12
 def members(conn: Connection) -> list[kj.Member]:
     """Each thing that a shown dataset states now, once, with every dataset that states it, its
     names and its public numbers."""
-    t, d, e, n = reference_things, datasets, entities, reference_identifiers
+    t, d, e, n = dataset_entities, datasets, entities, dataset_identifiers
     rows = conn.execute(
         select(
             e.c.natural_id,
@@ -87,12 +87,12 @@ def parts(conn: Connection) -> list[tuple[str, str]]:
     types = sorted(n for n, t in registry().links.items() if t.part)
     if not types:
         return []
-    k, s, d = links, link_releases, datasets
+    k, s, d = claims, assertions, datasets
     a, b = entities.alias("part"), entities.alias("whole")
     rows = conn.execute(
         select(a.c.natural_id, b.c.natural_id)
         .select_from(
-            s.join(k, k.c.link_id == s.c.link_id)
+            s.join(k, k.c.claim_id == s.c.claim_id)
             .join(d, d.c.dataset_pk == s.c.dataset_pk)
             .join(a, a.c.entity_id == k.c.from_id)
             .join(b, b.c.entity_id == k.c.to_id)

@@ -27,9 +27,9 @@ from podcast_scraper.db.knowledge import _shown, _statements
 from podcast_scraper.db.schema import (
     datasets,
     entities,
-    link_releases,
-    links,
-    reference_things,
+    assertions,
+    claims,
+    dataset_entities,
 )
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.knowledge_types import registry
@@ -105,7 +105,7 @@ def _current(
 ) -> list[Any]:
     """The relationships of these types that shown datasets state now; with ``from_ids`` or
     ``to_ids``, only those that leave or reach one of them."""
-    k, s, d = links, link_releases, datasets
+    k, s, d = claims, assertions, datasets
     where = [k.c.type.in_(list(types)), s.c.until_ordinal.is_(None), _shown(d)]
     for column, ids in ((k.c.from_id, from_ids), (k.c.to_id, to_ids)):
         if ids is not None:
@@ -117,17 +117,17 @@ def _current(
         conn.execute(
             select(k.c.from_id, k.c.type, k.c.to_id, s.c.props)
             .select_from(
-                s.join(k, k.c.link_id == s.c.link_id).join(d, d.c.dataset_pk == s.c.dataset_pk)
+                s.join(k, k.c.claim_id == s.c.claim_id).join(d, d.c.dataset_pk == s.c.dataset_pk)
             )
             .where(*where)
-            .order_by(k.c.link_id, s.c.dataset_pk)
+            .order_by(k.c.claim_id, s.c.dataset_pk)
         )
     )
 
 
 def _labels(conn: Connection, ids: Iterable[int]) -> dict[int, Any]:
     """Each entity as the first shown dataset states it now."""
-    t, d, e = reference_things, datasets, entities
+    t, d, e = dataset_entities, datasets, entities
     rows = conn.execute(
         select(t.c.entity_id, e.c.natural_id, t.c.label, t.c.kind, t.c.props)
         .select_from(

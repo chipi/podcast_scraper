@@ -18,10 +18,10 @@ from podcast_scraper.db.knowledge import name_key
 from podcast_scraper.db.schema import (
     dataset_releases,
     datasets,
-    link_releases,
-    links,
-    reference_identifiers,
-    reference_things,
+    assertions,
+    claims,
+    dataset_identifiers,
+    dataset_entities,
 )
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.knowledge_types import registry
@@ -35,7 +35,7 @@ class NotLoaded(ValueError):
 
 def assess(conn: Connection, provider: str, dataset_id: str) -> dict[str, Any]:
     """The numbers of one dataset's current release."""
-    d, r, t, s, k = datasets, dataset_releases, reference_things, link_releases, links
+    d, r, t, s, k = datasets, dataset_releases, dataset_entities, assertions, claims
     row = conn.execute(
         select(d.c.dataset_pk, d.c.title, d.c.show, r)
         .join(r, and_(r.c.dataset_pk == d.c.dataset_pk, r.c.state == "current"))
@@ -51,7 +51,7 @@ def assess(conn: Connection, provider: str, dataset_id: str) -> dict[str, Any]:
     ).all()
     stated = conn.execute(
         select(k.c.type, k.c.from_id, k.c.to_id)
-        .join(s, s.c.link_id == k.c.link_id)
+        .join(s, s.c.claim_id == k.c.claim_id)
         .where(s.c.dataset_pk == pk, s.c.until_ordinal.is_(None))
     ).all()
     linked = {i for x in stated for i in (x.from_id, x.to_id)}
@@ -104,7 +104,7 @@ def _twice(things: Any) -> list[Any]:
 def _shared(conn: Connection, pk: int, things: Any) -> dict[str, Any]:
     """What other datasets hold too: the same thing, the same public number, the same name. A name
     is a hint and joins nothing."""
-    t, a, b = reference_things, reference_identifiers.alias("a"), reference_identifiers.alias("b")
+    t, a, b = dataset_entities, dataset_identifiers.alias("a"), dataset_identifiers.alias("b")
     mine = {int(x.entity_id) for x in things}
     others = conn.execute(
         select(t.c.entity_id, t.c.kind, t.c.label).where(

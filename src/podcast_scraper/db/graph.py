@@ -104,7 +104,7 @@ from podcast_scraper.db.schema import (
     item_entities,
     person_roles,
     projection_builds,
-    reference_things,
+    dataset_entities,
     sources,
 )
 from podcast_scraper.db.viewer import Viewer
@@ -202,7 +202,7 @@ def of_no_dataset(entity_id: Any) -> ColumnElement[bool]:
     """No dataset states, or ever stated, the entity ``entity_id``. One that does is read through
     ``db.knowledge``, which asks the dataset's rule on what may be shown: an item that names it by
     the dataset's id does not get past that rule."""
-    rt = fk_free(reference_things).alias()
+    rt = fk_free(dataset_entities).alias()
     return ~exists().where(rt.c.entity_id == entity_id)
 
 

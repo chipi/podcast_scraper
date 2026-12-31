@@ -74,7 +74,7 @@ def engine(url: str) -> Iterator[Engine]:  # noqa: F811
     made = create_engine(normalize_url(url))
     yield made
     with made.begin() as conn:
-        for table in ("reference_things", "dataset_releases", "datasets", "dataset_show_changes"):
+        for table in ("dataset_entities", "dataset_releases", "datasets", "dataset_show_changes"):
             conn.exec_driver_sql(f"TRUNCATE corpus.{table} CASCADE")
     made.dispose()
     _empty_corpus(url)

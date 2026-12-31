@@ -69,7 +69,7 @@ def _points_at_a_datasets_thing() -> str:
     """Each row outside the reference tables that holds an entity a dataset states, by a foreign key
     or by one of the columns that hold entities without one: ``<entity> <table>.<column>``. It does
     not look inside JSON (an enrichment's output, a cluster's detail)."""
-    own = {"reference_things", "reference_identifiers", "links"}
+    own = {"dataset_entities", "dataset_identifiers", "claims"}
     held = sorted(
         (table.name, fk.parent.name)
         for table in corpus_metadata.sorted_tables
@@ -96,7 +96,7 @@ def _points_at_a_datasets_thing() -> str:
     ]
     return (  # Only names of the schema go into the text.
         "WITH stated AS MATERIALIZED (SELECT DISTINCT e.entity_id, e.natural_id "  # nosec B608
-        "FROM corpus.reference_things t JOIN corpus.entities e ON e.entity_id = t.entity_id) "
+        "FROM corpus.dataset_entities t JOIN corpus.entities e ON e.entity_id = t.entity_id) "
         + " UNION ".join(parts)
     )
 
@@ -710,11 +710,11 @@ CHECKS: tuple[Check, ...] = (
         "(knowledge_types): the writers refuse any other, and the rows only check the form",
         """
         SELECT DISTINCT 'kind ' || t.kind AS id
-        FROM corpus.reference_things t
+        FROM corpus.dataset_entities t
         WHERE t.until_ordinal IS NULL AND NOT (t.kind = ANY(CAST(:kinds AS text[])))
         UNION
         SELECT DISTINCT 'link ' || l.type
-        FROM corpus.links l
+        FROM corpus.claims l
         WHERE NOT (l.type = ANY(CAST(:links AS text[])))
         """,
         params=lambda: _declared_types(),
@@ -727,7 +727,7 @@ CHECKS: tuple[Check, ...] = (
         SELECT e.natural_id || ' ' || string_agg(
             DISTINCT t.kind || ' (' || d.provider || '/' || d.dataset_id || ')', ', '
         ) AS id
-        FROM corpus.reference_things t
+        FROM corpus.dataset_entities t
         JOIN corpus.datasets d ON d.dataset_pk = t.dataset_pk
         JOIN corpus.entities e ON e.entity_id = t.entity_id
         WHERE t.until_ordinal IS NULL

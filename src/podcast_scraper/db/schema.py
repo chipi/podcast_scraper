@@ -2382,8 +2382,8 @@ def _of_releases(table: str) -> tuple[Any, ...]:
 
 
 # What a dataset says of a thing. ``retired``: the publisher keeps it and says not to use it.
-reference_things = Table(
-    "reference_things",
+dataset_entities = Table(
+    "dataset_entities",
     corpus_metadata,
     Column("dataset_pk", BigInteger, nullable=False),
     Column("external_key", Text, nullable=False),
@@ -2395,34 +2395,34 @@ reference_things = Table(
     Column("retired", Boolean, nullable=False, server_default=false()),
     Column("props", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     PrimaryKeyConstraint(
-        "dataset_pk", "external_key", "first_ordinal", name="reference_things_pkey"
+        "dataset_pk", "external_key", "first_ordinal", name="dataset_entities_pkey"
     ),
-    *_of_releases("reference_things"),
+    *_of_releases("dataset_entities"),
     ForeignKeyConstraint(
         ["entity_id"],
         ["entities.entity_id"],
-        name="reference_things_entity_fkey",
+        name="dataset_entities_entity_fkey",
         ondelete="RESTRICT",
     ),
-    CheckConstraint(f"kind ~ '{_TYPE_NAME}'", name="reference_things_kind_check"),
+    CheckConstraint(f"kind ~ '{_TYPE_NAME}'", name="dataset_entities_kind_check"),
     CheckConstraint(
-        "octet_length(external_key) BETWEEN 1 AND 1024", name="reference_things_key_check"
+        "octet_length(external_key) BETWEEN 1 AND 1024", name="dataset_entities_key_check"
     ),
     Index(
-        "reference_things_current_idx",
+        "dataset_entities_current_idx",
         "dataset_pk",
         "external_key",
         unique=True,
         postgresql_where=text("until_ordinal IS NULL"),
     ),
-    Index("reference_things_entity_idx", "entity_id"),
+    Index("dataset_entities_entity_idx", "entity_id"),
     postgresql_with=_EDGE_STORAGE,
 )
 
 # The public numbers a dataset gives a thing (a technique's, a weakness's). Not in
 # ``entity_identifiers``: the identity build reads every row there that no build wrote.
-reference_identifiers = Table(
-    "reference_identifiers",
+dataset_identifiers = Table(
+    "dataset_identifiers",
     corpus_metadata,
     Column("dataset_pk", BigInteger, nullable=False),
     Column("scheme", Text, nullable=False),
@@ -2431,84 +2431,82 @@ reference_identifiers = Table(
     Column("until_ordinal", Integer, nullable=True),
     Column("entity_id", BigInteger, nullable=False),
     PrimaryKeyConstraint(
-        "dataset_pk", "scheme", "value", "first_ordinal", name="reference_identifiers_pkey"
+        "dataset_pk", "scheme", "value", "first_ordinal", name="dataset_identifiers_pkey"
     ),
-    *_of_releases("reference_identifiers"),
+    *_of_releases("dataset_identifiers"),
     ForeignKeyConstraint(
         ["entity_id"],
         ["entities.entity_id"],
-        name="reference_identifiers_entity_fkey",
+        name="dataset_identifiers_entity_fkey",
         ondelete="RESTRICT",
     ),
     CheckConstraint(
         "octet_length(scheme) BETWEEN 1 AND 128 AND octet_length(value) BETWEEN 1 AND 1024",
-        name="reference_identifiers_bytes_check",
+        name="dataset_identifiers_bytes_check",
     ),
     Index(
-        "reference_identifiers_current_idx",
+        "dataset_identifiers_current_idx",
         "scheme",
         "value",
         "dataset_pk",
         unique=True,
         postgresql_where=text("until_ordinal IS NULL"),
     ),
-    Index("reference_identifiers_entity_idx", "entity_id"),
+    Index("dataset_identifiers_entity_idx", "entity_id"),
     postgresql_with=_EDGE_STORAGE,
 )
 
 # One row per link between two things, whoever states it. Its statements say where it comes from.
-links = Table(
-    "links",
+claims = Table(
+    "claims",
     corpus_metadata,
-    _surrogate("link_id"),
+    _surrogate("claim_id"),
     Column("from_id", BigInteger, nullable=False),
     Column("type", Text, nullable=False),
     Column("to_id", BigInteger, nullable=False),
-    UniqueConstraint("from_id", "type", "to_id", name="links_from_type_to_key"),
+    UniqueConstraint("from_id", "type", "to_id", name="claims_from_type_to_key"),
     ForeignKeyConstraint(
-        ["from_id"], ["entities.entity_id"], name="links_from_fkey", ondelete="RESTRICT"
+        ["from_id"], ["entities.entity_id"], name="claims_from_fkey", ondelete="RESTRICT"
     ),
     ForeignKeyConstraint(
-        ["to_id"], ["entities.entity_id"], name="links_to_fkey", ondelete="RESTRICT"
+        ["to_id"], ["entities.entity_id"], name="claims_to_fkey", ondelete="RESTRICT"
     ),
-    CheckConstraint("from_id <> to_id", name="links_distinct_check"),
-    CheckConstraint(f"type ~ '{_TYPE_NAME}'", name="links_type_check"),
-    Index("links_to_type_idx", "to_id", "type"),
+    CheckConstraint("from_id <> to_id", name="claims_distinct_check"),
+    CheckConstraint(f"type ~ '{_TYPE_NAME}'", name="claims_type_check"),
+    Index("claims_to_type_idx", "to_id", "type"),
     postgresql_with=_EDGE_STORAGE,
 )
 
 # A dataset's statement of a link. ``valid_from`` and ``valid_until`` are when it was true in the
 # world, set only when the dataset says so; the releases are when the dataset said it.
-link_releases = Table(
-    "link_releases",
+assertions = Table(
+    "assertions",
     corpus_metadata,
     Column("dataset_pk", BigInteger, nullable=False),
     Column("external_key", Text, nullable=False),
     Column("first_ordinal", Integer, nullable=False),
     Column("until_ordinal", Integer, nullable=True),
-    Column("link_id", BigInteger, nullable=False),
+    Column("claim_id", BigInteger, nullable=False),
     Column("valid_from", Date, nullable=True),
     Column("valid_until", Date, nullable=True),
     Column("props", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
-    PrimaryKeyConstraint("dataset_pk", "external_key", "first_ordinal", name="link_releases_pkey"),
-    *_of_releases("link_releases"),
+    PrimaryKeyConstraint("dataset_pk", "external_key", "first_ordinal", name="assertions_pkey"),
+    *_of_releases("assertions"),
     ForeignKeyConstraint(
-        ["link_id"], ["links.link_id"], name="link_releases_link_fkey", ondelete="RESTRICT"
+        ["claim_id"], ["claims.claim_id"], name="assertions_claim_fkey", ondelete="RESTRICT"
     ),
     CheckConstraint(
         "valid_from IS NULL OR valid_until IS NULL OR valid_from <= valid_until",
-        name="link_releases_valid_check",
+        name="assertions_valid_check",
     ),
-    CheckConstraint(
-        "octet_length(external_key) BETWEEN 1 AND 4096", name="link_releases_key_check"
-    ),
+    CheckConstraint("octet_length(external_key) BETWEEN 1 AND 4096", name="assertions_key_check"),
     Index(
-        "link_releases_current_idx",
+        "assertions_current_idx",
         "dataset_pk",
         "external_key",
         unique=True,
         postgresql_where=text("until_ordinal IS NULL"),
     ),
-    Index("link_releases_link_idx", "link_id"),
+    Index("assertions_claim_idx", "claim_id"),
     postgresql_with=_EDGE_STORAGE,
 )

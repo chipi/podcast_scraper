@@ -16,10 +16,10 @@ depends_on = None
 _NAME = "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$"
 _SHOW = "'yes', 'conditional', 'no', 'to_verify'"
 _TABLES = (
-    "link_releases",
-    "links",
-    "reference_identifiers",
-    "reference_things",
+    "assertions",
+    "claims",
+    "dataset_identifiers",
+    "dataset_entities",
     "dataset_releases",
     "dataset_show_changes",
     "datasets",
@@ -59,11 +59,11 @@ def upgrade() -> None:
 
     ``datasets`` is one row per data product, with what a read may show of it; ``dataset_releases``
     one row per state loaded; ``dataset_show_changes`` the log of who set the display fields: one
-    trigger writes it, another refuses any other write. ``reference_things``,
-    ``reference_identifiers`` and ``link_releases`` are a dataset's statements, each from the
+    trigger writes it, another refuses any other write. ``dataset_entities``,
+    ``dataset_identifiers`` and ``assertions`` are a dataset's statements, each from the
     release that first made it (``first_ordinal``) to the first that no longer does
     (``until_ordinal``, NULL while current).
-    ``links`` holds one row per link, whoever states it.
+    ``claims`` holds one row per link, whoever states it.
 
     ``entities.kind`` is the registered kind of a thing, NULL for every row of today. Its CHECK is
     on the form of the name: the names come from installed modules, which differ between
@@ -188,7 +188,7 @@ def upgrade() -> None:
         postgresql_where=sa.text("state = 'current'"),
     )
     op.create_table(
-        "reference_things",
+        "dataset_entities",
         sa.Column("dataset_pk", sa.BigInteger(), nullable=False),
         sa.Column("external_key", sa.Text(), nullable=False),
         sa.Column("first_ordinal", sa.Integer(), nullable=False),
@@ -199,32 +199,32 @@ def upgrade() -> None:
         sa.Column("retired", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("props", JSONB(), nullable=False, server_default=sa.text("'{}'::jsonb")),
         sa.PrimaryKeyConstraint(
-            "dataset_pk", "external_key", "first_ordinal", name="reference_things_pkey"
+            "dataset_pk", "external_key", "first_ordinal", name="dataset_entities_pkey"
         ),
-        *_ranged("reference_things", schema),
+        *_ranged("dataset_entities", schema),
         sa.ForeignKeyConstraint(
             ["entity_id"],
             [f"{schema}.entities.entity_id"],
-            name="reference_things_entity_fkey",
+            name="dataset_entities_entity_fkey",
             ondelete="RESTRICT",
         ),
-        sa.CheckConstraint(f"kind ~ '{_NAME}'", name="reference_things_kind_check"),
+        sa.CheckConstraint(f"kind ~ '{_NAME}'", name="dataset_entities_kind_check"),
         sa.CheckConstraint(
-            "octet_length(external_key) BETWEEN 1 AND 1024", name="reference_things_key_check"
+            "octet_length(external_key) BETWEEN 1 AND 1024", name="dataset_entities_key_check"
         ),
         schema=schema,
     )
     op.create_index(
-        "reference_things_current_idx",
-        "reference_things",
+        "dataset_entities_current_idx",
+        "dataset_entities",
         ["dataset_pk", "external_key"],
         unique=True,
         schema=schema,
         postgresql_where=sa.text("until_ordinal IS NULL"),
     )
-    op.create_index("reference_things_entity_idx", "reference_things", ["entity_id"], schema=schema)
+    op.create_index("dataset_entities_entity_idx", "dataset_entities", ["entity_id"], schema=schema)
     op.create_table(
-        "reference_identifiers",
+        "dataset_identifiers",
         sa.Column("dataset_pk", sa.BigInteger(), nullable=False),
         sa.Column("scheme", sa.Text(), nullable=False),
         sa.Column("value", sa.Text(), nullable=False),
@@ -232,100 +232,100 @@ def upgrade() -> None:
         sa.Column("until_ordinal", sa.Integer(), nullable=True),
         sa.Column("entity_id", sa.BigInteger(), nullable=False),
         sa.PrimaryKeyConstraint(
-            "dataset_pk", "scheme", "value", "first_ordinal", name="reference_identifiers_pkey"
+            "dataset_pk", "scheme", "value", "first_ordinal", name="dataset_identifiers_pkey"
         ),
-        *_ranged("reference_identifiers", schema),
+        *_ranged("dataset_identifiers", schema),
         sa.ForeignKeyConstraint(
             ["entity_id"],
             [f"{schema}.entities.entity_id"],
-            name="reference_identifiers_entity_fkey",
+            name="dataset_identifiers_entity_fkey",
             ondelete="RESTRICT",
         ),
         sa.CheckConstraint(
             "octet_length(scheme) BETWEEN 1 AND 128 AND octet_length(value) BETWEEN 1 AND 1024",
-            name="reference_identifiers_bytes_check",
+            name="dataset_identifiers_bytes_check",
         ),
         schema=schema,
     )
     op.create_index(
-        "reference_identifiers_current_idx",
-        "reference_identifiers",
+        "dataset_identifiers_current_idx",
+        "dataset_identifiers",
         ["scheme", "value", "dataset_pk"],
         unique=True,
         schema=schema,
         postgresql_where=sa.text("until_ordinal IS NULL"),
     )
     op.create_index(
-        "reference_identifiers_entity_idx", "reference_identifiers", ["entity_id"], schema=schema
+        "dataset_identifiers_entity_idx", "dataset_identifiers", ["entity_id"], schema=schema
     )
     op.create_table(
-        "links",
-        sa.Column("link_id", sa.BigInteger(), sa.Identity(), primary_key=True),
+        "claims",
+        sa.Column("claim_id", sa.BigInteger(), sa.Identity(), primary_key=True),
         sa.Column("from_id", sa.BigInteger(), nullable=False),
         sa.Column("type", sa.Text(), nullable=False),
         sa.Column("to_id", sa.BigInteger(), nullable=False),
-        sa.UniqueConstraint("from_id", "type", "to_id", name="links_from_type_to_key"),
+        sa.UniqueConstraint("from_id", "type", "to_id", name="claims_from_type_to_key"),
         sa.ForeignKeyConstraint(
             ["from_id"],
             [f"{schema}.entities.entity_id"],
-            name="links_from_fkey",
+            name="claims_from_fkey",
             ondelete="RESTRICT",
         ),
         sa.ForeignKeyConstraint(
             ["to_id"],
             [f"{schema}.entities.entity_id"],
-            name="links_to_fkey",
+            name="claims_to_fkey",
             ondelete="RESTRICT",
         ),
-        sa.CheckConstraint("from_id <> to_id", name="links_distinct_check"),
-        sa.CheckConstraint(f"type ~ '{_NAME}'", name="links_type_check"),
+        sa.CheckConstraint("from_id <> to_id", name="claims_distinct_check"),
+        sa.CheckConstraint(f"type ~ '{_NAME}'", name="claims_type_check"),
         schema=schema,
     )
-    op.create_index("links_to_type_idx", "links", ["to_id", "type"], schema=schema)
+    op.create_index("claims_to_type_idx", "claims", ["to_id", "type"], schema=schema)
     op.create_table(
-        "link_releases",
+        "assertions",
         sa.Column("dataset_pk", sa.BigInteger(), nullable=False),
         sa.Column("external_key", sa.Text(), nullable=False),
         sa.Column("first_ordinal", sa.Integer(), nullable=False),
         sa.Column("until_ordinal", sa.Integer(), nullable=True),
-        sa.Column("link_id", sa.BigInteger(), nullable=False),
+        sa.Column("claim_id", sa.BigInteger(), nullable=False),
         sa.Column("valid_from", sa.Date(), nullable=True),
         sa.Column("valid_until", sa.Date(), nullable=True),
         sa.Column("props", JSONB(), nullable=False, server_default=sa.text("'{}'::jsonb")),
         sa.PrimaryKeyConstraint(
-            "dataset_pk", "external_key", "first_ordinal", name="link_releases_pkey"
+            "dataset_pk", "external_key", "first_ordinal", name="assertions_pkey"
         ),
-        *_ranged("link_releases", schema),
+        *_ranged("assertions", schema),
         sa.ForeignKeyConstraint(
-            ["link_id"],
-            [f"{schema}.links.link_id"],
-            name="link_releases_link_fkey",
+            ["claim_id"],
+            [f"{schema}.claims.claim_id"],
+            name="assertions_claim_fkey",
             ondelete="RESTRICT",
         ),
         sa.CheckConstraint(
             "valid_from IS NULL OR valid_until IS NULL OR valid_from <= valid_until",
-            name="link_releases_valid_check",
+            name="assertions_valid_check",
         ),
         sa.CheckConstraint(
-            "octet_length(external_key) BETWEEN 1 AND 4096", name="link_releases_key_check"
+            "octet_length(external_key) BETWEEN 1 AND 4096", name="assertions_key_check"
         ),
         schema=schema,
     )
     op.create_index(
-        "link_releases_current_idx",
-        "link_releases",
+        "assertions_current_idx",
+        "assertions",
         ["dataset_pk", "external_key"],
         unique=True,
         schema=schema,
         postgresql_where=sa.text("until_ordinal IS NULL"),
     )
-    op.create_index("link_releases_link_idx", "link_releases", ["link_id"], schema=schema)
-    for table in ("reference_things", "reference_identifiers", "link_releases"):
+    op.create_index("assertions_claim_idx", "assertions", ["claim_id"], schema=schema)
+    for table in ("dataset_entities", "dataset_identifiers", "assertions"):
         for end in ("first", "until"):
             op.create_index(
                 f"{table}_{end}_idx", table, ["dataset_pk", f"{end}_ordinal"], schema=schema
             )
-    for table in ("reference_things", "reference_identifiers", "links", "link_releases"):
+    for table in ("dataset_entities", "dataset_identifiers", "claims", "assertions"):
         op.execute(f"ALTER TABLE {schema}.{table} SET {_STORAGE}")
     op.add_column("entities", sa.Column("kind", sa.Text(), nullable=True), schema=schema)
     op.create_check_constraint(
@@ -377,13 +377,13 @@ def upgrade() -> None:
 def downgrade() -> None:
     """Refuse while any dataset is stored: its releases are the only record of what was known when.
     With none, the foreign keys leave the other tables empty but the log, which goes with them, and
-    ``links``, which is checked. It looks at what is there first, so one that stopped half way can
+    ``claims``, which is checked. It looks at what is there first, so one that stopped half way can
     be run again. For development and rehearsal: production never runs a downgrade (ADR-169)."""
     schema = context.config.attributes["plane"]
     bind = op.get_bind()
     inspector = sa.inspect(bind)
     present = set(inspector.get_table_names(schema=schema))
-    for name in sorted({"datasets", "links"} & present):
+    for name in sorted({"datasets", "claims"} & present):
         stored = sa.table(name, schema=schema)
         rows = bind.execute(sa.select(sa.func.count()).select_from(stored)).scalar_one()
         if rows:

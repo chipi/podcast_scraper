@@ -48,10 +48,10 @@ from podcast_scraper.db.schema import (
     insight_mentions,
     item_entities,
     item_nodes,
-    link_releases,
-    links,
-    reference_identifiers,
-    reference_things,
+    assertions,
+    claims,
+    dataset_identifiers,
+    dataset_entities,
 )
 from podcast_scraper.knowledge_data import DatasetSpec, Release
 from podcast_scraper.knowledge_types import REFERENCE, Registry
@@ -73,7 +73,7 @@ SHOW_WAIT = "30s"
 _LOCK_NOT_AVAILABLE = "55P03"
 #: What a load and an undo change much of. Every reader of an entity asks these tables: planned on
 #: what they held before, some are sixty times slower until autovacuum comes by.
-_ANALYZED = ("entities", "reference_things", "reference_identifiers", "links", "link_releases")
+_ANALYZED = ("entities", "dataset_entities", "dataset_identifiers", "claims", "assertions")
 
 T = TypeVar("T")
 
@@ -177,7 +177,7 @@ def _other_ends(conn: Connection, release: Release) -> dict[str, tuple[int, str]
     wanted = {e for k in release.links for e in (k.from_key, k.to_key) if _elsewhere(e)}
     if not wanted:
         return {}
-    rt, ri = reference_things, reference_identifiers
+    rt, ri = dataset_entities, dataset_identifiers
     kinds = {
         int(r.entity_id): str(r.kind)
         for r in conn.execute(
@@ -410,7 +410,7 @@ def load_release(
     release, left_out = _joined(release, registry, others)
     skipped += left_out
 
-    rt, lr, ri = reference_things, link_releases, reference_identifiers
+    rt, lr, ri = dataset_entities, assertions, dataset_identifiers
     held_things = {
         r.external_key: (r.kind, r.label, r.retired, r.props)
         for r in conn.execute(
@@ -424,14 +424,14 @@ def load_release(
         for r in conn.execute(
             select(
                 lr.c.external_key,
-                links.c.type,
-                links.c.from_id.label("a"),
-                links.c.to_id.label("b"),
+                claims.c.type,
+                claims.c.from_id.label("a"),
+                claims.c.to_id.label("b"),
                 lr.c.valid_from,
                 lr.c.valid_until,
                 lr.c.props,
             )
-            .join(links, links.c.link_id == lr.c.link_id)
+            .join(claims, claims.c.claim_id == lr.c.claim_id)
             .where(lr.c.dataset_pk == pk, lr.c.until_ordinal.is_(None))
         )
     }
@@ -578,7 +578,7 @@ def load_release(
                 "dataset_pk": pk,
                 "external_key": key,
                 "first_ordinal": ordinal,
-                "link_id": link_ids[(id_of[k.from_key], k.type, id_of[k.to_key])],
+                "claim_id": link_ids[(id_of[k.from_key], k.type, id_of[k.to_key])],
                 "valid_from": k.valid_from,
                 "valid_until": k.valid_until,
                 "props": dict(k.props),
@@ -643,7 +643,7 @@ def _set_kinds(conn: Connection, entity_ids: Sequence[int]) -> None:
     """``entities.kind`` from the statements that hold now, NULL when none does. Datasets that give
     one thing two kinds are settled by the one loaded first, so the order of later loads does not
     decide it; the ``kinds_disagree`` check reports the thing."""
-    rt = reference_things
+    rt = dataset_entities
     said = (
         select(rt.c.kind)
         .where(rt.c.entity_id == entities.c.entity_id, rt.c.until_ordinal.is_(None))
@@ -666,9 +666,9 @@ def _entity_ids_of(conn: Connection, pk: int, keys: set[str]) -> set[int]:
         wanted = bindparam("ks", list(part), type_=ARRAY(Text))
         out.update(
             conn.execute(
-                select(reference_things.c.entity_id).where(
-                    reference_things.c.dataset_pk == pk,
-                    reference_things.c.external_key == func.any(wanted),
+                select(dataset_entities.c.entity_id).where(
+                    dataset_entities.c.dataset_pk == pk,
+                    dataset_entities.c.external_key == func.any(wanted),
                 )
             ).scalars()
         )
@@ -699,7 +699,7 @@ def _numbers(
     wanted, disputed = _claims(release, id_of)
     if disputed:
         skipped["public number two things claim"] += disputed
-    ri = reference_identifiers
+    ri = dataset_identifiers
     for scheme, value in sorted(n for n, who in held.items() if wanted.get(n) != who):
         conn.execute(
             update(ri)
@@ -737,15 +737,15 @@ def _upsert_links(
     autovacuum is set for it."""
     out: dict[tuple[int, str, int], int] = {}
     for part in _chunks(ends):
-        statement = pg_insert(links).values(
+        statement = pg_insert(claims).values(
             [{"from_id": a, "type": t, "to_id": b} for a, t, b in part]
         )
         rows = conn.execute(
             statement.on_conflict_do_update(
-                constraint="links_from_type_to_key", set_={"type": statement.excluded.type}
-            ).returning(links.c.link_id, links.c.from_id, links.c.type, links.c.to_id)
+                constraint="claims_from_type_to_key", set_={"type": statement.excluded.type}
+            ).returning(claims.c.claim_id, claims.c.from_id, claims.c.type, claims.c.to_id)
         )
-        out.update({(r.from_id, r.type, r.to_id): int(r.link_id) for r in rows})
+        out.update({(r.from_id, r.type, r.to_id): int(r.claim_id) for r in rows})
     return out
 
 
@@ -772,15 +772,15 @@ def undo_release(conn: Connection, provider: str, dataset_id: str) -> int:
         rows = select(column).where(table.c.dataset_pk == pk, table.c.first_ordinal == ordinal)
         return sorted(set(conn.execute(rows).scalars()))
 
-    its_things = opened(reference_things, reference_things.c.entity_id)
-    its_links = opened(link_releases, link_releases.c.link_id)
+    its_things = opened(dataset_entities, dataset_entities.c.entity_id)
+    its_links = opened(assertions, assertions.c.claim_id)
     reopened = conn.execute(
-        select(reference_things.c.entity_id).where(
-            reference_things.c.dataset_pk == pk, reference_things.c.until_ordinal == ordinal
+        select(dataset_entities.c.entity_id).where(
+            dataset_entities.c.dataset_pk == pk, dataset_entities.c.until_ordinal == ordinal
         )
     ).scalars()
     touched = sorted({*its_things, *reopened})
-    for table in (link_releases, reference_identifiers, reference_things):
+    for table in (assertions, dataset_identifiers, dataset_entities):
         conn.execute(
             delete(table).where(table.c.dataset_pk == pk, table.c.first_ordinal == ordinal)
         )
@@ -800,7 +800,7 @@ def undo_release(conn: Connection, provider: str, dataset_id: str) -> int:
         .values(state="current")
     )
     for part in _chunks(its_links):
-        _delete_unreferenced(conn, links, links.c.link_id, part)
+        _delete_unreferenced(conn, claims, claims.c.claim_id, part)
     for part in _chunks(its_things):
         _delete_unreferenced(conn, entities, entities.c.entity_id, part)
         _give_back(conn, part)

@@ -19,10 +19,10 @@ from podcast_scraper.db.schema import (
     dataset_releases,
     datasets,
     entities,
-    link_releases,
-    links,
-    reference_identifiers,
-    reference_things,
+    assertions,
+    claims,
+    dataset_identifiers,
+    dataset_entities,
 )
 from podcast_scraper.knowledge_types import registry
 
@@ -49,7 +49,7 @@ def _shown(d: Any) -> ColumnElement[bool]:
 def dataset_list(conn: Connection) -> list[dict[str, Any]]:
     """Every dataset, shown or not, with its current release and its things by kind: the
     operator's inventory. It carries no thing of a dataset that is not shown."""
-    d, r, t = datasets, dataset_releases, reference_things
+    d, r, t = datasets, dataset_releases, dataset_entities
     kinds: dict[int, dict[str, int]] = {}
     for pk, kind, n in conn.execute(
         select(t.c.dataset_pk, t.c.kind, func.count())
@@ -157,7 +157,7 @@ def find(
 def numbered(conn: Connection, scheme: str, value: str) -> Optional[dict[str, Any]]:
     """The thing that a shown dataset states now under this public number, with the dataset's
     title, licence and credit line; None when there is none."""
-    t, d, e, n = reference_things, datasets, entities, reference_identifiers
+    t, d, e, n = dataset_entities, datasets, entities, dataset_identifiers
     row = conn.execute(
         select(e.c.natural_id, t.c.label, d.c.title, d.c.licence, d.c.licence_url, d.c.credit_text)
         .select_from(
@@ -189,7 +189,7 @@ def numbered(conn: Connection, scheme: str, value: str) -> Optional[dict[str, An
 
 
 def _found(matches: ColumnElement[bool], rank: Any, kind: Optional[str]) -> Select[Any]:
-    t, d, e = reference_things, datasets, entities
+    t, d, e = dataset_entities, datasets, entities
     statement = (
         select(e.c.natural_id, t.c.kind, t.c.label, t.c.retired, t.c.props, d.c.title)
         .select_from(
@@ -224,7 +224,7 @@ def _names_in(text: str) -> list[str]:
 
 
 def _by_name(text: str) -> tuple[ColumnElement[bool], Any]:
-    t, n = reference_things, reference_identifiers
+    t, n = dataset_entities, dataset_identifiers
     of = fk_free(datasets).alias("holder")
     numbered = t.c.entity_id.in_(
         select(n.c.entity_id)
@@ -256,7 +256,7 @@ def _by_name(text: str) -> tuple[ColumnElement[bool], Any]:
 
 def _by_words(text: str) -> tuple[ColumnElement[bool], Any]:
     """Each word somewhere in what is said of the thing."""
-    t = reference_things
+    t = dataset_entities
     said = func.lower(
         func.concat_ws(
             " ",
@@ -273,13 +273,13 @@ def _by_words(text: str) -> tuple[ColumnElement[bool], Any]:
 
 
 def _by_likeness(text: str) -> tuple[ColumnElement[bool], Any]:
-    likeness = func.similarity(func.lower(reference_things.c.label), text)
+    likeness = func.similarity(func.lower(dataset_entities.c.label), text)
     return likeness >= _ALIKE, -likeness
 
 
 def _statements(conn: Connection, entity_ids: list[int]) -> dict[int, dict[str, Any]]:
     """Each thing as a graph node: what every shown dataset says of it, the first loaded first."""
-    t, d, r, e = reference_things, datasets, dataset_releases, entities
+    t, d, r, e = dataset_entities, datasets, dataset_releases, entities
     rows = conn.execute(
         select(
             t.c.entity_id,
@@ -342,8 +342,8 @@ def _source(row: Any) -> dict[str, Any]:
 def facts(conn: Connection, *, q: str = "", limit: int = 50, offset: int = 0) -> dict[str, Any]:
     """The links of shown datasets that carry the words they rest on (``proof`` in their
     attributes), by the name of their first thing, and the number there are."""
-    k, s, d = links, link_releases, datasets
-    a, b = reference_things.alias("a"), reference_things.alias("b")
+    k, s, d = claims, assertions, datasets
+    a, b = dataset_entities.alias("a"), dataset_entities.alias("b")
 
     def named(t: Any, end: Any) -> ColumnElement[bool]:
         return and_(
@@ -352,7 +352,7 @@ def facts(conn: Connection, *, q: str = "", limit: int = 50, offset: int = 0) ->
 
     joined = (
         s.join(d, d.c.dataset_pk == s.c.dataset_pk)
-        .join(k, k.c.link_id == s.c.link_id)
+        .join(k, k.c.claim_id == s.c.claim_id)
         .join(a, named(a, k.c.from_id))
         .join(b, named(b, k.c.to_id))
     )
@@ -366,7 +366,7 @@ def facts(conn: Connection, *, q: str = "", limit: int = 50, offset: int = 0) ->
     total = conn.execute(select(func.count()).select_from(joined).where(*where)).scalar_one()
     rows = conn.execute(
         select(
-            k.c.link_id,
+            k.c.claim_id,
             k.c.type,
             s.c.props,
             d.c.title,
@@ -382,7 +382,7 @@ def facts(conn: Connection, *, q: str = "", limit: int = 50, offset: int = 0) ->
         )
         .select_from(joined)
         .where(*where)
-        .order_by(a.c.label, b.c.label, k.c.link_id, s.c.dataset_pk)
+        .order_by(a.c.label, b.c.label, k.c.claim_id, s.c.dataset_pk)
         .limit(min(max(limit, 1), MAX_PER_GROUP))
         .offset(max(offset, 0))
     ).all()
@@ -398,7 +398,7 @@ def facts(conn: Connection, *, q: str = "", limit: int = 50, offset: int = 0) ->
         "total": int(total),
         "facts": [
             {
-                "key": f"{r.link_id}",
+                "key": f"{r.claim_id}",
                 "type": r.type,
                 "from": {"id": ids[r.a_pk], "label": r.a_label, "kind": r.a_kind},
                 "to": {"id": ids[r.b_pk], "label": r.b_label, "kind": r.b_kind},
@@ -424,16 +424,16 @@ def neighbourhood(
     ).scalar_one_or_none()
     if seed is None or seed not in _statements(conn, [int(seed)]):
         return None
-    k, s, d, t = links, link_releases, datasets, reference_things
+    k, s, d, t = claims, assertions, datasets, dataset_entities
     ends = union_all(
-        select(k.c.link_id, k.c.type, literal("out").label("way"), k.c.to_id.label("other")).where(
+        select(k.c.claim_id, k.c.type, literal("out").label("way"), k.c.to_id.label("other")).where(
             k.c.from_id == seed
         ),
-        select(k.c.link_id, k.c.type, literal("in"), k.c.from_id).where(k.c.to_id == seed),
+        select(k.c.claim_id, k.c.type, literal("in"), k.c.from_id).where(k.c.to_id == seed),
     ).subquery("ends")
     stated = (
-        select(ends.c.link_id, ends.c.type, ends.c.way, ends.c.other)
-        .join(s, s.c.link_id == ends.c.link_id)
+        select(ends.c.claim_id, ends.c.type, ends.c.way, ends.c.other)
+        .join(s, s.c.claim_id == ends.c.claim_id)
         .join(d, d.c.dataset_pk == s.c.dataset_pk)
         .where(s.c.until_ordinal.is_(None), _shown(d))
         .distinct()
@@ -476,11 +476,11 @@ def neighbourhood(
     same = _same_number(conn, int(seed))
     alike = _same_name(conn, int(seed)) - same.keys() - {int(h.other) for h in hits}
     nodes = _statements(conn, [int(seed), *(int(h.other) for h in hits), *same, *sorted(alike)])
-    said = _link_statements(conn, [int(h.link_id) for h in hits])
+    said = _link_statements(conn, [int(h.claim_id) for h in hits])
     edges = []
     for hit in hits:
         a, b = (int(seed), int(hit.other)) if hit.way == "out" else (int(hit.other), int(seed))
-        about = said[int(hit.link_id)]
+        about = said[int(hit.claim_id)]
         edges.append(
             {
                 "type": hit.type,
@@ -525,7 +525,7 @@ def neighbourhood(
 def _same_name(conn: Connection, seed: int) -> set[int]:
     """The things of other shown datasets whose name, or another name they go by, is one of this
     thing's names."""
-    t, d = reference_things, datasets
+    t, d = dataset_entities, datasets
     rows = conn.execute(
         select(t.c.dataset_pk, t.c.label, t.c.props["aliases"].label("aliases"))
         .join(d, d.c.dataset_pk == t.c.dataset_pk)
@@ -556,7 +556,7 @@ def _same_name(conn: Connection, seed: int) -> set[int]:
 
 def _called(is_named: Callable[[Any], ColumnElement[bool]]) -> ColumnElement[bool]:
     """Whether another name of the thing, in lower case, is one that is asked for."""
-    aliases = reference_things.c.props["aliases"]
+    aliases = dataset_entities.c.props["aliases"]
     other = func.jsonb_array_elements_text(
         case((func.jsonb_typeof(aliases) == "array", aliases), else_=func.jsonb_build_array())
     ).table_valued("name")
@@ -566,9 +566,7 @@ def _called(is_named: Callable[[Any], ColumnElement[bool]]) -> ColumnElement[boo
 def _same_number(conn: Connection, seed: int) -> dict[int, str]:
     """The things that go by one of this thing's public numbers, as shown datasets give them."""
     d1, d2 = fk_free(datasets).alias("d1"), fk_free(datasets).alias("d2")
-    mine, theirs = fk_free(reference_identifiers).alias("m"), fk_free(reference_identifiers).alias(
-        "o"
-    )
+    mine, theirs = fk_free(dataset_identifiers).alias("m"), fk_free(dataset_identifiers).alias("o")
     rows = conn.execute(
         select(theirs.c.entity_id, func.min(theirs.c.value))
         .select_from(
@@ -594,11 +592,11 @@ def _same_number(conn: Connection, seed: int) -> dict[int, str]:
 
 
 def _link_statements(conn: Connection, link_ids: list[int]) -> dict[int, dict[str, Any]]:
-    s, d, r = link_releases, datasets, dataset_releases
+    s, d, r = assertions, datasets, dataset_releases
     out: dict[int, dict[str, Any]] = {}
     for row in conn.execute(
         select(
-            s.c.link_id,
+            s.c.claim_id,
             s.c.props,
             s.c.valid_from,
             s.c.valid_until,
@@ -617,10 +615,10 @@ def _link_statements(conn: Connection, link_ids: list[int]) -> dict[int, dict[st
                 r, and_(r.c.dataset_pk == d.c.dataset_pk, r.c.state == "current")
             )
         )
-        .where(s.c.link_id.in_(link_ids), s.c.until_ordinal.is_(None), _shown(d))
-        .order_by(s.c.link_id, d.c.dataset_pk)
+        .where(s.c.claim_id.in_(link_ids), s.c.until_ordinal.is_(None), _shown(d))
+        .order_by(s.c.claim_id, d.c.dataset_pk)
     ):
-        about = out.setdefault(int(row.link_id), {"props": dict(row.props or {}), "sources": []})
+        about = out.setdefault(int(row.claim_id), {"props": dict(row.props or {}), "sources": []})
         source = _source(row)
         for field in ("valid_from", "valid_until"):
             if getattr(row, field):

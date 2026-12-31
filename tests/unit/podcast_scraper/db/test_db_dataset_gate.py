@@ -37,7 +37,7 @@ from podcast_scraper.db.schema import (
     person_rankings,
     person_roles,
     projection_builds,
-    reference_things,
+    dataset_entities,
     search_chunks,
     segments,
     sources,
@@ -85,7 +85,7 @@ def _state(conn: Connection, entity_id: int) -> None:  # noqa: F811
         )
     )
     conn.execute(
-        insert(reference_things).values(
+        insert(dataset_entities).values(
             dataset_pk=pk,
             external_key="k",
             first_ordinal=1,

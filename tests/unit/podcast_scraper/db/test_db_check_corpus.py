@@ -539,7 +539,7 @@ def _stated(*kinds: str) -> list[str]:
             "INSERT INTO corpus.dataset_releases (dataset_pk, ordinal, version, retrieved_at,"
             " source_url, sha256, size_bytes, state) SELECT dataset_pk, 1, 'v', now(), 'u',"
             f" repeat('0', 64), 0, 'current' FROM corpus.datasets WHERE dataset_id = '{kind}'",
-            "INSERT INTO corpus.reference_things (dataset_pk, external_key, first_ordinal,"
+            "INSERT INTO corpus.dataset_entities (dataset_pk, external_key, first_ordinal,"
             f" entity_id, kind, label) SELECT dataset_pk, '1', 1, e.entity_id, '{kind}', 'X'"
             " FROM corpus.datasets, corpus.entities e"
             f" WHERE dataset_id = '{kind}' AND e.natural_id = 'object:x:1'",
