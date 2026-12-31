@@ -49,15 +49,14 @@ def test_every_default_says_what_it_is_for_and_what_its_publisher_allows(
         assert source.provider != "local" and not source.headers, source.name
 
 
-def test_which_defaults_one_agreement_to_all_does_not_cover() -> None:
-    held = {s.name: s.reserve for s in ks.listed() if s.reserve}
-    assert held == {
-        "malpedia": "its terms do not allow commercial use",
-        "orkl": "whether its terms allow showing it is unclear",
-        "us-export-rules": "whether its terms allow showing it is unclear",
-        "gdacs": "whether its terms allow showing it is unclear",
-    }
-    assert all(s.spec().reserve == s.reserve for s in ks.listed())
+def test_what_the_list_notes_of_each_defaults_terms() -> None:
+    notes = {s.name: s.terms_note for s in ks.listed() if s.terms_note}
+    assert notes["malpedia"] == "commercial use is not allowed"
+    assert notes["orkl"] == (
+        "whether its terms allow showing it is unclear; commercial use is unclear"
+    )
+    assert notes["cisa-ics"] == "commercial use is unclear" and "attack-enterprise" not in notes
+    assert all(s.spec().terms_note == s.terms_note for s in ks.listed())
 
 
 def test_a_deployment_adds_its_own_and_does_without_some(file: Path) -> None:

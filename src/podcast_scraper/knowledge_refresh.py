@@ -4,12 +4,10 @@ It fetches each source on the list (``knowledge_sources``), and those that a pub
 out (``Reader.discover``), and loads what changed. The same bytes write nothing. A file that is
 refused, older or much smaller than the one held, is reported and leaves the one held in place.
 What is loaded is shown only when an operator says so: for one dataset (``knowledge show``), or once
-for the sources that are kept up to date, by setting ``PODCAST_KNOWLEDGE_SHOW`` to who agreed to
-them and when. That covers the sources whose terms, as written down in the list, allow showing and
-do not forbid commercial use. One of which nobody could say whether it may be shown, or whose terms
-forbid commercial use, is shown only when it is
-named too, in ``PODCAST_KNOWLEDGE_SHOW_ALSO`` (names with commas between), by somebody who read its
-terms. What somebody decided on a dataset stands: one set to ``no`` stays hidden.
+for all the sources that are kept up to date, by setting ``PODCAST_KNOWLEDGE_SHOW`` to who agreed to
+them and when. How the data is used, commercially or not, is for whoever runs the platform to
+decide: no source is held back for its terms. The run reports what the list notes of each source's
+terms (``terms_notes``). What somebody decided on a dataset stands: one set to ``no`` stays hidden.
 
 The jobs worker has the job only when its schedule names it::
 
@@ -41,8 +39,6 @@ logger = logging.getLogger(__name__)
 KIND = "knowledge"
 #: Set where an operator agreed to these sources beforehand; its value is kept as the reason.
 ENV_SHOW = "PODCAST_KNOWLEDGE_SHOW"
-#: The sources that the operator agreed to by name, although their terms hold them back.
-ENV_SHOW_ALSO = "PODCAST_KNOWLEDGE_SHOW_ALSO"
 #: A dataset's file is read whole into memory.
 MAX_BYTES = 256 * 1024 * 1024
 _CHUNK = 1024 * 1024
@@ -123,8 +119,8 @@ class RefreshReport:
     failed: dict[str, str] = field(default_factory=dict)
     #: Those that this run showed for the first time.
     shown: list[str] = field(default_factory=list)
-    #: Those that stay hidden although all were agreed to, and why: each is shown by its name.
-    held_back: dict[str, str] = field(default_factory=dict)
+    #: What the list notes of the terms of those that this run showed: to read, not a refusal.
+    terms_notes: dict[str, str] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         """The report as plain values."""
@@ -132,7 +128,7 @@ class RefreshReport:
             "datasets": self.datasets,
             "failed": self.failed,
             "shown": self.shown,
-            "held_back": self.held_back,
+            "terms_notes": self.terms_notes,
         }
 
 
@@ -155,7 +151,7 @@ def _wanted(fetching: Fetch, report: RefreshReport) -> dict[str, tuple[Reader, D
             report.failed[name] = str(exc) or type(exc).__name__
             continue
         for each in found.values():
-            mine = replace(each, show=spec.show, reserve=spec.reserve)
+            mine = replace(each, show=spec.show, terms_note=spec.terms_note)
             out[f"{each.provider}/{each.dataset_id}"] = (reader, mine, listed)
     return out
 
@@ -217,28 +213,18 @@ def refresh(
 
     report, types = RefreshReport(), registry()
     agreed = os.environ.get(ENV_SHOW, "").strip()
-    also = {n.strip() for n in os.environ.get(ENV_SHOW_ALSO, "").split(",") if n.strip()}
-    wanted = _wanted(fetching, report)
-    unknown = sorted(also - wanted.keys() - {listed for _r, _s, listed in wanted.values()})
-    if unknown:
-        report.failed[ENV_SHOW_ALSO] = f"no source is named {', '.join(unknown)}"
-    for name, (reader, spec, listed) in wanted.items():
-        by_name = bool(also & {name, listed})
+    for name, (reader, spec, _listed) in _wanted(fetching, report).items():
         try:
             raw = fetched(reader, spec, fetching)
             release = dated(reader.read(raw), spec)
             file = store.Fetched(raw, spec.url, datetime.now(timezone.utc))
             with engine.begin() as conn:
                 done = store.load_release(conn, spec, release, file, types)
-                basis = "agreed where the source is listed" if spec.show else ""
-                if agreed and by_name and spec.reserve:
-                    basis = f"{agreed}; named although {spec.reserve}"
-                elif agreed and not spec.reserve:
-                    basis = agreed
-                elif agreed and not basis and _undecided(conn, spec):
-                    report.held_back[name] = spec.reserve
+                basis = agreed or ("agreed where the source is listed" if spec.show else "")
                 if basis and _show_agreed(conn, spec, basis):
                     report.shown.append(name)
+                    if spec.terms_note:
+                        report.terms_notes[name] = spec.terms_note
         except Exception as exc:  # noqa: BLE001 - reported by dataset; the run then fails as one
             logger.warning("knowledge: %s: %s", name, exc)
             report.failed[name] = str(exc) or type(exc).__name__
@@ -259,7 +245,6 @@ def _run(run: JobRun) -> None:
             "loaded": sum(v == "loaded" for v in report.datasets.values()),
             "unchanged": sum(v == "unchanged" for v in report.datasets.values()),
             "failed": len(report.failed),
-            "held_back": len(report.held_back),
         }
     )
     if report.failed:

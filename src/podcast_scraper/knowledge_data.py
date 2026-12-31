@@ -140,9 +140,9 @@ class DatasetSpec:
     headers: Mapping[str, str] = field(default_factory=dict, repr=False, compare=False)
     #: Whoever wrote the source down agreed that it is shown.
     show: bool = False
-    #: Why agreeing to all sources at once does not cover this one, by its terms as somebody read
-    #: them; empty when it does. Such a one is shown by its name only.
-    reserve: str = ""
+    #: What whoever runs the platform should know of its terms, as somebody read them; empty when
+    #: there is nothing to note. It holds nothing back: how the data is used is theirs to decide.
+    terms_note: str = ""
 
 
 @dataclass(frozen=True)

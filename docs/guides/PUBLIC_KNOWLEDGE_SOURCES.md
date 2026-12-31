@@ -14,21 +14,10 @@ podcast_scraper knowledge refresh
 
 It fetches every default source and loads it. Nothing is asked of a model, and no key is needed.
 
-**That one line does not cover every source.** It shows those whose terms, as the list records them, allow showing
-and do not forbid commercial use. For five of those (CISA's advisories and its industrial ones, the earthquakes
-and the storms) nobody could say whether commercial use is allowed: read their terms if yours is one. Four are held
-back and stay hidden until you name them, having read their terms yourself:
-
-| Source | Why it is held back |
-| --- | --- |
-| `malpedia` | its licence does not allow commercial use |
-| `orkl`, `us-export-rules`, `gdacs` | nobody could say from their pages whether they may be shown |
-
-```bash
-export PODCAST_KNOWLEDGE_SHOW_ALSO="malpedia,orkl,us-export-rules,gdacs"   # only those you agree to
-```
-
-The refresh reports the ones it held back (`held_back`), and a name that no source has is an error.
+**That one line covers every source.** What you do with the data, commercially or not, is yours to decide, and the
+platform holds nothing back for a licence. It tells you what to read: the run reports what the list notes of each
+source's terms (`terms_notes`), and the table below has them. Malpedia's licence does not allow commercial use; for
+ORKL, the export rules and GDACS nobody could say from their pages what is allowed.
 
 ## The default sources
 
@@ -73,10 +62,8 @@ A worker whose schedule does not name the job does not have it. What a run does:
   of it stays, for `keep_days` when given. After `matters_days` an event is no longer shown first.
 - A file that is older or much smaller than the one held is refused, and the one held stays.
 - One source that fails does not stop the others. The run then ends as failed and names it.
-- A new source is hidden until somebody agrees: for those whose terms allow it by `PODCAST_KNOWLEDGE_SHOW`, for one
-  that is held back by naming it in `PODCAST_KNOWLEDGE_SHOW_ALSO`, for your own by `show: true`, or for one by
-  `podcast_scraper knowledge show <name> yes --by <who>`. One set to `no` stays hidden. A source of your own without
-  `terms` is held back too.
+- A new source is hidden until somebody agrees: for all of them by `PODCAST_KNOWLEDGE_SHOW`, for your own by
+  `show: true`, or for one by `podcast_scraper knowledge show <name> yes --by <who>`. One set to `no` stays hidden.
 - One row that is not in its file's form is left out and counted in the load's report (`skipped`), and the rest is
   loaded. A thing too large to store loses its longest texts until it fits, counted too. A file of which most rows
   cannot be read is refused.

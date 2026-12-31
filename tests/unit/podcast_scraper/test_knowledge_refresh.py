@@ -143,43 +143,19 @@ def test_agreed_sources_are_shown_as_they_come_in_and_a_no_stands(
         assert {tuple(r) for r in shown} == {("a", "no"), ("b", "yes")}
 
 
-def test_agreeing_to_all_does_not_cover_a_source_whose_terms_hold_it_back(
+def test_agreeing_to_all_shows_every_source_and_reports_what_its_terms_note(
     engine: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Malpedia is not for commercial use, and of some nobody could say: one line that agrees to
-    all sources must not show those. Each is shown when somebody names it."""
-    reader = Reader(_read)
-    why = "its terms do not allow commercial use"
-    out = {
-        "open": (reader, _spec("a")),
-        "closed": (reader, replace(_spec("b"), reserve=why)),
-        "other": (reader, replace(_spec("c"), reserve="nobody wrote down its terms")),
-        "mine": (reader, replace(_spec("d"), reserve=why, show=True)),
-    }
+    """How the data is used is for whoever runs the platform to decide: a source whose terms do not
+    allow commercial use is loaded and shown as the others, and the run says what to read."""
+    reader, note = Reader(_read), "commercial use is not allowed"
+    out = {"open": (reader, _spec("a")), "closed": (reader, replace(_spec("b"), terms_note=note))}
     monkeypatch.setattr(kr, "known", lambda: out)
     monkeypatch.setenv(kr.ENV_SHOW, "agreed by ann")
     first = kr.refresh(engine, fetching=lambda _address: b"[]")
-    assert first.shown == ["test/a", "test/d"] and first.failed == {}
-    assert first.held_back == {"test/b": why, "test/c": "nobody wrote down its terms"}
-    # By the name it is listed under, or by the dataset's own; a name nobody has is an error.
-    monkeypatch.setenv(kr.ENV_SHOW_ALSO, "closed, test/c ,typo")
-    second = kr.refresh(engine, fetching=lambda _address: b'["x"]')
-    assert second.shown == ["test/b", "test/c"] and second.held_back == {}
-    assert second.failed == {kr.ENV_SHOW_ALSO: "no source is named typo"}
-    with engine.connect() as conn:
-        rows = conn.execute(select(datasets.c.dataset_id, datasets.c.show_basis)).all()
-    assert dict(tuple(r) for r in rows) == {
-        "a": "agreed by ann",
-        "b": f"agreed by ann; named although {why}",
-        "c": "agreed by ann; named although nobody wrote down its terms",
-        "d": "agreed where the source is listed",
-    }
-
-
-def test_the_names_alone_show_nothing(engine: Engine, monkeypatch: pytest.MonkeyPatch) -> None:
-    _known(monkeypatch)
-    monkeypatch.setenv(kr.ENV_SHOW_ALSO, "a")
-    assert kr.refresh(engine, fetching=lambda _address: b"[]").shown == []
+    assert first.shown == ["test/a", "test/b"] and first.failed == {}
+    assert first.terms_notes == {"test/b": note}
+    assert kr.refresh(engine, fetching=lambda _address: b'["x"]').terms_notes == {}
 
 
 def test_a_key_goes_to_the_sources_own_host_and_to_no_other() -> None:
@@ -297,5 +273,5 @@ def test_the_job_fails_as_one_and_says_what_was_not_loaded(monkeypatch: pytest.M
     run: Any = SimpleNamespace(outcome=None, record=counts.append)
     with use_extensions([]), pytest.raises(RuntimeError, match="1 not loaded: b"):
         kr.JOB.run(run)
-    assert counts == [{"loaded": 1, "unchanged": 1, "failed": 1, "held_back": 0}]
+    assert counts == [{"loaded": 1, "unchanged": 1, "failed": 1}]
     assert kr.JOB.writes_corpus

@@ -101,16 +101,18 @@ class Source(BaseModel):
         return self
 
     @property
-    def reserve(self) -> str:
-        """Why agreeing to all sources at once does not cover this one; empty when it does. One
-        whose terms on commercial use are unclear is covered: only a stated no holds it back."""
+    def terms_note(self) -> str:
+        """What to know of its terms before using it; empty when they allow showing and commercial
+        use. A note, not a gate: the platform loads and shows every source that is agreed to."""
         if self.terms is None:
             return "nobody wrote down its terms"
+        notes = []
         if self.terms.show != "yes":
-            return f"whether its terms allow showing it is {self.terms.show}"
-        if self.terms.commercial == "no":
-            return "its terms do not allow commercial use"
-        return ""
+            notes.append(f"whether its terms allow showing it is {self.terms.show}")
+        if self.terms.commercial != "yes":
+            said = "not allowed" if self.terms.commercial == "no" else "unclear"
+            notes.append(f"commercial use is {said}")
+        return "; ".join(notes)
 
     def spec(self) -> DatasetSpec:
         """The dataset this row stands for, with its keys read from the environment."""
@@ -129,7 +131,7 @@ class Source(BaseModel):
             matters_days=self.matters_days,
             headers={k: _filled(self.name, v) for k, v in self.headers.items()},
             show=self.show,
-            reserve=self.reserve,
+            terms_note=self.terms_note,
         )
 
 
