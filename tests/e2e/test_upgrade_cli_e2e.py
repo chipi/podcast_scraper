@@ -85,6 +85,67 @@ def _build_corpus(root: Path) -> None:
     )
 
 
+def _first_step_that_runs_alone(corpus: Path) -> tuple[str, str, str | None] | None:
+    """The first pending step the outcome hook makes run alone (a regime migration with a plan,
+    or one whose plan it cannot read), as ``(id, its version, the version before it)``; None when
+    there is none (Public's own chain: none of its steps has a plan on this corpus)."""
+    from podcast_scraper.upgrade import outcome_hook
+    from podcast_scraper.upgrade.cli_handlers import _runner_for
+
+    pending = _runner_for(corpus).pending()
+    for i, mig in enumerate(pending):
+        if not outcome_hook.in_regime(mig.id):
+            continue
+        try:
+            planned = bool(outcome_hook.episode_plan(mig, corpus))
+        except outcome_hook.HookError:
+            planned = True
+        if planned:
+            before = pending[i - 1].to_version if i else None
+            return mig.id, mig.to_version, before
+    return None
+
+
+def _status(corpus: Path, cwd: Path) -> dict:
+    r = _run_cli(["upgrade", "status", "--corpus-dir", str(corpus), "--json"], cwd)
+    status: dict = json.loads(r.stdout)
+    return status
+
+
+def _run_to_the_step_that_runs_alone(
+    corpus: Path, cwd: Path, step: str, version: str, before: str | None
+) -> None:
+    """An installed extension's step that runs alone (ADR-174) applies only as measured on a clone
+    of the corpus it was measured on, which a test corpus is not. So the chain runs in the steps
+    the hook asks for, up to that step: a bare run is refused before anything is written, every
+    step before it applies and verifies, and the step itself, alone, is refused too."""
+    r = _run_cli(["upgrade", "run", "--corpus-dir", str(corpus), "--yes"], cwd)
+    assert r.returncode == 3, f"bare run: {r.returncode} {r.stderr!r}"
+    assert f"{step} runs alone" in r.stdout + r.stderr
+    assert _status(corpus, cwd)["applied"] == []
+    assert before is not None, f"{step} is the first pending step"
+
+    r = _run_cli(["upgrade", "run", "--corpus-dir", str(corpus), "--yes", "--to", before], cwd)
+    assert r.returncode == 0, f"run --to {before}: {r.returncode} {r.stderr!r}"
+    assert (corpus / "search" / "lance_index").exists()
+    applied = _status(corpus, cwd)["applied"]
+    assert applied and step not in applied
+    # The step every corpus-writing path ends with, when an installed extension registers it: a
+    # migration that verifies against the identity ledger finds one, as after a real apply.
+    from podcast_scraper.extensions import cli_command
+
+    if cli_command("identity-ledger") is not None:
+        r = _run_cli(["identity-ledger", "--output-dir", str(corpus)], cwd)
+        assert r.returncode == 0, f"identity-ledger: {r.returncode} {r.stderr!r}"
+    r = _run_cli(["upgrade", "verify", "--corpus-dir", str(corpus)], cwd)
+    assert r.returncode == 0, f"verify: {r.returncode} {r.stdout!r}"
+
+    r = _run_cli(["upgrade", "run", "--corpus-dir", str(corpus), "--yes", "--to", version], cwd)
+    assert r.returncode == 3, f"{step} alone: {r.returncode} {r.stderr!r}"
+    assert "OUTCOME HOOK" in r.stdout + r.stderr
+    assert _status(corpus, cwd)["applied"] == applied
+
+
 class TestUpgradeCliE2E:
     @requires("sentence_transformers")  # builds a real index / runs the ML pipeline
     def test_upgrade_full_chain_via_cli(self, project_root: Path, tmp_path: Path) -> None:
@@ -105,25 +166,33 @@ class TestUpgradeCliE2E:
         assert r.returncode == 0
         assert not (corpus / "search" / "lance_index").exists()
 
-        # run --yes → 0001 no-op (FAISS retired), 0002 builds LanceDB natively, records ledger
-        r = _run_cli(["upgrade", "run", "--corpus-dir", str(corpus), "--yes"], project_root)
-        assert r.returncode == 0, f"run: {r.returncode} {r.stderr!r}"
-        assert (corpus / "search" / "lance_index").exists()
-        assert (corpus / "upgrade_ledger.json").is_file()
+        stop = _first_step_that_runs_alone(corpus)
+        if stop is None:
+            # run --yes → 0001 no-op (FAISS retired), 0002 builds LanceDB natively, records ledger
+            r = _run_cli(["upgrade", "run", "--corpus-dir", str(corpus), "--yes"], project_root)
+            assert r.returncode == 0, f"run: {r.returncode} {r.stderr!r}"
+            assert (corpus / "search" / "lance_index").exists()
+            assert (corpus / "upgrade_ledger.json").is_file()
 
-        # status after → up to date (exit 0); verify → ok
-        assert (
-            _run_cli(["upgrade", "status", "--corpus-dir", str(corpus)], project_root).returncode
-            == 0
-        )
-        assert (
-            _run_cli(["upgrade", "verify", "--corpus-dir", str(corpus)], project_root).returncode
-            == 0
-        )
+            # status after → up to date (exit 0); verify → ok
+            assert (
+                _run_cli(
+                    ["upgrade", "status", "--corpus-dir", str(corpus)], project_root
+                ).returncode
+                == 0
+            )
+            assert (
+                _run_cli(
+                    ["upgrade", "verify", "--corpus-dir", str(corpus)], project_root
+                ).returncode
+                == 0
+            )
 
-        # JSON surface
-        r = _run_cli(["upgrade", "status", "--corpus-dir", str(corpus), "--json"], project_root)
-        assert json.loads(r.stdout)["up_to_date"] is True
+            # JSON surface
+            r = _run_cli(["upgrade", "status", "--corpus-dir", str(corpus), "--json"], project_root)
+            assert json.loads(r.stdout)["up_to_date"] is True
+        else:
+            _run_to_the_step_that_runs_alone(corpus, project_root, *stop)
 
         # Search path: `search` hits the LanceDB two-tier index built above — the single
         # search path (FAISS retired, #995). Exercises hybrid_search + corpus_search
@@ -166,6 +235,14 @@ class TestUpgradeCliE2E:
         (corpus / "corpus_manifest.json").write_text(
             json.dumps({"produced_by": {"code_version": "2.6.0"}}), encoding="utf-8"
         )
+        # An installed extension whose migrations verify against the identity ledger registers
+        # the command that writes it, the step every corpus-writing path ends with: the corpus
+        # gets its ledger as a real one does, and that verify stays strict (no ledger fails it).
+        from podcast_scraper.extensions import cli_command
+
+        if cli_command("identity-ledger") is not None:
+            r = _run_cli(["identity-ledger", "--output-dir", str(corpus)], project_root)
+            assert r.returncode == 0, f"identity-ledger: {r.returncode} {r.stderr!r}"
         assert (
             _run_cli(
                 ["upgrade", "run", "--corpus-dir", str(corpus), "--yes"], project_root
