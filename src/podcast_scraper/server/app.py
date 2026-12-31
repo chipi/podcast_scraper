@@ -54,7 +54,6 @@ from podcast_scraper.server.routes import (
     corpus_text_file,
     enrichment as enrichment_route,
     enrichment_config as enrichment_config_route,
-    facts,
     feed_audience,
     feed_overrides,
     feeds,
@@ -236,9 +235,7 @@ _OPERATOR_READ_ROUTES = (
     corpus_enrichments,
     # What datasets state. Not in the public operator set until its reads are classified there.
     knowledge,
-    # Facts read from texts, who is at risk by an attack, and an admin's word on both: writes, so
-    # never in the public set.
-    facts,
+    # What an event bears on, for an admin: not in the public set until that is decided.
     attacks,
     ops,
     llm_gateway,
@@ -253,7 +250,7 @@ _OPERATOR_READ_ROUTES = (
 #   - ``index_rebuild`` (rebuilds the index — compute/write)
 #   - ``ops`` (operational controls)
 #   - ``resilience_routes`` (carries POST ``/api/ops/resilience/reset`` — a reset)
-#   - ``facts``, ``attacks`` (an admin's decisions are writes)
+#   - ``attacks`` (reads only; public by a decision, not by default)
 #   - ``knowledge`` (reads only, but a dataset's licence is judged for one deployment: it joins
 #     the public set by a decision, not by default)
 # Those stay on the tailnet-only operator serve. Everything kept here is read-only (the

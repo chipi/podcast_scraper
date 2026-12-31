@@ -14,7 +14,7 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import exposure
-from podcast_scraper.db.facts import name_key
+from podcast_scraper.db.knowledge import name_key
 from podcast_scraper.db.schema import (
     dataset_releases,
     datasets,

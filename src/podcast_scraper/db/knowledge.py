@@ -95,6 +95,13 @@ def dataset_list(conn: Connection) -> list[dict[str, Any]]:
     return out
 
 
+def name_key(name: str) -> str:
+    """A name as two catalogues' names are compared: lower case, single spaces, no leading
+    article."""
+    plain = " ".join(name.replace("\u2019", "'").casefold().split()).strip(" .,;:\"'")
+    return re.sub(r"^(?:the|an?) (?=\S)", "", plain) or plain
+
+
 def _like(q: str) -> str:
     return "%" + re.sub(r"([%_\\])", r"\\\1", " ".join(q.lower().split())) + "%"
 

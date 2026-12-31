@@ -3,13 +3,11 @@
 import { computed, onMounted, ref } from 'vue'
 
 import {
-  decideName,
   fetchAttack,
   fetchAttacks,
   type Attack,
   type AtRisk,
   type AttackRow,
-  type NameWord,
 } from '../../api/attacksApi'
 import { useKnowledgeStore } from '../../stores/knowledge'
 import { StaleGeneration } from '../../utils/staleGeneration'
@@ -84,21 +82,6 @@ async function open(id: string): Promise<void> {
   }
 }
 
-/** A name settled here is settled for every attack, so both the attack and the list are read again. */
-async function settle(r: AtRisk, word: NameWord | null): Promise<void> {
-  if (busy.value || !attack.value) return
-  busy.value = true
-  error.value = null
-  try {
-    await decideName(r.named, r.target, word)
-    await Promise.all([open(attack.value.id), load()])
-  } catch (e) {
-    error.value = `Not saved: ${message(e)}`
-  } finally {
-    busy.value = false
-  }
-}
-
 async function connections(): Promise<void> {
   if (busy.value || !attack.value) return
   busy.value = true
@@ -115,27 +98,21 @@ async function connections(): Promise<void> {
 const GROUPS: { id: string; title: string; hint: string; has: (r: AtRisk) => boolean }[] = [
   {
     id: 'product',
-    title: 'Name it themselves',
-    hint: 'They wrote that they use or need exactly this.',
-    has: (r) => r.sure && r.level === 'product',
+    title: 'Depend on it',
+    hint: 'A source states that they use or need exactly this.',
+    has: (r) => r.level === 'product',
   },
   {
     id: 'maker',
-    title: 'Name its maker only',
-    hint: 'They use something by the same maker. It may be another product.',
-    has: (r) => r.sure && r.level === 'maker',
+    title: 'Depend on its provider',
+    hint: 'A source states that they depend on who provides it. It may be another of its offerings.',
+    has: (r) => r.level === 'maker',
   },
   {
     id: 'kind',
-    title: 'Name only this kind of thing',
-    hint: 'They use such a thing, and do not say whose. It may be another maker’s.',
-    has: (r) => r.sure && r.level === 'kind',
-  },
-  {
-    id: 'unclear',
-    title: 'Not clear: is it the same?',
-    hint: 'The name is close. Your answer counts for every event.',
-    has: (r) => !r.sure,
+    title: 'Depend on this kind of thing',
+    hint: 'A source states that they depend on such a thing, not whose. It may be another provider’s.',
+    has: (r) => r.level === 'kind',
   },
 ]
 const groups = computed(() =>
@@ -172,7 +149,6 @@ function count(r: AttackRow): string {
   return [
     r.at_risk && `${r.at_risk} at risk`,
     r.maybe && `${r.maybe} maybe`,
-    r.unclear && `${r.unclear} not clear`,
   ]
     .filter(Boolean)
     .join(', ')
@@ -274,16 +250,16 @@ onMounted(() => {
         <section aria-labelledby="risk-who">
           <h3 id="risk-who" class="font-semibold text-surface-foreground">Who is at risk</h3>
           <p v-if="!groups.length" class="text-muted" data-testid="attack-nobody">
-            Nobody whose words we have read names this. That does not mean that nobody uses it.
+            No source we hold states who depends on this. That does not mean that nobody does.
           </p>
           <div v-for="g in groups" :key="g.id" class="mt-3" :data-testid="`risk-${g.id}`">
             <h4 class="text-xs font-semibold text-surface-foreground">{{ g.title }} ({{ g.rows.length }})</h4>
             <p class="text-xs text-muted">{{ g.hint }}</p>
             <ul class="mt-1 divide-y divide-border rounded border border-border bg-surface">
-              <li v-for="r in g.rows" :key="`${r.who}|${r.name_key}`" class="px-3 py-2">
+              <li v-for="r in g.rows" :key="`${r.who_id ?? r.who}|${r.named}`" class="px-3 py-2">
                 <p>
                   <strong class="text-surface-foreground">{{ r.who }}</strong>
-                  <span class="text-muted"> names </span>{{ r.named }}
+                  <span class="text-muted"> depends on </span>{{ r.named }}
                 </p>
                 <blockquote v-if="r.words[0]" class="mt-1 border-l-2 border-border pl-3 text-surface-foreground">
                   “{{ r.words[0].quote }}”
@@ -304,39 +280,6 @@ onMounted(() => {
                 <p v-if="r.impact" class="mt-1" data-testid="risk-impact">
                   <span class="font-medium text-surface-foreground">What they say it would do:</span>
                   “{{ r.impact }}”
-                </p>
-                <p v-if="g.id === 'unclear'" class="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                  <span>Is “{{ r.named }}” the same as {{ r.struck }}, or by its maker?</span>
-                  <button
-                    type="button"
-                    class="rounded border border-border px-2 py-0.5 hover:bg-overlay"
-                    :disabled="busy"
-                    data-testid="name-same"
-                    @click="settle(r, 'same')"
-                  >
-                    Yes
-                  </button>
-                  <button
-                    type="button"
-                    class="rounded border border-border px-2 py-0.5 hover:bg-overlay"
-                    :disabled="busy"
-                    data-testid="name-different"
-                    @click="settle(r, 'different')"
-                  >
-                    No
-                  </button>
-                </p>
-                <p v-else-if="r.decided" class="mt-1 text-xs text-muted">
-                  Confirmed by a person.
-                  <button
-                    type="button"
-                    class="underline"
-                    :disabled="busy"
-                    data-testid="name-undo"
-                    @click="settle(r, null)"
-                  >
-                    Undo
-                  </button>
                 </p>
               </li>
             </ul>

@@ -1,33 +1,20 @@
 """From an attack to who is at risk by it, for an admin in Studio (RFC-151).
 
 - ``GET /api/attacks?q=&touching=&limit=&offset=``: attacks and exploited weaknesses, latest first.
-- ``GET /api/attacks/one?id=``: what it struck, who is at risk by which words, how it was done, and
-  what to do.
-- ``PUT /api/attacks/names``: a person's word on whether a name means a thing or a maker.
+- ``GET /api/attacks/one?id=``: what it bears on, who is stated to depend on that and by which
+  words, who is said to be behind it, and what its sources say works against it.
 """
 
 from __future__ import annotations
 
-from typing import Any, Literal, Optional
+from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from podcast_scraper.db.viewer import Viewer
-from podcast_scraper.server.routes.feed_overrides import _audit
 from podcast_scraper.server.viewer_access import operator_viewer
 
 router = APIRouter(tags=["attacks"])
-
-
-class NameBody(BaseModel):
-    """``PUT /api/attacks/names``'s body."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    name: str = Field(min_length=1, max_length=500)
-    target: str = Field(pattern=r"^(thing|maker):.+$", max_length=600)
-    kind: Optional[Literal["same", "different"]]
 
 
 def _read(fn: Any) -> dict[str, Any]:
@@ -69,20 +56,3 @@ def one_attack(
         return _read(lambda conn: exposure.attack(conn, id, viewer=viewer))
     except exposure.NoSuchAttack as exc:
         raise HTTPException(status_code=404, detail="no such attack") from exc
-
-
-@router.put("/attacks/names")
-def decide_name(body: NameBody, request: Request) -> dict[str, Any]:
-    """Keep a person's word on what a name means. 503 without a pipeline database."""
-    from podcast_scraper.db import exposure
-    from podcast_scraper.db.engines import pipeline_rw_engine
-    from podcast_scraper.db.settings import pipeline_is_configured
-
-    if not pipeline_is_configured():
-        raise HTTPException(status_code=503, detail="A decision needs the pipeline database.")
-    who = getattr(request.state, "operator_who", None) or {}
-    by = str(who.get("by") or who.get("via") or "operator")
-    with pipeline_rw_engine().begin() as conn:
-        exposure.decide_name(conn, body.name, body.target, body.kind, by=by)
-    _audit(request, event="name_decision", name=body.name, target=body.target, kind=body.kind)
-    return {"name": body.name, "target": body.target, "decided": body.kind}

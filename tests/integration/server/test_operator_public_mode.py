@@ -122,7 +122,6 @@ def test_operator_public_subset_excludes_the_mutating_operator_routes() -> None:
         # Reads only; what a dataset's licence allows is judged for one deployment.
         app_mod.knowledge,
         # Each also takes a person's word (PUT), and rests on the same datasets.
-        app_mod.facts,
         app_mod.attacks,
     }, (
         "operator-public must exclude the mutating/control routes (index_rebuild — now also "

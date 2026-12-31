@@ -101,8 +101,6 @@ def _values(root: Path) -> Dict[str, List[Any]]:
         "episode": [_ITEM, _WITHHELD_ITEM, _UNUSABLE_ITEM, "ep-db8f44d2e07a22bd"],
         "podcast": [_SOURCE, "p01"],
         # No fact is stored on this fixture: the route answers and is still checked.
-        "fact_id": ["1"],
-        "target": ["thing:x"],
         "feed_id": [_SOURCE, "p01"],
         "kind": ["topic", "person", "organization", "theme", "storyline", "episode"],
         "id": nodes,

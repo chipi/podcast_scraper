@@ -522,15 +522,15 @@ step that rests on an identity join or a disputed assertion says so.
 | core relationship types | in part: a relationship type declares a role (depends, makes, kind of, done by, done with, counters, strikes) that name-free code reads |
 | core entity types; Condition; individuals and kinds | not built: a vulnerability, a shortage and a rule are declared as events |
 | claims and assertions with releases and supersession | built for datasets. No polarity, rank or reason for ending; an undo deletes rows |
-| assertions from documents, in the same store | not built. A separate table holds statements a model found in talk, with a review page: to be removed |
+| assertions from documents, in the same store | not built. The separate table of statements a model found in talk, and its page, were removed |
 | declared mapping version, authority, scope and subject | not built |
 | one entity across sources | not stored: one entity for each catalogue, joined at read time by a shared number; the joining rules report and store nothing |
 | a mention that refers to a catalogue's entity | not possible today: a check refuses an item's row that points at one |
-| the exposure rule with levels, time and limits | one step over stored relationships exists, with provider and kind levels. A second branch matches names as text and reads statements from talk: to be removed. No time, no chains |
+| the exposure rule with levels, time and limits | one step over stored relationships, with provider and kind levels. No time, no chains |
 | the installation's own records | not built |
-| attestation; decisions on assertions | decisions exist for the tables to be removed |
+| attestation; decisions on assertions | not built |
 | competency questions with fixtures; an inventory for each vertical | not built |
-| the model is asked through the platform's providers | not for document reading: it has a client of its own |
+| the model is asked through the platform's providers | nothing in this part asks a model today |
 | verticals chosen by a setting | no: three vocabularies are always loaded |
 
 ## Not settled

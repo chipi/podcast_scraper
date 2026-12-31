@@ -1,11 +1,20 @@
 # RFC-151: From an attack to who is at risk
 
-- **Status**: Draft; built on a development corpus
+- **Status**: Draft; revised on 2026-12-31 by [the ontology design](../architecture/corpus/ontology-design.md)
 - **Date**: 2026-12-30
 - **Authors**: Marko Dragoljevic
 - **Stakeholders**: the operator (what the page says); database (one table); public (the code)
 - **Related RFCs**: [RFC-148](RFC-148-typed-things-and-stored-links.md) (things and links),
   [RFC-149](RFC-149-knowledge-packs-and-answer-keys.md) (packs), [RFC-150](RFC-150-facts-from-texts.md) (facts)
+
+## Revised on 2026-12-31
+
+The page now reads stored relationships only. Removed: the matching of a name in a text to a product or its maker,
+the table of a person's decisions on such names (`name_decisions`), and statements a model found in talk as a
+source of who depends on what. What remains is one step over relationships that shown datasets state with
+evidence, at three levels: on the entity itself, on who provides it, on the kind it is of. Sections 1 and 2 below
+describe what was removed and are kept as the record. Who depends on what comes from a user's own records and from
+authoritative documents, as the design page says.
 
 ## Abstract
 

@@ -3245,6 +3245,30 @@ def _parse_pipeline_argv(argv: Optional[Sequence[str]]) -> argparse.Namespace:
 _UNKNOWN_COMMAND_RE = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 
 
+#: The platform's own commands whose module parses their arguments: ``name -> (module, function)``.
+_PLATFORM_COMMANDS = {
+    "search": (".search.cli_handlers", "parse_search_argv"),
+    "index": (".search.cli_handlers", "parse_index_argv"),
+    "archive": (".archive.cli_handlers", "parse_archive_argv"),
+    "index-two-tier": (".search.cli_handlers", "parse_index_two_tier_argv"),
+    # The ``jobs`` worker (RFC-141 §7).
+    "jobs": (".jobs_worker", "parse_jobs_argv"),
+    "knowledge": (".knowledge_cli", "parse_knowledge_argv"),
+}
+
+
+def _parse_platform_command(name: str, rest: List[str]) -> Optional[argparse.Namespace]:
+    """The arguments of one of the platform's own commands; None for another name."""
+    import importlib
+
+    where = _PLATFORM_COMMANDS.get(name)
+    if where is None:
+        return None
+    parse = getattr(importlib.import_module(where[0], __package__), where[1])
+    parsed: argparse.Namespace = parse(rest)
+    return parsed
+
+
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     """Parse CLI arguments, optionally merging configuration file defaults."""
     # Subcommands a stage owns (gi, gi-repair, identity-ledger, enrich-edges,
@@ -3261,52 +3285,18 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         kg_argv = list(argv[1:]) if len(argv) > 1 else []
         return _parse_kg_args(kg_argv)
 
-    if argv and len(argv) > 0 and argv[0] == "search":
-        from .search.cli_handlers import parse_search_argv
-
-        search_argv = list(argv[1:]) if len(argv) > 1 else []
-        return parse_search_argv(search_argv)
-
-    if argv and len(argv) > 0 and argv[0] == "index":
-        from .search.cli_handlers import parse_index_argv
-
-        index_argv = list(argv[1:]) if len(argv) > 1 else []
-        return parse_index_argv(index_argv)
-
-    if argv and len(argv) > 0 and argv[0] == "archive":
-        from .archive.cli_handlers import parse_archive_argv
-
-        archive_argv = list(argv[1:]) if len(argv) > 1 else []
-        return parse_archive_argv(archive_argv)
-
     if argv and len(argv) > 0 and argv[0] == "news-recheck":
         # The pipeline's own arguments, so each source's config is built as the batch loop's.
         recheck_args = parse_args(list(argv[1:]))
         recheck_args.command = "news-recheck"
         return recheck_args
 
-    if argv and len(argv) > 0 and argv[0] == "index-two-tier":
-        from .search.cli_handlers import parse_index_two_tier_argv
-
-        tt_argv = list(argv[1:]) if len(argv) > 1 else []
-        return parse_index_two_tier_argv(tt_argv)
-
-    # The platform's ``jobs`` worker (RFC-141 §7): matched before extension commands, so an
-    # extension's command of that name never replaces it.
-    if argv and len(argv) > 0 and argv[0] == "jobs":
-        from .jobs_worker import parse_jobs_argv
-
-        return parse_jobs_argv(list(argv[1:]))
-
-    if argv and argv[0] == "facts":
-        from .facts_cli import parse_facts_argv
-
-        return parse_facts_argv(list(argv[1:]))
-
-    if argv and argv[0] == "knowledge":
-        from .knowledge_cli import parse_knowledge_argv
-
-        return parse_knowledge_argv(list(argv[1:]))
+    # The platform's own commands: matched before extension commands, so an extension's command
+    # of that name never replaces one.
+    if argv:
+        own = _parse_platform_command(argv[0], list(argv[1:]))
+        if own is not None:
+            return own
 
     if argv and not argv[0].startswith("-"):
         from .extensions import cli_command
@@ -4447,7 +4437,6 @@ def _main(  # noqa: C901 - main function handles multiple command paths
             "db",
             "enrich",
             "enrich-edges",
-            "facts",
             "identity-ledger",
             "index-two-tier",
             "gi",
@@ -4582,11 +4571,6 @@ def _main(  # noqa: C901 - main function handles multiple command paths
         from .jobs_worker import run_jobs_cli
 
         return run_jobs_cli(args, log)
-
-    if hasattr(args, "command") and args.command == "facts":
-        from .facts_cli import run_facts_cli
-
-        return run_facts_cli(args, log)
 
     if hasattr(args, "command") and args.command == "knowledge":
         from .knowledge_cli import run_knowledge_cli

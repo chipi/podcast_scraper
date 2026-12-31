@@ -52,8 +52,8 @@ and the show gate with its log; `load_release` and the daily refresh; the fence 
 every reader of items; the search, the neighbourhood and the page of stated facts.
 
 **Not built:** links from an item's text as section 5 describes them (`write_item_links`, `link_quotes`,
-`link_decisions` and the sweep). What a text says is kept as facts of the item
-([RFC-150](RFC-150-facts-from-texts.md)) and is not a link yet. Also not built: the removal of a dataset for good,
+`link_decisions` and the sweep). A first attempt to keep what a text says
+([RFC-150](RFC-150-facts-from-texts.md)) was withdrawn. Also not built: the removal of a dataset for good,
 the declared attributes of section 1, and inferred links.
 
 **Differs from the text below:**

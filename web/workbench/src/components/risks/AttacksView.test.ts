@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AttacksView from './AttacksView.vue'
 import RisksView from './RisksView.vue'
 import {
-  decideName,
   fetchAttack,
   fetchAttacks,
   type Attack,
@@ -19,7 +18,6 @@ import { useKnowledgeStore } from '../../stores/knowledge'
 vi.mock('../../api/attacksApi', () => ({
   fetchAttacks: vi.fn(),
   fetchAttack: vi.fn(),
-  decideName: vi.fn(),
 }))
 vi.mock('../../api/knowledgeApi', () => ({
   fetchKnowledgeDatasets: vi.fn(),
@@ -37,18 +35,13 @@ const row = (id: string, over: Partial<AttackRow> = {}): AttackRow => ({
   struck: ['Orion'],
   at_risk: 1,
   maybe: 0,
-  unclear: 2,
   ...over,
 })
 const risk = (who: string, over: Partial<AtRisk> = {}): AtRisk => ({
   who,
   who_id: null,
   named: 'Orion',
-  name_key: 'orion',
-  target: 'thing:1',
   level: 'product',
-  sure: true,
-  decided: null,
   struck: 'Sun Orion',
   words: [{ quote: `${who} runs on it`, document: '10-K', date: '2020-10-23', url: 'https://x.test' }],
   impact: '',
@@ -71,7 +64,6 @@ const detail = (id: string, over: Partial<Attack> = {}): Attack => ({
     risk('Ann', { impact: 'we would stop' }),
     risk('Bob', { level: 'maker' }),
     risk('Dan', { level: 'kind' }),
-    risk('Cat', { sure: false, level: 'maker', named: 'Sun devices', target: 'maker:sun' }),
   ],
   by: ['Gang'],
   used: [
@@ -99,14 +91,13 @@ describe('AttacksView (RFC-151)', () => {
     vi.mocked(fetchKnowledgeTypes).mockResolvedValue({ kinds: [], links: [] })
     vi.mocked(fetchKnowledgeDatasets).mockResolvedValue({ datasets: [] })
     one.mockImplementation(async (id) => detail(id))
-    vi.mocked(decideName).mockResolvedValue({ decided: 'same' })
   })
 
   it('opens on the latest attack that touches someone', async () => {
     const view = await open()
     expect(list).toHaveBeenCalledWith({ q: '', touching: true, limit: 50, offset: 0 })
     expect(one).toHaveBeenCalledWith('a')
-    expect(view.get('[data-testid="attack-a"]').text()).toContain('1 at risk, 2 not clear')
+    expect(view.get('[data-testid="attack-a"]').text()).toContain('1 at risk')
     expect(view.get('header').text()).toContain('done by Gang')
   })
 
@@ -118,7 +109,8 @@ describe('AttacksView (RFC-151)', () => {
     expect(by('product')).toContain('written 2 months before it became known')
     expect(by('maker')).toContain('Bob')
     expect(by('kind')).toContain('Dan')
-    expect(by('unclear')).toContain('Is “Sun devices” the same as Sun Orion')
+    expect(view.find('[data-testid="risk-unclear"]').exists()).toBe(false)
+    expect(view.find('[data-testid="name-same"]').exists()).toBe(false)
     expect(view.text()).toContain('does not say that anyone here was hit')
   })
 
@@ -131,23 +123,6 @@ describe('AttacksView (RFC-151)', () => {
   it('does not take no words for no risk', async () => {
     one.mockResolvedValue(detail('a', { at_risk: [] }))
     expect((await open()).get('[data-testid="attack-nobody"]').text()).toContain('does not mean')
-  })
-
-  it('keeps an answer on a name and reads again', async () => {
-    const view = await open()
-    await view.get('[data-testid="name-same"]').trigger('click')
-    await flushPromises()
-    expect(decideName).toHaveBeenCalledWith('Sun devices', 'maker:sun', 'same')
-    expect(one).toHaveBeenCalledTimes(2)
-    expect(list).toHaveBeenCalledTimes(2)
-  })
-
-  it('says so when an answer was not saved', async () => {
-    vi.mocked(decideName).mockRejectedValue(new Error('no database'))
-    const view = await open()
-    await view.get('[data-testid="name-different"]').trigger('click')
-    await flushPromises()
-    expect(view.get('[role="alert"]').text()).toBe('Not saved: no database')
   })
 
   it('shows the attack chosen last, whatever comes in first', async () => {

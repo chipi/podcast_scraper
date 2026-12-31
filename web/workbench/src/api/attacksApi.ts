@@ -1,7 +1,6 @@
 import { fetchWithTimeout } from './httpClient'
 import type { KnowledgeSource } from './knowledgeApi'
 
-export type NameWord = 'same' | 'different'
 /** What somebody named: the struck thing, only its maker, or only the kind of thing. */
 export type RiskLevel = 'product' | 'maker' | 'kind'
 
@@ -14,7 +13,6 @@ export interface AttackRow {
   struck: string[]
   at_risk: number
   maybe: number
-  unclear: number
 }
 
 export interface Words {
@@ -27,12 +25,9 @@ export interface Words {
 export interface AtRisk {
   who: string
   who_id: string | null
+  /** What the source says they depend on. */
   named: string
-  name_key: string
-  target: string
   level: RiskLevel
-  sure: boolean
-  decided: NameWord | null
   struck: string
   words: Words[]
   impact: string
@@ -81,15 +76,4 @@ export async function fetchAttacks(ask: {
 export async function fetchAttack(id: string) {
   const params = new URLSearchParams({ id })
   return answer<Attack>(await fetchWithTimeout(`/api/attacks/one?${params.toString()}`))
-}
-
-/** Keep a person's word on what a name means; `null` takes the last one back. */
-export async function decideName(name: string, target: string, kind: NameWord | null) {
-  return answer<{ decided: NameWord | null }>(
-    await fetchWithTimeout('/api/attacks/names', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, target, kind }),
-    }),
-  )
 }

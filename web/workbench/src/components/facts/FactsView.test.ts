@@ -4,7 +4,6 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import FactsView from './FactsView.vue'
-import { decideFact, fetchFacts, type Fact } from '../../api/factsApi'
 
 import {
   fetchKnowledgeDatasets,
@@ -21,30 +20,6 @@ vi.mock('../../api/knowledgeApi', () => ({
   fetchKnowledgeThing: vi.fn(),
   fetchKnowledgeTypes: vi.fn(),
 }))
-vi.mock('../../api/factsApi', () => ({ fetchFacts: vi.fn(), decideFact: vi.fn() }))
-
-function fact(id: number, over: Partial<Fact> = {}): Fact {
-  return {
-    id,
-    type: 'needs',
-    from: 'The mill',
-    to: 'the river',
-    held: null,
-    quote: 'The mill needs the river',
-    before: 'It is dry. ',
-    after: ', said Ann.',
-    speakers: ['Ann', 'Bob'],
-    start_ms: 3_725_000,
-    item: { id: 'episode:1', title: 'Mills', slug: 'mills', published_at: '2026-01-02T00:00:00Z' },
-    source: { id: 'podcast:s', title: 'The Show' },
-    method: 'm-1',
-    checker: 'right',
-    decided: null,
-    reviewer: null,
-    reason: null,
-    ...over,
-  }
-}
 
 const PROOF = [{ quote: 'We use Orion', document: '20-F', date: '2020-10-23', url: 'https://x.test/f' }]
 
@@ -61,49 +36,30 @@ function stated(over: Partial<StatedFact> = {}): StatedFact {
   }
 }
 
-const facts = vi.mocked(fetchFacts)
 const reports = vi.mocked(fetchStatedFacts)
-const decision = vi.mocked(decideFact)
 
-async function open(id?: string) {
+async function open() {
   const view = mount(FactsView)
   await flushPromises()
-  if (id) await view.get(`[data-testid="fact-open-${id}"]`).trigger('click')
   return view
 }
 
-describe('FactsView (RFC-150 §6)', () => {
+describe('FactsView', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     setActivePinia(createPinia())
-    facts.mockResolvedValue({ total: 1, facts: [fact(1)] })
     reports.mockResolvedValue({ total: 1, facts: [stated()] })
     vi.mocked(fetchKnowledgeTypes).mockResolvedValue({ kinds: [], links: [] })
     vi.mocked(fetchKnowledgeDatasets).mockResolvedValue({ datasets: [] })
-    decision.mockImplementation(async (id, decided) => ({ id, decided, reviewer: decided && 'me' }))
   })
 
-  it('is a list of short lines from everywhere, with nothing to judge in sight', async () => {
+  it('lists what sources state, and offers nothing to judge and nothing from talk', async () => {
     const view = await open()
-    expect(facts).toHaveBeenCalledWith({ state: 'shown', q: '', limit: 50, offset: 0 })
-    expect(view.get('[data-testid="stated-7"]').text()).toContain('SolarWinds')
-    expect(view.get('[data-testid="fact-1"]').text()).toContain('The Show')
-    expect(view.text()).not.toContain('Wrong')
-    expect(view.find('blockquote').exists()).toBe(false)
-  })
-
-  it('opens a fact on its words, who said them and when', async () => {
-    const text = (await open('1')).get('[data-testid="fact-1"]').text()
-    expect(text).toMatch(/It is dry\.\s+The mill needs the river\s*, said Ann\./)
-    expect(text).toContain('Ann, Bob · Mills · 2026-01-02 · 1:02:05')
-  })
-
-  it.each([
-    ['past', 'used or needed'],
-    ['ended', 'no longer uses or needs'],
-  ] as const)('says a need that is %s in its own words', async (held, verb) => {
-    facts.mockResolvedValue({ total: 1, facts: [fact(1, { held })] })
-    expect((await open()).get('[data-testid="fact-1"]').text()).toContain(verb)
+    expect(reports).toHaveBeenCalledWith('', 50, 0)
+    expect(view.get('[data-testid="stated-7"]').text()).toContain('IBEX')
+    expect(view.find('[data-testid="facts-from"]').exists()).toBe(false)
+    expect(view.find('[data-testid="facts-checked"]').exists()).toBe(false)
+    expect(view.find('[data-testid="facts-talk"]').exists()).toBe(false)
   })
 
   it('shows a report\'s words with a link to it, and only a web address as a link', async () => {
@@ -131,80 +87,31 @@ describe('FactsView (RFC-150 §6)', () => {
     expect(view.emitted('go-graph')).toEqual([['object:c:ibex']])
   })
 
-  it('keeps a judged fact on screen, and takes the word back', async () => {
-    const view = await open('1')
-    await view.get('[data-testid="fact-wrong-1"]').trigger('click')
-    await flushPromises()
-    expect(decision).toHaveBeenLastCalledWith(1, 'wrong')
-    expect(view.get('[data-testid="fact-said-1"]').text()).toBe('Marked wrong')
-    expect(view.get('[data-testid="facts-talk"] h3').text()).toContain('(0)')
-    await view.get('[data-testid="fact-undo-1"]').trigger('click')
-    await flushPromises()
-    expect(decision).toHaveBeenLastCalledWith(1, null)
-    expect(view.find('[data-testid="fact-right-1"]').exists()).toBe(true)
-  })
-
-  it('says so when a word was not saved, and does not show it as kept', async () => {
-    decision.mockRejectedValue(new Error('no database'))
-    const view = await open('1')
-    await view.get('[data-testid="fact-right-1"]').trigger('click')
-    await flushPromises()
-    expect(view.get('[data-testid="facts-error"]').text()).toBe('Not saved: no database')
-    expect(view.find('[data-testid="fact-said-1"]').exists()).toBe(false)
-  })
-
-  it('narrows to what a person has not checked, which only talk has', async () => {
+  it('loads the rest, and drops the answer of a search that was left', async () => {
+    reports.mockResolvedValueOnce({ total: 2, facts: [stated()] })
     const view = await open()
-    reports.mockClear()
-    await view.get('[data-testid="facts-checked"]').setValue('new')
+    reports.mockResolvedValueOnce({ total: 2, facts: [stated({ key: '8' })] })
+    await view.get('[data-testid="facts-more-reports"]').trigger('click')
     await flushPromises()
-    expect(facts).toHaveBeenLastCalledWith({ state: 'new', q: '', limit: 50, offset: 0 })
-    expect(reports).not.toHaveBeenCalled()
-    expect(view.find('[data-testid="facts-reports"]').exists()).toBe(false)
-  })
-
-  it('narrows to reports', async () => {
-    const view = await open()
-    facts.mockClear()
-    await view.get('[data-testid="facts-from"]').setValue('reports')
+    expect(reports).toHaveBeenLastCalledWith('', 50, 1)
+    expect(view.findAll('[data-testid^="stated-connections-"], [data-testid^="stated-"]').length).toBe(2)
+    let late: (v: { total: number; facts: StatedFact[] }) => void = () => {}
+    reports.mockReturnValueOnce(new Promise((done) => (late = done)))
+    await view.get('form').trigger('submit')
+    reports.mockResolvedValueOnce({ total: 0, facts: [] })
+    await view.get('form').trigger('submit')
+    late({ total: 1, facts: [stated({ key: '9' })] })
     await flushPromises()
-    expect(facts).not.toHaveBeenCalled()
-    expect(view.find('[data-testid="facts-talk"]').exists()).toBe(false)
-  })
-
-  it('loads the rest without skipping what a decision moved', async () => {
-    facts.mockResolvedValueOnce({ total: 3, facts: [fact(1), fact(2)] })
-    const view = await open('1')
-    await view.get('[data-testid="fact-wrong-1"]').trigger('click')
-    await flushPromises()
-    facts.mockResolvedValueOnce({ total: 2, facts: [fact(3)] })
-    await view.get('[data-testid="facts-more"]').trigger('click')
-    await flushPromises()
-    expect(facts).toHaveBeenLastCalledWith({ state: 'shown', q: '', limit: 50, offset: 1 })
-    expect(view.findAll('[data-testid="facts-talk"] li')).toHaveLength(3)
-    expect(view.find('[data-testid="facts-more"]').exists()).toBe(false)
-  })
-
-  it('drops the answer of a list that was left', async () => {
-    let late: (v: { total: number; facts: Fact[] }) => void = () => {}
-    facts.mockReturnValueOnce(new Promise((done) => (late = done)))
-    reports.mockResolvedValue({ total: 0, facts: [] })
-    const view = mount(FactsView)
-    facts.mockResolvedValueOnce({ total: 0, facts: [] })
-    await view.get('[data-testid="facts-checked"]').setValue('wrong')
-    late({ total: 1, facts: [fact(9)] })
-    await flushPromises()
-    expect(view.find('[data-testid="fact-9"]').exists()).toBe(false)
+    expect(view.find('[data-testid="stated-9"]').exists()).toBe(false)
     expect(view.find('[data-testid="facts-empty"]').exists()).toBe(true)
   })
 
-  it('searches both by a name, and shows what went wrong', async () => {
+  it('searches by a name, and shows what went wrong', async () => {
     const view = await open()
-    facts.mockRejectedValueOnce(new Error('HTTP 500'))
-    await view.get('[data-testid="facts-search"]').setValue('river')
+    reports.mockRejectedValueOnce(new Error('HTTP 500'))
+    await view.get('[data-testid="facts-search"]').setValue(' river ')
     await view.get('form').trigger('submit')
     await flushPromises()
-    expect(facts).toHaveBeenLastCalledWith({ state: 'shown', q: 'river', limit: 50, offset: 0 })
     expect(reports).toHaveBeenLastCalledWith('river', 50, 0)
     expect(view.get('[role="alert"]').text()).toBe('HTTP 500')
   })

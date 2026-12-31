@@ -1,6 +1,6 @@
 # RFC-150: Facts from texts, first version
 
-- **Status**: Draft
+- **Status**: Withdrawn on 2026-12-31. Its code, tables and page were removed
 - **Date**: 2026-12-30
 - **Authors**: Marko Dragoljevic
 - **Stakeholders**: the operator (cost, which texts may leave the network, the page); database (three tables and
@@ -15,6 +15,21 @@
     place of one of its tables that is not built, `link_quotes`
   - [RFC-149](RFC-149-knowledge-packs-and-answer-keys.md): the definition of `needs`, and the runs that chose
     the method
+
+## Withdrawn, and what was learnt
+
+A model that reads talk and finds statements in it does not produce facts. By
+[the ontology design](../architecture/corpus/ontology-design.md), a fact is asserted by an authoritative source;
+news and podcasts give mentions. The job, its three tables, its command and its page are removed. What follows is
+kept as the record of what was tried and measured:
+
+- An open "find what needs what" on podcast talk was right 3 times in 10 with a local model, and needed paid models
+  to pass 8 in 10.
+- Of the statements kept, almost none named two entities that the platform knew: reading without identity gives
+  sentences, not relationships.
+- Two things worked and are kept for reading authoritative documents: the quote is checked by code, word for word
+  at its place; and a closed question about two named entities, asked in several orders, where only one answer
+  counts.
 
 ## Abstract
 
