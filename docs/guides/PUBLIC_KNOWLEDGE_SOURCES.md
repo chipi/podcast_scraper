@@ -76,6 +76,12 @@ feeds:
 A run takes up to 50 reports that are at most a year old: at first the newest, then what came in since. The text is
 kept to be read and searched, and Studio never shows it: a report belongs to its publisher, and the reader leads there.
 
+## See which things are one
+
+Several sources state the same group or malware, each under its own id. `podcast_scraper knowledge joins` prints which
+of them the rules of [RFC-152](../rfc/RFC-152-one-thing-from-many-sources.md) take for one, which they hold back and
+which they only propose, with examples. It reads and writes nothing: the joins are not stored or shown yet.
+
 ## Fingerprints: addresses, domains and hashes
 
 A source may bring the traces an attack leaves (STIX calls them indicators). Here they are **proof behind a report or

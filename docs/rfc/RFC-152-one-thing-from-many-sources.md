@@ -1,6 +1,6 @@
 # RFC-152: One thing from many sources
 
-- **Status**: Draft, no code
+- **Status**: Draft; the rules are built and read only, nothing is stored yet
 - **Date**: 2026-12-30
 - **Authors**: Marko Dragoljevic
 - **Stakeholders**: the database owner (ledger, tables, migration); the operator (the automatic name rule)
@@ -91,6 +91,9 @@ because sources differ on which is which.
 - it holds no two things with numbers of one scheme and none in common;
 - it has at most one member of each dataset.
 
+A pair that a person joined is that person's to judge, and the two limits pass over it; a kept-apart pair is
+never passed over. A thing that several datasets state under one id counts in each of them.
+
 A set that breaks a limit loses its joins by name first. If it still breaks one, none of it is joined and it is
 listed for a person. So the outcome does not depend on the order in which pairs are looked at.
 
@@ -136,6 +139,17 @@ rest stay apart until a number or a person joins them.
 **Not covered:** some 200 malware joins where a source has no description were not read. One reader read the
 others, and that reader is a model. The judged set may itself lean on names.
 
+## What is built
+
+- `podcast_scraper.knowledge_joins`: the rules as one pure function, `plan`, from things and people's decisions to what
+  is joined, held and proposed, with the reason for each join; `changes` between two plans; `evidence`, the joins as
+  entries for the identity build. Twenty deliberate changes to the rules each fail a test.
+- `podcast_scraper knowledge joins` reads the loaded datasets and prints what the rules find. `--evidence` prints the
+  entries. It writes nothing.
+
+On the default sources, 2026-12-31: 35,774 things; 1,376 joined sets holding 2,781 things (767 by a number alone, 564
+by a name alone, 45 by both); none held; 293 proposed. It runs in about a second.
+
 ## Design
 
 - **A step after each load** works the joins out afresh from what the sources state now, so a source that takes a
@@ -145,10 +159,45 @@ others, and that reader is a model. The judged set may itself lean on names.
 - **A person's decision is tied to the things' permanent keys.** When a source replaces a thing by another, it follows.
   When a key is gone with nothing in its place, the decision stays and is listed as resting on nothing.
 - **It states them as evidence to the identity build** (RFC-146), which writes the one ledger. This repository works the
-  joins out and says why; the build decides, stores and publishes. An identifier, a person's review and a measured rule
-  on names are three of the sources that evidence has, and its `alias_rule` carries the sample, precision and recall
-  that ADR-187 asks for. Today the evidence takes ids of organisations only (`not_an_organisation`), so it must be
-  widened to things that datasets state.
+  joins out and says why; the build decides, stores and publishes. The database owner agreed to this on 2026-12-30,
+  with conditions:
+  - a new scope, `object`, never mixed with `org:` ids in one entry, and every id checked against the rows as a thing
+    that a dataset states (`not_a_dataset_thing`);
+  - every entry names the dataset releases its ids come from, so that undoing a release withdraws its evidence;
+  - an entry of the name rule names the rule's version, so that a change of the rule is new evidence;
+  - the build checks both limits again for this scope. A set that breaks one is held: its members stay apart, the build
+    goes on, and the set is counted in the build's summary, listed in its report and named by a `db check-corpus` line;
+  - the build never moves `entities.canonical_id` of such a thing. A reader takes the members of a thing from the
+    published build's `identity_members`, in one keyed read.
+
+### The evidence entry (proposed, for the database owner's review)
+
+One entry for each number, each name and each person's pair: a build takes back what a withdrawn entry alone held
+together.
+
+```json
+{
+  "scope": "object",
+  "kind": "security.group",
+  "ids": ["object:misp:8672…", "object:stix:intrusion-set--8f5e…"],
+  "source": "identifier",
+  "identifier": {"scheme": "mitre-attack", "value": "G0003"},
+  "releases": {"misp/threat-actors": "3:370", "mitre/attack-enterprise": "1:20.2"},
+  "why": "both go by mitre-attack:G0003"
+}
+```
+
+- `source` is `identifier`, `alias` or `reviewed`, as RFC-146 has them. An `alias` entry carries `"rule":
+  "reference-joins/1"` in place of `identifier`; a `reviewed` entry will carry who and when.
+- `releases` names each dataset that states one of the ids, with its current release as `ordinal:version`.
+- `kind` is the kind the rules compare. Malware and tools compare as one, `software`, since catalogues differ on which
+  a thing is: an entry may then hold a malware and a tool. Whether that passes "one kind for each entry" is a question
+  below.
+- The document's `alias_rule` carries the measurement of the name rule: precision 0.96 and recall 0.30, the lower of
+  groups and software on the 399 pairs judged by others or read.
+
+On the default sources this is 1,421 entries (812 by a number, 609 by a name), some 740 kB.
+
 - **The thing shown** is the member of the first source in the operator's list, with the other members' names as
   other names.
 - **A part stays a thing of its own** with a link to its whole, and the page of the whole may show what belongs to the
@@ -175,8 +224,9 @@ answers for one thing, and the reason holds here.
 
 ## Open questions
 
-1. **For the database owner:** whether the evidence may carry ids of things that datasets state, and what a build does with
-   a set that breaks a limit: leave it apart and list it, as here, or refuse the build, as for two numbers today.
+1. **For the database owner:** the entry's shape above, and whether an entry of `software` may hold a malware and a
+   tool. Answered on 2026-12-30: the evidence may carry these ids, a set that breaks a limit is held and not refused,
+   and a build leaves `canonical_id` alone.
 2. **When the build runs** after the sources are loaded, and what it costs with some 36,000 more ids and 1,500 joins.
 3. **An installation without the build:** no joins, or a small build of this repository for these things only.
 4. **Dates on names.** A group is renamed, or splits in two from a day on. The sources here give no dates for names, so

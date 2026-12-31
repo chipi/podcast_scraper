@@ -29,6 +29,15 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
     load.add_argument("--file", type=Path, help="a file already fetched, instead of its address")
     load.add_argument("--allow-loss", action="store_true", help="a much smaller file is whole")
     load.add_argument("--allow-older", action="store_true", help="load an older release")
+    joins = sub.add_parser(
+        "joins",
+        help="which things of different datasets the rules take for one; reads only",
+    )
+    joins.add_argument(
+        "--evidence",
+        action="store_true",
+        help="the joins as identity evidence entries, in the shape RFC-152 proposes",
+    )
     sub.add_parser(
         "refresh", help="fetch every source that is kept up to date, and load what is new"
     )
@@ -72,6 +81,14 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
     if args.action == "list":
         with engine.connect() as conn:
             print(json.dumps(knowledge.dataset_list(conn), indent=2))
+        return 0
+    if args.action == "joins":
+        from podcast_scraper.db import knowledge_members
+
+        order = [f"{s.provider}/{s.dataset_id}" for _reader, s in specs.values()]
+        with engine.connect() as conn:
+            made = knowledge_members.evidence if args.evidence else knowledge_members.report
+            print(json.dumps(made(conn, order), indent=2))
         return 0
     if args.action == "refresh":
         from podcast_scraper.knowledge_refresh import refresh
