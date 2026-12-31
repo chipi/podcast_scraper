@@ -26,7 +26,12 @@ from podcast_scraper.knowledge_data import (
     Entity,
     UnreadableDataset,
 )
-from podcast_scraper.knowledge_types import RelationshipType, REFERENCE, EntityType
+from podcast_scraper.knowledge_types import (
+    CompetencyQuestion,
+    EntityType,
+    REFERENCE,
+    RelationshipType,
+)
 
 name = "security"
 #: The version of this module's types. Stored with every release.
@@ -400,6 +405,50 @@ _LINKS = (
         to_types=frozenset({"product"}),
         core="has_condition",
         inverse=True,
+    ),
+)
+
+
+#: What the vertical must answer on an empty platform from public catalogues, with no model.
+#: tests/unit/podcast_scraper/db/test_competency_security.py proves each closed one on a fixture.
+competency_questions = (
+    CompetencyQuestion(
+        1,
+        "What does this exploited vulnerability bear on?",
+        True,
+        test="test_1_what_an_exploited_vulnerability_bears_on",
+    ),
+    CompetencyQuestion(
+        2,
+        "Who is said to be behind this campaign, and what did it use?",
+        True,
+        test="test_2_who_is_behind_a_campaign_and_what_it_used",
+    ),
+    CompetencyQuestion(
+        3,
+        "What counters its techniques, and how many of them?",
+        True,
+        test="test_3_what_counters_its_techniques",
+    ),
+    CompetencyQuestion(
+        4,
+        "Where is it documented, in catalogues and in content?",
+        True,
+        test="test_4_where_it_is_documented",
+    ),
+    CompetencyQuestion(
+        5,
+        "What did this campaign go through?",
+        False,
+        gap="Public catalogues say it in prose only: no source we load states it as a "
+        "relationship.",
+    ),
+    CompetencyQuestion(
+        6,
+        "Who depends on what was affected?",
+        False,
+        gap="No public catalogue states who depends on what. It comes from an installation's own "
+        "records, or from a report whose reading is attested.",
     ),
 )
 

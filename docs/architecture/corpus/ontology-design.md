@@ -504,6 +504,11 @@ core; a page for each vertical with its types (definition, what each is not, ide
 rules, its competency questions with their fixtures, its sources with mapping, authority and scope, and its
 inventory; and a machine-readable export of the same.
 
+The first such page is [the cybersecurity vertical](verticals/security.md). It is written by
+`podcast_scraper knowledge describe security` from the declarations in the code, and a test fails when the page and
+the code differ. Its inventory is counted on a loaded platform and kept beside it. A page for the core, and the
+machine-readable export, are not built.
+
 Four things are measured, each against its own labelled set: whether a mapping reads a source faithfully; whether
 identity joins are right; whether document reading is right; and whether a rule finds those it should and no
 others.
@@ -534,13 +539,12 @@ step that rests on an identity join or a disputed assertion says so.
 | the exposure rule with levels, time and limits | one step of dependence over stored relationships, at the levels dependent, provider and kind. Each answer carries its path, and every step the datasets and releases that state it; joined entities are read as one. Who is behind an event, what counters its methods and where it is documented are plain queries with their sources. No validity in time, no versions, no denial, no chains |
 | the installation's own records | not built |
 | attestation; decisions on assertions | not built |
-| competency questions with fixtures; an inventory for each vertical | not built |
+| competency questions with fixtures; an inventory for each vertical | built for cybersecurity: six questions are declared, four are proven on a fixture and two say what is missing; twelve expected answers on real entities are checked by `knowledge expect` on a loaded platform; the vertical's page with its inventory is generated. Not built for the world-events vocabulary |
 | the model is asked through the platform's providers | nothing in this part asks a model today |
 | verticals chosen by a setting | no: three vocabularies are always loaded |
 
 ## Not settled
 
-- The fixture and the bar for each competency question.
 - How a parent's report speaks for a subsidiary, and how two disagreeing curators are ranked.
 - Whether derived statements are stored per event or only snapshotted when shown.
 - Whether the one identity build (ADR-186) takes over the joins of catalogued entities, which are stored here.

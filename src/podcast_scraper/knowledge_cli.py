@@ -52,6 +52,23 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
     sub.add_parser(
         "refresh", help="fetch every source that is kept up to date, and load what is new"
     )
+    expect = sub.add_parser(
+        "expect",
+        help="ask the loaded platform what a vertical is expected to answer; reads only",
+        description="Each row of the file is a real entity with the answer its publisher gives. "
+        "Exit 1 when one does not hold: a finding about a source or a mapping.",
+    )
+    expect.add_argument("--file", type=Path, help="expectations of your own, not the shipped ones")
+    describe = sub.add_parser(
+        "describe",
+        help="print a vertical's page from what the code declares; reads only",
+        description="The page of the docs is this output. `--count` counts what is loaded and "
+        "prints the inventory as JSON, to keep beside the page; `--inventory` puts a kept one "
+        "into the page.",
+    )
+    describe.add_argument("module", help="the module that declares the vertical, such as security")
+    describe.add_argument("--count", action="store_true", help="print the inventory, counted now")
+    describe.add_argument("--inventory", type=Path, help="a kept inventory to put into the page")
     held = sub.add_parser(
         "held",
         help="list what refuses a load: ids that other rows hold, with their items",
@@ -73,6 +90,28 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
     args = parser.parse_args(list(argv))
     args.command = "knowledge"
     return args
+
+
+def _describe(args: argparse.Namespace) -> int:
+    """Print a vertical's page, or count its inventory on what is loaded."""
+    from podcast_scraper import knowledge_describe
+
+    try:
+        if args.count:
+            from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+            knowledge_describe.describe(args.module)
+            with read_connection(corpus_ro_engine()) as conn:
+                counted = knowledge_describe.inventory(conn, args.module)
+            today = datetime.now(timezone.utc).date().isoformat()
+            print(json.dumps({"measured_on": today, **counted}, indent=2))
+            return 0
+        kept = json.loads(args.inventory.read_text(encoding="utf-8")) if args.inventory else None
+        print(knowledge_describe.describe(args.module, kept), end="")
+    except (knowledge_describe.NoSuchVertical, OSError, ValueError) as exc:
+        print(f"cannot describe: {exc}", file=sys.stderr)
+        return 2
+    return 0
 
 
 def _same(args: argparse.Namespace, engine: Any, order: Sequence[str]) -> int:
@@ -118,12 +157,23 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         for name, (_, one) in specs.items():
             print(f"{name:22} {one.title}  [{one.licence}]")
         return 0
-    if args.action in ("list", "joins"):
+    if args.action == "describe":
+        return _describe(args)
+    if args.action in ("list", "joins", "expect"):
         # What only reads asks as a reader does, not with the pipeline's rights.
+        from podcast_scraper import knowledge_expect
         from podcast_scraper.db import knowledge_members
         from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
         with read_connection(corpus_ro_engine()) as conn:
+            if args.action == "expect":
+                try:
+                    checked = knowledge_expect.check(conn, knowledge_expect.rows(args.file))
+                except (knowledge_expect.BadExpectation, OSError) as exc:
+                    print(f"cannot ask: {exc}", file=sys.stderr)
+                    return 2
+                print(json.dumps(checked, indent=2))
+                return 0 if checked["hold"] == checked["asked"] else 1
             if args.action == "list":
                 print(json.dumps(knowledge.dataset_list(conn), indent=2))
                 return 0

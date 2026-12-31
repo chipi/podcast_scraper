@@ -1,0 +1,30 @@
+# What the cybersecurity vertical is expected to answer once the default sources are loaded:
+# real entities with the answers their publishers give. `podcast_scraper knowledge expect` asks
+# each on the loaded platform and says which hold. Written down before the first run, from the
+# publishers' own pages; a row that fails is a finding about a source or a mapping, not a row to
+# edit until it passes.
+#
+# ask: bears_on   what a vulnerability or event bears on (each word of `expect` is in one label)
+#      behind     who is said to be behind an event
+#      used       what an event was done with
+#      countered  an event has at least `at_least` stated counters to its methods
+#      one        a search by `name` gives one entity of `entity_type` first, stated by `datasets`
+expected:
+  - {ask: bears_on, number: CVE-2020-10148, expect: ["SolarWinds Orion"]}
+  - {ask: bears_on, number: CVE-2023-46604, expect: ["Apache ActiveMQ"]}
+  - {ask: bears_on, number: CVE-2021-44228, expect: ["Log4j"]}
+  - {ask: bears_on, number: CVE-2023-34362, expect: ["MOVEit Transfer"]}
+  - {ask: bears_on, number: CVE-2017-0144, expect: ["Microsoft", "SMB"]}
+  - {ask: behind, name: SolarWinds Compromise, expect: ["APT29"]}
+  - {ask: behind, name: Operation Dream Job, expect: ["Lazarus Group"]}
+  - {ask: behind, name: 2016 Ukraine Electric Power Attack, expect: ["Sandworm Team"]}
+  - {ask: used, name: 2016 Ukraine Electric Power Attack, expect: ["Industroyer"]}
+  - {ask: countered, name: SolarWinds Compromise, at_least: 3}
+  - ask: one
+    name: APT29
+    entity_type: security.group
+    datasets: ["MITRE ATT&CK for enterprise", "Threat actors of the MISP galaxy"]
+  - ask: one
+    name: Cobalt Strike
+    entity_type: security.malware
+    datasets: ["MITRE ATT&CK for enterprise", "Malpedia, malware and the reports on it"]

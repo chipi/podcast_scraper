@@ -1,0 +1,111 @@
+"""Ask a loaded platform what a vertical is expected to answer, and say which answers hold.
+
+The expectations are a file of real entities with the answers their publishers give
+(``security_expected.yaml``), written before a run. This is the check on real data beside the
+competency tests, which prove the same questions on a fixture: it needs the sources loaded, so it
+is run by hand and not by the test suite. A row that fails is a finding about a source or a
+mapping.
+"""
+
+from __future__ import annotations
+
+from importlib import resources
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+import yaml
+from sqlalchemy.engine import Connection
+
+from podcast_scraper.db import exposure, knowledge
+from podcast_scraper.db.viewer import Viewer
+
+SHIPPED = "security_expected.yaml"
+
+
+class BadExpectation(ValueError):
+    """A row of the file that asks nothing this module can answer."""
+
+
+def rows(path: Optional[Path] = None) -> list[dict[str, Any]]:
+    """The expectations of ``path``, or the shipped ones."""
+    text = (
+        path.read_text(encoding="utf-8")
+        if path is not None
+        else resources.files("podcast_scraper").joinpath(SHIPPED).read_text(encoding="utf-8")
+    )
+    found = (yaml.safe_load(text) or {}).get("expected")
+    if not isinstance(found, list) or not all(isinstance(r, dict) for r in found):
+        raise BadExpectation("the file has no list `expected` of rows")
+    return found
+
+
+def _event(conn: Connection, row: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """The event or condition a row names, by its number or its exact name."""
+    asked = str(row.get("number") or row.get("name") or "")
+    for found in knowledge.find(conn, asked, limit=10):
+        named = asked.lower() in (str(found["number"] or "").lower(), found["label"].lower())
+        if named or row.get("number"):
+            try:
+                return exposure.attack(conn, found["id"], viewer=Viewer.ADMIN)
+            except exposure.NoSuchAttack:
+                continue
+    return None
+
+
+def _holds_all(words: list[str], labels: list[str]) -> bool:
+    return any(all(w.lower() in label.lower() for w in words) for label in labels)
+
+
+def _bears_on(conn: Connection, row: dict[str, Any]) -> tuple[bool, Any]:
+    event = _event(conn, row)
+    labels = [s["label"] for s in event["struck"]] if event else []
+    return _holds_all(list(row["expect"]), labels), labels[:6]
+
+
+def _behind(conn: Connection, row: dict[str, Any]) -> tuple[bool, Any]:
+    event = _event(conn, row)
+    labels = [b["label"] for b in event["behind"]] if event else []
+    return set(row["expect"]) <= set(labels), labels
+
+
+def _used(conn: Connection, row: dict[str, Any]) -> tuple[bool, Any]:
+    event = _event(conn, row)
+    names = [n for group in event["used"] for n in group["names"]] if event else []
+    return set(row["expect"]) <= set(names), f"{len(names)} named"
+
+
+def _countered(conn: Connection, row: dict[str, Any]) -> tuple[bool, Any]:
+    event = _event(conn, row)
+    found = len(event["measures"]) if event else 0
+    return found >= int(row["at_least"]), found
+
+
+def _one(conn: Connection, row: dict[str, Any]) -> tuple[bool, Any]:
+    found = knowledge.find(conn, str(row["name"]), entity_type=row.get("entity_type"), limit=5)
+    exact = [f for f in found if f["label"].lower() == str(row["name"]).lower()]
+    seen = [(f["label"], f["datasets"]) for f in exact]
+    return len(exact) == 1 and set(row["datasets"]) <= set(exact[0]["datasets"]), seen
+
+
+_ASKS: dict[str, Callable[[Connection, dict[str, Any]], tuple[bool, Any]]] = {
+    "bears_on": _bears_on,
+    "behind": _behind,
+    "used": _used,
+    "countered": _countered,
+    "one": _one,
+}
+
+
+def check(conn: Connection, expected: list[dict[str, Any]]) -> dict[str, Any]:
+    """Each expectation with whether it holds and what was found instead."""
+    out = []
+    for row in expected:
+        ask = _ASKS.get(str(row.get("ask")))
+        if ask is None:
+            raise BadExpectation(f"a row asks {row.get('ask')!r}: one of {', '.join(_ASKS)}")
+        try:
+            holds, found = ask(conn, row)
+        except KeyError as exc:
+            raise BadExpectation(f"a row that asks {row['ask']!r} has no {exc}") from exc
+        out.append({**row, "holds": holds, "found": found})
+    return {"asked": len(out), "hold": sum(r["holds"] for r in out), "rows": out}

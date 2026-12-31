@@ -386,8 +386,8 @@ podcast_scraper = [
     # reached the provider and spent money instead of being rejected before the request. The
     # per-file list is what let that happen quietly, so it is a glob now.
     "data/*.yaml",
-    "facts/*.yaml",
     "knowledge_sources.yaml",
+    "security_expected.yaml",
     "data/countries.json",
     "data/countries.LICENSE.txt",
     "enrichment/_schema/*.json",

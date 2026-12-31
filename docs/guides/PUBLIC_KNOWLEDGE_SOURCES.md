@@ -92,6 +92,13 @@ feeds:
 A run takes up to 50 reports that are at most a year old: at first the newest, then what came in since. The text is
 kept to be read and searched, and Studio never shows it: a report belongs to its publisher, and the reader leads there.
 
+## Check what the platform answers
+
+| Command | What it does |
+| --- | --- |
+| `podcast_scraper knowledge expect` | asks the loaded platform twelve questions about real entities, with the answers their publishers give, and says which hold. Exit 1 when one does not: a finding about a source or a mapping. `--file` takes expectations of your own |
+| `podcast_scraper knowledge describe security` | prints the [page of the vertical](../architecture/corpus/verticals/security.md) from what the code declares. `--count` counts what is loaded |
+
 ## See which things are one
 
 Several sources state the same group or malware, each under its own id. The rules of

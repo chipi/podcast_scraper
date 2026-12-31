@@ -413,6 +413,28 @@ def modules() -> list[Any]:
 _built: Optional[tuple[list[Any], Registry]] = None
 
 
+@dataclass(frozen=True)
+class CompetencyQuestion:
+    """A question a vertical must answer from what its sources state (the ontology design,
+    "Documenting the ontology"). A closed one names the test that proves its answer on a fixture;
+    an open one says what is missing, so that a gap is written down and not found by a user."""
+
+    number: int
+    question: str
+    closed: bool
+    #: The test function that proves the answer, in the vertical's competency test module.
+    test: str = ""
+    #: What is missing for an answer, for one that is not closed.
+    gap: str = ""
+
+
+def competency_questions() -> dict[str, tuple[CompetencyQuestion, ...]]:
+    """The questions each module of the process declares (``competency_questions``), by its
+    name. A module that declares none is not there."""
+    found = {m.name: tuple(getattr(m, "competency_questions", ())) for m in modules()}
+    return {name: questions for name, questions in found.items() if questions}
+
+
 def registry() -> Registry:
     """The registry of this process: built once for the modules there are, and again when those
     change, as when a test installs an extension."""
