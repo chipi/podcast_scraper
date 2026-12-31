@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import uuid
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any, Iterable, Iterator, Mapping, Optional, Sequence, TypeVar
@@ -31,8 +33,10 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, insert as pg_insert
-from sqlalchemy.engine import Connection
+from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import DBAPIError
+
+from podcast_scraper.db import leases
 
 from podcast_scraper.db.analyze import analyze, require_maintain
 from podcast_scraper.db.corpus_checks import CHECKS, run_check
@@ -122,6 +126,21 @@ def _chunks(rows: Sequence[T], size: int = _CHUNK) -> Iterator[Sequence[T]]:
 
 def _lock(conn: Connection) -> None:
     conn.execute(select(func.pg_advisory_xact_lock(*WRITE_LOCK)))
+
+
+@contextmanager
+def writing(engine: Engine, what: str) -> Iterator[None]:
+    """Hold the corpus, shared, while reference knowledge is written. A migration takes the
+    corpus alone: it is refused while this is held, and this is refused
+    (:class:`leases.LeaseRefused`) while a migration runs. Kept alive for as long as the block
+    takes, and given back when it ends, however it ends."""
+    holder = f"knowledge:{what}:{uuid.uuid4().hex[:12]}"
+    held = leases.acquire(engine, [leases.LeaseRequest(leases.CORPUS, leases.SHARED)], holder)
+    try:
+        with leases.kept_alive(engine, holder, held):
+            yield
+    finally:
+        leases.release(engine, holder)
 
 
 def lock_writes(conn: Connection) -> None:

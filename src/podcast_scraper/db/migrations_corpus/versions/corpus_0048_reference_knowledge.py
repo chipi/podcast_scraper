@@ -380,7 +380,7 @@ def upgrade() -> None:
 
 
 def _same(schema: str) -> None:
-    """Which entities of different datasets are one (RFC-152): the outcome of the joining rules,
+    """Which entities of different datasets are one: the outcome of the joining rules,
     replaced as a whole each time they run, and a person's decisions that the rules read. Both
     hold written ids and no foreign key: an entity that is undone and loaded again keeps its id,
     and a decision on it stands."""

@@ -676,6 +676,8 @@ def test_the_command_lists_what_holds_an_id(
 ) -> None:
     engine = create_engine(normalize_url(url))
     monkeypatch.setattr("podcast_scraper.db.engines.pipeline_rw_engine", lambda: engine)
+    # It only reads, and asks as a reader does.
+    monkeypatch.setattr("podcast_scraper.db.engines.corpus_ro_engine", lambda: engine)
     reader = SimpleNamespace(read=lambda raw: FIRST)
     monkeypatch.setattr("podcast_scraper.knowledge_cli.known", lambda: {"c": (reader, SPEC)})
     file = tmp_path / "c.json"

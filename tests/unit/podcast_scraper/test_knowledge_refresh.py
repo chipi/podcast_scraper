@@ -9,11 +9,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import Engine
 
 from podcast_scraper import jobs_worker, knowledge_refresh as kr, security_knowledge as sk
-from podcast_scraper.db import knowledge, knowledge_store as store
+from podcast_scraper.db import knowledge, knowledge_store as store, leases
 from podcast_scraper.db.schema import assertions, dataset_releases, datasets
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.extensions import use_extensions
@@ -342,3 +342,81 @@ def test_a_dataset_found_on_a_publishers_list_asserts_what_the_listed_source_may
         monkeypatch.setattr(kr, "known", lambda: {"list": (Reader(read, discover=found), listed)})
         assert kr.refresh(engine, fetching=lambda _address: b"[]").failed == {}
         assert stored() == held, listed
+
+
+def test_a_refresh_holds_the_corpus_with_others_and_is_refused_while_one_holds_it_alone(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A migration takes the corpus alone. While it does, nothing is fetched or loaded; while a
+    refresh runs, a migration is refused; and afterwards the refresh holds nothing."""
+    _known(monkeypatch)
+    alone = [leases.LeaseRequest(leases.CORPUS, leases.EXCLUSIVE)]
+    leases.acquire(engine, alone, "a-migration")
+    asked: list[str] = []
+
+    def fetching(address: str) -> bytes:
+        asked.append(address)
+        # While the refresh runs, the corpus cannot be taken alone.
+        with pytest.raises(leases.LeaseRefused):
+            leases.acquire(engine, alone, "another-migration")
+        return b'["x"]'
+
+    try:
+        with pytest.raises(leases.LeaseRefused):
+            kr.refresh(engine, fetching=fetching)
+        assert asked == []
+    finally:
+        leases.release(engine, "a-migration")
+    assert kr.refresh(engine, fetching=fetching).failed == {} and len(asked) == 2
+    with engine.connect() as conn:
+        held = conn.execute(text("SELECT count(*) FROM corpus.job_leases")).scalar_one()
+    assert held == 0
+
+
+def test_a_key_is_sent_to_the_sources_own_address_only_and_a_redirect_elsewhere_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    spec = replace(_spec("s"), url="https://x.test/s", headers={"X-Key": "secret"})
+    sent: list[tuple[str, Any]] = []
+
+    def fetching(address: str, headers: Any = None) -> bytes:
+        sent.append((address, headers))
+        return b"[]"
+
+    def gather(ask: Any, _spec: Any) -> bytes:
+        for address in (
+            "https://x.test/a",
+            "http://x.test/a",
+            "https://x.test:8443/a",
+            "https://other.test/a",
+        ):
+            ask(address)
+        return b"[]"
+
+    kr.fetched(Reader(_read, gather=gather), spec, fetching)
+    assert sent == [
+        ("https://x.test/a", {"X-Key": "secret"}),
+        # Not in the clear, not to another port, not to another host.
+        ("http://x.test/a", None),
+        ("https://x.test:8443/a", None),
+        ("https://other.test/a", None),
+    ]
+
+    class Answer:
+        def __init__(self) -> None:
+            self.closed = False
+            self.where = "https://elsewhere.test/s"
+
+        def __getattr__(self, name: str) -> Any:
+            if name == "url":
+                return self.where
+            raise AttributeError(name)
+
+        def close(self) -> None:
+            self.closed = True
+
+    answer = Answer()
+    monkeypatch.setattr("podcast_scraper.rss.downloader.fetch_url", lambda *a, **k: answer)
+    with pytest.raises(UnreadableDataset, match="sent us on to elsewhere.test"):
+        kr.fetch("https://x.test/s", {"X-Key": "secret"})
+    assert answer.closed

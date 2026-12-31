@@ -1,4 +1,4 @@
-"""From an attack to who is at risk by it, for an admin in Studio (RFC-151).
+"""From an attack to who is at risk by it, for an admin in Studio.
 
 - ``GET /api/attacks?q=&touching=&limit=&offset=``: attacks and exploited weaknesses, latest first.
 - ``GET /api/attacks/one?id=``: what it bears on, who is stated to depend on that and by which

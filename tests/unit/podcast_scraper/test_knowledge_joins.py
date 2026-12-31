@@ -1,4 +1,4 @@
-"""The rules that say which things of different datasets are one (RFC-152)."""
+"""The rules that say which things of different datasets are one."""
 
 from __future__ import annotations
 

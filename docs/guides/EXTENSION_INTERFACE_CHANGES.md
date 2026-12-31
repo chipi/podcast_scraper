@@ -44,7 +44,7 @@ Dates are the commit dates on `main`.
   empty by default: `entity_types`, `relationship_types` and `dataset_readers`. Each kind and link type is
   named with the extension's prefix (`security.technique`); an incomplete declaration, or a name
   declared twice, stops the registry with its name. `podcast_scraper.security_knowledge` is an example.
-  The corpus schema gains seven tables and `entities.kind` (`db upgrade`). A dataset shows nothing
+  The corpus schema gains nine tables and `entities.entity_type` (`db upgrade`). A dataset shows nothing
   until an operator sets it: `podcast_scraper knowledge show <name> yes --by <who>`.
 - Studio's `graphTypeTraits.chrome` takes an optional `icon`, the address of an image shown in the
   panels in place of the type's letter. Its optional `iconOf(nodeId)` gives one node its own, before

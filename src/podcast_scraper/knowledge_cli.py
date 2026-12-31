@@ -36,7 +36,7 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
     joins.add_argument(
         "--evidence",
         action="store_true",
-        help="the joins as identity evidence entries, in the shape RFC-152 proposes",
+        help="the joins as identity evidence entries, in the proposed shape",
     )
     same = sub.add_parser(
         "same",
@@ -119,7 +119,9 @@ def _same(args: argparse.Namespace, engine: Any, order: Sequence[str]) -> int:
     from podcast_scraper.db import knowledge_same
 
     if args.what == "decisions":
-        with engine.connect() as conn:
+        from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+        with read_connection(corpus_ro_engine()) as conn:
             print(json.dumps(knowledge_same.decisions(conn), indent=2))
         return 0
     said: Any = None
@@ -127,8 +129,11 @@ def _same(args: argparse.Namespace, engine: Any, order: Sequence[str]) -> int:
         if len(args.ids) != 2 or not (args.by or "").strip():
             print(f"`same {args.what}` takes two ids and --by", file=sys.stderr)
             return 2
+    from podcast_scraper.db import knowledge_store as store
+    from podcast_scraper.db.leases import LeaseRefused
+
     try:
-        with engine.begin() as conn:
+        with store.writing(engine, f"same-{args.what}"), engine.begin() as conn:
             if args.what == "withdraw":
                 said = {"withdrawn": knowledge_same.withdraw(conn, *args.ids, by=args.by)}
             elif args.what != "rebuild":
@@ -137,7 +142,7 @@ def _same(args: argparse.Namespace, engine: Any, order: Sequence[str]) -> int:
                     conn, *args.ids, kind=kind, reviewer=args.by, reason=args.reason
                 )
             stored = knowledge_same.rebuild(conn, order)
-    except knowledge_same.DecisionRefused as exc:
+    except (knowledge_same.DecisionRefused, LeaseRefused) as exc:
         print(f"refused, nothing was written: {exc}", file=sys.stderr)
         return 1
     print(json.dumps({"decision": said, "stored": stored} if said else stored, indent=2))
@@ -149,6 +154,7 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
     from podcast_scraper.db import knowledge, knowledge_store as store
     from podcast_scraper.db.analyze import AnalyzeRefused
     from podcast_scraper.db.engines import pipeline_rw_engine
+    from podcast_scraper.db.leases import LeaseRefused
     from podcast_scraper.knowledge_data import UnreadableDataset
     from podcast_scraper.knowledge_types import registry
 
@@ -206,15 +212,35 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
     if args.action == "assess":
         from podcast_scraper.db import knowledge_assess
 
+        from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
         try:
-            with engine.connect() as conn:
+            with read_connection(corpus_ro_engine()) as conn:
                 print(json.dumps(knowledge_assess.assess(conn, provider, dataset_id), indent=2))
         except knowledge_assess.NotLoaded as exc:
             print(str(exc), file=sys.stderr)
             return 1
         return 0
     try:
-        with engine.begin() as conn:
+        release, file = None, None
+        if args.action in ("load", "held"):
+            # Fetched and read before any transaction is open: a transaction holds no file read
+            # and no call to another machine.
+            assert reader is not None and spec is not None  # refused above
+            if args.file and args.file.stat().st_size > MAX_BYTES:
+                raise store.ReleaseRefused(f"{args.file} is larger than {MAX_BYTES} bytes")
+            raw = args.file.read_bytes() if args.file else fetched(reader, spec)
+            release = reader.read(raw)
+            if args.action == "load":
+                file = store.Fetched(raw, spec.url, datetime.now(timezone.utc), reader.version)
+        if args.action == "held":
+            from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+            assert release is not None
+            with read_connection(corpus_ro_engine()) as conn:
+                print(json.dumps(store.held_by_others(conn, release), indent=2))
+            return 0
+        with store.writing(engine, args.action), engine.begin() as conn:
             if args.action == "show":
                 # The licence as its publisher states it, taken on by whoever decides to show it.
                 stated = (
@@ -237,18 +263,12 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
                 ordinal = store.undo_release(conn, provider, dataset_id)
                 print(json.dumps({"current": ordinal}))
             else:
-                assert reader is not None and spec is not None  # refused above
-                if args.file and args.file.stat().st_size > MAX_BYTES:
-                    raise store.ReleaseRefused(f"{args.file} is larger than {MAX_BYTES} bytes")
-                raw = args.file.read_bytes() if args.file else fetched(reader, spec)
-                if args.action == "held":
-                    print(json.dumps(store.held_by_others(conn, reader.read(raw)), indent=2))
-                    return 0
+                assert spec is not None and release is not None and file is not None
                 report = store.load_release(
                     conn,
                     spec,
-                    dated(reader.read(raw), spec),
-                    store.Fetched(raw, spec.url, datetime.now(timezone.utc), reader.version),
+                    dated(release, spec),
+                    file,
                     registry(),
                     allow_loss=args.allow_loss,
                     allow_older=args.allow_older,
@@ -259,7 +279,7 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
 
             order = [f"{s.provider}/{s.dataset_id}" for _reader, s in specs.values()]
             knowledge_same.rebuild(conn, order)
-    except (store.ReleaseRefused, AnalyzeRefused, UnreadableDataset) as exc:
+    except (store.ReleaseRefused, AnalyzeRefused, UnreadableDataset, LeaseRefused) as exc:
         print(f"refused, nothing was written: {exc}", file=sys.stderr)
         return 1
     return 0

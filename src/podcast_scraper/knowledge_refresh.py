@@ -56,6 +56,13 @@ def fetch(url: str, headers: Optional[Mapping[str, str]] = None) -> bytes:
     )
     if answer is None:
         raise UnreadableDataset(f"{url} could not be fetched")
+    if headers and _origin(str(answer.url)) != _origin(url):
+        # What was sent with the request went on to where it was sent: say so, loudly.
+        answer.close()
+        raise UnreadableDataset(
+            f"{url} sent us on to {_origin(str(answer.url))[1]}: a source that is asked with a "
+            "key must answer from its own address"
+        )
     parts, size = [], 0
     try:
         for part in answer.iter_bytes(chunk_size=_CHUNK):
@@ -70,17 +77,25 @@ def fetch(url: str, headers: Optional[Mapping[str, str]] = None) -> bytes:
     return b"".join(parts)
 
 
-def _host(url: str) -> str:
-    return (urlsplit(url).hostname or "").lower()
+def _origin(url: str) -> tuple[str, str, int]:
+    """Where a request goes: how, to which host, at which port."""
+    parts = urlsplit(url)
+    scheme = parts.scheme.lower()
+    return (
+        scheme,
+        (parts.hostname or "").lower(),
+        parts.port or {"http": 80, "https": 443}.get(scheme, 0),
+    )
 
 
 def fetched(reader: Reader, spec: DatasetSpec, fetching: Fetch = fetch) -> bytes:
     """A dataset's file, or its parts as one, asked for with what a private source needs. That is
-    sent to the source's own host only: a reader may also ask another publisher, who is not to see
-    the key."""
+    sent to the source's own address only, the same host by the same way and port: a reader may
+    also ask another publisher, who is not to see the key, and a key is not sent in the clear to
+    a source that is listed as encrypted."""
 
     def ask(url: str, headers: Optional[Mapping[str, str]] = None) -> bytes:
-        own = spec.headers if _host(url) == _host(spec.url) else {}
+        own = spec.headers if _origin(url) == _origin(spec.url) else {}
         carried = {**own, **(headers or {})}
         return fetching(url, carried) if carried else fetching(url)
 
@@ -224,6 +239,31 @@ def refresh(
     report, types = RefreshReport(), registry()
     agreed = os.environ.get(ENV_SHOW, "").strip()
     wanted = _wanted(fetching, report)
+    with store.writing(engine, "refresh"):
+        _load_each(engine, wanted, report, types, agreed, fetching, outcome)
+        try:
+            # What is one entity depends on every dataset: worked out once, over what is loaded.
+            with engine.begin() as conn:
+                report.same = knowledge_same.rebuild(conn, list(wanted))
+        except Exception as exc:  # noqa: BLE001 - reported as the datasets are
+            logger.warning("knowledge: joins: %s", exc)
+            report.failed["joins"] = str(exc) or type(exc).__name__
+    return report
+
+
+def _load_each(
+    engine: Engine,
+    wanted: Mapping[str, tuple[Reader, DatasetSpec, str]],
+    report: RefreshReport,
+    types: Any,
+    agreed: str,
+    fetching: Fetch,
+    outcome: Optional[Callable[..., None]],
+) -> None:
+    """Fetch and load each dataset in a transaction of its own; no connection is held while a
+    file is fetched."""
+    from podcast_scraper.db import knowledge_store as store
+
     for name, (reader, spec, _listed) in wanted.items():
         try:
             raw = fetched(reader, spec, fetching)
@@ -244,14 +284,6 @@ def refresh(
         if outcome is not None:
             why = report.failed.get(name)
             outcome(name, "failed" if why else report.datasets[name], why)
-    try:
-        # What is one entity depends on every dataset: worked out once, over what is loaded now.
-        with engine.begin() as conn:
-            report.same = knowledge_same.rebuild(conn, list(wanted))
-    except Exception as exc:  # noqa: BLE001 - reported as the datasets are
-        logger.warning("knowledge: joins: %s", exc)
-        report.failed["joins"] = str(exc) or type(exc).__name__
-    return report
 
 
 def _run(run: JobRun) -> None:

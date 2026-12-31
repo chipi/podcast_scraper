@@ -104,6 +104,16 @@ The [Twelve-Factor App](https://12factor.net/) is a useful reference for **how w
 - **Note**: Does not cache episode media; use `reuse_media` in config for that.
 - **Also used for RSS conditional GET**: When `rss_conditional_get` is enabled and `rss_cache_dir` is not set in config, the same env var supplies the base path for ETag / Last-Modified validators and cached RSS bodies (see [Download Resilience](#download-resilience)). You can point both layers at one directory or set `rss_cache_dir` in YAML to split them.
 
+#### Reference knowledge (`PODCAST_KNOWLEDGE_*`, optional)
+
+Read by `podcast_scraper knowledge` and by the `knowledge` data job. The guide is
+[Public knowledge sources](../guides/PUBLIC_KNOWLEDGE_SOURCES.md).
+
+| Variable | Value | Effect |
+| --- | --- | --- |
+| `PODCAST_KNOWLEDGE_SOURCES` | Path to a YAML file | Your own list of sources, beside the shipped defaults or in place of them (`defaults: false`). The file is validated when it is read; a source that names an unknown reader or relationship type is refused |
+| `PODCAST_KNOWLEDGE_SHOW` | Free text: on whose word, and when | Every source that a refresh loads is shown at once, with this text as the recorded basis. Unset: a source is shown only where its entry in the list says so, or after `knowledge show` |
+
 #### Download resilience environment variables (`PODCAST_SCRAPER_*`, optional)
 
 When a key is **omitted** from the config file and not passed programmatically, these environment variables populate the corresponding `Config` fields (same precedence as `WORKERS` / `TIMEOUT`: config file still wins if the field is set).

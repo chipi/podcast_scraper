@@ -243,6 +243,14 @@ resolve against [`server/schemas.py`][schemas-py].
 | GET | `/api/jobs/subprocess-log-tail` | `PipelineJobLogTailResponse` | open | `job_id`, `path`, `max_bytes` | Tail-slice + optional live polling of a running job's subprocess log. |
 | GET | `/api/jobs/{job_id}/log` | plain text | open | path: `job_id`; query: `path` | Full log of the parent job (wraps subprocess log with job envelope). |
 | GET | `/api/jobs/{job_id}/log-tail` | `PipelineJobLogTailResponse` | open | path: `job_id`; query: `path`, `max_bytes` | Tail-slice of the parent job log. |
+| GET | `/api/knowledge/types` | JSON: `entity_types`, `relationship_types` | operator | — | The declared entity types and relationship types, each with its core type or core parent, its words and its definition. |
+| GET | `/api/knowledge/datasets` | JSON: `datasets` | operator | — | The loaded datasets with their current release, licence, credit and what may be shown. |
+| GET | `/api/knowledge/entities` | JSON: `entities` | operator | `q`, `entity_type`, `limit` | Entities of shown datasets by name, other name or number. What several datasets state of one entity is one result. |
+| GET | `/api/knowledge/entity` | JSON: `id`, `asked`, `nodes`, `edges`, `left` | operator | `id`, `per_group` | One entity with its relationships and neighbours, each with the datasets and releases that state it. 404 when no shown dataset states it. |
+| GET | `/api/knowledge/possibly` | JSON: `entities` | operator | `id` | For an entity found in a text: the catalogued entities of the same name and a fitting type. A suggestion; nothing is stored. |
+| GET | `/api/knowledge/facts` | JSON: `total`, `facts` | operator | `q`, `limit`, `offset` | Stated relationships that carry the words they rest on. |
+| GET | `/api/attacks` | JSON: `total`, `attacks` | admin | `q`, `touching`, `over`, `limit`, `offset`, `as_of` | Events and conditions, latest first, with how many are stated to depend on what each bears on. `as_of` (a day) reads the releases of that day; a day that has not come is 422. |
+| GET | `/api/attacks/one` | JSON: the event, `struck`, `at_risk` with `path`, `behind`, `used`, `measures`, `documented`, `mentioned`, `sources`, `same` | admin | `id`, `as_of` | One event: what it bears on, who is potentially affected and by which path, who is said to be behind it, what counters it, where it is documented, and which served items name its entities. 404 when it is no event. |
 | GET | `/api/operator-config/profiles` | `OperatorProfilesResponse` | open | — | List packaged `config/profiles/*.yaml` presets available for the `profile:` key in `viewer_operator.yaml`. |
 | GET | `/api/ops/summary` | ops summary JSON | open | — | Ops dashboard summary — costs, model spend, provider health. |
 | POST | `/api/ops/resilience/reset` | 200 OK | open | `scope` (query) | Force-reset a resilience breaker before its cooldown (ADR-113). |

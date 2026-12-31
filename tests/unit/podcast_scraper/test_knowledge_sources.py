@@ -1,4 +1,4 @@
-"""The list of sources: the defaults that ship, and those that a deployment adds (RFC-148)."""
+"""The list of sources: the defaults that ship, and those that a deployment adds."""
 
 from __future__ import annotations
 

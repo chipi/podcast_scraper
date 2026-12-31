@@ -719,7 +719,15 @@ def run_jobs_cli(
     try:
         from podcast_scraper.extensions import data_jobs
 
-        jobs = {**_built_in(args.schedule), **data_jobs()}
+        ours, theirs = _built_in(args.schedule), data_jobs()
+        twice = sorted(set(ours) & set(theirs))
+        if twice:
+            # A kind declared twice would run one job under the other's name.
+            log.error(
+                "jobs: an extension declares a job kind of this package: %s", ", ".join(twice)
+            )
+            return EXIT_REFUSED
+        jobs = {**ours, **theirs}
     except Exception as exc:  # noqa: BLE001 - a broken entry point raises while loading
         log.error("jobs: the installed extensions did not load: %s: %s", type(exc).__name__, exc)
         return EXIT_REFUSED

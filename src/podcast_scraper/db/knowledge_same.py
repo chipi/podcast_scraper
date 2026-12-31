@@ -1,5 +1,5 @@
-"""Which entities of different datasets are one, stored (RFC-152; the ontology design, "identity
-as a step").
+"""Which entities of different datasets are one, stored (the ontology design, "identity as a
+step").
 
 The joining rules (``knowledge_joins``) are computed over the shown datasets and their outcome is
 kept in ``entity_same``, replaced as a whole each time. A person's word that two entities are the

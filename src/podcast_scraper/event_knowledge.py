@@ -1,5 +1,5 @@
 """Events other than attacks that can hurt those who depend on what they strike: a shortage, a
-disaster, a new rule on trade (RFC-151). In the shape of a vocabulary, as
+disaster, a new rule on trade. In the shape of a vocabulary, as
 ``security_knowledge`` is.
 """
 

@@ -111,10 +111,10 @@ class EntityType:
     document: bool = False
     #: A name that only holds its name is something else ("Taiwan Semiconductor", for Taiwan).
     whole_name: bool = False
-    #: Kinds of one family are compared as one kind when datasets are joined (RFC-152): catalogues
+    #: Kinds of one family are compared as one kind when datasets are joined: catalogues
     #: differ on which of them a thing is.
     family: str = ""
-    #: Two datasets that each have one thing of a main name state one thing (RFC-152, rule 4).
+    #: Two datasets that each have one thing of a main name state one thing (the name rule).
     joins_by_name: bool = False
     #: Values of ``platforms`` that set a thing apart: one that runs on these only is not joined by
     #: name with one that runs on none of them.
@@ -162,7 +162,7 @@ class RelationshipType:
     @property
     def keeps_apart(self) -> bool:
         """Its two ends are never one entity: a part and its whole, a kind and what it is a kind
-        of (RFC-152)."""
+        of."""
         return self.core in ("part_of", "kind_of", "instance_of")
 
 

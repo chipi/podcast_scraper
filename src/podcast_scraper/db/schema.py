@@ -2519,7 +2519,7 @@ assertions = Table(
     postgresql_with=_EDGE_STORAGE,
 )
 
-# Which entities of different datasets are one (RFC-152): the joining rules' outcome, replaced as a
+# Which entities of different datasets are one: the joining rules' outcome, replaced as a
 # whole each time they run. Written ids and no foreign key: an entity undone and loaded again
 # keeps its id.
 entity_same = Table(

@@ -1,4 +1,4 @@
-"""Which things of different datasets are one thing (RFC-152), worked out and never stored here.
+"""Which entities of different datasets are one entity, worked out and never stored here.
 
 A dataset's thing is known by the dataset's own key, so one group in two catalogues is two things
 until something joins them. :func:`plan` says which are one and why, from what the datasets state
@@ -327,10 +327,11 @@ def _other_names(
                 proposed.setdefault(_pair(a.id, b.id), "another name they both go by")
 
 
-#: What the name rule was measured at, on the pairs RFC-152 judged or read (the lower of groups and
+#: What the name rule was measured at, on the pairs judged or read for its design (the lower of
+#: groups and
 #: software each): what an identity build asks of a rule on names before it may join (ADR-187).
 NAME_RULE_MEASURED = {
-    "sample": "RFC-152, 2026-12-30: 399 pairs judged by others or read",
+    "sample": "2026-12-30: 399 pairs judged by others or read",
     "precision": 0.96,
     "recall": 0.30,
 }
@@ -346,7 +347,7 @@ def evidence(
 
     Each names the release of every dataset its things come from (``releases``: dataset to its
     current release), so that a release that is undone takes its evidence with it. An entry of the
-    name rule names the rules' version. The shape is proposed in RFC-152 and is not agreed yet.
+    name rule names the rules' version. The shape is proposed and is not agreed yet.
     """
     by_id = {m.id: m for m in members}
     grouped: dict[tuple[str, str, str], set[str]] = defaultdict(set)
