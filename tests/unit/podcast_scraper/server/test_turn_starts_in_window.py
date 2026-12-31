@@ -131,11 +131,17 @@ def _windows_agree(raw: List[Any], tied: bool = False) -> Tuple[int, int, int, i
     return windows, starts, by_before, by_order
 
 
+def _install(mp: Any, hook: Any) -> None:
+    """``hook`` as the speaker stage's owner, found through the dispatch (``read_hooks._owner``)."""
+    owner = read_hooks._owner
+    mp.setattr(read_hooks, "_owner", lambda f: hook if f == "segment_speaker" else owner(f))
+
+
 @pytest.mark.parametrize("hook", sorted(HOOKS))
 def test_a_windows_turn_starts_are_the_whole_lists(
     monkeypatch: pytest.MonkeyPatch, hook: str
 ) -> None:
-    monkeypatch.setattr(read_hooks, "segment_speaker", HOOKS[hook])
+    _install(monkeypatch, HOOKS[hook])
     assert len(TRANSCRIPTS) >= 100, "the fixture transcripts moved; the case would be thin"
     windows = starts = by_before = 0
     for _name, raw in TRANSCRIPTS:
@@ -150,7 +156,7 @@ def test_a_windows_turn_starts_are_the_whole_lists(
 def test_equal_starts_in_a_window_resolve_as_the_transcript_orders_them(
     monkeypatch: pytest.MonkeyPatch, hook: str
 ) -> None:
-    monkeypatch.setattr(read_hooks, "segment_speaker", HOOKS[hook])
+    _install(monkeypatch, HOOKS[hook])
     windows = by_order = 0
     for _name, raw in TRANSCRIPTS:
         w, _s, _b, o = _windows_agree(raw, tied=True)
@@ -166,7 +172,7 @@ def test_the_reported_tie_is_the_whole_lists() -> None:
     c = {"start": 2.0, "end": 3.0, "text": "c", "speaker_label": "Ann", "position": 2}
     d = {"start": 3.0, "end": 4.0, "text": "d", "speaker_label": "Ann", "position": 3}
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(read_hooks, "segment_speaker", _identity)
+        _install(mp, _identity)
         _, whole = search._timeline_of_entries([a, b, c, d])
         assert whole == frozenset({2000})
         for window in ([b, c, d], [c, b, d], [d, c, b]):
@@ -180,7 +186,7 @@ def test_the_reported_tie_is_the_whole_lists() -> None:
 def test_entries_the_whole_list_drops_are_dropped_in_a_window(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(read_hooks, "segment_speaker", _identity)
+    _install(monkeypatch, _identity)
     raw: List[Any] = [
         {"start": 1.0, "end": 2.0, "text": "Ada", "speaker_label": "Ada"},
         "not an entry",
@@ -205,7 +211,7 @@ def test_entries_the_whole_list_drops_are_dropped_in_a_window(
 def test_a_negative_time_is_refused_as_the_whole_list_refuses_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(read_hooks, "segment_speaker", _identity)
+    _install(monkeypatch, _identity)
     raw = [
         {"start": 1.0, "end": 2.0, "text": "ok", "speaker_label": "Ada"},
         {"start": -1.0, "end": 0.5, "text": "bad", "speaker_label": "Bo"},
